@@ -62,3 +62,6 @@ reference/
 
 # Downloaded corpora caches (pinned, fetched at run time)
 .cache/
+
+# CLI recordings made outside the corpus
+/recordings/

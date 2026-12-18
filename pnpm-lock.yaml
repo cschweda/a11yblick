@@ -203,6 +203,9 @@ importers:
       '@a11yblick/scan-core':
         specifier: workspace:*
         version: link:../scan-core
+      playwright:
+        specifier: 1.66.0
+        version: 1.66.0
 
   packages/scan-core:
     dependencies:

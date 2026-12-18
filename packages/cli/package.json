@@ -8,6 +8,7 @@
     "a11yblick": "./bin/a11yblick.mjs"
   },
   "dependencies": {
-    "@a11yblick/scan-core": "workspace:*"
+    "@a11yblick/scan-core": "workspace:*",
+    "playwright": "1.66.0"
   }
 }
