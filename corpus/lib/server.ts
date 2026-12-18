@@ -40,6 +40,8 @@ export interface ServeOptions {
   mounts: Record<string, string>;
   /** exact URL path -> HTTP status to answer with (the file is still sent) */
   status?: Record<string, number>;
+  /** exact URL path -> milliseconds to wait before answering (a slow API) */
+  delay?: Record<string, number>;
   /** answer a missing .gif/.png/.jpg with a 1x1 image instead of 404 */
   placeholderImages?: boolean;
 }
@@ -52,6 +54,8 @@ export async function serve(options: ServeOptions): Promise<StaticServer> {
       const path = decodeURIComponent(new URL(request.url ?? "/", "http://localhost").pathname);
       const mount = mounts.find(([prefix]) => path.startsWith(prefix));
       const status = options.status?.[path] ?? 200;
+      const delay = options.delay?.[path];
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
       if (mount) {
         const root = normalize(mount[1]).replace(/[\\/]+$/, "");
         const file = normalize(join(root, path.slice(mount[0].length)));

@@ -1,0 +1,44 @@
+{
+  "id": "spa-hydration",
+  "tests": "A single-page app: the document is an empty shell, and the content comes from an API that takes 1.5 seconds to answer, during which the DOM does not change at all. A scanner that only waits for a quiet DOM scans the empty shell and reports a clean page. The scan must wait for the page's own requests, so the image without alt inside the hydrated content is found.",
+  "serve": {
+    "api-flawed.json": {
+      "delayMs": 1500
+    },
+    "api-twin.json": {
+      "delayMs": 1500
+    }
+  },
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "1.1.1"
+      ],
+      "findings": [
+        {
+          "check": "image-alt",
+          "outcome": "failed",
+          "count": 1
+        },
+        {
+          "check": "image-alt",
+          "outcome": "passed",
+          "min": 1
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100,
+      "findings": [
+        {
+          "check": "image-alt",
+          "outcome": "passed",
+          "count": 2
+        }
+      ]
+    }
+  }
+}

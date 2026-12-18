@@ -43,7 +43,8 @@ interface Truth {
   id: string;
   tests: string;
   contentSelector?: string;
-  serve?: Record<string, { status: number }>;
+  /** per file in the trap's folder ("flawed" means flawed.html): a status to answer with, or a delay */
+  serve?: Record<string, { status?: number; delayMs?: number }>;
   pages: Record<string, PageTruth>;
   sameFingerprint?: { check: string; pages: string[] }[];
   differentFingerprint?: { check: string; page: string }[];
@@ -124,10 +125,15 @@ export async function runTraps(): Promise<{ outcomes: TrapOutcome[]; pages: Page
   const truths = dirs.map((dir) => ({ dir, truth: JSON.parse(readFileSync(`${PAGES_DIR}${dir}/truth.json`, "utf8")) as Truth }));
 
   const status: Record<string, number> = {};
+  const delay: Record<string, number> = {};
   for (const { dir, truth } of truths) {
-    for (const [page, how] of Object.entries(truth.serve ?? {})) status[`/${dir}/${page}.html`] = how.status;
+    for (const [page, how] of Object.entries(truth.serve ?? {})) {
+      const path = `/${dir}/${page.includes(".") ? page : `${page}.html`}`;
+      if (how.status) status[path] = how.status;
+      if (how.delayMs) delay[path] = how.delayMs;
+    }
   }
-  const server = await serve({ mounts: { "/": PAGES_DIR }, status, placeholderImages: true });
+  const server = await serve({ mounts: { "/": PAGES_DIR }, status, delay, placeholderImages: true });
   const browser = await chromium.launch();
   const outcomes: TrapOutcome[] = [];
   const all: PageResult[] = [];
@@ -210,7 +216,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(`${ok ? "ok  " : "FAIL"} ${outcome.trap}  (${scores})`);
     for (const failure of outcome.failures) console.log(`       ${failure}`);
   }
-  const file = writeResult("traps.json", { outcomes, pages: pages.map((p) => ({ url: p.url.replace(/^http:\/\/127\.0\.0\.1:\d+/, ""), status: p.status, score: p.score?.score ?? null, identity: p.identity, timing: p.timing, rulesFired: p.rulesFired, findings: p.findings })) });
+  const file = writeResult("traps.json", { outcomes, pages: pages.map((p) => ({ url: p.url.replace(/^http:\/\/127\.0\.0\.1:\d+/, ""), status: p.status, score: p.score?.score ?? null, identity: p.identity, timing: p.timing, rulesFired: p.rulesFired, findings: p.findings, engineComparison: p.engineComparison })) });
   console.log(`\n${outcomes.length - failed} of ${outcomes.length} traps hold their designed truth. Data: ${file}`);
   process.exit(failed ? 1 : 0);
 }
