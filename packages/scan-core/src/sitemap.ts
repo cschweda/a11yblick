@@ -1,5 +1,8 @@
-import { lookup } from "node:dns/promises";
+import { lookup as dnsLookup } from "node:dns/promises";
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
 import { BlockList, isIP } from "node:net";
+import type { LookupFunction } from "node:net";
 import { gunzipSync } from "node:zlib";
 import { USER_AGENT } from "./render.ts";
 
@@ -213,28 +216,110 @@ for (const [net, bits] of [
   ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12],
   ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24], ["203.0.113.0", 24], ["224.0.0.0", 3],
 ] as const) NOT_PUBLIC.addSubnet(net, bits, "ipv4");
-for (const [net, bits] of [["::", 127], ["64:ff9b::", 96], ["100::", 64], ["2001:db8::", 32], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8]] as const) NOT_PUBLIC.addSubnet(net, bits, "ipv6");
+// IPv6 is the other way round: only global unicast (2000::/3) can be a public
+// website, minus the parts of it that tunnel to or stand for something else.
+const PUBLIC_V6 = new BlockList();
+PUBLIC_V6.addSubnet("2000::", 3, "ipv6");
+const NOT_PUBLIC_V6 = new BlockList();
+for (const [net, bits] of [["2001::", 23], ["2001:db8::", 32], ["2002::", 16], ["3fff::", 20]] as const) NOT_PUBLIC_V6.addSubnet(net, bits, "ipv6");
 
 /** Is this IP address one a public website cannot have? */
 export function isPrivateAddress(address: string): boolean {
   const kind = isIP(address);
   if (kind === 0) return true; // not an address at all
-  if (kind === 6) {
-    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
-    if (mapped) return NOT_PUBLIC.check(mapped[1]!, "ipv4");
-    return NOT_PUBLIC.check(address, "ipv6");
-  }
-  return NOT_PUBLIC.check(address, "ipv4");
+  if (kind === 4) return NOT_PUBLIC.check(address, "ipv4");
+  // An IPv4 address written as IPv6 is judged as the IPv4 address it is.
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
+  if (mapped) return NOT_PUBLIC.check(mapped[1]!, "ipv4");
+  return !PUBLIC_V6.check(address, "ipv6") || NOT_PUBLIC_V6.check(address, "ipv6");
 }
 
-const systemLookup = async (host: string) => (await lookup(host, { all: true })).map((a) => a.address);
+type Resolve = (host: string) => Promise<string[]>;
+const systemResolve: Resolve = async (host) => (await dnsLookup(host, { all: true })).map((a) => a.address);
+
+/** What one request returns: enough to follow a redirect or read a body. */
+interface Answer {
+  status: number;
+  location: string | null;
+  contentLength: number;
+  body: AsyncIterable<Uint8Array>;
+  cancel(): void;
+}
+
+type Transport = (url: string, signal: AbortSignal) => Promise<Answer>;
+
+/**
+ * The real transport. The name is resolved once, here, by the socket's own
+ * lookup: the addresses are vetted and the connection is made to one of the
+ * vetted addresses. There is no second resolution for an attacker's DNS to
+ * answer differently (rebinding).
+ */
+function pinnedTransport(allowPrivateHosts: boolean, resolve: Resolve): Transport {
+  const lookup: LookupFunction = (hostname, options, callback) => {
+    resolve(hostname).then(
+      (addresses) => {
+        const bad = allowPrivateHosts ? undefined : addresses.find(isPrivateAddress);
+        if (addresses.length === 0 || bad !== undefined) {
+          callback(new Error(addresses.length === 0 ? "host name does not resolve" : "resolves to a private or local address"), "", 4);
+          return;
+        }
+        const all = addresses.map((address) => ({ address, family: isIP(address) }));
+        if (typeof options === "object" && options.all) callback(null, all);
+        else callback(null, all[0]!.address, all[0]!.family);
+      },
+      (error: Error) => callback(error, "", 4),
+    );
+  };
+  return (url, signal) =>
+    new Promise<Answer>((resolvePromise, reject) => {
+      const send = url.startsWith("https:") ? httpsRequest : httpRequest;
+      const request = send(url, { method: "GET", lookup, signal, headers: { "user-agent": USER_AGENT, accept: "application/xml,text/xml,text/plain,*/*", "accept-encoding": "gzip, identity" } }, (response) => {
+        const location = response.headers.location ?? null;
+        resolvePromise({
+          status: response.statusCode ?? 0,
+          location,
+          contentLength: Number(response.headers["content-length"] ?? 0),
+          body: response,
+          cancel: () => response.destroy(),
+        });
+      });
+      request.on("error", reject);
+      request.end();
+    });
+}
+
+/** A transport over an injected fetch, for tests. */
+function fetchTransport(doFetch: typeof fetch): Transport {
+  return async (url, signal) => {
+    const response = await doFetch(url, { headers: { "user-agent": USER_AGENT }, redirect: "manual", signal });
+    const reader = response.body?.getReader();
+    return {
+      status: response.status,
+      location: response.headers.get("location"),
+      contentLength: Number(response.headers.get("content-length") ?? 0),
+      body: {
+        async *[Symbol.asyncIterator]() {
+          if (!reader) return;
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) return;
+            yield value;
+          }
+        },
+      },
+      cancel: () => void reader?.cancel().catch(() => {}),
+    };
+  };
+}
 
 interface FetchGuard {
   /** bare hosts a sitemap file may be read from */
   hosts: Set<string>;
   allowPrivateHosts: boolean;
-  fetch: typeof fetch;
-  lookup: (host: string) => Promise<string[]>;
+  transport: Transport;
+  resolve: Resolve;
+  /** true when the transport vets addresses itself, at connect time */
+  pinned: boolean;
 }
 
 /** Throws unless `url` may be fetched as a sitemap file. */
@@ -244,59 +329,57 @@ async function guard(url: string, g: FetchGuard): Promise<void> {
   if (!g.hosts.has(bareHost(u.hostname))) throw new Error(`on another host (${u.hostname}); a sitemap file must be on the site's own host`);
   if (g.allowPrivateHosts) return;
   const host = u.hostname.replace(/^\[|\]$/g, "");
-  const addresses = isIP(host) ? [host] : await g.lookup(host);
-  if (addresses.length === 0) throw new Error("host name does not resolve");
-  // Every address, not just the first: a name must not smuggle in a private one.
-  if (addresses.some(isPrivateAddress)) throw new Error("resolves to a private or local address");
+  // An address written out is checked here (the socket does not look it up).
+  // A name is checked where the connection is made; with an injected
+  // transport there is no socket, so it is checked here too.
+  if (isIP(host)) {
+    if (isPrivateAddress(host)) throw new Error("resolves to a private or local address");
+  } else if (!g.pinned) {
+    const addresses = await g.resolve(host);
+    if (addresses.length === 0) throw new Error("host name does not resolve");
+    // Every address, not just the first: a name must not smuggle in a private one.
+    if (addresses.some(isPrivateAddress)) throw new Error("resolves to a private or local address");
+  }
 }
 
 /**
  * Fetch one sitemap file. Redirects are followed by hand so each hop is held
  * to the same rules, and the body is counted as it arrives so an endless or
  * oversized response is dropped at the limit instead of being read whole.
- *
- * This check and the request resolve the name separately, so it narrows the
- * opening and does not close it; in production all of the scanner's traffic
- * also goes through the egress proxy, which pins the address (design §10.1).
  */
 async function fetchText(url: string, g: FetchGuard): Promise<string> {
+  const signal = AbortSignal.timeout(30_000);
   let current = url;
-  let response: Response | null = null;
+  let answer: Answer;
   for (let hop = 0; ; hop++) {
     await guard(current, g);
-    response = await g.fetch(current, { headers: { "user-agent": USER_AGENT, accept: "application/xml,text/xml,text/plain,*/*" }, redirect: "manual", signal: AbortSignal.timeout(30_000) });
-    if (response.status < 300 || response.status >= 400) break;
-    const location = response.headers.get("location");
-    await response.body?.cancel().catch(() => {});
-    if (!location) throw new Error(`HTTP ${response.status} with no Location`);
+    answer = await g.transport(current, signal);
+    if (answer.status < 300 || answer.status >= 400) break;
+    answer.cancel();
+    if (!answer.location) throw new Error(`HTTP ${answer.status} with no Location`);
     if (hop >= MAX_REDIRECTS) throw new Error("too many redirects");
-    current = new URL(location, current).toString();
+    current = new URL(answer.location, current).toString();
   }
-  if (!response.ok) {
-    await response.body?.cancel().catch(() => {});
-    throw new Error(`HTTP ${response.status}`);
+  if (answer.status < 200 || answer.status >= 300) {
+    answer.cancel();
+    throw new Error(`HTTP ${answer.status}`);
   }
-  if (Number(response.headers.get("content-length") ?? 0) > MAX_BYTES) {
-    await response.body?.cancel().catch(() => {});
+  if (answer.contentLength > MAX_BYTES) {
+    answer.cancel();
     throw new Error("larger than 50 MB");
   }
   const chunks: Uint8Array[] = [];
   let size = 0;
-  if (response.body) {
-    const reader = response.body.getReader();
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > MAX_BYTES) {
-        await reader.cancel().catch(() => {});
-        throw new Error("larger than 50 MB");
-      }
-      chunks.push(value);
+  for await (const chunk of answer.body) {
+    size += chunk.byteLength;
+    if (size > MAX_BYTES) {
+      answer.cancel();
+      throw new Error("larger than 50 MB");
     }
+    chunks.push(chunk);
   }
   const bytes = Buffer.concat(chunks);
-  // A .gz sitemap served as a file (not as a content encoding) arrives still compressed.
+  // Compressed, as a content encoding or as a .gz file: the same bytes either way.
   const text = bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes, { maxOutputLength: MAX_BYTES }) : bytes;
   return text.toString("utf8");
 }
@@ -314,8 +397,9 @@ export async function readSitemap(sitemapUrl: string, options: ReadSitemapOption
   const g: FetchGuard = {
     hosts: new Set([bareHost(new URL(baseUrl).hostname), bareHost(new URL(sitemapUrl).hostname)]),
     allowPrivateHosts: options.allowPrivateHosts ?? false,
-    fetch: options.fetch ?? fetch,
-    lookup: options.lookup ?? systemLookup,
+    transport: options.fetch ? fetchTransport(options.fetch) : pinnedTransport(options.allowPrivateHosts ?? false, options.lookup ?? systemResolve),
+    resolve: options.lookup ?? systemResolve,
+    pinned: !options.fetch,
   };
   const maxFiles = options.maxFiles ?? 50;
   const result: SitemapResult = { urls: [], files: [], outOfScope: 0, duplicates: 0, capped: false, problems: [] };

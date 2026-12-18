@@ -10,6 +10,12 @@ import type { Browser } from "playwright";
 // each stored as soon as it is done, so a scan that is interrupted has lost
 // nothing but the page it was on. The worker, its queue and concurrency
 // arrive in Phase 2 and call the same storage.
+//
+// Not here yet: the egress proxy (design §10.1). The sitemap reader refuses
+// private addresses itself, but the pages are loaded by Chromium, and until
+// Phase 2 puts the proxy in front of it nothing filters where a page's own
+// redirects and subresources go. This command is for a person scanning a
+// site they chose, from their own machine; it is not the hosted scanner.
 
 export interface ScanSiteOptions {
   /** the site's base address; identifies the site */

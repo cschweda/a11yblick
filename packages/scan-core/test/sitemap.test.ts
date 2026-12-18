@@ -163,7 +163,9 @@ describe("readSitemap", () => {
 describe("isPrivateAddress", () => {
   it("knows which addresses are not public websites", () => {
     for (const a of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.0.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "::", "fe80::1", "fc00::1", "::ffff:10.0.0.1", "not-an-ip"]) expect(isPrivateAddress(a), a).toBe(true);
-    for (const a of ["93.184.216.34", "8.8.8.8", "172.32.0.1", "2606:4700:4700::1111", "::ffff:8.8.8.8"]) expect(isPrivateAddress(a), a).toBe(false);
+    // IPv6: only global unicast is public; tunnels and translations of IPv4 are not.
+    for (const a of ["64:ff9b:1::a00:5", "64:ff9b::7f00:1", "2002:7f00:1::", "::7f00:1", "fec0::1", "::ffff:7f00:1", "2001::1", "2001:db8::1", "3fff::1", "ff02::1", "100::1"]) expect(isPrivateAddress(a), a).toBe(true);
+    for (const a of ["93.184.216.34", "8.8.8.8", "172.32.0.1", "2606:4700:4700::1111", "2a00:1450:4001::64", "::ffff:8.8.8.8"]) expect(isPrivateAddress(a), a).toBe(false);
   });
 });
 
@@ -180,5 +182,38 @@ describe("parseSitemap on hostile input", () => {
 
   it("ignores an unclosed entry and keeps the complete ones", () => {
     expect(parseSitemap("<urlset><url><loc>https://example.org/a</loc></url><url><loc>https://example.org/b").entries.map((e) => e.loc)).toEqual(["https://example.org/a"]);
+  });
+});
+
+describe("readSitemap over a real connection", () => {
+  it("connects only to an address it has checked: a name that resolves privately is refused at the socket", async () => {
+    const { createServer } = await import("node:http");
+    let hits = 0;
+    const server = createServer((_, response) => {
+      hits++;
+      response.end(urlset(["http://sitemap.test/a"]));
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as { port: number }).port;
+    try {
+      // The name resolves to this machine. Without the local declaration the
+      // socket's own lookup refuses it, so nothing is ever sent.
+      const refused = await readSitemap(`http://sitemap.test:${port}/sitemap.xml`, { lookup: async () => ["127.0.0.1"] });
+      expect(refused.problems[0]!.problem).toMatch(/private or local/);
+      expect(hits).toBe(0);
+      // A rebinding name: public on a first look, private when the connection
+      // is made. There is only one look, at connect time, so it is refused.
+      let asked = 0;
+      const rebinding = await readSitemap(`http://sitemap.test:${port}/sitemap.xml`, { lookup: async () => (asked++ === 0 ? ["127.0.0.1"] : ["93.184.216.34"]) });
+      expect(rebinding.problems[0]!.problem).toMatch(/private or local/);
+      expect(asked).toBe(1);
+      expect(hits).toBe(0);
+      const local = await readSitemap(`http://sitemap.test:${port}/sitemap.xml`, { allowPrivateHosts: true, lookup: async () => ["127.0.0.1"] });
+      expect(local.urls.map((u) => u.loc)).toEqual(["http://sitemap.test/a"]);
+      expect(hits).toBe(1);
+    } finally {
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 });
