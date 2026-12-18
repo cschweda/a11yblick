@@ -75,7 +75,9 @@ gate("Lifecycle", lifecycle?.status === "passed" ? "pass" : "FAIL", lifecycle ? 
 gate("Grouping", grouping.length > 0 && grouping.every((o) => o.ok) && groupingTest?.status === "passed" ? "pass" : "FAIL", `${grouping.filter((o) => o.ok).length} of ${grouping.length} grouping traps; one template defect on four pages is ${groupingTest?.status === "passed" ? "one issue" : "NOT one issue"}`);
 if (recordedPages.length === 0) gate("Determinism", "not active", "no recorded pages yet (trap pages are held to exact results by the ledger)");
 else gate("Determinism", recordedPages.every((p) => p.determinism.identical) ? "pass" : "FAIL", `${recordedPages.filter((p) => p.determinism.identical).length} of ${recordedPages.length} pages identical over five runs`);
-gate("Self-scan", "not active", "there is no app UI until Phase 3");
+const selfOk = run("Self-scan", process.execPath, [here("./self-scan.ts")]);
+const self = read<{ screens: number; failures: unknown[]; needsReview: number }>("self-scan.json");
+gate("Self-scan", selfOk && self && self.failures.length === 0 && self.screens > 0 ? "pass" : "FAIL", self ? `${self.failures.length} automated A/AA failures on ${self.screens} screens, in both themes; ${self.needsReview} results to review by hand` : "no report");
 gate("Tests", testsOk ? "pass" : "FAIL", vitest ? `${vitest.numTotalTests - vitest.numFailedTests} of ${vitest.numTotalTests}` : "no report");
 
 console.log("\n== Gates");

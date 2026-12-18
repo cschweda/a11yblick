@@ -1,0 +1,117 @@
+// The self-scan gate (design §15.2): a11yblick's own screens, in both
+// themes, tested by its own two engines. Zero automated WCAG 2.1 A/AA
+// failures, or the gate fails.
+//
+// It builds the web app, fills a database from a real scan of the demo
+// site, starts the built server on this machine, signs in as an admin and
+// scans every kind of screen.
+//
+//   node corpus/self-scan.ts            build, then scan
+//   node corpus/self-scan.ts --no-build use the build that is there
+import { spawn, spawnSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { createServer } from "node:net";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+import { auth, markIssue, requestScan, requestSpotCheck } from "@a11yblick/db";
+import { scanPage } from "@a11yblick/scan-core";
+import { rig } from "../apps/worker/test/helpers.ts";
+import { RESULTS_DIR } from "./lib/out.ts";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const web = join(root, "apps/web");
+
+export interface SelfScanReport {
+  screens: number;
+  scans: number;
+  failures: { theme: string; path: string; status: string; criterion: string; check: string; nodePath: string | null }[];
+  needsReview: number;
+  /** what a person still has to look at, by check */
+  review: Record<string, number>;
+}
+
+const freePort = () =>
+  new Promise<number>((resolve, reject) => {
+    const server = createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address() as { port: number };
+      server.close(() => resolve(port));
+    });
+  });
+
+if (!process.argv.includes("--no-build")) {
+  const built = spawnSync("pnpm", ["--filter", "@a11yblick/web", "build"], { cwd: root, stdio: ["ignore", "ignore", "inherit"] });
+  if (built.status !== 0) throw new Error("the web app did not build");
+}
+
+// Real data: a completed scan of the demo site, one decision, one uncertain item, one spot check.
+const r = await rig();
+requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "self-scan" });
+const worker = r.worker();
+await worker.drain();
+const accounts = auth.openAuthDb(join(r.dir, "accounts.db"));
+const admin = await auth.createUser(accounts, { email: "self-scan@example.org", name: "Self Scan", role: "admin", password: randomBytes(18).toString("base64url") });
+auth.invite(accounts, { email: "invited@example.org", role: "viewer", siteIds: [r.siteId], createdBy: admin.id });
+const issue = r.db.prepare("select id from issues where site_id = ? and scored = 1 order by id limit 1").get(r.siteId) as { id: number };
+const other = r.db.prepare("select id from issues where site_id = ? and scored = 1 order by id desc limit 1").get(r.siteId) as { id: number };
+markIssue(r.db, other.id, "acknowledged", "Known, and waiting for the next release of the template.", admin.email);
+const page = r.db.prepare("select id, url from pages where site_id = ? order by id limit 1").get(r.siteId) as { id: number; url: string };
+const scan = r.db.prepare("select id from scans where site_id = ? order by id desc limit 1").get(r.siteId) as { id: number };
+requestSpotCheck(r.db, { siteId: r.siteId, url: page.url, by: admin.email });
+await worker.drain();
+const session = auth.createSession(accounts, admin.id);
+
+const port = await freePort();
+const origin = `http://localhost:${port}`;
+const server = spawn(process.execPath, [join(web, ".output/server/index.mjs")], {
+  cwd: web,
+  env: { PATH: process.env.PATH ?? "", A11YBLICK_APP_DIR: web, A11YBLICK_DB: r.dbPath, A11YBLICK_ACCOUNTS_DB: join(r.dir, "accounts.db"), NITRO_HOST: "localhost", NITRO_PORT: String(port), TZ: "America/Chicago" },
+  stdio: ["ignore", "ignore", "inherit"],
+});
+const report: SelfScanReport = { screens: 0, scans: 0, failures: [], needsReview: 0, review: {} };
+let browser;
+try {
+  for (let i = 0; ; i++) {
+    const up = await fetch(`${origin}/health`).then((res) => res.ok, () => false);
+    if (up) break;
+    if (i > 100) throw new Error("the web app did not start");
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  const s = `/sites/${r.siteId}`;
+  const signedIn = ["/", s, `${s}/criteria`, `${s}/issues`, `${s}/issues?state=all&scored=all`, `${s}/pages`, `${s}/scans`, `${s}/review`, `${s}/review?verdict=all`, `${s}/settings`, `${s}/check`, `/issues/${issue.id}`, `/issues/${other.id}`, `/pages/${page.id}`, `/scans/${scan.id}`, "/admin", "/admin/audit", "/admin/system", "/about", "/account"];
+  const signedOut = ["/login", "/invite/not-a-real-invitation"];
+  report.screens = signedIn.length + signedOut.length;
+  browser = await chromium.launch();
+  const cookies = [{ name: "a11yblick_session", value: session.token, url: origin }];
+  for (const theme of ["dark", "light"] as const) {
+    // The theme is the user's own setting, and the signed-out screens follow the system's.
+    auth.updateUser(accounts, admin.id, { theme });
+    for (const path of [...signedIn, ...signedOut]) {
+      const result = await scanPage(browser, `${origin}${path}`, { ...(signedIn.includes(path) ? { cookies } : {}), ...(theme === "light" && signedOut.includes(path) ? { cookies: [{ name: "a11yblick-theme", value: "light", url: origin }] } : {}) });
+      report.scans++;
+      if (result.status !== "scanned") report.failures.push({ theme, path, status: result.status, criterion: "", check: `not scanned: ${result.statusReason ?? ""}`, nodePath: null });
+      for (const f of result.findings) {
+        if (f.outcome === "failed" && f.scored) report.failures.push({ theme, path, status: result.status, criterion: f.criteria.join(" "), check: f.check, nodePath: f.nodePath });
+        else if (f.outcome !== "passed" && f.scored) {
+          report.needsReview++;
+          report.review[f.check] = (report.review[f.check] ?? 0) + 1;
+        }
+      }
+    }
+  }
+} finally {
+  await browser?.close();
+  server.kill();
+  accounts.close();
+  await r.close();
+}
+
+mkdirSync(RESULTS_DIR, { recursive: true });
+writeFileSync(`${RESULTS_DIR}self-scan.json`, JSON.stringify(report, null, 2));
+for (const f of report.failures) console.log(`  ${f.theme} ${f.path}: ${f.check} ${f.criterion} ${f.nodePath ?? ""}`);
+console.log(`  to review by hand: ${Object.entries(report.review).map(([check, n]) => `${check} ${n}`).join(", ") || "nothing"}`);
+console.log(`self-scan: ${report.screens} screens in 2 themes, ${report.failures.length} A/AA failures, ${report.needsReview} results to review`);
+process.exit(report.failures.length === 0 ? 0 : 1);
