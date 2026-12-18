@@ -1,0 +1,8 @@
+# For a server that already runs Nginx (a Laravel Forge server, for one).
+# The web app listens on 127.0.0.1 only; Nginx on the host terminates HTTPS
+# and passes requests to it. See nginx-site.conf.template.
+#
+#   docker compose -f docker-compose.nginx.yml up -d
+
+include:
+  - compose.base.yml

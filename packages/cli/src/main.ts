@@ -7,6 +7,7 @@ import type { PageResult } from "@a11yblick/scan-core";
 import { openDb } from "@a11yblick/db";
 import { dummyModule } from "@a11yblick/module-api";
 import { scanSite, siteSummary } from "./scan-site.ts";
+import { backup, defaultDb, status } from "./ops.ts";
 import { pageSummary, setSummary } from "./summary.ts";
 
 const HELP = `a11yblick: automated WCAG 2.1 A/AA checks with Alfa and axe-core, reconciled
@@ -17,6 +18,8 @@ Usage
   a11yblick record <url...>          record pages to HAR files for later scans
   a11yblick scan-site --sitemap <url>   scan a site's pages, one at a time, into a database
   a11yblick scan-site <url...> --base <url>   the same, for a list of pages
+  a11yblick status                   every site: score, last and next scan, what is in progress
+  a11yblick backup --to <dir>        a consistent copy of the database, taken while running
 
 Options
   --out <dir>               where results or recordings go
@@ -34,6 +37,11 @@ scan-site
   --module dummy            run the dummy module on every page (for testing)
   --local                   the site is on this machine or a private network;
                             without it a sitemap at such an address is refused
+
+status, backup
+  --db <file>               the database (default: $A11YBLICK_DB, or a11yblick.db)
+  --to <dir>                where the backup goes
+  --keep <n>                keep only the newest n backups in that folder
   --help
 `;
 
@@ -177,12 +185,24 @@ async function main(): Promise<number> {
       db: { type: "string" },
       module: { type: "string", multiple: true },
       local: { type: "boolean", default: false },
+      to: { type: "string" },
+      keep: { type: "string" },
     },
   });
   const [command, ...rest] = positionals;
   if (values.help || !command) {
     process.stdout.write(HELP);
     return values.help ? 0 : 2;
+  }
+  if (command === "status") {
+    process.stdout.write(status({ db: values.db ?? defaultDb() }) + "\n");
+    return 0;
+  }
+  if (command === "backup") {
+    if (!values.to) throw new Error("backup needs --to <dir>");
+    const file = await backup({ db: values.db ?? defaultDb(), to: values.to, ...(values.keep ? { keep: Number(values.keep) } : {}) });
+    process.stdout.write(`${file}\n`);
+    return 0;
   }
   const concurrency = Number(values.concurrency ?? 3);
   if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error("--concurrency must be a positive whole number");

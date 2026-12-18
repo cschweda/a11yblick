@@ -11,7 +11,9 @@ import { Worker } from "./worker.ts";
 //   EGRESS_PROXY              the egress proxy, e.g. http://egress-proxy:3128.
 //                             Required unless A11YBLICK_ALLOW_DIRECT=1.
 //   WORKER_CONCURRENCY        pages at once (default: one per 1.5 GB of memory)
-//   A11YBLICK_REQUIRE_SANDBOX 1: prove Chromium's sandbox is on, or do not start
+//   A11YBLICK_ALLOW_NO_SANDBOX 1: run Chromium without its sandbox; for a
+//                             developer's own machine only. Otherwise the
+//                             sandbox is on and is proved on before any scan.
 //   A11YBLICK_ALLOW_DIRECT    1: no proxy; for a developer's own machine only
 //   A11YBLICK_ALLOW_PRIVATE   1: sites on private addresses may be scanned
 //                             (the demo site in its compose profile)
@@ -32,7 +34,13 @@ if (secrets.length) die(`the worker's environment holds what look like secrets (
 const proxy = process.env.EGRESS_PROXY;
 const direct = process.env.A11YBLICK_ALLOW_DIRECT === "1";
 if (!proxy && !direct) die("EGRESS_PROXY is not set; the worker reaches the internet only through the egress proxy");
-const sandbox = process.env.A11YBLICK_REQUIRE_SANDBOX === "1";
+// Each safety is on unless it is switched off by its exact name and value:
+// a typo or an empty variable leaves it on.
+for (const name of ["A11YBLICK_ALLOW_NO_SANDBOX", "A11YBLICK_ALLOW_DIRECT", "A11YBLICK_ALLOW_PRIVATE"]) {
+  const value = process.env[name];
+  if (value !== undefined && value !== "" && value !== "0" && value !== "1") die(`${name} must be 1 or 0, not "${value}"`);
+}
+const sandbox = process.env.A11YBLICK_ALLOW_NO_SANDBOX !== "1";
 const concurrency = Math.max(1, Number(process.env.WORKER_CONCURRENCY) || Math.floor(totalmem() / (1.5 * 1024 ** 3)));
 
 const settings = { sandbox, ...(proxy ? { proxy } : {}) };

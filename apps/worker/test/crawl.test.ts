@@ -115,6 +115,29 @@ describe("robots.txt and discovery", () => {
     expect(rulesFor(site, ALLOW_ALL).baseUrl).toBe("https://site.test/");
   });
 
+  it("reads only a few sitemaps named by robots.txt, and none on another host", async () => {
+    const { db, site, scanId } = fresh();
+    const asked: string[] = [];
+    const files: Record<string, { status?: number; body?: string }> = { "/robots.txt": { body: ["https://elsewhere.test/evil.xml", ...Array.from({ length: 8 }, (_, i) => `https://site.test/map-${i}.xml`)].map((a) => `Sitemap: ${a}`).join("\n") } };
+    for (let i = 0; i < 8; i++) files[`/map-${i}.xml`] = { body: urlset([`/page-${i}`]) };
+    const inner = net(files);
+    const counting = { ...inner, fetch: (async (input: string | URL | Request, init?: RequestInit) => (asked.push(String(input)), inner.fetch(input, init))) as typeof fetch };
+    const { notes } = await discover(db, { id: scanId, type: "full", urls: null }, site, counting);
+    expect(asked.filter((a) => a.includes("elsewhere.test"))).toEqual([]);
+    expect(asked.filter((a) => /map-\d/.test(a))).toHaveLength(5);
+    expect(notes).toContain("robots.txt names 1 sitemap on another host; not read");
+    expect(notes).toContain("robots.txt names 8 sitemaps; the first 5 are read");
+    expect((db.prepare("select count(*) as n from frontier where scan_id = ? and source = 'sitemap'").get(scanId) as { n: number }).n).toBe(5);
+  });
+
+  it("stops reading sitemaps when the scan is cancelled", async () => {
+    const { db, site, scanId } = fresh();
+    const files: Record<string, { status?: number; body?: string }> = { "/robots.txt": { body: "Sitemap: https://site.test/a.xml\nSitemap: https://site.test/b.xml\n" }, "/a.xml": { body: urlset(["/a"]) }, "/b.xml": { body: urlset(["/b"]) } };
+    let asked = 0;
+    await discover(db, { id: scanId, type: "full", urls: null }, site, { ...net(files), stop: () => asked++ >= 1 });
+    expect((db.prepare("select url from frontier where scan_id = ? and source = 'sitemap'").all(scanId) as { url: string }[]).map((f) => f.url)).toEqual(["https://site.test/a"]);
+  });
+
   it("a URL-list scan visits the listed pages and nothing else", async () => {
     const { db, site } = fresh();
     const scanId = startScan(db, 1, { type: "urls", trigger: "user", versions: VERSIONS, pagesFound: 0, state: "discovering", urls: ["https://site.test/a", "https://elsewhere.test/b", "https://site.test/a#x"] });

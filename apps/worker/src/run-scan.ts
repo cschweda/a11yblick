@@ -89,7 +89,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
     if (scan.state !== "discovering") setScanState(db, scanId, "discovering");
     const released = frontierReleaseAll(db, scanId);
     if (released) log({ event: "resumed", scanId, pagesRetried: released });
-    const { robots, notes } = await discover(db, scan, site, options.net);
+    const { robots, notes } = await discover(db, scan, site, { ...options.net, stop: () => Boolean(options.stopping?.()) || read().cancel_requested === 1 });
     const rules = rulesFor(site, robots);
     for (const note of notes) log({ event: "discovery", scanId, note });
     setScanState(db, scanId, "scanning");

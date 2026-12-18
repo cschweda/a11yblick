@@ -61,7 +61,19 @@ export interface Discovery {
   notes: string[];
 }
 
-export interface DiscoverOptions extends Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup"> {}
+export interface DiscoverOptions extends Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup"> {
+  /** asked between requests: true when the scan was cancelled or the worker is stopping */
+  stop?: () => boolean;
+}
+
+/** Sitemaps named by robots.txt that are read, at most. */
+export const ROBOTS_SITEMAPS = 5;
+/** Sitemap files read in one discovery, across every sitemap and index. */
+export const SITEMAP_FILES = 50;
+/** Time one discovery may spend reading sitemaps. */
+export const SITEMAP_BUDGET_MS = 5 * 60_000;
+
+const bare = (host: string) => host.toLowerCase().replace(/^www\./, "");
 
 /** Read the site's robots.txt. A site without one allows everything. */
 export async function readRobots(site: Pick<SiteRow, "base_url" | "robots_override" | "robots_reason">, options: DiscoverOptions, notes: string[]): Promise<Robots> {
@@ -129,7 +141,8 @@ export function offer(db: Db, scanId: number, raw: string, rules: CrawlRules, fa
  */
 export async function discover(db: Db, scan: { id: number; type: string; urls: string | null }, site: SiteRow, options: DiscoverOptions = {}): Promise<Discovery> {
   const notes: string[] = [];
-  const robots = await readRobots(site, options, notes);
+  const { stop: _stop, ...net } = options;
+  const robots = await readRobots(site, net, notes);
   const rules = rulesFor(site, robots);
 
   if (scan.type === "urls") {
@@ -138,16 +151,40 @@ export async function discover(db: Db, scan: { id: number; type: string; urls: s
     // Sitemaps: the ones set for the site, else the ones robots.txt names,
     // else the usual place.
     const configured = JSON.parse(site.sitemap_urls || "[]") as string[];
-    const sitemaps = configured.length ? configured : robots.sitemaps.length ? robots.sitemaps : [new URL("/sitemap.xml", site.base_url).toString()];
+    // What robots.txt names is the site's own word, not an admin's: only
+    // sitemaps on the site's own host are taken from it, and only a few.
+    const siteHost = bare(new URL(site.base_url).hostname);
+    const named = robots.sitemaps.filter((address) => {
+      try {
+        const u = new URL(address);
+        return (u.protocol === "http:" || u.protocol === "https:") && bare(u.hostname) === siteHost;
+      } catch {
+        return false;
+      }
+    });
+    const elsewhere = robots.sitemaps.length - named.length;
+    if (!configured.length && elsewhere > 0) notes.push(`robots.txt names ${elsewhere} sitemap${elsewhere === 1 ? "" : "s"} on another host; not read`);
+    if (!configured.length && named.length > ROBOTS_SITEMAPS) notes.push(`robots.txt names ${named.length} sitemaps; the first ${ROBOTS_SITEMAPS} are read`);
+    const sitemaps = configured.length ? configured : named.length ? named.slice(0, ROBOTS_SITEMAPS) : [new URL("/sitemap.xml", site.base_url).toString()];
     let listed = 0;
+    // One budget of files and of time for the whole discovery, however many
+    // sitemaps and indexes there are.
+    let filesLeft = SITEMAP_FILES;
+    const deadline = Date.now() + SITEMAP_BUDGET_MS;
     for (const sitemap of sitemaps) {
+      if (options.stop?.()) break;
+      if (filesLeft <= 0 || Date.now() > deadline) {
+        notes.push(`sitemap ${sitemap}: not read; this scan's budget for sitemap files was used up`);
+        continue;
+      }
       let result;
       try {
-        result = await readSitemap(sitemap, { baseUrl: site.base_url, hashRouting: rules.hashRouting, max: rules.pageCap ?? DEFAULT_PAGE_CAP, ...options });
+        result = await readSitemap(sitemap, { baseUrl: site.base_url, hashRouting: rules.hashRouting, max: rules.pageCap ?? DEFAULT_PAGE_CAP, maxFiles: filesLeft, ...net });
       } catch (error) {
         notes.push(`sitemap ${sitemap}: ${error instanceof Error ? error.message : String(error)}`);
         continue;
       }
+      filesLeft -= Math.max(1, result.files.length + result.problems.length);
       for (const entry of result.urls) if (offer(db, scan.id, entry.loc, rules, { source: "sitemap", lastmod: entry.lastmod ?? null })) listed++;
       // The usual place being empty is not worth a note; a sitemap someone
       // set up and that cannot be read is.
