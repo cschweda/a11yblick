@@ -1,0 +1,807 @@
+# a11yblick — Design
+
+**Self-hosted, open-source website accessibility monitoring**
+Author: Christopher Schweda · **Draft 3** · December 18, 2026
+Repo: https://github.com/cschweda/a11yblick · Project site: https://a11yblick.com
+
+Draft 3 rewrites Draft 2 after an adversarial review. The biggest changes: a hard **v1 cut line**, a precise scoring and issue-lifecycle spec, a stronger security model, content-vs-code ownership, external ground truth (W3C ACT test cases and recorded real pages), and deferral of everything not needed to monitor real sites well. See §22 for the full list.
+
+---
+
+## Contents
+
+1. Summary
+2. Principles
+3. Scope: v1 and after
+4. Architecture
+5. Scanning a page
+6. Crawling and scanning a site
+7. Scoring
+8. Issues and their lifecycle
+9. Data model
+10. Security
+11. Interface
+12. Exports
+13. Deployment and operations
+14. Server sizing
+15. Accuracy program
+16. Phases
+17. After v1: features in order
+18. Risks
+19. Success criteria, maintenance, and sustainability
+20. Naming, branding, and licensing
+21. Open decisions
+22. Changes from Draft 2
+
+---
+
+## 1. Summary
+
+a11yblick monitors websites for accessibility. You add sites, it crawls them on a schedule, checks every page with open-source rule engines, and reports **one score: the automated WCAG 2.1 A/AA score**, the standard required by ADA Title II and Illinois IITAA 2.1. It groups repeated defects into single fixes, says whether each one is a content fix or a code fix, and tracks what's new and what's fixed.
+
+It is **self-hosted software**, not a service. Each organization runs its own private instance with Docker Compose on its own server. Every instance requires login.
+
+- **a11yblick.com**: landing page and docs (static).
+- **app.a11yblick.com**: the maintainer's own private instance.
+
+**v1 is done when** ICJIA's own sites are monitored on app.a11yblick.com every week for four consecutive weeks without manual intervention, with results the maintainer trusts more than the commercial tool's on the comparison pages, and a second person has installed a working instance from the docs alone (§19).
+
+---
+
+## 2. Principles
+
+These are rules, not aspirations. Code review and the accuracy gates (§15) enforce them.
+
+1. **One score.** Only automated WCAG 2.1 Level A and AA results affect it. Nothing else (best practices, ARIA Authoring Practices, AAA, WCAG 2.2-only criteria, SEO, readability, spelling, content freshness) ever raises or lowers it. There is no composite index and no adjustable "site target."
+2. **Never claim conformance.** The score is called "Automated WCAG 2.1 AA score." 100 means no automated failures were found. Every score is shown with how many criteria automation can't test.
+3. **Never report a fix that didn't happen.** An issue is fixed only when the pages it was on were successfully rescanned and it's gone. A page that failed, was blocked, or wasn't scanned proves nothing.
+4. **Uncertain results don't score.** Engine "can't tell" / "incomplete" results go to Needs review.
+5. **Scores never change silently.** Engine, rule-map, and formula versions are recorded on every scan; changes to scoring behavior require a written reason in the score ledger (§15).
+6. **Private by default.** No public sign-up, no anonymous access.
+7. **The app passes its own scan**, in dark and light mode, and works fully by keyboard.
+8. **Boring technology.** One server, SQLite, Docker Compose. A single maintainer must be able to run it.
+
+### Positioning
+
+- **Free:** no license fees, subscriptions, or per-site/per-page pricing. Self-hosting still takes some upkeep; say "no fees," never "no maintenance."
+- **Open source:** MIT.
+- **Built on two open-source engines, reconciled:** Alfa (MIT; the open-source engine developed by Siteimprove, so its rule IDs match what Siteimprove users see) and axe-core (MPL 2.0, developed by Deque; the most widely used accessibility engine). **Both are permanent.** a11yblick's job is to reconcile them into one result (§5.8).
+- **Self-hosted:** your scan data stays on your server.
+
+**Required disclaimer** (README, landing page, app About page):
+> a11yblick is an independent project. It is not affiliated with, sponsored by, or endorsed by Siteimprove A/S or Deque Systems, Inc. Siteimprove, axe, and axe-core are trademarks of their respective owners.
+
+---
+
+## 3. Scope: v1 and after
+
+**The cut line.** Anything not in the v1 column waits until v1.0 ships, no matter how good the idea is.
+
+| Area | v1 (Phases 0–4) | After v1 (§17) |
+|---|---|---|
+| Scanning | Public pages; desktop viewport; light color scheme; Alfa and axe-core on every page, reconciled | Pages behind a login (form, session, HTTP Basic); dark-scheme and mobile passes; keyboard, reflow, and text-spacing checks |
+| Sites | Many sites per instance; sitemaps + link fallback; scope rules; page caps; full and incremental scans; single-page spot checks | Page groups; pause windows; template sampling; deploy hooks |
+| Results | One score; Level A/AA breakdown; success-criterion table; issues grouped by fingerprint; content/code labels; Needs review; history; false-positive marking | Guided human review checklists; evidence report |
+| Exports | CSV: issues, occurrences, pages, success criteria | XLSX/JSON; AI fix packs with source hints; content task lists |
+| Access | Local accounts, Argon2id, login rate limiting and lockout, sessions, roles (admin/editor/viewer), per-site access, first-run setup token, copy-link invitations, audit log | TOTP 2FA; SMTP email (invitations, digests); email-domain and IP allowlists; OIDC SSO |
+| Deployment | Docker Compose (Caddy or existing Nginx), in-container admin CLI, backup/restore, forward-only migrations | `npx create-a11yblick` installer and bootstrap script; DigitalOcean 1-Click |
+| Integration | — | CI CLI + GitHub Action; API tokens; MCP server |
+| Public | Static landing page | Public single-page checker (paste-HTML first, then URL) |
+| Modules | Contract and test harness only | Best practices, Documents (via File Accessibility Audit fleet API), Links, SEO, Readability, Spelling |
+
+**Known v1 gaps** (documented in the UI and README): desktop viewport only; light color scheme only; no pages behind logins; no keyboard-interaction checks; English UI only.
+
+---
+
+## 4. Architecture
+
+```
+                 ┌───────────────────────────────────────────────────────────┐
+                 │            Your server (e.g. DigitalOcean droplet)         │
+  Browser ──────▶│  caddy (HTTPS)  ──▶  web: Nuxt 4 app + API                 │
+                 │                        │  holds the encryption key          │
+                 │                        │  serves scan-scoped secrets to     │
+                 │                        │  the worker over the internal API  │
+                 │                        ▼                                   │
+                 │                 SQLite (WAL), shared volume                │
+                 │                        ▲                                   │
+                 │                        │                                   │
+                 │  worker: scheduler, crawler, scanner (no keys)             │
+                 │     └─ Chromium (sandboxed, non-root)                      │
+                 │            │ all traffic                                   │
+                 │            ▼                                               │
+                 │  egress-proxy: resolves DNS, pins IPs, blocks private/     │
+                 │  loopback/link-local/metadata ranges ──────────▶ internet  │
+                 └───────────────────────────────────────────────────────────┘
+```
+
+### Components
+
+| Component | Responsibility |
+|---|---|
+| `caddy` | TLS (Let's Encrypt) and reverse proxy. The only service with published ports. (An Nginx variant of the compose file omits it for servers that already run Nginx.) |
+| `web` | Nuxt 4 + Nuxt UI dashboard and API; authentication; enqueues scans; the only holder of the encryption key and session secret |
+| `worker` | Scheduler, crawler, page scanner. Has no keys. Its network is internal-only; it reaches the internet only through the egress proxy |
+| `egress-proxy` | Forward proxy that does its own DNS resolution and refuses connections to non-public addresses (an established SSRF-safe proxy such as Smokescreen, evaluated in Phase 2) |
+| SQLite | One database file on a local volume, WAL mode, `busy_timeout` set; written by web (sessions, settings, audit) and worker (scan results) |
+
+### Repo layout (pnpm workspace)
+
+```
+a11yblick/
+  apps/web/              Nuxt 4 + Nuxt UI dashboard and API
+  apps/worker/           scheduler, crawler, scan runner, module host
+  packages/scan-core/    page stabilization, engines, node identity, normalize, merge,
+                         fingerprint, page status, scoring
+  packages/db/           schema, forward-only migrations, queries (web + worker)
+  packages/module-api/   module contract types + harness
+  packages/cli/          a11yblick command (scan, scan-site, admin, backup, restore, doctor)
+  rule-map/              canonical checks, engine-rule → check → WCAG mappings (versioned)
+  corpus/
+    act/                 W3C ACT test-case runner and expected outcomes
+    traps/               hand-built trap pages with done-right twins
+    recorded/            recorded real pages (HAR) with human-verified verdicts
+  deploy/                docker-compose.yml, docker-compose.nginx.yml, Caddyfile,
+                         nginx site template, .env.example
+  demo-site/             sample site with planted issues (compose profile: demo)
+  docs/
+```
+
+### Where things run
+
+| Piece | Host |
+|---|---|
+| a11yblick.com landing page | Netlify (default) or a Caddy site block on the app server. Netlify keeps the public face up while the app server is being updated. |
+| app.a11yblick.com and every self-hosted install | A server via Docker Compose |
+| Public single-page checker (after v1) | A server, never Netlify Functions (needs Chromium and long checks) |
+
+---
+
+## 5. Scanning a page
+
+Implemented in `packages/scan-core`, shared by the worker, the CLI, and (later) the public checker.
+
+### 5.1 Render
+
+- Fresh browser context per page; no state carried between pages.
+- **Fixed emulation** so results are comparable: viewport 1280×1024, `colorScheme: light`, `reducedMotion: reduce`, locale `en-US`, fixed time zone. Service workers blocked. Downloads, pop-ups, permissions (camera, mic, geolocation, notifications) denied. WebRTC disabled.
+- All requests go through the egress proxy (§10).
+- Wait for `load`, then **stabilize**: inject a stylesheet that disables CSS animations and transitions, then wait until the DOM has had no mutations for 500 ms (hard cap 5 s). Optional per-site "wait for selector."
+- Hard limits: 30 s page load, 15 MB total transfer, 50,000 elements.
+
+### 5.2 Page status
+
+Every page attempt gets exactly one status. Only `scanned` results count anywhere.
+
+| Status | Meaning |
+|---|---|
+| `scanned` | Rendered and checked successfully |
+| `unstable` | DOM kept changing while engines ran, even after one retry; results kept but marked, excluded from fix detection |
+| `failed` | Timeout, crash, or limit exceeded |
+| `blocked` | Bot protection or WAF served a challenge/denial instead of the page |
+| `gone` | 404 or 410 |
+| `redirected-out` | Redirected outside the site's scope |
+| `not-html` | Not an HTML document |
+| `skipped` | Excluded by scope rules or robots.txt |
+
+**Block detection.** Status 403/429/503, known challenge markers (Cloudflare, Akamai, and similar challenge pages; CAPTCHA frames), or a page whose title and structure collapse to a generic interstitial compared with its last good scan. If more than 10% of a scan's pages are blocked, the scan pauses and admins see: "Your firewall may be blocking the scanner," with the scanner's IP address and user agent to allowlist. The docs include an allowlisting guide.
+
+The user agent is honest: `a11yblick/<version> (+https://a11yblick.com/scanner)`.
+
+### 5.3 Run the engines
+
+- Both engines run on the same stabilized page. A mutation counter runs across both engine passes; if the DOM changed, the page is re-stabilized and both engines re-run once; if it changes again, the page is `unstable`.
+- Engine versions are recorded with every result.
+
+### 5.4 Node identity
+
+Before the engines run, a script in the page assigns every element a **canonical path** (tag names and sibling positions, ignoring generated ids and classes). Each engine's reported target (axe's CSS selector, Alfa's element path) is resolved back to an element in the live page and labeled with its canonical path. Raw selectors from the two engines are never compared directly. Phase 0 proves this works on real pages.
+
+### 5.5 Normalize and merge
+
+**Canonical checks.** The rule-map defines a set of engine-independent *checks* (e.g. `image-alt`, `form-label`, `color-contrast`). Each engine rule maps to one check; each check maps to one or more WCAG success criteria. Mappings are derived from each engine's own metadata plus a small, reviewed override file. Unmapped rules are stored, excluded from scoring, and listed in an admin view.
+
+Each result becomes:
+
+```
+{ engine, ruleId, check, outcome: failed | passed | cantTell | inapplicable,
+  criteria[], level, nodePath, snippet, message, impact? }
+```
+
+**Merge:** results for the same `nodePath` and the same `check` from both engines become one finding with `foundBy: [...]`. How the two engines' outcomes combine is §5.8.
+
+### 5.6 Snippets and screenshots (privacy at capture)
+
+- Stored snippets are the element's outer HTML with: `value` attributes and form-field contents removed, email addresses and phone numbers masked, text content longer than 80 characters shortened. Structure is kept; personal data isn't stored.
+- One viewport screenshot per page, with the failing elements outlined, JPEG. Off by default for any site that uses a login (after v1).
+
+### 5.7 Content or code
+
+Each finding is labeled **content** (fixed by a content editor in the CMS) or **code** (fixed by a developer in a template or component), always shown as "likely":
+
+1. If the site has a **content-area selector** configured (e.g. `main .article-body`), anything inside it is content, anything outside is code.
+2. Otherwise: a fingerprint that appears on a large share of a site's pages in the same position is code (it's in a shared layout); otherwise checks that are typically editorial (image text alternatives, link text, heading structure within body text, table headers in body content) are content, and everything else is code.
+
+The label drives filters, exports, and (after v1) fix packs for developers vs. task lists for editors.
+
+### 5.8 Reconciling the two engines
+
+Both engines run on every page, always. Alfa is what makes a11yblick's findings recognizable to Siteimprove users (same open-source engine, same `sia-r…` rule IDs); axe-core is the engine the industry already trusts. a11yblick never shows two scores and never averages them. It reconciles their findings into **one set of outcomes**, then scores that (§7).
+
+**Per merged finding (same element, same check):**
+
+| Alfa | axe | Reconciled outcome | Label |
+|---|---|---|---|
+| fail | fail | **Fail** | Both engines agree |
+| fail | pass / not applicable / didn't check | **Fail** | Found by Alfa only |
+| pass / not applicable / didn't check | fail | **Fail** | Found by axe only |
+| fail | can't tell | **Fail** | Alfa failed, axe unsure |
+| can't tell | fail | **Fail** | axe failed, Alfa unsure |
+| can't tell | can't tell / pass / not applicable | **Needs review** | — |
+| pass / not applicable / can't tell | can't tell | **Needs review** | — |
+| pass | pass | **Pass** | Both engines agree |
+
+The policy is **union**: a failure from either engine counts. Monitoring should err toward finding problems, and every single-engine finding is labeled so people can see it.
+
+**Keeping union honest, with evidence instead of opinion:**
+
+- **Rule trust from the W3C ACT test cases** (§15). For every engine rule that implements an ACT rule, the accuracy program records how it does on the official test cases. A rule that reports failures on test cases the ACT says *pass* is marked **low-trust**: its single-engine failures go to **Needs review** instead of the score, until a newer engine version passes. Failures both engines agree on always count. The trust table is versioned in `rule-map/` and published with each release.
+- **Per-check overrides** in `rule-map/`, each with a written reason, for cases ACT data doesn't cover (e.g. a known engine bug).
+- **Disagreement review.** Single-engine failures can be confirmed or marked false positive by a reviewer like any finding (§8.3). Patterns of reviewer-confirmed false positives per rule feed back into the overrides.
+
+**What users see:**
+
+- One score.
+- On every issue: which engine(s) found it, each engine's own rule ID (e.g. Alfa `sia-r110`, axe `aria-allowed-role`), and the agreement label.
+- An **engine agreement** panel per site, in counts, never scores: findings both engines agree on, Alfa-only, axe-only, and moved to review by low trust. Filters on the Issues screen for each.
+- Teams moving from Siteimprove can filter to Alfa findings and recognize the rule IDs; developers used to axe tooling can do the same with axe.
+
+**If element-level matching falls short.** Reconciliation normally happens per element (node identity, §5.4). Where an engine's target can't be resolved to an element, its finding is reconciled at the **(page, check)** level instead: it still counts and is still labeled; it just can't be paired with the other engine's finding on the same element. The engine-agreement panel shows how many findings were reconciled this way. Dropping an engine is never the fallback.
+
+---
+
+## 6. Crawling and scanning a site
+
+### 6.1 Crawler
+
+- Seeds: sitemap URLs (indexes supported) and the base URL; link-following fallback for missing or stale sitemaps.
+- Scope: include/exclude patterns, page cap, depth cap, per-site handling of hash routes.
+- URL normalization: strip tracking parameters, sort query strings, drop fragments unless hash routing is on.
+- robots.txt honored by default; an admin can override it per site with a recorded reason (for sites the organization owns).
+- Per-host concurrency and delay; frontier stored in SQLite so a restart resumes.
+- **SPA caveat:** if a site's links are click handlers rather than `<a href>`, the sitemap is the only reliable source. The site settings page warns when link discovery finds far fewer pages than the sitemap lists.
+
+### 6.2 Scan types
+
+| Type | Scans | Typical use |
+|---|---|---|
+| Full | Every in-scope page | Weekly; after a redesign |
+| Incremental | New pages, pages whose sitemap `lastmod` changed, pages whose rendered main-content hash changed on a cheap pre-check, and pages whose last good result is older than the stale limit | Nightly; "I've made changes" |
+| URL list | Pasted URLs | "I fixed these pages" |
+| Spot check | One URL, immediately, outside the queue | "Did my fix work?" Does not change the site's score, history, or issue statuses |
+
+### 6.3 Queue rules
+
+1. One scan per site at a time.
+2. If nothing is running, a requested scan starts (subject to instance concurrency).
+3. If a scan is running, the request is queued and starts automatically when it finishes.
+4. At most one queued request per site; new requests merge into it (full absorbs incremental; incremental absorbs URL lists; URL lists combine). All requesters are notified.
+5. Scheduled scans follow the same rules: queued and merged, never parallel, never silently dropped.
+6. Queued requests can be cancelled by their requester or an admin; a running scan by an admin. A cancelled scan's results are kept for viewing but never update the score.
+
+### 6.4 Status while scanning
+
+Every site shows a live status card (server-sent events): state (`queued`, `discovering`, `scanning`, `paused`, `finalizing`, `completed`, `failed`, `cancelled`, `stalled`), pages done of pages found, pages per hour, estimated finish, current URL, counts by page status (§5.2), and what's next in line. A scan with no completed page for 15 minutes becomes `stalled` and admins are notified. Status survives restarts.
+
+**The score never changes mid-scan.** The dashboard shows the last completed scan's numbers, with a banner while a scan runs; partial results are viewable on a separate tab.
+
+### 6.5 Large sites
+
+Same pipeline from 10 pages to 2,000+. What makes large sites practical: incremental scans, crawl budgets (stopping calendars, search results, and faceted filters from generating endless URLs), configurable concurrency, browser recycling every few hundred pages, per-page transactions, server-side pagination everywhere, and occurrence storage that doesn't grow per scan (§9). Throughput is measured in Phase 2 and published.
+
+---
+
+## 7. Scoring
+
+### 7.1 Unit and outcomes
+
+The unit is a **(page, WCAG 2.1 A/AA success criterion)** pair, using only pages whose latest result has status `scanned`. For each pair:
+
+| Outcome | Rule |
+|---|---|
+| **Failed** | At least one merged finding for a check mapped to this criterion failed, and that finding isn't marked false positive |
+| **Passed** | At least one check mapped to this criterion was applicable, and none failed |
+| **Needs review** | Only "can't tell" / "incomplete" results; excluded from the score |
+| **Not applicable** | No mapped check applied to the page |
+
+Criteria that no automated check covers are listed as **not testable automatically**. 4.1.1 Parsing is excluded (the W3C errata treats it as always satisfied for HTML). WCAG 2.2-only and AAA criteria are out of scope.
+
+### 7.2 Formulas
+
+- **Site score** = (passed pairs across all included pages) ÷ (passed + failed pairs across all included pages) × 100, to one decimal place. Pooling across pages means a one-criterion page can't swing the site score, and pages with nothing applicable simply don't count.
+- **Page score** = the same ratio for one page. A page with no passed or failed pairs shows "—", not 0 or 100.
+- A site with no scored pages shows "—" and says why (nothing scanned yet, all blocked, etc.).
+
+### 7.3 Which results count
+
+- The site score uses each in-scope page's **latest `scanned` result**, from any completed scan type except spot checks.
+- Results older than the **stale limit** (default 30 days, or two full-scan cycles if longer) still count but are flagged; the score shows "based on 1,980 pages; 42 results older than 30 days."
+- Pages whose latest status is `gone` or `redirected-out` drop out of the score.
+- Pages whose latest status is `failed`, `blocked`, or `unstable` keep their last `scanned` result, flagged, until the stale limit.
+
+### 7.4 Shown with every score
+
+- Pages included, pages excluded and why.
+- Criteria not testable automatically.
+- Needs-review count.
+- **False positives** count (items removed from the score by a reviewer; see §8.3).
+- **Confirmed by review** count (needs-review items a person judged as failing; listed beside the score, not inside it).
+
+### 7.5 Points gained
+
+"Fix this to gain points" is computed by **simulation**: remove the issue's occurrences, recompute the site score, and report the difference. Because a criterion fails on a page if *any* check fails there, fixing one issue may gain nothing until related issues are fixed too. The UI says so: "Fixing this alone: +0.4. Fixing all 3 issues under 1.1.1: +2.1." Progress that doesn't change the score is shown as counts ("38 of 40 images fixed on this page"), never as a second score.
+
+### 7.6 Versioning
+
+Each scan records the formula version, rule-map version, and engine versions. A change to any of them puts a marker on the trend chart with a short explanation.
+
+---
+
+## 8. Issues and their lifecycle
+
+### 8.1 Identity
+
+- An **occurrence** is one failing finding on one page.
+- An **issue** is a group of occurrences with the same **fingerprint**: canonical check + normalized snippet (generated ids, digits, dates, and text stripped) + landmark context (header, nav, main, footer, etc.).
+- Fingerprints deliberately **don't include WCAG criteria**, so rule-map changes don't create mass "new" and "fixed" churn. An issue stores its criteria as a list, updated when the rule-map changes.
+- If a canonical check is ever split or renamed, a migration maps old fingerprints to new ones.
+
+### 8.2 Occurrence states
+
+| State | Meaning |
+|---|---|
+| `open` | Seen on the latest `scanned` result of its page |
+| `fixed` | Its page was successfully rescanned (`scanned`) and the occurrence is absent |
+| `page-gone` | Its page is now `gone` or out of scope |
+
+An occurrence whose page wasn't scanned, failed, was blocked, or was unstable **stays open**.
+
+### 8.3 Issue states
+
+| State | Meaning | Score |
+|---|---|---|
+| `open` | At least one open occurrence | Counts |
+| `fixed` | Every occurrence is `fixed` (none merely unscanned) | — |
+| `page-gone` | Every remaining occurrence is `page-gone` | — |
+| `false-positive` | A reviewer asserts the engine is wrong, with a reason; audited | Removed, and counted next to the score |
+| `acknowledged` | Real, accepted for now (e.g. third-party widget), with a reason | **Still counts** |
+
+An issue that reappears after being `fixed` reopens as **regressed**.
+
+### 8.4 Labels on new issues
+
+- If engine, rule-map, or formula versions changed since the site's previous completed scan, new issues from that scan are labeled **"appeared after an engine update — may be a rule change rather than a site change."** The label is honest about the uncertainty.
+- Otherwise new issues are **new**.
+
+### 8.5 Needs review
+
+Each needs-review item can be judged `pass` or `fail` by a person, with name, date, and note. Judgments are kept across scans while the fingerprint persists. They never change the automated score; confirmed failures are shown beside it (§7.4).
+
+---
+
+## 9. Data model (core tables)
+
+| Table | Key fields |
+|---|---|
+| `sites` | id, name, base_url, sitemap_urls, scope rules, page cap, depth cap, schedules (full, incremental), content-area selector, robots override + reason, enabled_modules |
+| `scans` | id, site_id, type (`full` / `incremental` / `urls`), trigger (`schedule` / `user` / later `hook` / `ci`), state, counts by page status, rate, eta, current_url, started/finished, last_progress_at, engine versions, rule-map version, formula version |
+| `scan_requests` | id, site_id, type, urls, requested_by[], status (`queued` / `started` / `cancelled`), created_at |
+| `pages` | id, site_id, url, first_seen, last_seen, latest_status, latest_scanned_result_id, content_hash |
+| `page_attempts` | scan_id, page_id, status (§5.2), http_status, timing, error |
+| `page_results` | id, page_id, scan_id, passed/failed/review/na pairs (JSON by criterion), screenshot_path, created_at |
+| `checks` | canonical check id, name, criteria[], typical owner (content/code), help text (from rule-map) |
+| `issues` | id, site_id, fingerprint, check_id, criteria[], owner (content/code), severity, state (§8.3), reason, first_seen_scan, last_seen_scan, label (`new` / `engine-update` / `regressed`) |
+| `occurrences` | id, issue_id, page_id, node_path, snippet (redacted), found_by[], state (§8.2), **first_seen_scan, last_seen_scan, fixed_scan** |
+| `review_items` | id, site_id, fingerprint, page_id, check_id, verdict (`unreviewed` / `pass` / `fail`), reviewer, note, reviewed_at |
+| `spot_checks` | id, url, user_id, results, created_at (deleted after 24 h) |
+| `jobs` | id, type, priority, site_id, payload, status, attempts, locked_at, run_after |
+| `users`, `user_sites`, `sessions`, `invitations` | roles, per-site access |
+| `audit_log` | actor, action, target, details, at |
+
+**Occurrences are stored once and updated**, with first-seen, last-seen, and fixed-in scan ids, instead of one row per scan. A 2,000-page site with 50 occurrences per page holds about 100,000 occurrence rows whether it's been scanned 5 times or 500. Per-scan history comes from `page_results` and scan-level counts, which are small. Retention prunes `page_results`, `page_attempts`, and screenshots older than N scans.
+
+---
+
+## 10. Security
+
+### 10.1 The worker runs untrusted code
+
+Every scanned page runs its own JavaScript in Chromium on your server. So:
+
+- **No keys in the worker.** The encryption key and session secret live only in the `web` container. After v1, when sites need logins, the worker requests one site's decrypted session for one scan over the internal API with a scan-scoped token, injects it into that scan's browser contexts, and discards it.
+- **Chromium sandbox on.** Chromium runs as a non-root user with its sandbox enabled (using the seccomp profile Playwright documents for Docker). Phase 2 proves the sandbox is actually active; `--no-sandbox` is never used.
+- **Network enforcement, not just interception.** The worker container sits on an internal-only Docker network. Its only route out is the egress proxy, which resolves DNS itself, connects only to the IP it vetted (so DNS rebinding can't work), and refuses private, loopback, link-local, carrier-grade NAT, and cloud-metadata ranges on every connection, including redirects, subresources, and WebSockets. Service workers and WebRTC are disabled in the browser as well.
+- **Limits:** CPU and memory limits on the worker container; per-page timeouts; browser recycling.
+
+### 10.2 Web application
+
+- TLS everywhere; HttpOnly, Secure, SameSite cookies; CSRF protection on state-changing routes; security headers (CSP, frame-ancestors, referrer policy).
+- Every route requires a session except login, invitation acceptance, first-run setup (token-gated), and `/health` (reveals only up/down).
+- Passwords: minimum 12 characters, checked against a common/breached password list, Argon2id.
+- Login protection: per-IP and per-account rate limits, progressive delays, temporary lockout, admin notice in the app.
+- Sessions: idle timeout and absolute lifetime; revoked on password change; "sign out everywhere."
+- Roles: `admin` (users, all sites, instance settings), `editor` (assigned sites: settings, scan requests, review, false positives), `viewer` (assigned sites: read and export).
+- Audit log: sign-ins, failures, lockouts, user/role changes, site settings, false-positive and acknowledged decisions, review verdicts.
+
+### 10.3 First-run setup
+
+On first start, `web` prints a one-time setup link (60 minutes). Without the token, a new instance shows only a "setup pending" page, so a stranger who finds the domain first can't claim it. Setup creates the first admin and destroys the token. `a11yblick admin create` (run inside the container) is the fallback.
+
+### 10.4 Data
+
+- Snippets are redacted at capture (§5.6).
+- Backups contain everything; the docs tell admins to store them encrypted and off-server.
+- Nothing from any commercial product (screenshots, exports, text) is stored in the repo or the app. Personal comparison notes live in the git-ignored `reference/` folder.
+
+---
+
+## 11. Interface
+
+### 11.1 Look and feel
+
+A new design, deliberately unlike commercial dashboards, **inspired by Swiss (International Typographic Style) design** and built with Nuxt UI v4:
+
+- Strict 12-column grid, asymmetric left-anchored layouts, generous space.
+- One typeface (Inter, self-hosted), hierarchy by size and weight; flush-left text.
+- **The score is a number, not a gauge**: a large numeral with a thin trend line. No dials, rings, or donuts.
+- Hairline rules and space instead of cards and shadows; no gradients or illustrations.
+- Near-black, near-white, greys, one accent color. Status always has a word or symbol, never color alone.
+- Tables are the main working surface: tabular numerals, sticky headers, server-side sort and filter.
+- No pop-ups, promotions, or tours.
+
+**Dark mode by default**, with a light/dark/system toggle saved per user. Both themes come from one token set; both pass WCAG 2.1 AA contrast, with body text targeting 7:1.
+
+**The app's own accessibility:** full keyboard operation, visible focus, skip link, landmarks, proper table semantics, polite and rate-limited live announcements for scan progress, reduced motion respected, usable at 400% zoom / 320 px width.
+
+### 11.2 v1 screens
+
+| Screen | Contents |
+|---|---|
+| **Sites** | Every site: score, trend, open issues (content / code), last scan, status |
+| **Site overview** | The score with its trend line and version markers; engine agreement panel (counts); pages included/excluded; untestable, needs-review, false-positive, and confirmed-by-review counts (§7.4); Level A / AA breakdown; **Fix these first** (by simulated points gained, with pages affected and owner); **Recently fixed** and **Regressed**; live status card; Request scan; Check a page |
+| **Success criteria** | All WCAG 2.1 A/AA criteria: failing (pages, issues), passing, needs review, not applicable, not testable automatically |
+| **Issues** | Filter by owner (content/code), criterion, level, state, label, engine (both / Alfa only / axe only / moved to review by low trust); download CSV |
+| **Issue** | Plain-language explanation, criterion, check and rule ids, engines and agreement, owner, affected pages, redacted snippet, screenshot with outline, how to fix, history, mark false positive / acknowledged (editors, with reason) |
+| **Page** | Every finding on one page, its page-status history, score |
+| **Scans** | History with page-status counts; partial results of a running scan |
+| **Needs review** | Items to judge pass/fail |
+| **Site settings** | Sitemaps, scope, caps, schedules, content-area selector, robots override |
+| **Admin** | Users and invitations, roles and site access, audit log, unmapped rules, instance settings |
+| **About** | Version, engine versions, disclaimer, how the score works |
+
+---
+
+## 12. Exports
+
+### 12.1 v1: CSV
+
+A download button on every table; the file matches the current filters and sort. UTF-8 with byte-order mark, ISO 8601 dates, streamed. Filenames: `a11yblick-<site>-<export>-<YYYY-MM-DD>.csv`.
+
+| Export | One row per | Columns |
+|---|---|---|
+| Issues | issue | id, owner (content/code, "likely"), check, criteria, level, rule ids, found by, engines agree, severity, state, label, pages affected, open occurrences, points gained alone (simulated), first seen, last seen, what's wrong, how to fix, CSS selector, example URL, example HTML (redacted, untruncated), help URL |
+| Occurrences | issue × page | issue id, page URL, node path, CSS selector, snippet, found by, state, first seen, last seen |
+| Pages | page | URL, latest status, last scanned, page score, failed criteria, open issues, needs review |
+| Success criteria | criterion | criterion, name, level, status, pages failing, issues |
+
+Rows are self-contained so they're useful to people and to AI coding assistants alike.
+
+### 12.2 After v1: fix packs and task lists
+
+- **Developer fix pack** (code issues): `FIXPACK.md` (instructions and rules: fix in source; never hide findings with `aria-hidden`, `role="presentation"`, or removing content; prefer native HTML; fix shared components once; leave alt-text meaning and other judgment calls as marked TODOs), `issues.jsonl`, `occurrences.csv`.
+  - **Source hints:** per-site settings mapping URL patterns or landmarks to repo paths ("header → `src/components/AppHeader.vue`"), so an assistant knows where to look. Without hints, the pack says plainly that the source location is unknown.
+  - **Local verify loop:** the pack documents running the site's dev server and `a11yblick check http://localhost:3000/<path> --fingerprint <id>` with the CLI, so verification doesn't need a deploy.
+- **Content task list** (content issues): per page, what to fix in the CMS, in plain language, for editors.
+
+---
+
+## 13. Deployment and operations
+
+### 13.1 v1 install
+
+```bash
+git clone https://github.com/cschweda/a11yblick.git
+cd a11yblick/deploy
+cp .env.example .env                    # domain, email; secrets generated on first start
+docker compose up -d                    # or: -f docker-compose.nginx.yml
+docker compose logs web | grep setup    # one-time setup link
+```
+
+`--profile demo` adds a sample site with planted issues so a new install has something to scan.
+
+- **Two compose files:** `docker-compose.yml` (Caddy, automatic HTTPS) and `docker-compose.nginx.yml` (no Caddy; web listens on 127.0.0.1; a generated Nginx site config, for Forge-style servers).
+- **Admin CLI runs inside the container**, so the host needs only Docker: `docker compose exec web a11yblick <command>` with `admin create`, `admin reset-password`, `backup`, `restore`, `doctor`, `status`.
+- **Images** for web and worker are published to GitHub Container Registry for each release; the worker image's Playwright version matches the npm version exactly.
+
+### 13.2 Updates and migrations
+
+- **Migrations are forward-only.** Every update takes a backup first.
+- `docker compose pull && docker compose up -d` updates. On start, web runs migrations, then health checks.
+- **If an update fails,** the recovery is: restore the pre-update backup and pin the previous image tag. Data written after the update is lost; since the backup is taken seconds before, that's normally nothing. `doctor` prints the exact commands.
+
+### 13.3 Backups
+
+`a11yblick backup` uses SQLite's backup API for a consistent snapshot, plus screenshots, into a folder to sync off-server. `restore` reverses it. A round-trip test is part of Phase 4.
+
+### 13.4 Operations docs (v1)
+
+- Install guide (both compose variants), firewall guide (22 restricted, 80, 443), WAF allowlisting guide, backup/restore, update/rollback.
+- **Runbook:** what each alert means and what to do.
+- **If the maintainer is unavailable:** one page for someone who doesn't know the code.
+
+### 13.5 After v1: installer
+
+`npx create-a11yblick` (and a short, checksummed bootstrap script for bare servers) wraps the same steps: server checks (Docker, memory, disk, ports, DNS), a few questions, compose file and `.env` generation, start, and the setup link. It adds convenience, not new capability, so it waits until v1 is stable.
+
+---
+
+## 14. Server sizing (DigitalOcean reference)
+
+Chromium is the main cost: roughly 300–500 MB of RAM and most of a vCPU per page being scanned at once.
+
+| Tier | Droplet | Pages at once | Good for | 2,000-page full scan (estimate) |
+|---|---|---|---|---|
+| Minimum | 2 GB / 1 vCPU / 50 GB + 2 GB swap | 1 | Trying it out; small sites | 5–8 h |
+| **Recommended** | **4 GB / 2 vCPU / 80 GB** | 2–3 | Up to ~10 sites, one or two around 2,000 pages | 35 min–2 h |
+| Large | 8 GB / 4 vCPU / 160 GB | 4–6 | Many sites, several large | 20–60 min |
+| Heavy | 16 GB / 8 vCPU, dedicated CPU | 8–10 | Agency-wide fleets with frequent full scans | under 30 min |
+
+`WORKER_CONCURRENCY` defaults from detected memory (about one page per 1.5 GB). Basic droplets share CPU; dedicated-CPU plans give steadier throughput for all-day scanning. Docker images take about 3–4 GB of disk; screenshots about 80 KB each. Phase 2 replaces these estimates with measured numbers.
+
+---
+
+## 15. Accuracy program
+
+Unit tests prove the code runs. These prove the **auditing** is right, following the approach proven in the ICJIA File Accessibility Audit.
+
+### 15.1 Three corpora
+
+| Corpus | What | Ground truth |
+|---|---|---|
+| **W3C ACT test cases** (`corpus/act`) | The ACT Rules Community's published test cases (passed / failed / inapplicable) for the rules the engines implement | **External**: written by the W3C community group, not by this project |
+| **Trap pages** (`corpus/traps`) | Hand-built pages for a11yblick's own logic: merging, node identity, grouping across generated ids, content/code labeling, scoring edge cases (empty pages, one-criterion pages), `alt=""` on decorative images, block-page detection. Every trap has a done-right twin | Designed by the maintainer |
+| **Recorded real pages** (`corpus/recorded`) | Real pages (starting with 10 ICJIA pages and 2 non-Vue pages, growing to 50) recorded once with Playwright's HAR recording and replayed offline | **Human-verified** verdicts per criterion, with notes |
+
+Recorded pages make real-world tests reproducible: the same bytes every run, no live site needed, carousels and all.
+
+### 15.2 Gates
+
+| Gate | Guarantees | CI |
+|---|---|---|
+| **ACT conformance and rule trust** | For every ACT rule an engine claims to implement, its outcome on each test case matches the expected one, or the mismatch is recorded. Mismatches produce the rule-trust table (§5.8), which changes only with a written reason. Per-engine results are published. | Yes |
+| **Trap truths** | Every trap's designed verdicts hold; a flawed twin never outscores its correct twin | Yes |
+| **Recorded-page verdicts** | Results on recorded pages match the human-verified verdicts, or the difference is recorded as a known engine limitation | Yes |
+| **Score ledger** | Exact scores, verdicts, and groupings for all corpus pages are pinned; any change fails until re-blessed with a written reason, appended to a log | Yes |
+| **Legal basis** | Every point below 100 traces to a failing WCAG 2.1 A/AA criterion, and every failing criterion affects the score | Yes |
+| **Lifecycle** | Scripted scan sequences: a fixed occurrence on a rescanned page becomes `fixed`; on an unscanned, failed, or blocked page it stays `open`; a 404 page becomes `page-gone`; a reappearance becomes `regressed` | Yes |
+| **Grouping** | Same template defect across pages groups into one issue; different defects never merge | Yes |
+| **Determinism** | Each recorded page scanned five times (three concurrently) gives identical results | Yes |
+| **Self-scan** | The app's own UI, both themes, has zero automated A/AA failures | Yes |
+| **Production sentinels** | Weekly: a live instance scans the demo site and must return the known answers; TLS certificate has more than 14 days left | Scheduled |
+
+User-reported false positives and misses become trap or recorded pages.
+
+---
+
+## 16. Phases
+
+Each phase ends with checks that must pass before the next starts. **Phases 0–4 are v1.**
+
+### Phase 0: Engine spike
+
+**Goal:** prove the hard parts on real pages before building anything else, especially **reconciling Alfa and axe** into one result (§5.8).
+
+**Build:** `packages/scan-core` and a CLI: rendering and stabilization (§5.1), page status and block detection (§5.2), both engines, node identity (§5.4), canonical checks and the derived rule-map with an unmapped-rule report (§5.5), merge and reconciliation with the first ACT-based rule-trust table (§5.8), fingerprint, redacted snippets, content/code heuristic, scoring (§7). Recorded-page corpus of 12 pages; ACT test-case runner; the first 20 trap pages with twins.
+
+**Checks:**
+- Both engines install and run in a clean environment **without a GitHub token** (or the spike documents exactly how Alfa must be bundled).
+- ACT runner reports per-engine pass rates.
+- On the recorded pages: per-criterion table of axe-only / Alfa-only / both; per-engine timing; node-identity resolution rate; determinism (5 runs identical).
+- Against the maintainer's private notes of the commercial tool's A/AA findings on the same pages (kept in `reference/`, never committed): how many of its findings a11yblick reproduces, and which it disagrees with and why.
+- **Pass if:** node identity resolves ≥98% of engine targets; ≥95% of fired rules map to checks automatically; the same template defect on two recorded pages gets the same fingerprint; results are identical across 5 runs; median time per page under 10 s.
+- **Reconciliation report:** per check, how often the engines agree; unique true findings each engine adds; every disagreement, judged by the maintainer; which rules the ACT data marks low-trust; how many findings needed (page, check)-level reconciliation.
+- Both engines run on every page; any rule that can't be reconciled is listed with a proposed override, never silently dropped.
+
+### Phase 1: Data model, single-site scan, gates in CI
+
+**Build:** `packages/db` (schema per §9, forward-only migrations, Nitro-compatible SQLite setup), sitemap parsing, sequential single-site scan from the CLI, issue and occurrence lifecycle (§8), `packages/module-api` with a dummy module, CI running all gates except sentinels.
+
+**Checks:**
+- `a11yblick scan-site --sitemap <url> --max 200` populates the tables; re-running creates no duplicates.
+- A known template defect appears as one issue with many occurrences.
+- The lifecycle gate passes: fixed / still-open / page-gone / regressed behave exactly as §8.
+- Changing a check's criteria mapping in the rule-map changes no fingerprints.
+- The dummy module runs, writes findings, and when forced to throw, the core scan still completes; the score is identical with it on or off.
+
+### Phase 2: Worker, crawler, queue, network safety, compose
+
+**Build:** `apps/worker` (job queue with priorities and per-site fairness, scheduler, crawler with link fallback, robots.txt, full and incremental scans, URL-list scans, queue rules §6.3, status and stall detection §6.4), egress proxy and internal network, sandboxed Chromium, browser recycling, first compose stack (web placeholder, worker, egress proxy, demo-site profile), images built in CI.
+
+**Checks:**
+- On a fresh droplet, the demo profile starts and the worker finds every planted issue in the demo site.
+- **Network safety:** a test page that loads `http://169.254.169.254/`, a private-IP image, a hostname that resolves to a private IP, a redirect to a private IP, a WebSocket to a private IP, and a DNS-rebinding domain: every one is blocked by the proxy and logged.
+- The Chromium sandbox is confirmed active in the running container.
+- The worker container has no encryption key or session secret in its environment or files.
+- Kill the worker mid-scan; it resumes and finishes; status survives.
+- Queue rules: a request during a scan queues; three more merge into one; a scheduled scan due mid-scan queues; the queued scan starts automatically.
+- A block-page fixture (challenge page) is classified `blocked`, not scored; at >10% blocked, the scan pauses and alerts.
+- Scale: a 10-page site in under a minute; a ~2,000-page site (icjia.illinois.gov, with DoIT's WAF allowlisting arranged first) completes a full scan within 3 hours on the 4 GB tier, with flat memory. Record pages per hour.
+- An incremental scan with no changes takes a small fraction of the full scan; editing one page rescans only that page.
+
+### Phase 3: Web app
+
+**Build:** `apps/web`: authentication and access (§10.2–10.3), the v1 screens (§11.2), Swiss design with dark default (§11.1), live status, request scan, spot checks, false-positive and acknowledged marking, needs-review judgments, CSV exports (§12.1), Caddy and Nginx compose variants.
+
+**Checks:**
+- **Lockdown:** with no session, every route except login, invitation acceptance, token-gated setup, and `/health` returns a redirect or 401; there's no sign-up page; setup can't be opened without the token and stops working after use.
+- Brute force triggers rate limiting and lockout; an expired or reused invitation link is rejected.
+- Non-admins see only assigned sites; viewers can't change anything.
+- The site overview shows exactly one numeric score, with the §7.4 context; no other score, grade, or dial appears anywhere in the UI or exports.
+- Marking a false positive changes the score and the false-positive count, and is audited; marking acknowledged doesn't change the score.
+- Simulated "points gained" matches the actual score change after the fix on a test site.
+- Each CSV export has the specified columns, respects filters, streams for the 2,000-page site, and opens cleanly in Excel with accented characters intact.
+- Self-scan passes in both themes; a manual keyboard pass and an NVDA pass of the main flows find no blockers.
+- ICJIA's sites are configured on app.a11yblick.com.
+
+### Phase 4: History, operations, v1.0
+
+**Build:** trend charts with version markers, recently fixed and regressed views, engine-update labeling, retention, backup/restore, `doctor`, production sentinels, install/firewall/WAF/runbook/if-the-maintainer-is-unavailable docs, user docs for content editors, "How the score works" page.
+
+**Checks:**
+- Fix a real issue on a test site and rescan: `fixed`, score changes as simulated. Break it again: `regressed`.
+- Upgrade an engine on a test instance: new findings carry the engine-update label; the trend chart shows a marker.
+- Retention keeps the database size flat across 20 simulated scans.
+- Backup/restore round-trip on a populated instance; a deliberately failed update is recovered using `doctor`'s instructions.
+- A second person installs a working instance from the docs alone.
+- **v1 success criteria** (§19) are met; tag v1.0.
+
+---
+
+## 17. After v1: features in order
+
+Each ships as its own release with its own checks. Suggested order, highest value first:
+
+1. **CI/CD:** `a11yblick ci` (baseline-based "fail on new"), Markdown and SARIF output, GitHub Action, API tokens, deploy hooks, optional upload of CI results to an instance.
+2. **Developer fix packs** with source hints and the local verify loop; **content task lists**.
+3. **Pages behind logins:** form-login recipes, stored session state, cookies, HTTP Basic auth; secrets served per scan by web (§10.1); screenshots off by default for these sites.
+4. **Account hardening and email:** TOTP 2FA (optionally required), SMTP for invitations and digests, email-domain and IP allowlists.
+5. **Installer:** `npx create-a11yblick` and bootstrap script.
+6. **Page groups, pause windows, template sampling.**
+7. **Best practices module** (first module; uses results already collected).
+8. **Public single-page checker:** paste-HTML mode first (rendered with network off, labeled "without your site's live styles"), then URL mode with the guardrails in Appendix A, on its own small server.
+9. **WCAG checks the engines don't do:** keyboard walk (2.1.2, 2.4.3, 2.4.7, 2.4.1), reflow at 320 px (1.4.10), text spacing (1.4.12), dark-scheme pass.
+10. **Guided human review** checklists and an **evidence report** (dated record of monitoring and fixes; a record of effort, not a claim of conformance).
+11. **Documents module** via a File Accessibility Audit instance's fleet API; then Links, SEO, Readability, Spelling.
+12. MCP server, OIDC SSO, white-labeling, DigitalOcean 1-Click.
+
+Modules never produce a score; each module's checks include "the WCAG score is identical with the module on or off."
+
+---
+
+## 18. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Scope creep keeps v1 from shipping | §3 cut line; anything new goes to §17 |
+| Node identity or merging fails on real pages | Phase 0 measures it; unresolved targets reconcile at the (page, check) level (§5.8) |
+| Union policy inflates failures with one engine's false positives | ACT-based rule trust moves low-trust single-engine failures to review; per-check overrides with reasons; reviewer feedback |
+| Running both engines roughly doubles engine time | Measured in Phase 0; sizing tiers (§14) assume both; never solved by dropping an engine |
+| Alfa install friction (registry, APIs marked experimental) | Phase 0 checks; pin versions; engines behind one interface; bundle or vendor Alfa (MIT) if needed |
+| Real pages nondeterministic | Stabilization, `unstable` status, determinism gate on recorded pages |
+| WAFs block the scanner and fake "fixes" | `blocked` status, never scored, scan pauses with allowlisting guidance |
+| Users read the score as "compliant" | Wording, context counts, help text, docs |
+| Score gaming via ignore | Only reviewer-asserted false positives leave the score, audited and counted; "acknowledged" still counts |
+| Engine upgrades look like regressions | Version markers and an honest engine-update label |
+| Content/code labels are wrong | Labeled "likely"; content-area selector makes them exact per site |
+| Worker compromise via a malicious page | No keys in the worker; sandbox; egress proxy; internal network; resource limits |
+| SQLite contention between web and worker | WAL, busy timeout, short per-page transactions; measured in Phase 2 |
+| Maintainer unavailable | Boring stack, runbook, "if the maintainer is unavailable" page, everything in the repo |
+| Adoption: organizations already license a commercial tool | Position on honesty, accuracy, and cost; aim first at organizations without a license |
+
+---
+
+## 19. Success criteria, maintenance, and sustainability
+
+### v1 success criteria
+
+1. All of ICJIA's sites monitored on app.a11yblick.com with weekly full and nightly incremental scans for **four consecutive weeks** without manual intervention.
+2. On the recorded-page corpus, a11yblick's findings are **at least as trustworthy** as the commercial tool's on the same pages, judged by the maintainer's manual review of every disagreement.
+3. **No false "fixed"** in those four weeks (spot-checked against manual review).
+4. A **second person** installs a working instance from the docs alone.
+
+### After v1
+
+- Within six months: at least one organization other than the maintainer runs an instance.
+
+### Maintenance budget
+
+| Task | Frequency | Estimated time |
+|---|---|---|
+| Engine updates (grouped by Dependabot), ledger review and re-bless | Monthly | 1–2 h |
+| Playwright/Chromium and base image updates | Monthly | 1 h |
+| Security advisories | As published, within 7 days | varies |
+| User-reported accuracy issues → new corpus pages | As reported | 1 h each |
+
+Roughly **4 hours a month** after v1. Anything that would raise that substantially needs a strong reason.
+
+### Sustainability
+
+The project must outlive the maintainer's involvement: boring stack, no hosted service to keep alive (the public checker is optional and can be switched off without affecting anyone's instance), complete docs, MIT license, and a clear statement in the README of the project's maintenance status at all times.
+
+---
+
+## 20. Naming, branding, and licensing
+
+**a11yblick** ("blick": German for glance or view; same family as zoneblick). Domain a11yblick.com, registered December 18, 2026.
+
+- Describe engines factually; keep "axe," "Deque," and "Siteimprove" out of the product name, logo, and headlines.
+- Acceptable in README/FAQ: "a free, open-source alternative to commercial accessibility monitors." Mentioning that Alfa was developed by Siteimprove is factual and fine; "open-source Siteimprove" is not.
+
+**Licenses:** a11yblick MIT. Alfa MIT. axe-core MPL 2.0 (file-level copyleft: used unmodified; any modified axe-core file must be published under MPL; notices kept in bundles). Playwright Apache 2.0. Inter SIL OFL. veraPDF (Documents module, later) GPL/MPL, run as a separate service. Full list in THIRD_PARTY_NOTICES.md.
+
+---
+
+## 21. Open decisions
+
+| Decision | Decided in |
+|---|---|
+| How Alfa is installed/bundled | Phase 0 (pre-check Dec 18, 2026: all Alfa packages, including the Playwright integration, are on public npm) |
+| Initial rule-trust table and overrides | Phase 0, then every engine update |
+| Egress proxy choice | Phase 2 |
+| Stale limit default (30 days proposed) | Phase 3, after real data |
+| Content/code heuristic thresholds | Phase 3, after real data |
+| Retention defaults | Phase 4 |
+
+---
+
+## 22. Changes from Draft 2
+
+- **v1 cut line** (§3): v1 is Phases 0–4. Deferred to after v1: CI/CD integration, fix packs, pages behind logins, TOTP and SMTP, the npx installer, page groups, pause windows, template sampling, the public checker, modules.
+- **Scoring rewritten** (§7): pooled site score (no tiny-page swings, no division by zero); site score from each page's latest successful result with a stale limit; simulated points gained; partial progress shown as counts, never a second score; explicit rules for false positives (removed, audited, counted), acknowledged issues (still count), and reviewed failures (shown beside the score).
+- **Page status** (§5.2) and **block detection**: only successfully scanned pages count; WAF challenge pages are never scored.
+- **Issue lifecycle** (§8): an issue is fixed only when its pages were rescanned successfully; `page-gone`, `regressed`, `false-positive`, `acknowledged`; honest engine-update labels.
+- **Fingerprints exclude WCAG criteria** so rule-map changes don't cause churn; **canonical checks** sit between engine rules and criteria.
+- **Occurrences stored once** with first/last/fixed scan ids instead of per scan.
+- **Security model** (§10): no keys in the worker; network-level egress proxy with DNS pinning; internal-only worker network; sandbox verified; WebSockets, service workers, WebRTC covered.
+- **Privacy at capture:** snippets redacted when stored, not only when exported.
+- **Page stabilization** and fixed emulation settings; `unstable` status.
+- **Content vs code** ownership labels (§5.7).
+- **Accuracy program** (§15): W3C ACT test cases as external ground truth; recorded real pages (HAR) with human-verified verdicts; a lifecycle gate.
+- **Operations:** admin CLI runs inside the container (no Node on the host); forward-only migrations; rollback means restoring the pre-update backup.
+- **Success criteria, maintenance budget, sustainability** (§19) added.
+- **Both engines are permanent** (maintainer decision): reconciliation rules (§5.8) with a union policy, ACT-based rule trust, per-check overrides, and an engine-agreement panel shown in counts, never scores.
+- **Document restructured**; Draft 2's change list removed.
+
+---
+
+## Appendix A. Public single-page checker guardrails (after v1)
+
+Kept here so the design isn't lost while the checker waits.
+
+**Hosting:** a11yblick.com stays static; `/api/check/*` is proxied to check.a11yblick.com, a separate container (ideally its own small server) running `scan-core` behind the same egress proxy. No database, no access to any private instance. Off by default for self-hosters (compose profile `public-check`).
+
+| Limit | Default |
+|---|---|
+| Per IP | 10 per hour, 30 per day |
+| Per target domain (all visitors) | 30 per hour, 100 per day |
+| Same URL | Result reused for 10 minutes |
+| Whole service | 200 per hour, 2 running at once, max 10 queued |
+| Pages per check | Exactly 1 |
+
+**Checked:** public http/https HTML pages on ports 80/443 returning 200; pasted HTML up to 1 MB, rendered with network access off.
+
+**Refused with an explanation:** non-HTML (PDF, Office, images, downloads); 401/403 and anything needing a login; IP-address URLs, internal names, private/loopback/link-local/metadata addresses (checked on every redirect); non-standard ports; embedded credentials; more than 5 redirects, over 30 s, over 15 MB, over 50,000 elements; robots.txt disallowing `a11yblick-check`; opted-out domains.
+
+**While checking:** load once; no clicking, typing, or form submission; downloads, pop-ups, and permissions blocked; fresh context each time; honest user agent `a11yblick-check/<version> (+https://a11yblick.com/checker)`.
+
+**Owners and abuse:** robots.txt honored; opt-out form; a `/checker` page explaining it all; optional privacy-respecting bot challenge only if abuse appears; a kill switch; results deleted after minutes; logs keep only a hashed IP, domain, and timestamp for 24 hours.

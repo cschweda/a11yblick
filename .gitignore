@@ -1,0 +1,61 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Nuxt / Nitro build output
+.nuxt/
+.output/
+.nitro/
+.cache/
+dist/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# SQLite databases and journals
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+data/
+
+# Scan artifacts
+screenshots/
+scan-output/
+.a11yblick/cache/
+# Note: .a11yblick/baseline.json is meant to be committed for CI gating
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.pm2/
+
+# Coverage and test output
+coverage/
+.nyc_output/
+*.lcov
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Local reference material (never commit third-party product screenshots or exports)
+reference/

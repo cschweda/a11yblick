@@ -1,0 +1,31 @@
+version: 2
+updates:
+  # npm dependencies (pnpm workspace). Engines (Alfa, axe-core) are grouped
+  # so their updates land together and can be checked against the score
+  # ledger before merging.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    groups:
+      accessibility-engines:
+        patterns:
+          - "axe-core"
+          - "@axe-core/*"
+          - "@siteimprove/alfa-*"
+      nuxt:
+        patterns:
+          - "nuxt"
+          - "@nuxt/*"
+      playwright:
+        patterns:
+          - "playwright"
+          - "@playwright/*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
