@@ -18,7 +18,9 @@
     "corpus:act": "node corpus/act/run.ts",
     "corpus:traps": "node corpus/traps/run.ts",
     "corpus:recorded": "node corpus/recorded/run.ts",
-    "browsers": "playwright install chromium"
+    "browsers": "playwright install chromium",
+    "corpus:record": "node corpus/recorded/record.ts",
+    "corpus:report": "node corpus/report.ts"
   },
   "devDependencies": {
     "playwright": "1.66.0",
