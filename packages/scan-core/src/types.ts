@@ -198,8 +198,18 @@ export interface PageResult {
    * answered from the closest recorded body: a recording with unmatched
    * requests is not a faithful copy of the page.
    */
-  network: { pendingRequests: number; replayUnmatched: string[]; replayApproximate: number };
+  network: {
+    pendingRequests: number;
+    replayUnmatched: string[];
+    replayApproximate: number;
+    /** corpus pages only: requests to outside hosts that were refused */
+    refused?: string[];
+  };
   elements: number | null;
+  /** addresses the page links to, resolved and sorted (set once the page has rendered) */
+  links?: string[];
+  /** hash of the markup of the content area: changes when the page's content does */
+  contentHash?: string;
   identity: IdentityStats | null;
   rulesFired: RuleFired[];
   unmappedRules: string[];

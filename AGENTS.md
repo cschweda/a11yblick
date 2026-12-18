@@ -10,7 +10,7 @@ If anything here conflicts with `docs/design.md`, the design document wins. It i
 
 a11yblick is a self-hosted website accessibility monitor. It crawls sites, runs two rule engines (Alfa and axe-core) on every rendered page, and reports **one score: the automated WCAG 2.1 A/AA score.**
 
-Status: design phase. Phase 0 (engine spike) is next: see `docs/kickoff-phase-0.md`.
+Status: Phases 0 and 1 are built (`scan-core`, `cli`, `db`, `module-api`, the corpora and their gates). Phase 2 (worker, crawler, queue, egress proxy, compose) is next: see design §16. `docs/phase-0-report.md` lists the design decisions still open.
 
 ## Rules that are not negotiable
 
@@ -34,8 +34,9 @@ Status: design phase. Phase 0 (engine spike) is next: see `docs/kickoff-phase-0.
 - `apps/worker`: scheduler, crawler, scan runner, module host.
 - `packages/scan-core`: stabilization, page status, engines, node identity, normalize, merge, fingerprint, score.
 - `corpus/`: W3C ACT test cases, trap pages, recorded real pages (HAR).
-- `packages/db`: SQLite (WAL), schema and numbered migrations, shared by web and worker.
-- `packages/cli`: `a11yblick` command (scan, record, scan-site, admin, backup, restore, doctor).
+- `packages/db`: SQLite (WAL) through `node:sqlite`, schema and numbered forward-only migrations, issue lifecycle, shared by web and worker.
+- `packages/cli`: `a11yblick` command (scan, record, scan-site; later admin, backup, restore, doctor).
+- `packages/module-api`: module contract, harness, dummy module.
 - Playwright + Chromium for rendering.
 
 ## Conventions
@@ -48,7 +49,7 @@ Status: design phase. Phase 0 (engine spike) is next: see `docs/kickoff-phase-0.
 
 ## Before you finish a change
 
-- `pnpm test` passes.
-- Accuracy gates pass (design §15) once they exist.
-- If scoring output changed: explain why in the PR, and re-bless the ledger with `--reason`.
+- `pnpm typecheck` and `pnpm test` pass.
+- `pnpm gates` passes (design §15.2; about five minutes; `node corpus/gates.ts --reuse-act` skips the ACT run while iterating).
+- If scoring output changed: explain why in the PR, and re-bless the ledger: `pnpm corpus`, then `node corpus/ledger.ts --bless --reason "…"`. Never edit `corpus/ledger/ledger.json` or `rule-map/trust.json` by hand.
 - Update `CHANGELOG.md`.

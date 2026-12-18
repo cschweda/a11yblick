@@ -20,7 +20,10 @@
     "corpus:recorded": "node corpus/recorded/run.ts",
     "browsers": "playwright install chromium",
     "corpus:record": "node corpus/recorded/record.ts",
-    "corpus:report": "node corpus/report.ts"
+    "corpus:report": "node corpus/report.ts",
+    "gates": "node corpus/gates.ts",
+    "ledger": "node corpus/ledger.ts",
+    "ledger:bless": "node corpus/ledger.ts --bless"
   },
   "devDependencies": {
     "@a11yblick/db": "workspace:*",

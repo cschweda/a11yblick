@@ -207,6 +207,38 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5))
 
+  apps/demo-site: {}
+
+  apps/egress-proxy:
+    dependencies:
+      '@a11yblick/net-policy':
+        specifier: workspace:*
+        version: link:../../packages/net-policy
+
+  apps/web:
+    dependencies:
+      '@a11yblick/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+
+  apps/worker:
+    dependencies:
+      '@a11yblick/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@a11yblick/demo-site':
+        specifier: workspace:*
+        version: link:../demo-site
+      '@a11yblick/module-api':
+        specifier: workspace:*
+        version: link:../../packages/module-api
+      '@a11yblick/scan-core':
+        specifier: workspace:*
+        version: link:../../packages/scan-core
+      playwright:
+        specifier: 1.66.0
+        version: 1.66.0
+
   packages/cli:
     dependencies:
       '@a11yblick/db':
@@ -234,8 +266,13 @@ importers:
         specifier: workspace:*
         version: link:../scan-core
 
+  packages/net-policy: {}
+
   packages/scan-core:
     dependencies:
+      '@a11yblick/net-policy':
+        specifier: workspace:*
+        version: link:../net-policy
       '@axe-core/playwright':
         specifier: 4.14.1
         version: 4.14.1(playwright-core@1.66.0)

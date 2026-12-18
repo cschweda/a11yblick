@@ -22,6 +22,14 @@ Any release that changes scores says so under **Scoring**, with the reason.
   - **Single-page apps.** The scan waits for the page's own requests before testing, so a page that is an empty shell until its API answers is scanned with its content. Recordings are made after the same wait, and a replayed API call whose body carries a timestamp is answered from the closest recorded body. Each result says how many requests were still open, approximated, or unanswered.
   - Stabilization also scrolls the page through once (lazy content) and fires timers due in the next five seconds before the engines run, and stored results are sorted, so the same page gives the same result every time.
   - Unit tests (Vitest), including Chromium-backed tests for redaction, node identity, hydration and replay.
+- **Phase 1 (data model, single-site scan, gates).**
+  - `packages/db`: SQLite through Node's built-in driver (WAL), numbered forward-only migrations, backup. Sites, scans, pages, attempts, results, checks, issues, occurrences, review items.
+  - **Issue lifecycle** (design §8): an occurrence is `fixed` only when its page was scanned again successfully and it was not there; a page that failed, was blocked, was unstable or was not visited changes nothing; a page that is gone moves its occurrences to `page-gone`; a defect that comes back reopens its issue as `regressed`; an element that only moved is the same occurrence. A reviewer's false positive leaves the score and is counted beside it.
+  - `a11yblick scan-site --sitemap <url> --max <n>`: scans a site one page at a time into the database. Scanning again creates no duplicates.
+  - Sitemap reader (indexes, gzip, plain lists) and URL normalization. It reads sitemap files only from the site's own host, refuses private and local addresses unless the site is declared local, connects to the address it checked, caps the response at 50 MB while streaming, and parses in linear time.
+  - `packages/module-api`: the module contract, a harness in which a module cannot change a score or stop a scan, and a dummy module.
+  - **Gates** (`pnpm gates`, and in CI): ACT conformance and rule trust, trap truths, score ledger, legal basis, lifecycle, grouping. The **score ledger** pins every corpus result and the trust table; a change fails until re-blessed with a written reason, logged in `corpus/ledger/log.md`. The ACT run no longer rewrites `rule-map/trust.json` by itself.
+  - GitHub Actions workflow running typecheck and all gates.
 - Design: admins add and delete sites in the app, with no outside party involved (§10.2, §11.2).
 - Design: every site shows when it was last scanned, when the next scan starts, and while a scan runs, its progress and estimated time left (§6.4, §11.2).
 - Design: `./rebuild.sh` is the one update command, building on the server, with a backup first and a return to the previous images if the health check fails; no process manager and no automatic deploys (§13.2).

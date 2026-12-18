@@ -1,0 +1,2371 @@
+{
+  "versions": {
+    "ruleMap": "0.1.0",
+    "alfa": "0.121.0",
+    "axe": "4.14.1",
+    "actSource": "w3c/wcag-act-rules@2c5186bec21849efc9dd6db896cac5dcb7c57fbf _data/wcag-act-rules/implementations/alfa.json (Alfa 0.118.0, 13 July 2026)"
+  },
+  "act": {
+    "notRun": [
+      "095d586472a567660c95d2954f9fc65275c159fe failed",
+      "0f884e5935b0e6b1bd809d550738772e32f439c5 failed",
+      "0f884e5935b0e6b1bd809d550738772e32f439c5 failed",
+      "10ce0d34bb2e94f7cf3551d566d10e8f5e21c9f3 failed",
+      "1b73557d29073ecd327790ca1a6e343b4395b2ab not-html",
+      "1b73557d29073ecd327790ca1a6e343b4395b2ab not-html",
+      "24a98a3ff6a69e073f768bb198671ea6a1c4568a failed",
+      "38d4f61c98b1fe90c7e9c3d3eddd8d82f0596b53 failed",
+      "410798f8a3fb14f6dd3f6a47c50f52d7bb7ff739 failed",
+      "433bdbdd7078af3ebddd933a3b1352c2d162b224 not-html",
+      "4663502bcb6da984af2f46bbc105cb5b70d5a2b2 failed",
+      "481e55b81376491b363aab5c622e58fe6b63bace failed",
+      "481e55b81376491b363aab5c622e58fe6b63bace failed",
+      "49d79a4e4e4a994a8eb7cf2eaf59c99d2251cac5 failed",
+      "58847c387d3b2cfa7e57c6ed613a8f31569cfd30 not-html",
+      "6a414a1455a58e4505d7c550486d628f0fd80fdd failed",
+      "7b3b94c0e39bed9d432f379efa77ba9f54c81c6d needs-internet",
+      "85469fd266d3e8706f551dcd65261709311123d0 not-html",
+      "88fc3d4b7e6731ac0560d341141e4d52aee0a9fd failed",
+      "b584aa8aeb33814a0ecb63fd9ed4d97f2211f837 not-html",
+      "c98f35f1ae4f08f277beef585a48a7d7dfaa35ac needs-internet",
+      "cc09b4256a230ce3b1c7992316e2adb405f88de6 failed",
+      "cc484992ddeab663aa5e490f3fd71806c9bd8528 not-html",
+      "d48be8e9b638b9c27714cb3118a335376ed65f0f failed",
+      "d5d5467bced8e0eb2174ee42184258634c03421b not-html",
+      "e998ec72eef90b46574b39d2657ef278b61b51eb not-html",
+      "ecb1f00a8995a65865048e694d27515a7d7fc138 needs-internet",
+      "ecc29b73e37b6a125b3fd9767068dcaa368d467a not-html",
+      "ecc29b73e37b6a125b3fd9767068dcaa368d467a not-html",
+      "ecc29b73e37b6a125b3fd9767068dcaa368d467a not-html",
+      "ecc29b73e37b6a125b3fd9767068dcaa368d467a not-html",
+      "ecc29b73e37b6a125b3fd9767068dcaa368d467a not-html",
+      "ecc29b73e37b6a125b3fd9767068dcaa368d467a not-html",
+      "eeca04eb6d00ab0aca01d460f0861f3328d4992d not-html",
+      "efa9543339cdad5412c7719b266a633a29ce149e needs-internet"
+    ],
+    "rules": {
+      "alfa:sia-r1 2779a5": {
+        "verdicts": {
+          "correct": 12,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r10 73f2c2": {
+        "verdicts": {
+          "correct": 30,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r11 c487ae": {
+        "verdicts": {
+          "correct": 27,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r110 674b10": {
+        "verdicts": {
+          "correct": 11,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r116 2t702h": {
+        "verdicts": {
+          "correct": 12,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r12 97a4e1": {
+        "verdicts": {
+          "correct": 17,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r13 cae760": {
+        "verdicts": {
+          "correct": 11,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r14 2ee8b8": {
+        "verdicts": {
+          "correct": 30,
+          "cantTell": 0,
+          "missed": 3,
+          "false-positive-passed": 2,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [
+          "79af5d3e531aecd27961f0b9ed260d95f39440c0 expected passed",
+          "94a7ce7aea9dbfaa375c459c26d3a5923de84e7a expected passed"
+        ],
+        "missed": [
+          "40838e577307be46e8de7e090faf04da7787f8b0",
+          "e117393d6711d6bdf32821005219c9d9474dfeb8",
+          "f5c9811c984987443476760a1c5b91b1067f7e19"
+        ]
+      },
+      "alfa:sia-r15 4b1c6c": {
+        "verdicts": {
+          "correct": 14,
+          "cantTell": 9,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r16 4e8ab6": {
+        "verdicts": {
+          "correct": 16,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r17 6cfa84": {
+        "verdicts": {
+          "correct": 14,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 1,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [
+          "d343bc6a2877b62d80153453c3781debc33e0b1d expected passed"
+        ],
+        "missed": []
+      },
+      "alfa:sia-r18 5c01ea": {
+        "verdicts": {
+          "correct": 17,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r18 kb1m8s": {
+        "verdicts": {
+          "correct": 7,
+          "cantTell": 0,
+          "missed": 2,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "1345bf067f66f2ee893f75e43d72121a0119d6b1",
+          "d2abba923939b3ef37ff7900eb9d1d3f37993e53"
+        ]
+      },
+      "alfa:sia-r19 6a7281": {
+        "verdicts": {
+          "correct": 20,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r2 23a2a8": {
+        "verdicts": {
+          "correct": 18,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r20 5f99a7": {
+        "verdicts": {
+          "correct": 8,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r28 59796f": {
+        "verdicts": {
+          "correct": 12,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r4 b5c3f8": {
+        "verdicts": {
+          "correct": 5,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r41 b20e66": {
+        "verdicts": {
+          "correct": 8,
+          "cantTell": 13,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r42 ff89c9": {
+        "verdicts": {
+          "correct": 15,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r43 7d6734": {
+        "verdicts": {
+          "correct": 10,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r44 b33eff": {
+        "verdicts": {
+          "correct": 13,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r45 a25f45": {
+        "verdicts": {
+          "correct": 19,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r46 d0f69e": {
+        "verdicts": {
+          "correct": 15,
+          "cantTell": 0,
+          "missed": 1,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "1a0ee1b5549d2f1eebd337e85cae8487331ab723"
+        ]
+      },
+      "alfa:sia-r47 b4f0c3": {
+        "verdicts": {
+          "correct": 16,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r5 bf051a": {
+        "verdicts": {
+          "correct": 6,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r63 8fc3b6": {
+        "verdicts": {
+          "correct": 18,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r64 ffd0e9": {
+        "verdicts": {
+          "correct": 15,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r65 oj04fd": {
+        "verdicts": {
+          "correct": 5,
+          "cantTell": 4,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r66 09o5cg": {
+        "verdicts": {
+          "correct": 30,
+          "cantTell": 2,
+          "missed": 1,
+          "false-positive-passed": 2,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [
+          "2845a8409b1c07caa856d1bfbf42ed244b0de9c2 expected passed",
+          "5cd71d7ee71bddaed9ff5fbd349ce0809141e425 expected passed"
+        ],
+        "missed": [
+          "1882d796de0dcb4b85924f3abfbf565eeef2d963"
+        ]
+      },
+      "alfa:sia-r68 bc4a75": {
+        "verdicts": {
+          "correct": 22,
+          "cantTell": 0,
+          "missed": 2,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "52c725e462af074a3559cf4bf4d4dd2386168938",
+          "5e0e88f9ed776c89735d7db606c1381a7a1fb877"
+        ]
+      },
+      "alfa:sia-r69 afw4f7": {
+        "verdicts": {
+          "correct": 27,
+          "cantTell": 4,
+          "missed": 1,
+          "false-positive-passed": 2,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [
+          "2845a8409b1c07caa856d1bfbf42ed244b0de9c2 expected passed",
+          "eb4bfbbeba4e803fef10ebad17427f32e306ae82 expected passed"
+        ],
+        "missed": [
+          "bf47c65f2854b6ac100a6f700d354b243b069231"
+        ]
+      },
+      "alfa:sia-r7 de46e4": {
+        "verdicts": {
+          "correct": 19,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r8 e086e5": {
+        "verdicts": {
+          "correct": 21,
+          "cantTell": 0,
+          "missed": 1,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "1d9a4d0eba21c8bb02580c46142ec75842bd3557"
+        ]
+      },
+      "alfa:sia-r81 fd3a94": {
+        "verdicts": {
+          "correct": 8,
+          "cantTell": 15,
+          "missed": 1,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "8dc58c481c594488a331cd267974a324b97c9c98"
+        ]
+      },
+      "alfa:sia-r84 0ssw9k": {
+        "verdicts": {
+          "correct": 13,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 2
+        },
+        "falsePositives": [
+          "5d06e0832a2a97d6dd2e5657f00dcb93c584135b expected inapplicable",
+          "8f9b5bf5fc8345b8e7aa016621fb5dee6c13c8f2 expected inapplicable"
+        ],
+        "missed": []
+      },
+      "alfa:sia-r86 46ca7f": {
+        "verdicts": {
+          "correct": 10,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r9 bc659a": {
+        "verdicts": {
+          "correct": 13,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r90 307n5z": {
+        "verdicts": {
+          "correct": 12,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r91 24afc2": {
+        "verdicts": {
+          "correct": 18,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r92 9e45ec": {
+        "verdicts": {
+          "correct": 18,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r93 78fd32": {
+        "verdicts": {
+          "correct": 22,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 1
+        },
+        "falsePositives": [
+          "bc3e59c1292a265135ed7043d2cdcaa62cdfac66 expected inapplicable"
+        ],
+        "missed": []
+      },
+      "alfa:sia-r94 m6b1q3": {
+        "verdicts": {
+          "correct": 8,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "alfa:sia-r95 akn7bn": {
+        "verdicts": {
+          "correct": 7,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 3
+        },
+        "falsePositives": [
+          "63cd20ec8886f4c59ff54f406a0e5933847bce75 expected inapplicable",
+          "a13349ef619df6256bd52acb8008760c3711f5dd expected inapplicable",
+          "c88fcaf4d90e2156de75a1cdad8734a3d75c49e4 expected inapplicable"
+        ],
+        "missed": []
+      },
+      "alfa:sia-r96 bisz58": {
+        "verdicts": {
+          "correct": 11,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:area-alt c487ae": {
+        "verdicts": {
+          "correct": 18,
+          "cantTell": 0,
+          "missed": 9,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "3f34996d204260b1b0b50fc8f77b10ab640ba303",
+          "633d9136ef3e040b7653b287651c65e4302fe417",
+          "7b6b235a0fd8bf9b2023a5d0e446f7ed46e1a40f",
+          "8816eee206375f88c562d618852cb0383b89fe6e",
+          "954326e5ba700d4616d924807f427002816e9fc3",
+          "97b115a032fc4178230306e2d0f4e334b2cfe8a9",
+          "cc73351605ff3dc9766ad28a1a267a96976ad77b",
+          "e5b522e069394fa6666bef3746705b70b4628819",
+          "e729027165e293dc32ea88b7264e4c62c306fdd5"
+        ]
+      },
+      "axe:aria-allowed-attr 5c01ea": {
+        "verdicts": {
+          "correct": 17,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:aria-command-name 97a4e1": {
+        "verdicts": {
+          "correct": 13,
+          "cantTell": 0,
+          "missed": 4,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "1a6035f4f09b339ac53bc547fc727a51ab05a3c6",
+          "1ec8deb0b18514b612774d3af39b5ad41f2a792b",
+          "2c5b0625e21b3503d1cd4c4daf53b15ae41c562d",
+          "ac9a749a026c47209c34677ca6ac0dc093d24888"
+        ]
+      },
+      "axe:aria-conditional-attr 5c01ea": {
+        "verdicts": {
+          "correct": 15,
+          "cantTell": 0,
+          "missed": 2,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "1449cc0526959d274a89345e9b479846577aac5c",
+          "5e4eedbbef33766005c6f92c3dede1b1b40a2dac"
+        ]
+      },
+      "axe:aria-deprecated-role 674b10": {
+        "verdicts": {
+          "correct": 9,
+          "cantTell": 0,
+          "missed": 2,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "4b0aaf07c6e9fb6ea3495dd9cecf55d47b9539b8",
+          "527c265ba570f0131dddef3687981b66f6dd156f"
+        ]
+      },
+      "axe:aria-hidden-focus 6cfa84": {
+        "verdicts": {
+          "correct": 13,
+          "cantTell": 2,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:aria-input-field-name e086e5": {
+        "verdicts": {
+          "correct": 16,
+          "cantTell": 0,
+          "missed": 6,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "004258203c8bf167307b6ed79f765115d16a6357",
+          "1d9a4d0eba21c8bb02580c46142ec75842bd3557",
+          "5c0ba53d53cc9fd8627f224b39db30bd9ffa5757",
+          "80a5df2346e082cd0be260143ac9090a902bcf30",
+          "a59cf1abfabcb96ab4592966bb4a78e788b41017",
+          "bd816c3ef10b8982f18411e1623887d2444d7311"
+        ]
+      },
+      "axe:aria-prohibited-attr 5c01ea": {
+        "verdicts": {
+          "correct": 15,
+          "cantTell": 0,
+          "missed": 2,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "1449cc0526959d274a89345e9b479846577aac5c",
+          "5e4eedbbef33766005c6f92c3dede1b1b40a2dac"
+        ]
+      },
+      "axe:aria-required-attr 4e8ab6": {
+        "verdicts": {
+          "correct": 16,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:aria-required-children bc4a75": {
+        "verdicts": {
+          "correct": 23,
+          "cantTell": 0,
+          "missed": 1,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "8b65672c9aefc4957b09a338eb85ad7dff6e53de"
+        ]
+      },
+      "axe:aria-required-children ff89c9": {
+        "verdicts": {
+          "correct": 13,
+          "cantTell": 1,
+          "missed": 1,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "cd55d1d52c286ac6b342155dde8fcfa49c82ae4a"
+        ]
+      },
+      "axe:aria-required-parent ff89c9": {
+        "verdicts": {
+          "correct": 14,
+          "cantTell": 0,
+          "missed": 1,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "52508dc0ac389108301d7cbd7f931be45a45741f"
+        ]
+      },
+      "axe:aria-roles 674b10": {
+        "verdicts": {
+          "correct": 11,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:aria-toggle-field-name e086e5": {
+        "verdicts": {
+          "correct": 13,
+          "cantTell": 0,
+          "missed": 9,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "004258203c8bf167307b6ed79f765115d16a6357",
+          "1d9a4d0eba21c8bb02580c46142ec75842bd3557",
+          "4246616cd947040f64dc183b66e1f6c30b2d7fbb",
+          "552732aff853ed413ed7b5ff4a6202d11fd0c1a5",
+          "5c0ba53d53cc9fd8627f224b39db30bd9ffa5757",
+          "80a5df2346e082cd0be260143ac9090a902bcf30",
+          "a59cf1abfabcb96ab4592966bb4a78e788b41017",
+          "b0c554cfdddfdc0fe15923066b329868dd9e70c8",
+          "bd816c3ef10b8982f18411e1623887d2444d7311"
+        ]
+      },
+      "axe:aria-valid-attr 5f99a7": {
+        "verdicts": {
+          "correct": 8,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:aria-valid-attr-value 6a7281": {
+        "verdicts": {
+          "correct": 19,
+          "cantTell": 1,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:audio-caption 2eb176": {
+        "verdicts": {
+          "correct": 5,
+          "cantTell": 0,
+          "missed": 6,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "06b6ada6383efa2ffeaf67370b177090dfcdf5e1",
+          "3a018f7d638bd2993d176f341edaee79fda3d55a",
+          "58cd3c1ef1ce88b7878c9e11c4f610486faefbf6",
+          "7cdf59c28089794dbbd75d81f29fb9adb9327cb2",
+          "d58c6252f96771666f71a65d199316108e709edd",
+          "ff5548c1341eb4edc32a87d9a018d425a5a065e3"
+        ]
+      },
+      "axe:audio-caption afb423": {
+        "verdicts": {
+          "correct": 3,
+          "cantTell": 0,
+          "missed": 4,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "6e390dfbb555a5b422c6fa516ff7883c177450c9",
+          "6f9ab7a874b2d555e94957abaec5f6e908b6c206",
+          "c2b5ac193eb620f96e6f08e80e34c7d8dbda94de",
+          "e76fd82b8a71085be3a7a2ad96c1ce12522116e2"
+        ]
+      },
+      "axe:autocomplete-valid 73f2c2": {
+        "verdicts": {
+          "correct": 30,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:avoid-inline-spacing 24afc2": {
+        "verdicts": {
+          "correct": 18,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:avoid-inline-spacing 78fd32": {
+        "verdicts": {
+          "correct": 22,
+          "cantTell": 0,
+          "missed": 1,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "67159173d21bc9cf00d1bb5a7ec817696ccee05c"
+        ]
+      },
+      "axe:avoid-inline-spacing 9e45ec": {
+        "verdicts": {
+          "correct": 18,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:button-name 97a4e1": {
+        "verdicts": {
+          "correct": 16,
+          "cantTell": 0,
+          "missed": 1,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "ffe1796f06e1082a8ddae54a471dcca66c783c4e"
+        ]
+      },
+      "axe:button-name m6b1q3": {
+        "verdicts": {
+          "correct": 8,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:bypass 047fe0": {
+        "verdicts": {
+          "correct": 9,
+          "cantTell": 2,
+          "missed": 2,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "4e34cac08353c5383b8743bffada2aaf3a780149",
+          "81d501e52085d9e5712e241bdd24708e7cb4a301"
+        ]
+      },
+      "axe:bypass 3e12e1": {
+        "verdicts": {
+          "correct": 0,
+          "cantTell": 7,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:bypass b40fd1": {
+        "verdicts": {
+          "correct": 4,
+          "cantTell": 3,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:bypass cf77f2": {
+        "verdicts": {
+          "correct": 8,
+          "cantTell": 5,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:bypass ye5d6e": {
+        "verdicts": {
+          "correct": 7,
+          "cantTell": 2,
+          "missed": 2,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "8c1d5e197106ae2949afe70e93179cff2a2b99a1",
+          "91f4c9b8d66b5a30867b3eb329701acc604d79b9"
+        ]
+      },
+      "axe:color-contrast 09o5cg": {
+        "verdicts": {
+          "correct": 19,
+          "cantTell": 7,
+          "missed": 9,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "04344f745bd9bad51292748e7893f146c045aae4",
+          "2e81c3e60722202d2e92089a0695d74e8b49cdaa",
+          "316b0c7fccdbe8a47716447a9fe2ca197c8358af",
+          "4c47eeaeb5dd826b90c8a9efb081962f04f5d339",
+          "4e1ec35a2908dbb52d9d50bb60b9110316584799",
+          "67fe402a5de9743bf9882d7d52deb9749005d16c",
+          "a34d15d4bb754339339996802d1bc32d464643da",
+          "aed692e9f0a1be5c87ef1de56afa8e23e14cc3ba",
+          "d5e21eae8aa28290befa06cfe68b5032ed05b7a5"
+        ]
+      },
+      "axe:color-contrast afw4f7": {
+        "verdicts": {
+          "correct": 26,
+          "cantTell": 8,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:color-contrast-enhanced 09o5cg": {
+        "verdicts": {
+          "correct": 22,
+          "cantTell": 0,
+          "missed": 13,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "04344f745bd9bad51292748e7893f146c045aae4",
+          "1882d796de0dcb4b85924f3abfbf565eeef2d963",
+          "2e81c3e60722202d2e92089a0695d74e8b49cdaa",
+          "316b0c7fccdbe8a47716447a9fe2ca197c8358af",
+          "4c47eeaeb5dd826b90c8a9efb081962f04f5d339",
+          "4e1ec35a2908dbb52d9d50bb60b9110316584799",
+          "67fe402a5de9743bf9882d7d52deb9749005d16c",
+          "6f14b150aab632c7656450b3a6dc44ad28cf6cce",
+          "a34d15d4bb754339339996802d1bc32d464643da",
+          "aed692e9f0a1be5c87ef1de56afa8e23e14cc3ba",
+          "c318e865be58b889fb35b875c76759928082b548",
+          "d5e21eae8aa28290befa06cfe68b5032ed05b7a5",
+          "eaf0a926896f045a498073da42ea6263a4d6d36c"
+        ]
+      },
+      "axe:css-orientation-lock b33eff": {
+        "verdicts": {
+          "correct": 9,
+          "cantTell": 0,
+          "missed": 4,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "388f97562ae3b7e3aec7ad6305df36a91b68cf77",
+          "3b2f386c66ccb9c1a9a848017dab9b074afbf858",
+          "8f341a73c698daf157613c32a521878ed5aa7310",
+          "93ad10ce32325be5b7c8cbaec7254d55e8fb577c"
+        ]
+      },
+      "axe:document-title 2779a5": {
+        "verdicts": {
+          "correct": 12,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:empty-heading ffd0e9": {
+        "verdicts": {
+          "correct": 15,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:frame-focusable-content akn7bn": {
+        "verdicts": {
+          "correct": 8,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 2
+        },
+        "falsePositives": [
+          "a13349ef619df6256bd52acb8008760c3711f5dd expected inapplicable",
+          "c88fcaf4d90e2156de75a1cdad8734a3d75c49e4 expected inapplicable"
+        ],
+        "missed": []
+      },
+      "axe:frame-title cae760": {
+        "verdicts": {
+          "correct": 11,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:frame-title-unique 4b1c6c": {
+        "verdicts": {
+          "correct": 11,
+          "cantTell": 10,
+          "missed": 2,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "4d33680e81b31e47fc46d3b6543cc050e369525b",
+          "ac65ce86f38bce79d12b797567bb8d85875aab88"
+        ]
+      },
+      "axe:html-has-lang b5c3f8": {
+        "verdicts": {
+          "correct": 5,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:html-lang-valid bf051a": {
+        "verdicts": {
+          "correct": 6,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:identical-links-same-purpose b20e66": {
+        "verdicts": {
+          "correct": 15,
+          "cantTell": 0,
+          "missed": 6,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "2bb9bd2d4cc0781427cb9ebaed949695a016afc0",
+          "578b693f3a1818b17b0bd678b75750e2824dff09",
+          "71d6745fb37e3348784179c751be9af0b997fa5b",
+          "a67cf3bac5c43ae2c280736f9c86f57457c35537",
+          "a9c292b40ed314545cf73b58a2496f47a268592e",
+          "f34241fb3e5b4e23fa3813f2f29ddb7227a79c65"
+        ]
+      },
+      "axe:image-alt 23a2a8": {
+        "verdicts": {
+          "correct": 17,
+          "cantTell": 0,
+          "missed": 1,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "496963cfd35d4873c010469c47c84d4358fba035"
+        ]
+      },
+      "axe:input-button-name 97a4e1": {
+        "verdicts": {
+          "correct": 12,
+          "cantTell": 0,
+          "missed": 5,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "1a6035f4f09b339ac53bc547fc727a51ab05a3c6",
+          "1ec8deb0b18514b612774d3af39b5ad41f2a792b",
+          "2c5b0625e21b3503d1cd4c4daf53b15ae41c562d",
+          "ac9a749a026c47209c34677ca6ac0dc093d24888",
+          "ffe1796f06e1082a8ddae54a471dcca66c783c4e"
+        ]
+      },
+      "axe:input-image-alt 59796f": {
+        "verdicts": {
+          "correct": 12,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:label e086e5": {
+        "verdicts": {
+          "correct": 18,
+          "cantTell": 0,
+          "missed": 4,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "4246616cd947040f64dc183b66e1f6c30b2d7fbb",
+          "552732aff853ed413ed7b5ff4a6202d11fd0c1a5",
+          "a59cf1abfabcb96ab4592966bb4a78e788b41017",
+          "b0c554cfdddfdc0fe15923066b329868dd9e70c8"
+        ]
+      },
+      "axe:label-content-name-mismatch 2ee8b8": {
+        "verdicts": {
+          "correct": 34,
+          "cantTell": 1,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:link-name c487ae": {
+        "verdicts": {
+          "correct": 26,
+          "cantTell": 0,
+          "missed": 1,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "c1570fd31970f22abcca6f32d75c1906058c1535"
+        ]
+      },
+      "axe:meta-refresh bc659a": {
+        "verdicts": {
+          "correct": 13,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:meta-refresh bisz58": {
+        "verdicts": {
+          "correct": 9,
+          "cantTell": 0,
+          "missed": 2,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "b8aad77e3ff2fa8d0272fac5362566ff79afad7f",
+          "d0672e81d17313f7ef156f3bc6e43c68143a5f45"
+        ]
+      },
+      "axe:meta-refresh-no-exceptions bisz58": {
+        "verdicts": {
+          "correct": 8,
+          "cantTell": 0,
+          "missed": 3,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "b8aad77e3ff2fa8d0272fac5362566ff79afad7f",
+          "d0672e81d17313f7ef156f3bc6e43c68143a5f45",
+          "ecc787569c06640f3748ae90e2b57fb51c1e22d8"
+        ]
+      },
+      "axe:meta-viewport b4f0c3": {
+        "verdicts": {
+          "correct": 16,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:nested-interactive 307n5z": {
+        "verdicts": {
+          "correct": 12,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:no-autoplay-audio 80f0bf": {
+        "verdicts": {
+          "correct": 4,
+          "cantTell": 4,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:object-alt 8fc3b6": {
+        "verdicts": {
+          "correct": 18,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:presentation-role-conflict 46ca7f": {
+        "verdicts": {
+          "correct": 10,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:role-img-alt 23a2a8": {
+        "verdicts": {
+          "correct": 14,
+          "cantTell": 0,
+          "missed": 4,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "8006d1541dc71b93e6ec4d101a386e0043d1a521",
+          "b0348c1e6fced2df1ebd93caef4d383f6c7a0461",
+          "d70470a37db713810be85275e5d0c698f85ab320",
+          "fef9a3ad8b2f2a6beeaf44ef7dafce08e743ea67"
+        ]
+      },
+      "axe:scrollable-region-focusable 0ssw9k": {
+        "verdicts": {
+          "correct": 15,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:select-name e086e5": {
+        "verdicts": {
+          "correct": 14,
+          "cantTell": 0,
+          "missed": 8,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "004258203c8bf167307b6ed79f765115d16a6357",
+          "1d9a4d0eba21c8bb02580c46142ec75842bd3557",
+          "4246616cd947040f64dc183b66e1f6c30b2d7fbb",
+          "552732aff853ed413ed7b5ff4a6202d11fd0c1a5",
+          "5c0ba53d53cc9fd8627f224b39db30bd9ffa5757",
+          "80a5df2346e082cd0be260143ac9090a902bcf30",
+          "b0c554cfdddfdc0fe15923066b329868dd9e70c8",
+          "bd816c3ef10b8982f18411e1623887d2444d7311"
+        ]
+      },
+      "axe:svg-img-alt 7d6734": {
+        "verdicts": {
+          "correct": 10,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:td-headers-attr a25f45": {
+        "verdicts": {
+          "correct": 19,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:th-has-data-cells d0f69e": {
+        "verdicts": {
+          "correct": 13,
+          "cantTell": 2,
+          "missed": 1,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": [
+          "1a0ee1b5549d2f1eebd337e85cae8487331ab723"
+        ]
+      },
+      "axe:valid-lang de46e4": {
+        "verdicts": {
+          "correct": 19,
+          "cantTell": 0,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      },
+      "axe:video-caption eac66b": {
+        "verdicts": {
+          "correct": 2,
+          "cantTell": 3,
+          "missed": 0,
+          "false-positive-passed": 0,
+          "false-positive-inapplicable": 0
+        },
+        "falsePositives": [],
+        "missed": []
+      }
+    }
+  },
+  "trust": {
+    "alfa:sia-r17": {
+      "trust": "low",
+      "reason": "Reports a failure on 1 W3C ACT test case whose expected outcome is passed.",
+      "cases": [
+        "6cfa84/d343bc6a2877b62d80153453c3781debc33e0b1d (Passed Example 4)"
+      ]
+    },
+    "alfa:sia-r66": {
+      "trust": "low",
+      "reason": "Reports a failure on 2 W3C ACT test cases whose expected outcome is passed.",
+      "cases": [
+        "09o5cg/2845a8409b1c07caa856d1bfbf42ed244b0de9c2 (Passed Example 6)",
+        "09o5cg/5cd71d7ee71bddaed9ff5fbd349ce0809141e425 (Passed Example 6)"
+      ]
+    },
+    "alfa:sia-r69": {
+      "trust": "low",
+      "reason": "Reports a failure on 2 W3C ACT test cases whose expected outcome is passed.",
+      "cases": [
+        "afw4f7/2845a8409b1c07caa856d1bfbf42ed244b0de9c2 (Passed Example 7)",
+        "afw4f7/eb4bfbbeba4e803fef10ebad17427f32e306ae82 (Passed Example 7)"
+      ]
+    }
+  },
+  "traps": {
+    "01-missing-alt/flawed": {
+      "status": "scanned",
+      "score": 85.7,
+      "criteria": {
+        "1.1.1": "failed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 f8572034066bb2e9 ×1 unscored",
+        "image-alt 7747762d2abc7e96 ×1 scored"
+      ],
+      "needsReview": 0
+    },
+    "01-missing-alt/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 bbc6c461e1cf32e2 ×1 unscored"
+      ],
+      "needsReview": 0
+    },
+    "02-decorative-alt/flawed": {
+      "status": "scanned",
+      "score": 85.7,
+      "criteria": {
+        "1.1.1": "failed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 236c40c5366eeb08 ×1 unscored",
+        "image-alt 7747762d2abc7e96 ×1 scored"
+      ],
+      "needsReview": 0
+    },
+    "02-decorative-alt/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 7fada4f6649eaa19 ×1 unscored"
+      ],
+      "needsReview": 0
+    },
+    "03-missing-form-label/flawed": {
+      "status": "scanned",
+      "score": 87.5,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "3.3.2": "passed",
+        "4.1.2": "failed"
+      },
+      "issues": [
+        "alfa-sia-r111 02d06d23147e5ae8 ×1 unscored",
+        "alfa-sia-r87 4f2eba4815a23e24 ×1 unscored",
+        "form-label 24822cf82e4335b4 ×1 scored"
+      ],
+      "needsReview": 0
+    },
+    "03-missing-form-label/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "3.3.2": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 4f2eba4815a23e24 ×1 unscored"
+      ],
+      "needsReview": 0
+    },
+    "04-contrast/flawed": {
+      "status": "scanned",
+      "score": 85.7,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "failed",
+        "1.4.4": "passed",
+        "1.4.12": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 22b19ab6f687d886 ×1 unscored",
+        "color-contrast 6e91678fce85b879 ×1 scored"
+      ],
+      "needsReview": 1
+    },
+    "04-contrast/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "1.4.12": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 5a23c42a919d01ff ×1 unscored"
+      ],
+      "needsReview": 0
+    },
+    "05-empty-page/flawed": {
+      "status": "scanned",
+      "score": 50,
+      "criteria": {
+        "1.3.1": "passed",
+        "2.4.2": "failed",
+        "3.1.1": "failed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r59 692338963d2941d9 ×1 unscored",
+        "alfa-sia-r87 8d76a31263c2180d ×1 unscored",
+        "axe-landmark-one-main 17f63b4522e9c338 ×1 unscored",
+        "axe-page-has-heading-one 3314ca4930e1ea64 ×1 unscored",
+        "html-has-lang a3b7c48c30596d20 ×1 scored",
+        "page-title 8a0fdbc383339b56 ×1 scored"
+      ],
+      "needsReview": 0
+    },
+    "05-empty-page/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.3.1": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r59 20371e2f23bccf02 ×1 unscored",
+        "alfa-sia-r87 9178e62e09096399 ×1 unscored",
+        "axe-landmark-one-main c43f199ba3db97a9 ×1 unscored",
+        "axe-page-has-heading-one ee82df3513b5eef3 ×1 unscored"
+      ],
+      "needsReview": 0
+    },
+    "06-one-criterion/flawed": {
+      "status": "scanned",
+      "score": 83.3,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "failed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 ee9e08ccb49f481d ×1 unscored",
+        "html-has-lang 08c0c6eb308a25ae ×1 scored"
+      ],
+      "needsReview": 0
+    },
+    "06-one-criterion/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 880f460dcf9e7511 ×1 unscored"
+      ],
+      "needsReview": 0
+    },
+    "07-merge-two-checks/flawed": {
+      "status": "scanned",
+      "score": 70,
+      "criteria": {
+        "1.1.1": "failed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.1": "passed",
+        "2.4.2": "passed",
+        "2.4.4": "failed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "failed"
+      },
+      "issues": [
+        "alfa-sia-r111 84d2997f7c854e4c ×1 unscored",
+        "image-alt 89d060ab12404f97 ×1 scored",
+        "link-name 2fa2ef110a953962 ×1 scored"
+      ],
+      "needsReview": 1
+    },
+    "07-merge-two-checks/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.1": "passed",
+        "2.4.2": "passed",
+        "2.4.4": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r111 23c0511195316fbd ×1 unscored"
+      ],
+      "needsReview": 1
+    },
+    "08-merge-two-elements/flawed": {
+      "status": "scanned",
+      "score": 85.7,
+      "criteria": {
+        "1.1.1": "failed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 880f460dcf9e7511 ×1 unscored",
+        "image-alt 7747762d2abc7e96 ×2 scored"
+      ],
+      "needsReview": 0
+    },
+    "08-merge-two-elements/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 880f460dcf9e7511 ×1 unscored"
+      ],
+      "needsReview": 0
+    },
+    "09-identity-shadow-dom/flawed": {
+      "status": "scanned",
+      "score": 85.7,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "failed"
+      },
+      "issues": [
+        "alfa-sia-r87 422ddc780a8c4152 ×1 unscored",
+        "button-name 087223ed9f305814 ×1 scored"
+      ],
+      "needsReview": 0
+    },
+    "09-identity-shadow-dom/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r111 65a32d4c3882e234 ×1 unscored",
+        "alfa-sia-r87 422ddc780a8c4152 ×1 unscored"
+      ],
+      "needsReview": 0
+    },
+    "10-identity-iframe/flawed": {
+      "status": "scanned",
+      "score": 87.5,
+      "criteria": {
+        "1.1.1": "failed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.1": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r56 a7ff51c09e03d406 ×1 unscored",
+        "alfa-sia-r56 beef298185a6527d ×1 unscored",
+        "alfa-sia-r87 ac2f6c5419ebf782 ×1 unscored",
+        "axe-landmark-unique 4cc9e0be48f2e822 ×1 unscored",
+        "image-alt 7747762d2abc7e96 ×1 scored"
+      ],
+      "needsReview": 2
+    },
+    "10-identity-iframe/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.1": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r56 58e2b3682fad6b94 ×1 unscored",
+        "alfa-sia-r56 beef298185a6527d ×1 unscored",
+        "alfa-sia-r87 ac2f6c5419ebf782 ×1 unscored",
+        "axe-landmark-unique 4cc9e0be48f2e822 ×1 unscored"
+      ],
+      "needsReview": 2
+    },
+    "11-identity-text-nodes/flawed": {
+      "status": "scanned",
+      "score": 85.7,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "failed",
+        "1.4.4": "passed",
+        "1.4.12": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 22b19ab6f687d886 ×1 unscored",
+        "color-contrast a72efa6be10ce347 ×1 scored",
+        "color-contrast e5eed64a10f9d9e7 ×1 scored"
+      ],
+      "needsReview": 2
+    },
+    "11-identity-text-nodes/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "1.4.12": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 5a23c42a919d01ff ×1 unscored"
+      ],
+      "needsReview": 0
+    },
+    "12-generated-ids/flawed": {
+      "status": "scanned",
+      "score": 87.5,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "3.3.2": "passed",
+        "4.1.2": "failed"
+      },
+      "issues": [
+        "alfa-sia-r111 02d06d23147e5ae8 ×1 unscored",
+        "alfa-sia-r87 33bbbc1facceb351 ×1 unscored",
+        "form-label 2cde410addf85e8c ×1 scored"
+      ],
+      "needsReview": 0
+    },
+    "12-generated-ids/flawed-b": {
+      "status": "scanned",
+      "score": 87.5,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "3.3.2": "passed",
+        "4.1.2": "failed"
+      },
+      "issues": [
+        "alfa-sia-r111 02d06d23147e5ae8 ×1 unscored",
+        "alfa-sia-r87 33bbbc1facceb351 ×1 unscored",
+        "form-label 2cde410addf85e8c ×1 scored"
+      ],
+      "needsReview": 0
+    },
+    "12-generated-ids/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.3.5": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "3.3.2": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 33bbbc1facceb351 ×1 unscored"
+      ],
+      "needsReview": 0
+    },
+    "13-different-defects/flawed": {
+      "status": "scanned",
+      "score": 90,
+      "criteria": {
+        "1.1.1": "failed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.1": "passed",
+        "2.4.2": "passed",
+        "2.4.4": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r111 6cc5b2cd7acf1132 ×1 unscored",
+        "image-alt 2c1ad7caaf8665a3 ×1 scored",
+        "image-alt 53bd613921ce84eb ×1 scored"
+      ],
+      "needsReview": 1
+    },
+    "13-different-defects/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.1": "passed",
+        "2.4.2": "passed",
+        "2.4.4": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r111 7a03ef44a16c6327 ×1 unscored"
+      ],
+      "needsReview": 1
+    },
+    "14-block-challenge/flawed": {
+      "status": "blocked",
+      "score": null,
+      "criteria": {},
+      "issues": [],
+      "needsReview": 0
+    },
+    "14-block-challenge/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 880f460dcf9e7511 ×1 unscored"
+      ],
+      "needsReview": 0
+    },
+    "15-block-403/flawed": {
+      "status": "blocked",
+      "score": null,
+      "criteria": {},
+      "issues": [],
+      "needsReview": 0
+    },
+    "15-block-403/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 880f460dcf9e7511 ×1 unscored"
+      ],
+      "needsReview": 0
+    },
+    "16-carousel/flawed": {
+      "status": "unstable",
+      "score": null,
+      "criteria": {},
+      "issues": [],
+      "needsReview": 0
+    },
+    "16-carousel/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 ea2142614de9dcc0 ×1 unscored",
+        "aria-allowed-attr 008363d5c87cd2b3 ×1 unscored"
+      ],
+      "needsReview": 0
+    },
+    "17-css-animation/flawed": {
+      "status": "scanned",
+      "score": 85.7,
+      "criteria": {
+        "1.1.1": "failed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 87d1626910285c78 ×1 unscored",
+        "image-alt 7747762d2abc7e96 ×1 scored"
+      ],
+      "needsReview": 0
+    },
+    "17-css-animation/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 faf2a58018b2b6ab ×1 unscored"
+      ],
+      "needsReview": 0
+    },
+    "18-aaa-not-scored/flawed": {
+      "status": "scanned",
+      "score": 85.7,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "failed",
+        "1.4.4": "passed",
+        "1.4.12": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 5a23c42a919d01ff ×1 unscored",
+        "color-contrast 6ba334fe722dd3f3 ×1 scored"
+      ],
+      "needsReview": 1
+    },
+    "18-aaa-not-scored/aaa-only": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "1.4.12": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 5a23c42a919d01ff ×1 unscored"
+      ],
+      "needsReview": 1
+    },
+    "18-aaa-not-scored/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "1.4.12": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 5a23c42a919d01ff ×1 unscored"
+      ],
+      "needsReview": 0
+    },
+    "19-best-practice-not-scored/flawed": {
+      "status": "scanned",
+      "score": 83.3,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "failed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r53 3922ba5dc2cbc2be ×1 unscored",
+        "alfa-sia-r87 d5c4ffc572381b36 ×1 unscored",
+        "axe-heading-order ceceb0f22fd83e58 ×1 unscored",
+        "axe-landmark-one-main 946e818d64aaffe8 ×1 unscored",
+        "axe-region 534dcfeceb281ef0 ×1 unscored",
+        "axe-region ac4e106fb2e8b27c ×1 unscored",
+        "axe-region b67f490cc4f5ff8a ×1 unscored",
+        "html-has-lang b825f5d3c564351e ×1 scored"
+      ],
+      "needsReview": 0
+    },
+    "19-best-practice-not-scored/best-practice-only": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r53 3922ba5dc2cbc2be ×1 unscored",
+        "alfa-sia-r87 92cedc76c3aec73b ×1 unscored",
+        "axe-heading-order ceceb0f22fd83e58 ×1 unscored",
+        "axe-landmark-one-main 3b49a3d336a3a27c ×1 unscored",
+        "axe-region 534dcfeceb281ef0 ×1 unscored",
+        "axe-region ac4e106fb2e8b27c ×1 unscored",
+        "axe-region b67f490cc4f5ff8a ×1 unscored"
+      ],
+      "needsReview": 0
+    },
+    "19-best-practice-not-scored/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 fa8b4a923608ac3f ×1 unscored"
+      ],
+      "needsReview": 0
+    },
+    "20-redaction/flawed": {
+      "status": "scanned",
+      "score": 87.5,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "3.3.2": "passed",
+        "4.1.2": "failed"
+      },
+      "issues": [
+        "alfa-sia-r111 02d06d23147e5ae8 ×1 unscored",
+        "alfa-sia-r111 2f104c3e626a6856 ×1 unscored",
+        "alfa-sia-r87 66d5b6e07d4ba8db ×1 unscored",
+        "form-label 3e242d5109fc342b ×1 scored",
+        "form-label 7b5af5660e627268 ×1 scored",
+        "form-label f1fce96fb51fe38c ×1 scored"
+      ],
+      "needsReview": 0
+    },
+    "20-redaction/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.3.5": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "3.3.2": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 66d5b6e07d4ba8db ×1 unscored"
+      ],
+      "needsReview": 0
+    },
+    "21-content-or-code/flawed": {
+      "status": "scanned",
+      "score": 80,
+      "criteria": {
+        "1.1.1": "failed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.1": "passed",
+        "2.4.2": "passed",
+        "2.4.4": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "failed"
+      },
+      "issues": [
+        "alfa-sia-r111 a3f92825b0098c5e ×1 unscored",
+        "button-name 4997acde46c009e7 ×1 scored",
+        "image-alt 7485d10c4b66b523 ×1 scored",
+        "image-alt ea9a7474f8713935 ×1 scored"
+      ],
+      "needsReview": 1
+    },
+    "21-content-or-code/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.1": "passed",
+        "2.4.2": "passed",
+        "2.4.4": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r111 7141e2ff70e4bc15 ×1 unscored",
+        "alfa-sia-r111 9427abbe9706160f ×1 unscored"
+      ],
+      "needsReview": 1
+    },
+    "22-needs-review/flawed": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "needsReview",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r59 2425ab46fc0cebb1 ×1 unscored",
+        "alfa-sia-r87 1d23c2180bf5b72f ×1 unscored",
+        "axe-page-has-heading-one fd6a96458c44bb24 ×1 unscored"
+      ],
+      "needsReview": 2
+    },
+    "22-needs-review/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r59 2425ab46fc0cebb1 ×1 unscored",
+        "alfa-sia-r87 1d23c2180bf5b72f ×1 unscored",
+        "axe-page-has-heading-one fd6a96458c44bb24 ×1 unscored"
+      ],
+      "needsReview": 0
+    },
+    "23-delayed-change/flawed": {
+      "status": "scanned",
+      "score": 85.7,
+      "criteria": {
+        "1.1.1": "failed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 dc0eb833bad275fb ×1 unscored",
+        "image-alt 7747762d2abc7e96 ×1 scored"
+      ],
+      "needsReview": 0
+    },
+    "23-delayed-change/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 dc0eb833bad275fb ×1 unscored"
+      ],
+      "needsReview": 0
+    },
+    "24-spa-hydration/flawed": {
+      "status": "scanned",
+      "score": 85.7,
+      "criteria": {
+        "1.1.1": "failed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 03b0fb8223ab91d5 ×1 unscored",
+        "axe-image-redundant-alt 2faea9445a49d570 ×1 unscored",
+        "image-alt 7747762d2abc7e96 ×1 scored"
+      ],
+      "needsReview": 0
+    },
+    "24-spa-hydration/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 03b0fb8223ab91d5 ×1 unscored",
+        "axe-image-redundant-alt 2faea9445a49d570 ×2 unscored"
+      ],
+      "needsReview": 0
+    }
+  },
+  "recorded": {}
+}

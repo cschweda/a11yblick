@@ -15,6 +15,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["packages/*/src", "packages/*/test", "corpus", "scripts"],
+  "include": ["packages/*/src", "packages/*/test", "apps/*/src", "apps/*/test", "apps/web/placeholder", "corpus", "scripts"],
   "exclude": ["**/node_modules", "corpus/act/.cache", "corpus/traps/pages"]
 }

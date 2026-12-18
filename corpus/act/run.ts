@@ -4,7 +4,7 @@
 //
 // The ground truth here is external: the ACT Rules Community Group wrote the
 // test cases and their expected outcomes, not this project.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { RULE_MAP_DIR, loadRuleMap, scanPages } from "@a11yblick/scan-core";
 import type { EngineId, Outcome, PageResult, TrustTable } from "@a11yblick/scan-core";
@@ -101,6 +101,12 @@ export async function runAct(options: { concurrency?: number; only?: string } = 
     let done = 0;
     pages = await scanPages(browser, urls, {
       concurrency: options.concurrency ?? 6,
+      // Some test cases point at files on the internet (a logo on GitHub, a
+      // video player's script). Results must not depend on whether those
+      // hosts answer today, so the cases are kept to this machine: W3C's own
+      // test assets are answered from the pinned copy, everything else is
+      // refused.
+      confine: { hosts: [new URL(server.origin).host], rewrite: Object.fromEntries(["https://www.w3.org", "http://www.w3.org", "https://w3.org"].map((origin) => [`${origin}${SOURCE.servedAt}`, `${server.origin}${SOURCE.servedAt}`])) },
       onPage: () => {
         done++;
         if (done % 100 === 0 || done === urls.length) process.stderr.write(`  ${done}/${urls.length} test cases\n`);
@@ -121,6 +127,15 @@ export async function runAct(options: { concurrency?: number; only?: string } = 
     const page = pages[i]!;
     if (page.status !== "scanned" && page.status !== "unstable") {
       notRun.push({ testcase: testcase.testcaseId, actRule: testcase.ruleId, status: page.status, reason: page.statusReason });
+      return;
+    }
+    // A case that needs something from the internet (a web font, a video
+    // player's script) is not run: with that refused, the page under test is
+    // not the page the case describes, and the outcome would say nothing
+    // about the engine.
+    if (page.network.refused?.length) {
+      const hosts = [...new Set(page.network.refused.map((url) => new URL(url).host))].sort().join(", ");
+      notRun.push({ testcase: testcase.testcaseId, actRule: testcase.ruleId, status: "needs-internet", reason: `needs ${hosts}` });
       return;
     }
     const impl = implementers.get(testcase.ruleId);
@@ -187,7 +202,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const only = process.argv.find((a) => a.startsWith("--rule="))?.slice(7);
   const { report, trust } = await runAct(only ? { only } : {});
   const file = writeResult("act.json", report);
-  if (!only) writeFileSync(`${RULE_MAP_DIR}trust.json`, JSON.stringify(trust, null, 2) + "\n");
+  // The trust table the cases produce is only a proposal here. The committed
+  // rule-map/trust.json changes when the ledger is re-blessed with a reason
+  // (corpus/ledger.ts), never as a side effect of a run.
+  if (!only) writeResult("trust.computed.json", trust);
 
   for (const engine of ["alfa", "axe"] as const) {
     const mine = report.combined.filter((c) => c.engine === engine);
@@ -201,5 +219,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   console.log(`not run: ${report.cases.notRun.length} of ${report.cases.total} test cases`);
   console.log(`low-trust rules: ${Object.keys(trust.rules).join(", ") || "none"}`);
-  console.log(`data: ${file}${only ? "" : `\ntrust table: ${RULE_MAP_DIR}trust.json`}`);
+  console.log(`data: ${file}`);
 }

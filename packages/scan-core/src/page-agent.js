@@ -517,15 +517,41 @@
   // ---------------------------------------------------------------- page info
 
   /** @param {string[]} selectors */
-  function pageInfo(selectors) {
+  function pageInfo(selectors, contentSelector) {
     let elements = 0;
     const frames = [];
+    // Links of the page itself (shadow DOM included, frames not): where a
+    // crawler may go next. `href` is the resolved address.
+    const links = new Set();
+    const collect = (root) => {
+      const stack = [];
+      for (let c = root.lastElementChild; c; c = c.previousElementSibling) stack.push(c);
+      while (stack.length) {
+        const el = stack.pop();
+        if ((el.localName === "a" || el.localName === "area") && el.hasAttribute("href") && typeof el.href === "string" && /^https?:/i.test(el.href)) links.add(el.href);
+        if (el.shadowRoot) collect(el.shadowRoot);
+        for (let c = el.lastElementChild; c; c = c.previousElementSibling) stack.push(c);
+      }
+    };
+    if (document.documentElement) collect(document);
     walk(document, (el) => {
       elements++;
       if (el.localName === "iframe" || el.localName === "frame") {
         frames.push(el.getAttribute("src") || "");
       }
     });
+    // The markup of the content area, for telling whether a page changed:
+    // the site's own selector, else its main landmark, else the body. Markup
+    // and not just text, because a fix is often an attribute (a text
+    // alternative, a label) that changes no visible text.
+    let area = null;
+    try {
+      if (contentSelector) area = document.querySelector(contentSelector);
+    } catch {
+      area = null;
+    }
+    area = area || document.querySelector("main, [role=main]") || document.body;
+    const content = area ? (area.outerHTML || "").slice(0, 2000000) : "";
     const matched = [];
     for (const selector of selectors) {
       try {
@@ -543,6 +569,8 @@
       textLength: body ? (body.innerText || "").trim().length : 0,
       html: document.documentElement ? document.documentElement.outerHTML.slice(0, 200000) : "",
       contentType: document.contentType || "",
+      links: [...links].slice(0, 5000),
+      content,
     };
   }
 

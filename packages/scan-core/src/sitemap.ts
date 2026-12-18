@@ -1,8 +1,9 @@
-import { lookup as dnsLookup } from "node:dns/promises";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
-import { BlockList, isIP } from "node:net";
+import { isIP } from "node:net";
 import type { LookupFunction } from "node:net";
+import { isPrivateAddress, systemResolve } from "@a11yblick/net-policy";
+import type { Resolve } from "@a11yblick/net-policy";
 import { gunzipSync } from "node:zlib";
 import { USER_AGENT } from "./render.ts";
 
@@ -187,6 +188,12 @@ export interface ReadSitemapOptions {
   allowPrivateHosts?: boolean;
   /** for tests */
   fetch?: typeof fetch;
+  /**
+   * How a sitemap file is requested, in place of a direct connection. The
+   * worker gives one that goes through the egress proxy, which then decides
+   * what may be reached; the reader still keeps to the site's own host.
+   */
+  transport?: SitemapTransport;
   /** for tests: how a host name is resolved */
   lookup?: (host: string) => Promise<string[]>;
 }
@@ -208,37 +215,9 @@ export interface SitemapResult {
 const MAX_BYTES = 50 * 1024 * 1024; // the sitemap protocol's own limit
 const MAX_REDIRECTS = 5;
 
-// Addresses that are never a public website: this machine, private networks,
-// link-local (which includes cloud metadata at 169.254.169.254), and the
-// ranges set aside for documentation, benchmarking and multicast.
-const NOT_PUBLIC = new BlockList();
-for (const [net, bits] of [
-  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12],
-  ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24], ["203.0.113.0", 24], ["224.0.0.0", 3],
-] as const) NOT_PUBLIC.addSubnet(net, bits, "ipv4");
-// IPv6 is the other way round: only global unicast (2000::/3) can be a public
-// website, minus the parts of it that tunnel to or stand for something else.
-const PUBLIC_V6 = new BlockList();
-PUBLIC_V6.addSubnet("2000::", 3, "ipv6");
-const NOT_PUBLIC_V6 = new BlockList();
-for (const [net, bits] of [["2001::", 23], ["2001:db8::", 32], ["2002::", 16], ["3fff::", 20]] as const) NOT_PUBLIC_V6.addSubnet(net, bits, "ipv6");
-
-/** Is this IP address one a public website cannot have? */
-export function isPrivateAddress(address: string): boolean {
-  const kind = isIP(address);
-  if (kind === 0) return true; // not an address at all
-  if (kind === 4) return NOT_PUBLIC.check(address, "ipv4");
-  // An IPv4 address written as IPv6 is judged as the IPv4 address it is.
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
-  if (mapped) return NOT_PUBLIC.check(mapped[1]!, "ipv4");
-  return !PUBLIC_V6.check(address, "ipv6") || NOT_PUBLIC_V6.check(address, "ipv6");
-}
-
-type Resolve = (host: string) => Promise<string[]>;
-const systemResolve: Resolve = async (host) => (await dnsLookup(host, { all: true })).map((a) => a.address);
 
 /** What one request returns: enough to follow a redirect or read a body. */
-interface Answer {
+export interface SitemapAnswer {
   status: number;
   location: string | null;
   contentLength: number;
@@ -246,7 +225,8 @@ interface Answer {
   cancel(): void;
 }
 
-type Transport = (url: string, signal: AbortSignal) => Promise<Answer>;
+export type SitemapTransport = (url: string, signal: AbortSignal) => Promise<SitemapAnswer>;
+type Transport = SitemapTransport;
 
 /**
  * The real transport. The name is resolved once, here, by the socket's own
@@ -271,7 +251,7 @@ function pinnedTransport(allowPrivateHosts: boolean, resolve: Resolve): Transpor
     );
   };
   return (url, signal) =>
-    new Promise<Answer>((resolvePromise, reject) => {
+    new Promise<SitemapAnswer>((resolvePromise, reject) => {
       const send = url.startsWith("https:") ? httpsRequest : httpRequest;
       const request = send(url, { method: "GET", lookup, signal, headers: { "user-agent": USER_AGENT, accept: "application/xml,text/xml,text/plain,*/*", "accept-encoding": "gzip, identity" } }, (response) => {
         const location = response.headers.location ?? null;
@@ -350,7 +330,7 @@ async function guard(url: string, g: FetchGuard): Promise<void> {
 async function fetchText(url: string, g: FetchGuard): Promise<string> {
   const signal = AbortSignal.timeout(30_000);
   let current = url;
-  let answer: Answer;
+  let answer: SitemapAnswer;
   for (let hop = 0; ; hop++) {
     await guard(current, g);
     answer = await g.transport(current, signal);
@@ -389,18 +369,41 @@ async function fetchText(url: string, g: FetchGuard): Promise<string> {
  * file that cannot be read is reported and skipped; it does not stop the
  * others.
  */
+function guardFor(hosts: string[], options: Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup">): FetchGuard {
+  return {
+    hosts: new Set(hosts.map(bareHost)),
+    allowPrivateHosts: (options.allowPrivateHosts ?? false) || options.transport !== undefined,
+    transport: options.transport ?? (options.fetch ? fetchTransport(options.fetch) : pinnedTransport(options.allowPrivateHosts ?? false, options.lookup ?? systemResolve)),
+    resolve: options.lookup ?? systemResolve,
+    // With a transport, addresses are vetted where the connection is made.
+    pinned: !options.fetch || options.transport !== undefined,
+  };
+}
+
+export type SiteFile = { ok: true; text: string } | { ok: false; status: number | null; problem: string };
+
+/**
+ * Read one small text file from a site's own host (robots.txt), under the
+ * same rules as a sitemap file: that host only, no private addresses unless
+ * the site is declared local, redirects checked hop by hop, size capped.
+ */
+export async function readSiteFile(url: string, options: Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup"> = {}): Promise<SiteFile> {
+  try {
+    return { ok: true, text: await fetchText(url, guardFor([new URL(url).hostname], options)) };
+  } catch (error) {
+    const problem = error instanceof Error ? error.message : String(error);
+    const status = /^HTTP (\d{3})/.exec(problem);
+    return { ok: false, status: status ? Number(status[1]) : null, problem };
+  }
+}
+
 export async function readSitemap(sitemapUrl: string, options: ReadSitemapOptions = {}): Promise<SitemapResult> {
   const baseUrl = options.baseUrl ?? new URL(sitemapUrl).origin + "/";
   // Sitemap files are read from the site's own host and the host of the
   // sitemap that was asked for, and nowhere else: an index cannot send the
   // scanner to a third host.
-  const g: FetchGuard = {
-    hosts: new Set([bareHost(new URL(baseUrl).hostname), bareHost(new URL(sitemapUrl).hostname)]),
-    allowPrivateHosts: options.allowPrivateHosts ?? false,
-    transport: options.fetch ? fetchTransport(options.fetch) : pinnedTransport(options.allowPrivateHosts ?? false, options.lookup ?? systemResolve),
-    resolve: options.lookup ?? systemResolve,
-    pinned: !options.fetch,
-  };
+  const g = guardFor([new URL(baseUrl).hostname, new URL(sitemapUrl).hostname], options);
+
   const maxFiles = options.maxFiles ?? 50;
   const result: SitemapResult = { urls: [], files: [], outOfScope: 0, duplicates: 0, capped: false, problems: [] };
   const seen = new Set<string>();

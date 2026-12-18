@@ -40,6 +40,13 @@ export interface RenderOptions {
   /** freeze Date to this instant (used with `har` so replays are identical) */
   fixedTime?: Date;
   limits?: Limits;
+  /**
+   * Keep the page to these hosts: a request to any other host is refused.
+   * For corpus pages, which must give the same result with or without the
+   * internet. `rewrite` maps an address prefix to another (a public address
+   * of a file to its local copy) before the host is checked.
+   */
+  confine?: { hosts: string[]; rewrite?: Record<string, string> };
 }
 
 /** The page's requests, as stabilization and the result need to see them. */
@@ -52,6 +59,8 @@ export interface Network {
   unmatched: string[];
   /** replay only: requests answered from the closest recorded body */
   approximate: number;
+  /** requests refused because the page is confined to named hosts */
+  refused: string[];
 }
 
 export interface Rendered {
@@ -107,10 +116,40 @@ export async function render(browser: Browser, url: string, options: RenderOptio
     },
     unmatched: [],
     approximate: 0,
+    refused: [],
   };
   if (options.har) {
     await context.routeFromHAR(options.har, { notFound: "abort" });
     await replayBodies(context, options.har, network);
+  }
+
+  if (options.confine) {
+    const { hosts, rewrite = {} } = options.confine;
+    await context.route("**/*", async (route) => {
+      let url = route.request().url();
+      if (!/^https?:/i.test(url)) return route.fallback();
+      for (const [from, to] of Object.entries(rewrite)) {
+        if (url.startsWith(from)) {
+          url = to + url.slice(from.length);
+          break;
+        }
+      }
+      if (!hosts.includes(new URL(url).host)) {
+        // A link the page merely points to is never requested; this is
+        // something the page needed (a script, a font, an image).
+        if (!route.request().isNavigationRequest()) network.refused.push(url);
+        return route.abort("blockedbyclient");
+      }
+      if (url === route.request().url()) return route.fallback();
+      // A rewritten address is answered with the local copy's bytes (the
+      // browser cannot be sent from https to http by changing the URL).
+      try {
+        const local = await fetch(url);
+        return await route.fulfill({ status: local.status, contentType: local.headers.get("content-type") ?? "application/octet-stream", body: Buffer.from(await local.arrayBuffer()) });
+      } catch {
+        return route.abort("failed");
+      }
+    });
   }
 
   const page = await context.newPage();

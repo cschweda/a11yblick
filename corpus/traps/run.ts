@@ -142,6 +142,7 @@ export async function runTraps(): Promise<{ outcomes: TrapOutcome[]; pages: Page
       const names = Object.keys(truth.pages);
       const urls = names.map((name) => `${server.origin}/${dir}/${name}.html`);
       const results = await scanPages(browser, urls, {
+        confine: { hosts: [new URL(server.origin).host] }, // trap pages never reach the internet
         concurrency: 3,
         ...(truth.contentSelector ? { contentSelector: truth.contentSelector } : {}),
       });
@@ -216,7 +217,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(`${ok ? "ok  " : "FAIL"} ${outcome.trap}  (${scores})`);
     for (const failure of outcome.failures) console.log(`       ${failure}`);
   }
-  const file = writeResult("traps.json", { outcomes, pages: pages.map((p) => ({ url: p.url.replace(/^http:\/\/127\.0\.0\.1:\d+/, ""), status: p.status, score: p.score?.score ?? null, identity: p.identity, timing: p.timing, rulesFired: p.rulesFired, findings: p.findings, engineComparison: p.engineComparison })) });
+  const file = writeResult("traps.json", { outcomes, pages: pages.map((p) => ({ url: p.url.replace(/^http:\/\/127\.0\.0\.1:\d+/, ""), status: p.status, score: p.score?.score ?? null, scoreDetail: p.score, identity: p.identity, timing: p.timing, rulesFired: p.rulesFired, findings: p.findings, engineComparison: p.engineComparison })) });
   console.log(`\n${outcomes.length - failed} of ${outcomes.length} traps hold their designed truth. Data: ${file}`);
   process.exit(failed ? 1 : 0);
 }

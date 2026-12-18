@@ -1,6 +1,7 @@
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { inScope, isPrivateAddress, normalizeUrl, parseSitemap, readSitemap } from "../src/sitemap.ts";
+import { isPrivateAddress } from "@a11yblick/net-policy";
+import { inScope, normalizeUrl, parseSitemap, readSitemap } from "../src/sitemap.ts";
 
 describe("normalizeUrl", () => {
   it("strips tracking parameters, sorts the query, and drops the fragment", () => {

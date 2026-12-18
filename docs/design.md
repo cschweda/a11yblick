@@ -369,6 +369,9 @@ Each scan records the formula version, rule-map version, and engine versions. A 
 
 An occurrence whose page wasn't scanned, failed, was blocked, or was unstable **stays open**.
 
+- "Out of scope" includes a page that now answers as something other than HTML (`not-html`) or that scope rules exclude (`skipped`).
+- **An element that only moved is the same occurrence.** Within one issue on one page, occurrences are matched to the new result by element path first; what is left over on both sides is paired in order. Adding a paragraph above a defect therefore does not produce one "fixed" and one "new".
+
 ### 8.3 Issue states
 
 | State | Meaning | Score |
@@ -410,6 +413,14 @@ Each needs-review item can be judged `pass` or `fail` by a person, with name, da
 | `jobs` | id, type, priority, site_id, payload, status, attempts, locked_at, run_after |
 | `users`, `user_sites`, `sessions`, `invitations` | roles, per-site access |
 | `audit_log` | actor, action, target, details, at |
+
+Added while building Phase 1, all in the first migration:
+
+- `page_results.pairs` holds, for each failed criterion, the ids of the issues that fail it on that page. That is what lets a reviewer's false positive leave the score (§7.1) without rescanning. It also holds the side-by-side engine comparison (§5.8).
+- `occurrences` also carries the agreement label and the criteria that finding is charged to.
+- `review_items` carries `present`: an item a person has judged is kept, marked absent, when it disappears from the page; an unjudged one is dropped.
+- `module_runs` and `module_findings` hold what modules report. Nothing that computes a score reads them.
+- The database is opened with Node's built-in SQLite driver (`node:sqlite`): nothing native to compile into the image, and the Nuxt server can import the same package.
 
 **Occurrences are stored once and updated**, with first-seen, last-seen, and fixed-in scan ids, instead of one row per scan. A 2,000-page site with 50 occurrences per page holds about 100,000 occurrence rows whether it's been scanned 5 times or 500. Per-scan history comes from `page_results` and scan-level counts, which are small. Retention prunes `page_results`, `page_attempts`, and screenshots older than N scans.
 

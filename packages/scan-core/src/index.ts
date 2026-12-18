@@ -1,6 +1,6 @@
 export * from "./types.ts";
-export { scanPage, scanPages, scanVersions, recordPage, stableView, harPage } from "./scan.ts";
-export type { ScanOptions, ScanManyOptions } from "./scan.ts";
+export { scanPage, scanPages, scanVersions, recordPage, probePage, failedResult, stableView, harPage } from "./scan.ts";
+export type { ScanOptions, ScanManyOptions, PageProbe } from "./scan.ts";
 export { scorePage, scoreSet, ratio, FORMULA_VERSION } from "./score.ts";
 export { merge, reconcile } from "./merge.ts";
 export { normalize } from "./normalize.ts";
@@ -17,5 +17,6 @@ export type { Engine, EngineRuleMeta } from "./engines/index.ts";
 export { render, installAgent, agent, USER_AGENT, VIEWPORT, TIME_ZONE, SCAN_CORE_VERSION, AGENT_SOURCE } from "./render.ts";
 export { compareEngines } from "./engine-compare.ts";
 export type { EngineComparison, EngineView as EngineCriterionView, Difference, DifferenceKind } from "./engine-compare.ts";
-export { normalizeUrl, inScope, parseSitemap, readSitemap, isPrivateAddress } from "./sitemap.ts";
-export type { SitemapEntry, SitemapResult, ReadSitemapOptions } from "./sitemap.ts";
+export { normalizeUrl, inScope, parseSitemap, readSitemap, readSiteFile } from "./sitemap.ts";
+export { isPrivateAddress } from "@a11yblick/net-policy";
+export type { SitemapEntry, SitemapResult, ReadSitemapOptions, SitemapTransport, SitemapAnswer, SiteFile } from "./sitemap.ts";

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import type { Browser, Page } from "playwright";
@@ -21,6 +22,7 @@ import type {
   IdentityStats,
   NormalizedResult,
   PageResult,
+  PageStatus,
   RuleFired,
   Timing,
   Versions,
@@ -41,9 +43,13 @@ export interface ScanOptions {
   /** hosts a redirect may land on; default: the requested host */
   scopeHosts?: string[];
   limits?: Limits;
+  /** keep the page to these hosts (see RenderOptions.confine) */
+  confine?: { hosts: string[]; rewrite?: Record<string, string> };
   ruleMap?: RuleMap;
   trust?: TrustTable;
   markers?: BlockMarkers;
+  /** internal, for probePage: stop before the engines */
+  probeOnly?: boolean;
 }
 
 interface PageInfo {
@@ -54,6 +60,8 @@ interface PageInfo {
   textLength: number;
   html: string;
   contentType: string;
+  links: string[];
+  content: string;
 }
 
 interface Stabilized {
@@ -135,6 +143,15 @@ function emptyResult(url: string, versions: Versions): PageResult {
   };
 }
 
+/**
+ * The result for a page the scanner itself could not process (the browser
+ * crashed, the scan threw). It is a `failed` page: nothing about the page's
+ * issues is concluded from it.
+ */
+export function failedResult(browser: Browser, url: string, reason: string, map: RuleMap = loadRuleMap(), trust: TrustTable = loadTrust()): PageResult {
+  return { ...emptyResult(url, scanVersions(browser, map, trust)), status: "failed", statusReason: reason };
+}
+
 function identityStats(flat: EngineResult[], resolutions: (Resolution | null)[]): IdentityStats {
   const byEngine: IdentityStats["byEngine"] = { alfa: { targets: 0, resolved: 0 }, axe: { targets: 0, resolved: 0 } };
   flat.forEach((result, i) => {
@@ -206,6 +223,7 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
     ...(options.har ? { har: options.har } : {}),
     ...(options.recordHar ? { recordHar: options.recordHar } : {}),
     ...(fixedTime ? { fixedTime } : {}),
+    ...(options.confine ? { confine: options.confine } : {}),
     limits,
   });
   const { context, page, facts, network } = rendered;
@@ -227,10 +245,10 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
       }
       await installAgent(page);
       stabilized = await stabilize(page, network);
-      result.network = { pendingRequests: stabilized.pendingRequests ?? 0, replayUnmatched: [...new Set(network.unmatched)].sort(), replayApproximate: network.approximate };
+      result.network = { pendingRequests: stabilized.pendingRequests ?? 0, replayUnmatched: [...new Set(network.unmatched)].sort(), replayApproximate: network.approximate, ...(network.refused.length ? { refused: [...new Set(network.refused)].sort() } : {}) };
       timing.stabilizeMs = stabilized.waitedMs;
       const selectors = markers.markers.filter((m) => m.where === "selector").map((m) => m.pattern);
-      const info = await agent<PageInfo>(page, "pageInfo", selectors);
+      const info = await agent<PageInfo>(page, "pageInfo", selectors, options.contentSelector ?? "");
       facts.title = info.title;
       facts.html = info.html;
       facts.frames = info.frames;
@@ -241,12 +259,19 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
       facts.transferBytes = Math.max(facts.transferBytes ?? 0, 0);
       result.title = info.title;
       result.elements = info.elements;
+      result.links = [...new Set(info.links)].sort();
+      // Hash-like tokens a framework generates on every build or request
+      // (data-v-7ba5bd90, a nonce) are not a change to the page.
+      result.contentHash = createHash("sha256")
+        .update(info.content.replace(/\b(?=[0-9a-f]*\d)[0-9a-f]{6,}\b/gi, "").replace(/\s+/g, " "))
+        .digest("hex")
+        .slice(0, 32);
     }
 
     const verdict = detectStatus(facts, markers, limits);
     result.status = verdict.status;
     result.statusReason = verdict.reason;
-    if (verdict.status !== "scanned") return result;
+    if (verdict.status !== "scanned" || options.probeOnly) return result;
 
     // Both engines on the same stabilized page, with mutations counted across
     // both. If the DOM moved, stabilize again and run both once more; if it
@@ -256,7 +281,7 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
       result.attempts = attempt;
       if (attempt === 2) {
         stabilized = await stabilize(page, network);
-      result.network = { pendingRequests: stabilized.pendingRequests ?? 0, replayUnmatched: [...new Set(network.unmatched)].sort(), replayApproximate: network.approximate };
+      result.network = { pendingRequests: stabilized.pendingRequests ?? 0, replayUnmatched: [...new Set(network.unmatched)].sort(), replayApproximate: network.approximate, ...(network.refused.length ? { refused: [...new Set(network.refused)].sort() } : {}) };
         timing.stabilizeMs += stabilized.waitedMs;
       }
       await agent<number>(page, "begin");
@@ -372,6 +397,28 @@ export function stableView(result: PageResult): unknown {
   // what it is, so like the timings it is left out.
   const { timing: _timing, attempts: _attempts, ...rest } = result;
   return rest;
+}
+
+/** What a page looks like without checking it: is it there, did it change, where does it link. */
+export interface PageProbe {
+  url: string;
+  status: PageStatus;
+  statusReason: string | null;
+  httpStatus: number | null;
+  contentHash: string | null;
+  links: string[];
+  ms: number;
+}
+
+/**
+ * Load and stabilize a page exactly as a scan does, but run no engine. Used
+ * by incremental scans to tell whether a page changed (design §6.2). The
+ * result is never stored as a scan of the page.
+ */
+export async function probePage(browser: Browser, url: string, options: Omit<ScanOptions, "probeOnly"> = {}): Promise<PageProbe> {
+  const started = performance.now();
+  const page = await scanPage(browser, url, { ...options, probeOnly: true });
+  return { url, status: page.status, statusReason: page.statusReason, httpStatus: page.httpStatus, contentHash: page.contentHash ?? null, links: page.links ?? [], ms: Math.round(performance.now() - started) };
 }
 
 export type { EngineId };
