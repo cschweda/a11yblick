@@ -10,12 +10,14 @@ import {
   completeSetup,
   createUser,
   endAllSessions,
+  forgetSite,
   hashPassword,
   invitationFor,
   invite,
   login,
   openAuthDb,
   passwordProblems,
+  reconcileSites,
   sessionFor,
   setPassword,
   setupState,
@@ -216,5 +218,71 @@ describe("invitations", () => {
     expect(invitationFor(db, late.token, at)).toBeNull();
     expect(invitationFor(db, again.token, at)).not.toBeNull();
     expect(() => invite(db, { email: "ada@example.org", role: "viewer", createdBy: ada.id })).toThrow(/already an account/);
+  });
+});
+
+describe("after review", () => {
+  it("counts sign-ins that arrive together one after another: the lock cannot be outrun", async () => {
+    const db = fresh();
+    await admin(db);
+    const at = new Date("2026-12-01T10:00:00Z");
+    const results = await Promise.all(Array.from({ length: 30 }, (_, i) => login(db, { email: "ada@example.org", password: i === 29 ? GOOD : `wrong-password-${i}`, ip: `10.1.0.${i}` }, at, quick)));
+    const reasons = results.map((r) => (r.ok ? "ok" : r.reason));
+    // Only the first few were checked at all; the right password, arriving last, was not.
+    expect(reasons.filter((r) => r === "invalid")).toHaveLength(LOGIN.lockAfter - 1 + 1);
+    expect(reasons.filter((r) => r === "locked")).toHaveLength(30 - LOGIN.lockAfter);
+    expect(reasons).not.toContain("ok");
+  });
+
+  it("locks and slows an address that has no account exactly as one that has", async () => {
+    const db = fresh();
+    await admin(db);
+    const at = new Date("2026-12-01T10:00:00Z");
+    const run = async (email: string) => {
+      const seen: string[] = [];
+      for (let i = 0; i < LOGIN.lockAfter + 2; i++) {
+        const r = await login(db, { email, password: "wrong-password-1", ip: `10.2.${email.length}.${i}` }, at, quick);
+        seen.push(r.ok ? "ok" : r.reason);
+      }
+      return seen;
+    };
+    expect(await run("nobody@example.org")).toEqual(await run("ada@example.org"));
+  });
+
+  it("gives no session when the password changed while the sign-in was being checked", async () => {
+    const db = fresh();
+    const user = await admin(db);
+    const next = await hashPassword("another-good-phrase-41");
+    const pending = login(db, { email: user.email, password: GOOD, ip: "1.1.1.1" }, new Date(), quick);
+    // The attempt is reserved and the old hash read; now, before the check
+    // has finished, the password changes.
+    db.prepare("update users set password_hash = ? where id = ?").run(next, user.id);
+    expect(await pending).toEqual({ ok: false, reason: "invalid" });
+    expect((db.prepare("select count(*) as n from sessions").get() as { n: number }).n).toBe(0);
+  });
+
+  it("ends an admin's unaccepted invitations with their admin rights", async () => {
+    const db = fresh();
+    const ada = await admin(db);
+    const bea = await createUser(db, { email: "bea@example.org", name: "Bea", role: "admin", password: GOOD });
+    const one = invite(db, { email: "one@example.org", role: "admin", createdBy: bea.id });
+    updateUser(db, bea.id, { role: "viewer" });
+    expect(invitationFor(db, one.token)).toBeNull();
+    await expect(acceptInvitation(db, one.token, { name: "One", password: GOOD })).rejects.toThrow(/not valid/);
+    const two = invite(db, { email: "two@example.org", role: "viewer", createdBy: ada.id });
+    expect(invitationFor(db, two.token)).not.toBeNull();
+  });
+
+  it("takes a deleted site out of access lists and pending invitations", async () => {
+    const db = fresh();
+    const ada = await admin(db);
+    const ed = await createUser(db, { email: "ed@example.org", name: "Ed", role: "editor", password: GOOD, siteIds: [4, 5] });
+    const { token } = invite(db, { email: "new@example.org", role: "viewer", siteIds: [4, 5], createdBy: ada.id });
+    forgetSite(db, 4);
+    expect([canSee(db, ed, 4), canSee(db, ed, 5)]).toEqual([false, true]);
+    expect(invitationFor(db, token)!.site_ids).toBe("[5]");
+    expect(reconcileSites(db, [1, 2])).toEqual([5]);
+    expect(canSee(db, ed, 5)).toBe(false);
+    expect(invitationFor(db, token)!.site_ids).toBe("[]");
   });
 });

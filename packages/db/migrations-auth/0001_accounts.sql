@@ -13,8 +13,6 @@ create table users (
   role                text not null check (role in ('admin', 'editor', 'viewer')),
   password_hash       text not null,               -- Argon2id, PHC string
   theme               text not null default 'dark' check (theme in ('dark', 'light', 'system')),
-  failed_logins       integer not null default 0,  -- in a row, since the last success
-  locked_until        text,
   password_changed_at text not null,
   created_at          text not null,
   disabled_at         text
@@ -63,6 +61,16 @@ create table setup_token (
   expires_at text not null,
   used_at    text
 ) strict;
+
+-- Failed sign-ins in a row, and any lock, by the address that was typed:
+-- kept whether or not there is such an account, so that the delays and the
+-- lock do not tell a stranger which addresses have accounts.
+create table login_state (
+  email           text primary key collate nocase,
+  failures        integer not null,
+  locked_until    text,
+  last_failure_at text not null
+) strict, without rowid;
 
 -- Every sign-in attempt, for the per-address limit. Old rows are pruned.
 create table login_attempts (

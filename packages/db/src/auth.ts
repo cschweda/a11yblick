@@ -28,7 +28,7 @@ export interface User {
   locked_until: string | null;
 }
 
-const USER_COLUMNS = "id, email, name, role, theme, created_at, disabled_at, locked_until";
+const USER_COLUMNS = "id, email, name, role, theme, created_at, disabled_at, (select locked_until from login_state where login_state.email = users.email) as locked_until";
 const iso = (date: Date = new Date()) => date.toISOString();
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 const newToken = () => randomBytes(32).toString("base64url");
@@ -179,7 +179,8 @@ export async function setPassword(db: Db, userId: number, password: string, opti
   if (problems.length) throw new Error(problems.join(" "));
   const hash = await hashPassword(password);
   transaction(db, () => {
-    db.prepare("update users set password_hash = ?, password_changed_at = ?, failed_logins = 0, locked_until = null where id = ?").run(hash, iso(), userId);
+    db.prepare("update users set password_hash = ?, password_changed_at = ? where id = ?").run(hash, iso(), userId);
+    db.prepare("delete from login_state where email = ?").run(user.email);
     db.prepare("delete from sessions where user_id = ? and id != ?").run(userId, options.keepSession ?? -1);
   });
 }
@@ -204,6 +205,10 @@ export function updateUser(db: Db, userId: number, change: { name?: string; role
       db.prepare("update users set disabled_at = ? where id = ?").run(change.disabled ? iso() : null, userId);
       if (change.disabled) db.prepare("delete from sessions where user_id = ?").run(userId);
     }
+    // Invitations stand on the inviter's authority: when that goes, so do
+    // the ones nobody has accepted yet.
+    const after = getUser(db, userId)!;
+    if (after.disabled_at || after.role !== "admin") db.prepare("update invitations set revoked_at = ? where created_by = ? and accepted_at is null and revoked_at is null").run(iso(), userId);
     if (change.siteIds !== undefined) {
       db.prepare("delete from site_access where user_id = ?").run(userId);
       for (const siteId of change.siteIds) db.prepare("insert or ignore into site_access (user_id, site_id) values (?, ?)").run(userId, siteId);
@@ -228,9 +233,32 @@ export function visibleSites(db: Db, user: Pick<User, "id" | "role">): number[] 
   return (db.prepare("select site_id from site_access where user_id = ?").all(user.id) as { site_id: number }[]).map((r) => r.site_id);
 }
 
-/** A site was deleted: nobody has access to it any more. */
+/**
+ * A site is being deleted: nobody has access to it any more, and no pending
+ * invitation grants it. Call this BEFORE the site is deleted from the main
+ * database (the two databases do not share a transaction): if the process
+ * dies in between, access to a site that still exists has been withdrawn,
+ * which is safe, where the other order would leave access standing to an id
+ * that a new site could be given.
+ */
 export function forgetSite(db: Db, siteId: number): void {
-  db.prepare("delete from site_access where site_id = ?").run(siteId);
+  transaction(db, () => {
+    db.prepare("delete from site_access where site_id = ?").run(siteId);
+    for (const row of db.prepare("select id, site_ids from invitations where accepted_at is null and revoked_at is null").all() as { id: number; site_ids: string }[]) {
+      const ids = JSON.parse(row.site_ids) as number[];
+      if (ids.includes(siteId)) db.prepare("update invitations set site_ids = ? where id = ?").run(JSON.stringify(ids.filter((id) => id !== siteId)), row.id);
+    }
+  });
+}
+
+/** At start-up: withdraw access to every site that no longer exists. Returns the ids forgotten. */
+export function reconcileSites(db: Db, existing: number[]): number[] {
+  const known = new Set(existing);
+  const named = new Set<number>((db.prepare("select distinct site_id from site_access").all() as { site_id: number }[]).map((r) => r.site_id));
+  for (const row of db.prepare("select site_ids from invitations where accepted_at is null and revoked_at is null").all() as { site_ids: string }[]) for (const id of JSON.parse(row.site_ids) as number[]) named.add(id);
+  const gone = [...named].filter((id) => !known.has(id));
+  for (const id of gone) forgetSite(db, id);
+  return gone;
 }
 
 // ------------------------------------------------------------------- sign-in
@@ -267,54 +295,69 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export async function login(db: Db, input: { email: string; password: string; ip: string; userAgent?: string | null }, now: Date = new Date(), options: { delay?: boolean } = {}): Promise<LoginResult> {
   const email = input.email.trim().toLowerCase().slice(0, 254);
   const ip = input.ip || "unknown";
-  const windowStart = iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000));
-  db.prepare("delete from login_attempts where at < ?").run(iso(new Date(now.getTime() - 86_400_000)));
+  const at = iso(now);
+  type Account = { id: number; password_hash: string; disabled_at: string | null };
 
-  // Per address.
-  const fromIp = (db.prepare("select count(*) as n from login_attempts where ip = ? and ok = 0 and at >= ?").get(ip, windowStart) as { n: number }).n;
-  if (fromIp >= LOGIN.perIp) {
-    audit(db, { actor: email || "unknown", action: "sign-in.rate-limited", ip });
-    return { ok: false, reason: "rate-limited", retryAfterSeconds: LOGIN.windowMinutes * 60 };
-  }
+  // 1. Reserve the attempt. Everything here happens without a pause, so any
+  // number of sign-ins arriving together are counted one after another: each
+  // is recorded as a failure before its password is looked at, and the ones
+  // past the limit are turned away without being checked at all. The limits
+  // are kept by the address that was typed, whether or not there is such an
+  // account, so neither the delay nor the lock reveals which addresses exist.
+  const reserved = transaction(db, (): { refuse: LoginResult } | { attempt: number; failures: number; lockedUntil: string | null; lockMinutes: number; account: Account | undefined } => {
+    const dayAgo = iso(new Date(now.getTime() - 86_400_000));
+    db.prepare("delete from login_attempts where at < ?").run(dayAgo);
+    db.prepare("delete from login_state where last_failure_at < ? and (locked_until is null or locked_until <= ?)").run(dayAgo, at);
 
-  const row = db.prepare("select id, password_hash, failed_logins, locked_until, disabled_at from users where email = ?").get(email) as { id: number; password_hash: string; failed_logins: number; locked_until: string | null; disabled_at: string | null } | undefined;
-
-  // Per account: locked.
-  if (row?.locked_until && row.locked_until > iso(now)) {
-    db.prepare("insert into login_attempts (at, ip, email, ok) values (?, ?, ?, 0)").run(iso(now), ip, email);
-    audit(db, { userId: row.id, actor: email, action: "sign-in.locked", ip });
-    return { ok: false, reason: "locked", retryAfterSeconds: Math.ceil((new Date(row.locked_until).getTime() - now.getTime()) / 1000) };
-  }
-
-  // Progressive delay: each failure in a row makes the next answer slower.
-  if (options.delay !== false && row && row.failed_logins > 0) await sleep(Math.min(row.failed_logins * LOGIN.delayStepMs, 5000));
-
-  dummyHash ??= hashPassword(randomBytes(24).toString("base64url"));
-  const good = await verifyPassword(input.password, row?.password_hash ?? (await dummyHash));
-  if (!row || !good || row.disabled_at) {
-    db.prepare("insert into login_attempts (at, ip, email, ok) values (?, ?, ?, 0)").run(iso(now), ip, email);
-    if (row && !row.disabled_at) {
-      const failures = row.failed_logins + 1;
-      let lockedUntil: string | null = null;
-      if (failures >= LOGIN.lockAfter) {
-        const minutes = Math.min(LOGIN.lockMinutes * 2 ** (failures - LOGIN.lockAfter), 24 * 60);
-        lockedUntil = iso(new Date(now.getTime() + minutes * 60_000));
-        audit(db, { userId: row.id, actor: email, action: "account.locked", detail: { failures, minutes }, ip });
-        db.prepare("insert into notices (at, kind, message) values (?, 'lockout', ?)").run(iso(now), `${email} was locked for ${minutes} minutes after ${failures} failed sign-ins in a row.`);
-      }
-      db.prepare("update users set failed_logins = ?, locked_until = ? where id = ?").run(failures, lockedUntil, row.id);
+    const fromIp = (db.prepare("select count(*) as n from login_attempts where ip = ? and ok = 0 and at >= ?").get(ip, iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000))) as { n: number }).n;
+    if (fromIp >= LOGIN.perIp) {
+      audit(db, { actor: email || "unknown", action: "sign-in.rate-limited", ip });
+      return { refuse: { ok: false, reason: "rate-limited", retryAfterSeconds: LOGIN.windowMinutes * 60 } };
     }
-    audit(db, { userId: row?.id ?? null, actor: email || "unknown", action: "sign-in.failed", ip });
-    // The same answer whether the address or the password was wrong.
-    return { ok: false, reason: "invalid" };
-  }
+    const attempt = Number(db.prepare("insert into login_attempts (at, ip, email, ok) values (?, ?, ?, 0)").run(at, ip, email).lastInsertRowid);
+    const state = db.prepare("select failures, locked_until from login_state where email = ?").get(email) as { failures: number; locked_until: string | null } | undefined;
+    if (state?.locked_until && state.locked_until > at) {
+      audit(db, { actor: email || "unknown", action: "sign-in.locked", ip });
+      return { refuse: { ok: false, reason: "locked", retryAfterSeconds: Math.ceil((new Date(state.locked_until).getTime() - now.getTime()) / 1000) } };
+    }
+    const failures = (state?.failures ?? 0) + 1;
+    const lockMinutes = failures >= LOGIN.lockAfter ? Math.min(LOGIN.lockMinutes * 2 ** (failures - LOGIN.lockAfter), 24 * 60) : 0;
+    const lockedUntil = lockMinutes ? iso(new Date(now.getTime() + lockMinutes * 60_000)) : null;
+    db.prepare("insert into login_state (email, failures, locked_until, last_failure_at) values (?, ?, ?, ?) on conflict(email) do update set failures = excluded.failures, locked_until = excluded.locked_until, last_failure_at = excluded.last_failure_at").run(email, failures, lockedUntil, at);
+    const account = db.prepare("select id, password_hash, disabled_at from users where email = ?").get(email) as Account | undefined;
+    return { attempt, failures, lockedUntil, lockMinutes, account };
+  });
+  if ("refuse" in reserved) return reserved.refuse;
+  const { account } = reserved;
 
-  if (!hashIsCurrent(row.password_hash)) db.prepare("update users set password_hash = ? where id = ?").run(await hashPassword(input.password), row.id);
-  db.prepare("update users set failed_logins = 0, locked_until = null where id = ?").run(row.id);
-  db.prepare("insert into login_attempts (at, ip, email, ok) values (?, ?, ?, 1)").run(iso(now), ip, email);
-  const session = createSession(db, row.id, { ip, userAgent: input.userAgent ?? null }, now);
-  audit(db, { userId: row.id, actor: email, action: "sign-in", ip });
-  return { ok: true, ...session, user: getUser(db, row.id)! };
+  // 2. The slow part. Each failure in a row makes the next answer slower,
+  // and an unknown address costs the same work as a wrong password.
+  if (options.delay !== false && reserved.failures > 1) await sleep(Math.min((reserved.failures - 1) * LOGIN.delayStepMs, 5000));
+  dummyHash ??= hashPassword(randomBytes(24).toString("base64url"));
+  const good = await verifyPassword(input.password, account?.password_hash ?? (await dummyHash));
+  const rehash = good && account && !hashIsCurrent(account.password_hash) ? await hashPassword(input.password) : null;
+
+  // 3. Settle, again without a pause. The account is read again: a password
+  // changed or an account disabled while this sign-in was being checked
+  // ends it here, so "every session ends" cannot be outrun.
+  return transaction(db, (): LoginResult => {
+    const current = account ? (db.prepare("select password_hash, disabled_at from users where id = ?").get(account.id) as { password_hash: string; disabled_at: string | null } | undefined) : undefined;
+    if (!good || !account || !current || current.disabled_at || current.password_hash !== account.password_hash) {
+      if (reserved.lockedUntil) {
+        audit(db, { userId: account?.id ?? null, actor: email || "unknown", action: "account.locked", detail: { failures: reserved.failures, minutes: reserved.lockMinutes }, ip });
+        if (account) db.prepare("insert into notices (at, kind, message) values (?, 'lockout', ?)").run(at, `${email} was locked for ${reserved.lockMinutes} minutes after ${reserved.failures} failed sign-ins in a row.`);
+      }
+      audit(db, { userId: account?.id ?? null, actor: email || "unknown", action: "sign-in.failed", ip });
+      // The same answer whether the address or the password was wrong.
+      return { ok: false, reason: "invalid" };
+    }
+    if (rehash) db.prepare("update users set password_hash = ? where id = ? and password_hash = ?").run(rehash, account.id, account.password_hash);
+    db.prepare("delete from login_state where email = ?").run(email);
+    db.prepare("update login_attempts set ok = 1 where id = ?").run(reserved.attempt);
+    const session = createSession(db, account.id, { ip, userAgent: input.userAgent ?? null }, now);
+    audit(db, { userId: account.id, actor: email, action: "sign-in", ip });
+    return { ok: true, ...session, user: getUser(db, account.id)! };
+  });
 }
 
 export function createSession(db: Db, userId: number, client: { ip?: string | null; userAgent?: string | null } = {}, now: Date = new Date()): { token: string; csrf: string; expiresAt: string } {
@@ -407,9 +450,13 @@ export function revokeInvitation(db: Db, id: number): boolean {
 /** The invitation a token names, if it can still be used. */
 export function invitationFor(db: Db, token: string | undefined | null, now: Date = new Date()): InvitationRow | null {
   if (!token || token.length > 200) return null;
-  const row = db.prepare("select id, email, role, site_ids, created_at, expires_at, accepted_at, revoked_at from invitations where token_hash = ?").get(sha256(token)) as InvitationRow | undefined;
+  const row = db.prepare("select id, email, role, site_ids, created_at, expires_at, accepted_at, revoked_at, created_by from invitations where token_hash = ?").get(sha256(token)) as (InvitationRow & { created_by: number | null }) | undefined;
   if (!row || row.accepted_at || row.revoked_at || row.expires_at <= iso(now)) return null;
-  return row;
+  // Good only while the person who made it is still an admin who can sign in.
+  const inviter = row.created_by === null ? null : getUser(db, row.created_by);
+  if (!inviter || inviter.disabled_at || inviter.role !== "admin") return null;
+  const { created_by: _inviter, ...invitation } = row;
+  return invitation;
 }
 
 /** Accept an invitation: the account is created and the link stops working. */
