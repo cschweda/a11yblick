@@ -1,0 +1,514 @@
+// In-page agent. This file is evaluated inside the scanned page, so it is plain
+// JavaScript, self-contained, and never imports anything. It is one expression:
+// a function that returns the agent API. scan-core installs it with
+// page.evaluate and calls it by name.
+//
+// It never writes to the DOM except for one <style> element (animations off).
+// Canonical paths live in a WeakMap, not in attributes, so the engines see the
+// page as it was served.
+(() => {
+  "use strict";
+
+  const QUIET_STYLE_ID = "a11yblick-quiet";
+
+  /** @type {WeakMap<Element, string>} */
+  let paths = new WeakMap();
+  let mutationCount = 0;
+  /** @type {MutationObserver[]} */
+  let observers = [];
+
+  // ---------------------------------------------------------------- traversal
+
+  /** Every document reachable from `doc`: itself plus same-origin frames. */
+  function childDocument(frame) {
+    try {
+      return frame.contentDocument || null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Visit every element in the composed, nested tree: light DOM, open shadow
+   * roots, and same-origin frame documents.
+   * @param {Document|ShadowRoot} root
+   * @param {(el: Element) => void} visit
+   * @param {(root: Document|ShadowRoot) => void} [visitRoot]
+   */
+  function walk(root, visit, visitRoot) {
+    if (visitRoot) visitRoot(root);
+    const stack = [];
+    for (let c = root.lastElementChild; c; c = c.previousElementSibling) stack.push(c);
+    while (stack.length) {
+      const el = stack.pop();
+      visit(el);
+      if (el.shadowRoot) walk(el.shadowRoot, visit, visitRoot);
+      if (el.localName === "iframe" || el.localName === "frame") {
+        const doc = childDocument(el);
+        if (doc) walk(doc, visit, visitRoot);
+      }
+      for (let c = el.lastElementChild; c; c = c.previousElementSibling) stack.push(c);
+    }
+  }
+
+  // ---------------------------------------------------------- canonical paths
+
+  /**
+   * Canonical path: tag names and positions among same-named siblings only.
+   * Ids, classes and every other attribute are ignored on purpose.
+   * @param {Element} el
+   */
+  function computePath(el) {
+    const parts = [];
+    /** @type {Node|null} */
+    let node = el;
+    while (node) {
+      if (node.nodeType === 1) {
+        const e = /** @type {Element} */ (node);
+        let index = 1;
+        for (let s = e.previousElementSibling; s; s = s.previousElementSibling) {
+          if (s.localName === e.localName) index++;
+        }
+        parts.push(`${e.localName}[${index}]`);
+        node = e.parentNode;
+      } else if (node.nodeType === 11 && /** @type {ShadowRoot} */ (node).host) {
+        parts.push("shadow-root()");
+        node = /** @type {ShadowRoot} */ (node).host;
+      } else if (node.nodeType === 9) {
+        const view = /** @type {Document} */ (node).defaultView;
+        let frame = null;
+        try {
+          frame = view ? view.frameElement : null;
+        } catch {
+          frame = null;
+        }
+        if (!frame) break;
+        parts.push("document-node()");
+        node = frame;
+      } else {
+        break;
+      }
+    }
+    return "/" + parts.reverse().join("/");
+  }
+
+  function snapshot() {
+    paths = new WeakMap();
+    let count = 0;
+    walk(document, (el) => {
+      paths.set(el, computePath(el));
+      count++;
+    });
+    return count;
+  }
+
+  // ---------------------------------------------------------------- mutations
+
+  function isOwnNode(node) {
+    return node && node.nodeType === 1 && /** @type {Element} */ (node).id === QUIET_STYLE_ID;
+  }
+
+  /** @param {MutationRecord[]} records */
+  function countRecords(records) {
+    let n = 0;
+    for (const r of records) {
+      if (isOwnNode(r.target)) continue;
+      if (r.type === "childList") {
+        const touched = [...r.addedNodes, ...r.removedNodes];
+        if (touched.length && touched.every(isOwnNode)) continue;
+      }
+      n++;
+    }
+    return n;
+  }
+
+  function stopCounting() {
+    for (const o of observers) {
+      mutationCount += countRecords(o.takeRecords());
+      o.disconnect();
+    }
+    observers = [];
+  }
+
+  function startCounting() {
+    stopCounting();
+    mutationCount = 0;
+    walk(
+      document,
+      () => {},
+      (root) => {
+        const o = new MutationObserver((records) => {
+          mutationCount += countRecords(records);
+        });
+        o.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
+        observers.push(o);
+      },
+    );
+  }
+
+  function mutations() {
+    for (const o of observers) mutationCount += countRecords(o.takeRecords());
+    return mutationCount;
+  }
+
+  // ------------------------------------------------------------ stabilization
+
+  function quiet() {
+    if (document.getElementById(QUIET_STYLE_ID)) return;
+    const style = document.createElement("style");
+    style.id = QUIET_STYLE_ID;
+    // Near-zero durations rather than `none`, so elements land in the end
+    // state of their animation instead of staying at the start state.
+    style.textContent =
+      "*,*::before,*::after{animation-duration:0.001ms!important;animation-delay:0s!important;" +
+      "animation-iteration-count:1!important;transition-duration:0.001ms!important;" +
+      "transition-delay:0s!important;scroll-behavior:auto!important}";
+    (document.head || document.documentElement).appendChild(style);
+  }
+
+  /**
+   * Resolve when the DOM has been quiet for `quietMs`, or after `capMs`.
+   * @param {number} quietMs
+   * @param {number} capMs
+   */
+  function stabilize(quietMs, capMs) {
+    quiet();
+    return new Promise((resolve) => {
+      const started = performance.now();
+      let seen = 0;
+      let timer = 0;
+      /** @type {MutationObserver[]} */
+      const local = [];
+      const finish = (stable) => {
+        clearTimeout(timer);
+        clearTimeout(cap);
+        for (const o of local) o.disconnect();
+        resolve({ stable, waitedMs: Math.round(performance.now() - started), mutations: seen });
+      };
+      const arm = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => finish(true), quietMs);
+      };
+      const cap = setTimeout(() => finish(false), capMs);
+      walk(
+        document,
+        () => {},
+        (root) => {
+          const o = new MutationObserver((records) => {
+            const n = countRecords(records);
+            if (n === 0) return;
+            seen += n;
+            arm();
+          });
+          o.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
+          local.push(o);
+        },
+      );
+      arm();
+    });
+  }
+
+  // ---------------------------------------------------------------- redaction
+
+  const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+  const PHONE = /(?<![\w.])(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?![\w])/g;
+  const TEXT_LIMIT = 80;
+  const ATTR_LIMIT = 200;
+  const MAX_DEPTH = 3;
+  const MAX_CHILDREN = 8;
+
+  function mask(text) {
+    return text.replace(EMAIL, "[email]").replace(PHONE, "[phone]");
+  }
+
+  function shorten(text, limit) {
+    return text.length > limit ? text.slice(0, limit) + "…" : text;
+  }
+
+  /**
+   * Redacted structural copy of an element. Nothing a visitor typed, and no
+   * email address or phone number, leaves the page.
+   * @param {Element} el
+   * @param {number} depth
+   */
+  function capture(el, depth) {
+    const attrs = [];
+    for (const attr of el.attributes) {
+      if (attr.name === "value") continue;
+      attrs.push([attr.name, shorten(mask(attr.value), ATTR_LIMIT)]);
+    }
+    const node = { t: el.localName, a: attrs, c: [] };
+    // Form-field contents are dropped whole: typed text, selected options.
+    if (el.localName === "textarea" || el.isContentEditable === true || el.getAttribute("role") === "textbox") {
+      return node;
+    }
+    const kids = [];
+    for (const child of el.childNodes) {
+      if (isOwnNode(child)) continue; // our own <style> is not part of the page
+      if (child.nodeType === 1) kids.push(child);
+      else if (child.nodeType === 3 && child.nodeValue && child.nodeValue.trim()) kids.push(child);
+    }
+    if (depth >= MAX_DEPTH) {
+      if (kids.length) node.more = kids.length;
+      return node;
+    }
+    let shown = 0;
+    for (const child of kids) {
+      if (shown >= MAX_CHILDREN) break;
+      shown++;
+      if (child.nodeType === 3) {
+        const text = child.nodeValue.replace(/\s+/g, " ").trim();
+        node.c.push(shorten(mask(text), TEXT_LIMIT));
+      } else {
+        node.c.push(capture(/** @type {Element} */ (child), depth + 1));
+      }
+    }
+    if (kids.length > shown) node.more = kids.length - shown;
+    return node;
+  }
+
+  // ----------------------------------------------------------------- landmark
+
+  const ROLE_LANDMARKS = new Set([
+    "banner",
+    "navigation",
+    "main",
+    "contentinfo",
+    "complementary",
+    "search",
+    "form",
+    "region",
+  ]);
+  const SECTIONING = new Set(["article", "aside", "main", "nav", "section"]);
+
+  function parentOf(node) {
+    if (node.parentElement) return node.parentElement;
+    const root = node.getRootNode ? node.getRootNode() : null;
+    if (root && root.nodeType === 11 && root.host) return root.host;
+    if (root && root.nodeType === 9) {
+      try {
+        return root.defaultView ? root.defaultView.frameElement : null;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  function hasName(el) {
+    return el.hasAttribute("aria-label") || el.hasAttribute("aria-labelledby") || el.hasAttribute("title");
+  }
+
+  function insideSectioning(el) {
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      if (SECTIONING.has(p.localName)) return true;
+    }
+    return false;
+  }
+
+  function landmarkRole(el) {
+    const role = (el.getAttribute("role") || "").trim().split(/\s+/)[0];
+    if (role) return ROLE_LANDMARKS.has(role) ? role : null;
+    switch (el.localName) {
+      case "main":
+        return "main";
+      case "nav":
+        return "navigation";
+      case "aside":
+        return "complementary";
+      case "search":
+        return "search";
+      case "header":
+        return insideSectioning(el) ? null : "banner";
+      case "footer":
+        return insideSectioning(el) ? null : "contentinfo";
+      case "form":
+        return hasName(el) ? "form" : null;
+      case "section":
+        return hasName(el) ? "region" : null;
+      default:
+        return null;
+    }
+  }
+
+  function landmarkOf(el) {
+    for (let node = el; node; node = parentOf(node)) {
+      const role = landmarkRole(node);
+      if (role) return role;
+    }
+    return "none";
+  }
+
+  // --------------------------------------------------------------- resolution
+
+  /**
+   * axe target: one entry per frame level; an entry that is an array walks
+   * shadow roots.
+   * @param {(string|string[])[]} target
+   */
+  function resolveAxe(target) {
+    /** @type {Document|ShadowRoot|null} */
+    let scope = document;
+    let el = null;
+    for (let i = 0; i < target.length; i++) {
+      if (!scope) return null;
+      const step = target[i];
+      const chain = Array.isArray(step) ? step : [step];
+      el = null;
+      for (let j = 0; j < chain.length; j++) {
+        if (!scope) return null;
+        el = scope.querySelector(chain[j]);
+        if (!el) return null;
+        if (j < chain.length - 1) scope = el.shadowRoot;
+      }
+      if (i < target.length - 1) scope = el ? childDocument(el) : null;
+    }
+    return el;
+  }
+
+  /**
+   * Alfa path, e.g. /html[1]/body[1]/p[1]/text()[2] or .../span[1]/@role.
+   * Text nodes and attributes resolve to the element that owns them; the
+   * document itself resolves to its root element.
+   * @param {string} path
+   */
+  function resolveAlfa(path) {
+    /** @type {Node|null} */
+    let node = document;
+    const steps = path.split("/").filter(Boolean);
+    for (const step of steps) {
+      if (!node) return null;
+      if (step === "shadow-root()") {
+        node = /** @type {Element} */ (node).shadowRoot || null;
+        continue;
+      }
+      if (step === "document-node()") {
+        node = childDocument(node);
+        continue;
+      }
+      if (step.startsWith("@")) continue; // attribute: stay on the owner
+      const m = /^(.+?)\[(\d+)\]$/.exec(step);
+      if (!m) return null;
+      const name = m[1];
+      const wanted = Number(m[2]);
+      let seen = 0;
+      let found = null;
+      if (name === "text()" || name === "comment()" || name === "node()") {
+        const type = name === "text()" ? 3 : name === "comment()" ? 8 : 0;
+        for (const child of node.childNodes) {
+          if (type === 0 || child.nodeType === type) {
+            seen++;
+            if (seen === wanted) {
+              found = child;
+              break;
+            }
+          }
+        }
+        if (!found) return null;
+        // Text and comments are identified by the element that contains them.
+        return found.nodeType === 1 ? found : node.nodeType === 1 ? node : null;
+      }
+      for (let child = /** @type {ParentNode} */ (node).firstElementChild; child; child = child.nextElementSibling) {
+        if (child.localName === name) {
+          seen++;
+          if (seen === wanted) {
+            found = child;
+            break;
+          }
+        }
+      }
+      node = found;
+    }
+    if (!node) return null;
+    if (node.nodeType === 9) return /** @type {Document} */ (node).documentElement;
+    return node.nodeType === 1 ? node : null;
+  }
+
+  function inContentArea(el, selector) {
+    if (!selector) return null;
+    try {
+      for (let node = el; node; node = parentOf(node)) {
+        if (node.matches && node.matches(selector)) return true;
+      }
+    } catch {
+      return null;
+    }
+    return false;
+  }
+
+  /**
+   * @param {{kind: "axe", selector: (string|string[])[]} | {kind: "alfa", path: string}} ref
+   * @param {{detail: boolean, contentSelector?: string}} options
+   */
+  function resolveOne(ref, options) {
+    let el = null;
+    try {
+      el = ref.kind === "axe" ? resolveAxe(ref.selector) : resolveAlfa(ref.path);
+    } catch {
+      el = null;
+    }
+    if (!el) return { path: null };
+    const path = paths.get(el) || null;
+    if (!options.detail) return { path };
+    return {
+      path,
+      snippet: capture(el, 0),
+      landmark: landmarkOf(el),
+      inContent: inContentArea(el, options.contentSelector),
+    };
+  }
+
+  /**
+   * @param {{ref: any, detail: boolean}[]} requests
+   * @param {string} [contentSelector]
+   */
+  function resolve(requests, contentSelector) {
+    return requests.map((r) => resolveOne(r.ref, { detail: r.detail, contentSelector }));
+  }
+
+  // ---------------------------------------------------------------- page info
+
+  /** @param {string[]} selectors */
+  function pageInfo(selectors) {
+    let elements = 0;
+    const frames = [];
+    walk(document, (el) => {
+      elements++;
+      if (el.localName === "iframe" || el.localName === "frame") {
+        frames.push(el.getAttribute("src") || "");
+      }
+    });
+    const matched = [];
+    for (const selector of selectors) {
+      try {
+        if (document.querySelector(selector)) matched.push(selector);
+      } catch {
+        // an invalid marker selector matches nothing
+      }
+    }
+    const body = document.body;
+    return {
+      title: document.title || "",
+      elements,
+      frames,
+      matched,
+      textLength: body ? (body.innerText || "").trim().length : 0,
+      html: document.documentElement ? document.documentElement.outerHTML.slice(0, 200000) : "",
+      contentType: document.contentType || "",
+    };
+  }
+
+  return {
+    quiet,
+    stabilize,
+    snapshot,
+    startCounting,
+    stopCounting,
+    mutations,
+    resolve,
+    pageInfo,
+    capture: (el) => capture(el, 0),
+    landmarkOf,
+    mask,
+  };
+})()
