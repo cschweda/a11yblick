@@ -1,0 +1,4 @@
+{
+  "//": "Recorded real pages (design §15.1). MAINTAINER: list the pages here, then run `pnpm corpus:record`. Phase 0 asks for 10 ICJIA pages (at least one with the Vuetify 'invalid role' problem, and two that share a template) and 2 pages from a non-Vue site. `id` names the files; give pages built from the same template the same `template` value so grouping can be checked.",
+  "pages": []
+}
