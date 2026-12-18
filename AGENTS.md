@@ -10,7 +10,7 @@ If anything here conflicts with `docs/design.md`, the design document wins. It i
 
 a11yblick is a self-hosted website accessibility monitor. It crawls sites, runs two rule engines (Alfa and axe-core) on every rendered page, and reports **one score: the automated WCAG 2.1 A/AA score.**
 
-Status: Phases 0 and 1 are built (`scan-core`, `cli`, `db`, `module-api`, the corpora and their gates). Phase 2 (worker, crawler, queue, egress proxy, compose) is next: see design §16. `docs/phase-0-report.md` lists the design decisions still open.
+Status: Phases 0, 1 and 2 are built (`scan-core`, `cli`, `db`, `module-api`, `net-policy`, the worker, the egress proxy, the demo site, the compose stack, the corpora and their gates). Phase 3 (the web app) is in progress: see design §16, which also lists what Phase 2 has not yet been checked against. `docs/phase-0-report.md` lists the design decisions still open.
 
 ## Rules that are not negotiable
 
@@ -34,7 +34,10 @@ Status: Phases 0 and 1 are built (`scan-core`, `cli`, `db`, `module-api`, the co
 - `apps/worker`: scheduler, crawler, scan runner, module host.
 - `packages/scan-core`: stabilization, page status, engines, node identity, normalize, merge, fingerprint, score.
 - `corpus/`: W3C ACT test cases, trap pages, recorded real pages (HAR).
-- `packages/db`: SQLite (WAL) through `node:sqlite`, schema and numbered forward-only migrations, issue lifecycle, shared by web and worker.
+- `packages/db`: SQLite (WAL) through `node:sqlite`, schema and numbered forward-only migrations, issue lifecycle, queue, shared by web and worker. Accounts, sessions and the audit log are a second database (`src/auth.ts`, `migrations-auth/`) that only web opens.
+- `apps/egress-proxy` + `packages/net-policy`: the worker's only way out, and the address policy it shares with the sitemap reader.
+- `apps/demo-site`: invented site with planted issues, for end-to-end checks.
+- `deploy/` and `rebuild.sh`: compose stack and the update command.
 - `packages/cli`: `a11yblick` command (scan, record, scan-site; later admin, backup, restore, doctor).
 - `packages/module-api`: module contract, harness, dummy module.
 - Playwright + Chromium for rendering.

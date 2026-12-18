@@ -122,7 +122,7 @@ These are rules, not aspirations. Code review and the accuracy gates (§15) enfo
 | `caddy` | TLS (Let's Encrypt) and reverse proxy. The only service with published ports. (An Nginx variant of the compose file omits it for servers that already run Nginx.) |
 | `web` | Nuxt 4 + Nuxt UI dashboard and API; authentication; enqueues scans; the only holder of the encryption key and session secret |
 | `worker` | Scheduler, crawler, page scanner. Has no keys. Its network is internal-only; it reaches the internet only through the egress proxy |
-| `egress-proxy` | Forward proxy that does its own DNS resolution and refuses connections to non-public addresses (an established SSRF-safe proxy such as Smokescreen, evaluated in Phase 2) |
+| `egress-proxy` | Forward proxy that does its own DNS resolution and refuses connections to non-public addresses (as built: a small proxy of our own in `apps/egress-proxy`, sharing its address policy with the sitemap reader; see §10.1) |
 | SQLite | One database file on a local volume, WAL mode, `busy_timeout` set; written by web (sessions, settings, audit) and worker (scan results) |
 
 ### Repo layout (pnpm workspace)
@@ -270,7 +270,9 @@ The policy is **union**: a failure from either engine counts. Monitoring should 
 - Seeds: sitemap URLs (indexes supported) and the base URL; link-following fallback for missing or stale sitemaps.
 - Scope: include/exclude patterns, page cap, depth cap, per-site handling of hash routes.
 - URL normalization: strip tracking parameters, sort query strings, drop fragments unless hash routing is on.
-- robots.txt honored by default; an admin can override it per site with a recorded reason (for sites the organization owns).
+- robots.txt honored by default; an admin can override it per site with a recorded reason (for sites the organization owns). Per RFC 9309: a missing robots.txt (4xx) allows everything; one that cannot be read (5xx, timeout) disallows everything until it can.
+- Sitemaps: the ones configured for the site; otherwise the ones its robots.txt names on the site's own host (at most five); otherwise `/sitemap.xml`. One discovery reads at most 50 sitemap files in at most five minutes.
+- A full scan also revisits every page it already knows, so a page that has dropped out of the sitemap and lost its links is found to be gone instead of keeping its last result.
 - Per-host concurrency and delay; frontier stored in SQLite so a restart resumes.
 - **SPA caveat:** if a site's links are click handlers rather than `<a href>`, the sitemap is the only reliable source. The site settings page warns when link discovery finds far fewer pages than the sitemap lists.
 
@@ -296,7 +298,9 @@ The policy is **union**: a failure from either engine counts. Monitoring should 
 
 Every site shows a live status card (server-sent events), on the Sites list and on its own overview: when the last scan finished, when the next scheduled scan starts, and state (`queued`, `discovering`, `scanning`, `paused`, `finalizing`, `completed`, `failed`, `cancelled`, `stalled`), pages done of pages found, pages per hour, estimated finish and time left (from the pages-per-hour rate of this scan, or of the last full scan until this one has a rate), current URL, counts by page status (§5.2), and what's next in line. A scan with no completed page for 15 minutes becomes `stalled` and admins are notified. Status survives restarts.
 
-**The score never changes mid-scan.** The dashboard shows the last completed scan's numbers, with a banner while a scan runs; partial results are viewable on a separate tab.
+**The score never changes mid-scan.** The dashboard shows the last completed scan's numbers, with a banner while a scan runs; partial results are viewable on a separate tab. (As built in Phase 2: the score reads completed scans only. Issue and occurrence states are updated page by page as a scan runs, so an issue list opened mid-scan is already partly new. Open point: whether the issue list should also wait for completion.)
+
+The "main-content hash" of the incremental pre-check is a hash of the content area's markup, not its text, so a fix that changes only an attribute (an `alt`, a label) is noticed. A fix made outside the content area (a shared header or footer) is not noticed by the pre-check; the next full scan, or the stale limit, picks it up.
 
 ### 6.5 Large sites
 
@@ -433,8 +437,9 @@ Added while building Phase 1, all in the first migration:
 Every scanned page runs its own JavaScript in Chromium on your server. So:
 
 - **No keys in the worker.** The encryption key and session secret live only in the `web` container. After v1, when sites need logins, the worker requests one site's decrypted session for one scan over the internal API with a scan-scoped token, injects it into that scan's browser contexts, and discards it.
-- **Chromium sandbox on.** Chromium runs as a non-root user with its sandbox enabled (using the seccomp profile Playwright documents for Docker). Phase 2 proves the sandbox is actually active; `--no-sandbox` is never used.
-- **Network enforcement, not just interception.** The worker container sits on an internal-only Docker network. Its only route out is the egress proxy, which resolves DNS itself, connects only to the IP it vetted (so DNS rebinding can't work), and refuses private, loopback, link-local, carrier-grade NAT, and cloud-metadata ranges on every connection, including redirects, subresources, and WebSockets. Service workers and WebRTC are disabled in the browser as well.
+- **Chromium sandbox on.** Chromium runs as a non-root user with its sandbox enabled, in a container with every capability dropped, a read-only file system and `no-new-privileges`. The seccomp profile (`deploy/docker/seccomp-chromium.json`) is the one Playwright publishes for Docker, with two changes: `chroot` is allowed (Docker allows it only to a container that holds the chroot capability, the worker holds none, and Chromium's sandbox calls it inside its own user namespace), and `io_uring` is not. **The worker proves the sandbox is on before it takes any scan, and refuses to start otherwise.** The proof is what only a sandboxed renderer shows: a user namespace of its own and one seccomp filter more than the container's. ("Under a seccomp filter" proves nothing in a container, where every process is.) `A11YBLICK_ALLOW_NO_SANDBOX=1` switches the sandbox off for a developer's own machine; it is not set in any compose file.
+- **Accounts are out of the worker's reach.** The worker shares the main database with `web`, so a page that broke out of the browser could read scan results. Users, password hashes, sessions, invitations and the audit log are therefore in a second database (`accounts.db`) on a volume only `web` mounts. Session and invitation tokens are stored as hashes even there.
+- **Network enforcement, not just interception.** The worker container sits on an internal-only Docker network that is also isolated from the host (no host address on its bridge; Docker Engine 27.1 or later), so nothing listening on the server itself can be reached from it. Its only route out is the egress proxy (`apps/egress-proxy`, a small proxy of our own: every decision in it is this project's address policy, `packages/net-policy`, the same code that guards the sitemap reader), which resolves DNS itself, connects only to the IP it vetted (so DNS rebinding can't work), and refuses private, loopback, link-local, carrier-grade NAT, and cloud-metadata ranges on every connection, including redirects, subresources, and WebSockets. Service workers and WebRTC are disabled in the browser as well.
 - **Limits:** CPU and memory limits on the worker container; per-page timeouts; browser recycling.
 
 ### 10.2 Web application
@@ -660,6 +665,14 @@ Each phase ends with checks that must pass before the next starts. **Phases 0–
 - A block-page fixture (challenge page) is classified `blocked`, not scored; at >10% blocked, the scan pauses and alerts.
 - Scale: a 10-page site in under a minute; a ~2,000-page site (icjia.illinois.gov, with DoIT's WAF allowlisting arranged first) completes a full scan within 3 hours on the 4 GB tier, with flat memory. Record pages per hour.
 - An incremental scan with no changes takes a small fraction of the full scan; editing one page rescans only that page.
+
+**Phase 2 as built (2026-12-18).**
+
+- Checked and passing: network safety (real Chromium through the proxy: metadata address, private-address image, private name, redirect to a private address, WebSocket, HTTPS to a private address, DNS rebinding, all refused and logged, none reaching the stand-in server); resume after `kill -9` (same scan finishes, no page twice); queue rules; block page classified `blocked` and the scan paused with an alert above 10%; editing one page rescans only that page; a removed page is `gone`.
+- Checked in a local Docker VM (Ubuntu 24.04, Docker Engine 29.5, arm64), not yet on the droplet: the demo profile starts and the worker finds all 20 planted issues and nothing else (14 pages in 9 s at three pages at once); the sandbox proof passes with the sandbox and fails without it; the worker runs as uid 1000 with no capabilities, a read-only file system and no secret-looking variable; it cannot reach the internet, the host, or the web container directly, and through the proxy cannot reach the metadata address, private addresses or the other containers; `rebuild.sh` runs end to end (preflight, backup, build, start, health). Memory at rest: worker about 120 MB, 390 MB while scanning three pages at once; web 70 MB; proxy 35 MB.
+- **Not yet checked:** the same on the droplet (Docker is not installed there yet; Ubuntu 26.04's AppArmor rules for user namespaces may need a line of their own); the 2,000-page scale run and its pages-per-hour figure (needs the WAF allowlisting); `rebuild.sh`'s return to the previous images on a failed health check; the images on amd64; CI.
+- Incremental with nothing changed took about 70% of a full scan's time on the 14-page demo site (6.7 s against 9.2 s): the pre-check still renders every page whose sitemap date gives no answer, and on so small a site start-up dominates. This does not yet meet "a small fraction"; the scale run will show the real ratio, and sites whose sitemaps carry `lastmod` skip the rendering altogether.
+- Differences from the plan: the egress proxy is our own (about 300 lines) instead of an existing one, so that one address policy serves the proxy and the sitemap reader; the demo site is `apps/demo-site`; schedules are calendar rules (`{every: "day" | "week" | "month", hour, weekday?, day?}` in the instance's time zone), a missed run fires once; compose is `deploy/compose.base.yml` plus one small file per front (Caddy, or an existing Nginx).
 
 ### Phase 3: Web app
 
