@@ -166,7 +166,7 @@ Implemented in `packages/scan-core`, shared by the worker, the CLI, and (later) 
 - Fresh browser context per page; no state carried between pages.
 - **Fixed emulation** so results are comparable: viewport 1280×1024, `colorScheme: light`, `reducedMotion: reduce`, locale `en-US`, fixed time zone. Service workers blocked. Downloads, pop-ups, permissions (camera, mic, geolocation, notifications) denied. WebRTC disabled.
 - All requests go through the egress proxy (§10).
-- Wait for `load`, then **stabilize**: inject a stylesheet that disables CSS animations and transitions, then wait until the DOM has had no mutations for 500 ms (hard cap 5 s). Optional per-site "wait for selector."
+- Wait for `load`, then **stabilize**: wait for the page's own requests to finish (cap 10 s; WebSockets, event streams and media never hold a scan up), because a single-page app is an empty shell at `load` and gets its content from an API afterwards, with the DOM perfectly still in between; inject a stylesheet that disables CSS animations and transitions, scroll through the page once so lazy content loads, then wait until the DOM has had no mutations for 500 ms (hard cap 5 s). Then move the page's clock forward 5 s, once, so timers the page set for later fire now (a script that patches attributes two seconds after load would otherwise land during the engine run on one scan and after it on the next), and wait for requests and the quiet window again. Each result records how many requests were still open when the engines ran. Optional per-site "wait for selector."
 - Hard limits: 30 s page load, 15 MB total transfer, 50,000 elements.
 
 ### 5.2 Page status
@@ -191,6 +191,7 @@ The user agent is honest: `a11yblick/<version> (+https://a11yblick.com/scanner)`
 ### 5.3 Run the engines
 
 - Both engines run on the same stabilized page. A mutation counter runs across both engine passes; if the DOM changed, the page is re-stabilized and both engines re-run once; if it changes again, the page is `unstable`.
+- Stored results are sorted (engine, rule, element), since the engines do not promise an order.
 - Engine versions are recorded with every result.
 
 ### 5.4 Node identity
@@ -253,6 +254,7 @@ The policy is **union**: a failure from either engine counts. Monitoring should 
 
 - One score.
 - On every issue: which engine(s) found it, each engine's own rule ID (e.g. Alfa `sia-r110`, axe `aria-allowed-role`), and the agreement label.
+- **Both engines' results, side by side.** For every criterion on a page and across a site: what Alfa found and what axe-core found, as outcomes and counts. Where they are identical, it says so. Where they differ, it says what the difference is (one engine has no rule for the check; one engine did not treat the element as in scope; one passed what the other failed; one could not decide; both failed it but name different criteria; the finding was moved to review by rule trust) and suggests how to reconcile it (nothing to do, judge by hand, mark false positive, or record an override in `rule-map/`). The CLI prints the same comparison. It never becomes two scores.
 - An **engine agreement** panel per site, in counts, never scores: findings both engines agree on, Alfa-only, axe-only, and moved to review by low trust. Filters on the Issues screen for each.
 - Teams moving from Siteimprove can filter to Alfa findings and recognize the rule IDs; developers used to axe tooling can do the same with axe.
 
