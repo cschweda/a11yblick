@@ -97,7 +97,7 @@ export function setSchedules(db: Db, siteId: number, schedules: Schedules): void
  */
 export function enqueueDue(db: Db, at: Date = new Date()): { siteId: number; type: "full" | "incremental" }[] {
   const queued: { siteId: number; type: "full" | "incremental" }[] = [];
-  const rows = db.prepare("select id, schedules, scheduled_through, created_at from sites where schedules != '{}'").all() as unknown as SiteScheduleRow[];
+  const rows = db.prepare("select id, schedules, scheduled_through, created_at from sites where schedules != '{}' and deleting_at is null").all() as unknown as SiteScheduleRow[];
   for (const row of rows) {
     transaction(db, () => {
       const { schedules, through } = parse(row);

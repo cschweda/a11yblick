@@ -151,6 +151,52 @@ export function startScan(db: Db, siteId: number, options: StartScan): number {
 
 export function finishScan(db: Db, scanId: number, state: "completed" | "failed" | "cancelled" = "completed"): void {
   db.prepare("update scans set state = ?, finished_at = ?, current_url = null where id = ?").run(state, now(), scanId);
+  // A completed scan settles the score; that moment goes into its history.
+  if (state === "completed") {
+    const scan = db.prepare("select site_id from scans where id = ?").get(scanId) as { site_id: number } | undefined;
+    if (scan) {
+      relabelOwners(db, scan.site_id);
+      recordScore(db, scan.site_id, { cause: "scan", scanId });
+    }
+  }
+}
+
+/**
+ * Content or code, seen across the site (design §5.7). Pages are stored one
+ * at a time, so each finding arrives with the label a single page can give
+ * it. Once a scan is complete the site-wide rule can be applied: the same
+ * finding at the same place on at least half the scanned pages, and at
+ * least two, sits in a shared layout, and is a developer's to fix. A site
+ * with a content-area selector is labelled by that alone. The label is never
+ * part of the score or of an issue's identity.
+ */
+export function relabelOwners(db: Db, siteId: number): number {
+  const site = db.prepare("select content_selector from sites where id = ?").get(siteId) as { content_selector: string | null } | undefined;
+  if (!site || site.content_selector) return 0;
+  const scanned = (db.prepare("select count(*) as n from pages where site_id = ? and latest_status = 'scanned'").get(siteId) as { n: number }).n;
+  const shared = db
+    .prepare(
+      `select o.issue_id, max(n) as pages from (
+         select o.issue_id, o.node_path, count(distinct o.page_id) as n from occurrences o join issues i on i.id = o.issue_id
+         where i.site_id = ? and o.state = 'open' and o.node_path is not null group by o.issue_id, o.node_path
+       ) o group by o.issue_id`,
+    )
+    .all(siteId) as { issue_id: number; pages: number }[];
+  let changed = 0;
+  for (const row of shared) {
+    if (row.pages >= 2 && row.pages * 2 >= scanned) changed += Number(db.prepare("update issues set owner = 'likely code' where id = ? and owner is not 'likely code'").run(row.issue_id).changes);
+  }
+  return changed;
+}
+
+/** Write the site's score, as it stands now, into its history (design §7.6). */
+export function recordScore(db: Db, siteId: number, entry: { cause: "scan" | "review"; scanId?: number; note?: string }): void {
+  const score = siteScore(db, siteId);
+  // The versions are those of the last completed scan: what the number was computed with.
+  const versions = db.prepare("select engine_versions, rule_map_version, formula_version from scans where site_id = ? and state = 'completed' order by id desc limit 1").get(siteId) as { engine_versions: string; rule_map_version: string; formula_version: string } | undefined;
+  db.prepare(
+    "insert into score_history (site_id, scan_id, cause, note, at, score, passed, failed, needs_review, pages_included, pages_excluded, false_positives, engine_versions, rule_map_version, formula_version) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  ).run(siteId, entry.scanId ?? null, entry.cause, entry.note ?? null, now(), score.score, score.passed, score.failed, score.needsReview, score.pagesIncluded, score.pagesExcluded.length, score.falsePositives, versions?.engine_versions ?? null, versions?.rule_map_version ?? null, versions?.formula_version ?? null);
 }
 
 /** Move a scan between the states it passes through while it runs (§6.4). */
@@ -174,7 +220,7 @@ export function versionsChanged(db: Db, scanId: number): boolean {
 }
 
 /** Statuses that mean the page itself is no longer there to be fixed (§8.2). */
-const PAGE_GONE: ReadonlySet<PageStatus> = new Set(["gone", "redirected-out", "skipped", "not-html"]);
+export const PAGE_GONE: ReadonlySet<PageStatus> = new Set(["gone", "redirected-out", "skipped", "not-html"]);
 
 interface OccurrenceRow {
   id: number;
@@ -430,14 +476,23 @@ function refreshIssue(db: Db, issueId: number, scanId: number): void {
 }
 
 /** A reviewer's decision about an issue (§8.3). Needs a reason. */
-export function markIssue(db: Db, issueId: number, state: "false-positive" | "acknowledged" | "open", reason: string): void {
+export function markIssue(db: Db, issueId: number, state: "false-positive" | "acknowledged" | "open", reason: string, by: string | null = null): void {
   if (state !== "open" && reason.trim() === "") throw new Error("a reason is required");
-  db.prepare("update issues set state = ?, reason = ? where id = ?").run(state, state === "open" ? null : reason, issueId);
-  if (state === "open") {
-    // Back under the lifecycle's control.
-    const scan = db.prepare("select last_seen_scan from issues where id = ?").get(issueId) as { last_seen_scan: number };
-    refreshIssue(db, issueId, scan.last_seen_scan);
-  }
+  transaction(db, () => {
+    const issue = db.prepare("select site_id, state from issues where id = ?").get(issueId) as { site_id: number; state: string } | undefined;
+    if (!issue) throw new Error("no such issue");
+    db.prepare("update issues set state = ?, reason = ?, decided_by = ?, decided_at = ? where id = ?").run(state, state === "open" ? null : reason.trim(), state === "open" ? null : by, state === "open" ? null : now(), issueId);
+    if (state === "open") {
+      // Back under the lifecycle's control.
+      const scan = db.prepare("select last_seen_scan from issues where id = ?").get(issueId) as { last_seen_scan: number };
+      refreshIssue(db, issueId, scan.last_seen_scan);
+    }
+    // A false positive is the one decision that moves the score (§8.3), in
+    // either direction. It never moves silently: the step is in the history.
+    if (state === "false-positive" || issue.state === "false-positive") {
+      recordScore(db, issue.site_id, { cause: "review", note: state === "false-positive" ? `issue ${issueId} marked a false positive${by ? ` by ${by}` : ""}` : `issue ${issueId} no longer marked a false positive${by ? ` (${by})` : ""}` });
+    }
+  });
 }
 
 export interface SiteScore {

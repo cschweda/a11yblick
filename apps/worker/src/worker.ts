@@ -1,4 +1,4 @@
-import { enqueueDue, heartbeat, markStalled, nextRequest, startRequest, startScan, workerStarted } from "@a11yblick/db";
+import { enqueueDue, heartbeat, markStalled, nextRequest, purgeDeletedSites, startRequest, startScan, workerStarted } from "@a11yblick/db";
 import type { Db } from "@a11yblick/db";
 import type { Module } from "@a11yblick/module-api";
 import { loadRuleMap, loadTrust, scanVersions } from "@a11yblick/scan-core";
@@ -7,6 +7,7 @@ import { Browsers } from "./browsers.ts";
 import type { BrowserSettings } from "./browsers.ts";
 import type { DiscoverOptions } from "./crawl.ts";
 import { Slots, runScan } from "./run-scan.ts";
+import { runSpotCheck } from "./spot-check.ts";
 import type { ScanEnd } from "./run-scan.ts";
 
 // The worker's loop (design §6): keep the heartbeat, put due schedules in
@@ -43,6 +44,7 @@ export class Worker {
   private readonly sites = new Map<number, number>();
   private stopping = false;
   private first = true;
+  private spot: Promise<unknown> | null = null;
   readonly ended: { scanId: number; end: ScanEnd }[] = [];
 
   private readonly options: WorkerOptions;
@@ -108,6 +110,16 @@ export class Worker {
     } else heartbeat(db);
     if (this.stopping) return this.running.size;
 
+    // Sites deleted in the app go once no scan of them is running.
+    for (const siteId of purgeDeletedSites(db, at)) this.log({ event: "site-deleted", siteId });
+    // A spot check does not wait for the queue or for a page slot: it is one
+    // page, asked for by someone who is waiting to see it. One at a time.
+    if (!this.spot) {
+      this.spot = runSpotCheck({ db, browsers: this.browsers, map: this.map, trust: this.trust, log: (event) => this.log(event), ...(this.options.scan ? { scan: this.options.scan } : {}) })
+        .catch((error: unknown) => void this.log({ event: "spot-check-failed", reason: error instanceof Error ? error.message : String(error) }))
+        .finally(() => (this.spot = null));
+    }
+
     for (const due of enqueueDue(db, at)) this.log({ event: "schedule-due", ...due });
     for (const scanId of markStalled(db, this.options.stallMinutes ?? 15, at)) this.log({ event: "stalled", scanId });
 
@@ -139,6 +151,7 @@ export class Worker {
   async drain(): Promise<void> {
     for (;;) {
       const busy = await this.tick();
+      if (this.spot) await this.spot;
       if (busy === 0) return;
       await Promise.race([...this.running.values()]);
     }
@@ -160,7 +173,7 @@ export class Worker {
   /** Finish the pages in progress and stop. Scans stay as they are, to be picked up again. */
   async stop(): Promise<void> {
     this.stopping = true;
-    await Promise.all([...this.running.values()]);
+    await Promise.all([...this.running.values(), this.spot]);
     await this.browsers.close();
   }
 }

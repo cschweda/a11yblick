@@ -63,6 +63,8 @@ export interface Requested {
 export function requestScan(db: Db, siteId: number, input: RequestInput): Requested {
   return transaction(db, () => {
     const at = now();
+    const site = db.prepare("select deleting_at from sites where id = ?").get(siteId) as { deleting_at: string | null } | undefined;
+    if (!site || site.deleting_at) throw new Error("no such site");
     const urls = input.type === "urls" ? unique(input.urls ?? []) : [];
     if (input.type === "urls" && urls.length === 0) throw new Error("a URL-list scan needs at least one address");
     const running = db.prepare(`select id from scans where site_id = ? and state in (${ACTIVE}) order by id desc limit 1`).get(siteId) as { id: number } | undefined;

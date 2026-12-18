@@ -1,0 +1,281 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  createSite,
+  criteriaTable,
+  deleteSite,
+  exportCriteria,
+  exportIssues,
+  exportOccurrences,
+  exportPages,
+  getSpotCheck,
+  issueDetail,
+  issueList,
+  markIssue,
+  pageDetail,
+  pageList,
+  pointsGained,
+  requestScan,
+  requestSpotCheck,
+  reviewList,
+  scanDetail,
+  scanList,
+  scoreHistory,
+  setVerdict,
+  siteOverview,
+  siteScore,
+  siteSummaries,
+  updateSite,
+} from "@a11yblick/db";
+import { loadRuleMap, scoredCriteria } from "@a11yblick/scan-core";
+import type { SpotResult } from "../src/spot-check.ts";
+import { rig } from "./helpers.ts";
+import type { Rig } from "./helpers.ts";
+
+// The screens' data, read from a real scan of the demo site.
+
+let r: Rig;
+beforeAll(async () => {
+  r = await rig();
+  requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" });
+  await r.worker().drain();
+}, 120_000);
+afterAll(() => r.close());
+
+const text = (lines: Iterable<string>) => [...lines].join("");
+
+describe("the overview and the one score", () => {
+  it("shows siteScore's number, and breakdowns that add up to it", () => {
+    const score = siteScore(r.db, r.siteId);
+    const overview = siteOverview(r.db, r.siteId);
+    expect(overview.score.score).toBe(score.score);
+    expect(overview.levels.A.passed + overview.levels.AA.passed).toBe(score.passed);
+    expect(overview.levels.A.failed + overview.levels.AA.failed).toBe(score.failed);
+    expect(overview.levels.A.needsReview + overview.levels.AA.needsReview).toBe(score.needsReview);
+    expect(pointsGained(r.db, r.siteId).score).toBe(score.score);
+    expect(overview.score.pagesIncluded).toBe(14);
+    expect(overview.versions?.engines).toMatch(/^alfa .* \/ axe /);
+    expect(overview.notTestable.length).toBeGreaterThan(5);
+    expect(Object.values(overview.agreement).reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
+  });
+
+  it("lists the site with its score, open issues by owner and a trend point", () => {
+    const [site] = siteSummaries(r.db, null);
+    expect(site).toMatchObject({ name: "Harbor County Library", score: siteScore(r.db, r.siteId).score, pagesIncluded: 14 });
+    expect(site!.openIssues.content + site!.openIssues.code + site!.openIssues.other).toBe(issueList(r.db, r.siteId).total);
+    expect(site!.trend).toEqual([siteScore(r.db, r.siteId).score]);
+    expect(siteSummaries(r.db, [])).toEqual([]);
+    expect(siteSummaries(r.db, [r.siteId])).toHaveLength(1);
+  });
+
+  it("puts the footer defect first: one issue, on every page", () => {
+    const { fixFirst } = siteOverview(r.db, r.siteId);
+    expect(fixFirst[0]).toMatchObject({ check: "link-name", owner: "likely code" });
+    expect(fixFirst[0]!.pages).toBeGreaterThanOrEqual(10);
+    expect(fixFirst[0]!.alone).toBeGreaterThan(0);
+    // A link's name is usually an editor's to fix; the same one in the same
+    // place on every page is the template's.
+    expect(issueList(r.db, r.siteId, { owner: "content" }).rows.some((row) => row.check === "image-alt")).toBe(true);
+  });
+});
+
+describe("points gained", () => {
+  it("is what the score really gains: setting the issue aside moves the score by that much, and the step is in the history", () => {
+    const before = siteScore(r.db, r.siteId).score!;
+    const top = siteOverview(r.db, r.siteId).fixFirst[0]!;
+    const history = scoreHistory(r.db, r.siteId).length;
+    markIssue(r.db, top.issueId, "false-positive", "test: checking the simulation", "ada@example.org");
+    const after = siteScore(r.db, r.siteId);
+    expect(Math.round((after.score! - before) * 10) / 10).toBe(top.alone);
+    expect(after.falsePositives).toBeGreaterThan(0);
+    const steps = scoreHistory(r.db, r.siteId);
+    expect(steps).toHaveLength(history + 1);
+    expect(steps.at(-1)).toMatchObject({ cause: "review", score: after.score });
+    expect(steps.at(-1)!.note).toMatch(/marked a false positive by ada@example.org/);
+    expect(siteOverview(r.db, r.siteId).falsePositiveIssues).toBe(1);
+    expect(issueDetail(r.db, top.issueId)).toMatchObject({ state: "false-positive", decidedBy: "ada@example.org" });
+
+    markIssue(r.db, top.issueId, "open", "", "ada@example.org");
+    expect(siteScore(r.db, r.siteId).score).toBe(before);
+    expect(scoreHistory(r.db, r.siteId).at(-1)).toMatchObject({ cause: "review", score: before });
+  });
+
+  it("an acknowledged issue stays in the score", () => {
+    const before = siteScore(r.db, r.siteId).score;
+    const issue = issueList(r.db, r.siteId).rows[0]!;
+    const history = scoreHistory(r.db, r.siteId).length;
+    markIssue(r.db, issue.id, "acknowledged", "known; fix planned", "ada@example.org");
+    expect(siteScore(r.db, r.siteId).score).toBe(before);
+    expect(scoreHistory(r.db, r.siteId)).toHaveLength(history);
+    markIssue(r.db, issue.id, "open", "");
+  });
+});
+
+describe("tables", () => {
+  it("success criteria: every A and AA criterion, with a status", () => {
+    const table = criteriaTable(r.db, r.siteId);
+    expect(table).toHaveLength(scoredCriteria(loadRuleMap()).length);
+    expect(table.find((row) => row.id === "1.1.1")).toMatchObject({ status: "failing", level: "A" });
+    expect(table.find((row) => row.id === "1.1.1")!.pagesFailing).toBeGreaterThanOrEqual(2);
+    expect(table.find((row) => row.id === "1.1.1")!.understanding).toBe("https://www.w3.org/WAI/WCAG21/Understanding/non-text-content.html");
+    expect(table.some((row) => row.status === "not testable automatically")).toBe(true);
+    expect(table.find((row) => row.id === "4.1.1")).toBeUndefined();
+  });
+
+  it("issues: filter, sort and page on the server", () => {
+    const all = issueList(r.db, r.siteId);
+    expect(all.total).toBeGreaterThanOrEqual(8);
+    expect(all.rows.map((row) => row.pointsAlone)).toEqual([...all.rows.map((row) => row.pointsAlone)].sort((a, b) => b - a));
+    const images = issueList(r.db, r.siteId, { criterion: "1.1.1" });
+    expect(images.total).toBeGreaterThan(0);
+    expect(images.rows.every((row) => row.criteria.includes("1.1.1"))).toBe(true);
+    expect(issueList(r.db, r.siteId, { owner: "code" }).rows.every((row) => row.owner === "likely code")).toBe(true);
+    expect(issueList(r.db, r.siteId, { state: "fixed" }).total).toBe(0);
+    expect(issueList(r.db, r.siteId, { limit: 2, offset: 1 }).rows.map((row) => row.id)).toEqual(all.rows.slice(1, 3).map((row) => row.id));
+    expect(issueList(r.db, r.siteId, { q: "link" }).rows.every((row) => /link/i.test(row.title + row.check))).toBe(true);
+    const byTitle = issueList(r.db, r.siteId, { sort: "title" }).rows.map((row) => row.title);
+    expect(byTitle).toEqual([...byTitle].sort((a, b) => a.localeCompare(b)));
+    // Engine filter: each row was reported by that engine somewhere.
+    for (const engine of ["both", "alfa", "axe"] as const) expect(issueList(r.db, r.siteId, { engine }).total).toBeLessThanOrEqual(all.total);
+  });
+
+  it("an issue: what is wrong, how to fix it, where it is", () => {
+    const row = issueList(r.db, r.siteId, { q: "image-alt" }).rows[0]!;
+    const detail = issueDetail(r.db, row.id)!;
+    expect(detail.help.wrong).toMatch(/text alternative/);
+    expect(detail.help.url).toMatch(/^https:\/\/www\.w3\.org\/WAI\/standards-guidelines\/act\/rules\//);
+    expect(detail.criteriaInfo[0]).toMatchObject({ id: "1.1.1", level: "A" });
+    expect(detail.occurrenceRows.length).toBe(detail.occurrencesTotal);
+    expect(detail.occurrenceRows[0]!.snippet).toMatch(/<img/);
+    expect(detail.rules.length).toBeGreaterThan(0);
+    expect(issueDetail(r.db, 999_999)).toBeNull();
+  });
+
+  it("pages, and one page with both engines side by side", () => {
+    const pages = pageList(r.db, r.siteId, { sort: "url" });
+    expect(pages.total).toBeGreaterThanOrEqual(14);
+    expect(pages.rows.filter((row) => row.included)).toHaveLength(14);
+    const hours = pages.all.find((row) => new URL(row.url).pathname === "/hours/")!;
+    expect(hours).toMatchObject({ status: "scanned", openIssues: 2 });
+    const detail = pageDetail(r.db, hours.id)!;
+    expect(detail.findings.filter((f) => f.scored).map((f) => f.check).sort()).toEqual(["color-contrast", "link-name"]);
+    // Findings that do not count toward the score are listed too, marked as such.
+    expect(detail.findings.some((f) => !f.scored)).toBe(true);
+    expect(detail.history).toHaveLength(1);
+    expect(detail.comparison.length).toBeGreaterThan(0);
+    expect(detail.comparison[0]).toHaveProperty("alfa");
+    expect(detail.comparison[0]).toHaveProperty("axe");
+    expect(detail.criteria.some((c) => c.outcome === "failed")).toBe(true);
+    expect(pageList(r.db, r.siteId, { q: "/hours/" }).total).toBe(1);
+  });
+
+  it("scans, and the pages of one scan", () => {
+    const scans = scanList(r.db, r.siteId);
+    expect(scans.rows).toHaveLength(1);
+    expect(scans.rows[0]).toMatchObject({ type: "full", state: "completed", score: scoreHistory(r.db, r.siteId)[0]!.score });
+    const detail = scanDetail(r.db, scans.rows[0]!.id)!;
+    expect(detail.total).toBeGreaterThanOrEqual(14);
+    expect(scanDetail(r.db, scans.rows[0]!.id, { status: "scanned" })!.total).toBe(14);
+  });
+
+  it("a review verdict is recorded and counted, and never moves the score", () => {
+    // The demo site plants only certain failures; make one uncertain item to judge.
+    const page = pageList(r.db, r.siteId).all[0]!;
+    const scan = scanList(r.db, r.siteId).rows[0]!.id;
+    r.db.prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, first_seen_scan, last_seen_scan) values (?, 'fp-test', ?, 'color-contrast', '/html/body/p[1]', '<p>…</p>', 'needs-review', '[\"1.4.3\"]', ?, ?)").run(r.siteId, page.id, scan, scan);
+    const before = siteScore(r.db, r.siteId);
+    const [item] = reviewList(r.db, r.siteId, { criterion: "1.4.3" }).rows;
+    expect(item).toMatchObject({ verdict: "unreviewed", agreement: "needs-review" });
+    setVerdict(r.db, item!.id, "fail", "ada@example.org", "checked by eye: 2.9 to 1");
+    expect(siteScore(r.db, r.siteId)).toEqual(before);
+    expect(siteOverview(r.db, r.siteId).confirmedByReview).toBe(1);
+    expect(reviewList(r.db, r.siteId, { verdict: "fail" }).rows[0]).toMatchObject({ reviewer: "ada@example.org", note: "checked by eye: 2.9 to 1" });
+    setVerdict(r.db, item!.id, "unreviewed", "ada@example.org");
+    expect(siteOverview(r.db, r.siteId).confirmedByReview).toBe(0);
+  });
+});
+
+describe("CSV exports", () => {
+  it("match the table they are downloaded from, in the documented format", () => {
+    const issues = exportIssues(r.db, r.siteId, { criterion: "1.1.1" }, new Date("2026-12-18T12:00:00Z"));
+    expect(issues.filename).toBe("a11yblick-harbor-county-library-issues-2026-12-18.csv");
+    const body = text(issues.lines);
+    expect(body.startsWith("\uFEFFid,owner,check,criteria,level,")).toBe(true);
+    const lines = body.trimEnd().split("\r\n");
+    expect(lines).toHaveLength(issueList(r.db, r.siteId, { criterion: "1.1.1" }).total + 1);
+    expect(body).toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
+    expect(text(exportPages(r.db, r.siteId).lines).trimEnd().split("\r\n").length).toBe(pageList(r.db, r.siteId).total + 1);
+    expect(text(exportCriteria(r.db, r.siteId).lines).trimEnd().split("\r\n").length).toBe(scoredCriteria(loadRuleMap()).length + 1);
+    const occurrences = text(exportOccurrences(r.db, r.siteId).lines);
+    expect(occurrences.split("\r\n")[0]).toBe("\uFEFFissue id,check,page URL,element path,HTML (redacted),found by,engines,state,first seen,last seen");
+  });
+
+  it("does not let a page's markup run as a spreadsheet formula", () => {
+    const occurrence = r.db.prepare("select o.id, o.snippet from occurrences o join issues i on i.id = o.issue_id where i.site_id = ? and i.scored = 1 and i.state = 'open' limit 1").get(r.siteId) as { id: number; snippet: string };
+    r.db.prepare("update occurrences set snippet = ? where id = ?").run('=HYPERLINK("http://evil.example","x")', occurrence.id);
+    const body = text(exportOccurrences(r.db, r.siteId).lines);
+    expect(body).toContain(`"'=HYPERLINK(""http://evil.example"",""x"")"`);
+    expect(body).not.toMatch(/,=HYPERLINK/);
+    r.db.prepare("update occurrences set snippet = ? where id = ?").run(occurrence.snippet, occurrence.id);
+  });
+});
+
+describe("spot checks", () => {
+  it("answer 'did my fix work?' without touching the site's score, history or issues", async () => {
+    const before = { score: siteScore(r.db, r.siteId), history: scoreHistory(r.db, r.siteId).length, scans: scanList(r.db, r.siteId).total, open: issueList(r.db, r.siteId).total };
+    r.demo.fixed.add("/hours/ color-contrast");
+    const asked = requestSpotCheck(r.db, { siteId: r.siteId, url: `${r.demo.origin}/hours/`, by: "ada@example.org" });
+    expect(asked.state).toBe("queued");
+    await r.worker().drain();
+    const done = getSpotCheck(r.db, asked.id)!;
+    expect(done.state).toBe("done");
+    const result = done.result as SpotResult;
+    expect(result.status).toBe("scanned");
+    expect(result.against!.gone.filter((g) => g.scored).map((g) => g.check)).toEqual(["color-contrast"]);
+    expect(result.against!.still.filter((g) => g.scored).map((g) => g.check)).toEqual(["link-name"]);
+    expect(result.against!.added).toEqual([]);
+    expect(result.comparison.length).toBeGreaterThan(0);
+    // Nothing about the site moved: the contrast issue is still open until a scan says otherwise.
+    expect({ score: siteScore(r.db, r.siteId), history: scoreHistory(r.db, r.siteId).length, scans: scanList(r.db, r.siteId).total, open: issueList(r.db, r.siteId).total }).toEqual(before);
+    r.demo.fixed.delete("/hours/ color-contrast");
+  }, 60_000);
+
+  it("only look at the site's own pages, a few at a time", () => {
+    expect(() => requestSpotCheck(r.db, { siteId: r.siteId, url: "https://example.org/", by: "ada@example.org" })).toThrow(/not part of this site/);
+    expect(() => requestSpotCheck(r.db, { siteId: r.siteId, url: "http://169.254.169.254/latest/", by: "ada@example.org" })).toThrow(/not part of this site/);
+    for (let i = 0; i < 3; i++) requestSpotCheck(r.db, { siteId: r.siteId, url: `${r.demo.origin}/about/`, by: "bo@example.org" });
+    expect(() => requestSpotCheck(r.db, { siteId: r.siteId, url: `${r.demo.origin}/about/`, by: "bo@example.org" })).toThrow(/in progress/);
+    r.db.prepare("delete from spot_checks where requested_by = 'bo@example.org'").run();
+  });
+});
+
+describe("adding, changing and deleting sites", () => {
+  it("adds a site from a name and an address, and refuses a bad or repeated one", () => {
+    const site = createSite(r.db, { name: "  Parks  ", baseUrl: "https://parks.example.gov/visit/index.html?x=1#top" });
+    expect(site).toMatchObject({ name: "Parks", base_url: "https://parks.example.gov/visit/" });
+    expect(() => createSite(r.db, { name: "Parks again", baseUrl: "https://parks.example.gov/visit/" })).toThrow(/already a site/);
+    expect(() => createSite(r.db, { name: "", baseUrl: "https://x.example/" })).toThrow(/needs a name/);
+    expect(() => createSite(r.db, { name: "X", baseUrl: "ftp://x.example/" })).toThrow(/https/);
+    expect(() => createSite(r.db, { name: "X", baseUrl: "https://user:pw@x.example/" })).toThrow(/user name or password/);
+    expect(() => createSite(r.db, { name: "X", baseUrl: "not a url" })).toThrow(/not a URL/);
+
+    const { changed } = updateSite(r.db, site.id, { name: "City Parks", pageCap: 200, exclude: ["/visit/archive/*"], staleDays: 14, schedules: { full: { every: "week", weekday: 0, hour: 2 } }, robotsOverride: { reason: "our own site" } });
+    expect(changed.sort()).toEqual(["name", "page_cap", "robots_override", "robots_reason", "schedules", "scope", "stale_days"]);
+    expect(() => updateSite(r.db, site.id, { pageCap: 0 })).toThrow(/page cap/);
+    expect(() => updateSite(r.db, site.id, { robotsOverride: { reason: " " } })).toThrow(/reason/);
+    expect(() => updateSite(r.db, site.id, { sitemapUrls: ["javascript:alert(1)"] })).toThrow(/sitemap/);
+
+    expect(deleteSite(r.db, site.id)).toEqual({ name: "City Parks", purged: true });
+    expect(r.db.prepare("select 1 from sites where id = ?").get(site.id)).toBeUndefined();
+  });
+
+  it("deletes a site with everything it has, and its queued scans", () => {
+    requestScan(r.db, r.siteId, { type: "incremental", trigger: "user", by: "test" });
+    const result = deleteSite(r.db, r.siteId);
+    expect(result.purged).toBe(true);
+    for (const table of ["sites", "scans", "pages", "issues", "occurrences", "page_results", "score_history", "scan_requests", "frontier", "review_items"]) {
+      expect((r.db.prepare(`select count(*) as n from ${table}`).get() as { n: number }).n, table).toBe(0);
+    }
+    expect(siteSummaries(r.db, null)).toEqual([]);
+    expect(() => requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" })).toThrow(/no such site/);
+  });
+});

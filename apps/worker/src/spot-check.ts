@@ -1,0 +1,114 @@
+import { claimSpotCheck, finishSpotCheck } from "@a11yblick/db";
+import type { Db, SiteRow, SpotCheck } from "@a11yblick/db";
+import { labelSet, scanPage } from "@a11yblick/scan-core";
+import type { PageResult, RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
+import type { Browsers } from "./browsers.ts";
+import { hostsOf } from "./run-scan.ts";
+
+// A spot check (design §6.2): one address, scanned now, ahead of the queue.
+// "Did my fix work?" Nothing it finds is written to the site: not to its
+// score, its history, its pages or its issues. The whole result goes into
+// the spot check's own row, with a comparison against what the last scan
+// has on record for that page.
+
+export interface SpotFinding {
+  check: string;
+  nodePath: string | null;
+  snippet: string | null;
+  outcome: string;
+  label: string;
+  foundBy: string[];
+  criteria: string[];
+  scored: boolean;
+  owner: string | null;
+  fingerprint: string | null;
+}
+
+export interface SpotResult {
+  url: string;
+  finalUrl: string | null;
+  status: string;
+  statusReason: string | null;
+  title: string | null;
+  score: { passed: number; failed: number; needsReview: number } | null;
+  criteria: { criterion: string; outcome: string }[];
+  findings: SpotFinding[];
+  comparison: unknown[];
+  /** against the open findings the last scan recorded for this page; null when the page is not on record */
+  against: null | {
+    lastScanned: string | null;
+    /** on record as open, not found now */
+    gone: { issueId: number; check: string; nodePath: string | null; scored: boolean }[];
+    /** on record as open, found again */
+    still: { issueId: number; check: string; nodePath: string | null; scored: boolean }[];
+    /** found now, not on record */
+    added: { check: string; nodePath: string | null; scored: boolean }[];
+  };
+  versions: unknown;
+}
+
+const key = (fingerprint: string | null, nodePath: string | null) => `${fingerprint ?? "?"}\u0000${nodePath ?? ""}`;
+
+export function summarize(db: Db, siteId: number | null, page: PageResult): SpotResult {
+  const findings: SpotFinding[] = page.findings
+    .filter((f) => f.outcome !== "passed")
+    .map((f) => ({ check: f.check, nodePath: f.nodePath, snippet: f.snippet, outcome: f.outcome, label: f.label, foundBy: f.foundBy, criteria: f.criteria, scored: f.scored, owner: f.kind, fingerprint: f.fingerprint }));
+  let against: SpotResult["against"] = null;
+  const known = siteId === null ? undefined : (db.prepare("select id from pages where site_id = ? and url = ?").get(siteId, page.url) as { id: number } | undefined);
+  if (known && page.status === "scanned") {
+    const recorded = db
+      .prepare("select i.id as issue_id, i.fingerprint, i.check_id, i.scored, o.node_path from occurrences o join issues i on i.id = o.issue_id where o.page_id = ? and o.state = 'open' and i.state in ('open', 'acknowledged')")
+      .all(known.id) as { issue_id: number; fingerprint: string; check_id: string; scored: number; node_path: string | null }[];
+    const now = new Set(findings.filter((f) => f.outcome === "failed").map((f) => key(f.fingerprint, f.nodePath)));
+    const before = new Set(recorded.map((r) => key(r.fingerprint, r.node_path)));
+    const last = db.prepare("select r.created_at from page_results r where r.page_id = ? order by r.id desc limit 1").get(known.id) as { created_at: string } | undefined;
+    const item = (r: (typeof recorded)[number]) => ({ issueId: r.issue_id, check: r.check_id, nodePath: r.node_path, scored: r.scored === 1 });
+    against = {
+      lastScanned: last?.created_at ?? null,
+      gone: recorded.filter((r) => !now.has(key(r.fingerprint, r.node_path))).map(item),
+      still: recorded.filter((r) => now.has(key(r.fingerprint, r.node_path))).map(item),
+      added: findings.filter((f) => f.outcome === "failed" && !before.has(key(f.fingerprint, f.nodePath))).map((f) => ({ check: f.check, nodePath: f.nodePath, scored: f.scored })),
+    };
+  }
+  return {
+    url: page.url,
+    finalUrl: page.finalUrl,
+    status: page.status,
+    statusReason: page.statusReason,
+    title: page.title,
+    score: page.score ? { passed: page.score.passed, failed: page.score.failed, needsReview: page.score.needsReview } : null,
+    criteria: (page.score?.criteria ?? []).filter((c) => c.outcome !== "notApplicable").map((c) => ({ criterion: c.criterion, outcome: c.outcome })),
+    findings,
+    comparison: page.engineComparison ?? [],
+    against,
+    versions: page.versions,
+  };
+}
+
+export interface SpotOptions {
+  db: Db;
+  browsers: Browsers;
+  map: RuleMap;
+  trust: TrustTable;
+  scan?: Partial<ScanOptions>;
+  log: (event: Record<string, unknown>) => void;
+}
+
+/** Take the oldest waiting spot check, if there is one, and run it. Resolves when it is done. */
+export async function runSpotCheck(options: SpotOptions): Promise<SpotCheck | null> {
+  const { db } = options;
+  const check = claimSpotCheck(db);
+  if (!check) return null;
+  options.log({ event: "spot-check", id: check.id, url: check.url });
+  try {
+    const site = check.siteId === null ? undefined : (db.prepare("select * from sites where id = ?").get(check.siteId) as SiteRow | undefined);
+    const contentSelector = site?.content_selector ?? undefined;
+    const pageOptions: ScanOptions = { ...options.scan, ruleMap: options.map, trust: options.trust, ...(site ? { scopeHosts: hostsOf(site.base_url) } : {}), ...(contentSelector ? { contentSelector } : {}) };
+    const page = await options.browsers.use((browser) => scanPage(browser, check.url, pageOptions));
+    labelSet([page], options.map);
+    finishSpotCheck(db, check.id, { result: summarize(db, check.siteId, page) });
+  } catch (error) {
+    finishSpotCheck(db, check.id, { error: error instanceof Error ? error.message.split("\n")[0]! : String(error) });
+  }
+  return check;
+}

@@ -70,7 +70,7 @@ interface ScanRecord {
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const hostsOf = (baseUrl: string) => {
+export const hostsOf = (baseUrl: string) => {
   const host = new URL(baseUrl).hostname;
   const bare = host.replace(/^www\./, "");
   return [...new Set([host, bare, `www.${bare}`])];
