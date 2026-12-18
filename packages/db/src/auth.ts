@@ -68,7 +68,7 @@ let common: Set<string> | null = null;
 function commonPasswords(): Set<string> {
   // The passwords of 12 characters or more among the 100,000 most often
   // found in breaches (see THIRD_PARTY_NOTICES.md).
-  common ??= new Set(readFileSync(fileURLToPath(new URL("../data/common-passwords.txt", import.meta.url)), "utf8").split("\n").filter(Boolean));
+  common ??= new Set(readFileSync(fileURLToPath(new URL("../wordlists/common-passwords.txt", import.meta.url)), "utf8").split("\n").filter(Boolean));
   return common;
 }
 
