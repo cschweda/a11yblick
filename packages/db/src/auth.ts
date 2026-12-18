@@ -187,6 +187,20 @@ export function userCount(db: Db): number {
   return (db.prepare("select count(*) as n from users").get() as { n: number }).n;
 }
 
+/** Is this the user's password? For confirming who is asking before a change to the account itself. */
+export async function checkPassword(db: Db, userId: number, password: string): Promise<boolean> {
+  const row = db.prepare("select password_hash from users where id = ? and disabled_at is null").get(userId) as { password_hash: string } | undefined;
+  return row ? verifyPassword(password, row.password_hash) : false;
+}
+
+export function notices(db: Db, limit = 20): { id: number; at: string; kind: string; message: string; seen_at: string | null }[] {
+  return db.prepare("select * from notices order by id desc limit ?").all(limit) as unknown as { id: number; at: string; kind: string; message: string; seen_at: string | null }[];
+}
+
+export function noticesSeen(db: Db): void {
+  db.prepare("update notices set seen_at = ? where seen_at is null").run(iso());
+}
+
 /** Change a user's password. Every session of theirs ends (§10.2), except the one named. */
 export async function setPassword(db: Db, userId: number, password: string, options: { keepSession?: number } = {}): Promise<void> {
   const user = getUser(db, userId);

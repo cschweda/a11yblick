@@ -7,7 +7,7 @@ import type { PageResult } from "@a11yblick/scan-core";
 import { openDb } from "@a11yblick/db";
 import { dummyModule } from "@a11yblick/module-api";
 import { scanSite, siteSummary } from "./scan-site.ts";
-import { backup, defaultDb, status } from "./ops.ts";
+import { backup, createAdmin, defaultDb, status } from "./ops.ts";
 import { pageSummary, setSummary } from "./summary.ts";
 
 const HELP = `a11yblick: automated WCAG 2.1 A/AA checks with Alfa and axe-core, reconciled
@@ -20,6 +20,8 @@ Usage
   a11yblick scan-site <url...> --base <url>   the same, for a list of pages
   a11yblick status                   every site: score, last and next scan, what is in progress
   a11yblick backup --to <dir>        a consistent copy of the database, taken while running
+  a11yblick admin create --email <address> --name "<name>"
+                                     an admin account, when nobody can sign in
 
 Options
   --out <dir>               where results or recordings go
@@ -187,6 +189,7 @@ async function main(): Promise<number> {
       local: { type: "boolean", default: false },
       to: { type: "string" },
       keep: { type: "string" },
+      email: { type: "string" },
     },
   });
   const [command, ...rest] = positionals;
@@ -200,8 +203,16 @@ async function main(): Promise<number> {
   }
   if (command === "backup") {
     if (!values.to) throw new Error("backup needs --to <dir>");
-    const file = await backup({ db: values.db ?? defaultDb(), to: values.to, ...(values.keep ? { keep: Number(values.keep) } : {}) });
+    const file = await backup({ db: values.db ?? defaultDb(), to: values.to, accounts: process.env.A11YBLICK_ACCOUNTS_DB, ...(values.keep ? { keep: Number(values.keep) } : {}) });
     process.stdout.write(`${file}\n`);
+    return 0;
+  }
+  if (command === "admin") {
+    if (rest[0] !== "create" || !values.email || !values.name) throw new Error('usage: a11yblick admin create --email <address> --name "<name>"');
+    const accounts = process.env.A11YBLICK_ACCOUNTS_DB;
+    if (!accounts) throw new Error("A11YBLICK_ACCOUNTS_DB is not set: run this inside the web container (docker compose exec web a11yblick admin create …)");
+    const made = await createAdmin({ accounts, email: values.email, name: values.name });
+    process.stdout.write(`Admin account made for ${made.email}.\nPassword (shown once; change it after signing in): ${made.password}\n`);
     return 0;
   }
   const concurrency = Number(values.concurrency ?? 3);

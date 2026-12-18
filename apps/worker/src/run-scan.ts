@@ -103,6 +103,8 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
     let end: ScanEnd | null = null;
     let nextStart = 0;
     const failures = new Map<string, number>();
+    // Rules an engine reported that the map has no entry for: shown to an admin, never scored (design §5.5).
+    const unmapped = new Set<string>();
 
     const visit = async (row: FrontierRow): Promise<void> => {
       // Incremental (§6.2): a page is scanned when it is new, its sitemap
@@ -146,6 +148,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
       }
       labelSet([page], options.map);
       links = page.links ?? [];
+      for (const rule of page.unmappedRules ?? []) unmapped.add(rule);
 
       // The page's result, its lifecycle changes and the scan's progress: one transaction.
       const stored = storePage(db, site.id, scanId, page, { map: options.map, versionsChanged: changed });
@@ -247,6 +250,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
     }
     setScanState(db, scanId, "finalizing");
     syncPagesFound(db, scanId);
+    if (unmapped.size) alert(db, { siteId: site.id, scanId, kind: "unmapped-rules", message: `Not in the rule map, so reported but not scored: ${[...unmapped].sort().join(", ").slice(0, 900)}` });
     finishScan(db, scanId, "completed");
     return "completed";
   } catch (error) {

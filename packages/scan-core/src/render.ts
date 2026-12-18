@@ -47,6 +47,11 @@ export interface RenderOptions {
    * of a file to its local copy) before the host is checked.
    */
   confine?: { hosts: string[]; rewrite?: Record<string, string> };
+  /**
+   * Cookies to hold before the page loads. For scanning a page behind a
+   * sign-in that the operator owns: the app's own screens (the self-scan).
+   */
+  cookies?: { name: string; value: string; url: string }[];
 }
 
 /** The page's requests, as stabilization and the result need to see them. */
@@ -98,6 +103,7 @@ export async function render(browser: Browser, url: string, options: RenderOptio
     permissions: [],
     ...(options.recordHar ? { recordHar: { path: options.recordHar, mode: "full" as const, content: "embed" as const } } : {}),
   });
+  if (options.cookies?.length) await context.addCookies(options.cookies);
   // WebRTC off: a page must not open peer connections around the proxy.
   await context.addInitScript(() => {
     for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel"]) {

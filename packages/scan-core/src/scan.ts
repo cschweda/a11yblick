@@ -34,6 +34,8 @@ const PLAYWRIGHT_VERSION = (
 ).version;
 
 export interface ScanOptions {
+  /** cookies to hold before the page loads: for the app's own screens, behind its sign-in */
+  cookies?: { name: string; value: string; url: string }[];
   /** replay a recorded page instead of the network */
   har?: string;
   /** record the page load while scanning it */
@@ -224,6 +226,7 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
     ...(options.recordHar ? { recordHar: options.recordHar } : {}),
     ...(fixedTime ? { fixedTime } : {}),
     ...(options.confine ? { confine: options.confine } : {}),
+    ...(options.cookies ? { cookies: options.cookies } : {}),
     limits,
   });
   const { context, page, facts, network } = rendered;

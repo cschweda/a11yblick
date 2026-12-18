@@ -189,17 +189,67 @@ const HELP: Record<string, { wrong: string; fix: string }> = {
 const ACT: Record<string, string> = {};
 
 /** For a check without a written entry: say what it is, and where the rule is documented. */
+// Names, in this project's words, for the checks that only Alfa has. Each
+// says what the rule tests, read from the rule's open-source code.
+const ALFA_TITLES: Record<string, string> = {
+  "sia-r21": "Role attribute names a real role",
+  "sia-r22": "Video has captions",
+  "sia-r23": "Audio has a transcript",
+  "sia-r24": "Video has a transcript",
+  "sia-r25": "What a video shows is also said in its audio",
+  "sia-r26": "Silent video stands in for text that is on the page",
+  "sia-r27": "Video's audio has captions or a transcript",
+  "sia-r29": "Audio stands in for text that is on the page",
+  "sia-r30": "Audio has a text alternative",
+  "sia-r31": "Video stands in for text that is on the page",
+  "sia-r32": "Silent video has an audio alternative",
+  "sia-r33": "Silent video has a transcript",
+  "sia-r35": "Silent video has an alternative",
+  "sia-r37": "Video has audio description",
+  "sia-r38": "Video has an alternative for what it shows",
+  "sia-r39": "Image's name is not just its file name",
+  "sia-r40": "Region has an accessible name",
+  "sia-r48": "Audio that plays by itself is short",
+  "sia-r49": "Audio that plays by itself can be paused or stopped",
+  "sia-r50": "Audio that plays by itself is short or can be stopped",
+  "sia-r53": "Headings do not skip levels",
+  "sia-r54": "Live region is announced as a whole",
+  "sia-r55": "Landmarks with the same name hold the same content",
+  "sia-r56": "Landmarks of one kind have different names",
+  "sia-r57": "Text is inside a landmark",
+  "sia-r59": "Page has a heading",
+  "sia-r60": "Group of form fields has an accessible name",
+  "sia-r61": "Page starts with a level 1 heading",
+  "sia-r62": "Link in a block of text stands out by more than color",
+  "sia-r67": "Decorative image is hidden from assistive technology",
+  "sia-r70": "Page uses no obsolete elements",
+  "sia-r71": "Paragraph text is not justified",
+  "sia-r72": "Paragraph text is not all capitals",
+  "sia-r73": "Paragraph line height is at least 1.5",
+  "sia-r74": "Font size uses a relative unit",
+  "sia-r75": "Font size is not tiny",
+  "sia-r76": "Table header cell has a header role",
+  "sia-r77": "Table data cell belongs to a header cell",
+  "sia-r78": "Heading is followed by content",
+  "sia-r79": "Preformatted text is not hidden from assistive technology alone",
+  "sia-r80": "Line height uses a relative unit",
+  "sia-r85": "Paragraph text is not all italic",
+  "sia-r87": "First focusable element is a link to the main content",
+  "sia-r111": "Target is at least 44 by 44 pixels",
+  "sia-r113": "Target is at least 24 by 24 pixels, or has space around it",
+};
+
 export function checkHelp(checkId: string, title: string, act: string[] = ACT[checkId] ? [ACT[checkId]!] : []): Help {
   const entry = HELP[checkId];
   // Engine-specific checks are named after the engine's rule; their public
   // documentation is the engine's own.
   const alfa = /^alfa-(sia-r\d+)$/.exec(checkId)?.[1];
   const axe = /^axe-(.+)$/.exec(checkId)?.[1];
-  const shown = alfa ? `Alfa rule ${alfa.toUpperCase()}` : title;
+  const shown = alfa ? (ALFA_TITLES[alfa] ?? `Alfa rule ${alfa.toUpperCase()}`) : title;
   const url = act[0] ? `https://www.w3.org/WAI/standards-guidelines/act/rules/${act[0]}/` : alfa ? `https://alfa.siteimprove.com/rules/${alfa}` : axe ? `https://github.com/dequelabs/axe-core/blob/develop/doc/rule-descriptions.md` : "";
   return {
     title: shown,
-    wrong: entry?.wrong ?? (alfa ? `The page fails ${shown}. The rule's documentation says what it tests.` : `The page fails this check: ${title}.`),
+    wrong: entry?.wrong ?? (alfa ? `The page fails Alfa's check “${shown}” (${alfa.toUpperCase()}). The rule's documentation says exactly what it tests.` : `The page fails this check: ${title}.`),
     fix: entry?.fix ?? "See the rule's documentation and the W3C explanation of the success criterion it belongs to.",
     url,
   };
