@@ -7,7 +7,7 @@ import type { PageResult } from "@a11yblick/scan-core";
 import { openDb } from "@a11yblick/db";
 import { dummyModule } from "@a11yblick/module-api";
 import { scanSite, siteSummary } from "./scan-site.ts";
-import { backup, createAdmin, defaultDb, status } from "./ops.ts";
+import { backup, createAdmin, defaultDb, doctor, doctorText, restore, status } from "./ops.ts";
 import { pageSummary, setSummary } from "./summary.ts";
 
 const HELP = `a11yblick: automated WCAG 2.1 A/AA checks with Alfa and axe-core, reconciled
@@ -20,6 +20,8 @@ Usage
   a11yblick scan-site <url...> --base <url>   the same, for a list of pages
   a11yblick status                   every site: score, last and next scan, what is in progress
   a11yblick backup --to <dir>        a consistent copy of the database, taken while running
+  a11yblick restore --from <file>    put a backup back; the app must be stopped
+  a11yblick doctor                   look the instance over; says what to do about each problem
   a11yblick admin create --email <address> --name "<name>"
                                      an admin account, when nobody can sign in
 
@@ -190,6 +192,10 @@ async function main(): Promise<number> {
       to: { type: "string" },
       keep: { type: "string" },
       email: { type: "string" },
+      from: { type: "string" },
+      "accounts-from": { type: "string" },
+      backups: { type: "string" },
+      force: { type: "boolean", default: false },
     },
   });
   const [command, ...rest] = positionals;
@@ -206,6 +212,16 @@ async function main(): Promise<number> {
     const file = await backup({ db: values.db ?? defaultDb(), to: values.to, accounts: process.env.A11YBLICK_ACCOUNTS_DB, ...(values.keep ? { keep: Number(values.keep) } : {}) });
     process.stdout.write(`${file}\n`);
     return 0;
+  }
+  if (command === "restore") {
+    if (!values.from) throw new Error("restore needs --from <backup file>. `a11yblick doctor` names the newest one.");
+    for (const line of restore({ db: values.db ?? defaultDb(), from: values.from, accounts: process.env.A11YBLICK_ACCOUNTS_DB, accountsFrom: values["accounts-from"], force: values.force ?? false })) process.stdout.write(`${line}\n`);
+    return 0;
+  }
+  if (command === "doctor") {
+    const findings = doctor({ db: values.db ?? defaultDb(), accounts: process.env.A11YBLICK_ACCOUNTS_DB, backups: values.backups ?? process.env.A11YBLICK_BACKUPS ?? (process.env.A11YBLICK_ACCOUNTS_DB ? "/backups" : undefined) });
+    process.stdout.write(doctorText(findings) + "\n");
+    return findings.some((f) => !f.ok) ? 1 : 0;
   }
   if (command === "admin") {
     if (rest[0] !== "create" || !values.email || !values.name) throw new Error('usage: a11yblick admin create --email <address> --name "<name>"');

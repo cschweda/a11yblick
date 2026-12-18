@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { auth, backupDb, openDb, siteScore, siteStatus } from "@a11yblick/db";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statfsSync, statSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { auth, backupDb, loadMigrations, openDb, siteScore, siteStatus } from "@a11yblick/db";
 
 // Operations commands: what the person who keeps an instance running uses.
 // In an installed instance they run inside the web container
@@ -112,4 +112,199 @@ export function status(options: { db: string }): string {
   } finally {
     db.close();
   }
+}
+
+const STAMP = /^a11yblick-(\d{8}T\d{6}Z)\.db$/;
+const stampNow = () => new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+
+/** The backups in a folder, newest first, each with the accounts copy taken with it, if there is one. */
+export function listBackups(dir: string): { file: string; accounts: string | null; at: Date; size: number }[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .map((name) => STAMP.exec(name))
+    .filter((m): m is RegExpExecArray => m !== null)
+    .map((m) => {
+      const file = join(dir, m[0]);
+      const accounts = join(dir, `a11yblick-accounts-${m[1]}.db`);
+      const s = m[1]!;
+      const at = new Date(`${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}T${s.slice(9, 11)}:${s.slice(11, 13)}:${s.slice(13, 15)}Z`);
+      return { file, accounts: existsSync(accounts) ? accounts : null, at, size: statSync(file).size };
+    })
+    .sort((a, b) => b.at.getTime() - a.at.getTime());
+}
+
+function checkedCopy(file: string): void {
+  if (!existsSync(file)) throw new Error(`no backup at ${file}`);
+  const copy = openDb(file, { migrate: false });
+  try {
+    const check = copy.prepare("pragma integrity_check").get() as { integrity_check: string };
+    if (check.integrity_check !== "ok") throw new Error(`${file} fails its integrity check (${check.integrity_check}); it is not restored`);
+  } finally {
+    copy.close();
+  }
+}
+
+function putBack(backupFile: string, target: string, stamp: string): string | null {
+  mkdirSync(dirname(target), { recursive: true });
+  let aside: string | null = null;
+  if (existsSync(target)) {
+    aside = `${target}.before-restore-${stamp}`;
+    renameSync(target, aside);
+  }
+  // The journal belongs to the database that was there, not to the one coming back.
+  for (const suffix of ["-wal", "-shm"]) rmSync(`${target}${suffix}`, { force: true });
+  copyFileSync(backupFile, target);
+  return aside;
+}
+
+/**
+ * Put a backup back (design §13.3). The app and the worker must be stopped:
+ * a running one would write over it. What was there is kept beside it, with
+ * `.before-restore-<time>` on its name, until someone removes it.
+ */
+export function restore(options: { db: string; from: string; accounts?: string | undefined; accountsFrom?: string | undefined; force?: boolean }): string[] {
+  const done: string[] = [];
+  checkedCopy(options.from);
+  // The accounts copy taken with this backup, unless another was named.
+  const m = STAMP.exec(options.from.split("/").pop() ?? "");
+  const paired = m ? join(dirname(options.from), `a11yblick-accounts-${m[1]}.db`) : null;
+  const accountsFrom = options.accountsFrom ?? (paired && existsSync(paired) ? paired : null);
+  if (accountsFrom) checkedCopy(accountsFrom);
+  if (existsSync(options.db) && !options.force) {
+    const live = openDb(options.db, { migrate: false });
+    try {
+      const worker = live.prepare("select heartbeat_at from worker_state where id = 1").get() as { heartbeat_at: string } | undefined;
+      if (worker && Date.now() - new Date(worker.heartbeat_at).getTime() < 60_000) throw new Error("the worker was running less than a minute ago. Stop the app first (docker compose stop web worker), or pass --force if it is stopped.");
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith("the worker was running")) throw error;
+      // A database too damaged to read is exactly what a restore is for.
+    } finally {
+      live.close();
+    }
+  }
+  const stamp = stampNow();
+  const aside = putBack(options.from, options.db, stamp);
+  done.push(`restored ${options.db} from ${options.from}${aside ? ` (what was there is kept as ${aside})` : ""}`);
+  if (accountsFrom && options.accounts) {
+    const asideAccounts = putBack(accountsFrom, options.accounts, stamp);
+    chmodSync(options.accounts, 0o600);
+    done.push(`restored ${options.accounts} from ${accountsFrom}${asideAccounts ? ` (what was there is kept as ${asideAccounts})` : ""}`);
+  } else if (options.accounts) done.push(`accounts were left as they are: no accounts copy was taken with this backup`);
+  return done;
+}
+
+export interface Finding {
+  ok: boolean;
+  what: string;
+  /** what to do about it */
+  fix?: string;
+}
+
+/**
+ * Look the instance over and say, for each thing, whether it is in order and
+ * what to do if it is not (design §13.2). It changes nothing.
+ */
+export function doctor(options: { db: string; accounts?: string | undefined; backups?: string | undefined; now?: Date }): Finding[] {
+  const now = options.now ?? new Date();
+  const out: Finding[] = [];
+  const compose = "docker compose --project-directory deploy -f deploy/$A11YBLICK_COMPOSE";
+  const backups = options.backups ? listBackups(options.backups) : [];
+  const newest = backups[0];
+  const restoreSteps = newest
+    ? `${compose} stop web worker\n      ${compose} run --rm --no-deps web a11yblick restore --from ${newest.file}\n      ${compose} up -d`
+    : "there is no backup to restore; take one as soon as the instance runs: ./rebuild.sh takes one before every update";
+
+  // The scan database.
+  if (!existsSync(options.db)) out.push({ ok: false, what: `no database at ${options.db}`, fix: `If this is a new instance, start it: it makes the database. Otherwise restore a backup:\n      ${restoreSteps}` });
+  else {
+    try {
+      const db = openDb(options.db, { migrate: false });
+      try {
+        const integrity = (db.prepare("pragma integrity_check").get() as { integrity_check: string }).integrity_check;
+        out.push(integrity === "ok" ? { ok: true, what: `database ${options.db}: intact, ${(statSync(options.db).size / 1048576).toFixed(1)} MB` } : { ok: false, what: `database fails its integrity check: ${integrity}`, fix: `Restore the newest backup:\n      ${restoreSteps}` });
+        const known = loadMigrations().length;
+        const at = ((db.prepare("select max(version) as v from schema_migrations").get() as { v: number | null }).v ?? 0);
+        if (at > known)
+          out.push({
+            ok: false,
+            what: `the database is at migration ${at}; this version of a11yblick knows only up to ${known}`,
+            fix: `An update changed the database and was then rolled back. Either run the newer version again (./rebuild.sh), or go back to the backup taken before the update:\n      ${restoreSteps}`,
+          });
+        else if (at < known) out.push({ ok: true, what: `migrations ${at + 1} to ${known} are waiting; they run when the web container starts` });
+        else out.push({ ok: true, what: `database is at migration ${at}, as this version expects` });
+
+        const worker = db.prepare("select heartbeat_at from worker_state where id = 1").get() as { heartbeat_at: string } | undefined;
+        const age = worker ? Math.round((now.getTime() - new Date(worker.heartbeat_at).getTime()) / 1000) : null;
+        if (age === null) out.push({ ok: false, what: "the worker has never run against this database", fix: `${compose} up -d worker; then ${compose} logs worker` });
+        else if (age > 90) out.push({ ok: false, what: `the worker last reported ${Math.round(age / 60)} minutes ago`, fix: `${compose} ps; ${compose} logs --tail 50 worker. It refuses to start without the egress proxy and Chromium's sandbox, and says so in its log.` });
+        else out.push({ ok: true, what: "the worker is running" });
+
+        const stuck = db.prepare("select id, site_id, state from scans where state in ('stalled', 'paused')").all() as { id: number; site_id: number; state: string }[];
+        for (const scan of stuck)
+          out.push({ ok: false, what: `scan ${scan.id} of site ${scan.site_id} is ${scan.state}`, fix: scan.state === "paused" ? "The site was blocking the scanner. Ask for the scanner's address to be allowed, then press Resume on the site's page; or cancel the scan there." : "It resumes by itself when the worker is running. If the worker is running and it stays stalled, cancel it on the site's page and request a new one." });
+        const alerts = (db.prepare("select count(*) as n from alerts where seen_at is null").get() as { n: number }).n;
+        out.push(alerts ? { ok: false, what: `${alerts} alert${alerts === 1 ? "" : "s"} nobody has looked at`, fix: "Admin → System in the app lists them; `a11yblick status` prints the latest." } : { ok: true, what: "no unread alerts" });
+      } finally {
+        db.close();
+      }
+    } catch (error) {
+      out.push({ ok: false, what: `the database cannot be read: ${error instanceof Error ? error.message : String(error)}`, fix: `Restore the newest backup:\n      ${restoreSteps}` });
+    }
+  }
+
+  // Accounts.
+  if (options.accounts) {
+    if (!existsSync(options.accounts)) out.push({ ok: true, what: "no accounts yet: the web container prints a one-time setup link in its log when it starts" });
+    else {
+      try {
+        const accounts = openDb(options.accounts, { migrate: false });
+        try {
+          const admins = (accounts.prepare("select count(*) as n from users where role = 'admin' and disabled_at is null").get() as { n: number }).n;
+          out.push(admins ? { ok: true, what: `${admins} admin account${admins === 1 ? "" : "s"}` } : { ok: false, what: "nobody can administer the instance: there is no enabled admin account", fix: `${compose} exec web a11yblick admin create --email <address> --name "<name>"` });
+        } finally {
+          accounts.close();
+        }
+      } catch (error) {
+        out.push({ ok: false, what: `the accounts database cannot be read: ${error instanceof Error ? error.message : String(error)}`, fix: `Restore it with the newest backup:\n      ${restoreSteps}` });
+      }
+    }
+  }
+
+  // Backups.
+  if (options.backups) {
+    if (!newest) out.push({ ok: false, what: `no backup in ${options.backups}`, fix: `${compose} exec web a11yblick backup --to /backups --keep 14, and copy the folder off this server on a schedule.` });
+    else {
+      const days = (now.getTime() - newest.at.getTime()) / 86_400_000;
+      const said = `newest backup: ${newest.file} (${days < 1 ? "today" : `${Math.floor(days)} day${Math.floor(days) === 1 ? "" : "s"} old`}, ${(newest.size / 1048576).toFixed(1)} MB${newest.accounts ? ", with accounts" : ", WITHOUT accounts"}); ${backups.length} kept`;
+      out.push(days > 8 ? { ok: false, what: said, fix: `Backups are only taken by ./rebuild.sh unless you schedule them. Take one now: ${compose} exec web a11yblick backup --to /backups --keep 14` } : { ok: true, what: said });
+    }
+  }
+
+  // Room.
+  try {
+    const fs = statfsSync(dirname(resolve(options.db)));
+    const free = (Number(fs.bavail) * Number(fs.bsize)) / 1073741824;
+    out.push(free < 2 ? { ok: false, what: `${free.toFixed(1)} GB free where the database lives`, fix: "A rebuild needs about 4 GB. Remove old images (docker image prune) and old backups; lower A11YBLICK_KEEP_SCANS if the database itself is large." } : { ok: true, what: `${free.toFixed(1)} GB free where the database lives` });
+  } catch {
+    // Not every filesystem answers; nothing to report then.
+  }
+
+  // Always printed: how to get back from an update that went wrong.
+  out.push({
+    ok: true,
+    what: "if an update went wrong (./rebuild.sh said the new version did not come up)",
+    fix: `rebuild.sh has already started the previous images. If they do not start either, the update changed the database: put back the backup it took first, then start again.\n      A11YBLICK_TAG=previous ${restoreSteps.replaceAll(compose, `A11YBLICK_TAG=previous ${compose}`).replace(/^A11YBLICK_TAG=previous /, "")}\n      and return the checkout to the version that was running: git checkout <the commit rebuild.sh named>`,
+  });
+  return out;
+}
+
+export function doctorText(findings: Finding[]): string {
+  const lines: string[] = [];
+  for (const f of findings) {
+    lines.push(`${f.ok ? (f.fix ? "note   " : "ok     ") : "PROBLEM"}  ${f.what}`);
+    if (f.fix) lines.push(`      ${f.fix}`);
+  }
+  const problems = findings.filter((f) => !f.ok).length;
+  lines.push("", problems ? `${problems} thing${problems === 1 ? "" : "s"} to deal with.` : "Nothing to deal with.");
+  return lines.join("\n");
 }
