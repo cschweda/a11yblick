@@ -141,6 +141,7 @@ a11yblick/
     act/                 W3C ACT test-case runner and expected outcomes
     traps/               hand-built trap pages with done-right twins
     recorded/            recorded real pages (HAR) with human-verified verdicts
+  rebuild.sh             the update command (§13.2)
   deploy/                docker-compose.yml, docker-compose.nginx.yml, Caddyfile,
                          nginx site template, .env.example
   demo-site/             sample site with planted issues (compose profile: demo)
@@ -528,7 +529,16 @@ docker compose logs web | grep setup    # one-time setup link
 ### 13.2 Updates and migrations
 
 - **Migrations are forward-only.** Every update takes a backup first.
-- `docker compose pull && docker compose up -d` updates. On start, web runs migrations, then health checks.
+- **`./rebuild.sh` is the update, one command, the same every time.** It lives at the repository root and is run by hand on the server by whoever maintains the instance. The default is **build on the server**: the images are built from the git checkout, so the instance needs no registry and no outside build service.
+  1. Preflight: Docker and Compose present, enough disk and memory to build, `.env` complete. `./rebuild.sh --check` runs only this step and changes nothing.
+  2. Back up (`a11yblick backup`).
+  3. `git pull`, then `docker compose build`. The running containers are untouched while this happens: a failed build changes nothing.
+  4. Tag the images that are running now as `previous`, then `docker compose up -d`. On start, web runs migrations, then health checks. The worker finishes or re-queues the page it is on; a scan in progress resumes (§6.4).
+  5. Wait for `/health`. If it does not come up, start the `previous` images again and print the command that restores the backup from step 2.
+  6. Everything is written to a timestamped log outside the checkout.
+- **Nothing else is needed to keep it running.** Docker restarts the containers after a crash or a reboot (`restart: unless-stopped`), so there is no process manager (PM2, systemd units) to install or configure, and no Node on the host.
+- **Updates are not automatic.** A push to GitHub does not rebuild an instance: no webhook, no deploy action, no inbound access from GitHub to the server. An update is a decision someone makes, with a backup taken first. (Deploy hooks are in §17.)
+- Installers who prefer the published images use `docker compose pull && docker compose up -d` instead of steps 3 and 4.
 - **If an update fails,** the recovery is: restore the pre-update backup and pin the previous image tag. Data written after the update is lost; since the backup is taken seconds before, that's normally nothing. `doctor` prints the exact commands.
 
 ### 13.3 Backups
@@ -627,7 +637,7 @@ Each phase ends with checks that must pass before the next starts. **Phases 0–
 
 ### Phase 2: Worker, crawler, queue, network safety, compose
 
-**Build:** `apps/worker` (job queue with priorities and per-site fairness, scheduler, crawler with link fallback, robots.txt, full and incremental scans, URL-list scans, queue rules §6.3, status and stall detection §6.4), egress proxy and internal network, sandboxed Chromium, browser recycling, first compose stack (web placeholder, worker, egress proxy, demo-site profile), images built in CI.
+**Build:** `apps/worker` (job queue with priorities and per-site fairness, scheduler, crawler with link fallback, robots.txt, full and incremental scans, URL-list scans, queue rules §6.3, status and stall detection §6.4), egress proxy and internal network, sandboxed Chromium, browser recycling, first compose stack (web placeholder, worker, egress proxy, demo-site profile), `rebuild.sh` (§13.2: preflight, backup, build on the server, health gate, return to the previous images), images built in CI.
 
 **Checks:**
 - On a fresh droplet, the demo profile starts and the worker finds every planted issue in the demo site.

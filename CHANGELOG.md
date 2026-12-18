@@ -24,4 +24,5 @@ Any release that changes scores says so under **Scoring**, with the reason.
   - Unit tests (Vitest), including Chromium-backed tests for redaction, node identity, hydration and replay.
 - Design: admins add and delete sites in the app, with no outside party involved (§10.2, §11.2).
 - Design: every site shows when it was last scanned, when the next scan starts, and while a scan runs, its progress and estimated time left (§6.4, §11.2).
+- Design: `./rebuild.sh` is the one update command, building on the server, with a backup first and a return to the previous images if the health check fails; no process manager and no automatic deploys (§13.2).
 - Design: both engines' results are shown side by side with differences explained (§5.8); stabilization additions (§5.1, §5.3).
