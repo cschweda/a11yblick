@@ -1,6 +1,6 @@
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { inScope, normalizeUrl, parseSitemap, readSitemap } from "../src/sitemap.ts";
+import { inScope, isPrivateAddress, normalizeUrl, parseSitemap, readSitemap } from "../src/sitemap.ts";
 
 describe("normalizeUrl", () => {
   it("strips tracking parameters, sorts the query, and drops the fragment", () => {
@@ -56,18 +56,23 @@ describe("parseSitemap", () => {
   });
 });
 
-function fakeFetch(files: Record<string, string | Buffer | number>): typeof fetch {
+const publicLookup = async () => ["93.184.216.34"];
+
+function fakeFetch(files: Record<string, string | Buffer | number | { redirect: string }>, asked: string[] = []): typeof fetch {
   return (async (input: string | URL | Request) => {
+    asked.push(String(input));
     const body = files[String(input)];
+    if (body && typeof body === "object" && "redirect" in body) return new Response(null, { status: 302, headers: { location: body.redirect } });
     if (body === undefined) return new Response("no", { status: 404 });
     if (typeof body === "number") return new Response("no", { status: body });
-    return new Response(typeof body === "string" ? body : new Uint8Array(body));
+    return new Response(typeof body === "string" ? body : new Uint8Array(body as Buffer));
   }) as typeof fetch;
 }
 
 describe("readSitemap", () => {
   it("follows an index, keeps order, and drops duplicates and other sites", async () => {
     const result = await readSitemap("https://example.org/sitemap.xml", {
+      lookup: publicLookup,
       fetch: fakeFetch({
         "https://example.org/sitemap.xml": `<sitemapindex><sitemap><loc>https://example.org/a.xml</loc></sitemap><sitemap><loc>https://example.org/b.xml.gz</loc></sitemap><sitemap><loc>https://example.org/missing.xml</loc></sitemap></sitemapindex>`,
         "https://example.org/a.xml": urlset(["https://example.org/", "https://example.org/about?utm_source=x", "https://elsewhere.test/x"]),
@@ -82,20 +87,98 @@ describe("readSitemap", () => {
   });
 
   it("stops at the page cap and says so", async () => {
-    const result = await readSitemap("https://example.org/sitemap.xml", { max: 2, fetch: fakeFetch({ "https://example.org/sitemap.xml": urlset(["https://example.org/1", "https://example.org/2", "https://example.org/3"]) }) });
+    const result = await readSitemap("https://example.org/sitemap.xml", { max: 2, lookup: publicLookup, fetch: fakeFetch({ "https://example.org/sitemap.xml": urlset(["https://example.org/1", "https://example.org/2", "https://example.org/3"]) }) });
     expect(result.urls).toHaveLength(2);
     expect(result.capped).toBe(true);
   });
 
   it("does not loop on an index that lists itself", async () => {
-    const result = await readSitemap("https://example.org/sitemap.xml", { fetch: fakeFetch({ "https://example.org/sitemap.xml": `<sitemapindex><sitemap><loc>https://example.org/sitemap.xml</loc></sitemap></sitemapindex>` }) });
+    const result = await readSitemap("https://example.org/sitemap.xml", { lookup: publicLookup, fetch: fakeFetch({ "https://example.org/sitemap.xml": `<sitemapindex><sitemap><loc>https://example.org/sitemap.xml</loc></sitemap></sitemapindex>` }) });
     expect(result.urls).toEqual([]);
     expect(result.files).toHaveLength(1);
   });
 
   it("reports a sitemap it cannot read instead of throwing", async () => {
-    const result = await readSitemap("https://example.org/sitemap.xml", { fetch: fakeFetch({ "https://example.org/sitemap.xml": 503 }) });
+    const result = await readSitemap("https://example.org/sitemap.xml", { lookup: publicLookup, fetch: fakeFetch({ "https://example.org/sitemap.xml": 503 }) });
     expect(result.urls).toEqual([]);
     expect(result.problems).toEqual([{ url: "https://example.org/sitemap.xml", problem: "HTTP 503" }]);
+  });
+
+  it("never reads a sitemap file from another host, however it is reached", async () => {
+    const asked: string[] = [];
+    const result = await readSitemap("https://example.org/sitemap.xml", {
+      lookup: publicLookup,
+      fetch: fakeFetch(
+        {
+          "https://example.org/sitemap.xml": `<sitemapindex><sitemap><loc>http://169.254.169.254/latest/meta-data/</loc></sitemap><sitemap><loc>https://internal.corp.test/s.xml</loc></sitemap><sitemap><loc>https://example.org/hop.xml</loc></sitemap><sitemap><loc>file:///etc/passwd</loc></sitemap></sitemapindex>`,
+          "https://example.org/hop.xml": { redirect: "http://127.0.0.1:8080/admin" },
+        },
+        asked,
+      ),
+    });
+    expect(asked).toEqual(["https://example.org/sitemap.xml", "https://example.org/hop.xml"]);
+    expect(result.urls).toEqual([]);
+    expect(result.problems.map((p) => p.problem)).toEqual([expect.stringMatching(/another host/), expect.stringMatching(/another host/), expect.stringMatching(/another host/)]);
+  });
+
+  it("refuses a host that resolves to a private address, unless the site is declared local", async () => {
+    const files = { "https://example.org/sitemap.xml": urlset(["https://example.org/a"]) };
+    for (const address of ["127.0.0.1", "10.0.0.5", "169.254.169.254", "::1", "fd00::1", "::ffff:192.168.1.1"]) {
+      const asked: string[] = [];
+      const result = await readSitemap("https://example.org/sitemap.xml", { lookup: async () => ["93.184.216.34", address], fetch: fakeFetch(files, asked) });
+      expect(asked, address).toEqual([]);
+      expect(result.problems[0]!.problem, address).toMatch(/private or local/);
+    }
+    const local = await readSitemap("https://example.org/sitemap.xml", { allowPrivateHosts: true, lookup: async () => ["127.0.0.1"], fetch: fakeFetch(files) });
+    expect(local.urls).toHaveLength(1);
+  });
+
+  it("follows a redirect that stays on the site, and gives up on a loop", async () => {
+    const ok = await readSitemap("https://example.org/sitemap.xml", {
+      lookup: publicLookup,
+      fetch: fakeFetch({ "https://example.org/sitemap.xml": { redirect: "https://www.example.org/sitemap_index.xml" }, "https://www.example.org/sitemap_index.xml": urlset(["https://example.org/a"]) }),
+    });
+    expect(ok.urls).toHaveLength(1);
+    const loop = await readSitemap("https://example.org/sitemap.xml", { lookup: publicLookup, fetch: fakeFetch({ "https://example.org/sitemap.xml": { redirect: "https://example.org/sitemap.xml" } }) });
+    expect(loop.problems[0]!.problem).toMatch(/too many redirects/);
+  });
+
+  it("stops reading a response at the size limit instead of buffering it", async () => {
+    let sent = 0;
+    const endless = (async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          pull(controller) {
+            sent += 1024 * 1024;
+            controller.enqueue(new Uint8Array(1024 * 1024));
+          },
+        }),
+      )) as unknown as typeof fetch;
+    const result = await readSitemap("https://example.org/sitemap.xml", { lookup: publicLookup, fetch: endless });
+    expect(result.problems[0]!.problem).toMatch(/larger than 50 MB/);
+    expect(sent).toBeLessThan(60 * 1024 * 1024);
+  });
+});
+
+describe("isPrivateAddress", () => {
+  it("knows which addresses are not public websites", () => {
+    for (const a of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.0.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "::", "fe80::1", "fc00::1", "::ffff:10.0.0.1", "not-an-ip"]) expect(isPrivateAddress(a), a).toBe(true);
+    for (const a of ["93.184.216.34", "8.8.8.8", "172.32.0.1", "2606:4700:4700::1111", "::ffff:8.8.8.8"]) expect(isPrivateAddress(a), a).toBe(false);
+  });
+});
+
+describe("parseSitemap on hostile input", () => {
+  it("takes time in proportion to the size of the file", () => {
+    // Shapes that make a backtracking parser crawl: openings that never close.
+    const n = 200_000;
+    for (const hostile of ["<urlset>" + "<url>".repeat(n), "<urlset>" + "<url><loc>".repeat(n), "<!--".repeat(n), "<urlset>" + "<".repeat(n), "<urlset><url><loc>" + "<![CDATA[".repeat(n)]) {
+      const started = performance.now();
+      expect(parseSitemap(hostile).entries.length).toBeLessThanOrEqual(1);
+      expect(performance.now() - started).toBeLessThan(1500);
+    }
+  });
+
+  it("ignores an unclosed entry and keeps the complete ones", () => {
+    expect(parseSitemap("<urlset><url><loc>https://example.org/a</loc></url><url><loc>https://example.org/b").entries.map((e) => e.loc)).toEqual(["https://example.org/a"]);
   });
 });

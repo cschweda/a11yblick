@@ -20,7 +20,7 @@ let browser: Browser;
 let db: Db;
 const map = loadRuleMap();
 
-const scan = (extra: Partial<Parameters<typeof scanSite>[2]> = {}) => scanSite(db, browser, { baseUrl: site.origin + "/", sitemap: site.url("/sitemap.xml"), ...extra });
+const scan = (extra: Partial<Parameters<typeof scanSite>[2]> = {}) => scanSite(db, browser, { baseUrl: site.origin + "/", sitemap: site.url("/sitemap.xml"), allowPrivateHosts: true, ...extra });
 const count = (sql: string, ...args: (string | number)[]) => (db.prepare(sql).get(...args) as { n: number }).n;
 const altIssue = () => db.prepare("select * from issues where check_id = 'image-alt'").get() as { id: number; state: string; label: string | null; criteria: string; fingerprint: string };
 const occurrence = (path: string) =>

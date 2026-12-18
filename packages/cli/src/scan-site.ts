@@ -29,6 +29,8 @@ export interface ScanSiteOptions {
   /** HAR file per URL, for scanning a recorded site offline */
   hars?: Record<string, string>;
   fetch?: typeof fetch;
+  /** the site is on this machine or a private network (a development server) */
+  allowPrivateHosts?: boolean;
   onPage?: (page: PageResult, stored: StoredPage, index: number, total: number) => void;
 }
 
@@ -56,7 +58,7 @@ export async function scanSite(db: Db, browser: Browser, options: ScanSiteOption
   let sitemap: SitemapResult | null = null;
   let urls: string[];
   if (options.sitemap) {
-    sitemap = await readSitemap(options.sitemap, { baseUrl, ...(options.max !== undefined ? { max: options.max } : {}), ...(options.fetch ? { fetch: options.fetch } : {}) });
+    sitemap = await readSitemap(options.sitemap, { baseUrl, ...(options.max !== undefined ? { max: options.max } : {}), ...(options.fetch ? { fetch: options.fetch } : {}), ...(options.allowPrivateHosts ? { allowPrivateHosts: true } : {}) });
     urls = sitemap.urls.map((entry) => entry.loc);
     if (urls.length === 0) {
       const why = sitemap.problems.map((p) => `${p.url}: ${p.problem}`).join("; ") || `it lists no pages under ${baseUrl}`;

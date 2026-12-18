@@ -35,7 +35,7 @@ function scored(db: Db) {
 
 async function run(modules: boolean): Promise<{ db: Db; result: Awaited<ReturnType<typeof scanSite>> }> {
   const db = openDb(":memory:");
-  const result = await scanSite(db, browser, { baseUrl: site.origin + "/", sitemap: site.url("/sitemap.xml"), ...(modules ? { modules: [dummyModule] } : {}) });
+  const result = await scanSite(db, browser, { baseUrl: site.origin + "/", sitemap: site.url("/sitemap.xml"), allowPrivateHosts: true, ...(modules ? { modules: [dummyModule] } : {}) });
   return { db, result };
 }
 

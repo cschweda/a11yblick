@@ -32,6 +32,8 @@ scan-site
   --max <n>                 scan at most this many pages
   --db <file>               the database (default: a11yblick.db)
   --module dummy            run the dummy module on every page (for testing)
+  --local                   the site is on this machine or a private network;
+                            without it a sitemap at such an address is refused
   --help
 `;
 
@@ -114,7 +116,7 @@ async function record(urls: string[], flags: Flags): Promise<number> {
   return failed ? 1 : 0;
 }
 
-async function site(urls: string[], values: { sitemap?: string; base?: string; name?: string; max?: string; db?: string; module?: string[]; "content-selector"?: string; quiet?: boolean }): Promise<number> {
+async function site(urls: string[], values: { sitemap?: string; base?: string; name?: string; max?: string; db?: string; module?: string[]; local?: boolean; "content-selector"?: string; quiet?: boolean }): Promise<number> {
   if (!values.sitemap && urls.length === 0) {
     process.stderr.write(HELP);
     return 2;
@@ -136,6 +138,7 @@ async function site(urls: string[], values: { sitemap?: string; base?: string; n
       ...(max !== undefined ? { max } : {}),
       ...(values["content-selector"] ? { contentSelector: values["content-selector"] } : {}),
       ...(modules.length ? { modules } : {}),
+      ...(values.local ? { allowPrivateHosts: true } : {}),
       onPage: (page, stored, index, total) => {
         if (values.quiet) return;
         const score = page.status === "scanned" ? (page.score?.score === null || page.score === null ? "—" : page.score.score.toFixed(1)) : page.status;
@@ -173,6 +176,7 @@ async function main(): Promise<number> {
       max: { type: "string" },
       db: { type: "string" },
       module: { type: "string", multiple: true },
+      local: { type: "boolean", default: false },
     },
   });
   const [command, ...rest] = positionals;
