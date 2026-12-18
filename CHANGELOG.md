@@ -52,6 +52,17 @@ Any release that changes scores says so under **Scoring**, with the reason.
 - Design: every site shows when it was last scanned, when the next scan starts, and while a scan runs, its progress and estimated time left (§6.4, §11.2).
 - Design: `./rebuild.sh` is the one update command, building on the server, with a backup first and a return to the previous images if the health check fails; no process manager and no automatic deploys (§13.2).
 - Design: both engines' results are shown side by side with differences explained (§5.8); stabilization additions (§5.1, §5.3).
+- **Retention.** Page-by-page results are kept for each site's ten most recent scans (`A11YBLICK_KEEP_SCANS`); older scans keep their date, counts and score, and the Scans screen says their page record is no longer kept. A page's newest result is never pruned, because the score is made of those. Finished spot checks go after 7 days, alerts 90 days after someone saw them. Scores, trends, issues, occurrences, review decisions and the audit log are kept for good. Twenty scans of a test site leave the database the size it was after eleven, with the score unchanged.
+- `a11yblick restore --from <backup>`: checks the file, puts it back with the accounts copy taken with it, keeps what was there beside it, and refuses while the worker is running.
+- `a11yblick doctor`: looks at the databases, migrations, worker, stuck scans, alerts, admin accounts, backups and free disk, changes nothing, and prints the command for each problem, including how to get back from an update that changed the database and was then rolled back.
+- `deploy/sentinel.sh`, for a weekly cron job: the live instance scans the stack's demo site and must find exactly the planted issues; the TLS certificate must have more than 14 days left; `doctor` must be clean.
+- Documents: `docs/install.md` (both compose variants, firewall, first sign-in, settings), `docs/operations.md` (update, backup, restore, a failed update, WAF allowlisting, the sentinel, what is kept), `docs/runbook.md` (each alert and symptom), `docs/if-the-maintainer-is-unavailable.md`, `docs/guide-for-editors.md`.
+
+### Security
+
+- A live status stream re-reads the account on every tick: disabling an account, or taking a site away from it, ends or narrows a stream that is already open.
+- Five wrong "current password" tries on the account screen within 15 minutes end every session of the account; each try is in the audit log.
+- A site's number is never given to another site, so access granted to a deleted site cannot come to mean a new one. Access can no longer be granted to a site that is being deleted.
 
 ### Changed
 

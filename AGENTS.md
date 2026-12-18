@@ -38,7 +38,7 @@ Status: Phases 0, 1, 2 and 3 are built (`scan-core`, `cli`, `db`, `module-api`, 
 - `apps/egress-proxy` + `packages/net-policy`: the worker's only way out, and the address policy it shares with the sitemap reader.
 - `apps/demo-site`: invented site with planted issues, for end-to-end checks.
 - `deploy/` and `rebuild.sh`: compose stack and the update command.
-- `packages/cli`: `a11yblick` command (scan, record, scan-site; later admin, backup, restore, doctor).
+- `packages/cli`: `a11yblick` command (scan, record, scan-site, status, backup, restore, doctor, admin create).
 - `packages/module-api`: module contract, harness, dummy module.
 - Playwright + Chromium for rendering.
 

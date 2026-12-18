@@ -1,0 +1,87 @@
+# Runbook
+
+What each thing that can go wrong looks like, what it means, and what to do. Start with:
+
+```bash
+dc exec web a11yblick doctor
+```
+
+(`dc` is `docker compose --project-directory deploy -f deploy/<your compose file>`, run from the checkout.) It checks the databases, the worker, the backups and the disk, and prints the command for each problem it finds.
+
+## Alerts
+
+Alerts are listed under **Admin → System** and by `a11yblick status`.
+
+### "Scan paused: the site is blocking the scanner" (`paused-blocked`)
+
+**Means:** a large share of the site's pages answered with a firewall's challenge or a refusal instead of the page. Nothing from those pages was scored, and nothing was marked fixed.
+**Do:** ask for the scanner to be allowed ([operations.md](operations.md), section 5), then press **Resume** on the site's page. Or cancel the scan there: the score stays as the last completed scan left it.
+
+### "Scan failed" (`scan-failed`)
+
+**Means:** the scan stopped on an error of its own, not the site's. The message says which. The score did not change.
+**Do:** request the scan again. If it fails the same way twice, keep the worker's log (`dc logs --tail 200 worker`) and report it. The other sites are not affected.
+
+### "Scan stalled" (`stalled`)
+
+**Means:** a scan is in progress but no page has finished for 15 minutes. Almost always the worker is not running.
+**Do:** `dc ps`. If the worker is not "running": `dc up -d worker` and read `dc logs --tail 50 worker`. It says in one line why it refused to start (see "The worker will not start"). The scan continues by itself once the worker is back.
+
+### "Not in the rule map, so reported but not scored" (`unmapped-rules`)
+
+**Means:** an engine reported a rule this version has no mapping for. Its findings are shown, labelled "not scored", and cannot move any score.
+**Do:** nothing urgent. Report the rule ids; a later version maps them.
+
+## Things you may notice yourself
+
+### The app does not load
+
+1. `curl -s http://127.0.0.1:3000/health` on the server. `{"ok":true}` means the app is fine and the problem is in front of it: Caddy or Nginx, the certificate, DNS, or the firewall.
+2. No answer: `dc ps`, then `dc up -d`, then `dc logs --tail 50 web`.
+3. After a reboot the containers start by themselves. If they did not, Docker did not: `sudo systemctl enable --now docker`.
+
+### The worker will not start
+
+Its log says why, in one line with `"event":"refusing-to-start"`:
+
+- **"Chromium's sandbox is not active"**: the container was started without `deploy/docker/seccomp-chromium.json`, or the server does not allow unprivileged user namespaces, which the sandbox is made of. Start it with `./rebuild.sh --no-pull`, never by hand with other options. In testing on Ubuntu 24.04 with Docker's defaults it starts as it is; if a hardened server forbids user namespaces (`sysctl kernel.unprivileged_userns_clone`, or AppArmor's `kernel.apparmor_restrict_unprivileged_userns`), that restriction has to be lifted for this container. The worker will not run pages from the internet without the sandbox; that is deliberate.
+- **"EGRESS_PROXY is not set"**, or pages all fail with a proxy error: the proxy container is not there or not healthy. `dc up -d egress-proxy`, then `dc logs --tail 30 egress-proxy`.
+- **"holds what look like secrets"**: something added a key or token to the worker's environment. Remove it from the compose file or `.env`; the worker runs other people's JavaScript and must hold nothing worth stealing.
+
+### A score dropped overnight
+
+Open the site's overview. Under the trend, a dashed line and the list "Steps that were not the site changing" mark the scans where the engines, the rule map or the formula changed. New issues found for that reason carry the label "From an engine update". If there is no such mark, the site changed: the Issues list, filtered to label "New" or "Came back", shows what.
+
+### A score rose, and nobody fixed anything
+
+Check **Pages**, sorted by status. Pages that failed, were blocked or never settled keep their last good result, and their issues stay open: they cannot raise a score. Pages that are gone (404) leave the score, which can raise it. A scan cut short by a page limit says so on the Scans page.
+
+### An issue was fixed but still shows as open
+
+It is marked fixed only when a completed scan read that page and no longer found it. Use **Check a page** to see at once whether the fix worked, and request an incremental scan to record it.
+
+### Scans take much longer than they did
+
+`dc stats --no-stream`. If the worker is at its memory limit, lower `WORKER_CONCURRENCY` or raise `WORKER_MEMORY` (about 1.5 GB for each page at once). If the site itself got slower or began limiting requests, the Scans page shows pages failing or blocked.
+
+### The disk is filling
+
+`docker system df`. Old images are the usual cause: `docker image prune -f`. The database itself stops growing once each site has ten scans ([operations.md](operations.md), section 7). Old backups: `--keep` sets how many stay.
+
+### The sentinel failed
+
+- **Planted issues MISSING or EXTRA:** the scanner is not giving the known answers. Until this is understood, do not rely on changes in scores. Was there an update since the last pass? Go back to the previous version ([operations.md](operations.md), section 4) and report the sentinel's output.
+- **The scan did not complete:** treat as "Scan stalled" above.
+- **doctor reported a problem:** it prints what to do.
+
+### The certificate is about to expire
+
+With Caddy: `dc logs caddy | tail -50`. Renewal needs port 80 open from the internet and the DNS record pointing at this server. With Nginx on Forge: renew from the site's SSL tab, or `sudo certbot renew`.
+
+### Someone is locked out
+
+Five wrong passwords in a row lock that account for 15 minutes, and longer each time after. It ends by itself. For a forgotten password, an admin sends a new invitation to the same address (**Admin → People**). If no admin can sign in: `dc exec web a11yblick admin create --email … --name "…"`.
+
+### An account may be compromised
+
+**Admin → People → Change → Disable the account**: its sessions end at once. The **Audit log** shows everything it did and from which address.

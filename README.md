@@ -54,17 +54,26 @@ In rough order: CI/CD checks that fail a build on *new* issues · AI-ready fix p
 
 See [design §15](docs/design.md#15-accuracy-program).
 
-## Install (planned for v1)
+## Install
 
 ```bash
 git clone https://github.com/cschweda/a11yblick.git
-cd a11yblick/deploy
-cp .env.example .env                    # your domain and email
-docker compose up -d                    # Caddy (HTTPS), web, worker, egress proxy
-docker compose logs web | grep setup    # one-time setup link
+cd a11yblick
+cp deploy/.env.example deploy/.env      # your domain, email and time zone
+./rebuild.sh                            # builds on the server and starts everything
 ```
 
-Open the setup link to create your admin account. Add `--profile demo` for a sample site with planted issues. A variant for servers that already run Nginx (e.g. Laravel Forge) is included. Everything else runs inside the containers: `docker compose exec web a11yblick backup | restore | doctor | status`.
+The web container prints a one-time setup link in its log; open it to create the first admin. Servers that already run Nginx (a Laravel Forge server, for one) use the included Nginx variant. `./rebuild.sh` is also the update: it backs up first and goes back by itself if the new version does not start.
+
+| | |
+|---|---|
+| [docs/install.md](docs/install.md) | Install, firewall, first sign-in, settings |
+| [docs/operations.md](docs/operations.md) | Updates, backups, restore, sites behind a firewall, the weekly sentinel |
+| [docs/runbook.md](docs/runbook.md) | What each alert and symptom means, and what to do |
+| [docs/if-the-maintainer-is-unavailable.md](docs/if-the-maintainer-is-unavailable.md) | One page for whoever is covering |
+| [docs/guide-for-editors.md](docs/guide-for-editors.md) | For the people fixing pages |
+
+Everything else runs inside the containers: `docker compose exec web a11yblick status | backup | restore | doctor | admin create`.
 
 A one-command installer (`npx create-a11yblick`) comes after v1.
 
