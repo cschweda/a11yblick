@@ -1,0 +1,29 @@
+{
+  "name": "a11yblick",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Self-hosted website accessibility monitor: one automated WCAG 2.1 A/AA score from Alfa and axe-core, reconciled.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "a11yblick": "node packages/cli/src/main.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "corpus": "node corpus/run.ts",
+    "rule-map": "node scripts/build-rule-map.ts",
+    "corpus:act": "node corpus/act/run.ts",
+    "corpus:traps": "node corpus/traps/run.ts",
+    "corpus:recorded": "node corpus/recorded/run.ts",
+    "browsers": "playwright install chromium"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0",
+    "@types/node": "24.19.5",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

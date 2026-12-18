@@ -59,3 +59,6 @@ Thumbs.db
 
 # Local reference material (never commit third-party product screenshots or exports)
 reference/
+
+# Downloaded corpora caches (pinned, fetched at run time)
+.cache/
