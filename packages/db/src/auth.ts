@@ -406,6 +406,18 @@ export interface Session {
   expiresAt: string;
 }
 
+/**
+ * Is this session still good, and whose is it now? For something that stays
+ * open (the live status stream): it reads the account afresh, and does not
+ * count as a visit, so an open tab does not keep a session alive.
+ */
+export function sessionAlive(db: Db, sessionId: number, now: Date = new Date()): User | null {
+  const row = db.prepare("select user_id, last_seen_at, expires_at from sessions where id = ?").get(sessionId) as { user_id: number; last_seen_at: string; expires_at: string } | undefined;
+  if (!row || row.expires_at <= iso(now) || row.last_seen_at < iso(new Date(now.getTime() - SESSION.idleMinutes * 60_000))) return null;
+  const user = getUser(db, row.user_id);
+  return user && !user.disabled_at ? user : null;
+}
+
 /** The session this token names, if it is still good. Seeing it keeps it alive. */
 export function sessionFor(db: Db, token: string | undefined | null, now: Date = new Date()): Session | null {
   if (!token || token.length > 200) return null;

@@ -11,6 +11,8 @@ import { Worker } from "./worker.ts";
 //   EGRESS_PROXY              the egress proxy, e.g. http://egress-proxy:3128.
 //                             Required unless A11YBLICK_ALLOW_DIRECT=1.
 //   WORKER_CONCURRENCY        pages at once (default: one per 1.5 GB of memory)
+//   A11YBLICK_KEEP_SCANS      page-by-page detail is kept for this many of a
+//                             site's most recent scans (default 10)
 //   A11YBLICK_ALLOW_NO_SANDBOX 1: run Chromium without its sandbox; for a
 //                             developer's own machine only. Otherwise the
 //                             sandbox is on and is proved on before any scan.
@@ -73,6 +75,7 @@ const worker = new Worker({
   browser: settings,
   concurrency,
   modules: [dummyModule],
+  ...(Number(process.env.A11YBLICK_KEEP_SCANS) >= 1 ? { keepScans: Math.floor(Number(process.env.A11YBLICK_KEEP_SCANS)) } : {}),
   net: { ...(proxy ? { transport: proxyTransport(proxy) } : {}), ...(process.env.A11YBLICK_ALLOW_PRIVATE === "1" ? { allowPrivateHosts: true } : {}) },
   log,
 });

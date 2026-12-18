@@ -1,4 +1,4 @@
-import { alert, finishScan, frontierClaim, frontierDone, frontierRelease, frontierReleaseAll, frontierSkip, notePage, setScanState, storeModuleRun, storePage, syncChecks, syncPagesFound, versionsChanged } from "@a11yblick/db";
+import { alert, finishScan, pruneSite, frontierClaim, frontierDone, frontierRelease, frontierReleaseAll, frontierSkip, notePage, setScanState, storeModuleRun, storePage, syncChecks, syncPagesFound, versionsChanged } from "@a11yblick/db";
 import type { Db, FrontierRow, SiteRow } from "@a11yblick/db";
 import { runModules } from "@a11yblick/module-api";
 import type { Module } from "@a11yblick/module-api";
@@ -53,6 +53,8 @@ export interface RunOptions {
   blockedAfter?: number;
   /** share of blocked pages above which the scan pauses */
   blockedShare?: number;
+  /** page-by-page detail is kept for this many of a site's most recent scans (design §9) */
+  keepScans?: number;
   /** set when the worker is shutting down: stop taking pages */
   stopping?: () => boolean;
   log?: (event: Record<string, unknown>) => void;
@@ -246,18 +248,21 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
     }
     if (end === "cancelled") {
       finishScan(db, scanId, "cancelled");
+      pruneSite(db, site.id, options.keepScans);
       return "cancelled";
     }
     setScanState(db, scanId, "finalizing");
     syncPagesFound(db, scanId);
     if (unmapped.size) alert(db, { siteId: site.id, scanId, kind: "unmapped-rules", message: `Not in the rule map, so reported but not scored: ${[...unmapped].sort().join(", ").slice(0, 900)}` });
     finishScan(db, scanId, "completed");
+    pruneSite(db, site.id, options.keepScans);
     return "completed";
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     log({ event: "scan-failed", scanId, reason });
     alert(db, { siteId: site.id, scanId, kind: "scan-failed", message: reason.split("\n")[0]!.slice(0, 500) });
     finishScan(db, scanId, "failed");
+    pruneSite(db, site.id, options.keepScans);
     return "failed";
   }
 }

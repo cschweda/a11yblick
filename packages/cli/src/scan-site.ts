@@ -1,4 +1,4 @@
-import { finishScan, siteScore, startScan, storeModuleRun, storePage, syncChecks, upsertSite, versionsChanged } from "@a11yblick/db";
+import { finishScan, pruneSite, siteScore, startScan, storeModuleRun, storePage, syncChecks, upsertSite, versionsChanged } from "@a11yblick/db";
 import type { Db, SiteScore, StoredPage } from "@a11yblick/db";
 import { runModules } from "@a11yblick/module-api";
 import type { Module } from "@a11yblick/module-api";
@@ -135,6 +135,7 @@ export async function scanSite(db: Db, browser: Browser, options: ScanSiteOption
       options.onPage?.(page, stored, index, urls.length);
     }
     finishScan(db, scanId, "completed");
+    pruneSite(db, site.id);
   } catch (error) {
     finishScan(db, scanId, "failed");
     throw error;

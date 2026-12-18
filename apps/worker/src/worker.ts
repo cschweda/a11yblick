@@ -1,4 +1,4 @@
-import { enqueueDue, heartbeat, markStalled, nextRequest, purgeDeletedSites, startRequest, startScan, workerStarted } from "@a11yblick/db";
+import { enqueueDue, heartbeat, markStalled, nextRequest, pruneInstance, purgeDeletedSites, startRequest, startScan, workerStarted } from "@a11yblick/db";
 import type { Db } from "@a11yblick/db";
 import type { Module } from "@a11yblick/module-api";
 import { loadRuleMap, loadTrust, scanVersions } from "@a11yblick/scan-core";
@@ -28,6 +28,8 @@ export interface WorkerOptions {
   scan?: Pick<ScanOptions, "limits" | "markers">;
   blockedAfter?: number;
   stallMinutes?: number;
+  /** page-by-page detail is kept for this many of a site's most recent scans */
+  keepScans?: number;
   ruleMap?: RuleMap;
   trust?: TrustTable;
   log?: (event: Record<string, unknown>) => void;
@@ -38,6 +40,7 @@ export interface WorkerOptions {
 export class Worker {
   readonly browsers: Browsers;
   private readonly slots: Slots;
+  private tidiedAt = 0;
   private readonly map: RuleMap;
   private readonly trust: TrustTable;
   private readonly running = new Map<number, Promise<ScanEnd>>();
@@ -80,6 +83,7 @@ export class Worker {
         ...(this.options.modules ? { modules: this.options.modules } : {}),
         ...(this.options.net ? { net: this.options.net } : {}),
         ...(this.options.scan ? { scan: this.options.scan } : {}),
+        ...(this.options.keepScans ? { keepScans: this.options.keepScans } : {}),
         ...(this.options.blockedAfter !== undefined ? { blockedAfter: this.options.blockedAfter } : {}),
       },
       scanId,
@@ -112,6 +116,11 @@ export class Worker {
 
     // Sites deleted in the app go once no scan of them is running.
     for (const siteId of purgeDeletedSites(db, at)) this.log({ event: "site-deleted", siteId });
+    // Once an hour: finished spot checks and alerts that were seen long ago.
+    if (at.getTime() - this.tidiedAt > 3_600_000) {
+      this.tidiedAt = at.getTime();
+      pruneInstance(db, at);
+    }
     // A spot check does not wait for the queue or for a page slot: it is one
     // page, asked for by someone who is waiting to see it. One at a time.
     if (!this.spot) {

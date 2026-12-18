@@ -20,6 +20,11 @@ export function siteIds(db: Db): number[] {
   return (db.prepare("select id from sites").all() as { id: number }[]).map((r) => r.id);
 }
 
+/** Sites that exist and are not being deleted: the only ones access can be given to. */
+export function liveSiteIds(db: Db): number[] {
+  return (db.prepare("select id from sites where deleting_at is null").all() as { id: number }[]).map((r) => r.id);
+}
+
 function cleanBase(url: string): string {
   let parsed: URL;
   try {

@@ -1,4 +1,4 @@
-import { markIssue, openDb, siteScore } from "@a11yblick/db";
+import { markIssue, openDb, scoreHistory, siteScore } from "@a11yblick/db";
 import type { Db } from "@a11yblick/db";
 import { loadRuleMap } from "@a11yblick/scan-core";
 import type { RuleMap } from "@a11yblick/scan-core";
@@ -173,6 +173,11 @@ describe("issue lifecycle", { timeout: 120_000 }, () => {
     const label = db.prepare("select label from issues where check_id != 'image-alt' and scored = 1 order by id desc limit 1").get() as { label: string };
     expect(label.label).toBe("engine-update");
     expect(altIssue().label).toBe("regressed"); // an existing issue keeps its own label
+    // And the trend marks the point where the tools changed, so a step there is not read as the site changing.
+    const siteId = (db.prepare("select id from sites").get() as { id: number }).id;
+    const marked = scoreHistory(db, siteId).filter((p) => p.versionChange);
+    expect(marked.length).toBeGreaterThan(0);
+    expect(marked.at(-1)!.versionChange).toMatch(/rule map/i);
   });
 
   it("a false positive leaves the score, is counted, and survives a rescan", async () => {

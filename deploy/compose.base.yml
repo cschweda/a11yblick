@@ -60,6 +60,7 @@ services:
       A11YBLICK_DB: /data/a11yblick.db
       EGRESS_PROXY: http://egress-proxy:3128
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-}
+      A11YBLICK_KEEP_SCANS: ${A11YBLICK_KEEP_SCANS:-}
       TZ: ${TZ:-America/Chicago}
     volumes:
       - data:/data

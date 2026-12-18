@@ -777,6 +777,8 @@ export interface ScanListRow {
   pauseReason: string | null;
   /** the score as it was settled when this scan completed */
   score: number | null;
+  /** its page-by-page record was dropped by retention */
+  pruned: boolean;
 }
 
 interface ScanSql {
@@ -796,6 +798,7 @@ interface ScanSql {
   note: string | null;
   pause_reason: string | null;
   score: number | null;
+  pruned_at: string | null;
 }
 
 function scanRows(db: Db, where: string, args: (string | number)[], limit: number, offset: number): ScanListRow[] {
@@ -817,6 +820,7 @@ function scanRows(db: Db, where: string, args: (string | number)[], limit: numbe
     notes: parse<string[]>(r.note, []),
     pauseReason: r.pause_reason,
     score: r.score,
+    pruned: r.pruned_at !== null,
   }));
 }
 

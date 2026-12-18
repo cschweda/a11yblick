@@ -18,8 +18,10 @@ export { siteSummaries, siteOverview, scoreHistory, pointsGained, criteriaTable,
 export type { SiteSummary, SiteOverview, ScorePoint, Gains, Gain, CriterionGain, FixFirst, LevelCount, CriterionRow, IssueFilter, IssueRow, IssueDetail, OccurrenceRow, PageFilter, PageRow, PageDetail, PageFinding, ScanListRow, ScanPageRow, ReviewRow, Csv } from "./views.ts";
 export { checkHelp } from "./help.ts";
 export type { Help } from "./help.ts";
-export { getSite, siteIds, createSite, updateSite, deleteSite, purgeDeletedSites } from "./sites.ts";
+export { getSite, siteIds, liveSiteIds, createSite, updateSite, deleteSite, purgeDeletedSites } from "./sites.ts";
 export type { SiteSettings } from "./sites.ts";
 export { requestSpotCheck, getSpotCheck, recentSpotChecks, claimSpotCheck, finishSpotCheck, SPOT_CHECKS_AT_ONCE } from "./spot.ts";
 export type { SpotCheck } from "./spot.ts";
 export * as auth from "./auth.ts";
+export { pruneSite, pruneInstance, RETENTION } from "./retention.ts";
+export type { Pruned } from "./retention.ts";

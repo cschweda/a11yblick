@@ -39,7 +39,7 @@ const statuses = computed(() => Object.entries(scan.value.byStatus).filter(([, n
             <td class="r">{{ fmtInt(p.needsReview) }}</td>
             <td><AppTime :at="p.at" format="short" /></td>
           </tr>
-          <tr v-if="data.pages.length === 0"><td colspan="6">No page.</td></tr>
+          <tr v-if="data.pages.length === 0"><td colspan="6">{{ scan.pruned ? "The page-by-page record of this scan is no longer kept. Its counts and its score, above, are." : "No page." }}</td></tr>
         </tbody>
       </table>
     </div>

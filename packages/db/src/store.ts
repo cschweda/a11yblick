@@ -52,7 +52,12 @@ export interface SiteRow {
 export function upsertSite(db: Db, input: SiteInput): SiteRow {
   const existing = db.prepare("select * from sites where base_url = ?").get(input.baseUrl) as SiteRow | undefined;
   if (!existing) {
-    db.prepare("insert into sites (name, base_url, sitemap_urls, content_selector, page_cap, enabled_modules, created_at) values (?, ?, ?, ?, ?, ?, ?)").run(
+    // An id is used once, ever (see migration 0004).
+    const last = db.prepare("select max((select last from site_ids where id = 1), (select coalesce(max(id), 0) from sites)) as last").get() as { last: number | null };
+    const id = (last.last ?? 0) + 1;
+    db.prepare("insert into site_ids (id, last) values (1, ?) on conflict (id) do update set last = excluded.last").run(id);
+    db.prepare("insert into sites (id, name, base_url, sitemap_urls, content_selector, page_cap, enabled_modules, created_at) values (?, ?, ?, ?, ?, ?, ?, ?)").run(
+      id,
       input.name,
       input.baseUrl,
       json(input.sitemapUrls ?? []),
