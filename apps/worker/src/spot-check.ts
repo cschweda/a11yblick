@@ -3,6 +3,8 @@ import type { Db, SiteRow, SpotCheck } from "@a11yblick/db";
 import { labelSet, scanPage } from "@a11yblick/scan-core";
 import type { PageResult, RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
 import type { Browsers } from "./browsers.ts";
+import { readRobots, refusal, rulesFor } from "./crawl.ts";
+import type { DiscoverOptions } from "./crawl.ts";
 import { hostsOf } from "./run-scan.ts";
 
 // A spot check (design §6.2): one address, scanned now, ahead of the queue.
@@ -91,6 +93,8 @@ export interface SpotOptions {
   map: RuleMap;
   trust: TrustTable;
   scan?: Partial<ScanOptions>;
+  /** how robots.txt is fetched: through the egress proxy, as in a scan */
+  net?: DiscoverOptions;
   log: (event: Record<string, unknown>) => void;
 }
 
@@ -101,14 +105,20 @@ export async function runSpotCheck(options: SpotOptions): Promise<SpotCheck | nu
   if (!check) return null;
   options.log({ event: "spot-check", id: check.id, url: check.url });
   try {
-    const site = check.siteId === null ? undefined : (db.prepare("select * from sites where id = ?").get(check.siteId) as SiteRow | undefined);
-    const contentSelector = site?.content_selector ?? undefined;
-    const pageOptions: ScanOptions = { ...options.scan, ruleMap: options.map, trust: options.trust, ...(site ? { scopeHosts: hostsOf(site.base_url) } : {}), ...(contentSelector ? { contentSelector } : {}) };
+    const site = check.siteId === null ? undefined : (db.prepare("select * from sites where id = ? and deleting_at is null").get(check.siteId) as SiteRow | undefined);
+    if (!site) throw new Error("the site no longer exists");
+    // The same gate as a scan (§6.1): the site's scope and its robots.txt
+    // decide what may be fetched, whoever asks and however.
+    const robots = await readRobots(site, { ...options.net, signal: AbortSignal.timeout(60_000) }, []);
+    const refused = refusal(check.url, rulesFor(site, robots));
+    if (refused) throw new Error(`not checked: ${refused}`);
+    const contentSelector = site.content_selector ?? undefined;
+    const pageOptions: ScanOptions = { ...options.scan, ruleMap: options.map, trust: options.trust, scopeHosts: hostsOf(site.base_url), ...(contentSelector ? { contentSelector } : {}) };
     const page = await options.browsers.use((browser) => scanPage(browser, check.url, pageOptions));
     labelSet([page], options.map);
-    finishSpotCheck(db, check.id, { result: summarize(db, check.siteId, page) });
+    finishSpotCheck(db, check, { result: summarize(db, check.siteId, page) });
   } catch (error) {
-    finishSpotCheck(db, check.id, { error: error instanceof Error ? error.message.split("\n")[0]! : String(error) });
+    finishSpotCheck(db, check, { error: error instanceof Error ? error.message.split("\n")[0]! : String(error) });
   }
   return check;
 }

@@ -32,7 +32,7 @@ alter table issues add column decided_at text;
 -- The result is kept here only, for a day: a spot check never touches a
 -- site's score, history or issue states (design §6.2).
 create table spot_checks (
-  id           integer primary key,
+  id           integer primary key autoincrement,  -- never given out twice: a result cannot land on a later request
   site_id      integer references sites(id) on delete cascade,
   url          text not null,
   requested_by text not null,

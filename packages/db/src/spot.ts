@@ -43,6 +43,7 @@ export function requestSpotCheck(db: Db, input: { siteId: number; url: string; b
   const url = normalizeUrl(input.url.trim(), { base: site.base_url, ...(site.hash_routing ? { hashRouting: true } : {}) });
   if (!url || !inScope(url, site.base_url)) throw new Error(`That address is not part of this site (${site.base_url}).`);
   input = { ...input, url };
+  if (url.length > 2000) throw new Error("That address is too long.");
   const waiting = (db.prepare("select count(*) as n from spot_checks where requested_by = ? and state in ('queued', 'running')").get(input.by) as { n: number }).n;
   if (waiting >= SPOT_CHECKS_AT_ONCE) throw new Error(`You already have ${waiting} spot checks in progress. Wait for one to finish.`);
   const id = Number(db.prepare("insert into spot_checks (site_id, url, requested_by, state, created_at) values (?, ?, ?, 'queued', ?)").run(input.siteId, input.url, input.by, iso()).lastInsertRowid);
@@ -66,7 +67,14 @@ export function claimSpotCheck(db: Db, now: Date = new Date()): SpotCheck | null
   return row ? shape(row) : null;
 }
 
-export function finishSpotCheck(db: Db, id: number, outcome: { result: unknown } | { error: string }): void {
-  if ("error" in outcome) db.prepare("update spot_checks set state = 'failed', error = ?, finished_at = ? where id = ?").run(outcome.error.slice(0, 500), iso(), id);
-  else db.prepare("update spot_checks set state = 'done', result = ?, finished_at = ? where id = ?").run(JSON.stringify(outcome.result), iso(), id);
+/**
+ * Write the outcome onto the check that was claimed, and only that one: it
+ * must still be running, for the same address. A check that has been
+ * removed meanwhile (with its site) is simply gone; false is returned.
+ */
+export function finishSpotCheck(db: Db, claimed: Pick<SpotCheck, "id" | "url">, outcome: { result: unknown } | { error: string }): boolean {
+  const done = "error" in outcome
+    ? db.prepare("update spot_checks set state = 'failed', error = ?, finished_at = ? where id = ? and state = 'running' and url = ?").run(outcome.error.slice(0, 500), iso(), claimed.id, claimed.url)
+    : db.prepare("update spot_checks set state = 'done', result = ?, finished_at = ? where id = ? and state = 'running' and url = ?").run(JSON.stringify(outcome.result), iso(), claimed.id, claimed.url);
+  return done.changes > 0;
 }

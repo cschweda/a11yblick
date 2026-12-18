@@ -131,6 +131,7 @@ export function deleteSite(db: Db, siteId: number): { name: string; purged: bool
   transaction(db, () => {
     db.prepare("update sites set deleting_at = ? where id = ?").run(iso(), siteId);
     db.prepare("update scan_requests set state = 'cancelled', updated_at = ? where site_id = ? and state = 'queued'").run(iso(), siteId);
+    db.prepare("delete from spot_checks where site_id = ? and state != 'running'").run(siteId);
     // Nothing is running a paused scan: it ends here. A scan in progress is told to stop.
     db.prepare("update scans set state = 'cancelled', cancel_requested = 1, finished_at = ?, current_url = null where site_id = ? and state in ('paused', 'queued')").run(iso(), siteId);
     db.prepare("update scans set cancel_requested = 1 where site_id = ? and state in ('discovering', 'scanning', 'finalizing', 'stalled')").run(siteId);
@@ -152,7 +153,9 @@ export function purgeDeletedSites(db: Db, now: Date = new Date()): number[] {
   const active = ACTIVE_STATES.map((s) => `'${s}'`).join(", ");
   const purged: number[] = [];
   for (const id of marked) {
-    const running = (db.prepare(`select count(*) as n from scans where site_id = ? and state in (${active})`).get(id) as { n: number }).n;
+    // A scan, or a spot check, that a live worker is in the middle of.
+    const running =
+      (db.prepare(`select count(*) as n from scans where site_id = ? and state in (${active})`).get(id) as { n: number }).n + (db.prepare("select count(*) as n from spot_checks where site_id = ? and state = 'running'").get(id) as { n: number }).n;
     if (running > 0 && workerAlive) continue;
     transaction(db, () => {
       // Rows that point at scans go first; the rest follows the site.

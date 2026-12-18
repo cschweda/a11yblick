@@ -239,6 +239,14 @@ describe("spot checks", () => {
     r.demo.fixed.delete("/hours/ color-contrast");
   }, 60_000);
 
+  it("obey the site's robots.txt and scope, like a scan", async () => {
+    const asked = requestSpotCheck(r.db, { siteId: r.siteId, url: `${r.demo.origin}/staff/`, by: "ada@example.org" });
+    await r.worker().drain();
+    expect(getSpotCheck(r.db, asked.id)).toMatchObject({ state: "failed", result: null });
+    expect(getSpotCheck(r.db, asked.id)!.error).toMatch(/robots\.txt/);
+    expect(r.demo.hits.get("/staff/")).toBeUndefined();
+  }, 60_000);
+
   it("only look at the site's own pages, a few at a time", () => {
     expect(() => requestSpotCheck(r.db, { siteId: r.siteId, url: "https://example.org/", by: "ada@example.org" })).toThrow(/not part of this site/);
     expect(() => requestSpotCheck(r.db, { siteId: r.siteId, url: "http://169.254.169.254/latest/", by: "ada@example.org" })).toThrow(/not part of this site/);
