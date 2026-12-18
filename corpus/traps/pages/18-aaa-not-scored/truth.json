@@ -1,6 +1,6 @@
 {
   "id": "aaa-not-scored",
-  "tests": "Text at 5.7:1 passes AA contrast (4.5:1) and fails AAA (7:1). The AAA failure is reported and must not touch the score.",
+  "tests": "Text at 5.7:1 passes AA contrast (4.5:1) and fails AAA (7:1). The AAA result is reported and must not touch the score. (Only Alfa has an enhanced-contrast rule that fires here, sia-r66, and the ACT run marks it low-trust, so its lone failure is in Needs review rather than failed. Either way it is unscored, which is what this trap is for.)",
   "pages": {
     "flawed": {
       "status": "scanned",
@@ -18,14 +18,19 @@
       "findings": [
         {
           "check": "color-contrast-enhanced",
-          "outcome": "failed",
+          "outcome": "needsReview",
           "min": 1,
-          "scored": false
+          "scored": false,
+          "label": "low-trust-review"
         }
       ],
       "none": [
         {
           "check": "color-contrast",
+          "outcome": "failed"
+        },
+        {
+          "check": "color-contrast-enhanced",
           "outcome": "failed"
         }
       ]

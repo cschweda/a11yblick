@@ -1,0 +1,12 @@
+{
+  "//": "The W3C ACT Rules test cases, pinned to one commit. They are downloaded into corpus/act/.cache (git-ignored) and never committed; they stay under their own W3C license.",
+  "repository": "https://github.com/w3c/wcag-act-rules.git",
+  "commit": "2c5186bec21849efc9dd6db896cac5dcb7c57fbf",
+  "paths": [
+    "/content-assets/wcag-act-rules/testcases.json",
+    "/content-assets/wcag-act-rules/testcases/",
+    "/content-assets/wcag-act-rules/test-assets/",
+    "/_data/wcag-act-rules/"
+  ],
+  "servedAt": "/WAI/content-assets/wcag-act-rules/"
+}
