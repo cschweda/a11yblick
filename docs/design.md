@@ -291,7 +291,7 @@ The policy is **union**: a failure from either engine counts. Monitoring should 
 
 ### 6.4 Status while scanning
 
-Every site shows a live status card (server-sent events): state (`queued`, `discovering`, `scanning`, `paused`, `finalizing`, `completed`, `failed`, `cancelled`, `stalled`), pages done of pages found, pages per hour, estimated finish, current URL, counts by page status (§5.2), and what's next in line. A scan with no completed page for 15 minutes becomes `stalled` and admins are notified. Status survives restarts.
+Every site shows a live status card (server-sent events), on the Sites list and on its own overview: when the last scan finished, when the next scheduled scan starts, and state (`queued`, `discovering`, `scanning`, `paused`, `finalizing`, `completed`, `failed`, `cancelled`, `stalled`), pages done of pages found, pages per hour, estimated finish and time left (from the pages-per-hour rate of this scan, or of the last full scan until this one has a rate), current URL, counts by page status (§5.2), and what's next in line. A scan with no completed page for 15 minutes becomes `stalled` and admins are notified. Status survives restarts.
 
 **The score never changes mid-scan.** The dashboard shows the last completed scan's numbers, with a banner while a scan runs; partial results are viewable on a separate tab.
 
@@ -467,7 +467,7 @@ A new design, deliberately unlike commercial dashboards, **inspired by Swiss (In
 
 | Screen | Contents |
 |---|---|
-| **Sites** | Every site: score, trend, open issues (content / code), last scan, status. **Add site** and **Delete site** for admins, done in the app with no outside party involved: adding takes a name and a base URL and opens Site settings; deleting asks for the site name to be typed, cancels any running scan, and removes the site with its pages, results, and history |
+| **Sites** | Every site: score, trend, open issues (content / code), and its scan status in plain words: **when it was last scanned**, **when the next scheduled scan starts** (or "no schedule"), and, while a scan is running or queued, **that it is in progress, pages done of pages found, and the estimated time left** (§6.4). **Add site** and **Delete site** for admins, done in the app with no outside party involved: adding takes a name and a base URL and opens Site settings; deleting asks for the site name to be typed, cancels any running scan, and removes the site with its pages, results, and history |
 | **Site overview** | The score with its trend line and version markers; engine agreement panel (counts); pages included/excluded; untestable, needs-review, false-positive, and confirmed-by-review counts (§7.4); Level A / AA breakdown; **Fix these first** (by simulated points gained, with pages affected and owner); **Recently fixed** and **Regressed**; live status card; Request scan; Check a page |
 | **Success criteria** | All WCAG 2.1 A/AA criteria: failing (pages, issues), passing, needs review, not applicable, not testable automatically |
 | **Issues** | Filter by owner (content/code), criterion, level, state, label, engine (both / Alfa only / axe only / moved to review by low trust); download CSV |
