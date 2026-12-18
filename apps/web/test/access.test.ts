@@ -222,6 +222,14 @@ describe("roles", () => {
     expect((await call(`/api/sites/${id}`, { as: who.admin, method: "DELETE", body: { confirm: "site c" } })).status).toBe(400);
     expect((await call(`/api/sites/${id}`, { as: who.admin, method: "DELETE", body: { confirm: "Site C" } })).status).toBe(200);
     expect((await call(`/api/sites/${id}`, { as: who.admin })).status).toBe(404);
+    // Nobody can be given a site that is being deleted, and its number is never used for another site.
+    const users = ((await (await call("/api/admin/users", { as: who.admin })).json()) as { users: { id: number; email: string; siteIds: number[] }[] }).users;
+    const editor = users.find((u) => u.email === "editor@example.org")!;
+    expect((await call(`/api/admin/users/${editor.id}`, { as: who.admin, method: "POST", body: { siteIds: [...editor.siteIds, id] } })).status).toBe(200);
+    const after = ((await (await call("/api/admin/users", { as: who.admin })).json()) as { users: { id: number; siteIds: number[] }[] }).users.find((u) => u.id === editor.id)!;
+    expect(after.siteIds).toEqual(editor.siteIds);
+    const next = (await (await call("/api/sites", { as: who.admin, method: "POST", body: { name: "Site D", baseUrl: "https://d.example.org/" } })).json()) as { id: number };
+    expect(next.id).toBeGreaterThan(id);
   });
 
   it("writes what was done to the audit log, with who did it", async () => {
@@ -239,8 +247,20 @@ describe("sessions", () => {
   it("a disabled account's session stops working at once", async () => {
     const users = ((await (await call("/api/admin/users", { as: who.admin })).json()) as { users: { id: number; email: string }[] }).users;
     const viewer = users.find((u) => u.email === "viewer@example.org")!;
+    // A live status stream that is already open ends too.
+    const stream = await call("/api/status/stream", { as: who.viewer });
+    expect(stream.status).toBe(200);
     expect((await call(`/api/admin/users/${viewer.id}`, { as: who.admin, method: "POST", body: { disabled: true } })).status).toBe(200);
     expect((await call("/api/sites", { as: who.viewer })).status).toBe(401);
+    const reader = stream.body!.getReader();
+    const ended = await Promise.race([
+      (async () => {
+        for (;;) if ((await reader.read()).done) return true;
+      })(),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 8000)),
+    ]);
+    if (!ended) await reader.cancel();
+    expect(ended).toBe(true);
   });
 
   it("an admin cannot disable or demote the last admin", async () => {
@@ -260,5 +280,19 @@ describe("sessions", () => {
   it("signing out ends the session", async () => {
     expect((await call("/api/auth/logout", { as: who.editor, method: "POST", body: {} })).status).toBe(200);
     expect((await call("/api/auth/me", { as: who.editor })).status).toBe(401);
+  });
+
+  it("a session is not a way to guess the password: five wrong tries end every session", async () => {
+    const one = await signIn("editor@example.org", "saddle orbit pumpkin 58 ferry");
+    const two = await signIn("editor@example.org", "saddle orbit pumpkin 58 ferry");
+    const guess = (n: number) => call("/api/auth/account", { as: one, method: "POST", body: { currentPassword: `not it ${n}`, newPassword: "walnut trolley 93 glacier moth" } });
+    for (let n = 1; n <= 4; n++) expect((await guess(n)).status).toBe(400);
+    expect((await guess(5)).status).toBe(401);
+    expect((await call("/api/auth/me", { as: one })).status).toBe(401);
+    expect((await call("/api/auth/me", { as: two })).status).toBe(401);
+    // The password did not change.
+    await signIn("editor@example.org", "saddle orbit pumpkin 58 ferry");
+    const entries = ((await (await call("/api/admin/audit", { as: who.admin })).json()) as { rows: { action: string }[] }).rows.map((r) => r.action);
+    expect(entries.filter((a) => a === "account.password-check-failed").length).toBeGreaterThanOrEqual(5);
   });
 });

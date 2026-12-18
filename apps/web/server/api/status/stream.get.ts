@@ -13,8 +13,11 @@ export default defineEventHandler(async (event) => {
 
   const look = async () => {
     if (closed) return;
-    if (!auth.getUser(accounts, session.user.id) || auth.getUser(accounts, session.user.id)!.disabled_at) return void stream.close();
-    const visible = auth.visibleSites(accounts, session.user);
+    // Asked again every time: the session may have ended, and the person's
+    // role or sites may have changed, since the stream was opened.
+    const user = auth.sessionAlive(accounts, session.id);
+    if (!user) return void stream.close();
+    const visible = auth.visibleSites(accounts, user);
     const ids = (db.prepare("select id from sites where deleting_at is null").all() as { id: number }[]).map((r) => r.id).filter((id) => visible === null || visible.includes(id));
     for (const id of ids) {
       const status = lib.siteStatus(db, id);

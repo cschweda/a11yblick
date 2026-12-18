@@ -23,7 +23,7 @@ export default defineEventHandler(async (event) => {
     change.disabled = body.disabled;
   }
   if (Array.isArray(body.siteIds)) {
-    const real = new Set(lib.siteIds(db));
+    const real = new Set(lib.liveSiteIds(db));
     change.siteIds = body.siteIds.filter((id): id is number => Number.isInteger(id) && real.has(id as number));
   }
   const after = await attempt(() => auth.updateUser(accounts, userId, change));

@@ -8,7 +8,7 @@ export default defineEventHandler(async (event) => {
   const body = ((await readBody(event)) ?? {}) as Record<string, unknown>;
   const { db, lib, accounts, auth } = await core();
   const role = oneOf(body.role, ["admin", "editor", "viewer"] as const) ?? "viewer";
-  const real = new Set(lib.siteIds(db));
+  const real = new Set(lib.liveSiteIds(db));
   const siteIds = Array.isArray(body.siteIds) ? body.siteIds.filter((id): id is number => Number.isInteger(id) && real.has(id as number)) : [];
   const { token, invitation } = await attempt(() => auth.invite(accounts, { email: text(body.email, 254), role, siteIds, createdBy: session.user.id }));
   await record(event, "invitation.created", `invitation:${invitation.id}`, { email: invitation.email, role, sites: siteIds });
