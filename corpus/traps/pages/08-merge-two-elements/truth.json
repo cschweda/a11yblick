@@ -1,0 +1,38 @@
+{
+  "id": "merge-two-elements",
+  "tests": "Two images each lack alt text: two findings, one per element. Engines' results for different elements must not merge.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "1.1.1"
+      ],
+      "findings": [
+        {
+          "check": "image-alt",
+          "outcome": "failed",
+          "count": 2
+        },
+        {
+          "check": "image-alt",
+          "outcome": "failed",
+          "count": 1,
+          "nodePath": "/html[1]/body[1]/main[1]/p[1]/img[1]",
+          "label": "both-agree"
+        },
+        {
+          "check": "image-alt",
+          "outcome": "failed",
+          "count": 1,
+          "nodePath": "/html[1]/body[1]/main[1]/p[2]/img[1]",
+          "label": "both-agree"
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100
+    }
+  }
+}

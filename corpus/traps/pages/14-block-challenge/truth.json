@@ -1,0 +1,16 @@
+{
+  "id": "block-challenge",
+  "tests": "A bot-protection challenge served with HTTP 200 in place of the page. Status must be blocked; it must never be scored.",
+  "pages": {
+    "flawed": {
+      "status": "blocked",
+      "scored": false,
+      "noFindings": true
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "carousel",
+  "tests": "A carousel that rotates on a timer and ignores reduced motion never settles: the page must be marked unstable and not scored. One that respects reduced motion is scanned.",
+  "pages": {
+    "flawed": {
+      "status": "unstable",
+      "scored": false
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100
+    }
+  }
+}

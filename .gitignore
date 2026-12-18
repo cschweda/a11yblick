@@ -65,3 +65,6 @@ reference/
 
 # CLI recordings made outside the corpus
 /recordings/
+
+# Report data written by pnpm corpus (holds timings)
+corpus/.results/

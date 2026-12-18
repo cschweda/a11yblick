@@ -1,0 +1,46 @@
+{
+  "id": "generated-ids",
+  "tests": "The same unlabeled field on two pages that differ only in generated ids (input-123, input-456). It must get one fingerprint, so it is one issue.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "4.1.2"
+      ],
+      "findings": [
+        {
+          "check": "form-label",
+          "outcome": "failed",
+          "count": 1
+        }
+      ]
+    },
+    "flawed-b": {
+      "status": "scanned",
+      "failedCriteria": [
+        "4.1.2"
+      ],
+      "findings": [
+        {
+          "check": "form-label",
+          "outcome": "failed",
+          "count": 1
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100
+    }
+  },
+  "sameFingerprint": [
+    {
+      "check": "form-label",
+      "pages": [
+        "flawed",
+        "flawed-b"
+      ]
+    }
+  ]
+}

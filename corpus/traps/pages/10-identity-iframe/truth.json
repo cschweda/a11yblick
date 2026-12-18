@@ -1,0 +1,28 @@
+{
+  "id": "identity-iframe",
+  "tests": "An image with no alt inside a same-origin frame. Both engines must point at the same element through the frame.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "1.1.1"
+      ],
+      "unresolvedTargets": 0,
+      "findings": [
+        {
+          "check": "image-alt",
+          "outcome": "failed",
+          "count": 1,
+          "label": "both-agree",
+          "nodePath": "/html[1]/body[1]/main[1]/iframe[1]/document-node()/html[1]/body[1]/main[1]/img[1]"
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100,
+      "unresolvedTargets": 0
+    }
+  }
+}

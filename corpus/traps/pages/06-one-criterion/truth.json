@@ -1,0 +1,21 @@
+{
+  "id": "one-criterion",
+  "tests": "A page that fails exactly one criterion. Scored with its twin, the pooled score lies between the two page scores and is not their mean.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "3.1.1"
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100
+    }
+  },
+  "pooled": [
+    "flawed",
+    "twin"
+  ]
+}

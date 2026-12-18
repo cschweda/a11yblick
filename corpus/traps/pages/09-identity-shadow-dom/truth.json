@@ -1,0 +1,28 @@
+{
+  "id": "identity-shadow-dom",
+  "tests": "A button with no name inside a shadow root. axe reports a shadow selector, Alfa a shadow path; both must resolve to the same element.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "4.1.2"
+      ],
+      "unresolvedTargets": 0,
+      "findings": [
+        {
+          "check": "button-name",
+          "outcome": "failed",
+          "count": 1,
+          "label": "both-agree",
+          "nodePath": "/html[1]/body[1]/main[1]/save-button[1]/shadow-root()/div[1]/button[1]"
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100,
+      "unresolvedTargets": 0
+    }
+  }
+}

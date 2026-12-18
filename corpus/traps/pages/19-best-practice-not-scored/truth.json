@@ -1,0 +1,36 @@
+{
+  "id": "best-practice-not-scored",
+  "tests": "Content outside any landmark and a skipped heading level are best-practice findings. They are reported and must not touch the score; a missing lang on the same page must.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "3.1.1"
+      ]
+    },
+    "best-practice-only": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100,
+      "findings": [
+        {
+          "check": "axe-region",
+          "outcome": "failed",
+          "min": 1,
+          "scored": false
+        },
+        {
+          "check": "axe-heading-order",
+          "outcome": "failed",
+          "min": 1,
+          "scored": false
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100
+    }
+  }
+}

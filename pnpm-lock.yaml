@@ -185,6 +185,9 @@ importers:
 
   .:
     devDependencies:
+      '@a11yblick/scan-core':
+        specifier: workspace:*
+        version: link:packages/scan-core
       '@types/node':
         specifier: 24.19.5
         version: 24.19.5

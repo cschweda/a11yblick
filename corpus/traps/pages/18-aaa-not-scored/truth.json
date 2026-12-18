@@ -1,0 +1,39 @@
+{
+  "id": "aaa-not-scored",
+  "tests": "Text at 5.7:1 passes AA contrast (4.5:1) and fails AAA (7:1). The AAA failure is reported and must not touch the score.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "1.4.3"
+      ]
+    },
+    "aaa-only": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100,
+      "criteria": {
+        "1.4.3": "passed"
+      },
+      "findings": [
+        {
+          "check": "color-contrast-enhanced",
+          "outcome": "failed",
+          "min": 1,
+          "scored": false
+        }
+      ],
+      "none": [
+        {
+          "check": "color-contrast",
+          "outcome": "failed"
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100
+    }
+  }
+}
