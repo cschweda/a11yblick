@@ -1,6 +1,15 @@
 export { openDb, migrate, loadMigrations, backupDb, transaction, MIGRATIONS_DIR } from "./open.ts";
 export type { Db, Migration, OpenOptions } from "./open.ts";
-export { upsertSite, syncChecks, startScan, finishScan, versionsChanged, storePage, markIssue, siteScore, engineVersions } from "./store.ts";
-export type { SiteInput, SiteRow, ScanRow, StoredPage, StoreOptions, SiteScore, Pair } from "./store.ts";
+export { upsertSite, syncChecks, startScan, finishScan, setScanState, versionsChanged, storePage, markIssue, siteScore, engineVersions } from "./store.ts";
+export type { SiteInput, SiteRow, ScanRow, StartScan, StoredPage, StoreOptions, SiteScore, Pair } from "./store.ts";
 export { storeModuleRun } from "./modules.ts";
 export type { ModuleRunInput } from "./modules.ts";
+export { requestScan, cancelRequest, cancelScan, nextRequest, startRequest, queuedRequest, activeScan, alert, alerts, markStalled, ACTIVE_STATES } from "./queue.ts";
+export type { ScanType, Trigger, RequestInput, RequestRow, Requested, AlertRow } from "./queue.ts";
+export { nextOccurrence, nextScheduled, setSchedules, enqueueDue, validSchedule } from "./schedule.ts";
+export type { Schedule, Schedules, NextScheduled } from "./schedule.ts";
+export { siteStatus } from "./status.ts";
+export type { SiteStatus, ScanProgress } from "./status.ts";
+export { frontierAdd, frontierClaim, frontierDone, frontierSkip, frontierRelease, frontierReleaseAll, frontierCounts, syncPagesFound, resumeScan, heartbeat, workerStarted } from "./frontier.ts";
+export type { FrontierRow, FrontierSource, FrontierCounts } from "./frontier.ts";
+export { notePage } from "./store.ts";

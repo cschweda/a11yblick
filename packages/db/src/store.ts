@@ -19,7 +19,13 @@ export interface SiteInput {
   sitemapUrls?: string[];
   contentSelector?: string | null;
   pageCap?: number | null;
+  depthCap?: number | null;
   enabledModules?: string[];
+  /** include / exclude patterns (§6.1) */
+  scope?: { include?: string[]; exclude?: string[] };
+  crawlDelayMs?: number;
+  hashRouting?: boolean;
+  robotsOverride?: { reason: string } | null;
 }
 
 export interface SiteRow {
@@ -29,7 +35,17 @@ export interface SiteRow {
   sitemap_urls: string;
   content_selector: string | null;
   page_cap: number | null;
+  depth_cap: number | null;
   enabled_modules: string;
+  scope: string;
+  schedules: string;
+  robots_override: number;
+  robots_reason: string | null;
+  crawl_delay_ms: number;
+  hash_routing: number;
+  stale_days: number;
+  concurrency: number | null;
+  created_at: string;
 }
 
 /** The site for this base URL, created if it is new. Settings given are saved. */
@@ -50,6 +66,16 @@ export function upsertSite(db: Db, input: SiteInput): SiteRow {
     if (input.contentSelector !== undefined) db.prepare("update sites set content_selector = ? where id = ?").run(input.contentSelector, existing.id);
     if (input.pageCap !== undefined) db.prepare("update sites set page_cap = ? where id = ?").run(input.pageCap, existing.id);
     if (input.enabledModules) db.prepare("update sites set enabled_modules = ? where id = ?").run(json(input.enabledModules), existing.id);
+  }
+  const id = (db.prepare("select id from sites where base_url = ?").get(input.baseUrl) as { id: number }).id;
+  if (input.depthCap !== undefined) db.prepare("update sites set depth_cap = ? where id = ?").run(input.depthCap, id);
+  if (input.scope) db.prepare("update sites set scope = ? where id = ?").run(json(input.scope), id);
+  if (input.crawlDelayMs !== undefined) db.prepare("update sites set crawl_delay_ms = ? where id = ?").run(input.crawlDelayMs, id);
+  if (input.hashRouting !== undefined) db.prepare("update sites set hash_routing = ? where id = ?").run(input.hashRouting ? 1 : 0, id);
+  if (input.robotsOverride !== undefined) {
+    // Overriding robots.txt is for sites the organization owns, and says why.
+    if (input.robotsOverride && !input.robotsOverride.reason.trim()) throw new Error("overriding robots.txt needs a reason");
+    db.prepare("update sites set robots_override = ?, robots_reason = ? where id = ?").run(input.robotsOverride ? 1 : 0, input.robotsOverride?.reason ?? null, id);
   }
   return db.prepare("select * from sites where base_url = ?").get(input.baseUrl) as unknown as SiteRow;
 }
@@ -83,19 +109,56 @@ export interface ScanRow {
   finished_at: string | null;
 }
 
-export function startScan(db: Db, siteId: number, options: { type: "full" | "incremental" | "urls"; trigger: "schedule" | "user"; versions: Versions; pagesFound: number }): number {
+export interface StartScan {
+  type: "full" | "incremental" | "urls";
+  trigger: "schedule" | "user" | "hook" | "ci";
+  versions: Versions;
+  pagesFound: number;
+  /** the worker starts in `discovering`; a scan with its pages already listed starts in `scanning` */
+  state?: "discovering" | "scanning";
+  requestId?: number;
+  urls?: string[];
+  requestedBy?: string[];
+}
+
+export function startScan(db: Db, siteId: number, options: StartScan): number {
   const at = now();
   const { versions } = options;
+  const state = options.state ?? "scanning";
   const result = db
     .prepare(
-      "insert into scans (site_id, type, trigger, state, pages_found, started_at, last_progress_at, versions, engine_versions, rule_map_version, formula_version) values (?, ?, ?, 'scanning', ?, ?, ?, ?, ?, ?, ?)",
+      "insert into scans (site_id, type, trigger, state, pages_found, started_at, last_progress_at, scanning_started_at, versions, engine_versions, rule_map_version, formula_version, request_id, urls, requested_by) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
-    .run(siteId, options.type, options.trigger, options.pagesFound, at, at, json(versions), engineVersions(versions), `${versions.ruleMap} / trust ${versions.trust}`, versions.formula);
+    .run(
+      siteId,
+      options.type,
+      options.trigger,
+      state,
+      options.pagesFound,
+      at,
+      at,
+      state === "scanning" ? at : null,
+      json(versions),
+      engineVersions(versions),
+      `${versions.ruleMap} / trust ${versions.trust}`,
+      versions.formula,
+      options.requestId ?? null,
+      options.urls ? json(options.urls) : null,
+      json(options.requestedBy ?? []),
+    );
   return Number(result.lastInsertRowid);
 }
 
 export function finishScan(db: Db, scanId: number, state: "completed" | "failed" | "cancelled" = "completed"): void {
   db.prepare("update scans set state = ?, finished_at = ?, current_url = null where id = ?").run(state, now(), scanId);
+}
+
+/** Move a scan between the states it passes through while it runs (§6.4). */
+export function setScanState(db: Db, scanId: number, state: "discovering" | "scanning" | "paused" | "finalizing" | "stalled", options: { pauseReason?: string | null } = {}): void {
+  const at = now();
+  if (state === "scanning") db.prepare("update scans set state = 'scanning', pause_reason = null, last_progress_at = ?, scanning_started_at = coalesce(scanning_started_at, ?) where id = ?").run(at, at, scanId);
+  else if (state === "paused") db.prepare("update scans set state = 'paused', pause_reason = ?, current_url = null where id = ?").run(options.pauseReason ?? null, scanId);
+  else db.prepare("update scans set state = ?, last_progress_at = ? where id = ?").run(state, at, scanId);
 }
 
 /**
@@ -311,7 +374,7 @@ function storeResult(db: Db, scanId: number, pageId: number, page: PageResult, i
       "on conflict(scan_id, page_id) do update set pairs = excluded.pairs, passed = excluded.passed, failed = excluded.failed, needs_review = excluded.needs_review, not_applicable = excluded.not_applicable, comparison = excluded.comparison",
   ).run(pageId, scanId, json(pairs), score.passed, score.failed, score.needsReview, score.notApplicable, json(page.engineComparison), at);
   const id = (db.prepare("select id from page_results where scan_id = ? and page_id = ?").get(scanId, pageId) as { id: number }).id;
-  db.prepare("update pages set latest_scanned_result_id = ? where id = ?").run(id, pageId);
+  db.prepare("update pages set latest_scanned_result_id = ?, content_hash = coalesce(?, content_hash) where id = ?").run(id, page.contentHash ?? null, pageId);
   return id;
 }
 
@@ -398,12 +461,22 @@ export interface SiteScore {
  * counts as passed, and is counted in `falsePositives`.
  */
 export function siteScore(db: Db, siteId: number): SiteScore {
+  // Only completed scans count (§6.3, §6.4): the score does not move while a
+  // scan runs, and a cancelled or failed scan never reaches it. For each
+  // page: its status in the last completed scan that visited it, and its
+  // last scanned result from a completed scan.
   const pages = db
-    .prepare("select p.url, p.latest_status, r.pairs from pages p left join page_results r on r.id = p.latest_scanned_result_id where p.site_id = ? order by p.url")
+    .prepare(
+      `select p.url,
+        (select a.status from page_attempts a join scans s on s.id = a.scan_id where a.page_id = p.id and s.state = 'completed' order by a.scan_id desc limit 1) as latest_status,
+        (select r.pairs from page_results r join scans s on s.id = r.scan_id where r.page_id = p.id and s.state = 'completed' order by r.scan_id desc limit 1) as pairs
+       from pages p where p.site_id = ? order by p.url`,
+    )
     .all(siteId) as { url: string; latest_status: string | null; pairs: string | null }[];
   const falsePositive = new Set((db.prepare("select id from issues where site_id = ? and state = 'false-positive'").all(siteId) as { id: number }[]).map((r) => r.id));
   const out: SiteScore = { score: null, passed: 0, failed: 0, needsReview: 0, pagesIncluded: 0, pagesExcluded: [], falsePositives: 0, why: null };
   for (const page of pages) {
+    if (page.latest_status === null) continue; // seen only by a scan that has not completed
     if (!page.pairs || PAGE_GONE.has(page.latest_status as PageStatus)) {
       out.pagesExcluded.push({ url: page.url, status: page.latest_status });
       continue;
@@ -422,8 +495,14 @@ export function siteScore(db: Db, siteId: number): SiteScore {
   }
   const total = out.passed + out.failed;
   if (total > 0) out.score = Math.round((out.passed / total) * 1000) / 10;
-  else out.why = pages.length === 0 ? "nothing scanned yet" : out.pagesIncluded === 0 ? "no page could be scanned" : "nothing applicable on the scanned pages";
+  else out.why = pages.every((p) => p.latest_status === null) ? "nothing scanned yet" : out.pagesIncluded === 0 ? "no page could be scanned" : "nothing applicable on the scanned pages";
   return out;
+}
+
+/** What discovery knows about a page: its sitemap date and its distance from the base page. */
+export function notePage(db: Db, siteId: number, url: string, facts: { lastmod?: string | null; depth?: number | null }): void {
+  if (facts.lastmod !== undefined) db.prepare("update pages set lastmod = ? where site_id = ? and url = ?").run(facts.lastmod, siteId, url);
+  if (facts.depth !== undefined) db.prepare("update pages set depth = ? where site_id = ? and url = ?").run(facts.depth, siteId, url);
 }
 
 // levelOf is re-exported for callers that label issues by level.

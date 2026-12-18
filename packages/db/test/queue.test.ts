@@ -1,0 +1,199 @@
+import { describe, expect, it } from "vitest";
+import { activeScan, cancelRequest, cancelScan, enqueueDue, finishScan, markStalled, alerts, nextOccurrence, nextRequest, nextScheduled, openDb, queuedRequest, requestScan, setSchedules, siteStatus, startRequest, startScan, upsertSite } from "../src/index.ts";
+import type { Db } from "../src/index.ts";
+
+const VERSIONS = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never;
+
+function fresh(): { db: Db; site: number; other: number } {
+  const db = openDb(":memory:");
+  return { db, site: upsertSite(db, { name: "One", baseUrl: "https://one.test/" }).id, other: upsertSite(db, { name: "Two", baseUrl: "https://two.test/" }).id };
+}
+
+/** What the worker does with the next request. */
+function start(db: Db): number | null {
+  const request = nextRequest(db);
+  if (!request) return null;
+  const scanId = startScan(db, request.site_id, { type: request.type, trigger: request.trigger, versions: VERSIONS, pagesFound: 0, state: "discovering", requestId: request.id });
+  startRequest(db, request.id, scanId);
+  return scanId;
+}
+
+describe("queue rules (design §6.3)", () => {
+  it("a requested scan starts when nothing is running", () => {
+    const { db, site } = fresh();
+    const asked = requestScan(db, site, { type: "full", trigger: "user", by: "ana" });
+    expect(asked).toMatchObject({ merged: false, waitingFor: null });
+    const scanId = start(db);
+    expect(scanId).not.toBeNull();
+    expect(activeScan(db, site)).toMatchObject({ id: scanId, state: "discovering" });
+    expect(queuedRequest(db, site)).toBeNull();
+  });
+
+  it("a request during a scan queues; it never starts a second scan for the site", () => {
+    const { db, site } = fresh();
+    requestScan(db, site, { type: "full", trigger: "user", by: "ana" });
+    const running = start(db)!;
+    const asked = requestScan(db, site, { type: "urls", urls: ["https://one.test/a"], trigger: "user", by: "ben" });
+    expect(asked).toMatchObject({ merged: false, waitingFor: running });
+    expect(start(db)).toBeNull(); // one scan per site at a time
+    expect(queuedRequest(db, site)).toMatchObject({ type: "urls" });
+  });
+
+  it("three more requests merge into the one that waits; everyone who asked is kept", () => {
+    const { db, site } = fresh();
+    requestScan(db, site, { type: "full", trigger: "user", by: "ana" });
+    start(db);
+    requestScan(db, site, { type: "urls", urls: ["https://one.test/a"], trigger: "user", by: "ben" });
+    expect(requestScan(db, site, { type: "urls", urls: ["https://one.test/b", "https://one.test/a"], trigger: "user", by: "cy" }).merged).toBe(true);
+    // URL lists combine
+    expect(JSON.parse(queuedRequest(db, site)!.urls)).toEqual(["https://one.test/a", "https://one.test/b"]);
+    // an incremental scan absorbs URL lists
+    expect(requestScan(db, site, { type: "incremental", trigger: "user", by: "ben" }).request).toMatchObject({ type: "incremental", urls: "[]" });
+    // a full scan absorbs an incremental one, and a narrower request does not narrow it again
+    expect(requestScan(db, site, { type: "full", trigger: "user", by: "dee" }).request.type).toBe("full");
+    expect(requestScan(db, site, { type: "urls", urls: ["https://one.test/c"], trigger: "user", by: "ana" }).request.type).toBe("full");
+    const waiting = queuedRequest(db, site)!;
+    expect(waiting.merged).toBe(4);
+    expect(JSON.parse(waiting.requested_by)).toEqual(["ben", "cy", "dee", "ana"]);
+    expect((db.prepare("select count(*) as n from scan_requests where site_id = ? and state = 'queued'").get(site) as { n: number }).n).toBe(1);
+  });
+
+  it("the queued scan starts when the running one finishes", () => {
+    const { db, site } = fresh();
+    requestScan(db, site, { type: "full", trigger: "user", by: "ana" });
+    const first = start(db)!;
+    requestScan(db, site, { type: "incremental", trigger: "user", by: "ben" });
+    expect(start(db)).toBeNull();
+    finishScan(db, first, "completed");
+    const second = start(db);
+    expect(second).not.toBeNull();
+    expect(db.prepare("select type, request_id from scans where id = ?").get(second!)).toMatchObject({ type: "incremental" });
+  });
+
+  it("a paused or stalled scan still holds its site", () => {
+    const { db, site } = fresh();
+    requestScan(db, site, { type: "full", trigger: "user", by: "ana" });
+    const first = start(db)!;
+    db.prepare("update scans set state = 'paused' where id = ?").run(first);
+    requestScan(db, site, { type: "full", trigger: "user", by: "ben" });
+    expect(start(db)).toBeNull();
+    // cancelling the paused scan frees the site
+    expect(cancelScan(db, first)).toBe(true);
+    expect(db.prepare("select state from scans where id = ?").get(first)).toMatchObject({ state: "cancelled" });
+    expect(start(db)).not.toBeNull();
+  });
+
+  it("a waiting request can be cancelled; a running scan is asked to stop", () => {
+    const { db, site } = fresh();
+    requestScan(db, site, { type: "full", trigger: "user", by: "ana" });
+    const running = start(db)!;
+    const waiting = requestScan(db, site, { type: "full", trigger: "user", by: "ben" }).request;
+    expect(cancelRequest(db, waiting.id)).toBe(true);
+    expect(cancelRequest(db, waiting.id)).toBe(false);
+    expect(queuedRequest(db, site)).toBeNull();
+    expect(cancelScan(db, running)).toBe(true);
+    expect(db.prepare("select state, cancel_requested from scans where id = ?").get(running)).toMatchObject({ state: "discovering", cancel_requested: 1 });
+    finishScan(db, running, "cancelled");
+    expect(cancelScan(db, running)).toBe(false);
+  });
+
+  it("a person waiting comes before a schedule, and sites take turns", () => {
+    const { db, site, other } = fresh();
+    const third = upsertSite(db, { name: "Three", baseUrl: "https://three.test/" }).id;
+    requestScan(db, site, { type: "full", trigger: "schedule", by: "schedule" });
+    requestScan(db, other, { type: "full", trigger: "user", by: "ana" });
+    expect(nextRequest(db)!.site_id).toBe(other);
+    // Among equals, the site that has waited longest since a scan started goes first.
+    const old = startScan(db, site, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 0 });
+    finishScan(db, old, "completed");
+    requestScan(db, third, { type: "full", trigger: "schedule", by: "schedule" });
+    cancelRequest(db, queuedRequest(db, other)!.id);
+    expect(nextRequest(db)!.site_id).toBe(third); // never scanned, ahead of the site scanned a moment ago
+    expect(nextRequest(db, [third])!.site_id).toBe(site);
+  });
+});
+
+describe("schedules", () => {
+  it("finds the next time a schedule falls", () => {
+    const from = new Date(2026, 11, 16, 14, 30); // Wednesday
+    expect(nextOccurrence({ every: "day", hour: 2 }, from)).toEqual(new Date(2026, 11, 17, 2, 0));
+    expect(nextOccurrence({ every: "day", hour: 15 }, from)).toEqual(new Date(2026, 11, 16, 15, 0));
+    expect(nextOccurrence({ every: "week", weekday: 0, hour: 2 }, from)).toEqual(new Date(2026, 11, 20, 2, 0));
+    expect(nextOccurrence({ every: "week", weekday: 3, hour: 14 }, from)).toEqual(new Date(2026, 11, 23, 14, 0));
+    expect(nextOccurrence({ every: "month", day: 1, hour: 3 }, from)).toEqual(new Date(2027, 0, 1, 3, 0));
+  });
+
+  it("a scheduled scan that comes due mid-scan queues, by the same rules, and only once", () => {
+    const { db, site } = fresh();
+    setSchedules(db, site, { full: { every: "week", weekday: 0, hour: 2 }, incremental: { every: "day", hour: 2 } });
+    const now = new Date();
+    expect(enqueueDue(db, now)).toEqual([]); // a new schedule does not fire for times already past
+    expect(nextScheduled(db, site)!.type).toBe("incremental");
+
+    requestScan(db, site, { type: "urls", urls: ["https://one.test/a"], trigger: "user", by: "ana" });
+    const running = start(db)!;
+    const tomorrow = new Date(now.getTime() + 25 * 3_600_000);
+    expect(enqueueDue(db, tomorrow)).toEqual([{ siteId: site, type: "incremental" }]);
+    expect(queuedRequest(db, site)).toMatchObject({ type: "incremental", trigger: "schedule" });
+    expect(activeScan(db, site)!.id).toBe(running); // not parallel
+    expect(enqueueDue(db, new Date(tomorrow.getTime() + 60_000))).toEqual([]); // not again a minute later
+
+    // Eight days on, both are due: one request, and it is the full scan.
+    const later = new Date(now.getTime() + 8 * 86_400_000);
+    expect(enqueueDue(db, later).map((d) => d.type)).toEqual(["full", "incremental"]);
+    expect(queuedRequest(db, site)).toMatchObject({ type: "full" });
+    expect((db.prepare("select count(*) as n from scan_requests where state = 'queued'").get() as { n: number }).n).toBe(1);
+    expect(new Date(nextScheduled(db, site)!.at).getTime()).toBeGreaterThan(later.getTime());
+  });
+
+  it("refuses a schedule that is not one", () => {
+    const { db, site } = fresh();
+    expect(() => setSchedules(db, site, { full: { every: "week", hour: 2 } as never })).toThrow(/not a schedule/);
+    expect(() => setSchedules(db, site, { full: { every: "day", hour: 24 } })).toThrow(/not a schedule/);
+  });
+});
+
+describe("site status (design §6.4)", () => {
+  it("says when the site was last scanned, when it is next, and how the scan in progress is going", () => {
+    const { db, site } = fresh();
+    expect(siteStatus(db, site)).toMatchObject({ lastScan: null, nextScheduled: null, current: null, queued: null });
+    setSchedules(db, site, { full: { every: "week", weekday: 0, hour: 2 } });
+
+    const first = startScan(db, site, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 100 });
+    const began = new Date(Date.now() - 2 * 3_600_000);
+    db.prepare("update scans set started_at = ?, scanning_started_at = ?, pages_done = 100 where id = ?").run(began.toISOString(), began.toISOString(), first);
+    finishScan(db, first, "completed");
+
+    requestScan(db, site, { type: "full", trigger: "user", by: "ana" });
+    const scanId = start(db)!;
+    requestScan(db, site, { type: "incremental", trigger: "user", by: "ben" });
+    let status = siteStatus(db, site);
+    expect(status.lastScan).toMatchObject({ scanId: first, type: "full", pages: 100 });
+    expect(status.nextScheduled!.type).toBe("full");
+    expect(status.current).toMatchObject({ scanId, state: "discovering", secondsLeft: null });
+    expect(status.queued).toMatchObject({ type: "incremental", requestedBy: ["ben"] });
+
+    // Scanning, too early for a rate of its own: the last full scan's rate (50 an hour).
+    const now = new Date();
+    db.prepare("update scans set state = 'scanning', pages_found = 200, pages_done = 1, scanning_started_at = ? where id = ?").run(now.toISOString(), scanId);
+    status = siteStatus(db, site, now);
+    expect(status.current).toMatchObject({ pagesPerHour: 50, rateFrom: "last-full-scan" });
+    expect(status.current!.secondsLeft).toBe(Math.round((199 / 50) * 3600));
+
+    // Half an hour in, 50 pages done: 100 an hour, 150 left, an hour and a half to go.
+    db.prepare("update scans set pages_done = 50, scanning_started_at = ?, status_counts = ? where id = ?").run(new Date(now.getTime() - 1_800_000).toISOString(), JSON.stringify({ scanned: 48, failed: 2 }), scanId);
+    status = siteStatus(db, site, now);
+    expect(status.current).toMatchObject({ pagesPerHour: 100, rateFrom: "this-scan", secondsLeft: 5400, byStatus: { scanned: 48, failed: 2 } });
+    expect(status.current!.estimatedFinish).toBe(new Date(now.getTime() + 5_400_000).toISOString());
+  });
+
+  it("a scan with no finished page for 15 minutes becomes stalled, once, and admins are told", () => {
+    const { db, site } = fresh();
+    const scanId = startScan(db, site, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 10 });
+    expect(markStalled(db, 15, new Date(Date.now() + 14 * 60_000))).toEqual([]);
+    expect(markStalled(db, 15, new Date(Date.now() + 16 * 60_000))).toEqual([scanId]);
+    expect(markStalled(db, 15, new Date(Date.now() + 17 * 60_000))).toEqual([]);
+    expect(siteStatus(db, site).current).toMatchObject({ state: "stalled", secondsLeft: null });
+    expect(alerts(db, { unseenOnly: true })).toMatchObject([{ kind: "stalled", scan_id: scanId }]);
+  });
+});

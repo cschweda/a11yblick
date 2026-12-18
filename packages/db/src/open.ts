@@ -80,6 +80,9 @@ export async function backupDb(db: Db, to: string): Promise<void> {
 
 /** Run `work` in one transaction; anything thrown rolls all of it back. */
 export function transaction<T>(db: Db, work: () => T): T {
+  // Inside another transaction this is part of it: it commits or rolls back
+  // with the outer one.
+  if (db.isTransaction) return work();
   db.exec("begin immediate");
   try {
     const result = work();
