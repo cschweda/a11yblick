@@ -172,6 +172,20 @@ function rulesFired(results: NormalizedResult[], map: RuleMap): RuleFired[] {
   return [...fired.values()].sort((a, b) => ruleKey(a.engine, a.ruleId).localeCompare(ruleKey(b.engine, b.ruleId)));
 }
 
+/** Everything whose version is stamped on a scan (design §7.6). */
+export function scanVersions(browser: Browser, map: RuleMap = loadRuleMap(), trust: TrustTable = loadTrust()): Versions {
+  return {
+    scanCore: SCAN_CORE_VERSION,
+    formula: FORMULA_VERSION,
+    ruleMap: map.version,
+    trust: trust.version,
+    axe: engines.find((e) => e.id === "axe")!.version,
+    alfa: engines.find((e) => e.id === "alfa")!.version,
+    playwright: PLAYWRIGHT_VERSION,
+    chromium: browser.version(),
+  };
+}
+
 /**
  * Scan one page (design §5): render, stabilize, decide the status, run both
  * engines on the same stabilized page, resolve their targets to canonical
@@ -182,16 +196,7 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
   const trust = options.trust ?? loadTrust();
   const markers = options.markers ?? loadBlockMarkers();
   const limits = options.limits ?? LIMITS;
-  const versions: Versions = {
-    scanCore: SCAN_CORE_VERSION,
-    formula: FORMULA_VERSION,
-    ruleMap: map.version,
-    trust: trust.version,
-    axe: engines.find((e) => e.id === "axe")!.version,
-    alfa: engines.find((e) => e.id === "alfa")!.version,
-    playwright: PLAYWRIGHT_VERSION,
-    chromium: browser.version(),
-  };
+  const versions = scanVersions(browser, map, trust);
   const result = emptyResult(url, versions);
   const timing: Timing = result.timing;
   const started = performance.now();

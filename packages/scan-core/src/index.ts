@@ -1,5 +1,5 @@
 export * from "./types.ts";
-export { scanPage, scanPages, recordPage, stableView, harPage } from "./scan.ts";
+export { scanPage, scanPages, scanVersions, recordPage, stableView, harPage } from "./scan.ts";
 export type { ScanOptions, ScanManyOptions } from "./scan.ts";
 export { scorePage, scoreSet, ratio, FORMULA_VERSION } from "./score.ts";
 export { merge, reconcile } from "./merge.ts";
@@ -17,3 +17,5 @@ export type { Engine, EngineRuleMeta } from "./engines/index.ts";
 export { render, installAgent, agent, USER_AGENT, VIEWPORT, TIME_ZONE, SCAN_CORE_VERSION, AGENT_SOURCE } from "./render.ts";
 export { compareEngines } from "./engine-compare.ts";
 export type { EngineComparison, EngineView as EngineCriterionView, Difference, DifferenceKind } from "./engine-compare.ts";
+export { normalizeUrl, inScope, parseSitemap, readSitemap } from "./sitemap.ts";
+export type { SitemapEntry, SitemapResult, ReadSitemapOptions } from "./sitemap.ts";

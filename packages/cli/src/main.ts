@@ -4,6 +4,9 @@ import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 import { harPage, labelSet, loadRuleMap, recordPage, scanPages, scoreSet } from "@a11yblick/scan-core";
 import type { PageResult } from "@a11yblick/scan-core";
+import { openDb } from "@a11yblick/db";
+import { dummyModule } from "@a11yblick/module-api";
+import { scanSite, siteSummary } from "./scan-site.ts";
 import { pageSummary, setSummary } from "./summary.ts";
 
 const HELP = `a11yblick: automated WCAG 2.1 A/AA checks with Alfa and axe-core, reconciled
@@ -12,6 +15,8 @@ Usage
   a11yblick scan <url...>            scan live pages
   a11yblick scan --har <file>...     scan recorded pages offline (repeat --har)
   a11yblick record <url...>          record pages to HAR files for later scans
+  a11yblick scan-site --sitemap <url>   scan a site's pages, one at a time, into a database
+  a11yblick scan-site <url...> --base <url>   the same, for a list of pages
 
 Options
   --out <dir>               where results or recordings go
@@ -19,6 +24,14 @@ Options
   --content-selector <css>  the editorial content area, for content/code labels
   --concurrency <n>         pages scanned at once (default 3)
   --quiet                   print nothing but errors
+
+scan-site
+  --sitemap <url>           the site's sitemap (sitemap indexes are followed)
+  --base <url>              the site's base address (default: the sitemap's origin)
+  --name <text>             the site's name (default: its host)
+  --max <n>                 scan at most this many pages
+  --db <file>               the database (default: a11yblick.db)
+  --module dummy            run the dummy module on every page (for testing)
   --help
 `;
 
@@ -101,6 +114,42 @@ async function record(urls: string[], flags: Flags): Promise<number> {
   return failed ? 1 : 0;
 }
 
+async function site(urls: string[], values: { sitemap?: string; base?: string; name?: string; max?: string; db?: string; module?: string[]; "content-selector"?: string; quiet?: boolean }): Promise<number> {
+  if (!values.sitemap && urls.length === 0) {
+    process.stderr.write(HELP);
+    return 2;
+  }
+  const baseUrl = values.base ?? (values.sitemap ? new URL(values.sitemap).origin + "/" : new URL(urls[0]!).origin + "/");
+  const max = values.max === undefined ? undefined : Number(values.max);
+  if (max !== undefined && (!Number.isInteger(max) || max < 1)) throw new Error("--max must be a positive whole number");
+  const modules = (values.module ?? []).map((id) => {
+    if (id !== "dummy") throw new Error(`unknown module "${id}" (only "dummy" exists)`);
+    return dummyModule;
+  });
+  const db = openDb(resolve(values.db ?? "a11yblick.db"));
+  const browser = await chromium.launch();
+  try {
+    const result = await scanSite(db, browser, {
+      baseUrl,
+      ...(values.name ? { name: values.name } : {}),
+      ...(values.sitemap ? { sitemap: values.sitemap } : { urls }),
+      ...(max !== undefined ? { max } : {}),
+      ...(values["content-selector"] ? { contentSelector: values["content-selector"] } : {}),
+      ...(modules.length ? { modules } : {}),
+      onPage: (page, stored, index, total) => {
+        if (values.quiet) return;
+        const score = page.status === "scanned" ? (page.score?.score === null || page.score === null ? "—" : page.score.score.toFixed(1)) : page.status;
+        console.log(`${String(index + 1).padStart(String(total).length)}/${total}  ${score.padStart(5)}  ${page.url}${stored.fixed ? `  (${stored.fixed} fixed)` : ""}${stored.opened ? `  (${stored.opened} new)` : ""}`);
+      },
+    });
+    if (!values.quiet) console.log(`\n${siteSummary(db, result)}\n  database: ${resolve(values.db ?? "a11yblick.db")}`);
+  } finally {
+    await browser.close();
+    db.close();
+  }
+  return 0;
+}
+
 interface Flags {
   out?: string;
   contentSelector?: string;
@@ -118,6 +167,12 @@ async function main(): Promise<number> {
       concurrency: { type: "string" },
       quiet: { type: "boolean", default: false },
       help: { type: "boolean", default: false },
+      sitemap: { type: "string" },
+      base: { type: "string" },
+      name: { type: "string" },
+      max: { type: "string" },
+      db: { type: "string" },
+      module: { type: "string", multiple: true },
     },
   });
   const [command, ...rest] = positionals;
@@ -134,6 +189,7 @@ async function main(): Promise<number> {
   for (const url of rest) new URL(url); // fail early on a typo
   if (command === "scan") return scan(rest, values.har ?? [], flags);
   if (command === "record") return record(rest, flags);
+  if (command === "scan-site") return site(rest, values);
   process.stderr.write(`unknown command "${command}"\n\n${HELP}`);
   return 2;
 }

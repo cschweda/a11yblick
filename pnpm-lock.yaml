@@ -185,6 +185,12 @@ importers:
 
   .:
     devDependencies:
+      '@a11yblick/db':
+        specifier: workspace:*
+        version: link:packages/db
+      '@a11yblick/module-api':
+        specifier: workspace:*
+        version: link:packages/module-api
       '@a11yblick/scan-core':
         specifier: workspace:*
         version: link:packages/scan-core
@@ -203,12 +209,30 @@ importers:
 
   packages/cli:
     dependencies:
+      '@a11yblick/db':
+        specifier: workspace:*
+        version: link:../db
+      '@a11yblick/module-api':
+        specifier: workspace:*
+        version: link:../module-api
       '@a11yblick/scan-core':
         specifier: workspace:*
         version: link:../scan-core
       playwright:
         specifier: 1.66.0
         version: 1.66.0
+
+  packages/db:
+    dependencies:
+      '@a11yblick/scan-core':
+        specifier: workspace:*
+        version: link:../scan-core
+
+  packages/module-api:
+    dependencies:
+      '@a11yblick/scan-core':
+        specifier: workspace:*
+        version: link:../scan-core
 
   packages/scan-core:
     dependencies:

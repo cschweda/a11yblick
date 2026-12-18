@@ -1,0 +1,430 @@
+import { levelOf, scoredCriteria } from "@a11yblick/scan-core";
+import type { CriterionOutcome, Finding, PageResult, PageStatus, RuleMap, Versions } from "@a11yblick/scan-core";
+import { transaction } from "./open.ts";
+import type { Db } from "./open.ts";
+
+// Writing a scan into the database, and the issue lifecycle (design §8).
+//
+// The rule everything here serves: never report a fix that didn't happen.
+// An occurrence becomes `fixed` only when its page was scanned again
+// successfully and the occurrence was not there. A page that failed, was
+// blocked, was unstable or simply was not visited changes nothing.
+
+const now = () => new Date().toISOString();
+const json = (value: unknown) => JSON.stringify(value);
+
+export interface SiteInput {
+  name: string;
+  baseUrl: string;
+  sitemapUrls?: string[];
+  contentSelector?: string | null;
+  pageCap?: number | null;
+  enabledModules?: string[];
+}
+
+export interface SiteRow {
+  id: number;
+  name: string;
+  base_url: string;
+  sitemap_urls: string;
+  content_selector: string | null;
+  page_cap: number | null;
+  enabled_modules: string;
+}
+
+/** The site for this base URL, created if it is new. Settings given are saved. */
+export function upsertSite(db: Db, input: SiteInput): SiteRow {
+  const existing = db.prepare("select * from sites where base_url = ?").get(input.baseUrl) as SiteRow | undefined;
+  if (!existing) {
+    db.prepare("insert into sites (name, base_url, sitemap_urls, content_selector, page_cap, enabled_modules, created_at) values (?, ?, ?, ?, ?, ?, ?)").run(
+      input.name,
+      input.baseUrl,
+      json(input.sitemapUrls ?? []),
+      input.contentSelector ?? null,
+      input.pageCap ?? null,
+      json(input.enabledModules ?? []),
+      now(),
+    );
+  } else {
+    if (input.sitemapUrls) db.prepare("update sites set sitemap_urls = ? where id = ?").run(json(input.sitemapUrls), existing.id);
+    if (input.contentSelector !== undefined) db.prepare("update sites set content_selector = ? where id = ?").run(input.contentSelector, existing.id);
+    if (input.pageCap !== undefined) db.prepare("update sites set page_cap = ? where id = ?").run(input.pageCap, existing.id);
+    if (input.enabledModules) db.prepare("update sites set enabled_modules = ? where id = ?").run(json(input.enabledModules), existing.id);
+  }
+  return db.prepare("select * from sites where base_url = ?").get(input.baseUrl) as unknown as SiteRow;
+}
+
+/** Copy the canonical checks from the rule map (design §9, `checks`). */
+export function syncChecks(db: Db, map: RuleMap): void {
+  const upsert = db.prepare(
+    "insert into checks (id, name, criteria, owner, act) values (?, ?, ?, ?, ?) on conflict(id) do update set name = excluded.name, criteria = excluded.criteria, owner = excluded.owner, act = excluded.act",
+  );
+  transaction(db, () => {
+    for (const [id, check] of Object.entries(map.checks)) {
+      upsert.run(id, check.title, json(check.criteria), check.editorial ? "content" : "code", json(check.act));
+    }
+  });
+}
+
+export const engineVersions = (v: Versions) => `alfa ${v.alfa} / axe ${v.axe}`;
+
+export interface ScanRow {
+  id: number;
+  site_id: number;
+  type: string;
+  state: string;
+  pages_found: number;
+  pages_done: number;
+  status_counts: string;
+  engine_versions: string;
+  rule_map_version: string;
+  formula_version: string;
+  started_at: string;
+  finished_at: string | null;
+}
+
+export function startScan(db: Db, siteId: number, options: { type: "full" | "incremental" | "urls"; trigger: "schedule" | "user"; versions: Versions; pagesFound: number }): number {
+  const at = now();
+  const { versions } = options;
+  const result = db
+    .prepare(
+      "insert into scans (site_id, type, trigger, state, pages_found, started_at, last_progress_at, versions, engine_versions, rule_map_version, formula_version) values (?, ?, ?, 'scanning', ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .run(siteId, options.type, options.trigger, options.pagesFound, at, at, json(versions), engineVersions(versions), `${versions.ruleMap} / trust ${versions.trust}`, versions.formula);
+  return Number(result.lastInsertRowid);
+}
+
+export function finishScan(db: Db, scanId: number, state: "completed" | "failed" | "cancelled" = "completed"): void {
+  db.prepare("update scans set state = ?, finished_at = ?, current_url = null where id = ?").run(state, now(), scanId);
+}
+
+/**
+ * §8.4: did the engines, the rule map or the formula change since this
+ * site's previous completed scan? If so, issues that are new in this scan
+ * may be a rule change rather than a site change, and say so.
+ */
+export function versionsChanged(db: Db, scanId: number): boolean {
+  const scan = db.prepare("select * from scans where id = ?").get(scanId) as unknown as ScanRow;
+  const previous = db.prepare("select * from scans where site_id = ? and id < ? and state = 'completed' order by id desc limit 1").get(scan.site_id, scanId) as ScanRow | undefined;
+  if (!previous) return false;
+  return previous.engine_versions !== scan.engine_versions || previous.rule_map_version !== scan.rule_map_version || previous.formula_version !== scan.formula_version;
+}
+
+/** Statuses that mean the page itself is no longer there to be fixed (§8.2). */
+const PAGE_GONE: ReadonlySet<PageStatus> = new Set(["gone", "redirected-out", "skipped", "not-html"]);
+
+interface OccurrenceRow {
+  id: number;
+  issue_id: number;
+  node_path: string | null;
+  state: "open" | "fixed" | "page-gone";
+}
+
+interface IssueRow {
+  id: number;
+  state: "open" | "fixed" | "page-gone" | "false-positive" | "acknowledged";
+  label: string | null;
+}
+
+export interface StoredPage {
+  pageId: number;
+  status: PageStatus;
+  /** null unless the page was scanned */
+  resultId: number | null;
+  opened: number;
+  stillOpen: number;
+  fixed: number;
+  regressed: number;
+  pageGone: number;
+}
+
+export interface StoreOptions {
+  map: RuleMap;
+  /** from versionsChanged(), once per scan */
+  versionsChanged: boolean;
+}
+
+/**
+ * Store one page of a scan and move its occurrences and issues through their
+ * lifecycle. Everything for the page happens in one transaction, and storing
+ * the same page of the same scan twice changes nothing the second time.
+ */
+export function storePage(db: Db, siteId: number, scanId: number, page: PageResult, options: StoreOptions): StoredPage {
+  return transaction(db, () => {
+    const at = now();
+    db.prepare("insert into pages (site_id, url, first_seen, last_seen) values (?, ?, ?, ?) on conflict(site_id, url) do update set last_seen = excluded.last_seen").run(siteId, page.url, at, at);
+    const pageId = (db.prepare("select id from pages where site_id = ? and url = ?").get(siteId, page.url) as { id: number }).id;
+
+    const firstTime = !db.prepare("select 1 from page_attempts where scan_id = ? and page_id = ?").get(scanId, pageId);
+    db.prepare(
+      "insert into page_attempts (scan_id, page_id, status, reason, http_status, timing, network, attempts, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+        "on conflict(scan_id, page_id) do update set status = excluded.status, reason = excluded.reason, http_status = excluded.http_status, timing = excluded.timing, network = excluded.network, attempts = excluded.attempts",
+    ).run(scanId, pageId, page.status, page.statusReason, page.httpStatus, json(page.timing), json(page.network), page.attempts, at);
+    db.prepare("update pages set latest_status = ? where id = ?").run(page.status, pageId);
+    if (firstTime) {
+      const scan = db.prepare("select status_counts from scans where id = ?").get(scanId) as { status_counts: string };
+      const counts = JSON.parse(scan.status_counts) as Record<string, number>;
+      counts[page.status] = (counts[page.status] ?? 0) + 1;
+      db.prepare("update scans set pages_done = pages_done + 1, status_counts = ?, current_url = ?, last_progress_at = ? where id = ?").run(json(counts), page.url, at, scanId);
+    }
+
+    const stored: StoredPage = { pageId, status: page.status, resultId: null, opened: 0, stillOpen: 0, fixed: 0, regressed: 0, pageGone: 0 };
+    const touched = new Set<number>();
+
+    if (PAGE_GONE.has(page.status)) {
+      // The page is gone or out of scope: its occurrences are neither open
+      // nor fixed.
+      const open = db.prepare("select id, issue_id from occurrences where page_id = ? and state = 'open'").all(pageId) as { id: number; issue_id: number }[];
+      for (const row of open) {
+        db.prepare("update occurrences set state = 'page-gone' where id = ?").run(row.id);
+        touched.add(row.issue_id);
+        stored.pageGone++;
+      }
+      db.prepare("update review_items set present = 0 where page_id = ?").run(pageId);
+    } else if (page.status === "scanned") {
+      const issueIdsByCriterion = storeFindings(db, siteId, scanId, pageId, page, options, stored, touched);
+      stored.resultId = storeResult(db, scanId, pageId, page, issueIdsByCriterion, at);
+      storeReviewItems(db, siteId, scanId, pageId, page);
+    }
+    // failed, blocked, unstable: the attempt is recorded and nothing else
+    // moves. Occurrences on the page stay exactly as they were.
+
+    for (const issueId of touched) refreshIssue(db, issueId, scanId);
+    return stored;
+  });
+}
+
+function storeFindings(db: Db, siteId: number, scanId: number, pageId: number, page: PageResult, options: StoreOptions, stored: StoredPage, touched: Set<number>): Map<string, Set<number>> {
+  const failing = page.findings.filter((f) => f.outcome === "failed" && f.fingerprint);
+  const byFingerprint = new Map<string, Finding[]>();
+  for (const finding of failing) byFingerprint.set(finding.fingerprint!, [...(byFingerprint.get(finding.fingerprint!) ?? []), finding]);
+
+  const issueIdsByCriterion = new Map<string, Set<number>>();
+  const seen = new Set<number>(); // occurrence ids present in this result
+
+  for (const [fingerprint, findings] of byFingerprint) {
+    const first = findings[0]!;
+    const criteria = [...new Set(findings.flatMap((f) => f.criteria))].sort();
+    const scored = findings.some((f) => f.scored) ? 1 : 0;
+    let issue = db.prepare("select id, state, label from issues where site_id = ? and fingerprint = ?").get(siteId, fingerprint) as IssueRow | undefined;
+    if (!issue) {
+      const label = options.versionsChanged ? "engine-update" : "new";
+      const result = db
+        .prepare("insert into issues (site_id, fingerprint, check_id, criteria, scored, owner, state, first_seen_scan, last_seen_scan, label) values (?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)")
+        .run(siteId, fingerprint, first.check, json(criteria), scored, first.kind, scanId, scanId, label);
+      issue = { id: Number(result.lastInsertRowid), state: "open", label };
+    } else {
+      // The criteria follow the rule map; identity (the fingerprint) does not.
+      const known = db.prepare("select criteria from issues where id = ?").get(issue.id) as { criteria: string };
+      const merged = [...new Set([...(JSON.parse(known.criteria) as string[]).filter((c) => (options.map.checks[first.check]?.criteria ?? []).includes(c)), ...criteria])].sort();
+      db.prepare("update issues set criteria = ?, scored = ?, owner = coalesce(?, owner), last_seen_scan = ? where id = ?").run(
+        json(merged),
+        merged.some((c) => scoredIds(options.map).has(c)) ? 1 : 0,
+        first.kind,
+        scanId,
+        issue.id,
+      );
+    }
+    touched.add(issue.id);
+    for (const finding of findings) {
+      for (const criterion of finding.criteria) issueIdsByCriterion.set(criterion, (issueIdsByCriterion.get(criterion) ?? new Set()).add(issue.id));
+    }
+
+    // Match this result's findings to the occurrences already known for this
+    // issue on this page: by element path first. What is left over on both
+    // sides is paired in order, because an element that moved (a paragraph
+    // was added above it) is still the same occurrence, not a fix plus a new
+    // defect.
+    const known = db.prepare("select id, issue_id, node_path, state from occurrences where issue_id = ? and page_id = ? and state != 'page-gone' order by state = 'open' desc, id").all(issue.id, pageId) as unknown as OccurrenceRow[];
+    const free = new Map(known.map((o) => [o.id, o]));
+    const pending: Finding[] = [];
+    const matched: [Finding, OccurrenceRow][] = [];
+    for (const finding of [...findings].sort((a, b) => (a.nodePath ?? "").localeCompare(b.nodePath ?? ""))) {
+      const same = [...free.values()].find((o) => o.node_path === finding.nodePath);
+      if (same) {
+        free.delete(same.id);
+        matched.push([finding, same]);
+      } else pending.push(finding);
+    }
+    for (const finding of pending) {
+      const moved = [...free.values()][0];
+      if (moved) {
+        free.delete(moved.id);
+        matched.push([finding, moved]);
+      } else {
+        const result = db
+          .prepare("insert into occurrences (issue_id, page_id, node_path, snippet, found_by, agreement, criteria, state, first_seen_scan, last_seen_scan) values (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)")
+          .run(issue.id, pageId, finding.nodePath, finding.snippet, json(finding.foundBy), finding.label, json(finding.criteria), scanId, scanId);
+        seen.add(Number(result.lastInsertRowid));
+        stored.opened++;
+      }
+    }
+    for (const [finding, occurrence] of matched) {
+      if (occurrence.state === "fixed") stored.regressed++;
+      else stored.stillOpen++;
+      db.prepare("update occurrences set node_path = ?, snippet = ?, found_by = ?, agreement = ?, criteria = ?, state = 'open', last_seen_scan = ?, fixed_scan = null where id = ?").run(
+        finding.nodePath,
+        finding.snippet,
+        json(finding.foundBy),
+        finding.label,
+        json(finding.criteria),
+        scanId,
+        occurrence.id,
+      );
+      seen.add(occurrence.id);
+    }
+  }
+
+  // The page was scanned successfully and these are not on it any more: fixed.
+  const open = db.prepare("select id, issue_id from occurrences where page_id = ? and state = 'open'").all(pageId) as { id: number; issue_id: number }[];
+  for (const row of open) {
+    if (seen.has(row.id)) continue;
+    db.prepare("update occurrences set state = 'fixed', fixed_scan = ? where id = ?").run(scanId, row.id);
+    touched.add(row.issue_id);
+    stored.fixed++;
+  }
+  return issueIdsByCriterion;
+}
+
+const scoredIdCache = new WeakMap<RuleMap, Set<string>>();
+function scoredIds(map: RuleMap): Set<string> {
+  let ids = scoredIdCache.get(map);
+  if (!ids) scoredIdCache.set(map, (ids = new Set(scoredCriteria(map).map((c) => c.id))));
+  return ids;
+}
+
+export interface Pair {
+  outcome: CriterionOutcome;
+  /** issues that fail this criterion on this page */
+  issues: number[];
+}
+
+function storeResult(db: Db, scanId: number, pageId: number, page: PageResult, issueIdsByCriterion: Map<string, Set<number>>, at: string): number {
+  const score = page.score!;
+  const pairs: Record<string, Pair> = {};
+  for (const row of score.criteria) {
+    if (row.outcome === "notApplicable") continue;
+    pairs[row.criterion] = { outcome: row.outcome, issues: row.outcome === "failed" ? [...(issueIdsByCriterion.get(row.criterion) ?? [])].sort((a, b) => a - b) : [] };
+  }
+  db.prepare(
+    "insert into page_results (page_id, scan_id, pairs, passed, failed, needs_review, not_applicable, comparison, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+      "on conflict(scan_id, page_id) do update set pairs = excluded.pairs, passed = excluded.passed, failed = excluded.failed, needs_review = excluded.needs_review, not_applicable = excluded.not_applicable, comparison = excluded.comparison",
+  ).run(pageId, scanId, json(pairs), score.passed, score.failed, score.needsReview, score.notApplicable, json(page.engineComparison), at);
+  const id = (db.prepare("select id from page_results where scan_id = ? and page_id = ?").get(scanId, pageId) as { id: number }).id;
+  db.prepare("update pages set latest_scanned_result_id = ? where id = ?").run(id, pageId);
+  return id;
+}
+
+function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number, page: PageResult): void {
+  const present = new Set<number>();
+  const review = page.findings.filter((f) => f.outcome === "needsReview" && f.fingerprint);
+  // One item per fingerprint and element on the page.
+  for (const finding of review) {
+    const existing = db
+      .prepare("select id from review_items where page_id = ? and fingerprint = ? and node_path is ?")
+      .get(pageId, finding.fingerprint!, finding.nodePath) as { id: number } | undefined;
+    if (existing) {
+      db.prepare("update review_items set present = 1, snippet = ?, agreement = ?, criteria = ?, last_seen_scan = ? where id = ?").run(finding.snippet, finding.label, json(finding.criteria), scanId, existing.id);
+      present.add(existing.id);
+    } else {
+      const result = db
+        .prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, first_seen_scan, last_seen_scan) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(siteId, finding.fingerprint!, pageId, finding.check, finding.nodePath, finding.snippet, finding.label, json(finding.criteria), scanId, scanId);
+      present.add(Number(result.lastInsertRowid));
+    }
+  }
+  // Gone from the page: an item nobody judged is dropped; a judged one is
+  // kept, marked absent, in case the same thing comes back.
+  const rows = db.prepare("select id, verdict from review_items where page_id = ? and present = 1").all(pageId) as { id: number; verdict: string }[];
+  for (const row of rows) {
+    if (present.has(row.id)) continue;
+    if (row.verdict === "unreviewed") db.prepare("delete from review_items where id = ?").run(row.id);
+    else db.prepare("update review_items set present = 0 where id = ?").run(row.id);
+  }
+}
+
+/**
+ * An issue's state follows its occurrences (§8.3). A reviewer's
+ * `false-positive` or `acknowledged` is never overwritten here.
+ */
+function refreshIssue(db: Db, issueId: number, scanId: number): void {
+  const issue = db.prepare("select id, state, label from issues where id = ?").get(issueId) as unknown as IssueRow;
+  const counts = Object.fromEntries((db.prepare("select state, count(*) as n from occurrences where issue_id = ? group by state").all(issueId) as { state: string; n: number }[]).map((r) => [r.state, r.n]));
+  const open = counts.open ?? 0;
+  const fixed = counts.fixed ?? 0;
+  // open: at least one open occurrence. fixed: every occurrence is fixed
+  // (page-gone ones aside), none merely unscanned. page-gone: nothing left
+  // but page-gone occurrences.
+  const next = open > 0 ? "open" : fixed > 0 ? "fixed" : "page-gone";
+  if (issue.state === "false-positive" || issue.state === "acknowledged") return;
+  if (next === issue.state) return;
+  if (next === "open" && issue.state === "fixed") {
+    // It was fixed and it is back.
+    db.prepare("update issues set state = 'open', label = 'regressed', last_seen_scan = ? where id = ?").run(scanId, issueId);
+  } else {
+    db.prepare("update issues set state = ? where id = ?").run(next, issueId);
+  }
+}
+
+/** A reviewer's decision about an issue (§8.3). Needs a reason. */
+export function markIssue(db: Db, issueId: number, state: "false-positive" | "acknowledged" | "open", reason: string): void {
+  if (state !== "open" && reason.trim() === "") throw new Error("a reason is required");
+  db.prepare("update issues set state = ?, reason = ? where id = ?").run(state, state === "open" ? null : reason, issueId);
+  if (state === "open") {
+    // Back under the lifecycle's control.
+    const scan = db.prepare("select last_seen_scan from issues where id = ?").get(issueId) as { last_seen_scan: number };
+    refreshIssue(db, issueId, scan.last_seen_scan);
+  }
+}
+
+export interface SiteScore {
+  /** null: no page has a scored result; shown as "—" with `why` */
+  score: number | null;
+  passed: number;
+  failed: number;
+  needsReview: number;
+  pagesIncluded: number;
+  pagesExcluded: { url: string; status: string | null }[];
+  /** (page, criterion) pairs taken out of the failures by a reviewer */
+  falsePositives: number;
+  why: string | null;
+}
+
+/**
+ * The site's Automated WCAG 2.1 AA score (§7.2, §7.3): pooled over each
+ * page's latest `scanned` result. Pages now gone or redirected out drop out;
+ * pages that failed, were blocked or were unstable keep their last scanned
+ * result. A failed pair whose every issue a reviewer marked false positive
+ * counts as passed, and is counted in `falsePositives`.
+ */
+export function siteScore(db: Db, siteId: number): SiteScore {
+  const pages = db
+    .prepare("select p.url, p.latest_status, r.pairs from pages p left join page_results r on r.id = p.latest_scanned_result_id where p.site_id = ? order by p.url")
+    .all(siteId) as { url: string; latest_status: string | null; pairs: string | null }[];
+  const falsePositive = new Set((db.prepare("select id from issues where site_id = ? and state = 'false-positive'").all(siteId) as { id: number }[]).map((r) => r.id));
+  const out: SiteScore = { score: null, passed: 0, failed: 0, needsReview: 0, pagesIncluded: 0, pagesExcluded: [], falsePositives: 0, why: null };
+  for (const page of pages) {
+    if (!page.pairs || PAGE_GONE.has(page.latest_status as PageStatus)) {
+      out.pagesExcluded.push({ url: page.url, status: page.latest_status });
+      continue;
+    }
+    out.pagesIncluded++;
+    for (const pair of Object.values(JSON.parse(page.pairs) as Record<string, Pair>)) {
+      if (pair.outcome === "passed") out.passed++;
+      else if (pair.outcome === "needsReview") out.needsReview++;
+      else if (pair.outcome === "failed") {
+        if (pair.issues.length > 0 && pair.issues.every((id) => falsePositive.has(id))) {
+          out.passed++;
+          out.falsePositives++;
+        } else out.failed++;
+      }
+    }
+  }
+  const total = out.passed + out.failed;
+  if (total > 0) out.score = Math.round((out.passed / total) * 1000) / 10;
+  else out.why = pages.length === 0 ? "nothing scanned yet" : out.pagesIncluded === 0 ? "no page could be scanned" : "nothing applicable on the scanned pages";
+  return out;
+}
+
+// levelOf is re-exported for callers that label issues by level.
+export { levelOf };
