@@ -1,0 +1,55 @@
+<script setup lang="ts">
+import type { PageRow } from "@a11yblick/db";
+
+const id = Number(useRoute().params.id);
+const route = useRoute();
+const { data } = await usePageData<{ site: { id: number; name: string }; total: number; rows: PageRow[]; pageSize: number }>(`/api/sites/${id}/pages`, () => ({ ...route.query }));
+const sort = computed(() => (typeof route.query.sort === "string" ? route.query.sort : "failed"));
+const dir = computed<"asc" | "desc">(() => (route.query.dir === "asc" || route.query.dir === "desc" ? route.query.dir : ["url", "status", "score"].includes(sort.value) ? "asc" : "desc"));
+const csv = computed(() => {
+  const query = new URLSearchParams(Object.entries(route.query).filter((e): e is [string, string] => typeof e[1] === "string" && e[0] !== "page"));
+  return `/api/sites/${id}/export/pages.csv${query.size ? `?${query}` : ""}`;
+});
+const STATUSES = ["scanned", "unstable", "failed", "blocked", "gone", "redirected-out", "not-html", "skipped", "not-scanned"];
+</script>
+
+<template>
+  <div>
+    <SiteHead :site="data.site" title="Pages" />
+    <div class="filters">
+      <FilterSelect name="status" label="Status" all="Any" :options="STATUSES.map((s) => ({ value: s, label: stateOf(s).word }))" />
+      <FilterSearch label="Address contains" />
+      <a :href="csv" style="margin-left: auto">Download CSV</a>
+    </div>
+    <p class="small muted" role="status" style="padding-bottom: 0.75rem">{{ plural(data.total, "page") }} match. Only pages whose latest result is “Scanned” are in the score.</p>
+    <div class="tablewrap">
+      <table class="t">
+        <caption class="sr-only">Pages. Column headers sort the table.</caption>
+        <thead>
+          <tr>
+            <SortTh field="url" :current="sort" :dir="dir">Page</SortTh>
+            <SortTh field="status" :current="sort" :dir="dir">Status</SortTh>
+            <SortTh field="failed" numeric :current="sort" :dir="dir">Criteria failing</SortTh>
+            <SortTh field="issues" numeric :current="sort" :dir="dir">Open issues</SortTh>
+            <SortTh field="review" numeric :current="sort" :dir="dir">Needs review</SortTh>
+            <SortTh field="score" numeric first-dir="asc" :current="sort" :dir="dir">Criteria passing</SortTh>
+            <SortTh field="scanned" :current="sort" :dir="dir" first-dir="desc">Last scanned</SortTh>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="p in data.rows" :key="p.id">
+            <th scope="row" class="url"><NuxtLink :to="`/pages/${p.id}`">{{ p.url }}</NuxtLink></th>
+            <td><StateWord :value="p.status" /><div v-if="p.status && p.status !== 'scanned' && p.included" class="small muted">Scored from its last good scan</div></td>
+            <td class="r">{{ fmtInt(p.failedCriteria) }}</td>
+            <td class="r">{{ fmtInt(p.openIssues) }}</td>
+            <td class="r">{{ fmtInt(p.needsReview) }}</td>
+            <td class="r">{{ p.pageScore === null ? "—" : `${p.pageScore.toFixed(0)}%` }}</td>
+            <td><AppTime :at="p.lastScanned" format="short" /></td>
+          </tr>
+          <tr v-if="data.rows.length === 0"><td colspan="7">No page matches.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <Pager :total="data.total" :page-size="data.pageSize" what="pages" />
+  </div>
+</template>

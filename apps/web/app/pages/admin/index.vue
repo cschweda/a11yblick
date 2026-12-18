@@ -1,0 +1,140 @@
+<script setup lang="ts">
+interface U { id: number; email: string; name: string; role: "admin" | "editor" | "viewer"; disabled_at: string | null; locked_until: string | null; created_at: string; siteIds: number[]; sessions: number }
+interface Inv { id: number; email: string; role: string; site_ids: number[]; created_at: string; expires_at: string; status: string }
+const { data, refresh } = await usePageData<{ me: number; users: U[]; invitations: Inv[]; sites: { id: number; name: string }[] }>("/api/admin/users");
+const error = ref("");
+const said = ref("");
+const siteName = (id: number) => data.value.sites.find((s) => s.id === id)?.name ?? `Site ${id}`;
+
+const invite = reactive({ email: "", role: "viewer", siteIds: [] as number[] });
+const link = ref<{ link: string; email: string; expiresAt: string } | null>(null);
+const copied = ref(false);
+async function sendInvite() {
+  error.value = "";
+  link.value = null;
+  copied.value = false;
+  try {
+    link.value = await api("/api/admin/invitations", { method: "POST", body: { ...invite } });
+    invite.email = "";
+    await refresh();
+  } catch (e) {
+    error.value = (e as Error).message;
+  }
+}
+async function copy() {
+  if (!link.value) return;
+  await navigator.clipboard.writeText(link.value.link);
+  copied.value = true;
+}
+async function revoke(inv: Inv) {
+  await api(`/api/admin/invitations/${inv.id}`, { method: "DELETE" }).catch((e) => (error.value = (e as Error).message));
+  await refresh();
+}
+
+const editing = ref<number | null>(null);
+const edit = reactive({ name: "", role: "viewer" as U["role"], siteIds: [] as number[] });
+function open(u: U) {
+  editing.value = u.id;
+  Object.assign(edit, { name: u.name, role: u.role, siteIds: [...u.siteIds] });
+}
+async function change(u: U, body: Record<string, unknown>, done: string) {
+  error.value = "";
+  said.value = "";
+  try {
+    await api(`/api/admin/users/${u.id}`, { method: "POST", body });
+    said.value = done;
+    editing.value = null;
+    await refresh();
+  } catch (e) {
+    error.value = (e as Error).message;
+  }
+}
+</script>
+
+<template>
+  <div>
+    <AdminNav title="People" />
+    <p v-if="said" class="notice-quiet" role="status" style="margin-top: 1.5rem">{{ said }}</p>
+    <p v-if="error" class="error" role="alert" style="margin-top: 1.5rem">{{ error }}</p>
+
+    <section class="section" aria-labelledby="u-h">
+      <h2 id="u-h">Accounts</h2>
+      <div class="tablewrap">
+        <table class="t">
+          <thead><tr><th scope="col">Person</th><th scope="col">Role</th><th scope="col">Sites</th><th scope="col">State</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody>
+            <template v-for="u in data.users" :key="u.id">
+              <tr>
+                <th scope="row">{{ u.name }}<div class="small muted" style="font-weight: 400">{{ u.email }}</div></th>
+                <td>{{ u.role }}</td>
+                <td class="small">{{ u.role === "admin" ? "All sites" : u.siteIds.map(siteName).join(", ") || "None yet" }}</td>
+                <td class="small">
+                  {{ u.disabled_at ? "Disabled" : "Active" }}<template v-if="u.sessions"> · {{ plural(u.sessions, "session") }}</template>
+                  <div v-if="u.locked_until && u.locked_until > new Date().toISOString()">Sign-in locked until <AppTime :at="u.locked_until" format="short" /></div>
+                </td>
+                <td><button type="button" class="linkbutton" :aria-expanded="editing === u.id" @click="editing === u.id ? (editing = null) : open(u)">Change<span class="sr-only"> {{ u.name }}</span></button></td>
+              </tr>
+              <tr v-if="editing === u.id">
+                <td colspan="5" style="background: var(--bg-2); padding: 1.25rem">
+                  <form class="form" @submit.prevent="change(u, { name: edit.name, role: edit.role, siteIds: edit.siteIds }, `${u.name} was changed.`)">
+                    <div class="field"><label :for="`n-${u.id}`">Name</label><input :id="`n-${u.id}`" v-model="edit.name" class="inp full" required /></div>
+                    <div class="field"><label :for="`r-${u.id}`">Role</label>
+                      <select :id="`r-${u.id}`" v-model="edit.role" class="sel"><option value="viewer">Viewer: reads the sites they are given</option><option value="editor">Editor: also scans, reviews and changes settings</option><option value="admin">Admin: everything, on every site</option></select></div>
+                    <fieldset v-if="edit.role !== 'admin'"><legend class="label">Sites</legend>
+                      <label v-for="s in data.sites" :key="s.id" class="check"><input v-model="edit.siteIds" type="checkbox" :value="s.id" /> {{ s.name }}</label>
+                      <p v-if="data.sites.length === 0" class="small muted">There are no sites yet.</p>
+                    </fieldset>
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.75rem">
+                      <UButton type="submit">Save</UButton>
+                      <UButton v-if="u.sessions" type="button" color="neutral" variant="outline" @click="change(u, { signOut: true }, `${u.name} was signed out.`)">Sign them out</UButton>
+                      <UButton v-if="u.id !== data.me" type="button" color="neutral" variant="outline" @click="change(u, { disabled: !u.disabled_at }, u.disabled_at ? `${u.name} can sign in again.` : `${u.name} was disabled and signed out.`)">{{ u.disabled_at ? "Enable the account" : "Disable the account" }}</UButton>
+                    </div>
+                    <p class="hint">A forgotten password is reset by disabling nothing: send the person a new invitation to the same address.</p>
+                  </form>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section grid12" aria-labelledby="i-h">
+      <div class="col-4">
+        <h2 id="i-h">Invite someone</h2>
+        <p class="small muted">There is no public sign-up and no email is sent. You get a link to pass on yourself. It works once, for seven days.</p>
+      </div>
+      <div class="col-8">
+        <form class="form" @submit.prevent="sendInvite">
+          <div class="field"><label for="i-email">Email address</label><input id="i-email" v-model="invite.email" class="inp full" type="email" required autocapitalize="none" /></div>
+          <div class="field"><label for="i-role">Role</label><select id="i-role" v-model="invite.role" class="sel"><option value="viewer">Viewer</option><option value="editor">Editor</option><option value="admin">Admin</option></select></div>
+          <fieldset v-if="invite.role !== 'admin' && data.sites.length"><legend class="label">Sites</legend>
+            <label v-for="s in data.sites" :key="s.id" class="check"><input v-model="invite.siteIds" type="checkbox" :value="s.id" /> {{ s.name }}</label>
+          </fieldset>
+          <div><UButton type="submit">Make the invitation link</UButton></div>
+        </form>
+        <div v-if="link" class="notice" role="status" style="margin-top: 1.5rem; max-width: none">
+          <p style="margin-bottom: 0.4rem">Send this link to {{ link.email }}. It is shown only now.</p>
+          <pre class="snippet" style="user-select: all">{{ link.link }}</pre>
+          <p style="margin: 0.6rem 0 0"><UButton size="sm" color="neutral" variant="outline" @click="copy">{{ copied ? "Copied" : "Copy the link" }}</UButton></p>
+        </div>
+      </div>
+    </section>
+
+    <section v-if="data.invitations.length" class="section" aria-labelledby="il-h">
+      <h2 id="il-h">Invitations</h2>
+      <div class="tablewrap">
+        <table class="t">
+          <thead><tr><th scope="col">For</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Made</th><th scope="col">Expires</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody>
+            <tr v-for="inv in data.invitations" :key="inv.id">
+              <th scope="row">{{ inv.email }}</th><td>{{ inv.role }}</td><td>{{ inv.status }}</td>
+              <td><AppTime :at="inv.created_at" format="date" /></td><td><AppTime :at="inv.expires_at" format="date" /></td>
+              <td><button v-if="inv.status === 'waiting'" type="button" class="linkbutton" @click="revoke(inv)">Revoke<span class="sr-only"> the invitation for {{ inv.email }}</span></button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</template>

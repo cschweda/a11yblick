@@ -5,8 +5,8 @@
 name: a11yblick
 
 services:
-  # The dashboard and API. Phase 2 ships a placeholder that runs migrations
-  # and answers /health; Phase 3 replaces it with the app.
+  # The dashboard and API (Nuxt). It runs the migrations when it starts, and
+  # is the only container that holds accounts and sessions.
   web:
     build:
       context: ..

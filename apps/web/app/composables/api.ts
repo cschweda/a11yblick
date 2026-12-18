@@ -1,0 +1,41 @@
+export interface Me {
+  user: { id: number; email: string; name: string; role: "admin" | "editor" | "viewer"; theme: "dark" | "light" | "system" };
+  csrf: string;
+}
+
+/** Who is signed in. Set on the server from the session; null on the sign-in pages. */
+export const useMe = () => useState<Me | null>("me", () => null);
+/** The instance's time zone: every time in the app is shown in it, the same on the server and in the browser. */
+export const useTimeZone = () => useState<string>("tz", () => "UTC");
+
+export function messageOf(error: unknown): string {
+  const e = error as { data?: { message?: string; statusMessage?: string; data?: { message?: string } }; statusMessage?: string } | null;
+  return e?.data?.data?.message ?? e?.data?.message ?? e?.data?.statusMessage ?? e?.statusMessage ?? "That did not work. Try again.";
+}
+
+/** Call the app's own API. Anything that changes something carries the session's CSRF token. */
+export async function api<T = unknown>(path: string, options: { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: Record<string, unknown>; query?: Record<string, unknown> } = {}): Promise<T> {
+  const me = useMe();
+  const headers: Record<string, string> = {};
+  if (options.method && options.method !== "GET") {
+    if (me.value) headers["x-csrf-token"] = me.value.csrf;
+    else headers["x-a11yblick"] = "1";
+  }
+  try {
+    return await $fetch<T>(path, { ...options, headers });
+  } catch (error) {
+    if ((error as { statusCode?: number }).statusCode === 401 && import.meta.client && me.value) window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+    throw new Error(messageOf(error));
+  }
+}
+
+/** A page's data. A page that cannot have its data is an error page, not a blank one. */
+export async function usePageData<T>(url: string | (() => string), query?: () => Record<string, unknown>) {
+  const result = await useFetch<T>(url, { ...(query ? { query: computed(query) } : {}) });
+  if (result.error.value) {
+    const status = result.error.value.statusCode ?? 500;
+    if (status === 401 && import.meta.client) window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+    throw createError({ statusCode: status, statusMessage: messageOf(result.error.value), fatal: true });
+  }
+  return { data: result.data as Ref<T>, refresh: result.refresh, pending: result.pending };
+}

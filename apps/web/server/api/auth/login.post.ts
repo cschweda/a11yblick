@@ -1,0 +1,16 @@
+import { core } from "../../utils/core";
+import { clientIp, fail, setSessionCookie, text } from "../../utils/http";
+
+export default defineEventHandler(async (event) => {
+  const body = (await readBody(event)) as Record<string, unknown> | null;
+  const { accounts, auth } = await core();
+  const result = await auth.login(accounts, { email: text(body?.email, 254), password: text(body?.password, 1000), ip: clientIp(event), userAgent: getRequestHeader(event, "user-agent") ?? null });
+  if (!result.ok) {
+    if (result.reason === "invalid") return fail(401, "That email address and password do not match an account.");
+    const minutes = Math.max(1, Math.ceil((result.retryAfterSeconds ?? 60) / 60));
+    setResponseHeader(event, "Retry-After", result.retryAfterSeconds ?? 60);
+    return fail(429, result.reason === "locked" ? `Too many failed sign-ins for this address. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.` : `Too many failed sign-ins from this network. Try again in ${minutes} minutes.`);
+  }
+  setSessionCookie(event, result.token, result.expiresAt);
+  return { ok: true };
+});

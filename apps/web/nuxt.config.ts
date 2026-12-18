@@ -1,0 +1,36 @@
+// a11yblick's web app: Nuxt 4 + Nuxt UI v4 (design §11).
+export default defineNuxtConfig({
+  compatibilityDate: "2026-12-01",
+  modules: ["@nuxt/ui"],
+  css: ["~/assets/css/main.css"],
+  // Inter is served from this server (the @fontsource package); nothing is
+  // fetched from a font service, at build time or in the browser.
+  ui: { fonts: false },
+  // Dark by default (design §11.1); the choice is saved per user.
+  colorMode: { preference: "dark", fallback: "dark", storage: "cookie", storageKey: "a11yblick-theme" },
+  devtools: { enabled: false },
+  telemetry: false,
+  app: {
+    head: {
+      htmlAttrs: { lang: "en" },
+      title: "a11yblick",
+      meta: [
+        { name: "robots", content: "noindex, nofollow" },
+        { name: "referrer", content: "same-origin" },
+      ],
+      link: [{ rel: "icon", type: "image/svg+xml", href: "/favicon.svg" }],
+    },
+  },
+  // Icons come from the bundle, never from a network service.
+  icon: { serverBundle: "local", fallbackToApi: false },
+  nitro: {
+    // The workspace packages (@a11yblick/db and what it uses) run as they
+    // are, as TypeScript, from the workspace: they read files that sit
+    // beside them (migrations, the rule map), which a bundle would lose.
+    // See server/utils/core.ts.
+    experimental: { asyncContext: false },
+  },
+  typescript: { strict: true },
+  // Dev server: this machine only.
+  devServer: { host: "localhost", port: 3900 },
+});

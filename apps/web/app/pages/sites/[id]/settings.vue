@@ -1,0 +1,174 @@
+<script setup lang="ts">
+interface Sched { every: "day" | "week" | "month"; hour: number; weekday?: number; day?: number }
+interface Settings {
+  name: string; baseUrl: string; sitemapUrls: string[]; include: string[]; exclude: string[]; pageCap: number | null; depthCap: number | null;
+  contentSelector: string | null; crawlDelayMs: number; hashRouting: boolean; staleDays: number; robotsOverride: boolean; robotsReason: string;
+  schedules: { full?: Sched; incremental?: Sched };
+}
+const id = Number(useRoute().params.id);
+const route = useRoute();
+const { data, refresh } = await usePageData<{ canEdit: boolean; isAdmin: boolean; settings: Settings; timeZone: string }>(`/api/sites/${id}/settings`);
+const s = data.value.settings;
+const site = computed(() => ({ id, name: data.value.settings.name }));
+const off = !data.value.canEdit;
+
+const form = reactive({
+  name: s.name,
+  sitemapUrls: s.sitemapUrls.join("\n"),
+  include: s.include.join("\n"),
+  exclude: s.exclude.join("\n"),
+  pageCap: s.pageCap === null ? "" : String(s.pageCap),
+  depthCap: s.depthCap === null ? "" : String(s.depthCap),
+  contentSelector: s.contentSelector ?? "",
+  crawlDelayMs: String(s.crawlDelayMs),
+  staleDays: String(s.staleDays),
+  hashRouting: s.hashRouting,
+  robotsOverride: s.robotsOverride,
+  robotsReason: s.robotsReason,
+});
+const sched = (x?: Sched) => reactive({ on: !!x, every: x?.every ?? "week", hour: x?.hour ?? 2, weekday: x?.weekday ?? 0, day: x?.day ?? 1 });
+const full = sched(s.schedules.full);
+const incremental = sched(s.schedules.incremental ?? undefined);
+const out = (x: ReturnType<typeof sched>): Sched | undefined => (x.on ? { every: x.every, hour: Number(x.hour), ...(x.every === "week" ? { weekday: Number(x.weekday) } : {}), ...(x.every === "month" ? { day: Number(x.day) } : {}) } : undefined);
+const split = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean);
+
+const error = ref("");
+const saved = ref("");
+const busy = ref(false);
+async function save() {
+  busy.value = true;
+  error.value = "";
+  saved.value = "";
+  try {
+    const schedules: Record<string, Sched> = {};
+    const f = out(full);
+    const i = out(incremental);
+    if (f) schedules.full = f;
+    if (i) schedules.incremental = i;
+    const { changed } = await api<{ changed: string[] }>(`/api/sites/${id}/settings`, {
+      method: "PUT",
+      body: {
+        name: form.name, sitemapUrls: split(form.sitemapUrls), include: split(form.include), exclude: split(form.exclude),
+        pageCap: form.pageCap === "" ? null : Number(form.pageCap), depthCap: form.depthCap === "" ? null : Number(form.depthCap),
+        contentSelector: form.contentSelector, crawlDelayMs: Number(form.crawlDelayMs), staleDays: Number(form.staleDays), hashRouting: form.hashRouting, schedules,
+        ...(data.value.isAdmin ? { robotsOverride: form.robotsOverride, robotsReason: form.robotsReason } : {}),
+      },
+    });
+    saved.value = changed.length ? "Saved. Changes apply from the next scan." : "Nothing was changed.";
+    await refresh();
+  } catch (e) {
+    error.value = (e as Error).message;
+  } finally {
+    busy.value = false;
+  }
+}
+
+const confirm = ref("");
+const deleteError = ref("");
+async function remove() {
+  deleteError.value = "";
+  try {
+    await api(`/api/sites/${id}`, { method: "DELETE", body: { confirm: confirm.value } });
+    await navigateTo("/");
+  } catch (e) {
+    deleteError.value = (e as Error).message;
+  }
+}
+const HOURS = Array.from({ length: 24 }, (_, h) => h);
+</script>
+
+<template>
+  <div>
+    <SiteHead :site="site" title="Settings" />
+    <p v-if="route.query.new" class="notice" style="margin-top: 1.75rem">The site was added. Check the scope and the schedule below, then start its first scan from the <NuxtLink :to="`/sites/${id}`">overview</NuxtLink>.</p>
+    <p v-if="off" class="notice-quiet" style="margin-top: 1.75rem">You can read these settings. Changing them needs the editor role on this site.</p>
+
+    <form @submit.prevent="save">
+      <section class="section grid12" aria-labelledby="s-site">
+        <div class="col-4"><h2 id="s-site">The site</h2></div>
+        <div class="col-8 form">
+          <div class="field"><label for="name">Name</label><input id="name" v-model="form.name" class="inp full" required maxlength="200" :disabled="off" /></div>
+          <div class="field">
+            <span class="legend">Address</span>
+            <p class="mono" style="margin: 0">{{ s.baseUrl }}</p>
+            <p class="hint">The address cannot be changed: results belong to it. For a different address, add a new site.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section grid12" aria-labelledby="s-when">
+        <div class="col-4">
+          <h2 id="s-when">Schedule</h2>
+          <p class="muted small">Times are in the instance's time zone, {{ data.timeZone }}. If two sites are due at once they are scanned one after the other.</p>
+        </div>
+        <div class="col-8 form">
+          <fieldset v-for="(x, key) in { full, incremental }" :key="key" class="stack">
+            <legend class="h3">{{ key === "full" ? "Full scan: every page" : "Incremental scan: changed pages, and pages with open issues" }}</legend>
+            <label class="check"><input v-model="x.on" type="checkbox" :disabled="off" /> On a schedule</label>
+            <div v-if="x.on" style="display: flex; flex-wrap: wrap; gap: 0.75rem 1rem">
+              <div class="field"><label :for="`${key}-every`">How often</label>
+                <select :id="`${key}-every`" v-model="x.every" class="sel" :disabled="off"><option value="day">Every day</option><option value="week">Every week</option><option value="month">Every month</option></select></div>
+              <div v-if="x.every === 'week'" class="field"><label :for="`${key}-weekday`">Day</label>
+                <select :id="`${key}-weekday`" v-model="x.weekday" class="sel" :disabled="off"><option v-for="(d, n) in WEEKDAYS" :key="d" :value="n">{{ d }}</option></select></div>
+              <div v-if="x.every === 'month'" class="field"><label :for="`${key}-day`">Day of the month</label>
+                <select :id="`${key}-day`" v-model="x.day" class="sel" :disabled="off"><option v-for="n in 28" :key="n" :value="n">{{ n }}</option></select></div>
+              <div class="field"><label :for="`${key}-hour`">Starting at</label>
+                <select :id="`${key}-hour`" v-model="x.hour" class="sel" :disabled="off"><option v-for="h in HOURS" :key="h" :value="h">{{ hourWord(h) }}</option></select></div>
+            </div>
+          </fieldset>
+        </div>
+      </section>
+
+      <section class="section grid12" aria-labelledby="s-scope">
+        <div class="col-4">
+          <h2 id="s-scope">Which pages</h2>
+          <p class="muted small">Pages are found from the sitemap and by following links from the address, on the same host.</p>
+        </div>
+        <div class="col-8 form">
+          <div class="field"><label for="sitemaps">Sitemap addresses</label><textarea id="sitemaps" v-model="form.sitemapUrls" class="inp mono" :disabled="off" aria-describedby="sitemaps-h" /><p id="sitemaps-h" class="hint">One on each line. Leave empty to use the one robots.txt names, or /sitemap.xml.</p></div>
+          <div class="field"><label for="include">Only pages matching</label><textarea id="include" v-model="form.include" class="inp mono" :disabled="off" aria-describedby="include-h" /><p id="include-h" class="hint">Path patterns, one on each line, such as <span class="mono">/services/*</span>. Leave empty for the whole site.</p></div>
+          <div class="field"><label for="exclude">Never pages matching</label><textarea id="exclude" v-model="form.exclude" class="inp mono" :disabled="off" /></div>
+          <div style="display: flex; flex-wrap: wrap; gap: 1rem">
+            <div class="field"><label for="cap">Most pages</label><input id="cap" v-model="form.pageCap" class="inp" inputmode="numeric" style="width: 8rem" :disabled="off" aria-describedby="cap-h" /></div>
+            <div class="field"><label for="depth">Most links deep</label><input id="depth" v-model="form.depthCap" class="inp" inputmode="numeric" style="width: 8rem" :disabled="off" aria-describedby="cap-h" /></div>
+          </div>
+          <p id="cap-h" class="hint" style="margin-top: -0.75rem">Empty means the instance's default. A scan that reaches a limit says so.</p>
+          <label class="check"><input v-model="form.hashRouting" type="checkbox" :disabled="off" /> <span>This site's pages are told apart by the part of the address after <span class="mono">#</span> (older single-page apps)</span></label>
+        </div>
+      </section>
+
+      <section class="section grid12" aria-labelledby="s-how">
+        <div class="col-4"><h2 id="s-how">How it is read</h2></div>
+        <div class="col-8 form">
+          <div class="field"><label for="selector">Where the content is</label><input id="selector" v-model="form.contentSelector" class="inp full mono" :disabled="off" placeholder="main" aria-describedby="selector-h" /><p id="selector-h" class="hint">A CSS selector for the part of each page that editors write. Issues inside it are labelled “likely content”; issues outside it, or on most pages, “likely code”. Empty: the page's <span class="mono">main</span> landmark.</p></div>
+          <div style="display: flex; flex-wrap: wrap; gap: 1rem">
+            <div class="field"><label for="delay">Pause between pages, in milliseconds</label><input id="delay" v-model="form.crawlDelayMs" class="inp" inputmode="numeric" style="width: 8rem" :disabled="off" /></div>
+            <div class="field"><label for="stale">Call a result old after, in days</label><input id="stale" v-model="form.staleDays" class="inp" inputmode="numeric" style="width: 8rem" :disabled="off" /></div>
+          </div>
+          <fieldset class="stack">
+            <legend class="h3">robots.txt</legend>
+            <p class="small muted" style="margin: 0">Scans obey the site's robots.txt. An admin can set it aside for a site the organization owns, with a reason; the reason is kept in the audit log.</p>
+            <label class="check"><input v-model="form.robotsOverride" type="checkbox" :disabled="!data.isAdmin" /> Scan pages robots.txt disallows</label>
+            <div v-if="form.robotsOverride" class="field"><label for="robots-reason">Reason</label><input id="robots-reason" v-model="form.robotsReason" class="inp full" maxlength="500" :disabled="!data.isAdmin" /></div>
+          </fieldset>
+        </div>
+      </section>
+
+      <section v-if="!off" class="section">
+        <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <p v-if="saved" class="notice-quiet" role="status">{{ saved }}</p>
+        <UButton type="submit" size="lg" :disabled="busy">Save settings</UButton>
+      </section>
+    </form>
+
+    <section v-if="data.isAdmin" class="section grid12" aria-labelledby="s-delete">
+      <div class="col-4"><h2 id="s-delete">Delete this site</h2></div>
+      <form class="col-8 form" @submit.prevent="remove">
+        <p>Deleting removes the site with its pages, results, issues and history. It cannot be undone, except by restoring a backup. Any scan in progress is stopped.</p>
+        <div class="field"><label for="confirm">Type the site's name to confirm: {{ data.settings.name }}</label><input id="confirm" v-model="confirm" class="inp full" autocomplete="off" /></div>
+        <p v-if="deleteError" class="error" role="alert">{{ deleteError }}</p>
+        <div><UButton type="submit" color="error" variant="outline" :disabled="confirm.trim() !== data.settings.name">Delete the site</UButton></div>
+      </form>
+    </section>
+  </div>
+</template>

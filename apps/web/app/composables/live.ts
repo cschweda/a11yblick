@@ -1,0 +1,42 @@
+import type { SiteStatus } from "@a11yblick/db";
+
+// Live scan status (design §6.4), over one server-sent-event connection for
+// the whole app. Screens read `statuses`; a polite live region in the layout
+// reads `announcement`, which changes at most twice a minute, and when a
+// scan starts or ends.
+
+const statuses = ref<Record<number, SiteStatus>>({});
+const announcement = ref("");
+let source: EventSource | null = null;
+let lastSaid = 0;
+const lastState = new Map<number, string>();
+
+export function useLive() {
+  const start = (names: () => Record<number, string>) => {
+    if (!import.meta.client || source) return;
+    source = new EventSource("/api/status/stream");
+    source.addEventListener("status", (event) => {
+      const status = JSON.parse((event as MessageEvent<string>).data) as SiteStatus;
+      statuses.value = { ...statuses.value, [status.siteId]: status };
+      const name = names()[status.siteId] ?? "A site";
+      const state = status.current?.state ?? (status.queued ? "queued" : "idle");
+      const before = lastState.get(status.siteId);
+      lastState.set(status.siteId, state);
+      const now = Date.now();
+      if (before !== undefined && before !== state) {
+        announcement.value = state === "idle" ? `${name}: the scan has ended.` : `${name}: scan ${scanStateWord(state)}.`;
+        lastSaid = now;
+      } else if (status.current && now - lastSaid > 30_000) {
+        announcement.value = `${name}: ${fmtInt(status.current.pagesDone)} of ${fmtInt(status.current.pagesFound)} pages scanned.`;
+        lastSaid = now;
+      }
+    });
+    source.addEventListener("gone", (event) => {
+      const { siteId } = JSON.parse((event as MessageEvent<string>).data) as { siteId: number };
+      const rest = { ...statuses.value };
+      delete rest[siteId];
+      statuses.value = rest;
+    });
+  };
+  return { statuses, announcement, start };
+}

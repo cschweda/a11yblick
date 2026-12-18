@@ -16,3 +16,7 @@ deploy/.env
 *.log
 **/test
 .DS_Store
+**/.nuxt
+**/.output
+**/.data
+apps/web/dev

@@ -1,0 +1,133 @@
+<script setup lang="ts">
+import type { IssueDetail } from "@a11yblick/db";
+
+const id = Number(useRoute().params.id);
+const route = useRoute();
+const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; issue: IssueDetail; pageSize: number }>(`/api/issues/${id}`, () => ({ page: route.query.page }));
+const issue = computed(() => data.value.issue);
+
+const decision = ref<"" | "false-positive" | "acknowledged">("");
+const reason = ref("");
+const error = ref("");
+const busy = ref(false);
+async function mark(state: "false-positive" | "acknowledged" | "open") {
+  busy.value = true;
+  error.value = "";
+  try {
+    await api(`/api/issues/${id}/mark`, { method: "POST", body: { state, reason: reason.value } });
+    decision.value = "";
+    reason.value = "";
+    await refresh();
+  } catch (e) {
+    error.value = (e as Error).message;
+  } finally {
+    busy.value = false;
+  }
+}
+</script>
+
+<template>
+  <div>
+    <SiteHead :site="data.site" :title="issue.title" />
+
+    <section class="section">
+      <div class="grid12">
+        <div class="col-7 stack">
+          <p style="display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: baseline">
+            <strong><StateWord :value="issue.state" /></strong>
+            <span v-if="issue.label" class="tag tag-strong">{{ issue.label === "regressed" ? "Came back" : issue.label === "engine-update" ? "From an engine update" : "New" }}</span>
+            <span v-if="!issue.scored" class="tag">Not scored: reported only</span>
+            <span class="muted">{{ ownerWord(issue.owner) }}</span>
+          </p>
+          <h2>What is wrong</h2>
+          <p class="lede">{{ issue.help.wrong }}</p>
+          <h2>How to fix it</h2>
+          <p class="lede">{{ issue.help.fix }}</p>
+          <p class="small"><a :href="issue.help.url" rel="noreferrer">More about this check</a></p>
+          <p v-if="(issue.state === 'false-positive' || issue.state === 'acknowledged') && issue.reason" class="notice">
+            Marked {{ stateOf(issue.state).word.toLowerCase() }}<template v-if="issue.decidedBy"> by {{ issue.decidedBy }}</template><template v-if="issue.decidedAt"> on <AppTime :at="issue.decidedAt" format="date" /></template>: “{{ issue.reason }}”
+          </p>
+        </div>
+        <div class="col-5">
+          <dl class="facts">
+            <div>
+              <dt>Points if fixed</dt>
+              <dd class="figure">{{ issue.scored && issue.state === "open" ? fmtPoints(issue.gain.alone) : "—" }}</dd>
+              <dd v-for="t in issue.gain.together" :key="t.criterion" class="small muted">{{ fmtPoints(t.points) }} when all {{ t.issues }} issues on {{ t.criterion }} are fixed</dd>
+              <dd v-if="!issue.scored" class="small muted">Not a WCAG 2.1 A or AA failure, so it cannot move the score.</dd>
+            </div>
+            <div>
+              <dt>Where</dt>
+              <dd class="figure">{{ fmtInt(issue.pages) }}</dd>
+              <dd class="small muted">{{ issue.pages === 1 ? "page" : "pages" }}, {{ plural(issue.openOccurrences, "open element") }}</dd>
+            </div>
+            <div>
+              <dt>Found by</dt>
+              <dd style="font-weight: 600">{{ foundByWord(issue.foundBy) }}</dd>
+              <dd class="small muted mono">{{ issue.rules.join(", ") }}</dd>
+            </div>
+            <div>
+              <dt>Seen</dt>
+              <dd class="small">First <AppTime :at="issue.firstSeen" format="date" /><br />Last <AppTime :at="issue.lastSeen" format="date" /></dd>
+            </div>
+          </dl>
+          <div style="margin-top: 1.5rem">
+            <h3>Success criteria</h3>
+            <p v-if="issue.criteriaInfo.length === 0" class="small muted">None in WCAG 2.1 A or AA.</p>
+            <ul v-else class="small" style="list-style: none; padding: 0">
+              <li v-for="c in issue.criteriaInfo" :key="c.id"><span class="num">{{ c.id }}</span> {{ c.title }} ({{ c.level }}) · <a :href="c.understanding" rel="noreferrer">Understanding<span class="sr-only"> {{ c.id }}</span></a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section v-if="data.canEdit && issue.state !== 'fixed' && issue.state !== 'page-gone'" class="section" aria-labelledby="decide-h">
+      <h2 id="decide-h">Your decision</h2>
+      <template v-if="issue.state === 'open'">
+        <p class="muted">Fixing the page is the only thing that marks an issue fixed. If the engines are wrong about it, or it is known and waiting, say so here; every decision is recorded with your name.</p>
+        <fieldset class="form">
+          <legend class="sr-only">Decision</legend>
+          <label class="check"><input v-model="decision" type="radio" value="acknowledged" /> <span><strong>Acknowledge it.</strong> It is real and known. Nothing about the score changes.</span></label>
+          <label class="check"><input v-model="decision" type="radio" value="false-positive" /> <span><strong>Mark it a false positive.</strong> The engines are wrong. It leaves the score, and is counted beside it as a reviewer's decision.</span></label>
+          <div v-if="decision" class="field">
+            <label for="reason">Reason</label>
+            <textarea id="reason" v-model="reason" class="inp" maxlength="1000" required aria-describedby="reason-hint" />
+            <p id="reason-hint" class="hint">One sentence someone reading the audit log later will understand.</p>
+          </div>
+          <p v-if="error" class="error" role="alert">{{ error }}</p>
+          <div v-if="decision"><UButton :disabled="busy" @click="mark(decision)">Record the decision</UButton></div>
+        </fieldset>
+      </template>
+      <template v-else>
+        <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <UButton color="neutral" variant="outline" :disabled="busy" @click="mark('open')">Withdraw the decision and reopen</UButton>
+      </template>
+    </section>
+
+    <section class="section" aria-labelledby="occ-h">
+      <h2 id="occ-h">Where it occurs</h2>
+      <div class="tablewrap">
+        <table class="t">
+          <caption class="sr-only">Each element with this issue</caption>
+          <thead>
+            <tr><th scope="col">Page</th><th scope="col">Element</th><th scope="col">Engines</th><th scope="col">State</th><th scope="col">First seen</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="o in issue.occurrenceRows" :key="o.id">
+              <th scope="row" class="url"><NuxtLink :to="`/pages/${o.pageId}`">{{ o.url }}</NuxtLink></th>
+              <td class="wide">
+                <span class="mono" style="overflow-wrap: anywhere">{{ o.nodePath ?? "The page as a whole" }}</span>
+                <pre v-if="o.snippet" class="snippet">{{ o.snippet }}</pre>
+              </td>
+              <td>{{ agreementWord(o.agreement) }}</td>
+              <td><StateWord :value="o.state" /><div v-if="o.fixedAt" class="small muted"><AppTime :at="o.fixedAt" format="date" /></div></td>
+              <td><AppTime :at="o.firstSeen" format="date" /></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <Pager :total="issue.occurrencesTotal" :page-size="data.pageSize" what="elements" />
+    </section>
+  </div>
+</template>

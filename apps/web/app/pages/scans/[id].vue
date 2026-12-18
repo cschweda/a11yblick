@@ -1,0 +1,48 @@
+<script setup lang="ts">
+import type { ScanListRow, ScanPageRow } from "@a11yblick/db";
+
+const id = Number(useRoute().params.id);
+const route = useRoute();
+const { data } = await usePageData<{ site: { id: number; name: string }; scan: ScanListRow; total: number; pages: ScanPageRow[]; pageSize: number }>(`/api/scans/${id}`, () => ({ page: route.query.page, status: route.query.status }));
+const scan = computed(() => data.value.scan);
+const tz = useTimeZone();
+const statuses = computed(() => Object.entries(scan.value.byStatus).filter(([, n]) => n > 0));
+</script>
+
+<template>
+  <div>
+    <SiteHead :site="data.site" :title="`Scan of ${fmtDate(scan.startedAt, tz)}`" />
+    <section class="section">
+      <dl class="facts">
+        <div><dt>State</dt><dd style="font-weight: 600"><StateWord :value="scan.state" /></dd><dd v-if="scan.pauseReason" class="small">{{ scan.pauseReason }}</dd></div>
+        <div><dt>Kind</dt><dd>{{ scanTypeWord(scan.type) }}</dd><dd class="small muted">{{ scan.trigger === "schedule" ? "Scheduled" : `Asked for by ${scan.requestedBy.join(", ") || scan.trigger}` }}</dd></div>
+        <div><dt>Pages</dt><dd class="figure">{{ fmtInt(scan.pagesDone) }}</dd><dd class="small muted">of {{ fmtInt(scan.pagesFound) }} found</dd></div>
+        <div><dt>Score after</dt><dd class="figure">{{ scan.state === "completed" ? fmtScore(scan.score) : "—" }}</dd><dd v-if="scan.state !== 'completed'" class="small muted">Only a completed scan changes the score.</dd></div>
+        <div><dt>Finished</dt><dd class="small"><AppTime :at="scan.finishedAt" /></dd></div>
+      </dl>
+      <p v-for="n in scan.notes" :key="n" class="notice-quiet small" style="margin-top: 1rem">{{ n }}</p>
+      <p class="small muted" style="margin-top: 1.25rem">Engines <span class="mono">{{ scan.engines }}</span> · rule map <span class="mono">{{ scan.ruleMap }}</span> · formula <span class="mono">{{ scan.formula }}</span></p>
+    </section>
+    <div class="filters">
+      <FilterSelect name="status" label="Page status" all="All" :options="statuses.map(([s, n]) => ({ value: s, label: `${stateOf(s).word} (${fmtInt(n)})` }))" />
+    </div>
+    <div class="tablewrap">
+      <table class="t">
+        <caption class="sr-only">Pages this scan visited</caption>
+        <thead><tr><th scope="col">Page</th><th scope="col">Status</th><th scope="col">Why</th><th scope="col" class="r">Criteria failing</th><th scope="col" class="r">Needs review</th><th scope="col">At</th></tr></thead>
+        <tbody>
+          <tr v-for="p in data.pages" :key="p.pageId">
+            <th scope="row" class="url"><NuxtLink :to="`/pages/${p.pageId}`">{{ p.url }}</NuxtLink></th>
+            <td><StateWord :value="p.status" /></td>
+            <td>{{ p.reason ?? "" }}<span v-if="p.httpStatus && p.status !== 'scanned'" class="muted"> HTTP {{ p.httpStatus }}</span></td>
+            <td class="r">{{ fmtInt(p.failed) }}</td>
+            <td class="r">{{ fmtInt(p.needsReview) }}</td>
+            <td><AppTime :at="p.at" format="short" /></td>
+          </tr>
+          <tr v-if="data.pages.length === 0"><td colspan="6">No page.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <Pager :total="data.total" :page-size="data.pageSize" what="pages" />
+  </div>
+</template>

@@ -1,0 +1,31 @@
+<script setup lang="ts">
+interface Row { id: number; at: string; actor: string; action: string; target: string | null; detail: Record<string, unknown>; ip: string | null }
+const route = useRoute();
+const { data } = await usePageData<{ rows: Row[]; more: number | null }>("/api/admin/audit", () => ({ before: route.query.before, action: route.query.action }));
+const detail = (d: Record<string, unknown>) => Object.entries(d).filter(([, v]) => v !== undefined && v !== null && v !== "").map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`).join(" · ");
+</script>
+
+<template>
+  <div>
+    <AdminNav title="Audit log" />
+    <p class="lede" style="padding-top: 1.75rem">Who did what, and when: sign-ins, scans, settings, decisions about issues, changes to accounts. Entries cannot be edited or removed in the app.</p>
+    <div class="filters"><FilterSearch label="Action starts with" name="action" /></div>
+    <div class="tablewrap">
+      <table class="t">
+        <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">On</th><th scope="col">Detail</th><th scope="col">From</th></tr></thead>
+        <tbody>
+          <tr v-for="r in data.rows" :key="r.id">
+            <th scope="row" style="font-weight: 400"><AppTime :at="r.at" /></th>
+            <td>{{ r.actor }}</td><td class="mono">{{ r.action }}</td><td class="mono">{{ r.target ?? "" }}</td>
+            <td class="small wide">{{ detail(r.detail) }}</td><td class="mono small">{{ r.ip ?? "" }}</td>
+          </tr>
+          <tr v-if="data.rows.length === 0"><td colspan="6">No entry.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <nav class="pager" aria-label="Pages of the audit log">
+      <NuxtLink v-if="route.query.before" :to="{ query: { ...route.query, before: undefined } }">Newest</NuxtLink>
+      <NuxtLink v-if="data.more" :to="{ query: { ...route.query, before: data.more } }" rel="next">Older</NuxtLink>
+    </nav>
+  </div>
+</template>

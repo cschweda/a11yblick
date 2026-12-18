@@ -1,0 +1,326 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+@import "@fontsource-variable/inter/index.css";
+
+/*
+  a11yblick's look (design §11.1): International Typographic Style.
+  One typeface. A left-anchored grid. Hairlines and space, no cards, no
+  shadows, no gradients, no rounded corners. Near-black, near-white, greys
+  and one accent. Dark by default; both themes come from the tokens below.
+
+  Contrast on the page background, measured: body text 16:1 (dark) and 17:1
+  (light); muted text 7.5:1 and 7.3:1; the accent 6.3:1 and 6.0:1.
+*/
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+:root {
+  --ui-radius: 0rem;
+  --bg: #fafaf7;
+  --bg-2: #f0f0ec;
+  --fg: #111110;
+  --muted: #55554f;
+  --rule: #c9c9c2;
+  --rule-strong: #111110;
+  --accent: #c4161c;
+  --on-accent: #ffffff;
+  --mark: #fff1a8;
+
+  --ui-primary: var(--accent);
+  --ui-bg: var(--bg);
+  --ui-bg-muted: var(--bg-2);
+  --ui-bg-elevated: var(--bg-2);
+  --ui-bg-accented: #e4e4de;
+  --ui-bg-inverted: var(--fg);
+  --ui-text: var(--fg);
+  --ui-text-highlighted: var(--fg);
+  --ui-text-toned: var(--muted);
+  --ui-text-muted: var(--muted);
+  --ui-text-dimmed: var(--muted);
+  --ui-text-inverted: var(--on-accent);
+  --ui-border: var(--rule);
+  --ui-border-muted: var(--rule);
+  --ui-border-accented: #8a8a82;
+  --ui-border-inverted: var(--fg);
+}
+
+.dark {
+  --bg: #0c0c0d;
+  --bg-2: #161617;
+  --fg: #ecece8;
+  --muted: #a4a49e;
+  --rule: #34343a;
+  --rule-strong: #ecece8;
+  --accent: #ff6a4d;
+  --on-accent: #0c0c0d;
+  --mark: #4a3f00;
+
+  --ui-primary: var(--accent);
+  --ui-bg: var(--bg);
+  --ui-bg-muted: var(--bg-2);
+  --ui-bg-elevated: var(--bg-2);
+  --ui-bg-accented: #232326;
+  --ui-bg-inverted: var(--fg);
+  --ui-text: var(--fg);
+  --ui-text-highlighted: var(--fg);
+  --ui-text-toned: var(--muted);
+  --ui-text-muted: var(--muted);
+  --ui-text-dimmed: var(--muted);
+  --ui-text-inverted: var(--on-accent);
+  --ui-border: var(--rule);
+  --ui-border-muted: var(--rule);
+  --ui-border-accented: #6b6b72;
+  --ui-border-inverted: var(--fg);
+}
+
+html {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01", "cv05", "cv11";
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 1rem;
+  line-height: 1.5;
+  min-height: 100vh;
+}
+
+/* The page: one left edge, generous margins, twelve columns. */
+.page {
+  max-width: 88rem;
+  margin: 0;
+  padding: 0 clamp(1rem, 4vw, 4.5rem);
+}
+.grid12 {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: clamp(1rem, 2vw, 2rem);
+  row-gap: 2.5rem;
+}
+.col-3 { grid-column: span 3; }
+.col-4 { grid-column: span 4; }
+.col-5 { grid-column: span 5; }
+.col-6 { grid-column: span 6; }
+.col-7 { grid-column: span 7; }
+.col-8 { grid-column: span 8; }
+.col-9 { grid-column: span 9; }
+.col-12 { grid-column: 1 / -1; }
+@media (max-width: 62rem) {
+  .col-3, .col-4, .col-5, .col-6, .col-7, .col-8, .col-9 { grid-column: 1 / -1; }
+}
+
+/* Type. Hierarchy by size and weight only; flush left, ragged right. */
+h1, .h1 {
+  font-size: clamp(2rem, 4.6vw, 3.75rem);
+  line-height: 1.02;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+h2, .h2 {
+  font-size: 1.375rem;
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  margin: 0 0 1rem;
+}
+h3, .h3 {
+  font-size: 1rem;
+  font-weight: 650;
+  margin: 0 0 0.5rem;
+}
+p { margin: 0 0 1rem; max-width: 68ch; }
+.lede { font-size: 1.125rem; max-width: 60ch; }
+.label {
+  font-size: 0.75rem;
+  line-height: 1.3;
+  font-weight: 550;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 0.5rem;
+}
+.muted { color: var(--muted); }
+.small { font-size: 0.875rem; }
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum", "ss01"; }
+.mono { font-family: var(--font-mono); font-size: 0.8125rem; }
+.nowrap { white-space: nowrap; }
+
+a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+a:hover { color: var(--accent); }
+.plain { text-decoration: none; }
+.plain:hover { text-decoration: underline; }
+
+/* Focus is always visible, and the same everywhere. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.skip {
+  position: absolute;
+  left: clamp(1rem, 4vw, 4.5rem);
+  top: -4rem;
+  background: var(--fg);
+  color: var(--bg);
+  padding: 0.6rem 0.9rem;
+  z-index: 50;
+  text-decoration: none;
+  font-weight: 600;
+}
+.skip:focus { top: 0.5rem; color: var(--bg); }
+
+/* Rules instead of boxes. */
+.rule { border: 0; border-top: 1px solid var(--rule); margin: 0; }
+.rule-strong { border: 0; border-top: 2px solid var(--rule-strong); margin: 0; }
+.section { padding: 2.5rem 0; border-top: 1px solid var(--rule); }
+.section:first-of-type { border-top: 0; }
+.stack > * + * { margin-top: 1rem; }
+
+/* The masthead. */
+.mast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 2rem;
+  padding: 1.25rem 0 1rem;
+  border-bottom: 2px solid var(--rule-strong);
+}
+.mast .brand { font-weight: 700; font-size: 1.125rem; letter-spacing: -0.02em; text-decoration: none; }
+.mast nav ul, .subnav ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; list-style: none; margin: 0; padding: 0; }
+.mast nav a, .subnav a { text-decoration: none; padding: 0.25rem 0; display: inline-block; }
+.mast nav a:hover, .subnav a:hover { text-decoration: underline; }
+.mast nav a[aria-current="page"], .subnav a[aria-current="page"] { font-weight: 650; box-shadow: 0 2px 0 var(--accent); }
+.mast .who { margin-left: auto; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1.25rem; font-size: 0.875rem; }
+.subnav { padding: 0.75rem 0; border-bottom: 1px solid var(--rule); font-size: 0.9375rem; }
+
+.linkbutton {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+.linkbutton:hover { color: var(--accent); }
+
+/* The score: a number, set large. Never a gauge. */
+.score {
+  font-size: clamp(5rem, 15vw, 12rem);
+  line-height: 0.86;
+  font-weight: 650;
+  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+.score-s { font-size: 2.25rem; line-height: 1; font-weight: 650; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.figure { font-size: 2rem; line-height: 1; font-weight: 650; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 1.75rem 2rem; margin: 0; }
+.facts > div { border-top: 1px solid var(--rule); padding-top: 0.6rem; }
+.facts dt { font-size: 0.75rem; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); font-weight: 550; }
+.facts dd { margin: 0.35rem 0 0; }
+
+/* Tables: the working surface. */
+.tablewrap { overflow-x: auto; border-top: 2px solid var(--rule-strong); }
+table.t { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+table.t caption { text-align: left; padding: 0.6rem 0; color: var(--muted); font-size: 0.875rem; caption-side: top; }
+table.t th, table.t td { text-align: left; vertical-align: top; padding: 0.7rem 1.25rem 0.7rem 0; border-bottom: 1px solid var(--rule); }
+table.t th:last-child, table.t td:last-child { padding-right: 0; }
+table.t thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  font-size: 0.75rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  font-weight: 550;
+  color: var(--muted);
+  white-space: nowrap;
+  vertical-align: bottom;
+  z-index: 1;
+}
+table.t thead th a { text-decoration: none; color: inherit; }
+table.t thead th a:hover { color: var(--fg); text-decoration: underline; }
+table.t thead th[aria-sort="ascending"] a, table.t thead th[aria-sort="descending"] a { color: var(--fg); }
+table.t tbody th { font-weight: 550; }
+table.t td.r, table.t th.r { text-align: right; font-variant-numeric: tabular-nums; }
+table.t tbody tr:hover td, table.t tbody tr:hover th { background: var(--bg-2); }
+table.t .wide { min-width: 18rem; }
+table.t .url { overflow-wrap: anywhere; min-width: 14rem; }
+
+/* Words carry status; the mark beside them is never the only signal. */
+.state { white-space: nowrap; }
+.state::before { content: attr(data-mark); display: inline-block; width: 1.25em; }
+.tag { display: inline-block; border: 1px solid var(--rule); padding: 0 0.4rem; font-size: 0.75rem; line-height: 1.5; letter-spacing: 0.04em; white-space: nowrap; }
+.tag-strong { border-color: var(--fg); }
+
+.notice { border-left: 3px solid var(--accent); padding: 0.25rem 0 0.25rem 1rem; max-width: 68ch; }
+.notice-quiet { border-left: 3px solid var(--rule); padding: 0.25rem 0 0.25rem 1rem; max-width: 68ch; }
+.error { border-left: 3px solid var(--accent); padding: 0.25rem 0 0.25rem 1rem; font-weight: 550; }
+
+/* Forms. */
+.form { display: grid; gap: 1.25rem; max-width: 34rem; }
+.filters { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: end; padding: 1rem 0 1.25rem; }
+.filters label, .field > label, .field > .legend { display: block; font-size: 0.75rem; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); font-weight: 550; margin-bottom: 0.3rem; }
+select.sel, input.inp, textarea.inp {
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--ui-border-accented);
+  border-radius: 0;
+  padding: 0.4rem 0.6rem;
+  min-height: 2.25rem;
+  max-width: 100%;
+}
+textarea.inp { width: 100%; min-height: 6rem; }
+input.inp.full, select.sel.full { width: 100%; }
+select.sel:focus-visible, input.inp:focus-visible, textarea.inp:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.check { display: flex; gap: 0.6rem; align-items: baseline; }
+.check input { width: 1rem; height: 1rem; accent-color: var(--accent); }
+.hint { font-size: 0.875rem; color: var(--muted); margin: 0.3rem 0 0; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+legend { padding: 0; }
+
+pre.snippet {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--bg-2);
+  border-left: 1px solid var(--rule);
+  padding: 0.6rem 0.8rem;
+  margin: 0.4rem 0 0;
+}
+
+.trend { display: block; width: 100%; height: auto; overflow: visible; }
+.trend polyline { fill: none; stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.trend .axis { stroke: var(--rule); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.trend .marker { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
+.trend .dot { stroke: var(--accent); stroke-width: 6; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+
+.bar { display: flex; height: 0.5rem; width: 100%; background: var(--bg-2); }
+.bar > span { display: block; height: 100%; }
+.bar .a { background: var(--fg); }
+.bar .b { background: var(--muted); }
+.bar .c { background: var(--accent); }
+
+.pager { display: flex; gap: 1.5rem; align-items: baseline; padding: 1rem 0; font-size: 0.9375rem; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+footer.foot { margin-top: 5rem; padding: 1.25rem 0 3rem; border-top: 1px solid var(--rule); font-size: 0.875rem; color: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

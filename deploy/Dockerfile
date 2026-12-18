@@ -57,18 +57,23 @@ RUN mkdir -p /data /private /backups && chown node:node /data /private /backups 
 ENV NODE_ENV=production A11YBLICK_DB=/data/a11yblick.db
 
 # ------------------------------------------------------------------------- web
+# The web app is built here, with its build tools, and only what it built is
+# carried into the image that runs.
+FROM base AS web-build
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile \
+ && pnpm --filter @a11yblick/web build
+
 FROM base AS web
+COPY --from=web-build /app/apps/web/.output apps/web/.output
 USER node
+# 0.0.0.0 inside the container; compose publishes the port on 127.0.0.1 only.
+ENV A11YBLICK_APP_DIR=/app/apps/web NITRO_HOST=0.0.0.0 NITRO_PORT=3000
+WORKDIR /app/apps/web
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=4 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
-CMD ["node", "apps/web/placeholder/server.ts"]
+CMD ["node", ".output/server/index.mjs"]
 
-# ---------------------------------------------------------------------- worker
-# The base plus Chromium, at the version the pinned Playwright expects, and
-# the system libraries it needs. Chromium runs as the unprivileged `node`
-# user with its sandbox on (design §10.1); the compose file supplies the
-# seccomp profile that permits the sandbox's user namespaces.
 FROM base AS worker
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 RUN pnpm --filter @a11yblick/scan-core exec playwright install --with-deps --only-shell chromium \

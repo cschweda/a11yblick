@@ -1,0 +1,44 @@
+import { core } from "../../utils/core";
+import { sessionOf } from "../../utils/http";
+
+// Live scan status (design §6.4), as server-sent events: each visible
+// site's status, sent when it changes, looked at every two seconds. The
+// stream ends with the session.
+export default defineEventHandler(async (event) => {
+  const session = sessionOf(event);
+  const { db, lib, accounts, auth } = await core();
+  const stream = createEventStream(event);
+  const last = new Map<number, string>();
+  let closed = false;
+
+  const look = async () => {
+    if (closed) return;
+    if (!auth.getUser(accounts, session.user.id) || auth.getUser(accounts, session.user.id)!.disabled_at) return void stream.close();
+    const visible = auth.visibleSites(accounts, session.user);
+    const ids = (db.prepare("select id from sites where deleting_at is null").all() as { id: number }[]).map((r) => r.id).filter((id) => visible === null || visible.includes(id));
+    for (const id of ids) {
+      const status = lib.siteStatus(db, id);
+      // The estimate moves every second; what is compared leaves it out.
+      const key = JSON.stringify({ ...status, current: status.current ? { ...status.current, secondsLeft: null, estimatedFinish: null } : null });
+      if (last.get(id) === key) continue;
+      last.set(id, key);
+      await stream.push({ event: "status", data: JSON.stringify(status) });
+    }
+    for (const id of [...last.keys()]) {
+      if (!ids.includes(id)) {
+        last.delete(id);
+        await stream.push({ event: "gone", data: JSON.stringify({ siteId: id }) });
+      }
+    }
+  };
+
+  const timer = setInterval(() => void look().catch(() => {}), 2000);
+  const beat = setInterval(() => void stream.push({ event: "ping", data: "" }).catch(() => {}), 25_000);
+  stream.onClosed(() => {
+    closed = true;
+    clearInterval(timer);
+    clearInterval(beat);
+  });
+  void look().catch(() => {});
+  return stream.send();
+});
