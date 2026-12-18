@@ -430,8 +430,8 @@ Every scanned page runs its own JavaScript in Chromium on your server. So:
 - Passwords: minimum 12 characters, checked against a common/breached password list, Argon2id.
 - Login protection: per-IP and per-account rate limits, progressive delays, temporary lockout, admin notice in the app.
 - Sessions: idle timeout and absolute lifetime; revoked on password change; "sign out everywhere."
-- Roles: `admin` (users, all sites, instance settings), `editor` (assigned sites: settings, scan requests, review, false positives), `viewer` (assigned sites: read and export).
-- Audit log: sign-ins, failures, lockouts, user/role changes, site settings, false-positive and acknowledged decisions, review verdicts.
+- Roles: `admin` (users, all sites including adding and deleting them, instance settings), `editor` (assigned sites: settings, scan requests, review, false positives), `viewer` (assigned sites: read and export).
+- Audit log: sign-ins, failures, lockouts, user/role changes, sites added and deleted, site settings, false-positive and acknowledged decisions, review verdicts.
 
 ### 10.3 First-run setup
 
@@ -467,7 +467,7 @@ A new design, deliberately unlike commercial dashboards, **inspired by Swiss (In
 
 | Screen | Contents |
 |---|---|
-| **Sites** | Every site: score, trend, open issues (content / code), last scan, status |
+| **Sites** | Every site: score, trend, open issues (content / code), last scan, status. **Add site** and **Delete site** for admins, done in the app with no outside party involved: adding takes a name and a base URL and opens Site settings; deleting asks for the site name to be typed, cancels any running scan, and removes the site with its pages, results, and history |
 | **Site overview** | The score with its trend line and version markers; engine agreement panel (counts); pages included/excluded; untestable, needs-review, false-positive, and confirmed-by-review counts (§7.4); Level A / AA breakdown; **Fix these first** (by simulated points gained, with pages affected and owner); **Recently fixed** and **Regressed**; live status card; Request scan; Check a page |
 | **Success criteria** | All WCAG 2.1 A/AA criteria: failing (pages, issues), passing, needs review, not applicable, not testable automatically |
 | **Issues** | Filter by owner (content/code), criterion, level, state, label, engine (both / Alfa only / axe only / moved to review by low trust); download CSV |
