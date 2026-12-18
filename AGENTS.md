@@ -10,7 +10,7 @@ If anything here conflicts with `docs/design.md`, the design document wins. It i
 
 a11yblick is a self-hosted website accessibility monitor. It crawls sites, runs two rule engines (Alfa and axe-core) on every rendered page, and reports **one score: the automated WCAG 2.1 A/AA score.**
 
-Status: Phases 0, 1 and 2 are built (`scan-core`, `cli`, `db`, `module-api`, `net-policy`, the worker, the egress proxy, the demo site, the compose stack, the corpora and their gates). Phase 3 (the web app) is in progress: see design §16, which also lists what Phase 2 has not yet been checked against. `docs/phase-0-report.md` lists the design decisions still open.
+Status: Phases 0, 1, 2 and 3 are built (`scan-core`, `cli`, `db`, `module-api`, `net-policy`, the worker, the egress proxy, the demo site, the compose stack, the web app, the corpora and their gates). Phase 4 (history, operations, v1.0) is next: see design §16, which also lists what each phase has not yet been checked against. `docs/phase-0-report.md` lists the design decisions still open.
 
 ## Rules that are not negotiable
 
@@ -30,7 +30,7 @@ Status: Phases 0, 1 and 2 are built (`scan-core`, `cli`, `db`, `module-api`, `ne
 ## Stack
 
 - pnpm workspace, Node 24 (`.nvmrc`), TypeScript throughout.
-- `apps/web`: Nuxt 4 + Nuxt UI v4 (not Nuxt 3, not Nuxt UI v3).
+- `apps/web`: Nuxt 4 + Nuxt UI v4 (not Nuxt 3, not Nuxt UI v3). Its server loads `@a11yblick/db` at run time (`server/utils/core.ts`), never by a bundled import. Every route goes through `server/middleware/01.gate.ts`; a new API route needs no session code of its own, but must use `siteOf` / `adminOf` from `server/utils/http.ts` and call `record` for anything it changes. `apps/web/dev/seed.ts` says how to run it locally with real data.
 - `apps/worker`: scheduler, crawler, scan runner, module host.
 - `packages/scan-core`: stabilization, page status, engines, node identity, normalize, merge, fingerprint, score.
 - `corpus/`: W3C ACT test cases, trap pages, recorded real pages (HAR).
@@ -52,7 +52,7 @@ Status: Phases 0, 1 and 2 are built (`scan-core`, `cli`, `db`, `module-api`, `ne
 
 ## Before you finish a change
 
-- `pnpm typecheck` and `pnpm test` pass.
+- `pnpm typecheck` and `pnpm test` pass (`pnpm test` builds the web app for its access tests; `pnpm --filter @a11yblick/web typecheck` checks the app's server code).
 - `pnpm gates` passes (design §15.2; about five minutes; `node corpus/gates.ts --reuse-act` skips the ACT run while iterating).
 - If scoring output changed: explain why in the PR, and re-bless the ledger: `pnpm corpus`, then `node corpus/ledger.ts --bless --reason "…"`. Never edit `corpus/ledger/ledger.json` or `rule-map/trust.json` by hand.
 - Update `CHANGELOG.md`.

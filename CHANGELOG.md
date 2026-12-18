@@ -8,6 +8,16 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Added
 
+- **The web app** (`apps/web`, Nuxt 4 and Nuxt UI 4), replacing the placeholder. Screens: Sites (add a site, each site's score, trend, open issues, last scan, next scan, and a scan in progress with pages done and time left), site overview (the one Automated WCAG 2.1 AA score set large, what it counts, what it leaves out, fix-first list with points gained, levels A and AA, what each engine found), success criteria, issues, issue (what is wrong, how to fix it, where, decisions), pages, page (Alfa and axe-core side by side with each difference explained), scans, needs review, settings (schedule, scope, limits, robots.txt, delete), check a page, admin (people and invitations, audit log, system), account, About the score. Swiss-style, dark by default, light and match-system themes.
+- Sign-in, first-run setup by a one-time link printed in the web container's log, accounts by invitation only, roles (admin, editor, viewer) and per-site access. Every route needs a session except sign-in, invitation acceptance, setup and `/health`. CSRF protection, a content security policy with per-request nonces, and an audit log entry for every change.
+- Live scan status in the browser over server-sent events.
+- CSV downloads of issues, occurrences, pages and success criteria, as filtered and sorted on screen.
+- **Self-scan gate:** `pnpm gates` now builds the app and scans 22 of its own screens in both themes with both engines; any automated A/AA failure fails the gate.
+- `a11yblick admin create --email … --name …`, for when nobody can sign in. `a11yblick backup` also copies the accounts database.
+- Plain names for the 45 checks only Alfa has.
+- The worker raises an alert when an engine reports a rule the rule map does not know.
+- `scanPage` accepts cookies, for scanning screens behind a sign-in the operator owns.
+
 - Design document (`docs/design.md`), Draft 3: v1 cut line, precise scoring and issue lifecycle, page status and block detection, security model with egress proxy, content/code labels, accuracy program with W3C ACT test cases and recorded pages, and permanent reconciliation of the Alfa and axe-core engines.
 - Phase 0 kickoff prompt (`docs/kickoff-phase-0.md`).
 - README, MIT license, third-party notices, security policy, contributing guide, agent guide.
@@ -42,3 +52,9 @@ Any release that changes scores says so under **Scoring**, with the reason.
 - Design: every site shows when it was last scanned, when the next scan starts, and while a scan runs, its progress and estimated time left (§6.4, §11.2).
 - Design: `./rebuild.sh` is the one update command, building on the server, with a backup first and a return to the previous images if the health check fails; no process manager and no automatic deploys (§13.2).
 - Design: both engines' results are shown side by side with differences explained (§5.8); stabilization additions (§5.1, §5.3).
+
+### Changed
+
+- The web image is built in its own stage; the build tools stay out of the images that run.
+- The demo site can listen on one address (`DEMO_HOST`).
+
