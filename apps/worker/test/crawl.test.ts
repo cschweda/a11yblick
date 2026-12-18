@@ -1,0 +1,127 @@
+import { openDb, startScan, upsertSite } from "@a11yblick/db";
+import { describe, expect, it } from "vitest";
+import { QUERY_VARIANTS, discover, offer, readRobots, refusal, rulesFor } from "../src/crawl.ts";
+import type { CrawlRules } from "../src/crawl.ts";
+import { ALLOW_ALL, parseRobots } from "../src/robots.ts";
+
+const VERSIONS = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never;
+const rules = (over: Partial<CrawlRules> = {}): CrawlRules => ({ baseUrl: "https://site.test/", scope: {}, pageCap: null, depthCap: null, hashRouting: false, robots: ALLOW_ALL, ...over });
+
+function fresh(site: Parameters<typeof upsertSite>[1] = { name: "Site", baseUrl: "https://site.test/" }) {
+  const db = openDb(":memory:");
+  const row = upsertSite(db, site);
+  const scanId = startScan(db, row.id, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 0, state: "discovering" });
+  const state = (url: string) => db.prepare("select state, reason from frontier where scan_id = ? and url = ?").get(scanId, url) as { state: string; reason: string | null } | undefined;
+  return { db, site: db.prepare("select * from sites where id = ?").get(row.id) as never, scanId, state };
+}
+
+describe("what a crawl visits", () => {
+  it("keeps to the site, its scope and robots.txt", () => {
+    expect(refusal("https://site.test/a", rules())).toBeNull();
+    expect(refusal("https://www.site.test/a", rules())).toBeNull();
+    expect(refusal("https://other.test/a", rules())).toBe("outside the site");
+    expect(refusal("https://site.test/blog/x", rules({ baseUrl: "https://site.test/docs/" }))).toBe("outside the site");
+    expect(refusal("https://site.test/archive/2019/x", rules({ scope: { exclude: ["/archive/*"] } }))).toBe("excluded by the site's scope");
+    expect(refusal("https://site.test/a?print=1", rules({ scope: { exclude: ["print="] } }))).toBe("excluded by the site's scope");
+    expect(refusal("https://site.test/news/x", rules({ scope: { include: ["/docs/*"] } }))).toBe("not in the site's scope");
+    expect(refusal("https://site.test/docs/x", rules({ scope: { include: ["/docs/*"] } }))).toBeNull();
+    expect(refusal("https://site.test/admin/x", rules({ robots: parseRobots("User-agent: *\nDisallow: /admin/") }))).toBe("disallowed by robots.txt");
+  });
+
+  it("normalizes addresses, so one page is one entry", () => {
+    const { db, scanId } = fresh();
+    expect(offer(db, scanId, "https://site.test/a?b=2&a=1&utm_source=x#top", rules(), { source: "link", depth: 1 })).toBe(true);
+    expect(offer(db, scanId, "https://site.test/a?a=1&b=2", rules(), { source: "link", depth: 1 })).toBe(false);
+    expect((db.prepare("select url from frontier").all() as { url: string }[]).map((f) => f.url)).toEqual(["https://site.test/a?a=1&b=2"]);
+  });
+
+  it("a crawl budget stops one address from multiplying through its query string", () => {
+    const { db, scanId, state } = fresh();
+    for (let i = 1; i <= QUERY_VARIANTS + 5; i++) offer(db, scanId, `https://site.test/search?page=${i}`, rules({ depthCap: 100 }), { source: "link", depth: 1 });
+    const visiting = (db.prepare("select count(*) as n from frontier where state = 'pending'").get() as { n: number }).n;
+    expect(visiting).toBe(QUERY_VARIANTS);
+    expect(state(`https://site.test/search?page=${QUERY_VARIANTS + 1}`)).toEqual({ state: "skipped", reason: "crawl budget: too many variants of one address" });
+    // Another address is not affected, nor one whose name merely starts the same.
+    expect(offer(db, scanId, "https://site.test/search-help?x=1", rules(), { source: "link", depth: 1 })).toBe(true);
+    // What a sitemap or a person names is taken at their word.
+    expect(offer(db, scanId, "https://site.test/search?page=999", rules(), { source: "sitemap" })).toBe(true);
+  });
+
+  it("holds links to the depth cap and everything to the page cap, and skips files that are not pages", () => {
+    const { db, scanId, state } = fresh();
+    const capped = rules({ depthCap: 2, pageCap: 3 });
+    expect(offer(db, scanId, "https://site.test/deep", capped, { source: "link", depth: 3 })).toBe(false);
+    expect(state("https://site.test/deep")!.reason).toBe("beyond the depth cap");
+    expect(offer(db, scanId, "https://site.test/report.PDF", capped, { source: "link", depth: 1 })).toBe(false);
+    expect(state("https://site.test/report.PDF")!.reason).toBe("not a page");
+    for (const p of ["a", "b", "c"]) expect(offer(db, scanId, `https://site.test/${p}`, capped, { source: "link", depth: 1 })).toBe(true);
+    expect(offer(db, scanId, "https://site.test/d", capped, { source: "sitemap" })).toBe(false);
+    expect(state("https://site.test/d")!.reason).toBe("beyond the page cap");
+  });
+
+  it("keeps hash routes apart only for a site that uses them", () => {
+    const { db, scanId } = fresh();
+    expect(offer(db, scanId, "https://site.test/#/about", rules({ hashRouting: true }), { source: "link", depth: 1 })).toBe(true);
+    expect(offer(db, scanId, "https://site.test/#/contact", rules({ hashRouting: true }), { source: "link", depth: 1 })).toBe(true);
+    expect(offer(db, scanId, "https://site.test/#section", rules({ hashRouting: true }), { source: "link", depth: 1 })).toBe(true); // the page itself, once
+    expect(offer(db, scanId, "https://site.test/#other", rules(), { source: "link", depth: 1 })).toBe(false);
+  });
+});
+
+describe("robots.txt and discovery", () => {
+  const serve = (files: Record<string, { status?: number; body?: string }>) =>
+    (async (input: string | URL | Request) => {
+      const file = files[new URL(String(input)).pathname];
+      return new Response(file?.body ?? "", { status: file?.status ?? (file ? 200 : 404) });
+    }) as typeof fetch;
+  const net = (files: Record<string, { status?: number; body?: string }>) => ({ fetch: serve(files), lookup: async () => ["93.184.216.34"] });
+  const urlset = (paths: string[]) => `<urlset>${paths.map((p) => `<url><loc>https://site.test${p}</loc></url>`).join("")}</urlset>`;
+
+  it("a site without robots.txt allows everything; one that cannot be read allows nothing", async () => {
+    const site = { base_url: "https://site.test/", robots_override: 0, robots_reason: null };
+    const notes: string[] = [];
+    expect((await readRobots(site, net({}), notes)).allowed("https://site.test/x")).toBe(true);
+    expect(notes).toEqual([]);
+    expect((await readRobots(site, net({ "/robots.txt": { status: 503 } }), notes)).allowed("https://site.test/x")).toBe(false);
+    expect(notes[0]).toMatch(/robots.txt could not be read \(HTTP 503\)/);
+  });
+
+  it("an admin can override robots.txt for a site, with a reason that is recorded", async () => {
+    const { db, site, scanId, state } = fresh();
+    const files = { "/robots.txt": { body: "User-agent: *\nDisallow: /\n" }, "/sitemap.xml": { body: urlset(["/a"]) } };
+    await discover(db, { id: scanId, type: "full", urls: null }, site, net(files));
+    expect(state("https://site.test/a")).toEqual({ state: "skipped", reason: "disallowed by robots.txt" });
+
+    expect(() => upsertSite(db, { name: "Site", baseUrl: "https://site.test/", robotsOverride: { reason: " " } })).toThrow(/needs a reason/);
+    upsertSite(db, { name: "Site", baseUrl: "https://site.test/", robotsOverride: { reason: "Our own site; the rule is there for search engines." } });
+    const again = startScan(db, 1, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 0, state: "discovering" });
+    const { notes } = await discover(db, { id: again, type: "full", urls: null }, db.prepare("select * from sites where id = 1").get() as never, net(files));
+    expect(db.prepare("select state from frontier where scan_id = ? and url = ?").get(again, "https://site.test/a")).toEqual({ state: "pending" });
+    expect(notes).toContain("robots.txt is overridden for this site: Our own site; the rule is there for search engines.");
+  });
+
+  it("uses the sitemaps robots.txt names when the site sets none, and says what it left out", async () => {
+    const { db, site, scanId } = fresh();
+    const { notes } = await discover(db, { id: scanId, type: "full", urls: null }, site, net({ "/robots.txt": { body: "Sitemap: https://site.test/maps/all.xml\nUser-agent: *\nDisallow: /private/\n" }, "/maps/all.xml": { body: urlset(["/a", "/private/b", "/c"]) } }));
+    const rows = db.prepare("select url, state, source from frontier where scan_id = ? order by url").all(scanId) as { url: string; state: string; source: string }[];
+    expect(rows).toEqual([
+      { url: "https://site.test/", state: "pending", source: "base" },
+      { url: "https://site.test/a", state: "pending", source: "sitemap" },
+      { url: "https://site.test/c", state: "pending", source: "sitemap" },
+      { url: "https://site.test/private/b", state: "skipped", source: "sitemap" },
+    ]);
+    expect(notes).toContain("1 address skipped: disallowed by robots.txt");
+    expect(db.prepare("select pages_found from scans where id = ?").get(scanId)).toEqual({ pages_found: 3 });
+    expect(rulesFor(site, ALLOW_ALL).baseUrl).toBe("https://site.test/");
+  });
+
+  it("a URL-list scan visits the listed pages and nothing else", async () => {
+    const { db, site } = fresh();
+    const scanId = startScan(db, 1, { type: "urls", trigger: "user", versions: VERSIONS, pagesFound: 0, state: "discovering", urls: ["https://site.test/a", "https://elsewhere.test/b", "https://site.test/a#x"] });
+    await discover(db, { id: scanId, type: "urls", urls: JSON.stringify(["https://site.test/a", "https://elsewhere.test/b", "https://site.test/a#x"]) }, site, net({ "/sitemap.xml": { body: urlset(["/zzz"]) } }));
+    expect(db.prepare("select url, state, reason from frontier where scan_id = ? order by url").all(scanId)).toEqual([
+      { url: "https://elsewhere.test/b", state: "skipped", reason: "outside the site" },
+      { url: "https://site.test/a", state: "pending", reason: null },
+    ]);
+  });
+});

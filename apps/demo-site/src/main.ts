@@ -1,0 +1,8 @@
+import { startDemoSite } from "./site.ts";
+
+// The demo site as its own container (compose profile `demo`).
+//   DEMO_PORT        port to listen on (default 8080)
+//   DEMO_PUBLIC_URL  the address the scanner knows it by, for its sitemap
+const site = await startDemoSite({ port: Number(process.env.DEMO_PORT ?? 8080), host: "0.0.0.0", ...(process.env.DEMO_PUBLIC_URL ? { publicUrl: process.env.DEMO_PUBLIC_URL } : {}) });
+process.stdout.write(`demo site listening on ${site.port}\n`);
+for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => void site.close().then(() => process.exit(0)));

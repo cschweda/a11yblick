@@ -1,0 +1,261 @@
+import { alert, finishScan, frontierClaim, frontierDone, frontierRelease, frontierReleaseAll, frontierSkip, notePage, setScanState, storeModuleRun, storePage, syncChecks, syncPagesFound, versionsChanged } from "@a11yblick/db";
+import type { Db, FrontierRow, SiteRow } from "@a11yblick/db";
+import { runModules } from "@a11yblick/module-api";
+import type { Module } from "@a11yblick/module-api";
+import { failedResult, labelSet, probePage, scanPage } from "@a11yblick/scan-core";
+import type { PageResult, RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
+import type { Browsers } from "./browsers.ts";
+import { discover, offer, rulesFor } from "./crawl.ts";
+import type { CrawlRules, DiscoverOptions } from "./crawl.ts";
+
+// One scan, from discovery to its end (design §6). Everything it knows is in
+// the database: a worker that is killed picks the scan up again and loses
+// only the pages it was on.
+
+export type ScanEnd = "completed" | "paused" | "cancelled" | "failed" | "interrupted";
+
+/** Page slots shared by every scan the worker runs: the instance's concurrency. */
+export class Slots {
+  private free: number;
+  private readonly waiting: (() => void)[] = [];
+  readonly size: number;
+  constructor(size: number) {
+    this.size = size;
+    this.free = size;
+  }
+  async take(): Promise<void> {
+    if (this.free > 0) {
+      this.free--;
+      return;
+    }
+    // First come, first served: scans take turns, page by page.
+    await new Promise<void>((resolve) => this.waiting.push(resolve));
+  }
+  give(): void {
+    const next = this.waiting.shift();
+    if (next) next();
+    else this.free++;
+  }
+}
+
+export interface RunOptions {
+  db: Db;
+  browsers: Browsers;
+  slots: Slots;
+  map: RuleMap;
+  trust: TrustTable;
+  modules?: Module[];
+  /** how the worker's own requests are made (the egress proxy) */
+  net?: DiscoverOptions;
+  /** passed to every page scan */
+  scan?: Pick<ScanOptions, "limits" | "markers">;
+  /** pages finished before the share of blocked pages is judged (§5.2) */
+  blockedAfter?: number;
+  /** share of blocked pages above which the scan pauses */
+  blockedShare?: number;
+  /** set when the worker is shutting down: stop taking pages */
+  stopping?: () => boolean;
+  log?: (event: Record<string, unknown>) => void;
+}
+
+interface ScanRecord {
+  id: number;
+  site_id: number;
+  type: "full" | "incremental" | "urls";
+  state: string;
+  urls: string | null;
+  cancel_requested: number;
+  status_counts: string;
+  pages_done: number;
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const hostsOf = (baseUrl: string) => {
+  const host = new URL(baseUrl).hostname;
+  const bare = host.replace(/^www\./, "");
+  return [...new Set([host, bare, `www.${bare}`])];
+};
+
+export async function runScan(options: RunOptions, scanId: number): Promise<ScanEnd> {
+  const { db } = options;
+  const log = options.log ?? (() => {});
+  const read = () => db.prepare("select id, site_id, type, state, urls, cancel_requested, status_counts, pages_done from scans where id = ?").get(scanId) as unknown as ScanRecord;
+  let scan = read();
+  const site = db.prepare("select * from sites where id = ?").get(scan.site_id) as unknown as SiteRow;
+
+  try {
+    // Discovery. Done again after an interruption: it only adds.
+    syncChecks(db, options.map);
+    if (scan.state !== "discovering") setScanState(db, scanId, "discovering");
+    const released = frontierReleaseAll(db, scanId);
+    if (released) log({ event: "resumed", scanId, pagesRetried: released });
+    const { robots, notes } = await discover(db, scan, site, options.net);
+    const rules = rulesFor(site, robots);
+    for (const note of notes) log({ event: "discovery", scanId, note });
+    setScanState(db, scanId, "scanning");
+
+    const changed = versionsChanged(db, scanId);
+    const contentSelector = site.content_selector ?? undefined;
+    const delayMs = Math.min(Math.max(site.crawl_delay_ms, robots.crawlDelayMs ?? 0), 30_000);
+    const staleBefore = new Date(Date.now() - site.stale_days * 86_400_000).toISOString();
+    const pageOptions: ScanOptions = { ...options.scan, ruleMap: options.map, trust: options.trust, scopeHosts: hostsOf(site.base_url), ...(contentSelector ? { contentSelector } : {}) };
+
+    let end: ScanEnd | null = null;
+    let nextStart = 0;
+    const failures = new Map<string, number>();
+
+    const visit = async (row: FrontierRow): Promise<void> => {
+      // Incremental (§6.2): a page is scanned when it is new, its sitemap
+      // date changed, its last result is stale, or its content changed.
+      // Otherwise it is left alone, and so are its occurrences.
+      let links: string[] | null = null;
+      if (scan.type === "incremental") {
+        const known = db
+          .prepare(
+            "select p.lastmod, p.content_hash, (select r.created_at from page_results r where r.id = p.latest_scanned_result_id) as scanned_at from pages p where p.site_id = ? and p.url = ?",
+          )
+          .get(site.id, row.url) as { lastmod: string | null; content_hash: string | null; scanned_at: string | null } | undefined;
+        const mustScan = !known?.scanned_at || !known.content_hash || known.scanned_at < staleBefore || (row.lastmod !== null && row.lastmod !== known.lastmod);
+        if (!mustScan) {
+          const probe = await options.browsers.use((browser) => probePage(browser, row.url, pageOptions));
+          if (probe.status === "scanned" && probe.contentHash === known.content_hash) {
+            frontierSkip(db, scanId, row.url, "unchanged since its last scan");
+            for (const link of probe.links) offer(db, scanId, link, rules, { source: "link", depth: (row.depth ?? 0) + 1 });
+            syncPagesFound(db, scanId);
+            db.prepare("update scans set last_progress_at = ? where id = ?").run(new Date().toISOString(), scanId);
+            return;
+          }
+          // Changed, or no longer a page that scans: find out properly.
+        }
+      }
+
+      let page: PageResult;
+      try {
+        page = await options.browsers.use((browser) => scanPage(browser, row.url, pageOptions));
+      } catch (error) {
+        // The scanner's own failure (a browser that died), not the page's.
+        const tries = (failures.get(row.url) ?? 0) + 1;
+        failures.set(row.url, tries);
+        const reason = error instanceof Error ? error.message.split("\n")[0]! : String(error);
+        log({ event: "page-error", scanId, url: row.url, tries, reason });
+        if (tries < 2) {
+          frontierRelease(db, scanId, row.url);
+          return;
+        }
+        page = await options.browsers.use(async (browser) => failedResult(browser, row.url, `scan error: ${reason}`, options.map, options.trust));
+      }
+      labelSet([page], options.map);
+      links = page.links ?? [];
+
+      // The page's result, its lifecycle changes and the scan's progress: one transaction.
+      const stored = storePage(db, site.id, scanId, page, { map: options.map, versionsChanged: changed });
+      notePage(db, site.id, row.url, { lastmod: row.lastmod, depth: row.depth });
+      frontierDone(db, scanId, row.url);
+      db.prepare("update scans set state = 'scanning' where id = ? and state = 'stalled'").run(scanId);
+
+      if (scan.type !== "urls" && page.status === "scanned") {
+        for (const link of links) offer(db, scanId, link, rules, { source: "link", depth: (row.depth ?? 0) + 1 });
+        syncPagesFound(db, scanId);
+      }
+
+      if (options.modules?.length && page.status === "scanned") {
+        const enabled = new Set(JSON.parse(site.enabled_modules || "[]") as string[]);
+        const modules = options.modules.filter((m) => enabled.has(m.id));
+        // Modules run after the result is stored; nothing they do can change it (§5.9).
+        for (const run of modules.length ? await runModules(modules, { site: { id: site.id, name: site.name, baseUrl: site.base_url }, page }) : []) {
+          try {
+            storeModuleRun(db, scanId, stored.pageId, run);
+          } catch (error) {
+            log({ event: "module-not-stored", scanId, module: run.moduleId, reason: error instanceof Error ? error.message : String(error) });
+          }
+        }
+      }
+      log({ event: "page", scanId, url: row.url, status: page.status, ms: page.timing.totalMs });
+    };
+
+    const blockedNow = (): string | null => {
+      const fresh = read();
+      const counts = JSON.parse(fresh.status_counts) as Record<string, number>;
+      const blocked = counts.blocked ?? 0;
+      const after = options.blockedAfter ?? 10;
+      if (fresh.pages_done >= after && blocked / fresh.pages_done > (options.blockedShare ?? 0.1)) {
+        return `${blocked} of the first ${fresh.pages_done} pages were blocked (a firewall or challenge page). The scan is paused so the site is not hammered; arrange for the scanner to be allowed, then resume.`;
+      }
+      return null;
+    };
+
+    const lane = async (): Promise<void> => {
+      for (;;) {
+        if (end) return;
+        scan = read();
+        if (scan.cancel_requested) {
+          end = "cancelled";
+          return;
+        }
+        if (options.stopping?.()) {
+          end = "interrupted";
+          return;
+        }
+        const why = blockedNow();
+        if (why) {
+          end = "paused";
+          setScanState(db, scanId, "paused", { pauseReason: why });
+          alert(db, { siteId: site.id, scanId, kind: "paused-blocked", message: why });
+          return;
+        }
+        const row = frontierClaim(db, scanId);
+        if (!row) {
+          // Nothing waiting. Another lane may still add links; done when no
+          // page is in progress either.
+          const busy = (db.prepare("select count(*) as n from frontier where scan_id = ? and state = 'claimed'").get(scanId) as { n: number }).n;
+          if (busy === 0) return;
+          await sleep(50);
+          continue;
+        }
+        // The site's delay between page starts (its own setting or robots.txt).
+        if (delayMs > 0) {
+          const wait = nextStart - Date.now();
+          nextStart = Math.max(Date.now(), nextStart) + delayMs;
+          if (wait > 0) await sleep(wait);
+        }
+        await options.slots.take();
+        try {
+          db.prepare("update scans set current_url = ? where id = ?").run(row.url, scanId);
+          await visit(row);
+        } catch (error) {
+          // Anything unforeseen: the page goes back, the scan fails below.
+          frontierRelease(db, scanId, row.url);
+          throw error;
+        } finally {
+          options.slots.give();
+        }
+      }
+    };
+
+    const lanes = Math.max(1, Math.min(site.concurrency ?? options.slots.size, options.slots.size));
+    await Promise.all(Array.from({ length: lanes }, lane));
+
+    if (end === "paused") return "paused";
+    if (end === "interrupted") {
+      // Left as it is, in `scanning`: the next worker carries on.
+      frontierReleaseAll(db, scanId);
+      return "interrupted";
+    }
+    if (end === "cancelled") {
+      finishScan(db, scanId, "cancelled");
+      return "cancelled";
+    }
+    setScanState(db, scanId, "finalizing");
+    syncPagesFound(db, scanId);
+    finishScan(db, scanId, "completed");
+    return "completed";
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    log({ event: "scan-failed", scanId, reason });
+    alert(db, { siteId: site.id, scanId, kind: "scan-failed", message: reason.split("\n")[0]!.slice(0, 500) });
+    finishScan(db, scanId, "failed");
+    return "failed";
+  }
+}
+
+export type { CrawlRules };

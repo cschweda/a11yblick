@@ -1,0 +1,175 @@
+import { frontierAdd, frontierCounts, syncPagesFound } from "@a11yblick/db";
+import type { Db, FrontierSource, SiteRow } from "@a11yblick/db";
+import { inScope, normalizeUrl, readSiteFile, readSitemap } from "@a11yblick/scan-core";
+import type { ReadSitemapOptions } from "@a11yblick/scan-core";
+import { ALLOW_ALL, matches, parseRobots } from "./robots.ts";
+import type { Robots } from "./robots.ts";
+
+// Discovery (design §6.1): which addresses a scan visits. Seeds are the
+// site's sitemaps and its base page; links found on scanned pages are
+// followed as a fallback for a missing or stale sitemap. Everything goes
+// through the same gate: in scope, allowed by robots.txt, within the caps
+// and the crawl budget.
+
+export interface Scope {
+  include?: string[];
+  exclude?: string[];
+}
+
+export interface CrawlRules {
+  baseUrl: string;
+  scope: Scope;
+  pageCap: number | null;
+  depthCap: number | null;
+  hashRouting: boolean;
+  robots: Robots;
+}
+
+/** Variants of one path that differ only in the query string, at most. */
+export const QUERY_VARIANTS = 20;
+/** Link depth followed when the site sets no cap. */
+export const DEFAULT_DEPTH_CAP = 8;
+/** Pages visited when the site sets no cap. */
+export const DEFAULT_PAGE_CAP = 5000;
+
+// Files a link may point at that are not pages. They are not loaded just to
+// find that out.
+const NOT_A_PAGE = /\.(?:pdf|docx?|xlsx?|pptx?|zip|gz|tgz|rar|7z|jpe?g|png|gif|webp|avif|svg|ico|bmp|tiff?|mp[34]|m4[av]|mov|avi|wmv|webm|ogg|wav|css|js|mjs|json|xml|rss|atom|csv|txt|ics|woff2?|ttf|eot|exe|dmg|pkg|apk)$/i;
+
+/** A scope pattern is matched against the path and query; `*` is any run of characters. */
+function patternMatches(pattern: string, target: string): boolean {
+  const p = pattern.trim();
+  if (!p) return false;
+  // A pattern that does not start at the root may match anywhere.
+  return matches(p.startsWith("/") ? p : `*${p}`, target);
+}
+
+/** Why this address is not visited, or null when it may be. */
+export function refusal(url: string, rules: CrawlRules): string | null {
+  if (url.length > 2000) return "address too long";
+  if (!inScope(url, rules.baseUrl)) return "outside the site";
+  const u = new URL(url);
+  const target = u.pathname + u.search;
+  if (rules.scope.exclude?.some((p) => patternMatches(p, target))) return "excluded by the site's scope";
+  if (rules.scope.include?.length && !rules.scope.include.some((p) => patternMatches(p, target))) return "not in the site's scope";
+  if (!rules.robots.allowed(url)) return "disallowed by robots.txt";
+  return null;
+}
+
+export interface Discovery {
+  robots: Robots;
+  notes: string[];
+}
+
+export interface DiscoverOptions extends Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup"> {}
+
+/** Read the site's robots.txt. A site without one allows everything. */
+export async function readRobots(site: Pick<SiteRow, "base_url" | "robots_override" | "robots_reason">, options: DiscoverOptions, notes: string[]): Promise<Robots> {
+  const address = new URL("/robots.txt", site.base_url).toString();
+  const file = await readSiteFile(address, options);
+  let robots: Robots;
+  if (file.ok) robots = parseRobots(file.text);
+  else if (file.status !== null && file.status >= 400 && file.status < 500) robots = ALLOW_ALL;
+  else {
+    // The standard: a robots.txt that cannot be read (a server error, no
+    // answer) is taken as "do not crawl", not as "anything goes".
+    notes.push(`robots.txt could not be read (${file.problem}); nothing is crawled until it can be, unless the site overrides robots.txt`);
+    robots = { allowed: () => false, crawlDelayMs: null, sitemaps: [], group: null };
+  }
+  if (site.robots_override) {
+    notes.push(`robots.txt is overridden for this site: ${site.robots_reason ?? "no reason recorded"}`);
+    return { ...robots, allowed: () => true };
+  }
+  return robots;
+}
+
+export function rulesFor(site: SiteRow, robots: Robots): CrawlRules {
+  return {
+    baseUrl: site.base_url,
+    scope: JSON.parse(site.scope || "{}") as Scope,
+    pageCap: site.page_cap,
+    depthCap: site.depth_cap,
+    hashRouting: site.hash_routing === 1,
+    robots,
+  };
+}
+
+/**
+ * Offer an address to the scan. It is recorded either way: to be visited, or
+ * skipped with the reason. Returns true when it will be visited.
+ */
+export function offer(db: Db, scanId: number, raw: string, rules: CrawlRules, facts: { source: FrontierSource; depth?: number | null; lastmod?: string | null }): boolean {
+  const url = normalizeUrl(raw, { hashRouting: rules.hashRouting });
+  if (!url) return false;
+  if (db.prepare("select 1 from frontier where scan_id = ? and url = ?").get(scanId, url)) return false;
+  let why = refusal(url, rules);
+  // Addresses a person or a sitemap named are taken at their word; links are
+  // held to the budget, which is what stops calendars, search results and
+  // filters from producing addresses without end.
+  if (!why && facts.source === "link") {
+    const u = new URL(url);
+    if (NOT_A_PAGE.test(u.pathname)) why = "not a page";
+    else if (facts.depth !== null && facts.depth !== undefined && facts.depth > (rules.depthCap ?? DEFAULT_DEPTH_CAP)) why = "beyond the depth cap";
+    else if (u.search) {
+      const variants = (db.prepare("select count(*) as n from frontier where scan_id = ? and state != 'skipped' and (url = ? or url like ? escape '\\')").get(scanId, `${u.origin}${u.pathname}`, `${`${u.origin}${u.pathname}`.replace(/[\\%_]/g, "\\$&")}?%`) as { n: number }).n;
+      if (variants >= QUERY_VARIANTS) why = "crawl budget: too many variants of one address";
+    }
+  }
+  if (!why && facts.source !== "list") {
+    const visiting = (db.prepare("select count(*) as n from frontier where scan_id = ? and state != 'skipped'").get(scanId) as { n: number }).n;
+    if (visiting >= (rules.pageCap ?? DEFAULT_PAGE_CAP)) why = "beyond the page cap";
+  }
+  frontierAdd(db, scanId, url, { source: facts.source, depth: facts.depth ?? null, lastmod: facts.lastmod ?? null, ...(why ? { skip: why } : {}) });
+  return !why;
+}
+
+/**
+ * Fill a new scan's frontier with its seeds. Safe to run again after an
+ * interruption: an address already known is left as it is.
+ */
+export async function discover(db: Db, scan: { id: number; type: string; urls: string | null }, site: SiteRow, options: DiscoverOptions = {}): Promise<Discovery> {
+  const notes: string[] = [];
+  const robots = await readRobots(site, options, notes);
+  const rules = rulesFor(site, robots);
+
+  if (scan.type === "urls") {
+    for (const url of JSON.parse(scan.urls ?? "[]") as string[]) offer(db, scan.id, url, rules, { source: "list" });
+  } else {
+    // Sitemaps: the ones set for the site, else the ones robots.txt names,
+    // else the usual place.
+    const configured = JSON.parse(site.sitemap_urls || "[]") as string[];
+    const sitemaps = configured.length ? configured : robots.sitemaps.length ? robots.sitemaps : [new URL("/sitemap.xml", site.base_url).toString()];
+    let listed = 0;
+    for (const sitemap of sitemaps) {
+      let result;
+      try {
+        result = await readSitemap(sitemap, { baseUrl: site.base_url, hashRouting: rules.hashRouting, max: rules.pageCap ?? DEFAULT_PAGE_CAP, ...options });
+      } catch (error) {
+        notes.push(`sitemap ${sitemap}: ${error instanceof Error ? error.message : String(error)}`);
+        continue;
+      }
+      for (const entry of result.urls) if (offer(db, scan.id, entry.loc, rules, { source: "sitemap", lastmod: entry.lastmod ?? null })) listed++;
+      // The usual place being empty is not worth a note; a sitemap someone
+      // set up and that cannot be read is.
+      const guessed = !configured.length && !robots.sitemaps.length;
+      for (const problem of result.problems) if (!guessed) notes.push(`sitemap ${problem.url}: ${problem.problem}`);
+      if (result.capped) notes.push(`sitemap ${sitemap} lists more pages than the page cap; the rest were left out`);
+      if (result.outOfScope) notes.push(`sitemap ${sitemap} lists ${result.outOfScope} address${result.outOfScope === 1 ? "" : "es"} outside the site`);
+    }
+    if (listed === 0) notes.push("no sitemap pages were found; the scan follows links from the base page");
+    offer(db, scan.id, site.base_url, rules, { source: "base", depth: 0 });
+    // Pages the site is known to have, even if no sitemap or link leads to
+    // them any more: they are visited so that what became of them is seen
+    // rather than assumed (a page that is gone is recorded as gone).
+    // Each keeps the depth it was found at, so links are followed no
+    // further from it than before.
+    const known = db.prepare("select url, depth from pages where site_id = ? and (latest_status is null or latest_status not in ('gone', 'redirected-out', 'skipped', 'not-html')) order by url").all(site.id) as { url: string; depth: number | null }[];
+    for (const page of known) offer(db, scan.id, page.url, rules, { source: "known", depth: page.depth });
+  }
+
+  const counts = frontierCounts(db, scan.id);
+  for (const [reason, n] of Object.entries(counts.skippedBy)) notes.push(`${n} address${n === 1 ? "" : "es"} skipped: ${reason}`);
+  syncPagesFound(db, scan.id);
+  db.prepare("update scans set note = ? where id = ?").run(JSON.stringify(notes), scan.id);
+  return { robots, notes };
+}
