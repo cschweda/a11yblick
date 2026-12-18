@@ -1,4 +1,4 @@
-import type { Finding, PageResult, SetScore } from "@a11yblick/scan-core";
+import type { EngineCriterionView, Finding, PageResult, SetScore } from "@a11yblick/scan-core";
 
 const LABELS: Record<Finding["label"], string> = {
   "both-agree": "both engines agree",
@@ -48,6 +48,7 @@ export function pageSummary(page: PageResult): string {
       (scored.length ? ` (${tally(scored.map((f) => LABELS[f.label]))})` : "") +
       `, ${failures.length - scored.length} failing but not scored, ${review.length} need review`,
   );
+  lines.push(...engineSummary(page));
   if (page.pageLevelFindings) lines.push(`  reconciled at page level: ${page.pageLevelFindings}`);
   if (page.unmappedRules.length) lines.push(`  unmapped rules: ${page.unmappedRules.join(", ")}`);
   const id = page.identity;
@@ -58,6 +59,50 @@ export function pageSummary(page: PageResult): string {
       (page.attempts > 1 ? "; engines ran twice" : ""),
   );
   return lines.join("\n");
+}
+
+const VIEW: Record<EngineCriterionView["outcome"], string> = {
+  failed: "failed",
+  cantTell: "can't tell",
+  passed: "passed",
+  notApplicable: "not applicable",
+  noRule: "no rule",
+};
+
+function showView(view: EngineCriterionView): string {
+  if (view.outcome === "failed") return `failed (${view.failed})`;
+  if (view.outcome === "cantTell") return `can't tell (${view.cantTell})`;
+  return VIEW[view.outcome];
+}
+
+/**
+ * Alfa's result and axe-core's result per criterion. Identical rows are
+ * counted; rows that differ are shown with the reason and a suggestion.
+ * Outcomes and element counts only: there is one score, not one per engine.
+ */
+export function engineSummary(page: PageResult): string[] {
+  const rows = page.engineComparison;
+  if (rows.length === 0) return [];
+  const identical = rows.filter((r) => r.identical);
+  const coverage = rows.filter((r) => !r.identical && r.differences.every((d) => d.kind === "coverage"));
+  const differ = rows.filter((r) => !r.identical && r.differences.some((d) => d.kind !== "coverage"));
+  const lines = [
+    `  Alfa and axe-core, criterion by criterion: ${identical.length} identical, ${differ.length} differ` +
+      (coverage.length ? `, ${coverage.length} tested by one engine only (no failure involved)` : ""),
+  ];
+  const failingSame = identical.filter((r) => r.alfa.outcome === "failed");
+  if (failingSame.length) {
+    lines.push(`    both fail: ${failingSame.map((r) => `${r.criterion} (Alfa ${r.alfa.failed}, axe ${r.axe.failed})`).join("; ")}`);
+  }
+  for (const row of differ) {
+    lines.push(`    ${row.criterion} ${row.title}: Alfa ${showView(row.alfa)}, axe-core ${showView(row.axe)}; scored as ${row.reconciled}`);
+    for (const d of row.differences.filter((x) => x.kind !== "coverage")) {
+      lines.push(`      ${d.count} element${d.count === 1 ? "" : "s"}, check ${d.check} [${d.rules.join(", ")}]`);
+      lines.push(`        ${d.explanation}`);
+      lines.push(`        Suggestion: ${d.suggestion}`);
+    }
+  }
+  return lines;
 }
 
 export function setSummary(score: SetScore): string {

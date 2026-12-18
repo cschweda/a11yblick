@@ -1,12 +1,14 @@
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
-import type { Browser } from "playwright";
+import type { Browser, Page } from "playwright";
 import { labelSet } from "./content-code.ts";
+import { compareEngines } from "./engine-compare.ts";
 import { engines, ruleKey } from "./engines/index.ts";
 import { merge } from "./merge.ts";
 import { normalize } from "./normalize.ts";
 import type { Resolution } from "./normalize.ts";
-import { QUIET_MS, SCAN_CORE_VERSION, STABILIZE_CAP_MS, agent, installAgent, render } from "./render.ts";
+import { NETWORK_CAP_MS, QUIET_MS, SCAN_CORE_VERSION, STABILIZE_CAP_MS, TIMER_HORIZON_MS, agent, installAgent, render } from "./render.ts";
+import type { Network } from "./render.ts";
 import { loadRuleMap, loadTrust } from "./rule-map.ts";
 import type { RuleMap, TrustTable } from "./rule-map.ts";
 import { FORMULA_VERSION, scorePage } from "./score.ts";
@@ -58,6 +60,37 @@ interface Stabilized {
   stable: boolean;
   waitedMs: number;
   mutations: number;
+  /** only from stabilize(): requests still open when the wait gave up */
+  pendingRequests?: number;
+}
+
+/**
+ * Design §5.1. The page's own requests finish (a single-page app gets its
+ * content after `load`), animations go off, lazy content loads, and the DOM
+ * goes quiet. Then the page's clock jumps forward once, so timers it set for
+ * the next few seconds fire now, and the same wait runs again.
+ */
+async function stabilize(page: Page, network: Network): Promise<Stabilized> {
+  const deadline = performance.now() + NETWORK_CAP_MS;
+  const total: Stabilized = { stable: false, waitedMs: 0, mutations: 0, pendingRequests: 0 };
+  const quiesce = async (method: "stabilize" | "settle") => {
+    for (let round = 0; ; round++) {
+      const before = performance.now();
+      await network.drained(deadline);
+      const waited = Math.round(performance.now() - before);
+      const dom = await agent<Stabilized>(page, round === 0 ? method : "settle", QUIET_MS, STABILIZE_CAP_MS);
+      total.stable = dom.stable;
+      total.waitedMs += waited + dom.waitedMs;
+      total.mutations += dom.mutations;
+      // A response that arrived during the quiet window starts the wait over.
+      if (network.pending() === 0 || performance.now() >= deadline) break;
+    }
+  };
+  await quiesce("stabilize");
+  await page.clock.fastForward(TIMER_HORIZON_MS);
+  await quiesce("settle");
+  total.pendingRequests = network.pending();
+  return total;
 }
 
 interface Pass {
@@ -89,6 +122,7 @@ function emptyResult(url: string, versions: Versions): PageResult {
     timing: { loadMs: 0, stabilizeMs: 0, axeMs: 0, alfaMs: 0, resolveMs: 0, totalMs: 0 },
     attempts: 0,
     stable: false,
+    network: { pendingRequests: 0, replayUnmatched: [], replayApproximate: 0 },
     elements: null,
     identity: null,
     rulesFired: [],
@@ -97,6 +131,7 @@ function emptyResult(url: string, versions: Versions): PageResult {
     findings: [],
     pageLevelFindings: 0,
     score: null,
+    engineComparison: [],
   };
 }
 
@@ -110,6 +145,16 @@ function identityStats(flat: EngineResult[], resolutions: (Resolution | null)[])
   const targets = byEngine.alfa.targets + byEngine.axe.targets;
   const resolved = byEngine.alfa.resolved + byEngine.axe.resolved;
   return { targets, resolved, rate: targets === 0 ? null : resolved / targets, byEngine };
+}
+
+function byIdentity(a: NormalizedResult, b: NormalizedResult): number {
+  return (
+    a.engine.localeCompare(b.engine) ||
+    a.ruleId.localeCompare(b.ruleId, "en", { numeric: true }) ||
+    (a.nodePath ?? "~").localeCompare(b.nodePath ?? "~") ||
+    a.outcome.localeCompare(b.outcome) ||
+    a.message.localeCompare(b.message)
+  );
 }
 
 function rulesFired(results: NormalizedResult[], map: RuleMap): RuleFired[] {
@@ -158,7 +203,7 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
     ...(fixedTime ? { fixedTime } : {}),
     limits,
   });
-  const { context, page, facts } = rendered;
+  const { context, page, facts, network } = rendered;
   timing.loadMs = rendered.loadMs;
 
   try {
@@ -176,7 +221,8 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
         return result;
       }
       await installAgent(page);
-      stabilized = await agent<Stabilized>(page, "stabilize", QUIET_MS, STABILIZE_CAP_MS);
+      stabilized = await stabilize(page, network);
+      result.network = { pendingRequests: stabilized.pendingRequests ?? 0, replayUnmatched: [...new Set(network.unmatched)].sort(), replayApproximate: network.approximate };
       timing.stabilizeMs = stabilized.waitedMs;
       const selectors = markers.markers.filter((m) => m.where === "selector").map((m) => m.pattern);
       const info = await agent<PageInfo>(page, "pageInfo", selectors);
@@ -204,11 +250,11 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
     for (let attempt = 1; attempt <= 2; attempt++) {
       result.attempts = attempt;
       if (attempt === 2) {
-        stabilized = await agent<Stabilized>(page, "stabilize", QUIET_MS, STABILIZE_CAP_MS);
+        stabilized = await stabilize(page, network);
+      result.network = { pendingRequests: stabilized.pendingRequests ?? 0, replayUnmatched: [...new Set(network.unmatched)].sort(), replayApproximate: network.approximate };
         timing.stabilizeMs += stabilized.waitedMs;
       }
-      await agent<number>(page, "snapshot");
-      await agent<void>(page, "startCounting");
+      await agent<number>(page, "begin");
       const runs: EngineRun[] = [];
       for (const engine of engines) runs.push(await engine.run(page));
       const mutated = await agent<number>(page, "mutations");
@@ -245,7 +291,9 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
     }
 
     result.identity = identityStats(pass.flat, pass.resolutions);
-    result.results = pass.flat.map((r, i) => normalize(r, pass!.resolutions[i] ?? null, map));
+    // Engines do not promise an order (Alfa's varies run to run), so the
+    // stored results are put in one: same page, same bytes out.
+    result.results = pass.flat.map((r, i) => normalize(r, pass!.resolutions[i] ?? null, map)).sort(byIdentity);
     result.rulesFired = rulesFired(result.results, map);
     result.unmappedRules = result.rulesFired.filter((r) => r.mappedBy === "unmapped").map((r) => ruleKey(r.engine, r.ruleId));
     const merged = merge(result.results, map, trust);
@@ -254,6 +302,9 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
     // An unstable page keeps its results, marked; it is never scored (§5.2).
     result.score = result.status === "scanned" ? scorePage(result.findings, map) : null;
     labelSet([result], map);
+    // Compared for unstable pages too: the criteria are worked out, not scored.
+    const criteria = (result.score ?? scorePage(result.findings, map)).criteria;
+    result.engineComparison = compareEngines(result.results, result.findings, criteria, map);
     return result;
   } catch (error) {
     result.status = "failed";
@@ -292,9 +343,29 @@ export async function scanPages(browser: Browser, urls: string[], options: ScanM
   return results;
 }
 
-/** The parts of a result that must be identical run to run (no timings). */
+/**
+ * Record one page load to a HAR file for offline replay. The page is taken
+ * through the scanner's own stabilization first (API calls answered, page
+ * scrolled through, delayed timers fired), so the recording holds what a
+ * replay will ask for. The file is written when the context closes.
+ */
+export async function recordPage(browser: Browser, url: string, har: string): Promise<{ httpStatus: number | null; pendingRequests: number }> {
+  const { context, page, facts, network } = await render(browser, url, { recordHar: har });
+  try {
+    if (facts.error) throw new Error(`${facts.error.kind}: ${facts.error.message}`);
+    await installAgent(page);
+    const stabilized = await stabilize(page, network);
+    return { httpStatus: facts.httpStatus ?? null, pendingRequests: stabilized.pendingRequests ?? 0 };
+  } finally {
+    await context.close();
+  }
+}
+
+/** The parts of a result that must be identical run to run. */
 export function stableView(result: PageResult): unknown {
-  const { timing: _timing, ...rest } = result;
+  // `attempts` says how the result was reached (one engine pass or two), not
+  // what it is, so like the timings it is left out.
+  const { timing: _timing, attempts: _attempts, ...rest } = result;
   return rest;
 }
 

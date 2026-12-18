@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { Browser, BrowserContext, Page, Response } from "playwright";
+import type { Browser, BrowserContext, Page, Request, Response } from "playwright";
 import { LIMITS } from "./status.ts";
 import type { Limits, PageFacts } from "./status.ts";
 
@@ -12,6 +12,22 @@ export const VIEWPORT = { width: 1280, height: 1024 };
 export const TIME_ZONE = "America/Chicago";
 export const QUIET_MS = 500;
 export const STABILIZE_CAP_MS = 5_000;
+/**
+ * How far the page's clock is moved forward, once, before the engines run.
+ * A timer the page set for later (a script that patches attributes two
+ * seconds after load, a banner on a delay) fires now instead of at some point
+ * during or after the scan, which is what made results differ run to run.
+ */
+export const TIMER_HORIZON_MS = 5_000;
+
+/**
+ * How long stabilization waits for the page's own requests to finish. A
+ * single-page app is an empty shell at `load`: its content arrives from an
+ * API afterwards, and the DOM can sit perfectly still while it waits.
+ */
+export const NETWORK_CAP_MS = 10_000;
+/** Requests that stay open by design never hold a scan up. */
+const LONG_LIVED = new Set(["websocket", "eventsource", "media", "ping"]);
 
 export const AGENT_SOURCE = readFileSync(new URL("./page-agent.js", import.meta.url), "utf8");
 const AGENT_KEY = "__a11yblick_agent__";
@@ -26,7 +42,20 @@ export interface RenderOptions {
   limits?: Limits;
 }
 
+/** The page's requests, as stabilization and the result need to see them. */
+export interface Network {
+  /** requests in flight right now (long-lived kinds left out) */
+  pending(): number;
+  /** resolves when nothing is in flight, or at `deadline` (performance.now()) */
+  drained(deadline: number): Promise<void>;
+  /** replay only: requests the recording had no answer for */
+  unmatched: string[];
+  /** replay only: requests answered from the closest recorded body */
+  approximate: number;
+}
+
 export interface Rendered {
+  network: Network;
   context: BrowserContext;
   page: Page;
   response: Response | null;
@@ -70,10 +99,34 @@ export async function render(browser: Browser, url: string, options: RenderOptio
       }
     }
   });
-  if (options.har) await context.routeFromHAR(options.har, { notFound: "abort" });
+  const inflight = new Set<Request>();
+  const network: Network = {
+    pending: () => inflight.size,
+    drained: async (deadline) => {
+      while (inflight.size > 0 && performance.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 25));
+    },
+    unmatched: [],
+    approximate: 0,
+  };
+  if (options.har) {
+    await context.routeFromHAR(options.har, { notFound: "abort" });
+    await replayBodies(context, options.har, network);
+  }
 
   const page = await context.newPage();
+  page.on("request", (request) => {
+    if (!LONG_LIVED.has(request.resourceType())) inflight.add(request);
+  });
+  page.on("requestfinished", (request) => void inflight.delete(request));
+  page.on("requestfailed", (request) => {
+    inflight.delete(request);
+    if (options.har && !/^(data|blob|about):/.test(request.url())) network.unmatched.push(`${request.method()} ${request.url()}`);
+  });
+  // The page's timers are under our control either way, so stabilization can
+  // fire the ones that are due soon. On replay the date is fixed as well; live,
+  // time passes as usual.
   if (options.fixedTime) await page.clock.setFixedTime(options.fixedTime);
+  else await page.clock.install();
   // Pop-ups the page opens are closed at once. (Not every new page in the
   // context: axe opens a blank one of its own to assemble its results.)
   page.on("popup", (popup) => void popup.close().catch(() => {}));
@@ -107,7 +160,65 @@ export async function render(browser: Browser, url: string, options: RenderOptio
     facts.contentType = facts.headers["content-type"] ?? null;
   }
   facts.transferBytes = transferBytes;
-  return { context, page, response, facts, loadMs };
+  return { context, page, response, facts, loadMs, network };
+}
+
+interface HarEntry {
+  request: { method: string; url: string; postData?: { text?: string } };
+  response: { status: number; headers: { name: string; value: string }[]; content: { text?: string; encoding?: string } };
+}
+
+/** The parts of a request body that change from one load to the next. */
+function steady(body: string): string {
+  return body.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?/g, "<time>").replace(/\d{10,}/g, "<number>");
+}
+
+function commonPrefix(a: string, b: string): number {
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  return i;
+}
+
+/**
+ * Playwright replays a request with a body only when the body is identical to
+ * the recorded one. A single-page app's API calls rarely are: the home page of
+ * one real site sends the current time in every GraphQL query, so on replay
+ * the call was refused and the page rendered its error state instead of its
+ * content. A request whose body has no exact match is answered here from the
+ * recorded request to the same URL whose body is closest (the same once
+ * timestamps are set aside, else the longest shared start). Requests with no
+ * recorded URL at all are still refused.
+ */
+async function replayBodies(context: BrowserContext, har: string, network: Network): Promise<void> {
+  const entries = (JSON.parse(readFileSync(har, "utf8")) as { log: { entries: HarEntry[] } }).log.entries;
+  const bodied = new Map<string, HarEntry[]>();
+  for (const entry of entries) {
+    if (typeof entry.request.postData?.text !== "string") continue;
+    const key = `${entry.request.method} ${entry.request.url}`;
+    bodied.set(key, [...(bodied.get(key) ?? []), entry]);
+  }
+  if (bodied.size === 0) return;
+  await context.route("**/*", async (route) => {
+    const request = route.request();
+    const body = request.postData();
+    const candidates = body === null ? undefined : bodied.get(`${request.method()} ${request.url()}`);
+    if (body === null || !candidates || candidates.some((e) => e.request.postData!.text === body)) return route.fallback();
+    const wanted = steady(body);
+    let best = candidates[0]!;
+    let bestScore = -1;
+    for (const candidate of candidates) {
+      const theirs = steady(candidate.request.postData!.text!);
+      const score = theirs === wanted ? Number.MAX_SAFE_INTEGER : commonPrefix(theirs, wanted);
+      if (score > bestScore) [best, bestScore] = [candidate, score];
+    }
+    network.approximate++;
+    const { status, headers, content } = best.response;
+    await route.fulfill({
+      status,
+      headers: Object.fromEntries(headers.filter((h) => !/^(content-encoding|content-length|transfer-encoding)$/i.test(h.name)).map((h) => [h.name, h.value])),
+      body: Buffer.from(content.text ?? "", content.encoding === "base64" ? "base64" : "utf8"),
+    });
+  });
 }
 
 /**

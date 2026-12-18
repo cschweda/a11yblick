@@ -1,0 +1,79 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import type { Server } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium } from "playwright";
+import type { Browser } from "playwright";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { recordPage, scanPage, stableView } from "../src/scan.ts";
+
+// A single-page app in miniature: an empty shell whose content comes from an
+// API that is slow to answer, and whose request body carries the current time.
+const SHELL = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Shell</title></head><body>
+<div id="app"></div>
+<script>
+fetch("/api", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: "people", now: new Date().toISOString() }) })
+  .then((r) => r.json())
+  .then((data) => {
+    const main = document.createElement("main");
+    main.innerHTML = "<h1>" + data.title + "</h1>" + '<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="40" height="40">';
+    document.getElementById("app").appendChild(main);
+  })
+  .catch((error) => { document.getElementById("app").innerHTML = "<main><h1>Failed</h1><p>" + error.message + "</p></main>"; });
+</script></body></html>`;
+
+let server: Server;
+let origin = "";
+let browser: Browser;
+let dir = "";
+
+beforeAll(async () => {
+  server = createServer((request, response) => {
+    if (request.url === "/api") {
+      setTimeout(() => {
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify({ title: "Staff directory" }));
+      }, 1200);
+      return;
+    }
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    response.end(SHELL);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  origin = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
+  browser = await chromium.launch();
+  dir = mkdtempSync(join(tmpdir(), "a11yblick-spa-"));
+});
+
+afterAll(async () => {
+  await browser.close();
+  server.closeAllConnections();
+  await new Promise((resolve) => server.close(resolve));
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const missingAlt = (page: Awaited<ReturnType<typeof scanPage>>) => page.findings.filter((f) => f.check === "image-alt" && f.outcome === "failed").length;
+
+describe("single-page apps", () => {
+  it("waits for the page's own API call, though the DOM is quiet meanwhile", async () => {
+    const page = await scanPage(browser, `${origin}/`);
+    expect(page.status).toBe("scanned");
+    expect(page.attempts).toBe(1); // hydrated before the engines ran, not caught by a re-run
+    expect(page.network.pendingRequests).toBe(0);
+    expect(missingAlt(page)).toBe(1);
+  }, 30_000);
+
+  it("replays a recorded API call whose body carries a timestamp", async () => {
+    const har = join(dir, "shell.har");
+    await recordPage(browser, `${origin}/`, har);
+    const first = await scanPage(browser, `${origin}/`, { har });
+    const second = await scanPage(browser, `${origin}/`, { har });
+    // The body differs from the recorded one (another `now`), so Playwright's
+    // own replay would refuse it and the page would render "Failed".
+    expect(first.network).toEqual({ pendingRequests: 0, replayUnmatched: [], replayApproximate: 1 });
+    expect(missingAlt(first)).toBe(1);
+    expect(JSON.stringify(stableView(second))).toBe(JSON.stringify(stableView(first)));
+  }, 60_000);
+});

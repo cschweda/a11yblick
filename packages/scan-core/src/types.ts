@@ -191,6 +191,14 @@ export interface PageResult {
   /** engine passes run: 1, or 2 after a re-stabilize */
   attempts: number;
   stable: boolean;
+  /**
+   * `pendingRequests`: requests still open when the engines ran (the wait
+   * for them is capped). On a replay, `replayUnmatched` lists requests the
+   * recording had no answer for, and `replayApproximate` counts requests
+   * answered from the closest recorded body: a recording with unmatched
+   * requests is not a faithful copy of the page.
+   */
+  network: { pendingRequests: number; replayUnmatched: string[]; replayApproximate: number };
   elements: number | null;
   identity: IdentityStats | null;
   rulesFired: RuleFired[];
@@ -200,6 +208,8 @@ export interface PageResult {
   /** findings reconciled at (page, check) level */
   pageLevelFindings: number;
   score: PageScore | null;
+  /** each engine's own result per criterion, and how the two compare */
+  engineComparison: import("./engine-compare.ts").EngineComparison[];
 }
 
 export interface SetScore {

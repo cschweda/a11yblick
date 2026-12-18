@@ -167,12 +167,60 @@
   }
 
   /**
-   * Resolve when the DOM has been quiet for `quietMs`, or after `capMs`.
+   * Animations off, lazy content loaded, then wait until the DOM has been
+   * quiet for `quietMs` (or `capMs` has passed).
    * @param {number} quietMs
    * @param {number} capMs
    */
-  function stabilize(quietMs, capMs) {
+  async function stabilize(quietMs, capMs) {
     quiet();
+    await scrollThrough();
+    await imagesLoaded(Math.min(2000, capMs));
+    return settle(quietMs, capMs);
+  }
+
+  /** Wait (briefly) for images that have started loading to finish. */
+  function imagesLoaded(capMs) {
+    const pending = [];
+    walk(document, (el) => {
+      if (el.localName === "img" && !el.complete && el.currentSrc) pending.push(el);
+    });
+    if (pending.length === 0) return Promise.resolve();
+    return new Promise((resolve) => {
+      let left = pending.length;
+      const done = () => {
+        if (--left <= 0) resolve();
+      };
+      for (const img of pending) {
+        img.addEventListener("load", done, { once: true });
+        img.addEventListener("error", done, { once: true });
+      }
+      setTimeout(resolve, capMs);
+    });
+  }
+
+  /**
+   * Scroll the page through once, top to bottom and back. Content that loads
+   * when it nears the viewport (lazy images, intersection observers) loads
+   * now, before the engines run, instead of when an engine scrolls an element
+   * into view halfway through its checks.
+   */
+  async function scrollThrough() {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const root = document.scrollingElement || document.documentElement;
+    if (!root) return;
+    const step = Math.max(200, window.innerHeight);
+    for (let i = 0, y = 0; i < 40 && y < root.scrollHeight; i++, y += step) {
+      window.scrollTo(0, y);
+      await frame();
+    }
+    window.scrollTo(0, root.scrollHeight);
+    await frame();
+    window.scrollTo(0, 0);
+    await frame();
+  }
+
+  function settle(quietMs, capMs) {
     return new Promise((resolve) => {
       const started = performance.now();
       let seen = 0;
@@ -498,9 +546,18 @@
     };
   }
 
+  /** Snapshot the paths and start counting in one step: no gap between. */
+  function begin() {
+    const count = snapshot();
+    startCounting();
+    return count;
+  }
+
   return {
     quiet,
     stabilize,
+    settle,
+    begin,
     snapshot,
     startCounting,
     stopCounting,

@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
-import { agent, harPage, installAgent, labelSet, loadRuleMap, render, scanPages, scoreSet } from "@a11yblick/scan-core";
+import { harPage, labelSet, loadRuleMap, recordPage, scanPages, scoreSet } from "@a11yblick/scan-core";
 import type { PageResult } from "@a11yblick/scan-core";
 import { pageSummary, setSummary } from "./summary.ts";
 
@@ -85,20 +85,14 @@ async function record(urls: string[], flags: Flags): Promise<number> {
   try {
     for (const url of urls) {
       const file = `${out}/${slug(url)}.har`;
-      const { context, page, facts } = await render(browser, url, { recordHar: file });
       try {
-        if (facts.error) throw new Error(`${facts.error.kind}: ${facts.error.message}`);
-        // Same wait the scanner uses, then let late requests finish, so the
-        // recording holds everything a replay will ask for.
-        await installAgent(page);
-        await agent(page, "stabilize", 500, 5000);
-        await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
-        if (!flags.quiet) console.log(`recorded ${url}\n  HTTP ${facts.httpStatus} -> ${file}`);
+        // The scanner's own wait (API calls, lazy content, delayed timers),
+        // so the recording holds everything a replay will ask for.
+        const recorded = await recordPage(browser, url, file);
+        if (!flags.quiet) console.log(`recorded ${url}\n  HTTP ${recorded.httpStatus} -> ${file}`);
       } catch (error) {
         failed++;
         console.error(`could not record ${url}: ${error instanceof Error ? error.message : String(error)}`);
-      } finally {
-        await context.close(); // the HAR is written when the context closes
       }
     }
   } finally {
