@@ -1,0 +1,5 @@
+{
+  "version": "0.0.0",
+  "source": "empty until the ACT runner has been run (pnpm corpus:act)",
+  "rules": {}
+}

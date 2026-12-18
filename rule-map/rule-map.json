@@ -1,0 +1,3677 @@
+{
+  "version": "0.1.0",
+  "engines": {
+    "alfa": "0.121.0",
+    "axe": "4.14.1"
+  },
+  "actSource": "w3c/wcag-act-rules@2c5186bec21849efc9dd6db896cac5dcb7c57fbf _data/wcag-act-rules/implementations/alfa.json (Alfa 0.118.0, 13 July 2026)",
+  "criteria": [
+    {
+      "id": "1.1.1",
+      "title": "Non-text Content",
+      "level": "A"
+    },
+    {
+      "id": "1.2.1",
+      "title": "Audio-only and Video-only (Prerecorded)",
+      "level": "A"
+    },
+    {
+      "id": "1.2.2",
+      "title": "Captions (Prerecorded)",
+      "level": "A"
+    },
+    {
+      "id": "1.2.3",
+      "title": "Audio Description or Media Alternative (Prerecorded)",
+      "level": "A"
+    },
+    {
+      "id": "1.2.4",
+      "title": "Captions (Live)",
+      "level": "AA"
+    },
+    {
+      "id": "1.2.5",
+      "title": "Audio Description (Prerecorded)",
+      "level": "AA"
+    },
+    {
+      "id": "1.2.6",
+      "title": "Sign Language (Prerecorded)",
+      "level": "AAA"
+    },
+    {
+      "id": "1.2.7",
+      "title": "Extended Audio Description (Prerecorded)",
+      "level": "AAA"
+    },
+    {
+      "id": "1.2.8",
+      "title": "Media Alternative (Prerecorded)",
+      "level": "AAA"
+    },
+    {
+      "id": "1.2.9",
+      "title": "Audio-only (Live)",
+      "level": "AAA"
+    },
+    {
+      "id": "1.3.1",
+      "title": "Info and Relationships",
+      "level": "A"
+    },
+    {
+      "id": "1.3.2",
+      "title": "Meaningful Sequence",
+      "level": "A"
+    },
+    {
+      "id": "1.3.3",
+      "title": "Sensory Characteristics",
+      "level": "A"
+    },
+    {
+      "id": "1.3.4",
+      "title": "Orientation",
+      "level": "AA"
+    },
+    {
+      "id": "1.3.5",
+      "title": "Identify Input Purpose",
+      "level": "AA"
+    },
+    {
+      "id": "1.3.6",
+      "title": "Identify Purpose",
+      "level": "AAA"
+    },
+    {
+      "id": "1.4.1",
+      "title": "Use of Color",
+      "level": "A"
+    },
+    {
+      "id": "1.4.2",
+      "title": "Audio Control",
+      "level": "A"
+    },
+    {
+      "id": "1.4.3",
+      "title": "Contrast (Minimum)",
+      "level": "AA"
+    },
+    {
+      "id": "1.4.4",
+      "title": "Resize Text",
+      "level": "AA"
+    },
+    {
+      "id": "1.4.5",
+      "title": "Images of Text",
+      "level": "AA"
+    },
+    {
+      "id": "1.4.6",
+      "title": "Contrast (Enhanced)",
+      "level": "AAA"
+    },
+    {
+      "id": "1.4.7",
+      "title": "Low or No Background Audio",
+      "level": "AAA"
+    },
+    {
+      "id": "1.4.8",
+      "title": "Visual Presentation",
+      "level": "AAA"
+    },
+    {
+      "id": "1.4.9",
+      "title": "Images of Text (No Exception)",
+      "level": "AAA"
+    },
+    {
+      "id": "1.4.10",
+      "title": "Reflow",
+      "level": "AA"
+    },
+    {
+      "id": "1.4.11",
+      "title": "Non-text Contrast",
+      "level": "AA"
+    },
+    {
+      "id": "1.4.12",
+      "title": "Text Spacing",
+      "level": "AA"
+    },
+    {
+      "id": "1.4.13",
+      "title": "Content on Hover or Focus",
+      "level": "AA"
+    },
+    {
+      "id": "2.1.1",
+      "title": "Keyboard",
+      "level": "A"
+    },
+    {
+      "id": "2.1.2",
+      "title": "No Keyboard Trap",
+      "level": "A"
+    },
+    {
+      "id": "2.1.3",
+      "title": "Keyboard (No Exception)",
+      "level": "AAA"
+    },
+    {
+      "id": "2.1.4",
+      "title": "Character Key Shortcuts",
+      "level": "A"
+    },
+    {
+      "id": "2.2.1",
+      "title": "Timing Adjustable",
+      "level": "A"
+    },
+    {
+      "id": "2.2.2",
+      "title": "Pause, Stop, Hide",
+      "level": "A"
+    },
+    {
+      "id": "2.2.3",
+      "title": "No Timing",
+      "level": "AAA"
+    },
+    {
+      "id": "2.2.4",
+      "title": "Interruptions",
+      "level": "AAA"
+    },
+    {
+      "id": "2.2.5",
+      "title": "Re-authenticating",
+      "level": "AAA"
+    },
+    {
+      "id": "2.2.6",
+      "title": "Timeouts",
+      "level": "AAA"
+    },
+    {
+      "id": "2.3.1",
+      "title": "Three Flashes or Below Threshold",
+      "level": "A"
+    },
+    {
+      "id": "2.3.2",
+      "title": "Three Flashes",
+      "level": "AAA"
+    },
+    {
+      "id": "2.3.3",
+      "title": "Animation from Interactions",
+      "level": "AAA"
+    },
+    {
+      "id": "2.4.1",
+      "title": "Bypass Blocks",
+      "level": "A"
+    },
+    {
+      "id": "2.4.2",
+      "title": "Page Titled",
+      "level": "A"
+    },
+    {
+      "id": "2.4.3",
+      "title": "Focus Order",
+      "level": "A"
+    },
+    {
+      "id": "2.4.4",
+      "title": "Link Purpose (In Context)",
+      "level": "A"
+    },
+    {
+      "id": "2.4.5",
+      "title": "Multiple Ways",
+      "level": "AA"
+    },
+    {
+      "id": "2.4.6",
+      "title": "Headings and Labels",
+      "level": "AA"
+    },
+    {
+      "id": "2.4.7",
+      "title": "Focus Visible",
+      "level": "AA"
+    },
+    {
+      "id": "2.4.8",
+      "title": "Location",
+      "level": "AAA"
+    },
+    {
+      "id": "2.4.9",
+      "title": "Link Purpose (Link Only)",
+      "level": "AAA"
+    },
+    {
+      "id": "2.4.10",
+      "title": "Section Headings",
+      "level": "AAA"
+    },
+    {
+      "id": "2.5.1",
+      "title": "Pointer Gestures",
+      "level": "A"
+    },
+    {
+      "id": "2.5.2",
+      "title": "Pointer Cancellation",
+      "level": "A"
+    },
+    {
+      "id": "2.5.3",
+      "title": "Label in Name",
+      "level": "A"
+    },
+    {
+      "id": "2.5.4",
+      "title": "Motion Actuation",
+      "level": "A"
+    },
+    {
+      "id": "2.5.5",
+      "title": "Target Size (Enhanced)",
+      "level": "AAA"
+    },
+    {
+      "id": "2.5.6",
+      "title": "Concurrent Input Mechanisms",
+      "level": "AAA"
+    },
+    {
+      "id": "3.1.1",
+      "title": "Language of Page",
+      "level": "A"
+    },
+    {
+      "id": "3.1.2",
+      "title": "Language of Parts",
+      "level": "AA"
+    },
+    {
+      "id": "3.1.3",
+      "title": "Unusual Words",
+      "level": "AAA"
+    },
+    {
+      "id": "3.1.4",
+      "title": "Abbreviations",
+      "level": "AAA"
+    },
+    {
+      "id": "3.1.5",
+      "title": "Reading Level",
+      "level": "AAA"
+    },
+    {
+      "id": "3.1.6",
+      "title": "Pronunciation",
+      "level": "AAA"
+    },
+    {
+      "id": "3.2.1",
+      "title": "On Focus",
+      "level": "A"
+    },
+    {
+      "id": "3.2.2",
+      "title": "On Input",
+      "level": "A"
+    },
+    {
+      "id": "3.2.3",
+      "title": "Consistent Navigation",
+      "level": "AA"
+    },
+    {
+      "id": "3.2.4",
+      "title": "Consistent Identification",
+      "level": "AA"
+    },
+    {
+      "id": "3.2.5",
+      "title": "Change on Request",
+      "level": "AAA"
+    },
+    {
+      "id": "3.3.1",
+      "title": "Error Identification",
+      "level": "A"
+    },
+    {
+      "id": "3.3.2",
+      "title": "Labels or Instructions",
+      "level": "A"
+    },
+    {
+      "id": "3.3.3",
+      "title": "Error Suggestion",
+      "level": "AA"
+    },
+    {
+      "id": "3.3.4",
+      "title": "Error Prevention (Legal, Financial, Data)",
+      "level": "AA"
+    },
+    {
+      "id": "3.3.5",
+      "title": "Help",
+      "level": "AAA"
+    },
+    {
+      "id": "3.3.6",
+      "title": "Error Prevention (All)",
+      "level": "AAA"
+    },
+    {
+      "id": "4.1.1",
+      "title": "Parsing",
+      "level": "A"
+    },
+    {
+      "id": "4.1.2",
+      "title": "Name, Role, Value",
+      "level": "A"
+    },
+    {
+      "id": "4.1.3",
+      "title": "Status Messages",
+      "level": "AA"
+    }
+  ],
+  "excluded": [
+    "4.1.1"
+  ],
+  "checks": {
+    "alfa-sia-r111": {
+      "title": "sia-r111",
+      "act": [],
+      "criteria": [
+        "2.5.5"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r111"
+      ]
+    },
+    "alfa-sia-r113": {
+      "title": "sia-r113",
+      "act": [],
+      "criteria": [
+        "2.5.8"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r113"
+      ]
+    },
+    "alfa-sia-r21": {
+      "title": "sia-r21",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r21"
+      ]
+    },
+    "alfa-sia-r22": {
+      "title": "sia-r22",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r22"
+      ]
+    },
+    "alfa-sia-r23": {
+      "title": "sia-r23",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r23"
+      ]
+    },
+    "alfa-sia-r24": {
+      "title": "sia-r24",
+      "act": [],
+      "criteria": [
+        "1.2.8"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r24"
+      ]
+    },
+    "alfa-sia-r25": {
+      "title": "sia-r25",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r25"
+      ]
+    },
+    "alfa-sia-r26": {
+      "title": "sia-r26",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r26"
+      ]
+    },
+    "alfa-sia-r27": {
+      "title": "sia-r27",
+      "act": [],
+      "criteria": [
+        "1.2.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r27"
+      ]
+    },
+    "alfa-sia-r29": {
+      "title": "sia-r29",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r29"
+      ]
+    },
+    "alfa-sia-r30": {
+      "title": "sia-r30",
+      "act": [],
+      "criteria": [
+        "1.2.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r30"
+      ]
+    },
+    "alfa-sia-r31": {
+      "title": "sia-r31",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r31"
+      ]
+    },
+    "alfa-sia-r32": {
+      "title": "sia-r32",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r32"
+      ]
+    },
+    "alfa-sia-r33": {
+      "title": "sia-r33",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r33"
+      ]
+    },
+    "alfa-sia-r35": {
+      "title": "sia-r35",
+      "act": [],
+      "criteria": [
+        "1.2.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r35"
+      ]
+    },
+    "alfa-sia-r37": {
+      "title": "sia-r37",
+      "act": [],
+      "criteria": [
+        "1.2.5"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r37"
+      ]
+    },
+    "alfa-sia-r38": {
+      "title": "sia-r38",
+      "act": [],
+      "criteria": [
+        "1.2.3",
+        "1.2.5",
+        "1.2.8"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r38"
+      ]
+    },
+    "alfa-sia-r39": {
+      "title": "sia-r39",
+      "act": [],
+      "criteria": [
+        "1.1.1"
+      ],
+      "editorial": "always",
+      "rules": [
+        "alfa:sia-r39"
+      ]
+    },
+    "alfa-sia-r40": {
+      "title": "sia-r40",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r40"
+      ]
+    },
+    "alfa-sia-r48": {
+      "title": "sia-r48",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r48"
+      ]
+    },
+    "alfa-sia-r49": {
+      "title": "sia-r49",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r49"
+      ]
+    },
+    "alfa-sia-r50": {
+      "title": "sia-r50",
+      "act": [],
+      "criteria": [
+        "1.4.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r50"
+      ]
+    },
+    "alfa-sia-r53": {
+      "title": "sia-r53",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r53"
+      ]
+    },
+    "alfa-sia-r54": {
+      "title": "sia-r54",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r54"
+      ]
+    },
+    "alfa-sia-r55": {
+      "title": "sia-r55",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r55"
+      ]
+    },
+    "alfa-sia-r56": {
+      "title": "sia-r56",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r56"
+      ]
+    },
+    "alfa-sia-r57": {
+      "title": "sia-r57",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r57"
+      ]
+    },
+    "alfa-sia-r59": {
+      "title": "sia-r59",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r59"
+      ]
+    },
+    "alfa-sia-r60": {
+      "title": "sia-r60",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r60"
+      ]
+    },
+    "alfa-sia-r61": {
+      "title": "sia-r61",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r61"
+      ]
+    },
+    "alfa-sia-r62": {
+      "title": "sia-r62",
+      "act": [],
+      "criteria": [
+        "1.4.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r62"
+      ]
+    },
+    "alfa-sia-r67": {
+      "title": "sia-r67",
+      "act": [],
+      "criteria": [
+        "1.1.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r67"
+      ]
+    },
+    "alfa-sia-r70": {
+      "title": "sia-r70",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r70"
+      ]
+    },
+    "alfa-sia-r71": {
+      "title": "sia-r71",
+      "act": [],
+      "criteria": [
+        "1.4.8"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r71"
+      ]
+    },
+    "alfa-sia-r72": {
+      "title": "sia-r72",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r72"
+      ]
+    },
+    "alfa-sia-r73": {
+      "title": "sia-r73",
+      "act": [],
+      "criteria": [
+        "1.4.8"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r73"
+      ]
+    },
+    "alfa-sia-r74": {
+      "title": "sia-r74",
+      "act": [],
+      "criteria": [
+        "1.4.8"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r74"
+      ]
+    },
+    "alfa-sia-r75": {
+      "title": "sia-r75",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r75"
+      ]
+    },
+    "alfa-sia-r76": {
+      "title": "sia-r76",
+      "act": [],
+      "criteria": [
+        "1.3.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r76"
+      ]
+    },
+    "alfa-sia-r77": {
+      "title": "sia-r77",
+      "act": [],
+      "criteria": [
+        "1.3.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r77"
+      ]
+    },
+    "alfa-sia-r78": {
+      "title": "sia-r78",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r78"
+      ]
+    },
+    "alfa-sia-r79": {
+      "title": "sia-r79",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r79"
+      ]
+    },
+    "alfa-sia-r80": {
+      "title": "sia-r80",
+      "act": [],
+      "criteria": [
+        "1.4.8"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r80"
+      ]
+    },
+    "alfa-sia-r85": {
+      "title": "sia-r85",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r85"
+      ]
+    },
+    "alfa-sia-r87": {
+      "title": "sia-r87",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r87"
+      ]
+    },
+    "aria-allowed-attr": {
+      "title": "ARIA attribute is permitted on the element",
+      "act": [
+        "5c01ea",
+        "kb1m8s"
+      ],
+      "criteria": [
+        "4.1.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r18",
+        "axe:aria-allowed-attr",
+        "axe:aria-conditional-attr",
+        "axe:aria-prohibited-attr"
+      ]
+    },
+    "aria-hidden-focus": {
+      "title": "aria-hidden content is not focusable",
+      "act": [
+        "6cfa84"
+      ],
+      "criteria": [
+        "4.1.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r17",
+        "axe:aria-hidden-focus"
+      ]
+    },
+    "aria-required-attr": {
+      "title": "Role has its required states and properties",
+      "act": [
+        "4e8ab6"
+      ],
+      "criteria": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r16",
+        "axe:aria-required-attr"
+      ]
+    },
+    "aria-required-children": {
+      "title": "Role has its required owned elements",
+      "act": [
+        "bc4a75"
+      ],
+      "criteria": [
+        "1.3.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r68",
+        "axe:aria-required-children"
+      ]
+    },
+    "aria-required-parent": {
+      "title": "Role has its required context role",
+      "act": [
+        "ff89c9"
+      ],
+      "criteria": [
+        "1.3.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r42",
+        "axe:aria-required-parent"
+      ]
+    },
+    "aria-valid-attr": {
+      "title": "ARIA attribute is defined",
+      "act": [
+        "5f99a7"
+      ],
+      "criteria": [
+        "4.1.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r20",
+        "axe:aria-valid-attr"
+      ]
+    },
+    "aria-valid-attr-value": {
+      "title": "ARIA attribute has a valid value",
+      "act": [
+        "6a7281"
+      ],
+      "criteria": [
+        "4.1.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r19",
+        "axe:aria-valid-attr-value"
+      ]
+    },
+    "audio-alternative": {
+      "title": "Audio has a transcript or is a media alternative",
+      "act": [
+        "2eb176",
+        "afb423"
+      ],
+      "criteria": [
+        "1.2.1"
+      ],
+      "editorial": "always",
+      "rules": [
+        "axe:audio-caption"
+      ]
+    },
+    "autocomplete-valid": {
+      "title": "autocomplete attribute is valid",
+      "act": [
+        "73f2c2"
+      ],
+      "criteria": [
+        "1.3.5"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r10",
+        "axe:autocomplete-valid"
+      ]
+    },
+    "axe-accesskeys": {
+      "title": "accesskey attribute value should be unique",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:accesskeys"
+      ]
+    },
+    "axe-aria-allowed-role": {
+      "title": "ARIA role should be appropriate for the element",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:aria-allowed-role"
+      ]
+    },
+    "axe-aria-braille-equivalent": {
+      "title": "aria-braille attributes must have a non-braille equivalent",
+      "act": [],
+      "criteria": [
+        "4.1.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:aria-braille-equivalent"
+      ]
+    },
+    "axe-aria-dialog-name": {
+      "title": "ARIA dialog and alertdialog nodes should have an accessible name",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:aria-dialog-name"
+      ]
+    },
+    "axe-aria-hidden-body": {
+      "title": "aria-hidden=\"true\" must not be present on the document body",
+      "act": [],
+      "criteria": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:aria-hidden-body"
+      ]
+    },
+    "axe-aria-meter-name": {
+      "title": "ARIA meter nodes must have an accessible name",
+      "act": [],
+      "criteria": [
+        "1.1.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:aria-meter-name"
+      ]
+    },
+    "axe-aria-progressbar-name": {
+      "title": "ARIA progressbar nodes must have an accessible name",
+      "act": [],
+      "criteria": [
+        "1.1.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:aria-progressbar-name"
+      ]
+    },
+    "axe-aria-roledescription": {
+      "title": "aria-roledescription must be on elements with a semantic role",
+      "act": [],
+      "criteria": [
+        "4.1.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:aria-roledescription"
+      ]
+    },
+    "axe-aria-tab-name": {
+      "title": "ARIA tab nodes must have an accessible name",
+      "act": [],
+      "criteria": [
+        "4.1.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:aria-tab-name"
+      ]
+    },
+    "axe-aria-text": {
+      "title": "\"role=text\" should have no focusable descendants",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:aria-text"
+      ]
+    },
+    "axe-aria-tooltip-name": {
+      "title": "ARIA tooltip nodes must have an accessible name",
+      "act": [],
+      "criteria": [
+        "4.1.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:aria-tooltip-name"
+      ]
+    },
+    "axe-aria-treeitem-name": {
+      "title": "ARIA treeitem nodes should have an accessible name",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:aria-treeitem-name"
+      ]
+    },
+    "axe-blink": {
+      "title": "<blink> elements are deprecated and must not be used",
+      "act": [],
+      "criteria": [
+        "2.2.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:blink"
+      ]
+    },
+    "axe-definition-list": {
+      "title": "<dl> elements must only directly contain properly-ordered <dt> and <dd> groups, <script>, <template> or <div> elements",
+      "act": [],
+      "criteria": [
+        "1.3.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:definition-list"
+      ]
+    },
+    "axe-dlitem": {
+      "title": "<dt> and <dd> elements must be contained by a <dl>",
+      "act": [],
+      "criteria": [
+        "1.3.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:dlitem"
+      ]
+    },
+    "axe-empty-table-header": {
+      "title": "Table header text should not be empty",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:empty-table-header"
+      ]
+    },
+    "axe-focus-order-semantics": {
+      "title": "Elements in the focus order should have an appropriate role",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:focus-order-semantics"
+      ]
+    },
+    "axe-form-field-multiple-labels": {
+      "title": "Form field must not have multiple label elements",
+      "act": [],
+      "criteria": [
+        "3.3.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:form-field-multiple-labels"
+      ]
+    },
+    "axe-frame-tested": {
+      "title": "Frames should be tested with axe-core",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:frame-tested"
+      ]
+    },
+    "axe-heading-order": {
+      "title": "Heading levels should only increase by one",
+      "act": [],
+      "criteria": [],
+      "editorial": "in-main",
+      "rules": [
+        "axe:heading-order"
+      ]
+    },
+    "axe-hidden-content": {
+      "title": "Hidden content on the page should be analyzed",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:hidden-content"
+      ]
+    },
+    "axe-image-redundant-alt": {
+      "title": "Alternative text of images should not be repeated as text",
+      "act": [],
+      "criteria": [],
+      "editorial": "always",
+      "rules": [
+        "axe:image-redundant-alt"
+      ]
+    },
+    "axe-label-title-only": {
+      "title": "Form elements should have a visible label",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:label-title-only"
+      ]
+    },
+    "axe-landmark-banner-is-top-level": {
+      "title": "Banner landmark should not be contained in another landmark",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:landmark-banner-is-top-level"
+      ]
+    },
+    "axe-landmark-complementary-is-top-level": {
+      "title": "Aside should not be contained in another landmark",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:landmark-complementary-is-top-level"
+      ]
+    },
+    "axe-landmark-contentinfo-is-top-level": {
+      "title": "Contentinfo landmark should not be contained in another landmark",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:landmark-contentinfo-is-top-level"
+      ]
+    },
+    "axe-landmark-main-is-top-level": {
+      "title": "Main landmark should not be contained in another landmark",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:landmark-main-is-top-level"
+      ]
+    },
+    "axe-landmark-no-duplicate-banner": {
+      "title": "Document should not have more than one banner landmark",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:landmark-no-duplicate-banner"
+      ]
+    },
+    "axe-landmark-no-duplicate-contentinfo": {
+      "title": "Document should not have more than one contentinfo landmark",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:landmark-no-duplicate-contentinfo"
+      ]
+    },
+    "axe-landmark-no-duplicate-main": {
+      "title": "Document should not have more than one main landmark",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:landmark-no-duplicate-main"
+      ]
+    },
+    "axe-landmark-one-main": {
+      "title": "Document should have one main landmark",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:landmark-one-main"
+      ]
+    },
+    "axe-landmark-unique": {
+      "title": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:landmark-unique"
+      ]
+    },
+    "axe-link-in-text-block": {
+      "title": "Links must be distinguishable without relying on color",
+      "act": [],
+      "criteria": [
+        "1.4.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:link-in-text-block"
+      ]
+    },
+    "axe-list": {
+      "title": "<ul> and <ol> must only directly contain <li>, <script> or <template> elements",
+      "act": [],
+      "criteria": [
+        "1.3.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:list"
+      ]
+    },
+    "axe-listitem": {
+      "title": "<li> elements must be contained in a <ul> or <ol>",
+      "act": [],
+      "criteria": [
+        "1.3.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:listitem"
+      ]
+    },
+    "axe-marquee": {
+      "title": "<marquee> elements are deprecated and must not be used",
+      "act": [],
+      "criteria": [
+        "2.2.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:marquee"
+      ]
+    },
+    "axe-meta-viewport-large": {
+      "title": "Users should be able to zoom and scale the text up to 500%",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:meta-viewport-large"
+      ]
+    },
+    "axe-p-as-heading": {
+      "title": "Styled <p> elements must not be used as headings",
+      "act": [],
+      "criteria": [
+        "1.3.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:p-as-heading"
+      ]
+    },
+    "axe-page-has-heading-one": {
+      "title": "Page should contain a level-one heading",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:page-has-heading-one"
+      ]
+    },
+    "axe-region": {
+      "title": "All page content should be contained by landmarks",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:region"
+      ]
+    },
+    "axe-scope-attr-valid": {
+      "title": "scope attribute should be used correctly",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:scope-attr-valid"
+      ]
+    },
+    "axe-server-side-image-map": {
+      "title": "Server-side image maps must not be used",
+      "act": [],
+      "criteria": [
+        "2.1.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:server-side-image-map"
+      ]
+    },
+    "axe-skip-link": {
+      "title": "The skip-link target should exist and be focusable",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:skip-link"
+      ]
+    },
+    "axe-summary-name": {
+      "title": "Summary elements must have discernible text",
+      "act": [],
+      "criteria": [
+        "4.1.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:summary-name"
+      ]
+    },
+    "axe-tabindex": {
+      "title": "Elements should not have tabindex greater than zero",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:tabindex"
+      ]
+    },
+    "axe-table-duplicate-name": {
+      "title": "Tables should not have the same summary and caption",
+      "act": [],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "axe:table-duplicate-name"
+      ]
+    },
+    "axe-table-fake-caption": {
+      "title": "Data or header cells must not be used to give caption to a data table.",
+      "act": [],
+      "criteria": [
+        "1.3.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:table-fake-caption"
+      ]
+    },
+    "axe-target-size": {
+      "title": "All touch targets must be 24px large, or leave sufficient space",
+      "act": [],
+      "criteria": [
+        "2.5.8"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:target-size"
+      ]
+    },
+    "axe-td-has-header": {
+      "title": "Non-empty <td> elements in larger <table> must have an associated table header",
+      "act": [],
+      "criteria": [
+        "1.3.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:td-has-header"
+      ]
+    },
+    "button-name": {
+      "title": "Button or menu item has an accessible name",
+      "act": [
+        "97a4e1",
+        "m6b1q3"
+      ],
+      "criteria": [
+        "4.1.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r12",
+        "alfa:sia-r94",
+        "axe:aria-command-name",
+        "axe:button-name",
+        "axe:input-button-name"
+      ]
+    },
+    "bypass": {
+      "title": "Page has a way to bypass repeated blocks",
+      "act": [
+        "047fe0",
+        "3e12e1",
+        "b40fd1",
+        "cf77f2",
+        "ye5d6e"
+      ],
+      "criteria": [
+        "2.4.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:bypass"
+      ]
+    },
+    "color-contrast": {
+      "title": "Text has minimum contrast",
+      "act": [
+        "afw4f7"
+      ],
+      "criteria": [
+        "1.4.3",
+        "1.4.6"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r69",
+        "axe:color-contrast"
+      ]
+    },
+    "color-contrast-enhanced": {
+      "title": "Text has enhanced contrast",
+      "act": [
+        "09o5cg"
+      ],
+      "criteria": [
+        "1.4.6"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r66",
+        "axe:color-contrast-enhanced"
+      ]
+    },
+    "duplicate-id": {
+      "title": "id attribute values are unique",
+      "act": [
+        "3ea0c8"
+      ],
+      "criteria": [
+        "4.1.1",
+        "4.1.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:duplicate-id",
+        "axe:duplicate-id-active",
+        "axe:duplicate-id-aria"
+      ]
+    },
+    "empty-heading": {
+      "title": "Heading has an accessible name",
+      "act": [
+        "ffd0e9"
+      ],
+      "criteria": [
+        "1.3.1"
+      ],
+      "editorial": "in-main",
+      "rules": [
+        "alfa:sia-r64",
+        "axe:empty-heading"
+      ]
+    },
+    "focus-visible": {
+      "title": "Focused element has a visible focus indicator",
+      "act": [
+        "oj04fd"
+      ],
+      "criteria": [
+        "2.4.7"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r65"
+      ]
+    },
+    "form-label": {
+      "title": "Form field has an accessible name",
+      "act": [
+        "e086e5"
+      ],
+      "criteria": [
+        "4.1.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r8",
+        "axe:aria-input-field-name",
+        "axe:aria-toggle-field-name",
+        "axe:label",
+        "axe:select-name"
+      ]
+    },
+    "frame-focusable-content": {
+      "title": "Iframe with interactive content is in the tab order",
+      "act": [
+        "akn7bn"
+      ],
+      "criteria": [
+        "2.1.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r95",
+        "axe:frame-focusable-content"
+      ]
+    },
+    "frame-title": {
+      "title": "Iframe has an accessible name",
+      "act": [
+        "cae760"
+      ],
+      "criteria": [
+        "4.1.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r13",
+        "axe:frame-title"
+      ]
+    },
+    "frame-title-unique": {
+      "title": "Iframes with the same name have the same purpose",
+      "act": [
+        "4b1c6c"
+      ],
+      "criteria": [
+        "4.1.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r15",
+        "axe:frame-title-unique"
+      ]
+    },
+    "html-has-lang": {
+      "title": "Page has a lang attribute",
+      "act": [
+        "b5c3f8"
+      ],
+      "criteria": [
+        "3.1.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r4",
+        "axe:html-has-lang"
+      ]
+    },
+    "html-lang-valid": {
+      "title": "Page lang attribute is valid",
+      "act": [
+        "bf051a"
+      ],
+      "criteria": [
+        "3.1.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r5",
+        "axe:html-lang-valid"
+      ]
+    },
+    "html-xml-lang-mismatch": {
+      "title": "lang and xml:lang agree",
+      "act": [
+        "5b7ae0"
+      ],
+      "criteria": [
+        "3.1.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:html-xml-lang-mismatch"
+      ]
+    },
+    "identical-links-same-context": {
+      "title": "Links with the same name and context have the same purpose",
+      "act": [
+        "fd3a94"
+      ],
+      "criteria": [
+        "2.4.4",
+        "2.4.9"
+      ],
+      "editorial": "always",
+      "rules": [
+        "alfa:sia-r81"
+      ]
+    },
+    "identical-links-same-purpose": {
+      "title": "Links with the same name have the same purpose",
+      "act": [
+        "b20e66"
+      ],
+      "criteria": [
+        "2.4.9"
+      ],
+      "editorial": "always",
+      "rules": [
+        "alfa:sia-r41",
+        "axe:identical-links-same-purpose"
+      ]
+    },
+    "image-alt": {
+      "title": "Image has an accessible name",
+      "act": [
+        "23a2a8"
+      ],
+      "criteria": [
+        "1.1.1"
+      ],
+      "editorial": "always",
+      "rules": [
+        "alfa:sia-r2",
+        "axe:image-alt",
+        "axe:role-img-alt"
+      ]
+    },
+    "inline-spacing": {
+      "title": "Inline text spacing can be overridden",
+      "act": [
+        "24afc2",
+        "78fd32",
+        "9e45ec"
+      ],
+      "criteria": [
+        "1.4.12"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r91",
+        "alfa:sia-r92",
+        "alfa:sia-r93",
+        "axe:avoid-inline-spacing"
+      ]
+    },
+    "input-image-alt": {
+      "title": "Image button has an accessible name",
+      "act": [
+        "59796f"
+      ],
+      "criteria": [
+        "1.1.1",
+        "4.1.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r28",
+        "axe:input-image-alt"
+      ]
+    },
+    "label-in-name": {
+      "title": "Visible label is part of the accessible name",
+      "act": [
+        "2ee8b8"
+      ],
+      "criteria": [
+        "2.5.3"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r14",
+        "axe:label-content-name-mismatch"
+      ]
+    },
+    "link-name": {
+      "title": "Link has an accessible name",
+      "act": [
+        "c487ae"
+      ],
+      "criteria": [
+        "2.4.4",
+        "2.4.9",
+        "4.1.2"
+      ],
+      "editorial": "always",
+      "rules": [
+        "alfa:sia-r11",
+        "axe:area-alt",
+        "axe:link-name"
+      ]
+    },
+    "meta-refresh": {
+      "title": "Page has no timed refresh",
+      "act": [
+        "bc659a"
+      ],
+      "criteria": [
+        "2.2.1",
+        "2.2.4",
+        "3.2.5"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r9",
+        "axe:meta-refresh"
+      ]
+    },
+    "meta-refresh-no-exceptions": {
+      "title": "Page has no refresh at all",
+      "act": [
+        "bisz58"
+      ],
+      "criteria": [
+        "2.2.4",
+        "3.2.5"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r96",
+        "axe:meta-refresh-no-exceptions"
+      ]
+    },
+    "meta-viewport": {
+      "title": "Viewport allows zoom",
+      "act": [
+        "b4f0c3"
+      ],
+      "criteria": [
+        "1.4.4"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r47",
+        "axe:meta-viewport"
+      ]
+    },
+    "nested-interactive": {
+      "title": "Element with presentational children has no focusable content",
+      "act": [
+        "307n5z"
+      ],
+      "criteria": [
+        "4.1.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r90",
+        "axe:nested-interactive"
+      ]
+    },
+    "no-autoplay-audio": {
+      "title": "Audio does not play automatically",
+      "act": [
+        "80f0bf"
+      ],
+      "criteria": [
+        "1.4.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "axe:no-autoplay-audio"
+      ]
+    },
+    "object-alt": {
+      "title": "Object has an accessible name",
+      "act": [
+        "8fc3b6"
+      ],
+      "criteria": [
+        "1.1.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r63",
+        "axe:object-alt"
+      ]
+    },
+    "orientation-lock": {
+      "title": "Orientation is not locked with CSS",
+      "act": [
+        "b33eff"
+      ],
+      "criteria": [
+        "1.3.4"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r44",
+        "axe:css-orientation-lock"
+      ]
+    },
+    "page-title": {
+      "title": "Page has a title",
+      "act": [
+        "2779a5"
+      ],
+      "criteria": [
+        "2.4.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r1",
+        "axe:document-title"
+      ]
+    },
+    "presentation-role-conflict": {
+      "title": "Decorative element is not exposed",
+      "act": [
+        "46ca7f"
+      ],
+      "criteria": [],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r86",
+        "axe:presentation-role-conflict"
+      ]
+    },
+    "role-valid": {
+      "title": "role attribute has a valid value",
+      "act": [
+        "674b10"
+      ],
+      "criteria": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r110",
+        "axe:aria-deprecated-role",
+        "axe:aria-roles"
+      ]
+    },
+    "scrollable-region-focusable": {
+      "title": "Scrollable content can be reached by keyboard",
+      "act": [
+        "0ssw9k"
+      ],
+      "criteria": [
+        "2.1.1",
+        "2.1.3"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r84",
+        "axe:scrollable-region-focusable"
+      ]
+    },
+    "summary-name": {
+      "title": "Summary element has an accessible name",
+      "act": [
+        "2t702h"
+      ],
+      "criteria": [
+        "4.1.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r116"
+      ]
+    },
+    "svg-img-alt": {
+      "title": "SVG image has an accessible name",
+      "act": [
+        "7d6734"
+      ],
+      "criteria": [
+        "1.1.1"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r43",
+        "axe:svg-img-alt"
+      ]
+    },
+    "td-headers-attr": {
+      "title": "headers attribute refers to cells in the same table",
+      "act": [
+        "a25f45"
+      ],
+      "criteria": [
+        "1.3.1"
+      ],
+      "editorial": "in-main",
+      "rules": [
+        "alfa:sia-r45",
+        "axe:td-headers-attr"
+      ]
+    },
+    "th-has-data-cells": {
+      "title": "Table header cell has assigned cells",
+      "act": [
+        "d0f69e"
+      ],
+      "criteria": [
+        "1.3.1"
+      ],
+      "editorial": "in-main",
+      "rules": [
+        "alfa:sia-r46",
+        "axe:th-has-data-cells"
+      ]
+    },
+    "valid-lang": {
+      "title": "Element lang attribute is valid",
+      "act": [
+        "de46e4"
+      ],
+      "criteria": [
+        "3.1.2"
+      ],
+      "editorial": null,
+      "rules": [
+        "alfa:sia-r7",
+        "axe:valid-lang"
+      ]
+    },
+    "video-caption": {
+      "title": "Video has captions",
+      "act": [
+        "eac66b"
+      ],
+      "criteria": [
+        "1.2.2"
+      ],
+      "editorial": "always",
+      "rules": [
+        "axe:video-caption"
+      ]
+    }
+  },
+  "rules": {
+    "alfa:sia-r1": {
+      "check": "page-title",
+      "mappedBy": "act",
+      "criteria": [
+        "2.4.2"
+      ],
+      "act": [
+        "2779a5"
+      ]
+    },
+    "alfa:sia-r10": {
+      "check": "autocomplete-valid",
+      "mappedBy": "act",
+      "criteria": [
+        "1.3.5"
+      ],
+      "act": [
+        "73f2c2"
+      ]
+    },
+    "alfa:sia-r11": {
+      "check": "link-name",
+      "mappedBy": "act",
+      "criteria": [
+        "2.4.4",
+        "2.4.9",
+        "4.1.2"
+      ],
+      "act": [
+        "c487ae"
+      ]
+    },
+    "alfa:sia-r110": {
+      "check": "role-valid",
+      "mappedBy": "act",
+      "criteria": [
+        "1.3.1"
+      ],
+      "act": [
+        "674b10"
+      ]
+    },
+    "alfa:sia-r111": {
+      "check": "alfa-sia-r111",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "2.5.5"
+      ],
+      "act": []
+    },
+    "alfa:sia-r113": {
+      "check": "alfa-sia-r113",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "2.5.8"
+      ],
+      "act": []
+    },
+    "alfa:sia-r116": {
+      "check": "summary-name",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "2t702h"
+      ]
+    },
+    "alfa:sia-r12": {
+      "check": "button-name",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "97a4e1"
+      ]
+    },
+    "alfa:sia-r13": {
+      "check": "frame-title",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "cae760"
+      ]
+    },
+    "alfa:sia-r14": {
+      "check": "label-in-name",
+      "mappedBy": "act",
+      "criteria": [
+        "2.5.3"
+      ],
+      "act": [
+        "2ee8b8"
+      ]
+    },
+    "alfa:sia-r15": {
+      "check": "frame-title-unique",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "4b1c6c"
+      ]
+    },
+    "alfa:sia-r16": {
+      "check": "aria-required-attr",
+      "mappedBy": "act",
+      "criteria": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "act": [
+        "4e8ab6"
+      ]
+    },
+    "alfa:sia-r17": {
+      "check": "aria-hidden-focus",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "6cfa84"
+      ]
+    },
+    "alfa:sia-r18": {
+      "check": "aria-allowed-attr",
+      "mappedBy": "act",
+      "criteria": [],
+      "act": [
+        "5c01ea",
+        "kb1m8s"
+      ]
+    },
+    "alfa:sia-r19": {
+      "check": "aria-valid-attr-value",
+      "mappedBy": "act",
+      "criteria": [],
+      "act": [
+        "6a7281"
+      ]
+    },
+    "alfa:sia-r2": {
+      "check": "image-alt",
+      "mappedBy": "act",
+      "criteria": [
+        "1.1.1"
+      ],
+      "act": [
+        "23a2a8"
+      ]
+    },
+    "alfa:sia-r20": {
+      "check": "aria-valid-attr",
+      "mappedBy": "act",
+      "criteria": [],
+      "act": [
+        "5f99a7"
+      ]
+    },
+    "alfa:sia-r21": {
+      "check": "alfa-sia-r21",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r22": {
+      "check": "alfa-sia-r22",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r23": {
+      "check": "alfa-sia-r23",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r24": {
+      "check": "alfa-sia-r24",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.2.8"
+      ],
+      "act": []
+    },
+    "alfa:sia-r25": {
+      "check": "alfa-sia-r25",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r26": {
+      "check": "alfa-sia-r26",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r27": {
+      "check": "alfa-sia-r27",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.2.2"
+      ],
+      "act": []
+    },
+    "alfa:sia-r28": {
+      "check": "input-image-alt",
+      "mappedBy": "act",
+      "criteria": [
+        "1.1.1",
+        "4.1.2"
+      ],
+      "act": [
+        "59796f"
+      ]
+    },
+    "alfa:sia-r29": {
+      "check": "alfa-sia-r29",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r30": {
+      "check": "alfa-sia-r30",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.2.1"
+      ],
+      "act": []
+    },
+    "alfa:sia-r31": {
+      "check": "alfa-sia-r31",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r32": {
+      "check": "alfa-sia-r32",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r33": {
+      "check": "alfa-sia-r33",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r35": {
+      "check": "alfa-sia-r35",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.2.1"
+      ],
+      "act": []
+    },
+    "alfa:sia-r37": {
+      "check": "alfa-sia-r37",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.2.5"
+      ],
+      "act": []
+    },
+    "alfa:sia-r38": {
+      "check": "alfa-sia-r38",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.2.3",
+        "1.2.5",
+        "1.2.8"
+      ],
+      "act": []
+    },
+    "alfa:sia-r39": {
+      "check": "alfa-sia-r39",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.1.1"
+      ],
+      "act": []
+    },
+    "alfa:sia-r4": {
+      "check": "html-has-lang",
+      "mappedBy": "act",
+      "criteria": [
+        "3.1.1"
+      ],
+      "act": [
+        "b5c3f8"
+      ]
+    },
+    "alfa:sia-r40": {
+      "check": "alfa-sia-r40",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r41": {
+      "check": "identical-links-same-purpose",
+      "mappedBy": "act",
+      "criteria": [
+        "2.4.9"
+      ],
+      "act": [
+        "b20e66"
+      ]
+    },
+    "alfa:sia-r42": {
+      "check": "aria-required-parent",
+      "mappedBy": "act",
+      "criteria": [
+        "1.3.1"
+      ],
+      "act": [
+        "ff89c9"
+      ]
+    },
+    "alfa:sia-r43": {
+      "check": "svg-img-alt",
+      "mappedBy": "act",
+      "criteria": [
+        "1.1.1"
+      ],
+      "act": [
+        "7d6734"
+      ]
+    },
+    "alfa:sia-r44": {
+      "check": "orientation-lock",
+      "mappedBy": "act",
+      "criteria": [
+        "1.3.4"
+      ],
+      "act": [
+        "b33eff"
+      ]
+    },
+    "alfa:sia-r45": {
+      "check": "td-headers-attr",
+      "mappedBy": "act",
+      "criteria": [
+        "1.3.1"
+      ],
+      "act": [
+        "a25f45"
+      ]
+    },
+    "alfa:sia-r46": {
+      "check": "th-has-data-cells",
+      "mappedBy": "act",
+      "criteria": [
+        "1.3.1"
+      ],
+      "act": [
+        "d0f69e"
+      ]
+    },
+    "alfa:sia-r47": {
+      "check": "meta-viewport",
+      "mappedBy": "act",
+      "criteria": [
+        "1.4.4"
+      ],
+      "act": [
+        "b4f0c3"
+      ]
+    },
+    "alfa:sia-r48": {
+      "check": "alfa-sia-r48",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r49": {
+      "check": "alfa-sia-r49",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r5": {
+      "check": "html-lang-valid",
+      "mappedBy": "act",
+      "criteria": [
+        "3.1.1"
+      ],
+      "act": [
+        "bf051a"
+      ]
+    },
+    "alfa:sia-r50": {
+      "check": "alfa-sia-r50",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.4.2"
+      ],
+      "act": []
+    },
+    "alfa:sia-r53": {
+      "check": "alfa-sia-r53",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r54": {
+      "check": "alfa-sia-r54",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r55": {
+      "check": "alfa-sia-r55",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r56": {
+      "check": "alfa-sia-r56",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r57": {
+      "check": "alfa-sia-r57",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r59": {
+      "check": "alfa-sia-r59",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r60": {
+      "check": "alfa-sia-r60",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r61": {
+      "check": "alfa-sia-r61",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r62": {
+      "check": "alfa-sia-r62",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.4.1"
+      ],
+      "act": []
+    },
+    "alfa:sia-r63": {
+      "check": "object-alt",
+      "mappedBy": "act",
+      "criteria": [
+        "1.1.1"
+      ],
+      "act": [
+        "8fc3b6"
+      ]
+    },
+    "alfa:sia-r64": {
+      "check": "empty-heading",
+      "mappedBy": "act",
+      "criteria": [
+        "1.3.1"
+      ],
+      "act": [
+        "ffd0e9"
+      ]
+    },
+    "alfa:sia-r65": {
+      "check": "focus-visible",
+      "mappedBy": "act",
+      "criteria": [
+        "2.4.7"
+      ],
+      "act": [
+        "oj04fd"
+      ]
+    },
+    "alfa:sia-r66": {
+      "check": "color-contrast-enhanced",
+      "mappedBy": "act",
+      "criteria": [
+        "1.4.6"
+      ],
+      "act": [
+        "09o5cg"
+      ]
+    },
+    "alfa:sia-r67": {
+      "check": "alfa-sia-r67",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.1.1"
+      ],
+      "act": []
+    },
+    "alfa:sia-r68": {
+      "check": "aria-required-children",
+      "mappedBy": "act",
+      "criteria": [
+        "1.3.1"
+      ],
+      "act": [
+        "bc4a75"
+      ]
+    },
+    "alfa:sia-r69": {
+      "check": "color-contrast",
+      "mappedBy": "act",
+      "criteria": [
+        "1.4.3",
+        "1.4.6"
+      ],
+      "act": [
+        "afw4f7"
+      ]
+    },
+    "alfa:sia-r7": {
+      "check": "valid-lang",
+      "mappedBy": "act",
+      "criteria": [
+        "3.1.2"
+      ],
+      "act": [
+        "de46e4"
+      ]
+    },
+    "alfa:sia-r70": {
+      "check": "alfa-sia-r70",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r71": {
+      "check": "alfa-sia-r71",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.4.8"
+      ],
+      "act": []
+    },
+    "alfa:sia-r72": {
+      "check": "alfa-sia-r72",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r73": {
+      "check": "alfa-sia-r73",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.4.8"
+      ],
+      "act": []
+    },
+    "alfa:sia-r74": {
+      "check": "alfa-sia-r74",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.4.8"
+      ],
+      "act": []
+    },
+    "alfa:sia-r75": {
+      "check": "alfa-sia-r75",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r76": {
+      "check": "alfa-sia-r76",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.3.1"
+      ],
+      "act": []
+    },
+    "alfa:sia-r77": {
+      "check": "alfa-sia-r77",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.3.1"
+      ],
+      "act": []
+    },
+    "alfa:sia-r78": {
+      "check": "alfa-sia-r78",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r79": {
+      "check": "alfa-sia-r79",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r8": {
+      "check": "form-label",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "e086e5"
+      ]
+    },
+    "alfa:sia-r80": {
+      "check": "alfa-sia-r80",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.4.8"
+      ],
+      "act": []
+    },
+    "alfa:sia-r81": {
+      "check": "identical-links-same-context",
+      "mappedBy": "act",
+      "criteria": [
+        "2.4.4",
+        "2.4.9"
+      ],
+      "act": [
+        "fd3a94"
+      ]
+    },
+    "alfa:sia-r84": {
+      "check": "scrollable-region-focusable",
+      "mappedBy": "act",
+      "criteria": [
+        "2.1.1",
+        "2.1.3"
+      ],
+      "act": [
+        "0ssw9k"
+      ]
+    },
+    "alfa:sia-r85": {
+      "check": "alfa-sia-r85",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r86": {
+      "check": "presentation-role-conflict",
+      "mappedBy": "act",
+      "criteria": [],
+      "act": [
+        "46ca7f"
+      ]
+    },
+    "alfa:sia-r87": {
+      "check": "alfa-sia-r87",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "alfa:sia-r9": {
+      "check": "meta-refresh",
+      "mappedBy": "act",
+      "criteria": [
+        "2.2.1",
+        "2.2.4",
+        "3.2.5"
+      ],
+      "act": [
+        "bc659a"
+      ]
+    },
+    "alfa:sia-r90": {
+      "check": "nested-interactive",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "307n5z"
+      ]
+    },
+    "alfa:sia-r91": {
+      "check": "inline-spacing",
+      "mappedBy": "act",
+      "criteria": [
+        "1.4.12"
+      ],
+      "act": [
+        "24afc2"
+      ]
+    },
+    "alfa:sia-r92": {
+      "check": "inline-spacing",
+      "mappedBy": "act",
+      "criteria": [
+        "1.4.12"
+      ],
+      "act": [
+        "9e45ec"
+      ]
+    },
+    "alfa:sia-r93": {
+      "check": "inline-spacing",
+      "mappedBy": "act",
+      "criteria": [
+        "1.4.12"
+      ],
+      "act": [
+        "78fd32"
+      ]
+    },
+    "alfa:sia-r94": {
+      "check": "button-name",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "m6b1q3"
+      ]
+    },
+    "alfa:sia-r95": {
+      "check": "frame-focusable-content",
+      "mappedBy": "act",
+      "criteria": [
+        "2.1.1"
+      ],
+      "act": [
+        "akn7bn"
+      ]
+    },
+    "alfa:sia-r96": {
+      "check": "meta-refresh-no-exceptions",
+      "mappedBy": "act",
+      "criteria": [
+        "2.2.4",
+        "3.2.5"
+      ],
+      "act": [
+        "bisz58"
+      ]
+    },
+    "axe:accesskeys": {
+      "check": "axe-accesskeys",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:area-alt": {
+      "check": "link-name",
+      "mappedBy": "act",
+      "criteria": [
+        "2.4.4",
+        "4.1.2"
+      ],
+      "act": [
+        "c487ae"
+      ]
+    },
+    "axe:aria-allowed-attr": {
+      "check": "aria-allowed-attr",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "5c01ea"
+      ]
+    },
+    "axe:aria-allowed-role": {
+      "check": "axe-aria-allowed-role",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:aria-braille-equivalent": {
+      "check": "axe-aria-braille-equivalent",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": []
+    },
+    "axe:aria-command-name": {
+      "check": "button-name",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "97a4e1"
+      ]
+    },
+    "axe:aria-conditional-attr": {
+      "check": "aria-allowed-attr",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "5c01ea"
+      ]
+    },
+    "axe:aria-deprecated-role": {
+      "check": "role-valid",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "674b10"
+      ]
+    },
+    "axe:aria-dialog-name": {
+      "check": "axe-aria-dialog-name",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:aria-hidden-body": {
+      "check": "axe-aria-hidden-body",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "act": []
+    },
+    "axe:aria-hidden-focus": {
+      "check": "aria-hidden-focus",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "6cfa84"
+      ]
+    },
+    "axe:aria-input-field-name": {
+      "check": "form-label",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "e086e5"
+      ]
+    },
+    "axe:aria-meter-name": {
+      "check": "axe-aria-meter-name",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.1.1"
+      ],
+      "act": []
+    },
+    "axe:aria-progressbar-name": {
+      "check": "axe-aria-progressbar-name",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.1.1"
+      ],
+      "act": []
+    },
+    "axe:aria-prohibited-attr": {
+      "check": "aria-allowed-attr",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "5c01ea"
+      ]
+    },
+    "axe:aria-required-attr": {
+      "check": "aria-required-attr",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "4e8ab6"
+      ]
+    },
+    "axe:aria-required-children": {
+      "check": "aria-required-children",
+      "mappedBy": "override",
+      "criteria": [
+        "1.3.1"
+      ],
+      "act": [
+        "bc4a75",
+        "ff89c9"
+      ]
+    },
+    "axe:aria-required-parent": {
+      "check": "aria-required-parent",
+      "mappedBy": "act",
+      "criteria": [
+        "1.3.1"
+      ],
+      "act": [
+        "ff89c9"
+      ]
+    },
+    "axe:aria-roledescription": {
+      "check": "axe-aria-roledescription",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": []
+    },
+    "axe:aria-roles": {
+      "check": "role-valid",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "674b10"
+      ]
+    },
+    "axe:aria-tab-name": {
+      "check": "axe-aria-tab-name",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": []
+    },
+    "axe:aria-text": {
+      "check": "axe-aria-text",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:aria-toggle-field-name": {
+      "check": "form-label",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "e086e5"
+      ]
+    },
+    "axe:aria-tooltip-name": {
+      "check": "axe-aria-tooltip-name",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": []
+    },
+    "axe:aria-treeitem-name": {
+      "check": "axe-aria-treeitem-name",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:aria-valid-attr": {
+      "check": "aria-valid-attr",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "5f99a7"
+      ]
+    },
+    "axe:aria-valid-attr-value": {
+      "check": "aria-valid-attr-value",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "6a7281"
+      ]
+    },
+    "axe:audio-caption": {
+      "check": "audio-alternative",
+      "mappedBy": "act",
+      "criteria": [
+        "1.2.1"
+      ],
+      "act": [
+        "2eb176",
+        "afb423"
+      ]
+    },
+    "axe:autocomplete-valid": {
+      "check": "autocomplete-valid",
+      "mappedBy": "act",
+      "criteria": [
+        "1.3.5"
+      ],
+      "act": [
+        "73f2c2"
+      ]
+    },
+    "axe:avoid-inline-spacing": {
+      "check": "inline-spacing",
+      "mappedBy": "act",
+      "criteria": [
+        "1.4.12"
+      ],
+      "act": [
+        "24afc2",
+        "78fd32",
+        "9e45ec"
+      ]
+    },
+    "axe:blink": {
+      "check": "axe-blink",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "2.2.2"
+      ],
+      "act": []
+    },
+    "axe:button-name": {
+      "check": "button-name",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "97a4e1",
+        "m6b1q3"
+      ]
+    },
+    "axe:bypass": {
+      "check": "bypass",
+      "mappedBy": "act",
+      "criteria": [
+        "2.4.1"
+      ],
+      "act": [
+        "047fe0",
+        "3e12e1",
+        "b40fd1",
+        "cf77f2",
+        "ye5d6e"
+      ]
+    },
+    "axe:color-contrast": {
+      "check": "color-contrast",
+      "mappedBy": "override",
+      "criteria": [
+        "1.4.3"
+      ],
+      "act": [
+        "09o5cg",
+        "afw4f7"
+      ]
+    },
+    "axe:color-contrast-enhanced": {
+      "check": "color-contrast-enhanced",
+      "mappedBy": "act",
+      "criteria": [
+        "1.4.6"
+      ],
+      "act": [
+        "09o5cg"
+      ]
+    },
+    "axe:css-orientation-lock": {
+      "check": "orientation-lock",
+      "mappedBy": "act",
+      "criteria": [
+        "1.3.4"
+      ],
+      "act": [
+        "b33eff"
+      ]
+    },
+    "axe:definition-list": {
+      "check": "axe-definition-list",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.3.1"
+      ],
+      "act": []
+    },
+    "axe:dlitem": {
+      "check": "axe-dlitem",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.3.1"
+      ],
+      "act": []
+    },
+    "axe:document-title": {
+      "check": "page-title",
+      "mappedBy": "act",
+      "criteria": [
+        "2.4.2"
+      ],
+      "act": [
+        "2779a5"
+      ]
+    },
+    "axe:duplicate-id": {
+      "check": "duplicate-id",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.1"
+      ],
+      "act": [
+        "3ea0c8"
+      ]
+    },
+    "axe:duplicate-id-active": {
+      "check": "duplicate-id",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.1"
+      ],
+      "act": [
+        "3ea0c8"
+      ]
+    },
+    "axe:duplicate-id-aria": {
+      "check": "duplicate-id",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "3ea0c8"
+      ]
+    },
+    "axe:empty-heading": {
+      "check": "empty-heading",
+      "mappedBy": "act",
+      "criteria": [],
+      "act": [
+        "ffd0e9"
+      ]
+    },
+    "axe:empty-table-header": {
+      "check": "axe-empty-table-header",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:focus-order-semantics": {
+      "check": "axe-focus-order-semantics",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:form-field-multiple-labels": {
+      "check": "axe-form-field-multiple-labels",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "3.3.2"
+      ],
+      "act": []
+    },
+    "axe:frame-focusable-content": {
+      "check": "frame-focusable-content",
+      "mappedBy": "act",
+      "criteria": [
+        "2.1.1"
+      ],
+      "act": [
+        "akn7bn"
+      ]
+    },
+    "axe:frame-tested": {
+      "check": "axe-frame-tested",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:frame-title": {
+      "check": "frame-title",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "cae760"
+      ]
+    },
+    "axe:frame-title-unique": {
+      "check": "frame-title-unique",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "4b1c6c"
+      ]
+    },
+    "axe:heading-order": {
+      "check": "axe-heading-order",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:hidden-content": {
+      "check": "axe-hidden-content",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:html-has-lang": {
+      "check": "html-has-lang",
+      "mappedBy": "act",
+      "criteria": [
+        "3.1.1"
+      ],
+      "act": [
+        "b5c3f8"
+      ]
+    },
+    "axe:html-lang-valid": {
+      "check": "html-lang-valid",
+      "mappedBy": "act",
+      "criteria": [
+        "3.1.1"
+      ],
+      "act": [
+        "bf051a"
+      ]
+    },
+    "axe:html-xml-lang-mismatch": {
+      "check": "html-xml-lang-mismatch",
+      "mappedBy": "act",
+      "criteria": [
+        "3.1.1"
+      ],
+      "act": [
+        "5b7ae0"
+      ]
+    },
+    "axe:identical-links-same-purpose": {
+      "check": "identical-links-same-purpose",
+      "mappedBy": "act",
+      "criteria": [
+        "2.4.9"
+      ],
+      "act": [
+        "b20e66"
+      ]
+    },
+    "axe:image-alt": {
+      "check": "image-alt",
+      "mappedBy": "act",
+      "criteria": [
+        "1.1.1"
+      ],
+      "act": [
+        "23a2a8"
+      ]
+    },
+    "axe:image-redundant-alt": {
+      "check": "axe-image-redundant-alt",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:input-button-name": {
+      "check": "button-name",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "97a4e1"
+      ]
+    },
+    "axe:input-image-alt": {
+      "check": "input-image-alt",
+      "mappedBy": "act",
+      "criteria": [
+        "1.1.1",
+        "4.1.2"
+      ],
+      "act": [
+        "59796f"
+      ]
+    },
+    "axe:label": {
+      "check": "form-label",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "e086e5"
+      ]
+    },
+    "axe:label-content-name-mismatch": {
+      "check": "label-in-name",
+      "mappedBy": "act",
+      "criteria": [
+        "2.5.3"
+      ],
+      "act": [
+        "2ee8b8"
+      ]
+    },
+    "axe:label-title-only": {
+      "check": "axe-label-title-only",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:landmark-banner-is-top-level": {
+      "check": "axe-landmark-banner-is-top-level",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:landmark-complementary-is-top-level": {
+      "check": "axe-landmark-complementary-is-top-level",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:landmark-contentinfo-is-top-level": {
+      "check": "axe-landmark-contentinfo-is-top-level",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:landmark-main-is-top-level": {
+      "check": "axe-landmark-main-is-top-level",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:landmark-no-duplicate-banner": {
+      "check": "axe-landmark-no-duplicate-banner",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:landmark-no-duplicate-contentinfo": {
+      "check": "axe-landmark-no-duplicate-contentinfo",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:landmark-no-duplicate-main": {
+      "check": "axe-landmark-no-duplicate-main",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:landmark-one-main": {
+      "check": "axe-landmark-one-main",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:landmark-unique": {
+      "check": "axe-landmark-unique",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:link-in-text-block": {
+      "check": "axe-link-in-text-block",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.4.1"
+      ],
+      "act": []
+    },
+    "axe:link-name": {
+      "check": "link-name",
+      "mappedBy": "act",
+      "criteria": [
+        "2.4.4",
+        "4.1.2"
+      ],
+      "act": [
+        "c487ae"
+      ]
+    },
+    "axe:list": {
+      "check": "axe-list",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.3.1"
+      ],
+      "act": []
+    },
+    "axe:listitem": {
+      "check": "axe-listitem",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.3.1"
+      ],
+      "act": []
+    },
+    "axe:marquee": {
+      "check": "axe-marquee",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "2.2.2"
+      ],
+      "act": []
+    },
+    "axe:meta-refresh": {
+      "check": "meta-refresh",
+      "mappedBy": "override",
+      "criteria": [
+        "2.2.1"
+      ],
+      "act": [
+        "bc659a",
+        "bisz58"
+      ]
+    },
+    "axe:meta-refresh-no-exceptions": {
+      "check": "meta-refresh-no-exceptions",
+      "mappedBy": "act",
+      "criteria": [
+        "2.2.4",
+        "3.2.5"
+      ],
+      "act": [
+        "bisz58"
+      ]
+    },
+    "axe:meta-viewport": {
+      "check": "meta-viewport",
+      "mappedBy": "act",
+      "criteria": [
+        "1.4.4"
+      ],
+      "act": [
+        "b4f0c3"
+      ]
+    },
+    "axe:meta-viewport-large": {
+      "check": "axe-meta-viewport-large",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:nested-interactive": {
+      "check": "nested-interactive",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "307n5z"
+      ]
+    },
+    "axe:no-autoplay-audio": {
+      "check": "no-autoplay-audio",
+      "mappedBy": "act",
+      "criteria": [
+        "1.4.2"
+      ],
+      "act": [
+        "80f0bf"
+      ]
+    },
+    "axe:object-alt": {
+      "check": "object-alt",
+      "mappedBy": "act",
+      "criteria": [
+        "1.1.1"
+      ],
+      "act": [
+        "8fc3b6"
+      ]
+    },
+    "axe:p-as-heading": {
+      "check": "axe-p-as-heading",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.3.1"
+      ],
+      "act": []
+    },
+    "axe:page-has-heading-one": {
+      "check": "axe-page-has-heading-one",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:presentation-role-conflict": {
+      "check": "presentation-role-conflict",
+      "mappedBy": "act",
+      "criteria": [],
+      "act": [
+        "46ca7f"
+      ]
+    },
+    "axe:region": {
+      "check": "axe-region",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:role-img-alt": {
+      "check": "image-alt",
+      "mappedBy": "act",
+      "criteria": [
+        "1.1.1"
+      ],
+      "act": [
+        "23a2a8"
+      ]
+    },
+    "axe:scope-attr-valid": {
+      "check": "axe-scope-attr-valid",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:scrollable-region-focusable": {
+      "check": "scrollable-region-focusable",
+      "mappedBy": "act",
+      "criteria": [
+        "2.1.1",
+        "2.1.3"
+      ],
+      "act": [
+        "0ssw9k"
+      ]
+    },
+    "axe:select-name": {
+      "check": "form-label",
+      "mappedBy": "act",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": [
+        "e086e5"
+      ]
+    },
+    "axe:server-side-image-map": {
+      "check": "axe-server-side-image-map",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "2.1.1"
+      ],
+      "act": []
+    },
+    "axe:skip-link": {
+      "check": "axe-skip-link",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:summary-name": {
+      "check": "axe-summary-name",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "4.1.2"
+      ],
+      "act": []
+    },
+    "axe:svg-img-alt": {
+      "check": "svg-img-alt",
+      "mappedBy": "act",
+      "criteria": [
+        "1.1.1"
+      ],
+      "act": [
+        "7d6734"
+      ]
+    },
+    "axe:tabindex": {
+      "check": "axe-tabindex",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:table-duplicate-name": {
+      "check": "axe-table-duplicate-name",
+      "mappedBy": "engine-metadata",
+      "criteria": [],
+      "act": []
+    },
+    "axe:table-fake-caption": {
+      "check": "axe-table-fake-caption",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.3.1"
+      ],
+      "act": []
+    },
+    "axe:target-size": {
+      "check": "axe-target-size",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "2.5.8"
+      ],
+      "act": []
+    },
+    "axe:td-has-header": {
+      "check": "axe-td-has-header",
+      "mappedBy": "engine-metadata",
+      "criteria": [
+        "1.3.1"
+      ],
+      "act": []
+    },
+    "axe:td-headers-attr": {
+      "check": "td-headers-attr",
+      "mappedBy": "act",
+      "criteria": [
+        "1.3.1"
+      ],
+      "act": [
+        "a25f45"
+      ]
+    },
+    "axe:th-has-data-cells": {
+      "check": "th-has-data-cells",
+      "mappedBy": "act",
+      "criteria": [
+        "1.3.1"
+      ],
+      "act": [
+        "d0f69e"
+      ]
+    },
+    "axe:valid-lang": {
+      "check": "valid-lang",
+      "mappedBy": "act",
+      "criteria": [
+        "3.1.2"
+      ],
+      "act": [
+        "de46e4"
+      ]
+    },
+    "axe:video-caption": {
+      "check": "video-caption",
+      "mappedBy": "act",
+      "criteria": [
+        "1.2.2"
+      ],
+      "act": [
+        "eac66b"
+      ]
+    }
+  }
+}

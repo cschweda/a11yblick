@@ -1,0 +1,18 @@
+{
+  "//": "Mappings that engine metadata cannot settle. Every entry needs a written reason (design §5.8). Keep this file small.",
+  "rules": {
+    "axe:color-contrast": {
+      "check": "color-contrast",
+      "reason": "axe declares two ACT rules for this rule: afw4f7 (minimum contrast) and 09o5cg (enhanced contrast). Its own WCAG tag is 1.4.3 only, and axe has a separate rule, color-contrast-enhanced, for 1.4.6. Pairing it with the enhanced-contrast check would let a AAA result sit beside an AA one."
+    },
+    "axe:aria-required-children": {
+      "check": "aria-required-children",
+      "reason": "axe declares two ACT rules for this rule: bc4a75 (required owned elements) and ff89c9 (required context role). axe has a separate rule, aria-required-parent, for ff89c9."
+    },
+    "axe:meta-refresh": {
+      "check": "meta-refresh",
+      "reason": "axe declares two ACT rules for this rule: bc659a (refresh delay) and bisz58 (no exception). Its own WCAG tag is 2.2.1 only, and axe has a separate rule, meta-refresh-no-exceptions, for the AAA variant."
+    }
+  },
+  "checks": {}
+}
