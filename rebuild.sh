@@ -64,7 +64,16 @@ ok() { printf '  ok: %s\n' "$*"; }
 
 if command -v docker >/dev/null 2>&1; then ok "docker $(docker --version | sed 's/Docker version //; s/,.*//')"; else problem "Docker is not installed"; fi
 if docker compose version >/dev/null 2>&1; then ok "docker compose $(docker compose version --short 2>/dev/null || echo present)"; else problem "the Docker Compose plugin is not installed"; fi
-if docker info >/dev/null 2>&1; then ok "the Docker daemon answers"; else problem "the Docker daemon does not answer (is it running, and is $(id -un) in the docker group?)"; fi
+if docker info >/dev/null 2>&1; then
+  ok "the Docker daemon answers"
+  # The scanning network is isolated from the host as well as the internet,
+  # which Docker Engine can do from 27.1.
+  engine="$(docker version --format '{{.Server.Version}}' 2>/dev/null || echo 0.0)"
+  major="${engine%%.*}"; rest="${engine#*.}"; minor="${rest%%.*}"
+  if [ "${major:-0}" -gt 27 ] 2>/dev/null || { [ "${major:-0}" -eq 27 ] 2>/dev/null && [ "${minor:-0}" -ge 1 ] 2>/dev/null; }; then ok "Docker Engine $engine"; else problem "Docker Engine $engine is too old; 27.1 or later is needed (the worker's network is isolated from the host)"; fi
+else
+  problem "the Docker daemon does not answer (is it running, and is $(id -un) in the docker group?)"
+fi
 
 if [ -f "$DEPLOY/.env" ]; then
   ok "deploy/.env exists"
@@ -121,7 +130,9 @@ compose build || fail "the build failed. Nothing was changed: the instance is st
 
 # ---------------------------------------------------------------- 4. switch
 say "4. Start the new images"
-compose up -d --remove-orphans
+# Containers are always made anew: a change to the seccomp profile or another
+# mounted setting is otherwise not noticed.
+compose up -d --force-recreate --remove-orphans
 
 # ------------------------------------------------------------------ 5. health
 say "5. Wait for $HEALTH_URL"

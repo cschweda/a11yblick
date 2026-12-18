@@ -52,7 +52,7 @@ COPY apps apps
 COPY rule-map rule-map
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --prod
 # The data volume takes its ownership from this folder.
-RUN mkdir -p /data && chown node:node /data \
+RUN mkdir -p /data /private && chown node:node /data /private && chmod 700 /private \
  && printf '#!/bin/sh\nexec node /app/packages/cli/src/main.ts "$@"\n' > /usr/local/bin/a11yblick && chmod +x /usr/local/bin/a11yblick
 ENV NODE_ENV=production A11YBLICK_DB=/data/a11yblick.db
 

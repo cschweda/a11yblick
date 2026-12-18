@@ -60,6 +60,8 @@ export function migrate(db: Db, migrations: Migration[] = loadMigrations()): num
 export interface OpenOptions {
   /** apply pending migrations (default true) */
   migrate?: boolean;
+  /** the migrations of this database (default: the main database's) */
+  migrations?: Migration[];
 }
 
 /** Open (and by default migrate) a database file, or ":memory:". */
@@ -69,7 +71,7 @@ export function openDb(path: string, options: OpenOptions = {}): Db {
   // five seconds for the other instead of failing.
   if (path !== ":memory:") db.exec("pragma journal_mode = wal");
   db.exec("pragma busy_timeout = 5000; pragma foreign_keys = on; pragma synchronous = normal");
-  if (options.migrate !== false) migrate(db);
+  if (options.migrate !== false) migrate(db, options.migrations);
   return db;
 }
 

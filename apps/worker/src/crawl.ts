@@ -61,7 +61,7 @@ export interface Discovery {
   notes: string[];
 }
 
-export interface DiscoverOptions extends Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup"> {
+export interface DiscoverOptions extends Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup" | "signal"> {
   /** asked between requests: true when the scan was cancelled or the worker is stopping */
   stop?: () => boolean;
 }
@@ -142,7 +142,7 @@ export function offer(db: Db, scanId: number, raw: string, rules: CrawlRules, fa
 export async function discover(db: Db, scan: { id: number; type: string; urls: string | null }, site: SiteRow, options: DiscoverOptions = {}): Promise<Discovery> {
   const notes: string[] = [];
   const { stop: _stop, ...net } = options;
-  const robots = await readRobots(site, net, notes);
+  const robots = await readRobots(site, { ...net, signal: AbortSignal.timeout(60_000) }, notes);
   const rules = rulesFor(site, robots);
 
   if (scan.type === "urls") {
@@ -170,16 +170,16 @@ export async function discover(db: Db, scan: { id: number; type: string; urls: s
     // One budget of files and of time for the whole discovery, however many
     // sitemaps and indexes there are.
     let filesLeft = SITEMAP_FILES;
-    const deadline = Date.now() + SITEMAP_BUDGET_MS;
+    const budget = AbortSignal.timeout(SITEMAP_BUDGET_MS);
     for (const sitemap of sitemaps) {
       if (options.stop?.()) break;
-      if (filesLeft <= 0 || Date.now() > deadline) {
+      if (filesLeft <= 0 || budget.aborted) {
         notes.push(`sitemap ${sitemap}: not read; this scan's budget for sitemap files was used up`);
         continue;
       }
       let result;
       try {
-        result = await readSitemap(sitemap, { baseUrl: site.base_url, hashRouting: rules.hashRouting, max: rules.pageCap ?? DEFAULT_PAGE_CAP, maxFiles: filesLeft, ...net });
+        result = await readSitemap(sitemap, { baseUrl: site.base_url, hashRouting: rules.hashRouting, max: rules.pageCap ?? DEFAULT_PAGE_CAP, maxFiles: filesLeft, signal: budget, ...(options.stop ? { stop: options.stop } : {}), ...net });
       } catch (error) {
         notes.push(`sitemap ${sitemap}: ${error instanceof Error ? error.message : String(error)}`);
         continue;

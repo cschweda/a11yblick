@@ -1,0 +1,220 @@
+import { describe, expect, it } from "vitest";
+import {
+  LOGIN,
+  SESSION,
+  acceptInvitation,
+  auditLog,
+  beginSetup,
+  canEdit,
+  canSee,
+  completeSetup,
+  createUser,
+  endAllSessions,
+  hashPassword,
+  invitationFor,
+  invite,
+  login,
+  openAuthDb,
+  passwordProblems,
+  sessionFor,
+  setPassword,
+  setupState,
+  setupTokenValid,
+  updateUser,
+  verifyPassword,
+} from "../src/auth.ts";
+
+const GOOD = "violet-harbor-lamp-93";
+const fresh = () => openAuthDb(":memory:");
+const admin = (db: ReturnType<typeof fresh>) => createUser(db, { email: "ada@example.org", name: "Ada Quill", role: "admin", password: GOOD });
+const quick = { delay: false };
+
+describe("passwords", () => {
+  it("hashes with Argon2id and verifies", async () => {
+    const hash = await hashPassword(GOOD);
+    expect(hash).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
+    expect(await verifyPassword(GOOD, hash)).toBe(true);
+    expect(await verifyPassword(GOOD + "x", hash)).toBe(false);
+    expect(await verifyPassword(GOOD, "not a hash")).toBe(false);
+    expect(await hashPassword(GOOD)).not.toBe(hash);
+  });
+
+  it("refuses short, common, patterned and self-named passwords", () => {
+    expect(passwordProblems("short")).toHaveLength(1);
+    expect(passwordProblems("q1w2e3r4t5y6")[0]).toMatch(/breaches/);
+    expect(passwordProblems("Q1W2E3R4T5Y6")[0]).toMatch(/breaches/);
+    expect(passwordProblems("abcabcabcabc").join(" ")).toMatch(/pattern/);
+    expect(passwordProblems("aaaaaaaaaaaaaa").length).toBeGreaterThan(0);
+    expect(passwordProblems("abcdefghijklmnop").join(" ")).toMatch(/run/);
+    expect(passwordProblems("adaquill-2026-ok", { email: "adaquill@example.org" }).join(" ")).toMatch(/your name/);
+    expect(passwordProblems(GOOD, { email: "ada@example.org", name: "Ada Quill" })).toEqual([]);
+  });
+});
+
+describe("first-run setup", () => {
+  it("makes the first admin once, with the token only", async () => {
+    const db = fresh();
+    expect(setupState(db)).toBe("pending");
+    const token = beginSetup(db)!;
+    expect(setupTokenValid(db, "wrong")).toBe(false);
+    expect(setupTokenValid(db, token)).toBe(true);
+    await expect(completeSetup(db, "wrong", { email: "x@example.org", name: "X", password: GOOD })).rejects.toThrow(/not valid/);
+    // A refused password does not burn the link.
+    await expect(completeSetup(db, token, { email: "ada@example.org", name: "Ada", password: "short" })).rejects.toThrow(/at least 12/);
+    const user = await completeSetup(db, token, { email: "ada@example.org", name: "Ada", password: GOOD });
+    expect(user.role).toBe("admin");
+    expect(setupState(db)).toBe("done");
+    expect(setupTokenValid(db, token)).toBe(false);
+    await expect(completeSetup(db, token, { email: "eve@example.org", name: "Eve", password: GOOD })).rejects.toThrow();
+    expect(beginSetup(db)).toBeNull();
+  });
+
+  it("expires after 60 minutes; a new link replaces the old", () => {
+    const db = fresh();
+    const start = new Date("2026-12-01T10:00:00Z");
+    const first = beginSetup(db, start)!;
+    expect(setupTokenValid(db, first, new Date("2026-12-01T10:59:00Z"))).toBe(true);
+    expect(setupTokenValid(db, first, new Date("2026-12-01T11:00:01Z"))).toBe(false);
+    const second = beginSetup(db, start)!;
+    expect(setupTokenValid(db, first, start)).toBe(false);
+    expect(setupTokenValid(db, second, start)).toBe(true);
+  });
+});
+
+describe("signing in", () => {
+  it("gives a session whose token is stored only as a hash", async () => {
+    const db = fresh();
+    await admin(db);
+    const result = await login(db, { email: "ADA@example.org", password: GOOD, ip: "203.0.113.5" });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const stored = db.prepare("select token_hash from sessions").get() as { token_hash: string };
+    expect(stored.token_hash).not.toBe(result.token);
+    expect(stored.token_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(sessionFor(db, result.token)!.user.email).toBe("ada@example.org");
+    expect(sessionFor(db, "nonsense")).toBeNull();
+  });
+
+  it("answers the same for a wrong password and an unknown address", async () => {
+    const db = fresh();
+    await admin(db);
+    expect(await login(db, { email: "ada@example.org", password: "wrong-password-1", ip: "1.1.1.1" }, new Date(), quick)).toEqual({ ok: false, reason: "invalid" });
+    expect(await login(db, { email: "nobody@example.org", password: "wrong-password-1", ip: "1.1.1.1" }, new Date(), quick)).toEqual({ ok: false, reason: "invalid" });
+  });
+
+  it("locks an account after failures in a row, tells admins, and unlocks in time", async () => {
+    const db = fresh();
+    await admin(db);
+    const at = new Date("2026-12-01T10:00:00Z");
+    for (let i = 0; i < LOGIN.lockAfter; i++) await login(db, { email: "ada@example.org", password: "wrong-password-1", ip: `10.0.0.${i}` }, at, quick);
+    const locked = await login(db, { email: "ada@example.org", password: GOOD, ip: "10.0.1.1" }, at, quick);
+    expect(locked).toMatchObject({ ok: false, reason: "locked" });
+    expect((db.prepare("select count(*) as n from notices where kind = 'lockout'").get() as { n: number }).n).toBe(1);
+    expect(auditLog(db).map((r) => r.action)).toContain("account.locked");
+    const later = new Date(at.getTime() + (LOGIN.lockMinutes + 1) * 60_000);
+    expect((await login(db, { email: "ada@example.org", password: GOOD, ip: "10.0.1.1" }, later, quick)).ok).toBe(true);
+  });
+
+  it("limits one address across many accounts", async () => {
+    const db = fresh();
+    await admin(db);
+    const at = new Date("2026-12-01T10:00:00Z");
+    for (let i = 0; i < LOGIN.perIp; i++) await login(db, { email: `guess${i}@example.org`, password: "wrong-password-1", ip: "198.51.100.7" }, at, quick);
+    expect(await login(db, { email: "ada@example.org", password: GOOD, ip: "198.51.100.7" }, at, quick)).toMatchObject({ ok: false, reason: "rate-limited" });
+    // Another address is not affected, and the first is let back in later.
+    expect((await login(db, { email: "ada@example.org", password: GOOD, ip: "198.51.100.8" }, at, quick)).ok).toBe(true);
+    expect((await login(db, { email: "ada@example.org", password: GOOD, ip: "198.51.100.7" }, new Date(at.getTime() + (LOGIN.windowMinutes + 1) * 60_000), quick)).ok).toBe(true);
+  });
+});
+
+describe("sessions", () => {
+  it("end when idle, at their absolute lifetime, on a password change, and on sign out everywhere", async () => {
+    const db = fresh();
+    const user = await admin(db);
+    const at = new Date("2026-12-01T10:00:00Z");
+    const signIn = async (when = at) => {
+      const r = await login(db, { email: user.email, password: GOOD, ip: "1.1.1.1" }, when, quick);
+      if (!r.ok) throw new Error("no session");
+      return r.token;
+    };
+    const idle = await signIn();
+    expect(sessionFor(db, idle, new Date(at.getTime() + (SESSION.idleMinutes - 1) * 60_000))).not.toBeNull();
+    const fresh2 = await signIn();
+    expect(sessionFor(db, fresh2, new Date(at.getTime() + (SESSION.idleMinutes + 1) * 60_000))).toBeNull();
+
+    // Kept alive by use, it still ends at the absolute limit.
+    const busy = await signIn();
+    let now = at;
+    while (now.getTime() < at.getTime() + SESSION.absoluteDays * 86_400_000 - 3_600_000) {
+      now = new Date(now.getTime() + 4 * 3_600_000);
+      if (now.getTime() < at.getTime() + SESSION.absoluteDays * 86_400_000) expect(sessionFor(db, busy, now)).not.toBeNull();
+    }
+    expect(sessionFor(db, busy, new Date(at.getTime() + SESSION.absoluteDays * 86_400_000 + 1000))).toBeNull();
+
+    const a = await signIn();
+    const b = await signIn();
+    const keep = sessionFor(db, a, at)!;
+    expect(endAllSessions(db, user.id, { except: keep.id })).toBeGreaterThan(0);
+    expect(sessionFor(db, a, at)).not.toBeNull();
+    expect(sessionFor(db, b, at)).toBeNull();
+    await setPassword(db, user.id, "another-good-phrase-41");
+    expect(sessionFor(db, a, at)).toBeNull();
+  });
+
+  it("end when the user is disabled", async () => {
+    const db = fresh();
+    await admin(db);
+    const bo = await createUser(db, { email: "bo@example.org", name: "Bo", role: "viewer", password: GOOD });
+    const r = await login(db, { email: bo.email, password: GOOD, ip: "1.1.1.1" });
+    if (!r.ok) throw new Error("no session");
+    updateUser(db, bo.id, { disabled: true });
+    expect(sessionFor(db, r.token)).toBeNull();
+    expect((await login(db, { email: bo.email, password: GOOD, ip: "1.1.1.1" }, new Date(), quick)).ok).toBe(false);
+  });
+});
+
+describe("roles and site access", () => {
+  it("admins see and change every site; editors and viewers only theirs; viewers change nothing", async () => {
+    const db = fresh();
+    const ada = await admin(db);
+    const ed = await createUser(db, { email: "ed@example.org", name: "Ed", role: "editor", password: GOOD, siteIds: [1] });
+    const vi = await createUser(db, { email: "vi@example.org", name: "Vi", role: "viewer", password: GOOD, siteIds: [1] });
+    expect([canSee(db, ada, 2), canEdit(db, ada, 2)]).toEqual([true, true]);
+    expect([canSee(db, ed, 1), canEdit(db, ed, 1), canSee(db, ed, 2), canEdit(db, ed, 2)]).toEqual([true, true, false, false]);
+    expect([canSee(db, vi, 1), canEdit(db, vi, 1), canSee(db, vi, 2)]).toEqual([true, false, false]);
+  });
+
+  it("never leaves the instance without an admin", async () => {
+    const db = fresh();
+    const ada = await admin(db);
+    expect(() => updateUser(db, ada.id, { role: "viewer" })).toThrow(/only admin/);
+    expect(() => updateUser(db, ada.id, { disabled: true })).toThrow(/only admin/);
+    const bea = await createUser(db, { email: "bea@example.org", name: "Bea", role: "admin", password: GOOD });
+    expect(updateUser(db, ada.id, { role: "viewer" }).role).toBe("viewer");
+    expect(() => updateUser(db, bea.id, { disabled: true })).toThrow(/only admin/);
+  });
+});
+
+describe("invitations", () => {
+  it("work once, for the invited address and role, and expire", async () => {
+    const db = fresh();
+    const ada = await admin(db);
+    const at = new Date("2026-12-01T10:00:00Z");
+    const { token } = invite(db, { email: "New@Example.org", role: "editor", siteIds: [3], createdBy: ada.id }, at);
+    expect((db.prepare("select token_hash from invitations").get() as { token_hash: string }).token_hash).not.toBe(token);
+    expect(invitationFor(db, token, at)!.email).toBe("new@example.org");
+    await expect(acceptInvitation(db, token, { name: "Nia", password: "short" }, at)).rejects.toThrow(/at least 12/);
+    const user = await acceptInvitation(db, token, { name: "Nia", password: GOOD }, at);
+    expect(user).toMatchObject({ email: "new@example.org", role: "editor" });
+    expect(canEdit(db, user, 3)).toBe(true);
+    await expect(acceptInvitation(db, token, { name: "Again", password: GOOD }, at)).rejects.toThrow(/not valid/);
+
+    const late = invite(db, { email: "late@example.org", role: "viewer", createdBy: ada.id }, at);
+    expect(invitationFor(db, late.token, new Date(at.getTime() + 8 * 86_400_000))).toBeNull();
+    // A second invitation to the same address replaces the first.
+    const again = invite(db, { email: "late@example.org", role: "viewer", createdBy: ada.id }, at);
+    expect(invitationFor(db, late.token, at)).toBeNull();
+    expect(invitationFor(db, again.token, at)).not.toBeNull();
+    expect(() => invite(db, { email: "ada@example.org", role: "viewer", createdBy: ada.id })).toThrow(/already an account/);
+  });
+});

@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, readlinkSync } from "node:fs";
 import { chromium } from "playwright";
 import type { Browser, LaunchOptions } from "playwright";
 
@@ -100,19 +100,39 @@ export interface SandboxReport {
  */
 export function sandboxReport(): SandboxReport {
   if (process.platform !== "linux") return { active: null, detail: `not checked on ${process.platform}; the check reads /proc and applies in the container` };
-  const renderers: { pid: string; seccomp: string; noSandbox: boolean }[] = [];
+  // What is looked for is what only Chromium's own sandbox produces. "Under a
+  // seccomp filter" is not enough: in a container every process is under the
+  // container's filter, sandbox or no sandbox. A sandboxed renderer is in a
+  // user namespace of its own (the namespace sandbox) and carries one seccomp
+  // filter more than this process does (the seccomp-bpf sandbox).
+  const field = (status: string, name: string) => new RegExp(`^${name}:\\s*(.*)$`, "m").exec(status)?.[1]?.trim();
+  const ownNamespace = readlinkSync("/proc/self/ns/user");
+  const ownFilters = Number(field(readFileSync("/proc/self/status", "utf8"), "Seccomp_filters") ?? Number.NaN);
+  if (!Number.isFinite(ownFilters)) return { active: false, detail: "this kernel does not report Seccomp_filters, so the sandbox cannot be proved (Linux 5.9 or later is needed)" };
+  const renderers: { pid: string; problems: string[] }[] = [];
   for (const pid of readdirSync("/proc").filter((name) => /^\d+$/.test(name))) {
     try {
-      const args = readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0");
+      // Chromium rewrites a renderer's command line into one string.
+      const args = readFileSync(`/proc/${pid}/cmdline`, "utf8").split(/[\0 ]+/);
       if (!args.includes("--type=renderer")) continue;
-      const seccomp = /^Seccomp:\s*(\d)/m.exec(readFileSync(`/proc/${pid}/status`, "utf8"))?.[1] ?? "?";
-      renderers.push({ pid, seccomp, noSandbox: args.includes("--no-sandbox") });
+      const problems: string[] = [];
+      if (args.includes("--no-sandbox")) problems.push("started with --no-sandbox");
+      let namespace = "";
+      try {
+        namespace = readlinkSync(`/proc/${pid}/ns/user`);
+      } catch {
+        namespace = "unreadable";
+      }
+      if (namespace === ownNamespace || namespace === "unreadable") problems.push(namespace === "unreadable" ? "its user namespace could not be read" : "not in a user namespace of its own");
+      const filters = Number(field(readFileSync(`/proc/${pid}/status`, "utf8"), "Seccomp_filters") ?? Number.NaN);
+      if (!(filters > ownFilters)) problems.push(`no seccomp filter of its own (${filters}, the container's ${ownFilters})`);
+      renderers.push({ pid, problems });
     } catch {
       // the process ended while we looked
     }
   }
   if (renderers.length === 0) return { active: false, detail: "no Chromium renderer process was found to check" };
-  const bad = renderers.filter((r) => r.seccomp !== "2" || r.noSandbox);
-  if (bad.length) return { active: false, detail: `${bad.length} of ${renderers.length} renderer processes are not sandboxed (${bad.map((r) => `pid ${r.pid}: seccomp ${r.seccomp}${r.noSandbox ? ", --no-sandbox" : ""}`).join("; ")})` };
-  return { active: true, detail: `${renderers.length} renderer process${renderers.length === 1 ? "" : "es"} under a seccomp filter, none started with --no-sandbox` };
+  const bad = renderers.filter((r) => r.problems.length);
+  if (bad.length) return { active: false, detail: `${bad.length} of ${renderers.length} renderer processes are not sandboxed (${bad.map((r) => `pid ${r.pid}: ${r.problems.join(", ")}`).join("; ")})` };
+  return { active: true, detail: `${renderers.length} renderer process${renderers.length === 1 ? "" : "es"}, each in its own user namespace and under its own seccomp filter` };
 }

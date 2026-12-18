@@ -133,8 +133,10 @@ describe("robots.txt and discovery", () => {
   it("stops reading sitemaps when the scan is cancelled", async () => {
     const { db, site, scanId } = fresh();
     const files: Record<string, { status?: number; body?: string }> = { "/robots.txt": { body: "Sitemap: https://site.test/a.xml\nSitemap: https://site.test/b.xml\n" }, "/a.xml": { body: urlset(["/a"]) }, "/b.xml": { body: urlset(["/b"]) } };
-    let asked = 0;
-    await discover(db, { id: scanId, type: "full", urls: null }, site, { ...net(files), stop: () => asked++ >= 1 });
+    const inner = net(files);
+    let read = 0;
+    const counting = { ...inner, fetch: (async (input: string | URL | Request, init?: RequestInit) => (/\.xml$/.test(String(input)) && read++, inner.fetch(input, init))) as typeof fetch };
+    await discover(db, { id: scanId, type: "full", urls: null }, site, { ...counting, stop: () => read >= 1 });
     expect((db.prepare("select url from frontier where scan_id = ? and source = 'sitemap'").all(scanId) as { url: string }[]).map((f) => f.url)).toEqual(["https://site.test/a"]);
   });
 

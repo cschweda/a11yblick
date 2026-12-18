@@ -17,8 +17,14 @@ services:
     init: true
     environment:
       A11YBLICK_DB: /data/a11yblick.db
+      # Accounts, sessions and the audit log: a second database, on a volume
+      # the worker does not mount. A page that broke out of the browser could
+      # read the scan results, but not a password hash or a session.
+      A11YBLICK_ACCOUNTS_DB: /private/accounts.db
+      TZ: ${TZ:-America/Chicago}
     volumes:
       - data:/data
+      - private:/private
       - backups:/backups
     networks:
       - public
@@ -126,11 +132,19 @@ services:
     mem_limit: 128m
 
 networks:
-  # No gateway: containers on it cannot reach the internet or the host.
+  # No way out: containers on it cannot reach the internet. `isolated` also
+  # takes the host's own address off the bridge, so nothing listening on the
+  # server itself (a database, another site) can be reached from the worker
+  # either. Needs Docker Engine 27.1 or later; rebuild.sh checks.
   scanning:
     internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
   public: {}
 
 volumes:
   data: {}
+  # web only: accounts, sessions, the audit log
+  private: {}
   backups: {}

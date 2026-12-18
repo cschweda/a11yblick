@@ -218,3 +218,32 @@ describe("readSitemap over a real connection", () => {
     }
   });
 });
+
+describe("readSitemap within the caller's limits", () => {
+  const index = (n: number) => `<sitemapindex>${Array.from({ length: n }, (_, i) => `<sitemap><loc>https://example.org/part-${i}.xml</loc></sitemap>`).join("")}</sitemapindex>`;
+  const serve = (onPart: () => void) =>
+    (async (input: string | URL | Request) => {
+      const path = new URL(String(input)).pathname;
+      if (path === "/sitemap.xml") return new Response(index(10));
+      onPart();
+      return new Response(`<urlset><url><loc>https://example.org${path.replace(".xml", "")}</loc></url></urlset>`);
+    }) as typeof fetch;
+  const lookup = async () => ["93.184.216.34"];
+
+  it("stops inside an index when asked to, keeping what was read", async () => {
+    let parts = 0;
+    const result = await readSitemap("https://example.org/sitemap.xml", { fetch: serve(() => parts++), lookup, stop: () => parts >= 3 });
+    expect(parts).toBe(3);
+    expect(result.urls).toHaveLength(3);
+    expect(result.problems.at(-1)!.problem).toBe("not read: the scan was stopped");
+  });
+
+  it("stops inside an index when its time runs out", async () => {
+    let parts = 0;
+    const controller = new AbortController();
+    const result = await readSitemap("https://example.org/sitemap.xml", { fetch: serve(() => (++parts === 2 ? controller.abort() : undefined)), lookup, signal: controller.signal });
+    expect(parts).toBe(2);
+    expect(result.problems.at(-1)!.problem).toBe("not read: the time allowed for reading sitemaps ran out");
+  });
+});
+

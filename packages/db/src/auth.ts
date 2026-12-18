@@ -1,0 +1,480 @@
+import { argon2, createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { loadMigrations, openDb, transaction } from "./open.ts";
+import type { Db } from "./open.ts";
+
+// Accounts and access (design §10.2, §10.3). Everything here works on the
+// accounts database, which only the web container can open.
+
+export const AUTH_MIGRATIONS_DIR = fileURLToPath(new URL("../migrations-auth/", import.meta.url));
+
+export function openAuthDb(path: string): Db {
+  return openDb(path, { migrations: loadMigrations(AUTH_MIGRATIONS_DIR) });
+}
+
+export type Role = "admin" | "editor" | "viewer";
+export const ROLES: readonly Role[] = ["admin", "editor", "viewer"];
+
+export interface User {
+  id: number;
+  email: string;
+  name: string;
+  role: Role;
+  theme: "dark" | "light" | "system";
+  created_at: string;
+  disabled_at: string | null;
+  locked_until: string | null;
+}
+
+const USER_COLUMNS = "id, email, name, role, theme, created_at, disabled_at, locked_until";
+const iso = (date: Date = new Date()) => date.toISOString();
+const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+const newToken = () => randomBytes(32).toString("base64url");
+
+// ------------------------------------------------------------------ passwords
+
+// Argon2id with OWASP's first recommended setting: 19 MiB, 2 passes, 1 lane.
+const ARGON = { memory: 19_456, passes: 2, parallelism: 1, tagLength: 32 };
+const argon2id = promisify(argon2) as (algorithm: "argon2id", parameters: { message: Buffer; nonce: Buffer; memory: number; passes: number; parallelism: number; tagLength: number }) => Promise<Buffer>;
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16);
+  const hash = await argon2id("argon2id", { message: Buffer.from(password.normalize("NFKC"), "utf8"), nonce: salt, ...ARGON });
+  return `$argon2id$v=19$m=${ARGON.memory},t=${ARGON.passes},p=${ARGON.parallelism}$${salt.toString("base64url")}$${hash.toString("base64url")}`;
+}
+
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  const match = /^\$argon2id\$v=19\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9_-]+)\$([A-Za-z0-9_-]+)$/.exec(stored);
+  if (!match) return false;
+  const expected = Buffer.from(match[5]!, "base64url");
+  const memory = Number(match[1]);
+  const passes = Number(match[2]);
+  const parallelism = Number(match[3]);
+  // Parameters come from our own database, but are still held to sane
+  // bounds: a hash is never an instruction to use a gigabyte.
+  if (memory < 8 || memory > 262_144 || passes < 1 || passes > 10 || parallelism < 1 || parallelism > 8 || expected.length < 16) return false;
+  const hash = await argon2id("argon2id", { message: Buffer.from(password.normalize("NFKC"), "utf8"), nonce: Buffer.from(match[4]!, "base64url"), memory, passes, parallelism, tagLength: expected.length });
+  return hash.length === expected.length && timingSafeEqual(hash, expected);
+}
+
+/** Does this hash use the current settings? If not it is replaced at the next sign-in. */
+export const hashIsCurrent = (stored: string) => stored.startsWith(`$argon2id$v=19$m=${ARGON.memory},t=${ARGON.passes},p=${ARGON.parallelism}$`);
+
+export const PASSWORD_MIN = 12;
+export const PASSWORD_MAX = 256;
+let common: Set<string> | null = null;
+function commonPasswords(): Set<string> {
+  // The passwords of 12 characters or more among the 100,000 most often
+  // found in breaches (see THIRD_PARTY_NOTICES.md).
+  common ??= new Set(readFileSync(fileURLToPath(new URL("../data/common-passwords.txt", import.meta.url)), "utf8").split("\n").filter(Boolean));
+  return common;
+}
+
+/** Why this password is not accepted; empty when it is. Said in plain words, to be shown. */
+export function passwordProblems(password: string, about: { email?: string; name?: string } = {}): string[] {
+  const problems: string[] = [];
+  const chars = [...password];
+  if (chars.length < PASSWORD_MIN) problems.push(`Use at least ${PASSWORD_MIN} characters.`);
+  if (chars.length > PASSWORD_MAX) problems.push(`Use at most ${PASSWORD_MAX} characters.`);
+  if (problems.length) return problems;
+  const lower = password.toLowerCase();
+  if (commonPasswords().has(lower)) problems.push("This password is on a list of passwords found in breaches. Choose another.");
+  if (new Set(chars).size < 5) problems.push("Use more than a few different characters.");
+  // A short pattern repeated ("abcabcabcabc") or one run ("123456789012", "qwertyuiopas").
+  if (/^(.{1,4})\1+$/.test(password)) problems.push("This is one short pattern repeated. Choose another.");
+  const steps = chars.slice(1).map((c, i) => c.codePointAt(0)! - chars[i]!.codePointAt(0)!);
+  if (steps.every((s) => s === steps[0]) && Math.abs(steps[0] ?? 0) <= 1) problems.push("This is a simple run of characters. Choose another.");
+  for (const part of [about.email?.split("@")[0], about.email, ...(about.name?.split(/\s+/) ?? []), "a11yblick"]) {
+    if (part && part.length >= 4 && lower.includes(part.toLowerCase())) {
+      problems.push("Do not build the password from your name, your email address or this product's name.");
+      break;
+    }
+  }
+  return problems;
+}
+
+// ---------------------------------------------------------------------- audit
+
+export interface AuditEntry {
+  userId?: number | null;
+  actor: string;
+  action: string;
+  target?: string | null;
+  detail?: Record<string, unknown>;
+  ip?: string | null;
+}
+
+export function audit(db: Db, entry: AuditEntry): void {
+  db.prepare("insert into audit_log (at, user_id, actor, action, target, detail, ip) values (?, ?, ?, ?, ?, ?, ?)").run(iso(), entry.userId ?? null, entry.actor, entry.action, entry.target ?? null, JSON.stringify(entry.detail ?? {}), entry.ip ?? null);
+}
+
+export interface AuditRow {
+  id: number;
+  at: string;
+  user_id: number | null;
+  actor: string;
+  action: string;
+  target: string | null;
+  detail: string;
+  ip: string | null;
+}
+
+export function auditLog(db: Db, options: { limit?: number; before?: number; action?: string } = {}): AuditRow[] {
+  const where: string[] = [];
+  const args: (string | number)[] = [];
+  if (options.before) (where.push("id < ?"), args.push(options.before));
+  if (options.action) (where.push("action like ?"), args.push(`${options.action}%`));
+  return db.prepare(`select * from audit_log ${where.length ? `where ${where.join(" and ")}` : ""} order by id desc limit ?`).all(...args, Math.min(options.limit ?? 100, 500)) as unknown as AuditRow[];
+}
+
+// ---------------------------------------------------------------------- users
+
+function normalEmail(email: string): string {
+  const value = email.trim().toLowerCase();
+  if (value.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) throw new Error("That is not an email address.");
+  return value;
+}
+
+export async function createUser(db: Db, input: { email: string; name: string; role: Role; password: string; siteIds?: number[] }): Promise<User> {
+  const email = normalEmail(input.email);
+  const name = input.name.trim();
+  if (!name) throw new Error("A name is needed.");
+  if (!ROLES.includes(input.role)) throw new Error("That is not a role.");
+  const problems = passwordProblems(input.password, { email, name });
+  if (problems.length) throw new Error(problems.join(" "));
+  if (db.prepare("select 1 from users where email = ?").get(email)) throw new Error("There is already an account with that email address.");
+  const hash = await hashPassword(input.password);
+  return transaction(db, () => {
+    const at = iso();
+    const id = Number(db.prepare("insert into users (email, name, role, password_hash, password_changed_at, created_at) values (?, ?, ?, ?, ?, ?)").run(email, name, input.role, hash, at, at).lastInsertRowid);
+    for (const siteId of input.siteIds ?? []) db.prepare("insert or ignore into site_access (user_id, site_id) values (?, ?)").run(id, siteId);
+    return getUser(db, id)!;
+  });
+}
+
+export function getUser(db: Db, id: number): User | null {
+  return (db.prepare(`select ${USER_COLUMNS} from users where id = ?`).get(id) as User | undefined) ?? null;
+}
+
+export function listUsers(db: Db): (User & { siteIds: number[]; sessions: number })[] {
+  const users = db.prepare(`select ${USER_COLUMNS} from users order by name collate nocase`).all() as unknown as User[];
+  return users.map((user) => ({
+    ...user,
+    siteIds: (db.prepare("select site_id from site_access where user_id = ? order by site_id").all(user.id) as { site_id: number }[]).map((r) => r.site_id),
+    sessions: (db.prepare("select count(*) as n from sessions where user_id = ? and expires_at > ?").get(user.id, iso()) as { n: number }).n,
+  }));
+}
+
+export function userCount(db: Db): number {
+  return (db.prepare("select count(*) as n from users").get() as { n: number }).n;
+}
+
+/** Change a user's password. Every session of theirs ends (§10.2), except the one named. */
+export async function setPassword(db: Db, userId: number, password: string, options: { keepSession?: number } = {}): Promise<void> {
+  const user = getUser(db, userId);
+  if (!user) throw new Error("No such user.");
+  const problems = passwordProblems(password, user);
+  if (problems.length) throw new Error(problems.join(" "));
+  const hash = await hashPassword(password);
+  transaction(db, () => {
+    db.prepare("update users set password_hash = ?, password_changed_at = ?, failed_logins = 0, locked_until = null where id = ?").run(hash, iso(), userId);
+    db.prepare("delete from sessions where user_id = ? and id != ?").run(userId, options.keepSession ?? -1);
+  });
+}
+
+export function updateUser(db: Db, userId: number, change: { name?: string; role?: Role; theme?: User["theme"]; disabled?: boolean; siteIds?: number[] }): User {
+  return transaction(db, () => {
+    const before = getUser(db, userId);
+    if (!before) throw new Error("No such user.");
+    // The instance must always have an admin who can sign in.
+    const losesAdmin = before.role === "admin" && !before.disabled_at && ((change.role !== undefined && change.role !== "admin") || change.disabled === true);
+    if (losesAdmin && (db.prepare("select count(*) as n from users where role = 'admin' and disabled_at is null and id != ?").get(userId) as { n: number }).n === 0) throw new Error("This is the only admin. Make someone else an admin first.");
+    if (change.name !== undefined) {
+      if (!change.name.trim()) throw new Error("A name is needed.");
+      db.prepare("update users set name = ? where id = ?").run(change.name.trim(), userId);
+    }
+    if (change.role !== undefined) {
+      if (!ROLES.includes(change.role)) throw new Error("That is not a role.");
+      db.prepare("update users set role = ? where id = ?").run(change.role, userId);
+    }
+    if (change.theme !== undefined) db.prepare("update users set theme = ? where id = ?").run(change.theme, userId);
+    if (change.disabled !== undefined) {
+      db.prepare("update users set disabled_at = ? where id = ?").run(change.disabled ? iso() : null, userId);
+      if (change.disabled) db.prepare("delete from sessions where user_id = ?").run(userId);
+    }
+    if (change.siteIds !== undefined) {
+      db.prepare("delete from site_access where user_id = ?").run(userId);
+      for (const siteId of change.siteIds) db.prepare("insert or ignore into site_access (user_id, site_id) values (?, ?)").run(userId, siteId);
+    }
+    return getUser(db, userId)!;
+  });
+}
+
+/** May this user see this site? Admins see every site. */
+export function canSee(db: Db, user: Pick<User, "id" | "role">, siteId: number): boolean {
+  return user.role === "admin" || Boolean(db.prepare("select 1 from site_access where user_id = ? and site_id = ?").get(user.id, siteId));
+}
+
+/** May this user change things on this site (settings, scans, review, false positives)? */
+export function canEdit(db: Db, user: Pick<User, "id" | "role">, siteId: number): boolean {
+  return user.role === "admin" || (user.role === "editor" && canSee(db, user, siteId));
+}
+
+/** The site ids this user may see; null for "all of them". */
+export function visibleSites(db: Db, user: Pick<User, "id" | "role">): number[] | null {
+  if (user.role === "admin") return null;
+  return (db.prepare("select site_id from site_access where user_id = ?").all(user.id) as { site_id: number }[]).map((r) => r.site_id);
+}
+
+/** A site was deleted: nobody has access to it any more. */
+export function forgetSite(db: Db, siteId: number): void {
+  db.prepare("delete from site_access where site_id = ?").run(siteId);
+}
+
+// ------------------------------------------------------------------- sign-in
+
+export const LOGIN = {
+  /** failed sign-ins from one address in the window before it must wait */
+  perIp: 20,
+  windowMinutes: 15,
+  /** failures in a row before an account is locked */
+  lockAfter: 5,
+  /** first lockout; doubles with each further failure, to a day at most */
+  lockMinutes: 15,
+  /** seconds added before answering, per failure in a row, to 5 at most */
+  delayStepMs: 500,
+};
+
+export const SESSION = {
+  /** signed out after this long without a request */
+  idleMinutes: 8 * 60,
+  /** signed out this long after signing in, whatever happens */
+  absoluteDays: 14,
+};
+
+export type LoginResult =
+  | { ok: true; token: string; csrf: string; user: User; expiresAt: string }
+  | { ok: false; reason: "invalid" | "locked" | "rate-limited"; retryAfterSeconds?: number };
+
+// Verified when the email is unknown, so that a wrong address takes as long
+// as a wrong password.
+let dummyHash: Promise<string> | null = null;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export async function login(db: Db, input: { email: string; password: string; ip: string; userAgent?: string | null }, now: Date = new Date(), options: { delay?: boolean } = {}): Promise<LoginResult> {
+  const email = input.email.trim().toLowerCase().slice(0, 254);
+  const ip = input.ip || "unknown";
+  const windowStart = iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000));
+  db.prepare("delete from login_attempts where at < ?").run(iso(new Date(now.getTime() - 86_400_000)));
+
+  // Per address.
+  const fromIp = (db.prepare("select count(*) as n from login_attempts where ip = ? and ok = 0 and at >= ?").get(ip, windowStart) as { n: number }).n;
+  if (fromIp >= LOGIN.perIp) {
+    audit(db, { actor: email || "unknown", action: "sign-in.rate-limited", ip });
+    return { ok: false, reason: "rate-limited", retryAfterSeconds: LOGIN.windowMinutes * 60 };
+  }
+
+  const row = db.prepare("select id, password_hash, failed_logins, locked_until, disabled_at from users where email = ?").get(email) as { id: number; password_hash: string; failed_logins: number; locked_until: string | null; disabled_at: string | null } | undefined;
+
+  // Per account: locked.
+  if (row?.locked_until && row.locked_until > iso(now)) {
+    db.prepare("insert into login_attempts (at, ip, email, ok) values (?, ?, ?, 0)").run(iso(now), ip, email);
+    audit(db, { userId: row.id, actor: email, action: "sign-in.locked", ip });
+    return { ok: false, reason: "locked", retryAfterSeconds: Math.ceil((new Date(row.locked_until).getTime() - now.getTime()) / 1000) };
+  }
+
+  // Progressive delay: each failure in a row makes the next answer slower.
+  if (options.delay !== false && row && row.failed_logins > 0) await sleep(Math.min(row.failed_logins * LOGIN.delayStepMs, 5000));
+
+  dummyHash ??= hashPassword(randomBytes(24).toString("base64url"));
+  const good = await verifyPassword(input.password, row?.password_hash ?? (await dummyHash));
+  if (!row || !good || row.disabled_at) {
+    db.prepare("insert into login_attempts (at, ip, email, ok) values (?, ?, ?, 0)").run(iso(now), ip, email);
+    if (row && !row.disabled_at) {
+      const failures = row.failed_logins + 1;
+      let lockedUntil: string | null = null;
+      if (failures >= LOGIN.lockAfter) {
+        const minutes = Math.min(LOGIN.lockMinutes * 2 ** (failures - LOGIN.lockAfter), 24 * 60);
+        lockedUntil = iso(new Date(now.getTime() + minutes * 60_000));
+        audit(db, { userId: row.id, actor: email, action: "account.locked", detail: { failures, minutes }, ip });
+        db.prepare("insert into notices (at, kind, message) values (?, 'lockout', ?)").run(iso(now), `${email} was locked for ${minutes} minutes after ${failures} failed sign-ins in a row.`);
+      }
+      db.prepare("update users set failed_logins = ?, locked_until = ? where id = ?").run(failures, lockedUntil, row.id);
+    }
+    audit(db, { userId: row?.id ?? null, actor: email || "unknown", action: "sign-in.failed", ip });
+    // The same answer whether the address or the password was wrong.
+    return { ok: false, reason: "invalid" };
+  }
+
+  if (!hashIsCurrent(row.password_hash)) db.prepare("update users set password_hash = ? where id = ?").run(await hashPassword(input.password), row.id);
+  db.prepare("update users set failed_logins = 0, locked_until = null where id = ?").run(row.id);
+  db.prepare("insert into login_attempts (at, ip, email, ok) values (?, ?, ?, 1)").run(iso(now), ip, email);
+  const session = createSession(db, row.id, { ip, userAgent: input.userAgent ?? null }, now);
+  audit(db, { userId: row.id, actor: email, action: "sign-in", ip });
+  return { ok: true, ...session, user: getUser(db, row.id)! };
+}
+
+export function createSession(db: Db, userId: number, client: { ip?: string | null; userAgent?: string | null } = {}, now: Date = new Date()): { token: string; csrf: string; expiresAt: string } {
+  const token = newToken();
+  const csrf = newToken();
+  const expiresAt = iso(new Date(now.getTime() + SESSION.absoluteDays * 86_400_000));
+  db.prepare("insert into sessions (token_hash, user_id, csrf, created_at, last_seen_at, expires_at, ip, user_agent) values (?, ?, ?, ?, ?, ?, ?, ?)").run(sha256(token), userId, csrf, iso(now), iso(now), expiresAt, client.ip ?? null, (client.userAgent ?? "").slice(0, 300) || null);
+  return { token, csrf, expiresAt };
+}
+
+export interface Session {
+  id: number;
+  csrf: string;
+  user: User;
+  expiresAt: string;
+}
+
+/** The session this token names, if it is still good. Seeing it keeps it alive. */
+export function sessionFor(db: Db, token: string | undefined | null, now: Date = new Date()): Session | null {
+  if (!token || token.length > 200) return null;
+  const row = db.prepare("select id, user_id, csrf, last_seen_at, expires_at from sessions where token_hash = ?").get(sha256(token)) as { id: number; user_id: number; csrf: string; last_seen_at: string; expires_at: string } | undefined;
+  if (!row) return null;
+  const idleLimit = iso(new Date(now.getTime() - SESSION.idleMinutes * 60_000));
+  if (row.expires_at <= iso(now) || row.last_seen_at < idleLimit) {
+    db.prepare("delete from sessions where id = ?").run(row.id);
+    return null;
+  }
+  const user = getUser(db, row.user_id);
+  if (!user || user.disabled_at) {
+    db.prepare("delete from sessions where id = ?").run(row.id);
+    return null;
+  }
+  // Written at most once a minute: a page that loads twenty things is one visit.
+  if (row.last_seen_at < iso(new Date(now.getTime() - 60_000))) db.prepare("update sessions set last_seen_at = ? where id = ?").run(iso(now), row.id);
+  return { id: row.id, csrf: row.csrf, user, expiresAt: row.expires_at };
+}
+
+export function endSession(db: Db, sessionId: number): void {
+  db.prepare("delete from sessions where id = ?").run(sessionId);
+}
+
+/** "Sign out everywhere." Returns how many sessions ended. */
+export function endAllSessions(db: Db, userId: number, options: { except?: number } = {}): number {
+  return Number(db.prepare("delete from sessions where user_id = ? and id != ?").run(userId, options.except ?? -1).changes);
+}
+
+export function pruneSessions(db: Db, now: Date = new Date()): void {
+  db.prepare("delete from sessions where expires_at <= ? or last_seen_at < ?").run(iso(now), iso(new Date(now.getTime() - SESSION.idleMinutes * 60_000)));
+}
+
+// --------------------------------------------------------------- invitations
+
+export const INVITATION_DAYS = 7;
+
+export interface InvitationRow {
+  id: number;
+  email: string;
+  role: Role;
+  site_ids: string;
+  created_at: string;
+  expires_at: string;
+  accepted_at: string | null;
+  revoked_at: string | null;
+}
+
+/** Make an invitation. The token is returned once, to be put in a link and copied; it is not stored. */
+export function invite(db: Db, input: { email: string; role: Role; siteIds?: number[]; createdBy: number }, now: Date = new Date()): { token: string; invitation: InvitationRow } {
+  const email = normalEmail(input.email);
+  if (!ROLES.includes(input.role)) throw new Error("That is not a role.");
+  if (db.prepare("select 1 from users where email = ?").get(email)) throw new Error("There is already an account with that email address.");
+  const token = newToken();
+  return transaction(db, () => {
+    // A new invitation replaces any earlier one for the same address.
+    db.prepare("update invitations set revoked_at = ? where email = ? and accepted_at is null and revoked_at is null").run(iso(now), email);
+    const id = Number(
+      db.prepare("insert into invitations (token_hash, email, role, site_ids, created_by, created_at, expires_at) values (?, ?, ?, ?, ?, ?, ?)").run(sha256(token), email, input.role, JSON.stringify(input.siteIds ?? []), input.createdBy, iso(now), iso(new Date(now.getTime() + INVITATION_DAYS * 86_400_000))).lastInsertRowid,
+    );
+    return { token, invitation: db.prepare("select id, email, role, site_ids, created_at, expires_at, accepted_at, revoked_at from invitations where id = ?").get(id) as unknown as InvitationRow };
+  });
+}
+
+export function listInvitations(db: Db): InvitationRow[] {
+  return db.prepare("select id, email, role, site_ids, created_at, expires_at, accepted_at, revoked_at from invitations order by id desc limit 200").all() as unknown as InvitationRow[];
+}
+
+export function revokeInvitation(db: Db, id: number): boolean {
+  return db.prepare("update invitations set revoked_at = ? where id = ? and accepted_at is null and revoked_at is null").run(iso(), id).changes > 0;
+}
+
+/** The invitation a token names, if it can still be used. */
+export function invitationFor(db: Db, token: string | undefined | null, now: Date = new Date()): InvitationRow | null {
+  if (!token || token.length > 200) return null;
+  const row = db.prepare("select id, email, role, site_ids, created_at, expires_at, accepted_at, revoked_at from invitations where token_hash = ?").get(sha256(token)) as InvitationRow | undefined;
+  if (!row || row.accepted_at || row.revoked_at || row.expires_at <= iso(now)) return null;
+  return row;
+}
+
+/** Accept an invitation: the account is created and the link stops working. */
+export async function acceptInvitation(db: Db, token: string, input: { name: string; password: string }, now: Date = new Date()): Promise<User> {
+  const invitation = invitationFor(db, token, now);
+  if (!invitation) throw new Error("This invitation link is not valid. It may have expired or been used already. Ask for a new one.");
+  // Claimed first, so the same link cannot be used twice at once.
+  const claimed = db.prepare("update invitations set accepted_at = ? where id = ? and accepted_at is null and revoked_at is null").run(iso(now), invitation.id).changes > 0;
+  if (!claimed) throw new Error("This invitation link is not valid. It may have expired or been used already. Ask for a new one.");
+  try {
+    const user = await createUser(db, { email: invitation.email, name: input.name, role: invitation.role, password: input.password, siteIds: JSON.parse(invitation.site_ids) as number[] });
+    audit(db, { userId: user.id, actor: user.email, action: "invitation.accepted", target: `user:${user.id}` });
+    return user;
+  } catch (error) {
+    // A password that was refused does not burn the link.
+    db.prepare("update invitations set accepted_at = null where id = ?").run(invitation.id);
+    throw error;
+  }
+}
+
+// ---------------------------------------------------------------------- setup
+
+export const SETUP_MINUTES = 60;
+
+/**
+ * First run (§10.3): when there is no account yet, make the one-time setup
+ * token and return it, to be printed in the web container's log as a link.
+ * Returns null when the instance is already set up. Asking again while a
+ * token is still good replaces it: only the newest link works.
+ */
+export function beginSetup(db: Db, now: Date = new Date()): string | null {
+  if (userCount(db) > 0) return null;
+  const token = newToken();
+  db.prepare("insert into setup_token (id, token_hash, expires_at, used_at) values (1, ?, ?, null) on conflict(id) do update set token_hash = excluded.token_hash, expires_at = excluded.expires_at, used_at = null").run(sha256(token), iso(new Date(now.getTime() + SETUP_MINUTES * 60_000)));
+  return token;
+}
+
+export type SetupState = "done" | "pending";
+
+/** `pending`: no account exists yet; only someone with the setup link can make the first. */
+export function setupState(db: Db): SetupState {
+  return userCount(db) > 0 ? "done" : "pending";
+}
+
+export function setupTokenValid(db: Db, token: string | undefined | null, now: Date = new Date()): boolean {
+  if (!token || token.length > 200 || userCount(db) > 0) return false;
+  const row = db.prepare("select token_hash, expires_at, used_at from setup_token where id = 1").get() as { token_hash: string; expires_at: string; used_at: string | null } | undefined;
+  if (!row || row.used_at || row.expires_at <= iso(now)) return false;
+  const given = Buffer.from(sha256(token));
+  const stored = Buffer.from(row.token_hash);
+  return given.length === stored.length && timingSafeEqual(given, stored);
+}
+
+/** Create the first admin and destroy the token. */
+export async function completeSetup(db: Db, token: string, input: { email: string; name: string; password: string }, now: Date = new Date()): Promise<User> {
+  if (!setupTokenValid(db, token, now)) throw new Error("This setup link is not valid. It works once, for 60 minutes. Restart the web container to get a new one.");
+  // Claimed first: two people with the link cannot both become the admin.
+  const claimed = db.prepare("update setup_token set used_at = ? where id = 1 and used_at is null").run(iso(now)).changes > 0;
+  if (!claimed) throw new Error("This setup link has been used.");
+  try {
+    const user = await createUser(db, { email: input.email, name: input.name, role: "admin", password: input.password });
+    audit(db, { userId: user.id, actor: user.email, action: "setup.completed", target: `user:${user.id}` });
+    return user;
+  } catch (error) {
+    db.prepare("update setup_token set used_at = null where id = 1").run();
+    throw error;
+  }
+}

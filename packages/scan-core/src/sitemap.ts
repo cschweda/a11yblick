@@ -196,6 +196,10 @@ export interface ReadSitemapOptions {
   transport?: SitemapTransport;
   /** for tests: how a host name is resolved */
   lookup?: (host: string) => Promise<string[]>;
+  /** give up when this fires: the caller's budget of time, or its cancellation */
+  signal?: AbortSignal;
+  /** asked before each file: true to stop reading (what was read so far is returned) */
+  stop?: () => boolean;
 }
 
 export interface SitemapResult {
@@ -300,6 +304,7 @@ interface FetchGuard {
   resolve: Resolve;
   /** true when the transport vets addresses itself, at connect time */
   pinned: boolean;
+  signal?: AbortSignal;
 }
 
 /** Throws unless `url` may be fetched as a sitemap file. */
@@ -328,7 +333,8 @@ async function guard(url: string, g: FetchGuard): Promise<void> {
  * oversized response is dropped at the limit instead of being read whole.
  */
 async function fetchText(url: string, g: FetchGuard): Promise<string> {
-  const signal = AbortSignal.timeout(30_000);
+  // Thirty seconds a file, and never past the caller's own limit.
+  const signal = g.signal ? AbortSignal.any([AbortSignal.timeout(30_000), g.signal]) : AbortSignal.timeout(30_000);
   let current = url;
   let answer: SitemapAnswer;
   for (let hop = 0; ; hop++) {
@@ -369,8 +375,9 @@ async function fetchText(url: string, g: FetchGuard): Promise<string> {
  * file that cannot be read is reported and skipped; it does not stop the
  * others.
  */
-function guardFor(hosts: string[], options: Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup">): FetchGuard {
+function guardFor(hosts: string[], options: Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup" | "signal">): FetchGuard {
   return {
+    ...(options.signal ? { signal: options.signal } : {}),
     hosts: new Set(hosts.map(bareHost)),
     allowPrivateHosts: (options.allowPrivateHosts ?? false) || options.transport !== undefined,
     transport: options.transport ?? (options.fetch ? fetchTransport(options.fetch) : pinnedTransport(options.allowPrivateHosts ?? false, options.lookup ?? systemResolve)),
@@ -387,7 +394,7 @@ export type SiteFile = { ok: true; text: string } | { ok: false; status: number 
  * same rules as a sitemap file: that host only, no private addresses unless
  * the site is declared local, redirects checked hop by hop, size capped.
  */
-export async function readSiteFile(url: string, options: Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup"> = {}): Promise<SiteFile> {
+export async function readSiteFile(url: string, options: Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup" | "signal"> = {}): Promise<SiteFile> {
   try {
     return { ok: true, text: await fetchText(url, guardFor([new URL(url).hostname], options)) };
   } catch (error) {
@@ -416,6 +423,12 @@ export async function readSitemap(sitemapUrl: string, options: ReadSitemapOption
     visited.add(file);
     if (visited.size > maxFiles) {
       result.problems.push({ url: file, problem: `more than ${maxFiles} sitemap files; the rest were not read` });
+      break;
+    }
+    // The caller's limits are checked before every file, not only between
+    // sitemaps: an index of many slow files stops where the limit falls.
+    if (options.signal?.aborted || options.stop?.()) {
+      result.problems.push({ url: file, problem: options.signal?.aborted ? "not read: the time allowed for reading sitemaps ran out" : "not read: the scan was stopped" });
       break;
     }
     let parsed: ReturnType<typeof parseSitemap>;
