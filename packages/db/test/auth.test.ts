@@ -273,6 +273,28 @@ describe("after review", () => {
     expect(invitationFor(db, two.token)).not.toBeNull();
   });
 
+  it("makes the account from what the invitation says at the moment it is accepted", async () => {
+    const db = fresh();
+    const ada = await admin(db);
+    const bea = await createUser(db, { email: "bea@example.org", name: "Bea", role: "admin", password: GOOD });
+    // Revoked while the password was being hashed: no account.
+    const one = invite(db, { email: "one@example.org", role: "admin", createdBy: bea.id });
+    const accepting = acceptInvitation(db, one.token, { name: "One", password: GOOD });
+    updateUser(db, bea.id, { role: "viewer" });
+    await expect(accepting).rejects.toThrow(/not valid/);
+    expect(db.prepare("select 1 from users where email = 'one@example.org'").get()).toBeUndefined();
+    // A site taken away meanwhile is not granted.
+    const two = invite(db, { email: "two@example.org", role: "viewer", siteIds: [7, 8], createdBy: ada.id });
+    const second = acceptInvitation(db, two.token, { name: "Two", password: GOOD });
+    forgetSite(db, 7);
+    const user = await second;
+    expect([canSee(db, user, 7), canSee(db, user, 8)]).toEqual([false, true]);
+    // Two people with the same link: one account.
+    const three = invite(db, { email: "three@example.org", role: "viewer", createdBy: ada.id });
+    const both = await Promise.allSettled([acceptInvitation(db, three.token, { name: "A", password: GOOD }), acceptInvitation(db, three.token, { name: "B", password: GOOD })]);
+    expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+  });
+
   it("takes a deleted site out of access lists and pending invitations", async () => {
     const db = fresh();
     const ada = await admin(db);

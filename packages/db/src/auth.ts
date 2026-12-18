@@ -137,21 +137,37 @@ function normalEmail(email: string): string {
   return value;
 }
 
-export async function createUser(db: Db, input: { email: string; name: string; role: Role; password: string; siteIds?: number[] }): Promise<User> {
+interface NewUser {
+  email: string;
+  name: string;
+  role: Role;
+  password: string;
+  siteIds?: number[];
+}
+
+/** Check what can be checked and do the slow hashing, before anything is written. */
+async function prepareUser(input: NewUser): Promise<{ email: string; name: string; role: Role; hash: string }> {
   const email = normalEmail(input.email);
   const name = input.name.trim();
   if (!name) throw new Error("A name is needed.");
   if (!ROLES.includes(input.role)) throw new Error("That is not a role.");
   const problems = passwordProblems(input.password, { email, name });
   if (problems.length) throw new Error(problems.join(" "));
-  if (db.prepare("select 1 from users where email = ?").get(email)) throw new Error("There is already an account with that email address.");
-  const hash = await hashPassword(input.password);
-  return transaction(db, () => {
-    const at = iso();
-    const id = Number(db.prepare("insert into users (email, name, role, password_hash, password_changed_at, created_at) values (?, ?, ?, ?, ?, ?)").run(email, name, input.role, hash, at, at).lastInsertRowid);
-    for (const siteId of input.siteIds ?? []) db.prepare("insert or ignore into site_access (user_id, site_id) values (?, ?)").run(id, siteId);
-    return getUser(db, id)!;
-  });
+  return { email, name, role: input.role, hash: await hashPassword(input.password) };
+}
+
+/** Write the account. No pause: callers put it in one transaction with whatever gave the right to make it. */
+function insertUser(db: Db, user: { email: string; name: string; role: Role; hash: string }, siteIds: number[]): User {
+  if (db.prepare("select 1 from users where email = ?").get(user.email)) throw new Error("There is already an account with that email address.");
+  const at = iso();
+  const id = Number(db.prepare("insert into users (email, name, role, password_hash, password_changed_at, created_at) values (?, ?, ?, ?, ?, ?)").run(user.email, user.name, user.role, user.hash, at, at).lastInsertRowid);
+  for (const siteId of siteIds) db.prepare("insert or ignore into site_access (user_id, site_id) values (?, ?)").run(id, siteId);
+  return getUser(db, id)!;
+}
+
+export async function createUser(db: Db, input: NewUser): Promise<User> {
+  const user = await prepareUser(input);
+  return transaction(db, () => insertUser(db, user, input.siteIds ?? []));
 }
 
 export function getUser(db: Db, id: number): User | null {
@@ -244,7 +260,8 @@ export function visibleSites(db: Db, user: Pick<User, "id" | "role">): number[] 
 export function forgetSite(db: Db, siteId: number): void {
   transaction(db, () => {
     db.prepare("delete from site_access where site_id = ?").run(siteId);
-    for (const row of db.prepare("select id, site_ids from invitations where accepted_at is null and revoked_at is null").all() as { id: number; site_ids: string }[]) {
+    // Every invitation, used or not: none is left naming an id that a new site could be given.
+    for (const row of db.prepare("select id, site_ids from invitations").all() as { id: number; site_ids: string }[]) {
       const ids = JSON.parse(row.site_ids) as number[];
       if (ids.includes(siteId)) db.prepare("update invitations set site_ids = ? where id = ?").run(JSON.stringify(ids.filter((id) => id !== siteId)), row.id);
     }
@@ -459,22 +476,26 @@ export function invitationFor(db: Db, token: string | undefined | null, now: Dat
   return invitation;
 }
 
+const INVITATION_INVALID = "This invitation link is not valid. It may have expired or been used already. Ask for a new one.";
+
 /** Accept an invitation: the account is created and the link stops working. */
 export async function acceptInvitation(db: Db, token: string, input: { name: string; password: string }, now: Date = new Date()): Promise<User> {
-  const invitation = invitationFor(db, token, now);
-  if (!invitation) throw new Error("This invitation link is not valid. It may have expired or been used already. Ask for a new one.");
-  // Claimed first, so the same link cannot be used twice at once.
-  const claimed = db.prepare("update invitations set accepted_at = ? where id = ? and accepted_at is null and revoked_at is null").run(iso(now), invitation.id).changes > 0;
-  if (!claimed) throw new Error("This invitation link is not valid. It may have expired or been used already. Ask for a new one.");
-  try {
-    const user = await createUser(db, { email: invitation.email, name: input.name, role: invitation.role, password: input.password, siteIds: JSON.parse(invitation.site_ids) as number[] });
+  const first = invitationFor(db, token, now);
+  if (!first) throw new Error(INVITATION_INVALID);
+  // The slow part comes first and writes nothing. A refused password leaves
+  // the link as it was.
+  const prepared = await prepareUser({ email: first.email, name: input.name, role: first.role, password: input.password });
+  // Then, without a pause: the invitation is read again (it may have been
+  // revoked, its inviter demoted, or a site of its taken away meanwhile),
+  // claimed, and the account made from what it says now.
+  return transaction(db, () => {
+    const invitation = invitationFor(db, token, now);
+    if (!invitation || invitation.email !== prepared.email) throw new Error(INVITATION_INVALID);
+    db.prepare("update invitations set accepted_at = ? where id = ?").run(iso(now), invitation.id);
+    const user = insertUser(db, { ...prepared, role: invitation.role }, JSON.parse(invitation.site_ids) as number[]);
     audit(db, { userId: user.id, actor: user.email, action: "invitation.accepted", target: `user:${user.id}` });
     return user;
-  } catch (error) {
-    // A password that was refused does not burn the link.
-    db.prepare("update invitations set accepted_at = null where id = ?").run(invitation.id);
-    throw error;
-  }
+  });
 }
 
 // ---------------------------------------------------------------------- setup
@@ -512,16 +533,16 @@ export function setupTokenValid(db: Db, token: string | undefined | null, now: D
 
 /** Create the first admin and destroy the token. */
 export async function completeSetup(db: Db, token: string, input: { email: string; name: string; password: string }, now: Date = new Date()): Promise<User> {
-  if (!setupTokenValid(db, token, now)) throw new Error("This setup link is not valid. It works once, for 60 minutes. Restart the web container to get a new one.");
-  // Claimed first: two people with the link cannot both become the admin.
-  const claimed = db.prepare("update setup_token set used_at = ? where id = 1 and used_at is null").run(iso(now)).changes > 0;
-  if (!claimed) throw new Error("This setup link has been used.");
-  try {
-    const user = await createUser(db, { email: input.email, name: input.name, role: "admin", password: input.password });
+  const invalid = "This setup link is not valid. It works once, for 60 minutes. Restart the web container to get a new one.";
+  if (!setupTokenValid(db, token, now)) throw new Error(invalid);
+  const prepared = await prepareUser({ ...input, role: "admin" });
+  // Checked again and used in one step: two people with the link cannot
+  // both become the admin, and a refused password does not use it up.
+  return transaction(db, () => {
+    if (!setupTokenValid(db, token, now)) throw new Error(invalid);
+    db.prepare("update setup_token set used_at = ? where id = 1").run(iso(now));
+    const user = insertUser(db, prepared, []);
     audit(db, { userId: user.id, actor: user.email, action: "setup.completed", target: `user:${user.id}` });
     return user;
-  } catch (error) {
-    db.prepare("update setup_token set used_at = null where id = 1").run();
-    throw error;
-  }
+  });
 }
