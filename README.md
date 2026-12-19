@@ -2,7 +2,7 @@
 
 # a11yblick
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Status: design](https://img.shields.io/badge/status-design%20phase-lightgrey) ![Node 24](https://img.shields.io/badge/node-24-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Status: pre-release](https://img.shields.io/badge/status-pre--release-lightgrey) ![Node 24](https://img.shields.io/badge/node-24-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blue)
 
 **Open-source accessibility monitoring for one site or many. Everything you expect from a commercial accessibility monitor — free, on your own server.**
 
@@ -86,7 +86,7 @@ A one-command installer (`npx create-a11yblick`) comes after v1.
 | Large | 8 GB / 4 vCPU / 160 GB | 4–6 | Many sites, several large |
 | Heavy | 16 GB / 8 vCPU, dedicated CPU | 8–10 | Agency-wide fleets |
 
-Estimates until Phase 2 measures real throughput.
+Estimates, until an instance has been measured on real sites.
 
 ## Stack
 
@@ -101,6 +101,8 @@ Nuxt 4 + Nuxt UI · Node.js 24 · TypeScript · pnpm · SQLite · Playwright + C
 | 2 | Worker, crawler, queue, incremental scans, network safety, Docker Compose |
 | 3 | Web app: login, dashboards, review, CSV exports |
 | 4 | History, backups, operations docs, **v1.0** |
+
+All five phases are built. What is left before v1.0 is not code: the first real deployment, and the three tests below.
 
 v1 is done when ICJIA's sites have been monitored for four straight weeks without intervention, with results trusted over the commercial tool's on the comparison pages, and a second person has installed it from the docs alone.
 
