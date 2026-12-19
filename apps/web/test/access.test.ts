@@ -300,7 +300,8 @@ describe("sessions", () => {
     const extra = await signIn("admin@example.org", PASSWORD.admin);
     const answers = await Promise.all(Array.from({ length: 9 }, (_, n) => call("/api/auth/account", { as: extra, method: "POST", body: { currentPassword: `guess ${n}`, newPassword: "walnut trolley 93 glacier moth" } }).then((r) => r.status)));
     expect(answers.filter((status) => status === 400).length).toBeLessThanOrEqual(4);
-    expect(answers.every((status) => status === 400 || status === 401)).toBe(true);
+    // The rest are refused: signed out (401), or arriving after the session ended (403).
+    expect(answers.filter((status) => ![400, 401, 403].includes(status))).toEqual([]);
     expect((await call("/api/auth/me", { as: extra })).status).toBe(401);
     // The right password is no use either until the tries have run out with time.
     const again = await signIn("admin@example.org", PASSWORD.admin);
