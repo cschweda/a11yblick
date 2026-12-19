@@ -220,6 +220,8 @@ export interface PageResult {
   score: PageScore | null;
   /** each engine's own result per criterion, and how the two compare */
   engineComparison: import("./engine-compare.ts").EngineComparison[];
+  /** the page's picture, when one was asked for and the page was scanned */
+  screenshot?: PageShot;
 }
 
 export interface SetScore {
@@ -230,4 +232,32 @@ export interface SetScore {
   pagesExcluded: { url: string; status: PageStatus; reason: string | null }[];
   needsReview: number;
   notTestable: string[];
+}
+
+/** One outlined element in a page's picture, in page pixels. */
+export interface ShotMark {
+  /** the number drawn beside it */
+  n: number;
+  /** the element's canonical path: findings on it carry the same one */
+  path: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * A picture of the page as it was scanned (design §5.6): failing elements
+ * outlined and numbered; form fields, email addresses and phone numbers
+ * blocked out before it was taken.
+ */
+export interface PageShot {
+  jpeg: Buffer;
+  width: number;
+  height: number;
+  /** the page is taller than the picture */
+  cut: boolean;
+  marks: ShotMark[];
+  /** failing elements with no outline: not visible, inside a frame, or past the limit */
+  unmarked: number;
 }

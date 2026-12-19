@@ -3,7 +3,15 @@ import type { IssueDetail } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; issue: IssueDetail; pageSize: number }>(`/api/issues/${id}`, () => ({ page: route.query.page }));
+interface Example {
+  pageId: number;
+  url: string;
+  at: string;
+  width: number;
+  height: number;
+  mark: { n: number; x: number; y: number; w: number; h: number };
+}
+const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; issue: IssueDetail; example: Example | null; pageSize: number }>(`/api/issues/${id}`, () => ({ page: route.query.page }));
 const issue = computed(() => data.value.issue);
 
 const decision = ref<"" | "false-positive" | "acknowledged">("");
@@ -103,6 +111,14 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <UButton color="neutral" variant="outline" :disabled="busy" @click="mark('open')">Withdraw the decision and reopen</UButton>
       </template>
+    </section>
+
+    <section v-if="data.example" class="section" aria-labelledby="see-h">
+      <h2 id="see-h">What it looks like</h2>
+      <p class="muted" style="max-width: 60rem">
+        Number {{ data.example.mark.n }}, outlined, on <NuxtLink :to="`/pages/${data.example.pageId}`">{{ data.example.url }}</NuxtLink> as it was scanned <AppTime :at="data.example.at" />. Form fields, email addresses and phone numbers are blocked out in grey.
+      </p>
+      <ShotView :page-id="data.example.pageId" :width="data.example.width" :height="data.example.height" :version="data.example.at" :focus="data.example.mark" :alt="`Part of the page, with the element that has this issue outlined and numbered ${data.example.mark.n}. Its markup is in the table that follows.`" />
     </section>
 
     <section class="section" aria-labelledby="occ-h">

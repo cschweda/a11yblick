@@ -1,4 +1,4 @@
-import { finishScan, pruneSite, siteScore, startScan, storeModuleRun, storePage, syncChecks, upsertSite, versionsChanged } from "@a11yblick/db";
+import { finishScan, pruneSite, saveShot, siteScore, startScan, storeModuleRun, storePage, syncChecks, upsertSite, versionsChanged } from "@a11yblick/db";
 import type { Db, SiteScore, StoredPage } from "@a11yblick/db";
 import { runModules } from "@a11yblick/module-api";
 import type { Module } from "@a11yblick/module-api";
@@ -24,6 +24,8 @@ export interface ScanSiteOptions {
   /** where the pages come from: a sitemap, or a list */
   sitemap?: string;
   urls?: string[];
+  /** folder for page pictures (design §5.6); none are taken without it */
+  shots?: string;
   /** scan at most this many pages */
   max?: number;
   contentSelector?: string;
@@ -107,11 +109,13 @@ export async function scanSite(db: Db, browser: Browser, options: ScanSiteOption
         scopeHosts: [new URL(baseUrl).hostname, `www.${new URL(baseUrl).hostname.replace(/^www\./, "")}`, new URL(baseUrl).hostname.replace(/^www\./, "")],
         ...(contentSelector ? { contentSelector } : {}),
         ...(har ? { har } : {}),
+        ...(options.shots ? { screenshot: true } : {}),
       });
       labelSet([page], map);
       // The core result is stored first, in its own transaction. Whatever a
       // module does afterwards cannot touch it.
       const stored = storePage(db, site.id, scanId, page, { map, versionsChanged: changed });
+      if (options.shots && page.screenshot) saveShot(db, options.shots, site.id, stored.pageId, scanId, page.screenshot);
       result.pages++;
       result.byStatus[page.status] = (result.byStatus[page.status] ?? 0) + 1;
       result.opened += stored.opened;

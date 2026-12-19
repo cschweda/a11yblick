@@ -1,0 +1,115 @@
+import { writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { Server } from "node:http";
+import { chromium } from "playwright";
+import type { Browser } from "playwright";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { SHOT_MAX_HEIGHT, scanPage, stableView } from "../src/scan.ts";
+
+// The page's picture (design §5.6): failing elements outlined, and no more
+// personal data in it than in a stored snippet.
+
+const PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+const at = (x: number, y: number, w: number, h: number) => `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;margin:0;`;
+const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Contact</title>
+<style>body{margin:0;font:16px/20px Arial,sans-serif;color:#000;background:#fff}</style></head>
+<body><main><h1 style="${at(40, 20, 400, 40)}">Contact</h1>
+<img src="${PIXEL}" style="${at(40, 100, 120, 80)}background:#1a1a1a;">
+<p style="${at(40, 220, 600, 20)}background:#000;color:#fff;">Write to dana.whitfield@example.org or call (312) 555-0142.</p>
+<form><label style="${at(40, 280, 100, 30)}" for="n">Name</label>
+<input id="n" type="text" value="Dana Whitfield" style="${at(160, 280, 300, 30)}border:0;background:#000;color:#fff;">
+<button type="submit" style="${at(40, 340, 100, 30)}">Send</button></form>
+<p style="${at(40, 7000, 300, 20)}">The end.</p></main></body></html>`;
+
+let server: Server;
+let origin = "";
+let browser: Browser;
+
+beforeAll(async () => {
+  server = createServer((_request, response) => {
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    response.end(PAGE);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  origin = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
+  browser = await chromium.launch();
+}, 60_000);
+afterAll(async () => {
+  await browser.close();
+  await new Promise((resolve) => server.close(resolve));
+});
+
+/** The colours of some points of a JPEG, read by drawing it in a page. */
+async function colours(jpeg: Buffer, points: [number, number][]): Promise<[number, number, number][]> {
+  const page = await browser.newPage();
+  try {
+    return await page.evaluate(
+      async ({ src, points }) => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext("2d")!;
+        context.drawImage(image, 0, 0);
+        return points.map(([x, y]) => [...context.getImageData(x, y, 1, 1).data.slice(0, 3)] as [number, number, number]);
+      },
+      { src: `data:image/jpeg;base64,${jpeg.toString("base64")}`, points },
+    );
+  } finally {
+    await page.close();
+  }
+}
+const near = (colour: [number, number, number], want: [number, number, number], by = 24) => colour.every((c, i) => Math.abs(c - want[i]!) <= by);
+
+describe("the page's picture", () => {
+  it("is not taken unless asked for, and asking changes nothing else about the result", async () => {
+    const plain = await scanPage(browser, `${origin}/`);
+    const withShot = await scanPage(browser, `${origin}/`, { screenshot: true });
+    expect(plain.status).toBe("scanned");
+    expect(plain.screenshot).toBeUndefined();
+    expect(withShot.screenshot).toBeDefined();
+    const { screenshot: _shot, ...rest } = withShot;
+    expect(stableView(rest)).toEqual(stableView(plain));
+  }, 60_000);
+
+  it("outlines the failing element, and blocks out the field, the address and the number", async () => {
+    const result = await scanPage(browser, `${origin}/`, { screenshot: true });
+    const shot = result.screenshot!;
+    if (process.env.SHOT_OUT) writeFileSync(process.env.SHOT_OUT, shot.jpeg);
+    expect(shot.jpeg.subarray(0, 2).toString("hex")).toBe("ffd8");
+    expect(shot.width).toBe(1280);
+    // The page is 7,020 pixels tall; the picture stops, and says so.
+    expect(shot.height).toBe(SHOT_MAX_HEIGHT);
+    expect(shot.cut).toBe(true);
+
+    const image = result.findings.find((f) => f.check === "image-alt" && f.outcome === "failed")!;
+    const mark = shot.marks.find((m) => m.path === image.nodePath)!;
+    expect(mark).toMatchObject({ n: 1, x: 40, y: 100, w: 120, h: 80 });
+
+    const [inside, outline, tag, field, address, sentence, heading] = await colours(shot.jpeg, [
+      [100, 140], // the image itself: untouched
+      [38, 140], // its outline
+      [42, 88], // its number
+      [300, 295], // the form field
+      [150, 230], // the email address, in a white-on-black sentence
+      [50, 230], // "Write", in the same sentence
+      [600, 40], // empty page
+    ]);
+    expect(near(inside!, [26, 26, 26])).toBe(true);
+    expect(near(outline!, [214, 0, 110], 40)).toBe(true);
+    expect(near(tag!, [214, 0, 110], 60)).toBe(true);
+    expect(near(field!, [118, 118, 118])).toBe(true);
+    expect(near(address!, [118, 118, 118])).toBe(true);
+    expect(near(sentence!, [118, 118, 118])).toBe(false);
+    expect(near(heading!, [255, 255, 255])).toBe(true);
+  }, 60_000);
+
+  it("a page that is not scanned has no picture", async () => {
+    const result = await scanPage(browser, `${origin.replace(/\d+$/, "1")}/`, { screenshot: true });
+    expect(result.status).not.toBe("scanned");
+    expect(result.screenshot).toBeUndefined();
+  }, 60_000);
+});

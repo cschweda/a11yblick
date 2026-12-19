@@ -1,5 +1,5 @@
 export * from "./types.ts";
-export { scanPage, scanPages, scanVersions, recordPage, probePage, failedResult, stableView, harPage } from "./scan.ts";
+export { scanPage, scanPages, scanVersions, recordPage, probePage, failedResult, stableView, harPage, SHOT_MAX_HEIGHT } from "./scan.ts";
 export type { ScanOptions, ScanManyOptions, PageProbe } from "./scan.ts";
 export { scorePage, scoreSet, ratio, FORMULA_VERSION } from "./score.ts";
 export { merge, reconcile } from "./merge.ts";

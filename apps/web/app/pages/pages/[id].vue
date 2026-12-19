@@ -2,7 +2,17 @@
 import type { PageDetail } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
-const { data } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; page: PageDetail }>(`/api/pages/${id}`);
+interface Shot {
+  at: string;
+  scanId: number;
+  width: number;
+  height: number;
+  cut: boolean;
+  unmarked: number;
+  marks: { n: number; path: string }[];
+}
+const { data } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; page: PageDetail; shot: Shot | null }>(`/api/pages/${id}`);
+const numberOf = (path: string | null) => (path ? (data.value.shot?.marks.find((m) => m.path === path)?.n ?? null) : null);
 const page = computed(() => data.value.page);
 const open = computed(() => page.value.findings.filter((f) => f.state === "open"));
 const groups = computed(() => {
@@ -53,7 +63,7 @@ const titleOf = (url: string) => {
             <tr v-for="g in groups" :key="g.first.issueId">
               <th scope="row"><NuxtLink :to="`/issues/${g.first.issueId}`">{{ g.first.title }}</NuxtLink><div v-if="!g.first.scored" class="small" style="font-weight: 400"><span class="tag">Not scored</span></div></th>
               <td class="wide">
-                <span class="mono" style="overflow-wrap: anywhere">{{ g.first.nodePath ?? "The page as a whole" }}</span><pre v-if="g.first.snippet" class="snippet">{{ g.first.snippet }}</pre>
+                <span class="mono" style="overflow-wrap: anywhere">{{ g.first.nodePath ?? "The page as a whole" }}</span> <span v-if="numberOf(g.first.nodePath)" class="tag">Number {{ numberOf(g.first.nodePath) }} in the picture</span><pre v-if="g.first.snippet" class="snippet">{{ g.first.snippet }}</pre>
                 <details v-if="g.all.length > 1" style="margin-top: 0.5rem">
                   <summary>{{ g.all.length - 1 }} more {{ g.all.length === 2 ? "element" : "elements" }}<span class="sr-only"> with “{{ g.first.title }}”</span></summary>
                   <div v-for="f in g.all.slice(1)" :key="f.id" style="margin-top: 0.6rem"><span class="mono" style="overflow-wrap: anywhere">{{ f.nodePath ?? "The page as a whole" }}</span><pre v-if="f.snippet" class="snippet">{{ f.snippet }}</pre></div>
@@ -66,6 +76,17 @@ const titleOf = (url: string) => {
           </tbody>
         </table>
       </div>
+    </section>
+
+    <section v-if="data.shot" class="section" aria-labelledby="shot-h">
+      <h2 id="shot-h">The page as it was scanned</h2>
+      <p class="muted" style="max-width: 60rem">
+        Taken <AppTime :at="data.shot.at" />, during <NuxtLink :to="`/scans/${data.shot.scanId}`">that scan</NuxtLink>.
+        {{ data.shot.marks.length === 0 ? "Nothing is outlined." : data.shot.marks.length === 1 ? "One failing element is outlined and numbered." : `${data.shot.marks.length} failing elements are outlined and numbered.` }}
+        <template v-if="data.shot.unmarked > 0">{{ data.shot.unmarked }} more could not be shown: {{ data.shot.cut ? "they are further down the page than the picture goes, " : "" }}hidden, or inside a frame.</template>
+        Form fields, email addresses and phone numbers were blocked out in grey before the picture was taken.
+      </p>
+      <ShotView :page-id="page.id" :width="data.shot.width" :height="data.shot.height" :version="data.shot.at" :alt="`The page as it was scanned${data.shot.marks.length ? `, with ${data.shot.marks.length === 1 ? 'one failing element' : `${data.shot.marks.length} failing elements`} outlined and numbered` : ''}. Each element is described in the table above.`" />
     </section>
 
     <section class="section" aria-labelledby="cmp-h">

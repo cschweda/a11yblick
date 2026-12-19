@@ -1,5 +1,5 @@
 import { totalmem } from "node:os";
-import { openDb } from "@a11yblick/db";
+import { openDb, shotRoot } from "@a11yblick/db";
 import { dummyModule } from "@a11yblick/module-api";
 import { Browsers, sandboxReport } from "./browsers.ts";
 import { proxyTransport } from "./proxy-transport.ts";
@@ -11,6 +11,8 @@ import { Worker } from "./worker.ts";
 //   EGRESS_PROXY              the egress proxy, e.g. http://egress-proxy:3128.
 //                             Required unless A11YBLICK_ALLOW_DIRECT=1.
 //   WORKER_CONCURRENCY        pages at once (default: one per 1.5 GB of memory)
+//   A11YBLICK_SCREENSHOTS     0: take no pictures of pages (default: one for each
+//                             scanned page, beside the database)
 //   A11YBLICK_KEEP_SCANS      page-by-page detail is kept for this many of a
 //                             site's most recent scans (default 10)
 //   A11YBLICK_ALLOW_NO_SANDBOX 1: run Chromium without its sandbox; for a
@@ -69,12 +71,14 @@ if (sandbox) {
   if (report.active !== true) die(`Chromium's sandbox is not active (${report.detail}). See docs: the worker needs the seccomp profile in deploy/docker/ and unprivileged user namespaces.`);
 }
 
-const db = openDb(process.env.A11YBLICK_DB ?? "/data/a11yblick.db");
+const dbPath = process.env.A11YBLICK_DB ?? "/data/a11yblick.db";
+const db = openDb(dbPath);
 const worker = new Worker({
   db,
   browser: settings,
   concurrency,
   modules: [dummyModule],
+  ...(process.env.A11YBLICK_SCREENSHOTS === "0" ? {} : { shots: shotRoot(dbPath) }),
   ...(Number(process.env.A11YBLICK_KEEP_SCANS) >= 1 ? { keepScans: Math.floor(Number(process.env.A11YBLICK_KEEP_SCANS)) } : {}),
   net: { ...(proxy ? { transport: proxyTransport(proxy) } : {}), ...(process.env.A11YBLICK_ALLOW_PRIVATE === "1" ? { allowPrivateHosts: true } : {}) },
   log,

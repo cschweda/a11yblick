@@ -574,6 +574,96 @@
     };
   }
 
+  // --------------------------------------------------------------- screenshot
+
+  const SHOT_ID = "a11yblick-shot";
+  // Fields a visitor types into or chooses from: what they hold is not kept.
+  const FIELDS =
+    'input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="image"]):not([type="hidden"]):not([type="range"]):not([type="color"]):not([type="file"]), textarea, select, [contenteditable=""], [contenteditable="true"]';
+
+  /**
+   * Get the page ready for its picture (design §5.6), after the engines are
+   * done with it: outline the elements named, in order, with their number;
+   * block out form fields, email addresses and phone numbers, so the picture
+   * holds no more personal data than the stored snippets do. Returns where
+   * each outline is, in page coordinates.
+   * @param {string[]} wanted canonical paths, most important first
+   * @param {number} maxMarks
+   */
+  function prepareShot(wanted, maxMarks) {
+    const old = document.getElementById(SHOT_ID);
+    if (old) old.remove();
+    window.scrollTo(0, 0);
+    const order = new Map(wanted.map((path, i) => [path, i]));
+    /** @type {{path: string, x: number, y: number, w: number, h: number}[]} */
+    const found = [];
+    /** @type {{x: number, y: number, w: number, h: number}[]} */
+    const hide = [];
+    const box = (r) => ({ x: Math.round(r.left + window.scrollX), y: Math.round(r.top + window.scrollY), w: Math.round(r.width), h: Math.round(r.height) });
+    const texts = (root) => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.nodeValue || "";
+        if (text.length < 7) continue;
+        for (const pattern of [EMAIL, PHONE]) {
+          for (const m of text.matchAll(pattern)) {
+            const range = document.createRange();
+            range.setStart(node, m.index);
+            range.setEnd(node, m.index + m[0].length);
+            for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) hide.push(box(r));
+          }
+        }
+      }
+    };
+    walk(
+      document,
+      (el) => {
+        // Only what is in the page's own document can be placed in its picture.
+        if (el.ownerDocument !== document) return;
+        const path = paths.get(el);
+        if (path && order.has(path)) {
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) found.push({ path, ...box(r) });
+        }
+        if (el.matches(FIELDS)) {
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) hide.push(box(r));
+        }
+      },
+      (root) => {
+        if (root === document || (root.nodeType === 11 && root.ownerDocument === document)) texts(root);
+      },
+    );
+    found.sort((a, b) => order.get(a.path) - order.get(b.path));
+    const marks = found.slice(0, maxMarks).map((m, i) => ({ n: i + 1, ...m }));
+
+    const layer = document.createElement("div");
+    layer.id = SHOT_ID;
+    layer.setAttribute("aria-hidden", "true");
+    layer.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;margin:0;padding:0;border:0;z-index:2147483647;pointer-events:none;";
+    const origin = document.documentElement.getBoundingClientRect();
+    const dx = -Math.round(origin.left + window.scrollX);
+    const dy = -Math.round(origin.top + window.scrollY);
+    const place = (r, css) => {
+      const d = document.createElement("div");
+      d.style.cssText = `position:absolute;box-sizing:border-box;left:${r.x + dx}px;top:${r.y + dy}px;width:${r.w}px;height:${r.h}px;${css}`;
+      layer.appendChild(d);
+      return d;
+    };
+    for (const r of hide) place({ x: r.x - 2, y: r.y - 2, w: r.w + 4, h: r.h + 4 }, "background:#767676;");
+    for (const m of marks) {
+      place({ x: m.x - 3, y: m.y - 3, w: m.w + 6, h: m.h + 6 }, "border:3px solid #d6006e;outline:1px solid #fff;");
+      const tag = place({ x: Math.max(0, m.x - 3), y: Math.max(0, m.y - 21), w: 0, h: 0 }, "");
+      tag.style.width = "auto";
+      tag.style.height = "18px";
+      tag.style.cssText += "padding:0 5px;background:#d6006e;color:#fff;font:700 12px/18px Arial,Helvetica,sans-serif;white-space:nowrap;outline:1px solid #fff;";
+      tag.textContent = String(m.n);
+    }
+    document.documentElement.appendChild(layer);
+    const root = document.documentElement;
+    return { marks, hidden: hide.length, width: Math.max(root.scrollWidth, root.clientWidth), height: Math.max(root.scrollHeight, root.clientHeight, document.body ? document.body.scrollHeight : 0) };
+  }
+
   /** Snapshot the paths and start counting in one step: no gap between. */
   function begin() {
     const count = snapshot();
@@ -592,6 +682,7 @@
     mutations,
     resolve,
     pageInfo,
+    prepareShot,
     capture: (el) => capture(el, 0),
     landmarkOf,
     mask,

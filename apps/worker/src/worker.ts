@@ -1,4 +1,4 @@
-import { enqueueDue, heartbeat, markStalled, nextRequest, pruneInstance, purgeDeletedSites, startRequest, startScan, workerStarted } from "@a11yblick/db";
+import { enqueueDue, heartbeat, markStalled, nextRequest, pruneInstance, purgeDeletedSites, tidyShots, startRequest, startScan, workerStarted } from "@a11yblick/db";
 import type { Db } from "@a11yblick/db";
 import type { Module } from "@a11yblick/module-api";
 import { loadRuleMap, loadTrust, scanVersions } from "@a11yblick/scan-core";
@@ -28,6 +28,8 @@ export interface WorkerOptions {
   scan?: Pick<ScanOptions, "limits" | "markers">;
   blockedAfter?: number;
   stallMinutes?: number;
+  /** folder for page pictures; none are taken without it */
+  shots?: string;
   /** page-by-page detail is kept for this many of a site's most recent scans */
   keepScans?: number;
   ruleMap?: RuleMap;
@@ -84,6 +86,7 @@ export class Worker {
         ...(this.options.net ? { net: this.options.net } : {}),
         ...(this.options.scan ? { scan: this.options.scan } : {}),
         ...(this.options.keepScans ? { keepScans: this.options.keepScans } : {}),
+        ...(this.options.shots ? { shots: this.options.shots } : {}),
         ...(this.options.blockedAfter !== undefined ? { blockedAfter: this.options.blockedAfter } : {}),
       },
       scanId,
@@ -120,6 +123,7 @@ export class Worker {
     if (at.getTime() - this.tidiedAt > 3_600_000) {
       this.tidiedAt = at.getTime();
       pruneInstance(db, at);
+      if (this.options.shots) tidyShots(db, this.options.shots);
     }
     // A spot check does not wait for the queue or for a page slot: it is one
     // page, asked for by someone who is waiting to see it. One at a time.

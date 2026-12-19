@@ -1,4 +1,4 @@
-import { alert, finishScan, pruneSite, frontierClaim, frontierDone, frontierRelease, frontierReleaseAll, frontierSkip, notePage, setScanState, storeModuleRun, storePage, syncChecks, syncPagesFound, versionsChanged } from "@a11yblick/db";
+import { alert, finishScan, pruneSite, saveShot, frontierClaim, frontierDone, frontierRelease, frontierReleaseAll, frontierSkip, notePage, setScanState, storeModuleRun, storePage, syncChecks, syncPagesFound, versionsChanged } from "@a11yblick/db";
 import type { Db, FrontierRow, SiteRow } from "@a11yblick/db";
 import { runModules } from "@a11yblick/module-api";
 import type { Module } from "@a11yblick/module-api";
@@ -53,6 +53,8 @@ export interface RunOptions {
   blockedAfter?: number;
   /** share of blocked pages above which the scan pauses */
   blockedShare?: number;
+  /** folder for page pictures (design §5.6); none are taken without it */
+  shots?: string;
   /** page-by-page detail is kept for this many of a site's most recent scans (design §9) */
   keepScans?: number;
   /** set when the worker is shutting down: stop taking pages */
@@ -100,7 +102,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
     const contentSelector = site.content_selector ?? undefined;
     const delayMs = Math.min(Math.max(site.crawl_delay_ms, robots.crawlDelayMs ?? 0), 30_000);
     const staleBefore = new Date(Date.now() - site.stale_days * 86_400_000).toISOString();
-    const pageOptions: ScanOptions = { ...options.scan, ruleMap: options.map, trust: options.trust, scopeHosts: hostsOf(site.base_url), ...(contentSelector ? { contentSelector } : {}) };
+    const pageOptions: ScanOptions = { ...options.scan, ruleMap: options.map, trust: options.trust, scopeHosts: hostsOf(site.base_url), ...(contentSelector ? { contentSelector } : {}), ...(options.shots ? { screenshot: true } : {}) };
 
     let end: ScanEnd | null = null;
     let nextStart = 0;
@@ -154,6 +156,14 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
 
       // The page's result, its lifecycle changes and the scan's progress: one transaction.
       const stored = storePage(db, site.id, scanId, page, { map: options.map, versionsChanged: changed });
+      if (options.shots && page.screenshot) {
+        // A picture that cannot be kept (a full disk) is no reason to lose the page's result.
+        try {
+          saveShot(db, options.shots, site.id, stored.pageId, scanId, page.screenshot);
+        } catch (error) {
+          options.log?.({ event: "screenshot-not-kept", scanId, url: row.url, error: error instanceof Error ? error.message : String(error) });
+        }
+      }
       notePage(db, site.id, row.url, { lastmod: row.lastmod, depth: row.depth });
       frontierDone(db, scanId, row.url);
       db.prepare("update scans set state = 'scanning' where id = ? and state = 'stalled'").run(scanId);

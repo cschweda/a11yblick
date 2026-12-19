@@ -19,11 +19,14 @@ import type {
   EngineId,
   EngineResult,
   EngineRun,
+  Finding,
   IdentityStats,
   NormalizedResult,
   PageResult,
+  PageShot,
   PageStatus,
   RuleFired,
+  ShotMark,
   Timing,
   Versions,
 } from "./types.ts";
@@ -50,6 +53,8 @@ export interface ScanOptions {
   ruleMap?: RuleMap;
   trust?: TrustTable;
   markers?: BlockMarkers;
+  /** take the page's picture, failing elements outlined (design §5.6) */
+  screenshot?: boolean;
   /** internal, for probePage: stop before the engines */
   probeOnly?: boolean;
 }
@@ -338,6 +343,13 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
     // Compared for unstable pages too: the criteria are worked out, not scored.
     const criteria = (result.score ?? scorePage(result.findings, map)).criteria;
     result.engineComparison = compareEngines(result.results, result.findings, criteria, map);
+    if (options.screenshot && result.status === "scanned") {
+      // Last of all: the picture changes the page (outlines, blocked-out
+      // fields), and nothing reads the page after it. A page whose picture
+      // cannot be taken is still a scanned page.
+      const shot = await takeShot(page, result.findings).catch(() => null);
+      if (shot) result.screenshot = shot;
+    }
     return result;
   } catch (error) {
     result.status = "failed";
@@ -348,6 +360,22 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
     timing.totalMs = Math.round(performance.now() - started);
     await context.close().catch(() => {});
   }
+}
+
+/** The picture is no taller than this; a longer page is cut off, and says so. */
+export const SHOT_MAX_HEIGHT = 6000;
+const SHOT_MAX_MARKS = 60;
+
+async function takeShot(page: Page, findings: Finding[]): Promise<PageShot> {
+  // Scored failures first, then the others; each element once.
+  const failed = findings.filter((f) => f.outcome === "failed" && f.nodePath);
+  const wanted = [...new Set([...failed.filter((f) => f.scored), ...failed.filter((f) => !f.scored)].map((f) => f.nodePath!))];
+  const ready = await agent<{ marks: ShotMark[]; width: number; height: number }>(page, "prepareShot", wanted, SHOT_MAX_MARKS);
+  const width = Math.min(ready.width, 1920);
+  const height = Math.min(ready.height, SHOT_MAX_HEIGHT);
+  const jpeg = await page.screenshot({ type: "jpeg", quality: 55, fullPage: true, clip: { x: 0, y: 0, width, height }, animations: "disabled", caret: "hide", timeout: 15_000 });
+  const marks = ready.marks.filter((m) => m.y < height && m.x < width);
+  return { jpeg, width, height, cut: ready.height > height, marks, unmarked: wanted.length - marks.length };
 }
 
 export interface ScanManyOptions extends ScanOptions {

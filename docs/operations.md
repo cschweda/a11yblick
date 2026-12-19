@@ -35,7 +35,7 @@ Updates never happen by themselves. A push to GitHub does not touch your server.
 dc exec web a11yblick backup --to /backups --keep 14
 ```
 
-A backup is two files with the same time in their names: `a11yblick-<time>.db` (sites, scans, issues, history) and `a11yblick-accounts-<time>.db` (accounts, sessions, the audit log; it holds password hashes). They are in the `backups` volume. **Copy them off the server**, or a lost server loses them too:
+A backup is two files with the same time in their names: `a11yblick-<time>.db` (sites, scans, issues, history) and `a11yblick-accounts-<time>.db` (accounts, sessions, the audit log; it holds password hashes). They are in the `backups` volume. Page pictures are not backed up: the next scan takes them again. **Copy them off the server**, or a lost server loses them too:
 
 ```bash
 docker run --rm -v a11yblick_backups:/b:ro -v "$HOME/a11yblick-offsite":/out alpine sh -c 'cp -n /b/*.db /out/'
@@ -97,7 +97,7 @@ The demo site appears in the app as "Demo: Harbor County Library". Leave it ther
 | Issues and every element they were found on, with first seen, last seen and fixed dates | Finished "check a page" results, after 7 days |
 | Reviewers' decisions and verdicts | Alerts, 90 days after someone saw them |
 | Every scan's date, counts and score | Sessions, when they end |
-| The audit log | |
+| The audit log | A page's picture: replaced each time the page is scanned; removed with the page or the site |
 
 A page's newest result is never pruned, however old: the score is made of those. With this, the database stops growing once each site has been scanned ten times.
 

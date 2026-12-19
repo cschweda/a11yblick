@@ -21,6 +21,8 @@ export interface Core {
   db: Db;
   /** accounts, sessions, audit log: this container only (design §10.1) */
   accounts: Db;
+  /** folder of page pictures, written by the worker */
+  shots: string;
 }
 
 let loaded: Promise<Core> | null = null;
@@ -43,7 +45,7 @@ async function load(): Promise<Core> {
   for (const path of [dbPath, accountsPath]) mkdirSync(dirname(path), { recursive: true });
   const db = lib.openDb(dbPath);
   const accounts = lib.auth.openAuthDb(accountsPath);
-  return { lib, auth: lib.auth, db, accounts };
+  return { lib, auth: lib.auth, db, accounts, shots: lib.shotRoot(dbPath) };
 }
 
 export function core(): Promise<Core> {

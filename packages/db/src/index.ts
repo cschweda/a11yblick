@@ -25,3 +25,5 @@ export type { SpotCheck } from "./spot.ts";
 export * as auth from "./auth.ts";
 export { pruneSite, pruneInstance, RETENTION } from "./retention.ts";
 export type { Pruned } from "./retention.ts";
+export { saveShot, shotOf, shotRoot, tidyShots } from "./shots.ts";
+export type { ShotInfo } from "./shots.ts";

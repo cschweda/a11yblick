@@ -32,7 +32,7 @@ Open the site, then **Issues**. Set **Whose** to "Likely content". These are pro
 
 "Likely" is a guess from where the problem is on the page. If something is labelled wrongly, it is still the same problem; pass it to the right person.
 
-Sort by **Points if fixed** to see what helps the score most, or by **Pages** to see what is most widespread. Each issue opens to a page that says, in plain words, **what is wrong**, **how to fix it**, and **where**: every page it is on, and the exact element.
+Sort by **Points if fixed** to see what helps the score most, or by **Pages** to see what is most widespread. Each issue opens to a page that says, in plain words, **what is wrong**, **how to fix it**, and **where**: every page it is on, the exact element, and a picture of the page with that element outlined.
 
 You can download any list as a spreadsheet (**Download CSV**) to share or to work through.
 

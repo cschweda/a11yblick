@@ -3,9 +3,12 @@ import { fail, idParam, sessionOf, siteOf } from "../../utils/http";
 
 export default defineEventHandler(async (event) => {
   sessionOf(event);
-  const { db, lib } = await core();
+  const { db, lib, shots } = await core();
   const page = lib.pageDetail(db, idParam(event));
   if (!page) return fail(404, "Not found.");
   const { site, canEdit } = await siteOf(event, "see", page.siteId);
-  return { site: { id: site.id, name: site.name }, canEdit, page };
+  const found = lib.shotOf(db, shots, page.id);
+  // Where the picture is kept is nobody's business but the server's.
+  const shot = found ? { at: found.at, scanId: found.scanId, width: found.width, height: found.height, cut: found.cut, marks: found.marks, unmarked: found.unmarked } : null;
+  return { site: { id: site.id, name: site.name }, canEdit, page, shot };
 });

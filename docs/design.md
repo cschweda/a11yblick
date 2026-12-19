@@ -216,6 +216,7 @@ Each result becomes:
 
 - Stored snippets are the element's outer HTML with: `value` attributes and form-field contents removed, email addresses and phone numbers masked, text content longer than 80 characters shortened. Structure is kept; personal data isn't stored.
 - One viewport screenshot per page, with the failing elements outlined, JPEG. Off by default for any site that uses a login (after v1).
+- *As built:* the picture is of the whole page, to 6,000 pixels down, not of the first screen only, because most failing elements are below it. Outlines are numbered, 60 at most, scored failures first. Form fields, email addresses and phone numbers are covered with grey blocks before it is taken, so it holds no more personal data than a snippet does. It is taken last, after both engines, and a page whose picture fails is still a scanned page. Elements inside frames, or not visible, have no outline; the screen says how many. Spot checks take no picture.
 
 ### 5.7 Content or code
 
@@ -559,7 +560,7 @@ docker compose logs web | grep setup    # one-time setup link
 
 ### 13.3 Backups
 
-`a11yblick backup` uses SQLite's backup API for a consistent snapshot, plus screenshots, into a folder to sync off-server. `restore` reverses it. A round-trip test is part of Phase 4.
+`a11yblick backup` uses SQLite's backup API for a consistent snapshot into a folder to sync off-server. (As built: the accounts database is copied with it; page pictures are not, since the next scan takes them again.) `restore` reverses it. A round-trip test is part of Phase 4.
 
 ### 13.4 Operations docs (v1)
 
@@ -697,7 +698,7 @@ Each phase ends with checks that must pass before the next starts. **Phases 0–
 - Checked by driving a browser through the built app, not yet kept as a test: sign-in returning to the page asked for, the skip link first in tab order, filters and sorting, an issue decision made and withdrawn, a review verdict, settings saved and a bad one refused with its message, a spot check with its comparison against the last scan, a requested scan appearing and ending without a reload, the theme surviving a reload, an invitation link. The web image was built in the local Docker VM and run read-only with all capabilities dropped: it prints the setup link, answers `/health`, and uses about 90 MB.
 - **Not yet checked:** a manual keyboard pass and an NVDA pass (needs a person, and Windows); CSV files opened in Excel; a 2,000-page export; the app on the droplet; ICJIA's sites configured. `.vue` files are not type-checked (the server code and the app's plain TypeScript are): `vue-tsc` has not been tried against TypeScript 7.
 - **Differs from the plan above:**
-  - No screenshots with outlines (§5.6): scan-core does not capture them yet. Issues show the element's path and its redacted HTML. Moved to Phase 4.
+  - No screenshots with outlines (§5.6): scan-core does not capture them yet. Issues show the element's path and its redacted HTML. Moved to Phase 4, and built there.
   - Checks that only Alfa has (45 of them) are named in this project's own words (`packages/db/src/help.ts`), written from what each rule's open-source code tests; only the ~45 most common checks have their own "what is wrong / how to fix" text, the rest link to the W3C or the engine's public rule page.
   - Rules an engine reports that the map does not know are raised as an alert at the end of a scan and listed on Admin → System; until this phase they were only in each page's result.
   - The theme is kept in a cookie as well as on the account, so the first paint is already in the right theme.
@@ -714,6 +715,20 @@ Each phase ends with checks that must pass before the next starts. **Phases 0–
 - Backup/restore round-trip on a populated instance; a deliberately failed update is recovered using `doctor`'s instructions.
 - A second person installs a working instance from the docs alone.
 - **v1 success criteria** (§19) are met; tag v1.0.
+
+**Phase 4 as built (2026-12-18).**
+
+- Built: retention (`packages/db/src/retention.ts`; ten scans of page detail for each site, the default the design left open), `restore`, `doctor`, `deploy/sentinel.sh`, page pictures (§5.6), and the documents in `docs/`: install, operations, runbook, if-the-maintainer-is-unavailable, guide-for-editors. Trend with version markers, recently fixed and regressed, and "How the score works" were built with the web app in Phase 3.
+- Checked, by tests that run with `pnpm test`:
+  - Fix, then break again: `fixed`, then `regressed` (lifecycle gate, since Phase 1).
+  - A change of tool versions: new findings carry the engine-update label and the trend has a marker at that scan (lifecycle test). This was done by changing the rule map's version, not by installing another engine release.
+  - Retention: twenty scans of a test site; the database file is the same size after the twentieth as after the twelfth, the score never moves, all twenty scans and trend points remain.
+  - Backup and restore round trip on an instance with scans, a decision and accounts: every table identical afterwards. A database left ahead of the code by a rolled-back update: `doctor` says so and its instructions recover it.
+- **Not checked:**
+  - Anything on a real server. `restore`, `doctor` and `sentinel.sh` have not been run inside the containers of a deployed stack; `rebuild.sh`'s own rollback has not been exercised against a deliberately broken build.
+  - "A second person installs a working instance from the docs alone": nobody but the author has read the documents.
+  - The v1 success criteria (§19). They need four weeks of real monitoring and the recorded-page corpus, which is still empty. **v1.0 is not tagged.**
+  - Database size at 2,000 pages. The retention test uses a four-page site.
 
 ---
 

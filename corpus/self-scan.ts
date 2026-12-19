@@ -15,7 +15,7 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { auth, markIssue, requestScan, requestSpotCheck } from "@a11yblick/db";
+import { auth, markIssue, requestScan, requestSpotCheck, shotRoot } from "@a11yblick/db";
 import { scanPage } from "@a11yblick/scan-core";
 import { rig } from "../apps/worker/test/helpers.ts";
 import { RESULTS_DIR } from "./lib/out.ts";
@@ -50,7 +50,7 @@ if (!process.argv.includes("--no-build")) {
 // Real data: a completed scan of the demo site, one decision, one uncertain item, one spot check.
 const r = await rig();
 requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "self-scan" });
-const worker = r.worker();
+const worker = r.worker({ shots: shotRoot(r.dbPath) });
 await worker.drain();
 const accounts = auth.openAuthDb(join(r.dir, "accounts.db"));
 const admin = await auth.createUser(accounts, { email: "self-scan@example.org", name: "Self Scan", role: "admin", password: randomBytes(18).toString("base64url") });

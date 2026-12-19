@@ -61,6 +61,7 @@ services:
       EGRESS_PROXY: http://egress-proxy:3128
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-}
       A11YBLICK_KEEP_SCANS: ${A11YBLICK_KEEP_SCANS:-}
+      A11YBLICK_SCREENSHOTS: ${A11YBLICK_SCREENSHOTS:-}
       TZ: ${TZ:-America/Chicago}
     volumes:
       - data:/data
