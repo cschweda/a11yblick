@@ -34,7 +34,8 @@ dialog{position:fixed;left:40px;top:40px;margin:0;width:700px;height:400px;paddi
 <label style="${at(20, 80, 100, 30)}" for="m">Name</label><input id="m" type="text" value="Dana Whitfield" style="${at(140, 80, 300, 30)}border:0;background:#000;color:#fff;">
 <div contenteditable="true" aria-label="Note" style="${at(20, 140, 420, 40)}background:#000;color:#fff;">Call me after five</div>
 <button type="button" style="${at(20, 220, 100, 30)}">Send</button>
-<table style="${at(20, 280, 600, 40)}border-collapse:collapse;line-height:20px"><tbody><tr><td style="padding:0;width:300px">Front desk 312-555-0142</td><td style="padding:0">7 days a week</td></tr>
+<table style="${at(20, 280, 600, 60)}border-collapse:collapse;line-height:20px"><tbody><tr><td style="padding:0;width:300px">Front desk 312-555-0142</td><td style="padding:0">7 days a week</td></tr>
+<tr><td style="padding:0;width:300px"><span style="display:inline-block">ana</span><span style="display:inline-block">@example</span><span style="display:none">x</span><span style="display:inline-block">.org</span></td><td style="padding:0"><span style="display:flex"><span>312-</span><span>555-0188</span></span></td></tr>
 <tr><td style="padding:0;width:300px">Loans <b>312</b>-555-<i>0177</i></td><td style="padding:0">24 hours</td></tr></tbody></table></dialog></main>
 <script>document.getElementById("d").showModal();</script></body></html>`;
 
@@ -139,7 +140,17 @@ describe("the page's picture", () => {
     ]);
     expect(near(cell!, [118, 118, 118])).toBe(true);
     // A number in three elements, hard against the digits of the next cell.
-    const [split, word] = await colours(shot.jpeg, [[130, 350], [330, 350]]);
+    // An address in inline blocks with a hidden element inside it; a number
+    // in flex items. No white of the text may be left anywhere along them.
+    const along = (from: number, to: number, y: number) => Array.from({ length: (to - from) / 2 }, (_, i) => [from + i * 2, y] as [number, number]);
+    const bright = (list: [number, number, number][]) => list.filter((c) => c[0] > 190 && c[1] > 190 && c[2] > 190).length;
+    for (const y of [346, 350, 354]) {
+      expect(bright(await colours(shot.jpeg, along(60, 190, y)))).toBe(0);
+      expect(bright(await colours(shot.jpeg, along(360, 458, y)))).toBe(0);
+      // The check itself can see text: the words of the row above are bright.
+      expect(bright(await colours(shot.jpeg, along(360, 458, y - 20)))).toBeGreaterThan(0);
+    }
+    const [split, word] = await colours(shot.jpeg, [[130, 370], [330, 370]]);
     expect(near(split!, [118, 118, 118])).toBe(true);
     expect(near(word!, [118, 118, 118])).toBe(false);
     expect(near(backdrop!, [0, 0, 0])).toBe(true);

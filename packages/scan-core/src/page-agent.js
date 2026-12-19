@@ -614,53 +614,70 @@
     // each match is traced back to the text nodes it lies in.
     const texts = (root) => {
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      /** @type {{node: Text, start: number}[]} */
+      // The text is read three ways, and whatever any of them finds is
+      // blocked out. Plain: everything run together. Strict: a break at
+      // every box that is not plain inline text, so that what ends one
+      // table cell is not read with what begins the next. Loose: the same,
+      // except that boxes laid side by side inside one container (flex and
+      // grid items, inline blocks) do not break the run, because a number
+      // is often written across them.
+      /** @type {{node: Text, at: number[]}[]} */
       const nodes = [];
-      let joined = "";
-      // Text runs on only inside one block or one table cell. Between two
-      // of them goes a character that neither pattern accepts and that is
-      // not part of a word, so what ends one cell is never read together
-      // with what begins the next.
-      /** @type {WeakMap<Node, Node>} */
-      const blockOf = new WeakMap();
-      const block = (node) => {
-        const trail = [];
-        let at = node.parentNode;
-        let found = root;
-        while (at && at !== root) {
-          const known = blockOf.get(at);
-          if (known) {
-            found = known;
-            break;
-          }
-          trail.push(at);
-          if (at.nodeType === 1) {
-            const display = getComputedStyle(/** @type {Element} */ (at)).display;
-            if (!display.startsWith("inline") && display !== "contents") {
-              found = at;
-              break;
-            }
-            // An inline box that is laid out by itself (inline-block, inline-flex) is a run of its own too.
-            if (display !== "inline") {
-              found = at;
-              break;
-            }
-          }
-          at = at.parentNode;
-        }
-        for (const el of trail) blockOf.set(el, found);
-        return found;
+      const runs = ["", "", ""];
+      const SEP = "\u0001"; // in no address or number, and not part of a word
+      const sideBySide = (el, display) => {
+        if (display.startsWith("inline")) return true;
+        const parent = el.parentElement;
+        if (!parent) return false;
+        const outer = getComputedStyle(parent).display;
+        return outer.includes("flex") || outer.includes("grid");
       };
-      let last = null;
+      const finder = (loose) => {
+        /** @type {WeakMap<Node, Node>} */
+        const cache = new WeakMap();
+        return (node) => {
+          const trail = [];
+          let at = node.parentNode;
+          let found = root;
+          while (at && at !== root) {
+            const known = cache.get(at);
+            if (known) {
+              found = known;
+              break;
+            }
+            trail.push(at);
+            if (at.nodeType === 1) {
+              const display = getComputedStyle(/** @type {Element} */ (at)).display;
+              const breaks = display !== "inline" && display !== "contents" && !(loose && sideBySide(/** @type {Element} */ (at), display));
+              if (breaks) {
+                found = at;
+                break;
+              }
+            }
+            at = at.parentNode;
+          }
+          for (const el of trail) cache.set(el, found);
+          return found;
+        };
+      };
+      const blockOf = [null, finder(false), finder(true)];
+      const last = [null, null, null];
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const text = node.nodeValue || "";
         if (!text) continue;
-        const here = block(node);
-        if (last !== null && here !== last) joined += "\u0001";
-        last = here;
-        nodes.push({ node: /** @type {Text} */ (node), start: joined.length });
-        joined += text;
+        const at = [];
+        for (let i = 0; i < 3; i++) {
+          if (blockOf[i]) {
+            const here = blockOf[i](node);
+            if (last[i] !== null && here !== last[i]) runs[i] += SEP;
+            last[i] = here;
+          }
+          at.push(runs[i].length);
+          runs[i] += text;
+        }
+        nodes.push({ node: /** @type {Text} */ (node), at });
       }
+      const joined = runs[0];
       if (joined.length < 7) return;
       // Each text node by itself as well: two table cells with nothing
       // between them read as one run, and a number at the end of one could
@@ -677,24 +694,27 @@
           }
         }
       }
-      const locate = (offset) => {
-        let lo = 0;
-        let hi = nodes.length - 1;
-        while (lo < hi) {
-          const mid = (lo + hi + 1) >> 1;
-          if (nodes[mid].start <= offset) lo = mid;
-          else hi = mid - 1;
-        }
-        return { node: nodes[lo].node, offset: offset - nodes[lo].start };
-      };
-      for (const pattern of [EMAIL, PHONE]) {
-        for (const m of joined.matchAll(pattern)) {
-          const from = locate(m.index);
-          const to = locate(m.index + m[0].length - 1);
-          const range = document.createRange();
-          range.setStart(from.node, from.offset);
-          range.setEnd(to.node, to.offset + 1);
-          for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) hide.push(box(r));
+      for (let key = 0; key < 3; key++) {
+        const run = runs[key];
+        const locate = (offset) => {
+          let lo = 0;
+          let hi = nodes.length - 1;
+          while (lo < hi) {
+            const mid = (lo + hi + 1) >> 1;
+            if (nodes[mid].at[key] <= offset) lo = mid;
+            else hi = mid - 1;
+          }
+          return { node: nodes[lo].node, offset: offset - nodes[lo].at[key] };
+        };
+        for (const pattern of [EMAIL, PHONE]) {
+          for (const m of run.matchAll(pattern)) {
+            const from = locate(m.index);
+            const to = locate(m.index + m[0].length - 1);
+            const range = document.createRange();
+            range.setStart(from.node, from.offset);
+            range.setEnd(to.node, to.offset + 1);
+            for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) hide.push(box(r));
+          }
         }
       }
     };
