@@ -579,14 +579,23 @@
   const SHOT_ID = "a11yblick-shot";
   // Fields a visitor types into or chooses from: what they hold is not kept.
   const FIELDS =
-    'input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="image"]):not([type="hidden"]):not([type="range"]):not([type="color"]):not([type="file"]), textarea, select, [contenteditable=""], [contenteditable="true"]';
+    'input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="image"]):not([type="hidden"]):not([type="range"]):not([type="color"]):not([type="file"]), textarea, select, [role="textbox"], [role="searchbox"], [role="combobox"], [role="spinbutton"]';
+  // Another document inside this one: what it shows cannot be looked through here, so none of it is kept.
+  const EMBEDS = "iframe, frame, object, embed";
+
+  function isField(el) {
+    return el.matches(FIELDS) || el.isContentEditable === true;
+  }
 
   /**
    * Get the page ready for its picture (design §5.6), after the engines are
    * done with it: outline the elements named, in order, with their number;
-   * block out form fields, email addresses and phone numbers, so the picture
-   * holds no more personal data than the stored snippets do. Returns where
-   * each outline is, in page coordinates.
+   * block out form fields, frames, email addresses and phone numbers, so
+   * the picture holds no more personal data than the stored snippets do.
+   * The blocks go in the browser's top layer, above an open dialog or
+   * anything else the page has put there. Returns where each outline is, in
+   * page coordinates; `ok` is false when a block could not be shown to be
+   * on top, and then no picture may be taken.
    * @param {string[]} wanted canonical paths, most important first
    * @param {number} maxMarks
    */
@@ -600,18 +609,39 @@
     /** @type {{x: number, y: number, w: number, h: number}[]} */
     const hide = [];
     const box = (r) => ({ x: Math.round(r.left + window.scrollX), y: Math.round(r.top + window.scrollY), w: Math.round(r.width), h: Math.round(r.height) });
+    // An address or a number may be split over several elements
+    // (<b>dana</b>@example.org), so a root's text is read as one run and
+    // each match is traced back to the text nodes it lies in.
     const texts = (root) => {
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      /** @type {{node: Text, start: number}[]} */
+      const nodes = [];
+      let joined = "";
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const text = node.nodeValue || "";
-        if (text.length < 7) continue;
-        for (const pattern of [EMAIL, PHONE]) {
-          for (const m of text.matchAll(pattern)) {
-            const range = document.createRange();
-            range.setStart(node, m.index);
-            range.setEnd(node, m.index + m[0].length);
-            for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) hide.push(box(r));
-          }
+        if (!text) continue;
+        nodes.push({ node: /** @type {Text} */ (node), start: joined.length });
+        joined += text;
+      }
+      if (joined.length < 7) return;
+      const locate = (offset) => {
+        let lo = 0;
+        let hi = nodes.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1;
+          if (nodes[mid].start <= offset) lo = mid;
+          else hi = mid - 1;
+        }
+        return { node: nodes[lo].node, offset: offset - nodes[lo].start };
+      };
+      for (const pattern of [EMAIL, PHONE]) {
+        for (const m of joined.matchAll(pattern)) {
+          const from = locate(m.index);
+          const to = locate(m.index + m[0].length - 1);
+          const range = document.createRange();
+          range.setStart(from.node, from.offset);
+          range.setEnd(to.node, to.offset + 1);
+          for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) hide.push(box(r));
         }
       }
     };
@@ -625,7 +655,7 @@
           const r = el.getBoundingClientRect();
           if (r.width > 0 && r.height > 0) found.push({ path, ...box(r) });
         }
-        if (el.matches(FIELDS)) {
+        if (isField(el) || el.matches(EMBEDS)) {
           const r = el.getBoundingClientRect();
           if (r.width > 0 && r.height > 0) hide.push(box(r));
         }
@@ -640,17 +670,16 @@
     const layer = document.createElement("div");
     layer.id = SHOT_ID;
     layer.setAttribute("aria-hidden", "true");
-    layer.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;margin:0;padding:0;border:0;z-index:2147483647;pointer-events:none;";
-    const origin = document.documentElement.getBoundingClientRect();
-    const dx = -Math.round(origin.left + window.scrollX);
-    const dy = -Math.round(origin.top + window.scrollY);
+    layer.setAttribute("popover", "manual");
+    layer.style.cssText =
+      "position:absolute;inset:auto;left:0;top:0;width:0;height:0;margin:0;padding:0;border:0;overflow:visible;visibility:visible;opacity:1;background:transparent;color:#fff;z-index:2147483647;pointer-events:none;";
     const place = (r, css) => {
       const d = document.createElement("div");
-      d.style.cssText = `position:absolute;box-sizing:border-box;left:${r.x + dx}px;top:${r.y + dy}px;width:${r.w}px;height:${r.h}px;${css}`;
+      d.style.cssText = `position:absolute;box-sizing:border-box;left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;${css}`;
       layer.appendChild(d);
       return d;
     };
-    for (const r of hide) place({ x: r.x - 2, y: r.y - 2, w: r.w + 4, h: r.h + 4 }, "background:#767676;");
+    const blocks = hide.map((r) => place({ x: r.x - 2, y: r.y - 2, w: r.w + 4, h: r.h + 4 }, "background:#767676;"));
     for (const m of marks) {
       place({ x: m.x - 3, y: m.y - 3, w: m.w + 6, h: m.h + 6 }, "border:3px solid #d6006e;outline:1px solid #fff;");
       const tag = place({ x: Math.max(0, m.x - 3), y: Math.max(0, m.y - 21), w: 0, h: 0 }, "");
@@ -659,9 +688,42 @@
       tag.style.cssText += "padding:0 5px;background:#d6006e;color:#fff;font:700 12px/18px Arial,Helvetica,sans-serif;white-space:nowrap;outline:1px solid #fff;";
       tag.textContent = String(m.n);
     }
-    document.documentElement.appendChild(layer);
+    // Proof that the blocks are what is seen: at the middle of every block
+    // now on screen, the block is what a pointer would land on. A dialog
+    // the page opened as modal makes everything outside itself unreachable,
+    // our layer included, though it would still be painted on top; so the
+    // layer is then tried inside each such dialog, where it can be reached,
+    // and it is drawn in the top layer just the same.
+    const proven = () => {
+      if (!layer.matches(":popover-open")) return false;
+      layer.style.pointerEvents = "auto";
+      let good = true;
+      for (const block of blocks) {
+        const r = block.getBoundingClientRect();
+        const x = r.left + r.width / 2;
+        const y = r.top + r.height / 2;
+        if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
+        const top = document.elementFromPoint(x, y);
+        if (!top || !layer.contains(top)) {
+          good = false;
+          break;
+        }
+      }
+      layer.style.pointerEvents = "none";
+      return good;
+    };
+    let ok = false;
+    for (const host of [document.documentElement, ...document.querySelectorAll(":modal")]) {
+      host.appendChild(layer);
+      // Shown last, so it is the newest thing in the top layer.
+      layer.showPopover();
+      ok = proven();
+      if (ok) break;
+      layer.hidePopover();
+      layer.remove();
+    }
     const root = document.documentElement;
-    return { marks, hidden: hide.length, width: Math.max(root.scrollWidth, root.clientWidth), height: Math.max(root.scrollHeight, root.clientHeight, document.body ? document.body.scrollHeight : 0) };
+    return { ok, marks, hidden: hide.length, width: Math.max(root.scrollWidth, root.clientWidth), height: Math.max(root.scrollHeight, root.clientHeight, document.body ? document.body.scrollHeight : 0) };
   }
 
   /** Snapshot the paths and start counting in one step: no gap between. */

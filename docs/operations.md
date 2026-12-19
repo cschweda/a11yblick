@@ -38,8 +38,9 @@ dc exec web a11yblick backup --to /backups --keep 14
 A backup is two files with the same time in their names: `a11yblick-<time>.db` (sites, scans, issues, history) and `a11yblick-accounts-<time>.db` (accounts, sessions, the audit log; it holds password hashes). They are in the `backups` volume. Page pictures are not backed up: the next scan takes them again. **Copy them off the server**, or a lost server loses them too:
 
 ```bash
-docker run --rm -v a11yblick_backups:/b:ro -v "$HOME/a11yblick-offsite":/out alpine sh -c 'cp -n /b/*.db /out/'
+docker run --rm -v deploy_backups:/b:ro -v "$HOME/a11yblick-offsite":/out alpine sh -c 'cp -n /b/*.db /out/'
 # then rsync, rclone or your provider's snapshot of ~/a11yblick-offsite
+# (docker volume ls shows the volume's name if yours differs)
 ```
 
 For a backup every night, add to the server's crontab:

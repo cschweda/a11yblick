@@ -271,7 +271,9 @@ export function doctor(options: { db: string; accounts?: string | undefined; bac
         const accounts = openDb(options.accounts, { migrate: false });
         try {
           const admins = (accounts.prepare("select count(*) as n from users where role = 'admin' and disabled_at is null").get() as { n: number }).n;
-          out.push(admins ? { ok: true, what: `${admins} admin account${admins === 1 ? "" : "s"}` } : { ok: false, what: "nobody can administer the instance: there is no enabled admin account", fix: `${compose} exec web a11yblick admin create --email <address> --name "<name>"` });
+          const anyone = (accounts.prepare("select count(*) as n from users").get() as { n: number }).n;
+          if (!anyone) out.push({ ok: true, what: "no accounts yet: the web container prints a one-time setup link in its log when it starts", fix: `${compose} logs web | grep -A4 "no accounts yet"   (restart web for a new link if the hour has passed)` });
+          else out.push(admins ? { ok: true, what: `${admins} admin account${admins === 1 ? "" : "s"}` } : { ok: false, what: "nobody can administer the instance: there is no enabled admin account", fix: `${compose} exec web a11yblick admin create --email <address> --name "<name>"` });
         } finally {
           accounts.close();
         }
@@ -301,10 +303,13 @@ export function doctor(options: { db: string; accounts?: string | undefined; bac
   }
 
   // Always printed: how to get back from an update that went wrong.
+  const previous = "A11YBLICK_TAG=previous ";
   out.push({
     ok: true,
     what: "if an update went wrong (./rebuild.sh said the new version did not come up)",
-    fix: `rebuild.sh has already started the previous images. If they do not start either, the update changed the database: put back the backup it took first, then start again.\n      A11YBLICK_TAG=previous ${restoreSteps.replaceAll(compose, `A11YBLICK_TAG=previous ${compose}`).replace(/^A11YBLICK_TAG=previous /, "")}\n      and return the checkout to the version that was running: git checkout <the commit rebuild.sh named>`,
+    fix: newest
+      ? `rebuild.sh has already started the previous images. If they do not start either, the update changed the database: put back the backup it took first, with the previous images, then start again.\n      ${restoreSteps.replaceAll(compose, previous + compose)}\n      and return the checkout to the version that was running: git checkout <the commit rebuild.sh named>`
+      : "rebuild.sh has already started the previous images. There is no backup here to go back to if they do not start: rebuild.sh takes one before every update once the instance runs.",
   });
   return out;
 }

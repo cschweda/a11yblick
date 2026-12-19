@@ -370,7 +370,9 @@ async function takeShot(page: Page, findings: Finding[]): Promise<PageShot> {
   // Scored failures first, then the others; each element once.
   const failed = findings.filter((f) => f.outcome === "failed" && f.nodePath);
   const wanted = [...new Set([...failed.filter((f) => f.scored), ...failed.filter((f) => !f.scored)].map((f) => f.nodePath!))];
-  const ready = await agent<{ marks: ShotMark[]; width: number; height: number }>(page, "prepareShot", wanted, SHOT_MAX_MARKS);
+  const ready = await agent<{ ok: boolean; marks: ShotMark[]; width: number; height: number }>(page, "prepareShot", wanted, SHOT_MAX_MARKS);
+  // If what was blocked out cannot be shown to be on top, there is no picture.
+  if (!ready.ok) throw new Error("the blocked-out parts could not be put on top of the page");
   const width = Math.min(ready.width, 1920);
   const height = Math.min(ready.height, SHOT_MAX_HEIGHT);
   const jpeg = await page.screenshot({ type: "jpeg", quality: 55, fullPage: true, clip: { x: 0, y: 0, width, height }, animations: "disabled", caret: "hide", timeout: 15_000 });

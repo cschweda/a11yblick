@@ -1,6 +1,6 @@
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { deleteSite, requestScan, shotOf, shotRoot, siteScore, tidyShots } from "@a11yblick/db";
+import { deleteSite, readShot, requestScan, shotOf, shotRoot, siteScore, tidyShots } from "@a11yblick/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { rig } from "./helpers.ts";
 import type { Rig } from "./helpers.ts";
@@ -55,6 +55,25 @@ describe("page pictures", () => {
     }
     expect(marks).toBeGreaterThan(10);
   }, 240_000);
+
+  it("only a real picture inside the folder is ever read out: no link, nothing that is not a JPEG", () => {
+    const [first, second, third] = r.db.prepare("select id from pages where site_id = ? and latest_status = 'scanned' order by id").all(r.siteId) as { id: number }[];
+    const dir = join(root, String(r.siteId));
+    expect(readShot(r.db, root, first!.id)!.subarray(0, 3).toString("hex")).toBe("ffd8ff");
+    // A link to a file elsewhere, where a picture should be.
+    const secret = join(r.dir, "secret.jpg");
+    writeFileSync(secret, Buffer.concat([Buffer.from("ffd8ffe0", "hex"), Buffer.from("not for anyone")]));
+    rmSync(join(dir, `${first!.id}.jpg`));
+    symlinkSync(secret, join(dir, `${first!.id}.jpg`));
+    expect(readShot(r.db, root, first!.id)).toBeNull();
+    // A file that is not a JPEG.
+    writeFileSync(join(dir, `${second!.id}.jpg`), "<html>");
+    expect(readShot(r.db, root, second!.id)).toBeNull();
+    // A record that is not what the worker writes.
+    r.db.prepare("update pages set shot = ? where id = ?").run(JSON.stringify({ at: "now", width: "1280 / 1; background: red", height: 1, marks: [] }), third!.id);
+    expect(shotOf(r.db, root, third!.id)).toBeNull();
+    expect(readShot(r.db, root, third!.id)).toBeNull();
+  });
 
   it("scanning again replaces them: still one for each page", async () => {
     const before = files().length;

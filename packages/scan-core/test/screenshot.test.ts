@@ -21,14 +21,27 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
 <button type="submit" style="${at(40, 340, 100, 30)}">Send</button></form>
 <p style="${at(40, 7000, 300, 20)}">The end.</p></main></body></html>`;
 
+// The same contact details, but in a dialog the page has opened over itself,
+// the address split between elements, and a frame beside it.
+const DIALOG = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sign up</title>
+<style>body{margin:0;font:16px/20px Arial,sans-serif;color:#000;background:#fff}
+dialog{position:fixed;left:40px;top:40px;margin:0;width:700px;height:400px;padding:0;border:0;background:#000;color:#fff}</style></head>
+<body><main><h1>Sign up</h1>
+<iframe title="Map" srcdoc="<body style='margin:0;background:#000'>" style="${at(800, 40, 300, 200)}border:0;"></iframe>
+<dialog id="d" aria-label="Your details"><p style="${at(20, 20, 600, 20)}"><b>dana</b>.whitfield@<span>example</span>.org</p>
+<label style="${at(20, 80, 100, 30)}" for="m">Name</label><input id="m" type="text" value="Dana Whitfield" style="${at(140, 80, 300, 30)}border:0;background:#000;color:#fff;">
+<div contenteditable="true" aria-label="Note" style="${at(20, 140, 420, 40)}background:#000;color:#fff;">Call me after five</div>
+<button type="button" style="${at(20, 220, 100, 30)}">Send</button></dialog></main>
+<script>document.getElementById("d").showModal();</script></body></html>`;
+
 let server: Server;
 let origin = "";
 let browser: Browser;
 
 beforeAll(async () => {
-  server = createServer((_request, response) => {
+  server = createServer((request, response) => {
     response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    response.end(PAGE);
+    response.end(request.url === "/dialog" ? DIALOG : PAGE);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
@@ -105,6 +118,25 @@ describe("the page's picture", () => {
     expect(near(address!, [118, 118, 118])).toBe(true);
     expect(near(sentence!, [118, 118, 118])).toBe(false);
     expect(near(heading!, [255, 255, 255])).toBe(true);
+  }, 60_000);
+
+  it("blocks out what is in an open dialog, an address split between elements, an editable region, and a frame", async () => {
+    const result = await scanPage(browser, `${origin}/dialog`, { screenshot: true });
+    expect(result.status).toBe("scanned");
+    const shot = result.screenshot!;
+    if (process.env.SHOT_OUT) writeFileSync(process.env.SHOT_OUT.replace(/\.jpg$/, "-dialog.jpg"), shot.jpeg);
+    const [backdrop, address, field, editable, frame] = await colours(shot.jpeg, [
+      [700, 420], // the dialog itself, where nothing is: its own black
+      [150, 70], // the address, in three elements
+      [300, 135], // the field
+      [200, 200], // the editable region
+      [950, 140], // the frame
+    ]);
+    expect(near(backdrop!, [0, 0, 0])).toBe(true);
+    expect(near(address!, [118, 118, 118])).toBe(true);
+    expect(near(field!, [118, 118, 118])).toBe(true);
+    expect(near(editable!, [118, 118, 118])).toBe(true);
+    expect(near(frame!, [118, 118, 118])).toBe(true);
   }, 60_000);
 
   it("a page that is not scanned has no picture", async () => {
