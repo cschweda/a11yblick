@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statfsSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { auth, backupDb, loadMigrations, openDb, siteScore, siteStatus } from "@a11yblick/db";
+import { auth, backupDb, loadMigrations, openDb, siteScore, siteStatus, workerRunning } from "@a11yblick/db";
 
 // Operations commands: what the person who keeps an instance running uses.
 // In an installed instance they run inside the web container
@@ -173,8 +173,7 @@ export function restore(options: { db: string; from: string; accounts?: string |
   if (existsSync(options.db) && !options.force) {
     const live = openDb(options.db, { migrate: false });
     try {
-      const worker = live.prepare("select heartbeat_at from worker_state where id = 1").get() as { heartbeat_at: string } | undefined;
-      if (worker && Date.now() - new Date(worker.heartbeat_at).getTime() < 60_000) throw new Error("the worker was running less than a minute ago. Stop the app first (docker compose stop web worker), or pass --force if it is stopped.");
+      if (workerRunning(live, 60)) throw new Error("the worker was running less than a minute ago. Stop the app first (docker compose stop web worker), or pass --force if it is stopped.");
     } catch (error) {
       if (error instanceof Error && error.message.startsWith("the worker was running")) throw error;
       // A database too damaged to read is exactly what a restore is for.

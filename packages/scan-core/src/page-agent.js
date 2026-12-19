@@ -624,6 +624,21 @@
         joined += text;
       }
       if (joined.length < 7) return;
+      // Each text node by itself as well: two table cells with nothing
+      // between them read as one run, and a number at the end of one could
+      // hide in the digits of the next.
+      for (const { node } of nodes) {
+        const text = node.nodeValue || "";
+        if (text.length < 7) continue;
+        for (const pattern of [EMAIL, PHONE]) {
+          for (const m of text.matchAll(pattern)) {
+            const range = document.createRange();
+            range.setStart(node, m.index);
+            range.setEnd(node, m.index + m[0].length);
+            for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) hide.push(box(r));
+          }
+        }
+      }
       const locate = (offset) => {
         let lo = 0;
         let hi = nodes.length - 1;
@@ -667,25 +682,32 @@
     found.sort((a, b) => order.get(a.path) - order.get(b.path));
     const marks = found.slice(0, maxMarks).map((m, i) => ({ n: i + 1, ...m }));
 
+    // The page's own style sheets must not be able to restyle any of this
+    // (make a block clear, move it, hide it), so every property is set as
+    // important, and the ones a sheet might reach for are set to nothing.
+    const GREY = "rgb(118, 118, 118)";
+    const PLAIN = { all: "initial", display: "block", visibility: "visible", opacity: "1", filter: "none", "clip-path": "none", mask: "none", transform: "none", translate: "none", scale: "none", rotate: "none", "mix-blend-mode": "normal", "content-visibility": "visible", margin: "0", padding: "0", border: "0", "pointer-events": "none" };
+    const dress = (el, props) => {
+      for (const [name, value] of Object.entries({ ...PLAIN, ...props })) el.style.setProperty(name, value, "important");
+    };
     const layer = document.createElement("div");
     layer.id = SHOT_ID;
     layer.setAttribute("aria-hidden", "true");
     layer.setAttribute("popover", "manual");
-    layer.style.cssText =
-      "position:absolute;inset:auto;left:0;top:0;width:0;height:0;margin:0;padding:0;border:0;overflow:visible;visibility:visible;opacity:1;background:transparent;color:#fff;z-index:2147483647;pointer-events:none;";
-    const place = (r, css) => {
+    dress(layer, { position: "absolute", inset: "auto", left: "0", top: "0", width: "0", height: "0", overflow: "visible", background: "transparent", "z-index": "2147483647" });
+    const place = (r, props) => {
       const d = document.createElement("div");
-      d.style.cssText = `position:absolute;box-sizing:border-box;left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;${css}`;
+      dress(d, { position: "absolute", "box-sizing": "border-box", left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px`, ...props });
       layer.appendChild(d);
       return d;
     };
-    const blocks = hide.map((r) => place({ x: r.x - 2, y: r.y - 2, w: r.w + 4, h: r.h + 4 }, "background:#767676;"));
+    const blocks = hide.map((r) => {
+      const at = { x: r.x - 2, y: r.y - 2, w: r.w + 4, h: r.h + 4 };
+      return { at, el: place(at, { background: GREY }) };
+    });
     for (const m of marks) {
-      place({ x: m.x - 3, y: m.y - 3, w: m.w + 6, h: m.h + 6 }, "border:3px solid #d6006e;outline:1px solid #fff;");
-      const tag = place({ x: Math.max(0, m.x - 3), y: Math.max(0, m.y - 21), w: 0, h: 0 }, "");
-      tag.style.width = "auto";
-      tag.style.height = "18px";
-      tag.style.cssText += "padding:0 5px;background:#d6006e;color:#fff;font:700 12px/18px Arial,Helvetica,sans-serif;white-space:nowrap;outline:1px solid #fff;";
+      place({ x: m.x - 3, y: m.y - 3, w: m.w + 6, h: m.h + 6 }, { border: "3px solid #d6006e", outline: "1px solid #fff" });
+      const tag = place({ x: Math.max(0, m.x - 3), y: Math.max(0, m.y - 21), w: 0, h: 18 }, { width: "auto", padding: "0 5px", background: "#d6006e", color: "#fff", font: "700 12px/18px Arial,Helvetica,sans-serif", "white-space": "nowrap", outline: "1px solid #fff" });
       tag.textContent = String(m.n);
     }
     // Proof that the blocks are what is seen: at the middle of every block
@@ -696,20 +718,34 @@
     // and it is drawn in the top layer just the same.
     const proven = () => {
       if (!layer.matches(":popover-open")) return false;
-      layer.style.pointerEvents = "auto";
+      const seen = (el) => {
+        const c = getComputedStyle(el);
+        return c.display !== "none" && c.visibility === "visible" && c.opacity === "1" && c.filter === "none" && c.transform === "none" && c.clipPath === "none";
+      };
+      if (!seen(layer)) return false;
+      layer.style.setProperty("pointer-events", "auto", "important");
       let good = true;
-      for (const block of blocks) {
-        const r = block.getBoundingClientRect();
+      for (const { at, el } of blocks) {
+        // Every block, on screen or not: where it should be, the size it should be, and solid.
+        const r = el.getBoundingClientRect();
+        const off = Math.abs(r.left + window.scrollX - at.x) + Math.abs(r.top + window.scrollY - at.y) + Math.abs(r.width - at.w) + Math.abs(r.height - at.h);
+        if (off > 2 || !seen(el) || getComputedStyle(el).backgroundColor !== GREY) {
+          good = false;
+          break;
+        }
+        // And for those on screen: the block is what a pointer would land on.
+        el.style.setProperty("pointer-events", "auto", "important");
         const x = r.left + r.width / 2;
         const y = r.top + r.height / 2;
-        if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
-        const top = document.elementFromPoint(x, y);
-        if (!top || !layer.contains(top)) {
+        const inView = x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight;
+        const top = inView ? document.elementFromPoint(x, y) : null;
+        el.style.setProperty("pointer-events", "none", "important");
+        if (inView && (!top || !layer.contains(top))) {
           good = false;
           break;
         }
       }
-      layer.style.pointerEvents = "none";
+      layer.style.setProperty("pointer-events", "none", "important");
       return good;
     };
     let ok = false;

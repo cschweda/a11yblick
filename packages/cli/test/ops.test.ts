@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { auth, heartbeat, markIssue, openDb, siteScore, workerStarted } from "@a11yblick/db";
+import { auth, heartbeat, markIssue, openDb, siteScore, workerStarted, workerStopped } from "@a11yblick/db";
 import type { Db } from "@a11yblick/db";
 import { chromium } from "playwright";
 import type { Browser } from "playwright";
@@ -125,6 +125,11 @@ describe("backup and restore", () => {
   });
 
   it("refuses while the worker is running, and refuses a file that is not a good database", () => {
+    withDb((db) => heartbeat(db));
+    expect(() => restore({ db: dbFile, from: taken })).toThrow(/Stop the app first/);
+    // A worker that has just stopped in good order is known to be stopped: no waiting, no --force.
+    withDb((db) => workerStopped(db));
+    expect(restore({ db: dbFile, from: taken }).length).toBeGreaterThan(0);
     withDb((db) => heartbeat(db));
     expect(() => restore({ db: dbFile, from: taken })).toThrow(/Stop the app first/);
     expect(() => restore({ db: dbFile, from: join(backups, "a11yblick-19990101T000000Z.db"), force: true })).toThrow(/no backup/);

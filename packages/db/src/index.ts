@@ -10,7 +10,7 @@ export { nextOccurrence, nextScheduled, setSchedules, enqueueDue, validSchedule 
 export type { Schedule, Schedules, NextScheduled } from "./schedule.ts";
 export { siteStatus } from "./status.ts";
 export type { SiteStatus, ScanProgress } from "./status.ts";
-export { frontierAdd, frontierClaim, frontierDone, frontierSkip, frontierRelease, frontierReleaseAll, frontierCounts, syncPagesFound, resumeScan, heartbeat, workerStarted } from "./frontier.ts";
+export { frontierAdd, frontierClaim, frontierDone, frontierSkip, frontierRelease, frontierReleaseAll, frontierCounts, syncPagesFound, resumeScan, heartbeat, workerStarted, workerStopped, workerRunning } from "./frontier.ts";
 export type { FrontierRow, FrontierSource, FrontierCounts } from "./frontier.ts";
 export { notePage } from "./store.ts";
 export { recordScore, relabelOwners, PAGE_GONE } from "./store.ts";

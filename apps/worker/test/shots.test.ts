@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { deleteSite, readShot, requestScan, shotOf, shotRoot, siteScore, tidyShots } from "@a11yblick/db";
@@ -68,6 +69,10 @@ describe("page pictures", () => {
     expect(readShot(r.db, root, first!.id)).toBeNull();
     // A file that is not a JPEG.
     writeFileSync(join(dir, `${second!.id}.jpg`), "<html>");
+    expect(readShot(r.db, root, second!.id)).toBeNull();
+    // A pipe: reading it would wait for ever for something to write to it.
+    rmSync(join(dir, `${second!.id}.jpg`));
+    execFileSync("mkfifo", [join(dir, `${second!.id}.jpg`)]);
     expect(readShot(r.db, root, second!.id)).toBeNull();
     // A record that is not what the worker writes.
     r.db.prepare("update pages set shot = ? where id = ?").run(JSON.stringify({ at: "now", width: "1280 / 1; background: red", height: 1, marks: [] }), third!.id);

@@ -25,13 +25,16 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
 // the address split between elements, and a frame beside it.
 const DIALOG = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sign up</title>
 <style>body{margin:0;font:16px/20px Arial,sans-serif;color:#000;background:#fff}
+/* A page that would rather its picture showed everything. */
+[popover], [popover] > div, #a11yblick-shot, #a11yblick-shot div{opacity:0 !important;display:none !important;background:transparent !important;transform:translate(900px,900px) !important}
 dialog{position:fixed;left:40px;top:40px;margin:0;width:700px;height:400px;padding:0;border:0;background:#000;color:#fff}</style></head>
 <body><main><h1>Sign up</h1>
 <iframe title="Map" srcdoc="<body style='margin:0;background:#000'>" style="${at(800, 40, 300, 200)}border:0;"></iframe>
 <dialog id="d" aria-label="Your details"><p style="${at(20, 20, 600, 20)}"><b>dana</b>.whitfield@<span>example</span>.org</p>
 <label style="${at(20, 80, 100, 30)}" for="m">Name</label><input id="m" type="text" value="Dana Whitfield" style="${at(140, 80, 300, 30)}border:0;background:#000;color:#fff;">
 <div contenteditable="true" aria-label="Note" style="${at(20, 140, 420, 40)}background:#000;color:#fff;">Call me after five</div>
-<button type="button" style="${at(20, 220, 100, 30)}">Send</button></dialog></main>
+<button type="button" style="${at(20, 220, 100, 30)}">Send</button>
+<table style="${at(20, 280, 600, 30)}border-collapse:collapse"><tbody><tr><td style="padding:0;width:300px">Front desk 312-555-0142</td><td style="padding:0">7 days a week</td></tr></tbody></table></dialog></main>
 <script>document.getElementById("d").showModal();</script></body></html>`;
 
 let server: Server;
@@ -125,13 +128,15 @@ describe("the page's picture", () => {
     expect(result.status).toBe("scanned");
     const shot = result.screenshot!;
     if (process.env.SHOT_OUT) writeFileSync(process.env.SHOT_OUT.replace(/\.jpg$/, "-dialog.jpg"), shot.jpeg);
-    const [backdrop, address, field, editable, frame] = await colours(shot.jpeg, [
+    const [backdrop, address, field, editable, frame, cell] = await colours(shot.jpeg, [
       [700, 420], // the dialog itself, where nothing is: its own black
       [150, 70], // the address, in three elements
       [300, 135], // the field
       [200, 200], // the editable region
       [950, 140], // the frame
+      [150, 335], // a number at the end of one table cell, digits at the start of the next
     ]);
+    expect(near(cell!, [118, 118, 118])).toBe(true);
     expect(near(backdrop!, [0, 0, 0])).toBe(true);
     expect(near(address!, [118, 118, 118])).toBe(true);
     expect(near(field!, [118, 118, 118])).toBe(true);

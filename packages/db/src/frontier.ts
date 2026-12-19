@@ -112,6 +112,19 @@ export function heartbeat(db: Db, info: Record<string, unknown> = {}): void {
   db.prepare("insert into worker_state (id, heartbeat_at, started_at, info) values (1, ?, ?, ?) on conflict(id) do update set heartbeat_at = excluded.heartbeat_at, info = case when excluded.info = '{}' then info else excluded.info end").run(at, at, JSON.stringify(info));
 }
 
+/** The worker is stopping, in good order: until one starts again, nothing is writing scans. */
+export function workerStopped(db: Db): void {
+  db.prepare("update worker_state set info = json_set(info, '$.stoppedAt', ?) where id = 1").run(new Date().toISOString());
+}
+
+/** Is a worker at work on this database? One that stopped in good order is not, however lately it was heard from. */
+export function workerRunning(db: Db, withinSeconds: number, now: Date = new Date()): boolean {
+  const row = db.prepare("select heartbeat_at, json_extract(info, '$.stoppedAt') as stopped_at from worker_state where id = 1").get() as { heartbeat_at: string; stopped_at: string | null } | undefined;
+  if (!row) return false;
+  if (row.stopped_at && row.stopped_at >= row.heartbeat_at) return false;
+  return now.getTime() - new Date(row.heartbeat_at).getTime() < withinSeconds * 1000;
+}
+
 export function workerStarted(db: Db, info: Record<string, unknown>): void {
   const at = new Date().toISOString();
   db.prepare("insert into worker_state (id, heartbeat_at, started_at, info) values (1, ?, ?, ?) on conflict(id) do update set heartbeat_at = excluded.heartbeat_at, started_at = excluded.started_at, info = excluded.info").run(at, at, JSON.stringify(info));

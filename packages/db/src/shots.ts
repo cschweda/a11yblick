@@ -85,7 +85,8 @@ export function readShot(db: Db, root: string, pageId: number): Buffer | null {
     const base = realpathSync(root);
     const real = realpathSync(shot.file);
     if (!real.startsWith(base + sep) || real !== join(base, shot.file.slice(resolve(root).length + 1))) return null;
-    fd = openSync(real, constants.O_RDONLY | constants.O_NOFOLLOW);
+    // Non-blocking: opening a pipe left there must return at once, to be turned away as not a file.
+    fd = openSync(real, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     const stat = fstatSync(fd);
     if (!stat.isFile() || stat.size < 4 || stat.size > SHOT_MAX_BYTES) return null;
     const bytes = readFileSync(fd);

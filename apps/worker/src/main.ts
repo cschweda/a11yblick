@@ -1,5 +1,5 @@
 import { totalmem } from "node:os";
-import { openDb, shotRoot } from "@a11yblick/db";
+import { openDb, shotRoot, workerStopped } from "@a11yblick/db";
 import { dummyModule } from "@a11yblick/module-api";
 import { Browsers, sandboxReport } from "./browsers.ts";
 import { proxyTransport } from "./proxy-transport.ts";
@@ -94,6 +94,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     // Pages in progress finish; the scan stays in the database and the next
     // worker carries on with it.
     void worker.stop().then(() => {
+      workerStopped(db);
       db.close();
       process.exit(0);
     });
