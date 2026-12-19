@@ -260,6 +260,9 @@
 
   const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
   const PHONE = /(?<![\w.])(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?![\w])/g;
+  // For pictures: the same number, however its groups are spaced in the
+  // markup; tried from one position at a time, without and with a prefix.
+  const PHONE_AT = [/(?:\(\d{3}\)|\d{3})[\s.-]*\d{3}[\s.-]*\d{4}/y, /\+?\d{1,3}[\s.-]*(?:\(\d{3}\)|\d{3})[\s.-]*\d{3}[\s.-]*\d{4}/y];
   const TEXT_LIMIT = 80;
   const ATTR_LIMIT = 200;
   const MAX_DEPTH = 3;
@@ -613,9 +616,9 @@
     // (<b>dana</b>@example.org), so a root's text is read as one run and
     // each match is traced back to the text nodes it lies in.
     const texts = (root) => {
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      // The text is read three ways, and whatever any of them finds is
-      // blocked out. Plain: everything run together. Strict: a break at
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+      // The text is read two ways, and whatever either finds is blocked
+      // out. Strict: a break at
       // every box that is not plain inline text, so that what ends one
       // table cell is not read with what begins the next. Loose: the same,
       // except that boxes laid side by side inside one container (flex and
@@ -662,9 +665,32 @@
       };
       const blockOf = [null, finder(false), finder(true)];
       const last = [null, null, null];
+      /** @type {WeakMap<Element, boolean>} */
+      const shown = new WeakMap();
+      const rendered = (node) => {
+        // Text that is not drawn is not part of what the picture shows, and
+        // must not come between the drawn pieces of an address or a number.
+        const parent = node.parentElement;
+        if (parent) {
+          let visible = shown.get(parent);
+          if (visible === undefined) {
+            visible = getComputedStyle(parent).visibility === "visible";
+            shown.set(parent, visible);
+          }
+          if (!visible) return false;
+        }
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getClientRects().length > 0;
+      };
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.nodeType !== 3) {
+          // A line break ends a run as a box does, in the two readings that have breaks.
+          if (/** @type {Element} */ (node).localName === "br") for (const i of [1, 2]) if (runs[i] && !runs[i].endsWith(SEP)) runs[i] += SEP;
+          continue;
+        }
         const text = node.nodeValue || "";
-        if (!text) continue;
+        if (!text || !rendered(node)) continue;
         const at = [];
         for (let i = 0; i < 3; i++) {
           if (blockOf[i]) {
@@ -694,7 +720,11 @@
           }
         }
       }
-      for (let key = 0; key < 3; key++) {
+      // The run-together reading is not searched: with nothing between two
+      // boxes, an address would swallow the words on either side of it, and
+      // whole blocks would be greyed. Text that is not drawn is already left
+      // out, which is what that reading was for.
+      for (let key = 1; key < 3; key++) {
         const run = runs[key];
         const locate = (offset) => {
           let lo = 0;
@@ -715,6 +745,47 @@
             range.setEnd(to.node, to.offset + 1);
             for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) hide.push(box(r));
           }
+        }
+      }
+      // Phone numbers once more, by a rule that does not depend on what a
+      // neighbouring box happens to hold. In the reading where side-by-side
+      // boxes run together, a number may begin where a piece of text begins
+      // and end where one ends, whatever character lies beyond; and its
+      // groups may be spaced any way (markup is often indented). Each
+      // possible beginning is tried by itself, so one number's digits are
+      // never read into the next.
+      const run = runs[2];
+      const starts = new Set(nodes.map((n) => n.at[2]));
+      const ends = new Set(nodes.map((n) => n.at[2] + (n.node.nodeValue || "").length));
+      const find = (offset) => {
+        let lo = 0;
+        let hi = nodes.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1;
+          if (nodes[mid].at[2] <= offset) lo = mid;
+          else hi = mid - 1;
+        }
+        return { node: nodes[lo].node, offset: offset - nodes[lo].at[2] };
+      };
+      for (let p = 0; p < run.length; p++) {
+        const c = run.charCodeAt(p);
+        // A number begins with a digit, "(" or "+".
+        if (!((c >= 48 && c <= 57) || c === 40 || c === 43)) continue;
+        if (!(p === 0 || starts.has(p) || !/[\w.]/.test(run[p - 1]))) continue;
+        for (const pattern of PHONE_AT) {
+          pattern.lastIndex = p;
+          const m = pattern.exec(run);
+          if (!m) continue;
+          const end = p + m[0].length;
+          if (!(end === run.length || ends.has(end) || !/\w/.test(run[end]))) continue;
+          const from = find(p);
+          const to = find(end - 1);
+          const range = document.createRange();
+          range.setStart(from.node, from.offset);
+          range.setEnd(to.node, to.offset + 1);
+          for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) hide.push(box(r));
+          p = end - 1;
+          break;
         }
       }
     };

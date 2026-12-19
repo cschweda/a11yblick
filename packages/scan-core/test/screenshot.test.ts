@@ -39,6 +39,23 @@ dialog{position:fixed;left:40px;top:40px;margin:0;width:700px;height:400px;paddi
 <tr><td style="padding:0;width:300px">Loans <b>312</b>-555-<i>0177</i></td><td style="padding:0">24 hours</td></tr></tbody></table></dialog></main>
 <script>document.getElementById("d").showModal();</script></body></html>`;
 
+// Ways a number or an address is written across markup. Each row is white on
+// black, 20 pixels tall (the last 40), 600 wide, from x = 40.
+const row = (i: number, html: string, tall = 20) => `<div style="${at(40, 40 + i * 30, 600, tall)}background:#000;color:#fff;white-space:normal">${html}</div>`;
+const cellStyle = "flex:0 0 100px;overflow:hidden";
+const ROWS = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Rows</title>
+<style>body{margin:0;font:16px/20px Arial,sans-serif;color:#000;background:#fff}</style></head><body><main><h1 style="${at(700, 20, 300, 40)}">Rows</h1>
+${row(0, "Open every day")}
+${row(1, `<div style="display:flex">
+      <span>312-</span>
+      <span>555-0142</span>
+    </div>`)}
+${row(2, `312-<span style="display:none">9</span>555-0142`)}
+${row(3, `ana@exam<span style="visibility:hidden;position:absolute"> </span>ple.org`)}
+${row(4, `<div style="display:flex"><span style="${cellStyle}">Tel</span><span style="${cellStyle}">312-</span><span style="${cellStyle}">555-0142</span><span style="${cellStyle}">24</span></div>`)}
+${row(5, `<span>12</span><br><b>312</b>-555-0142`, 40)}
+</main></body></html>`;
+
 let server: Server;
 let origin = "";
 let browser: Browser;
@@ -46,7 +63,7 @@ let browser: Browser;
 beforeAll(async () => {
   server = createServer((request, response) => {
     response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    response.end(request.url === "/dialog" ? DIALOG : PAGE);
+    response.end(request.url === "/dialog" ? DIALOG : request.url === "/rows" ? ROWS : PAGE);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
@@ -158,6 +175,27 @@ describe("the page's picture", () => {
     expect(near(field!, [118, 118, 118])).toBe(true);
     expect(near(editable!, [118, 118, 118])).toBe(true);
     expect(near(frame!, [118, 118, 118])).toBe(true);
+  }, 60_000);
+
+  it("finds a number or an address however the markup is cut up", async () => {
+    const result = await scanPage(browser, `${origin}/rows`, { screenshot: true });
+    const shot = result.screenshot!;
+    if (process.env.SHOT_OUT) writeFileSync(process.env.SHOT_OUT.replace(/\.jpg$/, "-rows.jpg"), shot.jpeg);
+    // How much white text is left in a strip of a row.
+    const left = async (i: number, from: number, to: number, down = 0) => {
+      const points: [number, number][] = [];
+      for (let y = 40 + i * 30 + down + 3; y < 40 + i * 30 + down + 18; y += 2) for (let x = from; x < to; x += 2) points.push([x, y]);
+      return (await colours(shot.jpeg, points)).filter((c) => c[0] > 190 && c[1] > 190 && c[2] > 190).length;
+    };
+    expect(await left(0, 40, 640)).toBeGreaterThan(20); // plain words stay
+    expect(await left(1, 40, 640)).toBe(0); // flex items, indented in the markup
+    expect(await left(2, 40, 640)).toBe(0); // an element that is not displayed, inside the number
+    expect(await left(3, 40, 640)).toBe(0); // hidden text, a space, inside the address
+    expect(await left(4, 40, 136)).toBeGreaterThan(5); // "Tel" stays
+    expect(await left(4, 140, 336)).toBe(0); // the number, in two boxes between a word and digits
+    expect(await left(4, 340, 440)).toBeGreaterThan(2); // "24" stays
+    expect(await left(5, 40, 640)).toBeGreaterThan(2); // "12", on the first line, stays
+    expect(await left(5, 40, 640, 20)).toBe(0); // the number after the line break
   }, 60_000);
 
   it("a page that is not scanned has no picture", async () => {
