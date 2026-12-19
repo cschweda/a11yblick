@@ -54,6 +54,8 @@ ${row(2, `312-<span style="display:none">9</span>555-0142`)}
 ${row(3, `ana@exam<span style="visibility:hidden;position:absolute"> </span>ple.org`)}
 ${row(4, `<div style="display:flex"><span style="${cellStyle}">Tel</span><span style="${cellStyle}">312-</span><span style="${cellStyle}">555-0142</span><span style="${cellStyle}">24</span></div>`)}
 ${row(5, `<span>12</span><br><b>312</b>-555-0142`, 40)}
+${row(7, `312-<br style="display:none">555-0142 and ana@<br style="display:none">example.org`)}
+${row(8, `<span style="float:left">312-</span><span style="float:left">555-0142</span>`)}
 </main></body></html>`;
 
 let server: Server;
@@ -196,6 +198,12 @@ describe("the page's picture", () => {
     expect(await left(4, 340, 440)).toBeGreaterThan(2); // "24" stays
     expect(await left(5, 40, 640)).toBeGreaterThan(2); // "12", on the first line, stays
     expect(await left(5, 40, 640, 20)).toBe(0); // the number after the line break
+    // A line break that is not displayed, inside a number and inside an address: only "and" is left.
+    const kept = await left(7, 40, 640);
+    expect(kept).toBeGreaterThan(2);
+    expect(kept).toBeLessThan(60);
+    expect(await left(7, 40, 130)).toBe(0);
+    expect(await left(8, 40, 640)).toBe(0); // floated boxes
   }, 60_000);
 
   it("a page that is not scanned has no picture", async () => {

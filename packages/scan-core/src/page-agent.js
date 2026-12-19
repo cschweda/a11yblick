@@ -630,6 +630,8 @@
       const SEP = "\u0001"; // in no address or number, and not part of a word
       const sideBySide = (el, display) => {
         if (display.startsWith("inline")) return true;
+        // Floated boxes line up beside each other as flex items do.
+        if (getComputedStyle(el).float !== "none") return true;
         const parent = el.parentElement;
         if (!parent) return false;
         const outer = getComputedStyle(parent).display;
@@ -686,7 +688,8 @@
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         if (node.nodeType !== 3) {
           // A line break ends a run as a box does, in the two readings that have breaks.
-          if (/** @type {Element} */ (node).localName === "br") for (const i of [1, 2]) if (runs[i] && !runs[i].endsWith(SEP)) runs[i] += SEP;
+          // Only a break that is drawn: one that is not displayed breaks nothing on the page.
+          if (/** @type {Element} */ (node).localName === "br" && /** @type {Element} */ (node).getClientRects().length > 0) for (const i of [1, 2]) if (runs[i] && !runs[i].endsWith(SEP)) runs[i] += SEP;
           continue;
         }
         const text = node.nodeValue || "";
