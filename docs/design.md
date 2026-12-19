@@ -725,7 +725,7 @@ Each phase ends with checks that must pass before the next starts. **Phases 0–
   - Retention: twenty scans of a test site; the database file is the same size after the twentieth as after the twelfth, the score never moves, all twenty scans and trend points remain.
   - Backup and restore round trip on an instance with scans, a decision and accounts: every table identical afterwards. A database left ahead of the code by a rolled-back update: `doctor` says so and its instructions recover it.
 - **Not checked:**
-  - Anything on a real server. `restore`, `doctor` and `sentinel.sh` have not been run inside the containers of a deployed stack; `rebuild.sh`'s own rollback has not been exercised against a deliberately broken build.
+  - Anything on a real server. On a local Docker VM (arm64, Engine 29.5), the stack was started and updated with `rebuild.sh`, the sentinel's scan of the demo site found all 20 planted issues and nothing else, pictures were written by the sandboxed worker and served to a signed-in user only, and a backup was restored by following `doctor`'s printed steps (which is how it was found that `restore` refused straight after `stop`; fixed). Not done: the same on the production server and on amd64; the sentinel's certificate check against a real certificate; `rebuild.sh`'s own rollback against a deliberately broken build.
   - "A second person installs a working instance from the docs alone": nobody but the author has read the documents.
   - The v1 success criteria (§19). They need four weeks of real monitoring and the recorded-page corpus, which is still empty. **v1.0 is not tagged.**
   - Database size at 2,000 pages. The retention test uses a four-page site.
