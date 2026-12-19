@@ -617,9 +617,47 @@
       /** @type {{node: Text, start: number}[]} */
       const nodes = [];
       let joined = "";
+      // Text runs on only inside one block or one table cell. Between two
+      // of them goes a character that neither pattern accepts and that is
+      // not part of a word, so what ends one cell is never read together
+      // with what begins the next.
+      /** @type {WeakMap<Node, Node>} */
+      const blockOf = new WeakMap();
+      const block = (node) => {
+        const trail = [];
+        let at = node.parentNode;
+        let found = root;
+        while (at && at !== root) {
+          const known = blockOf.get(at);
+          if (known) {
+            found = known;
+            break;
+          }
+          trail.push(at);
+          if (at.nodeType === 1) {
+            const display = getComputedStyle(/** @type {Element} */ (at)).display;
+            if (!display.startsWith("inline") && display !== "contents") {
+              found = at;
+              break;
+            }
+            // An inline box that is laid out by itself (inline-block, inline-flex) is a run of its own too.
+            if (display !== "inline") {
+              found = at;
+              break;
+            }
+          }
+          at = at.parentNode;
+        }
+        for (const el of trail) blockOf.set(el, found);
+        return found;
+      };
+      let last = null;
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const text = node.nodeValue || "";
         if (!text) continue;
+        const here = block(node);
+        if (last !== null && here !== last) joined += "\u0001";
+        last = here;
         nodes.push({ node: /** @type {Text} */ (node), start: joined.length });
         joined += text;
       }
