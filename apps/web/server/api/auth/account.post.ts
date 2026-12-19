@@ -1,3 +1,4 @@
+import type { H3Event } from "h3";
 import { core } from "../../utils/core";
 import { attempt, clearSessionCookie, fail, oneOf, record, sessionOf, text } from "../../utils/http";
 
@@ -18,28 +19,37 @@ export default defineEventHandler(async (event) => {
     await record(event, "account.name-changed", `user:${session.user.id}`);
   }
   if (typeof body.newPassword === "string") {
-    if (!(await auth.checkPassword(accounts, session.user.id, text(body.currentPassword, 1000)))) {
-      // A stolen session must not be a way to guess the password: a few
-      // wrong tries end every session of the account, and signing in again
-      // is behind the sign-in limits.
-      const now = Date.now();
-      const tries = (wrong.get(session.user.id) ?? []).filter((at) => now - at < WINDOW_MS);
-      tries.push(now);
-      wrong.set(session.user.id, tries);
-      await record(event, "account.password-check-failed", `user:${session.user.id}`, { tries: tries.length });
-      if (tries.length >= MAX_WRONG) {
-        wrong.delete(session.user.id);
-        auth.endAllSessions(accounts, session.user.id);
-        clearSessionCookie(event);
-        await record(event, "sign-out.everywhere", `user:${session.user.id}`, { reason: "too many wrong passwords" });
-        return fail(401, "Too many wrong passwords. You have been signed out.");
-      }
+    // A stolen session must not be a way to guess the password. Every try is
+    // counted before the password is looked at, so tries sent at once cannot
+    // slip past the limit; only a right password clears the count, and
+    // otherwise it runs out with time.
+    const userId = session.user.id;
+    const now = Date.now();
+    const tries = (wrong.get(userId) ?? []).filter((at) => now - at < WINDOW_MS);
+    if (tries.length >= MAX_WRONG) return signedOut(event, userId);
+    tries.push(now);
+    wrong.set(userId, tries);
+    const right = await auth.checkPassword(accounts, userId, text(body.currentPassword, 1000));
+    // The check takes a moment: the session may have ended meanwhile.
+    if (!auth.sessionAlive(accounts, session)) return fail(401, "Sign in again.");
+    if (!right) {
+      await record(event, "account.password-check-failed", `user:${userId}`, { tries: tries.length });
+      if (tries.length >= MAX_WRONG) return signedOut(event, userId);
       return fail(400, "The current password is not right.");
     }
-    wrong.delete(session.user.id);
+    wrong.delete(userId);
     // Every other session of this account ends; this one stays.
-    await attempt(() => auth.setPassword(accounts, session.user.id, text(body.newPassword, 1000), { keepSession: session.id }));
-    await record(event, "account.password-changed", `user:${session.user.id}`);
+    await attempt(() => auth.setPassword(accounts, userId, text(body.newPassword, 1000), { keepSession: session.id }));
+    await record(event, "account.password-changed", `user:${userId}`);
   }
   return { ok: true };
 });
+
+/** Too many wrong passwords: every session of the account ends. Signing in again is behind the sign-in limits. */
+async function signedOut(event: H3Event, userId: number) {
+  const { accounts, auth } = await core();
+  auth.endAllSessions(accounts, userId);
+  clearSessionCookie(event);
+  await record(event, "sign-out.everywhere", `user:${userId}`, { reason: "too many wrong passwords" });
+  return fail(401, "Too many wrong passwords. You have been signed out; the password can be changed again in 15 minutes.");
+}

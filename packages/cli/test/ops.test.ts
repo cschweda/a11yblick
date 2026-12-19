@@ -20,6 +20,7 @@ let dir: string;
 let dbFile: string;
 let accountsFile: string;
 let backups: string;
+let session = "";
 
 const TABLES = ["sites", "scans", "pages", "page_attempts", "page_results", "issues", "occurrences", "review_items", "score_history", "schema_migrations"];
 /** Everything in the scan database, as text: two databases with the same picture hold the same data. */
@@ -64,7 +65,10 @@ beforeAll(async () => {
   workerStarted(db, {});
   db.close();
   const accounts = auth.openAuthDb(accountsFile);
-  await auth.createUser(accounts, { email: "admin@example.org", name: "Ada", role: "admin", password: "orchard kettle violin 41 meadow" });
+  const admin = await auth.createUser(accounts, { email: "admin@example.org", name: "Ada", role: "admin", password: "orchard kettle violin 41 meadow" });
+  session = auth.createSession(accounts, admin.id, {}).token;
+  auth.invite(accounts, { email: "new@example.org", role: "viewer", siteIds: [], createdBy: admin.id });
+  expect(auth.sessionFor(accounts, session)).not.toBeNull();
   accounts.close();
 }, 120_000);
 afterAll(async () => {
@@ -104,12 +108,16 @@ describe("backup and restore", () => {
     expect(picture(dbFile)).not.toBe(before);
     expect(withDb((db) => siteScore(db, 1).score)).not.toBe(scoreBefore);
 
+    // Someone is signed in and an invitation is open when the backup is put back.
     const said = restore({ db: dbFile, from: taken, accounts: accountsFile, force: true });
-    expect(said.length).toBe(2);
+    expect(said.join("\n")).toMatch(/Everyone is signed out/);
     expect(picture(dbFile)).toBe(before);
     expect(withDb((db) => siteScore(db, 1).score)).toBe(scoreBefore);
     const restored = auth.openAuthDb(accountsFile);
     expect(auth.listUsers(restored).map((u) => u.email)).toEqual(["admin@example.org"]);
+    // A session and an invitation that were in the backup do not come back to life.
+    expect(auth.sessionFor(restored, session)).toBeNull();
+    expect(restored.prepare("select count(*) as n from invitations where accepted_at is null and revoked_at is null").get()).toEqual({ n: 0 });
     restored.close();
     // And the instance works on from there.
     const result = await withDbAsync((db) => scan(db));

@@ -59,7 +59,7 @@ dc run --rm --no-deps web a11yblick restore --from /backups/a11yblick-<time>.db
 dc up -d
 ```
 
-`restore` checks the file before using it, restores the accounts copy taken with it, and keeps what was there beside it as `…before-restore-<time>` (remove those once you are sure). Everything that happened after the backup is gone: scans since then will run again on schedule.
+`restore` checks the file before using it, restores the accounts copy taken with it, signs everyone out, withdraws open invitations, and keeps what was there beside it as `…before-restore-<time>` (remove those once you are sure). Everything that happened after the backup is gone: scans since then will run again on schedule, and anyone disabled, demoted or taken off a site since then has that undone. Look at **Admin → People** before telling people it is back.
 
 ## 4. When an update goes wrong
 

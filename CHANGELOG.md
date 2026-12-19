@@ -61,7 +61,8 @@ Any release that changes scores says so under **Scoring**, with the reason.
 ### Security
 
 - A live status stream re-reads the account on every tick: disabling an account, or taking a site away from it, ends or narrows a stream that is already open.
-- Five wrong "current password" tries on the account screen within 15 minutes end every session of the account; each try is in the audit log.
+- Five wrong "current password" tries on the account screen within 15 minutes end every session of the account, and the password cannot be changed until the tries have run out with time. Tries are counted before the password is looked at, so sending many at once gains nothing. Each is in the audit log.
+- `restore` signs everyone out and withdraws open invitations, so a session ended or an invitation withdrawn since the backup does not work again; it says that account changes made since the backup are undone.
 - A site's number is never given to another site, so access granted to a deleted site cannot come to mean a new one. Access can no longer be granted to a site that is being deleted.
 
 ### Changed

@@ -295,4 +295,15 @@ describe("sessions", () => {
     const entries = ((await (await call("/api/admin/audit", { as: who.admin })).json()) as { rows: { action: string }[] }).rows.map((r) => r.action);
     expect(entries.filter((a) => a === "account.password-check-failed").length).toBeGreaterThanOrEqual(5);
   });
+
+  it("wrong tries sent all at once are counted as surely as one after another", async () => {
+    const extra = await signIn("admin@example.org", PASSWORD.admin);
+    const answers = await Promise.all(Array.from({ length: 9 }, (_, n) => call("/api/auth/account", { as: extra, method: "POST", body: { currentPassword: `guess ${n}`, newPassword: "walnut trolley 93 glacier moth" } }).then((r) => r.status)));
+    expect(answers.filter((status) => status === 400).length).toBeLessThanOrEqual(4);
+    expect(answers.every((status) => status === 400 || status === 401)).toBe(true);
+    expect((await call("/api/auth/me", { as: extra })).status).toBe(401);
+    // The right password is no use either until the tries have run out with time.
+    const again = await signIn("admin@example.org", PASSWORD.admin);
+    expect((await call("/api/auth/account", { as: again, method: "POST", body: { currentPassword: PASSWORD.admin, newPassword: "walnut trolley 93 glacier moth" } })).status).toBe(401);
+  });
 });

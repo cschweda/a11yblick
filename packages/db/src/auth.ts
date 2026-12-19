@@ -411,9 +411,12 @@ export interface Session {
  * open (the live status stream): it reads the account afresh, and does not
  * count as a visit, so an open tab does not keep a session alive.
  */
-export function sessionAlive(db: Db, sessionId: number, now: Date = new Date()): User | null {
-  const row = db.prepare("select user_id, last_seen_at, expires_at from sessions where id = ?").get(sessionId) as { user_id: number; last_seen_at: string; expires_at: string } | undefined;
-  if (!row || row.expires_at <= iso(now) || row.last_seen_at < iso(new Date(now.getTime() - SESSION.idleMinutes * 60_000))) return null;
+export function sessionAlive(db: Db, session: { id: number; csrf: string; user: { id: number } }, now: Date = new Date()): User | null {
+  // The row must be the very session that was signed in with: a row id can be
+  // used again once its session is gone, so the id alone does not say that.
+  const row = db.prepare("select user_id, csrf, last_seen_at, expires_at from sessions where id = ?").get(session.id) as { user_id: number; csrf: string; last_seen_at: string; expires_at: string } | undefined;
+  if (!row || row.user_id !== session.user.id || row.csrf !== session.csrf) return null;
+  if (row.expires_at <= iso(now) || row.last_seen_at < iso(new Date(now.getTime() - SESSION.idleMinutes * 60_000))) return null;
   const user = getUser(db, row.user_id);
   return user && !user.disabled_at ? user : null;
 }

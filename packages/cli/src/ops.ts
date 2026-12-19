@@ -188,7 +188,18 @@ export function restore(options: { db: string; from: string; accounts?: string |
   if (accountsFrom && options.accounts) {
     const asideAccounts = putBack(accountsFrom, options.accounts, stamp);
     chmodSync(options.accounts, 0o600);
+    // Nothing that was signed in or invited when the backup was taken comes
+    // back to life: a session ended since, or an invitation withdrawn since,
+    // would otherwise work again.
+    const restored = openDb(options.accounts, { migrate: false });
+    try {
+      restored.exec("delete from sessions");
+      restored.prepare("update invitations set revoked_at = ? where accepted_at is null and revoked_at is null").run(new Date().toISOString());
+    } finally {
+      restored.close();
+    }
     done.push(`restored ${options.accounts} from ${accountsFrom}${asideAccounts ? ` (what was there is kept as ${asideAccounts})` : ""}`);
+    done.push("Everyone is signed out and open invitations are withdrawn. Accounts are as they were when the backup was taken: anyone disabled, removed, demoted or taken off a site since then has that undone. Check Admin → People before letting people back in.");
   } else if (options.accounts) done.push(`accounts were left as they are: no accounts copy was taken with this backup`);
   return done;
 }
