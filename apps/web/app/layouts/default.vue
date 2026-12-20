@@ -39,7 +39,7 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
   <div class="page">
     <a class="skip" href="#main">Skip to content</a>
     <header class="mast">
-      <NuxtLink class="brand" :to="me ? '/' : '/summary'">a11yblick</NuxtLink>
+      <NuxtLink class="brand" :to="me ? '/' : '/summary'"><svg class="brandmark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="1" y="1" width="6" height="22" fill="currentColor"/><rect x="10" y="10" width="13" height="13" class="brandmark-accent"/></svg>a11yblick</NuxtLink>
       <nav aria-label="Main">
         <ul>
           <li v-if="me"><NuxtLink to="/" :aria-current="here('/') ? 'page' : undefined">Sites</NuxtLink></li>

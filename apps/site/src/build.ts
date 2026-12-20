@@ -74,7 +74,7 @@ function page(path: string, title: string, description: string, body: string): s
 <a class="skip" href="#main">Skip to content</a>
 <div class="page">
 <header class="mast">
-<a class="brand" href="/">a11yblick</a>
+<a class="brand" href="/"><svg class="brandmark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="1" y="1" width="6" height="22" fill="currentColor"/><rect x="10" y="10" width="13" height="13" class="brandmark-accent"/></svg>a11yblick</a>
 <nav aria-label="Main"><ul>${nav}<li><a href="${REPO}">Source on GitHub</a></li><li><button type="button" class="themeswitch" id="theme" hidden>Light mode</button></li></ul></nav>
 </header>
 <main id="main">

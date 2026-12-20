@@ -26,6 +26,8 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Added
 
+- A mark beside the name at the top of every page, in the app and on a11yblick.com: the favicon's bar and square, with the square in the accent color.
+
 - **Sample reports on a11yblick.com** (`/samples/`): the score with each engine's own figure, the findings by success criterion, every page, the full CSV to download, and two ledger entries as written, all from one real scan of the demo site (`node scripts/site-samples.ts`). The landing site does not scan pages for visitors.
 
 - **The scan ledger.** What every scan finds on every page is now written once to a hash-chained, append-only record and kept for seven years (`retention.ledgerYears`), whatever happens to the site. The database refuses to change an entry; the web app keeps checkpoints of the newest hash where the scanner cannot reach; a verification recomputes every hash. Design §9.1 says what this does and does not protect against. It begins with this version: earlier scans are not in it.

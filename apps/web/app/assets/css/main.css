@@ -438,3 +438,8 @@ select.sel, input.inp, textarea.inp { max-width: 100%; }
 @media (max-width: 30rem) { .counted-at { font-size: 1.25rem; } }
 /* Visually hidden text inside a scrolling table stays inside it. */
 .tablewrap { position: relative; }
+
+/* The mark beside the name: the favicon's bar and square, the square in the accent. */
+.brand { display: inline-flex; align-items: center; gap: 0.55rem; }
+.brandmark { width: 1.4rem; height: 1.4rem; flex: none; }
+.brandmark-accent { fill: var(--mark, var(--accent)); }
