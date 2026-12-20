@@ -1,0 +1,202 @@
+{
+  "id": "icjia-home",
+  "url": "https://icjia.illinois.gov/",
+  "criteria": {
+    "1.1.1": {
+      "expected": null,
+      "notes": ""
+    },
+    "1.2.1": {
+      "expected": null,
+      "notes": ""
+    },
+    "1.2.2": {
+      "expected": null,
+      "notes": ""
+    },
+    "1.2.3": {
+      "expected": null,
+      "notes": ""
+    },
+    "1.2.4": {
+      "expected": null,
+      "notes": ""
+    },
+    "1.2.5": {
+      "expected": null,
+      "notes": ""
+    },
+    "1.3.1": {
+      "expected": null,
+      "notes": ""
+    },
+    "1.3.2": {
+      "expected": null,
+      "notes": ""
+    },
+    "1.3.3": {
+      "expected": null,
+      "notes": ""
+    },
+    "1.3.4": {
+      "expected": null,
+      "notes": ""
+    },
+    "1.3.5": {
+      "expected": null,
+      "notes": ""
+    },
+    "1.4.1": {
+      "expected": null,
+      "notes": ""
+    },
+    "1.4.2": {
+      "expected": null,
+      "notes": ""
+    },
+    "1.4.3": {
+      "expected": null,
+      "notes": ""
+    },
+    "1.4.4": {
+      "expected": null,
+      "notes": ""
+    },
+    "1.4.5": {
+      "expected": null,
+      "notes": ""
+    },
+    "1.4.10": {
+      "expected": null,
+      "notes": ""
+    },
+    "1.4.11": {
+      "expected": null,
+      "notes": ""
+    },
+    "1.4.12": {
+      "expected": null,
+      "notes": ""
+    },
+    "1.4.13": {
+      "expected": null,
+      "notes": ""
+    },
+    "2.1.1": {
+      "expected": null,
+      "notes": ""
+    },
+    "2.1.2": {
+      "expected": null,
+      "notes": ""
+    },
+    "2.1.4": {
+      "expected": null,
+      "notes": ""
+    },
+    "2.2.1": {
+      "expected": null,
+      "notes": ""
+    },
+    "2.2.2": {
+      "expected": null,
+      "notes": ""
+    },
+    "2.3.1": {
+      "expected": null,
+      "notes": ""
+    },
+    "2.4.1": {
+      "expected": null,
+      "notes": ""
+    },
+    "2.4.2": {
+      "expected": null,
+      "notes": ""
+    },
+    "2.4.3": {
+      "expected": null,
+      "notes": ""
+    },
+    "2.4.4": {
+      "expected": null,
+      "notes": ""
+    },
+    "2.4.5": {
+      "expected": null,
+      "notes": ""
+    },
+    "2.4.6": {
+      "expected": null,
+      "notes": ""
+    },
+    "2.4.7": {
+      "expected": null,
+      "notes": ""
+    },
+    "2.5.1": {
+      "expected": null,
+      "notes": ""
+    },
+    "2.5.2": {
+      "expected": null,
+      "notes": ""
+    },
+    "2.5.3": {
+      "expected": null,
+      "notes": ""
+    },
+    "2.5.4": {
+      "expected": null,
+      "notes": ""
+    },
+    "3.1.1": {
+      "expected": null,
+      "notes": ""
+    },
+    "3.1.2": {
+      "expected": null,
+      "notes": ""
+    },
+    "3.2.1": {
+      "expected": null,
+      "notes": ""
+    },
+    "3.2.2": {
+      "expected": null,
+      "notes": ""
+    },
+    "3.2.3": {
+      "expected": null,
+      "notes": ""
+    },
+    "3.2.4": {
+      "expected": null,
+      "notes": ""
+    },
+    "3.3.1": {
+      "expected": null,
+      "notes": ""
+    },
+    "3.3.2": {
+      "expected": null,
+      "notes": ""
+    },
+    "3.3.3": {
+      "expected": null,
+      "notes": ""
+    },
+    "3.3.4": {
+      "expected": null,
+      "notes": ""
+    },
+    "4.1.2": {
+      "expected": null,
+      "notes": ""
+    },
+    "4.1.3": {
+      "expected": null,
+      "notes": ""
+    }
+  }
+}

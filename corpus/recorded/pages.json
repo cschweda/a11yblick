@@ -1,4 +1,17 @@
 {
-  "//": "Recorded real pages (design §15.1). MAINTAINER: list the pages here, then run `pnpm corpus:record`. Phase 0 asks for 10 ICJIA pages (at least one with the Vuetify 'invalid role' problem, and two that share a template) and 2 pages from a non-Vue site. `id` names the files; give pages built from the same template the same `template` value so grouping can be checked.",
-  "pages": []
+  "//": "Recorded real pages (design §15.1). Chosen from icjia.illinois.gov's sitemap on 2026-12-20 to cover its page types, plus two pages from sites not built with Vue. `id` names the files; pages built from the same template share a `template` value so grouping can be checked. `pnpm corpus:record` records any page that has no recording yet. The verdict files are for a person to fill in.",
+  "pages": [
+    { "id": "icjia-home", "url": "https://icjia.illinois.gov/", "note": "home page" },
+    { "id": "icjia-publication-a", "url": "https://icjia.illinois.gov/about/publications/criminal-history-record-checks-in-federally-assisted-housing-applications-2025-report/", "template": "icjia-publication", "note": "publication page" },
+    { "id": "icjia-publication-b", "url": "https://icjia.illinois.gov/about/publications/a-summary-of-findings-from-an-evaluation-of-a-post-overdose-outreach-and-linkage-to-care-program-in-illinois/", "template": "icjia-publication", "note": "publication page, same template" },
+    { "id": "icjia-meeting", "url": "https://icjia.illinois.gov/news/meetings/uniform-statewide-crime-statistics-task-force-september-8-2026/", "note": "meeting notice" },
+    { "id": "icjia-news", "url": "https://icjia.illinois.gov/news/", "note": "news index: lists and paging" },
+    { "id": "icjia-article", "url": "https://icjia.illinois.gov/researchhub/articles/perspectives-of-employers-of-illinois-prison-work-release-participants-an-exploratory-study/", "note": "long research article: headings, figures, tables, references" },
+    { "id": "icjia-programs", "url": "https://icjia.illinois.gov/grants/programs/", "note": "grant programs: a long listing" },
+    { "id": "icjia-funding", "url": "https://icjia.illinois.gov/grants/funding/2020-casa/", "note": "funding opportunity" },
+    { "id": "icjia-grant-status", "url": "https://icjia.illinois.gov/forms/grant-status/", "note": "form controls" },
+    { "id": "icjia-hub-home", "url": "https://icjia.illinois.gov/researchhub/hub-home/", "note": "Research Hub home: search and cards" },
+    { "id": "ada-web-rule", "url": "https://www.ada.gov/resources/2024-03-08-web-rule/", "note": "not Vue: a static U.S. federal page" },
+    { "id": "section508-laws", "url": "https://www.section508.gov/manage/laws-and-policies/", "note": "not Vue: a static U.S. federal page" }
+  ]
 }
