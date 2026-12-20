@@ -15,7 +15,7 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { auth, markIssue, requestScan, requestSpotCheck, setPublicSettings, shotRoot } from "@a11yblick/db";
+import { auth, markIssue, requestScan, requestSpotCheck, shotRoot } from "@a11yblick/db";
 import { scanPage } from "@a11yblick/scan-core";
 import { rig } from "../apps/worker/test/helpers.ts";
 import { RESULTS_DIR } from "./lib/out.ts";
@@ -63,7 +63,7 @@ const scan = r.db.prepare("select id from scans where site_id = ? order by id de
 requestSpotCheck(r.db, { siteId: r.siteId, url: page.url, by: admin.email });
 await worker.drain();
 // The public summary is off until an admin turns it on; here it is on, so that it is scanned too.
-setPublicSettings(r.db, { enabled: true, owner: "Harbor County", contactName: "Self Scan", contactEmail: "self-scan@example.org", sites: [r.siteId] });
+auth.setPublicSettings(accounts, { enabled: true, owner: "Harbor County", contactName: "Self Scan", contactEmail: "self-scan@example.org", siteIds: [r.siteId] });
 const session = auth.createSession(accounts, admin.id);
 
 const port = await freePort();

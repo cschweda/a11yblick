@@ -9,6 +9,10 @@ export default defineEventHandler(async (event) => {
   const { db, lib, accounts, auth } = await core();
   const before = auth.getUser(accounts, userId);
   if (!before) return fail(404, "Not found.");
+  if (body.unlock === true) {
+    if (auth.unlock(accounts, userId)) await record(event, "user.unlocked", `user:${userId}`, { email: before.email });
+    return { ok: true };
+  }
   if (body.signOut === true) {
     const ended = auth.endAllSessions(accounts, userId, userId === session.user.id ? { except: session.id } : {});
     await record(event, "user.signed-out", `user:${userId}`, { sessions: ended });

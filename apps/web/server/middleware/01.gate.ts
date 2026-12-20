@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import config from "../../../../a11yblick.config.ts";
 import { core } from "../utils/core";
 import { COOKIE, fail, sameText } from "../utils/http";
 
@@ -19,6 +20,7 @@ const OPEN_PAGES = [/^\/login\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/];
 const OPEN_API = [/^\/api\/auth\/(login|setup|invitation)$/];
 const PUBLIC_PAGE = /^\/summary\/?$/;
 const PUBLIC_API = /^\/api\/public\/summary$/;
+const BODY_LIMIT: number = config.instance.requestBodyKb * 1024;
 // The app's own scripts, styles and fonts: the sign-in page needs them, and they hold no data.
 const ASSETS = [/^\/_nuxt\//, /^\/favicon\.svg$/, /^\/robots\.txt$/, /^\/__nuxt_error/];
 
@@ -51,14 +53,21 @@ export default defineEventHandler(async (event) => {
   setResponseHeader(event, "Cache-Control", "no-store");
   if (path === "/health") return;
 
-  const { accounts, auth, db, lib } = await core();
+  // No request this app takes is large. Refused here, before anything reads
+  // it, so the limit does not depend on the proxy in front.
+  const declared = Number(getRequestHeader(event, "content-length") ?? 0);
+  if (declared > BODY_LIMIT) return fail(413, "That request is too large.");
+  if (!["GET", "HEAD", "OPTIONS"].includes(method) && !getRequestHeader(event, "content-length") && getRequestHeader(event, "transfer-encoding")) return fail(411, "Send the length of the request.");
+
+  const { accounts, auth } = await core();
   const session = auth.sessionFor(accounts, getCookie(event, COOKIE));
   event.context.session = session;
   const api = path.startsWith("/api/");
 
   if (api && !["GET", "HEAD", "OPTIONS"].includes(method)) {
     const origin = getRequestHeader(event, "origin");
-    const host = getRequestHeader(event, "x-forwarded-host")?.split(",").at(-1)?.trim() || getRequestHeader(event, "host") || "";
+    // Host, as the proxy passes it on. X-Forwarded-Host is not read: a client can send its own.
+    const host = getRequestHeader(event, "host") || "";
     let originHost = "";
     try {
       originHost = origin ? new URL(origin).host : "";
@@ -79,7 +88,7 @@ export default defineEventHandler(async (event) => {
     return;
   }
   // Asked on each request, so turning the summary off closes it at once.
-  const summaryOn = () => auth.setupState(accounts) !== "pending" && lib.publicSettings(db).enabled;
+  const summaryOn = () => auth.setupState(accounts) !== "pending" && auth.publicSettings(accounts).enabled;
   if (api) {
     if (OPEN_API.some((p) => p.test(path))) return;
     if (PUBLIC_API.test(path) && method === "GET" && summaryOn()) return;

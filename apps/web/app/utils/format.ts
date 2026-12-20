@@ -111,3 +111,19 @@ export function scheduleWord(schedule: { every: string; hour: number; weekday?: 
   return `On day ${schedule.day ?? 1} of each month at ${hourWord(schedule.hour)}`;
 }
 export { WEEKDAYS, hourWord };
+
+/**
+ * Where to go after signing in: a path of this app, or the front page.
+ * "/\\evil.example" and "/<tab>/evil.example" look like paths and are read by
+ * a browser as another site, so the address is resolved first and must come
+ * out on this origin.
+ */
+export function safeNext(next: unknown, origin: string): string {
+  if (typeof next !== "string" || !next.startsWith("/")) return "/";
+  try {
+    const to = new URL(next, origin);
+    return to.origin === origin ? `${to.pathname}${to.search}${to.hash}` : "/";
+  } catch {
+    return "/";
+  }
+}

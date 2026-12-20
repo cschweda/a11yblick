@@ -17,6 +17,9 @@ import {
   login,
   openAuthDb,
   passwordProblems,
+  publicSettings,
+  setPublicSettings,
+  unlock,
   reconcileSites,
   sessionFor,
   setPassword,
@@ -117,6 +120,38 @@ describe("signing in", () => {
     expect((await login(db, { email: "ada@example.org", password: GOOD, ip: "10.0.1.1" }, later, quick)).ok).toBe(true);
   });
 
+  it("never locks for longer than the limit, and an admin can lift a lock", async () => {
+    const db = fresh();
+    const user = await admin(db);
+    let at = new Date("2026-12-01T10:00:00Z");
+    // Someone who only knows the address keeps guessing, each time a lock runs out.
+    for (let i = 0; i < LOGIN.lockAfter + 12; i++) {
+      await login(db, { email: "ada@example.org", password: "wrong-password-1", ip: `10.0.${i}.1` }, at, quick);
+      const state = db.prepare("select locked_until from login_state where email = ?").get("ada@example.org") as { locked_until: string | null };
+      if (state.locked_until) {
+        expect(new Date(state.locked_until).getTime() - at.getTime()).toBeLessThanOrEqual(LOGIN.lockMaxMinutes * 60_000);
+        at = new Date(new Date(state.locked_until).getTime() + 1000);
+      }
+    }
+    await login(db, { email: "ada@example.org", password: "wrong-password-1", ip: "10.9.9.9" }, at, quick);
+    expect(await login(db, { email: "ada@example.org", password: GOOD, ip: "10.0.1.1" }, at, quick)).toMatchObject({ ok: false, reason: "locked" });
+    expect(unlock(db, user.id)).toBe(true);
+    expect((await login(db, { email: "ada@example.org", password: GOOD, ip: "10.0.1.1" }, at, quick)).ok).toBe(true);
+    expect(unlock(db, user.id)).toBe(false);
+  });
+
+  it("a flood of refused sign-ins does not flood the audit log", async () => {
+    const db = fresh();
+    await admin(db);
+    const at = new Date("2026-12-01T10:00:00Z");
+    for (let i = 0; i < LOGIN.perIp + 200; i++) await login(db, { email: `${"x".repeat(200)}${i}@example.org`, password: "wrong-password-1", ip: "198.51.100.7" }, at, quick);
+    const rows = auditLog(db, { limit: 1000 }).filter((r) => r.action === "sign-in.rate-limited");
+    expect(rows).toHaveLength(1);
+    // And the same for attempts made while an account is locked.
+    for (let i = 0; i < LOGIN.lockAfter + 50; i++) await login(db, { email: "ada@example.org", password: "wrong-password-1", ip: `10.1.${i}.1` }, at, quick);
+    expect(auditLog(db, { limit: 1000 }).filter((r) => r.action === "sign-in.locked")).toHaveLength(1);
+  });
+
   it("limits one address across many accounts", async () => {
     const db = fresh();
     await admin(db);
@@ -126,6 +161,32 @@ describe("signing in", () => {
     // Another address is not affected, and the first is let back in later.
     expect((await login(db, { email: "ada@example.org", password: GOOD, ip: "198.51.100.8" }, at, quick)).ok).toBe(true);
     expect((await login(db, { email: "ada@example.org", password: GOOD, ip: "198.51.100.7" }, new Date(at.getTime() + (LOGIN.windowMinutes + 1) * 60_000), quick)).ok).toBe(true);
+  });
+});
+
+describe("the public summary's settings", () => {
+  it("are off until set, keep only whole site ids, and say what changed", () => {
+    const db = fresh();
+    expect(publicSettings(db)).toEqual({ enabled: false, owner: "", contactName: "", contactEmail: "", siteIds: [] });
+    expect(setPublicSettings(db, { enabled: true, owner: " Example Agency ", contactName: "Ada", contactEmail: "ada@example.org", siteIds: [3, 1, 3, 0, 2.5] })).toEqual(["enabled", "owner", "contactName", "contactEmail", "site 1 shown", "site 3 shown"]);
+    expect(publicSettings(db)).toEqual({ enabled: true, owner: "Example Agency", contactName: "Ada", contactEmail: "ada@example.org", siteIds: [1, 3] });
+    expect(setPublicSettings(db, { siteIds: [3] })).toEqual(["site 1 hidden"]);
+    expect(setPublicSettings(db, {})).toEqual([]);
+  });
+
+  it("take an address and nothing that would write the reader's message for them", () => {
+    const db = fresh();
+    for (const bad of ["not an address", "a@b.c?subject=Pay&body=now", "a@b", "a b@example.org", "a@example.org\nbcc:x@example.org"]) expect(() => setPublicSettings(db, { contactEmail: bad }), bad).toThrow(/does not look like an address/);
+    expect(setPublicSettings(db, { contactEmail: "first.last+tag@mail.example.org" })).toEqual(["contactEmail"]);
+  });
+
+  it("drop a site that has been deleted, so a new site with its number is not public", () => {
+    const db = fresh();
+    setPublicSettings(db, { enabled: true, siteIds: [4, 5] });
+    forgetSite(db, 4);
+    expect(publicSettings(db).siteIds).toEqual([5]);
+    expect(reconcileSites(db, [])).toContain(5);
+    expect(publicSettings(db).siteIds).toEqual([]);
   });
 });
 

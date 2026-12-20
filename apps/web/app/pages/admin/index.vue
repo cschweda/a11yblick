@@ -87,6 +87,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
                     <div style="display: flex; flex-wrap: wrap; gap: 0.75rem">
                       <UButton type="submit">Save</UButton>
                       <UButton v-if="u.sessions" type="button" color="neutral" variant="outline" @click="change(u, { signOut: true }, `${u.name} was signed out.`)">Sign them out</UButton>
+                      <UButton v-if="u.locked_until && u.locked_until > new Date().toISOString()" type="button" color="neutral" variant="outline" @click="change(u, { unlock: true }, `${u.name} can sign in again.`)">Lift the sign-in lock</UButton>
                       <UButton v-if="u.id !== data.me" type="button" color="neutral" variant="outline" @click="change(u, { disabled: !u.disabled_at }, u.disabled_at ? `${u.name} can sign in again.` : `${u.name} was disabled and signed out.`)">{{ u.disabled_at ? "Enable the account" : "Disable the account" }}</UButton>
                     </div>
                     <p class="hint">A forgotten password is reset by disabling nothing: send the person a new invitation to the same address.</p>

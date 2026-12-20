@@ -127,6 +127,56 @@ All five phases are built. What is left before v1.0 is not code: the first real 
 
 v1 is done when ICJIA's sites have been monitored for four straight weeks without intervention, with results trusted over the commercial tool's on the comparison pages, and a second person has installed it from the docs alone.
 
+## Security audits
+
+a11yblick is audited by a red team (attack it) and a blue team (fix what was found) each week in which its code has changed; `pnpm audits:due` says whether one is owed. Every audit is listed here, newest first, with each finding and what was done about it. The same record is on the Security page of a running instance and at [a11yblick.com/security](https://a11yblick.com/security/). To report a problem, see [SECURITY.md](SECURITY.md).
+
+<!-- audits:start (written by pnpm audits:sync from security/audits.json; do not edit by hand) -->
+
+<details open>
+<summary><strong>December 20, 2026: First red team and blue team audit</strong> (0 critical, 0 high, 2 medium, 7 low, 5 informational; 2 open)</summary>
+
+No critical or high finding. Two medium and seven low findings; all nine are fixed or mitigated in this release. One residual risk is accepted and stated.
+
+- **Audited:** commit `1ff0ebb`
+- **Scope:** The whole repository at the audited commit: the web app's access gate and every API route, the new public summary, accounts and sessions, the worker and its egress proxy, SQL and CSV handling, the compose stack and proxy configurations, the static landing site and the build pipeline.
+- **Method:** Red team: an adversarial read of the source, each finding traced end to end through the code before it was reported. No request was sent to a running instance. Blue team: a fix for each finding, with a test that fails on the old code where a test can show it.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | Medium | **Anyone who knows an address could keep its account locked out.** Five wrong passwords lock an account, and each further failure doubled the lock, to a day. One request a day, from someone who only knows an admin's address, kept that admin out; no admin could lift a lock from the app. | No lock is longer than an hour (accounts.signIn.lockMaxMinutes). An admin can lift a lock (Admin, People). Residual risk, accepted: a lock is still something an outsider can cause for up to an hour at a time; removing it would allow unlimited guessing. An instance with one admin recovers with `a11yblick admin create`. | Mitigated |
+| 02 | Medium | **Sign-in could send a person to another site.** The address to return to after signing in was checked with a pattern that let `/\\evil.example` through, which a browser reads as another site. A link to the real sign-in page could end on a fake one. | The address is resolved first and must come out on the app's own origin; anything else goes to the front page. Thirteen hostile forms are tested. | Fixed |
+| 03 | Low | **The public summary's switch was stored where the worker can write.** Whether the public summary is on, the contact it names and the sites on it were in the scan database. The worker writes that database and runs untrusted pages: a page that escaped the browser could have published a page of its choosing, with no audit record. | Moved to the accounts database, which the worker cannot open. The scan database's copy is removed by a migration. A deleted site is taken off the summary, so a new site with its number is not public. | Fixed |
+| 04 | Low | **Refused sign-ins could fill the audit log.** Every request past the sign-in limit, and every attempt on a locked account, wrote a row to the audit log. One address in a loop could grow the log without end. | One row for an address in a window, and one for a lock, however many requests are refused. | Fixed |
+| 05 | Low | **No limit on the size of a request in the Caddy variant.** The app read a request's body whatever its size. Behind Caddy, which set no limit, a very large sign-in request could exhaust the web container's memory. | The app refuses a request over 256 KB before reading it, whatever proxy is in front (instance.requestBodyKb); Caddy now refuses over 2 MB as Nginx already did. | Fixed |
+| 06 | Low | **The public summary could show a removed site for thirty seconds.** The summary is counted at most once every thirty seconds. Taking a site off it, or turning it off and on, could serve the earlier copy until the thirty seconds ran out. | The kept copy is tied to the settings it was made from; any change to them is seen on the next request. | Fixed |
+| 07 | Low | **The origin check read a header a client can set.** The check that a change comes from the app's own pages compared against X-Forwarded-Host, which the Nginx configuration passed through from the client. Not exploitable alone (the session's token is still required), but a weakened second defence. | The check reads Host only; the Nginx configuration now sets X-Forwarded-Host itself. | Fixed |
+| 08 | Low | **Opening a page marked an admin's notices as read.** Reading the System screen's data marked lockout notices as seen. A link from another site, opened by an admin, could hide a lockout. | Reading no longer changes anything. | Fixed |
+| 09 | Low | **The About screen showed the newest scan of any site.** An account limited to some sites could see the engine versions and finish time of the newest scan of a site it may not see. | It now reads only the sites the person may see. | Fixed |
+| 10 | Informational | **A sort that is not a sort broke a list.** Asking for a list sorted by `__proto__` made the request fail (signed-in people only). | Sort names are looked up as own names only. | Fixed |
+| 11 | Informational | **A scan request accepted an address that is not a web address.** `file://` addresses on the site's host name were stored; the worker dropped them later. | Refused when the scan is requested. | Fixed |
+| 12 | Informational | **The contact address could carry a ready-written message.** The check on the public summary's contact address accepted `?subject=` and `body=` parts. | An address and nothing more is accepted. | Fixed |
+| 13 | Informational | **Images and build actions are pinned by tag, not by digest.** The base images and the GitHub Actions used in CI are named by version tag. A tag can be moved by its publisher. | Not changed in this release. Planned: pin by digest and commit, with automated update requests. | Open |
+| 14 | Informational | **The sign-in limit counts single addresses.** An attacker with a whole IPv6 network has as many addresses as they like; only the lock on the account then holds. | Not changed in this release. The account lock is the control that matters here; grouping IPv6 addresses by network is planned. | Open |
+
+**What was attacked and held:**
+
+- The access gate: every route needs a session except the few named ones; odd forms of an address (trailing slash, capitals, encoded characters, dot segments) are refused, not let through.
+- Authorization: every API route checks the session, the site or the admin role; a site someone was not given is indistinguishable from one that does not exist.
+- Cross-site requests: Origin and a per-session token on every change, compared in constant time.
+- Accounts: Argon2id; 256-bit tokens stored only as hashes; the same answer and the same time for a wrong password and an unknown address; sessions end on password change and on disabling.
+- SQL: every value is bound; sorting is by lookup, never by concatenation.
+- CSV downloads: formula prefixes are neutralized and file names are made safe.
+- The worker's way out: private, loopback, link-local and metadata addresses are refused on the resolved address, whatever form they are written in; the connection goes to the address that was checked, so DNS rebinding fails; ports 80 and 443 only.
+- The browser: no implicit proxy bypass, no WebRTC, no service workers; the sandbox is proven before any scan.
+- The worker's container: no secrets in its environment, no accounts volume, capabilities dropped, read-only root, an internal network only.
+- The public summary against an anonymous visitor: no finding, page address, count of issues or person leaks, in the data or in the page's own payload.
+- The landing site: a strict content security policy, no cookies, nothing loaded from anyone else.
+
+</details>
+
+<!-- audits:end -->
+
 ## Contributing and security
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) — how to help, including how to report a false positive.

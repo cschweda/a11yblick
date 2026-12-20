@@ -14,7 +14,8 @@ export default defineEventHandler(async (event) => {
     if (urls.length === 0) return fail(400, "List at least one page address.");
     const outside = urls.find((url) => {
       try {
-        return new URL(url, site.base_url).host !== new URL(site.base_url).host;
+        const address = new URL(url, site.base_url);
+        return !["http:", "https:"].includes(address.protocol) || address.host !== new URL(site.base_url).host;
       } catch {
         return true;
       }

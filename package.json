@@ -25,7 +25,10 @@
     "ledger": "node corpus/ledger.ts",
     "ledger:bless": "node corpus/ledger.ts --bless",
     "config:sync": "node scripts/config-sync.ts",
-    "config:check": "node scripts/config-sync.ts --check"
+    "config:check": "node scripts/config-sync.ts --check",
+    "audits:sync": "node scripts/audits-sync.ts",
+    "audits:check": "node scripts/audits-sync.ts --check",
+    "audits:due": "node scripts/audits-sync.ts --due"
   },
   "devDependencies": {
     "@a11yblick/db": "workspace:*",

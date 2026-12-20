@@ -199,6 +199,13 @@ export const instance = {
    * blocked out before it is taken. About 100 to 500 KB a page.
    */
   screenshots: true,
+  /**
+   * The largest request the web app reads, in kilobytes. Its largest real
+   * one is a list of 500 page addresses. Anything bigger is refused before
+   * it is read, whatever proxy is in front (security audit of December 20,
+   * 2026, finding 5).
+   */
+  requestBodyKb: 256,
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -326,8 +333,15 @@ export const accounts = {
     windowMinutes: 15,
     /** Failures in a row before an account is locked. */
     lockAfter: 5,
-    /** First lockout; doubles with each further failure, to a day at most. */
+    /** First lockout; doubles with each further failure, to `lockMaxMinutes`. */
     lockMinutes: 15,
+    /**
+     * No lock is longer than this. It was a day until the security audit of
+     * December 20, 2026: anyone who knows an address can cause a lock, so a
+     * long one is a way to keep an account's owner out. An admin can lift a
+     * lock (Admin → People).
+     */
+    lockMaxMinutes: 60,
     /** Added before answering, per failure in a row, to 5 seconds at most. */
     delayStepMs: 500,
   },

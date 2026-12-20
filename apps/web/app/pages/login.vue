@@ -13,8 +13,7 @@ async function submit() {
   error.value = "";
   try {
     await api("/api/auth/login", { method: "POST", body: { email: email.value, password: password.value } });
-    const next = typeof route.query.next === "string" && /^\/(?!\/)/.test(route.query.next) ? route.query.next : "/";
-    window.location.assign(next);
+    window.location.assign(safeNext(route.query.next, window.location.origin));
   } catch (e) {
     error.value = (e as Error).message;
     busy.value = false;

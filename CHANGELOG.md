@@ -6,6 +6,18 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+### Security
+
+- **First red team and blue team audit** (December 20, 2026; `security/audits.json`, and the README). No critical or high finding; two medium and seven low, all fixed or mitigated here:
+  - A sign-in lock is never longer than an hour (it doubled to a day, which let anyone who knew an address keep its owner out), and an admin can lift one (Admin → People).
+  - The address sign-in returns to is resolved and must be on the app's own origin; `/\evil.example` no longer passes.
+  - The public summary's switch, contact and chosen sites are kept in the accounts database, which the worker cannot open. Migration `0007` removes them from the scan database. **If you had turned the summary on, turn it on again** (Admin → Public summary).
+  - Refused sign-ins write one audit row for an address in a window, not one for each request.
+  - The app refuses a request over 256 KB before reading it (`instance.requestBodyKb`); Caddy refuses over 2 MB.
+  - The public summary's kept copy is tied to its settings: a site taken off it is gone on the next request.
+  - The origin check reads `Host` only; the Nginx configuration sets `X-Forwarded-Host` itself. **Nginx instances: add `proxy_set_header X-Forwarded-Host $host;`** (see `deploy/nginx-site.conf.template`).
+  - Reading the System screen no longer marks notices as read; About reads only the sites the person may see; a sort that is not one no longer fails; scans take web addresses only; the public contact address takes an address and nothing more.
+
 ### Added
 
 - **Issues grouped by success criterion.** The Issues screen now lists issues under the WCAG criterion they fail, in WCAG's order, with the pages and elements each group covers and a link to the W3C's explanation; checks outside WCAG 2.1 A and AA are in a group of their own. Every issue clicks through to its pages and elements. The one sortable table is still there ("Show").

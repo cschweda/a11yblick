@@ -599,7 +599,7 @@ export function issueList(db: Db, siteId: number, filter: IssueFilter = {}): { t
     const q = filter.q.trim().toLowerCase();
     rows = rows.filter((row) => row.title.toLowerCase().includes(q) || row.check.toLowerCase().includes(q) || row.criteria.some((c) => c.startsWith(q)));
   }
-  const sort = ISSUE_SORTS[filter.sort ?? ""] ?? ISSUE_SORTS.points!;
+  const sort = (Object.hasOwn(ISSUE_SORTS, filter.sort ?? "") ? ISSUE_SORTS[filter.sort ?? ""] : undefined) ?? ISSUE_SORTS.points!;
   const descending = (filter.dir ?? (filter.sort && filter.sort !== "points" && filter.sort !== "pages" && filter.sort !== "occurrences" ? "asc" : "desc")) === "desc";
   rows.sort((a, b) => (descending ? -sort(a, b) : sort(a, b)) || b.pages - a.pages || a.id - b.id);
   const limit = Math.min(Math.max(filter.limit ?? 50, 1), 500);
@@ -801,7 +801,7 @@ export function pageList(db: Db, siteId: number, filter: PageFilter = {}): { tot
     const q = filter.q.trim().toLowerCase();
     rows = rows.filter((row) => row.url.toLowerCase().includes(q));
   }
-  const sort = PAGE_SORTS[filter.sort ?? ""] ?? PAGE_SORTS.failed!;
+  const sort = (Object.hasOwn(PAGE_SORTS, filter.sort ?? "") ? PAGE_SORTS[filter.sort ?? ""] : undefined) ?? PAGE_SORTS.failed!;
   const descending = (filter.dir ?? (filter.sort === "url" || filter.sort === "status" || filter.sort === "score" ? "asc" : "desc")) === "desc";
   rows.sort((a, b) => (descending ? -sort(a, b) : sort(a, b)) || a.url.localeCompare(b.url));
   const limit = Math.min(Math.max(filter.limit ?? 50, 1), 500);
@@ -1138,52 +1138,18 @@ export function engineFigures(db: Db, siteId: number): EngineFigures {
 
 // ------------------------------------------------------- the public summary
 
-export interface PublicSettings {
-  /** the summary is shown to people who are not signed in */
-  enabled: boolean;
-  /** who to ask for more; shown on the page */
+/** What the summary is given by the accounts database (auth.publicSettings): the worker cannot reach it. */
+export interface PublicChoice {
+  owner: string;
   contactName: string;
   contactEmail: string;
-  /** the organization whose sites these are; the page's heading */
-  owner: string;
-}
-
-const PUBLIC_KEY = "public-summary";
-
-export function publicSettings(db: Db): PublicSettings {
-  const row = db.prepare("select value from instance_settings where key = ?").get(PUBLIC_KEY) as { value: string } | undefined;
-  const saved = parse<Partial<PublicSettings>>(row?.value, {});
-  return { enabled: saved.enabled === true, contactName: saved.contactName ?? "", contactEmail: saved.contactEmail ?? "", owner: saved.owner ?? "" };
-}
-
-/** Save the summary's settings and which sites are on it. Returns what changed, for the audit log. */
-export function setPublicSettings(db: Db, input: Partial<PublicSettings> & { sites?: number[] }): string[] {
-  const before = publicSettings(db);
-  const next: PublicSettings = {
-    enabled: input.enabled ?? before.enabled,
-    contactName: (input.contactName ?? before.contactName).trim().slice(0, 120),
-    contactEmail: (input.contactEmail ?? before.contactEmail).trim().slice(0, 200),
-    owner: (input.owner ?? before.owner).trim().slice(0, 120),
-  };
-  if (next.contactEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(next.contactEmail)) throw new Error("The contact email does not look like an address.");
-  const changed = (Object.keys(next) as (keyof PublicSettings)[]).filter((key) => next[key] !== before[key]).map(String);
-  db.prepare("insert into instance_settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value").run(PUBLIC_KEY, JSON.stringify(next));
-  if (input.sites) {
-    const wanted = new Set(input.sites);
-    for (const site of db.prepare("select id, public from sites").all() as { id: number; public: number }[]) {
-      const on = wanted.has(site.id) ? 1 : 0;
-      if (on !== site.public) {
-        db.prepare("update sites set public = ? where id = ?").run(on, site.id);
-        changed.push(`site ${site.id} ${on ? "shown" : "hidden"}`);
-      }
-    }
-  }
-  return changed;
+  siteIds: number[];
 }
 
 /** The sites and whether each is on the summary, for the admin's form. */
-export function publicSites(db: Db): { id: number; name: string; baseUrl: string; shown: boolean }[] {
-  return (db.prepare("select id, name, base_url, public from sites where deleting_at is null order by name collate nocase, id").all() as { id: number; name: string; base_url: string; public: number }[]).map((s) => ({ id: s.id, name: s.name, baseUrl: s.base_url, shown: s.public === 1 }));
+export function publicSites(db: Db, shown: number[]): { id: number; name: string; baseUrl: string; shown: boolean }[] {
+  const on = new Set(shown);
+  return (db.prepare("select id, name, base_url from sites where deleting_at is null order by name collate nocase, id").all() as { id: number; name: string; base_url: string }[]).map((s) => ({ id: s.id, name: s.name, baseUrl: s.base_url, shown: on.has(s.id) }));
 }
 
 /**
@@ -1191,7 +1157,8 @@ export function publicSites(db: Db): { id: number; name: string; baseUrl: string
  * site an admin has put on the summary, its name and address, its score, when
  * it was last scanned, how many pages the score covers, and the score each
  * time it was settled. No finding, no page address, no issue count, no name
- * of anyone but the contact. Null when the summary is off.
+ * of anyone but the contact. Which sites, and whether there is a summary at
+ * all, is decided in the accounts database; this only reads.
  */
 export interface PublicSummary {
   owner: string;
@@ -1211,10 +1178,9 @@ export interface PublicSummary {
   engines: { alfa: string; axe: string } | null;
 }
 
-export function publicSummary(db: Db): PublicSummary | null {
-  const settings = publicSettings(db);
-  if (!settings.enabled) return null;
-  const sites = db.prepare("select id, name, base_url from sites where public = 1 and deleting_at is null order by name collate nocase, id").all() as { id: number; name: string; base_url: string }[];
+export function publicSummary(db: Db, choice: PublicChoice): PublicSummary {
+  const chosen = new Set(choice.siteIds);
+  const sites = (db.prepare("select id, name, base_url from sites where deleting_at is null order by name collate nocase, id").all() as { id: number; name: string; base_url: string }[]).filter((site) => chosen.has(site.id));
   let versions: { alfa?: string; axe?: string } | null = null;
   let newest = "";
   const out = sites.map((site) => {
@@ -1241,7 +1207,7 @@ export function publicSummary(db: Db): PublicSummary | null {
     };
   });
   const v = versions as { alfa?: string; axe?: string } | null;
-  return { owner: settings.owner, contact: { name: settings.contactName, email: settings.contactEmail }, sites: out, engines: v?.alfa && v.axe ? { alfa: v.alfa, axe: v.axe } : null };
+  return { owner: choice.owner, contact: { name: choice.contactName, email: choice.contactEmail }, sites: out, engines: v?.alfa && v.axe ? { alfa: v.alfa, axe: v.axe } : null };
 }
 
 // ----------------------------------------------------------- a site's record

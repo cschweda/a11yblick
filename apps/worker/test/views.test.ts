@@ -11,9 +11,7 @@ import {
   exportReportAll,
   issueGroups,
   engineFigures,
-  publicSettings,
   publicSummary,
-  setPublicSettings,
   siteRecord,
   getSpotCheck,
   issueDetail,
@@ -305,20 +303,19 @@ describe("each engine's own figure", () => {
 });
 
 describe("the public summary", () => {
-  it("does not exist until an admin turns it on, and then holds only chosen sites", () => {
-    expect(publicSettings(r.db).enabled).toBe(false);
-    expect(publicSummary(r.db)).toBeNull();
-    setPublicSettings(r.db, { enabled: true, owner: "Harbor County", contactName: "Ada Admin", contactEmail: "ada@example.org" });
-    expect(publicSummary(r.db)!.sites).toEqual([]);
-    expect(setPublicSettings(r.db, { sites: [r.siteId] })).toEqual([`site ${r.siteId} shown`]);
-    const summary = publicSummary(r.db)!;
+  const choice = () => ({ owner: "Harbor County", contactName: "Ada Admin", contactEmail: "ada@example.org", siteIds: [r.siteId] });
+
+  it("holds only the chosen sites", () => {
+    expect(publicSummary(r.db, { ...choice(), siteIds: [] }).sites).toEqual([]);
+    expect(publicSummary(r.db, { ...choice(), siteIds: [r.siteId + 999] }).sites).toEqual([]);
+    const summary = publicSummary(r.db, choice());
     expect(summary.sites).toHaveLength(1);
     expect(summary.sites[0]!.score).toBe(siteOverview(r.db, r.siteId).score.score);
     expect(summary.contact).toEqual({ name: "Ada Admin", email: "ada@example.org" });
   });
 
   it("carries scores and dates and nothing that names a finding, a page or a person", () => {
-    const summary = publicSummary(r.db)!;
+    const summary = publicSummary(r.db, choice());
     expect(Object.keys(summary).sort()).toEqual(["contact", "engines", "owner", "sites"]);
     expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "first", "lastScanAt", "name", "pages", "scans", "score", "trend"]);
     for (const point of summary.sites[0]!.trend) expect(Object.keys(point).sort()).toEqual(["at", "score"]);
@@ -329,11 +326,16 @@ describe("the public summary", () => {
     for (const word of ["snippet", "issue", "check", "criteria", "requested", "accessible name"]) expect(text).not.toContain(word);
   });
 
-  it("refuses a contact address that is not one, and closes when turned off", () => {
-    expect(() => setPublicSettings(r.db, { contactEmail: "not an address" })).toThrow(/does not look like an address/);
-    setPublicSettings(r.db, { enabled: false });
-    expect(publicSummary(r.db)).toBeNull();
-    setPublicSettings(r.db, { sites: [] });
+  it("is not decided by the scan database, which the worker writes", () => {
+    const tables = (r.db.prepare("select name from sqlite_master where type = 'table'").all() as { name: string }[]).map((t) => t.name);
+    expect(tables).not.toContain("instance_settings");
+    const columns = (r.db.prepare("pragma table_info(sites)").all() as { name: string }[]).map((c) => c.name);
+    expect(columns).not.toContain("public");
+  });
+
+  it("does not fail on a sort that is not one", () => {
+    expect(() => issueList(r.db, r.siteId, { sort: "__proto__" })).not.toThrow();
+    expect(() => pageList(r.db, r.siteId, { sort: "constructor" })).not.toThrow();
   });
 });
 

@@ -198,6 +198,70 @@ export function notices(db: Db, limit = 20): { id: number; at: string; kind: str
   return db.prepare("select * from notices order by id desc limit ?").all(limit) as unknown as { id: number; at: string; kind: string; message: string; seen_at: string | null }[];
 }
 
+/** An admin lifts a sign-in lock. True when there was one. */
+export function unlock(db: Db, userId: number): boolean {
+  const user = db.prepare("select email from users where id = ?").get(userId) as { email: string } | undefined;
+  if (!user) return false;
+  return Number(db.prepare("delete from login_state where email = ?").run(user.email).changes) > 0;
+}
+
+// ------------------------------------------------------- the public summary
+
+/**
+ * Whether there is a public summary, whose name it gives, and which sites are
+ * on it (design §10.5). Kept here and not with the scan data: the worker runs
+ * untrusted pages and writes that database, and it cannot open this one.
+ */
+export interface PublicSettings {
+  enabled: boolean;
+  /** the organization whose sites these are; the page's heading */
+  owner: string;
+  /** who to ask for more; shown on the page */
+  contactName: string;
+  contactEmail: string;
+  siteIds: number[];
+}
+
+const PUBLIC_KEY = "public-summary";
+
+export function publicSettings(db: Db): PublicSettings {
+  const row = db.prepare("select value from settings where key = ?").get(PUBLIC_KEY) as { value: string } | undefined;
+  let saved: Partial<PublicSettings> = {};
+  try {
+    saved = row ? (JSON.parse(row.value) as Partial<PublicSettings>) : {};
+  } catch {
+    saved = {};
+  }
+  return {
+    enabled: saved.enabled === true,
+    owner: typeof saved.owner === "string" ? saved.owner : "",
+    contactName: typeof saved.contactName === "string" ? saved.contactName : "",
+    contactEmail: typeof saved.contactEmail === "string" ? saved.contactEmail : "",
+    siteIds: Array.isArray(saved.siteIds) ? saved.siteIds.filter((id): id is number => Number.isInteger(id)) : [],
+  };
+}
+
+/** Save the summary's settings. Returns what changed, for the audit log. */
+export function setPublicSettings(db: Db, input: Partial<PublicSettings>): string[] {
+  const before = publicSettings(db);
+  const next: PublicSettings = {
+    enabled: input.enabled ?? before.enabled,
+    owner: (input.owner ?? before.owner).trim().slice(0, 120),
+    contactName: (input.contactName ?? before.contactName).trim().slice(0, 120),
+    contactEmail: (input.contactEmail ?? before.contactEmail).trim().slice(0, 200),
+    siteIds: [...new Set(input.siteIds ?? before.siteIds)].filter((id) => Number.isInteger(id) && id > 0).sort((a, b) => a - b),
+  };
+  // An address and nothing more: no "?subject=…" that would fill in a message for the reader.
+  if (next.contactEmail && !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(next.contactEmail)) throw new Error("The contact email does not look like an address.");
+  const changed: string[] = (["enabled", "owner", "contactName", "contactEmail"] as const).filter((key) => next[key] !== before[key]);
+  const was = new Set(before.siteIds);
+  const now = new Set(next.siteIds);
+  for (const id of next.siteIds) if (!was.has(id)) changed.push(`site ${id} shown`);
+  for (const id of before.siteIds) if (!now.has(id)) changed.push(`site ${id} hidden`);
+  db.prepare("insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value").run(PUBLIC_KEY, JSON.stringify(next));
+  return changed;
+}
+
 export function noticesSeen(db: Db): void {
   db.prepare("update notices set seen_at = ? where seen_at is null").run(iso());
 }
@@ -275,6 +339,9 @@ export function visibleSites(db: Db, user: Pick<User, "id" | "role">): number[] 
 export function forgetSite(db: Db, siteId: number): void {
   transaction(db, () => {
     db.prepare("delete from site_access where site_id = ?").run(siteId);
+    // Nor on the public summary: a new site given this id would otherwise be public from its first scan.
+    const shown = publicSettings(db);
+    if (shown.siteIds.includes(siteId)) setPublicSettings(db, { siteIds: shown.siteIds.filter((id) => id !== siteId) });
     // Every invitation, used or not: none is left naming an id that a new site could be given.
     for (const row of db.prepare("select id, site_ids from invitations").all() as { id: number; site_ids: string }[]) {
       const ids = JSON.parse(row.site_ids) as number[];
@@ -287,6 +354,7 @@ export function forgetSite(db: Db, siteId: number): void {
 export function reconcileSites(db: Db, existing: number[]): number[] {
   const known = new Set(existing);
   const named = new Set<number>((db.prepare("select distinct site_id from site_access").all() as { site_id: number }[]).map((r) => r.site_id));
+  for (const id of publicSettings(db).siteIds) named.add(id);
   for (const row of db.prepare("select site_ids from invitations where accepted_at is null and revoked_at is null").all() as { site_ids: string }[]) for (const id of JSON.parse(row.site_ids) as number[]) named.add(id);
   const gone = [...named].filter((id) => !known.has(id));
   for (const id of gone) forgetSite(db, id);
@@ -301,6 +369,7 @@ export const LOGIN = {
   windowMinutes: config.accounts.signIn.windowMinutes as number,
   lockAfter: config.accounts.signIn.lockAfter as number,
   lockMinutes: config.accounts.signIn.lockMinutes as number,
+  lockMaxMinutes: config.accounts.signIn.lockMaxMinutes as number,
   delayStepMs: config.accounts.signIn.delayStepMs as number,
 };
 
@@ -338,17 +407,24 @@ export async function login(db: Db, input: { email: string; password: string; ip
 
     const fromIp = (db.prepare("select count(*) as n from login_attempts where ip = ? and ok = 0 and at >= ?").get(ip, iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000))) as { n: number }).n;
     if (fromIp >= LOGIN.perIp) {
-      audit(db, { actor: email || "unknown", action: "sign-in.rate-limited", ip });
+      // Written once for an address in a window, not once for each request:
+      // otherwise the limit would itself be a way to fill the log.
+      const since = iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000));
+      if (!db.prepare("select 1 from audit_log where action = 'sign-in.rate-limited' and ip = ? and at >= ? limit 1").get(ip, since)) audit(db, { actor: email || "unknown", action: "sign-in.rate-limited", ip });
       return { refuse: { ok: false, reason: "rate-limited", retryAfterSeconds: LOGIN.windowMinutes * 60 } };
     }
     const attempt = Number(db.prepare("insert into login_attempts (at, ip, email, ok) values (?, ?, ?, 0)").run(at, ip, email).lastInsertRowid);
     const state = db.prepare("select failures, locked_until from login_state where email = ?").get(email) as { failures: number; locked_until: string | null } | undefined;
     if (state?.locked_until && state.locked_until > at) {
-      audit(db, { actor: email || "unknown", action: "sign-in.locked", ip });
+      // Once for a lock, not once for each attempt made while it lasts.
+      if (!db.prepare("select 1 from audit_log where action = 'sign-in.locked' and actor = ? and at >= ? limit 1").get(email || "unknown", iso(new Date(now.getTime() - LOGIN.lockMaxMinutes * 60_000)))) audit(db, { actor: email || "unknown", action: "sign-in.locked", ip });
       return { refuse: { ok: false, reason: "locked", retryAfterSeconds: Math.ceil((new Date(state.locked_until).getTime() - now.getTime()) / 1000) } };
     }
+    // No lock is longer than `lockMaxMinutes`: someone who only knows an
+    // address can still cause a lock (that is what a lock is), but not one
+    // that keeps its owner out for a day, and an admin can lift it.
     const failures = (state?.failures ?? 0) + 1;
-    const lockMinutes = failures >= LOGIN.lockAfter ? Math.min(LOGIN.lockMinutes * 2 ** (failures - LOGIN.lockAfter), 24 * 60) : 0;
+    const lockMinutes = failures >= LOGIN.lockAfter ? Math.min(LOGIN.lockMinutes * 2 ** (failures - LOGIN.lockAfter), LOGIN.lockMaxMinutes) : 0;
     const lockedUntil = lockMinutes ? iso(new Date(now.getTime() + lockMinutes * 60_000)) : null;
     db.prepare("insert into login_state (email, failures, locked_until, last_failure_at) values (?, ?, ?, ?) on conflict(email) do update set failures = excluded.failures, locked_until = excluded.locked_until, last_failure_at = excluded.last_failure_at").run(email, failures, lockedUntil, at);
     const account = db.prepare("select id, password_hash, disabled_at from users where email = ?").get(email) as Account | undefined;

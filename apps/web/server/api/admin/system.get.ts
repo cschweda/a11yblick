@@ -22,7 +22,6 @@ export default defineEventHandler(async (event) => {
   } catch {
     report = {};
   }
-  auth.noticesSeen(accounts);
   return {
     worker: worker ? { heartbeatAt: worker.heartbeat_at, startedAt: worker.started_at, info: JSON.parse(worker.info || "{}") as Record<string, unknown> } : null,
     alerts: lib.alerts(db).slice(0, 30),

@@ -143,7 +143,10 @@ describe("the public summary", () => {
   });
 
   it("closes at once when turned off", async () => {
-    expect((await call("/api/admin/public", { as: who.admin, method: "PUT", body: { enabled: false, sites: [] } })).status).toBe(200);
+    // Taking a site off is seen at once, not when a kept copy runs out.
+    expect((await call("/api/admin/public", { as: who.admin, method: "PUT", body: { sites: [] } })).status).toBe(200);
+    expect(((await (await call("/api/public/summary")).json()) as { sites: unknown[] }).sites).toEqual([]);
+    expect((await call("/api/admin/public", { as: who.admin, method: "PUT", body: { enabled: false } })).status).toBe(200);
     expect((await call("/api/public/summary")).status).toBe(401);
     expect((await call("/")).headers.get("location")).toMatch(/^\/login/);
   });
@@ -193,6 +196,30 @@ describe("requests that did not come from the app", () => {
     expect((await call("/api/sites", { as: { cookie: who.admin.cookie, csrf: "wrong" }, method: "POST", body: { name: "X", baseUrl: "https://x.example.org/" } })).status).toBe(403);
     expect((await call("/api/auth/login", { method: "POST", body: { email: "admin@example.org", password: PASSWORD.admin }, headers: { "x-a11yblick": "" } })).status).toBe(403);
     expect(db.prepare("select count(*) as n from sites").get()).toEqual({ n: 2 });
+  });
+
+  it("does not take a client's word for the app's own address", async () => {
+    // Origin and X-Forwarded-Host agree with each other and with nothing else.
+    const res = await call("/api/sites", { as: who.admin, method: "POST", body: { name: "X", baseUrl: "https://x.example.org/" }, origin: "https://evil.example", headers: { "x-forwarded-host": "evil.example" } });
+    expect(res.status).toBe(403);
+  });
+
+  it("refuses a request too large to be one of its own, before reading it", async () => {
+    const res = await fetch(`${origin}/api/auth/login`, { method: "POST", headers: { "content-type": "application/json", origin, "x-a11yblick": "1" }, body: JSON.stringify({ email: "a@example.org", password: "x".repeat(600_000) }) });
+    expect(res.status).toBe(413);
+  });
+
+  it("does not let a link mark an admin's notices as read, or a sort that is not one break a list", async () => {
+    accounts.prepare("insert into notices (at, kind, message) values (?, 'lockout', 'test')").run(new Date().toISOString());
+    expect((await call("/api/admin/system", { as: who.admin })).status).toBe(200);
+    expect((accounts.prepare("select count(*) as n from notices where seen_at is null").get() as { n: number }).n).toBeGreaterThan(0);
+    expect((await call(`/api/sites/${siteA}/issues?sort=__proto__`, { as: who.admin })).status).toBe(200);
+    expect((await call(`/api/sites/${siteA}/pages?sort=constructor`, { as: who.admin })).status).toBe(200);
+  });
+
+  it("scans only web addresses", async () => {
+    const res = await call(`/api/sites/${siteA}/scan`, { as: who.admin, method: "POST", body: { type: "urls", urls: ["file://a.example.org/etc/passwd"] } });
+    expect(res.status).toBe(400);
   });
 });
 
