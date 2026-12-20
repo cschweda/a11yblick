@@ -34,11 +34,13 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Added
 
+- **The guided tour on the sample reports is gold**, frame and card, in both themes, in the manner of the tour on audit.icjia.app: the card in the page's own colors was easy to lose against the page.
+
 - **The landing page's example box is filled and read from the sample scan.** It had an empty top half, and its figures were typed and had gone stale (11 open issues where the sample has 28). It now shows the score, each engine's own figure beside it, and the counts, all from `samples.json`.
 
 - **Inviting someone says what happened, where you asked.** A refused invitation is said under its button, not at the top of the screen. One that was sent reads "Sent to … through the mail service", with the reminder that the person's mail system may still hold or refuse it, since the app cannot know. The link stays inside its box. A waiting invitation has **Send again**: a new link for the same person, role and sites, and the earlier one stops working.
 
-- **More figures open onto what they count.** Status: each count of scans (running, waiting, paused, stalled, and the last day's) goes to a new list of those scans, each linked to its scan and site. Admin → Answers for auditors: the score, each engine's figure, the passed and failed counts, the pages, the completed scans and the ledger entries. The scan progress line on a site: the pages read, and each count of pages not read. The issues lists: pages and elements.
+- **More figures open onto what they count.** Status: each count of scans (running, waiting, paused, stalled, and the last day's) goes to a new list of those scans, each linked to its scan and site. Admin → Answers for auditors: the score, each engine's figure, the passed and failed counts, the pages, the completed scans and the ledger entries. The scan progress line on a site: the pages read, and each count of pages not read. The issues lists: pages and elements. Can I trust this?: the instance's counts open the sites they were counted over, and the test figures open the description of each test.
 
 - **An audit report to print and sign**, for each site (Record → "Audit report, to print and sign"). A top sheet with the score, what the report is and is not, signature lines for the person who prepared it and the person who received it, and the newest scan-ledger entry about the site, with its hash; then the score with each engine's figure, every success criterion tested with the site's result, the criteria no software can test, every page with its result (and the reason for any page not read), the open findings and every scan. The top sheet prints on a page of its own. For those who may download reports, not auditors; each one made is in the audit log.
 
