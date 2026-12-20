@@ -86,6 +86,8 @@ Found by the first real recorded pages:
 
 ### Changed
 
+- **The app's port on the server is 5150 by default, not 3000**, which other programs often take. It still listens on `127.0.0.1` only; `A11YBLICK_PORT` changes it. An instance that already proxies to 3000 needs the new port in its Nginx configuration (or `A11YBLICK_PORT=3000` in `deploy/.env`).
+- The one-time setup link is printed with the instance's own address. With the Nginx variant it said `localhost:3000`, because the domain was not passed to the web container.
 - The web image is built in its own stage; the build tools stay out of the images that run.
 - The demo site can listen on one address (`DEMO_HOST`).
 

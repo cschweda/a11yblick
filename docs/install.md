@@ -61,7 +61,7 @@ Use this when Nginx already owns ports 80 and 443, as on a Laravel Forge server.
 
 3. Replace the site's Nginx configuration with `deploy/nginx-site.conf.template`, putting your domain where it says `A11YBLICK_DOMAIN` (in Forge: the site's "Edit Nginx configuration"), and reload Nginx. The two lines that matter if you write your own: `proxy_buffering off` (the live scan status is a stream) and `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for` (sign-in limits are counted by address).
 
-If another program on the server uses port 3000, set `A11YBLICK_PORT` in `deploy/.env` and the same port in the Nginx configuration.
+The app listens on port 5150 of `127.0.0.1` (not 3000, which other programs often take). If another program on the server uses 5150, set `A11YBLICK_PORT` in `deploy/.env` and the same port in the Nginx configuration.
 
 ## 5. First sign-in
 

@@ -36,7 +36,7 @@ Alerts are listed under **Admin → System** and by `a11yblick status`.
 
 ### The app does not load
 
-1. `curl -s http://127.0.0.1:3000/health` on the server. `{"ok":true}` means the app is fine and the problem is in front of it: Caddy or Nginx, the certificate, DNS, or the firewall.
+1. `curl -s http://127.0.0.1:5150/health` on the server. `{"ok":true}` means the app is fine and the problem is in front of it: Caddy or Nginx, the certificate, DNS, or the firewall.
 2. No answer: `dc ps`, then `dc up -d`, then `dc logs --tail 50 web`.
 3. After a reboot the containers start by themselves. If they did not, Docker did not: `sudo systemctl enable --now docker`.
 

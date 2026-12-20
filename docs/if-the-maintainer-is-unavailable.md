@@ -28,7 +28,7 @@ Run them on the server, in the `a11yblick` folder (usually `~/a11yblick`). Where
 ## If people say it is down
 
 1. `dc ps`: are `web`, `worker` and `egress-proxy` "running"? If not: `dc up -d`.
-2. `curl -s http://127.0.0.1:3000/health` should print `{"ok":true}`. If it does and the site still does not load in a browser, the app is fine: look at the certificate, DNS and the firewall (ports 80 and 443).
+2. `curl -s http://127.0.0.1:5150/health` should print `{"ok":true}`. If it does and the site still does not load in a browser, the app is fine: look at the certificate, DNS and the firewall (ports 80 and 443).
 3. `dc exec web a11yblick doctor`.
 4. [runbook.md](runbook.md) lists every symptom with what to do.
 

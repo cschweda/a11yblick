@@ -21,6 +21,8 @@ services:
       # the worker does not mount. A page that broke out of the browser could
       # read the scan results, but not a password hash or a session.
       A11YBLICK_ACCOUNTS_DB: /private/accounts.db
+      # The name people use: the one-time setup link is printed with it.
+      A11YBLICK_DOMAIN: ${A11YBLICK_DOMAIN:-}
       TZ: ${TZ:-America/Chicago}
     volumes:
       - data:/data
@@ -30,7 +32,7 @@ services:
       - public
     # Only this machine can reach it; Caddy or Nginx stands in front.
     ports:
-      - "127.0.0.1:${A11YBLICK_PORT:-3000}:3000"
+      - "127.0.0.1:${A11YBLICK_PORT:-5150}:3000"
     read_only: true
     tmpfs:
       - /tmp

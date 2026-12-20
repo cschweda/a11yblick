@@ -38,7 +38,7 @@ fi
 if [ -z "${A11YBLICK_COMPOSE:-}" ]; then
   if command -v nginx >/dev/null 2>&1; then A11YBLICK_COMPOSE=docker-compose.nginx.yml; else A11YBLICK_COMPOSE=docker-compose.yml; fi
 fi
-PORT="${A11YBLICK_PORT:-3000}"
+PORT="${A11YBLICK_PORT:-5150}"
 HEALTH_URL="http://127.0.0.1:${PORT}/health"
 compose() { docker compose --project-directory "$DEPLOY" -f "$DEPLOY/$A11YBLICK_COMPOSE" "$@"; }
 
