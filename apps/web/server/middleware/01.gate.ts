@@ -11,9 +11,14 @@ import { COOKIE, fail, sameText } from "../utils/http";
 // 4. No session: only sign-in, invitation acceptance, the token-gated setup
 //    and /health answer. Everything else is a redirect to sign in (pages)
 //    or 401 (the API).
+// 5. One exception an admin can turn on (design §10.5): the public summary,
+//    one page and one read-only address that carry each chosen site's score
+//    and its history and nothing else. Off, they do not exist.
 
 const OPEN_PAGES = [/^\/login\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/];
 const OPEN_API = [/^\/api\/auth\/(login|setup|invitation)$/];
+const PUBLIC_PAGE = /^\/summary\/?$/;
+const PUBLIC_API = /^\/api\/public\/summary$/;
 // The app's own scripts, styles and fonts: the sign-in page needs them, and they hold no data.
 const ASSETS = [/^\/_nuxt\//, /^\/favicon\.svg$/, /^\/robots\.txt$/, /^\/__nuxt_error/];
 
@@ -46,7 +51,7 @@ export default defineEventHandler(async (event) => {
   setResponseHeader(event, "Cache-Control", "no-store");
   if (path === "/health") return;
 
-  const { accounts, auth } = await core();
+  const { accounts, auth, db, lib } = await core();
   const session = auth.sessionFor(accounts, getCookie(event, COOKIE));
   event.context.session = session;
   const api = path.startsWith("/api/");
@@ -73,10 +78,16 @@ export default defineEventHandler(async (event) => {
     if (OPEN_PAGES.slice(0, 2).some((p) => p.test(path))) return sendRedirect(event, "/", 302);
     return;
   }
+  // Asked on each request, so turning the summary off closes it at once.
+  const summaryOn = () => auth.setupState(accounts) !== "pending" && lib.publicSettings(db).enabled;
   if (api) {
     if (OPEN_API.some((p) => p.test(path))) return;
+    if (PUBLIC_API.test(path) && method === "GET" && summaryOn()) return;
     return fail(401, "Sign in to continue.");
   }
+  if (PUBLIC_PAGE.test(path) && summaryOn()) return;
+  // The front door: with the summary on, a visitor sees it, with a link to sign in.
+  if (path === "/" && summaryOn()) return sendRedirect(event, "/summary", 302);
   if (OPEN_PAGES.some((p) => p.test(path))) {
     // Until the first admin exists there is nothing to sign in to.
     if (auth.setupState(accounts) === "pending" && !/^\/setup\/?$/.test(path)) return sendRedirect(event, "/setup", 302);

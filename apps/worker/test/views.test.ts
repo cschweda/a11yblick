@@ -10,6 +10,11 @@ import {
   exportReport,
   exportReportAll,
   issueGroups,
+  engineFigures,
+  publicSettings,
+  publicSummary,
+  setPublicSettings,
+  siteRecord,
   getSpotCheck,
   issueDetail,
   issueList,
@@ -280,6 +285,69 @@ describe("the report CSV", () => {
     expect(exportReportAll(r.db, null, new Date("2026-12-18T12:00:00Z")).filename).toBe("a11yblick-all-sites-report-2026-12-18.csv");
     expect(text(exportReportAll(r.db, []).lines).trimEnd().split("\r\n")).toHaveLength(1);
     expect(text(exportReportAll(r.db, [r.siteId + 999]).lines).trimEnd().split("\r\n")).toHaveLength(1);
+  });
+});
+
+describe("each engine's own figure", () => {
+  it("is the score's ratio over the checks that engine settled alone", () => {
+    const { alfa, axe } = engineFigures(r.db, r.siteId);
+    for (const engine of [alfa, axe]) {
+      expect(engine.checks).toBe(engine.passed + engine.failed);
+      expect(engine.checks).toBeGreaterThan(0);
+      expect(engine.score).toBe(Math.round((engine.passed / engine.checks) * 1000) / 10);
+    }
+    // Neither engine settles more checks than the two together.
+    const score = siteOverview(r.db, r.siteId).score;
+    expect(alfa.checks).toBeLessThanOrEqual(score.passed + score.failed + score.needsReview);
+    expect(axe.checks).toBeLessThanOrEqual(score.passed + score.failed + score.needsReview);
+    expect(siteOverview(r.db, r.siteId).engineFigures).toEqual({ alfa, axe });
+  });
+});
+
+describe("the public summary", () => {
+  it("does not exist until an admin turns it on, and then holds only chosen sites", () => {
+    expect(publicSettings(r.db).enabled).toBe(false);
+    expect(publicSummary(r.db)).toBeNull();
+    setPublicSettings(r.db, { enabled: true, owner: "Harbor County", contactName: "Ada Admin", contactEmail: "ada@example.org" });
+    expect(publicSummary(r.db)!.sites).toEqual([]);
+    expect(setPublicSettings(r.db, { sites: [r.siteId] })).toEqual([`site ${r.siteId} shown`]);
+    const summary = publicSummary(r.db)!;
+    expect(summary.sites).toHaveLength(1);
+    expect(summary.sites[0]!.score).toBe(siteOverview(r.db, r.siteId).score.score);
+    expect(summary.contact).toEqual({ name: "Ada Admin", email: "ada@example.org" });
+  });
+
+  it("carries scores and dates and nothing that names a finding, a page or a person", () => {
+    const summary = publicSummary(r.db)!;
+    expect(Object.keys(summary).sort()).toEqual(["contact", "engines", "owner", "sites"]);
+    expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "first", "lastScanAt", "name", "pages", "scans", "score", "trend"]);
+    for (const point of summary.sites[0]!.trend) expect(Object.keys(point).sort()).toEqual(["at", "score"]);
+    const text = JSON.stringify(summary);
+    const paths = (r.db.prepare("select url from pages where site_id = ?").all(r.siteId) as { url: string }[]).map((p) => new URL(p.url).pathname).filter((path) => path.length > 1);
+    expect(paths.length).toBeGreaterThan(0);
+    for (const path of paths) expect(text).not.toContain(path);
+    for (const word of ["snippet", "issue", "check", "criteria", "requested", "accessible name"]) expect(text).not.toContain(word);
+  });
+
+  it("refuses a contact address that is not one, and closes when turned off", () => {
+    expect(() => setPublicSettings(r.db, { contactEmail: "not an address" })).toThrow(/does not look like an address/);
+    setPublicSettings(r.db, { enabled: false });
+    expect(publicSummary(r.db)).toBeNull();
+    setPublicSettings(r.db, { sites: [] });
+  });
+});
+
+describe("a site's record", () => {
+  it("holds the score, each engine's figure, every page, the open findings and every scan, newest first", () => {
+    const record = siteRecord(r.db, r.siteId)!;
+    expect(record.score.score).toBe(siteOverview(r.db, r.siteId).score.score);
+    expect(record.engines).toEqual(engineFigures(r.db, r.siteId));
+    expect(record.pages).toHaveLength(pageList(r.db, r.siteId).total);
+    expect(record.findingsTotal).toBe(issueList(r.db, r.siteId, { state: "open", scored: "all" }).total);
+    expect(record.scans.length).toBeGreaterThan(0);
+    const ids = record.scans.map((s) => s.id);
+    expect(ids).toEqual([...ids].sort((a, b) => b - a));
+    expect(siteRecord(r.db, r.siteId + 999)).toBeNull();
   });
 });
 

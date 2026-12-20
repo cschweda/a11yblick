@@ -19,11 +19,11 @@ Status: Phases 0 to 4 are built (`scan-core`, `cli`, `db`, `module-api`, `net-po
 3. **Never report a fix that didn't happen.** Only pages with status `scanned` count. An occurrence on a page that failed, was blocked, was unstable, or wasn't scanned stays open. Firewall challenge pages are never scored. (design §5.2, §8)
 4. **Uncertain results don't score.** Can't-tell / incomplete results go to Needs review. Reviewer verdicts never change the automated score; only reviewer-asserted false positives leave it, audited and counted.
 5. **Scores never change silently.** Versions are stamped on every scan; any change in scoring output needs a ledger re-bless with a written reason.
-6. **Both engines always run.** Alfa and axe-core run on every page and are reconciled per design §5.8 (union policy, agreement labels, ACT-based rule trust). Never drop or skip an engine to fix a problem; never show per-engine scores.
+6. **Both engines always run.** Alfa and axe-core run on every page and are reconciled per design §5.8 (union policy, agreement labels, ACT-based rule trust). Never drop or skip an engine to fix a problem. A site has one score, the combined one; what each engine reports alone is shown beside it (overview, record) for comparison, never in its place, never averaged, and never on the public summary.
 7. **Fingerprints never include WCAG criteria.** Rule-map changes must not churn issue identity.
 8. **No keys in the worker.** The worker runs untrusted page JavaScript; secrets live only in the web container. All worker traffic goes through the egress proxy.
 9. **Redact at capture.** Stored snippets never contain form values, emails, or phone numbers.
-10. **Self-hosted and private.** No public sign-up; every route needs a session except login, invitation acceptance, token-gated setup, and `/health`.
+10. **Self-hosted and private.** No public sign-up; every route needs a session except login, invitation acceptance, token-gated setup, and `/health`. One exception, off until an admin turns it on (design §10.5): the public summary, `/summary` and `GET /api/public/summary`, which carry each chosen site's score, its dates and its score history and nothing else. Anything added to `publicSummary()` in `packages/db/src/views.ts` becomes public: no finding, page address, issue count or person other than the named contact goes there, and the tests in `apps/web/test/access.test.ts` and `apps/worker/test/views.test.ts` list its fields exactly.
 11. **Respect the v1 cut line** (design §3). New ideas go to design §17, not into v1.
 12. **Nothing from any commercial accessibility product** (screenshots, exports, text, layouts) goes into this repo. Comparison notes live in the git-ignored `reference/` folder.
 

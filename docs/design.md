@@ -229,7 +229,9 @@ The label drives filters, exports, and (after v1) fix packs for developers vs. t
 
 ### 5.8 Reconciling the two engines
 
-Both engines run on every page, always. Alfa is what makes a11yblick's findings recognizable to Siteimprove users (same open-source engine, same `sia-r…` rule IDs); axe-core is the engine the industry already trusts. a11yblick never shows two scores and never averages them. It reconciles their findings into **one set of outcomes**, then scores that (§7).
+Both engines run on every page, always. Alfa is what makes a11yblick's findings recognizable to Siteimprove users (same open-source engine, same `sia-r…` rule IDs); axe-core is the engine the industry already trusts. a11yblick never averages two scores. It reconciles their findings into **one set of outcomes**, then scores that (§7).
+
+**Decided December 20, 2026: each engine's own figure is shown beside the score.** The first design showed no figure for a single engine, because the engines test different sets of rules and two such numbers invite a comparison they cannot bear. The owner asked for them twice, for a practical reason: auditors and counsel ask "what does Siteimprove's engine say on its own?", and the record handed to them has to answer. So a site's overview and its record (§11) show, for Alfa and for axe-core, the score's ratio over the checks that engine settled by itself, with the number of checks. They are labelled as the engine's own figure, sit beside the combined score and never replace it, are not averaged, do not apply reviewers' false positives (they are what the engine said), and are not on the public summary (§10.5). The combined score pools more checks than either engine settles, so it can be above or below either figure; the screens say so.
 
 **Per merged finding (same element, same check):**
 
@@ -449,7 +451,7 @@ Every scanned page runs its own JavaScript in Chromium on your server. So:
 ### 10.2 Web application
 
 - TLS everywhere; HttpOnly, Secure, SameSite cookies; CSRF protection on state-changing routes; security headers (CSP, frame-ancestors, referrer policy).
-- Every route requires a session except login, invitation acceptance, first-run setup (token-gated), and `/health` (reveals only up/down).
+- Every route requires a session except login, invitation acceptance, first-run setup (token-gated), `/health` (reveals only up/down), and, when an admin has turned it on, the public summary (§10.5).
 - Passwords: minimum 12 characters, checked against a common/breached password list, Argon2id.
 - Login protection: per-IP and per-account rate limits, progressive delays, temporary lockout, admin notice in the app.
 - Sessions: idle timeout and absolute lifetime; revoked on password change; "sign out everywhere."
@@ -465,6 +467,16 @@ On first start, `web` prints a one-time setup link (60 minutes). Without the tok
 - Snippets are redacted at capture (§5.6).
 - Backups contain everything; the docs tell admins to store them encrypted and off-server.
 - Nothing from any commercial product (screenshots, exports, text) is stored in the repo or the app. Personal comparison notes live in the git-ignored `reference/` folder.
+
+### 10.5 The public summary
+
+Decided December 20, 2026. The first design had nothing public. The owner needs one address to give a manager, an auditor or a lawyer that shows the sites are being checked, without making accounts for them.
+
+- **Off by default.** An admin turns it on (Admin → Public summary), chooses which sites are on it, and names the contact. Each change is in the audit log. Turned off, the page and its address answer as any other closed route does.
+- **What it shows:** for each chosen site its name and address, the Automated WCAG 2.1 AA score, the number of pages in that score, the date of the last completed scan, how many scans have completed, and the score each time a scan settled it. Then what the two engines are, with links to their makers' own pages, how to read a score, what a score does not show, and who to contact.
+- **What it never shows:** a finding, a page address, an issue or review count, a download, a per-engine figure, any person but the contact, or any site not chosen. `publicSummary()` in `packages/db` is the only source of the page's data, and tests list its fields exactly.
+- It is one page (`/summary`) and one read-only address (`GET /api/public/summary`), counted at most once every thirty seconds. With the summary on, a visitor to `/` who is not signed in is sent to it; it links to sign-in. It asks search engines not to index it.
+- It never says "compliant" or "conforms": it says what was measured, and that a person still has to check what a machine cannot.
 
 ---
 

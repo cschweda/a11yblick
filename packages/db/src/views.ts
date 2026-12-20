@@ -236,6 +236,8 @@ export interface SiteOverview {
   agreement: Record<string, number>;
   /** the score's failed checks, by which engine found the failure; the parts add up to score.failed */
   engines: EngineSplit;
+  /** what each engine alone reports; beside the score, never in its place */
+  engineFigures: EngineFigures;
   /** items waiting for a person, by why they are uncertain */
   reviewByLabel: Record<string, number>;
   openIssues: { content: number; code: number; other: number };
@@ -385,6 +387,7 @@ export function siteOverview(db: Db, siteId: number, now: Date = new Date()): Si
     levels,
     agreement: tally("select o.agreement as label, count(*) as n from occurrences o join issues i on i.id = o.issue_id where i.site_id = ? and i.state = 'open' and i.scored = 1 and o.state = 'open' group by o.agreement"),
     engines: engineSplit(db, siteId, pages, fp),
+    engineFigures: engineFigures(db, siteId),
     reviewByLabel: tally("select agreement as label, count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed' group by agreement"),
     openIssues: openByOwner(db, siteId),
     needsReview: count("select count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed'"),
@@ -1062,6 +1065,231 @@ export function instanceCounts(db: Db, siteIds: number[] | null): InstanceCounts
     out.versions = parse<Record<string, string> | null>(last.versions, null);
   }
   return out;
+}
+
+// ------------------------------------------------- each engine's own figure
+
+/**
+ * What one engine alone reports for a site: the same ratio as the score,
+ * over the checks (a criterion on a page) that engine settled by itself.
+ *
+ * This is a figure for comparing with other tools, shown beside the score
+ * and never in its place (design §5.8, decided December 20, 2026). The two
+ * engines test different sets of rules, so `checks` differs between them and
+ * the two figures are not a contest. The combined score pools more checks, so
+ * it can be above or below either figure.
+ * A reviewer's false positives are not applied: this is what the engine said.
+ */
+export interface EngineFigure {
+  score: number | null;
+  passed: number;
+  failed: number;
+  /** checks it could not decide */
+  couldNotTell: number;
+  /** passed + failed */
+  checks: number;
+}
+export interface EngineFigures {
+  alfa: EngineFigure;
+  axe: EngineFigure;
+}
+
+interface Compared {
+  criterion: string;
+  alfa: { outcome: string };
+  axe: { outcome: string };
+}
+
+function tallyEngines(rows: { comparison: string }[], scored: Set<string>): EngineFigures {
+  const blank = (): EngineFigure => ({ score: null, passed: 0, failed: 0, couldNotTell: 0, checks: 0 });
+  const out: EngineFigures = { alfa: blank(), axe: blank() };
+  for (const row of rows) {
+    for (const entry of parse<Compared[]>(row.comparison, [])) {
+      if (!scored.has(entry.criterion)) continue;
+      for (const engine of ["alfa", "axe"] as const) {
+        const outcome = entry[engine]?.outcome;
+        if (outcome === "passed") out[engine].passed++;
+        else if (outcome === "failed") out[engine].failed++;
+        else if (outcome === "cantTell") out[engine].couldNotTell++;
+      }
+    }
+  }
+  for (const engine of ["alfa", "axe"] as const) {
+    out[engine].checks = out[engine].passed + out[engine].failed;
+    out[engine].score = ratio(out[engine].passed, out[engine].failed);
+  }
+  return out;
+}
+
+/** Each engine's own figure for the site as it stands: the pages in the score, each at its latest result. */
+export function engineFigures(db: Db, siteId: number): EngineFigures {
+  const scored = new Set(scoredCriteria(map()).map((c) => c.id));
+  const included = new Set(latestPages(db, siteId).filter((p) => p.included).map((p) => p.pageId));
+  const rows = (
+    db
+      .prepare(
+        `select p.id, (select r.comparison from page_results r join scans s on s.id = r.scan_id where r.page_id = p.id and s.state = 'completed' order by r.scan_id desc limit 1) as comparison
+         from pages p where p.site_id = ?`,
+      )
+      .all(siteId) as { id: number; comparison: string | null }[]
+  ).filter((row): row is { id: number; comparison: string } => included.has(row.id) && row.comparison !== null);
+  return tallyEngines(rows, scored);
+}
+
+// ------------------------------------------------------- the public summary
+
+export interface PublicSettings {
+  /** the summary is shown to people who are not signed in */
+  enabled: boolean;
+  /** who to ask for more; shown on the page */
+  contactName: string;
+  contactEmail: string;
+  /** the organization whose sites these are; the page's heading */
+  owner: string;
+}
+
+const PUBLIC_KEY = "public-summary";
+
+export function publicSettings(db: Db): PublicSettings {
+  const row = db.prepare("select value from instance_settings where key = ?").get(PUBLIC_KEY) as { value: string } | undefined;
+  const saved = parse<Partial<PublicSettings>>(row?.value, {});
+  return { enabled: saved.enabled === true, contactName: saved.contactName ?? "", contactEmail: saved.contactEmail ?? "", owner: saved.owner ?? "" };
+}
+
+/** Save the summary's settings and which sites are on it. Returns what changed, for the audit log. */
+export function setPublicSettings(db: Db, input: Partial<PublicSettings> & { sites?: number[] }): string[] {
+  const before = publicSettings(db);
+  const next: PublicSettings = {
+    enabled: input.enabled ?? before.enabled,
+    contactName: (input.contactName ?? before.contactName).trim().slice(0, 120),
+    contactEmail: (input.contactEmail ?? before.contactEmail).trim().slice(0, 200),
+    owner: (input.owner ?? before.owner).trim().slice(0, 120),
+  };
+  if (next.contactEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(next.contactEmail)) throw new Error("The contact email does not look like an address.");
+  const changed = (Object.keys(next) as (keyof PublicSettings)[]).filter((key) => next[key] !== before[key]).map(String);
+  db.prepare("insert into instance_settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value").run(PUBLIC_KEY, JSON.stringify(next));
+  if (input.sites) {
+    const wanted = new Set(input.sites);
+    for (const site of db.prepare("select id, public from sites").all() as { id: number; public: number }[]) {
+      const on = wanted.has(site.id) ? 1 : 0;
+      if (on !== site.public) {
+        db.prepare("update sites set public = ? where id = ?").run(on, site.id);
+        changed.push(`site ${site.id} ${on ? "shown" : "hidden"}`);
+      }
+    }
+  }
+  return changed;
+}
+
+/** The sites and whether each is on the summary, for the admin's form. */
+export function publicSites(db: Db): { id: number; name: string; baseUrl: string; shown: boolean }[] {
+  return (db.prepare("select id, name, base_url, public from sites where deleting_at is null order by name collate nocase, id").all() as { id: number; name: string; base_url: string; public: number }[]).map((s) => ({ id: s.id, name: s.name, baseUrl: s.base_url, shown: s.public === 1 }));
+}
+
+/**
+ * Everything a person who is not signed in may see, and no more: for each
+ * site an admin has put on the summary, its name and address, its score, when
+ * it was last scanned, how many pages the score covers, and the score each
+ * time it was settled. No finding, no page address, no issue count, no name
+ * of anyone but the contact. Null when the summary is off.
+ */
+export interface PublicSummary {
+  owner: string;
+  contact: { name: string; email: string };
+  sites: {
+    name: string;
+    address: string;
+    score: number | null;
+    pages: number;
+    lastScanAt: string | null;
+    /** the first score on record and the change since, when there are two */
+    first: { score: number; at: string } | null;
+    change: number | null;
+    scans: number;
+    trend: { at: string; score: number }[];
+  }[];
+  engines: { alfa: string; axe: string } | null;
+}
+
+export function publicSummary(db: Db): PublicSummary | null {
+  const settings = publicSettings(db);
+  if (!settings.enabled) return null;
+  const sites = db.prepare("select id, name, base_url from sites where public = 1 and deleting_at is null order by name collate nocase, id").all() as { id: number; name: string; base_url: string }[];
+  let versions: { alfa?: string; axe?: string } | null = null;
+  let newest = "";
+  const out = sites.map((site) => {
+    const score = siteScore(db, site.id);
+    const trend = scoreHistory(db, site.id)
+      .filter((p): p is ScorePoint & { score: number } => p.cause === "scan" && p.score !== null)
+      .map((p) => ({ at: p.at, score: p.score }));
+    const last = db.prepare("select finished_at, versions from scans where site_id = ? and state = 'completed' order by id desc limit 1").get(site.id) as { finished_at: string; versions: string } | undefined;
+    if (last && last.finished_at > newest) {
+      newest = last.finished_at;
+      versions = parse<{ alfa?: string; axe?: string } | null>(last.versions, null);
+    }
+    const first = trend[0] ?? null;
+    return {
+      name: site.name,
+      address: site.base_url,
+      score: score.score,
+      pages: score.pagesIncluded,
+      lastScanAt: last?.finished_at ?? null,
+      first: first && trend.length > 1 ? { score: first.score, at: first.at } : null,
+      change: first && trend.length > 1 && score.score !== null ? round1(score.score - first.score) : null,
+      scans: (db.prepare("select count(*) as n from scans where site_id = ? and state = 'completed'").get(site.id) as { n: number }).n,
+      trend,
+    };
+  });
+  const v = versions as { alfa?: string; axe?: string } | null;
+  return { owner: settings.owner, contact: { name: settings.contactName, email: settings.contactEmail }, sites: out, engines: v?.alfa && v.axe ? { alfa: v.alfa, axe: v.axe } : null };
+}
+
+// ----------------------------------------------------------- a site's record
+
+/**
+ * A site's record, for handing to someone outside the team: the score with
+ * each engine's own figure, every page with its address and result, the open
+ * findings under their success criteria, and every scan, newest first.
+ */
+export interface SiteRecord {
+  site: { id: number; name: string; address: string };
+  madeAt: string;
+  score: SiteScore;
+  engines: EngineFigures;
+  split: EngineSplit;
+  needsReview: number;
+  falsePositives: number;
+  versions: { engines: string; ruleMap: string; formula: string; at: string } | null;
+  pages: PageRow[];
+  findings: IssueGroup[];
+  findingsTotal: number;
+  scans: ScanListRow[];
+  scansTotal: number;
+  notTestable: { id: string; title: string; level: string }[];
+}
+
+export function siteRecord(db: Db, siteId: number, now: Date = new Date()): SiteRecord | null {
+  const site = db.prepare("select id, name, base_url from sites where id = ?").get(siteId) as { id: number; name: string; base_url: string } | undefined;
+  if (!site) return null;
+  const overview = siteOverview(db, siteId, now);
+  const findings = issueGroups(db, siteId, { state: "open", scored: "all" });
+  const scans = scanList(db, siteId, { limit: 200 });
+  return {
+    site: { id: site.id, name: site.name, address: site.base_url },
+    madeAt: now.toISOString(),
+    score: siteScore(db, siteId),
+    engines: engineFigures(db, siteId),
+    split: overview.engines,
+    needsReview: overview.needsReview,
+    falsePositives: overview.falsePositiveIssues,
+    versions: overview.versions,
+    pages: pageList(db, siteId, { limit: 500 }).all,
+    findings: findings.groups,
+    findingsTotal: findings.total,
+    scans: scans.rows,
+    scansTotal: scans.total,
+    notTestable: overview.notTestable,
+  };
 }
 
 // --------------------------------------------------------------------- CSV

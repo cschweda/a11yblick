@@ -23,7 +23,7 @@ const { data } = await usePageData<{ version: string; lastScan: { versions: Reco
       <div class="col-8">
         <p>Every page is tested twice: by Alfa and by axe-core, two open-source rule engines built by different teams. They overlap, and each catches things the other misses.</p>
         <p>Their results are combined before anything is counted. A failure either engine finds counts, provided the rule that found it has shown, on the W3C's own test cases, that it can be trusted to decide alone. Where one engine fails something and the other cannot tell, or neither can tell, the result goes to Needs review and stays out of the score. Each page shows the two engines side by side, with every difference explained.</p>
-        <p>There is no score for each engine, and there never will be.</p>
+        <p>A site has one score, the combined one. What each engine reports by itself is shown beside it, on a site’s overview and its record, for comparing with other tools; the two engines test different sets of rules, so those figures are not a contest.</p>
       </div>
     </section>
     <section class="section grid12">

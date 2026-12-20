@@ -116,6 +116,39 @@ describe("before anyone has an account", () => {
   });
 });
 
+describe("the public summary", () => {
+  it("does not exist until an admin turns it on", async () => {
+    expect((await call("/api/public/summary")).status).toBe(401);
+    const page = await call("/summary");
+    expect(page.status).toBe(302);
+    expect(page.headers.get("location")).toMatch(/^\/login/);
+    expect((await call("/api/admin/public", { method: "PUT", body: { enabled: true } })).status).toBe(401);
+  });
+
+  it("is turned on by an admin only, and then shows scores and nothing else", async () => {
+    const res = await call("/api/admin/public", { as: who.admin, method: "PUT", body: { enabled: true, owner: "Example Agency", contactName: "Ada Admin", contactEmail: "ada@example.org", sites: [siteA] } });
+    expect(res.status).toBe(200);
+    const open = await call("/api/public/summary");
+    expect(open.status).toBe(200);
+    const body = (await open.json()) as { sites: Record<string, unknown>[]; contact: unknown };
+    expect(body.sites.map((s) => s.name)).toEqual(["Site A"]);
+    expect(Object.keys(body.sites[0]!).sort()).toEqual(["address", "change", "first", "lastScanAt", "name", "pages", "scans", "score", "trend"]);
+    expect((await call("/summary")).status).toBe(200);
+    const front = await call("/");
+    expect(front.status).toBe(302);
+    expect(front.headers.get("location")).toBe("/summary");
+    // It is read-only, and it opens nothing else.
+    expect((await call("/api/public/summary", { method: "POST", body: {} })).status).toBe(401);
+    for (const path of ["/api/sites", `/api/sites/${siteA}`, `/api/sites/${siteA}/record`, `/api/sites/${siteA}/export/report.csv`, "/api/export/report.csv", "/api/trust", "/api/admin/public"]) expect((await call(path)).status, path).toBe(401);
+  });
+
+  it("closes at once when turned off", async () => {
+    expect((await call("/api/admin/public", { as: who.admin, method: "PUT", body: { enabled: false, sites: [] } })).status).toBe(200);
+    expect((await call("/api/public/summary")).status).toBe(401);
+    expect((await call("/")).headers.get("location")).toMatch(/^\/login/);
+  });
+});
+
 describe("signed out", () => {
   const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/about", "/api/status/stream", "/api/sites/1", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/pages/1", "/api/scans/1", "/api/checks/1"];
   it.each(closed)("%s answers 401", async (path) => {

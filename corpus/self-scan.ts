@@ -15,7 +15,7 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { auth, markIssue, requestScan, requestSpotCheck, shotRoot } from "@a11yblick/db";
+import { auth, markIssue, requestScan, requestSpotCheck, setPublicSettings, shotRoot } from "@a11yblick/db";
 import { scanPage } from "@a11yblick/scan-core";
 import { rig } from "../apps/worker/test/helpers.ts";
 import { RESULTS_DIR } from "./lib/out.ts";
@@ -62,6 +62,8 @@ const page = r.db.prepare("select id, url from pages where site_id = ? order by 
 const scan = r.db.prepare("select id from scans where site_id = ? order by id desc limit 1").get(r.siteId) as { id: number };
 requestSpotCheck(r.db, { siteId: r.siteId, url: page.url, by: admin.email });
 await worker.drain();
+// The public summary is off until an admin turns it on; here it is on, so that it is scanned too.
+setPublicSettings(r.db, { enabled: true, owner: "Harbor County", contactName: "Self Scan", contactEmail: "self-scan@example.org", sites: [r.siteId] });
 const session = auth.createSession(accounts, admin.id);
 
 const port = await freePort();
@@ -81,8 +83,8 @@ try {
     await new Promise((done) => setTimeout(done, 100));
   }
   const s = `/sites/${r.siteId}`;
-  const signedIn = ["/", s, `${s}/criteria`, `${s}/issues`, `${s}/issues?state=all&scored=all`, `${s}/pages`, `${s}/scans`, `${s}/review`, `${s}/review?verdict=all`, `${s}/settings`, `${s}/check`, `/issues/${issue.id}`, `/issues/${other.id}`, `/pages/${page.id}`, `/scans/${scan.id}`, "/admin", "/admin/audit", "/admin/system", "/about", "/trust", `${s}/issues?group=none`, "/account"];
-  const signedOut = ["/login", "/invite/not-a-real-invitation"];
+  const signedIn = ["/", s, `${s}/criteria`, `${s}/issues`, `${s}/issues?state=all&scored=all`, `${s}/pages`, `${s}/scans`, `${s}/review`, `${s}/review?verdict=all`, `${s}/settings`, `${s}/check`, `/issues/${issue.id}`, `/issues/${other.id}`, `/pages/${page.id}`, `/scans/${scan.id}`, "/admin", "/admin/audit", "/admin/system", "/about", "/trust", `${s}/issues?group=none`, `${s}/record`, "/admin/public", "/account"];
+  const signedOut = ["/login", "/invite/not-a-real-invitation", "/summary"];
   report.screens = signedIn.length + signedOut.length;
   browser = await chromium.launch();
   const cookies = [{ name: "a11yblick_session", value: session.token, url: origin }];

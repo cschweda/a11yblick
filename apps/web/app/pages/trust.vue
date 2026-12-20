@@ -119,7 +119,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
         <div>
           <h3>Alfa</h3>
           <p class="label">by Siteimprove · MIT licence<span v-if="p"> · version {{ p.engines.alfa }}</span></p>
-          <p>Alfa is the engine inside Siteimprove’s own accessibility checker. Its rules carry the names <span class="mono">SIA-R1</span>, <span class="mono">SIA-R2</span> and so on, so a finding here is recognizable to anyone who has used that product.</p>
+          <p>Alfa is Siteimprove’s own engine, published as open source. Siteimprove says of it: “It powers the Siteimprove Accessibility product” (<a href="https://alfa.siteimprove.com/code-checker/faq" rel="noopener noreferrer">Siteimprove’s page on Alfa</a>; <a href="https://github.com/Siteimprove/alfa" rel="noopener noreferrer">source</a>). It is used here unmodified. Its rules carry the names <span class="mono">SIA-R1</span>, <span class="mono">SIA-R2</span> and so on, so a finding here is recognizable to anyone who has used that product.</p>
           <p>It does not run inside the page. It takes a copy of the finished page (the elements, their computed styles, their layout) and reasons about that copy, building its own model of what assistive technology would be told. Its rules are written to follow the W3C’s ACT rules closely.</p>
           <p>Its habit: it is strict and broad. It has rules axe-core lacks, and when it cannot decide it says so instead of guessing.</p>
         </div>
@@ -164,7 +164,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
           </div>
           <p style="margin-top: 1.25rem">The rule is: <strong>a failure from either engine counts.</strong> A monitor should lean toward finding problems, and every failure only one engine found says so on the issue, with each engine’s own rule name.</p>
           <p><strong>One safeguard keeps that honest.</strong> Every engine rule is first run against the W3C’s own test cases, which say what the right answer is. A rule that reports a failure where the W3C says “passed” is marked low-trust, and from then on a failure it alone reports goes to Needs review instead of the score<span v-if="p">. Right now {{ plural(p.act.lowTrustRules, "rule is", "rules are") }} held back this way</span>.</p>
-          <p><strong>There is no score for each engine.</strong> They test different sets of rules, so “Alfa 81, axe-core 88” would not mean axe-core thinks better of the site; it would mean it looked at less. What is shown instead, on every site’s overview, is how many of the failed checks each engine found. Every page shows both engines’ results side by side.</p>
+          <p><strong>A site has one score: the combined one.</strong> What each engine reports by itself is shown beside it, on a site’s overview and its record, and so is how many of the failed checks each engine found. Read those figures with care: the engines test different sets of rules, so “Alfa 81, axe-core 88” would not mean axe-core thinks better of the site; it would mean it looked at less. The combined score counts every failure either engine finds, over every check either could settle, so it can sit above or below either engine’s own figure.</p>
         </div>
       </div>
     </section>

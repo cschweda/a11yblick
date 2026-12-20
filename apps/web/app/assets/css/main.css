@@ -377,3 +377,33 @@ footer.foot { margin-top: 5rem; padding: 1.25rem 0 3rem; border-top: 1px solid v
 .pair h3 { font-size: 2rem; font-family: var(--font-display); font-weight: 400; letter-spacing: -0.02em; margin: 0 0 0.25rem; }
 .plainlist { padding-left: 1.1rem; max-width: 68ch; }
 .plainlist li { margin-bottom: 0.6rem; }
+
+/* The public summary: large and plain, for people who do not work with this every day. */
+.pub-top { padding: 3rem 0 2.5rem; }
+.pub-top .display { max-width: 14ch; }
+.pub-site { border-top: 3px solid var(--fg); padding: 1.5rem 0 3.5rem; }
+.pub-name h2 { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.75rem, 4vw, 2.75rem); letter-spacing: -0.03em; line-height: 1; margin: 0 0 0.4rem; }
+.pub-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) minmax(0, 0.8fr); gap: 2rem 3rem; margin-top: 1.75rem; align-items: start; }
+.pub-grid .facts { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+.pub-change { font-family: var(--font-display); font-size: clamp(1.5rem, 3vw, 2.25rem); letter-spacing: -0.02em; line-height: 1.05; margin: 0 0 0.5rem; }
+.pub-h { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.75rem, 4vw, 2.75rem); letter-spacing: -0.03em; line-height: 1; max-width: 22ch; margin: 0 0 0.5rem; }
+.pub .trend { margin-top: 1rem; }
+.pub .trend polyline { stroke-width: 3; }
+@media (max-width: 62rem) { .pub-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* A site's record: made to be printed. */
+.rec-title { font-family: var(--font-display); font-weight: 400; font-size: clamp(2rem, 4.6vw, 3.25rem); letter-spacing: -0.03em; line-height: 1; margin: 0 0 0.5rem; }
+@media print {
+  :root, .dark { --bg: #ffffff; --bg-2: #f3f3f0; --fg: #000000; --muted: #3d3d3a; --rule: #9a9a94; --rule-strong: #000000; --accent: #000000; }
+  html, body { background: #ffffff !important; color: #000000 !important; font-size: 10.5pt; }
+  .mast, .subnav, .foot, .skip, .noprint { display: none !important; }
+  .page { max-width: none; padding: 0; }
+  .section { padding: 1.25rem 0; }
+  .score { font-size: 4.5rem; }
+  .tablewrap { overflow: visible; }
+  table.t { font-size: 9pt; }
+  tr, .group-head { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+  a { text-decoration: none; }
+  @page { margin: 1.5cm; }
+}

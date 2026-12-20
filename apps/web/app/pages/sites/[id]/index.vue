@@ -197,7 +197,11 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
               </tbody>
             </table>
           </div>
-          <p class="small muted" style="margin-top: 0.75rem">A check is one success criterion on one page. There is no score for each engine: they test different sets of rules, so two such numbers could not be compared. <NuxtLink to="/trust#engines">What each engine is, and how they are reconciled</NuxtLink></p>
+          <dl class="facts" style="margin-top: 1.5rem">
+            <div><dt>Alfa alone</dt><dd class="figure">{{ fmtScore(o.engineFigures.alfa.score) }}</dd><dd class="small muted">{{ fmtInt(o.engineFigures.alfa.failed) }} of the {{ fmtInt(o.engineFigures.alfa.checks) }} checks it settled failed.</dd></div>
+            <div><dt>axe-core alone</dt><dd class="figure">{{ fmtScore(o.engineFigures.axe.score) }}</dd><dd class="small muted">{{ fmtInt(o.engineFigures.axe.failed) }} of the {{ fmtInt(o.engineFigures.axe.checks) }} checks it settled failed.</dd></div>
+          </dl>
+          <p class="small muted" style="margin-top: 0.75rem">A check is one success criterion on one page. Each engine’s own figure is what it would report by itself; they test different sets of rules, so the two are not a contest, and the site’s score is the combined one above. <NuxtLink to="/trust#engines">What each engine is, and how they are reconciled</NuxtLink> · <NuxtLink :to="`/sites/${id}/record`">This site’s record, to print</NuxtLink></p>
           <p v-if="reviewRows.length" class="small muted" style="margin-top: 0.75rem">
             In Needs review: <span v-for="([label, n], i) in reviewRows" :key="label">{{ i ? "; " : "" }}{{ fmtInt(n) }} where {{ agreementWord(label).toLowerCase() }}</span>.
           </p>

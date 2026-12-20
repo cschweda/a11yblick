@@ -34,6 +34,8 @@ The app, with the demonstration site that ships with it:
 | **Success criteria.** Failing, passing, needs review, or not testable by a machine. | **Can I trust this?** Live counts from the instance, the two engines explained, and what the test suite measured. |
 | ![All sites with their scores, trends, open issues and scan status](.github/assets/screens/sites.png) | ![The landing site at a11yblick.com](.github/assets/screens/landing.png) |
 | **Sites.** Every site you monitor, on one screen. | **[a11yblick.com](https://a11yblick.com)**, the public site (`apps/site`, on Netlify). |
+| ![The public summary: each chosen site's score, its change over time, and the two engines behind it, open without signing in when an admin turns it on](.github/assets/screens/summary.png) | |
+| **The public summary** (off until an admin turns it on). Scores and their change over time, for people without an account. | |
 
 ---
 
