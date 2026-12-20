@@ -295,6 +295,14 @@ describe("roles", () => {
     }
     // An admin reads the ledger, downloads it and checks it; the check is in the audit log.
     expect((await call("/api/admin/evidence", { as: who.admin })).status).toBe(200);
+    // The full status: an admin sees the server's own details; anyone else sees counts for their own sites and nothing of the server.
+    const forAdmin = (await (await call("/api/status", { as: who.admin })).json()) as Record<string, unknown>;
+    expect(Object.keys(forAdmin).sort()).toEqual(["admin", "at", "database", "day", "last", "ledger", "level", "queue", "sites", "version", "web", "worker"]);
+    for (const person of [who.editor, who.viewer]) {
+      const said = (await (await call("/api/status", { as: person })).json()) as Record<string, unknown>;
+      expect(Object.keys(said).sort()).toEqual(["admin", "at", "day", "last", "level", "queue", "sites"]);
+      expect(said.sites as number).toBeLessThan(forAdmin.sites as number);
+    }
     expect((await call(`/api/admin/evidence?site=${siteA}`, { as: who.admin })).status).toBe(200);
     expect((await call("/api/admin/ledger?kind=page&from=2026-01-01", { as: who.admin })).status).toBe(200);
     const file = await call("/api/admin/ledger/export", { as: who.admin });

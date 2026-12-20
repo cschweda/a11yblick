@@ -6,14 +6,16 @@ useHead({ title: "Status · a11yblick" });
 type Level = "ok" | "degraded" | "down";
 interface Status { ok: boolean; level: Level; at: string; version: string; scanning: boolean; parts: { web: string; database: string; worker: string } }
 interface Full {
-  level: Level; at: string; version: string; sites: number;
-  web: { state: string; startedAt: string; node: string; memoryMb: number };
-  database: { state: string; scanDataBytes: number | null; diskFreeBytes: number | null; diskTotalBytes: number | null };
-  worker: { state: string; heartbeatAt: string | null; startedAt: string | null; silentAfterSeconds: number };
+  level: Level; at: string; admin: boolean; sites: number;
   queue: { running: number; queued: number; paused: number; stalled: number };
   day: { completed: number; failed: number; cancelled: number; pages: number };
   last: { finishedAt: string | null; state: string } | null;
-  ledger: { entries: number; newestAt: string | null; checkpointAt: string | null; checkpointsBehind: number };
+  // The server's own details are an admin's.
+  version?: string;
+  web?: { state: string; startedAt: string; node: string; memoryMb: number };
+  database?: { state: string; scanDataBytes: number | null; diskFreeBytes: number | null; diskTotalBytes: number | null };
+  worker?: { state: string; heartbeatAt: string | null; startedAt: string | null; silentAfterSeconds: number };
+  ledger?: { entries: number; newestAt: string | null; checkpointAt: string | null; checkpointsBehind: number };
 }
 const me = useMe();
 const { data, refresh } = await usePageData<Status>("/api/public/status");
@@ -46,7 +48,7 @@ const parts = computed(() => [
   { name: "Scanner", what: "The worker that reads pages and runs both engines. It reports every few seconds.", state: s.value.parts.worker },
 ]);
 const mb = (bytes: number | null) => (bytes === null ? "—" : bytes >= 1073741824 ? `${(bytes / 1073741824).toFixed(1)} GB` : `${(bytes / 1048576).toFixed(1)} MB`);
-const diskUsed = computed(() => (full.value?.database.diskTotalBytes && full.value.database.diskFreeBytes !== null ? Math.round((1 - full.value.database.diskFreeBytes / full.value.database.diskTotalBytes) * 100) : null));
+const diskUsed = computed(() => { const d = full.value?.database; return d?.diskTotalBytes && d.diskFreeBytes !== null ? Math.round((1 - d.diskFreeBytes / d.diskTotalBytes) * 100) : null; });
 </script>
 
 <template>
@@ -80,12 +82,13 @@ const diskUsed = computed(() => (full.value?.database.diskTotalBytes && full.val
     <template v-if="full">
       <section class="section" aria-labelledby="st-now">
         <h2 id="st-now">Right now</h2>
+        <p v-if="!full.admin" class="small muted">Counted over the sites you have access to.</p>
         <dl class="facts">
           <div><dt>Scans running</dt><dd class="figure">{{ fmtInt(full.queue.running) }}</dd></div>
           <div><dt>Waiting to start</dt><dd class="figure">{{ fmtInt(full.queue.queued) }}</dd></div>
           <div><dt>Paused</dt><dd class="figure">{{ fmtInt(full.queue.paused) }}</dd></div>
           <div><dt>Stalled</dt><dd class="figure">{{ fmtInt(full.queue.stalled) }}</dd></div>
-          <div><dt>Sites</dt><dd class="figure">{{ fmtInt(full.sites) }}</dd></div>
+          <div><dt>{{ full.admin ? "Sites" : "Your sites" }}</dt><dd class="figure">{{ fmtInt(full.sites) }}</dd></div>
         </dl>
         <p v-if="full.queue.stalled" class="small" style="margin-top: 1rem">A stalled scan stopped making progress and was set aside. Its site’s Scans page says where it stopped and can resume it.</p>
       </section>
@@ -101,7 +104,7 @@ const diskUsed = computed(() => (full.value?.database.diskTotalBytes && full.val
         </dl>
       </section>
 
-      <section class="section" aria-labelledby="st-parts">
+      <section v-if="full.web && full.database && full.worker && full.ledger" class="section" aria-labelledby="st-parts">
         <h2 id="st-parts">Each part, in detail</h2>
         <div class="tablewrap" tabindex="0" role="group" aria-label="Details table: scrolls sideways on a narrow screen">
           <table class="t">

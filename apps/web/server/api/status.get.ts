@@ -4,11 +4,13 @@ import config from "../../../../a11yblick.config.ts";
 import { core } from "../utils/core";
 import { sessionOf } from "../utils/http";
 
-// The full status, for anyone signed in: each part with what it last did,
-// the queue, the last day's scans, the ledger, and the disk. Counts and
-// times only: no site is named, so it is the same for every account.
+// The full status, for anyone signed in: the queue and the last day's scans,
+// counted over the sites that account may see and no others, and, for an
+// admin only, what each part of the server last reported (memory, versions,
+// the disk, the ledger). No site is named.
 export default defineEventHandler(async (event) => {
-  sessionOf(event);
+  const session = sessionOf(event);
+  const admin = session.user.role === "admin";
   const at = new Date();
   const since = new Date(at.getTime() - 24 * 3600 * 1000).toISOString();
   const web = { state: "working" as const, startedAt: new Date(at.getTime() - process.uptime() * 1000).toISOString(), node: process.version, memoryMb: Math.round(process.memoryUsage().rss / 1048576) };
@@ -21,8 +23,12 @@ export default defineEventHandler(async (event) => {
   let sites = 0;
   try {
     const { db, lib, accounts, auth } = await core();
-    const n = (sql: string, ...args: string[]) => (db.prepare(sql).get(...args) as { n: number }).n;
-    sites = n("select count(*) as n from sites");
+    // The sites this account may see: every live one for an admin.
+    const may = auth.visibleSites(accounts, session.user);
+    const ids = lib.liveSiteIds(db).filter((id: number) => may === null || may.includes(id));
+    const mine = ids.length ? `site_id in (${ids.map(() => "?").join(", ")})` : "0";
+    const n = (sql: string, ...args: (string | number)[]) => (db.prepare(sql).get(...args) as { n: number }).n;
+    sites = ids.length;
     database.state = "working";
     const file = process.env.A11YBLICK_DB;
     if (file) {
@@ -42,18 +48,18 @@ export default defineEventHandler(async (event) => {
       if (at.getTime() - new Date(beat.heartbeat_at).getTime() < config.instance.workerSilentSeconds * 1000) worker.state = "working";
     }
     queue = {
-      running: n("select count(*) as n from scans where state in ('discovering', 'scanning', 'finalizing')"),
-      queued: n("select count(*) as n from scans where state = 'queued'"),
-      paused: n("select count(*) as n from scans where state = 'paused'"),
-      stalled: n("select count(*) as n from scans where state = 'stalled'"),
+      running: n(`select count(*) as n from scans where ${mine} and state in ('discovering', 'scanning', 'finalizing')`, ...ids),
+      queued: n(`select count(*) as n from scans where ${mine} and state = 'queued'`, ...ids),
+      paused: n(`select count(*) as n from scans where ${mine} and state = 'paused'`, ...ids),
+      stalled: n(`select count(*) as n from scans where ${mine} and state = 'stalled'`, ...ids),
     };
     day = {
-      completed: n("select count(*) as n from scans where state = 'completed' and finished_at >= ?", since),
-      failed: n("select count(*) as n from scans where state = 'failed' and finished_at >= ?", since),
-      cancelled: n("select count(*) as n from scans where state = 'cancelled' and finished_at >= ?", since),
-      pages: n("select coalesce(sum(pages_done), 0) as n from scans where finished_at >= ?", since),
+      completed: n(`select count(*) as n from scans where ${mine} and state = 'completed' and finished_at >= ?`, ...ids, since),
+      failed: n(`select count(*) as n from scans where ${mine} and state = 'failed' and finished_at >= ?`, ...ids, since),
+      cancelled: n(`select count(*) as n from scans where ${mine} and state = 'cancelled' and finished_at >= ?`, ...ids, since),
+      pages: n(`select coalesce(sum(pages_done), 0) as n from scans where ${mine} and finished_at >= ?`, ...ids, since),
     };
-    const ended = db.prepare("select finished_at, state from scans where finished_at is not null order by finished_at desc limit 1").get() as { finished_at: string; state: string } | undefined;
+    const ended = db.prepare(`select finished_at, state from scans where ${mine} and finished_at is not null order by finished_at desc limit 1`).get(...ids) as { finished_at: string; state: string } | undefined;
     last = ended ? { finishedAt: ended.finished_at, state: ended.state } : null;
     const head = lib.ledgerHead(db);
     const marks = auth.ledgerCheckpoints(accounts);
@@ -63,5 +69,7 @@ export default defineEventHandler(async (event) => {
     database.state = "down";
   }
   const level = database.state !== "working" ? "down" : worker.state !== "working" || queue.stalled > 0 ? "degraded" : "ok";
-  return { level, at: at.toISOString(), version: process.env.A11YBLICK_VERSION ?? "development", sites, web, database, worker, queue, day, last, ledger };
+  const shared = { level, at: at.toISOString(), admin, sites, queue, day, last };
+  if (!admin) return shared;
+  return { ...shared, version: process.env.A11YBLICK_VERSION ?? "development", web, database, worker, ledger };
 });

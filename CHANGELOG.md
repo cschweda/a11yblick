@@ -33,7 +33,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 - **The public summary can show every site**, including ones added later (Admin → Public summary → "Every site"), and the page refreshes itself every minute, so a site appears there as soon as it is added and its score as soon as it is scanned. A site with no score yet says so, and "Last checked" gives the time as well as the day.
 
 - **A status dot in the header of every page**, signed in or not: green when everything works, yellow when the scanner is silent or a scan has stalled, red when the database or the app cannot be reached, always with the word beside it. It links to the status page.
-- **The full status page for people who are signed in**: what is running and waiting, the last 24 hours of scans, and what each part last reported (uptime, memory, the scanner's last report, the size of the data, free disk, the ledger and its last checkpoint). Visitors still see only the three parts, up or down.
+- **The full status page for people who are signed in**: what is running and waiting, the last 24 hours of scans, and what each part last reported (uptime, memory, the scanner's last report, the size of the data, free disk, the ledger and its last checkpoint). Visitors still see only the three parts, up or down. An account limited to some sites sees the queue and the day's scans counted over those sites only; the server's own details are an admin's.
 
 - **The latest changes, dated, on a11yblick.com's home page**: the newest three entries of this changelog and the day it last changed, with a link to the rest.
 
