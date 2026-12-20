@@ -157,15 +157,15 @@ const shot = (file: string, alt: string, caption: string) => (existsSync(`${ROOT
 
 const home = page(
   "/",
-  "a11yblick: open-source accessibility monitoring for one site or many",
-  "A free, self-hosted website accessibility monitor. Two open-source rule engines on every page, one Automated WCAG 2.1 AA score, and never a fix that did not happen.",
+  "a11yblick: enterprise-grade accessibility monitoring, free and open source",
+  "Enterprise-grade website accessibility monitoring without the license fee. Whole-site scans on a schedule, two rule engines on every page, one Automated WCAG 2.1 AA score, and a record auditors can check. Free, open source, self-hosted.",
   `
 <div class="hero">
 <div class="block">
-<p class="label"><span>Website accessibility monitor</span><span>WCAG 2.1 A/AA</span></p>
-<h1>Watch every page of your sites for accessibility failures</h1>
-<p>a11yblick crawls your websites on a schedule, tests every page with two open-source rule engines, and reports one number: the Automated WCAG 2.1 AA score. Free, open source, and on your own server.</p>
-<p><a href="/trust/"><strong>Can I trust it?</strong></a> · <a href="${REPO}/blob/main/docs/install.md">How to install it</a></p>
+<p class="label"><span>Enterprise-grade</span><span>WCAG 2.1 A/AA</span></p>
+<h1>Commercial-quality accessibility monitoring, without the license fee</h1>
+<p>a11yblick does the job that commercial accessibility platforms charge thousands of dollars a year for. It crawls your websites on a schedule, tests every page with two rule engines, one of them the engine behind Siteimprove’s own product, and reports one number: the Automated WCAG 2.1 AA score. Free, open source, and on your own server.</p>
+<p><a href="/samples/"><strong>See sample reports</strong></a> · <a href="/trust/">Can I trust it?</a> · <a href="#install">How to install it</a></p>
 </div>
 <div class="outline" role="group" aria-label="An example, from the demonstration site that ships with a11yblick">
 <p class="label">Automated WCAG 2.1 AA score · demonstration site</p>
@@ -180,6 +180,30 @@ const home = page(
 </div>
 
 <div class="note"><span class="tag">Pre-release</span><p>Everything planned for version 1 is built and running on a first server. Version 1.0 is not tagged yet. <a href="/whats-new/">What’s new</a></p></div>
+
+<section class="plain" aria-labelledby="ent-h">
+<p class="label">Built for scrutiny</p>
+<h2 id="ent-h">What a commercial platform sells by the year, on a server you own.</h2>
+<div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+<table>
+<caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">What you get with a11yblick</caption>
+<thead><tr><th scope="col">What an organization needs</th><th scope="col">In a11yblick</th></tr></thead>
+<tbody>
+<tr><th scope="row">Whole-site monitoring</th><td>Scheduled crawls of every page, from ten pages to thousands, with quick scans of pages that changed.</td></tr>
+<tr><th scope="row">Rule engines</th><td>Two on every page: Alfa, the open-source engine that powers the Siteimprove Accessibility product, and axe-core, the engine inside Google’s Lighthouse.</td></tr>
+<tr><th scope="row">A score that means one thing</th><td>WCAG 2.1 A and AA only. No blended index, no best-practice padding.</td></tr>
+<tr><th scope="row">Progress over time</th><td>Every score is kept, with the date and the cause of each change.</td></tr>
+<tr><th scope="row">Work lists</th><td>Findings grouped by success criterion, marked content or code, with the fix, and a CSV of every page and element.</td></tr>
+<tr><th scope="row">Evidence for auditors and counsel</th><td>A hash-chained ledger of every page result, kept seven years, verifiable on demand; a printable record for each site.</td></tr>
+<tr><th scope="row">Accounts and oversight</th><td>Invited users, roles, sign-in limits, and an audit log of every change.</td></tr>
+<tr><th scope="row">Security</th><td>Red-team and blue-team audits, published with every finding and what was done about it.</td></tr>
+<tr><th scope="row">Your data</th><td>On your server. Nothing is sent to a vendor.</td></tr>
+<tr><th scope="row">Price</th><td>Free. MIT-licensed source. The cost is a small server.</td></tr>
+</tbody>
+</table>
+</div>
+<p style="margin-top:1rem">What it leaves out, on purpose: the SEO, spelling and marketing modules that commercial suites bundle, and a support contract. It measures accessibility against WCAG 2.1 A and AA, and nothing else. No automated tool, at any price, tests all of WCAG; what a machine cannot settle is listed for a person to review.</p>
+</section>
 
 <section class="plain" aria-labelledby="what-h">
 <p class="label">What it does</p>

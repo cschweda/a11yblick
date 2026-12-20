@@ -20,6 +20,8 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Changed
 
+- a11yblick.com: blue in place of orange, and the home page now says plainly what this is: commercial-quality monitoring without the license fee, with a table of what an organization gets and what is left out on purpose. The accent marks the same few things on every page: the page you are on, each section's label, the figures, and the rule over each tile, column and audit.
+
 - a11yblick.com is dark for everyone by default, as the app is; a "Light mode" button in the header switches it and the choice is remembered in that browser. It used to follow the device's setting.
 
 ### Added
