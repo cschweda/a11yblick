@@ -68,7 +68,7 @@ function page(path: string, title: string, description: string, body: string): s
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/archivo-black-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
-<script src="/theme.js"></script>
+<script src="/theme.js"></script>${path === "/samples/" ? '<script src="/tour.js"></script>' : ""}
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -240,7 +240,7 @@ ${shot("issues.png", "The Issues screen: issues grouped under WCAG success crite
 <p class="lede">These numbers are written by the test suite when it runs, not typed into this page.</p>
 <div class="counted"><p class="label" style="margin:0">Every number below was counted on</p><p class="when">${day(proof.countedOn)}</p></div>
 ${TILES}
-<div class="actions"><a class="button" href="/trust/">The whole case</a><a class="button ghost" href="/samples/">See sample reports</a></div>
+<div class="actions"><a class="button" href="/trust/">The whole case</a><a class="button ghost" href="/samples/?tour=start">Take the guided tour of a sample report</a></div>
 </section>
 
 <section aria-labelledby="wont-h">
@@ -445,16 +445,30 @@ const samples = page(
 <h1 class="display">Sample reports</h1>
 <p class="lede" style="margin-top:1.5rem">Everything below came out of a11yblick, from one scan of <strong>${esc(sample.site.name)}</strong>: an invented site of ${sample.score.pages} pages with accessibility faults planted in it, used to test the scanner. Nothing here is mocked up or typed. Made on ${day(sample.madeOn)}.</p>
 <p>This site does not scan pages for you. a11yblick runs on your own server; <a href="/#install">installing it</a> takes about fifteen minutes.</p>
+<div class="actions"><button type="button" class="button" id="tour-start" hidden>Show me around</button></div>
 </div>
+
+<section class="plain" aria-labelledby="guide-h">
+<p class="label">New to this? Read these six lines first</p>
+<h2 id="guide-h" style="font-size:1.75rem">What you are looking at</h2>
+<ol id="tour-stops" class="list">
+<li data-stop="score"><strong>Start with the score.</strong> <span>One number out of 100: the share of automated WCAG 2.1 A and AA checks that passed. Higher is better. 100 means no automated check failed; it does not mean a person has reviewed the site.</span></li>
+<li data-stop="engines"><strong>Two engines, one score.</strong> <span>Every page is tested twice, by Alfa (the engine behind Siteimprove’s product) and by axe-core (the engine inside Google’s Lighthouse). The top row is the site’s score. The other two rows show what each engine would say alone, so anyone can compare.</span></li>
+<li data-stop="findings"><strong>What is wrong, and where it comes from.</strong> <span>Each heading is a rule in WCAG. Each row under it is one problem, how many pages it is on, and whether an editor or a developer has to fix it. One mistake in a shared template counts as one problem, not hundreds.</span></li>
+<li data-stop="pages"><strong>Every page, by address.</strong> <span>The full list of pages that were scanned, and what was found on each. A page that could not be read is listed with the reason and is never counted as passing.</span></li>
+<li data-stop="csv"><strong>The work list.</strong> <span>The same findings as a spreadsheet, one row for each element on each page, with how to fix it. This is the file to hand to whoever does the fixing.</span></li>
+<li data-stop="ledger"><strong>The record that cannot be quietly changed.</strong> <span>Every result is written to a ledger the moment it is produced. Each entry carries a fingerprint of itself and of the entry before it, so altering or removing one breaks the chain and a check shows it. This is what an auditor or a lawyer can rely on.</span></li>
+</ol>
+</section>
 
 <section class="plain" aria-labelledby="s-score">
 <div class="split">
 <div><p class="label">1 · The score</p><h2 id="s-score" style="font-size:1.75rem">One number, and what it is made of</h2></div>
 <div>
-<div class="outline" style="padding:1.5rem"><p class="label">Automated WCAG 2.1 AA score</p><p class="big">${one(sample.score.score)}</p><p>${int(sample.score.passed + sample.score.failed)} checks of a success criterion on a page: ${int(sample.score.passed)} passed, ${int(sample.score.failed)} failed, on ${sample.score.pages} pages. ${int(sample.score.needsReview)} more could not be settled by a machine and wait for a person.</p></div>
+<div class="outline" data-tour="score" style="padding:1.5rem"><p class="label">Automated WCAG 2.1 AA score</p><p class="big">${one(sample.score.score)}</p><p>${int(sample.score.passed + sample.score.failed)} checks of a success criterion on a page: ${int(sample.score.passed)} passed, ${int(sample.score.failed)} failed, on ${sample.score.pages} pages. ${int(sample.score.needsReview)} more could not be settled by a machine and wait for a person.</p></div>
 </div>
 </div>
-<div ${TW} style="margin-top:1.5rem">
+<div ${TW} data-tour="engines" style="margin-top:1.5rem">
 <table>
 <caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">The combined score, and what each engine reports alone</caption>
 <thead><tr><th scope="col">Measured by</th><th scope="col">Score</th><th scope="col">Checks</th><th scope="col">Passed</th><th scope="col">Failed</th></tr></thead>
@@ -474,7 +488,7 @@ const samples = page(
 <p class="lede" style="margin-top:0.75rem">${sample.findings.total} open issues. In the app each one opens to what is wrong, how to fix it, and every page and element it is on.</p>
 ${sample.findings.groups
   .map(
-    (g) => `<h3 style="margin-top:2rem">${g.criterion ? `${esc(g.criterion)} ` : ""}${esc(g.title)}${g.level ? ` <span style="font-weight:400;color:var(--muted)">· Level ${esc(g.level)}</span>` : ' <span style="font-weight:400;color:var(--muted)">· reported, not scored</span>'}</h3>
+    (g, n) => `<div${n === 0 ? ' data-tour="findings"' : ""}><h3 style="margin-top:2rem">${g.criterion ? `${esc(g.criterion)} ` : ""}${esc(g.title)}${g.level ? ` <span style="font-weight:400;color:var(--muted)">· Level ${esc(g.level)}</span>` : ' <span style="font-weight:400;color:var(--muted)">· reported, not scored</span>'}</h3>
 <div ${TW}>
 <table>
 <caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">${g.issues.length} ${g.issues.length === 1 ? "issue" : "issues"} on ${g.pages} ${g.pages === 1 ? "page" : "pages"}</caption>
@@ -483,7 +497,7 @@ ${sample.findings.groups
 ${g.issues.map((i) => `<tr><th scope="row">${esc(i.title)}</th><td>${esc(foundBy(i.foundBy))}</td><td>${esc(i.owner ?? "")}</td><td>${i.pages}</td><td>${i.elements}</td></tr>`).join("\n")}
 </tbody>
 </table>
-</div>`,
+</div></div>`,
   )
   .join("\n")}
 </section>
@@ -491,7 +505,7 @@ ${g.issues.map((i) => `<tr><th scope="row">${esc(i.title)}</th><td>${esc(foundBy
 <section class="plain" aria-labelledby="s-pages">
 <p class="label">3 · The pages</p>
 <h2 id="s-pages" style="font-size:1.75rem">Every page, with its address and result</h2>
-<div ${TW} style="margin-top:1.25rem">
+<div ${TW} data-tour="pages" style="margin-top:1.25rem">
 <table>
 <caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">${sample.pages.length} pages, each at its latest result</caption>
 <thead><tr><th scope="col">Address</th><th scope="col">Status</th><th scope="col">Criteria failing</th><th scope="col">Open issues</th><th scope="col">Needs review</th></tr></thead>
@@ -504,7 +518,7 @@ ${sample.pages.map((p) => `<tr><th scope="row" style="font-weight:400;overflow-w
 </section>
 
 <section class="plain" aria-labelledby="s-csv">
-<div class="split">
+<div class="split" data-tour="csv">
 <div><p class="label">4 · The spreadsheet</p><h2 id="s-csv" style="font-size:1.75rem">The full report, as CSV</h2></div>
 <div>
 <p>One row for each element on each page: the page’s address, the success criteria, what is wrong, how to fix it, whose it is to fix, the element, which engine found it, and when it was first seen. This is the file for whoever does the fixing.</p>
@@ -520,9 +534,9 @@ ${sample.pages.map((p) => `<tr><th scope="row" style="font-weight:400;overflow-w
 ${[sample.ledger.page, sample.ledger.scan]
   .filter((e): e is NonNullable<typeof e> => !!e)
   .map(
-    (e, i) => `<h3 style="margin-top:2rem">${i === 0 && sample.ledger.page ? "A page’s result" : "The scan’s end, with the score it settled"} (entry ${e.seq})</h3>
+    (e, i) => `<div${i === 0 ? ' data-tour="ledger"' : ""}><h3 style="margin-top:2rem">${i === 0 && sample.ledger.page ? "A page’s result" : "The scan’s end, with the score it settled"} (entry ${e.seq})</h3>
 <p style="overflow-wrap:anywhere">Hash: <code>${esc(e.hash)}</code><br>Hash of the entry before: <code>${esc(e.prevHash)}</code></p>
-<pre tabindex="0">${esc(JSON.stringify(e.entry, null, 2))}</pre>`,
+<pre tabindex="0"${i === 0 ? ' style="max-height:22rem;overflow:auto"' : ""}>${esc(JSON.stringify(e.entry, null, 2))}</pre></div>`,
   )
   .join("\n")}
 <p style="margin-top:1rem">In a page’s entry, <code>criteria</code> gives each success criterion’s outcome (P passed, F failed, ? needs review), and <code>engines</code> gives, for each criterion, Alfa’s outcome and the elements it failed, then axe-core’s.</p>
