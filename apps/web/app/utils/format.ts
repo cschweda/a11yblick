@@ -130,3 +130,25 @@ export function safeNext(next: unknown, origin: string): string {
     return "/";
   }
 }
+
+/**
+ * Why a page was not read, in plain words, from the scanner's own reason.
+ * The scanner's words are kept beside it: this explains, it does not replace.
+ */
+export function whyNotRead(status: string | null | undefined, reason: string | null | undefined, httpStatus?: number | null): string {
+  const said = reason ?? "";
+  if (!status) return "No completed scan has visited this page yet.";
+  if (status === "scanned") return "";
+  if (/ERR_PROXY_CONNECTION_FAILED/.test(said)) return "The scanner lost its own connection while this page was loading (it was being restarted for an update). The page was not read, and the fault is not the page’s. Scan again.";
+  if (/ERR_NAME_NOT_RESOLVED|does not resolve/.test(said)) return "The address does not resolve: no server answers to this name.";
+  if (/ERR_TUNNEL_CONNECTION_FAILED|ERR_CONNECTION|ERR_TIMED_OUT|ERR_ADDRESS|Timeout|timed out/i.test(said)) return "The site did not answer in time, or refused the connection.";
+  if (/^scan error/.test(said)) return "The scanner itself failed on this page (the browser stopped). The page was not read. Scan again.";
+  if (status === "blocked") return "A firewall or challenge page answered in place of the page, so there was nothing to test.";
+  if (status === "unstable") return "The page kept changing while it was being tested, so the result could not be trusted.";
+  if (status === "gone") return `The page is no longer there${httpStatus ? ` (HTTP ${httpStatus})` : ""}.`;
+  if (status === "redirected-out") return "The address now leads to another site.";
+  if (status === "not-html") return "The address is a file (a PDF, an image), not a web page.";
+  if (status === "skipped") return "Left alone this time: unchanged since its last scan.";
+  if (status === "failed") return `The page could not be loaded${httpStatus ? ` (HTTP ${httpStatus})` : ""}.`;
+  return "";
+}

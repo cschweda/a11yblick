@@ -191,6 +191,8 @@ export const instance = {
    * scanned in; that one is fixed, in `scanning.timeZone`.
    */
   timeZone: "America/Chicago",
+  /** Where the name and mark in the header lead: the project's home page. */
+  homepage: "https://a11yblick.com/",
   /** Placeholder for `A11YBLICK_DOMAIN` in `deploy/.env.example`. */
   exampleDomain: "app.example.org",
   /**
@@ -225,6 +227,19 @@ export const instance = {
  * `pnpm corpus`, then, if results differ and the difference is intended,
  * `node corpus/ledger.ts --bless --reason "…"`.
  */
+/**
+ * `requireEveryPage`: a site has a score only when every one of its pages is
+ * covered by a result. A page that could not be read (the scanner restarted,
+ * the server did not answer, a firewall blocked it) and has no earlier result
+ * to stand for it leaves the site "Not scored", with the count, rather than
+ * with a figure for the pages that happened to be read. Design §7.3.
+ *
+ * A CHANGE HERE CHANGES SCORES: rule 5 applies.
+ */
+export const scoring = {
+  requireEveryPage: true,
+};
+
 export const scanning = {
   /** Every page is rendered at this size. Contrast, reflow and what is visible depend on it. */
   viewport: { width: 1280, height: 1024 },
@@ -312,6 +327,13 @@ export const crawl = {
   blockedShareToPause: 0.1,
   /** A scan whose worker has said nothing for this long is marked `stalled`. */
   stallMinutes: 15,
+  /**
+   * When the scanner cannot reach its own egress proxy (it is restarting,
+   * during an update), the page is not at fault: it is put back and tried
+   * again after a wait, this many times, before it is recorded as failed.
+   */
+  proxyRetries: 12,
+  proxyRetryWaitMs: 10_000,
   /**
    * A site's results older than this still count toward the score but are
    * flagged (design §7.3). This is only what the app shows where a site has
@@ -518,5 +540,5 @@ export const settings: readonly Setting[] = [
  */
 export const otherVariables = "see the comment above" as const;
 
-const config = { ports, egressAllowedPorts, containers, paths, instance, scanning, crawl, accounts, retention, modules, settings } as const;
+const config = { ports, egressAllowedPorts, containers, paths, instance, scoring, scanning, crawl, accounts, retention, modules, settings } as const;
 export default config;

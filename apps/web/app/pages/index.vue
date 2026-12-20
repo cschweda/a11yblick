@@ -86,15 +86,15 @@ async function add() {
               <div class="small muted" style="font-weight: 400; overflow-wrap: anywhere">{{ site.baseUrl }}</div>
             </th>
             <td class="r">
-              <span class="score-s">{{ fmtScore(site.score) }}</span>
+              <NuxtLink :to="`/sites/${site.id}/record`" class="score-s plain">{{ fmtScore(site.score) }}<span class="sr-only">: the record of {{ site.name }}</span></NuxtLink>
               <div v-if="site.score === null && site.why" class="small muted">{{ site.why }}</div>
             </td>
             <td><TrendLine :points="site.trend" :height="36" :label="`${site.name}: score`" /></td>
             <td class="r">
-              {{ fmtInt(site.openIssues.content) }} / {{ fmtInt(site.openIssues.code) }}
-              <div v-if="site.openIssues.other" class="small muted">{{ fmtInt(site.openIssues.other) }} not scored</div>
+              <NuxtLink :to="`/sites/${site.id}/issues?owner=content`">{{ fmtInt(site.openIssues.content) }}<span class="sr-only"> content issues, {{ site.name }}</span></NuxtLink> / <NuxtLink :to="`/sites/${site.id}/issues?owner=code`">{{ fmtInt(site.openIssues.code) }}<span class="sr-only"> code issues, {{ site.name }}</span></NuxtLink>
+              <div v-if="site.openIssues.other" class="small"><NuxtLink :to="`/sites/${site.id}/issues?scored=no`">{{ fmtInt(site.openIssues.other) }} not scored<span class="sr-only">, {{ site.name }}</span></NuxtLink></div>
             </td>
-            <td class="r">{{ fmtInt(site.pagesIncluded) }}</td>
+            <td class="r"><NuxtLink :to="`/sites/${site.id}/pages`">{{ fmtInt(site.pagesIncluded) }}<span class="sr-only"> pages, {{ site.name }}</span></NuxtLink></td>
             <td><ScanStatus :status="statusOf(site)" /></td>
           </tr>
         </tbody>

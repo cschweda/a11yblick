@@ -29,6 +29,9 @@ export interface WorkerOptions {
   scan?: Pick<ScanOptions, "limits" | "markers">;
   blockedAfter?: number;
   stallMinutes?: number;
+  /** tries, and the wait between them, when the egress proxy itself is unreachable */
+  proxyRetries?: number;
+  proxyRetryWaitMs?: number;
   /** folder for page pictures; none are taken without it */
   shots?: string;
   /** page-by-page detail is kept for this many of a site's most recent scans */
@@ -87,6 +90,8 @@ export class Worker {
         ...(this.options.net ? { net: this.options.net } : {}),
         ...(this.options.scan ? { scan: this.options.scan } : {}),
         ...(this.options.keepScans ? { keepScans: this.options.keepScans } : {}),
+        ...(this.options.proxyRetries !== undefined ? { proxyRetries: this.options.proxyRetries } : {}),
+        ...(this.options.proxyRetryWaitMs !== undefined ? { proxyRetryWaitMs: this.options.proxyRetryWaitMs } : {}),
         ...(this.options.shots ? { shots: this.options.shots } : {}),
         ...(this.options.blockedAfter !== undefined ? { blockedAfter: this.options.blockedAfter } : {}),
       },

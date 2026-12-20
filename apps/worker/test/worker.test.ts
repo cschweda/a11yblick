@@ -219,3 +219,25 @@ describe("cancelling", { timeout: 180_000 }, () => {
     }
   });
 });
+
+describe("when the scanner's own proxy is unreachable", { timeout: 120_000 }, () => {
+  let r: Rig;
+  beforeAll(async () => {
+    r = await rig();
+    requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" });
+    // A proxy address nothing listens on: every page load fails before it reaches the site.
+    await r.worker({ browser: { sandbox: false, proxy: "http://127.0.0.1:9" }, proxyRetries: 2, proxyRetryWaitMs: 20 }).drain();
+  }, 120_000);
+  afterAll(() => r.close());
+
+  it("each page is put back and tried again before it is recorded as failed", () => {
+    const tries = r.events.filter((e) => e.event === "proxy-unreachable");
+    expect(tries.length).toBeGreaterThan(0);
+    const first = tries[0]!.url as string;
+    expect(tries.filter((e) => e.url === first).map((e) => e.tries)).toEqual([1, 2]);
+    const scan = lastScan(r);
+    expect((r.db.prepare("select count(*) as n from page_attempts where scan_id = ? and status = 'scanned'").get(scan.id) as { n: number }).n).toBe(0);
+    // Nothing was read, so nothing is scored.
+    expect(siteScore(r.db, r.siteId).score).toBeNull();
+  });
+});

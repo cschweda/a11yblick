@@ -495,4 +495,11 @@ select.sel, input.inp, textarea.inp { max-width: 100%; }
 
 /* Needs review: a measured contrast ratio beside the item (design §5.9). */
 .measured { display: flex; gap: 0.75rem; align-items: flex-start; margin-top: 0.6rem; padding: 0.6rem 0.75rem; border-left: 4px solid var(--line, currentColor); font-size: 0.875rem; max-width: 44rem; }
-.measured .swatch { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; font-weight: 700; border: 1px solid currentColor; outline: 1px solid var(--ui-border, #888); }
+.measured .swatch { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid currentColor; }
+.measured .swatch > span { width: 55%; height: 22%; }
+.why { margin-top: 0.2rem; max-width: 34rem; }
+.differ { border-left: 4px solid var(--line, currentColor); padding: 0.75rem 1rem; margin-top: 1.25rem; }
+
+/* Under a site's score: when it was last scanned, when it is next, and a way to scan now. */
+.whenscan { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--rule); max-width: 40rem; }
+.whenscan p { margin: 0.15rem 0; }

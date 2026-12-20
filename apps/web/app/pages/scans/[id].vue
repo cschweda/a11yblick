@@ -34,9 +34,9 @@ const statuses = computed(() => Object.entries(scan.value.byStatus).filter(([, n
           <tr v-for="p in data.pages" :key="p.pageId">
             <th scope="row" class="url"><NuxtLink :to="`/pages/${p.pageId}`">{{ p.url }}</NuxtLink></th>
             <td><StateWord :value="p.status" /></td>
-            <td>{{ p.reason ?? "" }}<span v-if="p.httpStatus && p.status !== 'scanned'" class="muted"> HTTP {{ p.httpStatus }}</span></td>
-            <td class="r">{{ fmtInt(p.failed) }}</td>
-            <td class="r">{{ fmtInt(p.needsReview) }}</td>
+            <td><template v-if="p.status !== 'scanned'">{{ whyNotRead(p.status, p.reason, p.httpStatus) }}<span v-if="p.reason" class="small muted mono" style="display: block; overflow-wrap: anywhere">{{ p.reason }}</span></template><span v-if="p.httpStatus && p.status !== 'scanned'" class="muted"> HTTP {{ p.httpStatus }}</span></td>
+            <td class="r"><NuxtLink :to="`/pages/${p.pageId}`">{{ fmtInt(p.failed) }}<span class="sr-only"> criteria failing: {{ p.url }}</span></NuxtLink></td>
+            <td class="r"><NuxtLink :to="`/pages/${p.pageId}`">{{ fmtInt(p.needsReview) }}<span class="sr-only"> to review: {{ p.url }}</span></NuxtLink></td>
             <td><AppTime :at="p.at" format="short" /></td>
           </tr>
           <tr v-if="data.pages.length === 0"><td colspan="6">{{ scan.pruned ? "The page-by-page record of this scan is no longer kept. Its counts and its score, above, are." : "No page." }}</td></tr>

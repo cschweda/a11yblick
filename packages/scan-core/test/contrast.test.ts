@@ -111,6 +111,10 @@ describe("contrast the engines could not decide", () => {
     const svg = (page.contrast ?? []).find((m) => m.nodePath.includes("svg"));
     if (svg) expect(svg).toMatchObject({ text: "#ffffff", background: "#102040", meets: true });
 
+    // Every contrast item left to a person is measured, whichever engine left it there.
+    const review = page.findings.filter((f) => f.check === "color-contrast" && f.outcome === "needsReview");
+    expect((page.contrast ?? []).map((m) => m.nodePath).sort()).toEqual(review.map((f) => f.nodePath).sort());
+
     // Only what an engine left undecided is measured.
     expect(measured.has("plain")).toBe(false);
     // The undecided results are still undecided, and nothing failed because of a measurement.

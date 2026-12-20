@@ -41,6 +41,10 @@ interface Latest {
   status: string | null;
   pairs: Record<string, Pair> | null;
   scannedAt: string | null;
+  /** when not read: the scanner's reason, the HTTP status, and when it tried */
+  reason: string | null;
+  httpStatus: number | null;
+  triedAt: string | null;
   /** counted in the score */
   included: boolean;
 }
@@ -51,14 +55,17 @@ function latestPages(db: Db, siteId: number): Latest[] {
     .prepare(
       `select p.id, p.url,
         (select a.status from page_attempts a join scans s on s.id = a.scan_id where a.page_id = p.id and s.state = 'completed' order by a.scan_id desc limit 1) as status,
+        (select a.reason from page_attempts a join scans s on s.id = a.scan_id where a.page_id = p.id and s.state = 'completed' order by a.scan_id desc limit 1) as reason,
+        (select a.http_status from page_attempts a join scans s on s.id = a.scan_id where a.page_id = p.id and s.state = 'completed' order by a.scan_id desc limit 1) as http_status,
+        (select a.created_at from page_attempts a join scans s on s.id = a.scan_id where a.page_id = p.id and s.state = 'completed' order by a.scan_id desc limit 1) as tried_at,
         (select r.pairs from page_results r join scans s on s.id = r.scan_id where r.page_id = p.id and s.state = 'completed' order by r.scan_id desc limit 1) as pairs,
         (select r.created_at from page_results r join scans s on s.id = r.scan_id where r.page_id = p.id and s.state = 'completed' order by r.scan_id desc limit 1) as scanned_at
        from pages p where p.site_id = ? order by p.url`,
     )
-    .all(siteId) as { id: number; url: string; status: string | null; pairs: string | null; scanned_at: string | null }[];
+    .all(siteId) as { id: number; url: string; status: string | null; reason: string | null; http_status: number | null; tried_at: string | null; pairs: string | null; scanned_at: string | null }[];
   return rows.map((row) => {
     const pairs = row.pairs ? (JSON.parse(row.pairs) as Record<string, Pair>) : null;
-    return { pageId: row.id, url: row.url, status: row.status, pairs, scannedAt: row.scanned_at, included: row.status !== null && pairs !== null && !PAGE_GONE.has(row.status as never) };
+    return { pageId: row.id, url: row.url, status: row.status, pairs, scannedAt: row.scanned_at, reason: row.reason, httpStatus: row.http_status, triedAt: row.tried_at, included: row.status !== null && pairs !== null && !PAGE_GONE.has(row.status as never) };
   });
 }
 
@@ -753,6 +760,10 @@ export interface PageRow {
   openIssues: number;
   needsReview: number;
   included: boolean;
+  /** when the latest attempt did not read the page: the scanner's reason and when it tried */
+  reason: string | null;
+  httpStatus: number | null;
+  triedAt: string | null;
 }
 
 export interface PageFilter {
@@ -796,6 +807,9 @@ export function pageList(db: Db, siteId: number, filter: PageFilter = {}): { tot
       openIssues: issues.get(page.pageId) ?? 0,
       needsReview: review.get(page.pageId) ?? 0,
       included: page.included,
+      reason: page.status === "scanned" ? null : page.reason,
+      httpStatus: page.httpStatus,
+      triedAt: page.triedAt,
     };
   });
   if (filter.status) rows = rows.filter((row) => (filter.status === "not-scanned" ? row.status === null : row.status === filter.status));
@@ -1141,6 +1155,48 @@ export function engineFigures(db: Db, siteId: number): EngineFigures {
   return tallyEngines(rows, scored);
 }
 
+/**
+ * The checks behind an engine's own figure, one by one: the criterion, the
+ * page, what each engine said there, what it counts as in the score, and why
+ * the two differ. So that "Alfa alone: 3 failed" can be opened and read.
+ */
+export interface EngineDetailRow {
+  pageId: number;
+  url: string;
+  criterion: string;
+  title: string;
+  alfa: { outcome: string; failed: number; cantTell: number; passed: number };
+  axe: { outcome: string; failed: number; cantTell: number; passed: number };
+  /** what the score counts this check as, after the two are reconciled */
+  reconciled: string;
+  differences: { kind: string; check: string | null; count: number; rules: string[]; explanation: string; suggestion: string }[];
+}
+
+export function engineDetail(db: Db, siteId: number, filter: { engine: "alfa" | "axe"; outcome: "failed" | "passed" | "cantTell"; criterion?: string; limit?: number; offset?: number }): { total: number; rows: EngineDetailRow[]; countedAs: Record<string, number> } {
+  const scored = new Set(scoredCriteria(map()).map((c) => c.id));
+  const included = new Set(latestPages(db, siteId).filter((p) => p.included).map((p) => p.pageId));
+  const pages = (
+    db
+      .prepare(
+        `select p.id, p.url, (select r.comparison from page_results r join scans s on s.id = r.scan_id where r.page_id = p.id and s.state = 'completed' order by r.scan_id desc limit 1) as comparison
+         from pages p where p.site_id = ? order by p.url`,
+      )
+      .all(siteId) as { id: number; url: string; comparison: string | null }[]
+  ).filter((row) => included.has(row.id) && row.comparison !== null);
+  const all: EngineDetailRow[] = [];
+  const countedAs: Record<string, number> = {};
+  for (const page of pages) {
+    for (const entry of parse<Omit<EngineDetailRow, "pageId" | "url">[]>(page.comparison, [])) {
+      if (!scored.has(entry.criterion) || entry[filter.engine]?.outcome !== filter.outcome || (filter.criterion && entry.criterion !== filter.criterion)) continue;
+      countedAs[entry.reconciled] = (countedAs[entry.reconciled] ?? 0) + 1;
+      all.push({ pageId: page.id, url: page.url, criterion: entry.criterion, title: entry.title, alfa: entry.alfa, axe: entry.axe, reconciled: entry.reconciled, differences: entry.differences ?? [] });
+    }
+  }
+  all.sort((a, b) => a.criterion.localeCompare(b.criterion, "en", { numeric: true }) || a.url.localeCompare(b.url));
+  const offset = filter.offset ?? 0;
+  return { total: all.length, rows: all.slice(offset, offset + Math.min(filter.limit ?? 50, 500)), countedAs };
+}
+
 // ------------------------------------------------------- the public summary
 
 /** What the summary is given by the accounts database (auth.publicSettings): the worker cannot reach it. */
@@ -1173,6 +1229,8 @@ export interface PublicSummary {
     address: string;
     score: number | null;
     pages: number;
+    /** pages that could not be read; above zero, there is no score */
+    pagesNotRead: number;
     lastScanAt: string | null;
     /** the first score on record and the change since, when there are two */
     first: { score: number; at: string } | null;
@@ -1204,6 +1262,7 @@ export function publicSummary(db: Db, choice: PublicChoice): PublicSummary {
       address: site.base_url,
       score: score.score,
       pages: score.pagesIncluded,
+      pagesNotRead: score.pagesNotRead,
       lastScanAt: last?.finished_at ?? null,
       first: first && trend.length > 1 ? { score: first.score, at: first.at } : null,
       change: first && trend.length > 1 && score.score !== null ? round1(score.score - first.score) : null,

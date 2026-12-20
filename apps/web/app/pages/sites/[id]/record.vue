@@ -8,10 +8,13 @@ const { data } = await usePageData<SiteRecord>(`/api/sites/${id}/record`);
 const r = computed(() => data.value);
 const print = () => window.print();
 const rows = computed(() => [
-  { name: "Combined: the Automated WCAG 2.1 AA score", note: "Both engines, reconciled. A failure from either one counts. This is the site’s score.", score: r.value.score.score, passed: r.value.score.passed, failed: r.value.score.failed, strong: true },
-  { name: "Alfa alone", note: "What Siteimprove’s open-source engine reports by itself.", score: r.value.engines.alfa.score, passed: r.value.engines.alfa.passed, failed: r.value.engines.alfa.failed, strong: false },
-  { name: "axe-core alone", note: "What Deque’s open-source engine reports by itself.", score: r.value.engines.axe.score, passed: r.value.engines.axe.passed, failed: r.value.engines.axe.failed, strong: false },
+  { name: "Combined: the Automated WCAG 2.1 AA score", note: "Both engines, reconciled. A failure counts when it comes from a rule that has earned trust on the W3C’s test pages, from either engine; any other is put to a person in Needs review. This is the site’s score.", score: r.value.score.score, passed: r.value.score.passed, failed: r.value.score.failed, strong: true, engine: "" },
+  { name: "Alfa alone", note: "What Siteimprove’s open-source engine reports by itself.", score: r.value.engines.alfa.score, passed: r.value.engines.alfa.passed, failed: r.value.engines.alfa.failed, strong: false, engine: "alfa" },
+  { name: "axe-core alone", note: "What Deque’s open-source engine reports by itself.", score: r.value.engines.axe.score, passed: r.value.engines.axe.passed, failed: r.value.engines.axe.failed, strong: false, engine: "axe" },
 ]);
+const notRead = computed(() => r.value.pages.filter((p) => p.status !== "scanned").length);
+// The engine with more failures of its own, when the two figures are not the same.
+const differ = computed(() => (r.value.engines.alfa.score === r.value.engines.axe.score ? "" : r.value.engines.alfa.failed >= r.value.engines.axe.failed ? "alfa" : "axe"));
 const statusLine = (by: Record<string, number>) => Object.entries(by).map(([status, n]) => `${fmtInt(n)} ${status}`).join(", ") || "—";
 </script>
 
@@ -34,7 +37,9 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
         <div class="col-5">
           <p class="label">Automated WCAG 2.1 AA score</p>
           <p class="score">{{ fmtScore(r.score.score) }}</p>
-          <p class="muted">Out of 100. {{ fmtInt(r.score.passed + r.score.failed) }} checks of a success criterion on a page: {{ fmtInt(r.score.passed) }} passed, {{ fmtInt(r.score.failed) }} failed, on {{ plural(r.score.pagesIncluded, "page") }}.</p>
+          <p v-if="r.score.score === null && r.score.why" class="lede"><strong>{{ r.score.why }}</strong></p>
+          <p class="muted">Out of 100. <NuxtLink :to="`/sites/${r.site.id}/criteria`">{{ fmtInt(r.score.passed + r.score.failed) }} checks</NuxtLink> of a success criterion on a page: {{ fmtInt(r.score.passed) }} passed, <NuxtLink :to="`/sites/${r.site.id}/issues`">{{ fmtInt(r.score.failed) }} failed</NuxtLink>, on <NuxtLink :to="{ path: `/sites/${r.site.id}/pages`, query: { status: 'scanned' } }">{{ plural(r.score.pagesIncluded, "page") }}</NuxtLink><template v-if="notRead"> of {{ fmtInt(r.pages.length) }}. <NuxtLink to="#pages-h"><strong>{{ plural(notRead, "page was", "pages were") }} not read</strong></NuxtLink> and {{ notRead === 1 ? "is" : "are" }} in no figure here: see why, below</template>.</p>
+          <p v-if="differ" class="differ"><strong>The engines differ.</strong> axe-core alone: {{ fmtScore(r.engines.axe.score) }}. Alfa alone: {{ fmtScore(r.engines.alfa.score) }}. <NuxtLink :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: differ, outcome: 'failed' } }">See each check {{ differ === "alfa" ? "Alfa" : "axe-core" }} failed, what the other engine said, and what the score counts it as</NuxtLink>.</p>
         </div>
         <div class="col-7">
           <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
@@ -45,14 +50,14 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
                 <tr v-for="row in rows" :key="row.name">
                   <th scope="row" class="wide"><span :style="{ fontWeight: row.strong ? 800 : 600 }">{{ row.name }}</span><div class="small muted" style="font-weight: 400">{{ row.note }}</div></th>
                   <td class="r"><span :class="row.strong ? 'score-s' : 'figure'">{{ fmtScore(row.score) }}</span></td>
-                  <td class="r">{{ fmtInt(row.passed + row.failed) }}</td>
-                  <td class="r">{{ fmtInt(row.passed) }}</td>
-                  <td class="r">{{ fmtInt(row.failed) }}</td>
+                  <td class="r"><NuxtLink :to="row.engine ? { path: `/sites/${r.site.id}/engines`, query: { engine: row.engine, outcome: 'failed' } } : `/sites/${r.site.id}/criteria`">{{ fmtInt(row.passed + row.failed) }}<span class="sr-only"> checks: open them</span></NuxtLink></td>
+                  <td class="r"><NuxtLink v-if="row.engine" :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: row.engine, outcome: 'passed' } }">{{ fmtInt(row.passed) }}<span class="sr-only"> passed: see them</span></NuxtLink><NuxtLink v-else :to="`/sites/${r.site.id}/criteria`">{{ fmtInt(row.passed) }}<span class="sr-only"> passed: by success criterion</span></NuxtLink></td>
+                  <td class="r"><NuxtLink v-if="row.engine" :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: row.engine, outcome: 'failed' } }">{{ fmtInt(row.failed) }}<span class="sr-only"> failed: see them and why</span></NuxtLink><NuxtLink v-else :to="`/sites/${r.site.id}/issues`">{{ fmtInt(row.failed) }}<span class="sr-only"> failed: the issues</span></NuxtLink></td>
                 </tr>
               </tbody>
             </table>
           </div>
-          <p class="small muted" style="margin-top: 0.75rem">The two engines test different sets of rules, so they settle different numbers of checks, and their own figures are not a contest. The combined score counts every failure either engine finds, over every check either engine could settle; because it pools more checks, it can be higher or lower than either engine’s own figure. {{ fmtInt(r.needsReview) }} results neither engine could settle are waiting for a person and are in none of these figures<span v-if="r.falsePositives">; a reviewer has marked {{ plural(r.falsePositives, "issue") }} as a false positive, which the combined score leaves out and the engines’ own figures do not</span>.</p>
+          <p class="small muted" style="margin-top: 0.75rem">The two engines test different sets of rules, so they settle different numbers of checks, and their own figures are not a contest. The combined score counts every failure either engine finds with a rule that has earned trust on the W3C’s test pages, over every check either engine could settle; a failure from any other rule goes to Needs review, which is how one engine’s own figure can sit below the score. Each number opens the checks behind it; because it pools more checks, it can be higher or lower than either engine’s own figure. {{ fmtInt(r.needsReview) }} results neither engine could settle are waiting for a person and are in none of these figures<span v-if="r.falsePositives">; a reviewer has marked {{ plural(r.falsePositives, "issue") }} as a false positive, which the combined score leaves out and the engines’ own figures do not</span>.</p>
         </div>
       </div>
     </section>
@@ -69,7 +74,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
               <th scope="row"><AppTime :at="scan.startedAt" /></th>
               <td>{{ scanTypeWord(scan.type) }}</td>
               <td>{{ scanStateWord(scan.state) }}</td>
-              <td class="r">{{ fmtInt(scan.pagesDone) }}</td>
+              <td class="r"><NuxtLink :to="`/scans/${scan.id}`">{{ fmtInt(scan.pagesDone) }}<span class="sr-only"> pages in this scan</span></NuxtLink></td>
               <td>{{ statusLine(scan.byStatus) }}</td>
               <td class="r">{{ fmtScore(scan.score) }}</td>
               <td class="small">{{ scan.engines }}</td>
@@ -89,12 +94,15 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
           <thead><tr><th scope="col">Address</th><th scope="col">Latest status</th><th scope="col">Last read</th><th scope="col" class="r">Criteria failing</th><th scope="col" class="r">Open issues</th><th scope="col" class="r">Needs review</th></tr></thead>
           <tbody>
             <tr v-for="page in r.pages" :key="page.id">
-              <th scope="row" class="wide" style="font-weight: 400; overflow-wrap: anywhere"><span class="mono">{{ page.url }}</span></th>
-              <td>{{ page.status ?? "not scanned" }}<span v-if="page.status && !page.included" class="muted"> (not in the score)</span></td>
+              <th scope="row" class="wide" style="font-weight: 400; overflow-wrap: anywhere"><NuxtLink :to="`/pages/${page.id}`" class="mono">{{ page.url }}</NuxtLink></th>
+              <td>
+                <NuxtLink :to="`/pages/${page.id}#history`">{{ page.status ?? "not scanned" }}</NuxtLink><span v-if="page.status && !page.included" class="muted"> (not in the score)</span>
+                <div v-if="page.status !== 'scanned'" class="small why">{{ whyNotRead(page.status, page.reason, page.httpStatus) }}<span v-if="page.reason" class="muted mono" style="display: block; overflow-wrap: anywhere">{{ page.reason }}</span><span v-if="page.triedAt" class="muted" style="display: block">Tried <AppTime :at="page.triedAt" format="short" /></span></div>
+              </td>
               <td><AppTime :at="page.lastScanned" format="date" /></td>
-              <td class="r">{{ fmtInt(page.failedCriteria) }}</td>
-              <td class="r">{{ fmtInt(page.openIssues) }}</td>
-              <td class="r">{{ fmtInt(page.needsReview) }}</td>
+              <td class="r"><NuxtLink :to="`/pages/${page.id}`">{{ fmtInt(page.failedCriteria) }}<span class="sr-only"> criteria failing on this page</span></NuxtLink></td>
+              <td class="r"><NuxtLink :to="`/pages/${page.id}`">{{ fmtInt(page.openIssues) }}<span class="sr-only"> open issues on this page</span></NuxtLink></td>
+              <td class="r"><NuxtLink :to="{ path: `/sites/${r.site.id}/review`, query: { onpage: page.id } }">{{ fmtInt(page.needsReview) }}<span class="sr-only"> to review on this page</span></NuxtLink></td>
             </tr>
           </tbody>
         </table>

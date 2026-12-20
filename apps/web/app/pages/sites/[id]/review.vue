@@ -45,7 +45,7 @@ async function judge(row: ReviewRow, verdict: "pass" | "fail" | "unreviewed") {
               <div class="mono muted" style="overflow-wrap: anywhere">{{ r.nodePath ?? "The page as a whole" }}</div>
               <pre v-if="r.snippet" class="snippet">{{ r.snippet }}</pre>
               <p v-if="r.measured" class="measured">
-                <span class="swatch" :style="{ color: r.measured.text, background: r.measured.background }" aria-hidden="true">Aa</span>
+                <span class="swatch" :style="{ background: r.measured.background }" aria-hidden="true"><span :style="{ background: r.measured.text }"></span></span>
                 <span>
                   <strong class="num">Measured {{ r.measured.ratio.toFixed(2) }}:1.</strong>
                   WCAG asks {{ r.measured.required }}:1 for {{ r.measured.large ? "large" : "this size of" }} text: <strong>{{ r.measured.meets ? "it meets that" : "it falls short" }}</strong>.

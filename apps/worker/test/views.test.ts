@@ -23,6 +23,7 @@ import {
   requestScan,
   requestSpotCheck,
   reviewList,
+  engineDetail,
   scanDetail,
   scanList,
   scoreHistory,
@@ -183,6 +184,45 @@ describe("tables", () => {
     expect(scanDetail(r.db, scans.rows[0]!.id, { status: "scanned" })!.total).toBe(14);
   });
 
+  it("a site with a page that could not be read is not scored, and says how many", () => {
+    const before = siteScore(r.db, r.siteId);
+    expect(before.score).not.toBeNull();
+    expect(before.pagesNotRead).toBe(0);
+    // A page of the site that the last completed scan tried and could not load, with no earlier result.
+    const scan = scanList(r.db, r.siteId).rows[0]!.id;
+    r.db.prepare("insert into pages (site_id, url, first_seen, last_seen) values (?, ?, ?, ?)").run(r.siteId, `${r.demo.origin}/never-read/`, "2026-01-01", "2026-01-01");
+    const pageId = (r.db.prepare("select id from pages where url = ?").get(`${r.demo.origin}/never-read/`) as { id: number }).id;
+    r.db.prepare("insert into page_attempts (scan_id, page_id, status, reason, timing, network, attempts, created_at) values (?, ?, 'failed', 'network: net::ERR_PROXY_CONNECTION_FAILED', '{}', '{}', 1, '2026-01-01')").run(scan, pageId);
+    const after = siteScore(r.db, r.siteId);
+    expect(after.score).toBeNull();
+    expect(after.pagesNotRead).toBe(1);
+    expect(after.why).toMatch(/^Not scored: 1 of \d+ pages could not be read/);
+    // The counts behind it are still there to be read; only the figure is withheld.
+    expect(after.passed).toBe(before.passed);
+    // A page that is gone is not a page of the site: it withholds nothing.
+    r.db.prepare("update page_attempts set status = 'gone' where page_id = ?").run(pageId);
+    expect(siteScore(r.db, r.siteId).score).toBe(before.score);
+    r.db.prepare("delete from page_attempts where page_id = ?").run(pageId);
+    r.db.prepare("delete from pages where id = ?").run(pageId);
+  });
+
+  it("each engine's own figure opens into the checks behind it, and a page not read says why", () => {
+    const figures = engineFigures(r.db, r.siteId);
+    for (const engine of ["alfa", "axe"] as const) {
+      for (const [outcome, n] of [["failed", figures[engine].failed], ["passed", figures[engine].passed], ["cantTell", figures[engine].couldNotTell]] as const) {
+        const detail = engineDetail(r.db, r.siteId, { engine, outcome, limit: 500 });
+        expect(detail.total).toBe(n);
+        expect(detail.rows.every((row) => row[engine].outcome === outcome && row.url.startsWith("http"))).toBe(true);
+        expect(Object.values(detail.countedAs).reduce((a, b) => a + b, 0)).toBe(n);
+      }
+    }
+    const one = engineDetail(r.db, r.siteId, { engine: "axe", outcome: "failed", limit: 500 }).rows[0]!;
+    expect(engineDetail(r.db, r.siteId, { engine: "axe", outcome: "failed", criterion: one.criterion, limit: 500 }).rows.every((row) => row.criterion === one.criterion)).toBe(true);
+    const pages = pageList(r.db, r.siteId, { limit: 500 }).all;
+    expect(pages.filter((p) => p.status === "scanned").every((p) => p.reason === null)).toBe(true);
+    expect(pages.filter((p) => p.status !== "scanned" && p.status !== null).every((p) => p.triedAt !== null)).toBe(true);
+  });
+
   it("a review verdict is recorded and counted, and never moves the score", () => {
     // The demo site plants only certain failures; make one uncertain item to judge.
     const page = pageList(r.db, r.siteId).all[0]!;
@@ -324,7 +364,7 @@ describe("the public summary", () => {
   it("carries scores and dates and nothing that names a finding, a page or a person", () => {
     const summary = publicSummary(r.db, choice());
     expect(Object.keys(summary).sort()).toEqual(["contact", "engines", "owner", "sites"]);
-    expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "first", "lastScanAt", "name", "pages", "scans", "score", "trend"]);
+    expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "first", "lastScanAt", "name", "pages", "pagesNotRead", "scans", "score", "trend"]);
     for (const point of summary.sites[0]!.trend) expect(Object.keys(point).sort()).toEqual(["at", "score"]);
     const text = JSON.stringify(summary);
     const paths = (r.db.prepare("select url from pages where site_id = ?").all(r.siteId) as { url: string }[]).map((p) => new URL(p.url).pathname).filter((path) => path.length > 1);

@@ -130,7 +130,7 @@ const titleOf = (url: string) => {
     </section>
 
     <section class="section" aria-labelledby="hist-h">
-      <h2 id="hist-h">Scan history</h2>
+      <h2 id="hist-h"><span id="history"></span>Scan history</h2>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <thead><tr><th scope="col">When</th><th scope="col">Scan</th><th scope="col">Page status</th><th scope="col">Note</th></tr></thead>
@@ -139,7 +139,7 @@ const titleOf = (url: string) => {
               <th scope="row"><AppTime :at="h.at" /></th>
               <td><NuxtLink :to="`/scans/${h.scanId}`">{{ scanTypeWord(h.scanType) }}, {{ scanStateWord(h.scanState) }}</NuxtLink></td>
               <td><StateWord :value="h.status" /></td>
-              <td>{{ h.reason ?? "" }}<span v-if="h.httpStatus" class="muted"> HTTP {{ h.httpStatus }}</span></td>
+              <td><template v-if="h.status !== 'scanned'">{{ whyNotRead(h.status, h.reason, h.httpStatus) }}<span v-if="h.reason" class="small muted mono" style="display: block; overflow-wrap: anywhere">{{ h.reason }}</span></template><span v-if="h.httpStatus" class="muted"> HTTP {{ h.httpStatus }}</span></td>
             </tr>
             <tr v-if="page.history.length === 0"><td colspan="4">Not scanned yet.</td></tr>
           </tbody>

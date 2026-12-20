@@ -28,9 +28,21 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 - a11yblick.com is dark for everyone by default, as the app is; a "Light mode" button in the header switches it and the choice is remembered in that browser. It used to follow the device's setting.
 
+### Scoring
+
+- **A site is "Not scored" unless every page was read** (design §7.3; `scoring.requireEveryPage`). Before, the score was worked out over whichever pages a scan managed to read: a site with 3 of 35 pages read, after the scanner was restarted in the middle of its scan, showed 100. Now a page that could not be read and has no earlier result leaves the site without a figure, with the count and the reason for each page. Why: a score for part of a site says more than was measured. Per-page results, and so the pinned corpus results, are unchanged; a site's score can change from a figure to "Not scored" until its pages are read.
+
 ### Added
 
-- **Contrast is measured where the engines could not decide** (design §5.9). For text over a picture, a gradient or a layer, which axe-core reports as "can't tell", the scanner now looks at the page as drawn and records the text colour, the background, the ratio, what WCAG asks, and a colour that would meet it. Needs review shows the measurement beside each item and can be narrowed to the ones that fall short. It is evidence for the reviewer: the item stays in Needs review and no score changes. Measurements appear after a site's next scan. Migration `0009`; `scanning.contrast` in `a11yblick.config.ts`. Text in an SVG (a chart's labels) is measured by its `fill`, which is what paints it.
+- Under a site's score: when it was last scanned, when the next scan is and whether it is a full or an incremental one, and **Scan now**, so a change can be checked without waiting for the schedule.
+- The name and mark in the app's header lead to the project's home page (`instance.homepage`).
+
+- **Each engine's own results, opened up** (a site's Record and Overview → any engine figure; `/sites/:id/engines`). For every check an engine failed, passed or could not decide: the success criterion, the page, what Alfa said, what axe-core said, what the score counts it as, and why the two differ. Where the two engines' figures are not the same, the Overview and the Record say so in a line of their own with a link to the checks.
+- **Why a page was not read**, in plain words beside the scanner's own, on the Record, the Pages list, a scan and a page's history: the scanner was being restarted, the address does not resolve, a firewall answered, and so on.
+- **Figures are links.** On the sites list, a site's Overview, its Record, Pages, Scans and Success criteria screens, each count opens what it counts.
+- A page that fails because the scanner cannot reach its own egress proxy (during an update) is put back and tried again, `crawl.proxyRetries` times, instead of being recorded as failed. An update in the middle of a scan failed 32 of a site's 35 pages before this.
+
+- **Contrast is measured where the engines could not decide** (design §5.9). For text over a picture, a gradient or a layer, which axe-core reports as "can't tell", the scanner now looks at the page as drawn and records the text colour, the background, the ratio, what WCAG asks, and a colour that would meet it. Needs review shows the measurement beside each item and can be narrowed to the ones that fall short. Every contrast item in Needs review is measured, whether axe-core could not tell or only Alfa's rule failed it. It is evidence for the reviewer: the item stays in Needs review and no score changes. Measurements appear after a site's next scan. Migration `0009`; `scanning.contrast` in `a11yblick.config.ts`. Text in an SVG (a chart's labels) is measured by its `fill`, which is what paints it.
 - The status dot and the status page say **Operational**, **Degraded** or **Outage**.
 
 - **The public summary can show every site**, including ones added later (Admin → Public summary → "Every site"), and the page refreshes itself every minute, so a site appears there as soon as it is added and its score as soon as it is scanned. A site with no score yet says so, and "Last checked" gives the time as well as the day.

@@ -350,14 +350,22 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
       // After everything that decides the result: this hides text for an
       // instant to see what is behind it, and what it finds is evidence for
       // a reviewer, not a result (design §5.9).
-      const unsure: ContrastTarget[] = [];
+      // Every contrast finding left to a person, whatever the reason: axe-core
+      // could not tell, or only a rule not trusted to decide failed it (§5.8).
+      const selectors = new Map<string, string>();
       pass.flat.forEach((r, i) => {
         const path = pass!.resolutions[i]?.path;
-        if (r.engine !== "axe" || r.ruleId !== "color-contrast" || r.outcome !== "cantTell" || !path || r.target?.kind !== "axe") return;
+        if (r.engine !== "axe" || r.ruleId !== "color-contrast" || !path || r.target?.kind !== "axe") return;
         // One plain selector: an element inside a frame or a shadow tree is left to the reviewer.
         const [only, ...rest] = r.target.selector;
-        if (typeof only === "string" && rest.length === 0) unsure.push({ nodePath: path, selector: only });
+        if (typeof only === "string" && rest.length === 0) selectors.set(path, only);
       });
+      const unsure: ContrastTarget[] = [];
+      for (const finding of result.findings) {
+        if (finding.check !== "color-contrast" || finding.outcome !== "needsReview" || !finding.nodePath) continue;
+        // axe-core's own selector when it has one; else the element's path, which is an XPath.
+        unsure.push({ nodePath: finding.nodePath, selector: selectors.get(finding.nodePath) ?? `xpath=${finding.nodePath}` });
+      }
       if (unsure.length) {
         const measured = await measureContrast(page, unsure).catch(() => []);
         if (measured.length) result.contrast = measured;

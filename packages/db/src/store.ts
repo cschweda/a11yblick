@@ -2,6 +2,7 @@ import { levelOf, ratio, scoredCriteria } from "@a11yblick/scan-core";
 import { ledgerPage, ledgerReview, ledgerScan } from "./ledger.ts";
 import type { LedgerScore } from "./ledger.ts";
 import type { CriterionOutcome, Finding, PageResult, PageStatus, RuleMap, Versions } from "@a11yblick/scan-core";
+import config from "../../../a11yblick.config.ts";
 import { transaction } from "./open.ts";
 import type { Db } from "./open.ts";
 
@@ -524,6 +525,8 @@ export interface SiteScore {
   needsReview: number;
   pagesIncluded: number;
   pagesExcluded: { url: string; status: string | null }[];
+  /** pages that could not be read and have no earlier result to stand for them */
+  pagesNotRead: number;
   /** (page, criterion) pairs taken out of the failures by a reviewer */
   falsePositives: number;
   why: string | null;
@@ -550,10 +553,12 @@ export function siteScore(db: Db, siteId: number): SiteScore {
     )
     .all(siteId) as { url: string; latest_status: string | null; pairs: string | null }[];
   const falsePositive = new Set((db.prepare("select id from issues where site_id = ? and state = 'false-positive'").all(siteId) as { id: number }[]).map((r) => r.id));
-  const out: SiteScore = { score: null, passed: 0, failed: 0, needsReview: 0, pagesIncluded: 0, pagesExcluded: [], falsePositives: 0, why: null };
+  const out: SiteScore = { score: null, passed: 0, failed: 0, needsReview: 0, pagesIncluded: 0, pagesExcluded: [], pagesNotRead: 0, falsePositives: 0, why: null };
   for (const page of pages) {
     if (page.latest_status === null) continue; // seen only by a scan that has not completed
     if (!page.pairs || PAGE_GONE.has(page.latest_status as PageStatus)) {
+      // A page of the site that no completed scan has managed to read.
+      if (!PAGE_GONE.has(page.latest_status as PageStatus)) out.pagesNotRead++;
       out.pagesExcluded.push({ url: page.url, status: page.latest_status });
       continue;
     }
@@ -570,7 +575,12 @@ export function siteScore(db: Db, siteId: number): SiteScore {
     }
   }
   const total = out.passed + out.failed;
-  if (total > 0) out.score = ratio(out.passed, out.failed);
+  // No figure for part of a site (§7.3): a score over the pages that happened
+  // to be read would say more than was measured.
+  if (config.scoring.requireEveryPage && out.pagesNotRead > 0 && out.pagesIncluded > 0) {
+    const of = out.pagesIncluded + out.pagesNotRead;
+    out.why = `Not scored: ${out.pagesNotRead} of ${of} ${of === 1 ? "page" : "pages"} could not be read. A score is given only when every page was read.`;
+  } else if (total > 0) out.score = ratio(out.passed, out.failed);
   else out.why = pages.every((p) => p.latest_status === null) ? "nothing scanned yet" : out.pagesIncluded === 0 ? "no page could be scanned" : "nothing applicable on the scanned pages";
   return out;
 }

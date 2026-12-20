@@ -34,6 +34,8 @@ export default defineNuxtConfig({
     // See server/utils/core.ts.
     experimental: { asyncContext: false },
   },
+  // Read by pages: the address the name in the header leads to.
+  runtimeConfig: { public: { homepage: config.instance.homepage } },
   typescript: { strict: true },
   // Dev server: this machine only.
   devServer: { host: "localhost", port: config.ports.web.dev },

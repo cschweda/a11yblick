@@ -54,6 +54,9 @@ export interface RunOptions {
   blockedAfter?: number;
   /** share of blocked pages above which the scan pauses */
   blockedShare?: number;
+  /** tries, and the wait between them, when the egress proxy itself is unreachable */
+  proxyRetries?: number;
+  proxyRetryWaitMs?: number;
   /** folder for page pictures (design §5.6); none are taken without it */
   shots?: string;
   /** page-by-page detail is kept for this many of a site's most recent scans (design §9) */
@@ -108,6 +111,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
     let end: ScanEnd | null = null;
     let nextStart = 0;
     const failures = new Map<string, number>();
+    const proxyFailures = new Map<string, number>();
     // Rules an engine reported that the map has no entry for: shown to an admin, never scored (design §5.5).
     const unmapped = new Set<string>();
 
@@ -150,6 +154,18 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
           return;
         }
         page = await options.browsers.use(async (browser) => failedResult(browser, row.url, `scan error: ${reason}`, options.map, options.trust));
+      }
+      // The scanner's own proxy did not answer (an update is restarting it):
+      // nothing was learned about the page, so it is not recorded as failed.
+      if (page.status === "failed" && /ERR_PROXY_CONNECTION_FAILED/.test(page.statusReason ?? "")) {
+        const tries = (proxyFailures.get(row.url) ?? 0) + 1;
+        proxyFailures.set(row.url, tries);
+        if (tries <= (options.proxyRetries ?? config.crawl.proxyRetries)) {
+          log({ event: "proxy-unreachable", scanId, url: row.url, tries });
+          frontierRelease(db, scanId, row.url);
+          await sleep(options.proxyRetryWaitMs ?? config.crawl.proxyRetryWaitMs);
+          return;
+        }
       }
       labelSet([page], options.map);
       links = page.links ?? [];

@@ -39,10 +39,10 @@ const STATUSES = ["scanned", "unstable", "failed", "blocked", "gone", "redirecte
         <tbody>
           <tr v-for="p in data.rows" :key="p.id">
             <th scope="row" class="url"><NuxtLink :to="`/pages/${p.id}`">{{ p.url }}</NuxtLink></th>
-            <td><StateWord :value="p.status" /><div v-if="p.status && p.status !== 'scanned' && p.included" class="small muted">Scored from its last good scan</div></td>
-            <td class="r">{{ fmtInt(p.failedCriteria) }}</td>
-            <td class="r">{{ fmtInt(p.openIssues) }}</td>
-            <td class="r">{{ fmtInt(p.needsReview) }}</td>
+            <td><StateWord :value="p.status" /><div v-if="p.status && p.status !== 'scanned' && p.included" class="small muted">Scored from its last good scan</div><div v-if="p.status !== 'scanned'" class="small why">{{ whyNotRead(p.status, p.reason, p.httpStatus) }} <NuxtLink :to="`/pages/${p.id}#history`">Its history<span class="sr-only">: {{ p.url }}</span></NuxtLink></div></td>
+            <td class="r"><NuxtLink :to="`/pages/${p.id}`">{{ fmtInt(p.failedCriteria) }}<span class="sr-only"> criteria failing: {{ p.url }}</span></NuxtLink></td>
+            <td class="r"><NuxtLink :to="`/pages/${p.id}`">{{ fmtInt(p.openIssues) }}<span class="sr-only"> open issues: {{ p.url }}</span></NuxtLink></td>
+            <td class="r"><NuxtLink :to="{ path: `/sites/${id}/review`, query: { onpage: p.id } }">{{ fmtInt(p.needsReview) }}<span class="sr-only"> to review: {{ p.url }}</span></NuxtLink></td>
             <td class="r">{{ p.pageScore === null ? "—" : `${p.pageScore.toFixed(0)}%` }}</td>
             <td><AppTime :at="p.lastScanned" format="short" /></td>
           </tr>

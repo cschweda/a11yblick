@@ -29,9 +29,9 @@ const problems = (row: ScanListRow) => Object.entries(row.byStatus).filter(([s, 
               <div v-if="s.state === 'cancelled' || s.state === 'failed'" class="small muted">Did not change the score</div>
               <div v-for="n in s.notes" :key="n" class="small muted">{{ n }}</div>
             </td>
-            <td class="r">{{ fmtInt(s.pagesDone) }}<span v-if="s.pagesFound !== s.pagesDone" class="muted"> of {{ fmtInt(s.pagesFound) }}</span></td>
-            <td><span v-for="([st, n], i) in problems(s)" :key="st">{{ i ? ", " : "" }}{{ fmtInt(n) }} {{ stateOf(st).word.toLowerCase() }}</span><span v-if="problems(s).length === 0" class="muted">None</span></td>
-            <td class="r">{{ s.state === "completed" ? fmtScore(s.score) : "—" }}</td>
+            <td class="r"><NuxtLink :to="`/scans/${s.id}`">{{ fmtInt(s.pagesDone) }}<span class="sr-only"> pages in this scan</span></NuxtLink><span v-if="s.pagesFound !== s.pagesDone" class="muted"> of {{ fmtInt(s.pagesFound) }}</span></td>
+            <td><span v-for="([st, n], i) in problems(s)" :key="st">{{ i ? ", " : "" }}<NuxtLink :to="`/scans/${s.id}?status=${st}`">{{ fmtInt(n) }} {{ stateOf(st).word.toLowerCase() }}</NuxtLink></span><span v-if="problems(s).length === 0" class="muted">None</span></td>
+            <td class="r"><NuxtLink v-if="s.state === 'completed'" :to="`/scans/${s.id}`">{{ fmtScore(s.score) }}<span class="sr-only">: this scan</span></NuxtLink><span v-else>—</span></td>
             <td class="small">{{ s.trigger === "schedule" ? "The schedule" : s.requestedBy.join(", ") || s.trigger }}</td>
           </tr>
           <tr v-if="data.rows.length === 0"><td colspan="7">No scan yet.</td></tr>
