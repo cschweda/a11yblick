@@ -14,9 +14,12 @@ const ROLE_MEANS: Record<U["role"], string> = {
 };
 const invite = reactive({ email: "", role: "viewer", siteIds: [] as number[] });
 const link = ref<{ link: string; email: string; expiresAt: string; emailed: boolean; emailWhy: string | null } | null>(null);
+// A refusal of an invitation is said beside the button that asked, not at the top of the screen.
+const inviteError = ref("");
 const copied = ref(false);
 async function sendInvite() {
   error.value = "";
+  inviteError.value = "";
   link.value = null;
   copied.value = false;
   try {
@@ -24,7 +27,7 @@ async function sendInvite() {
     invite.email = "";
     await refresh();
   } catch (e) {
-    error.value = (e as Error).message;
+    inviteError.value = (e as Error).message === "There is already an account with that email address." ? "There is already an account with that email address, so no invitation was made. Use an address that has no account here." : `No invitation was made: ${(e as Error).message}`;
   }
 }
 async function copy() {
@@ -121,10 +124,11 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
             <label v-for="s in data.sites" :key="s.id" class="check"><input v-model="invite.siteIds" type="checkbox" :value="s.id" /> {{ s.name }}</label>
           </fieldset>
           <div><UButton type="submit">Make the invitation link</UButton></div>
+          <p v-if="inviteError" class="error" role="alert" style="margin: 0">{{ inviteError }}</p>
         </form>
         <div v-if="link" class="notice" role="status" style="margin-top: 1.5rem; max-width: none">
-          <p style="margin-bottom: 0.4rem"><template v-if="link.emailed"><strong>Emailed to {{ link.email }}.</strong> The link is here as well, shown only now.</template><template v-else><strong v-if="link.emailWhy">Not emailed: {{ link.emailWhy }} </strong>Send this link to {{ link.email }}. It is shown only now.</template></p>
-          <pre class="snippet" tabindex="0" style="user-select: all">{{ link.link }}</pre>
+          <p style="margin-bottom: 0.4rem"><template v-if="link.emailed"><strong>Sent to {{ link.email }} through the mail service.</strong> Their mail system may still hold or refuse it: if it does not arrive, pass on this link, which is shown only now.</template><template v-else><strong v-if="link.emailWhy">Not emailed: {{ link.emailWhy }} </strong>Send this link to {{ link.email }}. It is shown only now.</template></p>
+          <pre class="snippet" tabindex="0" style="user-select: all; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%">{{ link.link }}</pre>
           <p style="margin: 0.6rem 0 0"><UButton size="sm" color="neutral" variant="outline" @click="copy">{{ copied ? "Copied" : "Copy the link" }}</UButton></p>
         </div>
       </div>
