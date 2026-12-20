@@ -45,7 +45,7 @@ const latest = computed(() => data.value.audits[0]);
           <div><dt>Scope</dt><dd>{{ a.scope }}</dd></div>
           <div><dt>Method</dt><dd>{{ a.method }}</dd></div>
         </dl>
-        <div class="tablewrap">
+        <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
           <table class="t">
             <caption class="sr-only">Findings of the audit of {{ day(a.date) }}, and what was done about each</caption>
             <thead><tr><th scope="col">#</th><th scope="col">Severity</th><th scope="col">Finding</th><th scope="col">Mitigation</th><th scope="col">Status</th></tr></thead>

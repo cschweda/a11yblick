@@ -22,6 +22,8 @@ export default defineNitroPlugin(async (nitro) => {
   const tidy = setInterval(() => {
     try {
       auth.pruneSessions(accounts);
+      // The ledger's newest hash, noted where the worker cannot reach (design §9.1).
+      auth.ledgerCheckpoint(accounts, lib.ledgerHead(db));
       lib.purgeDeletedSites(db);
     } catch (error) {
       say({ event: "housekeeping-failed", reason: error instanceof Error ? error.message : String(error) });

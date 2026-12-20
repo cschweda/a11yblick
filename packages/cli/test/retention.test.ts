@@ -53,8 +53,16 @@ describe("retention", () => {
     expect(count("select count(*) as n from page_results")).toBe(perScan * RETENTION.keepScans);
     expect(count("select count(distinct scan_id) as n from page_results")).toBe(RETENTION.keepScans);
     expect(count("select count(distinct scan_id) as n from page_attempts")).toBe(RETENTION.keepScans);
-    // The file grew while the first ten scans filled it, and not after.
-    expect(sizes[19]).toBe(sizes[RETENTION.keepScans + 1]);
+    // The file grew while the first ten scans filled it. After that only the
+    // scan ledger grows (design §9.1: it is kept for years, on purpose), and
+    // by no more than its own entries account for.
+    const later = db.prepare("select id from scans order by id limit 1 offset ?").get(RETENTION.keepScans + 1) as { id: number };
+    const ledgerBytes = count("select coalesce(sum(length(entry) + length(coalesce(url, '')) * 2 + 300), 0) as n from scan_ledger where scan_id > ?", later.id);
+    const pageSize = count("select page_size as n from pragma_page_size");
+    const grew = sizes[19]! - sizes[RETENTION.keepScans + 1]!;
+    expect(grew).toBeGreaterThan(0);
+    expect(grew).toBeLessThanOrEqual(Math.ceil((ledgerBytes / pageSize) * 1.5) + 4);
+    expect(count("select count(*) as n from scan_ledger where kind = 'page'")).toBe(perScan * 20);
     expect(sizes[RETENTION.keepScans + 1]!).toBeGreaterThan(sizes[0]!);
     expect(statSync(file).size).toBeGreaterThan(0);
   }, 300_000);

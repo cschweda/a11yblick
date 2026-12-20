@@ -59,7 +59,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
 
     <section class="section" aria-labelledby="u-h">
       <h2 id="u-h">Accounts</h2>
-      <div class="tablewrap">
+      <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <thead><tr><th scope="col">Person</th><th scope="col">Role</th><th scope="col">Sites</th><th scope="col">State</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>
@@ -116,7 +116,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
         </form>
         <div v-if="link" class="notice" role="status" style="margin-top: 1.5rem; max-width: none">
           <p style="margin-bottom: 0.4rem">Send this link to {{ link.email }}. It is shown only now.</p>
-          <pre class="snippet" style="user-select: all">{{ link.link }}</pre>
+          <pre class="snippet" tabindex="0" style="user-select: all">{{ link.link }}</pre>
           <p style="margin: 0.6rem 0 0"><UButton size="sm" color="neutral" variant="outline" @click="copy">{{ copied ? "Copied" : "Copy the link" }}</UButton></p>
         </div>
       </div>
@@ -124,7 +124,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
 
     <section v-if="data.invitations.length" class="section" aria-labelledby="il-h">
       <h2 id="il-h">Invitations</h2>
-      <div class="tablewrap">
+      <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <thead><tr><th scope="col">For</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Made</th><th scope="col">Expires</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>

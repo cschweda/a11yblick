@@ -83,8 +83,8 @@ try {
     await new Promise((done) => setTimeout(done, 100));
   }
   const s = `/sites/${r.siteId}`;
-  const signedIn = ["/", s, `${s}/criteria`, `${s}/issues`, `${s}/issues?state=all&scored=all`, `${s}/pages`, `${s}/scans`, `${s}/review`, `${s}/review?verdict=all`, `${s}/settings`, `${s}/check`, `/issues/${issue.id}`, `/issues/${other.id}`, `/pages/${page.id}`, `/scans/${scan.id}`, "/admin", "/admin/audit", "/admin/system", "/technical", "/security", "/trust", `${s}/issues?group=none`, `${s}/record`, "/admin/public", "/account"];
-  const signedOut = ["/login", "/invite/not-a-real-invitation", "/summary", "/trust", "/technical"];
+  const signedIn = ["/", s, `${s}/criteria`, `${s}/issues`, `${s}/issues?state=all&scored=all`, `${s}/pages`, `${s}/scans`, `${s}/review`, `${s}/review?verdict=all`, `${s}/settings`, `${s}/check`, `/issues/${issue.id}`, `/issues/${other.id}`, `/pages/${page.id}`, `/scans/${scan.id}`, "/admin", "/admin/audit", "/admin/system", "/technical", "/security", "/status", "/admin/evidence", `/admin/evidence?site=${r.siteId}`, "/trust", `${s}/issues?group=none`, `${s}/record`, "/admin/public", "/account"];
+  const signedOut = ["/login", "/invite/not-a-real-invitation", "/summary", "/trust", "/technical", "/status"];
   report.screens = signedIn.length + signedOut.length;
   browser = await chromium.launch();
   const cookies = [{ name: "a11yblick_session", value: session.token, url: origin }];

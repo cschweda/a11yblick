@@ -100,7 +100,20 @@ The demo site appears in the app as "Demo: Harbor County Library". Leave it ther
 | Every scan's date, counts and score | Sessions, when they end |
 | The audit log | A page's picture: replaced each time the page is scanned; removed with the page or the site |
 
-A page's newest result is never pruned, however old: the score is made of those. With this, the database stops growing once each site has been scanned ten times.
+A page's newest result is never pruned, however old: the score is made of those. With this, the working tables stop growing once each site has been scanned ten times.
+
+**The scan ledger is the exception, on purpose.** What every scan found on every page is written once to `scan_ledger` and kept for seven years (`retention.ledgerYears` in `a11yblick.config.ts`), even if the site is deleted. Allow about 1.5 KB for each page of each scan: a 2,000-page site scanned weekly is roughly 160 MB a year. Each entry carries a SHA-256 hash of its row and of the entry before it; the database refuses to change one or to delete one before its time; and the web app copies the newest hash into the accounts database as scans finish. **Admin → Answers for auditors** searches it, downloads it and verifies it.
+
+To look at it yourself, on the server:
+
+```bash
+dc exec web node -e "
+const { DatabaseSync } = require('node:sqlite');
+const db = new DatabaseSync(process.env.A11YBLICK_DB, { readOnly: true });
+console.table(db.prepare('select seq, at, kind, url, substr(hash, 1, 16) as hash from scan_ledger order by seq desc limit 10').all());"
+```
+
+A restore from backup brings the ledger back as it was when the backup was taken; entries written after it are gone, and the next verification says so (the checkpoints are newer than the ledger). Keep backups off the server.
 
 ## 8. Logs
 

@@ -3,7 +3,7 @@ import config from "../../../a11yblick.config.ts";
 import type { PageResult } from "@a11yblick/scan-core";
 import type { Db } from "./open.ts";
 
-// The scan ledger (design §9.5): what every scan found on every page, written
+// The scan ledger (design §9.1): what every scan found on every page, written
 // once and never changed, so that a result can be shown to someone who was
 // not there.
 //
@@ -37,8 +37,25 @@ export interface LedgerRow {
   hash: string;
 }
 
-/** The hash of one entry: everything that identifies it, and the hash before it. */
-export const entryHash = (prevHash: string, seq: number, at: string, kind: string, entry: string): string => createHash("sha256").update(`${prevHash}\n${seq}\n${at}\n${kind}\n${entry}`).digest("hex");
+/** What an entry's hash is made from: every column of its row but the hash itself. */
+export interface Hashed {
+  prevHash: string;
+  seq: number;
+  at: string;
+  kind: string;
+  siteId: number;
+  scanId: number | null;
+  url: string | null;
+  entry: string;
+}
+
+/**
+ * The hash of one entry. It covers the whole row, the columns it is found by
+ * included (site, scan, page address), so that none can be changed apart from
+ * the entry; and it is made from a JSON array, so that no two different rows
+ * can be written as the same text.
+ */
+export const entryHash = (e: Hashed): string => createHash("sha256").update(JSON.stringify([e.prevHash, e.seq, e.at, e.kind, e.siteId, e.scanId, e.url, e.entry])).digest("hex");
 
 const siteOf = (db: Db, siteId: number) => {
   const site = db.prepare("select name, base_url from sites where id = ?").get(siteId) as { name: string; base_url: string } | undefined;
@@ -50,7 +67,7 @@ function append(db: Db, kind: LedgerKind, siteId: number, scanId: number | null,
   const seq = (head?.seq ?? 0) + 1;
   const prev = head?.hash ?? GENESIS;
   const entry = JSON.stringify(body);
-  db.prepare("insert into scan_ledger (seq, at, kind, site_id, scan_id, url, entry, prev_hash, hash) values (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(seq, at, kind, siteId, scanId, url, entry, prev, entryHash(prev, seq, at, kind, entry));
+  db.prepare("insert into scan_ledger (seq, at, kind, site_id, scan_id, url, entry, prev_hash, hash) values (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(seq, at, kind, siteId, scanId, url, entry, prev, entryHash({ prevHash: prev, seq, at, kind, siteId, scanId, url, entry }));
 }
 
 const CODE: Record<string, string> = { failed: "F", passed: "P", cantTell: "?", notApplicable: "-", noRule: "x", needsReview: "?" };
@@ -197,24 +214,30 @@ export interface LedgerCheck {
 }
 
 /**
- * Recompute every hash, in order. `checkpoints` are (seq, hash) pairs kept
- * where the writer of this database cannot reach (auth.ledgerCheckpoints).
- * The oldest entries may have been removed by retention; the chain is then
- * checked from the first entry that remains.
+ * Recompute every hash, in order. `checkpoints` are (seq, hash, at) rows kept
+ * where the writer of this database cannot reach (auth.ledgerCheckpoints);
+ * their times are the trusted ones.
+ *
+ * The oldest entries may have been removed by retention. That is accepted
+ * only on evidence: a ledger that does not begin at its first entry must be
+ * vouched for by a checkpoint of a removed entry that is itself older than
+ * the retention period, and no checkpoint younger than that may be missing.
+ * Without such evidence a ledger with its beginning cut off does not verify.
  */
-export function verifyLedger(db: Db, checkpoints: { seq: number; hash: string }[] = []): LedgerCheck {
+export function verifyLedger(db: Db, checkpoints: { seq: number; hash: string; at?: string }[] = [], now: Date = new Date()): LedgerCheck {
   const known = new Map(checkpoints.map((c) => [c.seq, c.hash]));
   const out: LedgerCheck = { ok: true, entries: 0, first: null, head: null, brokenAt: null, checkpoints: 0, checkpointMismatch: null };
   let prev: { seq: number; hash: string } | null = null;
   const seen = new Set<number>();
-  for (const r of db.prepare("select seq, at, kind, entry, prev_hash, hash from scan_ledger order by seq").iterate() as IterableIterator<{ seq: number; at: string; kind: string; entry: string; prev_hash: string; hash: string }>) {
+  type Row = { seq: number; at: string; kind: string; site_id: number; scan_id: number | null; url: string | null; entry: string; prev_hash: string; hash: string };
+  for (const r of db.prepare("select seq, at, kind, site_id, scan_id, url, entry, prev_hash, hash from scan_ledger order by seq").iterate() as IterableIterator<Row>) {
     out.entries++;
     out.first ??= { seq: r.seq, at: r.at };
     if (!out.brokenAt) {
       if (prev && r.seq !== prev.seq + 1) out.brokenAt = { seq: r.seq, why: `entries ${prev.seq + 1} to ${r.seq - 1} are missing` };
       else if (prev && r.prev_hash !== prev.hash) out.brokenAt = { seq: r.seq, why: "it does not follow from the entry before it" };
       else if (!prev && r.seq === 1 && r.prev_hash !== GENESIS) out.brokenAt = { seq: r.seq, why: "the first entry does not start the chain" };
-      else if (entryHash(r.prev_hash, r.seq, r.at, r.kind, r.entry) !== r.hash) out.brokenAt = { seq: r.seq, why: "its content does not match its hash" };
+      else if (entryHash({ prevHash: r.prev_hash, seq: r.seq, at: r.at, kind: r.kind, siteId: r.site_id, scanId: r.scan_id, url: r.url, entry: r.entry }) !== r.hash) out.brokenAt = { seq: r.seq, why: "its content does not match its hash" };
     }
     const expected = known.get(r.seq);
     if (expected !== undefined) {
@@ -225,11 +248,18 @@ export function verifyLedger(db: Db, checkpoints: { seq: number; hash: string }[
     prev = { seq: r.seq, hash: r.hash };
     out.head = { seq: r.seq, hash: r.hash, at: r.at };
   }
-  // A checkpoint for an entry that is no longer there: removed from the end, or from the middle.
+  const cutoff = new Date(now);
+  cutoff.setUTCFullYear(cutoff.getUTCFullYear() - LEDGER_YEARS);
+  const old = (c: { at?: string }) => c.at !== undefined && c.at < cutoff.toISOString();
+  // A checkpoint whose entry is gone. Only retention removes entries, and only old ones.
   if (!out.checkpointMismatch) {
-    const missing = checkpoints.filter((c) => !seen.has(c.seq) && (!out.first || c.seq >= out.first.seq)).sort((a, b) => a.seq - b.seq)[0];
+    const missing = checkpoints.filter((c) => !seen.has(c.seq) && !old(c)).sort((a, b) => a.seq - b.seq)[0];
     if (missing) out.checkpointMismatch = { seq: missing.seq, why: "an entry recorded when it was written is no longer in the ledger" };
   }
+  // A ledger that does not begin at its first entry, with nothing to show that retention removed the rest.
+  if (!out.brokenAt && out.first && out.first.seq > 1 && !checkpoints.some((c) => c.seq < out.first!.seq && old(c))) out.brokenAt = { seq: out.first.seq, why: `entries 1 to ${out.first.seq - 1} are missing, and nothing shows they were old enough to remove` };
+  // An empty ledger where entries were recorded.
+  if (!out.brokenAt && out.entries === 0 && checkpoints.some((c) => !old(c))) out.brokenAt = { seq: 1, why: "the ledger is empty, and entries were recorded" };
   out.ok = !out.brokenAt && !out.checkpointMismatch;
   return out;
 }

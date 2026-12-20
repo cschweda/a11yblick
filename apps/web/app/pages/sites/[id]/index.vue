@@ -179,7 +179,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
         <div class="col-6">
           <h2>Two engines, one score</h2>
           <p class="muted">Every page is tested by Alfa and by axe-core, and their results are combined into the one score. This is where they differed on the {{ fmtInt(engineRows.failed) }} failed checks in it.</p>
-          <div class="tablewrap">
+          <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
             <table class="t">
               <caption class="sr-only">Failed checks in the score, by which engine found the failure</caption>
               <thead>

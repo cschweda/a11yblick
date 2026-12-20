@@ -34,6 +34,7 @@ Status: Phases 0 to 4 are built (`scan-core`, `cli`, `db`, `module-api`, `net-po
 - `apps/worker`: scheduler, crawler, scan runner, module host.
 - `packages/scan-core`: stabilization, page status, engines, node identity, normalize, merge, fingerprint, score.
 - `corpus/`: W3C ACT test cases, trap pages, recorded real pages (HAR).
+- The scan ledger (`packages/db/src/ledger.ts`, design §9.1) is append-only and hash-chained. Never add a code path that updates or deletes an entry, never change what `entryHash` covers once entries exist (it would break every instance's chain), and never move its checkpoints into a database the worker can open.
 - `packages/db`: SQLite (WAL) through `node:sqlite`, schema and numbered forward-only migrations, issue lifecycle, queue, shared by web and worker. Accounts, sessions and the audit log are a second database (`src/auth.ts`, `migrations-auth/`) that only web opens.
 - `apps/egress-proxy` + `packages/net-policy`: the worker's only way out, and the address policy it shares with the sitemap reader.
 - `apps/site`: a11yblick.com, the public landing site. Static pages from one Node script (`src/build.ts`), no packages; `netlify.toml` builds it.

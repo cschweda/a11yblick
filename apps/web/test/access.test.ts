@@ -143,6 +143,15 @@ describe("the public summary", () => {
     const about = await call("/api/public/trust");
     expect(about.status).toBe(200);
     expect(Object.keys((await about.json()) as object).sort()).toEqual(["proof", "version"]);
+    // Status says up or down and nothing else.
+    const status = await call("/api/public/status");
+    expect(status.status).toBe(200);
+    const said = (await status.json()) as { parts: Record<string, string> };
+    expect(Object.keys(said).sort()).toEqual(["at", "ok", "parts", "scanning", "version"]);
+    expect(Object.keys(said.parts).sort()).toEqual(["database", "web", "worker"]);
+    expect((await call("/status")).status).toBe(200);
+    // The ledger and the answers for auditors are an admin's.
+    for (const path of ["/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export"]) expect((await call(path)).status, path).toBe(401);
     // Security does not: it needs a sign-in, like everything else.
     expect((await call("/security")).headers.get("location")).toMatch(/^\/login/);
     expect((await call("/api/security")).status).toBe(401);
@@ -163,12 +172,12 @@ describe("the public summary", () => {
 });
 
 describe("signed out", () => {
-  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/status/stream", "/api/sites/1", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/pages/1", "/api/scans/1", "/api/checks/1"];
+  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/public/status", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/status/stream", "/api/sites/1", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/pages/1", "/api/scans/1", "/api/checks/1"];
   it.each(closed)("%s answers 401", async (path) => {
     expect((await call(path)).status).toBe(401);
   });
 
-  it.each(["/", "/sites/1", "/admin", "/security", "/trust", "/technical", "/summary", "/account", "/issues/1"])("%s goes to sign-in", async (path) => {
+  it.each(["/", "/sites/1", "/admin", "/security", "/trust", "/technical", "/summary", "/status", "/admin/evidence", "/account", "/issues/1"])("%s goes to sign-in", async (path) => {
     const res = await call(path);
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toMatch(/^\/login/);
@@ -277,10 +286,21 @@ describe("roles", () => {
     for (const person of [who.editor, who.viewer]) {
       expect((await call("/api/sites", { as: person, method: "POST", body: { name: "New", baseUrl: "https://new.example.org/" } })).status).toBe(403);
       expect((await call(`/api/sites/${siteA}`, { as: person, method: "DELETE", body: { confirm: "Site A, renamed" } })).status).toBe(403);
-      for (const path of ["/api/admin/users", "/api/admin/audit", "/api/admin/system"]) expect((await call(path, { as: person })).status).toBe(403);
+      for (const path of ["/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/admin/public", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export"]) expect((await call(path, { as: person })).status, path).toBe(403);
+      expect((await call("/api/admin/ledger/verify", { as: person, method: "POST", body: {} })).status).toBe(403);
       expect((await call("/api/admin/invitations", { as: person, method: "POST", body: { email: "x@example.org", role: "admin" } })).status).toBe(403);
       expect((await call(`/api/admin/users/1`, { as: person, method: "POST", body: { role: "viewer" } })).status).toBe(403);
     }
+    // An admin reads the ledger, downloads it and checks it; the check is in the audit log.
+    expect((await call("/api/admin/evidence", { as: who.admin })).status).toBe(200);
+    expect((await call(`/api/admin/evidence?site=${siteA}`, { as: who.admin })).status).toBe(200);
+    expect((await call("/api/admin/ledger?kind=page&from=2026-01-01", { as: who.admin })).status).toBe(200);
+    const file = await call("/api/admin/ledger/export", { as: who.admin });
+    expect(file.headers.get("content-type")).toMatch(/text\/csv/);
+    expect((await file.text()).split("\r\n")[0]).toContain("Hash of the entry before");
+    const verified = await call("/api/admin/ledger/verify", { as: who.admin, method: "POST", body: {} });
+    expect(await verified.json()).toMatchObject({ ok: true, brokenAt: null });
+    expect(auth.auditLog(accounts, { limit: 20 }).map((row) => row.action)).toContain("ledger.verified");
     expect((await call(`/api/sites/${siteA}/settings`, { as: who.editor, method: "PUT", body: { robotsOverride: true, robotsReason: "ours" } })).status).toBe(403);
     expect((await call(`/api/sites/${siteA}/cancel`, { as: who.editor, method: "POST", body: { what: "running" } })).status).toBe(403);
   });

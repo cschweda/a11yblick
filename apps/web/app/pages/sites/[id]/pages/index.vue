@@ -22,7 +22,7 @@ const STATUSES = ["scanned", "unstable", "failed", "blocked", "gone", "redirecte
       <a :href="csv" style="margin-left: auto">Download CSV</a>
     </div>
     <p class="small muted" role="status" style="padding-bottom: 0.75rem">{{ plural(data.total, "page") }} match. Only pages whose latest result is “Scanned” are in the score.</p>
-    <div class="tablewrap">
+    <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
         <caption class="sr-only">Pages. Column headers sort the table.</caption>
         <thead>

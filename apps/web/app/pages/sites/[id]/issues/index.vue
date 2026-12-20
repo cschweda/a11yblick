@@ -49,7 +49,7 @@ const csv = (name: string) => {
             <span v-else>Best practices, AAA and WCAG 2.2 checks: reported, never scored.</span>
           </p>
         </div>
-        <div class="tablewrap">
+        <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
           <table class="t">
             <caption class="sr-only">Issues failing {{ g.criterion ?? "no WCAG 2.1 A or AA criterion" }} {{ g.title }}</caption>
             <thead>

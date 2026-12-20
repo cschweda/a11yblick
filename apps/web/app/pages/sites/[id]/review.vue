@@ -32,7 +32,7 @@ async function judge(row: ReviewRow, verdict: "pass" | "fail" | "unreviewed") {
     </div>
     <p class="small muted" style="padding-bottom: 0.75rem"><span role="status">{{ plural(data.total, "item") }}. {{ said }}</span></p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <div class="tablewrap">
+    <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
         <caption class="sr-only">Items to review</caption>
         <thead><tr><th scope="col">Check</th><th scope="col">Page and element</th><th scope="col">Why it is uncertain</th><th scope="col">Verdict</th></tr></thead>

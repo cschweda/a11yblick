@@ -20,6 +20,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Added
 
+- **The scan ledger.** What every scan finds on every page is now written once to a hash-chained, append-only record and kept for seven years (`retention.ledgerYears`), whatever happens to the site. The database refuses to change an entry; the web app keeps checkpoints of the newest hash where the scanner cannot reach; a verification recomputes every hash. Design §9.1 says what this does and does not protect against. It begins with this version: earlier scans are not in it.
+- **Admin → Answers for auditors.** For a site: when it was first and last scanned, every score that was settled, every scan. The ledger, searched by site, kind, page address and date, with each entry's own content and hash, a CSV of exactly what is in the database, and a button that verifies the whole chain (the check is written to the audit log). And standing answers to the questions that come up every time, among them "why not Siteimprove?" and "how can I trust this when you built it?".
+- **A status page** (`/status`) and a health indicator in every page's footer: the web app, the database and the scanner, working or down. Public when the public pages are on.
+- Scrolling tables and code blocks can be reached and scrolled with a keyboard throughout the app.
+- Nothing is wider than a phone's screen: four screens (Issues, Needs review, Can I trust this?, Admin → People) scrolled sideways at 320 and 390 pixels. Every main screen was checked in both themes at five widths, signed in and as a visitor.
+
 - **Security audits, in three places from one file** (`security/audits.json`): the README, a **Security** page in the app (signed in) and [a11yblick.com/security](https://a11yblick.com/security/). Newest first, the newest open and the others folded, with a table of findings and mitigations. `pnpm audits:sync` writes the README; `pnpm audits:due` says whether a weekly audit is owed (code changed since the last one).
 - **Technical details**, in the app and on a11yblick.com: the score, the engines, how a page is scanned, the gates every release must pass with their latest results, and how the software is built. It replaces About (`/about` goes there).
 - **Public pages.** When an admin has turned the public summary on, "Can I trust this?" and "Technical details" are public too, with a shared navigation and a theme switch for visitors. A visitor's trust page shows what the test suite measured and none of the instance's own counts. Security stays behind sign-in.

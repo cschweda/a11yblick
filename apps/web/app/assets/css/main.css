@@ -421,3 +421,20 @@ footer.foot { margin-top: 5rem; padding: 1.25rem 0 3rem; border-top: 1px solid v
 .plainfacts dt { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); padding-top: 0.2rem; }
 .plainfacts dd { margin: 0; }
 @media (max-width: 40rem) { .plainfacts > div { grid-template-columns: minmax(0, 1fr); } }
+
+/* The health indicator, and the standing answers. */
+.health { font-weight: 700; white-space: nowrap; }
+.qa { border-top: 3px solid var(--fg); margin-top: 1.5rem; }
+.qa details { border-bottom: 1px solid var(--rule); }
+.qa summary { cursor: pointer; padding: 1rem 0; font-weight: 700; font-size: 1.125rem; }
+.qa summary:focus-visible, .tablewrap:focus-visible, pre:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.qa details > p { max-width: 72ch; padding-bottom: 1rem; margin: 0; }
+
+/* Nothing is wider than a phone's screen: a long option cannot push a
+   select past it, and a date in the counted box may wrap. */
+select.sel, input.inp, textarea.inp { max-width: 100%; }
+.filters > * { min-width: 0; max-width: 100%; }
+.counted-at .nowrap { white-space: normal; }
+@media (max-width: 30rem) { .counted-at { font-size: 1.25rem; } }
+/* Visually hidden text inside a scrolling table stays inside it. */
+.tablewrap { position: relative; }

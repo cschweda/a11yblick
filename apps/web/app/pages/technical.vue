@@ -39,7 +39,7 @@ const me = useMe();
     <section class="section grid12" aria-labelledby="t-engines">
       <div class="col-4"><h2 id="t-engines">The engines</h2></div>
       <div class="col-8">
-        <div class="tablewrap">
+        <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
           <table class="t">
             <caption class="sr-only">The two rule engines a11yblick runs on every page</caption>
             <thead><tr><th scope="col">Engine</th><th scope="col">By</th><th scope="col">Licence</th><th scope="col">Version</th><th scope="col">How it tests</th></tr></thead>
@@ -72,7 +72,7 @@ const me = useMe();
       <div class="col-4"><h2 id="t-tests">How it is tested</h2><p class="small muted">Measured {{ p.countedOn }}, for this version.</p></div>
       <div class="col-8">
         <p>Every change must pass the same gates before it is released, on a developer’s machine (<span class="mono">pnpm gates</span>) and in the build pipeline. A failed gate stops the release.</p>
-        <div class="tablewrap">
+        <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
           <table class="t">
             <caption class="sr-only">The release gates and their latest results</caption>
             <thead><tr><th scope="col">Gate</th><th scope="col">What it proves</th><th scope="col" class="r">Latest result</th></tr></thead>
@@ -88,6 +88,22 @@ const me = useMe();
             </tbody>
           </table>
         </div>
+      </div>
+    </section>
+
+
+    <section class="section grid12" aria-labelledby="t-ledger">
+      <div class="col-4"><h2 id="t-ledger">The record cannot be quietly changed</h2></div>
+      <div class="col-8">
+        <p class="lede">Every page of every scan is written to a ledger when it is scanned, and never changed.</p>
+        <ul class="plainlist">
+          <li><strong>What is written.</strong> The page’s address and status, what each success criterion came to, what each engine said, which checks failed and on how many elements, and the engine versions. A scan’s end is written too, with the score it settled, and so is any change to a score made by a reviewer’s decision.</li>
+          <li><strong>Chained by hash.</strong> Each entry carries a SHA-256 hash of its whole row and of the entry before it. Change, remove or insert an entry and every hash after it stops matching.</li>
+          <li><strong>Refused by the database.</strong> SQLite triggers reject any change to an entry, and any deletion before the retention period is up.</li>
+          <li><strong>Checked against a second copy.</strong> As scans finish, the newest hash is copied into the accounts database, which the scanner cannot open. A verification recomputes every hash and compares the chain with those checkpoints.</li>
+          <li><strong>Kept for seven years</strong> by default (it is a setting), whatever happens to the site, page or scan it describes.</li>
+          <li><strong>What it is not.</strong> Tamper-evident, not tamper-proof: someone in control of the whole server could rewrite the ledger and the checkpoints together. A hash kept elsewhere, such as the one shown on a printed record, exposes that.</li>
+        </ul>
       </div>
     </section>
 

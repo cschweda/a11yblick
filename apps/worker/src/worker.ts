@@ -1,5 +1,5 @@
 import config from "../../../a11yblick.config.ts";
-import { enqueueDue, heartbeat, markStalled, nextRequest, pruneInstance, purgeDeletedSites, tidyShots, startRequest, startScan, workerStarted } from "@a11yblick/db";
+import { enqueueDue, heartbeat, markStalled, nextRequest, pruneInstance, pruneLedger, purgeDeletedSites, tidyShots, startRequest, startScan, workerStarted } from "@a11yblick/db";
 import type { Db } from "@a11yblick/db";
 import type { Module } from "@a11yblick/module-api";
 import { loadRuleMap, loadTrust, scanVersions } from "@a11yblick/scan-core";
@@ -124,6 +124,7 @@ export class Worker {
     if (at.getTime() - this.tidiedAt > 3_600_000) {
       this.tidiedAt = at.getTime();
       pruneInstance(db, at);
+      pruneLedger(db, at);
       if (this.options.shots) tidyShots(db, this.options.shots);
     }
     // A spot check does not wait for the queue or for a page slot: it is one

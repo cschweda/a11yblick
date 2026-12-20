@@ -1,4 +1,6 @@
 import { levelOf, ratio, scoredCriteria } from "@a11yblick/scan-core";
+import { ledgerPage, ledgerReview, ledgerScan } from "./ledger.ts";
+import type { LedgerScore } from "./ledger.ts";
 import type { CriterionOutcome, Finding, PageResult, PageStatus, RuleMap, Versions } from "@a11yblick/scan-core";
 import { transaction } from "./open.ts";
 import type { Db } from "./open.ts";
@@ -164,7 +166,11 @@ export function finishScan(db: Db, scanId: number, state: "completed" | "failed"
       recordScore(db, scan.site_id, { cause: "scan", scanId });
     }
   }
+  const settled = state === "completed" ? (db.prepare("select site_id from scans where id = ?").get(scanId) as { site_id: number } | undefined) : undefined;
+  ledgerScan(db, scanId, settled ? ledgerScore(siteScore(db, settled.site_id)) : null, now());
 }
+
+const ledgerScore = (score: SiteScore): LedgerScore => ({ score: score.score, passed: score.passed, failed: score.failed, needsReview: score.needsReview, pagesIncluded: score.pagesIncluded, pagesExcluded: score.pagesExcluded.length, falsePositives: score.falsePositives });
 
 /**
  * Content or code, seen across the site (design §5.7). Pages are stored one
@@ -197,6 +203,8 @@ export function relabelOwners(db: Db, siteId: number): number {
 /** Write the site's score, as it stands now, into its history (design §7.6). */
 export function recordScore(db: Db, siteId: number, entry: { cause: "scan" | "review"; scanId?: number; note?: string }): void {
   const score = siteScore(db, siteId);
+  // A score moved by a person's decision is in the ledger too, as that.
+  if (entry.cause === "review") ledgerReview(db, siteId, entry.note ?? null, ledgerScore(score), now());
   // The versions are those of the last completed scan: what the number was computed with.
   const versions = db.prepare("select engine_versions, rule_map_version, formula_version from scans where site_id = ? and state = 'completed' order by id desc limit 1").get(siteId) as { engine_versions: string; rule_map_version: string; formula_version: string } | undefined;
   db.prepare(
@@ -304,6 +312,8 @@ export function storePage(db: Db, siteId: number, scanId: number, page: PageResu
     // moves. Occurrences on the page stay exactly as they were.
 
     for (const issueId of touched) refreshIssue(db, issueId, scanId);
+    // What this scan found on this page, for good (design §9.1).
+    ledgerPage(db, siteId, scanId, page, at);
     return stored;
   });
 }

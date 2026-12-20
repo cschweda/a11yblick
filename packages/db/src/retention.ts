@@ -12,7 +12,10 @@ import { transaction } from "./open.ts";
 //   - issues, occurrences and review items: stored once and updated, they
 //     are the site's history and do not grow with the number of scans;
 //   - the scans themselves and the score history: one small row each, and
-//     the trend is drawn from them.
+//     the trend is drawn from them;
+//   - the scan ledger (ledger.ts): every page result of every scan, in a
+//     compact form, for `retention.ledgerYears`. It is the one thing that
+//     keeps growing, and it is meant to.
 
 /** Set in a11yblick.config.ts (`retention`). */
 export const RETENTION = {

@@ -97,7 +97,7 @@ const titleOf = (url: string) => {
     <section v-if="page.review.length" class="section" aria-labelledby="rev-h">
       <h2 id="rev-h">Needs review</h2>
       <p class="muted">What neither engine could settle on this page. <NuxtLink :to="`/sites/${data.site.id}/review`">Judge these</NuxtLink></p>
-      <div class="tablewrap">
+      <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <thead><tr><th scope="col">Check</th><th scope="col">Element</th><th scope="col">Why it is uncertain</th><th scope="col">Verdict</th></tr></thead>
           <tbody>
@@ -114,7 +114,7 @@ const titleOf = (url: string) => {
 
     <section class="section" aria-labelledby="crit-h">
       <h2 id="crit-h">Success criteria on this page</h2>
-      <div class="tablewrap">
+      <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <thead><tr><th scope="col">Criterion</th><th scope="col">Level</th><th scope="col">Outcome</th></tr></thead>
           <tbody>
@@ -131,7 +131,7 @@ const titleOf = (url: string) => {
 
     <section class="section" aria-labelledby="hist-h">
       <h2 id="hist-h">Scan history</h2>
-      <div class="tablewrap">
+      <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <thead><tr><th scope="col">When</th><th scope="col">Scan</th><th scope="col">Page status</th><th scope="col">Note</th></tr></thead>
           <tbody>

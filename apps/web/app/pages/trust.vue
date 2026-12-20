@@ -151,7 +151,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
       <div class="grid12" style="margin-top: 2.5rem">
         <div class="col-4"><h3>How a11yblick reconciles them</h3><p class="small muted">Element by element, before anything is counted.</p></div>
         <div class="col-8">
-          <div class="tablewrap">
+          <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
             <table class="t">
               <caption class="sr-only">What each combination of the two engines’ results becomes</caption>
               <thead><tr><th scope="col">Alfa says</th><th scope="col">axe-core says</th><th scope="col">Result</th></tr></thead>
@@ -225,6 +225,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
         <ul class="plainlist">
           <li><strong>Report a fix that did not happen.</strong> An issue is fixed only when a completed scan read its page and no longer found it. If the page failed to load, was blocked or would not settle, the issue stays open.</li>
           <li><strong>Score a firewall’s challenge page as the site.</strong></li>
+          <li><strong>Let a result be quietly changed.</strong> What every scan found on every page is written once to a ledger in which each entry carries a hash of the one before it; the database refuses to alter an entry, and it is kept for seven years. <NuxtLink to="/technical#t-ledger">How the ledger works</NuxtLink></li>
           <li><strong>Change a score silently.</strong> Engine, rule-map and formula versions are recorded on every scan, and a step in the trend caused by them is marked as such.</li>
           <li><strong>Call a site compliant.</strong> It reports an automated score. Conformance is a claim only people can make.</li>
           <li><strong>Send your pages anywhere.</strong> It runs on your server. Nothing is sent to a11yblick’s authors or to either engine’s maker.</li>

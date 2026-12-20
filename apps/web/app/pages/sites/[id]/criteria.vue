@@ -37,7 +37,7 @@ const set = (key: string, event: Event) => navigateTo({ query: { ...route.query,
       </div>
       <a :href="`/api/sites/${id}/export/success-criteria.csv`" style="margin-left: auto">Download CSV</a>
     </div>
-    <div class="tablewrap">
+    <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
         <caption class="sr-only">Success criteria: {{ rows.length }} shown</caption>
         <thead>

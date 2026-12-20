@@ -14,7 +14,7 @@ const problems = (row: ScanListRow) => Object.entries(row.byStatus).filter(([s, 
   <div>
     <SiteHead :site="data.site" title="Scans" />
     <section class="section"><ScanStatus :status="status" detailed /></section>
-    <div class="tablewrap">
+    <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
         <caption class="sr-only">Every scan of this site, newest first</caption>
         <thead>

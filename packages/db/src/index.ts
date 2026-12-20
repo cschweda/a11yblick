@@ -28,3 +28,7 @@ export { pruneSite, pruneInstance, RETENTION } from "./retention.ts";
 export type { Pruned } from "./retention.ts";
 export { readShot, saveShot, shotOf, shotRoot, tidyShots } from "./shots.ts";
 export type { ShotInfo } from "./shots.ts";
+export { ledgerEntries, ledgerHead, verifyLedger, pruneLedger, ledgerCsvRow, entryHash, LEDGER_HEADER, LEDGER_YEARS, GENESIS } from "./ledger.ts";
+export type { LedgerRow, LedgerFilter, LedgerCheck, LedgerKind, LedgerScore } from "./ledger.ts";
+export { siteEvidence, exportLedger } from "./views.ts";
+export type { SiteEvidence } from "./views.ts";

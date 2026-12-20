@@ -10,7 +10,7 @@ const detail = (d: Record<string, unknown>) => Object.entries(d).filter(([, v]) 
     <AdminNav title="Audit log" />
     <p class="lede" style="padding-top: 1.75rem">Who did what, and when: sign-ins, scans, settings, decisions about issues, changes to accounts. Entries cannot be edited or removed in the app.</p>
     <div class="filters"><FilterSearch label="Action starts with" name="action" /></div>
-    <div class="tablewrap">
+    <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
         <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">On</th><th scope="col">Detail</th><th scope="col">From</th></tr></thead>
         <tbody>

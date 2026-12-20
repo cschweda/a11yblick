@@ -200,6 +200,11 @@ export const instance = {
    */
   screenshots: true,
   /**
+   * The worker reports every few seconds. Silent for this long, the status
+   * page and Admin → System say it is down.
+   */
+  workerSilentSeconds: 90,
+  /**
    * The largest request the web app reads, in kilobytes. Its largest real
    * one is a list of 500 page addresses. Anything bigger is refused before
    * it is read, whatever proxy is in front (security audit of December 20,
@@ -364,7 +369,7 @@ export const accounts = {
 /**
  * What is kept and for how long (docs/operations.md, "What is kept").
  * Scores, trends, issues, occurrences, review decisions and the audit log are
- * kept for good and have no setting.
+ * kept for good and have no setting. The scan ledger is kept for `ledgerYears`.
  */
 export const retention = {
   /**
@@ -373,6 +378,16 @@ export const retention = {
    * never pruned, because the score is made of those.
    */
   keepScans: 10,
+  /**
+   * The scan ledger: what every scan found on every page, hash-chained and
+   * never changed (design §9.1). An entry is kept this many years, whatever
+   * `keepScans` says and even if its site is deleted. 7 is the retention
+   * period for this kind of record under the State of Illinois' schedules;
+   * an instance elsewhere sets its own. The database itself refuses to
+   * delete a younger entry. Allow about 1.5 KB for each page of each scan:
+   * a 2,000-page site scanned weekly is roughly 160 MB a year.
+   */
+  ledgerYears: 7,
   /** Finished "check a page" results are deleted after this many days. */
   spotCheckDays: 7,
   /** Alerts are deleted this many days after someone has seen them. */

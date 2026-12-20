@@ -21,7 +21,7 @@ const line = (x: unknown) => (typeof x === "string" ? x : JSON.stringify(x));
         <div><dt>Accounts data</dt><dd class="figure">{{ mb(data.files.accounts) }}</dd></div>
         <div><dt>Time zone</dt><dd>{{ data.timeZone }}</dd><dd class="small muted">Node {{ data.node }}</dd></div>
       </dl>
-      <details v-if="data.worker" style="margin-top: 1.25rem"><summary>What the worker reported at start</summary><pre class="snippet">{{ JSON.stringify(data.worker.info, null, 2) }}</pre></details>
+      <details v-if="data.worker" style="margin-top: 1.25rem"><summary>What the worker reported at start</summary><pre class="snippet" tabindex="0">{{ JSON.stringify(data.worker.info, null, 2) }}</pre></details>
     </section>
     <section class="section" aria-labelledby="al-h">
       <h2 id="al-h">Alerts</h2>

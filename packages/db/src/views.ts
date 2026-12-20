@@ -1,4 +1,6 @@
 import config from "../../../a11yblick.config.ts";
+import { LEDGER_HEADER, ledgerCsvRow, ledgerEntries } from "./ledger.ts";
+import type { LedgerFilter } from "./ledger.ts";
 import { levelOf, loadRuleMap, notTestable, ratio, scoredCriteria } from "@a11yblick/scan-core";
 import type { RuleMap } from "@a11yblick/scan-core";
 import { checkHelp, registerAct } from "./help.ts";
@@ -1256,6 +1258,56 @@ export function siteRecord(db: Db, siteId: number, now: Date = new Date()): Site
     scansTotal: scans.total,
     notTestable: overview.notTestable,
   };
+}
+
+// ------------------------------------------------------ answers for auditors
+
+/**
+ * What an auditor asks about a site, read straight from the database: when
+ * it was first and last scanned, every score that was settled, every scan,
+ * and what the ledger holds for it.
+ */
+export interface SiteEvidence {
+  site: { id: number; name: string; address: string; addedAt: string | null };
+  score: SiteScore;
+  engines: EngineFigures;
+  firstScanAt: string | null;
+  lastScanAt: string | null;
+  scansCompleted: number;
+  scans: ScanListRow[];
+  history: ScorePoint[];
+  ledger: { entries: number; pages: number; first: string | null; last: string | null };
+}
+
+export function siteEvidence(db: Db, siteId: number): SiteEvidence | null {
+  const site = db.prepare("select id, name, base_url, created_at from sites where id = ?").get(siteId) as { id: number; name: string; base_url: string; created_at: string | null } | undefined;
+  if (!site) return null;
+  const span = db.prepare("select min(finished_at) as first, max(finished_at) as last, count(*) as n from scans where site_id = ? and state = 'completed'").get(siteId) as { first: string | null; last: string | null; n: number };
+  const ledger = db.prepare("select count(*) as entries, sum(kind = 'page') as pages, min(at) as first, max(at) as last from scan_ledger where site_id = ?").get(siteId) as { entries: number; pages: number | null; first: string | null; last: string | null };
+  return {
+    site: { id: site.id, name: site.name, address: site.base_url, addedAt: site.created_at },
+    score: siteScore(db, siteId),
+    engines: engineFigures(db, siteId),
+    firstScanAt: span.first,
+    lastScanAt: span.last,
+    scansCompleted: span.n,
+    scans: scanList(db, siteId, { limit: 200 }).rows,
+    history: scoreHistory(db, siteId).reverse(),
+    ledger: { entries: ledger.entries, pages: ledger.pages ?? 0, first: ledger.first, last: ledger.last },
+  };
+}
+
+/** The ledger, as filtered, for a spreadsheet: one row for each entry, with its hash. */
+export function exportLedger(db: Db, filter: LedgerFilter, now: Date = new Date()): Csv {
+  function* lines() {
+    yield BOM + LEDGER_HEADER.map(field).join(",") + "\r\n";
+    for (let offset = 0; ; offset += 1000) {
+      const { rows } = ledgerEntries(db, { ...filter, limit: 1000, offset });
+      for (const row of rows) yield ledgerCsvRow(row).map(field).join(",") + "\r\n";
+      if (rows.length < 1000) break;
+    }
+  }
+  return { filename: `a11yblick-ledger-${now.toISOString().slice(0, 10)}.csv`, lines: lines() };
 }
 
 // --------------------------------------------------------------------- CSV

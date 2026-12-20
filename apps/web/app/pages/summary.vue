@@ -88,6 +88,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
           <div class="col-4"><h3>How to read a score</h3></div>
           <div class="col-8">
             <p>Each page is tested by both engines against each WCAG 2.1 level A and AA requirement a machine can test. A page either passes a requirement or fails it, and a failure found by either engine counts. The score is the share of those tests that passed. 100 means no automated failure was found.</p>
+            <p>Each page’s result is written, when it is scanned, to a ledger that cannot be changed afterwards without it showing, and is kept for seven years. <NuxtLink to="/technical#t-ledger">How that works</NuxtLink></p>
             <p>Automated testing can settle only part of the standard. Whether a description of an image is meaningful, or whether a page can be used with a keyboard alone, takes a person. A score is evidence that the machine-testable part is in good order on the pages tested; it is not, on its own, a statement that a site conforms to WCAG.</p>
           </div>
         </div>

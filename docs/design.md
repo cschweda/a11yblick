@@ -436,6 +436,18 @@ Added while building Phase 1, all in the first migration:
 
 ---
 
+### 9.1 The scan ledger
+
+Decided December 20, 2026. The working tables keep page-by-page detail for a site's newest ten scans (§9, retention). That is enough to run the product and not enough to answer "what exactly did the scan of last March find on this page, and how do I know nobody changed it?" The people who ask that are auditors and counsel, and the answer has to be something that came out of the application unaltered.
+
+- **`scan_ledger`**: one entry when a page is stored by a scan (its address, status and reason, what each success criterion came to, each engine's outcome per criterion, the scored checks that failed and on how many elements, the versions), one when a scan ends (its counts and the score it settled), and one when a reviewer's decision moves a score. No snippet of a page is written, so no personal data is.
+- **Chained.** Each entry stores `prev_hash` and `hash = SHA-256(JSON([prev_hash, seq, at, kind, site_id, scan_id, url, entry]))`: the whole row, in an unambiguous encoding. The first entry follows from 64 zeros.
+- **Append-only in the database.** Triggers abort any update, and any delete of an entry younger than `ledger_policy.keep_years` (from `retention.ledgerYears`, 7 by default). The table has no foreign keys: an entry outlives its site, page and scan.
+- **Checkpoints out of the worker's reach.** The worker writes the ledger and runs untrusted pages. Every thirty seconds the web app copies the newest (seq, hash) into `ledger_checkpoints` in the accounts database, which the worker cannot open.
+- **Verification** (`verifyLedger`; Admin → Answers for auditors; written to the audit log) recomputes every hash in order and compares the chain with every checkpoint. A ledger that does not begin at entry 1 verifies only if a checkpoint of a removed entry is itself older than the retention period, and no younger checkpoint's entry may be missing.
+- **What this is not.** Tamper-evident, not tamper-proof. Someone who controls the server can rewrite the ledger and the checkpoints together. The newest hash is shown to admins and belongs on printed records and in off-server backups: a copy held elsewhere pins everything before it. Anchoring it to an outside service is §17 material.
+- **Cost.** About 1.5 KB for each page of each scan; a 2,000-page site scanned weekly is roughly 160 MB a year.
+
 ## 10. Security
 
 ### 10.1 The worker runs untrusted code
@@ -478,6 +490,7 @@ Decided December 20, 2026. The first design had nothing public. The owner needs 
 - With it, two more pages are public: "Can I trust this?" and "Technical details" (`/trust`, `/technical`, `GET /api/public/trust`). They say what the software is and what its test suite measured; the instance's own counts on the trust page are shown only to people who are signed in. The Security page is never public in the app.
 - The switch, the contact and the chosen sites are kept in the accounts database, which the worker cannot open (security audit of December 20, 2026).
 - The summary is one page (`/summary`) and one read-only address (`GET /api/public/summary`), counted at most once every thirty seconds. With the summary on, a visitor to `/` who is not signed in is sent to it; it links to sign-in. It asks search engines not to index it.
+- **Status** (`/status`, `GET /api/public/status`) is public with the rest: whether the web app, its database and the scanner are working, up or down and nothing else, with the version. Every page's footer carries the same indicator as a mark and a word. What an admin needs beyond that stays on Admin → System.
 - It never says "compliant" or "conforms": it says what was measured, and that a person still has to check what a machine cannot.
 
 ---

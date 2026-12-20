@@ -37,7 +37,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
           <p class="muted">Out of 100. {{ fmtInt(r.score.passed + r.score.failed) }} checks of a success criterion on a page: {{ fmtInt(r.score.passed) }} passed, {{ fmtInt(r.score.failed) }} failed, on {{ plural(r.score.pagesIncluded, "page") }}.</p>
         </div>
         <div class="col-7">
-          <div class="tablewrap">
+          <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
             <table class="t">
               <caption class="sr-only">The combined score, and what each engine reports alone</caption>
               <thead><tr><th scope="col">Measured by</th><th scope="col" class="r">Score</th><th scope="col" class="r">Checks</th><th scope="col" class="r">Passed</th><th scope="col" class="r">Failed</th></tr></thead>
@@ -60,7 +60,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
     <section class="section" aria-labelledby="scans-h">
       <h2 id="scans-h">Every check, newest first</h2>
       <p class="muted">{{ plural(r.scansTotal, "scan") }} on record<span v-if="r.scansTotal > r.scans.length">; the latest {{ r.scans.length }} are listed</span>. The score is the site’s score as it was settled when that scan completed.</p>
-      <div class="tablewrap">
+      <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <caption class="sr-only">Scans of this site, newest first</caption>
           <thead><tr><th scope="col">Started</th><th scope="col">Kind</th><th scope="col">Result</th><th scope="col" class="r">Pages read</th><th scope="col">Pages by outcome</th><th scope="col" class="r">Score after</th><th scope="col">Engines</th></tr></thead>
@@ -83,7 +83,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
     <section class="section" aria-labelledby="pages-h">
       <h2 id="pages-h">Pages</h2>
       <p class="muted">{{ plural(r.pages.length, "page") }}, each at its latest result. A page that could not be read is listed and not scored.</p>
-      <div class="tablewrap">
+      <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <caption class="sr-only">Every page of the site with its address and latest result</caption>
           <thead><tr><th scope="col">Address</th><th scope="col">Latest status</th><th scope="col">Last read</th><th scope="col" class="r">Criteria failing</th><th scope="col" class="r">Open issues</th><th scope="col" class="r">Needs review</th></tr></thead>
@@ -110,7 +110,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
           <h3 style="font-size: 1.125rem; margin: 0"><span v-if="g.criterion" class="num">{{ g.criterion }}&nbsp;</span>{{ g.title }}<span v-if="g.level" class="muted" style="font-weight: 400"> · Level {{ g.level }}</span></h3>
           <p class="small muted">{{ plural(g.issues.length, "issue") }} on {{ plural(g.pages, "page") }}{{ g.criterion ? "" : " · not scored" }}</p>
         </div>
-        <div class="tablewrap">
+        <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
           <table class="t">
             <caption class="sr-only">Open issues under {{ g.criterion ?? "no WCAG 2.1 A or AA criterion" }} {{ g.title }}</caption>
             <thead><tr><th scope="col">Finding</th><th scope="col">Found by</th><th scope="col">Whose</th><th scope="col" class="r">Pages</th><th scope="col" class="r">Elements</th><th scope="col">First seen</th></tr></thead>

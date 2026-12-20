@@ -262,6 +262,22 @@ export function setPublicSettings(db: Db, input: Partial<PublicSettings>): strin
   return changed;
 }
 
+// -------------------------------------------------- the ledger's checkpoints
+
+/**
+ * Note the scan ledger's newest entry (design §9.1). Called by the web app as
+ * it runs; the worker, which writes the ledger, cannot reach this database.
+ * An entry that is already noted is never overwritten.
+ */
+export function ledgerCheckpoint(db: Db, head: { seq: number; hash: string } | null): boolean {
+  if (!head) return false;
+  return Number(db.prepare("insert into ledger_checkpoints (seq, hash, at) values (?, ?, ?) on conflict(seq) do nothing").run(head.seq, head.hash, iso()).changes) > 0;
+}
+
+export function ledgerCheckpoints(db: Db): { seq: number; hash: string; at: string }[] {
+  return db.prepare("select seq, hash, at from ledger_checkpoints order by seq").all() as unknown as { seq: number; hash: string; at: string }[];
+}
+
 export function noticesSeen(db: Db): void {
   db.prepare("update notices set seen_at = ? where seen_at is null").run(iso());
 }

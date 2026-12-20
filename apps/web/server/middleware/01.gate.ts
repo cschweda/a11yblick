@@ -22,8 +22,8 @@ const OPEN_PAGES = [/^\/login\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/];
 const OPEN_API = [/^\/api\/auth\/(login|setup|invitation)$/];
 // The public pages: the summary, and the two that say how it is measured.
 // The Security page is not among them.
-const PUBLIC_PAGE = /^\/(summary|trust|technical)\/?$/;
-const PUBLIC_API = /^\/api\/public\/(summary|trust)$/;
+const PUBLIC_PAGE = /^\/(summary|trust|technical|status)\/?$/;
+const PUBLIC_API = /^\/api\/public\/(summary|trust|status)$/;
 const BODY_LIMIT: number = config.instance.requestBodyKb * 1024;
 // The app's own scripts, styles and fonts: the sign-in page needs them, and they hold no data.
 const ASSETS = [/^\/_nuxt\//, /^\/favicon\.svg$/, /^\/robots\.txt$/, /^\/__nuxt_error/];

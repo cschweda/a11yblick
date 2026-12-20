@@ -123,7 +123,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
 
     <section class="section" aria-labelledby="occ-h">
       <h2 id="occ-h">Where it occurs</h2>
-      <div class="tablewrap">
+      <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <caption class="sr-only">Each element with this issue</caption>
           <thead>

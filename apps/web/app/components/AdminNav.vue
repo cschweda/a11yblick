@@ -5,6 +5,7 @@ useHead({ title: `${props.title} · Admin · a11yblick` });
 const links = [
   { to: "/admin", label: "People" },
   { to: "/admin/audit", label: "Audit log" },
+  { to: "/admin/evidence", label: "Answers for auditors" },
   { to: "/admin/public", label: "Public summary" },
   { to: "/admin/system", label: "System" },
 ];

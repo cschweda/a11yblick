@@ -26,7 +26,7 @@ const statuses = computed(() => Object.entries(scan.value.byStatus).filter(([, n
     <div class="filters">
       <FilterSelect name="status" label="Page status" all="All" :options="statuses.map(([s, n]) => ({ value: s, label: `${stateOf(s).word} (${fmtInt(n)})` }))" />
     </div>
-    <div class="tablewrap">
+    <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
         <caption class="sr-only">Pages this scan visited</caption>
         <thead><tr><th scope="col">Page</th><th scope="col">Status</th><th scope="col">Why</th><th scope="col" class="r">Criteria failing</th><th scope="col" class="r">Needs review</th><th scope="col">At</th></tr></thead>

@@ -143,6 +143,7 @@ const WONT = `
 <ul class="list">
 <li><strong>Report a fix that did not happen.</strong> An issue is fixed only when a completed scan read its page and no longer found it. If the page failed to load, was blocked or would not settle, the issue stays open.</li>
 <li><strong>Score a firewall’s challenge page as the site.</strong></li>
+<li><strong>Let a result be quietly changed.</strong> What every scan found on every page is written once to a ledger in which each entry carries a hash of the one before it; the database refuses to alter an entry, and it is kept for seven years. <a href="/technical/#ledger">How the ledger works</a></li>
 <li><strong>Change a score silently.</strong> Engine, rule-map and formula versions are recorded on every scan, and a step in the trend caused by them is marked as such.</li>
 <li><strong>Call a site compliant.</strong> It reports an automated score. Conformance is a claim only people can make.</li>
 <li><strong>Send your pages anywhere.</strong> It runs on your server. Nothing is sent to its authors or to either engine’s maker.</li>
@@ -461,6 +462,22 @@ const technical = page(
 <tr><th scope="row">Automated tests</th><td>Units, the access rules for every kind of visitor, the egress policy, and each security fix.</td><td>${int(proof.tests.passed)} of ${int(proof.tests.total)}</td></tr>
 </tbody>
 </table>
+</div>
+</section>
+<section class="plain" id="ledger">
+<div class="split">
+<div><h2 style="font-size:1.75rem">The record cannot be quietly changed</h2></div>
+<div>
+<p class="lede">Every page of every scan is written to a ledger when it is scanned, and never changed.</p>
+<ul class="list">
+<li><strong>What is written.</strong> The page’s address and status, what each success criterion came to, what each engine said, which checks failed and on how many elements, and the engine versions. A scan’s end is written too, with the score it settled.</li>
+<li><strong>Chained by hash.</strong> Each entry carries a SHA-256 hash of its whole row and of the entry before it. Change, remove or insert an entry and every hash after it stops matching.</li>
+<li><strong>Refused by the database.</strong> Triggers reject any change to an entry, and any deletion before the retention period is up.</li>
+<li><strong>Checked against a second copy.</strong> As scans finish, the newest hash is copied into a second database the scanner cannot open. A verification recomputes every hash and compares the chain with those checkpoints.</li>
+<li><strong>Kept for seven years</strong> by default, whatever happens to the site, page or scan it describes.</li>
+<li><strong>What it is not.</strong> Tamper-evident, not tamper-proof: someone in control of the whole server could rewrite both. A hash kept elsewhere, such as the one on a printed record, exposes that.</li>
+</ul>
+</div>
 </div>
 </section>
 <section class="plain">
