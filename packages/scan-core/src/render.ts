@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Browser, BrowserContext, Page, Request, Response } from "playwright";
+import { scanning } from "../../../a11yblick.config.ts";
 import { LIMITS } from "./status.ts";
 import type { Limits, PageFacts } from "./status.ts";
 
@@ -7,25 +8,26 @@ import type { Limits, PageFacts } from "./status.ts";
 // two scans of the same page are comparable.
 
 export const SCAN_CORE_VERSION = "0.0.0";
-export const USER_AGENT = `a11yblick/${SCAN_CORE_VERSION} (+https://a11yblick.com/scanner)`;
-export const VIEWPORT = { width: 1280, height: 1024 };
-export const TIME_ZONE = "America/Chicago";
-export const QUIET_MS = 500;
-export const STABILIZE_CAP_MS = 5_000;
+// The values below are set in a11yblick.config.ts (`scanning`), where each is explained.
+export const USER_AGENT = `a11yblick/${SCAN_CORE_VERSION} (+${scanning.userAgentUrl})`;
+export const VIEWPORT = { ...scanning.viewport };
+export const TIME_ZONE: string = scanning.timeZone;
+export const QUIET_MS: number = scanning.quietMs;
+export const STABILIZE_CAP_MS: number = scanning.stabilizeCapMs;
 /**
  * How far the page's clock is moved forward, once, before the engines run.
  * A timer the page set for later (a script that patches attributes two
  * seconds after load, a banner on a delay) fires now instead of at some point
  * during or after the scan, which is what made results differ run to run.
  */
-export const TIMER_HORIZON_MS = 5_000;
+export const TIMER_HORIZON_MS: number = scanning.timerHorizonMs;
 
 /**
  * How long stabilization waits for the page's own requests to finish. A
  * single-page app is an empty shell at `load`: its content arrives from an
  * API afterwards, and the DOM can sit perfectly still while it waits.
  */
-export const NETWORK_CAP_MS = 10_000;
+export const NETWORK_CAP_MS: number = scanning.networkCapMs;
 /** Requests that stay open by design never hold a scan up. */
 const LONG_LIVED = new Set(["websocket", "eventsource", "media", "ping"]);
 

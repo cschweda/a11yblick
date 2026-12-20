@@ -23,7 +23,9 @@
     "corpus:report": "node corpus/report.ts",
     "gates": "node corpus/gates.ts",
     "ledger": "node corpus/ledger.ts",
-    "ledger:bless": "node corpus/ledger.ts --bless"
+    "ledger:bless": "node corpus/ledger.ts --bless",
+    "config:sync": "node scripts/config-sync.ts",
+    "config:check": "node scripts/config-sync.ts --check"
   },
   "devDependencies": {
     "@a11yblick/db": "workspace:*",

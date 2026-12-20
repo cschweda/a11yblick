@@ -1,9 +1,10 @@
+import config from "../../../../../a11yblick.config.ts";
 import type { H3Event } from "h3";
 import { core } from "../../utils/core";
 import { attempt, clearSessionCookie, fail, oneOf, record, sessionOf, text } from "../../utils/http";
 
-const MAX_WRONG = 5;
-const WINDOW_MS = 15 * 60_000;
+const MAX_WRONG: number = config.accounts.passwordChange.maxWrong;
+const WINDOW_MS = config.accounts.passwordChange.windowMinutes * 60_000;
 /** wrong current-password tries, by account; one web process serves an instance */
 const wrong = new Map<number, number[]>();
 

@@ -69,6 +69,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Fixed
 
+- **No HTTPS site could be scanned through the egress proxy.** The worker's own requests for `robots.txt` and sitemaps opened a tunnel through the proxy and then did not use it: Node ignored the connection it was handed and looked the site's name up itself, which the worker's network (rightly) cannot do. `robots.txt` then counted as unreadable and nothing was crawled: a scan "completed" with 0 pages. Found by the first real site on a server; the demo site is plain HTTP and never took this path. A test now requests a host name that cannot be resolved, through a tunnel.
 Found by the first real recorded pages:
 
 - A page whose scripts add a stylesheet to the head on some loads and not others gave a different element count and snippet from run to run. What the head holds is no longer counted or copied.
@@ -86,6 +87,7 @@ Found by the first real recorded pages:
 
 ### Changed
 
+- **`a11yblick.config.ts`, at the top of the repository, is now the single place every port, path, limit and default is set**, each with its explanation: ports, container memory, database paths, scan waits and page limits, crawl caps, sign-in and session rules, retention, module limits, and the list of settings an instance may put in `deploy/.env`. The code reads it directly. The files that cannot (compose files, Dockerfile, `rebuild.sh`, Caddy and Nginx configuration, `deploy/.env.example`, commands quoted in the documents) are written from it by `pnpm config:sync`, and a test fails when any of them is out of step. No value changed in the move.
 - **The app's port on the server is 5150 by default, not 3000**, which other programs often take. It still listens on `127.0.0.1` only; `A11YBLICK_PORT` changes it. An instance that already proxies to 3000 needs the new port in its Nginx configuration (or `A11YBLICK_PORT=3000` in `deploy/.env`).
 - The one-time setup link is printed with the instance's own address. With the Nginx variant it said `localhost:3000`, because the domain was not passed to the web container.
 - The web image is built in its own stage; the build tools stay out of the images that run.

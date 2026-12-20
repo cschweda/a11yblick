@@ -44,6 +44,7 @@ Status: Phases 0 to 4 are built (`scan-core`, `cli`, `db`, `module-api`, `net-po
 
 ## Conventions
 
+- **`a11yblick.config.ts` is the one place a port, a path, a limit or a default is set.** Never write such a value in code, a compose file, the Dockerfile, a script or a document: add it to the config file and read it from there. Files that cannot import TypeScript are written from it by `pnpm config:sync` (rules in `scripts/config-sync.ts`); `pnpm test` fails when one is out of step. Its `scanning` section changes scan results: rule 5 applies.
 - Look up current docs (Context7 or the project's README) before using any library API. Alfa's packages and APIs in particular change; don't guess.
 - Engine code stays behind one interface in `scan-core`.
 - Every new rule mapping goes in `rule-map/`; unmapped rules are flagged, never guessed.
@@ -55,4 +56,5 @@ Status: Phases 0 to 4 are built (`scan-core`, `cli`, `db`, `module-api`, `net-po
 - `pnpm typecheck` and `pnpm test` pass (`pnpm test` builds the web app for its access tests; `pnpm --filter @a11yblick/web typecheck` checks the app's server code).
 - `pnpm gates` passes (design §15.2; about five minutes; `node corpus/gates.ts --reuse-act` skips the ACT run while iterating).
 - If scoring output changed: explain why in the PR, and re-bless the ledger: `pnpm corpus`, then `node corpus/ledger.ts --bless --reason "…"`. Never edit `corpus/ledger/ledger.json` or `rule-map/trust.json` by hand.
+- If you changed `a11yblick.config.ts`: `pnpm config:sync`, and commit what it rewrote.
 - Update `CHANGELOG.md`.

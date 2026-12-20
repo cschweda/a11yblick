@@ -1,3 +1,4 @@
+import config from "../../../a11yblick.config.ts";
 import type { PageResult } from "@a11yblick/scan-core";
 
 // The module contract (design §3: in v1, the contract and its harness only).
@@ -49,8 +50,8 @@ export interface ModuleRun {
   findings: ModuleFinding[];
 }
 
-export const MODULE_TIMEOUT_MS = 10_000;
-const MAX_FINDINGS = 1_000;
+export const MODULE_TIMEOUT_MS: number = config.modules.timeoutMs;
+const MAX_FINDINGS: number = config.modules.maxFindings;
 const ID = /^[a-z][a-z0-9-]{1,40}$/;
 
 function deepFreeze<T>(value: T): T {

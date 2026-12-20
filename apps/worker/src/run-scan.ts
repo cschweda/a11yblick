@@ -1,3 +1,4 @@
+import config from "../../../a11yblick.config.ts";
 import { alert, finishScan, pruneSite, saveShot, frontierClaim, frontierDone, frontierRelease, frontierReleaseAll, frontierSkip, notePage, setScanState, storeModuleRun, storePage, syncChecks, syncPagesFound, versionsChanged } from "@a11yblick/db";
 import type { Db, FrontierRow, SiteRow } from "@a11yblick/db";
 import { runModules } from "@a11yblick/module-api";
@@ -193,7 +194,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
       const counts = JSON.parse(fresh.status_counts) as Record<string, number>;
       const blocked = counts.blocked ?? 0;
       const after = options.blockedAfter ?? 10;
-      if (fresh.pages_done >= after && blocked / fresh.pages_done > (options.blockedShare ?? 0.1)) {
+      if (fresh.pages_done >= after && blocked / fresh.pages_done > (options.blockedShare ?? config.crawl.blockedShareToPause)) {
         return `${blocked} of the first ${fresh.pages_done} pages were blocked (a firewall or challenge page). The scan is paused so the site is not hammered; arrange for the scanner to be allowed, then resume.`;
       }
       return null;

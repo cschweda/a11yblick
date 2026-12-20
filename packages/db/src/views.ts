@@ -1,3 +1,4 @@
+import config from "../../../a11yblick.config.ts";
 import { levelOf, loadRuleMap, notTestable, ratio, scoredCriteria } from "@a11yblick/scan-core";
 import type { RuleMap } from "@a11yblick/scan-core";
 import { checkHelp, registerAct } from "./help.ts";
@@ -256,7 +257,7 @@ export function siteOverview(db: Db, siteId: number, now: Date = new Date()): Si
   const pages = latestPages(db, siteId);
   const fp = falsePositives(db, siteId);
   const site = db.prepare("select stale_days from sites where id = ?").get(siteId) as { stale_days: number } | undefined;
-  const staleDays = site?.stale_days ?? 30;
+  const staleDays = site?.stale_days ?? config.crawl.defaultStaleDays;
   const staleBefore = new Date(now.getTime() - staleDays * 86_400_000).toISOString();
 
   const levels = { A: { passed: 0, failed: 0, needsReview: 0 }, AA: { passed: 0, failed: 0, needsReview: 0 } };

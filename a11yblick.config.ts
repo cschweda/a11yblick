@@ -1,0 +1,484 @@
+// a11yblick.config.ts
+//
+// Every number, port, path and default that a11yblick uses, in one file.
+//
+// HOW TO CHANGE SOMETHING
+//
+//   1. Change the value here.
+//   2. Run `pnpm config:sync`.
+//   3. Commit this file together with the files that command rewrote.
+//
+// Step 2 exists because some files cannot read TypeScript: the Docker Compose
+// files, the Dockerfile, `rebuild.sh`, the Caddy and Nginx configuration, and
+// `deploy/.env.example`. `pnpm config:sync` writes this file's values into
+// them. `pnpm test` fails if any of them disagrees with this file, so a value
+// changed in one place and forgotten in another cannot be committed unnoticed.
+// The full list of rewritten files is in `scripts/config-sync.ts`.
+//
+// Everything written in TypeScript (the web app, the worker, the egress
+// proxy, the demo site, the CLI, scan-core, db) imports this file directly.
+//
+// THREE KINDS OF VALUE
+//
+//   Defaults for an instance's own settings
+//       The person running an instance sets these in `deploy/.env` (see
+//       `settings` at the end of this file). What is here is the value used
+//       when they set nothing. Changing it here changes it for every instance
+//       that has not chosen its own.
+//
+//   Fixed values
+//       Ports inside the containers, memory limits, sign-in limits, crawl
+//       caps. Nobody sets these per instance; this file is the only place.
+//
+//   Values that change scan results          (the `scanning` section)
+//       The viewport, the waits before the engines run, the page limits. A
+//       change here can change what a scan finds, so it can change scores.
+//       AGENTS.md rule 5 applies: run `pnpm corpus`, and if anything differs,
+//       re-bless the ledger with a written reason.
+//
+// WHAT IS NOT HERE
+//
+//   - Secrets. a11yblick has none in configuration: the web container makes
+//     its own and keeps them on a volume only it mounts.
+//   - The scoring formula and the rule map: `packages/scan-core/src/score.ts`
+//     and `rule-map/`. They are rules, not settings.
+//   - Per-site settings (schedule, scope, page cap, stale limit). Those are
+//     set in the app, site by site, and live in the database. Their starting
+//     values are in `crawl` below.
+//   - Constants that only describe how one algorithm works (how deep a stored
+//     snippet goes, how a fingerprint is normalized). They stay beside the
+//     code they belong to; changing them is changing the algorithm.
+//
+// This file must stay plain data: no imports, nothing computed from the
+// environment. It is read by Node directly (type stripping), bundled into the
+// web app, and copied into every image.
+
+const MB = 1024 * 1024;
+
+// ---------------------------------------------------------------------------
+// Ports
+// ---------------------------------------------------------------------------
+
+/**
+ * Every port a11yblick listens on.
+ *
+ * Only ONE of these is ever reachable from outside a container on a server:
+ * `web.host`, and that one only from the server itself (127.0.0.1). Caddy or
+ * Nginx stands in front of it and is the only thing that faces the internet.
+ */
+export const ports = {
+  web: {
+    /**
+     * The port the web app is published on, on the server's own 127.0.0.1.
+     * This is the port Nginx proxies to, and the one `rebuild.sh` asks for
+     * `/health`. An instance overrides it with `A11YBLICK_PORT` in
+     * `deploy/.env`.
+     *
+     * 5150, not 3000: 3000 is where a great many development servers and
+     * Node apps listen, and an a11yblick instance often shares its server.
+     */
+    host: 5150,
+    /**
+     * The port the web app listens on inside its own container. Never
+     * published as such: compose maps `host` above onto it, and Caddy reaches
+     * it over the compose network. Changing it gains nothing on a server; it
+     * is here so that no file has to carry the number itself.
+     */
+    container: 3000,
+    /** `pnpm --filter @a11yblick/web dev` on a developer's machine. localhost only. */
+    dev: 3900,
+  },
+  /**
+   * The egress proxy, inside the compose network only. The worker is given
+   * `http://egress-proxy:<this>` as its one way out (design §10.1). An
+   * instance cannot change it; a developer running the proxy by hand can,
+   * with `EGRESS_PORT`.
+   */
+  egressProxy: 3128,
+  demoSite: {
+    /** The demo site, inside the compose network only (`--profile demo`). */
+    container: 8080,
+    /** The demo site on a developer's machine (`apps/web/dev/seed.ts` expects it here). */
+    dev: 4801,
+  },
+} as const;
+
+/**
+ * The ports the egress proxy lets the worker connect to on other people's
+ * servers. A page that asks for anything else (a database port, an admin
+ * panel) is refused. `EGRESS_PORTS` replaces the list when the proxy is run
+ * by hand.
+ */
+export const egressAllowedPorts: readonly number[] = [80, 443];
+
+// ---------------------------------------------------------------------------
+// Containers
+// ---------------------------------------------------------------------------
+
+/**
+ * Limits on the containers, in Docker's own notation ("512m", "3g").
+ * Written into the compose files by `pnpm config:sync`.
+ */
+export const containers = {
+  web: {
+    /** The web app uses about 80 to 90 MB at rest. */
+    memory: "512m",
+  },
+  worker: {
+    /**
+     * Default for `WORKER_MEMORY`. The worker runs Chromium; allow about
+     * `memoryPerPageGb` for each page scanned at once. 3g suits a 4 GB server
+     * that does nothing else. A server shared with other programs wants less
+     * (1536m and one page at a time works).
+     */
+    memory: "3g",
+    /**
+     * When `WORKER_CONCURRENCY` is not set, the worker scans one page at a
+     * time for each this many GB of memory it can see.
+     */
+    memoryPerPageGb: 1.5,
+    /** Chromium's shared memory. Too little and large pages crash the renderer. */
+    sharedMemory: "1gb",
+    /** Size of the worker's /tmp, its only writable place besides the data volume. */
+    tmp: "1g",
+    /** Processes and threads. A runaway page cannot fork the server to death. */
+    pids: 2048,
+    /**
+     * How long Docker waits for the worker to stop. Pages in progress are
+     * allowed to finish; the scan itself resumes where it was.
+     */
+    stopGrace: "90s",
+  },
+  egressProxy: { memory: "256m" },
+  demoSite: { memory: "128m" },
+  /** Only in the Caddy variant (`deploy/docker-compose.yml`). */
+  caddy: { memory: "256m" },
+} as const;
+
+// ---------------------------------------------------------------------------
+// Paths
+// ---------------------------------------------------------------------------
+
+/** Where things are kept. `container` paths are inside the images; `dev` paths are relative to `apps/web`. */
+export const paths = {
+  container: {
+    /** Scan data. On the `data` volume, which web and worker both mount. `A11YBLICK_DB`. */
+    db: "/data/a11yblick.db",
+    /**
+     * Accounts, sessions and the audit log. On the `private` volume, which
+     * only web mounts: a page that broke out of the worker's browser cannot
+     * read a password hash. `A11YBLICK_ACCOUNTS_DB`.
+     */
+    accounts: "/private/accounts.db",
+    /** Where `rebuild.sh` and `a11yblick backup` put backups. `A11YBLICK_BACKUPS`. */
+    backups: "/backups",
+  },
+  dev: {
+    db: ".data/a11yblick.db",
+    accounts: ".data/accounts.db",
+  },
+} as const;
+
+// ---------------------------------------------------------------------------
+// Instance defaults
+// ---------------------------------------------------------------------------
+
+/** What an instance gets when its `deploy/.env` says nothing. */
+export const instance = {
+  /**
+   * The instance's time zone (`TZ`). Schedules ("Sunday at 2 a.m.") and every
+   * time shown on screen are in it. This is NOT the time zone pages are
+   * scanned in; that one is fixed, in `scanning.timeZone`.
+   */
+  timeZone: "America/Chicago",
+  /** Placeholder for `A11YBLICK_DOMAIN` in `deploy/.env.example`. */
+  exampleDomain: "app.example.org",
+  /**
+   * `A11YBLICK_SCREENSHOTS`. A picture of each scanned page with the failing
+   * elements outlined; form fields, email addresses and phone numbers are
+   * blocked out before it is taken. About 100 to 500 KB a page.
+   */
+  screenshots: true,
+} as const;
+
+// ---------------------------------------------------------------------------
+// Scanning: these change results
+// ---------------------------------------------------------------------------
+
+/**
+ * How a page is loaded and when the engines run (design §5.1 to §5.3).
+ *
+ * A CHANGE HERE CAN CHANGE SCORES. Every scan on every instance uses these,
+ * and the score ledger pins what they produce on the corpus. After a change:
+ * `pnpm corpus`, then, if results differ and the difference is intended,
+ * `node corpus/ledger.ts --bless --reason "…"`.
+ */
+export const scanning = {
+  /** Every page is rendered at this size. Contrast, reflow and what is visible depend on it. */
+  viewport: { width: 1280, height: 1024 },
+  /**
+   * The time zone pages are rendered in, the same on every instance so that
+   * a page showing a date gives the same result everywhere. Not `TZ`.
+   */
+  timeZone: "America/Chicago",
+  /** The address in the scanner's user agent, where a site's owner can read what visited them. */
+  userAgentUrl: "https://a11yblick.com/scanner",
+  /** The DOM must be still for this long before the engines run. */
+  quietMs: 500,
+  /** The longest the wait for a still DOM may take. After it, the engines run anyway. */
+  stabilizeCapMs: 5_000,
+  /**
+   * How far the page's clock is moved forward, once, before the engines run.
+   * A timer the page set for later (a script that patches attributes two
+   * seconds after load, a banner on a delay) fires now instead of at some
+   * point during or after the scan, which is what made results differ from
+   * run to run.
+   */
+  timerHorizonMs: 5_000,
+  /**
+   * How long stabilization waits for the page's own requests to finish. A
+   * single-page app is an empty shell at `load`: its content arrives from an
+   * API afterwards, and the DOM can sit perfectly still while it waits.
+   */
+  networkCapMs: 10_000,
+  /** A page that goes past any of these is `failed`, not scored (design §5.2). */
+  limits: {
+    /** Time to the page's `load` event. */
+    loadMs: 30_000,
+    /** Everything the page downloads. */
+    transferBytes: 15 * MB,
+    /** Elements in the page. */
+    elements: 50_000,
+  },
+  /** Pages rendered in one browser before it is closed and a fresh one started (memory creeps). */
+  recycleBrowserEvery: 200,
+  picture: {
+    /** A page taller than this is cut off in its picture. */
+    maxHeightPx: 6_000,
+    /** Failing elements outlined and numbered in one picture, at most. */
+    maxMarks: 60,
+    /** The web app serves no picture file larger than this. */
+    maxBytes: 12 * MB,
+  },
+} as const;
+
+// ---------------------------------------------------------------------------
+// Crawling
+// ---------------------------------------------------------------------------
+
+/** How a site's pages are found (design §6.1), and when a scan gives up. */
+export const crawl = {
+  /** Pages visited when the site sets no cap of its own. */
+  defaultPageCap: 5_000,
+  /** Link depth followed when the site sets no cap of its own. */
+  defaultDepthCap: 8,
+  /** Variants of one path that differ only in the query string, at most (calendars, filters). */
+  queryVariants: 20,
+  /** Sitemaps named by robots.txt that are read, at most. */
+  robotsSitemaps: 5,
+  /** Sitemap files read in one discovery, across every sitemap and index. */
+  sitemapFiles: 50,
+  /** Time one discovery may spend reading sitemaps. */
+  sitemapBudgetMs: 5 * 60_000,
+  /** One sitemap file, at most. This is the sitemap protocol's own limit. */
+  sitemapMaxBytes: 50 * MB,
+  /** Redirects followed when fetching a sitemap or robots.txt. */
+  sitemapMaxRedirects: 5,
+  /**
+   * When more than this share of the pages scanned so far were blocked by a
+   * firewall, the scan pauses and raises an alert (design §5.2). 0.1 is 10%.
+   */
+  blockedShareToPause: 0.1,
+  /** A scan whose worker has said nothing for this long is marked `stalled`. */
+  stallMinutes: 15,
+  /**
+   * A site's results older than this still count toward the score but are
+   * flagged (design §7.3). This is only what the app shows where a site has
+   * none stored; each site's own value is in the database.
+   */
+  defaultStaleDays: 30,
+  /** "Check a page" runs at most this many at once, across everyone. */
+  spotChecksAtOnce: 3,
+} as const;
+
+// ---------------------------------------------------------------------------
+// Accounts and sign-in
+// ---------------------------------------------------------------------------
+
+/** Sign-in rules (design §10.2 and §10.3). */
+export const accounts = {
+  password: {
+    /** Shortest password accepted. */
+    minLength: 12,
+    /** Longest. Hashing a megabyte of "password" is a way to slow a server down. */
+    maxLength: 256,
+  },
+  session: {
+    /** Signed out after this long without a request. */
+    idleMinutes: 8 * 60,
+    /** Signed out this long after signing in, whatever happens. */
+    absoluteDays: 14,
+  },
+  signIn: {
+    /** Failed sign-ins from one address in the window before it must wait. */
+    perAddress: 20,
+    /** The window, for the limit above. */
+    windowMinutes: 15,
+    /** Failures in a row before an account is locked. */
+    lockAfter: 5,
+    /** First lockout; doubles with each further failure, to a day at most. */
+    lockMinutes: 15,
+    /** Added before answering, per failure in a row, to 5 seconds at most. */
+    delayStepMs: 500,
+  },
+  /** The account screen's "current password" field. */
+  passwordChange: {
+    /** Wrong tries in the window before every session of the account is ended. */
+    maxWrong: 5,
+    windowMinutes: 15,
+  },
+  /** An invitation link works for this long. */
+  invitationDays: 7,
+  /** The one-time setup link printed in the web container's log works for this long. */
+  setupMinutes: 60,
+} as const;
+
+// ---------------------------------------------------------------------------
+// Retention and backups
+// ---------------------------------------------------------------------------
+
+/**
+ * What is kept and for how long (docs/operations.md, "What is kept").
+ * Scores, trends, issues, occurrences, review decisions and the audit log are
+ * kept for good and have no setting.
+ */
+export const retention = {
+  /**
+   * Default for `A11YBLICK_KEEP_SCANS`. Page-by-page detail is kept for this
+   * many of each site's most recent finished scans. A page's newest result is
+   * never pruned, because the score is made of those.
+   */
+  keepScans: 10,
+  /** Finished "check a page" results are deleted after this many days. */
+  spotCheckDays: 7,
+  /** Alerts are deleted this many days after someone has seen them. */
+  seenAlertDays: 90,
+  /** `rebuild.sh` keeps this many backups; older ones are deleted. */
+  backupsKept: 14,
+  /** `doctor` reports a problem when the newest backup is older than this. */
+  backupStaleDays: 8,
+} as const;
+
+// ---------------------------------------------------------------------------
+// Modules
+// ---------------------------------------------------------------------------
+
+/** Limits on a module (design §3; modules never score). */
+export const modules = {
+  /** A module that takes longer than this on one page is stopped; the scan goes on. */
+  timeoutMs: 10_000,
+  /** Findings accepted from one module for one page. */
+  maxFindings: 1_000,
+} as const;
+
+// ---------------------------------------------------------------------------
+// The settings an instance can set
+// ---------------------------------------------------------------------------
+
+/** One line of `deploy/.env`. */
+export interface Setting {
+  /** The variable's name. */
+  name: string;
+  /** What `deploy/.env.example` carries. Empty means "not set". */
+  example: string;
+  /** Shown above it in `deploy/.env.example`, one line per entry. */
+  about: string[];
+}
+
+/**
+ * Every setting a person running an instance may put in `deploy/.env`, in
+ * the order `deploy/.env.example` lists them. That file is written from this
+ * list by `pnpm config:sync`; do not edit it by hand.
+ *
+ * To add a setting: add it here, pass it to the container that reads it in
+ * `deploy/compose.base.yml`, read it in the code, and describe it in
+ * `docs/install.md` section 8.
+ */
+export const settings: readonly Setting[] = [
+  {
+    name: "A11YBLICK_DOMAIN",
+    example: instance.exampleDomain,
+    about: ["The address people will use. Caddy needs it for its certificate; with", "either variant the one-time setup link is printed with it."],
+  },
+  { name: "A11YBLICK_EMAIL", example: "", about: ["Where Let's Encrypt sends expiry notices (Caddy only)."] },
+  { name: "TZ", example: instance.timeZone, about: ['The instance\'s time zone: schedules ("Sunday at 2 a.m.") are in it.'] },
+  {
+    name: "WORKER_CONCURRENCY",
+    example: "",
+    about: [`Pages scanned at once. Empty: one per ${containers.worker.memoryPerPageGb} GB of the worker's memory.`],
+  },
+  {
+    name: "WORKER_MEMORY",
+    example: containers.worker.memory,
+    about: [`Memory the worker may use. About ${containers.worker.memoryPerPageGb} GB per page scanned at once.`],
+  },
+  {
+    name: "A11YBLICK_PORT",
+    example: String(ports.web.host),
+    about: ["The port the web app listens on, on 127.0.0.1 only. With Nginx, the same", "port goes in the site's proxy_pass line."],
+  },
+  {
+    name: "EGRESS_ALLOW",
+    example: "",
+    about: ["Only for the demo profile (a sample site inside the stack): lets the", "worker reach it. Leave empty otherwise.", `  EGRESS_ALLOW=demo-site:${ports.demoSite.container}`],
+  },
+  {
+    name: "A11YBLICK_COMPOSE",
+    example: "",
+    about: ["Which compose file ./rebuild.sh uses. Empty: docker-compose.nginx.yml when", "this server already runs Nginx, otherwise docker-compose.yml (Caddy)."],
+  },
+  {
+    name: "A11YBLICK_KEEP_SCANS",
+    example: String(retention.keepScans),
+    about: ["Page-by-page detail is kept for this many of each site's most recent scans.", "Scores, the trend, issues and their history are kept for good."],
+  },
+  {
+    name: "A11YBLICK_SCREENSHOTS",
+    example: instance.screenshots ? "1" : "0",
+    about: ["A picture of each scanned page, with the failing elements outlined; form", "fields, email addresses and phone numbers are blocked out before it is", "taken. 0 turns pictures off."],
+  },
+];
+
+/**
+ * Variables that are NOT for an instance's `deploy/.env`. Listed so that
+ * every variable a11yblick reads is written down in one place.
+ *
+ *   Set by the images and compose files themselves:
+ *     A11YBLICK_DB, A11YBLICK_ACCOUNTS_DB, A11YBLICK_BACKUPS   see `paths`
+ *     A11YBLICK_APP_DIR      where the web app's workspace packages are
+ *     A11YBLICK_VERSION      the commit an image was built from (About page)
+ *     A11YBLICK_TAG          image tag; rebuild.sh uses it to go back
+ *     EGRESS_PROXY           the worker's way out: http://egress-proxy:<ports.egressProxy>
+ *     NITRO_HOST, NITRO_PORT the web app's listener: 0.0.0.0:<ports.web.container>
+ *     DEMO_PUBLIC_URL        the address the demo site writes in its own sitemap
+ *
+ *   For rebuild.sh, in the shell that runs it:
+ *     A11YBLICK_LOG_DIR      where its logs go (default ~/a11yblick-logs)
+ *
+ *   For development and tests only. Never set these on a server:
+ *     A11YBLICK_ALLOW_DIRECT=1      the worker may run without the egress proxy
+ *     A11YBLICK_ALLOW_PRIVATE=1     the worker may scan private addresses (the demo site on localhost)
+ *     A11YBLICK_ALLOW_NO_SANDBOX=1  the worker may start without proving Chromium's sandbox
+ *     A11YBLICK_INSECURE_COOKIE=1   the session cookie without Secure, for plain-HTTP tests
+ *     A11YBLICK_URL                 the full address for the setup link, when it is not https://<domain>
+ *     A11YBLICK_DEV_EMAIL, A11YBLICK_DEV_PASSWORD   the account apps/web/dev/seed.ts makes
+ *     A11YBLICK_DUMMY_MODULE        how the dummy module behaves in module tests
+ *     DEMO_HOST, DEMO_PORT          where the demo site listens when run by hand
+ *     DEMO_URL, DEMO_TIMEOUT_MS     for apps/worker/src/demo-check.ts
+ *     EGRESS_PORT, EGRESS_PORTS     the proxy's own port and allowed ports, when run by hand
+ *     EGRESS_TEST_LOG, SHOT_OUT     where two tests write what they saw
+ */
+export const otherVariables = "see the comment above" as const;
+
+const config = { ports, egressAllowedPorts, containers, paths, instance, scanning, crawl, accounts, retention, modules, settings } as const;
+export default config;

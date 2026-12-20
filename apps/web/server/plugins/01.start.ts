@@ -1,3 +1,4 @@
+import config from "../../../../a11yblick.config.ts";
 import { core } from "../utils/core";
 
 // On start: open both databases, print the one-time setup link if nobody
@@ -12,7 +13,7 @@ export default defineNitroPlugin(async (nitro) => {
 
   const token = auth.beginSetup(accounts);
   if (token) {
-    const base = (process.env.A11YBLICK_URL ?? (process.env.A11YBLICK_DOMAIN ? `https://${process.env.A11YBLICK_DOMAIN}` : `http://localhost:${process.env.NITRO_PORT ?? process.env.PORT ?? 3900}`)).replace(/\/$/, "");
+    const base = (process.env.A11YBLICK_URL ?? (process.env.A11YBLICK_DOMAIN ? `https://${process.env.A11YBLICK_DOMAIN}` : `http://localhost:${process.env.NITRO_PORT ?? process.env.PORT ?? config.ports.web.dev}`)).replace(/\/$/, "");
     process.stdout.write(
       ["", "  a11yblick has no accounts yet.", "  Open this link within 60 minutes to create the first admin. It works once.", "", `  ${base}/setup?token=${token}`, "", "  (Restarting the web container makes a new link and cancels this one.)", ""].join("\n") + "\n",
     );

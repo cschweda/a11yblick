@@ -1,3 +1,4 @@
+import { crawl as crawlConfig } from "../../../a11yblick.config.ts";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
@@ -216,8 +217,8 @@ export interface SitemapResult {
   problems: { url: string; problem: string }[];
 }
 
-const MAX_BYTES = 50 * 1024 * 1024; // the sitemap protocol's own limit
-const MAX_REDIRECTS = 5;
+const MAX_BYTES: number = crawlConfig.sitemapMaxBytes; // the sitemap protocol's own limit
+const MAX_REDIRECTS: number = crawlConfig.sitemapMaxRedirects;
 
 
 /** What one request returns: enough to follow a redirect or read a body. */

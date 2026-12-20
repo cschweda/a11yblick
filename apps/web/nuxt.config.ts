@@ -1,4 +1,6 @@
 // a11yblick's web app: Nuxt 4 + Nuxt UI v4 (design §11).
+import config from "../../a11yblick.config.ts";
+
 export default defineNuxtConfig({
   compatibilityDate: "2026-12-01",
   modules: ["@nuxt/ui"],
@@ -32,5 +34,5 @@ export default defineNuxtConfig({
   },
   typescript: { strict: true },
   // Dev server: this machine only.
-  devServer: { host: "localhost", port: 3900 },
+  devServer: { host: "localhost", port: config.ports.web.dev },
 });

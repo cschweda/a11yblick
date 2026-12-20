@@ -13,6 +13,7 @@
 // that looks like a secret, and a developer's shell usually does.)
 // The password comes from A11YBLICK_DEV_PASSWORD, or is made up and printed.
 
+import config from "../../../a11yblick.config.ts";
 import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -32,7 +33,7 @@ if (auth.userCount(accounts) === 0) {
   console.log(`admin: ${email}${process.env.A11YBLICK_DEV_PASSWORD ? "" : `  password: ${password}`}`);
 } else console.log("accounts exist already; none made");
 
-const demo = process.env.DEMO_URL ?? "http://localhost:4801/";
+const demo = process.env.DEMO_URL ?? `http://localhost:${config.ports.demoSite.dev}/`;
 const existing = db.prepare("select id from sites where base_url = ?").get(demo) as { id: number } | undefined;
 if (!existing) {
   const site = createSite(db, { name: "Demo site", baseUrl: demo });

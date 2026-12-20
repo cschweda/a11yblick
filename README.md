@@ -73,6 +73,8 @@ The web container prints a one-time setup link in its log; open it to create the
 | [docs/if-the-maintainer-is-unavailable.md](docs/if-the-maintainer-is-unavailable.md) | One page for whoever is covering |
 | [docs/guide-for-editors.md](docs/guide-for-editors.md) | For the people fixing pages |
 
+Every port, path, limit and default is set in one documented file, [`a11yblick.config.ts`](a11yblick.config.ts); an instance's own settings go in `deploy/.env`.
+
 Everything else runs inside the containers: `docker compose exec web a11yblick status | backup | restore | doctor | admin create`.
 
 A one-command installer (`npx create-a11yblick`) comes after v1.

@@ -1,3 +1,4 @@
+import { scanning } from "../../../a11yblick.config.ts";
 import { readFileSync } from "node:fs";
 import type { PageStatus } from "./types.ts";
 
@@ -50,7 +51,8 @@ export interface Limits {
   elements: number;
 }
 
-export const LIMITS: Limits = { loadMs: 30_000, transferBytes: 15 * 1024 * 1024, elements: 50_000 };
+/** Set in a11yblick.config.ts (`scanning.limits`). */
+export const LIMITS: Limits = { ...scanning.limits };
 
 export interface StatusVerdict {
   status: PageStatus;

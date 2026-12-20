@@ -1,3 +1,5 @@
+// The caps below are set in a11yblick.config.ts (`crawl`).
+import { crawl as crawlConfig } from "../../../a11yblick.config.ts";
 import { frontierAdd, frontierCounts, syncPagesFound } from "@a11yblick/db";
 import type { Db, FrontierSource, SiteRow } from "@a11yblick/db";
 import { inScope, normalizeUrl, readSiteFile, readSitemap } from "@a11yblick/scan-core";
@@ -26,11 +28,11 @@ export interface CrawlRules {
 }
 
 /** Variants of one path that differ only in the query string, at most. */
-export const QUERY_VARIANTS = 20;
+export const QUERY_VARIANTS: number = crawlConfig.queryVariants;
 /** Link depth followed when the site sets no cap. */
-export const DEFAULT_DEPTH_CAP = 8;
+export const DEFAULT_DEPTH_CAP: number = crawlConfig.defaultDepthCap;
 /** Pages visited when the site sets no cap. */
-export const DEFAULT_PAGE_CAP = 5000;
+export const DEFAULT_PAGE_CAP: number = crawlConfig.defaultPageCap;
 
 // Files a link may point at that are not pages. They are not loaded just to
 // find that out.
@@ -67,11 +69,11 @@ export interface DiscoverOptions extends Pick<ReadSitemapOptions, "allowPrivateH
 }
 
 /** Sitemaps named by robots.txt that are read, at most. */
-export const ROBOTS_SITEMAPS = 5;
+export const ROBOTS_SITEMAPS: number = crawlConfig.robotsSitemaps;
 /** Sitemap files read in one discovery, across every sitemap and index. */
-export const SITEMAP_FILES = 50;
+export const SITEMAP_FILES: number = crawlConfig.sitemapFiles;
 /** Time one discovery may spend reading sitemaps. */
-export const SITEMAP_BUDGET_MS = 5 * 60_000;
+export const SITEMAP_BUDGET_MS: number = crawlConfig.sitemapBudgetMs;
 
 const bare = (host: string) => host.toLowerCase().replace(/^www\./, "");
 

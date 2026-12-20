@@ -1,3 +1,4 @@
+import config from "../../../a11yblick.config.ts";
 import { totalmem } from "node:os";
 import { openDb, shotRoot, workerStopped } from "@a11yblick/db";
 import { dummyModule } from "@a11yblick/module-api";
@@ -45,7 +46,7 @@ for (const name of ["A11YBLICK_ALLOW_NO_SANDBOX", "A11YBLICK_ALLOW_DIRECT", "A11
   if (value !== undefined && value !== "" && value !== "0" && value !== "1") die(`${name} must be 1 or 0, not "${value}"`);
 }
 const sandbox = process.env.A11YBLICK_ALLOW_NO_SANDBOX !== "1";
-const concurrency = Math.max(1, Number(process.env.WORKER_CONCURRENCY) || Math.floor(totalmem() / (1.5 * 1024 ** 3)));
+const concurrency = Math.max(1, Number(process.env.WORKER_CONCURRENCY) || Math.floor(totalmem() / (config.containers.worker.memoryPerPageGb * 1024 ** 3)));
 
 const settings = { sandbox, ...(proxy ? { proxy } : {}) };
 if (sandbox) {
@@ -71,7 +72,7 @@ if (sandbox) {
   if (report.active !== true) die(`Chromium's sandbox is not active (${report.detail}). See docs: the worker needs the seccomp profile in deploy/docker/ and unprivileged user namespaces.`);
 }
 
-const dbPath = process.env.A11YBLICK_DB ?? "/data/a11yblick.db";
+const dbPath = process.env.A11YBLICK_DB ?? config.paths.container.db;
 const db = openDb(dbPath);
 const worker = new Worker({
   db,

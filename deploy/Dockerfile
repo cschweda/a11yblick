@@ -18,6 +18,7 @@ ARG NODE_IMAGE=node:24-bookworm-slim
 # to read.
 FROM ${NODE_IMAGE} AS egress-proxy
 WORKDIR /app
+COPY a11yblick.config.ts ./
 COPY packages/net-policy packages/net-policy
 COPY apps/egress-proxy apps/egress-proxy
 RUN mkdir -p apps/egress-proxy/node_modules/@a11yblick \
@@ -32,6 +33,7 @@ CMD ["node", "apps/egress-proxy/src/main.ts"]
 # ------------------------------------------------------------------- demo site
 FROM ${NODE_IMAGE} AS demo-site
 WORKDIR /app
+COPY a11yblick.config.ts ./
 COPY apps/demo-site apps/demo-site
 USER node
 ENV NODE_ENV=production
@@ -46,7 +48,7 @@ FROM ${NODE_IMAGE} AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=1 COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 WORKDIR /app
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml a11yblick.config.ts ./
 COPY packages packages
 COPY apps apps
 COPY rule-map rule-map

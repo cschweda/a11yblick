@@ -1,3 +1,4 @@
+import config from "../../../../a11yblick.config.ts";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
@@ -40,8 +41,8 @@ export function workspace<T>(name: string): Promise<T> {
 
 async function load(): Promise<Core> {
   const lib = await workspace<Lib>("@a11yblick/db");
-  const dbPath = resolve(process.env.A11YBLICK_DB ?? ".data/a11yblick.db");
-  const accountsPath = resolve(process.env.A11YBLICK_ACCOUNTS_DB ?? ".data/accounts.db");
+  const dbPath = resolve(process.env.A11YBLICK_DB ?? config.paths.dev.db);
+  const accountsPath = resolve(process.env.A11YBLICK_ACCOUNTS_DB ?? config.paths.dev.accounts);
   for (const path of [dbPath, accountsPath]) mkdirSync(dirname(path), { recursive: true });
   const db = lib.openDb(dbPath);
   const accounts = lib.auth.openAuthDb(accountsPath);

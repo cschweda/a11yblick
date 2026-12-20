@@ -1,3 +1,4 @@
+import config from "../../../a11yblick.config.ts";
 import { inScope, normalizeUrl } from "@a11yblick/scan-core";
 import type { Db } from "./open.ts";
 
@@ -34,7 +35,7 @@ interface Row {
 const shape = (row: Row): SpotCheck => ({ id: row.id, siteId: row.site_id, url: row.url, requestedBy: row.requested_by, state: row.state, result: row.result ? JSON.parse(row.result) : null, error: row.error, createdAt: row.created_at, finishedAt: row.finished_at });
 
 /** At most this many waiting or running for one person: a spot check is a quick look, not a second queue. */
-export const SPOT_CHECKS_AT_ONCE = 3;
+export const SPOT_CHECKS_AT_ONCE: number = config.crawl.spotChecksAtOnce;
 
 export function requestSpotCheck(db: Db, input: { siteId: number; url: string; by: string }): SpotCheck {
   // Only pages of the site itself: a spot check is not a way to point the scanner somewhere else.

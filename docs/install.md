@@ -104,7 +104,7 @@ docker compose exec worker node apps/worker/src/demo-check.ts     # PASS: all 20
 
 ## 8. Settings
 
-All in `deploy/.env`; run `./rebuild.sh --no-pull` after a change.
+All in `deploy/.env`; run `./rebuild.sh --no-pull` after a change. These are the settings of one instance. Their defaults, and every other port, path and limit in a11yblick, are set and explained in one file at the top of the repository, `a11yblick.config.ts`.
 
 | Setting | What it does |
 |---|---|

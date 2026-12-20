@@ -13,6 +13,7 @@ import type { Network } from "./render.ts";
 import { loadRuleMap, loadTrust } from "./rule-map.ts";
 import type { RuleMap, TrustTable } from "./rule-map.ts";
 import { FORMULA_VERSION, scorePage } from "./score.ts";
+import { scanning } from "../../../a11yblick.config.ts";
 import { LIMITS, detectStatus, loadBlockMarkers } from "./status.ts";
 import type { BlockMarkers, Limits } from "./status.ts";
 import type {
@@ -363,8 +364,8 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
 }
 
 /** The picture is no taller than this; a longer page is cut off, and says so. */
-export const SHOT_MAX_HEIGHT = 6000;
-const SHOT_MAX_MARKS = 60;
+export const SHOT_MAX_HEIGHT: number = scanning.picture.maxHeightPx;
+const SHOT_MAX_MARKS: number = scanning.picture.maxMarks;
 
 async function takeShot(page: Page, findings: Finding[]): Promise<PageShot> {
   // Scored failures first, then the others; each element once.

@@ -1,3 +1,4 @@
+import config from "../../../a11yblick.config.ts";
 import type { Db } from "./open.ts";
 import { transaction } from "./open.ts";
 
@@ -13,11 +14,11 @@ import { transaction } from "./open.ts";
 //   - the scans themselves and the score history: one small row each, and
 //     the trend is drawn from them.
 
+/** Set in a11yblick.config.ts (`retention`). */
 export const RETENTION = {
-  /** page-by-page detail is kept for this many of a site's most recent finished scans */
-  keepScans: 10,
-  spotCheckDays: 7,
-  seenAlertDays: 90,
+  keepScans: config.retention.keepScans as number,
+  spotCheckDays: config.retention.spotCheckDays as number,
+  seenAlertDays: config.retention.seenAlertDays as number,
 };
 
 export interface Pruned {

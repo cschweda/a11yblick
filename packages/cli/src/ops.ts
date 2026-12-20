@@ -1,3 +1,4 @@
+import config from "../../../a11yblick.config.ts";
 import { randomBytes } from "node:crypto";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statfsSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -288,7 +289,7 @@ export function doctor(options: { db: string; accounts?: string | undefined; bac
     else {
       const days = (now.getTime() - newest.at.getTime()) / 86_400_000;
       const said = `newest backup: ${newest.file} (${days < 1 ? "today" : `${Math.floor(days)} day${Math.floor(days) === 1 ? "" : "s"} old`}, ${(newest.size / 1048576).toFixed(1)} MB${newest.accounts ? ", with accounts" : ", WITHOUT accounts"}); ${backups.length} kept`;
-      out.push(days > 8 ? { ok: false, what: said, fix: `Backups are only taken by ./rebuild.sh unless you schedule them. Take one now: ${compose} exec web a11yblick backup --to /backups --keep 14` } : { ok: true, what: said });
+      out.push(days > config.retention.backupStaleDays ? { ok: false, what: said, fix: `Backups are only taken by ./rebuild.sh unless you schedule them. Take one now: ${compose} exec web a11yblick backup --to /backups --keep 14` } : { ok: true, what: said });
     }
   }
 

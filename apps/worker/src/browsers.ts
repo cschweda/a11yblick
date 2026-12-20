@@ -1,3 +1,4 @@
+import config from "../../../a11yblick.config.ts";
 import { readFileSync, readdirSync, readlinkSync } from "node:fs";
 import { chromium } from "playwright";
 import type { Browser, LaunchOptions } from "playwright";
@@ -39,7 +40,7 @@ export class Browsers {
   private readonly recycleEvery: number;
   private readonly launch: (options: LaunchOptions) => Promise<Browser>;
 
-  constructor(settings: BrowserSettings, recycleEvery = 200, launch: (options: LaunchOptions) => Promise<Browser> = (options) => chromium.launch(options)) {
+  constructor(settings: BrowserSettings, recycleEvery: number = config.scanning.recycleBrowserEvery, launch: (options: LaunchOptions) => Promise<Browser> = (options) => chromium.launch(options)) {
     this.settings = settings;
     this.recycleEvery = recycleEvery;
     this.launch = launch;

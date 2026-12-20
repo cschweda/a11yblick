@@ -1,3 +1,4 @@
+import config from "../../../a11yblick.config.ts";
 import { openDb, requestScan, upsertSite } from "@a11yblick/db";
 import { planted } from "@a11yblick/demo-site";
 
@@ -9,8 +10,8 @@ import { planted } from "@a11yblick/demo-site";
 // It only asks for the scan and reads the result: the scanning is done by
 // the worker service, through the egress proxy, exactly as for any site.
 
-const base = (process.env.DEMO_URL ?? "http://demo-site:8080").replace(/\/$/, "");
-const db = openDb(process.env.A11YBLICK_DB ?? "/data/a11yblick.db");
+const base = (process.env.DEMO_URL ?? `http://demo-site:${config.ports.demoSite.container}`).replace(/\/$/, "");
+const db = openDb(process.env.A11YBLICK_DB ?? config.paths.container.db);
 const site = upsertSite(db, { name: "Demo: Harbor County Library", baseUrl: `${base}/`, depthCap: 3 });
 const { request } = requestScan(db, site.id, { type: "full", trigger: "user", by: "demo-check" });
 console.log(`Asked for a full scan of ${base}/ (request ${request.id}). Waiting for the worker…`);

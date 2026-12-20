@@ -1,3 +1,4 @@
+import config from "../../../a11yblick.config.ts";
 import { enqueueDue, heartbeat, markStalled, nextRequest, pruneInstance, purgeDeletedSites, tidyShots, startRequest, startScan, workerStarted } from "@a11yblick/db";
 import type { Db } from "@a11yblick/db";
 import type { Module } from "@a11yblick/module-api";
@@ -58,7 +59,7 @@ export class Worker {
     this.options = options;
     const concurrency = Math.max(1, options.concurrency ?? 1);
     this.slots = new Slots(concurrency);
-    this.browsers = options.browsers ?? new Browsers(options.browser, options.recycleEvery ?? 200);
+    this.browsers = options.browsers ?? new Browsers(options.browser, options.recycleEvery ?? config.scanning.recycleBrowserEvery);
     this.map = options.ruleMap ?? loadRuleMap();
     this.trust = options.trust ?? loadTrust();
   }
@@ -134,7 +135,7 @@ export class Worker {
     }
 
     for (const due of enqueueDue(db, at)) this.log({ event: "schedule-due", ...due });
-    for (const scanId of markStalled(db, this.options.stallMinutes ?? 15, at)) this.log({ event: "stalled", scanId });
+    for (const scanId of markStalled(db, this.options.stallMinutes ?? config.crawl.stallMinutes, at)) this.log({ event: "stalled", scanId });
 
     // Scans nobody is running: left by a worker that stopped or was killed,
     // or resumed by an admin after a pause. A stalled scan this worker does

@@ -1,3 +1,4 @@
+import config from "../../../a11yblick.config.ts";
 import { argon2, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -62,8 +63,8 @@ export async function verifyPassword(password: string, stored: string): Promise<
 /** Does this hash use the current settings? If not it is replaced at the next sign-in. */
 export const hashIsCurrent = (stored: string) => stored.startsWith(`$argon2id$v=19$m=${ARGON.memory},t=${ARGON.passes},p=${ARGON.parallelism}$`);
 
-export const PASSWORD_MIN = 12;
-export const PASSWORD_MAX = 256;
+export const PASSWORD_MIN: number = config.accounts.password.minLength;
+export const PASSWORD_MAX: number = config.accounts.password.maxLength;
 let common: Set<string> | null = null;
 function commonPasswords(): Set<string> {
   // The passwords of 12 characters or more among the 100,000 most often
@@ -294,23 +295,18 @@ export function reconcileSites(db: Db, existing: number[]): number[] {
 
 // ------------------------------------------------------------------- sign-in
 
+// Set in a11yblick.config.ts (`accounts`), where each value is explained.
 export const LOGIN = {
-  /** failed sign-ins from one address in the window before it must wait */
-  perIp: 20,
-  windowMinutes: 15,
-  /** failures in a row before an account is locked */
-  lockAfter: 5,
-  /** first lockout; doubles with each further failure, to a day at most */
-  lockMinutes: 15,
-  /** seconds added before answering, per failure in a row, to 5 at most */
-  delayStepMs: 500,
+  perIp: config.accounts.signIn.perAddress as number,
+  windowMinutes: config.accounts.signIn.windowMinutes as number,
+  lockAfter: config.accounts.signIn.lockAfter as number,
+  lockMinutes: config.accounts.signIn.lockMinutes as number,
+  delayStepMs: config.accounts.signIn.delayStepMs as number,
 };
 
 export const SESSION = {
-  /** signed out after this long without a request */
-  idleMinutes: 8 * 60,
-  /** signed out this long after signing in, whatever happens */
-  absoluteDays: 14,
+  idleMinutes: config.accounts.session.idleMinutes as number,
+  absoluteDays: config.accounts.session.absoluteDays as number,
 };
 
 export type LoginResult =
@@ -456,7 +452,7 @@ export function pruneSessions(db: Db, now: Date = new Date()): void {
 
 // --------------------------------------------------------------- invitations
 
-export const INVITATION_DAYS = 7;
+export const INVITATION_DAYS: number = config.accounts.invitationDays;
 
 export interface InvitationRow {
   id: number;
@@ -529,7 +525,7 @@ export async function acceptInvitation(db: Db, token: string, input: { name: str
 
 // ---------------------------------------------------------------------- setup
 
-export const SETUP_MINUTES = 60;
+export const SETUP_MINUTES: number = config.accounts.setupMinutes;
 
 /**
  * First run (§10.3): when there is no account yet, make the one-time setup

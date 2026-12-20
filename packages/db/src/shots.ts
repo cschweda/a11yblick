@@ -1,3 +1,4 @@
+import config from "../../../a11yblick.config.ts";
 import { closeSync, constants, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import type { PageShot, ShotMark } from "@a11yblick/scan-core";
@@ -69,7 +70,7 @@ export function shotOf(db: Db, root: string, pageId: number): (ShotInfo & { file
 }
 
 /** The largest picture that is served. One of 1,920 by 6,000 pixels at this quality is well under it. */
-const SHOT_MAX_BYTES = 12 * 1024 * 1024;
+const SHOT_MAX_BYTES: number = config.scanning.picture.maxBytes;
 
 /**
  * The picture's bytes, for sending to a browser. The folder is written by
