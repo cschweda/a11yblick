@@ -297,10 +297,12 @@ describe("roles", () => {
     expect((await call("/api/admin/evidence", { as: who.admin })).status).toBe(200);
     // The full status: an admin sees the server's own details; anyone else sees counts for their own sites and nothing of the server.
     const forAdmin = (await (await call("/api/status", { as: who.admin })).json()) as Record<string, unknown>;
-    expect(Object.keys(forAdmin).sort()).toEqual(["admin", "at", "database", "day", "last", "ledger", "level", "queue", "sites", "version", "web", "worker"]);
+    expect(Object.keys(forAdmin).sort()).toEqual(["admin", "at", "database", "day", "last", "ledger", "level", "queue", "scans", "sites", "version", "web", "worker"]);
     for (const person of [who.editor, who.viewer]) {
       const said = (await (await call("/api/status", { as: person })).json()) as Record<string, unknown>;
-      expect(Object.keys(said).sort()).toEqual(["admin", "at", "day", "last", "level", "queue", "sites"]);
+      expect(Object.keys(said).sort()).toEqual(["admin", "at", "day", "last", "level", "queue", "scans", "sites"]);
+      // The scans listed under the counts are of sites this person may see, and of no other.
+      for (const scan of said.scans as { siteId: number }[]) expect((await call(`/api/sites/${scan.siteId}`, { as: person })).status).toBe(200);
       expect(said.sites as number).toBeLessThan(forAdmin.sites as number);
     }
     expect((await call(`/api/admin/evidence?site=${siteA}`, { as: who.admin })).status).toBe(200);

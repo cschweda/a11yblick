@@ -10,6 +10,7 @@ interface Full {
   queue: { running: number; queued: number; paused: number; stalled: number };
   day: { completed: number; failed: number; cancelled: number; pages: number };
   last: { finishedAt: string | null; state: string } | null;
+  scans: { id: number; siteId: number; site: string; state: string; type: string; pagesDone: number; startedAt: string | null; finishedAt: string | null }[];
   // The server's own details are an admin's.
   version?: string;
   web?: { state: string; startedAt: string; node: string; memoryMb: number };
@@ -84,11 +85,11 @@ const diskUsed = computed(() => { const d = full.value?.database; return d?.disk
         <h2 id="st-now">Right now</h2>
         <p v-if="!full.admin" class="small muted">Counted over the sites you have access to.</p>
         <dl class="facts">
-          <div><dt>Scans running</dt><dd class="figure">{{ fmtInt(full.queue.running) }}</dd></div>
-          <div><dt>Waiting to start</dt><dd class="figure">{{ fmtInt(full.queue.queued) }}</dd></div>
-          <div><dt>Paused</dt><dd class="figure">{{ fmtInt(full.queue.paused) }}</dd></div>
-          <div><dt>Stalled</dt><dd class="figure">{{ fmtInt(full.queue.stalled) }}</dd></div>
-          <div><dt>{{ full.admin ? "Sites" : "Your sites" }}</dt><dd class="figure">{{ fmtInt(full.sites) }}</dd></div>
+          <div><dt>Scans running</dt><dd class="figure"><a href="#st-scans">{{ fmtInt(full.queue.running) }}</a></dd></div>
+          <div><dt>Waiting to start</dt><dd class="figure"><a href="#st-scans">{{ fmtInt(full.queue.queued) }}</a></dd></div>
+          <div><dt>Paused</dt><dd class="figure"><a href="#st-scans">{{ fmtInt(full.queue.paused) }}</a></dd></div>
+          <div><dt>Stalled</dt><dd class="figure"><a href="#st-scans">{{ fmtInt(full.queue.stalled) }}</a></dd></div>
+          <div><dt>{{ full.admin ? "Sites" : "Your sites" }}</dt><dd class="figure"><NuxtLink to="/">{{ fmtInt(full.sites) }}</NuxtLink></dd></div>
         </dl>
         <p v-if="full.queue.stalled" class="small" style="margin-top: 1rem">A stalled scan stopped making progress and was set aside. Its site’s Scans page says where it stopped and can resume it.</p>
       </section>
@@ -96,12 +97,34 @@ const diskUsed = computed(() => { const d = full.value?.database; return d?.disk
       <section class="section" aria-labelledby="st-day">
         <h2 id="st-day">The last 24 hours</h2>
         <dl class="facts">
-          <div><dt>Scans completed</dt><dd class="figure">{{ fmtInt(full.day.completed) }}</dd></div>
-          <div><dt>Scans failed</dt><dd class="figure">{{ fmtInt(full.day.failed) }}</dd></div>
-          <div><dt>Scans cancelled</dt><dd class="figure">{{ fmtInt(full.day.cancelled) }}</dd></div>
-          <div><dt>Pages read</dt><dd class="figure">{{ fmtInt(full.day.pages) }}</dd></div>
+          <div><dt>Scans completed</dt><dd class="figure"><a href="#st-scans">{{ fmtInt(full.day.completed) }}</a></dd></div>
+          <div><dt>Scans failed</dt><dd class="figure"><a href="#st-scans">{{ fmtInt(full.day.failed) }}</a></dd></div>
+          <div><dt>Scans cancelled</dt><dd class="figure"><a href="#st-scans">{{ fmtInt(full.day.cancelled) }}</a></dd></div>
+          <div><dt>Pages read</dt><dd class="figure"><a href="#st-scans">{{ fmtInt(full.day.pages) }}</a></dd></div>
           <div><dt>Last scan ended</dt><dd style="font-weight: 700"><AppTime v-if="full.last?.finishedAt" :at="full.last.finishedAt" /><span v-else>Never</span><span v-if="full.last" class="muted" style="font-weight: 400"> · {{ full.last.state }}</span></dd></div>
         </dl>
+      </section>
+
+      <section class="section" aria-labelledby="st-scans">
+        <h2 id="st-scans" tabindex="-1">The scans behind these figures</h2>
+        <p v-if="!full.scans.length" class="muted">No scan is running or waiting, and none ended in the last 24 hours.</p>
+        <div v-else class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+          <table class="t">
+            <caption class="sr-only">Scans running, waiting, or ended in the last 24 hours</caption>
+            <thead><tr><th scope="col">Scan</th><th scope="col">Site</th><th scope="col">Kind</th><th scope="col">State</th><th scope="col" class="r">Pages read</th><th scope="col">Started</th><th scope="col">Ended</th></tr></thead>
+            <tbody>
+              <tr v-for="scan in full.scans" :key="scan.id">
+                <th scope="row"><NuxtLink :to="`/scans/${scan.id}`">Scan {{ scan.id }}</NuxtLink></th>
+                <td><NuxtLink :to="`/sites/${scan.siteId}`">{{ scan.site }}</NuxtLink></td>
+                <td>{{ scanTypeWord(scan.type) }}</td>
+                <td><StateWord :value="scan.state" /></td>
+                <td class="r">{{ fmtInt(scan.pagesDone) }}</td>
+                <td><AppTime v-if="scan.startedAt" :at="scan.startedAt" /><span v-else>Not yet</span></td>
+                <td><AppTime v-if="scan.finishedAt" :at="scan.finishedAt" /><span v-else>—</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section v-if="full.web && full.database && full.worker && full.ledger" class="section" aria-labelledby="st-parts">
@@ -118,7 +141,7 @@ const diskUsed = computed(() => { const d = full.value?.database; return d?.disk
               <tr><th scope="row">Scanner</th><td>Running since</td><td><AppTime v-if="full.worker.startedAt" :at="full.worker.startedAt" /><span v-else>—</span></td></tr>
               <tr><th scope="row">Database</th><td>Scan data</td><td>{{ mb(full.database.scanDataBytes) }}</td></tr>
               <tr><th scope="row">Database</th><td>Disk</td><td>{{ mb(full.database.diskFreeBytes) }} free of {{ mb(full.database.diskTotalBytes) }}<span v-if="diskUsed !== null"> ({{ diskUsed }}% used)</span></td></tr>
-              <tr><th scope="row">Scan ledger</th><td>Entries</td><td>{{ fmtInt(full.ledger.entries) }}</td></tr>
+              <tr><th scope="row">Scan ledger</th><td>Entries</td><td><NuxtLink to="/admin/evidence#ev-ledger">{{ fmtInt(full.ledger.entries) }}</NuxtLink></td></tr>
               <tr><th scope="row">Scan ledger</th><td>Newest entry</td><td><AppTime v-if="full.ledger.newestAt" :at="full.ledger.newestAt" /><span v-else>None yet: the ledger begins with the next scan</span></td></tr>
               <tr><th scope="row">Scan ledger</th><td>Last checkpoint</td><td><AppTime v-if="full.ledger.checkpointAt" :at="full.ledger.checkpointAt" /><span v-else>None yet</span><span v-if="full.ledger.checkpointsBehind" class="muted"> · {{ plural(full.ledger.checkpointsBehind, "entry", "entries") }} since</span></td></tr>
             </tbody>

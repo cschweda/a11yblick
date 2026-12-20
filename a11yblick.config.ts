@@ -206,6 +206,8 @@ export const instance = {
    * page and Admin → System say it is down.
    */
   workerSilentSeconds: 90,
+  /** How many scans the status page lists under its counts (those running, waiting, or ended in the last day). */
+  statusScansListed: 50,
   /**
    * The largest request the web app reads, in kilobytes. Its largest real
    * one is a list of 500 page addresses. Anything bigger is refused before

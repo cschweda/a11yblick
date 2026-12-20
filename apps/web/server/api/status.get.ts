@@ -7,7 +7,8 @@ import { sessionOf } from "../utils/http";
 // The full status, for anyone signed in: the queue and the last day's scans,
 // counted over the sites that account may see and no others, and, for an
 // admin only, what each part of the server last reported (memory, versions,
-// the disk, the ledger). No site is named.
+// the disk, the ledger), and the scans behind the counts, so that each
+// figure opens onto what it counts. Only sites the account may see are named.
 export default defineEventHandler(async (event) => {
   const session = sessionOf(event);
   const admin = session.user.role === "admin" || session.user.role === "superadmin";
@@ -21,6 +22,7 @@ export default defineEventHandler(async (event) => {
   let last: { finishedAt: string | null; state: string } | null = null;
   let ledger: { entries: number; newestAt: string | null; checkpointAt: string | null; checkpointsBehind: number } = { entries: 0, newestAt: null, checkpointAt: null, checkpointsBehind: 0 };
   let sites = 0;
+  let scans: { id: number; siteId: number; site: string; state: string; type: string; pagesDone: number; startedAt: string | null; finishedAt: string | null }[] = [];
   try {
     const { db, lib, accounts, auth } = await core();
     // The sites this account may see: every live one for an admin.
@@ -59,6 +61,15 @@ export default defineEventHandler(async (event) => {
       cancelled: n(`select count(*) as n from scans where ${mine} and state = 'cancelled' and finished_at >= ?`, ...ids, since),
       pages: n(`select coalesce(sum(pages_done), 0) as n from scans where ${mine} and finished_at >= ?`, ...ids, since),
     };
+    scans = (
+      db
+        .prepare(
+          `select s.id, s.site_id, t.name, s.state, s.type, s.pages_done, s.started_at, s.finished_at from scans s join sites t on t.id = s.site_id
+           where ${mine.replace("site_id", "s.site_id")} and (s.state in ('queued', 'discovering', 'scanning', 'finalizing', 'paused', 'stalled') or s.finished_at >= ?)
+           order by s.id desc limit ?`,
+        )
+        .all(...ids, since, config.instance.statusScansListed) as { id: number; site_id: number; name: string; state: string; type: string; pages_done: number; started_at: string | null; finished_at: string | null }[]
+    ).map((s) => ({ id: s.id, siteId: s.site_id, site: s.name, state: s.state, type: s.type, pagesDone: s.pages_done, startedAt: s.started_at, finishedAt: s.finished_at }));
     const ended = db.prepare(`select finished_at, state from scans where ${mine} and finished_at is not null order by finished_at desc limit 1`).get(...ids) as { finished_at: string; state: string } | undefined;
     last = ended ? { finishedAt: ended.finished_at, state: ended.state } : null;
     const head = lib.ledgerHead(db);
@@ -69,7 +80,7 @@ export default defineEventHandler(async (event) => {
     database.state = "down";
   }
   const level = database.state !== "working" ? "down" : worker.state !== "working" || queue.stalled > 0 ? "degraded" : "ok";
-  const shared = { level, at: at.toISOString(), admin, sites, queue, day, last };
+  const shared = { level, at: at.toISOString(), admin, sites, queue, day, last, scans };
   if (!admin) return shared;
   return { ...shared, version: process.env.A11YBLICK_VERSION ?? "development", web, database, worker, ledger };
 });

@@ -57,7 +57,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
         <div><p class="label">&nbsp;</p><p class="line">&nbsp;</p><p class="small">Signature</p></div>
         <div><p class="label">&nbsp;</p><p class="line">&nbsp;</p><p class="small">Date</p></div>
       </div>
-      <p v-if="r.ledger" class="small" style="margin-top: 1.5rem">Record reference: scan ledger entry <span class="num">{{ fmtInt(r.ledger.seq) }}</span>, hash <span class="mono" style="overflow-wrap: anywhere">{{ r.ledger.hash }}</span>. Every result behind this report is in the instance’s scan ledger, where each entry carries the hash of the one before; this is the newest entry when the report was made.</p>
+      <p v-if="r.ledger" class="small" style="margin-top: 1.5rem">Record reference: scan ledger entry <span class="num">{{ fmtInt(r.ledger.seq) }}</span>, hash <span class="mono" style="overflow-wrap: anywhere">{{ r.ledger.hash }}</span>. Every result behind this report is in the instance’s scan ledger, where each entry carries the hash of the one before; this is the newest entry about this site when the report was made.</p>
     </section>
 
     <section class="section" aria-labelledby="r1-h">

@@ -201,6 +201,10 @@ export function ledgerEntries(db: Db, filter: LedgerFilter = {}): { total: numbe
 
 export const ledgerHead = (db: Db): { seq: number; hash: string; at: string } | null => (db.prepare("select seq, hash, at from scan_ledger order by seq desc limit 1").get() as { seq: number; hash: string; at: string } | undefined) ?? null;
 
+/** The newest entry about one site: what a report of that site refers to. It says nothing of any other site's activity. */
+export const ledgerHeadFor = (db: Db, siteId: number): { seq: number; hash: string; at: string } | null =>
+  (db.prepare("select seq, hash, at from scan_ledger where site_id = ? order by seq desc limit 1").get(siteId) as { seq: number; hash: string; at: string } | undefined) ?? null;
+
 export interface LedgerCheck {
   ok: boolean;
   entries: number;

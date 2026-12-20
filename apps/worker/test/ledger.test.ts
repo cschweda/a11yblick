@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { GENESIS, LEDGER_YEARS, auth, deleteSite, entryHash, issueList, ledgerCsvRow, ledgerEntries, ledgerHead, markIssue, pageList, pruneLedger, purgeDeletedSites, requestScan, siteScore, verifyLedger, LEDGER_HEADER } from "@a11yblick/db";
+import { GENESIS, LEDGER_YEARS, auth, deleteSite, entryHash, issueList, ledgerCsvRow, ledgerEntries, ledgerHead, ledgerHeadFor, markIssue, pageList, pruneLedger, purgeDeletedSites, requestScan, siteScore, verifyLedger, LEDGER_HEADER } from "@a11yblick/db";
 import { rig } from "./helpers.ts";
 import type { Rig } from "./helpers.ts";
 
@@ -57,6 +57,9 @@ describe("the scan ledger", () => {
     const check = verifyLedger(r.db);
     expect(check).toMatchObject({ ok: true, entries: all.length, brokenAt: null });
     expect(check.head!.hash).toBe(ledgerHead(r.db)!.hash);
+    // A report of one site refers to that site's newest entry, and a site with no entry has none.
+    expect(ledgerHeadFor(r.db, r.siteId)).toEqual(ledgerEntries(r.db, { siteId: r.siteId, limit: 1 }).rows.map((e) => ({ seq: e.seq, hash: e.hash, at: e.at }))[0]);
+    expect(ledgerHeadFor(r.db, r.siteId + 999)).toBeNull();
   });
 
   it("refuses, in the database itself, to change an entry or delete one before its time", () => {
