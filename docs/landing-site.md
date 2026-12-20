@@ -1,10 +1,10 @@
 # The landing site (a11yblick.com)
 
-The public site is separate from the app. It is four static pages in `apps/site`, built by one Node script with no packages to install, and hosted on Netlify. The app itself is never hosted there: it runs on your own server ([install.md](install.md)).
+The public site is separate from the app. It is six static pages in `apps/site`, built by one Node script with no packages to install, and hosted on Netlify. The app itself is never hosted there: it runs on your own server ([install.md](install.md)).
 
 | Address | What | Where |
 |---|---|---|
-| `a11yblick.com` | Landing page, "Can I trust this?", "What's new", the scanner's page | Netlify, from `apps/site` |
+| `a11yblick.com` | Landing page, "Can I trust this?", "Technical details", "Security", "What's new", the scanner's page | Netlify, from `apps/site` |
 | `app.<your domain>` | Your private instance | Your server |
 
 ## Build it on your machine
@@ -18,6 +18,7 @@ Nothing on the pages is typed twice:
 
 - The numbers come from `rule-map/proof.json`, which `pnpm gates` writes.
 - "What's new" is `CHANGELOG.md`.
+- "Security" is `security/audits.json`, which the README and the app's Security page are also written from.
 - The screenshots are the ones in `.github/assets/screens/`, which the README also uses.
 - The port named in the install steps comes from `a11yblick.config.ts`.
 
@@ -34,7 +35,7 @@ Node's version comes from `.nvmrc`.
 
 ## What causes a build
 
-Only a commit on the deployed branch that changes something the site is made from: `apps/site`, `CHANGELOG.md`, `rule-map/proof.json`, `a11yblick.config.ts`, `.github/assets` or `netlify.toml`. Every other commit is skipped (the `ignore` line in `netlify.toml`), so work on the app does not rebuild the site.
+Only a commit on the deployed branch that changes something the site is made from: `apps/site`, `CHANGELOG.md`, `rule-map/proof.json`, `security/audits.json`, `a11yblick.config.ts`, `.github/assets` or `netlify.toml`. Every other commit is skipped (the `ignore` line in `netlify.toml`), so work on the app does not rebuild the site.
 
 Pull requests get a Deploy Preview under the same rule.
 
