@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const mayDownload = useMayDownload();
 import type { PageRow } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
@@ -19,7 +20,7 @@ const STATUSES = ["scanned", "unstable", "failed", "blocked", "gone", "redirecte
     <div class="filters">
       <FilterSelect name="status" label="Status" all="Any" :options="STATUSES.map((s) => ({ value: s, label: stateOf(s).word }))" />
       <FilterSearch label="Address contains" />
-      <a :href="csv" style="margin-left: auto">Download CSV</a>
+      <a v-if="mayDownload" :href="csv" style="margin-left: auto">Download CSV</a>
     </div>
     <p class="small muted" role="status" style="padding-bottom: 0.75rem">{{ plural(data.total, "page") }} match. Only pages whose latest result is “Scanned” are in the score.</p>
     <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">

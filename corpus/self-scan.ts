@@ -53,7 +53,7 @@ requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "self-scan" });
 const worker = r.worker({ shots: shotRoot(r.dbPath) });
 await worker.drain();
 const accounts = auth.openAuthDb(join(r.dir, "accounts.db"));
-const admin = await auth.createUser(accounts, { email: "self-scan@example.org", name: "Self Scan", role: "admin", password: randomBytes(18).toString("base64url") });
+const admin = await auth.createUser(accounts, { email: "self-scan@example.org", name: "Self Scan", role: "superadmin", password: randomBytes(18).toString("base64url") });
 auth.invite(accounts, { email: "invited@example.org", role: "viewer", siteIds: [r.siteId], createdBy: admin.id });
 const issue = r.db.prepare("select id from issues where site_id = ? and scored = 1 order by id limit 1").get(r.siteId) as { id: number };
 const other = r.db.prepare("select id from issues where site_id = ? and scored = 1 order by id desc limit 1").get(r.siteId) as { id: number };

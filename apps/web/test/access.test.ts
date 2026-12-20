@@ -315,6 +315,41 @@ describe("roles", () => {
     expect((await call(`/api/sites/${siteA}/cancel`, { as: who.editor, method: "POST", body: { what: "running" } })).status).toBe(403);
   });
 
+  it("four roles: an auditor downloads nothing, and an admin does everything but people, the public summary and deleting a site", async () => {
+    // An auditor (the viewer role) reads on screen and takes nothing away; an editor may download.
+    expect((await call(`/api/sites/${siteA}/issues`, { as: who.viewer })).status).toBe(200);
+    for (const file of ["report", "issues", "pages", "success-criteria"]) {
+      expect((await call(`/api/sites/${siteA}/export/${file}.csv`, { as: who.viewer })).status).toBe(403);
+      expect((await call(`/api/sites/${siteA}/export/${file}.csv`, { as: who.editor })).status).toBe(200);
+    }
+    expect((await call("/api/export/report.csv", { as: who.viewer })).status).toBe(403);
+    expect((await call("/api/export/report.csv", { as: who.editor })).status).toBe(200);
+
+    // The first account is a superadmin; it makes an admin.
+    const made = await call("/api/admin/invitations", { as: who.admin, method: "POST", body: { email: "manager@example.org", role: "admin" } });
+    const token = ((await made.json()) as { link: string }).link.split("/invite/")[1]!;
+    const password = "copper lantern sparrow 58 tundra";
+    expect((await call("/api/auth/invitation", { method: "POST", body: { token, name: "Mid Admin", password } })).status).toBe(200);
+    const manager = await signIn("manager@example.org", password);
+    const users = ((await (await call("/api/admin/users", { as: who.admin })).json()) as { users: { id: number; email: string; role: string }[] }).users;
+    expect(users.find((u) => u.email === "admin@example.org")!.role).toBe("superadmin");
+    expect(users.find((u) => u.email === "manager@example.org")!.role).toBe("admin");
+
+    // An admin: every site, adding sites, scans, settings, downloads and the admin screens that only read.
+    for (const path of [`/api/sites/${siteA}`, `/api/sites/${siteB}`, `/api/sites/${siteA}/export/report.csv`, "/api/admin/audit", "/api/admin/system", "/api/admin/evidence", "/api/admin/ledger"]) expect((await call(path, { as: manager })).status, path).toBe(200);
+    const added = await call("/api/sites", { as: manager, method: "POST", body: { name: "Site D", baseUrl: "https://d.example.org/" } });
+    expect(added.status).toBe(200);
+    const { id } = (await added.json()) as { id: number };
+    expect((await call(`/api/sites/${id}/settings`, { as: manager, method: "PUT", body: { name: "Site D, renamed" } })).status).toBe(200);
+    // Not people, not the public summary, not deleting a site.
+    for (const path of ["/api/admin/users", "/api/admin/public"]) expect((await call(path, { as: manager })).status, path).toBe(403);
+    expect((await call("/api/admin/invitations", { as: manager, method: "POST", body: { email: "x@example.org", role: "viewer" } })).status).toBe(403);
+    expect((await call(`/api/admin/users/${users.find((u) => u.email === "manager@example.org")!.id}`, { as: manager, method: "POST", body: { role: "superadmin" } })).status).toBe(403);
+    expect((await call("/api/admin/public", { as: manager, method: "PUT", body: { enabled: true } })).status).toBe(403);
+    expect((await call(`/api/sites/${id}`, { as: manager, method: "DELETE", body: { confirm: "Site D, renamed" } })).status).toBe(403);
+    expect((await call(`/api/sites/${id}`, { as: who.admin, method: "DELETE", body: { confirm: "Site D, renamed" } })).status).toBe(200);
+  });
+
   it("an admin adds a site, and deletes one only by typing its name", async () => {
     const made = await call("/api/sites", { as: who.admin, method: "POST", body: { name: "Site C", baseUrl: "https://c.example.org/" } });
     expect(made.status).toBe(200);

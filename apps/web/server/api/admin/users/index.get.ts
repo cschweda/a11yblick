@@ -1,8 +1,8 @@
 import { core } from "../../../utils/core";
-import { adminOf } from "../../../utils/http";
+import { superOf } from "../../../utils/http";
 
 export default defineEventHandler(async (event) => {
-  const session = adminOf(event);
+  const session = superOf(event);
   const { db, accounts, auth } = await core();
   const sites = db.prepare("select id, name from sites where deleting_at is null order by name collate nocase").all() as { id: number; name: string }[];
   const now = new Date().toISOString();

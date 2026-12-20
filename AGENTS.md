@@ -30,7 +30,7 @@ Status: Phases 0 to 4 are built (`scan-core`, `cli`, `db`, `module-api`, `net-po
 ## Stack
 
 - pnpm workspace, Node 24 (`.nvmrc`), TypeScript throughout.
-- `apps/web`: Nuxt 4 + Nuxt UI v4 (not Nuxt 3, not Nuxt UI v3). Its server loads `@a11yblick/db` at run time (`server/utils/core.ts`), never by a bundled import. Every route goes through `server/middleware/01.gate.ts`; a new API route needs no session code of its own, but must use `siteOf` / `adminOf` from `server/utils/http.ts` and call `record` for anything it changes. `apps/web/dev/seed.ts` says how to run it locally with real data.
+- `apps/web`: Nuxt 4 + Nuxt UI v4 (not Nuxt 3, not Nuxt UI v3). Its server loads `@a11yblick/db` at run time (`server/utils/core.ts`), never by a bundled import. Every route goes through `server/middleware/01.gate.ts`; a new API route needs no session code of its own, but must use `siteOf` / `adminOf` / `superOf` (people, the public summary, deleting a site: a superadmin only) from `server/utils/http.ts` and call `record` for anything it changes. `apps/web/dev/seed.ts` says how to run it locally with real data.
 - `apps/worker`: scheduler, crawler, scan runner, module host.
 - `packages/scan-core`: stabilization, page status, engines, node identity, normalize, merge, fingerprint, score.
 - `corpus/`: W3C ACT test cases, trap pages, recorded real pages (HAR).

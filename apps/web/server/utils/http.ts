@@ -53,9 +53,19 @@ export function sessionOf(event: H3Event): Session {
   return session;
 }
 
+const ADMINS = new Set(["admin", "superadmin"]);
+
+/** An admin or a superadmin: every site, its settings and the admin screens. */
 export function adminOf(event: H3Event): Session {
   const session = sessionOf(event);
-  if (session.user.role !== "admin") return fail(403, "Only an admin can do this.");
+  if (!ADMINS.has(session.user.role)) return fail(403, "Only an admin can do this.");
+  return session;
+}
+
+/** A superadmin only: people and their access, the public summary, sign-in locks, deleting a site. */
+export function superOf(event: H3Event): Session {
+  const session = sessionOf(event);
+  if (session.user.role !== "superadmin") return fail(403, "Only a superadmin can do this.");
   return session;
 }
 
@@ -76,7 +86,7 @@ export async function siteOf(event: H3Event, need: "see" | "edit" = "see", id?: 
   const site = lib.getSite(db, siteId);
   if (!site || !auth.canSee(accounts, session.user, siteId)) return fail(404, "Not found.");
   if (need === "edit" && !auth.canEdit(accounts, session.user, siteId)) return fail(403, "You can view this site but not change it.");
-  return { session, site, siteId, canEdit: auth.canEdit(accounts, session.user, siteId), isAdmin: session.user.role === "admin" };
+  return { session, site, siteId, canEdit: auth.canEdit(accounts, session.user, siteId), isAdmin: ADMINS.has(session.user.role), isSuper: session.user.role === "superadmin" };
 }
 
 export async function record(event: H3Event, action: string, target: string | null, detail: Record<string, unknown> = {}): Promise<void> {

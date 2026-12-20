@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const mayDownload = useMayDownload();
 import type { CriterionRow } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
@@ -35,7 +36,7 @@ const set = (key: string, event: Event) => navigateTo({ query: { ...route.query,
           <option value="AA">AA</option>
         </select>
       </div>
-      <a :href="`/api/sites/${id}/export/success-criteria.csv`" style="margin-left: auto">Download CSV</a>
+      <a v-if="mayDownload" :href="`/api/sites/${id}/export/success-criteria.csv`" style="margin-left: auto">Download CSV</a>
     </div>
     <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">

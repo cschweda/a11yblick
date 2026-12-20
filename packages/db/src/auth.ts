@@ -15,8 +15,19 @@ export function openAuthDb(path: string): Db {
   return openDb(path, { migrations: loadMigrations(AUTH_MIGRATIONS_DIR) });
 }
 
-export type Role = "admin" | "editor" | "viewer";
-export const ROLES: readonly Role[] = ["admin", "editor", "viewer"];
+/**
+ * superadmin: everything. admin: every site and its settings, scans, reports
+ * and the admin screens, but not people, the public summary, sign-in locks or
+ * deleting a site. editor: the sites they are given, to scan and set up.
+ * viewer ("Auditor" on screen): the sites they are given, to read.
+ */
+export type Role = "superadmin" | "admin" | "editor" | "viewer";
+export const ROLES: readonly Role[] = ["superadmin", "admin", "editor", "viewer"];
+/** Sees every site and may change any of them. */
+export const isAdmin = (role: Role): boolean => role === "admin" || role === "superadmin";
+// Stored as the role column's three values and a flag (migration 0004).
+const ROLE_SQL = "case when role = 'admin' and superadmin = 1 then 'superadmin' else role end as role";
+const stored = (role: Role): [string, number] => [role === "superadmin" ? "admin" : role, role === "superadmin" ? 1 : 0];
 
 export interface User {
   id: number;
@@ -29,7 +40,7 @@ export interface User {
   locked_until: string | null;
 }
 
-const USER_COLUMNS = "id, email, name, role, theme, created_at, disabled_at, (select locked_until from login_state where login_state.email = users.email) as locked_until";
+const USER_COLUMNS = `id, email, name, ${ROLE_SQL}, theme, created_at, disabled_at, (select locked_until from login_state where login_state.email = users.email) as locked_until`;
 const iso = (date: Date = new Date()) => date.toISOString();
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 const newToken = () => randomBytes(32).toString("base64url");
@@ -161,7 +172,7 @@ async function prepareUser(input: NewUser): Promise<{ email: string; name: strin
 function insertUser(db: Db, user: { email: string; name: string; role: Role; hash: string }, siteIds: number[]): User {
   if (db.prepare("select 1 from users where email = ?").get(user.email)) throw new Error("There is already an account with that email address.");
   const at = iso();
-  const id = Number(db.prepare("insert into users (email, name, role, password_hash, password_changed_at, created_at) values (?, ?, ?, ?, ?, ?)").run(user.email, user.name, user.role, user.hash, at, at).lastInsertRowid);
+  const id = Number(db.prepare("insert into users (email, name, role, superadmin, password_hash, password_changed_at, created_at) values (?, ?, ?, ?, ?, ?, ?)").run(user.email, user.name, ...stored(user.role), user.hash, at, at).lastInsertRowid);
   for (const siteId of siteIds) db.prepare("insert or ignore into site_access (user_id, site_id) values (?, ?)").run(id, siteId);
   return getUser(db, id)!;
 }
@@ -305,15 +316,15 @@ export function updateUser(db: Db, userId: number, change: { name?: string; role
     const before = getUser(db, userId);
     if (!before) throw new Error("No such user.");
     // The instance must always have an admin who can sign in.
-    const losesAdmin = before.role === "admin" && !before.disabled_at && ((change.role !== undefined && change.role !== "admin") || change.disabled === true);
-    if (losesAdmin && (db.prepare("select count(*) as n from users where role = 'admin' and disabled_at is null and id != ?").get(userId) as { n: number }).n === 0) throw new Error("This is the only admin. Make someone else an admin first.");
+    const losesAdmin = before.role === "superadmin" && !before.disabled_at && ((change.role !== undefined && change.role !== "superadmin") || change.disabled === true);
+    if (losesAdmin && (db.prepare("select count(*) as n from users where role = 'admin' and superadmin = 1 and disabled_at is null and id != ?").get(userId) as { n: number }).n === 0) throw new Error("This is the only superadmin. Make someone else a superadmin first.");
     if (change.name !== undefined) {
       if (!change.name.trim()) throw new Error("A name is needed.");
       db.prepare("update users set name = ? where id = ?").run(change.name.trim(), userId);
     }
     if (change.role !== undefined) {
       if (!ROLES.includes(change.role)) throw new Error("That is not a role.");
-      db.prepare("update users set role = ? where id = ?").run(change.role, userId);
+      db.prepare("update users set role = ?, superadmin = ? where id = ?").run(...stored(change.role), userId);
     }
     if (change.theme !== undefined) db.prepare("update users set theme = ? where id = ?").run(change.theme, userId);
     if (change.disabled !== undefined) {
@@ -323,7 +334,7 @@ export function updateUser(db: Db, userId: number, change: { name?: string; role
     // Invitations stand on the inviter's authority: when that goes, so do
     // the ones nobody has accepted yet.
     const after = getUser(db, userId)!;
-    if (after.disabled_at || after.role !== "admin") db.prepare("update invitations set revoked_at = ? where created_by = ? and accepted_at is null and revoked_at is null").run(iso(), userId);
+    if (after.disabled_at || after.role !== "superadmin") db.prepare("update invitations set revoked_at = ? where created_by = ? and accepted_at is null and revoked_at is null").run(iso(), userId);
     if (change.siteIds !== undefined) {
       db.prepare("delete from site_access where user_id = ?").run(userId);
       for (const siteId of change.siteIds) db.prepare("insert or ignore into site_access (user_id, site_id) values (?, ?)").run(userId, siteId);
@@ -334,17 +345,17 @@ export function updateUser(db: Db, userId: number, change: { name?: string; role
 
 /** May this user see this site? Admins see every site. */
 export function canSee(db: Db, user: Pick<User, "id" | "role">, siteId: number): boolean {
-  return user.role === "admin" || Boolean(db.prepare("select 1 from site_access where user_id = ? and site_id = ?").get(user.id, siteId));
+  return isAdmin(user.role) || Boolean(db.prepare("select 1 from site_access where user_id = ? and site_id = ?").get(user.id, siteId));
 }
 
 /** May this user change things on this site (settings, scans, review, false positives)? */
 export function canEdit(db: Db, user: Pick<User, "id" | "role">, siteId: number): boolean {
-  return user.role === "admin" || (user.role === "editor" && canSee(db, user, siteId));
+  return isAdmin(user.role) || (user.role === "editor" && canSee(db, user, siteId));
 }
 
 /** The site ids this user may see; null for "all of them". */
 export function visibleSites(db: Db, user: Pick<User, "id" | "role">): number[] | null {
-  if (user.role === "admin") return null;
+  if (isAdmin(user.role)) return null;
   return (db.prepare("select site_id from site_access where user_id = ?").all(user.id) as { site_id: number }[]).map((r) => r.site_id);
 }
 
@@ -571,14 +582,14 @@ export function invite(db: Db, input: { email: string; role: Role; siteIds?: num
     // A new invitation replaces any earlier one for the same address.
     db.prepare("update invitations set revoked_at = ? where email = ? and accepted_at is null and revoked_at is null").run(iso(now), email);
     const id = Number(
-      db.prepare("insert into invitations (token_hash, email, role, site_ids, created_by, created_at, expires_at) values (?, ?, ?, ?, ?, ?, ?)").run(sha256(token), email, input.role, JSON.stringify(input.siteIds ?? []), input.createdBy, iso(now), iso(new Date(now.getTime() + INVITATION_DAYS * 86_400_000))).lastInsertRowid,
+      db.prepare("insert into invitations (token_hash, email, role, superadmin, site_ids, created_by, created_at, expires_at) values (?, ?, ?, ?, ?, ?, ?, ?)").run(sha256(token), email, ...stored(input.role), JSON.stringify(input.siteIds ?? []), input.createdBy, iso(now), iso(new Date(now.getTime() + INVITATION_DAYS * 86_400_000))).lastInsertRowid,
     );
-    return { token, invitation: db.prepare("select id, email, role, site_ids, created_at, expires_at, accepted_at, revoked_at from invitations where id = ?").get(id) as unknown as InvitationRow };
+    return { token, invitation: db.prepare(`select id, email, ${ROLE_SQL}, site_ids, created_at, expires_at, accepted_at, revoked_at from invitations where id = ?`).get(id) as unknown as InvitationRow };
   });
 }
 
 export function listInvitations(db: Db): InvitationRow[] {
-  return db.prepare("select id, email, role, site_ids, created_at, expires_at, accepted_at, revoked_at from invitations order by id desc limit 200").all() as unknown as InvitationRow[];
+  return db.prepare(`select id, email, ${ROLE_SQL}, site_ids, created_at, expires_at, accepted_at, revoked_at from invitations order by id desc limit 200`).all() as unknown as InvitationRow[];
 }
 
 export function revokeInvitation(db: Db, id: number): boolean {
@@ -588,11 +599,11 @@ export function revokeInvitation(db: Db, id: number): boolean {
 /** The invitation a token names, if it can still be used. */
 export function invitationFor(db: Db, token: string | undefined | null, now: Date = new Date()): InvitationRow | null {
   if (!token || token.length > 200) return null;
-  const row = db.prepare("select id, email, role, site_ids, created_at, expires_at, accepted_at, revoked_at, created_by from invitations where token_hash = ?").get(sha256(token)) as (InvitationRow & { created_by: number | null }) | undefined;
+  const row = db.prepare(`select id, email, ${ROLE_SQL}, site_ids, created_at, expires_at, accepted_at, revoked_at, created_by from invitations where token_hash = ?`).get(sha256(token)) as (InvitationRow & { created_by: number | null }) | undefined;
   if (!row || row.accepted_at || row.revoked_at || row.expires_at <= iso(now)) return null;
   // Good only while the person who made it is still an admin who can sign in.
   const inviter = row.created_by === null ? null : getUser(db, row.created_by);
-  if (!inviter || inviter.disabled_at || inviter.role !== "admin") return null;
+  if (!inviter || inviter.disabled_at || inviter.role !== "superadmin") return null;
   const { created_by: _inviter, ...invitation } = row;
   return invitation;
 }
@@ -656,7 +667,7 @@ export function setupTokenValid(db: Db, token: string | undefined | null, now: D
 export async function completeSetup(db: Db, token: string, input: { email: string; name: string; password: string }, now: Date = new Date()): Promise<User> {
   const invalid = "This setup link is not valid. It works once, for 60 minutes. Restart the web container to get a new one.";
   if (!setupTokenValid(db, token, now)) throw new Error(invalid);
-  const prepared = await prepareUser({ ...input, role: "admin" });
+  const prepared = await prepareUser({ ...input, role: "superadmin" });
   // Checked again and used in one step: two people with the link cannot
   // both become the admin, and a refused password does not use it up.
   return transaction(db, () => {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const mayDownload = useMayDownload();
 import type { SiteOverview, SiteStatus, SpotCheck } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
@@ -195,7 +196,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
             <p class="small" style="margin-top: 0.4rem"><NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(o.levels[level].passed) }} passed</NuxtLink> · <NuxtLink :to="`/sites/${id}/issues?level=${level}`" class="num">{{ fmtInt(o.levels[level].failed) }} failed</NuxtLink> · <NuxtLink :to="`/sites/${id}/review`" class="num">{{ fmtInt(o.levels[level].needsReview) }} need review</NuxtLink></p>
           </div>
           <p><NuxtLink :to="`/sites/${id}/criteria`">Every success criterion</NuxtLink> · <NuxtLink :to="`/sites/${id}/issues`">Issues by success criterion</NuxtLink></p>
-          <p class="small"><a :href="`/api/sites/${id}/export/report.csv`">Download the full report (CSV)</a>: every open issue, page and element, with its success criterion and how to fix it.</p>
+          <p v-if="mayDownload" class="small"><a :href="`/api/sites/${id}/export/report.csv`">Download the full report (CSV)</a>: every open issue, page and element, with its success criterion and how to fix it.</p>
         </div>
         <div class="col-6">
           <h2>Two engines, one score</h2>

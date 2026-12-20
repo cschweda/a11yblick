@@ -34,6 +34,8 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Added
 
+- **Four roles** (design §10): Superadmin, Admin, Editor and Auditor. An admin does everything a superadmin does except manage people and their access, switch the public summary, lift a sign-in lock or delete a site. An auditor (the role that was called Viewer) reads everything on screen for the sites they are given and can no longer download CSV reports; the links are hidden and the server refuses. Accounts that were admins are superadmins. Accounts migration `0004`.
+
 - Under a site's score: when it was last scanned, when the next scan is and whether it is a full or an incremental one, and **Scan now**, so a change can be checked without waiting for the schedule.
 - The name and mark in the app's header lead to the project's home page (`instance.homepage`).
 

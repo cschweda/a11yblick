@@ -5,8 +5,8 @@
     "axe": "4.14.1"
   },
   "tests": {
-    "total": 407,
-    "passed": 407
+    "total": 408,
+    "passed": 408
   },
   "act": {
     "cases": 1213,

@@ -1,11 +1,11 @@
 import { core } from "../../utils/core";
-import { adminOf, attempt, record, text } from "../../utils/http";
+import { superOf, attempt, record, text } from "../../utils/http";
 
 // Turning the public summary on or off, who it names as the contact, and
 // which sites are on it. An admin's decision, kept in the accounts database
 // (the worker cannot reach it) and written to the audit log.
 export default defineEventHandler(async (event) => {
-  adminOf(event);
+  superOf(event);
   const body = ((await readBody(event)) ?? {}) as Record<string, unknown>;
   const { db, lib, accounts, auth } = await core();
   const input: Parameters<typeof auth.setPublicSettings>[1] = {};

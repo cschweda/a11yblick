@@ -2,13 +2,15 @@
 const props = defineProps<{ title: string }>();
 const route = useRoute();
 useHead({ title: `${props.title} · Admin · a11yblick` });
+// People and the public summary are a superadmin's.
+const me = useMe();
 const links = [
-  { to: "/admin", label: "People" },
-  { to: "/admin/audit", label: "Audit log" },
-  { to: "/admin/evidence", label: "Answers for auditors" },
-  { to: "/admin/public", label: "Public summary" },
-  { to: "/admin/system", label: "System" },
-];
+  { to: "/admin", label: "People", only: true },
+  { to: "/admin/audit", label: "Audit log", only: false },
+  { to: "/admin/evidence", label: "Answers for auditors", only: false },
+  { to: "/admin/public", label: "Public summary", only: true },
+  { to: "/admin/system", label: "System", only: false },
+].filter((l) => !l.only || me.value?.user.role === "superadmin");
 </script>
 
 <template>

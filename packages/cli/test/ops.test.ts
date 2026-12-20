@@ -65,7 +65,7 @@ beforeAll(async () => {
   workerStarted(db, {});
   db.close();
   const accounts = auth.openAuthDb(accountsFile);
-  const admin = await auth.createUser(accounts, { email: "admin@example.org", name: "Ada", role: "admin", password: "orchard kettle violin 41 meadow" });
+  const admin = await auth.createUser(accounts, { email: "admin@example.org", name: "Ada", role: "superadmin", password: "orchard kettle violin 41 meadow" });
   session = auth.createSession(accounts, admin.id, {}).token;
   auth.invite(accounts, { email: "new@example.org", role: "viewer", siteIds: [], createdBy: admin.id });
   expect(auth.sessionFor(accounts, session)).not.toBeNull();

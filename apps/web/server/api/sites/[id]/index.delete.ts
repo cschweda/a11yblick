@@ -1,10 +1,10 @@
 import { core } from "../../../utils/core";
-import { adminOf, fail, record, siteOf, text } from "../../../utils/http";
+import { superOf, fail, record, siteOf, text } from "../../../utils/http";
 
 // Delete a site, with its pages, results and history. The site's name must
 // be typed, so that it is not done by a slip.
 export default defineEventHandler(async (event) => {
-  adminOf(event);
+  superOf(event);
   const { site, siteId } = await siteOf(event);
   const body = ((await readBody(event)) ?? {}) as Record<string, unknown>;
   if (text(body.confirm, 200).trim() !== site.name) return fail(400, "Type the site's name exactly to delete it.");

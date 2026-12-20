@@ -10,7 +10,7 @@ import { sessionOf } from "../utils/http";
 // the disk, the ledger). No site is named.
 export default defineEventHandler(async (event) => {
   const session = sessionOf(event);
-  const admin = session.user.role === "admin";
+  const admin = session.user.role === "admin" || session.user.role === "superadmin";
   const at = new Date();
   const since = new Date(at.getTime() - 24 * 3600 * 1000).toISOString();
   const web = { state: "working" as const, startedAt: new Date(at.getTime() - process.uptime() * 1000).toISOString(), node: process.version, memoryMb: Math.round(process.memoryUsage().rss / 1048576) };

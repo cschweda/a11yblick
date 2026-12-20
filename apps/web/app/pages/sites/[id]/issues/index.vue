@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const mayDownload = useMayDownload();
 import type { IssueGroup, IssueRow } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
@@ -28,7 +29,7 @@ const csv = (name: string) => {
     </div>
     <div style="display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; justify-content: space-between; padding-bottom: 0.75rem" class="small">
       <span class="muted" role="status">{{ plural(data.total, "issue") }} match.</span>
-      <span>Download CSV: <a :href="csv('report')">full report</a> (every page and element, with the success criterion and the fix), <a :href="csv('issues')">issues only</a></span>
+      <span v-if="mayDownload">Download CSV: <a :href="csv('report')">full report</a> (every page and element, with the success criterion and the fix), <a :href="csv('issues')">issues only</a></span>
     </div>
 
     <template v-if="data.groups">

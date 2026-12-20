@@ -1,8 +1,8 @@
 import { core } from "../../../utils/core";
-import { adminOf, fail, idParam, record } from "../../../utils/http";
+import { superOf, fail, idParam, record } from "../../../utils/http";
 
 export default defineEventHandler(async (event) => {
-  adminOf(event);
+  superOf(event);
   const { accounts, auth } = await core();
   const id = idParam(event);
   if (!auth.revokeInvitation(accounts, id)) return fail(400, "That invitation can no longer be revoked.");

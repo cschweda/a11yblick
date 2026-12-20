@@ -70,7 +70,7 @@ export async function createAdmin(options: { accounts: string; email: string; na
   const db = auth.openAuthDb(options.accounts);
   try {
     const password = randomBytes(18).toString("base64url");
-    const user = await auth.createUser(db, { email: options.email, name: options.name, role: "admin", password });
+    const user = await auth.createUser(db, { email: options.email, name: options.name, role: "superadmin", password });
     auth.audit(db, { userId: user.id, actor: "command line", action: "user.created", target: `user:${user.id}`, detail: { email: user.email, role: "admin", by: "a11yblick admin create" } });
     return { email: user.email, password };
   } finally {
@@ -270,7 +270,7 @@ export function doctor(options: { db: string; accounts?: string | undefined; bac
       try {
         const accounts = openDb(options.accounts, { migrate: false });
         try {
-          const admins = (accounts.prepare("select count(*) as n from users where role = 'admin' and disabled_at is null").get() as { n: number }).n;
+          const admins = (accounts.prepare("select count(*) as n from users where role = 'admin' and superadmin = 1 and disabled_at is null").get() as { n: number }).n;
           const anyone = (accounts.prepare("select count(*) as n from users").get() as { n: number }).n;
           if (!anyone) out.push({ ok: true, what: "no accounts yet: the web container prints a one-time setup link in its log when it starts", fix: `${compose} logs web | grep -A4 "no accounts yet"   (restart web for a new link if the hour has passed)` });
           else out.push(admins ? { ok: true, what: `${admins} admin account${admins === 1 ? "" : "s"}` } : { ok: false, what: "nobody can administer the instance: there is no enabled admin account", fix: `${compose} exec web a11yblick admin create --email <address> --name "<name>"` });

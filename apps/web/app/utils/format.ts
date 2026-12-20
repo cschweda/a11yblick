@@ -152,3 +152,8 @@ export function whyNotRead(status: string | null | undefined, reason: string | n
   if (status === "failed") return `The page could not be loaded${httpStatus ? ` (HTTP ${httpStatus})` : ""}.`;
   return "";
 }
+
+/** A role, as it is called on screen. */
+export const roleWord = (role: string): string => ({ superadmin: "Superadmin", admin: "Admin", editor: "Editor", viewer: "Auditor" })[role] ?? role;
+/** Sees every site: an admin or a superadmin. */
+export const seesAll = (role: string | undefined): boolean => role === "admin" || role === "superadmin";

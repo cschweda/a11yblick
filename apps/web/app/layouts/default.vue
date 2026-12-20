@@ -46,7 +46,7 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
         <ul>
           <li v-if="me"><NuxtLink to="/" :aria-current="here('/') ? 'page' : undefined">Sites</NuxtLink></li>
           <li v-else><NuxtLink to="/summary" :aria-current="here('/summary') ? 'page' : undefined">Scores</NuxtLink></li>
-          <li v-if="me?.user.role === 'admin'"><NuxtLink to="/admin" :aria-current="here('/admin') ? 'page' : undefined">Admin</NuxtLink></li>
+          <li v-if="seesAll(me?.user.role)"><NuxtLink :to="me?.user.role === 'superadmin' ? '/admin' : '/admin/audit'" :aria-current="here('/admin') ? 'page' : undefined">Admin</NuxtLink></li>
           <li><NuxtLink to="/trust" :aria-current="here('/trust') ? 'page' : undefined">Can I trust this?</NuxtLink></li>
           <li><NuxtLink to="/technical" :aria-current="here('/technical') ? 'page' : undefined">Technical details</NuxtLink></li>
           <li v-if="me"><NuxtLink to="/security" :aria-current="here('/security') ? 'page' : undefined">Security</NuxtLink></li>

@@ -31,7 +31,7 @@ import {
 
 const GOOD = "violet-harbor-lamp-93";
 const fresh = () => openAuthDb(":memory:");
-const admin = (db: ReturnType<typeof fresh>) => createUser(db, { email: "ada@example.org", name: "Ada Quill", role: "admin", password: GOOD });
+const admin = (db: ReturnType<typeof fresh>) => createUser(db, { email: "ada@example.org", name: "Ada Quill", role: "superadmin", password: GOOD });
 const quick = { delay: false };
 
 describe("passwords", () => {
@@ -67,7 +67,7 @@ describe("first-run setup", () => {
     // A refused password does not burn the link.
     await expect(completeSetup(db, token, { email: "ada@example.org", name: "Ada", password: "short" })).rejects.toThrow(/at least 12/);
     const user = await completeSetup(db, token, { email: "ada@example.org", name: "Ada", password: GOOD });
-    expect(user.role).toBe("admin");
+    expect(user.role).toBe("superadmin");
     expect(setupState(db)).toBe("done");
     expect(setupTokenValid(db, token)).toBe(false);
     await expect(completeSetup(db, token, { email: "eve@example.org", name: "Eve", password: GOOD })).rejects.toThrow();
@@ -253,11 +253,11 @@ describe("roles and site access", () => {
   it("never leaves the instance without an admin", async () => {
     const db = fresh();
     const ada = await admin(db);
-    expect(() => updateUser(db, ada.id, { role: "viewer" })).toThrow(/only admin/);
-    expect(() => updateUser(db, ada.id, { disabled: true })).toThrow(/only admin/);
-    const bea = await createUser(db, { email: "bea@example.org", name: "Bea", role: "admin", password: GOOD });
+    expect(() => updateUser(db, ada.id, { role: "viewer" })).toThrow(/only superadmin/);
+    expect(() => updateUser(db, ada.id, { disabled: true })).toThrow(/only superadmin/);
+    const bea = await createUser(db, { email: "bea@example.org", name: "Bea", role: "superadmin", password: GOOD });
     expect(updateUser(db, ada.id, { role: "viewer" }).role).toBe("viewer");
-    expect(() => updateUser(db, bea.id, { disabled: true })).toThrow(/only admin/);
+    expect(() => updateUser(db, bea.id, { disabled: true })).toThrow(/only superadmin/);
   });
 });
 
@@ -328,8 +328,8 @@ describe("after review", () => {
   it("ends an admin's unaccepted invitations with their admin rights", async () => {
     const db = fresh();
     const ada = await admin(db);
-    const bea = await createUser(db, { email: "bea@example.org", name: "Bea", role: "admin", password: GOOD });
-    const one = invite(db, { email: "one@example.org", role: "admin", createdBy: bea.id });
+    const bea = await createUser(db, { email: "bea@example.org", name: "Bea", role: "superadmin", password: GOOD });
+    const one = invite(db, { email: "one@example.org", role: "superadmin", createdBy: bea.id });
     updateUser(db, bea.id, { role: "viewer" });
     expect(invitationFor(db, one.token)).toBeNull();
     await expect(acceptInvitation(db, one.token, { name: "One", password: GOOD })).rejects.toThrow(/not valid/);
@@ -340,9 +340,9 @@ describe("after review", () => {
   it("makes the account from what the invitation says at the moment it is accepted", async () => {
     const db = fresh();
     const ada = await admin(db);
-    const bea = await createUser(db, { email: "bea@example.org", name: "Bea", role: "admin", password: GOOD });
+    const bea = await createUser(db, { email: "bea@example.org", name: "Bea", role: "superadmin", password: GOOD });
     // Revoked while the password was being hashed: no account.
-    const one = invite(db, { email: "one@example.org", role: "admin", createdBy: bea.id });
+    const one = invite(db, { email: "one@example.org", role: "superadmin", createdBy: bea.id });
     const accepting = acceptInvitation(db, one.token, { name: "One", password: GOOD });
     updateUser(db, bea.id, { role: "viewer" });
     await expect(accepting).rejects.toThrow(/not valid/);

@@ -1,11 +1,17 @@
 <script setup lang="ts">
-interface U { id: number; email: string; name: string; role: "admin" | "editor" | "viewer"; disabled_at: string | null; locked_until: string | null; created_at: string; siteIds: number[]; sessions: number }
+interface U { id: number; email: string; name: string; role: "superadmin" | "admin" | "editor" | "viewer"; disabled_at: string | null; locked_until: string | null; created_at: string; siteIds: number[]; sessions: number }
 interface Inv { id: number; email: string; role: string; site_ids: number[]; created_at: string; expires_at: string; status: string }
 const { data, refresh } = await usePageData<{ me: number; users: U[]; invitations: Inv[]; sites: { id: number; name: string }[] }>("/api/admin/users");
 const error = ref("");
 const said = ref("");
 const siteName = (id: number) => data.value.sites.find((s) => s.id === id)?.name ?? `Site ${id}`;
 
+const ROLE_MEANS: Record<U["role"], string> = {
+  viewer: "Auditor: reads everything on screen for the sites they are given. No scans, no settings, no downloads.",
+  editor: "Editor: on the sites they are given, also scans, reviews, downloads reports and changes settings.",
+  admin: "Admin: every site, adding sites, and the admin screens. Not people, the public summary, or deleting a site.",
+  superadmin: "Superadmin: everything.",
+};
 const invite = reactive({ email: "", role: "viewer", siteIds: [] as number[] });
 const link = ref<{ link: string; email: string; expiresAt: string } | null>(null);
 const copied = ref(false);
@@ -66,8 +72,8 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
             <template v-for="u in data.users" :key="u.id">
               <tr>
                 <th scope="row">{{ u.name }}<div class="small muted" style="font-weight: 400">{{ u.email }}</div></th>
-                <td>{{ u.role }}</td>
-                <td class="small">{{ u.role === "admin" ? "All sites" : u.siteIds.map(siteName).join(", ") || "None yet" }}</td>
+                <td>{{ roleWord(u.role) }}</td>
+                <td class="small">{{ seesAll(u.role) ? "All sites" : u.siteIds.map(siteName).join(", ") || "None yet" }}</td>
                 <td class="small">
                   {{ u.disabled_at ? "Disabled" : "Active" }}<template v-if="u.sessions"> · {{ plural(u.sessions, "session") }}</template>
                   <div v-if="u.locked_until && u.locked_until > new Date().toISOString()">Sign-in locked until <AppTime :at="u.locked_until" format="short" /></div>
@@ -79,8 +85,9 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
                   <form class="form" @submit.prevent="change(u, { name: edit.name, role: edit.role, siteIds: edit.siteIds }, `${u.name} was changed.`)">
                     <div class="field"><label :for="`n-${u.id}`">Name</label><input :id="`n-${u.id}`" v-model="edit.name" class="inp full" required /></div>
                     <div class="field"><label :for="`r-${u.id}`">Role</label>
-                      <select :id="`r-${u.id}`" v-model="edit.role" class="sel"><option value="viewer">Viewer: reads the sites they are given</option><option value="editor">Editor: also scans, reviews and changes settings</option><option value="admin">Admin: everything, on every site</option></select></div>
-                    <fieldset v-if="edit.role !== 'admin'"><legend class="label">Sites</legend>
+                      <select :id="`r-${u.id}`" v-model="edit.role" class="sel"><option value="viewer">Auditor</option><option value="editor">Editor</option><option value="admin">Admin</option><option value="superadmin">Superadmin</option></select></div>
+                    <p class="hint" style="max-width: 34rem">{{ ROLE_MEANS[edit.role] }}</p>
+                    <fieldset v-if="!seesAll(edit.role)"><legend class="label">Sites</legend>
                       <label v-for="s in data.sites" :key="s.id" class="check"><input v-model="edit.siteIds" type="checkbox" :value="s.id" /> {{ s.name }}</label>
                       <p v-if="data.sites.length === 0" class="small muted">There are no sites yet.</p>
                     </fieldset>
@@ -108,8 +115,9 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
       <div class="col-8">
         <form class="form" @submit.prevent="sendInvite">
           <div class="field"><label for="i-email">Email address</label><input id="i-email" v-model="invite.email" class="inp full" type="email" required autocapitalize="none" /></div>
-          <div class="field"><label for="i-role">Role</label><select id="i-role" v-model="invite.role" class="sel"><option value="viewer">Viewer</option><option value="editor">Editor</option><option value="admin">Admin</option></select></div>
-          <fieldset v-if="invite.role !== 'admin' && data.sites.length"><legend class="label">Sites</legend>
+          <div class="field"><label for="i-role">Role</label><select id="i-role" v-model="invite.role" class="sel"><option value="viewer">Auditor</option><option value="editor">Editor</option><option value="admin">Admin</option><option value="superadmin">Superadmin</option></select></div>
+          <p class="hint" style="max-width: 34rem">{{ ROLE_MEANS[invite.role as U["role"]] }}</p>
+          <fieldset v-if="!seesAll(invite.role) && data.sites.length"><legend class="label">Sites</legend>
             <label v-for="s in data.sites" :key="s.id" class="check"><input v-model="invite.siteIds" type="checkbox" :value="s.id" /> {{ s.name }}</label>
           </fieldset>
           <div><UButton type="submit">Make the invitation link</UButton></div>
@@ -129,7 +137,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
           <thead><tr><th scope="col">For</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Made</th><th scope="col">Expires</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>
             <tr v-for="inv in data.invitations" :key="inv.id">
-              <th scope="row">{{ inv.email }}</th><td>{{ inv.role }}</td><td>{{ inv.status }}</td>
+              <th scope="row">{{ inv.email }}</th><td>{{ roleWord(inv.role) }}</td><td>{{ inv.status }}</td>
               <td><AppTime :at="inv.created_at" format="date" /></td><td><AppTime :at="inv.expires_at" format="date" /></td>
               <td><button v-if="inv.status === 'waiting'" type="button" class="linkbutton" @click="revoke(inv)">Revoke<span class="sr-only"> the invitation for {{ inv.email }}</span></button></td>
             </tr>

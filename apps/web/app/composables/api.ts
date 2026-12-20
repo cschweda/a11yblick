@@ -1,5 +1,5 @@
 export interface Me {
-  user: { id: number; email: string; name: string; role: "admin" | "editor" | "viewer"; theme: "dark" | "light" | "system" };
+  user: { id: number; email: string; name: string; role: "superadmin" | "admin" | "editor" | "viewer"; theme: "dark" | "light" | "system" };
   csrf: string;
 }
 

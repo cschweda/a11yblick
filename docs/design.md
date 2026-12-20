@@ -83,7 +83,7 @@ These are rules, not aspirations. Code review and the accuracy gates (§15) enfo
 | Sites | Many sites per instance; sitemaps + link fallback; scope rules; page caps; full and incremental scans; single-page spot checks | Page groups; pause windows; template sampling; deploy hooks |
 | Results | One score; Level A/AA breakdown; success-criterion table; issues grouped by fingerprint; content/code labels; Needs review; history; false-positive marking | Guided human review checklists; evidence report |
 | Exports | CSV: issues, occurrences, pages, success criteria | XLSX/JSON; AI fix packs with source hints; content task lists |
-| Access | Local accounts, Argon2id, login rate limiting and lockout, sessions, roles (admin/editor/viewer), per-site access, first-run setup token, copy-link invitations, audit log | TOTP 2FA; SMTP email (invitations, digests); email-domain and IP allowlists; OIDC SSO |
+| Access | Local accounts, Argon2id, login rate limiting and lockout, sessions, roles (superadmin/admin/editor/auditor), per-site access, first-run setup token, copy-link invitations, audit log | TOTP 2FA; SMTP email (invitations, digests); email-domain and IP allowlists; OIDC SSO |
 | Deployment | Docker Compose (Caddy or existing Nginx), in-container admin CLI, backup/restore, forward-only migrations | `npx create-a11yblick` installer and bootstrap script; DigitalOcean 1-Click |
 | Integration | — | CI CLI + GitHub Action; API tokens; MCP server |
 | Public | Static landing page | Public single-page checker (paste-HTML first, then URL) |
@@ -481,6 +481,8 @@ Every scanned page runs its own JavaScript in Chromium on your server. So:
 - Sessions: idle timeout and absolute lifetime; revoked on password change; "sign out everywhere."
 - Roles: `admin` (users, all sites including adding and deleting them, instance settings), `editor` (assigned sites: settings, scan requests, review, false positives), `viewer` (assigned sites: read and export).
 - Audit log: sign-ins, failures, lockouts, user/role changes, sites added and deleted, site settings, false-positive and acknowledged decisions, review verdicts.
+
+**Decided December 20, 2026: four roles.** *Superadmin*: everything. *Admin*: every site, adding sites, their settings and schedules, scans, reports, verdicts, and the admin screens that read (audit log, ledger, answers for auditors, system); not people and their access, the public summary, lifting a sign-in lock, or deleting a site, which are a superadmin's, because they decide who sees what and what the public sees, or cannot be undone. *Editor*: on the sites they are given, scans, settings, verdicts and reports. *Auditor* (stored as `viewer`): on the sites they are given, everything on screen, down to the element, and nothing that changes anything or leaves the app: no scan, no setting, no verdict, no CSV. A report on paper or in a file is asked of an admin. The instance always has a superadmin who can sign in. A superadmin is stored as an admin with a flag (accounts migration `0004`), so no table was rebuilt; accounts that were admins before it are superadmins.
 
 ### 10.3 First-run setup
 

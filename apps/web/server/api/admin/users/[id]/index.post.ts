@@ -1,9 +1,9 @@
 import { core } from "../../../../utils/core";
-import { adminOf, attempt, fail, idParam, oneOf, record, text } from "../../../../utils/http";
+import { superOf, attempt, fail, idParam, oneOf, record, text } from "../../../../utils/http";
 
 // Change a user: name, role, the sites they may see, disabled or not, or end their sessions.
 export default defineEventHandler(async (event) => {
-  const session = adminOf(event);
+  const session = superOf(event);
   const userId = idParam(event);
   const body = ((await readBody(event)) ?? {}) as Record<string, unknown>;
   const { db, lib, accounts, auth } = await core();
@@ -20,7 +20,7 @@ export default defineEventHandler(async (event) => {
   }
   const change: Parameters<typeof auth.updateUser>[2] = {};
   if (typeof body.name === "string") change.name = text(body.name, 120);
-  const role = oneOf(body.role, ["admin", "editor", "viewer"] as const);
+  const role = oneOf(body.role, ["superadmin", "admin", "editor", "viewer"] as const);
   if (role) change.role = role;
   if (typeof body.disabled === "boolean") {
     if (body.disabled && userId === session.user.id) return fail(400, "You cannot disable your own account.");
