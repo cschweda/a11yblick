@@ -74,6 +74,7 @@ Found by the first real recorded pages:
 - A page whose scripts add a stylesheet to the head on some loads and not others gave a different element count and snippet from run to run. What the head holds is no longer counted or copied.
 - A page that numbers its generated ids as it draws (`table1-h0` on one load, `table2-h0` on the next) looked changed to the incremental pre-check every time. The content hash now takes ids by their order, and still sees a reference that moves to another element.
 - Replaying a recording that holds a request which was never answered (a script the other server refused) hung until the page-load limit, and the page was reported `failed`. Such a request now fails at once, as it did when recorded.
+- **A fresh clone could not scan a page.** `.gitignore` hid `packages/scan-core/data/block-markers.json`, so the file was never committed; it existed only on the machine the project was written on. Found by the first install on a real server, where every page ended as `failed`.
 - Requests a recording cannot answer are listed by address without the query string, where statistics calls put a random number.
 
 ### Security

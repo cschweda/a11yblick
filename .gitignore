@@ -21,7 +21,9 @@ dist/
 *.db-shm
 *.sqlite
 *.sqlite3
-data/
+# Only the folder at the top: `data/` alone also hid packages/scan-core/data,
+# which holds a file every scan reads.
+/data/
 
 # Scan artifacts
 screenshots/
