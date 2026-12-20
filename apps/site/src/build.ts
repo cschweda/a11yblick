@@ -6,6 +6,7 @@
 // read from rule-map/proof.json, which the accuracy gates write, and the
 // "What's new" page is CHANGELOG.md: nothing here is typed twice.
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import config from "../../../a11yblick.config.ts";
 
@@ -155,6 +156,41 @@ const shot = (file: string, alt: string, caption: string) => (existsSync(`${ROOT
 
 // -------------------------------------------------------------------- pages
 
+// ------------------------------------------------- the newest of what's new
+
+const inline = (text: string) =>
+  esc(text)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2">$1</a>');
+
+/**
+ * The home page's "What's new": the first entries under the changelog's
+ * newest "Added", and the day the changelog last changed (git's date for the
+ * file; the day of the build where there is no history to ask).
+ */
+function latest(markdown: string, count: number): { on: string; items: string[] } {
+  const lines = markdown.split("\n");
+  const start = lines.findIndex((line) => line.startsWith("### Added"));
+  const items: string[] = [];
+  for (const line of start < 0 ? [] : lines.slice(start + 1)) {
+    if (line.startsWith("#")) break;
+    const item = /^- (.+)$/.exec(line);
+    if (item) items.push(item[1]!);
+    else if (/^\s{2,}\S/.test(line) && items.length) items[items.length - 1] += ` ${line.trim()}`;
+    if (items.length > count) break;
+  }
+  let on = new Date().toISOString().slice(0, 10);
+  try {
+    const said = execFileSync("git", ["log", "-1", "--format=%cs", "--", "CHANGELOG.md"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(said)) on = said;
+  } catch {
+    // No git here: the build's own day stands.
+  }
+  return { on, items: items.slice(0, count) };
+}
+const news = latest(readFileSync(`${ROOT}CHANGELOG.md`, "utf8"), 3);
+
 const home = page(
   "/",
   "a11yblick: enterprise-grade accessibility monitoring, free and open source",
@@ -180,6 +216,18 @@ const home = page(
 </div>
 
 <div class="note"><span class="tag">Pre-release</span><p>Everything planned for version 1 is built and running on a first server. Version 1.0 is not tagged yet. <a href="/whats-new/">What’s new</a></p></div>
+
+<section class="plain" aria-labelledby="new-h">
+<div class="split">
+<div><p class="label">What’s new · <time datetime="${news.on}">${day(news.on)}</time></p><h2 id="new-h" style="font-size:1.75rem">The latest changes</h2></div>
+<div>
+<ul class="list">
+${news.items.map((item) => `<li>${inline(item)}</li>`).join("\n")}
+</ul>
+<p><a href="/whats-new/"><strong>Everything that has changed</strong></a></p>
+</div>
+</div>
+</section>
 
 <section class="plain" aria-labelledby="ent-h">
 <p class="label">Built for scrutiny</p>
@@ -386,11 +434,6 @@ Disallow: /</pre>
 
 /** CHANGELOG.md as HTML: headings, lists, bold, code and links are all it uses. */
 function changelog(markdown: string): string {
-  const inline = (text: string) =>
-    esc(text)
-      .replace(/`([^`]+)`/g, "<code>$1</code>")
-      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-      .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2">$1</a>');
   const out: string[] = [];
   let list = false;
   const close = () => {

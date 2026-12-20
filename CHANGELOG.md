@@ -26,6 +26,8 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Added
 
+- **The latest changes, dated, on a11yblick.com's home page**: the newest three entries of this changelog and the day it last changed, with a link to the rest.
+
 - **A guided tour of the sample reports** on a11yblick.com: "Show me around" frames each part in turn (the score, the two engines, the findings, the pages, the spreadsheet, the ledger) and says in two sentences what it is, for a reader who has never seen an accessibility report. The same six explanations are printed on the page for anyone who skips the tour. Keyboard and screen-reader operable; `/samples/?tour=start` opens it running.
 
 - A mark beside the name at the top of every page, in the app and on a11yblick.com: the favicon's bar and square, with the square in the accent color.
