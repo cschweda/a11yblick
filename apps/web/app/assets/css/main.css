@@ -30,7 +30,10 @@
   --muted: #55554f;
   --rule: #c9c9c2;
   --rule-strong: #111110;
-  --accent: #c4161c;
+  --accent: #1a34b8;
+  --block: #1f3fd6;
+  --on-block: #ffffff;
+  --line: #1f3fd6;
   --on-accent: #ffffff;
   --mark: #fff1a8;
 
@@ -59,7 +62,10 @@
   --muted: #a4a49e;
   --rule: #34343a;
   --rule-strong: #ecece8;
-  --accent: #ff6a4d;
+  --accent: #8fa8ff;
+  --block: #1f3fd6;
+  --on-block: #ffffff;
+  --line: #4f6dff;
   --on-accent: #0a0a0a;
   --mark: #4a3f00;
 
@@ -442,4 +448,26 @@ select.sel, input.inp, textarea.inp { max-width: 100%; }
 /* The mark beside the name: the favicon's bar and square, the square in the accent. */
 .brand { display: inline-flex; align-items: center; gap: 0.55rem; }
 .brandmark { width: 1.4rem; height: 1.4rem; flex: none; }
-.brandmark-accent { fill: var(--mark, var(--accent)); }
+.brandmark-accent { fill: var(--line, var(--mark, var(--accent))); }
+
+/* The public summary, in the tone of a11yblick.com: a block of the accent for
+   the question, the answer in an outlined box beside it, and the accent on
+   the figures, the section labels and the rules over each column. */
+.pub-hero { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 2rem; padding: 2rem 0 3rem; }
+.pub-block { background: var(--block); color: var(--on-block); padding: clamp(1.5rem, 3vw, 2.5rem); }
+.pub-block .label { color: var(--on-block); margin-bottom: 1.5rem; }
+.pub-block .display { margin: 0 0 1.25rem; max-width: 13ch; }
+.pub-block .lede { margin: 0; max-width: 46ch; }
+.pub-block ::selection { background: var(--on-block); color: var(--block); }
+.pub-outline { border: 3px solid var(--fg); padding: clamp(1.5rem, 3vw, 2.5rem); display: flex; flex-direction: column; justify-content: flex-end; }
+.pub-outline .tiles { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; margin: 0; }
+.pub .tiles > div, .pub .pair > div, .pub .facts > div { border-top-color: var(--line); }
+.pub .tile-n, .pub .score { color: var(--accent); }
+.pub .section > .label, .pub-grid > div > .label { color: var(--accent); }
+.pub-site { border-top-color: var(--line); }
+.pub .counted { border-color: var(--line); }
+/* The score is as large as its own column allows, and no larger. */
+.pub-grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 0.8fr); }
+.pub-grid > div:first-child { container-type: inline-size; }
+.pub .score { font-size: clamp(3.5rem, 30cqw, 9rem); overflow-wrap: normal; white-space: nowrap; }
+@media (max-width: 62rem) { .pub-hero, .pub-grid { grid-template-columns: minmax(0, 1fr); } }

@@ -128,12 +128,12 @@ const RECONCILE = `
 </div>`;
 
 const engineTile = (name: string, e: EngineProof) => `
-<div><dt>${name}, against the W3C’s answers</dt><dd class="n">${int(e.correct)} <span>of ${int(e.cases)}</span></dd>
-<dd class="t">Correct on ${pct(e.correct, e.cases)}, across ${e.rules} rules. Could not tell: ${e.couldNotTell}. Missed a failure: ${e.missed}. Failed something that should pass: ${e.falsePositives}.</dd></div>`;
+<div><dt>${name}, the engine, graded on the W3C’s test pages</dt><dd class="n">${int(e.correct)} <span>of ${int(e.cases)}</span></dd>
+<dd class="t">This grades the engine, not a website. ${name} gave the W3C’s answer on ${pct(e.correct, e.cases)} of the test pages for the ${e.rules} rules it covers. On the rest it was unsure (${e.couldNotTell}), missed a real problem (${e.missed}) or flagged a sound page (${e.falsePositives}). Those are its maker’s to fix; they are why a second engine checks every page.</dd></div>`;
 
 const TILES = `
 <dl class="tiles">
-<div><dt>W3C test cases</dt><dd class="n">${int(proof.act.run)}</dd><dd class="t">Published by the W3C with the right answer for each. Both engines are run on them for every release.</dd></div>
+<div><dt>W3C test cases</dt><dd class="n">${int(proof.act.run)}</dd><dd class="t">Small test pages published by the W3C, each with the right answer. Both engines are run on them for every release, to see how often each engine is right.</dd></div>
 ${engineTile("Alfa", proof.act.alfa)}
 ${engineTile("axe-core", proof.act.axe)}
 <div><dt>trap pages</dt><dd class="n">${proof.traps.held} <span>of ${proof.traps.total}</span></dd><dd class="t">Pages built to fool a scanner: a firewall’s challenge page, a page that never stops loading, one defect repeated by a template. Each has a written truth the scanner must reach.</dd></div>

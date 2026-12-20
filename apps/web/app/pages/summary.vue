@@ -15,17 +15,20 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
 
 <template>
   <div class="pub">
-      <div class="pub-top">
-        <p class="label">{{ s.owner || "Website accessibility" }} · WCAG 2.1 level AA</p>
-        <h1 class="display">How accessible are our websites?</h1>
-        <p class="lede">Every page of each site below is tested, again and again, against WCAG 2.1 level AA: the accessibility standard the law requires of public websites. Each site gets one score out of 100. Higher is better.</p>
-      </div>
-
-      <dl class="tiles" style="margin-bottom: 3rem">
+      <div class="pub-hero">
+        <div class="pub-block">
+          <p class="label">{{ s.owner || "Website accessibility" }} · WCAG 2.1 level AA</p>
+          <h1 class="display">How accessible are our websites?</h1>
+          <p class="lede">Every page of each site below is tested, again and again, against WCAG 2.1 level AA: the accessibility standard the law requires of public websites. Each site gets one score out of 100. Higher is better.</p>
+        </div>
+        <div class="pub-outline">
+      <dl class="tiles">
         <div><dt>{{ s.sites.length === 1 ? "website" : "websites" }} checked</dt><dd class="tile-n">{{ fmtInt(s.sites.length) }}</dd></div>
         <div><dt>pages tested in the latest scores</dt><dd class="tile-n">{{ fmtInt(pages) }}</dd></div>
         <div><dt>most recent check</dt><dd class="tile-n" style="font-size: 1.75rem; line-height: 1.6"><AppTime :at="latest" format="date" /></dd></div>
       </dl>
+        </div>
+      </div>
 
       <p v-if="s.sites.length === 0" class="lede">No site has been published here yet.</p>
 
@@ -100,6 +103,6 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
           <p style="margin: 0; max-width: 46ch">How this is measured is on <NuxtLink to="/trust">Can I trust this?</NuxtLink> and <NuxtLink to="/technical">Technical details</NuxtLink>. For anything else, please contact <strong>{{ s.contact.name }}</strong><template v-if="s.contact.email"><span v-if="s.contact.name">, </span><a :href="`mailto:${s.contact.email}`">{{ s.contact.email }}</a></template>.</p>
         </div>
       </section>
-      <p class="small muted" style="padding-bottom: 2rem">Measured with a11yblick, open-source software that is not affiliated with Siteimprove or Deque. Alfa is by Siteimprove (MIT licence); axe-core is by Deque (MPL 2.0 licence).</p>
+      <p class="small muted" style="padding-bottom: 2rem">Measured with a11yblick, open-source software that is not affiliated with Siteimprove or Deque. Alfa is by Siteimprove (MIT license); axe-core is by Deque (MPL 2.0 license).</p>
   </div>
 </template>

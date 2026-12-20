@@ -183,17 +183,17 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
         <div>
           <dt>W3C test cases</dt>
           <dd class="tile-n">{{ fmtInt(p.act.run) }}</dd>
-          <dd class="tile-t">Published by the W3C with the right answer for each. Both engines are run on them for every release; of {{ fmtInt(p.act.cases) }} cases, {{ fmtInt(p.act.cases - p.act.run) }} are not web pages and are skipped.</dd>
+          <dd class="tile-t">Small test pages published by the W3C, each with the right answer. Both engines are run on them for every release, to see how often each engine is right; of {{ fmtInt(p.act.cases) }} cases, {{ fmtInt(p.act.cases - p.act.run) }} are not web pages and are skipped.</dd>
         </div>
         <div>
-          <dt>Alfa, against the W3C’s answers</dt>
+          <dt>Alfa, the engine, graded on the W3C’s test pages</dt>
           <dd class="tile-n">{{ fmtInt(p.act.alfa.correct) }} <span class="tile-of">of {{ fmtInt(p.act.alfa.cases) }}</span></dd>
-          <dd class="tile-t">Correct on {{ share(p.act.alfa.correct, p.act.alfa.cases) }}, across {{ p.act.alfa.rules }} rules. Could not tell: {{ p.act.alfa.couldNotTell }}. Missed a failure: {{ p.act.alfa.missed }}. Failed something that should pass: {{ p.act.alfa.falsePositives }}.</dd>
+          <dd class="tile-t">This grades the engine, not a website. Alfa gave the W3C’s answer on {{ share(p.act.alfa.correct, p.act.alfa.cases) }} of the test pages for the {{ p.act.alfa.rules }} rules it covers. On the rest it was unsure ({{ p.act.alfa.couldNotTell }}), missed a real problem ({{ p.act.alfa.missed }}) or flagged a sound page ({{ p.act.alfa.falsePositives }}). Those are its maker’s to fix; they are why a second engine checks every page.</dd>
         </div>
         <div>
-          <dt>axe-core, against the W3C’s answers</dt>
+          <dt>axe-core, the engine, graded on the W3C’s test pages</dt>
           <dd class="tile-n">{{ fmtInt(p.act.axe.correct) }} <span class="tile-of">of {{ fmtInt(p.act.axe.cases) }}</span></dd>
-          <dd class="tile-t">Correct on {{ share(p.act.axe.correct, p.act.axe.cases) }}, across {{ p.act.axe.rules }} rules. Could not tell: {{ p.act.axe.couldNotTell }}. Missed a failure: {{ p.act.axe.missed }}. Failed something that should pass: {{ p.act.axe.falsePositives }}.</dd>
+          <dd class="tile-t">This grades the engine, not a website. axe-core gave the W3C’s answer on {{ share(p.act.axe.correct, p.act.axe.cases) }} of the test pages for the {{ p.act.axe.rules }} rules it covers. On the rest it was unsure ({{ p.act.axe.couldNotTell }}), missed a real problem ({{ p.act.axe.missed }}) or flagged a sound page ({{ p.act.axe.falsePositives }}). Those are its maker’s to fix; they are why a second engine checks every page.</dd>
         </div>
         <div>
           <dt>trap pages</dt>

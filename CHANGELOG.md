@@ -20,6 +20,10 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Changed
 
+- "Can I trust this?" says plainly that the two engines' results on the W3C's test pages grade the engines, not any website or this app, and that their misses are their makers' to fix.
+
+- **The app is blue, as a11yblick.com is, and the public summary is laid out in the same tone**: the question in a block of the accent, the counts in an outlined box beside it, and the accent on scores, section labels and rules. A site's score now sizes itself to its column; it used to run under the next column on mid-width screens. The mark beside the name was nearly invisible in the app and is now the accent.
+
 - a11yblick.com: blue in place of orange, and the home page now says plainly what this is: commercial-quality monitoring without the license fee, with a table of what an organization gets and what is left out on purpose. The accent marks the same few things on every page: the page you are on, each section's label, the figures, and the rule over each tile, column and audit.
 
 - a11yblick.com is dark for everyone by default, as the app is; a "Light mode" button in the header switches it and the choice is remembered in that browser. It used to follow the device's setting.
