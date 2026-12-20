@@ -98,7 +98,10 @@ async function measureOne(page: Page, target: ContrastTarget): Promise<ContrastM
       const context = canvas.getContext("2d", { willReadFrequently: true });
       if (!context) return null;
       context.clearRect(0, 0, 1, 1);
-      context.fillStyle = style.color;
+      // Text in an SVG is painted with `fill`, not `color`.
+      const svgText = el instanceof SVGElement;
+      if (svgText && (style.fill === "none" || !/^(rgb|color|ok|#|[a-z]+$)/i.test(style.fill))) return null;
+      context.fillStyle = svgText ? style.fill : style.color;
       context.fillRect(0, 0, 1, 1);
       const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
       // Premultiplied when read back; undo it.
@@ -127,11 +130,10 @@ async function measureOne(page: Page, target: ContrastTarget): Promise<ContrastM
     // photographed is what lies behind it. Every colour is put back exactly.
     await element.evaluate((el) => {
       const nodes = [el, ...el.querySelectorAll("*")] as HTMLElement[];
-      (el as unknown as { __was?: unknown[] }).__was = nodes.map((n) => [n, n.style.getPropertyValue("color"), n.style.getPropertyPriority("color"), n.style.getPropertyValue("-webkit-text-fill-color"), n.style.getPropertyPriority("-webkit-text-fill-color")]);
-      for (const n of nodes) {
-        n.style.setProperty("color", "transparent", "important");
-        n.style.setProperty("-webkit-text-fill-color", "transparent", "important");
-      }
+      // SVG text is painted with fill and stroke, so those are hidden too, on text elements only: a shape behind the text is background.
+      const props = (n: Element) => (n instanceof SVGTextContentElement ? ["color", "-webkit-text-fill-color", "fill", "stroke"] : ["color", "-webkit-text-fill-color"]);
+      (el as unknown as { __was?: unknown[] }).__was = nodes.flatMap((n) => props(n).map((prop) => [n, prop, n.style.getPropertyValue(prop), n.style.getPropertyPriority(prop)]));
+      for (const n of nodes) for (const prop of props(n)) n.style.setProperty(prop, "transparent", "important");
     });
     let shot: Buffer;
     try {
@@ -139,12 +141,10 @@ async function measureOne(page: Page, target: ContrastTarget): Promise<ContrastM
     } finally {
       await element
         .evaluate((el) => {
-          const kept = (el as unknown as { __was?: [HTMLElement, string, string, string, string][] }).__was ?? [];
-          for (const [n, c, cp, f, fp] of kept) {
-            if (c) n.style.setProperty("color", c, cp);
-            else n.style.removeProperty("color");
-            if (f) n.style.setProperty("-webkit-text-fill-color", f, fp);
-            else n.style.removeProperty("-webkit-text-fill-color");
+          const kept = (el as unknown as { __was?: [HTMLElement, string, string, string][] }).__was ?? [];
+          for (const [n, prop, value, priority] of kept) {
+            if (value) n.style.setProperty(prop, value, priority);
+            else n.style.removeProperty(prop);
           }
           delete (el as unknown as { __was?: unknown }).__was;
         })

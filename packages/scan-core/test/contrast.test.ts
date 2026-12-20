@@ -18,6 +18,7 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
 ${box("dark", "color:#ffffff;background:linear-gradient(90deg,#000000,#404040)", "White on a dark gradient: plainly readable.")}
 ${box("pale", "color:#ffffff;background:linear-gradient(90deg,#dddddd,#f4f4f4)", "White on a pale gradient: plainly not.")}
 ${box("big", "color:#8a8a8a;font-size:32px;line-height:40px;background:linear-gradient(90deg,#ffffff,#fafafa)", "Large grey text.")}
+<svg width="620" height="60" role="img" aria-label="Chart"><image href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="620" height="60" preserveAspectRatio="none"/><rect width="620" height="60" fill="#102040"/><text id="svg" x="10" y="35" fill="#ffffff" font-size="16">White chart label on navy, painted with fill</text></svg>
 ${box("plain", "color:#111111;background:#ffffff", "Black on white, which an engine can settle by itself.")}
 </main></body></html>`;
 
@@ -105,6 +106,10 @@ describe("contrast the engines could not decide", () => {
     expect(big.large).toBe(true);
     expect(big.required).toBe(3);
     expect(big.meets).toBe(true); // 3.4:1, enough for large text and not for small
+
+    // Text in an SVG is painted with `fill`: that is the colour measured, and the glyphs are not taken for background.
+    const svg = (page.contrast ?? []).find((m) => m.nodePath.includes("svg"));
+    if (svg) expect(svg).toMatchObject({ text: "#ffffff", background: "#102040", meets: true });
 
     // Only what an engine left undecided is measured.
     expect(measured.has("plain")).toBe(false);
