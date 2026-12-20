@@ -7,6 +7,7 @@ const id = Number(useRoute().params.id);
 const { data } = await usePageData<SiteRecord>(`/api/sites/${id}/record`);
 const r = computed(() => data.value);
 const print = () => window.print();
+const mayDownload = useMayDownload();
 const rows = computed(() => [
   { name: "Combined: the Automated WCAG 2.1 AA score", note: "Both engines, reconciled. A failure counts when it comes from a rule that has earned trust on the W3C’s test pages, from either engine; any other is put to a person in Needs review. This is the site’s score.", score: r.value.score.score, passed: r.value.score.passed, failed: r.value.score.failed, strong: true, engine: "" },
   { name: "Alfa alone", note: "What Siteimprove’s open-source engine reports by itself.", score: r.value.engines.alfa.score, passed: r.value.engines.alfa.passed, failed: r.value.engines.alfa.failed, strong: false, engine: "alfa" },
@@ -24,6 +25,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
 
     <div class="noprint" style="display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; padding: 1.25rem 0">
       <UButton type="button" @click="print">Print, or save as PDF</UButton>
+      <NuxtLink v-if="mayDownload" :to="`/sites/${r.site.id}/report`">Audit report, to print and sign</NuxtLink>
       <span class="small muted">A record of this site’s automated accessibility checks, for auditors, counsel and managers. It lists findings: share it deliberately.</span>
     </div>
 

@@ -5,8 +5,8 @@
     "axe": "4.14.1"
   },
   "tests": {
-    "total": 408,
-    "passed": 408
+    "total": 412,
+    "passed": 412
   },
   "act": {
     "cases": 1213,
@@ -41,6 +41,6 @@
   "selfScan": {
     "screens": 34,
     "failures": 0,
-    "toReview": 128
+    "toReview": 136
   }
 }

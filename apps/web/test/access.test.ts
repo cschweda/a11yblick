@@ -322,6 +322,13 @@ describe("roles", () => {
       expect((await call(`/api/sites/${siteA}/export/${file}.csv`, { as: who.viewer })).status).toBe(403);
       expect((await call(`/api/sites/${siteA}/export/${file}.csv`, { as: who.editor })).status).toBe(200);
     }
+    // The audit report is taken away on paper: the same rule.
+    expect((await call(`/api/sites/${siteA}/report`, { as: who.viewer })).status).toBe(403);
+    const report = await call(`/api/sites/${siteA}/report`, { as: who.editor });
+    expect(report.status).toBe(200);
+    const onPaper = (await report.json()) as { preparedBy: object; criteria: unknown[]; pages: unknown[] };
+    expect(Object.keys(onPaper.preparedBy).sort()).toEqual(["email", "name"]);
+    expect(Array.isArray(onPaper.criteria) && Array.isArray(onPaper.pages)).toBe(true);
     expect((await call("/api/export/report.csv", { as: who.viewer })).status).toBe(403);
     expect((await call("/api/export/report.csv", { as: who.editor })).status).toBe(200);
 

@@ -503,3 +503,27 @@ select.sel, input.inp, textarea.inp { max-width: 100%; }
 /* Under a site's score: when it was last scanned, when it is next, and a way to scan now. */
 .whenscan { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--rule); max-width: 40rem; }
 .whenscan p { margin: 0.15rem 0; }
+
+/* The audit report (a site's Report): a top sheet to sign, then the tables. */
+.report .sheet { padding: 2rem 0 2.5rem; border-bottom: 4px solid var(--rule-strong); }
+.report .cover-facts { margin-top: 1.5rem; }
+.report .sign { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1.5rem; margin-top: 2rem; }
+.report .sign .line { border-bottom: 1px solid var(--fg); min-height: 2.25rem; margin: 0; padding-top: 0.6rem; }
+.report .sign .small { margin: 0.25rem 0 0; }
+.report ul.cols { columns: 2 18rem; padding-left: 1.1rem; }
+@media print {
+  .report .sheet { break-after: page; border-bottom: 0; padding: 0; }
+  .report .sheet .score { font-size: 3.5rem; line-height: 1; margin: 0.2rem 0 0.4rem; }
+  .report .sheet h3 { margin-top: 0.9rem; }
+  .report .sheet p { max-width: none; }
+  .report .cover-facts { margin-top: 0.75rem; }
+  .report .sign { margin-top: 1.4rem; gap: 1rem; grid-template-columns: repeat(4, 1fr); }
+  .report .sign .line { min-height: 2.4rem; }
+  /* Long sites run to many sheets: rows are kept close, and the address has the room. */
+  .report table.t { font-size: 8pt; }
+  .report table.t th, .report table.t td { padding: 0.18rem 0.4rem; line-height: 1.25; }
+  .report table.t th.wide { width: 46%; }
+  .report .section { padding: 0.9rem 0; }
+  .report .section p { max-width: none; }
+}
+@media print { .report table.t td:nth-child(3) { white-space: nowrap; } }
