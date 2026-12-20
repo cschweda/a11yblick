@@ -44,9 +44,9 @@ afterAll(() => {
   proxy.close();
 });
 
-async function body(stream: NodeJS.ReadableStream): Promise<string> {
+async function body(stream: AsyncIterable<Uint8Array>): Promise<string> {
   let text = "";
-  for await (const chunk of stream) text += chunk.toString();
+  for await (const chunk of stream) text += Buffer.from(chunk).toString();
   return text;
 }
 
