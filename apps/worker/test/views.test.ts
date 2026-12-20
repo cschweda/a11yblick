@@ -154,6 +154,10 @@ describe("tables", () => {
     expect(detail.occurrenceRows.length).toBe(detail.occurrencesTotal);
     expect(detail.occurrenceRows[0]!.snippet).toMatch(/<img/);
     expect(detail.rules.length).toBeGreaterThan(0);
+    // Both engines' own rules for the check, each with the engine's page for it, and no rule of one filed under the other.
+    for (const rule of detail.engineRules.alfa) expect(rule.url).toBe(`https://alfa.siteimprove.com/rules/${rule.id}`);
+    for (const rule of detail.engineRules.axe) expect(rule.url).toMatch(new RegExp(`^https://dequeuniversity\\.com/rules/axe/\\d+\\.\\d+/${rule.id}$`));
+    expect([...detail.engineRules.alfa.map((x) => `alfa:${x.id}`), ...detail.engineRules.axe.map((x) => `axe:${x.id}`)].sort()).toEqual([...detail.rules].sort());
     expect(issueDetail(r.db, 999_999)).toBeNull();
   });
 

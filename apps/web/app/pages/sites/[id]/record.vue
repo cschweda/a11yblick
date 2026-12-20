@@ -59,6 +59,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
               </tbody>
             </table>
           </div>
+          <p v-if="r.score.score !== null" class="small" style="margin-top: 0.75rem"><strong>Not an average.</strong> {{ notAverage(r.score, r.engines) }}</p>
           <p class="small muted" style="margin-top: 0.75rem">The two engines test different sets of rules, so they settle different numbers of checks, and their own figures are not a contest. The combined score counts every failure either engine finds with a rule that has earned trust on the W3C’s test pages, over every check either engine could settle; a failure from any other rule goes to Needs review, which is how one engine’s own figure can sit below the score. Each number opens the checks behind it; because it pools more checks, it can be higher or lower than either engine’s own figure. {{ fmtInt(r.needsReview) }} results neither engine could settle are waiting for a person and are in none of these figures<span v-if="r.falsePositives">; a reviewer has marked {{ plural(r.falsePositives, "issue") }} as a false positive, which the combined score leaves out and the engines’ own figures do not</span>.</p>
         </div>
       </div>

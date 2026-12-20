@@ -157,3 +157,12 @@ export function whyNotRead(status: string | null | undefined, reason: string | n
 export const roleWord = (role: string): string => ({ superadmin: "Superadmin", admin: "Admin", editor: "Editor", viewer: "Auditor" })[role] ?? role;
 /** Sees every site: an admin or a superadmin. */
 export const seesAll = (role: string | undefined): boolean => role === "admin" || role === "superadmin";
+
+/**
+ * Why the site's score is not between, or an average of, the two engines' own
+ * figures: said wherever the three stand together, with the counts behind each.
+ */
+export function notAverage(score: { passed: number; failed: number }, engines: { alfa: { passed: number; failed: number }; axe: { passed: number; failed: number } }): string {
+  const of = (x: { passed: number; failed: number }) => `${fmtInt(x.passed)} of ${fmtInt(x.passed + x.failed)}`;
+  return `Each figure is passed checks divided by checks settled. Combined: ${of(score)}. Alfa alone: ${of(engines.alfa)}. axe-core alone: ${of(engines.axe)}. The two engines test different success criteria, so together they settle a different number of checks than either does alone, and the score can be higher or lower than both of their figures.`;
+}

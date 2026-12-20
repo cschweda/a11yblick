@@ -13,6 +13,14 @@ interface Example {
 }
 const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; issue: IssueDetail; example: Example | null; pageSize: number }>(`/api/issues/${id}`, () => ({ page: route.query.page }));
 const issue = computed(() => data.value.issue);
+// Both engines, side by side: each one's rule for this, and whether it reported it on this site.
+const engineRows = computed(() => {
+  const by = issue.value.foundBy;
+  return [
+    { name: "Alfa", by: "Siteimprove", upper: true, rules: issue.value.engineRules.alfa, reported: by === "both" || by === "mixed" || by === "alfa" },
+    { name: "axe-core", by: "Deque", upper: false, rules: issue.value.engineRules.axe, reported: by === "both" || by === "mixed" || by === "axe" },
+  ];
+});
 
 const decision = ref<"" | "false-positive" | "acknowledged">("");
 const reason = ref("");
@@ -72,7 +80,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
             <div>
               <dt>Found by</dt>
               <dd style="font-weight: 600">{{ foundByWord(issue.foundBy) }}</dd>
-              <dd class="small muted mono">{{ issue.rules.join(", ") }}</dd>
+
             </div>
             <div>
               <dt>Seen</dt>
@@ -80,11 +88,27 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
             </div>
           </dl>
           <div style="margin-top: 1.5rem">
-            <h3>Success criteria</h3>
-            <p v-if="issue.criteriaInfo.length === 0" class="small muted">None in WCAG 2.1 A or AA.</p>
-            <ul v-else class="small" style="list-style: none; padding: 0">
-              <li v-for="c in issue.criteriaInfo" :key="c.id"><span class="num">{{ c.id }}</span> {{ c.title }} ({{ c.level }}) · <a :href="c.understanding" rel="noreferrer">Understanding<span class="sr-only"> {{ c.id }}</span></a></li>
+            <h3>The WCAG 2.1 rule it breaks</h3>
+            <p v-if="issue.criteriaInfo.length === 0" class="small muted">None in WCAG 2.1 A or AA: it is reported and does not count toward the score.</p>
+            <ul v-else style="list-style: none; padding: 0">
+              <li v-for="c in issue.criteriaInfo" :key="c.id" style="font-weight: 700"><a :href="c.understanding" rel="noreferrer">Success criterion <span class="num">{{ c.id }}</span> {{ c.title }}</a> <span class="muted" style="font-weight: 400">· Level {{ c.level }}</span></li>
             </ul>
+            <p v-if="issue.criteriaInfo.length" class="small muted">The link is the W3C’s own explanation of the criterion.</p>
+            <h3 style="margin-top: 1.25rem">What each engine says</h3>
+            <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+              <table class="t">
+                <caption class="sr-only">Each engine’s rule for this finding, and whether it reported it on this site</caption>
+                <thead><tr><th scope="col">Engine</th><th scope="col">Its rule</th><th scope="col">Reported it here</th></tr></thead>
+                <tbody>
+                  <tr v-for="e in engineRows" :key="e.name">
+                    <th scope="row">{{ e.name }} <span class="muted" style="font-weight: 400">· {{ e.by }}</span></th>
+                    <td><template v-if="e.rules.length"><template v-for="(rule, n) in e.rules" :key="rule.id">{{ n ? ", " : "" }}<a :href="rule.url" rel="noreferrer" class="mono">{{ e.upper ? rule.id.toUpperCase() : rule.id }}</a></template></template><span v-else class="muted">No rule for this</span></td>
+                    <td>{{ !e.rules.length ? "—" : e.reported ? "Yes" : "No: it did not report this here" }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p v-if="issue.act.length" class="small muted" style="margin-top: 0.5rem">W3C ACT rule: <template v-for="(a, n) in issue.act" :key="a">{{ n ? ", " : "" }}<a :href="`https://www.w3.org/WAI/standards-guidelines/act/rules/${a}/`" rel="noreferrer" class="mono">{{ a }}</a></template>, the W3C’s shared definition both engines’ rules are checked against.</p>
           </div>
         </div>
       </div>

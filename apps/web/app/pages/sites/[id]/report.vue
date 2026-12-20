@@ -73,6 +73,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
           </tbody>
         </table>
       </div>
+      <p v-if="r.score.score !== null" class="small"><strong>Not an average.</strong> {{ notAverage(r.score, r.engines) }}</p>
       <p class="small">A check is one success criterion on one page. The site has one score, the combined one. A failure counts in it when it comes from a rule that has earned trust on the W3C’s published test pages, from either engine; a failure from any other rule is put to a person (Needs review: {{ fmtInt(r.needsReview) }}), which is how one engine’s own figure can differ from the score. A site is given no score unless every one of its pages was read.</p>
     </section>
 

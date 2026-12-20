@@ -683,6 +683,8 @@ export interface IssueDetail extends IssueRow {
   help: ReturnType<typeof checkHelp>;
   criteriaInfo: { id: string; title: string; level: string; understanding: string }[];
   rules: string[];
+  /** each engine's own rules for this check, with the engine's page for each */
+  engineRules: Record<"alfa" | "axe", { id: string; url: string }[]>;
   act: string[];
   decidedBy: string | null;
   decidedAt: string | null;
@@ -716,6 +718,20 @@ function occurrenceRows(db: Db, where: string, args: (string | number)[], limit:
   }));
 }
 
+/**
+ * An engine's own page for each of its rules. axe-core's is the address the
+ * engine itself gives with a result: Deque's page for the rule, at the
+ * version the rule map was built from.
+ */
+export function engineRules(rules: string[], axeVersion: string): Record<"alfa" | "axe", { id: string; url: string }[]> {
+  const docs = axeVersion.split(".").slice(0, 2).join(".");
+  const of = (engine: string) => rules.filter((rule) => rule.startsWith(`${engine}:`)).map((rule) => rule.slice(engine.length + 1));
+  return {
+    alfa: of("alfa").map((id) => ({ id, url: `https://alfa.siteimprove.com/rules/${id}` })),
+    axe: of("axe").map((id) => ({ id, url: `https://dequeuniversity.com/rules/axe/${docs}/${id}` })),
+  };
+}
+
 export function issueDetail(db: Db, issueId: number, options: { limit?: number; offset?: number } = {}): IssueDetail | null {
   const base = db.prepare("select site_id, decided_by, decided_at from issues where id = ?").get(issueId) as { site_id: number; decided_by: string | null; decided_at: string | null } | undefined;
   if (!base) return null;
@@ -737,6 +753,7 @@ export function issueDetail(db: Db, issueId: number, options: { limit?: number; 
       return { id, title: info?.title ?? "", level: info?.level ?? "", understanding: info ? understandingUrl(info.title) : "" };
     }),
     rules: check?.rules ?? [],
+    engineRules: engineRules(check?.rules ?? [], m.engines.axe),
     act: check?.act ?? [],
     decidedBy: base.decided_by,
     decidedAt: base.decided_at,
