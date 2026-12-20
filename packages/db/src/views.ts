@@ -980,29 +980,32 @@ export interface ReviewRow {
   /** why it is uncertain: the engines could not tell, or the rule is not trusted to decide (§5.8) */
   agreement: string;
   criteria: string[];
+  /** contrast measured from the page as drawn (§5.9): evidence, never a result */
+  measured: import("@a11yblick/scan-core").ContrastMeasure | null;
   verdict: "unreviewed" | "pass" | "fail";
   reviewer: string | null;
   note: string | null;
   reviewedAt: string | null;
 }
 
-export function reviewList(db: Db, siteId: number, filter: { verdict?: string; agreement?: string; criterion?: string; pageId?: number; limit?: number; offset?: number } = {}): { total: number; rows: ReviewRow[] } {
+export function reviewList(db: Db, siteId: number, filter: { verdict?: string; agreement?: string; criterion?: string; measured?: "fails" | "meets" | "none"; pageId?: number; limit?: number; offset?: number } = {}): { total: number; rows: ReviewRow[] } {
   const where = ["r.site_id = ?", "r.present = 1"];
   const args: (string | number)[] = [siteId];
   const verdict = filter.verdict ?? "unreviewed";
   if (verdict !== "all") (where.push("r.verdict = ?"), args.push(verdict));
   if (filter.agreement) (where.push("r.agreement = ?"), args.push(filter.agreement));
   if (filter.pageId) (where.push("r.page_id = ?"), args.push(filter.pageId));
+  if (filter.measured) where.push(filter.measured === "none" ? "r.measured_meets is null" : `r.measured_meets = ${filter.measured === "meets" ? 1 : 0}`);
   if (filter.criterion) (where.push("exists (select 1 from json_each(r.criteria) where value = ?)"), args.push(filter.criterion));
   const total = (db.prepare(`select count(*) as n from review_items r where ${where.join(" and ")}`).get(...args) as { n: number }).n;
   const rows = (
     db
       .prepare(
-        `select r.id, r.page_id, p.url, r.check_id, c.name, r.node_path, r.snippet, r.agreement, r.criteria, r.verdict, r.reviewer, r.note, r.reviewed_at
+        `select r.id, r.page_id, p.url, r.check_id, c.name, r.node_path, r.snippet, r.agreement, r.criteria, r.measured, r.verdict, r.reviewer, r.note, r.reviewed_at
          from review_items r join pages p on p.id = r.page_id left join checks c on c.id = r.check_id where ${where.join(" and ")} order by r.check_id, p.url, r.id limit ? offset ?`,
       )
-      .all(...args, Math.min(filter.limit ?? 50, 500), filter.offset ?? 0) as { id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null }[]
-  ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: parse<string[]>(r.criteria, []), verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at }));
+      .all(...args, Math.min(filter.limit ?? 50, 500), filter.offset ?? 0) as { id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; measured: string | null; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null }[]
+  ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: parse<string[]>(r.criteria, []), measured: parse<ReviewRow["measured"]>(r.measured, null), verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at }));
   return { total, rows };
 }
 

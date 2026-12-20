@@ -30,6 +30,9 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Added
 
+- **Contrast is measured where the engines could not decide** (design §5.9). For text over a picture, a gradient or a layer, which axe-core reports as "can't tell", the scanner now looks at the page as drawn and records the text colour, the background, the ratio, what WCAG asks, and a colour that would meet it. Needs review shows the measurement beside each item and can be narrowed to the ones that fall short. It is evidence for the reviewer: the item stays in Needs review and no score changes. Measurements appear after a site's next scan. Migration `0009`; `scanning.contrast` in `a11yblick.config.ts`.
+- The status dot and the status page say **Operational**, **Degraded** or **Outage**.
+
 - **The public summary can show every site**, including ones added later (Admin → Public summary → "Every site"), and the page refreshes itself every minute, so a site appears there as soon as it is added and its score as soon as it is scanned. A site with no score yet says so, and "Last checked" gives the time as well as the day.
 
 - **A status dot in the header of every page**, signed in or not: green when everything works, yellow when the scanner is silent or a scan has stalled, red when the database or the app cannot be reached, always with the word beside it. It links to the status page.

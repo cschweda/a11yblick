@@ -266,6 +266,16 @@ The policy is **union**: a failure from either engine counts. Monitoring should 
 
 **Decided December 20, 2026: ARIA attribute checks stay as they are.** For `aria-valid-attr`, `aria-valid-attr-value` and `aria-allowed-attr`, Alfa's rules declare no WCAG criterion and axe's declare 4.1.2. A failure both engines report is scored under 4.1.2; a failure only Alfa reports is shown and not scored. Charging it to 4.1.2 would be this project guessing a criterion the rule's authors did not give it (§5.5), and only WCAG 2.1 A and AA failures may move the score (§2).
 
+### 5.9 Measuring contrast the engines could not decide
+
+axe-core answers "can't tell" for text whose background it cannot work out from the styles: text over a picture, a gradient, a positioned layer. Those items go to Needs review, and on a site with a banner image on every page there are hundreds, each asking a person to open the page and measure.
+
+So the scanner measures. For each `color-contrast` result that axe-core left undecided, after both engines have run and the result is fixed, it hides the element's own text, takes a picture of the place where it sits, reads fifteen points of it, and works out the ratio against the text's colour by WCAG's formula. Over a uniform background it uses the middle colour; over a picture or gradient, the point where the text is hardest to read. It records the two colours, the ratio, what WCAG 1.4.3 asks of text that size (4.5:1, or 3:1 for large text), whether the ratio meets it, and, when it does not, the nearest text colour that would. The method is the one the `contrastcap` tool uses.
+
+**The measurement is evidence, not a result.** The item stays in Needs review, the score is what it was, and the ledger entry is unchanged: principle 4 holds, because a picture sampled at fifteen points is not a proof. What changes is the reviewer's work: the Needs review list shows the measured ratio beside each item and can be narrowed to the ones that fall short, so the items most likely to be real failures are looked at first and the rest can be passed quickly. Whether a measured failure should one day count against the score is an open decision (§21); it would be a scoring change, with a ledger re-bless.
+
+Limits: at most `scanning.contrast.maxPerPage` elements a page; an element inside a frame or a shadow tree is not measured; the AAA check (`color-contrast-enhanced`) is not measured; the measurement is at the scan's one viewport.
+
 ---
 
 ## 6. Crawling and scanning a site
@@ -860,6 +870,7 @@ The project must outlive the maintainer's involvement: boring stack, no hosted s
 | Retention defaults | Phase 4 |
 
 ---
+- **Should a measured contrast failure count?** (§5.9) Today a measured ratio is shown to the reviewer and never scored. Counting it would turn hundreds of Needs review items into results without a person, and would be a scoring change.
 
 ## 22. Changes from Draft 2
 

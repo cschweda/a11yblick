@@ -1,7 +1,7 @@
 // The instance's health, asked once a minute by whichever page is open and
 // shared by everything that shows it (the dot in the header, the footer).
 export type StatusLevel = "ok" | "degraded" | "down" | "unknown";
-export const STATUS_WORDS: Record<StatusLevel, string> = { ok: "All good", degraded: "Degraded", down: "Down", unknown: "Checking" };
+export const STATUS_WORDS: Record<StatusLevel, string> = { ok: "Operational", degraded: "Degraded", down: "Outage", unknown: "Checking" };
 
 export function useStatus() {
   const level = useState<StatusLevel>("status-level", () => "unknown");

@@ -179,6 +179,29 @@ export interface RuleFired {
 
 export type MappedBy = "act" | "override" | "engine-metadata";
 
+/**
+ * A contrast ratio measured from the page as drawn, for an element whose
+ * contrast the engines could not decide (design §5.9). Evidence for a
+ * reviewer; never a result, and never part of the score.
+ */
+export interface ContrastMeasure {
+  nodePath: string;
+  /** the text's colour as drawn, "#rrggbb" */
+  text: string;
+  /** the colour behind it: the middle one, or over a picture the least favourable */
+  background: string;
+  /** rounded down to two places, as WCAG's thresholds are not rounded up to */
+  ratio: number;
+  /** what WCAG 1.4.3 asks of this text: 4.5, or 3 for large text */
+  required: number;
+  large: boolean;
+  meets: boolean;
+  /** false when the background varies (a picture, a gradient) */
+  uniform: boolean;
+  /** a text colour that would meet the ratio here; null when it meets, or none would */
+  suggestion: string | null;
+}
+
 export interface PageResult {
   url: string;
   finalUrl: string | null;
@@ -222,6 +245,8 @@ export interface PageResult {
   engineComparison: import("./engine-compare.ts").EngineComparison[];
   /** the page's picture, when one was asked for and the page was scanned */
   screenshot?: PageShot;
+  /** contrast measured for "can't tell" contrast results; absent when there were none */
+  contrast?: ContrastMeasure[];
 }
 
 export interface SetScore {

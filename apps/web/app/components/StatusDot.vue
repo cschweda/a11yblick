@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The status dot in the header of every page, signed in or not: green when
-// everything works, yellow when the scanner is silent, red when the database
+// The status dot in the header of every page, signed in or not: green
+// ("Operational") when everything works, yellow when the scanner is silent, red when the database
 // or the app cannot be reached. Always with the word beside it, never the
 // colour alone, and a link to the status page.
 const { level } = useStatus();

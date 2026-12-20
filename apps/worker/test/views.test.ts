@@ -197,6 +197,13 @@ describe("tables", () => {
     expect(reviewList(r.db, r.siteId, { verdict: "fail" }).rows[0]).toMatchObject({ reviewer: "ada@example.org", note: "checked by eye: 2.9 to 1" });
     setVerdict(r.db, item!.id, "unreviewed", "ada@example.org");
     expect(siteOverview(r.db, r.siteId).confirmedByReview).toBe(0);
+    // A measured contrast ratio is shown with the item and can narrow the list; it moves nothing.
+    expect(item!.measured).toBeNull();
+    const measure = { nodePath: item!.nodePath, text: "#ffffff", background: "#e8e8e8", ratio: 1.22, required: 4.5, large: false, meets: false, uniform: true, suggestion: "#666666" };
+    r.db.prepare("update review_items set measured = ?, measured_meets = 0 where id = ?").run(JSON.stringify(measure), item!.id);
+    expect(reviewList(r.db, r.siteId, { measured: "fails" }).rows.map((row) => row.measured)).toEqual([measure]);
+    expect(reviewList(r.db, r.siteId, { measured: "meets" }).total).toBe(0);
+    expect(siteScore(r.db, r.siteId)).toEqual(before);
   });
 });
 

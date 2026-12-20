@@ -229,6 +229,15 @@ export const scanning = {
   /** Every page is rendered at this size. Contrast, reflow and what is visible depend on it. */
   viewport: { width: 1280, height: 1024 },
   /**
+   * Measuring contrast where the engines could not decide (design §5.9): text
+   * over a picture, a gradient or a positioned layer. The measurement is shown
+   * to the reviewer beside the item; it never changes a result or a score.
+   * `maxPerPage` bounds the time one page can take; `varianceStdDev` is how
+   * much the colours behind the text may differ before the background counts
+   * as a picture and the least favourable point is used.
+   */
+  contrast: { measure: true, maxPerPage: 60, varianceStdDev: 12 },
+  /**
    * The time zone pages are rendered in, the same on every instance so that
    * a page showing a date gives the same result everywhere. Not `TZ`.
    */

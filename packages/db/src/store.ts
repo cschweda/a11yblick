@@ -442,18 +442,24 @@ function storeResult(db: Db, scanId: number, pageId: number, page: PageResult, i
 function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number, page: PageResult): void {
   const present = new Set<number>();
   const review = page.findings.filter((f) => f.outcome === "needsReview" && f.fingerprint);
+  // Contrast measured for the element, when the scan measured it (§5.9). Only
+  // for the AA check: the measurement is against WCAG 1.4.3's ratios.
+  const measures = new Map((page.contrast ?? []).map((m) => [m.nodePath, m]));
   // One item per fingerprint and element on the page.
   for (const finding of review) {
+    const measure = finding.check === "color-contrast" && finding.nodePath ? (measures.get(finding.nodePath) ?? null) : null;
+    const measured = measure ? json(measure) : null;
+    const meets = measure ? (measure.meets ? 1 : 0) : null;
     const existing = db
       .prepare("select id from review_items where page_id = ? and fingerprint = ? and node_path is ?")
       .get(pageId, finding.fingerprint!, finding.nodePath) as { id: number } | undefined;
     if (existing) {
-      db.prepare("update review_items set present = 1, snippet = ?, agreement = ?, criteria = ?, last_seen_scan = ? where id = ?").run(finding.snippet, finding.label, json(finding.criteria), scanId, existing.id);
+      db.prepare("update review_items set present = 1, snippet = ?, agreement = ?, criteria = ?, measured = ?, measured_meets = ?, last_seen_scan = ? where id = ?").run(finding.snippet, finding.label, json(finding.criteria), measured, meets, scanId, existing.id);
       present.add(existing.id);
     } else {
       const result = db
-        .prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, first_seen_scan, last_seen_scan) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .run(siteId, finding.fingerprint!, pageId, finding.check, finding.nodePath, finding.snippet, finding.label, json(finding.criteria), scanId, scanId);
+        .prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, measured, measured_meets, first_seen_scan, last_seen_scan) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(siteId, finding.fingerprint!, pageId, finding.check, finding.nodePath, finding.snippet, finding.label, json(finding.criteria), measured, meets, scanId, scanId);
       present.add(Number(result.lastInsertRowid));
     }
   }

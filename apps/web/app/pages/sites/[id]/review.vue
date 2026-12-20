@@ -29,6 +29,7 @@ async function judge(row: ReviewRow, verdict: "pass" | "fail" | "unreviewed") {
     <div class="filters">
       <FilterSelect name="verdict" label="Verdict" fallback="unreviewed" :options="[{ value: 'unreviewed', label: 'Not judged yet' }, { value: 'fail', label: 'Judged a failure' }, { value: 'pass', label: 'Judged a pass' }, { value: 'all', label: 'All' }]" />
       <FilterSelect name="why" label="Why it is uncertain" all="Any reason" :options="[{ value: 'needs-review', label: 'Neither engine could tell' }, { value: 'alfa-failed-axe-unsure', label: 'Alfa failed it; axe-core could not tell' }, { value: 'axe-failed-alfa-unsure', label: 'axe-core failed it; Alfa could not tell' }, { value: 'low-trust-review', label: 'A rule not trusted to decide alone' }]" />
+      <FilterSelect name="measured" label="Measured contrast" all="Any" :options="[{ value: 'fails', label: 'Measured: falls short' }, { value: 'meets', label: 'Measured: meets the ratio' }, { value: 'none', label: 'Not measured' }]" />
     </div>
     <p class="small muted" style="padding-bottom: 0.75rem"><span role="status">{{ plural(data.total, "item") }}. {{ said }}</span></p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
@@ -43,6 +44,16 @@ async function judge(row: ReviewRow, verdict: "pass" | "fail" | "unreviewed") {
               <NuxtLink :to="`/pages/${r.pageId}`" style="overflow-wrap: anywhere">{{ r.url }}</NuxtLink>
               <div class="mono muted" style="overflow-wrap: anywhere">{{ r.nodePath ?? "The page as a whole" }}</div>
               <pre v-if="r.snippet" class="snippet">{{ r.snippet }}</pre>
+              <p v-if="r.measured" class="measured">
+                <span class="swatch" :style="{ color: r.measured.text, background: r.measured.background }" aria-hidden="true">Aa</span>
+                <span>
+                  <strong class="num">Measured {{ r.measured.ratio.toFixed(2) }}:1.</strong>
+                  WCAG asks {{ r.measured.required }}:1 for {{ r.measured.large ? "large" : "this size of" }} text: <strong>{{ r.measured.meets ? "it meets that" : "it falls short" }}</strong>.
+                  Text <span class="mono">{{ r.measured.text }}</span> on <span class="mono">{{ r.measured.background }}</span><template v-if="!r.measured.uniform">, the least favorable point of a picture or gradient</template>.
+                  <template v-if="r.measured.suggestion"> <span class="mono">{{ r.measured.suggestion }}</span> would meet it.</template>
+                  <span class="muted"> A measurement from the page as drawn, for your judgment; it is not a result.</span>
+                </span>
+              </p>
             </td>
             <td>{{ agreementWord(r.agreement) }}</td>
             <td style="min-width: 11rem">

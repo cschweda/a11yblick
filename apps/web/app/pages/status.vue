@@ -40,7 +40,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => clearInterval(timer));
 const level = computed<Level>(() => full.value?.level ?? s.value.level);
-const headline = computed(() => ({ ok: "Everything is working.", degraded: "Running, with a problem.", down: "Something is down." })[level.value]);
+const headline = computed(() => ({ ok: "All systems operational", degraded: "Degraded performance", down: "Service outage" })[level.value]);
 const explain = computed(() => ({ ok: "The web app, the database and the scanner are all answering.", degraded: "Scores and reports can be read. New scans will wait until the scanner answers again.", down: "The database cannot be read. Scores and reports are unavailable until it can." })[level.value]);
 const parts = computed(() => [
   { name: "Web app", what: "The pages you are reading, sign-in and downloads.", state: s.value.parts.web },
@@ -73,7 +73,7 @@ const diskUsed = computed(() => { const d = full.value?.database; return d?.disk
           <tr v-for="p in parts" :key="p.name">
             <th scope="row">{{ p.name }}</th>
             <td>{{ p.what }}</td>
-            <td class="nowrap"><span class="statusdot" :class="p.state === 'working' ? 'statusdot-ok' : 'statusdot-down'"><span class="dot" aria-hidden="true" />{{ p.state === "working" ? "Working" : "Down" }}</span></td>
+            <td class="nowrap"><span class="statusdot" :class="p.state === 'working' ? 'statusdot-ok' : 'statusdot-down'"><span class="dot" aria-hidden="true" />{{ p.state === "working" ? "Operational" : "Outage" }}</span></td>
           </tr>
         </tbody>
       </table>

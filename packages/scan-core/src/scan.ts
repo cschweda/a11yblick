@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import type { Browser, Page } from "playwright";
 import { labelSet } from "./content-code.ts";
 import { compareEngines } from "./engine-compare.ts";
+import { measureContrast } from "./contrast.ts";
+import type { ContrastTarget } from "./contrast.ts";
 import { engines, ruleKey } from "./engines/index.ts";
 import { merge } from "./merge.ts";
 import { normalize } from "./normalize.ts";
@@ -344,6 +346,23 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
     // Compared for unstable pages too: the criteria are worked out, not scored.
     const criteria = (result.score ?? scorePage(result.findings, map)).criteria;
     result.engineComparison = compareEngines(result.results, result.findings, criteria, map);
+    if (scanning.contrast.measure && result.status === "scanned") {
+      // After everything that decides the result: this hides text for an
+      // instant to see what is behind it, and what it finds is evidence for
+      // a reviewer, not a result (design §5.9).
+      const unsure: ContrastTarget[] = [];
+      pass.flat.forEach((r, i) => {
+        const path = pass!.resolutions[i]?.path;
+        if (r.engine !== "axe" || r.ruleId !== "color-contrast" || r.outcome !== "cantTell" || !path || r.target?.kind !== "axe") return;
+        // One plain selector: an element inside a frame or a shadow tree is left to the reviewer.
+        const [only, ...rest] = r.target.selector;
+        if (typeof only === "string" && rest.length === 0) unsure.push({ nodePath: path, selector: only });
+      });
+      if (unsure.length) {
+        const measured = await measureContrast(page, unsure).catch(() => []);
+        if (measured.length) result.contrast = measured;
+      }
+    }
     if (options.screenshot && result.status === "scanned") {
       // Last of all: the picture changes the page (outlines, blocked-out
       // fields), and nothing reads the page after it. A page whose picture
