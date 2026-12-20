@@ -407,3 +407,17 @@ footer.foot { margin-top: 5rem; padding: 1.25rem 0 3rem; border-top: 1px solid v
   a { text-decoration: none; }
   @page { margin: 1.5cm; }
 }
+
+/* Security audits: newest open, older ones folded. */
+.audit { border-top: 3px solid var(--fg); }
+.audit:last-of-type { border-bottom: 1px solid var(--rule); }
+.audit > summary { display: grid; gap: 0.25rem; padding: 1.25rem 0; cursor: pointer; }
+.audit > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.audit-date { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.audit-title { font-family: var(--font-display); font-size: clamp(1.5rem, 3vw, 2.25rem); letter-spacing: -0.02em; line-height: 1.05; }
+.audit-body { padding: 0 0 2.5rem; }
+.plainfacts { margin: 1.25rem 0 1.75rem; max-width: 80ch; }
+.plainfacts > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.25rem 1rem; padding: 0.5rem 0; border-top: 1px solid var(--rule); }
+.plainfacts dt { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); padding-top: 0.2rem; }
+.plainfacts dd { margin: 0; }
+@media (max-width: 40rem) { .plainfacts > div { grid-template-columns: minmax(0, 1fr); } }

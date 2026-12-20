@@ -52,6 +52,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml a11yblick.config.ts ./
 COPY packages packages
 COPY apps apps
 COPY rule-map rule-map
+COPY security security
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --prod
 # Each volume takes its ownership from the folder it is mounted on.
 RUN mkdir -p /data /private /backups && chown node:node /data /private /backups && chmod 700 /private /backups \

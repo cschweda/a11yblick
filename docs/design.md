@@ -475,7 +475,9 @@ Decided December 20, 2026. The first design had nothing public. The owner needs 
 - **Off by default.** An admin turns it on (Admin → Public summary), chooses which sites are on it, and names the contact. Each change is in the audit log. Turned off, the page and its address answer as any other closed route does.
 - **What it shows:** for each chosen site its name and address, the Automated WCAG 2.1 AA score, the number of pages in that score, the date of the last completed scan, how many scans have completed, and the score each time a scan settled it. Then what the two engines are, with links to their makers' own pages, how to read a score, what a score does not show, and who to contact.
 - **What it never shows:** a finding, a page address, an issue or review count, a download, a per-engine figure, any person but the contact, or any site not chosen. `publicSummary()` in `packages/db` is the only source of the page's data, and tests list its fields exactly.
-- It is one page (`/summary`) and one read-only address (`GET /api/public/summary`), counted at most once every thirty seconds. With the summary on, a visitor to `/` who is not signed in is sent to it; it links to sign-in. It asks search engines not to index it.
+- With it, two more pages are public: "Can I trust this?" and "Technical details" (`/trust`, `/technical`, `GET /api/public/trust`). They say what the software is and what its test suite measured; the instance's own counts on the trust page are shown only to people who are signed in. The Security page is never public in the app.
+- The switch, the contact and the chosen sites are kept in the accounts database, which the worker cannot open (security audit of December 20, 2026).
+- The summary is one page (`/summary`) and one read-only address (`GET /api/public/summary`), counted at most once every thirty seconds. With the summary on, a visitor to `/` who is not signed in is sent to it; it links to sign-in. It asks search engines not to index it.
 - It never says "compliant" or "conforms": it says what was measured, and that a person still has to check what a machine cannot.
 
 ---

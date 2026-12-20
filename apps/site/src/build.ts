@@ -42,6 +42,8 @@ const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en
 const NAV: [string, string][] = [
   ["/", "Home"],
   ["/trust/", "Can I trust this?"],
+  ["/technical/", "Technical details"],
+  ["/security/", "Security"],
   ["/whats-new/", "What’s new"],
   ["/scanner/", "The scanner"],
 ];
@@ -105,7 +107,7 @@ const ENGINES = `
 </div>`;
 
 const RECONCILE = `
-<div class="tablewrap">
+<div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
 <table>
 <caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">What each combination of the two engines’ results becomes</caption>
 <thead><tr><th scope="col">Alfa says</th><th scope="col">axe-core says</th><th scope="col">Result</th></tr></thead>
@@ -226,7 +228,7 @@ ${TILES}
 <div><p class="label">Run it</p><h2 id="run-h">Your server, one command to update.</h2></div>
 <div>
 <p>a11yblick runs with Docker Compose on any Linux server with Docker Engine 27.1 or later. A machine with 4 GB of memory and 2 CPUs is enough for about ten sites.</p>
-<pre>git clone ${REPO}.git
+<pre tabindex="0">git clone ${REPO}.git
 cd a11yblick
 cp deploy/.env.example deploy/.env    # set your address
 ./rebuild.sh</pre>
@@ -241,7 +243,7 @@ cp deploy/.env.example deploy/.env    # set your address
 <div><p class="label">One page</p><h2 id="one-h">Check a single page</h2></div>
 <div>
 <p>From a clone of the repository, one command tests one page with both engines and prints what each found:</p>
-<pre>node packages/cli/src/main.ts scan https://example.org/</pre>
+<pre tabindex="0">node packages/cli/src/main.ts scan https://example.org/</pre>
 <p>Inside an instance, “Check a page” does the same from the browser for any page of a site you monitor. A public checker on this site, where anyone can paste an address, is planned and not built yet: it has to run a real browser for strangers, and that deserves its own server and its own limits.</p>
 </div>
 </div>
@@ -340,7 +342,7 @@ const scanner = page(
 <div><h2 style="font-size:1.75rem">To slow it down or keep it out</h2></div>
 <div>
 <p>Add a rule for it to your <code>robots.txt</code>:</p>
-<pre>User-agent: a11yblick
+<pre tabindex="0">User-agent: a11yblick
 Crawl-delay: 5
 
 # or, to keep it out entirely
@@ -389,6 +391,146 @@ function changelog(markdown: string): string {
   return out.join("\n");
 }
 
+// ---------------------------------------------------------- technical details
+
+const technical = page(
+  "/technical/",
+  "Technical details · a11yblick",
+  "What the a11yblick score is, how a page is scanned, how the software is built and the gates every release must pass.",
+  `
+<div style="padding:3rem 0 1rem">
+<p class="label">How it works</p>
+<h1 class="display">Technical details</h1>
+<p class="lede" style="margin-top:1.5rem">What the score is, how a page is scanned, how the software is built, and what every release has to pass before it ships.</p>
+</div>
+<section class="plain">
+<div class="split">
+<div><h2 style="font-size:1.75rem">The score</h2></div>
+<div>
+<p>One score for a site: the Automated WCAG 2.1 AA score. Each scanned page is tested against each WCAG 2.1 level A and AA success criterion that a machine can test. A page either passes a criterion or fails it. The score is the share of those checks that passed, out of 100, pooled over every scanned page.</p>
+<p>100 means no automated failure was found. While even one remains, the score shows 99.9 at most. Only WCAG 2.1 A and AA failures can move it: best practices, AAA criteria and criteria new in WCAG 2.2 are reported, labelled “not scored”, and left out.</p>
+<p>It is not a statement that a site conforms to WCAG. A machine can settle only part of the standard.</p>
+</div>
+</div>
+</section>
+<section class="plain">
+<h2 style="font-size:1.75rem">The engines</h2>
+<div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen" style="margin-top:1.25rem">
+<table>
+<caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">The two rule engines run on every page</caption>
+<thead><tr><th scope="col">Engine</th><th scope="col">By</th><th scope="col">Licence</th><th scope="col">Version</th><th scope="col">How it tests</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="https://github.com/Siteimprove/alfa">Alfa</a></th><td>Siteimprove</td><td>MIT</td><td>${esc(proof.engines.alfa)}</td><td>Outside the page, on a copy of the rendered page with its styles and layout. Rules named SIA-R1, SIA-R2 and so on. Siteimprove: “It powers the Siteimprove Accessibility product” (<a href="https://alfa.siteimprove.com/code-checker/faq" rel="noopener noreferrer">source</a>).</td></tr>
+<tr><th scope="row"><a href="https://github.com/dequelabs/axe-core">axe-core</a></th><td>Deque</td><td>MPL 2.0</td><td>${esc(proof.engines.axe)}</td><td>Inside the live page, in the browser. The engine behind the accessibility audit in Google’s Lighthouse and Chrome’s developer tools.</td></tr>
+</tbody>
+</table>
+</div>
+<p style="margin-top:1rem">Both run on every page, unmodified, and their results are reconciled element by element before anything is counted. <a href="/trust/">Why they differ, and how they are reconciled</a></p>
+</section>
+<section class="plain">
+<div class="split">
+<div><h2 style="font-size:1.75rem">How a page is scanned</h2></div>
+<div>
+<ol class="list" style="padding-left:1.2rem">
+<li><strong>Found.</strong> From the site’s sitemap and by following its links, within the limits its owner set. robots.txt is obeyed.</li>
+<li><strong>Loaded in a real browser.</strong> Chromium, at a fixed size, time zone and locale, with scripts running. A page that never settles is recorded as unstable and not scored.</li>
+<li><strong>Classified.</strong> A page that failed to load, was blocked, or is a firewall’s challenge page is recorded as such and never scored.</li>
+<li><strong>Tested twice.</strong> Alfa and axe-core each run their rules; every result is tied to the element it concerns.</li>
+<li><strong>Reconciled and mapped.</strong> The results are merged, and each rule is mapped to its WCAG success criteria by a written rule map. A rule the map does not know is flagged, never guessed.</li>
+<li><strong>Recorded.</strong> An issue is fixed only when a later completed scan reads its page and no longer finds it. Snippets are redacted when captured.</li>
+<li><strong>Scored.</strong> With the engine, rule-map and formula versions stamped on the scan.</li>
+</ol>
+</div>
+</div>
+</section>
+<section class="plain">
+<h2 style="font-size:1.75rem">The gates every release must pass</h2>
+<p class="lede" style="margin-top:0.75rem">Run on a developer’s machine and in the build pipeline. A failed gate stops the release. Results below were counted on ${day(proof.countedOn)}.</p>
+<div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen" style="margin-top:1.25rem">
+<table>
+<caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">Release gates and their latest results</caption>
+<thead><tr><th scope="col">Gate</th><th scope="col">What it proves</th><th scope="col">Latest result</th></tr></thead>
+<tbody>
+<tr><th scope="row">W3C ACT test cases</th><td>Each engine’s answer on the W3C’s published test cases is unchanged, and no rule’s trust has moved.</td><td>${int(proof.act.run)} cases run</td></tr>
+<tr><th scope="row">Trap pages</th><td>Pages with a known right answer: a firewall challenge, a page that never settles, a template defect repeated on many pages, a late-loading app. The scanner must reach each written truth.</td><td>${proof.traps.held} of ${proof.traps.total}</td></tr>
+<tr><th scope="row">Score ledger</th><td>Pinned results on the test corpus. Any change in a score needs a recorded reason.</td><td>0 differ</td></tr>
+<tr><th scope="row">Determinism</th><td>Recorded real pages, replayed ${proof.recorded.runsEach} times each, give the same result every time.</td><td>${proof.recorded.identical} of ${proof.recorded.pages}</td></tr>
+<tr><th scope="row">Lifecycle and grouping</th><td>An issue is never reported fixed when its page could not be read; one defect in a template is one issue.</td><td>pass</td></tr>
+<tr><th scope="row">Legal basis</th><td>Every scored result maps to a WCAG 2.1 A or AA success criterion.</td><td>pass</td></tr>
+<tr><th scope="row">Self-scan</th><td>a11yblick’s own ${proof.selfScan.screens} screens, scanned by itself in both themes.</td><td>${proof.selfScan.failures} failures</td></tr>
+<tr><th scope="row">Automated tests</th><td>Units, the access rules for every kind of visitor, the egress policy, and each security fix.</td><td>${int(proof.tests.passed)} of ${int(proof.tests.total)}</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section class="plain">
+<div class="split">
+<div><h2 style="font-size:1.75rem">How it is built</h2></div>
+<div>
+<ul class="list">
+<li><strong>Self-hosted.</strong> It runs on the organization’s own server, as containers. Nothing is sent to a11yblick’s authors or to either engine’s maker.</li>
+<li><strong>The worker is treated as untrusted.</strong> It runs other people’s JavaScript, so it holds no keys, cannot open the accounts database, has a read-only file system and no capabilities, and reaches the internet only through a proxy that refuses private and internal addresses.</li>
+<li><strong>The web app</strong> holds the accounts: passwords hashed with Argon2id, sessions as hashed tokens, roles by site, every change in an audit log.</li>
+<li><strong>Data</strong> is SQLite on the server’s disk, with forward-only migrations, backup and restore commands and a retention schedule.</li>
+<li><strong>Stack:</strong> TypeScript on Node 24; Nuxt 4; Playwright and Chromium; Alfa and axe-core.</li>
+<li><strong>Open source</strong>, MIT licence: <a href="${REPO}">the source</a>, <a href="${REPO}/blob/main/docs/design.md">the design document</a>, <a href="/whats-new/">every change</a>, <a href="/security/">every security audit</a>.</li>
+</ul>
+</div>
+</div>
+</section>
+`,
+);
+
+// -------------------------------------------------------------------- security
+
+interface Finding { id: string; severity: string; title: string; finding: string; mitigation: string; status: string; where: string }
+interface Audit { id: string; date: string; number: number; title: string; audited: string; fixed: string | null; scope: string; method: string; result: string; findings: Finding[]; held: string[] }
+const audits = [...(JSON.parse(readFileSync(`${ROOT}security/audits.json`, "utf8")) as { audits: Audit[] }).audits].sort((a, b) => b.date.localeCompare(a.date) || b.number - a.number);
+const countOf = (a: Audit, severity: string) => a.findings.filter((f) => f.severity === severity).length;
+const openOf = (a: Audit) => a.findings.filter((f) => f.status === "Open").length;
+
+const security = page(
+  "/security/",
+  "Security audits · a11yblick",
+  "Every red team and blue team audit of a11yblick, newest first, with each finding and what was done about it.",
+  `
+<div style="padding:3rem 0 1rem">
+<p class="label">Red team and blue team</p>
+<h1 class="display">Security audits</h1>
+<p class="lede" style="margin-top:1.5rem">Each week in which the code has changed, a11yblick is attacked and then repaired, and the result is written down here: every finding, how severe it was, and what was done about it. Nothing critical or high may be left open in a release.</p>
+<p>The red team reads the code as an adversary would and reports what it can break. The blue team fixes each finding and adds a test that fails on the old code. To report a problem yourself, see <a href="${REPO}/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+</div>
+${audits
+  .map(
+    (a, i) => `<details class="audit"${i === 0 ? " open" : ""}>
+<summary><span class="label">${day(a.date)}</span><span class="audit-title">${esc(a.title)}</span><span class="audit-tally">${countOf(a, "Critical")} critical · ${countOf(a, "High")} high · ${countOf(a, "Medium")} medium · ${countOf(a, "Low")} low · ${countOf(a, "Informational")} informational · ${openOf(a)} open</span></summary>
+<div class="audit-body">
+<p class="lede">${esc(a.result)}</p>
+<ul class="list">
+<li><strong>Audited:</strong> commit <code>${esc(a.audited)}</code>${a.fixed ? `; fixes in <code>${esc(a.fixed)}</code>` : ""}</li>
+<li><strong>Scope:</strong> ${esc(a.scope)}</li>
+<li><strong>Method:</strong> ${esc(a.method)}</li>
+</ul>
+<div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+<table>
+<caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">Findings and mitigations, audit of ${day(a.date)}</caption>
+<thead><tr><th scope="col">#</th><th scope="col">Severity</th><th scope="col">Finding</th><th scope="col">Mitigation</th><th scope="col">Status</th></tr></thead>
+<tbody>
+${a.findings.map((f) => `<tr><td>${esc(f.id)}</td><td>${esc(f.severity)}</td><th scope="row"><strong>${esc(f.title)}.</strong> <span style="font-weight:400">${esc(f.finding)}</span></th><td>${esc(f.mitigation)}</td><td><strong>${esc(f.status)}</strong></td></tr>`).join("\n")}
+</tbody>
+</table>
+</div>
+<h2 style="margin-top:2rem;font-size:1.5rem">What was attacked and held</h2>
+<ul class="list">
+${a.held.map((line) => `<li>${esc(line)}</li>`).join("\n")}
+</ul>
+</div>
+</details>`,
+  )
+  .join("\n")}
+`,
+);
+
 const whatsNew = page(
   "/whats-new/",
   "What’s new · a11yblick",
@@ -417,6 +559,8 @@ if (existsSync(screens)) cpSync(screens, `${OUT}screens/`, { recursive: true });
 const pages: [string, string][] = [
   ["index.html", home],
   ["trust/index.html", trust],
+  ["technical/index.html", technical],
+  ["security/index.html", security],
   ["scanner/index.html", scanner],
   ["whats-new/index.html", whatsNew],
 ];

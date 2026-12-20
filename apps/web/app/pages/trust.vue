@@ -20,17 +20,20 @@ interface Proof {
   recorded: { pages: number; runsEach: number; identical: number };
   selfScan: { screens: number; failures: number; toReview: number };
 }
-const { data, refresh } = await usePageData<{ at: string; version: string; counts: InstanceCounts; proof: Proof | null }>("/api/trust");
+// Signed in: this instance's own counts as well. A visitor (when the public
+// pages are on) gets what the test suite measured, and none of the instance's data.
+const me = useMe();
+const { data, refresh } = await usePageData<{ at?: string; version: string; counts?: InstanceCounts; proof: Proof | null }>(me.value ? "/api/trust" : "/api/public/trust");
 
 // The numbers are counted again while the page is open: every ten seconds,
 // and at once when the tab is looked at again.
 const announce = ref("");
 let timer: ReturnType<typeof setInterval> | undefined;
 async function recount() {
-  if (document.visibilityState !== "visible") return;
+  if (document.visibilityState !== "visible" || !data.value.counts) return;
   const before = JSON.stringify(data.value.counts);
   await refresh().catch(() => {});
-  if (JSON.stringify(data.value.counts) !== before) announce.value = `Numbers updated: ${fmtInt(data.value.counts.pagesRead)} pages read.`;
+  if (data.value.counts && JSON.stringify(data.value.counts) !== before) announce.value = `Numbers updated: ${fmtInt(data.value.counts.pagesRead)} pages read.`;
 }
 onMounted(() => {
   timer = setInterval(recount, 10_000);
@@ -41,7 +44,8 @@ onBeforeUnmount(() => {
   document.removeEventListener("visibilitychange", recount);
 });
 
-const c = computed(() => data.value.counts);
+const blank: InstanceCounts = { sites: 0, scans: 0, pagesRead: 0, pagesNotCounted: 0, checks: { passed: 0, failed: 0 }, needsReview: 0, falsePositives: 0, engines: { failed: 0, both: 0, separately: 0, alfaOnly: 0, axeOnly: 0 }, lastScanAt: null } as unknown as InstanceCounts;
+const c = computed(() => data.value.counts ?? blank);
 const p = computed(() => data.value.proof);
 const settled = computed(() => c.value.checks.passed + c.value.checks.failed);
 const share = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : "—");
@@ -54,10 +58,11 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
     <header class="trust-top">
       <p class="label">a11yblick · Automated WCAG 2.1 AA score</p>
       <h1 class="display">Don’t take the score on trust.<br /><span class="accent">Check it.</span></h1>
-      <p class="lede">Every number on this page is counted, not typed. The first set is read from this instance while you look at it. The second is what the test suite measured for the version that is running.</p>
+      <p v-if="data.counts" class="lede">Every number on this page is counted, not typed. The first set is read from this instance while you look at it. The second is what the test suite measured for the version that is running.</p>
+      <p v-else class="lede">Every number on this page is counted, not typed: it is what the test suite measured for the version of a11yblick that is running here.</p>
     </header>
 
-    <section aria-labelledby="live-h">
+    <section v-if="data.counts" aria-labelledby="live-h">
       <div class="counted">
         <h2 id="live-h" class="label">This instance, counted just now</h2>
         <p class="counted-at"><AppTime :at="data.at" /></p>
@@ -224,7 +229,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
           <li><strong>Call a site compliant.</strong> It reports an automated score. Conformance is a claim only people can make.</li>
           <li><strong>Send your pages anywhere.</strong> It runs on your server. Nothing is sent to a11yblick’s authors or to either engine’s maker.</li>
         </ul>
-        <p class="small muted">a11yblick is open source (MIT) and is not affiliated with Siteimprove or Deque. <NuxtLink to="/about">More about the score, and the versions now running</NuxtLink></p>
+        <p class="small muted">a11yblick is open source (MIT) and is not affiliated with Siteimprove or Deque. <NuxtLink to="/technical">Technical details</NuxtLink></p>
       </div>
     </section>
   </div>

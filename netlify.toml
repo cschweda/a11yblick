@@ -9,9 +9,9 @@
   command = "node src/build.ts"
   publish = "dist"
   # Build only when something the site is made from has changed: its own
-  # folder, the changelog, the measured numbers, the config file or the
+  # folder, the changelog, the measured numbers, the security audits, the config file or the
   # screenshots. Any other commit is skipped (exit 0 means "skip").
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ../../CHANGELOG.md ../../rule-map/proof.json ../../a11yblick.config.ts ../../.github/assets ../../netlify.toml"
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ../../CHANGELOG.md ../../rule-map/proof.json ../../a11yblick.config.ts ../../.github/assets ../../security/audits.json ../../netlify.toml"
 
 [build.environment]
   # The site needs no packages. If Netlify installs the workspace's anyway,

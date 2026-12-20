@@ -10,10 +10,12 @@ describe("after signing in", () => {
     expect(safeNext("/", origin)).toBe("/");
   });
 
-  it.each(["//evil.example", "/\\evil.example", "/\t/evil.example", "/\n/evil.example", "https://evil.example/", "javascript:alert(1)", "evil.example", "", null, undefined, ["/a"], 7])("never to another site: %j", (next) => {
+  it.each(["/.//evil.example", "/x/..//evil.example", "/%2e//evil.example", "/./\\evil.example", "//evil.example", "/\\evil.example", "/\t/evil.example", "/\n/evil.example", "https://evil.example/", "javascript:alert(1)", "evil.example", "", null, undefined, ["/a"], 7])("never to another site: %j", (next) => {
     const to = safeNext(next, origin);
     expect(new URL(to, origin).origin).toBe(origin);
     expect(to.startsWith("/")).toBe(true);
     expect(to.startsWith("//")).toBe(false);
+    // And it is still this site when followed as written, as the browser will.
+    expect(new URL(to, `${origin}/login`).origin).toBe(origin);
   });
 });

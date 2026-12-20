@@ -137,6 +137,16 @@ describe("the public summary", () => {
     const front = await call("/");
     expect(front.status).toBe(302);
     expect(front.headers.get("location")).toBe("/summary");
+    // The two pages that say how it is measured open with it, and carry none of the instance's data.
+    expect((await call("/trust")).status).toBe(200);
+    expect((await call("/technical")).status).toBe(200);
+    const about = await call("/api/public/trust");
+    expect(about.status).toBe(200);
+    expect(Object.keys((await about.json()) as object).sort()).toEqual(["proof", "version"]);
+    // Security does not: it needs a sign-in, like everything else.
+    expect((await call("/security")).headers.get("location")).toMatch(/^\/login/);
+    expect((await call("/api/security")).status).toBe(401);
+    expect((await call("/api/security", { as: who.admin })).status).toBe(200);
     // It is read-only, and it opens nothing else.
     expect((await call("/api/public/summary", { method: "POST", body: {} })).status).toBe(401);
     for (const path of ["/api/sites", `/api/sites/${siteA}`, `/api/sites/${siteA}/record`, `/api/sites/${siteA}/export/report.csv`, "/api/export/report.csv", "/api/trust", "/api/admin/public"]) expect((await call(path)).status, path).toBe(401);
@@ -153,12 +163,12 @@ describe("the public summary", () => {
 });
 
 describe("signed out", () => {
-  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/about", "/api/status/stream", "/api/sites/1", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/pages/1", "/api/scans/1", "/api/checks/1"];
+  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/status/stream", "/api/sites/1", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/pages/1", "/api/scans/1", "/api/checks/1"];
   it.each(closed)("%s answers 401", async (path) => {
     expect((await call(path)).status).toBe(401);
   });
 
-  it.each(["/", "/sites/1", "/admin", "/about", "/account", "/issues/1"])("%s goes to sign-in", async (path) => {
+  it.each(["/", "/sites/1", "/admin", "/security", "/trust", "/technical", "/summary", "/account", "/issues/1"])("%s goes to sign-in", async (path) => {
     const res = await call(path);
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toMatch(/^\/login/);

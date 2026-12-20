@@ -1,0 +1,122 @@
+<script setup lang="ts">
+// Technical details: what the score is, how the software is built and how it
+// is tested. Nothing here is this instance's data, so the page can be public
+// (design §10.5). The numbers are from rule-map/proof.json, written by the gates.
+useHead({ title: "Technical details · a11yblick" });
+interface EngineProof { rules: number; cases: number; correct: number; couldNotTell: number; missed: number; falsePositives: number }
+interface Proof {
+  countedOn: string;
+  engines: { alfa: string; axe: string };
+  tests: { total: number; passed: number };
+  act: { cases: number; run: number; alfa: EngineProof; axe: EngineProof; lowTrustRules: number };
+  traps: { total: number; held: number };
+  recorded: { pages: number; runsEach: number; identical: number };
+  selfScan: { screens: number; failures: number; toReview: number };
+}
+const { data } = await usePageData<{ version: string; proof: Proof | null }>("/api/public/trust");
+const p = computed(() => data.value.proof);
+const me = useMe();
+</script>
+
+<template>
+  <div>
+    <div style="padding: 2.25rem 0 1.5rem">
+      <p class="label">a11yblick · version {{ data.version }}</p>
+      <h1>Technical details</h1>
+    </div>
+
+    <section class="section grid12" aria-labelledby="t-score">
+      <div class="col-4"><h2 id="t-score">The score</h2></div>
+      <div class="col-8">
+        <p class="lede">One score for a site: the Automated WCAG 2.1 AA score.</p>
+        <p>Each scanned page is tested against each WCAG 2.1 level A and AA success criterion that a machine can test. A page either passes a criterion or fails it. The score is the share of those page-and-criterion checks that passed, out of 100, pooled over every scanned page.</p>
+        <p>100 means no automated failure was found. While even one remains, the score shows 99.9 at most, however large the site.</p>
+        <p>Only failures of WCAG 2.1 A and AA criteria can move it. Best practices, AAA criteria and criteria new in WCAG 2.2 are reported, labelled “not scored”, and left out of the number.</p>
+        <p>It is not a statement that a site conforms to WCAG. Automated checks can settle only part of the standard: they cannot judge whether alternative text is meaningful, whether a page works by keyboard, whether captions are accurate.</p>
+      </div>
+    </section>
+
+    <section class="section grid12" aria-labelledby="t-engines">
+      <div class="col-4"><h2 id="t-engines">The engines</h2></div>
+      <div class="col-8">
+        <div class="tablewrap">
+          <table class="t">
+            <caption class="sr-only">The two rule engines a11yblick runs on every page</caption>
+            <thead><tr><th scope="col">Engine</th><th scope="col">By</th><th scope="col">Licence</th><th scope="col">Version</th><th scope="col">How it tests</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><a href="https://github.com/Siteimprove/alfa" rel="noopener noreferrer">Alfa</a></th><td>Siteimprove</td><td>MIT</td><td class="mono">{{ p?.engines.alfa ?? "—" }}</td><td>Outside the page, on a copy of the rendered page with its styles and layout. Rules named SIA-R1, SIA-R2 and so on, written to the W3C’s ACT rules format. Siteimprove: “It powers the Siteimprove Accessibility product” (<a href="https://alfa.siteimprove.com/code-checker/faq" rel="noopener noreferrer">source</a>).</td></tr>
+              <tr><th scope="row"><a href="https://github.com/dequelabs/axe-core" rel="noopener noreferrer">axe-core</a></th><td>Deque</td><td>MPL 2.0</td><td class="mono">{{ p?.engines.axe ?? "—" }}</td><td>Inside the live page, in the browser. The engine behind the accessibility audit in Google’s Lighthouse and Chrome’s developer tools.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="margin-top: 1rem">Both run on every page, unmodified. Their results are matched element by element and combined before anything is counted: a failure either engine finds counts, provided the rule that found it has shown on the W3C’s test cases that it can be trusted to decide alone. Where one engine fails something and the other cannot tell, or neither can tell, the result goes to Needs review and stays out of the score. <NuxtLink to="/trust#engines">More on why they differ and how they are reconciled</NuxtLink></p>
+      </div>
+    </section>
+
+    <section class="section grid12" aria-labelledby="t-how">
+      <div class="col-4"><h2 id="t-how">How a page is scanned</h2></div>
+      <div class="col-8">
+        <ol style="padding-left: 1.2rem; max-width: 68ch">
+          <li><strong>Found.</strong> Pages come from the site’s sitemap and from following its links, within the limits its owner set. robots.txt is obeyed unless an admin sets it aside for a site the organization owns, with a written reason.</li>
+          <li><strong>Loaded in a real browser.</strong> Chromium, at 1280 by 1024, in a fixed time zone and locale, with scripts running. The page is given time to settle; one that never does is recorded as unstable and not scored.</li>
+          <li><strong>Classified.</strong> A page that failed to load, was blocked, or is a firewall’s challenge page is recorded as such and never scored. Only pages with the status “scanned” count.</li>
+          <li><strong>Tested twice.</strong> Alfa and axe-core each run their rules. Every result is tied to the element it concerns.</li>
+          <li><strong>Reconciled and mapped.</strong> The two sets of results are merged, and each rule is mapped to its WCAG success criteria by a written rule map. A rule the map does not know is flagged, never guessed.</li>
+          <li><strong>Recorded.</strong> Each finding becomes an occurrence of an issue. An issue is fixed only when a later completed scan reads its page and no longer finds it. Snippets are redacted when captured: no form values, email addresses or phone numbers are stored.</li>
+          <li><strong>Scored.</strong> With the engine versions, rule-map version and formula version stamped on the scan, so a change in any of them is visible on the trend.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section v-if="p" class="section grid12" aria-labelledby="t-tests">
+      <div class="col-4"><h2 id="t-tests">How it is tested</h2><p class="small muted">Measured {{ p.countedOn }}, for this version.</p></div>
+      <div class="col-8">
+        <p>Every change must pass the same gates before it is released, on a developer’s machine (<span class="mono">pnpm gates</span>) and in the build pipeline. A failed gate stops the release.</p>
+        <div class="tablewrap">
+          <table class="t">
+            <caption class="sr-only">The release gates and their latest results</caption>
+            <thead><tr><th scope="col">Gate</th><th scope="col">What it proves</th><th scope="col" class="r">Latest result</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">W3C ACT test cases</th><td>Each engine’s answer on the W3C’s published test cases is unchanged, and no rule’s trust has moved.</td><td class="r">{{ fmtInt(p.act.run) }} cases run</td></tr>
+              <tr><th scope="row">Trap pages</th><td>Pages with a known right answer: a firewall challenge, a page that never settles, a template defect repeated on many pages, a late-loading app. The scanner must reach each written truth.</td><td class="r">{{ p.traps.held }} of {{ p.traps.total }}</td></tr>
+              <tr><th scope="row">Score ledger</th><td>Pinned results on the corpus. Any change in a score needs a recorded reason.</td><td class="r">0 differ</td></tr>
+              <tr><th scope="row">Determinism</th><td>Recorded real pages, replayed {{ p.recorded.runsEach }} times each, give the same result every time.</td><td class="r">{{ p.recorded.identical }} of {{ p.recorded.pages }}</td></tr>
+              <tr><th scope="row">Lifecycle and grouping</th><td>An issue is never reported fixed when its page could not be read; one defect in a template is one issue.</td><td class="r">pass</td></tr>
+              <tr><th scope="row">Legal basis</th><td>Every scored result maps to a WCAG 2.1 A or AA success criterion.</td><td class="r">pass</td></tr>
+              <tr><th scope="row">Self-scan</th><td>a11yblick’s own {{ p.selfScan.screens }} screens, scanned by itself in both themes.</td><td class="r">{{ p.selfScan.failures }} failures</td></tr>
+              <tr><th scope="row">Automated tests</th><td>Units, the access rules for every kind of visitor, the egress policy, and each security fix.</td><td class="r">{{ fmtInt(p.tests.passed) }} of {{ fmtInt(p.tests.total) }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section grid12" aria-labelledby="t-arch">
+      <div class="col-4"><h2 id="t-arch">How it is built</h2></div>
+      <div class="col-8">
+        <ul class="plainlist">
+          <li><strong>Self-hosted.</strong> It runs on the organization’s own server, as containers. Nothing is sent to a11yblick’s authors or to either engine’s maker.</li>
+          <li><strong>The worker is treated as untrusted.</strong> It runs other people’s JavaScript, so it holds no keys, cannot open the accounts database, has a read-only file system and no capabilities, and reaches the internet only through a proxy that refuses private and internal addresses.</li>
+          <li><strong>The web app</strong> holds the accounts: passwords hashed with Argon2id, sessions as hashed tokens, roles by site, every change in an audit log. Everything needs a sign-in except what an admin has chosen to make public.</li>
+          <li><strong>Data</strong> is SQLite on the server’s disk, with numbered forward-only migrations, backup and restore commands and a retention schedule.</li>
+          <li><strong>Stack:</strong> TypeScript on Node 24; Nuxt 4 for the web app; Playwright and Chromium for rendering; Alfa and axe-core for the rules.</li>
+          <li><strong>Open source</strong>, MIT licence. Not affiliated with Siteimprove or Deque.</li>
+        </ul>
+        <p v-if="me"><NuxtLink to="/security">Security audits</NuxtLink></p>
+      </div>
+    </section>
+
+    <section class="section grid12" aria-labelledby="t-never">
+      <div class="col-4"><h2 id="t-never">What it will not do</h2></div>
+      <div class="col-8">
+        <ul class="plainlist">
+          <li>Report a fix that did not happen.</li>
+          <li>Count a firewall’s challenge page as the site.</li>
+          <li>Change a score silently. Engine, rule-map and formula versions are recorded on every scan, and a step caused by them is marked on the trend.</li>
+          <li>Let a reviewer’s opinion pass as a measurement. Verdicts and false positives are counted beside the score and recorded with a name and a reason.</li>
+          <li>Call a site compliant. It reports an automated score; conformance is a claim only people can make.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</template>

@@ -7,7 +7,7 @@
       "number": 1,
       "title": "First red team and blue team audit",
       "audited": "1ff0ebb",
-      "fixed": null,
+      "fixed": "efba658",
       "scope": "The whole repository at the audited commit: the web app's access gate and every API route, the new public summary, accounts and sessions, the worker and its egress proxy, SQL and CSV handling, the compose stack and proxy configurations, the static landing site and the build pipeline.",
       "method": "Red team: an adversarial read of the source, each finding traced end to end through the code before it was reported. No request was sent to a running instance. Blue team: a fix for each finding, with a test that fails on the old code where a test can show it.",
       "result": "No critical or high finding. Two medium and seven low findings; all nine are fixed or mitigated in this release. One residual risk is accepted and stated.",

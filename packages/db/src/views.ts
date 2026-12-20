@@ -1202,7 +1202,7 @@ export function publicSummary(db: Db, choice: PublicChoice): PublicSummary {
       lastScanAt: last?.finished_at ?? null,
       first: first && trend.length > 1 ? { score: first.score, at: first.at } : null,
       change: first && trend.length > 1 && score.score !== null ? round1(score.score - first.score) : null,
-      scans: (db.prepare("select count(*) as n from scans where site_id = ? and state = 'completed'").get(site.id) as { n: number }).n,
+      scans: (db.prepare("select count(*) as n from scans where site_id = ? and state = 'completed' and pages_done > 0").get(site.id) as { n: number }).n,
       trend,
     };
   });

@@ -64,7 +64,7 @@ h3 { font-size: 1.1875rem; font-weight: 800; letter-spacing: -0.01em; margin-bot
 /* The opening: a solid block beside an outlined one, as on the sister sites. */
 .hero { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 2rem; padding: 1rem 0 3rem; }
 .block { background: var(--block); color: var(--on-block); padding: clamp(1.5rem, 3vw, 2.5rem); display: flex; flex-direction: column; }
-.block .label { color: var(--on-block); display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 2rem; }
+.block .label { color: var(--on-block); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; margin-bottom: 2rem; }
 .block h1 { font-family: var(--display); font-weight: 400; font-size: clamp(2.25rem, 5.4vw, 4.5rem); line-height: 0.95; letter-spacing: -0.04em; margin-bottom: 2rem; }
 .block p { max-width: 46ch; }
 .block a:hover { color: var(--on-block); text-decoration-thickness: 3px; }
@@ -134,3 +134,14 @@ footer p { max-width: 72ch; }
   .mast nav { margin-left: 0; }
 }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
+/* Security audits: the newest open, older ones folded. */
+details.audit { border-top: 3px solid var(--fg); }
+details.audit:last-of-type { border-bottom: 1px solid var(--rule); }
+details.audit > summary { display: grid; gap: 0.3rem; padding: 1.25rem 0; cursor: pointer; }
+details.audit > summary .label { margin: 0; }
+.audit-title { font-family: var(--display); font-size: clamp(1.5rem, 3vw, 2.25rem); letter-spacing: -0.02em; line-height: 1.05; }
+.audit-tally { font-size: 0.875rem; color: var(--muted); }
+.audit-body { padding-bottom: 2.5rem; }
+td code, li code { overflow-wrap: anywhere; }
+.tablewrap:focus-visible, pre:focus-visible, details.audit > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }

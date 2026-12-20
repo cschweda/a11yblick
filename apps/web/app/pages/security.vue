@@ -1,0 +1,68 @@
+<script setup lang="ts">
+// The security audits, newest first: the newest open, the others folded.
+// Written from security/audits.json, as the README's section is.
+useHead({ title: "Security · a11yblick" });
+interface Finding { id: string; severity: string; title: string; finding: string; mitigation: string; status: string; where: string }
+interface Audit { id: string; date: string; number: number; title: string; audited: string; fixed: string | null; scope: string; method: string; result: string; findings: Finding[]; held: string[] }
+const { data } = await usePageData<{ audits: Audit[] }>("/api/security");
+const count = (a: Audit, severity: string) => a.findings.filter((f) => f.severity === severity).length;
+const open = (a: Audit) => a.findings.filter((f) => f.status === "Open").length;
+const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+const latest = computed(() => data.value.audits[0]);
+</script>
+
+<template>
+  <div>
+    <div style="padding: 2.25rem 0 1.5rem">
+      <p class="label">Red team and blue team</p>
+      <h1>Security audits</h1>
+    </div>
+    <section class="section grid12">
+      <div class="col-4">
+        <h2>How it is audited</h2>
+      </div>
+      <div class="col-8">
+        <p class="lede">Each week in which the code has changed, a11yblick is attacked and then repaired, and the result is written down here.</p>
+        <p>The red team reads the code as an adversary would and reports what it can break, with the request that breaks it. The blue team fixes each finding and adds a test that fails on the old code. Nothing critical or high may be left open in a release. Every audit stays on this page, newest first.</p>
+        <dl v-if="latest" class="facts" style="margin-top: 1.5rem">
+          <div><dt>Audits</dt><dd class="figure">{{ data.audits.length }}</dd></div>
+          <div><dt>Latest</dt><dd style="font-weight: 700">{{ day(latest.date) }}</dd></div>
+          <div><dt>Open findings</dt><dd class="figure">{{ open(latest) }}</dd><dd class="small muted">none critical or high</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <details v-for="(a, i) in data.audits" :key="a.id" class="audit" :open="i === 0">
+      <summary>
+        <span class="audit-date">{{ day(a.date) }}</span>
+        <span class="audit-title">{{ a.title }}</span>
+        <span class="small muted">{{ count(a, "Critical") }} critical · {{ count(a, "High") }} high · {{ count(a, "Medium") }} medium · {{ count(a, "Low") }} low · {{ count(a, "Informational") }} informational · {{ open(a) }} open</span>
+      </summary>
+      <div class="audit-body">
+        <p class="lede">{{ a.result }}</p>
+        <dl class="plainfacts">
+          <div><dt>Audited</dt><dd>commit <span class="mono">{{ a.audited }}</span><template v-if="a.fixed">; fixes in <span class="mono">{{ a.fixed }}</span></template></dd></div>
+          <div><dt>Scope</dt><dd>{{ a.scope }}</dd></div>
+          <div><dt>Method</dt><dd>{{ a.method }}</dd></div>
+        </dl>
+        <div class="tablewrap">
+          <table class="t">
+            <caption class="sr-only">Findings of the audit of {{ day(a.date) }}, and what was done about each</caption>
+            <thead><tr><th scope="col">#</th><th scope="col">Severity</th><th scope="col">Finding</th><th scope="col">Mitigation</th><th scope="col">Status</th></tr></thead>
+            <tbody>
+              <tr v-for="f in a.findings" :key="f.id">
+                <td class="mono">{{ f.id }}</td>
+                <td class="nowrap">{{ f.severity }}</td>
+                <th scope="row" class="wide"><span style="font-weight: 700">{{ f.title }}.</span> <span style="font-weight: 400">{{ f.finding }}</span><div class="small muted mono" style="font-weight: 400; overflow-wrap: anywhere">{{ f.where }}</div></th>
+                <td class="wide">{{ f.mitigation }}</td>
+                <td class="nowrap" style="font-weight: 700">{{ f.status }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 style="margin-top: 2rem">What was attacked and held</h3>
+        <ul class="plainlist"><li v-for="line in a.held" :key="line">{{ line }}</li></ul>
+      </div>
+    </details>
+  </div>
+</template>

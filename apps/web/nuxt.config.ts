@@ -10,6 +10,8 @@ export default defineNuxtConfig({
   ui: { fonts: false },
   // Dark by default (design §11.1); the choice is saved per user.
   colorMode: { preference: "dark", fallback: "dark", storage: "cookie", storageKey: "a11yblick-theme" },
+  // "About" became "Technical details".
+  routeRules: { "/about": { redirect: "/technical" } },
   devtools: { enabled: false },
   telemetry: false,
   app: {

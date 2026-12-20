@@ -138,7 +138,7 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 
 No critical or high finding. Two medium and seven low findings; all nine are fixed or mitigated in this release. One residual risk is accepted and stated.
 
-- **Audited:** commit `1ff0ebb`
+- **Audited:** commit `1ff0ebb`; fixes in `efba658`
 - **Scope:** The whole repository at the audited commit: the web app's access gate and every API route, the new public summary, accounts and sessions, the worker and its egress proxy, SQL and CSV handling, the compose stack and proxy configurations, the static landing site and the build pipeline.
 - **Method:** Red team: an adversarial read of the source, each finding traced end to end through the code before it was reported. No request was sent to a running instance. Blue team: a fix for each finding, with a test that fails on the old code where a test can show it.
 

@@ -20,6 +20,10 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Added
 
+- **Security audits, in three places from one file** (`security/audits.json`): the README, a **Security** page in the app (signed in) and [a11yblick.com/security](https://a11yblick.com/security/). Newest first, the newest open and the others folded, with a table of findings and mitigations. `pnpm audits:sync` writes the README; `pnpm audits:due` says whether a weekly audit is owed (code changed since the last one).
+- **Technical details**, in the app and on a11yblick.com: the score, the engines, how a page is scanned, the gates every release must pass with their latest results, and how the software is built. It replaces About (`/about` goes there).
+- **Public pages.** When an admin has turned the public summary on, "Can I trust this?" and "Technical details" are public too, with a shared navigation and a theme switch for visitors. A visitor's trust page shows what the test suite measured and none of the instance's own counts. Security stays behind sign-in.
+
 - **Issues grouped by success criterion.** The Issues screen now lists issues under the WCAG criterion they fail, in WCAG's order, with the pages and elements each group covers and a link to the W3C's explanation; checks outside WCAG 2.1 A and AA are in a group of their own. Every issue clicks through to its pages and elements. The one sortable table is still there ("Show").
 - **A full report as CSV**, for one site (with the Issues filters) and for every site at once (Sites screen): one row for each element on each page, carrying the site, the page address, the success criteria with their names and level, whether it counts toward the score, the issue, what is wrong, how to fix it, whose it is, the element, its HTML, which engine found it and when.
 - **"Can I trust this?"**, in the main navigation. This instance's own counts, read when the page opens and again every ten seconds; what Alfa and axe-core each are, why they give different opinions and how they are reconciled; and what the accuracy gates last measured. No number on it is typed: `pnpm gates` writes `rule-map/proof.json`.

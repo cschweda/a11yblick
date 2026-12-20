@@ -4,9 +4,7 @@ import type { PublicSummary } from "@a11yblick/db";
 // The public summary (design §10.5): what anyone may see without signing in.
 // Scores and how they have moved, in plain words. No finding is shown here
 // and none is sent to this page.
-definePageMeta({ layout: false });
 const { data } = await usePageData<PublicSummary>("/api/public/summary");
-const me = useMe();
 const s = computed(() => data.value);
 useHead({ title: `${s.value.owner ? `${s.value.owner}: ` : ""}website accessibility scores`, meta: [{ name: "robots", content: "noindex" }] });
 
@@ -16,13 +14,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
 </script>
 
 <template>
-  <div class="page pub">
-    <a class="skip" href="#main">Skip to content</a>
-    <header class="mast">
-      <span class="brand">a11yblick</span>
-      <div class="who"><NuxtLink :to="me ? '/' : '/login'">{{ me ? "Back to the app" : "Staff sign-in" }}</NuxtLink></div>
-    </header>
-    <main id="main" tabindex="-1" style="outline: none">
+  <div class="pub">
       <div class="pub-top">
         <p class="label">{{ s.owner || "Website accessibility" }} · WCAG 2.1 level AA</p>
         <h1 class="display">How accessible are our websites?</h1>
@@ -104,12 +96,9 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
       <section v-if="s.contact.name || s.contact.email" class="section" aria-labelledby="more-h">
         <div class="counted" style="margin-bottom: 0">
           <h2 id="more-h" class="label">Want more, or the detailed findings?</h2>
-          <p style="margin: 0; max-width: 46ch">Please contact <strong>{{ s.contact.name }}</strong><template v-if="s.contact.email"><span v-if="s.contact.name">, </span><a :href="`mailto:${s.contact.email}`">{{ s.contact.email }}</a></template>.</p>
+          <p style="margin: 0; max-width: 46ch">How this is measured is on <NuxtLink to="/trust">Can I trust this?</NuxtLink> and <NuxtLink to="/technical">Technical details</NuxtLink>. For anything else, please contact <strong>{{ s.contact.name }}</strong><template v-if="s.contact.email"><span v-if="s.contact.name">, </span><a :href="`mailto:${s.contact.email}`">{{ s.contact.email }}</a></template>.</p>
         </div>
       </section>
-    </main>
-    <footer class="foot">
-      <p>Measured with a11yblick, open-source software that is not affiliated with Siteimprove or Deque. Alfa is by Siteimprove (MIT licence); axe-core is by Deque (MPL 2.0 licence).</p>
-    </footer>
+      <p class="small muted" style="padding-bottom: 2rem">Measured with a11yblick, open-source software that is not affiliated with Siteimprove or Deque. Alfa is by Siteimprove (MIT licence); axe-core is by Deque (MPL 2.0 licence).</p>
   </div>
 </template>

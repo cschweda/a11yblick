@@ -122,7 +122,10 @@ export function safeNext(next: unknown, origin: string): string {
   if (typeof next !== "string" || !next.startsWith("/")) return "/";
   try {
     const to = new URL(next, origin);
-    return to.origin === origin ? `${to.pathname}${to.search}${to.hash}` : "/";
+    // "/.//evil.example" resolves to this origin with the path "//evil.example",
+    // which would be read as another site if it were followed as written.
+    if (to.origin !== origin || to.pathname.startsWith("//") || to.pathname.includes("\\")) return "/";
+    return `${to.pathname}${to.search}${to.hash}`;
   } catch {
     return "/";
   }

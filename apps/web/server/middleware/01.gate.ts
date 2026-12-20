@@ -12,14 +12,18 @@ import { COOKIE, fail, sameText } from "../utils/http";
 // 4. No session: only sign-in, invitation acceptance, the token-gated setup
 //    and /health answer. Everything else is a redirect to sign in (pages)
 //    or 401 (the API).
-// 5. One exception an admin can turn on (design §10.5): the public summary,
-//    one page and one read-only address that carry each chosen site's score
-//    and its history and nothing else. Off, they do not exist.
+// 5. One exception an admin can turn on (design §10.5): the public pages.
+//    The summary carries each chosen site's score and its history and
+//    nothing else; "Can I trust this?" and "Technical details" carry what
+//    the software is and how it was tested, and nothing of this instance's
+//    data. Off, none of them exists for a visitor.
 
 const OPEN_PAGES = [/^\/login\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/];
 const OPEN_API = [/^\/api\/auth\/(login|setup|invitation)$/];
-const PUBLIC_PAGE = /^\/summary\/?$/;
-const PUBLIC_API = /^\/api\/public\/summary$/;
+// The public pages: the summary, and the two that say how it is measured.
+// The Security page is not among them.
+const PUBLIC_PAGE = /^\/(summary|trust|technical)\/?$/;
+const PUBLIC_API = /^\/api\/public\/(summary|trust)$/;
 const BODY_LIMIT: number = config.instance.requestBodyKb * 1024;
 // The app's own scripts, styles and fonts: the sign-in page needs them, and they hold no data.
 const ASSETS = [/^\/_nuxt\//, /^\/favicon\.svg$/, /^\/robots\.txt$/, /^\/__nuxt_error/];

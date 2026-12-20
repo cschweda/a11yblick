@@ -83,16 +83,17 @@ try {
     await new Promise((done) => setTimeout(done, 100));
   }
   const s = `/sites/${r.siteId}`;
-  const signedIn = ["/", s, `${s}/criteria`, `${s}/issues`, `${s}/issues?state=all&scored=all`, `${s}/pages`, `${s}/scans`, `${s}/review`, `${s}/review?verdict=all`, `${s}/settings`, `${s}/check`, `/issues/${issue.id}`, `/issues/${other.id}`, `/pages/${page.id}`, `/scans/${scan.id}`, "/admin", "/admin/audit", "/admin/system", "/about", "/trust", `${s}/issues?group=none`, `${s}/record`, "/admin/public", "/account"];
-  const signedOut = ["/login", "/invite/not-a-real-invitation", "/summary"];
+  const signedIn = ["/", s, `${s}/criteria`, `${s}/issues`, `${s}/issues?state=all&scored=all`, `${s}/pages`, `${s}/scans`, `${s}/review`, `${s}/review?verdict=all`, `${s}/settings`, `${s}/check`, `/issues/${issue.id}`, `/issues/${other.id}`, `/pages/${page.id}`, `/scans/${scan.id}`, "/admin", "/admin/audit", "/admin/system", "/technical", "/security", "/trust", `${s}/issues?group=none`, `${s}/record`, "/admin/public", "/account"];
+  const signedOut = ["/login", "/invite/not-a-real-invitation", "/summary", "/trust", "/technical"];
   report.screens = signedIn.length + signedOut.length;
   browser = await chromium.launch();
   const cookies = [{ name: "a11yblick_session", value: session.token, url: origin }];
   for (const theme of ["dark", "light"] as const) {
     // The theme is the user's own setting, and the signed-out screens follow the system's.
     auth.updateUser(accounts, admin.id, { theme });
-    for (const path of [...signedIn, ...signedOut]) {
-      const result = await scanPage(browser, `${origin}${path}`, { ...(signedIn.includes(path) ? { cookies } : {}), ...(theme === "light" && signedOut.includes(path) ? { cookies: [{ name: "a11yblick-theme", value: "light", url: origin }] } : {}) });
+    // A page in both lists (the public ones) is scanned once signed in and once as a visitor.
+    for (const [path, visitor] of [...signedIn.map((p) => [p, false] as const), ...signedOut.map((p) => [p, true] as const)]) {
+      const result = await scanPage(browser, `${origin}${path}`, visitor ? (theme === "light" ? { cookies: [{ name: "a11yblick-theme", value: "light", url: origin }] } : {}) : { cookies });
       report.scans++;
       if (result.status !== "scanned") report.failures.push({ theme, path, status: result.status, criterion: "", check: `not scanned: ${result.statusReason ?? ""}`, nodePath: null });
       for (const f of result.findings) {
