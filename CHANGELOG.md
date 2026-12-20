@@ -34,6 +34,9 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Added
 
+- **Every row of the sample reports opens onto something.** A finding opens to the WCAG 2.1 success criterion it breaks (linked to the W3C's explanation), each engine's own rule for it with a link and whether that engine reported it, what is wrong, how to fix it, and every element it is on with its snippet. A page opens to every criterion tested on it and every finding. Each engine's row opens to every check that engine failed, beside what the other said and what the score counted. All of it is written by `scripts/site-samples.ts` from a real scan.
+- **The three figures are shown with their arithmetic.** The home page's example gives each as a fraction (112 of 145, 80 of 113, 98 of 131) and says why the combined score is not an average of the two engines' figures and can be higher than both: the engines test different criteria, so together they settle more checks.
+
 - **The guided tour on the sample reports is gold**, frame and card, in both themes, in the manner of the tour on audit.icjia.app: the card in the page's own colors was easy to lose against the page.
 
 - **The landing page's example box is filled and read from the sample scan.** It had an empty top half, and its figures were typed and had gone stale (11 open issues where the sample has 28). It now shows the score, each engine's own figure beside it, and the counts, all from `samples.json`.

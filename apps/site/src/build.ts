@@ -39,17 +39,33 @@ const esc = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").
 const int = (n: number) => new Intl.NumberFormat("en-US").format(n);
 
 // One scan of the invented demonstration site (samples.json, written by the app): the home page's example and the sample reports are read from it, so no figure of either is typed.
+interface SampleIssue {
+  slug: string; title: string; foundBy: string; owner: string | null; pages: number; elements: number; scored: boolean;
+  wrong: string; fix: string; helpUrl: string | null;
+  criteria: { id: string; title: string; level: string; understanding: string }[];
+  rules: string[]; act: string[]; occurrencesTotal: number;
+  occurrences: { page: string | null; url: string; nodePath: string | null; snippet: string | null; foundBy: string[]; state: string }[];
+}
+interface SamplePage {
+  slug: string; url: string; status: string | null; failedCriteria: number; openIssues: number; needsReview: number;
+  criteria: { id: string; title: string; level: string; outcome: string }[];
+  findings: { issue: string | null; title: string; nodePath: string | null; snippet: string | null; foundBy: string[]; scored: boolean }[];
+}
 interface Samples {
   madeOn: string;
   site: { name: string; address: string };
   score: { score: number | null; passed: number; failed: number; needsReview: number; pages: number };
   engines: { alfa: { score: number | null; passed: number; failed: number }; axe: { score: number | null; passed: number; failed: number } };
-  findings: { total: number; groups: { criterion: string | null; title: string; level: string | null; pages: number; elements: number; issues: { title: string; foundBy: string; owner: string | null; pages: number; elements: number }[] }[] };
-  pages: { url: string; status: string | null; failedCriteria: number; openIssues: number; needsReview: number }[];
+  findings: { total: number; groups: { criterion: string | null; title: string; level: string | null; understanding: string | null; pages: number; elements: number; issues: SampleIssue[] }[] };
+  pages: SamplePage[];
+  engineDetail: Record<"alfa" | "axe", { total: number; rows: { page: string | null; url: string; criterion: string; title: string; alfa: string; axe: string; reconciled: string }[] }>;
   csv: { file: string; rows: number };
   ledger: { entries: number; ok: boolean; page: { seq: number; at: string; hash: string; prevHash: string; entry: unknown } | null; scan: { seq: number; at: string; hash: string; prevHash: string; entry: unknown } };
 }
 const sample = JSON.parse(readFileSync(at("./samples.json"), "utf8")) as Samples;
+// An issue that fails two criteria is listed under both: the rows then number more than the issues, and the page says so.
+const listedTwice = sample.findings.groups.reduce((n, g) => n + g.issues.length, 0) - sample.findings.total;
+const notAverage = `Not an average. Each figure is passed checks divided by checks settled. The two engines test different success criteria, so together they settle more checks (${int(sample.score.passed + sample.score.failed)}) than either alone (${int(sample.engines.alfa.passed + sample.engines.alfa.failed)} and ${int(sample.engines.axe.passed + sample.engines.axe.failed)})${sample.engines.alfa.failed === sample.score.failed && sample.engines.axe.failed === sample.score.failed ? `, and the same ${int(sample.score.failed)} failures weigh less among more checks` : ""}. Every failure either engine finds is counted.`;
 const one = (n: number | null) => (n === null ? "—" : n.toFixed(1));
 const pct = (n: number, of: number) => `${Math.round((n / of) * 100)}%`;
 const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
@@ -64,8 +80,8 @@ const NAV: [string, string][] = [
   ["/scanner/", "The scanner"],
 ];
 
-function page(path: string, title: string, description: string, body: string): string {
-  const nav = NAV.map(([href, label]) => `<li><a href="${href}"${href === path ? ' aria-current="page"' : ""}>${label}</a></li>`).join("");
+function page(path: string, title: string, description: string, body: string, under: string = path): string {
+  const nav = NAV.map(([href, label]) => `<li><a href="${href}"${href === under ? (under === path ? ' aria-current="page"' : ' aria-current="true"') : ""}>${label}</a></li>`).join("");
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -224,10 +240,11 @@ const home = page(
 <p class="small muted">Of ${int(sample.score.passed + sample.score.failed)} checks of a success criterion on a page that both engines could settle, ${int(sample.score.passed)} passed and ${int(sample.score.failed)} failed.</p>
 </div>
 <div class="alone">
-<p class="label">What each engine reports alone</p>
-<p><span>Alfa</span><strong>${one(sample.engines.alfa.score)}</strong></p>
-<p><span>axe-core</span><strong>${one(sample.engines.axe.score)}</strong></p>
-<p class="small muted">Shown beside the score, never in its place. A site has one score.</p>
+<p class="label">How the two engines make it up</p>
+<p><span>Combined, the score<br><small>${int(sample.score.passed)} of ${int(sample.score.passed + sample.score.failed)} checks passed</small></span><strong>${one(sample.score.score)}</strong></p>
+<p><span>Alfa alone<br><small>${int(sample.engines.alfa.passed)} of ${int(sample.engines.alfa.passed + sample.engines.alfa.failed)} checks passed</small></span><strong>${one(sample.engines.alfa.score)}</strong></p>
+<p><span>axe-core alone<br><small>${int(sample.engines.axe.passed)} of ${int(sample.engines.axe.passed + sample.engines.axe.failed)} checks passed</small></span><strong>${one(sample.engines.axe.score)}</strong></p>
+<p class="small muted">${notAverage}</p>
 </div>
 <dl>
 <div><dt>pages</dt><dd>${int(sample.score.pages)}</dd></div>
@@ -526,28 +543,28 @@ const samples = page(
 <caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">The combined score, and what each engine reports alone</caption>
 <thead><tr><th scope="col">Measured by</th><th scope="col">Score</th><th scope="col">Checks</th><th scope="col">Passed</th><th scope="col">Failed</th></tr></thead>
 <tbody>
-<tr><th scope="row">Combined: the site’s score</th><td><strong>${one(sample.score.score)}</strong></td><td>${int(sample.score.passed + sample.score.failed)}</td><td>${int(sample.score.passed)}</td><td>${int(sample.score.failed)}</td></tr>
-<tr><th scope="row">Alfa alone (Siteimprove’s engine)</th><td>${one(sample.engines.alfa.score)}</td><td>${int(sample.engines.alfa.passed + sample.engines.alfa.failed)}</td><td>${int(sample.engines.alfa.passed)}</td><td>${int(sample.engines.alfa.failed)}</td></tr>
-<tr><th scope="row">axe-core alone (Deque’s engine)</th><td>${one(sample.engines.axe.score)}</td><td>${int(sample.engines.axe.passed + sample.engines.axe.failed)}</td><td>${int(sample.engines.axe.passed)}</td><td>${int(sample.engines.axe.failed)}</td></tr>
+<tr class="go"><th scope="row"><a href="#s-find">Combined: the site’s score</a></th><td><strong>${one(sample.score.score)}</strong></td><td>${int(sample.score.passed + sample.score.failed)}</td><td>${int(sample.score.passed)}</td><td>${int(sample.score.failed)}</td></tr>
+<tr class="go"><th scope="row"><a href="/samples/alfa/">Alfa alone (Siteimprove’s engine)</a></th><td>${one(sample.engines.alfa.score)}</td><td>${int(sample.engines.alfa.passed + sample.engines.alfa.failed)}</td><td>${int(sample.engines.alfa.passed)}</td><td>${int(sample.engines.alfa.failed)}</td></tr>
+<tr class="go"><th scope="row"><a href="/samples/axe-core/">axe-core alone (Deque’s engine)</a></th><td>${one(sample.engines.axe.score)}</td><td>${int(sample.engines.axe.passed + sample.engines.axe.failed)}</td><td>${int(sample.engines.axe.passed)}</td><td>${int(sample.engines.axe.failed)}</td></tr>
 </tbody>
 </table>
 </div>
-<p style="margin-top:1rem">The two engines test different sets of rules, so their own figures are not a contest. The combined score counts every failure either engine finds.</p>
+<p style="margin-top:1rem">${notAverage}</p>
 </section>
 
 <section class="plain" aria-labelledby="s-find">
 <p class="label">2 · The findings</p>
-<h2 id="s-find" style="font-size:1.75rem">Open issues, under the success criterion each one fails</h2>
-<p class="lede" style="margin-top:0.75rem">${sample.findings.total} open issues. In the app each one opens to what is wrong, how to fix it, and every page and element it is on.</p>
+<h2 id="s-find" tabindex="-1" style="font-size:1.75rem">Open issues, under the success criterion each one fails</h2>
+<p class="lede" style="margin-top:0.75rem">${sample.findings.total} open issues. Each row opens to the WCAG 2.1 rule it breaks, what each engine says, what is wrong, how to fix it, and every page and element it is on.${listedTwice ? ` ${listedTwice === 1 ? "One issue fails" : `${listedTwice} issues fail`} more than one success criterion and ${listedTwice === 1 ? "is" : "are"} listed under each, so the rows below number ${sample.findings.total + listedTwice}.` : ""}</p>
 ${sample.findings.groups
   .map(
-    (g, n) => `<div${n === 0 ? ' data-tour="findings"' : ""}><h3 style="margin-top:2rem">${g.criterion ? `${esc(g.criterion)} ` : ""}${esc(g.title)}${g.level ? ` <span style="font-weight:400;color:var(--muted)">· Level ${esc(g.level)}</span>` : ' <span style="font-weight:400;color:var(--muted)">· reported, not scored</span>'}</h3>
+    (g, n) => `<div${n === 0 ? ' data-tour="findings"' : ""}><h3 style="margin-top:2rem">${g.criterion && g.understanding ? `<a href="${esc(g.understanding)}">WCAG 2.1 · ${esc(g.criterion)} ${esc(g.title)}</a>` : esc(g.title)}${g.level ? ` <span style="font-weight:400;color:var(--muted)">· Level ${esc(g.level)}</span>` : ' <span style="font-weight:400;color:var(--muted)">· reported, not scored</span>'}</h3>
 <div ${TW}>
 <table>
 <caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">${g.issues.length} ${g.issues.length === 1 ? "issue" : "issues"} on ${g.pages} ${g.pages === 1 ? "page" : "pages"}</caption>
 <thead><tr><th scope="col">Finding</th><th scope="col">Found by</th><th scope="col">Whose</th><th scope="col">Pages</th><th scope="col">Elements</th></tr></thead>
 <tbody>
-${g.issues.map((i) => `<tr><th scope="row">${esc(i.title)}</th><td>${esc(foundBy(i.foundBy))}</td><td>${esc(i.owner ?? "")}</td><td>${i.pages}</td><td>${i.elements}</td></tr>`).join("\n")}
+${g.issues.map((i) => `<tr class="go"><th scope="row"><a href="/samples/${i.slug}/">${esc(i.title)}</a></th><td>${esc(foundBy(i.foundBy))}</td><td>${esc(i.owner ?? "")}</td><td>${i.pages}</td><td>${i.elements}</td></tr>`).join("\n")}
 </tbody>
 </table>
 </div></div>`,
@@ -563,7 +580,7 @@ ${g.issues.map((i) => `<tr><th scope="row">${esc(i.title)}</th><td>${esc(foundBy
 <caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">${sample.pages.length} pages, each at its latest result</caption>
 <thead><tr><th scope="col">Address</th><th scope="col">Status</th><th scope="col">Criteria failing</th><th scope="col">Open issues</th><th scope="col">Needs review</th></tr></thead>
 <tbody>
-${sample.pages.map((p) => `<tr><th scope="row" style="font-weight:400;overflow-wrap:anywhere"><code>${esc(p.url)}</code></th><td>${esc(p.status ?? "not scanned")}</td><td>${p.failedCriteria}</td><td>${p.openIssues}</td><td>${p.needsReview}</td></tr>`).join("\n")}
+${sample.pages.map((p) => `<tr class="go"><th scope="row" style="font-weight:400;overflow-wrap:anywhere"><a href="/samples/${p.slug}/"><code>${esc(p.url)}</code></a></th><td>${esc(p.status ?? "not scanned")}</td><td>${p.failedCriteria}</td><td>${p.openIssues}</td><td>${p.needsReview}</td></tr>`).join("\n")}
 </tbody>
 </table>
 </div>
@@ -788,7 +805,126 @@ writeFileSync(`${OUT}style.css`, readFileSync(at("./style.css")));
 cpSync(`${ROOT}.github/assets/og-image.png`, `${OUT}og-image.png`);
 const screens = `${ROOT}.github/assets/screens/`;
 if (existsSync(screens)) cpSync(screens, `${OUT}screens/`, { recursive: true });
+// What each row of the sample reports opens onto: one page for each finding,
+// each page of the site, and each engine, all read from samples.json.
+const who = (found: string[]) => (found.includes("alfa") && found.includes("axe") ? "Alfa and axe-core" : found.includes("alfa") ? "Alfa" : found.includes("axe") ? "axe-core" : found.join(", "));
+// An engine's own page for one of its rules. axe-core's is the address the engine itself gives with each result.
+const axeDocs = proof.engines.axe.split(".").slice(0, 2).join(".");
+const ruleLink = (rule: string) => {
+  const [engine, id] = rule.split(":") as [string, string];
+  return engine === "alfa" ? `<a href="https://alfa.siteimprove.com/rules/${esc(id)}"><code>${esc(id.toUpperCase())}</code></a>` : `<a href="https://dequeuniversity.com/rules/axe/${esc(axeDocs)}/${esc(id)}"><code>${esc(id)}</code></a>`;
+};
+const engineRow = (i: SampleIssue, engine: "alfa" | "axe") => {
+  const rules = i.rules.filter((rule) => rule.startsWith(`${engine}:`));
+  const reported = i.foundBy === "both" || i.foundBy === "mixed" || i.foundBy === engine;
+  const name = engine === "alfa" ? "Alfa <span class=\"muted\" style=\"font-weight:400\">· Siteimprove</span>" : "axe-core <span class=\"muted\" style=\"font-weight:400\">· Deque</span>";
+  return `<tr><th scope="row">${name}</th><td>${rules.length ? rules.map(ruleLink).join(", ") : "No rule for this"}</td><td>${!rules.length ? "—" : reported ? "<strong>Yes</strong>" : "No: it did not report this here"}</td></tr>`;
+};
+const back = '<p class="label" style="padding-top:3rem"><a href="/samples/">Sample reports</a> · Harbor County Library, an invented site</p>';
+const element = (o: { nodePath: string | null; snippet: string | null }) => `${o.snippet ? `<pre class="snip" tabindex="0"><code>${esc(o.snippet)}</code></pre>` : ""}${o.nodePath ? `<p class="small muted" style="margin:0;overflow-wrap:anywhere">Where in the page: <code>${esc(o.nodePath)}</code></p>` : ""}`;
+const sampleIssues = sample.findings.groups.flatMap((g) => g.issues.map((i) => ({ g, i })));
+const detailPages: [string, string][] = [
+  ...sampleIssues.map(({ g, i }): [string, string] => [
+    `samples/${i.slug}/index.html`,
+    page(
+      `/samples/${i.slug}/`,
+      `${i.title} · Sample reports · a11yblick`,
+      `A finding from the sample scan: what is wrong, how to fix it, and every element it is on.`,
+      `${back}
+<h1 class="display" style="font-size:clamp(2rem,4.5vw,3.25rem)">${esc(i.title)}</h1>
+<dl class="tiles" style="margin-top:2rem">
+<div><dt>pages</dt><dd class="n">${int(i.pages)}</dd></div>
+<div><dt>elements</dt><dd class="n">${int(i.elements)}</dd></div>
+<div><dt>found by</dt><dd class="t" style="font-weight:700">${esc(foundBy(i.foundBy))}</dd></div>
+<div><dt>counts toward the score</dt><dd class="t" style="font-weight:700">${i.scored ? "Yes" : "No: reported, not scored"}</dd></div>
+</dl>
+<section class="plain"><div class="split"><div><h2 style="font-size:1.75rem">The WCAG 2.1 rule it breaks</h2></div><div>
+${i.criteria.length ? i.criteria.map((c) => `<p style="font-size:1.25rem;font-weight:700;max-width:none"><a href="${esc(c.understanding)}">Success criterion ${esc(c.id)} ${esc(c.title)}</a> <span class="muted" style="font-weight:400">· Level ${esc(c.level)}</span></p>`).join("") + `<p class="small muted">The link is the W3C’s own explanation of the criterion: what it requires, who it is for, and how to meet it.</p>` : `<p>This check belongs to no WCAG 2.1 level A or AA success criterion. It is reported and does not count toward the score.</p>`}
+</div></div></section>
+<section class="plain"><div class="split"><div><h2 style="font-size:1.75rem">What each engine says</h2></div><div>
+<div ${TW}><table>
+<caption class="label" style="text-align:left;padding:0 0 0.25rem">Both engines test every page; here is each one’s rule for this, and whether it reported it on this site</caption>
+<thead><tr><th scope="col">Engine</th><th scope="col">Its rule</th><th scope="col">Reported it here</th></tr></thead>
+<tbody>
+${engineRow(i, "alfa")}
+${engineRow(i, "axe")}
+</tbody></table></div>
+${i.act.length ? `<p class="small muted" style="margin-top:0.75rem">W3C ACT rule: ${i.act.map((a) => `<a href="https://www.w3.org/WAI/standards-guidelines/act/rules/${esc(a)}/"><code>${esc(a)}</code></a>`).join(", ")}, the W3C’s shared definition that both engines’ rules are checked against.</p>` : ""}
+</div></div></section>
+<section class="plain"><div class="split"><div><h2 style="font-size:1.75rem">What is wrong</h2></div><div><p>${esc(i.wrong)}</p></div></div></section>
+<section class="plain"><div class="split"><div><h2 style="font-size:1.75rem">How to fix it</h2></div><div><p>${esc(i.fix)}</p>${i.helpUrl ? `<p><a href="${esc(i.helpUrl)}">The rule’s own documentation</a></p>` : ""}</div></div></section>
+<section class="plain"><h2 style="font-size:1.75rem">Every element it is on</h2>
+<p class="lede" style="margin-top:0.75rem">${i.occurrences.length < i.occurrencesTotal ? `The first ${i.occurrences.length} of ${int(i.occurrencesTotal)}; the <a href="/samples/${esc(sample.csv.file)}" download>CSV report</a> has them all.` : `${int(i.occurrencesTotal)} in all.`} Form values, email addresses and phone numbers are removed when a snippet is stored.</p>
+<div ${TW} style="margin-top:1.25rem"><table>
+<caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">Where this finding is</caption>
+<thead><tr><th scope="col">Page</th><th scope="col">The element</th><th scope="col">Found by</th></tr></thead>
+<tbody>
+${i.occurrences.map((o) => `<tr><th scope="row" style="font-weight:400;overflow-wrap:anywhere">${o.page ? `<a href="/samples/${o.page}/"><code>${esc(o.url)}</code></a>` : `<code>${esc(o.url)}</code>`}</th><td>${element(o) || "The whole page"}</td><td>${esc(who(o.foundBy))}</td></tr>`).join("\n")}
+</tbody></table></div></section>`,
+      "/samples/",
+    ),
+  ]),
+  ...sample.pages.map((p): [string, string] => [
+    `samples/${p.slug}/index.html`,
+    page(
+      `/samples/${p.slug}/`,
+      `${p.url} · Sample reports · a11yblick`,
+      `One page of the sample scan: every success criterion tested on it, and every finding.`,
+      `${back}
+<p class="label">A page</p>
+<h1 style="font-family:var(--mono);font-size:clamp(1.25rem,2.6vw,1.75rem);overflow-wrap:anywhere;max-width:none">${esc(p.url)}</h1>
+<dl class="tiles" style="margin-top:2rem">
+<div><dt>result</dt><dd class="t" style="font-weight:700">${esc(p.status ?? "not scanned")}</dd></div>
+<div><dt>criteria failing</dt><dd class="n">${int(p.failedCriteria)}</dd></div>
+<div><dt>open issues</dt><dd class="n">${int(p.openIssues)}</dd></div>
+<div><dt>need review</dt><dd class="n">${int(p.needsReview)}</dd></div>
+</dl>
+<section class="plain"><h2 style="font-size:1.75rem">Every success criterion tested on this page</h2>
+<div ${TW} style="margin-top:1.25rem"><table>
+<caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">${p.criteria.length} criteria, each with this page’s result</caption>
+<thead><tr><th scope="col">Success criterion</th><th scope="col">Level</th><th scope="col">Result on this page</th></tr></thead>
+<tbody>
+${p.criteria.map((c) => `<tr><th scope="row">${esc(c.id)} ${esc(c.title)}</th><td>${esc(c.level)}</td><td>${c.outcome === "failed" ? "<strong>failed</strong>" : esc(c.outcome)}</td></tr>`).join("\n")}
+</tbody></table></div></section>
+<section class="plain"><h2 style="font-size:1.75rem">Every finding on this page</h2>
+${p.findings.length ? `<div ${TW} style="margin-top:1.25rem"><table>
+<caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">${p.findings.length} open ${p.findings.length === 1 ? "finding" : "findings"}</caption>
+<thead><tr><th scope="col">Finding</th><th scope="col">The element</th><th scope="col">Found by</th><th scope="col">Counts</th></tr></thead>
+<tbody>
+${p.findings.map((f) => `<tr><th scope="row">${f.issue ? `<a href="/samples/${f.issue}/">${esc(f.title)}</a>` : esc(f.title)}</th><td>${element(f) || "The whole page"}</td><td>${esc(who(f.foundBy))}</td><td>${f.scored ? "Yes" : "No"}</td></tr>`).join("\n")}
+</tbody></table></div>` : '<p class="lede" style="margin-top:0.75rem">No open finding on this page.</p>'}
+</section>`,
+      "/samples/",
+    ),
+  ]),
+  ...(["alfa", "axe"] as const).map((engine): [string, string] => {
+    const name = engine === "alfa" ? "Alfa" : "axe-core";
+    const slug = engine === "alfa" ? "alfa" : "axe-core";
+    const d = sample.engineDetail[engine];
+    const said = (o: string) => ({ failed: "failed", passed: "passed", cantTell: "could not tell", inapplicable: "not applicable", none: "no rule" })[o] ?? o;
+    return [
+      `samples/${slug}/index.html`,
+      page(
+        `/samples/${slug}/`,
+        `What ${name} alone failed · Sample reports · a11yblick`,
+        `Every check ${name} reported as failed on the sample scan, with what the other engine said and what the score counted.`,
+        `${back}
+<p class="label">${name} alone · ${one(sample.engines[engine].score)}</p>
+<h1 class="display" style="font-size:clamp(2rem,4.5vw,3.25rem)">What ${name} alone failed</h1>
+<p class="lede" style="margin-top:1.5rem">${int(d.total)} checks, each one success criterion on one page. Beside each: what the other engine said about the same check, and what the site’s score counted it as once the two were reconciled.</p>
+<div ${TW} style="margin-top:1.25rem"><table>
+<caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">${d.rows.length < d.total ? `The first ${d.rows.length} of ${int(d.total)}` : `${int(d.total)} checks`}</caption>
+<thead><tr><th scope="col">Page</th><th scope="col">Success criterion</th><th scope="col">Alfa</th><th scope="col">axe-core</th><th scope="col">Counted as</th></tr></thead>
+<tbody>
+${d.rows.map((row) => `<tr class="go"><th scope="row" style="font-weight:400;overflow-wrap:anywhere">${row.page ? `<a href="/samples/${row.page}/"><code>${esc(row.url)}</code></a>` : `<code>${esc(row.url)}</code>`}</th><td>${esc(row.criterion)} ${esc(row.title)}</td><td>${esc(said(row.alfa))}</td><td>${esc(said(row.axe))}</td><td>${esc(said(row.reconciled))}</td></tr>`).join("\n")}
+</tbody></table></div>`,
+        "/samples/",
+      ),
+    ];
+  }),
+];
 const pages: [string, string][] = [
+  ...detailPages,
   ["index.html", home],
   ["trust/index.html", trust],
   ["samples/index.html", samples],

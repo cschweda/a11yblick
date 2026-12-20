@@ -23,6 +23,8 @@ interface Proof {
 // Signed in: this instance's own counts as well. A visitor (when the public
 // pages are on) gets what the test suite measured, and none of the instance's data.
 const me = useMe();
+// What a figure opens onto: the sites it was counted over, as far as this reader may see them.
+const behind = computed(() => (me.value ? "/" : "/summary"));
 const { data, refresh } = await usePageData<{ at?: string; version: string; counts?: InstanceCounts; proof: Proof | null }>(me.value ? "/api/trust" : "/api/public/trust");
 
 // The numbers are counted again while the page is open: every ten seconds,
@@ -71,32 +73,32 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
       <dl class="tiles">
         <div>
           <dt>pages read</dt>
-          <dd class="tile-n">{{ fmtInt(c.pagesRead) }}</dd>
+          <dd class="tile-n"><NuxtLink :to="behind">{{ fmtInt(c.pagesRead) }}</NuxtLink></dd>
           <dd class="tile-t">Each one loaded in a real browser and tested by both engines, over {{ plural(c.scans, "completed scan") }} of {{ plural(c.sites, "site") }}.</dd>
         </div>
         <div>
           <dt>checks settled</dt>
-          <dd class="tile-n">{{ fmtInt(settled) }}</dd>
+          <dd class="tile-n"><NuxtLink :to="behind">{{ fmtInt(settled) }}</NuxtLink></dd>
           <dd class="tile-t">One success criterion on one page is one check. {{ fmtInt(c.checks.passed) }} passed and {{ fmtInt(c.checks.failed) }} failed. The score is that ratio and nothing else.</dd>
         </div>
         <div>
           <dt>kept out of the score</dt>
-          <dd class="tile-n">{{ fmtInt(c.needsReview) }}</dd>
+          <dd class="tile-n"><NuxtLink :to="behind">{{ fmtInt(c.needsReview) }}</NuxtLink></dd>
           <dd class="tile-t">Results neither engine could settle. They wait for a person under Needs review; a guess never moves the number.</dd>
         </div>
         <div>
           <dt>failed checks both engines found</dt>
-          <dd class="tile-n">{{ fmtInt(agreed) }} <span class="tile-of">of {{ fmtInt(c.engines.failed) }}</span></dd>
+          <dd class="tile-n"><NuxtLink :to="behind">{{ fmtInt(agreed) }} <span class="tile-of">of {{ fmtInt(c.engines.failed) }}</span></NuxtLink></dd>
           <dd class="tile-t">{{ share(agreed, c.engines.failed) }} were found by Alfa and axe-core on the same element. {{ fmtInt(c.engines.alfaOnly) }} only Alfa found; {{ fmtInt(c.engines.axeOnly) }} only axe-core found<span v-if="c.engines.separately">; {{ fmtInt(c.engines.separately) }} each found on different elements</span>.</dd>
         </div>
         <div>
           <dt>pages not counted</dt>
-          <dd class="tile-n">{{ fmtInt(c.pagesNotCounted) }}</dd>
+          <dd class="tile-n"><NuxtLink :to="behind">{{ fmtInt(c.pagesNotCounted) }}</NuxtLink></dd>
           <dd class="tile-t">Pages that failed to load, were blocked or would not settle. They are listed, never scored, and their open issues stay open.</dd>
         </div>
         <div>
           <dt>taken out by a reviewer</dt>
-          <dd class="tile-n">{{ fmtInt(c.falsePositives) }}</dd>
+          <dd class="tile-n"><NuxtLink :to="behind">{{ fmtInt(c.falsePositives) }}</NuxtLink></dd>
           <dd class="tile-t">Issues a named person marked false positive, each with a reason, in the audit log. The only way anything leaves the score by hand.</dd>
         </div>
       </dl>
@@ -182,37 +184,37 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
       <dl class="tiles">
         <div>
           <dt>W3C test cases</dt>
-          <dd class="tile-n">{{ fmtInt(p.act.run) }}</dd>
+          <dd class="tile-n"><NuxtLink to="/technical#t-tests">{{ fmtInt(p.act.run) }}</NuxtLink></dd>
           <dd class="tile-t">Small test pages published by the W3C, each with the right answer. Both engines are run on them for every release, to see how often each engine is right; of {{ fmtInt(p.act.cases) }} cases, {{ fmtInt(p.act.cases - p.act.run) }} are not web pages and are skipped.</dd>
         </div>
         <div>
           <dt>Alfa, the engine, graded on the W3C’s test pages</dt>
-          <dd class="tile-n">{{ fmtInt(p.act.alfa.correct) }} <span class="tile-of">of {{ fmtInt(p.act.alfa.cases) }}</span></dd>
+          <dd class="tile-n"><NuxtLink to="/technical#t-tests">{{ fmtInt(p.act.alfa.correct) }} <span class="tile-of">of {{ fmtInt(p.act.alfa.cases) }}</span></NuxtLink></dd>
           <dd class="tile-t">This grades the engine, not a website. Alfa gave the W3C’s answer on {{ share(p.act.alfa.correct, p.act.alfa.cases) }} of the test pages for the {{ p.act.alfa.rules }} rules it covers. On the rest it was unsure ({{ p.act.alfa.couldNotTell }}), missed a real problem ({{ p.act.alfa.missed }}) or flagged a sound page ({{ p.act.alfa.falsePositives }}). Those are its maker’s to fix; they are why a second engine checks every page.</dd>
         </div>
         <div>
           <dt>axe-core, the engine, graded on the W3C’s test pages</dt>
-          <dd class="tile-n">{{ fmtInt(p.act.axe.correct) }} <span class="tile-of">of {{ fmtInt(p.act.axe.cases) }}</span></dd>
+          <dd class="tile-n"><NuxtLink to="/technical#t-tests">{{ fmtInt(p.act.axe.correct) }} <span class="tile-of">of {{ fmtInt(p.act.axe.cases) }}</span></NuxtLink></dd>
           <dd class="tile-t">This grades the engine, not a website. axe-core gave the W3C’s answer on {{ share(p.act.axe.correct, p.act.axe.cases) }} of the test pages for the {{ p.act.axe.rules }} rules it covers. On the rest it was unsure ({{ p.act.axe.couldNotTell }}), missed a real problem ({{ p.act.axe.missed }}) or flagged a sound page ({{ p.act.axe.falsePositives }}). Those are its maker’s to fix; they are why a second engine checks every page.</dd>
         </div>
         <div>
           <dt>trap pages</dt>
-          <dd class="tile-n">{{ p.traps.held }} <span class="tile-of">of {{ p.traps.total }}</span></dd>
+          <dd class="tile-n"><NuxtLink to="/technical#t-tests">{{ p.traps.held }} <span class="tile-of">of {{ p.traps.total }}</span></NuxtLink></dd>
           <dd class="tile-t">Pages built to fool a scanner: a firewall’s challenge page, a page that never stops loading, one defect repeated by a template. Each has a written truth the scanner must reach.</dd>
         </div>
         <div>
           <dt>real pages, scanned five times each</dt>
-          <dd class="tile-n">{{ p.recorded.identical }} <span class="tile-of">of {{ p.recorded.pages }}</span></dd>
+          <dd class="tile-n"><NuxtLink to="/technical#t-tests">{{ p.recorded.identical }} <span class="tile-of">of {{ p.recorded.pages }}</span></NuxtLink></dd>
           <dd class="tile-t">Recorded pages from real government sites, replayed {{ p.recorded.runsEach }} times. This many gave exactly the same result every time. The same page should never score differently twice.</dd>
         </div>
         <div>
           <dt>automated tests</dt>
-          <dd class="tile-n">{{ fmtInt(p.tests.passed) }} <span class="tile-of">of {{ fmtInt(p.tests.total) }}</span></dd>
+          <dd class="tile-n"><NuxtLink to="/technical#t-tests">{{ fmtInt(p.tests.passed) }} <span class="tile-of">of {{ fmtInt(p.tests.total) }}</span></NuxtLink></dd>
           <dd class="tile-t">Including the ones that prove an issue is never reported fixed when its page could not be read.</dd>
         </div>
         <div>
           <dt>a11yblick, scanned by itself</dt>
-          <dd class="tile-n">{{ p.selfScan.failures }}</dd>
+          <dd class="tile-n"><NuxtLink to="/technical#t-tests">{{ p.selfScan.failures }}</NuxtLink></dd>
           <dd class="tile-t">Automated A or AA failures on its own {{ p.selfScan.screens }} screens, in both themes. {{ p.selfScan.toReview }} results on them need a person’s eye, the same as on any site.</dd>
         </div>
       </dl>
