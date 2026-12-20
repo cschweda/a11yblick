@@ -20,6 +20,8 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Changed
 
+- **The public summary's box of three figures fills its height.** They sat at the bottom under an empty space; they now run from top to bottom. The README is rewritten for what the app does now, with sixteen fresh screenshots.
+
 - "Can I trust this?" says plainly that the two engines' results on the W3C's test pages grade the engines, not any website or this app, and that their misses are their makers' to fix.
 
 - **The app is blue, as a11yblick.com is, and the public summary is laid out in the same tone**: the question in a block of the accent, the counts in an outlined box beside it, and the accent on scores, section labels and rules. A site's score now sizes itself to its column; it used to run under the next column on mid-width screens. The mark beside the name was nearly invisible in the app and is now the accent.

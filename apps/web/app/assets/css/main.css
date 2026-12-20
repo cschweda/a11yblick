@@ -460,7 +460,8 @@ select.sel, input.inp, textarea.inp { max-width: 100%; }
 .pub-block .lede { margin: 0; max-width: 46ch; }
 .pub-block ::selection { background: var(--on-block); color: var(--block); }
 .pub-outline { border: 3px solid var(--fg); padding: clamp(1.5rem, 3vw, 2.5rem); display: flex; flex-direction: column; justify-content: flex-end; }
-.pub-outline .tiles { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; margin: 0; }
+/* The figures fill the box, top to bottom, however tall the heading beside it makes it. */
+.pub-outline .tiles { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; margin: 0; flex: 1; align-content: space-between; }
 .pub .tiles > div, .pub .pair > div, .pub .facts > div { border-top-color: var(--line); }
 .pub .tile-n, .pub .score { color: var(--accent); }
 .pub .section > .label, .pub-grid > div > .label { color: var(--accent); }
