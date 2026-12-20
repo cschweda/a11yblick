@@ -18,6 +18,10 @@ Any release that changes scores says so under **Scoring**, with the reason.
   - The origin check reads `Host` only; the Nginx configuration sets `X-Forwarded-Host` itself. **Nginx instances: add `proxy_set_header X-Forwarded-Host $host;`** (see `deploy/nginx-site.conf.template`).
   - Reading the System screen no longer marks notices as read; About reads only the sites the person may see; a sort that is not one no longer fails; scans take web addresses only; the public contact address takes an address and nothing more.
 
+### Changed
+
+- a11yblick.com is dark for everyone by default, as the app is; a "Light mode" button in the header switches it and the choice is remembered in that browser. It used to follow the device's setting.
+
 ### Added
 
 - **Sample reports on a11yblick.com** (`/samples/`): the score with each engine's own figure, the findings by success criterion, every page, the full CSV to download, and two ledger entries as written, all from one real scan of the demo site (`node scripts/site-samples.ts`). The landing site does not scan pages for visitors.

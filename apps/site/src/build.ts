@@ -68,13 +68,14 @@ function page(path: string, title: string, description: string, body: string): s
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/archivo-black-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <div class="page">
 <header class="mast">
 <a class="brand" href="/">a11yblick</a>
-<nav aria-label="Main"><ul>${nav}<li><a href="${REPO}">Source on GitHub</a></li></ul></nav>
+<nav aria-label="Main"><ul>${nav}<li><a href="${REPO}">Source on GitHub</a></li><li><button type="button" class="themeswitch" id="theme" hidden>Light mode</button></li></ul></nav>
 </header>
 <main id="main">
 ${body}
