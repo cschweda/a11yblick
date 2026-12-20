@@ -1,6 +1,6 @@
 <script setup lang="ts">
 interface Form {
-  settings: { enabled: boolean; contactName: string; contactEmail: string; owner: string };
+  settings: { enabled: boolean; contactName: string; contactEmail: string; owner: string; allSites: boolean };
   sites: { id: number; name: string; baseUrl: string; shown: boolean }[];
 }
 const { data, refresh } = await usePageData<Form>("/api/admin/public");
@@ -54,8 +54,10 @@ async function save() {
           </div>
           <fieldset style="border: 0; padding: 0; margin: 0">
             <legend style="font-weight: 700; padding: 0; margin-bottom: 0.5rem">Sites on the summary</legend>
+            <label class="check"><input v-model="form.allSites" type="checkbox" /> <span>Every site, including any added later</span></label>
+            <p class="hint" style="margin-bottom: 0.75rem">With this on, a new site appears on the public page as soon as it is added. Turn it off to choose sites one by one.</p>
             <p v-if="data.sites.length === 0" class="muted">There are no sites yet.</p>
-            <label v-for="site in data.sites" :key="site.id" class="check"><input v-model="form.sites" type="checkbox" :value="site.id" /> <span>{{ site.name }} <span class="muted small">{{ site.baseUrl }}</span></span></label>
+            <label v-for="site in data.sites" v-show="!form.allSites" :key="site.id" class="check"><input v-model="form.sites" type="checkbox" :value="site.id" /> <span>{{ site.name }} <span class="muted small">{{ site.baseUrl }}</span></span></label>
           </fieldset>
           <div><UButton type="submit" :loading="saving">Save</UButton></div>
           <p v-if="message" class="notice" role="status">{{ message }}</p>

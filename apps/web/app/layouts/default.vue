@@ -51,6 +51,7 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
         </ul>
       </nav>
       <div v-if="!me" class="who">
+        <StatusDot />
         <span>
           <label for="theme" class="sr-only">Theme</label>
           <select id="theme" class="sel" style="min-height: 1.75rem; padding: 0.1rem 0.4rem" :value="visitorTheme" @change="setTheme">
@@ -62,6 +63,7 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
         <a href="/login">Staff sign-in</a>
       </div>
       <div v-if="me" class="who">
+        <StatusDot />
         <NuxtLink to="/account">{{ me.user.name }}</NuxtLink>
         <span>
           <label for="theme" class="sr-only">Theme</label>

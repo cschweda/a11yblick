@@ -471,3 +471,24 @@ select.sel, input.inp, textarea.inp { max-width: 100%; }
 .pub-grid > div:first-child { container-type: inline-size; }
 .pub .score { font-size: clamp(3.5rem, 30cqw, 9rem); overflow-wrap: normal; white-space: nowrap; }
 @media (max-width: 62rem) { .pub-hero, .pub-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* The status dot. Green, yellow and red, each chosen to stand 3:1 or better
+   against the page in its theme; the word beside it carries the meaning. */
+:root { --st-ok: #15803d; --st-degraded: #a16207; --st-down: #b91c1c; --st-unknown: #6b6b64; }
+.dark { --st-ok: #34d17a; --st-degraded: #f5c443; --st-down: #ff6b6b; --st-unknown: #8a8a84; }
+.statusdot { display: inline-flex; align-items: center; gap: 0.45rem; white-space: nowrap; text-decoration: none; font-weight: 650; }
+.statusdot:hover { text-decoration: underline; }
+.statusdot .dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--st-unknown); flex: none; }
+.statusdot-ok .dot { background: var(--st-ok); }
+.statusdot-degraded .dot { background: var(--st-degraded); }
+.statusdot-down .dot { background: var(--st-down); }
+.statusdot-ok .dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--st-ok) 25%, transparent); }
+.status-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; border: 3px solid var(--fg); padding: 1.25rem 1.5rem; margin-bottom: 2rem; }
+.status-banner .dot { width: 1.5rem; height: 1.5rem; }
+.status-banner.statusdot-ok { border-color: var(--st-ok); }
+.status-banner.statusdot-degraded { border-color: var(--st-degraded); }
+.status-banner.statusdot-down { border-color: var(--st-down); }
+.status-banner p { margin: 0; }
+.status-word { font-family: var(--font-display); font-size: clamp(1.5rem, 4vw, 2.5rem); letter-spacing: -0.02em; line-height: 1; }
+.status-banner, .status-banner * { white-space: normal; }
+.status-banner > div { min-width: 0; flex: 1 1 14rem; }

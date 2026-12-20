@@ -167,9 +167,12 @@ describe("signing in", () => {
 describe("the public summary's settings", () => {
   it("are off until set, keep only whole site ids, and say what changed", () => {
     const db = fresh();
-    expect(publicSettings(db)).toEqual({ enabled: false, owner: "", contactName: "", contactEmail: "", siteIds: [] });
+    expect(publicSettings(db)).toEqual({ enabled: false, owner: "", contactName: "", contactEmail: "", allSites: false, siteIds: [] });
     expect(setPublicSettings(db, { enabled: true, owner: " Example Agency ", contactName: "Ada", contactEmail: "ada@example.org", siteIds: [3, 1, 3, 0, 2.5] })).toEqual(["enabled", "owner", "contactName", "contactEmail", "site 1 shown", "site 3 shown"]);
-    expect(publicSettings(db)).toEqual({ enabled: true, owner: "Example Agency", contactName: "Ada", contactEmail: "ada@example.org", siteIds: [1, 3] });
+    expect(publicSettings(db)).toEqual({ enabled: true, owner: "Example Agency", contactName: "Ada", contactEmail: "ada@example.org", allSites: false, siteIds: [1, 3] });
+    expect(setPublicSettings(db, { allSites: true })).toEqual(["allSites"]);
+    expect(publicSettings(db).allSites).toBe(true);
+    setPublicSettings(db, { allSites: false });
     expect(setPublicSettings(db, { siteIds: [3] })).toEqual(["site 1 hidden"]);
     expect(setPublicSettings(db, {})).toEqual([]);
   });

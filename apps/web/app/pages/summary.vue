@@ -4,7 +4,11 @@ import type { PublicSummary } from "@a11yblick/db";
 // The public summary (design §10.5): what anyone may see without signing in.
 // Scores and how they have moved, in plain words. No finding is shown here
 // and none is sent to this page.
-const { data } = await usePageData<PublicSummary>("/api/public/summary");
+const { data, refresh } = await usePageData<PublicSummary>("/api/public/summary");
+// The page keeps itself current: it asks again every minute while it is open.
+let timer: ReturnType<typeof setInterval> | undefined;
+onMounted(() => (timer = setInterval(() => document.visibilityState === "visible" && refresh().catch(() => {}), 60_000)));
+onBeforeUnmount(() => clearInterval(timer));
 const s = computed(() => data.value);
 useHead({ title: `${s.value.owner ? `${s.value.owner}: ` : ""}website accessibility scores`, meta: [{ name: "robots", content: "noindex" }] });
 
@@ -19,7 +23,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
         <div class="pub-block">
           <p class="label">{{ s.owner || "Website accessibility" }} · WCAG 2.1 level AA</p>
           <h1 class="display">How accessible are our websites?</h1>
-          <p class="lede">Every page of each site below is tested, again and again, against WCAG 2.1 level AA: the accessibility standard the law requires of public websites. Each site gets one score out of 100. Higher is better.</p>
+          <p class="lede">Every page of each site below is tested, again and again, against WCAG 2.1 level AA: the accessibility standard the law requires of public websites. Each site gets one score out of 100. Higher is better. This page updates itself as sites are checked.</p>
         </div>
         <div class="pub-outline">
       <dl class="tiles">
@@ -41,7 +45,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
           <div>
             <p class="label">Automated WCAG 2.1 AA score</p>
             <p class="score">{{ fmtScore(site.score) }}</p>
-            <p class="muted">out of 100<span v-if="site.score === 100">: no automated failure found</span></p>
+            <p class="muted"><template v-if="site.score === null">No score yet: no page of this site has been read.</template><template v-else>out of 100<span v-if="site.score === 100">: no automated failure found</span></template></p>
           </div>
           <div>
             <p class="label">Change over time</p>
@@ -59,7 +63,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
           <dl class="facts">
             <div><dt>Pages tested</dt><dd class="figure">{{ fmtInt(site.pages) }}</dd></div>
             <div><dt>Times checked</dt><dd class="figure">{{ fmtInt(site.scans) }}</dd></div>
-            <div><dt>Last checked</dt><dd style="font-weight: 700"><AppTime :at="site.lastScanAt" format="date" /></dd></div>
+            <div><dt>Last checked</dt><dd style="font-weight: 700"><AppTime v-if="site.lastScanAt" :at="site.lastScanAt" /><span v-else>Not yet</span></dd></div>
           </dl>
         </div>
       </section>

@@ -10,6 +10,7 @@ export default defineEventHandler(async (event) => {
   const { db, lib, accounts, auth } = await core();
   const input: Parameters<typeof auth.setPublicSettings>[1] = {};
   if (typeof body.enabled === "boolean") input.enabled = body.enabled;
+  if (typeof body.allSites === "boolean") input.allSites = body.allSites;
   if (typeof body.contactName === "string") input.contactName = text(body.contactName, 120);
   if (typeof body.contactEmail === "string") input.contactEmail = text(body.contactEmail, 200);
   if (typeof body.owner === "string") input.owner = text(body.owner, 120);

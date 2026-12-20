@@ -219,6 +219,8 @@ export interface PublicSettings {
   /** who to ask for more; shown on the page */
   contactName: string;
   contactEmail: string;
+  /** every site, the ones added later too; when false, only `siteIds` */
+  allSites: boolean;
   siteIds: number[];
 }
 
@@ -237,6 +239,7 @@ export function publicSettings(db: Db): PublicSettings {
     owner: typeof saved.owner === "string" ? saved.owner : "",
     contactName: typeof saved.contactName === "string" ? saved.contactName : "",
     contactEmail: typeof saved.contactEmail === "string" ? saved.contactEmail : "",
+    allSites: saved.allSites === true,
     siteIds: Array.isArray(saved.siteIds) ? saved.siteIds.filter((id): id is number => Number.isInteger(id)) : [],
   };
 }
@@ -249,11 +252,12 @@ export function setPublicSettings(db: Db, input: Partial<PublicSettings>): strin
     owner: (input.owner ?? before.owner).trim().slice(0, 120),
     contactName: (input.contactName ?? before.contactName).trim().slice(0, 120),
     contactEmail: (input.contactEmail ?? before.contactEmail).trim().slice(0, 200),
+    allSites: input.allSites ?? before.allSites,
     siteIds: [...new Set(input.siteIds ?? before.siteIds)].filter((id) => Number.isInteger(id) && id > 0).sort((a, b) => a - b),
   };
   // An address and nothing more: no "?subject=…" that would fill in a message for the reader.
   if (next.contactEmail && !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(next.contactEmail)) throw new Error("The contact email does not look like an address.");
-  const changed: string[] = (["enabled", "owner", "contactName", "contactEmail"] as const).filter((key) => next[key] !== before[key]);
+  const changed: string[] = (["enabled", "owner", "contactName", "contactEmail", "allSites"] as const).filter((key) => next[key] !== before[key]);
   const was = new Set(before.siteIds);
   const now = new Set(next.siteIds);
   for (const id of next.siteIds) if (!was.has(id)) changed.push(`site ${id} shown`);

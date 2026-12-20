@@ -2,7 +2,9 @@ import config from "../../../../../a11yblick.config.ts";
 import { core } from "../../utils/core";
 
 // Whether the instance is working: the web app (it is answering), its
-// database, and the worker that runs the scans. Up or down and nothing else;
+// database, and the worker that runs the scans. Up or down and nothing else
+// (the level is those three in one word: ok, degraded when only the scanner
+// is silent, down when the database cannot be read);
 // what an admin needs beyond that is on Admin → System.
 export default defineEventHandler(async () => {
   const at = new Date();
@@ -20,5 +22,6 @@ export default defineEventHandler(async () => {
     database = "down";
   }
   const parts = { web: "working" as const, database, worker };
-  return { ok: database === "working" && worker === "working", at: at.toISOString(), version: process.env.A11YBLICK_VERSION ?? "development", parts, scanning };
+  const level = database !== "working" ? "down" : worker !== "working" ? "degraded" : "ok";
+  return { ok: level === "ok", level, at: at.toISOString(), version: process.env.A11YBLICK_VERSION ?? "development", parts, scanning };
 });

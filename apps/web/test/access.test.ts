@@ -147,7 +147,9 @@ describe("the public summary", () => {
     const status = await call("/api/public/status");
     expect(status.status).toBe(200);
     const said = (await status.json()) as { parts: Record<string, string> };
-    expect(Object.keys(said).sort()).toEqual(["at", "ok", "parts", "scanning", "version"]);
+    expect(Object.keys(said).sort()).toEqual(["at", "level", "ok", "parts", "scanning", "version"]);
+    // The full status is for people who have signed in.
+    expect((await call("/api/status")).status).toBe(401);
     expect(Object.keys(said.parts).sort()).toEqual(["database", "web", "worker"]);
     expect((await call("/status")).status).toBe(200);
     // The ledger and the answers for auditors are an admin's.

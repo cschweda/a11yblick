@@ -2,7 +2,8 @@ import { core } from "../../utils/core";
 import { fail } from "../../utils/http";
 
 // The one address that answers without a session (when an admin has turned
-// the public summary on): each chosen site's score, when it was last scanned
+// the public summary on): each chosen site's score (every site's, when the
+// admin chose "all sites", so one added later appears by itself), when it was last scanned
 // and the score each time it was settled. publicSummary() decides what that
 // is; nothing is added here.
 //
@@ -19,6 +20,6 @@ export default defineEventHandler(async () => {
     return fail(404, "Not found.");
   }
   const key = JSON.stringify(settings);
-  if (!kept || kept.settings !== key || Date.now() - kept.at > 30_000) kept = { at: Date.now(), settings: key, value: lib.publicSummary(db, settings) };
+  if (!kept || kept.settings !== key || Date.now() - kept.at > 30_000) kept = { at: Date.now(), settings: key, value: lib.publicSummary(db, settings.allSites ? { ...settings, siteIds: lib.liveSiteIds(db) } : settings) };
   return kept.value;
 });
