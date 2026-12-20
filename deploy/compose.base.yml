@@ -23,6 +23,10 @@ services:
       A11YBLICK_ACCOUNTS_DB: /private/accounts.db
       # The name people use: the one-time setup link is printed with it.
       A11YBLICK_DOMAIN: ${A11YBLICK_DOMAIN:-}
+      # Optional: invitations by email, through Resend. Here and nowhere else:
+      # the worker is never given a key.
+      A11YBLICK_RESEND_KEY: ${A11YBLICK_RESEND_KEY:-}
+      A11YBLICK_MAIL_FROM: ${A11YBLICK_MAIL_FROM:-}
       TZ: ${TZ:-America/Chicago}
     volumes:
       - data:/data

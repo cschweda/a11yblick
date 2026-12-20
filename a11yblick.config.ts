@@ -441,6 +441,19 @@ export const modules = {
   maxFindings: 1_000,
 } as const;
 
+/**
+ * Email (optional). When an instance has a Resend API key, an invitation is
+ * sent to the person as well as shown to the superadmin. Without one, nothing
+ * is sent and the link is passed on by hand, as before. The key is read by
+ * the web container only; the worker never has it.
+ */
+export const mail = {
+  /** Resend's send endpoint. */
+  apiUrl: "https://api.resend.com/emails",
+  /** How long one send may take before it is given up; the link is still shown. */
+  timeoutMs: 10_000,
+} as const;
+
 // ---------------------------------------------------------------------------
 // The settings an instance can set
 // ---------------------------------------------------------------------------
@@ -493,6 +506,16 @@ export const settings: readonly Setting[] = [
     about: ["Only for the demo profile (a sample site inside the stack): lets the", "worker reach it. Leave empty otherwise.", `  EGRESS_ALLOW=demo-site:${ports.demoSite.container}`],
   },
   {
+    name: "A11YBLICK_RESEND_KEY",
+    example: "",
+    about: ["Optional. A Resend API key (resend.com): invitations are then emailed as", "well as shown. Empty: no email is sent. Only the web container reads it."],
+  },
+  {
+    name: "A11YBLICK_MAIL_FROM",
+    example: "",
+    about: ["The address invitations are sent from, on a domain verified with Resend.", "  A11YBLICK_MAIL_FROM=a11yblick <noreply@example.org>"],
+  },
+  {
     name: "A11YBLICK_COMPOSE",
     example: "",
     about: ["Which compose file ./rebuild.sh uses. Empty: docker-compose.nginx.yml when", "this server already runs Nginx, otherwise docker-compose.yml (Caddy)."],
@@ -540,5 +563,5 @@ export const settings: readonly Setting[] = [
  */
 export const otherVariables = "see the comment above" as const;
 
-const config = { ports, egressAllowedPorts, containers, paths, instance, scoring, scanning, crawl, accounts, retention, modules, settings } as const;
+const config = { ports, egressAllowedPorts, containers, paths, instance, scoring, scanning, crawl, accounts, retention, modules, mail, settings } as const;
 export default config;

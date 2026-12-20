@@ -1,8 +1,10 @@
 import { core } from "../../../utils/core";
 import { superOf, attempt, oneOf, record, text } from "../../../utils/http";
+import { mailConfigured, sendMail } from "../../../utils/mail";
 
-// Make an invitation. There is no email in v1: the link is shown once, to
-// be copied and sent by the admin. It works once, for seven days.
+// Make an invitation. The link is shown once, to be copied and passed on; when
+// the instance has email set up it is also sent to the person. It works once,
+// for seven days.
 export default defineEventHandler(async (event) => {
   const session = superOf(event);
   const body = ((await readBody(event)) ?? {}) as Record<string, unknown>;
@@ -11,7 +13,23 @@ export default defineEventHandler(async (event) => {
   const real = new Set(lib.liveSiteIds(db));
   const siteIds = Array.isArray(body.siteIds) ? body.siteIds.filter((id): id is number => Number.isInteger(id) && real.has(id as number)) : [];
   const { token, invitation } = await attempt(() => auth.invite(accounts, { email: text(body.email, 254), role, siteIds, createdBy: session.user.id }));
-  await record(event, "invitation.created", `invitation:${invitation.id}`, { email: invitation.email, role, sites: siteIds });
   const origin = getRequestHeader(event, "origin") ?? "";
-  return { link: `${origin}/invite/${token}`, email: invitation.email, expiresAt: invitation.expires_at };
+  const link = `${origin}/invite/${token}`;
+  const said = { viewer: "an auditor", editor: "an editor", admin: "an admin", superadmin: "a superadmin" }[role];
+  const mail = mailConfigured()
+    ? await sendMail({
+        to: invitation.email,
+        subject: "Your invitation to a11yblick",
+        lines: [
+          `${session.user.name} has invited you to a11yblick, the accessibility monitor at ${origin.replace(/^https?:\/\//, "")}, as ${said}.`,
+          "Open this link to choose a password. It works once, and for seven days.",
+          `If you were not expecting this, ignore it, or write to ${session.user.email}.`,
+        ],
+        link,
+        replyTo: session.user.email,
+      })
+    : { sent: false, why: null };
+  // The audit log says whether the email went out, never the link.
+  await record(event, "invitation.created", `invitation:${invitation.id}`, { email: invitation.email, role, sites: siteIds, emailed: mail.sent });
+  return { link, email: invitation.email, expiresAt: invitation.expires_at, emailed: mail.sent, emailWhy: mail.why };
 });

@@ -114,6 +114,8 @@ All in `deploy/.env`; run `./rebuild.sh --no-pull` after a change. These are the
 | `WORKER_CONCURRENCY` | Pages scanned at once. Empty: one for each 1.5 GB of `WORKER_MEMORY`. |
 | `WORKER_MEMORY` | Memory the worker may use. |
 | `A11YBLICK_PORT` | The port the app listens on, on `127.0.0.1`. |
+| `A11YBLICK_RESEND_KEY` | Optional. A [Resend](https://resend.com) API key: an invitation is then emailed to the person as well as shown to the superadmin. Empty: no email is sent, and nothing else changes. Only the web container is given it. |
+| `A11YBLICK_MAIL_FROM` | The address invitations come from, on a domain verified with Resend, for example `a11yblick <noreply@example.org>`. |
 | `A11YBLICK_KEEP_SCANS` | Page-by-page detail is kept for this many of each site's latest scans (default 10). Scores, trends and issues are kept for good. |
 | `A11YBLICK_SCREENSHOTS` | `0`: take no pictures of pages. Otherwise one for each scanned page, with failing elements outlined; form fields, email addresses and phone numbers are blocked out before it is taken. About 100 to 500 KB a page. |
 | `A11YBLICK_COMPOSE` | Which compose file `rebuild.sh` uses. |

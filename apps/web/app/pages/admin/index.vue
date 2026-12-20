@@ -13,7 +13,7 @@ const ROLE_MEANS: Record<U["role"], string> = {
   superadmin: "Superadmin: everything.",
 };
 const invite = reactive({ email: "", role: "viewer", siteIds: [] as number[] });
-const link = ref<{ link: string; email: string; expiresAt: string } | null>(null);
+const link = ref<{ link: string; email: string; expiresAt: string; emailed: boolean; emailWhy: string | null } | null>(null);
 const copied = ref(false);
 async function sendInvite() {
   error.value = "";
@@ -110,7 +110,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
     <section class="section grid12" aria-labelledby="i-h">
       <div class="col-4">
         <h2 id="i-h">Invite someone</h2>
-        <p class="small muted">There is no public sign-up and no email is sent. You get a link to pass on yourself. It works once, for seven days.</p>
+        <p class="small muted">There is no public sign-up. You get a link to pass on, and where this instance has email set up the person is sent it too. It works once, for seven days.</p>
       </div>
       <div class="col-8">
         <form class="form" @submit.prevent="sendInvite">
@@ -123,7 +123,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
           <div><UButton type="submit">Make the invitation link</UButton></div>
         </form>
         <div v-if="link" class="notice" role="status" style="margin-top: 1.5rem; max-width: none">
-          <p style="margin-bottom: 0.4rem">Send this link to {{ link.email }}. It is shown only now.</p>
+          <p style="margin-bottom: 0.4rem"><template v-if="link.emailed"><strong>Emailed to {{ link.email }}.</strong> The link is here as well, shown only now.</template><template v-else><strong v-if="link.emailWhy">Not emailed: {{ link.emailWhy }} </strong>Send this link to {{ link.email }}. It is shown only now.</template></p>
           <pre class="snippet" tabindex="0" style="user-select: all">{{ link.link }}</pre>
           <p style="margin: 0.6rem 0 0"><UButton size="sm" color="neutral" variant="outline" @click="copy">{{ copied ? "Copied" : "Copy the link" }}</UButton></p>
         </div>

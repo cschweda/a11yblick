@@ -34,6 +34,8 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Added
 
+- **Invitations by email, when the instance has a Resend key** (`A11YBLICK_RESEND_KEY`, `A11YBLICK_MAIL_FROM`; `docs/install.md` §8). The link is still shown to the superadmin; with a key it is also sent to the person, with no tracking, and the People screen says whether it went. Without a key nothing is sent and nothing else changes. The key is given to the web container only.
+
 - **Four roles** (design §10): Superadmin, Admin, Editor and Auditor. An admin does everything a superadmin does except manage people and their access, switch the public summary, lift a sign-in lock or delete a site. An auditor (the role that was called Viewer) reads everything on screen for the sites they are given and can no longer download CSV reports; the links are hidden and the server refuses. Accounts that were admins are superadmins. Accounts migration `0004`.
 
 - Under a site's score: when it was last scanned, when the next scan is and whether it is a full or an incremental one, and **Scan now**, so a change can be checked without waiting for the schedule.
