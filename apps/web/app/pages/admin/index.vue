@@ -35,6 +35,23 @@ async function copy() {
   await navigator.clipboard.writeText(link.value.link);
   copied.value = true;
 }
+// Send a waiting invitation again: a new link for the same person, role and sites.
+// The earlier link stops working, since a link is never kept to be shown twice.
+const notice = ref<HTMLElement | null>(null);
+async function again(inv: Inv) {
+  error.value = "";
+  inviteError.value = "";
+  link.value = null;
+  copied.value = false;
+  try {
+    link.value = await api("/api/admin/invitations", { method: "POST", body: { email: inv.email, role: inv.role, siteIds: inv.site_ids } });
+    await refresh();
+    await nextTick();
+    notice.value?.focus();
+  } catch (e) {
+    inviteError.value = `No invitation was made: ${(e as Error).message}`;
+  }
+}
 async function revoke(inv: Inv) {
   await api(`/api/admin/invitations/${inv.id}`, { method: "DELETE" }).catch((e) => (error.value = (e as Error).message));
   await refresh();
@@ -126,7 +143,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
           <div><UButton type="submit">Make the invitation link</UButton></div>
           <p v-if="inviteError" class="error" role="alert" style="margin: 0">{{ inviteError }}</p>
         </form>
-        <div v-if="link" class="notice" role="status" style="margin-top: 1.5rem; max-width: none">
+        <div v-if="link" ref="notice" class="notice" role="status" tabindex="-1" style="margin-top: 1.5rem; max-width: none">
           <p style="margin-bottom: 0.4rem"><template v-if="link.emailed"><strong>Sent to {{ link.email }} through the mail service.</strong> Their mail system may still hold or refuse it: if it does not arrive, pass on this link, which is shown only now.</template><template v-else><strong v-if="link.emailWhy">Not emailed: {{ link.emailWhy }} </strong>Send this link to {{ link.email }}. It is shown only now.</template></p>
           <pre class="snippet" tabindex="0" style="user-select: all; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%">{{ link.link }}</pre>
           <p style="margin: 0.6rem 0 0"><UButton size="sm" color="neutral" variant="outline" @click="copy">{{ copied ? "Copied" : "Copy the link" }}</UButton></p>
@@ -143,7 +160,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
             <tr v-for="inv in data.invitations" :key="inv.id">
               <th scope="row">{{ inv.email }}</th><td>{{ roleWord(inv.role) }}</td><td>{{ inv.status }}</td>
               <td><AppTime :at="inv.created_at" format="date" /></td><td><AppTime :at="inv.expires_at" format="date" /></td>
-              <td><button v-if="inv.status === 'waiting'" type="button" class="linkbutton" @click="revoke(inv)">Revoke<span class="sr-only"> the invitation for {{ inv.email }}</span></button></td>
+              <td><template v-if="inv.status === 'waiting'"><button type="button" class="linkbutton" @click="again(inv)">Send again<span class="sr-only"> to {{ inv.email }}</span></button> · <button type="button" class="linkbutton" @click="revoke(inv)">Revoke<span class="sr-only"> the invitation for {{ inv.email }}</span></button></template></td>
             </tr>
           </tbody>
         </table>

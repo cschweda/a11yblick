@@ -34,7 +34,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Added
 
-- **Inviting someone says what happened, where you asked.** A refused invitation is said under its button, not at the top of the screen. One that was sent reads "Sent to … through the mail service", with the reminder that the person's mail system may still hold or refuse it, since the app cannot know. The link stays inside its box.
+- **Inviting someone says what happened, where you asked.** A refused invitation is said under its button, not at the top of the screen. One that was sent reads "Sent to … through the mail service", with the reminder that the person's mail system may still hold or refuse it, since the app cannot know. The link stays inside its box. A waiting invitation has **Send again**: a new link for the same person, role and sites, and the earlier one stops working.
 
 - **More figures open onto what they count.** Status: each count of scans (running, waiting, paused, stalled, and the last day's) goes to a new list of those scans, each linked to its scan and site. Admin → Answers for auditors: the score, each engine's figure, the passed and failed counts, the pages, the completed scans and the ledger entries. The scan progress line on a site: the pages read, and each count of pages not read. The issues lists: pages and elements.
 
