@@ -262,6 +262,8 @@ The policy is **union**: a failure from either engine counts. Monitoring should 
 
 **If element-level matching falls short.** Reconciliation normally happens per element (node identity, §5.4). Where an engine's target can't be resolved to an element, its finding is reconciled at the **(page, check)** level instead: it still counts and is still labeled; it just can't be paired with the other engine's finding on the same element. The engine-agreement panel shows how many findings were reconciled this way. Dropping an engine is never the fallback.
 
+**Decided December 20, 2026: ARIA attribute checks stay as they are.** For `aria-valid-attr`, `aria-valid-attr-value` and `aria-allowed-attr`, Alfa's rules declare no WCAG criterion and axe's declare 4.1.2. A failure both engines report is scored under 4.1.2; a failure only Alfa reports is shown and not scored. Charging it to 4.1.2 would be this project guessing a criterion the rule's authors did not give it (§5.5), and only WCAG 2.1 A and AA failures may move the score (§2).
+
 ---
 
 ## 6. Crawling and scanning a site
@@ -327,6 +329,7 @@ Criteria that no automated check covers are listed as **not testable automatical
 ### 7.2 Formulas
 
 - **Site score** = (passed pairs across all included pages) ÷ (passed + failed pairs across all included pages) × 100, to one decimal place. Pooling across pages means a one-criterion page can't swing the site score, and pages with nothing applicable simply don't count.
+- **100 is kept for no failures.** A ratio that would round to 100.0 while any pair has failed (one failure in 2,000 pairs is 99.95) is shown as 99.9. Decided December 20, 2026; formula version 2.
 - **Page score** = the same ratio for one page. A page with no passed or failed pairs shows "—", not 0 or 100.
 - A site with no scored pages shows "—" and says why (nothing scanned yet, all blocked, etc.).
 
@@ -664,14 +667,14 @@ Each phase ends with checks that must pass before the next starts. **Phases 0–
 - Kill the worker mid-scan; it resumes and finishes; status survives.
 - Queue rules: a request during a scan queues; three more merge into one; a scheduled scan due mid-scan queues; the queued scan starts automatically.
 - A block-page fixture (challenge page) is classified `blocked`, not scored; at >10% blocked, the scan pauses and alerts.
-- Scale: a 10-page site in under a minute; a ~2,000-page site (icjia.illinois.gov, with DoIT's WAF allowlisting arranged first) completes a full scan within 3 hours on the 4 GB tier, with flat memory. Record pages per hour.
+- Scale: a 10-page site in under a minute; a ~2,000-page site (icjia.illinois.gov; its front end is served by Netlify, not from behind DoIT's firewall, so no allowlisting is needed for it) completes a full scan within 3 hours on the 4 GB tier, with flat memory. Record pages per hour.
 - An incremental scan with no changes takes a small fraction of the full scan; editing one page rescans only that page.
 
 **Phase 2 as built (2026-12-18).**
 
 - Checked and passing: network safety (real Chromium through the proxy: metadata address, private-address image, private name, redirect to a private address, WebSocket, HTTPS to a private address, DNS rebinding, all refused and logged, none reaching the stand-in server); resume after `kill -9` (same scan finishes, no page twice); queue rules; block page classified `blocked` and the scan paused with an alert above 10%; editing one page rescans only that page; a removed page is `gone`.
 - Checked in a local Docker VM (Ubuntu 24.04, Docker Engine 29.5, arm64), not yet on the droplet: the demo profile starts and the worker finds all 20 planted issues and nothing else (14 pages in 9 s at three pages at once); the sandbox proof passes with the sandbox and fails without it; the worker runs as uid 1000 with no capabilities, a read-only file system and no secret-looking variable; it cannot reach the internet, the host, or the web container directly, and through the proxy cannot reach the metadata address, private addresses or the other containers; `rebuild.sh` runs end to end (preflight, backup, build, start, health). Memory at rest: worker about 120 MB, 390 MB while scanning three pages at once; web 70 MB; proxy 35 MB.
-- **Not yet checked:** the same on the droplet (Docker is not installed there yet; Ubuntu 26.04's AppArmor rules for user namespaces may need a line of their own); the 2,000-page scale run and its pages-per-hour figure (needs the WAF allowlisting); `rebuild.sh`'s return to the previous images on a failed health check; the images on amd64; CI.
+- **Not yet checked:** the same on the droplet (Docker is not installed there yet; Ubuntu 26.04's AppArmor rules for user namespaces may need a line of their own); the 2,000-page scale run and its pages-per-hour figure; `rebuild.sh`'s return to the previous images on a failed health check; the images on amd64; CI.
 - Incremental with nothing changed took about 70% of a full scan's time on the 14-page demo site (6.7 s against 9.2 s): the pre-check still renders every page whose sitemap date gives no answer, and on so small a site start-up dominates. This does not yet meet "a small fraction"; the scale run will show the real ratio, and sites whose sitemaps carry `lastmod` skip the rendering altogether.
 - Differences from the plan: the egress proxy is our own (about 300 lines) instead of an existing one, so that one address policy serves the proxy and the sitemap reader; the demo site is `apps/demo-site`; schedules are calendar rules (`{every: "day" | "week" | "month", hour, weekday?, day?}` in the instance's time zone), a missed run fires once; compose is `deploy/compose.base.yml` plus one small file per front (Caddy, or an existing Nginx).
 

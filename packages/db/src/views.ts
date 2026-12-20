@@ -1,4 +1,4 @@
-import { levelOf, loadRuleMap, notTestable, scoredCriteria } from "@a11yblick/scan-core";
+import { levelOf, loadRuleMap, notTestable, ratio, scoredCriteria } from "@a11yblick/scan-core";
 import type { RuleMap } from "@a11yblick/scan-core";
 import { checkHelp, registerAct } from "./help.ts";
 import type { Db } from "./open.ts";
@@ -125,8 +125,9 @@ export function pointsGained(db: Db, siteId: number): Gains {
     }
   }
   const total = passed + failed;
-  const score = total > 0 ? round1((passed / total) * 100) : null;
-  const gain = (pairs: number) => (total > 0 && score !== null ? round1(round1(((passed + pairs) / total) * 100) - score) : 0);
+  // The one formula, from scan-core: what "points if fixed" promises is what the score then does.
+  const score = ratio(passed, failed);
+  const gain = (pairs: number) => (total > 0 && score !== null ? round1((ratio(passed + pairs, failed - pairs) ?? score) - score) : 0);
   const issues = new Map<number, Gain>();
   for (const entry of byCriterion.values()) for (const id of entry.issues) if (!issues.has(id)) issues.set(id, { alone: gain(alone.get(id) ?? 0), pairsAlone: alone.get(id) ?? 0 });
   return {
@@ -684,7 +685,7 @@ export function pageList(db: Db, siteId: number, filter: PageFilter = {}): { tot
       url: page.url,
       status: page.status,
       lastScanned: page.scannedAt,
-      pageScore: page.pairs && passed + failed > 0 ? round1((passed / (passed + failed)) * 100) : null,
+      pageScore: page.pairs ? ratio(passed, failed) : null,
       failedCriteria: failed,
       openIssues: issues.get(page.pageId) ?? 0,
       needsReview: review.get(page.pageId) ?? 0,

@@ -289,6 +289,12 @@
       attrs.push([attr.name, shorten(mask(attr.value), ATTR_LIMIT)]);
     }
     const node = { t: el.localName, a: attrs, c: [] };
+    // The outermost elements are copied without their contents: those are
+    // the whole page, not a description of the element, and what a script
+    // happens to have added to the head (a stylesheet for a part of the page
+    // that loaded late, on one visit and not the next) would make the same
+    // page look different from scan to scan.
+    if (el === document.documentElement || el === document.head || el === document.body) return node;
     // Form-field contents are dropped whole: typed text, selected options.
     if (el.localName === "textarea" || el.isContentEditable === true || el.getAttribute("role") === "textbox") {
       return node;
@@ -519,6 +525,39 @@
 
   // ---------------------------------------------------------------- page info
 
+  const ID_REFS = ["for", "headers", "aria-labelledby", "aria-describedby", "aria-controls", "aria-owns", "aria-activedescendant", "aria-details", "aria-errormessage", "aria-flowto", "list", "form"];
+
+  /**
+   * An element's markup with every id replaced by its place in the order of
+   * ids, and every reference to one changed with it. A page that numbers its
+   * ids as it draws ("table1-h0" on one visit, "table2-h0" on the next) then
+   * has the same markup each time, while a reference that now points to a
+   * different element still shows. Works on a copy; the page is not touched.
+   * @param {Element} area
+   */
+  function steadyIds(area) {
+    const copy = /** @type {Element} */ (area.cloneNode(true));
+    const all = [copy, ...copy.querySelectorAll("*")];
+    const names = new Map();
+    for (const el of all) {
+      const id = el.getAttribute("id");
+      if (id && !names.has(id)) names.set(id, `id-${names.size + 1}`);
+    }
+    if (names.size === 0) return area.outerHTML || "";
+    const rename = (token) => names.get(token) || token;
+    for (const el of all) {
+      const id = el.getAttribute("id");
+      if (id) el.setAttribute("id", rename(id));
+      for (const name of ID_REFS) {
+        const value = el.getAttribute(name);
+        if (value) el.setAttribute(name, value.split(/\s+/).map(rename).join(" "));
+      }
+      const href = el.getAttribute("href");
+      if (href && href.startsWith("#")) el.setAttribute("href", "#" + rename(href.slice(1)));
+    }
+    return copy.outerHTML || "";
+  }
+
   /** @param {string[]} selectors */
   function pageInfo(selectors, contentSelector) {
     let elements = 0;
@@ -537,8 +576,11 @@
       }
     };
     if (document.documentElement) collect(document);
+    // What the head holds is not counted: it is never shown, and scripts
+    // add stylesheets and other scripts to it at times of their own choosing.
+    const head = document.head;
     walk(document, (el) => {
-      elements++;
+      if (!head || el === head || !head.contains(el)) elements++;
       if (el.localName === "iframe" || el.localName === "frame") {
         frames.push(el.getAttribute("src") || "");
       }
@@ -554,7 +596,7 @@
       area = null;
     }
     area = area || document.querySelector("main, [role=main]") || document.body;
-    const content = area ? (area.outerHTML || "").slice(0, 2000000) : "";
+    const content = area ? steadyIds(area).slice(0, 2000000) : "";
     const matched = [];
     for (const selector of selectors) {
       try {

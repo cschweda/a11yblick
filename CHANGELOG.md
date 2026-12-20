@@ -59,6 +59,23 @@ Any release that changes scores says so under **Scoring**, with the reason.
 - `deploy/sentinel.sh`, for a weekly cron job: the live instance scans the stack's demo site and must find exactly the planted issues; the TLS certificate must have more than 14 days left; `doctor` must be clean.
 - Documents: `docs/install.md` (both compose variants, firewall, first sign-in, settings), `docs/operations.md` (update, backup, restore, a failed update, WAF allowlisting, the sentinel, what is kept), `docs/runbook.md` (each alert and symptom), `docs/if-the-maintainer-is-unavailable.md`, `docs/guide-for-editors.md`.
 
+- **Recorded-page corpus:** ten pages chosen from icjia.illinois.gov's sitemap to cover its page types (two share a template) and two static U.S. federal pages, each recorded once and scanned from the recording. The determinism gate is now active: 12 of 12 pages give the same result over five runs. The verdict files are empty until a person fills them in, so the verdict gate is not active yet.
+
+### Scoring
+
+- **Formula version 2: 100 is kept for no failures.** A site with one failed page-and-criterion pair in 2,000 used to round to 100.0. A score with any failure in it now shows at most 99.9. No pinned trap result changed. The site score, the page score and "points if fixed" now all use the one formula in `scan-core`.
+- **Issues found on `html`, `head` or `body` have new fingerprints.** Their stored snippets no longer copy the element's contents (which are the whole page), so the same defect on these elements is now one issue across pages, and stays the same issue from scan to scan. Ledger re-blessed with the reason; no score, status or criterion outcome changed.
+- Decided, and left as it was: a failure of an ARIA attribute check that only Alfa reports is shown and not scored (design §5.8).
+
+### Fixed
+
+Found by the first real recorded pages:
+
+- A page whose scripts add a stylesheet to the head on some loads and not others gave a different element count and snippet from run to run. What the head holds is no longer counted or copied.
+- A page that numbers its generated ids as it draws (`table1-h0` on one load, `table2-h0` on the next) looked changed to the incremental pre-check every time. The content hash now takes ids by their order, and still sees a reference that moves to another element.
+- Replaying a recording that holds a request which was never answered (a script the other server refused) hung until the page-load limit, and the page was reported `failed`. Such a request now fails at once, as it did when recorded.
+- Requests a recording cannot answer are listed by address without the query string, where statistics calls put a random number.
+
 ### Security
 
 - A live status stream re-reads the account on every tick: disabling an account, or taking a site away from it, ends or narrows a stream that is already open.

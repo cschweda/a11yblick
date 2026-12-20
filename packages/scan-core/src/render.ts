@@ -124,9 +124,10 @@ export async function render(browser: Browser, url: string, options: RenderOptio
     approximate: 0,
     refused: [],
   };
+  let unanswered = new Set<string>();
   if (options.har) {
     await context.routeFromHAR(options.har, { notFound: "abort" });
-    await replayBodies(context, options.har, network);
+    unanswered = await replayBodies(context, options.har, network);
   }
 
   if (options.confine) {
@@ -165,7 +166,9 @@ export async function render(browser: Browser, url: string, options: RenderOptio
   page.on("requestfinished", (request) => void inflight.delete(request));
   page.on("requestfailed", (request) => {
     inflight.delete(request);
-    if (options.har && !/^(data|blob|about):/.test(request.url())) network.unmatched.push(`${request.method()} ${request.url()}`);
+    // Listed by address alone: a query string is where a statistics call
+    // puts its random visitor number, different on every load.
+    if (options.har && !/^(data|blob|about):/.test(request.url()) && !unanswered.has(request.url())) network.unmatched.push(`${request.method()} ${request.url().split(/[?#]/)[0]}`);
   });
   // The page's timers are under our control either way, so stabilization can
   // fire the ones that are due soon. On replay the date is fixed as well; live,
@@ -233,16 +236,25 @@ function commonPrefix(a: string, b: string): number {
  * recorded request to the same URL whose body is closest (the same once
  * timestamps are set aside, else the longest shared start). Requests with no
  * recorded URL at all are still refused.
+ *
+ * A recording also holds requests that never got an answer (a script the
+ * other server refused, a connection that dropped). Playwright leaves such a
+ * request open for good on replay, so the page never finishes loading; here
+ * it fails at once, as it did when the page was recorded. Their addresses
+ * are returned: they are not something the recording lacks.
  */
-async function replayBodies(context: BrowserContext, har: string, network: Network): Promise<void> {
+async function replayBodies(context: BrowserContext, har: string, network: Network): Promise<Set<string>> {
   const entries = (JSON.parse(readFileSync(har, "utf8")) as { log: { entries: HarEntry[] } }).log.entries;
+  const answered = new Set(entries.filter((e) => e.response.status > 0).map((e) => e.request.url));
+  const unanswered = new Set(entries.filter((e) => e.response.status <= 0 && !answered.has(e.request.url)).map((e) => e.request.url));
+  if (unanswered.size > 0) await context.route((url) => unanswered.has(url.href), (route) => route.abort("failed"));
   const bodied = new Map<string, HarEntry[]>();
   for (const entry of entries) {
     if (typeof entry.request.postData?.text !== "string") continue;
     const key = `${entry.request.method} ${entry.request.url}`;
     bodied.set(key, [...(bodied.get(key) ?? []), entry]);
   }
-  if (bodied.size === 0) return;
+  if (bodied.size === 0) return unanswered;
   await context.route("**/*", async (route) => {
     const request = route.request();
     const body = request.postData();
@@ -264,6 +276,7 @@ async function replayBodies(context: BrowserContext, har: string, network: Netwo
       body: Buffer.from(content.text ?? "", content.encoding === "base64" ? "base64" : "utf8"),
     });
   });
+  return unanswered;
 }
 
 /**

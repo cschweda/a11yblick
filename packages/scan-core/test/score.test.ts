@@ -113,4 +113,12 @@ describe("ratio", () => {
     expect(ratio(1, 2)).toBe(33.3);
     expect(ratio(7, 0)).toBe(100);
   });
+
+  it("shows 100 only when nothing failed", () => {
+    // 1,999 of 2,000 is 99.95, which would round to 100.0 and hide the failure.
+    expect(ratio(1999, 1)).toBe(99.9);
+    expect(ratio(999_999, 1)).toBe(99.9);
+    expect(ratio(1998, 2)).toBe(99.9);
+    expect(ratio(2000, 0)).toBe(100);
+  });
 });

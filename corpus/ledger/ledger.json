@@ -1462,7 +1462,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 f8572034066bb2e9 ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
         "image-alt 7747762d2abc7e96 ×1 scored"
       ],
       "needsReview": 0
@@ -1480,7 +1480,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 bbc6c461e1cf32e2 ×1 unscored"
+        "alfa-sia-r87 68442587274c8666 ×1 unscored"
       ],
       "needsReview": 0
     },
@@ -1497,7 +1497,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 236c40c5366eeb08 ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
         "image-alt 7747762d2abc7e96 ×1 scored"
       ],
       "needsReview": 0
@@ -1515,7 +1515,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 7fada4f6649eaa19 ×1 unscored"
+        "alfa-sia-r87 68442587274c8666 ×1 unscored"
       ],
       "needsReview": 0
     },
@@ -1534,7 +1534,7 @@
       },
       "issues": [
         "alfa-sia-r111 02d06d23147e5ae8 ×1 unscored",
-        "alfa-sia-r87 4f2eba4815a23e24 ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
         "form-label 24822cf82e4335b4 ×1 scored"
       ],
       "needsReview": 0
@@ -1553,7 +1553,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 4f2eba4815a23e24 ×1 unscored"
+        "alfa-sia-r87 68442587274c8666 ×1 unscored"
       ],
       "needsReview": 0
     },
@@ -1570,7 +1570,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 22b19ab6f687d886 ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
         "color-contrast 6e91678fce85b879 ×1 scored"
       ],
       "needsReview": 1
@@ -1588,7 +1588,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 5a23c42a919d01ff ×1 unscored"
+        "alfa-sia-r87 68442587274c8666 ×1 unscored"
       ],
       "needsReview": 0
     },
@@ -1602,12 +1602,12 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r59 692338963d2941d9 ×1 unscored",
-        "alfa-sia-r87 8d76a31263c2180d ×1 unscored",
-        "axe-landmark-one-main 17f63b4522e9c338 ×1 unscored",
-        "axe-page-has-heading-one 3314ca4930e1ea64 ×1 unscored",
-        "html-has-lang a3b7c48c30596d20 ×1 scored",
-        "page-title 8a0fdbc383339b56 ×1 scored"
+        "alfa-sia-r59 47e7f03b598e70a3 ×1 unscored",
+        "alfa-sia-r87 4ef2f0d20fcbbfd3 ×1 unscored",
+        "axe-landmark-one-main ec96575bf378e606 ×1 unscored",
+        "axe-page-has-heading-one 6b205b227b6fae6d ×1 unscored",
+        "html-has-lang 1828ebe5cb54358e ×1 scored",
+        "page-title 671f26036bcf572a ×1 scored"
       ],
       "needsReview": 0
     },
@@ -1621,10 +1621,10 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r59 20371e2f23bccf02 ×1 unscored",
-        "alfa-sia-r87 9178e62e09096399 ×1 unscored",
-        "axe-landmark-one-main c43f199ba3db97a9 ×1 unscored",
-        "axe-page-has-heading-one ee82df3513b5eef3 ×1 unscored"
+        "alfa-sia-r59 1d4028aea7b0cc50 ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
+        "axe-landmark-one-main 291dc1a3ad955699 ×1 unscored",
+        "axe-page-has-heading-one fc18de35b90efb0f ×1 unscored"
       ],
       "needsReview": 0
     },
@@ -1640,8 +1640,8 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 ee9e08ccb49f481d ×1 unscored",
-        "html-has-lang 08c0c6eb308a25ae ×1 scored"
+        "alfa-sia-r87 4ef2f0d20fcbbfd3 ×1 unscored",
+        "html-has-lang 1828ebe5cb54358e ×1 scored"
       ],
       "needsReview": 0
     },
@@ -1657,7 +1657,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 880f460dcf9e7511 ×1 unscored"
+        "alfa-sia-r87 68442587274c8666 ×1 unscored"
       ],
       "needsReview": 0
     },
@@ -1716,7 +1716,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 880f460dcf9e7511 ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
         "image-alt 7747762d2abc7e96 ×2 scored"
       ],
       "needsReview": 0
@@ -1734,7 +1734,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 880f460dcf9e7511 ×1 unscored"
+        "alfa-sia-r87 68442587274c8666 ×1 unscored"
       ],
       "needsReview": 0
     },
@@ -1751,7 +1751,7 @@
         "4.1.2": "failed"
       },
       "issues": [
-        "alfa-sia-r87 422ddc780a8c4152 ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
         "button-name 087223ed9f305814 ×1 scored"
       ],
       "needsReview": 0
@@ -1770,7 +1770,7 @@
       },
       "issues": [
         "alfa-sia-r111 65a32d4c3882e234 ×1 unscored",
-        "alfa-sia-r87 422ddc780a8c4152 ×1 unscored"
+        "alfa-sia-r87 68442587274c8666 ×1 unscored"
       ],
       "needsReview": 0
     },
@@ -1790,7 +1790,7 @@
       "issues": [
         "alfa-sia-r56 a7ff51c09e03d406 ×1 unscored",
         "alfa-sia-r56 beef298185a6527d ×1 unscored",
-        "alfa-sia-r87 ac2f6c5419ebf782 ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
         "axe-landmark-unique 4cc9e0be48f2e822 ×1 unscored",
         "image-alt 7747762d2abc7e96 ×1 scored"
       ],
@@ -1812,7 +1812,7 @@
       "issues": [
         "alfa-sia-r56 58e2b3682fad6b94 ×1 unscored",
         "alfa-sia-r56 beef298185a6527d ×1 unscored",
-        "alfa-sia-r87 ac2f6c5419ebf782 ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
         "axe-landmark-unique 4cc9e0be48f2e822 ×1 unscored"
       ],
       "needsReview": 2
@@ -1830,7 +1830,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 22b19ab6f687d886 ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
         "color-contrast a72efa6be10ce347 ×1 scored",
         "color-contrast e5eed64a10f9d9e7 ×1 scored"
       ],
@@ -1849,7 +1849,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 5a23c42a919d01ff ×1 unscored"
+        "alfa-sia-r87 68442587274c8666 ×1 unscored"
       ],
       "needsReview": 0
     },
@@ -1868,7 +1868,7 @@
       },
       "issues": [
         "alfa-sia-r111 02d06d23147e5ae8 ×1 unscored",
-        "alfa-sia-r87 33bbbc1facceb351 ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
         "form-label 2cde410addf85e8c ×1 scored"
       ],
       "needsReview": 0
@@ -1888,7 +1888,7 @@
       },
       "issues": [
         "alfa-sia-r111 02d06d23147e5ae8 ×1 unscored",
-        "alfa-sia-r87 33bbbc1facceb351 ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
         "form-label 2cde410addf85e8c ×1 scored"
       ],
       "needsReview": 0
@@ -1908,7 +1908,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 33bbbc1facceb351 ×1 unscored"
+        "alfa-sia-r87 68442587274c8666 ×1 unscored"
       ],
       "needsReview": 0
     },
@@ -1973,7 +1973,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 880f460dcf9e7511 ×1 unscored"
+        "alfa-sia-r87 68442587274c8666 ×1 unscored"
       ],
       "needsReview": 0
     },
@@ -1996,7 +1996,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 880f460dcf9e7511 ×1 unscored"
+        "alfa-sia-r87 68442587274c8666 ×1 unscored"
       ],
       "needsReview": 0
     },
@@ -2019,7 +2019,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 ea2142614de9dcc0 ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
         "aria-allowed-attr 008363d5c87cd2b3 ×1 unscored"
       ],
       "needsReview": 0
@@ -2037,7 +2037,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 87d1626910285c78 ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
         "image-alt 7747762d2abc7e96 ×1 scored"
       ],
       "needsReview": 0
@@ -2055,7 +2055,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 faf2a58018b2b6ab ×1 unscored"
+        "alfa-sia-r87 68442587274c8666 ×1 unscored"
       ],
       "needsReview": 0
     },
@@ -2072,7 +2072,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 5a23c42a919d01ff ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
         "color-contrast 6ba334fe722dd3f3 ×1 scored"
       ],
       "needsReview": 1
@@ -2090,7 +2090,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 5a23c42a919d01ff ×1 unscored"
+        "alfa-sia-r87 68442587274c8666 ×1 unscored"
       ],
       "needsReview": 1
     },
@@ -2107,7 +2107,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 5a23c42a919d01ff ×1 unscored"
+        "alfa-sia-r87 68442587274c8666 ×1 unscored"
       ],
       "needsReview": 0
     },
@@ -2124,13 +2124,13 @@
       },
       "issues": [
         "alfa-sia-r53 3922ba5dc2cbc2be ×1 unscored",
-        "alfa-sia-r87 d5c4ffc572381b36 ×1 unscored",
+        "alfa-sia-r87 4ef2f0d20fcbbfd3 ×1 unscored",
         "axe-heading-order ceceb0f22fd83e58 ×1 unscored",
-        "axe-landmark-one-main 946e818d64aaffe8 ×1 unscored",
+        "axe-landmark-one-main ec96575bf378e606 ×1 unscored",
         "axe-region 534dcfeceb281ef0 ×1 unscored",
         "axe-region ac4e106fb2e8b27c ×1 unscored",
         "axe-region b67f490cc4f5ff8a ×1 unscored",
-        "html-has-lang b825f5d3c564351e ×1 scored"
+        "html-has-lang 1828ebe5cb54358e ×1 scored"
       ],
       "needsReview": 0
     },
@@ -2147,9 +2147,9 @@
       },
       "issues": [
         "alfa-sia-r53 3922ba5dc2cbc2be ×1 unscored",
-        "alfa-sia-r87 92cedc76c3aec73b ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
         "axe-heading-order ceceb0f22fd83e58 ×1 unscored",
-        "axe-landmark-one-main 3b49a3d336a3a27c ×1 unscored",
+        "axe-landmark-one-main 291dc1a3ad955699 ×1 unscored",
         "axe-region 534dcfeceb281ef0 ×1 unscored",
         "axe-region ac4e106fb2e8b27c ×1 unscored",
         "axe-region b67f490cc4f5ff8a ×1 unscored"
@@ -2168,7 +2168,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 fa8b4a923608ac3f ×1 unscored"
+        "alfa-sia-r87 68442587274c8666 ×1 unscored"
       ],
       "needsReview": 0
     },
@@ -2188,7 +2188,7 @@
       "issues": [
         "alfa-sia-r111 02d06d23147e5ae8 ×1 unscored",
         "alfa-sia-r111 2f104c3e626a6856 ×1 unscored",
-        "alfa-sia-r87 66d5b6e07d4ba8db ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
         "form-label 3e242d5109fc342b ×1 scored",
         "form-label 7b5af5660e627268 ×1 scored",
         "form-label f1fce96fb51fe38c ×1 scored"
@@ -2210,7 +2210,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 66d5b6e07d4ba8db ×1 unscored"
+        "alfa-sia-r87 68442587274c8666 ×1 unscored"
       ],
       "needsReview": 0
     },
@@ -2270,9 +2270,9 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r59 2425ab46fc0cebb1 ×1 unscored",
-        "alfa-sia-r87 1d23c2180bf5b72f ×1 unscored",
-        "axe-page-has-heading-one fd6a96458c44bb24 ×1 unscored"
+        "alfa-sia-r59 1d4028aea7b0cc50 ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
+        "axe-page-has-heading-one fc18de35b90efb0f ×1 unscored"
       ],
       "needsReview": 2
     },
@@ -2288,9 +2288,9 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r59 2425ab46fc0cebb1 ×1 unscored",
-        "alfa-sia-r87 1d23c2180bf5b72f ×1 unscored",
-        "axe-page-has-heading-one fd6a96458c44bb24 ×1 unscored"
+        "alfa-sia-r59 1d4028aea7b0cc50 ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
+        "axe-page-has-heading-one fc18de35b90efb0f ×1 unscored"
       ],
       "needsReview": 0
     },
@@ -2307,7 +2307,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 dc0eb833bad275fb ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
         "image-alt 7747762d2abc7e96 ×1 scored"
       ],
       "needsReview": 0
@@ -2325,7 +2325,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 dc0eb833bad275fb ×1 unscored"
+        "alfa-sia-r87 68442587274c8666 ×1 unscored"
       ],
       "needsReview": 0
     },
@@ -2342,7 +2342,7 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 03b0fb8223ab91d5 ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
         "axe-image-redundant-alt 2faea9445a49d570 ×1 unscored",
         "image-alt 7747762d2abc7e96 ×1 scored"
       ],
@@ -2361,11 +2361,677 @@
         "4.1.2": "passed"
       },
       "issues": [
-        "alfa-sia-r87 03b0fb8223ab91d5 ×1 unscored",
+        "alfa-sia-r87 68442587274c8666 ×1 unscored",
         "axe-image-redundant-alt 2faea9445a49d570 ×2 unscored"
       ],
       "needsReview": 0
     }
   },
-  "recorded": {}
+  "recorded": {
+    "icjia-home": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "passed",
+        "1.3.5": "passed",
+        "1.4.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "1.4.12": "passed",
+        "2.1.1": "passed",
+        "2.4.1": "passed",
+        "2.4.2": "passed",
+        "2.4.4": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "3.3.2": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r111 0919cd718481c619 ×1 unscored",
+        "alfa-sia-r111 129bd1b102a89605 ×1 unscored",
+        "alfa-sia-r111 216cc9ccaf27b50c ×1 unscored",
+        "alfa-sia-r111 33898545ce71ffb2 ×1 unscored",
+        "alfa-sia-r111 37f6a56318dac28f ×1 unscored",
+        "alfa-sia-r111 3fedd261750b315a ×1 unscored",
+        "alfa-sia-r111 4b172266e44954d0 ×1 unscored",
+        "alfa-sia-r111 4fe23dfc4cafc604 ×1 unscored",
+        "alfa-sia-r111 72bf6dac6f5ed7b0 ×1 unscored",
+        "alfa-sia-r111 731ba79ea623f08a ×1 unscored",
+        "alfa-sia-r111 949550182ef76f39 ×1 unscored",
+        "alfa-sia-r111 961b8724fb5b255d ×1 unscored",
+        "alfa-sia-r111 9c22cd717e291d43 ×1 unscored",
+        "alfa-sia-r111 a1ab517ea528ce75 ×1 unscored",
+        "alfa-sia-r111 b07ee6b34fcd5061 ×1 unscored",
+        "alfa-sia-r111 bc8cd257479a9899 ×1 unscored",
+        "alfa-sia-r111 d1ae4cdf36f5a9ff ×1 unscored",
+        "alfa-sia-r111 d8a0e273c6a3cc39 ×1 unscored",
+        "alfa-sia-r111 ee18366e1e955a2e ×1 unscored",
+        "alfa-sia-r111 f2673072b2438cae ×1 unscored",
+        "alfa-sia-r111 fa9e14a242372fdc ×1 unscored",
+        "alfa-sia-r111 fc5a0bb31c3db37c ×1 unscored"
+      ],
+      "needsReview": 11
+    },
+    "icjia-publication-a": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "1.4.12": "passed",
+        "2.1.1": "passed",
+        "2.4.1": "passed",
+        "2.4.2": "passed",
+        "2.4.4": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r111 0919cd718481c619 ×1 unscored",
+        "alfa-sia-r111 2a2354dbdef14fd8 ×1 unscored",
+        "alfa-sia-r111 2fa4b939f8f66ca3 ×1 unscored",
+        "alfa-sia-r111 37f6a56318dac28f ×1 unscored",
+        "alfa-sia-r111 4b172266e44954d0 ×1 unscored",
+        "alfa-sia-r111 4b403052f17c6f9e ×1 unscored",
+        "alfa-sia-r111 4fe23dfc4cafc604 ×1 unscored",
+        "alfa-sia-r111 5dc3f15308ec45ff ×1 unscored",
+        "alfa-sia-r111 6372d5564d56a663 ×1 unscored",
+        "alfa-sia-r111 72bf6dac6f5ed7b0 ×1 unscored",
+        "alfa-sia-r111 731ba79ea623f08a ×1 unscored",
+        "alfa-sia-r111 78dfa8f40f254224 ×1 unscored",
+        "alfa-sia-r111 7deb16618112ab84 ×1 unscored",
+        "alfa-sia-r111 837527f17906fe7b ×1 unscored",
+        "alfa-sia-r111 928af5f3e2849e8e ×1 unscored",
+        "alfa-sia-r111 949550182ef76f39 ×1 unscored",
+        "alfa-sia-r111 9c22cd717e291d43 ×1 unscored",
+        "alfa-sia-r111 a1ab517ea528ce75 ×1 unscored",
+        "alfa-sia-r111 b8885dc31184488b ×1 unscored",
+        "alfa-sia-r111 d2ec36deb8ac5ef4 ×1 unscored",
+        "alfa-sia-r111 d8a0e273c6a3cc39 ×1 unscored",
+        "alfa-sia-r111 df4ee04939487209 ×1 unscored",
+        "alfa-sia-r111 e1203aa31714f705 ×1 unscored",
+        "alfa-sia-r111 ee18366e1e955a2e ×1 unscored",
+        "alfa-sia-r111 f2673072b2438cae ×1 unscored",
+        "alfa-sia-r111 f5acba7ec631a0b2 ×2 unscored",
+        "alfa-sia-r111 fc5a0bb31c3db37c ×1 unscored"
+      ],
+      "needsReview": 12
+    },
+    "icjia-publication-b": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "1.4.12": "passed",
+        "2.1.1": "passed",
+        "2.4.1": "passed",
+        "2.4.2": "passed",
+        "2.4.4": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r111 0919cd718481c619 ×1 unscored",
+        "alfa-sia-r111 2a2354dbdef14fd8 ×1 unscored",
+        "alfa-sia-r111 2fa4b939f8f66ca3 ×1 unscored",
+        "alfa-sia-r111 37f6a56318dac28f ×1 unscored",
+        "alfa-sia-r111 4b172266e44954d0 ×1 unscored",
+        "alfa-sia-r111 4b403052f17c6f9e ×1 unscored",
+        "alfa-sia-r111 4fe23dfc4cafc604 ×1 unscored",
+        "alfa-sia-r111 5dc3f15308ec45ff ×1 unscored",
+        "alfa-sia-r111 6372d5564d56a663 ×1 unscored",
+        "alfa-sia-r111 72bf6dac6f5ed7b0 ×1 unscored",
+        "alfa-sia-r111 731ba79ea623f08a ×1 unscored",
+        "alfa-sia-r111 78dfa8f40f254224 ×1 unscored",
+        "alfa-sia-r111 7deb16618112ab84 ×1 unscored",
+        "alfa-sia-r111 837527f17906fe7b ×1 unscored",
+        "alfa-sia-r111 928af5f3e2849e8e ×1 unscored",
+        "alfa-sia-r111 949550182ef76f39 ×1 unscored",
+        "alfa-sia-r111 9c22cd717e291d43 ×1 unscored",
+        "alfa-sia-r111 a1ab517ea528ce75 ×1 unscored",
+        "alfa-sia-r111 b8885dc31184488b ×1 unscored",
+        "alfa-sia-r111 d2ec36deb8ac5ef4 ×1 unscored",
+        "alfa-sia-r111 d8a0e273c6a3cc39 ×1 unscored",
+        "alfa-sia-r111 df4ee04939487209 ×1 unscored",
+        "alfa-sia-r111 e1203aa31714f705 ×1 unscored",
+        "alfa-sia-r111 ee18366e1e955a2e ×1 unscored",
+        "alfa-sia-r111 f2673072b2438cae ×1 unscored",
+        "alfa-sia-r111 fc5a0bb31c3db37c ×1 unscored"
+      ],
+      "needsReview": 12
+    },
+    "icjia-meeting": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "passed",
+        "1.4.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "1.4.12": "passed",
+        "2.1.1": "passed",
+        "2.4.1": "passed",
+        "2.4.2": "passed",
+        "2.4.4": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r111 0919cd718481c619 ×1 unscored",
+        "alfa-sia-r111 140a217ad10773cd ×1 unscored",
+        "alfa-sia-r111 37f6a56318dac28f ×1 unscored",
+        "alfa-sia-r111 4b172266e44954d0 ×1 unscored",
+        "alfa-sia-r111 4ea9bfc2d1616abc ×1 unscored",
+        "alfa-sia-r111 4fe23dfc4cafc604 ×1 unscored",
+        "alfa-sia-r111 5b7555073f1e20f8 ×1 unscored",
+        "alfa-sia-r111 72bf6dac6f5ed7b0 ×1 unscored",
+        "alfa-sia-r111 731ba79ea623f08a ×1 unscored",
+        "alfa-sia-r111 949550182ef76f39 ×1 unscored",
+        "alfa-sia-r111 9949adaeba7b0b4a ×1 unscored",
+        "alfa-sia-r111 9c22cd717e291d43 ×1 unscored",
+        "alfa-sia-r111 a1ab517ea528ce75 ×1 unscored",
+        "alfa-sia-r111 b2c2a28993c68c68 ×1 unscored",
+        "alfa-sia-r111 c50e9139b9592f4f ×1 unscored",
+        "alfa-sia-r111 d8a0e273c6a3cc39 ×1 unscored",
+        "alfa-sia-r111 dde86da01217642d ×1 unscored",
+        "alfa-sia-r111 e123c5fa80d2f73b ×1 unscored",
+        "alfa-sia-r111 ee18366e1e955a2e ×1 unscored",
+        "alfa-sia-r111 f2673072b2438cae ×1 unscored",
+        "alfa-sia-r111 fc5a0bb31c3db37c ×1 unscored"
+      ],
+      "needsReview": 18
+    },
+    "icjia-news": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "1.4.12": "passed",
+        "2.1.1": "passed",
+        "2.4.1": "passed",
+        "2.4.2": "passed",
+        "2.4.4": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r111 0919cd718481c619 ×1 unscored",
+        "alfa-sia-r111 26dc712d5f74c113 ×2 unscored",
+        "alfa-sia-r111 2751f3c0f5a557ef ×1 unscored",
+        "alfa-sia-r111 37f6a56318dac28f ×1 unscored",
+        "alfa-sia-r111 4b172266e44954d0 ×1 unscored",
+        "alfa-sia-r111 4ea9bfc2d1616abc ×1 unscored",
+        "alfa-sia-r111 5b7555073f1e20f8 ×1 unscored",
+        "alfa-sia-r111 68f39239f252dc06 ×1 unscored",
+        "alfa-sia-r111 72bf6dac6f5ed7b0 ×1 unscored",
+        "alfa-sia-r111 801dc347c78de4f5 ×1 unscored",
+        "alfa-sia-r111 949550182ef76f39 ×1 unscored",
+        "alfa-sia-r111 9c22cd717e291d43 ×1 unscored",
+        "alfa-sia-r111 a1ab517ea528ce75 ×1 unscored",
+        "alfa-sia-r111 b2c2a28993c68c68 ×1 unscored",
+        "alfa-sia-r111 c50e9139b9592f4f ×1 unscored",
+        "alfa-sia-r111 c548e3726c32615d ×1 unscored",
+        "alfa-sia-r111 dbc8c5ea466fadd7 ×1 unscored",
+        "alfa-sia-r111 dde86da01217642d ×1 unscored",
+        "alfa-sia-r111 e123c5fa80d2f73b ×1 unscored",
+        "alfa-sia-r111 f2673072b2438cae ×1 unscored",
+        "alfa-sia-r111 fb190a86445e2676 ×5 unscored",
+        "alfa-sia-r111 fc5a0bb31c3db37c ×1 unscored",
+        "alfa-sia-r73 4adc9a93267d35a2 ×15 unscored"
+      ],
+      "needsReview": 14
+    },
+    "icjia-article": {
+      "status": "scanned",
+      "score": 92.9,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "passed",
+        "1.4.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "1.4.12": "passed",
+        "2.1.1": "passed",
+        "2.4.1": "passed",
+        "2.4.2": "passed",
+        "2.4.4": "passed",
+        "2.4.7": "passed",
+        "2.5.3": "failed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r111 01b51e940cf044b7 ×1 unscored",
+        "alfa-sia-r111 0919cd718481c619 ×1 unscored",
+        "alfa-sia-r111 37f6a56318dac28f ×1 unscored",
+        "alfa-sia-r111 4b172266e44954d0 ×1 unscored",
+        "alfa-sia-r111 4fe23dfc4cafc604 ×1 unscored",
+        "alfa-sia-r111 5b443e5c6f714e93 ×1 unscored",
+        "alfa-sia-r111 5c19da2565c03c72 ×1 unscored",
+        "alfa-sia-r111 5df0b6e43a95f4fe ×1 unscored",
+        "alfa-sia-r111 6372d5564d56a663 ×1 unscored",
+        "alfa-sia-r111 72bf6dac6f5ed7b0 ×1 unscored",
+        "alfa-sia-r111 731ba79ea623f08a ×1 unscored",
+        "alfa-sia-r111 7deb16618112ab84 ×1 unscored",
+        "alfa-sia-r111 819e0c34db0da64a ×1 unscored",
+        "alfa-sia-r111 949550182ef76f39 ×1 unscored",
+        "alfa-sia-r111 9c22cd717e291d43 ×1 unscored",
+        "alfa-sia-r111 a1ab517ea528ce75 ×1 unscored",
+        "alfa-sia-r111 b57ed6c90b40bf40 ×1 unscored",
+        "alfa-sia-r111 c1725b8eb1b3676a ×6 unscored",
+        "alfa-sia-r111 d2ec36deb8ac5ef4 ×1 unscored",
+        "alfa-sia-r111 d8a0e273c6a3cc39 ×1 unscored",
+        "alfa-sia-r111 dee59d3a3cb5381c ×1 unscored",
+        "alfa-sia-r111 ee18366e1e955a2e ×1 unscored",
+        "alfa-sia-r111 f2673072b2438cae ×1 unscored",
+        "alfa-sia-r111 fc5a0bb31c3db37c ×1 unscored",
+        "alfa-sia-r74 15e3da48bc6c21c7 ×1 unscored",
+        "alfa-sia-r74 1bb950e5862d1262 ×3 unscored",
+        "alfa-sia-r74 3b0109204f0695a6 ×1 unscored",
+        "alfa-sia-r74 49942b9f6b26569c ×1 unscored",
+        "alfa-sia-r74 4d029827ac9ba1e7 ×1 unscored",
+        "alfa-sia-r74 51b77be67d6b6709 ×1 unscored",
+        "alfa-sia-r74 51d355069e4e7064 ×1 unscored",
+        "alfa-sia-r74 53bc244b21e605bf ×1 unscored",
+        "alfa-sia-r74 803a48494f275fe2 ×1 unscored",
+        "alfa-sia-r74 83f2022855b5f79d ×1 unscored",
+        "alfa-sia-r74 9cdf6b304b8e1b6d ×1 unscored",
+        "alfa-sia-r74 a207c055ea3945cf ×1 unscored",
+        "alfa-sia-r74 aa39febc8c6ed1f4 ×1 unscored",
+        "alfa-sia-r74 ac611ed52fa8ad23 ×1 unscored",
+        "alfa-sia-r74 aec19156229517a1 ×1 unscored",
+        "alfa-sia-r74 b1c4b5da313bc079 ×1 unscored",
+        "alfa-sia-r74 b3ba2c3d6a35be51 ×1 unscored",
+        "alfa-sia-r74 b83fb6c8646998d2 ×1 unscored",
+        "alfa-sia-r74 c4c7d3b6b38a7e45 ×1 unscored",
+        "alfa-sia-r74 c975469362cf190d ×1 unscored",
+        "alfa-sia-r74 ce8680cf4c23c674 ×12 unscored",
+        "alfa-sia-r74 cf3516300f0a98ac ×1 unscored",
+        "alfa-sia-r74 e60a23034d018e30 ×47 unscored",
+        "alfa-sia-r74 f928ee4a9599761f ×6 unscored",
+        "alfa-sia-r74 fbc7ada5b0076de9 ×1 unscored",
+        "alfa-sia-r74 fffbe55a6c5f2383 ×3 unscored",
+        "label-in-name db0c89f5ab16c1f7 ×26 scored"
+      ],
+      "needsReview": 135
+    },
+    "icjia-programs": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "passed",
+        "1.4.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "1.4.12": "passed",
+        "2.1.1": "passed",
+        "2.4.1": "passed",
+        "2.4.2": "passed",
+        "2.4.4": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r111 04872b4ce78d1199 ×1 unscored",
+        "alfa-sia-r111 0919cd718481c619 ×1 unscored",
+        "alfa-sia-r111 0c9d0edcf26b4b83 ×1 unscored",
+        "alfa-sia-r111 0dc62786b36c3cfb ×1 unscored",
+        "alfa-sia-r111 11e8da9638cdcb09 ×1 unscored",
+        "alfa-sia-r111 176e242f934ba09f ×1 unscored",
+        "alfa-sia-r111 17949c44e9d5b250 ×1 unscored",
+        "alfa-sia-r111 1827e3fe3d544f1d ×1 unscored",
+        "alfa-sia-r111 199eafe3a0db6444 ×1 unscored",
+        "alfa-sia-r111 1f748ee97581e0b8 ×1 unscored",
+        "alfa-sia-r111 2043ea5aa1887327 ×1 unscored",
+        "alfa-sia-r111 25aa065084954b40 ×38 unscored",
+        "alfa-sia-r111 26632128ce2b63cd ×1 unscored",
+        "alfa-sia-r111 280b2c22bdc17255 ×1 unscored",
+        "alfa-sia-r111 2c148d03bff5e6fb ×1 unscored",
+        "alfa-sia-r111 3147561fdb569780 ×1 unscored",
+        "alfa-sia-r111 37f6a56318dac28f ×1 unscored",
+        "alfa-sia-r111 49d82cb2f9d822ba ×1 unscored",
+        "alfa-sia-r111 4b172266e44954d0 ×1 unscored",
+        "alfa-sia-r111 4fe23dfc4cafc604 ×1 unscored",
+        "alfa-sia-r111 59eb38891fc7807a ×1 unscored",
+        "alfa-sia-r111 5dfc21c813341ec0 ×1 unscored",
+        "alfa-sia-r111 5fcc379606978572 ×1 unscored",
+        "alfa-sia-r111 6439fd735bc15bdc ×1 unscored",
+        "alfa-sia-r111 66e6852c8f4c1b6b ×1 unscored",
+        "alfa-sia-r111 69cbc41f8978c0f8 ×1 unscored",
+        "alfa-sia-r111 6a992fdb2d4debcf ×1 unscored",
+        "alfa-sia-r111 6f2867fd76f56c61 ×1 unscored",
+        "alfa-sia-r111 72bf6dac6f5ed7b0 ×1 unscored",
+        "alfa-sia-r111 731ba79ea623f08a ×1 unscored",
+        "alfa-sia-r111 73f5f1a7f8abcf93 ×1 unscored",
+        "alfa-sia-r111 78b604dd64921ea1 ×1 unscored",
+        "alfa-sia-r111 7da70e95ab99c956 ×1 unscored",
+        "alfa-sia-r111 7ed6fbda72bcf0c8 ×2 unscored",
+        "alfa-sia-r111 80a1926cb7b3ce41 ×1 unscored",
+        "alfa-sia-r111 8299ece63406e890 ×1 unscored",
+        "alfa-sia-r111 82a42b4139e3117f ×3 unscored",
+        "alfa-sia-r111 87b80a5ff634a86f ×1 unscored",
+        "alfa-sia-r111 90d47dd7c898ad7e ×1 unscored",
+        "alfa-sia-r111 949550182ef76f39 ×1 unscored",
+        "alfa-sia-r111 98e8506492047eca ×1 unscored",
+        "alfa-sia-r111 99471215cd7ebcce ×1 unscored",
+        "alfa-sia-r111 9bdbccc107929810 ×1 unscored",
+        "alfa-sia-r111 9c22cd717e291d43 ×1 unscored",
+        "alfa-sia-r111 9e151f66b123ef07 ×1 unscored",
+        "alfa-sia-r111 9fe41b413a9ce5ff ×1 unscored",
+        "alfa-sia-r111 a1ab517ea528ce75 ×1 unscored",
+        "alfa-sia-r111 abc8c985f97836ea ×1 unscored",
+        "alfa-sia-r111 abee240b7bbfb629 ×1 unscored",
+        "alfa-sia-r111 c3ec2c1e438546c5 ×1 unscored",
+        "alfa-sia-r111 c7e1b14f595e9c7d ×1 unscored",
+        "alfa-sia-r111 c8a9e1b90abe12ed ×1 unscored",
+        "alfa-sia-r111 c8c7884d34c8c940 ×1 unscored",
+        "alfa-sia-r111 cb945f1f1ec27d77 ×1 unscored",
+        "alfa-sia-r111 d8a0e273c6a3cc39 ×1 unscored",
+        "alfa-sia-r111 e0fbaa92cd8e56f3 ×1 unscored",
+        "alfa-sia-r111 e4ca89139e134452 ×1 unscored",
+        "alfa-sia-r111 e4cc5289b73fcf74 ×1 unscored",
+        "alfa-sia-r111 e6d7e993056b3320 ×1 unscored",
+        "alfa-sia-r111 e8980e6f5808dde9 ×1 unscored",
+        "alfa-sia-r111 ee18366e1e955a2e ×1 unscored",
+        "alfa-sia-r111 f2673072b2438cae ×1 unscored",
+        "alfa-sia-r111 f2c2749faebd6fb4 ×1 unscored",
+        "alfa-sia-r111 fc5a0bb31c3db37c ×1 unscored"
+      ],
+      "needsReview": 172
+    },
+    "icjia-funding": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "passed",
+        "1.4.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "1.4.12": "passed",
+        "2.1.1": "passed",
+        "2.4.1": "passed",
+        "2.4.2": "passed",
+        "2.4.4": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r111 02c87eb74270f725 ×1 unscored",
+        "alfa-sia-r111 04c9abe9c949d314 ×1 unscored",
+        "alfa-sia-r111 0919cd718481c619 ×1 unscored",
+        "alfa-sia-r111 0dc62786b36c3cfb ×1 unscored",
+        "alfa-sia-r111 21274a4c0e9e9a25 ×1 unscored",
+        "alfa-sia-r111 26632128ce2b63cd ×1 unscored",
+        "alfa-sia-r111 31e575221ac1520c ×1 unscored",
+        "alfa-sia-r111 323ffe3faf0383bb ×1 unscored",
+        "alfa-sia-r111 37bc5b4bce14b9f5 ×1 unscored",
+        "alfa-sia-r111 37f6a56318dac28f ×1 unscored",
+        "alfa-sia-r111 3f998de5f46b322d ×1 unscored",
+        "alfa-sia-r111 4290234a75d5c577 ×1 unscored",
+        "alfa-sia-r111 4b172266e44954d0 ×1 unscored",
+        "alfa-sia-r111 4fe23dfc4cafc604 ×1 unscored",
+        "alfa-sia-r111 6439fd735bc15bdc ×1 unscored",
+        "alfa-sia-r111 72bf6dac6f5ed7b0 ×1 unscored",
+        "alfa-sia-r111 731ba79ea623f08a ×1 unscored",
+        "alfa-sia-r111 87b80a5ff634a86f ×1 unscored",
+        "alfa-sia-r111 949550182ef76f39 ×1 unscored",
+        "alfa-sia-r111 97b0f4b0db45eb79 ×1 unscored",
+        "alfa-sia-r111 99471215cd7ebcce ×1 unscored",
+        "alfa-sia-r111 9c22cd717e291d43 ×1 unscored",
+        "alfa-sia-r111 9e151f66b123ef07 ×1 unscored",
+        "alfa-sia-r111 a1ab517ea528ce75 ×1 unscored",
+        "alfa-sia-r111 c12c8b8140c09a56 ×3 unscored",
+        "alfa-sia-r111 c74d7ae6de84d378 ×1 unscored",
+        "alfa-sia-r111 c951ef636b0acb92 ×1 unscored",
+        "alfa-sia-r111 d2020f8528c05e58 ×1 unscored",
+        "alfa-sia-r111 d8a0e273c6a3cc39 ×1 unscored",
+        "alfa-sia-r111 daf766e40974d12e ×1 unscored",
+        "alfa-sia-r111 e0ef07c1f38bf12b ×1 unscored",
+        "alfa-sia-r111 ee18366e1e955a2e ×1 unscored",
+        "alfa-sia-r111 efb4bf4d7ead767d ×1 unscored",
+        "alfa-sia-r111 f2673072b2438cae ×1 unscored",
+        "alfa-sia-r111 f273e5aef2bc214f ×1 unscored",
+        "alfa-sia-r111 f51398268d89a6e7 ×1 unscored",
+        "alfa-sia-r111 fc5a0bb31c3db37c ×1 unscored",
+        "alfa-sia-r111 feaec1e7e21221e4 ×1 unscored"
+      ],
+      "needsReview": 23
+    },
+    "icjia-grant-status": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "passed",
+        "1.3.5": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "1.4.12": "passed",
+        "2.1.1": "passed",
+        "2.4.1": "passed",
+        "2.4.2": "passed",
+        "2.4.4": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "3.3.2": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r111 0919cd718481c619 ×1 unscored",
+        "alfa-sia-r111 37f6a56318dac28f ×1 unscored",
+        "alfa-sia-r111 4b172266e44954d0 ×1 unscored",
+        "alfa-sia-r111 4fe23dfc4cafc604 ×1 unscored",
+        "alfa-sia-r111 72bf6dac6f5ed7b0 ×1 unscored",
+        "alfa-sia-r111 77807ddae279064e ×1 unscored",
+        "alfa-sia-r111 8fff6fb816984a1b ×1 unscored",
+        "alfa-sia-r111 949550182ef76f39 ×1 unscored",
+        "alfa-sia-r111 999c3c077ceb3738 ×1 unscored",
+        "alfa-sia-r111 a1ab517ea528ce75 ×1 unscored",
+        "alfa-sia-r111 d8a0e273c6a3cc39 ×1 unscored",
+        "alfa-sia-r111 ee18366e1e955a2e ×1 unscored",
+        "alfa-sia-r111 f2673072b2438cae ×1 unscored",
+        "alfa-sia-r111 fc5a0bb31c3db37c ×1 unscored"
+      ],
+      "needsReview": 26
+    },
+    "icjia-hub-home": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "1.4.12": "passed",
+        "2.1.1": "passed",
+        "2.4.1": "passed",
+        "2.4.2": "passed",
+        "2.4.4": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r111 01b51e940cf044b7 ×1 unscored",
+        "alfa-sia-r111 0919cd718481c619 ×1 unscored",
+        "alfa-sia-r111 278a1c031ba58c5e ×1 unscored",
+        "alfa-sia-r111 37f6a56318dac28f ×1 unscored",
+        "alfa-sia-r111 4b172266e44954d0 ×1 unscored",
+        "alfa-sia-r111 4fe23dfc4cafc604 ×1 unscored",
+        "alfa-sia-r111 542d047b081cd716 ×1 unscored",
+        "alfa-sia-r111 5918faa4e7ea2fea ×1 unscored",
+        "alfa-sia-r111 5b443e5c6f714e93 ×1 unscored",
+        "alfa-sia-r111 5c19da2565c03c72 ×1 unscored",
+        "alfa-sia-r111 6372d5564d56a663 ×1 unscored",
+        "alfa-sia-r111 66b3b9378b67bb93 ×9 unscored",
+        "alfa-sia-r111 674be2e2a1827b6e ×1 unscored",
+        "alfa-sia-r111 7deb16618112ab84 ×1 unscored",
+        "alfa-sia-r111 8628bcb784dec79e ×1 unscored",
+        "alfa-sia-r111 949550182ef76f39 ×1 unscored",
+        "alfa-sia-r111 998dd6a6db914da1 ×1 unscored",
+        "alfa-sia-r111 9c22cd717e291d43 ×1 unscored",
+        "alfa-sia-r111 a1ab517ea528ce75 ×1 unscored",
+        "alfa-sia-r111 b57ed6c90b40bf40 ×1 unscored",
+        "alfa-sia-r111 bad7311c25d0dc52 ×1 unscored",
+        "alfa-sia-r111 cd56c55010ad8111 ×1 unscored",
+        "alfa-sia-r111 d2ec36deb8ac5ef4 ×1 unscored",
+        "alfa-sia-r111 dee59d3a3cb5381c ×1 unscored",
+        "alfa-sia-r111 ecb0f53ff8e4110d ×4 unscored",
+        "alfa-sia-r111 f2673072b2438cae ×1 unscored",
+        "alfa-sia-r111 fa8ae8f8ac50f45a ×1 unscored",
+        "alfa-sia-r111 fc5a0bb31c3db37c ×1 unscored",
+        "alfa-sia-r74 b0edb3f421f32d03 ×1 unscored"
+      ],
+      "needsReview": 15
+    },
+    "ada-web-rule": {
+      "status": "scanned",
+      "score": 85.7,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "failed",
+        "1.3.5": "passed",
+        "1.4.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "2.4.1": "passed",
+        "2.4.2": "passed",
+        "2.4.4": "passed",
+        "2.4.7": "passed",
+        "2.5.3": "failed",
+        "3.1.1": "passed",
+        "3.3.2": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r111 07b77c77a831a141 ×1 unscored",
+        "alfa-sia-r111 2761fc232809689c ×1 unscored",
+        "alfa-sia-r111 348e539d0811b660 ×1 unscored",
+        "alfa-sia-r111 35b045b825ce8d44 ×1 unscored",
+        "alfa-sia-r111 4d9044eb93f99b82 ×1 unscored",
+        "alfa-sia-r111 63275a7f4c0c9d10 ×1 unscored",
+        "alfa-sia-r111 65a55f08d4ac2a22 ×1 unscored",
+        "alfa-sia-r111 6acb3911a1aac7f4 ×1 unscored",
+        "alfa-sia-r111 6fc1e6ba31983e31 ×1 unscored",
+        "alfa-sia-r111 773db1d1db52686b ×1 unscored",
+        "alfa-sia-r111 ae2cd83ed30df555 ×1 unscored",
+        "alfa-sia-r111 b517e29ffe423162 ×1 unscored",
+        "alfa-sia-r111 d20aef83a428400c ×1 unscored",
+        "alfa-sia-r111 d316f7a20de1fecb ×1 unscored",
+        "alfa-sia-r111 e7c8b61c13831ba2 ×1 unscored",
+        "alfa-sia-r111 e9b6a4aa2251b18d ×1 unscored",
+        "alfa-sia-r111 f4b6637d83c48f8d ×1 unscored",
+        "alfa-sia-r111 f6c65c879d71396c ×1 unscored",
+        "alfa-sia-r111 f9301808235aeecc ×1 unscored",
+        "alfa-sia-r111 fce77d4a25dc0f0f ×2 unscored",
+        "alfa-sia-r53 294a6e61e65b038a ×1 unscored",
+        "alfa-sia-r57 0dadd182695f1860 ×1 unscored",
+        "alfa-sia-r57 11c645e9ea23def9 ×1 unscored",
+        "alfa-sia-r73 5cade3594058b518 ×1 unscored",
+        "alfa-sia-r73 a339b58a54fd3310 ×1 unscored",
+        "alfa-sia-r73 c2aba90e8837a530 ×1 unscored",
+        "alfa-sia-r73 defc019cb1ac625f ×1 unscored",
+        "alfa-sia-r73 f5c54054565d7946 ×1 unscored",
+        "axe-heading-order 9699b04815fbf9e7 ×1 unscored",
+        "axe-list e453b2ffc00ce047 ×1 scored",
+        "empty-heading db5ab6f1e13e3056 ×1 scored",
+        "label-in-name 25c1b519d259df36 ×1 scored",
+        "label-in-name 7df04619171b000b ×1 scored"
+      ],
+      "needsReview": 56
+    },
+    "section508-laws": {
+      "status": "scanned",
+      "score": 93.3,
+      "criteria": {
+        "1.1.1": "passed",
+        "1.3.1": "passed",
+        "1.3.5": "passed",
+        "1.4.1": "passed",
+        "1.4.3": "passed",
+        "1.4.4": "passed",
+        "1.4.12": "passed",
+        "2.4.1": "passed",
+        "2.4.2": "passed",
+        "2.4.4": "passed",
+        "2.4.7": "passed",
+        "2.5.3": "failed",
+        "3.1.1": "passed",
+        "3.3.2": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r111 0015ba125511e779 ×1 unscored",
+        "alfa-sia-r111 0d8c9fb04aada00d ×1 unscored",
+        "alfa-sia-r111 161153dc9e0db643 ×1 unscored",
+        "alfa-sia-r111 180e322403a87489 ×1 unscored",
+        "alfa-sia-r111 192923e4cff53161 ×1 unscored",
+        "alfa-sia-r111 1bf9796c5ffaf0ec ×1 unscored",
+        "alfa-sia-r111 209809201155679f ×1 unscored",
+        "alfa-sia-r111 283764dfd2992ccf ×1 unscored",
+        "alfa-sia-r111 33f128d443d20753 ×1 unscored",
+        "alfa-sia-r111 346eccac2a426072 ×1 unscored",
+        "alfa-sia-r111 374e5626e312d573 ×1 unscored",
+        "alfa-sia-r111 380fb9215304bb33 ×1 unscored",
+        "alfa-sia-r111 38b05723b339c8c1 ×1 unscored",
+        "alfa-sia-r111 3e41351b3e992e20 ×1 unscored",
+        "alfa-sia-r111 58e02dd5af854c58 ×1 unscored",
+        "alfa-sia-r111 653645533f4c332a ×1 unscored",
+        "alfa-sia-r111 67b511dcff3ee91b ×3 unscored",
+        "alfa-sia-r111 721e3d3dc9bd04d3 ×1 unscored",
+        "alfa-sia-r111 77ed11caa8860536 ×1 unscored",
+        "alfa-sia-r111 799cd9f67ee2ceb8 ×1 unscored",
+        "alfa-sia-r111 85f48b1c5ad9024b ×1 unscored",
+        "alfa-sia-r111 88ce8824d18246c4 ×1 unscored",
+        "alfa-sia-r111 89de3422307b7a6a ×1 unscored",
+        "alfa-sia-r111 910873f6ba481e47 ×1 unscored",
+        "alfa-sia-r111 970f43855d5ace7d ×1 unscored",
+        "alfa-sia-r111 9d92017c7be95a5b ×1 unscored",
+        "alfa-sia-r111 a03219682f1142b8 ×1 unscored",
+        "alfa-sia-r111 a6f96fccef58481e ×1 unscored",
+        "alfa-sia-r111 afddab9881ed8024 ×1 unscored",
+        "alfa-sia-r111 b0e97c3b1063662a ×1 unscored",
+        "alfa-sia-r111 b4e16ec05dda3261 ×3 unscored",
+        "alfa-sia-r111 b7b4237288554089 ×1 unscored",
+        "alfa-sia-r111 c188c097804296d5 ×1 unscored",
+        "alfa-sia-r111 c1e573711a028ae0 ×1 unscored",
+        "alfa-sia-r111 c66e21f66b043b04 ×1 unscored",
+        "alfa-sia-r111 d81a420952b61fe3 ×1 unscored",
+        "alfa-sia-r111 e04b7eeda685621a ×1 unscored",
+        "alfa-sia-r111 e1ac2a842f8c4e27 ×1 unscored",
+        "alfa-sia-r111 ecbe6665ba44918f ×1 unscored",
+        "alfa-sia-r111 ed103d15c7901e32 ×1 unscored",
+        "alfa-sia-r111 f24cbbb5ec49bed9 ×1 unscored",
+        "alfa-sia-r111 f665e93108752535 ×1 unscored",
+        "alfa-sia-r111 f8aac1448af965b1 ×1 unscored",
+        "alfa-sia-r111 fd821a31a435244e ×1 unscored",
+        "alfa-sia-r73 b2c5672260defae2 ×1 unscored",
+        "alfa-sia-r73 f1026e0f85c5097c ×1 unscored",
+        "alfa-sia-r73 f6a7687e1a5d0a13 ×4 unscored",
+        "label-in-name 1904bc29a01b149a ×1 scored",
+        "label-in-name aec8dcb3c4f4776c ×1 scored",
+        "label-in-name d4bace435dde9ff3 ×1 scored"
+      ],
+      "needsReview": 117
+    }
+  }
 }

@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { recordPage, scanPage, stableView } from "../src/scan.ts";
+import { LIMITS } from "../src/status.ts";
 
 // A single-page app in miniature: an empty shell whose content comes from an
 // API that is slow to answer, and whose request body carries the current time.
@@ -23,6 +24,14 @@ fetch("/api", { method: "POST", headers: { "content-type": "application/json" },
   .catch((error) => { document.getElementById("app").innerHTML = "<main><h1>Failed</h1><p>" + error.message + "</p></main>"; });
 </script></body></html>`;
 
+// What real pages do that a recording has to survive: a script the recording
+// never got an answer for, and a statistics call with a random visitor number.
+const REAL = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Real</title></head><body>
+<main><h1>Real</h1><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="40" height="40"></main>
+<script src="/refused.js"></script>
+<script>fetch("/collect?visitor=" + Math.random() + "#" + Math.random()).catch(() => {});</script>
+</body></html>`;
+
 let server: Server;
 let origin = "";
 let browser: Browser;
@@ -36,6 +45,12 @@ beforeAll(async () => {
         response.end(JSON.stringify({ title: "Staff directory" }));
       }, 1200);
       return;
+    }
+    if (request.url === "/refused.js") return void request.socket.destroy();
+    if (request.url?.startsWith("/collect")) return void response.writeHead(204).end();
+    if (request.url === "/real") {
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      return void response.end(REAL);
     }
     response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     response.end(SHELL);
@@ -74,6 +89,25 @@ describe("single-page apps", () => {
     // own replay would refuse it and the page would render "Failed".
     expect(first.network).toEqual({ pendingRequests: 0, replayUnmatched: [], replayApproximate: 1 });
     expect(missingAlt(first)).toBe(1);
+    expect(JSON.stringify(stableView(second))).toBe(JSON.stringify(stableView(first)));
+  }, 60_000);
+
+  it("replays a page whose recording holds a request that was never answered", async () => {
+    const har = join(dir, "real.har");
+    await recordPage(browser, `${origin}/real`, har);
+    const page = await scanPage(browser, `${origin}/real`, { har, limits: { ...LIMITS, loadMs: 8_000 } });
+    // Playwright's own replay leaves such a request open for good, and the page never finishes loading.
+    expect(page.status).toBe("scanned");
+    expect(missingAlt(page)).toBe(1);
+    // It failed when the page was recorded too: nothing the recording lacks.
+    expect(page.network.replayUnmatched.join(" ")).not.toContain("refused.js");
+  }, 60_000);
+
+  it("lists a request the recording cannot answer by its address, without the part that changes every load", async () => {
+    const har = join(dir, "real.har");
+    const first = await scanPage(browser, `${origin}/real`, { har });
+    const second = await scanPage(browser, `${origin}/real`, { har });
+    expect(first.network.replayUnmatched).toEqual([`GET ${origin}/collect`]);
     expect(JSON.stringify(stableView(second))).toBe(JSON.stringify(stableView(first)));
   }, 60_000);
 });

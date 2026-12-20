@@ -3,13 +3,18 @@ import type { RuleMap } from "./rule-map.ts";
 import type { CriterionOutcome, CriterionResult, Finding, PageResult, PageScore, SetScore } from "./types.ts";
 
 /** Bump when the formula below changes; recorded on every scan (design §7.6). */
-export const FORMULA_VERSION = "1";
+export const FORMULA_VERSION = "2";
 
-/** passed / (passed + failed) × 100, one decimal. null when nothing counted. */
+/**
+ * passed / (passed + failed) × 100, one decimal. null when nothing counted.
+ * 100 means no failure was found (design §2), so a score with any failure in
+ * it shows at most 99.9, however small the failed share is.
+ */
 export function ratio(passed: number, failed: number): number | null {
   const total = passed + failed;
   if (total === 0) return null;
-  return Math.round((passed / total) * 1000) / 10;
+  const score = Math.round((passed / total) * 1000) / 10;
+  return failed > 0 && score >= 100 ? 99.9 : score;
 }
 
 /**

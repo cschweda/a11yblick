@@ -1,4 +1,4 @@
-import { levelOf, scoredCriteria } from "@a11yblick/scan-core";
+import { levelOf, ratio, scoredCriteria } from "@a11yblick/scan-core";
 import type { CriterionOutcome, Finding, PageResult, PageStatus, RuleMap, Versions } from "@a11yblick/scan-core";
 import { transaction } from "./open.ts";
 import type { Db } from "./open.ts";
@@ -554,7 +554,7 @@ export function siteScore(db: Db, siteId: number): SiteScore {
     }
   }
   const total = out.passed + out.failed;
-  if (total > 0) out.score = Math.round((out.passed / total) * 1000) / 10;
+  if (total > 0) out.score = ratio(out.passed, out.failed);
   else out.why = pages.every((p) => p.latest_status === null) ? "nothing scanned yet" : out.pagesIncluded === 0 ? "no page could be scanned" : "nothing applicable on the scanned pages";
   return out;
 }

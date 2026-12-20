@@ -14,6 +14,7 @@ const { data } = await usePageData<{ version: string; lastScan: { versions: Reco
       <div class="col-8">
         <p class="lede">a11yblick reports one score for a site: the Automated WCAG 2.1 AA score.</p>
         <p>Each scanned page is tested against each WCAG 2.1 level A and AA success criterion that a machine can test. A page either passes a criterion or fails it. The score is the share of those page-and-criterion checks that passed, out of 100, pooled over every scanned page.</p>
+        <p>100 means no automated failure was found. While even one remains, the score shows 99.9 at most, however large the site.</p>
         <p>Only failures of WCAG 2.1 A and AA criteria can move it. Best practices, AAA criteria and criteria new in WCAG 2.2 are reported, labelled “not scored”, and left out of the number.</p>
       </div>
     </section>

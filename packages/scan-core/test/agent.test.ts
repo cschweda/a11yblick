@@ -100,6 +100,42 @@ describe("redaction at capture", () => {
     expect(text.length).toBeLessThan(1500);
   });
 
+  it("copies the page's outermost elements without their contents, which are the page itself", async () => {
+    await load(`<main><p>text</p></main>`);
+    expect(await snippet("html")).toBe(`<html lang="en"></html>`);
+    expect(await snippet("head")).toBe(`<head></head>`);
+    expect(await snippet("body")).toBe(`<body></body>`);
+  });
+
+  it("counts the same elements whether or not a script added a stylesheet to the head", async () => {
+    await load(`<main><p>text</p></main>`);
+    const before = (await agent<{ elements: number }>(page, "pageInfo", [], "")).elements;
+    await page.evaluate(() => {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = "data:text/css,";
+      document.head.appendChild(link);
+    });
+    expect((await agent<{ elements: number }>(page, "pageInfo", [], "")).elements).toBe(before);
+    expect(before).toBe(5); // html, head, body, main, p
+  });
+
+  it("the content area's markup does not depend on how generated ids happen to be numbered", async () => {
+    const table = (n: number, second = "h1") =>
+      `<main><table><tr><th id="tbl${n}-h0">Task</th><th id="tbl${n}-h1">Date</th></tr><tr><td headers="tbl${n}-h0">Post</td><td headers="tbl${n}-${second}">May</td></tr></table><label for="tbl${n}-q">Q</label><input id="tbl${n}-q" aria-describedby="tbl${n}-h0 nowhere"><a href="#tbl${n}-h1">Dates</a></main>`;
+    const content = async (body: string) => {
+      await load(body);
+      return (await agent<{ content: string }>(page, "pageInfo", [], "")).content;
+    };
+    const one = await content(table(1));
+    expect(await content(table(2))).toBe(one);
+    // A reference moved to another element is a change, and is still seen.
+    expect(await content(table(1, "h0"))).not.toBe(one);
+    expect(one).toContain("nowhere");
+    // The page itself is left as it was.
+    expect(await page.locator("th").first().getAttribute("id")).toBe("tbl1-h0");
+  });
+
   it("the Node-side masker for engine messages uses the same patterns", async () => {
     await load("<p>x</p>");
     const sample = 'Invalid value: aria-label="call 312-555-0142 or jane@example.org"';
