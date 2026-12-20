@@ -37,6 +37,20 @@ const proof = JSON.parse(readFileSync(`${ROOT}rule-map/proof.json`, "utf8")) as 
 
 const esc = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const int = (n: number) => new Intl.NumberFormat("en-US").format(n);
+
+// One scan of the invented demonstration site (samples.json, written by the app): the home page's example and the sample reports are read from it, so no figure of either is typed.
+interface Samples {
+  madeOn: string;
+  site: { name: string; address: string };
+  score: { score: number | null; passed: number; failed: number; needsReview: number; pages: number };
+  engines: { alfa: { score: number | null; passed: number; failed: number }; axe: { score: number | null; passed: number; failed: number } };
+  findings: { total: number; groups: { criterion: string | null; title: string; level: string | null; pages: number; elements: number; issues: { title: string; foundBy: string; owner: string | null; pages: number; elements: number }[] }[] };
+  pages: { url: string; status: string | null; failedCriteria: number; openIssues: number; needsReview: number }[];
+  csv: { file: string; rows: number };
+  ledger: { entries: number; ok: boolean; page: { seq: number; at: string; hash: string; prevHash: string; entry: unknown } | null; scan: { seq: number; at: string; hash: string; prevHash: string; entry: unknown } };
+}
+const sample = JSON.parse(readFileSync(at("./samples.json"), "utf8")) as Samples;
+const one = (n: number | null) => (n === null ? "—" : n.toFixed(1));
 const pct = (n: number, of: number) => `${Math.round((n / of) * 100)}%`;
 const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 
@@ -205,12 +219,20 @@ const home = page(
 </div>
 <div class="outline" role="group" aria-label="An example, from the demonstration site that ships with a11yblick">
 <p class="label">Automated WCAG 2.1 AA score · demonstration site</p>
-<p class="big">77.2</p>
-<p class="small muted">Of 145 checks of a success criterion on a page that both engines could settle, 112 passed and 33 failed.</p>
+<div>
+<p class="big">${one(sample.score.score)}</p>
+<p class="small muted">Of ${int(sample.score.passed + sample.score.failed)} checks of a success criterion on a page that both engines could settle, ${int(sample.score.passed)} passed and ${int(sample.score.failed)} failed.</p>
+</div>
+<div class="alone">
+<p class="label">What each engine reports alone</p>
+<p><span>Alfa</span><strong>${one(sample.engines.alfa.score)}</strong></p>
+<p><span>axe-core</span><strong>${one(sample.engines.axe.score)}</strong></p>
+<p class="small muted">Shown beside the score, never in its place. A site has one score.</p>
+</div>
 <dl>
-<div><dt>pages</dt><dd>14</dd></div>
-<div><dt>open issues</dt><dd>11</dd></div>
-<div><dt>need review</dt><dd>1</dd></div>
+<div><dt>pages</dt><dd>${int(sample.score.pages)}</dd></div>
+<div><dt>open issues</dt><dd>${int(sample.findings.total)}</dd></div>
+<div><dt>need review</dt><dd>${int(sample.score.needsReview)}</dd></div>
 </dl>
 </div>
 </div>
@@ -463,18 +485,6 @@ function changelog(markdown: string): string {
 
 // -------------------------------------------------------------- sample reports
 
-interface Samples {
-  madeOn: string;
-  site: { name: string; address: string };
-  score: { score: number | null; passed: number; failed: number; needsReview: number; pages: number };
-  engines: { alfa: { score: number | null; passed: number; failed: number }; axe: { score: number | null; passed: number; failed: number } };
-  findings: { total: number; groups: { criterion: string | null; title: string; level: string | null; pages: number; elements: number; issues: { title: string; foundBy: string; owner: string | null; pages: number; elements: number }[] }[] };
-  pages: { url: string; status: string | null; failedCriteria: number; openIssues: number; needsReview: number }[];
-  csv: { file: string; rows: number };
-  ledger: { entries: number; ok: boolean; page: { seq: number; at: string; hash: string; prevHash: string; entry: unknown } | null; scan: { seq: number; at: string; hash: string; prevHash: string; entry: unknown } };
-}
-const sample = JSON.parse(readFileSync(at("./samples.json"), "utf8")) as Samples;
-const one = (n: number | null) => (n === null ? "—" : n.toFixed(1));
 const foundBy = (who: string) => ({ both: "Alfa and axe-core", alfa: "Alfa", axe: "axe-core", mixed: "Alfa or axe-core, by page" })[who] ?? who;
 const TW = 'class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen"';
 

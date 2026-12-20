@@ -71,7 +71,13 @@ h3 { font-size: 1.1875rem; font-weight: 800; letter-spacing: -0.01em; margin-bot
 .block p { max-width: 46ch; }
 .block a:hover { color: var(--on-block); text-decoration-thickness: 3px; }
 .block :focus-visible { outline-color: var(--on-block); }
-.outline { border: 3px solid var(--fg); padding: clamp(1.5rem, 3vw, 2.5rem); display: flex; flex-direction: column; justify-content: flex-end; }
+/* The label sits level with the block's beside it; the rest is spread down the box, so no end of it is left empty. */
+.outline { border: 3px solid var(--fg); padding: clamp(1.5rem, 3vw, 2.5rem); display: flex; flex-direction: column; justify-content: space-between; gap: 1.5rem; }
+.outline > .label { margin-bottom: 0; }
+.outline .alone .label { margin-bottom: 0.25rem; }
+.outline .alone p:not(.label):not(.small) { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; border-top: 1px solid var(--rule); padding: 0.55rem 0; margin: 0; }
+.outline .alone strong { font-family: var(--display); font-weight: 400; font-size: 1.75rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.outline .alone .small { border-top: 1px solid var(--rule); padding-top: 0.55rem; margin: 0; }
 .outline .big { font-family: var(--display); font-size: clamp(4.5rem, 12vw, 9rem); line-height: 0.85; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; margin: 0 0 0.75rem; }
 .outline dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 1.5rem 0 0; }
 .outline dl > div { border-top: 3px solid var(--fg); padding-top: 0.5rem; display: flex; flex-direction: column; }
