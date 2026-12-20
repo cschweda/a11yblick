@@ -121,7 +121,7 @@ onBeforeUnmount(() => clearTimeout(timer));
               <tr v-for="(f, i) in failed" :key="i">
                 <th scope="row">{{ f.title }}<div v-if="!f.scored" class="small" style="font-weight: 400"><span class="tag">Not scored</span></div></th>
                 <td class="wide"><span class="mono" style="overflow-wrap: anywhere">{{ f.nodePath ?? "The page as a whole" }}</span><pre v-if="f.snippet" class="snippet">{{ f.snippet }}</pre></td>
-                <td class="num">{{ f.criteria.join(", ") || "—" }}</td>
+                <td class="num"><template v-if="f.criteria.length"><template v-for="(c, n) in f.criteria" :key="c">{{ n ? ", " : "" }}<NuxtLink :to="`/sites/${id}/criteria#sc-${c}`">{{ c }}</NuxtLink></template></template><template v-else>—</template></td>
                 <td>{{ agreementWord(f.label) }}</td>
               </tr>
             </tbody>

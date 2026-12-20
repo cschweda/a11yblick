@@ -53,7 +53,7 @@ const set = (key: string, event: Event) => navigateTo({ query: { ...route.query,
           </tr>
         </thead>
         <tbody>
-          <tr v-for="c in rows" :key="c.id">
+          <tr v-for="c in rows" :key="c.id" :id="`sc-${c.id}`">
             <th scope="row" class="wide">
               <span class="num">{{ c.id }}</span> {{ c.title }}
               <div class="small" style="font-weight: 400"><a :href="c.understanding" rel="noreferrer">Understanding {{ c.id }}<span class="sr-only"> {{ c.title }}</span> (W3C)</a></div>

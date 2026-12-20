@@ -193,6 +193,10 @@ export const instance = {
   timeZone: "America/Chicago",
   /** Where the name and mark in the header lead: the project's home page. */
   homepage: "https://a11yblick.com/",
+  /** The public source, for rows that open onto the code or test behind them. */
+  repository: "https://github.com/cschweda/a11yblick",
+  /** The branch those links read. Set to "main" once this branch is merged. */
+  sourceBranch: "phase-4",
   /** Placeholder for `A11YBLICK_DOMAIN` in `deploy/.env.example`. */
   exampleDomain: "app.example.org",
   /**

@@ -72,7 +72,7 @@ const diskUsed = computed(() => { const d = full.value?.database; return d?.disk
         <thead><tr><th scope="col">Part</th><th scope="col">What it does</th><th scope="col">Now</th></tr></thead>
         <tbody>
           <tr v-for="p in parts" :key="p.name">
-            <th scope="row">{{ p.name }}</th>
+            <th scope="row"><a v-if="full?.admin" href="#st-parts">{{ p.name }}</a><NuxtLink v-else to="/technical#t-arch">{{ p.name }}</NuxtLink></th>
             <td>{{ p.what }}</td>
             <td class="nowrap"><span class="statusdot" :class="p.state === 'working' ? 'statusdot-ok' : 'statusdot-down'"><span class="dot" aria-hidden="true" />{{ p.state === "working" ? "Operational" : "Outage" }}</span></td>
           </tr>

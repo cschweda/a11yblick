@@ -1,4 +1,11 @@
 <script setup lang="ts">
+// Where each finding was, as the file in the public source.
+const source = useSource();
+const repository = (useRuntimeConfig().public as unknown as { repository: string }).repository;
+const commit = (sha: string) => `${repository}/commit/${encodeURIComponent(sha)}`;
+const files = (where: string | undefined) => (where ?? "").split(",").map((part) => part.trim()).filter(Boolean);
+// A file, not a folder or a prefix: it has an extension, or is one of the build files that have none.
+const isPath = (file: string) => /^[\w@.\-\[\]/]+(\.[a-z]+|\/(Caddyfile|Dockerfile))$/i.test(file);
 // The security audits, newest first: the newest open, the others folded.
 // Written from security/audits.json, as the README's section is.
 useHead({ title: "Security · a11yblick" });
@@ -41,7 +48,7 @@ const latest = computed(() => data.value.audits[0]);
       <div class="audit-body">
         <p class="lede">{{ a.result }}</p>
         <dl class="plainfacts">
-          <div><dt>Audited</dt><dd>commit <span class="mono">{{ a.audited }}</span><template v-if="a.fixed">; fixes in <span class="mono">{{ a.fixed }}</span></template></dd></div>
+          <div><dt>Audited</dt><dd>commit <a :href="commit(a.audited)" rel="noreferrer" class="mono">{{ a.audited }}</a><template v-if="a.fixed">; fixes in <a :href="commit(a.fixed)" rel="noreferrer" class="mono">{{ a.fixed }}</a></template></dd></div>
           <div><dt>Scope</dt><dd>{{ a.scope }}</dd></div>
           <div><dt>Method</dt><dd>{{ a.method }}</dd></div>
         </dl>
@@ -53,7 +60,7 @@ const latest = computed(() => data.value.audits[0]);
               <tr v-for="f in a.findings" :key="f.id">
                 <td class="mono">{{ f.id }}</td>
                 <td class="nowrap">{{ f.severity }}</td>
-                <th scope="row" class="wide"><span style="font-weight: 700">{{ f.title }}.</span> <span style="font-weight: 400">{{ f.finding }}</span><div class="small muted mono" style="font-weight: 400; overflow-wrap: anywhere">{{ f.where }}</div></th>
+                <th scope="row" class="wide"><span style="font-weight: 700">{{ f.title }}.</span> <span style="font-weight: 400">{{ f.finding }}</span><div class="small mono" style="font-weight: 400; overflow-wrap: anywhere"><template v-for="(file, n) in files(f.where)" :key="file">{{ n ? ", " : "" }}<a v-if="isPath(file)" :href="source(file, a.fixed ?? undefined)" rel="noreferrer">{{ file }}</a><template v-else>{{ file }}</template></template></div></th>
                 <td class="wide">{{ f.mitigation }}</td>
                 <td class="nowrap" style="font-weight: 700">{{ f.status }}</td>
               </tr>

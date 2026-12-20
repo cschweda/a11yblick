@@ -88,7 +88,7 @@ const kindWord = (kind: string) => ({ page: "Page result", scan: "Scan ended", r
             <tbody>
               <tr v-for="(h, i) in e.site.history" :key="i">
                 <th scope="row"><AppTime :at="h.at" /></th>
-                <td>{{ h.cause === "scan" ? `Scan ${h.scanId ?? ""}` : "A reviewer’s decision" }}</td>
+                <td><NuxtLink v-if="h.cause === 'scan' && h.scanId" :to="`/scans/${h.scanId}`">Scan {{ h.scanId }}</NuxtLink><NuxtLink v-else-if="h.cause !== 'scan'" :to="{ path: '/admin/audit', query: { action: 'issue' } }">A reviewer’s decision</NuxtLink><template v-else>Scan</template></td>
                 <td class="r figure">{{ fmtScore(h.score) }}</td>
                 <td class="r">{{ fmtInt(h.pagesIncluded) }}</td>
                 <td class="small">{{ h.versionChange ?? h.note ?? "" }}</td>

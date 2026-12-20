@@ -13,7 +13,10 @@ import config from "../../../a11yblick.config.ts";
 const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const ROOT = at("../../../");
 const OUT = at("../dist/");
-const REPO = "https://github.com/cschweda/a11yblick";
+const REPO = config.instance.repository;
+// A file in the public source, for rows that open onto the code or the test behind what they say.
+const src = (path: string, commit?: string) => `${REPO}/blob/${commit ?? config.instance.sourceBranch}/${path.split("/").map(encodeURIComponent).join("/")}`;
+const isFile = (file: string) => /^[\w@.\-\[\]/]+(\.[a-z]+|\/(Caddyfile|Dockerfile))$/i.test(file);
 const SITE = "https://a11yblick.com";
 
 interface EngineProof {
@@ -143,16 +146,16 @@ const RECONCILE = `
 <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
 <table>
 <caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">What each combination of the two engines’ results becomes</caption>
-<thead><tr><th scope="col">Alfa says</th><th scope="col">axe-core says</th><th scope="col">Result</th></tr></thead>
+<thead><tr><th scope="col">Alfa says</th><th scope="col">axe-core says</th><th scope="col">Result</th><th scope="col">The test that holds it</th></tr></thead>
 <tbody>
-<tr><td>Failed</td><td>Failed</td><td><strong>Failed.</strong> Both engines agree.</td></tr>
-<tr><td>Failed</td><td>Passed, or has no rule</td><td><strong>Failed.</strong> Labelled “Alfa only”.</td></tr>
-<tr><td>Passed, or has no rule</td><td>Failed</td><td><strong>Failed.</strong> Labelled “axe-core only”.</td></tr>
-<tr><td>Failed</td><td>Cannot tell</td><td><strong>Failed.</strong> Labelled “Alfa failed, axe-core unsure”.</td></tr>
-<tr><td>Cannot tell</td><td>Failed</td><td><strong>Failed.</strong> Labelled “axe-core failed, Alfa unsure”.</td></tr>
-<tr><td>Cannot tell</td><td>Anything but failed</td><td><strong>Needs review.</strong> Not in the score.</td></tr>
-<tr><td>Passed</td><td>Cannot tell</td><td><strong>Needs review.</strong> Not in the score.</td></tr>
-<tr><td>Passed</td><td>Passed</td><td><strong>Passed.</strong></td></tr>
+<tr><td>Failed</td><td>Failed</td><td><strong>Failed.</strong> Both engines agree.</td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">fail + fail = fail, both engines agree<span class="sr-only"> (row 1)</span></a></td></tr>
+<tr><td>Failed</td><td>Passed, or has no rule</td><td><strong>Failed.</strong> Labelled “Alfa only”.</td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">a failure outweighs the other engine’s pass (union policy)<span class="sr-only"> (row 2)</span></a></td></tr>
+<tr><td>Passed, or has no rule</td><td>Failed</td><td><strong>Failed.</strong> Labelled “axe-core only”.</td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">a failure outweighs the other engine’s pass (union policy)<span class="sr-only"> (row 3)</span></a></td></tr>
+<tr><td>Failed</td><td>Cannot tell</td><td><strong>Failed.</strong> Labelled “Alfa failed, axe-core unsure”.</td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">fail + can’t tell = fail, the other engine unsure<span class="sr-only"> (row 4)</span></a></td></tr>
+<tr><td>Cannot tell</td><td>Failed</td><td><strong>Failed.</strong> Labelled “axe-core failed, Alfa unsure”.</td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">fail + can’t tell = fail, the other engine unsure<span class="sr-only"> (row 5)</span></a></td></tr>
+<tr><td>Cannot tell</td><td>Anything but failed</td><td><strong>Needs review.</strong> Not in the score.</td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">Alfa can’t tell + axe … = needs review<span class="sr-only"> (row 6)</span></a></td></tr>
+<tr><td>Passed</td><td>Cannot tell</td><td><strong>Needs review.</strong> Not in the score.</td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">Alfa … + axe can’t tell = needs review<span class="sr-only"> (row 7)</span></a></td></tr>
+<tr><td>Passed</td><td>Passed</td><td><strong>Passed.</strong></td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">pass + pass = pass, both engines agree<span class="sr-only"> (row 8)</span></a></td></tr>
 </tbody>
 </table>
 </div>`;
@@ -347,7 +350,7 @@ cd a11yblick
 cp deploy/.env.example deploy/.env    # set your address
 ./rebuild.sh</pre>
 <p>The first start prints a one-time link for creating the admin account. The app answers on port ${config.ports.web.host} of the server itself; Caddy (included) or your own Nginx puts it on the web with a certificate.</p>
-<div class="actions"><a class="button" href="${REPO}/blob/main/docs/install.md">Install guide</a><a class="button ghost" href="${REPO}">Source on GitHub</a></div>
+<div class="actions"><a class="button" href="${src("docs/install.md")}">Install guide</a><a class="button ghost" href="${REPO}">Source on GitHub</a></div>
 </div>
 </div>
 </section>
@@ -424,7 +427,7 @@ ${shot("trust.png", "The “Can I trust this?” page inside a11yblick, with cou
 <div class="split">
 <div><p class="label">Promises</p><h2 id="wont-h">What it will not do</h2></div>
 <div>${WONT}
-<p>Each of these is held by a test that fails if the promise is broken. <a href="${REPO}/blob/main/docs/design.md">The design document</a> says how; <a href="${REPO}/tree/main/corpus">the test pages and their expected results</a> are in the repository.</p></div>
+<p>Each of these is held by a test that fails if the promise is broken. <a href="${src("docs/design.md")}">The design document</a> says how; <a href="${REPO}/tree/${config.instance.sourceBranch}/corpus">the test pages and their expected results</a> are in the repository.</p></div>
 </div>
 </section>
 `,
@@ -684,14 +687,14 @@ const technical = page(
 <caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">Release gates and their latest results</caption>
 <thead><tr><th scope="col">Gate</th><th scope="col">What it proves</th><th scope="col">Latest result</th></tr></thead>
 <tbody>
-<tr><th scope="row">W3C ACT test cases</th><td>Each engine’s answer on the W3C’s published test cases is unchanged, and no rule’s trust has moved.</td><td>${int(proof.act.run)} cases run</td></tr>
-<tr><th scope="row">Trap pages</th><td>Pages with a known right answer: a firewall challenge, a page that never settles, a template defect repeated on many pages, a late-loading app. The scanner must reach each written truth.</td><td>${proof.traps.held} of ${proof.traps.total}</td></tr>
-<tr><th scope="row">Score ledger</th><td>Pinned results on the test corpus. Any change in a score needs a recorded reason.</td><td>0 differ</td></tr>
-<tr><th scope="row">Determinism</th><td>Recorded real pages, replayed ${proof.recorded.runsEach} times each, give the same result every time.</td><td>${proof.recorded.identical} of ${proof.recorded.pages}</td></tr>
-<tr><th scope="row">Lifecycle and grouping</th><td>An issue is never reported fixed when its page could not be read; one defect in a template is one issue.</td><td>pass</td></tr>
-<tr><th scope="row">Legal basis</th><td>Every scored result maps to a WCAG 2.1 A or AA success criterion.</td><td>pass</td></tr>
-<tr><th scope="row">Self-scan</th><td>a11yblick’s own ${proof.selfScan.screens} screens, scanned by itself in both themes.</td><td>${proof.selfScan.failures} failures</td></tr>
-<tr><th scope="row">Automated tests</th><td>Units, the access rules for every kind of visitor, the egress policy, and each security fix.</td><td>${int(proof.tests.passed)} of ${int(proof.tests.total)}</td></tr>
+<tr><th scope="row"><a href="${src("corpus/act/run.ts")}">W3C ACT test cases</a></th><td>Each engine’s answer on the W3C’s published test cases is unchanged, and no rule’s trust has moved.</td><td>${int(proof.act.run)} cases run</td></tr>
+<tr><th scope="row"><a href="${src("corpus/traps/run.ts")}">Trap pages</a></th><td>Pages with a known right answer: a firewall challenge, a page that never settles, a template defect repeated on many pages, a late-loading app. The scanner must reach each written truth.</td><td>${proof.traps.held} of ${proof.traps.total}</td></tr>
+<tr><th scope="row"><a href="${src("corpus/ledger.ts")}">Score ledger</a></th><td>Pinned results on the test corpus. Any change in a score needs a recorded reason.</td><td>0 differ</td></tr>
+<tr><th scope="row"><a href="${src("corpus/recorded/run.ts")}">Determinism</a></th><td>Recorded real pages, replayed ${proof.recorded.runsEach} times each, give the same result every time.</td><td>${proof.recorded.identical} of ${proof.recorded.pages}</td></tr>
+<tr><th scope="row"><a href="${src("packages/cli/test/lifecycle.test.ts")}">Lifecycle and grouping</a></th><td>An issue is never reported fixed when its page could not be read; one defect in a template is one issue.</td><td>pass</td></tr>
+<tr><th scope="row"><a href="${src("corpus/legal-basis.ts")}">Legal basis</a></th><td>Every scored result maps to a WCAG 2.1 A or AA success criterion.</td><td>pass</td></tr>
+<tr><th scope="row"><a href="${src("corpus/self-scan.ts")}">Self-scan</a></th><td>a11yblick’s own ${proof.selfScan.screens} screens, scanned by itself in both themes.</td><td>${proof.selfScan.failures} failures</td></tr>
+<tr><th scope="row"><a href="${src("apps/web/test/access.test.ts")}">Automated tests</a></th><td>Units, the access rules for every kind of visitor, the egress policy, and each security fix.</td><td>${int(proof.tests.passed)} of ${int(proof.tests.total)}</td></tr>
 </tbody>
 </table>
 </div>
@@ -722,7 +725,7 @@ const technical = page(
 <li><strong>The web app</strong> holds the accounts: passwords hashed with Argon2id, sessions as hashed tokens, roles by site, every change in an audit log.</li>
 <li><strong>Data</strong> is SQLite on the server’s disk, with forward-only migrations, backup and restore commands and a retention schedule.</li>
 <li><strong>Stack:</strong> TypeScript on Node 24; Nuxt 4; Playwright and Chromium; Alfa and axe-core.</li>
-<li><strong>Open source</strong>, MIT licence: <a href="${REPO}">the source</a>, <a href="${REPO}/blob/main/docs/design.md">the design document</a>, <a href="/whats-new/">every change</a>, <a href="/security/">every security audit</a>.</li>
+<li><strong>Open source</strong>, MIT licence: <a href="${REPO}">the source</a>, <a href="${src("docs/design.md")}">the design document</a>, <a href="/whats-new/">every change</a>, <a href="/security/">every security audit</a>.</li>
 </ul>
 </div>
 </div>
@@ -747,7 +750,7 @@ const security = page(
 <p class="label">Red team and blue team</p>
 <h1 class="display">Security audits</h1>
 <p class="lede" style="margin-top:1.5rem">Each week in which the code has changed, a11yblick is attacked and then repaired, and the result is written down here: every finding, how severe it was, and what was done about it. Nothing critical or high may be left open in a release.</p>
-<p>The red team reads the code as an adversary would and reports what it can break. The blue team fixes each finding and adds a test that fails on the old code. To report a problem yourself, see <a href="${REPO}/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+<p>The red team reads the code as an adversary would and reports what it can break. The blue team fixes each finding and adds a test that fails on the old code. To report a problem yourself, see <a href="${src("SECURITY.md")}">SECURITY.md</a>.</p>
 </div>
 ${audits
   .map(
@@ -756,7 +759,7 @@ ${audits
 <div class="audit-body">
 <p class="lede">${esc(a.result)}</p>
 <ul class="list">
-<li><strong>Audited:</strong> commit <code>${esc(a.audited)}</code>${a.fixed ? `; fixes in <code>${esc(a.fixed)}</code>` : ""}</li>
+<li><strong>Audited:</strong> commit <a href="${REPO}/commit/${esc(a.audited)}"><code>${esc(a.audited)}</code></a>${a.fixed ? `; fixes in <a href="${REPO}/commit/${esc(a.fixed)}"><code>${esc(a.fixed)}</code></a>` : ""}</li>
 <li><strong>Scope:</strong> ${esc(a.scope)}</li>
 <li><strong>Method:</strong> ${esc(a.method)}</li>
 </ul>
@@ -765,7 +768,7 @@ ${audits
 <caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">Findings and mitigations, audit of ${day(a.date)}</caption>
 <thead><tr><th scope="col">#</th><th scope="col">Severity</th><th scope="col">Finding</th><th scope="col">Mitigation</th><th scope="col">Status</th></tr></thead>
 <tbody>
-${a.findings.map((f) => `<tr><td>${esc(f.id)}</td><td>${esc(f.severity)}</td><th scope="row"><strong>${esc(f.title)}.</strong> <span style="font-weight:400">${esc(f.finding)}</span></th><td>${esc(f.mitigation)}</td><td><strong>${esc(f.status)}</strong></td></tr>`).join("\n")}
+${a.findings.map((f) => `<tr><td>${esc(f.id)}</td><td>${esc(f.severity)}</td><th scope="row"><strong>${esc(f.title)}.</strong> <span style="font-weight:400">${esc(f.finding)}</span><div class="small" style="font-weight:400;overflow-wrap:anywhere">${(f.where ?? "").split(",").map((w) => w.trim()).filter(Boolean).map((w) => (isFile(w) ? `<a href="${src(w, a.fixed ?? undefined)}"><code>${esc(w)}</code></a>` : `<code>${esc(w)}</code>`)).join(", ")}</div></th><td>${esc(f.mitigation)}</td><td><strong>${esc(f.status)}</strong></td></tr>`).join("\n")}
 </tbody>
 </table>
 </div>
@@ -788,7 +791,7 @@ const whatsNew = page(
 <div style="padding:3rem 0 1rem">
 <p class="label">Changelog</p>
 <h1 class="display">What’s new</h1>
-<p class="lede" style="margin-top:1.5rem">Every change, newest first. This page is the project’s <a href="${REPO}/blob/main/CHANGELOG.md">CHANGELOG.md</a>, as it stood when the site was built.</p>
+<p class="lede" style="margin-top:1.5rem">Every change, newest first. This page is the project’s <a href="${src("CHANGELOG.md")}">CHANGELOG.md</a>, as it stood when the site was built.</p>
 </div>
 <div class="log">
 ${changelog(readFileSync(`${ROOT}CHANGELOG.md`, "utf8"))}

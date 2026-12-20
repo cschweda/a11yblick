@@ -91,7 +91,7 @@ const titleOf = (url: string) => {
 
     <section class="section" aria-labelledby="cmp-h">
       <h2 id="cmp-h">Alfa and axe-core, side by side</h2>
-      <EngineComparison :rows="page.comparison" />
+      <EngineComparison :rows="page.comparison" :site-id="data.site.id" />
     </section>
 
     <section v-if="page.review.length" class="section" aria-labelledby="rev-h">
@@ -102,7 +102,7 @@ const titleOf = (url: string) => {
           <thead><tr><th scope="col">Check</th><th scope="col">Element</th><th scope="col">Why it is uncertain</th><th scope="col">Verdict</th></tr></thead>
           <tbody>
             <tr v-for="r in page.review" :key="r.id">
-              <th scope="row">{{ r.title }}</th>
+              <th scope="row"><NuxtLink :to="{ path: `/sites/${data.site.id}/review`, query: { onpage: page.id } }">{{ r.title }}</NuxtLink></th>
               <td class="wide"><span class="mono" style="overflow-wrap: anywhere">{{ r.nodePath ?? "The page as a whole" }}</span></td>
               <td>{{ agreementWord(r.agreement) }}</td>
               <td><StateWord :value="r.verdict" /></td>
@@ -119,7 +119,7 @@ const titleOf = (url: string) => {
           <thead><tr><th scope="col">Criterion</th><th scope="col">Level</th><th scope="col">Outcome</th></tr></thead>
           <tbody>
             <tr v-for="c in page.criteria" :key="c.id">
-              <th scope="row"><span class="num">{{ c.id }}</span> {{ c.title }}</th>
+              <th scope="row"><NuxtLink :to="`/sites/${data.site.id}/criteria#sc-${c.id}`"><span class="num">{{ c.id }}</span> {{ c.title }}</NuxtLink></th>
               <td>{{ c.level }}</td>
               <td><StateWord :value="c.outcome === 'failed' ? 'failing' : c.outcome" /></td>
             </tr>

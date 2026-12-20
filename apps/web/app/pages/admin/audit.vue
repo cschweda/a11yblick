@@ -2,6 +2,12 @@
 interface Row { id: number; at: string; actor: string; action: string; target: string | null; detail: Record<string, unknown>; ip: string | null }
 const route = useRoute();
 const { data } = await usePageData<{ rows: Row[]; more: number | null }>("/api/admin/audit", () => ({ before: route.query.before, action: route.query.action }));
+// What an entry is about, as somewhere to go: the site, scan, finding, page or person.
+const where = (target: string | null): string | null => {
+  const [kind, n] = (target ?? "").split(":");
+  if (!kind || !/^\d+$/.test(n ?? "")) return kind === "invitation" || kind === "user" ? "/admin" : null;
+  return ({ site: `/sites/${n}`, scan: `/scans/${n}`, issue: `/issues/${n}`, page: `/pages/${n}`, user: "/admin", invitation: "/admin" } as Record<string, string>)[kind] ?? null;
+};
 const detail = (d: Record<string, unknown>) => Object.entries(d).filter(([, v]) => v !== undefined && v !== null && v !== "").map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`).join(" · ");
 </script>
 
@@ -16,7 +22,7 @@ const detail = (d: Record<string, unknown>) => Object.entries(d).filter(([, v]) 
         <tbody>
           <tr v-for="r in data.rows" :key="r.id">
             <th scope="row" style="font-weight: 400"><AppTime :at="r.at" /></th>
-            <td>{{ r.actor }}</td><td class="mono">{{ r.action }}</td><td class="mono">{{ r.target ?? "" }}</td>
+            <td>{{ r.actor }}</td><td class="mono"><NuxtLink :to="{ query: { action: r.action } }" :aria-label="`Every entry of ${r.action}`">{{ r.action }}</NuxtLink></td><td class="mono"><NuxtLink v-if="where(r.target)" :to="where(r.target)!">{{ r.target }}</NuxtLink><template v-else>{{ r.target ?? "" }}</template></td>
             <td class="small wide">{{ detail(r.detail) }}</td><td class="mono small">{{ r.ip ?? "" }}</td>
           </tr>
           <tr v-if="data.rows.length === 0"><td colspan="6">No entry.</td></tr>

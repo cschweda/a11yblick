@@ -2,6 +2,8 @@
 // Technical details: what the score is, how the software is built and how it
 // is tested. Nothing here is this instance's data, so the page can be public
 // (design §10.5). The numbers are from rule-map/proof.json, written by the gates.
+// Each release gate opens onto the script or test that runs it, in the public source.
+const source = useSource();
 useHead({ title: "Technical details · a11yblick" });
 interface EngineProof { rules: number; cases: number; correct: number; couldNotTell: number; missed: number; falsePositives: number }
 interface Proof {
@@ -77,14 +79,14 @@ const me = useMe();
             <caption class="sr-only">The release gates and their latest results</caption>
             <thead><tr><th scope="col">Gate</th><th scope="col">What it proves</th><th scope="col" class="r">Latest result</th></tr></thead>
             <tbody>
-              <tr><th scope="row">W3C ACT test cases</th><td>Each engine’s answer on the W3C’s published test cases is unchanged, and no rule’s trust has moved.</td><td class="r">{{ fmtInt(p.act.run) }} cases run</td></tr>
-              <tr><th scope="row">Trap pages</th><td>Pages with a known right answer: a firewall challenge, a page that never settles, a template defect repeated on many pages, a late-loading app. The scanner must reach each written truth.</td><td class="r">{{ p.traps.held }} of {{ p.traps.total }}</td></tr>
-              <tr><th scope="row">Score ledger</th><td>Pinned results on the corpus. Any change in a score needs a recorded reason.</td><td class="r">0 differ</td></tr>
-              <tr><th scope="row">Determinism</th><td>Recorded real pages, replayed {{ p.recorded.runsEach }} times each, give the same result every time.</td><td class="r">{{ p.recorded.identical }} of {{ p.recorded.pages }}</td></tr>
-              <tr><th scope="row">Lifecycle and grouping</th><td>An issue is never reported fixed when its page could not be read; one defect in a template is one issue.</td><td class="r">pass</td></tr>
-              <tr><th scope="row">Legal basis</th><td>Every scored result maps to a WCAG 2.1 A or AA success criterion.</td><td class="r">pass</td></tr>
-              <tr><th scope="row">Self-scan</th><td>a11yblick’s own {{ p.selfScan.screens }} screens, scanned by itself in both themes.</td><td class="r">{{ p.selfScan.failures }} failures</td></tr>
-              <tr><th scope="row">Automated tests</th><td>Units, the access rules for every kind of visitor, the egress policy, and each security fix.</td><td class="r">{{ fmtInt(p.tests.passed) }} of {{ fmtInt(p.tests.total) }}</td></tr>
+              <tr><th scope="row"><a :href="source('corpus/act/run.ts')" rel="noreferrer">W3C ACT test cases</a></th><td>Each engine’s answer on the W3C’s published test cases is unchanged, and no rule’s trust has moved.</td><td class="r">{{ fmtInt(p.act.run) }} cases run</td></tr>
+              <tr><th scope="row"><a :href="source('corpus/traps/run.ts')" rel="noreferrer">Trap pages</a></th><td>Pages with a known right answer: a firewall challenge, a page that never settles, a template defect repeated on many pages, a late-loading app. The scanner must reach each written truth.</td><td class="r">{{ p.traps.held }} of {{ p.traps.total }}</td></tr>
+              <tr><th scope="row"><a :href="source('corpus/ledger.ts')" rel="noreferrer">Score ledger</a></th><td>Pinned results on the corpus. Any change in a score needs a recorded reason.</td><td class="r">0 differ</td></tr>
+              <tr><th scope="row"><a :href="source('corpus/recorded/run.ts')" rel="noreferrer">Determinism</a></th><td>Recorded real pages, replayed {{ p.recorded.runsEach }} times each, give the same result every time.</td><td class="r">{{ p.recorded.identical }} of {{ p.recorded.pages }}</td></tr>
+              <tr><th scope="row"><a :href="source('packages/cli/test/lifecycle.test.ts')" rel="noreferrer">Lifecycle and grouping</a></th><td>An issue is never reported fixed when its page could not be read; one defect in a template is one issue.</td><td class="r">pass</td></tr>
+              <tr><th scope="row"><a :href="source('corpus/legal-basis.ts')" rel="noreferrer">Legal basis</a></th><td>Every scored result maps to a WCAG 2.1 A or AA success criterion.</td><td class="r">pass</td></tr>
+              <tr><th scope="row"><a :href="source('corpus/self-scan.ts')" rel="noreferrer">Self-scan</a></th><td>a11yblick’s own {{ p.selfScan.screens }} screens, scanned by itself in both themes.</td><td class="r">{{ p.selfScan.failures }} failures</td></tr>
+              <tr><th scope="row"><a :href="source('apps/web/test/access.test.ts')" rel="noreferrer">Automated tests</a></th><td>Units, the access rules for every kind of visitor, the egress policy, and each security fix.</td><td class="r">{{ fmtInt(p.tests.passed) }} of {{ fmtInt(p.tests.total) }}</td></tr>
             </tbody>
           </table>
         </div>

@@ -67,9 +67,9 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
           <caption class="sr-only">The combined score and what each engine reports alone</caption>
           <thead><tr><th scope="col">Measured by</th><th scope="col" class="r">Score</th><th scope="col" class="r">Checks</th><th scope="col" class="r">Passed</th><th scope="col" class="r">Failed</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Combined: the Automated WCAG 2.1 AA score</th><td class="r">{{ fmtScore(r.score.score) }}</td><td class="r">{{ fmtInt(r.score.passed + r.score.failed) }}</td><td class="r">{{ fmtInt(r.score.passed) }}</td><td class="r">{{ fmtInt(r.score.failed) }}</td></tr>
-            <tr><th scope="row">Alfa alone</th><td class="r">{{ fmtScore(r.engines.alfa.score) }}</td><td class="r">{{ fmtInt(r.engines.alfa.checks) }}</td><td class="r">{{ fmtInt(r.engines.alfa.passed) }}</td><td class="r">{{ fmtInt(r.engines.alfa.failed) }}</td></tr>
-            <tr><th scope="row">axe-core alone</th><td class="r">{{ fmtScore(r.engines.axe.score) }}</td><td class="r">{{ fmtInt(r.engines.axe.checks) }}</td><td class="r">{{ fmtInt(r.engines.axe.passed) }}</td><td class="r">{{ fmtInt(r.engines.axe.failed) }}</td></tr>
+            <tr><th scope="row"><NuxtLink :to="`/sites/${r.site.id}/criteria`">Combined: the Automated WCAG 2.1 AA score</NuxtLink></th><td class="r">{{ fmtScore(r.score.score) }}</td><td class="r">{{ fmtInt(r.score.passed + r.score.failed) }}</td><td class="r">{{ fmtInt(r.score.passed) }}</td><td class="r">{{ fmtInt(r.score.failed) }}</td></tr>
+            <tr><th scope="row"><NuxtLink :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: 'alfa', outcome: 'failed' } }">Alfa alone</NuxtLink></th><td class="r">{{ fmtScore(r.engines.alfa.score) }}</td><td class="r">{{ fmtInt(r.engines.alfa.checks) }}</td><td class="r">{{ fmtInt(r.engines.alfa.passed) }}</td><td class="r">{{ fmtInt(r.engines.alfa.failed) }}</td></tr>
+            <tr><th scope="row"><NuxtLink :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: 'axe', outcome: 'failed' } }">axe-core alone</NuxtLink></th><td class="r">{{ fmtScore(r.engines.axe.score) }}</td><td class="r">{{ fmtInt(r.engines.axe.checks) }}</td><td class="r">{{ fmtInt(r.engines.axe.passed) }}</td><td class="r">{{ fmtInt(r.engines.axe.failed) }}</td></tr>
           </tbody>
         </table>
       </div>
@@ -86,7 +86,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
           <thead><tr><th scope="col" class="wide">Success criterion</th><th scope="col">Level</th><th scope="col">Result</th><th scope="col" class="r">Pages failing</th><th scope="col" class="r">Pages passing</th><th scope="col" class="r">Pages to review</th><th scope="col" class="r">Open issues</th></tr></thead>
           <tbody>
             <tr v-for="c in tested" :key="c.id">
-              <th scope="row"><span class="num">{{ c.id }}</span> {{ c.title }}</th><td>{{ c.level }}</td><td>{{ c.status }}</td>
+              <th scope="row"><NuxtLink :to="`/sites/${r.site.id}/criteria#sc-${c.id}`"><span class="num">{{ c.id }}</span> {{ c.title }}</NuxtLink></th><td>{{ c.level }}</td><td>{{ c.status }}</td>
               <td class="r">{{ fmtInt(c.pagesFailing) }}</td><td class="r">{{ fmtInt(c.pagesPassing) }}</td><td class="r">{{ fmtInt(c.pagesReview) }}</td><td class="r">{{ fmtInt(c.issues) }}</td>
             </tr>
           </tbody>
@@ -97,7 +97,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
     <section class="section" aria-labelledby="r3-h">
       <h2 id="r3-h">3. Success criteria no software can test</h2>
       <p class="small">These {{ fmtInt(untestable.length) }} level A and AA criteria have no automated rule in either engine. They are outside this report and need a person.</p>
-      <ul class="cols"><li v-for="c in untestable" :key="c.id"><span class="num">{{ c.id }}</span> {{ c.title }} ({{ c.level }})</li></ul>
+      <ul class="cols"><li v-for="c in untestable" :key="c.id"><a :href="c.understanding" rel="noreferrer"><span class="num">{{ c.id }}</span> {{ c.title }}</a> ({{ c.level }})</li></ul>
     </section>
 
     <section class="section" aria-labelledby="r4-h">
@@ -109,7 +109,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
           <thead><tr><th scope="col" class="wide">Address</th><th scope="col">Result</th><th scope="col">Last read</th><th scope="col" class="r">Criteria passing</th><th scope="col" class="r">Criteria failing</th><th scope="col" class="r">Open issues</th><th scope="col" class="r">To review</th></tr></thead>
           <tbody>
             <tr v-for="p in r.pages" :key="p.id">
-              <th scope="row" class="mono" style="font-weight: 400; overflow-wrap: anywhere">{{ p.url }}</th>
+              <th scope="row" class="mono" style="font-weight: 400; overflow-wrap: anywhere"><NuxtLink :to="`/pages/${p.id}`">{{ p.url }}</NuxtLink></th>
               <td>{{ p.status ?? "not scanned" }}<div v-if="p.status !== 'scanned'" class="small">{{ whyNotRead(p.status, p.reason, p.httpStatus) }}</div></td>
               <td><AppTime :at="p.lastScanned" format="date" /></td>
               <td class="r">{{ p.pageScore === null ? "—" : `${p.pageScore.toFixed(0)}%` }}</td>
@@ -131,7 +131,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
             <caption class="sr-only">Open issues under {{ g.title }}</caption>
             <thead><tr><th scope="col">Issue</th><th scope="col">Found by</th><th scope="col" class="r">Pages</th><th scope="col" class="r">Elements</th><th scope="col">First seen</th></tr></thead>
             <tbody>
-              <tr v-for="i in g.issues" :key="i.id"><th scope="row">{{ i.title }}</th><td>{{ foundByWord(i.foundBy) }}</td><td class="r">{{ fmtInt(i.pages) }}</td><td class="r">{{ fmtInt(i.openOccurrences) }}</td><td><AppTime :at="i.firstSeen" format="date" /></td></tr>
+              <tr v-for="i in g.issues" :key="i.id"><th scope="row"><NuxtLink :to="`/issues/${i.id}`">{{ i.title }}</NuxtLink></th><td>{{ foundByWord(i.foundBy) }}</td><td class="r">{{ fmtInt(i.pages) }}</td><td class="r">{{ fmtInt(i.openOccurrences) }}</td><td><AppTime :at="i.firstSeen" format="date" /></td></tr>
             </tbody>
           </table>
         </div>
@@ -145,7 +145,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
           <caption class="sr-only">Scans of this site</caption>
           <thead><tr><th scope="col">Started</th><th scope="col">Kind</th><th scope="col">Result</th><th scope="col" class="r">Pages</th><th scope="col">Pages by outcome</th><th scope="col" class="r">Score after</th><th scope="col">Engines</th></tr></thead>
           <tbody>
-            <tr v-for="s in r.scans" :key="s.id"><th scope="row"><AppTime :at="s.startedAt" /></th><td>{{ scanTypeWord(s.type) }}</td><td>{{ scanStateWord(s.state) }}</td><td class="r">{{ fmtInt(s.pagesDone) }}</td><td>{{ statusLine(s.byStatus) }}</td><td class="r">{{ fmtScore(s.score) }}</td><td class="small">{{ s.engines }}</td></tr>
+            <tr v-for="s in r.scans" :key="s.id"><th scope="row"><NuxtLink :to="`/scans/${s.id}`"><AppTime :at="s.startedAt" /></NuxtLink></th><td>{{ scanTypeWord(s.type) }}</td><td>{{ scanStateWord(s.state) }}</td><td class="r">{{ fmtInt(s.pagesDone) }}</td><td>{{ statusLine(s.byStatus) }}</td><td class="r">{{ fmtScore(s.score) }}</td><td class="small">{{ s.engines }}</td></tr>
           </tbody>
         </table>
       </div>

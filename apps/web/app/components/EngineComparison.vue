@@ -4,7 +4,7 @@
 // counts: the reconciled outcome, which is all the score ever sees.
 interface View { outcome: string; failed: number; cantTell: number; passed: number }
 interface Row { criterion: string; title: string; alfa: View; axe: View; reconciled: string; identical: boolean; differences: { kind: string; check: string | null; count: number; rules: string[]; explanation: string; suggestion: string }[] }
-const props = defineProps<{ rows: unknown[] }>();
+const props = defineProps<{ rows: unknown[]; siteId?: number }>();
 const rows = computed(() => props.rows as Row[]);
 const onlyDifferent = ref(true);
 const different = computed(() => rows.value.filter((r) => !r.identical));
@@ -34,7 +34,7 @@ const view = (v: View) => {
           </thead>
           <tbody>
             <tr v-for="r in shown" :key="r.criterion">
-              <th scope="row"><span class="num">{{ r.criterion }}</span> {{ r.title }}</th>
+              <th scope="row"><NuxtLink v-if="siteId" :to="`/sites/${siteId}/criteria#sc-${r.criterion}`"><span class="num">{{ r.criterion }}</span> {{ r.title }}</NuxtLink><template v-else><span class="num">{{ r.criterion }}</span> {{ r.title }}</template></th>
               <td>{{ view(r.alfa) }}</td>
               <td>{{ view(r.axe) }}</td>
               <td><StateWord :value="r.reconciled === 'failed' ? 'failing' : r.reconciled" /></td>

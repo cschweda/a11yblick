@@ -2,6 +2,8 @@
 import type { InstanceCounts } from "@a11yblick/db";
 
 useHead({ title: "Can I trust this? · a11yblick" });
+// Each row of the reconciliation table opens onto the test that holds it, in the public source.
+const mergeTest = useSource()("packages/scan-core/test/merge.test.ts");
 
 interface EngineProof {
   rules: number;
@@ -156,16 +158,16 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
           <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
             <table class="t">
               <caption class="sr-only">What each combination of the two engines’ results becomes</caption>
-              <thead><tr><th scope="col">Alfa says</th><th scope="col">axe-core says</th><th scope="col">Result</th></tr></thead>
+              <thead><tr><th scope="col">Alfa says</th><th scope="col">axe-core says</th><th scope="col">Result</th><th scope="col">The test that holds it</th></tr></thead>
               <tbody>
-                <tr><td>Failed</td><td>Failed</td><td><strong>Failed.</strong> Both engines agree.</td></tr>
-                <tr><td>Failed</td><td>Passed, or has no rule</td><td><strong>Failed.</strong> Labelled “Alfa only”.</td></tr>
-                <tr><td>Passed, or has no rule</td><td>Failed</td><td><strong>Failed.</strong> Labelled “axe-core only”.</td></tr>
-                <tr><td>Failed</td><td>Cannot tell</td><td><strong>Failed.</strong> Labelled “Alfa failed, axe-core unsure”.</td></tr>
-                <tr><td>Cannot tell</td><td>Failed</td><td><strong>Failed.</strong> Labelled “axe-core failed, Alfa unsure”.</td></tr>
-                <tr><td>Cannot tell</td><td>Anything but failed</td><td><strong>Needs review.</strong> Not in the score.</td></tr>
-                <tr><td>Passed</td><td>Cannot tell</td><td><strong>Needs review.</strong> Not in the score.</td></tr>
-                <tr><td>Passed</td><td>Passed</td><td><strong>Passed.</strong></td></tr>
+                <tr><td>Failed</td><td>Failed</td><td><strong>Failed.</strong> Both engines agree.</td><td class="small"><a :href="mergeTest" rel="noreferrer">fail + fail = fail, both engines agree<span class="sr-only"> (row 1)</span></a></td></tr>
+                <tr><td>Failed</td><td>Passed, or has no rule</td><td><strong>Failed.</strong> Labelled “Alfa only”.</td><td class="small"><a :href="mergeTest" rel="noreferrer">a failure outweighs the other engine’s pass (union policy)<span class="sr-only"> (row 2)</span></a></td></tr>
+                <tr><td>Passed, or has no rule</td><td>Failed</td><td><strong>Failed.</strong> Labelled “axe-core only”.</td><td class="small"><a :href="mergeTest" rel="noreferrer">a failure outweighs the other engine’s pass (union policy)<span class="sr-only"> (row 3)</span></a></td></tr>
+                <tr><td>Failed</td><td>Cannot tell</td><td><strong>Failed.</strong> Labelled “Alfa failed, axe-core unsure”.</td><td class="small"><a :href="mergeTest" rel="noreferrer">fail + can’t tell = fail, the other engine unsure<span class="sr-only"> (row 4)</span></a></td></tr>
+                <tr><td>Cannot tell</td><td>Failed</td><td><strong>Failed.</strong> Labelled “axe-core failed, Alfa unsure”.</td><td class="small"><a :href="mergeTest" rel="noreferrer">fail + can’t tell = fail, the other engine unsure<span class="sr-only"> (row 5)</span></a></td></tr>
+                <tr><td>Cannot tell</td><td>Anything but failed</td><td><strong>Needs review.</strong> Not in the score.</td><td class="small"><a :href="mergeTest" rel="noreferrer">Alfa can’t tell + axe … = needs review<span class="sr-only"> (row 6)</span></a></td></tr>
+                <tr><td>Passed</td><td>Cannot tell</td><td><strong>Needs review.</strong> Not in the score.</td><td class="small"><a :href="mergeTest" rel="noreferrer">Alfa … + axe can’t tell = needs review<span class="sr-only"> (row 7)</span></a></td></tr>
+                <tr><td>Passed</td><td>Passed</td><td><strong>Passed.</strong></td><td class="small"><a :href="mergeTest" rel="noreferrer">pass + pass = pass, both engines agree<span class="sr-only"> (row 8)</span></a></td></tr>
               </tbody>
             </table>
           </div>

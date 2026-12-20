@@ -210,3 +210,4 @@ tr.go:has(a:focus-visible) { outline: 2px solid var(--accent); outline-offset: -
 pre.snip { margin: 0 0 0.4rem; padding: 0.6rem 0.8rem; font-size: 0.8125rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .outline .alone small { font-size: 0.8125rem; color: var(--muted); }
 .outline .alone p:not(.label):not(.small) { align-items: center; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
