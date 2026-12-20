@@ -8,6 +8,13 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Added
 
+- **Issues grouped by success criterion.** The Issues screen now lists issues under the WCAG criterion they fail, in WCAG's order, with the pages and elements each group covers and a link to the W3C's explanation; checks outside WCAG 2.1 A and AA are in a group of their own. Every issue clicks through to its pages and elements. The one sortable table is still there ("Show").
+- **A full report as CSV**, for one site (with the Issues filters) and for every site at once (Sites screen): one row for each element on each page, carrying the site, the page address, the success criteria with their names and level, whether it counts toward the score, the issue, what is wrong, how to fix it, whose it is, the element, its HTML, which engine found it and when.
+- **"Can I trust this?"**, in the main navigation. This instance's own counts, read when the page opens and again every ten seconds; what Alfa and axe-core each are, why they give different opinions and how they are reconciled; and what the accuracy gates last measured. No number on it is typed: `pnpm gates` writes `rule-map/proof.json`.
+- **The engines behind the score.** A site's overview shows the score's failed checks by who found the failure: both engines on the same element, each on different elements, Alfa only, axe-core only. Counts, not a score per engine: the engines test different rule sets, so two scores would not be comparable (design §5.8).
+- **a11yblick.com** (`apps/site`): the landing site, a "Can I trust this?" page, "What's new" (this file) and a page for site owners who find the scanner in their logs (the address in its user agent). Static, no packages, built by Netlify from `netlify.toml`, and only when something it is made from changes.
+- Screenshots in the README.
+
 - **The web app** (`apps/web`, Nuxt 4 and Nuxt UI 4), replacing the placeholder. Screens: Sites (add a site, each site's score, trend, open issues, last scan, next scan, and a scan in progress with pages done and time left), site overview (the one Automated WCAG 2.1 AA score set large, what it counts, what it leaves out, fix-first list with points gained, levels A and AA, what each engine found), success criteria, issues, issue (what is wrong, how to fix it, where, decisions), pages, page (Alfa and axe-core side by side with each difference explained), scans, needs review, settings (schedule, scope, limits, robots.txt, delete), check a page, admin (people and invitations, audit log, system), account, About the score. Swiss-style, dark by default, light and match-system themes.
 - Sign-in, first-run setup by a one-time link printed in the web container's log, accounts by invitation only, roles (admin, editor, viewer) and per-site access. Every route needs a session except sign-in, invitation acceptance, setup and `/health`. CSRF protection, a content security policy with per-request nonces, and an audit log entry for every change.
 - Live scan status in the browser over server-sent events.
@@ -69,6 +76,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Fixed
 
+- The determinism gate failed about one run in three on a recorded page, for a reason that was not a scan result: the list of requests a replay could not answer from its recording depends on when analytics timers fire. That list is no longer part of what two runs are compared on.
 - **No HTTPS site could be scanned through the egress proxy.** The worker's own requests for `robots.txt` and sitemaps opened a tunnel through the proxy and then did not use it: Node ignored the connection it was handed and looked the site's name up itself, which the worker's network (rightly) cannot do. `robots.txt` then counted as unreadable and nothing was crawled: a scan "completed" with 0 pages. Found by the first real site on a server; the demo site is plain HTTP and never took this path. A test now requests a host name that cannot be resolved, through a tunnel.
 Found by the first real recorded pages:
 
@@ -87,6 +95,7 @@ Found by the first real recorded pages:
 
 ### Changed
 
+- **A shared look** with audit.icjia.app and accessibility.icjia.app, so that moving between them is easy: Archivo and Archivo Black in place of Inter, near-black pages, thick rules, tracked capital labels. Layout and wording are unchanged.
 - **`a11yblick.config.ts`, at the top of the repository, is now the single place every port, path, limit and default is set**, each with its explanation: ports, container memory, database paths, scan waits and page limits, crawl caps, sign-in and session rules, retention, module limits, and the list of settings an instance may put in `deploy/.env`. The code reads it directly. The files that cannot (compose files, Dockerfile, `rebuild.sh`, Caddy and Nginx configuration, `deploy/.env.example`, commands quoted in the documents) are written from it by `pnpm config:sync`, and a test fails when any of them is out of step. No value changed in the move.
 - **The app's port on the server is 5150 by default, not 3000**, which other programs often take. It still listens on `127.0.0.1` only; `A11YBLICK_PORT` changes it. An instance that already proxies to 3000 needs the new port in its Nginx configuration (or `A11YBLICK_PORT=3000` in `deploy/.env`).
 - The one-time setup link is printed with the instance's own address. With the Nginx variant it said `localhost:3000`, because the domain was not passed to the web container.

@@ -66,6 +66,15 @@ export function loadTrust(dir: string = RULE_MAP_DIR): TrustTable {
   return JSON.parse(readFileSync(`${dir}/trust.json`, "utf8")) as TrustTable;
 }
 
+/** What the accuracy gates last measured (written by corpus/proof.ts); null in a checkout where they have never run. */
+export function loadProof(dir: string = RULE_MAP_DIR): Record<string, unknown> | null {
+  try {
+    return JSON.parse(readFileSync(`${dir}/proof.json`, "utf8")) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
 /** WCAG 2.1 Level A and AA criteria that can move the score. */
 export function scoredCriteria(map: RuleMap): CriterionInfo[] {
   const excluded = new Set(map.excluded);

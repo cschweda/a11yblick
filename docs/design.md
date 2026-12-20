@@ -257,7 +257,7 @@ The policy is **union**: a failure from either engine counts. Monitoring should 
 - One score.
 - On every issue: which engine(s) found it, each engine's own rule ID (e.g. Alfa `sia-r110`, axe `aria-allowed-role`), and the agreement label.
 - **Both engines' results, side by side.** For every criterion on a page and across a site: what Alfa found and what axe-core found, as outcomes and counts. Where they are identical, it says so. Where they differ, it says what the difference is (one engine has no rule for the check; one engine did not treat the element as in scope; one passed what the other failed; one could not decide; both failed it but name different criteria; the finding was moved to review by rule trust) and suggests how to reconcile it (nothing to do, judge by hand, mark false positive, or record an override in `rule-map/`). The CLI prints the same comparison. It never becomes two scores.
-- An **engine agreement** panel per site, in counts, never scores: findings both engines agree on, Alfa-only, axe-only, and moved to review by low trust. Filters on the Issues screen for each.
+- An **engine agreement** panel per site, in counts, never scores: the failed checks behind the score (a criterion on a page) by who found the failure (both on the same element, each on different elements, Alfa only, axe-core only), and what was moved to review. Asked for on December 20, 2026 as "a score per engine", and answered this way: the engines test different rule sets, so two scores would not be comparable. Filters on the Issues screen for each.
 - Teams moving from Siteimprove can filter to Alfa findings and recognize the rule IDs; developers used to axe tooling can do the same with axe.
 
 **If element-level matching falls short.** Reconciliation normally happens per element (node identity, §5.4). Where an engine's target can't be resolved to an element, its finding is reconciled at the **(page, check)** level instead: it still counts and is still labeled; it just can't be paired with the other engine's finding on the same element. The engine-agreement panel shows how many findings were reconciled this way. Dropping an engine is never the fallback.
@@ -475,7 +475,7 @@ On first start, `web` prints a one-time setup link (60 minutes). Without the tok
 A new design, deliberately unlike commercial dashboards, **inspired by Swiss (International Typographic Style) design** and built with Nuxt UI v4:
 
 - Strict 12-column grid, asymmetric left-anchored layouts, generous space.
-- One typeface (Inter, self-hosted), hierarchy by size and weight; flush-left text.
+- One family look, shared with the sister sites audit.icjia.app and accessibility.icjia.app so that moving between them is easy (decided December 20, 2026): Archivo for text and Archivo Black for headlines and figures, both self-hosted; near-black pages; thick white rules; small tracked capitals for labels; flush-left text. The landing site (`apps/site`) uses the same.
 - **The score is a number, not a gauge**: a large numeral with a thin trend line. No dials, rings, or donuts.
 - Hairline rules and space instead of cards and shadows; no gradients or illustrations.
 - Near-black, near-white, greys, one accent color. Status always has a word or symbol, never color alone.
@@ -501,6 +501,7 @@ A new design, deliberately unlike commercial dashboards, **inspired by Swiss (In
 | **Site settings** | Sitemaps, scope, caps, schedules, content-area selector, robots override |
 | **Admin** | Users and invitations, roles and site access, audit log, unmapped rules, instance settings |
 | **About** | Version, engine versions, disclaimer, how the score works |
+| **Can I trust this?** | In the main navigation. This instance's own counts, read when the page is asked for and again every ten seconds (pages read, checks settled, results kept out of the score, failed checks by which engine found them); what Alfa and axe-core each are, why they disagree and how they are reconciled (§5.8); and what the accuracy gates last measured (`rule-map/proof.json`, written by `pnpm gates`, never by hand) |
 
 ---
 
@@ -513,6 +514,7 @@ A download button on every table; the file matches the current filters and sort.
 | Export | One row per | Columns |
 |---|---|---|
 | Issues | issue | id, owner (content/code, "likely"), check, criteria, level, rule ids, found by, engines agree, severity, state, label, pages affected, open occurrences, points gained alone (simulated), first seen, last seen, what's wrong, how to fix, CSS selector, example URL, example HTML (redacted, untruncated), help URL |
+| Report | element on a page | site, site address, page URL, WCAG success criteria, criterion names, level, counts toward the score, issue id, issue, check, what's wrong, how to fix, whose, severity, element path, HTML (redacted), found by, engines, state, label, first and last seen on the page, help URL. Offered per site (with the Issues filters) and for every site the user may see, in one file |
 | Occurrences | issue × page | issue id, page URL, node path, CSS selector, snippet, found by, state, first seen, last seen |
 | Pages | page | URL, latest status, last scanned, page score, failed criteria, open issues, needs review |
 | Success criteria | criterion | criterion, name, level, status, pages failing, issues |

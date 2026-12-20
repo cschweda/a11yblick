@@ -100,5 +100,6 @@ async function add() {
         </tbody>
       </table>
     </div>
+    <p v-if="data.sites.length" class="small" style="padding-top: 1rem"><a href="/api/export/report.csv">Download the report for every site (CSV)</a>: each open issue on each page, with its success criterion, what is wrong and how to fix it.</p>
   </div>
 </template>

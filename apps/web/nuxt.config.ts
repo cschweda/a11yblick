@@ -5,7 +5,7 @@ export default defineNuxtConfig({
   compatibilityDate: "2026-12-01",
   modules: ["@nuxt/ui"],
   css: ["~/assets/css/main.css"],
-  // Inter is served from this server (the @fontsource package); nothing is
+  // Archivo is served from this server (the @fontsource package); nothing is
   // fetched from a font service, at build time or in the browser.
   ui: { fonts: false },
   // Dark by default (design §11.1); the choice is saved per user.

@@ -81,7 +81,7 @@ try {
     await new Promise((done) => setTimeout(done, 100));
   }
   const s = `/sites/${r.siteId}`;
-  const signedIn = ["/", s, `${s}/criteria`, `${s}/issues`, `${s}/issues?state=all&scored=all`, `${s}/pages`, `${s}/scans`, `${s}/review`, `${s}/review?verdict=all`, `${s}/settings`, `${s}/check`, `/issues/${issue.id}`, `/issues/${other.id}`, `/pages/${page.id}`, `/scans/${scan.id}`, "/admin", "/admin/audit", "/admin/system", "/about", "/account"];
+  const signedIn = ["/", s, `${s}/criteria`, `${s}/issues`, `${s}/issues?state=all&scored=all`, `${s}/pages`, `${s}/scans`, `${s}/review`, `${s}/review?verdict=all`, `${s}/settings`, `${s}/check`, `/issues/${issue.id}`, `/issues/${other.id}`, `/pages/${page.id}`, `/scans/${scan.id}`, "/admin", "/admin/audit", "/admin/system", "/about", "/trust", `${s}/issues?group=none`, "/account"];
   const signedOut = ["/login", "/invite/not-a-real-invitation"];
   report.screens = signedIn.length + signedOut.length;
   browser = await chromium.launch();

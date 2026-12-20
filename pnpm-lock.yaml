@@ -223,10 +223,13 @@ importers:
       '@a11yblick/scan-core':
         specifier: workspace:*
         version: link:../../packages/scan-core
+      '@fontsource-variable/archivo':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/archivo-black':
+        specifier: 5.3.1
+        version: 5.3.1
     devDependencies:
-      '@fontsource-variable/inter':
-        specifier: 5.3.2
-        version: 5.3.2
       '@nuxt/ui':
         specifier: 4.13.3
         version: 4.13.3(e0c798e2376809779adad9258a261e20)
@@ -673,8 +676,11 @@ packages:
     peerDependencies:
       vue: '>=3.3.0'
 
-  '@fontsource-variable/inter@5.3.2':
-    resolution: {integrity: sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A==}
+  '@fontsource-variable/archivo@5.3.1':
+    resolution: {integrity: sha512-kslyKExv7f1/M2puYDcNKh7cqWIBkkjKguP4cX2luuXuAW4Ogzz9DFvm6g8p92sozdTBUaxum0KNyrLvZt+DYg==}
+
+  '@fontsource/archivo-black@5.3.1':
+    resolution: {integrity: sha512-SdfQ0o8JjtIANNWe9IO360wqAGlCBvNuEiQaUhL+N/34YqmEeh1jOdCkdS/Q5JGOVo7uyeRzj2Qc3j2jh6X5aA==}
 
   '@iconify/collections@1.0.778':
     resolution: {integrity: sha512-vBIqXs0n8tuxb3vDc6WkMb/VjocPpCuA7ClrZxzNHzCRLHBgT20RvCDalB8uKfIDGoGUxfCeq2wlviV9/Ikbwg==}
@@ -4854,7 +4860,9 @@ snapshots:
       '@floating-ui/utils': 0.2.12
       vue: 3.5.47(typescript@7.0.2)
 
-  '@fontsource-variable/inter@5.3.2': {}
+  '@fontsource-variable/archivo@5.3.1': {}
+
+  '@fontsource/archivo-black@5.3.1': {}
 
   '@iconify/collections@1.0.778':
     dependencies:

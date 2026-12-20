@@ -7,6 +7,9 @@ import {
   exportIssues,
   exportOccurrences,
   exportPages,
+  exportReport,
+  exportReportAll,
+  issueGroups,
   getSpotCheck,
   issueDetail,
   issueList,
@@ -216,6 +219,67 @@ describe("CSV exports", () => {
     expect(body).toContain(`"'=HYPERLINK(""http://evil.example"",""x"")"`);
     expect(body).not.toMatch(/,=HYPERLINK/);
     r.db.prepare("update occurrences set snippet = ? where id = ?").run(occurrence.snippet, occurrence.id);
+  });
+});
+
+describe("issues grouped by success criterion", () => {
+  it("puts every issue of the table under each criterion it fails, in WCAG's order", () => {
+    const { total, groups } = issueGroups(r.db, r.siteId);
+    const list = issueList(r.db, r.siteId, { limit: 500 });
+    expect(total).toBe(list.total);
+    expect(new Set(groups.flatMap((g) => g.issues.map((i) => i.id)))).toEqual(new Set(list.all.map((i) => i.id)));
+    for (const group of groups) {
+      expect(group.criterion).toMatch(/^\d\.\d\.\d+$/);
+      expect(group.level === "A" || group.level === "AA").toBe(true);
+      for (const issue of group.issues) expect(issue.criteria).toContain(group.criterion);
+      expect(group.elements).toBe(group.issues.reduce((n, i) => n + i.openOccurrences, 0));
+      expect(group.pages).toBeGreaterThanOrEqual(Math.max(...group.issues.map((i) => i.pages)));
+      expect(group.pages).toBeLessThanOrEqual(group.issues.reduce((n, i) => n + i.pages, 0));
+    }
+    const numbers = groups.map((g) => g.criterion!.split(".").map(Number)).map(([a, b, c]) => a! * 10_000 + b! * 100 + c!);
+    expect(numbers).toEqual([...numbers].sort((a, b) => a - b));
+  });
+
+  it("keeps checks outside WCAG 2.1 A and AA in a group of their own, last", () => {
+    const { groups } = issueGroups(r.db, r.siteId, { scored: "all" });
+    const other = groups.filter((g) => g.criterion === null);
+    expect(other.length).toBeLessThanOrEqual(1);
+    if (other.length) expect(groups.at(-1)!.criterion).toBeNull();
+    expect(issueGroups(r.db, r.siteId, { criterion: "1.1.1" }).groups.map((g) => g.criterion)).toEqual(["1.1.1"]);
+  });
+});
+
+describe("the engines behind the score", () => {
+  it("accounts for every failed check once, and is not a score", () => {
+    const overview = siteOverview(r.db, r.siteId);
+    const e = overview.engines;
+    expect(e.failed).toBe(overview.score.failed);
+    expect(e.failed).toBeGreaterThan(0);
+    expect(e.both + e.separately + e.alfaOnly + e.axeOnly).toBe(e.failed);
+    expect(Object.keys(e).sort()).toEqual(["alfaOnly", "axeOnly", "both", "failed", "separately"]);
+  });
+});
+
+describe("the report CSV", () => {
+  it("has one self-contained row for each element behind each issue", () => {
+    const report = exportReport(r.db, r.siteId, {}, new Date("2026-12-18T12:00:00Z"));
+    expect(report.filename).toBe("a11yblick-harbor-county-library-report-2026-12-18.csv");
+    const lines = text(report.lines).trimEnd().split("\r\n");
+    expect(lines[0]).toBe("\uFEFFsite,site address,page URL,WCAG success criteria,criterion names,level,counts toward the score,issue id,issue,check,what's wrong,how to fix,whose,severity,element path,HTML (redacted),found by,engines,state,label,first seen on this page,last seen on this page,help URL");
+    const occurrences = issueList(r.db, r.siteId, { limit: 500 }).all.reduce((n, i) => n + i.occurrences, 0);
+    expect(lines.length).toBe(text(exportOccurrences(r.db, r.siteId).lines).trimEnd().split("\r\n").length);
+    expect(occurrences).toBeGreaterThan(0);
+    expect(lines[1]).toMatch(/^Harbor County Library,http/);
+    expect(lines.slice(1).every((line) => /,(A|AA),yes,\d+,/.test(line))).toBe(true);
+  });
+
+  it("covers every site asked for, and only those", () => {
+    const all = text(exportReportAll(r.db, null, new Date("2026-12-18T12:00:00Z")).lines).trimEnd().split("\r\n");
+    const one = text(exportReport(r.db, r.siteId, { scored: "all" }).lines).trimEnd().split("\r\n");
+    expect(all.length).toBe(one.length);
+    expect(exportReportAll(r.db, null, new Date("2026-12-18T12:00:00Z")).filename).toBe("a11yblick-all-sites-report-2026-12-18.csv");
+    expect(text(exportReportAll(r.db, []).lines).trimEnd().split("\r\n")).toHaveLength(1);
+    expect(text(exportReportAll(r.db, [r.siteId + 999]).lines).trimEnd().split("\r\n")).toHaveLength(1);
   });
 });
 

@@ -41,10 +41,18 @@ const levelShare = (l: { passed: number; failed: number; needsReview: number }) 
   const all = l.passed + l.failed + l.needsReview || 1;
   return { passed: (l.passed / all) * 100, failed: (l.failed / all) * 100, review: (l.needsReview / all) * 100 };
 };
-const agreementRows = computed(() => {
-  const a = o.value.agreement;
-  const all = Object.values(a).reduce((sum, n) => sum + n, 0);
-  return { all, rows: ["both-agree", "alfa-only", "axe-only"].map((label) => ({ label, n: a[label] ?? 0, share: all ? ((a[label] ?? 0) / all) * 100 : 0 })) };
+const engineRows = computed(() => {
+  const e = o.value.engines;
+  const share = (n: number) => (e.failed ? (n / e.failed) * 100 : 0);
+  return {
+    failed: e.failed,
+    rows: [
+      { label: "Alfa and axe-core, on the same element", note: "Both engines failed it.", engine: "both", n: e.both, share: share(e.both) },
+      { label: "Alfa and axe-core, on different elements", note: "Each found a failure the other did not.", engine: "", n: e.separately, share: share(e.separately) },
+      { label: "Alfa only", note: "axe-core passed it, could not tell, or has no rule for it.", engine: "alfa", n: e.alfaOnly, share: share(e.alfaOnly) },
+      { label: "axe-core only", note: "Alfa passed it, could not tell, or has no rule for it.", engine: "axe", n: e.axeOnly, share: share(e.axeOnly) },
+    ].filter((row) => row.n > 0 || row.engine !== ""),
+  };
 });
 const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter(([, n]) => n > 0));
 </script>
@@ -165,26 +173,31 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
             </div>
             <p class="small" style="margin-top: 0.4rem"><span class="num">{{ fmtInt(o.levels[level].passed) }}</span> passed · <span class="num">{{ fmtInt(o.levels[level].failed) }}</span> failed · <span class="num">{{ fmtInt(o.levels[level].needsReview) }}</span> need review</p>
           </div>
-          <p><NuxtLink :to="`/sites/${id}/criteria`">Every success criterion</NuxtLink></p>
+          <p><NuxtLink :to="`/sites/${id}/criteria`">Every success criterion</NuxtLink> · <NuxtLink :to="`/sites/${id}/issues`">Issues by success criterion</NuxtLink></p>
+          <p class="small"><a :href="`/api/sites/${id}/export/report.csv`">Download the full report (CSV)</a>: every open issue, page and element, with its success criterion and how to fix it.</p>
         </div>
         <div class="col-6">
-          <h2>Two engines</h2>
-          <p class="muted">Every page is tested by Alfa and by axe-core. A failure either one is trusted to decide counts; there is one score, never one per engine.</p>
+          <h2>Two engines, one score</h2>
+          <p class="muted">Every page is tested by Alfa and by axe-core, and their results are combined into the one score. This is where they differed on the {{ fmtInt(engineRows.failed) }} failed checks in it.</p>
           <div class="tablewrap">
             <table class="t">
-              <caption class="sr-only">Open failures by which engine found them</caption>
+              <caption class="sr-only">Failed checks in the score, by which engine found the failure</caption>
               <thead>
-                <tr><th scope="col">Open failures found by</th><th scope="col" class="r">Elements</th><th scope="col" class="r">Share</th></tr>
+                <tr><th scope="col">Failed checks found by</th><th scope="col" class="r">Checks</th><th scope="col" class="r">Share</th></tr>
               </thead>
               <tbody>
-                <tr v-for="row in agreementRows.rows" :key="row.label">
-                  <th scope="row"><NuxtLink :to="`/sites/${id}/issues?engine=${row.label === 'both-agree' ? 'both' : row.label === 'alfa-only' ? 'alfa' : 'axe'}`">{{ agreementWord(row.label) }}</NuxtLink></th>
+                <tr v-for="row in engineRows.rows" :key="row.label">
+                  <th scope="row">
+                    <NuxtLink v-if="row.engine" :to="`/sites/${id}/issues?engine=${row.engine}`">{{ row.label }}</NuxtLink><span v-else>{{ row.label }}</span>
+                    <div class="small muted" style="font-weight: 400">{{ row.note }}</div>
+                  </th>
                   <td class="r">{{ fmtInt(row.n) }}</td>
                   <td class="r">{{ row.share.toFixed(0) }}%</td>
                 </tr>
               </tbody>
             </table>
           </div>
+          <p class="small muted" style="margin-top: 0.75rem">A check is one success criterion on one page. There is no score for each engine: they test different sets of rules, so two such numbers could not be compared. <NuxtLink to="/trust#engines">What each engine is, and how they are reconciled</NuxtLink></p>
           <p v-if="reviewRows.length" class="small muted" style="margin-top: 0.75rem">
             In Needs review: <span v-for="([label, n], i) in reviewRows" :key="label">{{ i ? "; " : "" }}{{ fmtInt(n) }} where {{ agreementWord(label).toLowerCase() }}</span>.
           </p>

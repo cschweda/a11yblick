@@ -234,6 +234,8 @@ export interface SiteOverview {
   levels: { A: LevelCount; AA: LevelCount };
   /** open findings behind the score, by how the two engines stand on them (§5.8) */
   agreement: Record<string, number>;
+  /** the score's failed checks, by which engine found the failure; the parts add up to score.failed */
+  engines: EngineSplit;
   /** items waiting for a person, by why they are uncertain */
   reviewByLabel: Record<string, number>;
   openIssues: { content: number; code: number; other: number };
@@ -247,6 +249,56 @@ export interface SiteOverview {
   regressed: { issueId: number; check: string; title: string; pages: number }[];
   trend: ScorePoint[];
   versions: { engines: string; ruleMap: string; formula: string; at: string } | null;
+}
+
+/**
+ * How the two engines stand behind the one score: each failed check (a
+ * criterion on a page) by who found the failure. This is not a score per
+ * engine, and there is none (design §5.8): the engines test different rule
+ * sets, so two such numbers would not be comparable.
+ */
+export interface EngineSplit {
+  /** failed checks in the score */
+  failed: number;
+  /** both engines failed the same element */
+  both: number;
+  /** each engine failed the check, on different elements */
+  separately: number;
+  /** only Alfa failed it: axe-core passed it, could not tell, or has no rule for it */
+  alfaOnly: number;
+  /** only axe-core failed it */
+  axeOnly: number;
+}
+
+function engineSplit(db: Db, siteId: number, pages: Latest[], fp: Set<number>): EngineSplit {
+  const kinds = new Map<string, Set<"both" | "alfa" | "axe">>();
+  const rows = db
+    .prepare("select o.page_id, o.issue_id, o.agreement, o.criteria from occurrences o join issues i on i.id = o.issue_id where i.site_id = ? and i.scored = 1 and o.state = 'open'")
+    .all(siteId) as { page_id: number; issue_id: number; agreement: string; criteria: string }[];
+  for (const row of rows) {
+    if (fp.has(row.issue_id)) continue;
+    const kind = row.agreement === "both-agree" ? "both" : row.agreement.startsWith("alfa") ? "alfa" : row.agreement.startsWith("axe") ? "axe" : "both";
+    for (const criterion of parse<string[]>(row.criteria, [])) {
+      const key = `${row.page_id}|${criterion}`;
+      const set = kinds.get(key) ?? new Set();
+      set.add(kind);
+      kinds.set(key, set);
+    }
+  }
+  const split: EngineSplit = { failed: 0, both: 0, separately: 0, alfaOnly: 0, axeOnly: 0 };
+  for (const page of pages) {
+    if (!page.included) continue;
+    for (const [criterion, pair] of Object.entries(page.pairs!)) {
+      if (effective(pair, fp) !== "failed") continue;
+      split.failed++;
+      const found = kinds.get(`${page.pageId}|${criterion}`);
+      if (!found || found.has("both")) split.both++;
+      else if (found.has("alfa") && found.has("axe")) split.separately++;
+      else if (found.has("alfa")) split.alfaOnly++;
+      else split.axeOnly++;
+    }
+  }
+  return split;
 }
 
 const titleOf = (checkId: string, name: string | null | undefined) => checkHelp(checkId, name ?? map().checks[checkId]?.title ?? checkId).title;
@@ -332,6 +384,7 @@ export function siteOverview(db: Db, siteId: number, now: Date = new Date()): Si
     stale: { days: staleDays, results: stale },
     levels,
     agreement: tally("select o.agreement as label, count(*) as n from occurrences o join issues i on i.id = o.issue_id where i.site_id = ? and i.state = 'open' and i.scored = 1 and o.state = 'open' group by o.agreement"),
+    engines: engineSplit(db, siteId, pages, fp),
     reviewByLabel: tally("select agreement as label, count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed' group by agreement"),
     openIssues: openByOwner(db, siteId),
     needsReview: count("select count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed'"),
@@ -549,6 +602,53 @@ export function issueList(db: Db, siteId: number, filter: IssueFilter = {}): { t
   const limit = Math.min(Math.max(filter.limit ?? 50, 1), 500);
   const offset = Math.max(filter.offset ?? 0, 0);
   return { total: rows.length, rows: rows.slice(offset, offset + limit), all: rows };
+}
+
+/** Issues under the success criterion they fail (an issue that fails two is under both). */
+export interface IssueGroup {
+  /** the criterion's number; null for the group of checks that belong to no WCAG 2.1 A or AA criterion */
+  criterion: string | null;
+  title: string;
+  level: string | null;
+  /** the W3C's explanation of the criterion */
+  understanding: string | null;
+  issues: IssueRow[];
+  /** distinct pages with an open occurrence of any of them */
+  pages: number;
+  /** open occurrences of all of them */
+  elements: number;
+}
+
+/** The issue list, grouped by success criterion in WCAG's own order. The same filter as the table; never paged. */
+export function issueGroups(db: Db, siteId: number, filter: IssueFilter = {}): { total: number; groups: IssueGroup[] } {
+  const { all } = issueList(db, siteId, filter);
+  const known = new Map(scoredCriteria(map()).map((c) => [c.id, c]));
+  const byCriterion = new Map<string, IssueRow[]>();
+  for (const issue of all) {
+    const own = issue.criteria.filter((c) => known.has(c) && (!filter.criterion || c === filter.criterion));
+    for (const key of own.length ? own : [""]) byCriterion.set(key, [...(byCriterion.get(key) ?? []), issue]);
+  }
+  const order = (id: string) => (id === "" ? [99, 0, 0] : id.split(".").map(Number));
+  const groups = [...byCriterion]
+    .sort(([a], [b]) => {
+      const [x, y] = [order(a), order(b)];
+      return x[0]! - y[0]! || x[1]! - y[1]! || x[2]! - y[2]!;
+    })
+    .map(([id, issues]): IssueGroup => {
+      const criterion = known.get(id);
+      const ids = issues.map((i) => i.id);
+      const pages = (db.prepare(`select count(distinct page_id) as n from occurrences where state = 'open' and issue_id in (${ids.map(() => "?").join(", ")})`).get(...ids) as { n: number }).n;
+      return {
+        criterion: criterion?.id ?? null,
+        title: criterion?.title ?? "Not a WCAG 2.1 A or AA criterion",
+        level: criterion?.level ?? null,
+        understanding: criterion ? understandingUrl(criterion.title) : null,
+        issues,
+        pages,
+        elements: issues.reduce((n, i) => n + i.openOccurrences, 0),
+      };
+    });
+  return { total: all.length, groups };
 }
 
 export interface OccurrenceRow {
@@ -914,6 +1014,56 @@ export function setVerdict(db: Db, itemId: number, verdict: "unreviewed" | "pass
   return { siteId: item.site_id };
 }
 
+// ------------------------------------------------------------------- trust
+
+/** What this instance has done, counted when asked: the live half of the "Can I trust this?" page. */
+export interface InstanceCounts {
+  sites: number;
+  /** completed scans */
+  scans: number;
+  /** pages read and tested by both engines, over every completed scan still on record */
+  pagesRead: number;
+  /** page-and-criterion checks behind the current scores */
+  checks: { passed: number; failed: number };
+  /** the failed checks, by which engine found the failure */
+  engines: EngineSplit;
+  /** results waiting for a person, kept out of the score */
+  needsReview: number;
+  /** issues a reviewer took out of the score */
+  falsePositives: number;
+  /** pages whose last result was not counted: failed to load, blocked, unstable */
+  pagesNotCounted: number;
+  lastScanAt: string | null;
+  versions: Record<string, string> | null;
+}
+
+/** `siteIds` null: every site. Otherwise only those (a person sees counts for the sites they may see). */
+export function instanceCounts(db: Db, siteIds: number[] | null): InstanceCounts {
+  const ids = (db.prepare("select id from sites where deleting_at is null").all() as { id: number }[]).map((r) => r.id).filter((id) => siteIds === null || siteIds.includes(id));
+  const out: InstanceCounts = { sites: ids.length, scans: 0, pagesRead: 0, checks: { passed: 0, failed: 0 }, engines: { failed: 0, both: 0, separately: 0, alfaOnly: 0, axeOnly: 0 }, needsReview: 0, falsePositives: 0, pagesNotCounted: 0, lastScanAt: null, versions: null };
+  let lastId = 0;
+  for (const id of ids) {
+    const scans = db.prepare("select count(*) as n, coalesce(sum(pages_done), 0) as pages, max(id) as last from scans where site_id = ? and state = 'completed'").get(id) as { n: number; pages: number; last: number | null };
+    out.scans += scans.n;
+    out.pagesRead += scans.pages;
+    lastId = Math.max(lastId, scans.last ?? 0);
+    const score = siteScore(db, id);
+    out.checks.passed += score.passed;
+    out.checks.failed += score.failed;
+    out.pagesNotCounted += score.pagesExcluded.length;
+    const split = engineSplit(db, id, latestPages(db, id), falsePositives(db, id));
+    for (const key of ["failed", "both", "separately", "alfaOnly", "axeOnly"] as const) out.engines[key] += split[key];
+    out.needsReview += (db.prepare("select count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed'").get(id) as { n: number }).n;
+    out.falsePositives += (db.prepare("select count(*) as n from issues where site_id = ? and state = 'false-positive'").get(id) as { n: number }).n;
+  }
+  if (lastId) {
+    const last = db.prepare("select versions, finished_at from scans where id = ?").get(lastId) as { versions: string; finished_at: string };
+    out.lastScanAt = last.finished_at;
+    out.versions = parse<Record<string, string> | null>(last.versions, null);
+  }
+  return out;
+}
+
 // --------------------------------------------------------------------- CSV
 
 /** One CSV field. A cell that a spreadsheet would run as a formula is made plain text: the snippets come from other people's pages. */
@@ -975,6 +1125,46 @@ export function exportOccurrences(db: Db, siteId: number, filter: IssueFilter = 
     }
   }
   return csv(db, siteId, "occurrences", ["issue id", "check", "page URL", "element path", "HTML (redacted)", "found by", "engines", "state", "first seen", "last seen"], rows(), now);
+}
+
+const REPORT_HEADER = ["site", "site address", "page URL", "WCAG success criteria", "criterion names", "level", "counts toward the score", "issue id", "issue", "check", "what's wrong", "how to fix", "whose", "severity", "element path", "HTML (redacted)", "found by", "engines", "state", "label", "first seen on this page", "last seen on this page", "help URL"];
+
+/** The report's rows for one site: one per element on a page, each carrying everything needed to act on it. */
+function* reportRows(db: Db, siteId: number, filter: IssueFilter): Generator<unknown[]> {
+  const m = map();
+  const site = db.prepare("select name, base_url from sites where id = ?").get(siteId) as { name: string; base_url: string } | undefined;
+  if (!site) return;
+  const names = new Map(scoredCriteria(m).map((c) => [c.id, c.title]));
+  for (const issue of issueList(db, siteId, filter).all) {
+    const help = checkHelp(issue.check, m.checks[issue.check]?.title ?? issue.title);
+    const criteria = issue.criteria.map((c) => (names.has(c) ? `${c} ${names.get(c)}` : c));
+    for (let offset = 0; ; offset += 500) {
+      const batch = occurrenceRows(db, "o.issue_id = ?", [issue.id], 500, offset);
+      for (const o of batch) {
+        yield [site.name, site.base_url, o.url, issue.criteria, criteria, issue.level ?? "", issue.scored ? "yes" : "no", issue.id, issue.title, issue.check, help.wrong, help.fix, ownerWord(issue.owner), issue.severity ?? "", o.nodePath ?? "", o.snippet ?? "", o.foundBy.map((e) => (e === "axe" ? "axe-core" : "Alfa")), o.agreement, o.state, issue.label ?? "", o.firstSeen, o.lastSeen, help.url];
+      }
+      if (batch.length < 500) break;
+    }
+  }
+}
+
+/**
+ * The full report for one site: every element behind every issue in the
+ * filter, one row each, with the success criterion, what is wrong, how to
+ * fix it and the page it is on. A row needs no other file to be understood.
+ */
+export function exportReport(db: Db, siteId: number, filter: IssueFilter = {}, now: Date = new Date()): Csv {
+  return csv(db, siteId, "report", REPORT_HEADER, reportRows(db, siteId, filter), now);
+}
+
+/** The same report for several sites in one file (`null`: every site). Open issues, scored or not. */
+export function exportReportAll(db: Db, siteIds: number[] | null, now: Date = new Date()): Csv {
+  const ids = (db.prepare("select id from sites where deleting_at is null order by name collate nocase, id").all() as { id: number }[]).map((r) => r.id).filter((id) => siteIds === null || siteIds.includes(id));
+  function* lines() {
+    yield BOM + REPORT_HEADER.map(field).join(",") + "\r\n";
+    for (const id of ids) for (const row of reportRows(db, id, { state: "open", scored: "all" })) yield row.map(field).join(",") + "\r\n";
+  }
+  return { filename: `a11yblick-all-sites-report-${now.toISOString().slice(0, 10)}.csv`, lines: lines() };
 }
 
 export function exportPages(db: Db, siteId: number, filter: PageFilter = {}, now: Date = new Date()): Csv {

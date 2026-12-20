@@ -36,6 +36,7 @@ Status: Phases 0 to 4 are built (`scan-core`, `cli`, `db`, `module-api`, `net-po
 - `corpus/`: W3C ACT test cases, trap pages, recorded real pages (HAR).
 - `packages/db`: SQLite (WAL) through `node:sqlite`, schema and numbered forward-only migrations, issue lifecycle, queue, shared by web and worker. Accounts, sessions and the audit log are a second database (`src/auth.ts`, `migrations-auth/`) that only web opens.
 - `apps/egress-proxy` + `packages/net-policy`: the worker's only way out, and the address policy it shares with the sitemap reader.
+- `apps/site`: a11yblick.com, the public landing site. Static pages from one Node script (`src/build.ts`), no packages; `netlify.toml` builds it.
 - `apps/demo-site`: invented site with planted issues, for end-to-end checks.
 - `deploy/` and `rebuild.sh`: compose stack and the update command.
 - `packages/cli`: `a11yblick` command (scan, record, scan-site, status, backup, restore, doctor, admin create).
@@ -48,7 +49,8 @@ Status: Phases 0 to 4 are built (`scan-core`, `cli`, `db`, `module-api`, `net-po
 - Look up current docs (Context7 or the project's README) before using any library API. Alfa's packages and APIs in particular change; don't guess.
 - Engine code stays behind one interface in `scan-core`.
 - Every new rule mapping goes in `rule-map/`; unmapped rules are flagged, never guessed.
-- Interface: Swiss-inspired, dark mode by default (design §11). No circular gauges, no card shadows, no promotional modals.
+- Interface: Swiss-inspired, dark mode by default (design §11), in the look shared with audit.icjia.app and accessibility.icjia.app: Archivo and Archivo Black, near-black, thick rules, tracked capital labels. No circular gauges, no card shadows, no promotional modals. `apps/site` (a11yblick.com, built by Netlify from `netlify.toml`) follows it.
+- No number on the trust page or the landing site is typed: they come from the database or from `rule-map/proof.json`, which `pnpm gates` writes.
 - Commits: no `Co-Authored-By` trailers for AI tools.
 
 ## Before you finish a change

@@ -14,8 +14,9 @@ export { frontierAdd, frontierClaim, frontierDone, frontierSkip, frontierRelease
 export type { FrontierRow, FrontierSource, FrontierCounts } from "./frontier.ts";
 export { notePage } from "./store.ts";
 export { recordScore, relabelOwners, PAGE_GONE } from "./store.ts";
-export { siteSummaries, siteOverview, scoreHistory, pointsGained, criteriaTable, understandingUrl, issueList, issueDetail, pageList, pageDetail, scanList, scanDetail, reviewList, setVerdict, exportIssues, exportOccurrences, exportPages, exportCriteria } from "./views.ts";
-export type { SiteSummary, SiteOverview, ScorePoint, Gains, Gain, CriterionGain, FixFirst, LevelCount, CriterionRow, IssueFilter, IssueRow, IssueDetail, OccurrenceRow, PageFilter, PageRow, PageDetail, PageFinding, ScanListRow, ScanPageRow, ReviewRow, Csv } from "./views.ts";
+export { loadProof } from "@a11yblick/scan-core";
+export { siteSummaries, siteOverview, scoreHistory, pointsGained, criteriaTable, understandingUrl, issueList, issueDetail, pageList, pageDetail, scanList, scanDetail, reviewList, setVerdict, exportIssues, exportOccurrences, exportPages, exportCriteria, exportReport, exportReportAll, issueGroups, instanceCounts } from "./views.ts";
+export type { SiteSummary, SiteOverview, ScorePoint, Gains, Gain, CriterionGain, FixFirst, LevelCount, CriterionRow, IssueFilter, IssueRow, IssueDetail, OccurrenceRow, PageFilter, PageRow, PageDetail, PageFinding, ScanListRow, ScanPageRow, ReviewRow, Csv, IssueGroup, EngineSplit, InstanceCounts } from "./views.ts";
 export { checkHelp } from "./help.ts";
 export type { Help } from "./help.ts";
 export { getSite, siteIds, liveSiteIds, createSite, updateSite, deleteSite, purgeDeletedSites } from "./sites.ts";

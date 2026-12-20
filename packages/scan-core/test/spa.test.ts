@@ -92,6 +92,16 @@ describe("single-page apps", () => {
     expect(JSON.stringify(stableView(second))).toBe(JSON.stringify(stableView(first)));
   }, 60_000);
 
+  it("does not call two replays different because a late beacon was or was not caught", async () => {
+    const har = join(dir, "shell.har");
+    const one = await scanPage(browser, `${origin}/`, { har });
+    // The same result, but the capture happened to see one more request the recording does not hold.
+    const other = { ...one, network: { ...one.network, replayUnmatched: ["GET https://analytics.example/a"] } };
+    expect(JSON.stringify(stableView(other))).toBe(JSON.stringify(stableView(one)));
+    // Anything else about the network still counts.
+    expect(JSON.stringify(stableView({ ...one, network: { ...one.network, pendingRequests: 1 } }))).not.toBe(JSON.stringify(stableView(one)));
+  }, 60_000);
+
   it("replays a page whose recording holds a request that was never answered", async () => {
     const har = join(dir, "real.har");
     await recordPage(browser, `${origin}/real`, har);

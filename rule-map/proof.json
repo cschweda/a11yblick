@@ -1,0 +1,46 @@
+{
+  "countedOn": "2026-12-20",
+  "engines": {
+    "alfa": "0.121.0",
+    "axe": "4.14.1"
+  },
+  "tests": {
+    "total": 342,
+    "passed": 342
+  },
+  "act": {
+    "cases": 1213,
+    "run": 1178,
+    "alfa": {
+      "rules": 45,
+      "cases": 752,
+      "correct": 680,
+      "couldNotTell": 47,
+      "missed": 12,
+      "falsePositives": 13
+    },
+    "axe": {
+      "rules": 63,
+      "cases": 1031,
+      "correct": 855,
+      "couldNotTell": 58,
+      "missed": 116,
+      "falsePositives": 2
+    },
+    "lowTrustRules": 3
+  },
+  "traps": {
+    "total": 24,
+    "held": 24
+  },
+  "recorded": {
+    "pages": 12,
+    "runsEach": 5,
+    "identical": 11
+  },
+  "selfScan": {
+    "screens": 24,
+    "failures": 0,
+    "toReview": 88
+  }
+}

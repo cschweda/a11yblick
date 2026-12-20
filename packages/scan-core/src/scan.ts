@@ -430,7 +430,12 @@ export function stableView(result: PageResult): unknown {
   // `attempts` says how the result was reached (one engine pass or two), not
   // what it is, so like the timings it is left out.
   const { timing: _timing, attempts: _attempts, ...rest } = result;
-  return rest;
+  // On a replay, `replayUnmatched` lists what the page asked for that the
+  // recording does not hold. Analytics scripts send those when their own
+  // timers fire, so the list depends on the moment the page was captured. It
+  // says something about the replay, nothing about the page's result.
+  const { replayUnmatched: _unmatched, ...network } = rest.network;
+  return { ...rest, network };
 }
 
 /** What a page looks like without checking it: is it there, did it change, where does it link. */

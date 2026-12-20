@@ -20,6 +20,23 @@ a11yblick crawls your websites on a schedule, checks every page with open-source
 
 ---
 
+## What it looks like
+
+The app, with the demonstration site that ships with it:
+
+| | |
+|---|---|
+| ![A site's overview: a large score with what it is made of written underneath, results needing review, and the scan controls](.github/assets/screens/overview.png) | ![Issues grouped under the WCAG success criterion they fail, with pages, elements and which engine found each](.github/assets/screens/issues.png) |
+| **A site's overview.** One number, set large, and what it is made of. | **Issues**, grouped under the success criterion they fail. Click through to every page and element, or download the full report as CSV. |
+| ![One issue: what is wrong, how to fix it, which engine found it and every page it is on](.github/assets/screens/issue.png) | ![One page: its status, failing criteria and the elements behind each open issue](.github/assets/screens/page.png) |
+| **One issue.** What is wrong, how to fix it, whose it is, and where. | **One page.** Every element behind every open issue, and both engines' results side by side. |
+| ![Every WCAG 2.1 A and AA success criterion and how the site stands on each](.github/assets/screens/criteria.png) | ![The "Can I trust this?" page: counts read from the running instance](.github/assets/screens/trust.png) |
+| **Success criteria.** Failing, passing, needs review, or not testable by a machine. | **Can I trust this?** Live counts from the instance, the two engines explained, and what the test suite measured. |
+| ![All sites with their scores, trends, open issues and scan status](.github/assets/screens/sites.png) | ![The landing site at a11yblick.com](.github/assets/screens/landing.png) |
+| **Sites.** Every site you monitor, on one screen. | **[a11yblick.com](https://a11yblick.com)**, the public site (`apps/site`, on Netlify). |
+
+---
+
 ## What v1 does
 
 - **Monitors many sites** from their sitemaps, with link-following fallback, scope rules, and page caps — from 10-page sites to 2,000+.

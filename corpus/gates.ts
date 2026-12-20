@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { checkLegalBasis } from "./legal-basis.ts";
 import { check as checkLedger } from "./ledger.ts";
 import { RESULTS_DIR } from "./lib/out.ts";
+import { writeProof } from "./proof.ts";
 import type { RecordedReport } from "./recorded/run.ts";
 
 const here = (file: string) => fileURLToPath(new URL(file, import.meta.url));
@@ -85,4 +86,6 @@ const width = Math.max(...gates.map((g) => g.gate.length));
 for (const g of gates) console.log(`${g.state.padEnd(10)}  ${g.gate.padEnd(width)}  ${g.detail}`);
 const failed = gates.filter((g) => g.state === "FAIL");
 console.log(failed.length === 0 ? `\nAll active gates pass (${gates.filter((g) => g.state === "not active").length} not active yet).` : `\n${failed.length} gate${failed.length === 1 ? "" : "s"} failed: ${failed.map((g) => g.gate).join(", ")}`);
+// The numbers the trust page shows are these results, whatever they are.
+console.log(`rule-map/proof.json: ${writeProof()}`);
 process.exit(failed.length === 0 ? 0 : 1);
