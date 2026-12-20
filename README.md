@@ -16,26 +16,32 @@ a11yblick crawls your websites on a schedule, checks every page with open-source
 - **Private by default.** Every instance requires login. No public sign-up.
 - **Honest.** One score, a published formula, and accuracy tested against the W3C's own ACT test cases.
 
-> **Status: pre-release.** Everything planned for v1 is built and passes its tests and accuracy gates, but it has not yet run on a real server or been checked against pages judged by a person. v1.0 is not tagged. The plan is in [docs/design.md](docs/design.md); what has and has not been checked, phase by phase, is in its section 16.
+> **Status: pre-release.** Everything planned for v1 is built and passes its tests and accuracy gates, and a first instance has been running on a real server since December 2026. It has not yet been checked against pages judged by a person, and v1.0 is not tagged. The plan is in [docs/design.md](docs/design.md); what has and has not been checked, phase by phase, is in its section 16.
 
 ---
 
 ## What it looks like
 
-The app, with the demonstration site that ships with it:
+The app in its default dark mode, with the demonstration site that ships with it. No screen here shows a real site.
 
 | | |
 |---|---|
-| ![A site's overview: a large score with what it is made of written underneath, results needing review, and the scan controls](.github/assets/screens/overview.png) | ![Issues grouped under the WCAG success criterion they fail, with pages, elements and which engine found each](.github/assets/screens/issues.png) |
-| **A site's overview.** One number, set large, and what it is made of. | **Issues**, grouped under the success criterion they fail. Click through to every page and element, or download the full report as CSV. |
-| ![One issue: what is wrong, how to fix it, which engine found it and every page it is on](.github/assets/screens/issue.png) | ![One page: its status, failing criteria and the elements behind each open issue](.github/assets/screens/page.png) |
-| **One issue.** What is wrong, how to fix it, whose it is, and where. | **One page.** Every element behind every open issue, and both engines' results side by side. |
-| ![Every WCAG 2.1 A and AA success criterion and how the site stands on each](.github/assets/screens/criteria.png) | ![The "Can I trust this?" page: counts read from the running instance](.github/assets/screens/trust.png) |
-| **Success criteria.** Failing, passing, needs review, or not testable by a machine. | **Can I trust this?** Live counts from the instance, the two engines explained, and what the test suite measured. |
-| ![All sites with their scores, trends, open issues and scan status](.github/assets/screens/sites.png) | ![The landing site at a11yblick.com](.github/assets/screens/landing.png) |
-| **Sites.** Every site you monitor, on one screen. | **[a11yblick.com](https://a11yblick.com)**, the public site (`apps/site`, on Netlify). |
-| ![The public summary: each chosen site's score, its change over time, and the two engines behind it, open without signing in when an admin turns it on](.github/assets/screens/summary.png) | |
-| **The public summary** (off until an admin turns it on). Scores and their change over time, for people without an account. | |
+| ![A site's overview: the score set large, the checks behind it, when it was last scanned and when it will be scanned next, with a Scan now button](.github/assets/screens/overview.png) | ![Issues grouped under the WCAG success criterion they fail, with pages, elements and which engine found each](.github/assets/screens/issues.png) |
+| **A site's overview.** One number, set large, and the checks it is made of. Last scan, next scan, and **Scan now** so nobody waits for the schedule. | **Issues**, grouped under the success criterion they fail. Every row opens; the full report downloads as CSV. |
+| ![One issue: what is wrong, how to fix it, the WCAG 2.1 success criterion it breaks linked to the W3C, and the rule of each engine that reported it](.github/assets/screens/issue.png) | ![One page: its status, failing criteria and the elements behind each open issue](.github/assets/screens/page.png) |
+| **One issue.** What is wrong, how to fix it, the WCAG 2.1 rule it breaks (linked to the W3C), and what each engine says, with each engine's own rule. | **One page.** Every element behind every open issue, and both engines' results side by side. |
+| ![Every WCAG 2.1 A and AA success criterion and how the site stands on each](.github/assets/screens/criteria.png) | ![Each engine's own results: Alfa alone and axe-core alone, check by check, beside what the score counts](.github/assets/screens/engines.png) |
+| **Success criteria.** Failing, passing, needs review, or not testable by a machine. | **Each engine's own results.** What Alfa and axe-core each reported alone, check by check, beside what the score counts and why they differ. |
+| ![A site's record: the combined score with its checks, and each engine's own figure with its checks, each given as passed over settled](.github/assets/screens/record.png) | ![The audit report: a top sheet with the site, the standard, the scan, the engines and the score, made to print and sign](.github/assets/screens/report.png) |
+| **The record**, for auditors, counsel and managers. The score and each engine's own figure, each as passed checks over checks settled, so nobody mistakes the score for an average. | **The audit report.** A top sheet to sign, then every test, every page and every figure. Made to print, staple and hand over. |
+| ![All sites with their scores, trends, open issues and scan status](.github/assets/screens/sites.png) | ![The status page: all systems operational, each part with its state, scans running now and in the last 24 hours](.github/assets/screens/status.png) |
+| **Sites.** Every site you monitor, on one screen. | **Status.** Operational, degraded or outage, for the web app, the database and the scanner, with the scans behind each figure. A dot in the top bar shows it on every screen. |
+| ![Admin, People: accounts with their roles, and the form that invites someone by email](.github/assets/screens/people.png) | ![The Security page: each red team and blue team audit with its findings and what was done](.github/assets/screens/security.png) |
+| **People.** Four roles: Superadmin, Admin, Editor, and Auditor (reads everything, starts nothing, downloads nothing). No public sign-up; people are invited, by email where the instance has it set up. | **Security.** Every red team and blue team audit, each finding and its fix, with the file it was in. |
+| ![The "Can I trust this?" page: counts read from the running instance](.github/assets/screens/trust.png) | ![The public summary: a chosen site's score, its change over time, pages tested and when, open without signing in when an admin turns it on](.github/assets/screens/summary.png) |
+| **Can I trust this?** Live counts from the instance, the two engines explained, and what the test suite measured. | **The public summary** (off until an admin turns it on). Scores and their change over time, for people without an account. Nothing else is public. |
+| ![The landing site at a11yblick.com](.github/assets/screens/landing.png) | ![The sample reports on a11yblick.com, with a guided tour](.github/assets/screens/samples.png) |
+| **[a11yblick.com](https://a11yblick.com)**, the public site (`apps/site`, on Netlify). | **[Sample reports](https://a11yblick.com/samples/)** from a real scan of an invented site, with a guided tour. Every row opens. |
 
 ---
 
@@ -52,6 +58,16 @@ The app, with the demonstration site that ships with it:
 - **Content or code**: every issue labeled for the people who can fix it.
 - **History**: new, fixed, regressed, and "appeared after an engine update."
 - **CSV downloads** of issues, occurrences, pages, and success criteria, filtered however you're viewing them — readable by people and by AI coding assistants.
+- **Honest about what was not read.** A site whose pages were not all read shows **Not scored**, never 100, and each unread page gives its reason. An interrupted scan picks up where it stopped.
+- **Scan now.** Every site shows its last scan and its next one, and a button to scan at once, so a fix can be checked the same day.
+- **Everything opens.** Every figure and every table row leads to what it counts: the checks, the pages, the elements, the scan, the rule.
+- **Each engine's figure beside the score**, never in its place and never averaged, with every check on which the two differ and why.
+- **Contrast measured.** Where an engine cannot decide a contrast result, the colors are measured on the rendered page and shown to the reviewer as evidence.
+- **A record for auditors**: a per-site record, a print-and-sign audit report, and an admin screen that answers an auditor's questions from the database.
+- **A scan ledger that cannot be quietly changed**: every page result is appended to a hash-chained ledger, kept for seven years by default.
+- **Four roles** (Superadmin, Admin, Editor, Auditor), invitations by email, and an audit log of who did what.
+- **A status page** and a status dot on every screen: operational, degraded or outage.
+- **A public summary**, off by default: the chosen sites' scores and their history, and nothing else.
 - **Swiss-inspired interface**, dark mode by default with a light mode toggle, fully keyboard accessible.
 
 ### A note on scores
@@ -60,7 +76,7 @@ Automated testing finds a portion of accessibility barriers, not all of them. A 
 
 ## After v1
 
-In rough order: CI/CD checks that fail a build on *new* issues · AI-ready fix packs for developers and task lists for content editors · scanning pages behind a login · two-factor sign-in and email · a one-command installer · page groups · a Best practices module · a public single-page checker on a11yblick.com · keyboard, reflow, and text-spacing checks · Documents, Links, SEO, Readability, and Spelling modules.
+In rough order: CI/CD checks that fail a build on *new* issues · AI-ready fix packs for developers and task lists for content editors · scanning pages behind a login · two-factor sign-in · a one-command installer · page groups · a Best practices module · a public single-page checker on a11yblick.com · keyboard, reflow, and text-spacing checks · Documents, Links, SEO, Readability, and Spelling modules.
 
 **Modules are never scored.** They report findings and counts under "Other checks (not scored)." There is no blended "overall" index.
 
@@ -111,7 +127,7 @@ Estimates, until an instance has been measured on real sites.
 
 ## Stack
 
-Nuxt 4 + Nuxt UI · Node.js 24 · TypeScript · pnpm · SQLite · Playwright + Chromium · Docker Compose + Caddy · Inter typeface
+Nuxt 4 + Nuxt UI · Node.js 24 · TypeScript · pnpm · SQLite · Playwright + Chromium · Docker Compose + Caddy · Archivo typeface
 
 ## Roadmap to v1
 
@@ -123,7 +139,7 @@ Nuxt 4 + Nuxt UI · Node.js 24 · TypeScript · pnpm · SQLite · Playwright + C
 | 3 | Web app: login, dashboards, review, CSV exports |
 | 4 | History, backups, operations docs, **v1.0** |
 
-All five phases are built. What is left before v1.0 is not code: the first real deployment, and the three tests below.
+All five phases are built, and a first instance is running. What is left before v1.0 is not code: the three tests below.
 
 v1 is done when ICJIA's sites have been monitored for four straight weeks without intervention, with results trusted over the commercial tool's on the comparison pages, and a second person has installed it from the docs alone.
 
