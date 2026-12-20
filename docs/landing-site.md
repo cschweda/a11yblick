@@ -1,6 +1,6 @@
 # The landing site (a11yblick.com)
 
-The public site is separate from the app. It is six static pages in `apps/site`, built by one Node script with no packages to install, and hosted on Netlify. The app itself is never hosted there: it runs on your own server ([install.md](install.md)).
+The public site is separate from the app. It is seven static pages in `apps/site`, built by one Node script with no packages to install, and hosted on Netlify. The app itself is never hosted there: it runs on your own server ([install.md](install.md)).
 
 | Address | What | Where |
 |---|---|---|
@@ -17,6 +17,7 @@ cd apps/site/dist && python3 -m http.server 4810 --bind 127.0.0.1
 Nothing on the pages is typed twice:
 
 - The numbers come from `rule-map/proof.json`, which `pnpm gates` writes.
+- "Sample reports" is `apps/site/src/samples.json` and a CSV, written by `node scripts/site-samples.ts` from a real scan of the demo site.
 - "What's new" is `CHANGELOG.md`.
 - "Security" is `security/audits.json`, which the README and the app's Security page are also written from.
 - The screenshots are the ones in `.github/assets/screens/`, which the README also uses.

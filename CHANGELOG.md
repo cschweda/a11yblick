@@ -20,6 +20,8 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Added
 
+- **Sample reports on a11yblick.com** (`/samples/`): the score with each engine's own figure, the findings by success criterion, every page, the full CSV to download, and two ledger entries as written, all from one real scan of the demo site (`node scripts/site-samples.ts`). The landing site does not scan pages for visitors.
+
 - **The scan ledger.** What every scan finds on every page is now written once to a hash-chained, append-only record and kept for seven years (`retention.ledgerYears`), whatever happens to the site. The database refuses to change an entry; the web app keeps checkpoints of the newest hash where the scanner cannot reach; a verification recomputes every hash. Design §9.1 says what this does and does not protect against. It begins with this version: earlier scans are not in it.
 - **Admin → Answers for auditors.** For a site: when it was first and last scanned, every score that was settled, every scan. The ledger, searched by site, kind, page address and date, with each entry's own content and hash, a CSV of exactly what is in the database, and a button that verifies the whole chain (the check is written to the audit log). And standing answers to the questions that come up every time, among them "why not Siteimprove?" and "how can I trust this when you built it?".
 - **A status page** (`/status`) and a health indicator in every page's footer: the web app, the database and the scanner, working or down. Public when the public pages are on.

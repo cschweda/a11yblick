@@ -12,6 +12,7 @@
   # folder, the changelog, the measured numbers, the security audits, the config file or the
   # screenshots. Any other commit is skipped (exit 0 means "skip").
   ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ../../CHANGELOG.md ../../rule-map/proof.json ../../a11yblick.config.ts ../../.github/assets ../../security/audits.json ../../netlify.toml"
+  # (apps/site holds the sample reports too: src/samples.json, written by scripts/site-samples.ts.)
 
 [build.environment]
   # The site needs no packages. If Netlify installs the workspace's anyway,

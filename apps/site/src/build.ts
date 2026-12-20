@@ -41,6 +41,7 @@ const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en
 
 const NAV: [string, string][] = [
   ["/", "Home"],
+  ["/samples/", "Sample reports"],
   ["/trust/", "Can I trust this?"],
   ["/technical/", "Technical details"],
   ["/security/", "Security"],
@@ -214,7 +215,7 @@ ${shot("issues.png", "The Issues screen: issues grouped under WCAG success crite
 <p class="lede">These numbers are written by the test suite when it runs, not typed into this page.</p>
 <div class="counted"><p class="label" style="margin:0">Every number below was counted on</p><p class="when">${day(proof.countedOn)}</p></div>
 ${TILES}
-<div class="actions"><a class="button" href="/trust/">The whole case</a></div>
+<div class="actions"><a class="button" href="/trust/">The whole case</a><a class="button ghost" href="/samples/">See sample reports</a></div>
 </section>
 
 <section aria-labelledby="wont-h">
@@ -224,7 +225,7 @@ ${TILES}
 </div>
 </section>
 
-<section aria-labelledby="run-h">
+<section id="install" aria-labelledby="run-h">
 <div class="split">
 <div><p class="label">Run it</p><h2 id="run-h">Your server, one command to update.</h2></div>
 <div>
@@ -391,6 +392,128 @@ function changelog(markdown: string): string {
   close();
   return out.join("\n");
 }
+
+// -------------------------------------------------------------- sample reports
+
+interface Samples {
+  madeOn: string;
+  site: { name: string; address: string };
+  score: { score: number | null; passed: number; failed: number; needsReview: number; pages: number };
+  engines: { alfa: { score: number | null; passed: number; failed: number }; axe: { score: number | null; passed: number; failed: number } };
+  findings: { total: number; groups: { criterion: string | null; title: string; level: string | null; pages: number; elements: number; issues: { title: string; foundBy: string; owner: string | null; pages: number; elements: number }[] }[] };
+  pages: { url: string; status: string | null; failedCriteria: number; openIssues: number; needsReview: number }[];
+  csv: { file: string; rows: number };
+  ledger: { entries: number; ok: boolean; page: { seq: number; at: string; hash: string; prevHash: string; entry: unknown } | null; scan: { seq: number; at: string; hash: string; prevHash: string; entry: unknown } };
+}
+const sample = JSON.parse(readFileSync(at("./samples.json"), "utf8")) as Samples;
+const one = (n: number | null) => (n === null ? "—" : n.toFixed(1));
+const foundBy = (who: string) => ({ both: "Alfa and axe-core", alfa: "Alfa", axe: "axe-core", mixed: "Alfa or axe-core, by page" })[who] ?? who;
+const TW = 'class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen"';
+
+const samples = page(
+  "/samples/",
+  "Sample reports · a11yblick",
+  "What a11yblick produces, shown on a real scan of an invented library site with accessibility faults planted in it.",
+  `
+<div style="padding:3rem 0 1rem">
+<p class="label">What you get</p>
+<h1 class="display">Sample reports</h1>
+<p class="lede" style="margin-top:1.5rem">Everything below came out of a11yblick, from one scan of <strong>${esc(sample.site.name)}</strong>: an invented site of ${sample.score.pages} pages with accessibility faults planted in it, used to test the scanner. Nothing here is mocked up or typed. Made on ${day(sample.madeOn)}.</p>
+<p>This site does not scan pages for you. a11yblick runs on your own server; <a href="/#install">installing it</a> takes about fifteen minutes.</p>
+</div>
+
+<section class="plain" aria-labelledby="s-score">
+<div class="split">
+<div><p class="label">1 · The score</p><h2 id="s-score" style="font-size:1.75rem">One number, and what it is made of</h2></div>
+<div>
+<div class="outline" style="padding:1.5rem"><p class="label">Automated WCAG 2.1 AA score</p><p class="big">${one(sample.score.score)}</p><p>${int(sample.score.passed + sample.score.failed)} checks of a success criterion on a page: ${int(sample.score.passed)} passed, ${int(sample.score.failed)} failed, on ${sample.score.pages} pages. ${int(sample.score.needsReview)} more could not be settled by a machine and wait for a person.</p></div>
+</div>
+</div>
+<div ${TW} style="margin-top:1.5rem">
+<table>
+<caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">The combined score, and what each engine reports alone</caption>
+<thead><tr><th scope="col">Measured by</th><th scope="col">Score</th><th scope="col">Checks</th><th scope="col">Passed</th><th scope="col">Failed</th></tr></thead>
+<tbody>
+<tr><th scope="row">Combined: the site’s score</th><td><strong>${one(sample.score.score)}</strong></td><td>${int(sample.score.passed + sample.score.failed)}</td><td>${int(sample.score.passed)}</td><td>${int(sample.score.failed)}</td></tr>
+<tr><th scope="row">Alfa alone (Siteimprove’s engine)</th><td>${one(sample.engines.alfa.score)}</td><td>${int(sample.engines.alfa.passed + sample.engines.alfa.failed)}</td><td>${int(sample.engines.alfa.passed)}</td><td>${int(sample.engines.alfa.failed)}</td></tr>
+<tr><th scope="row">axe-core alone (Deque’s engine)</th><td>${one(sample.engines.axe.score)}</td><td>${int(sample.engines.axe.passed + sample.engines.axe.failed)}</td><td>${int(sample.engines.axe.passed)}</td><td>${int(sample.engines.axe.failed)}</td></tr>
+</tbody>
+</table>
+</div>
+<p style="margin-top:1rem">The two engines test different sets of rules, so their own figures are not a contest. The combined score counts every failure either engine finds.</p>
+</section>
+
+<section class="plain" aria-labelledby="s-find">
+<p class="label">2 · The findings</p>
+<h2 id="s-find" style="font-size:1.75rem">Open issues, under the success criterion each one fails</h2>
+<p class="lede" style="margin-top:0.75rem">${sample.findings.total} open issues. In the app each one opens to what is wrong, how to fix it, and every page and element it is on.</p>
+${sample.findings.groups
+  .map(
+    (g) => `<h3 style="margin-top:2rem">${g.criterion ? `${esc(g.criterion)} ` : ""}${esc(g.title)}${g.level ? ` <span style="font-weight:400;color:var(--muted)">· Level ${esc(g.level)}</span>` : ' <span style="font-weight:400;color:var(--muted)">· reported, not scored</span>'}</h3>
+<div ${TW}>
+<table>
+<caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">${g.issues.length} ${g.issues.length === 1 ? "issue" : "issues"} on ${g.pages} ${g.pages === 1 ? "page" : "pages"}</caption>
+<thead><tr><th scope="col">Finding</th><th scope="col">Found by</th><th scope="col">Whose</th><th scope="col">Pages</th><th scope="col">Elements</th></tr></thead>
+<tbody>
+${g.issues.map((i) => `<tr><th scope="row">${esc(i.title)}</th><td>${esc(foundBy(i.foundBy))}</td><td>${esc(i.owner ?? "")}</td><td>${i.pages}</td><td>${i.elements}</td></tr>`).join("\n")}
+</tbody>
+</table>
+</div>`,
+  )
+  .join("\n")}
+</section>
+
+<section class="plain" aria-labelledby="s-pages">
+<p class="label">3 · The pages</p>
+<h2 id="s-pages" style="font-size:1.75rem">Every page, with its address and result</h2>
+<div ${TW} style="margin-top:1.25rem">
+<table>
+<caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">${sample.pages.length} pages, each at its latest result</caption>
+<thead><tr><th scope="col">Address</th><th scope="col">Status</th><th scope="col">Criteria failing</th><th scope="col">Open issues</th><th scope="col">Needs review</th></tr></thead>
+<tbody>
+${sample.pages.map((p) => `<tr><th scope="row" style="font-weight:400;overflow-wrap:anywhere"><code>${esc(p.url)}</code></th><td>${esc(p.status ?? "not scanned")}</td><td>${p.failedCriteria}</td><td>${p.openIssues}</td><td>${p.needsReview}</td></tr>`).join("\n")}
+</tbody>
+</table>
+</div>
+<p style="margin-top:1rem">A page that fails to load, is blocked, or is a firewall’s challenge page is listed with the reason and never scored.</p>
+</section>
+
+<section class="plain" aria-labelledby="s-csv">
+<div class="split">
+<div><p class="label">4 · The spreadsheet</p><h2 id="s-csv" style="font-size:1.75rem">The full report, as CSV</h2></div>
+<div>
+<p>One row for each element on each page: the page’s address, the success criteria, what is wrong, how to fix it, whose it is to fix, the element, which engine found it, and when it was first seen. This is the file for whoever does the fixing.</p>
+<p><a href="/samples/${esc(sample.csv.file)}" download><strong>Download the sample report</strong></a> (CSV, ${int(sample.csv.rows)} rows)</p>
+</div>
+</div>
+</section>
+
+<section class="plain" aria-labelledby="s-ledger">
+<p class="label">5 · The record</p>
+<h2 id="s-ledger" style="font-size:1.75rem">The ledger entry for one page, as written</h2>
+<p class="lede" style="margin-top:0.75rem">Every page of every scan writes one entry like this, and every scan writes one when it ends. This scan wrote ${sample.ledger.entries}; the chain ${sample.ledger.ok ? "verified" : "did not verify"}. <a href="/technical/#ledger">How the ledger works</a></p>
+${[sample.ledger.page, sample.ledger.scan]
+  .filter((e): e is NonNullable<typeof e> => !!e)
+  .map(
+    (e, i) => `<h3 style="margin-top:2rem">${i === 0 && sample.ledger.page ? "A page’s result" : "The scan’s end, with the score it settled"} (entry ${e.seq})</h3>
+<p style="overflow-wrap:anywhere">Hash: <code>${esc(e.hash)}</code><br>Hash of the entry before: <code>${esc(e.prevHash)}</code></p>
+<pre tabindex="0">${esc(JSON.stringify(e.entry, null, 2))}</pre>`,
+  )
+  .join("\n")}
+<p style="margin-top:1rem">In a page’s entry, <code>criteria</code> gives each success criterion’s outcome (P passed, F failed, ? needs review), and <code>engines</code> gives, for each criterion, Alfa’s outcome and the elements it failed, then axe-core’s.</p>
+</section>
+
+<section class="plain">
+<div class="split">
+<div><h2 style="font-size:1.75rem">Run it on your own sites</h2></div>
+<div>
+<p class="lede">a11yblick is free, open source, and runs on a server you control.</p>
+<div class="actions"><a class="button" href="/#install">How to install it</a> <a class="button ghost" href="${REPO}">Source on GitHub</a></div>
+</div>
+</div>
+</section>
+`,
+);
 
 // ---------------------------------------------------------- technical details
 
@@ -576,6 +699,7 @@ if (existsSync(screens)) cpSync(screens, `${OUT}screens/`, { recursive: true });
 const pages: [string, string][] = [
   ["index.html", home],
   ["trust/index.html", trust],
+  ["samples/index.html", samples],
   ["technical/index.html", technical],
   ["security/index.html", security],
   ["scanner/index.html", scanner],
