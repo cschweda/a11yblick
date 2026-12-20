@@ -16,7 +16,7 @@ a11yblick crawls your websites on a schedule, checks every page with open-source
 - **Private by default.** Every instance requires login. No public sign-up.
 - **Honest.** One score, a published formula, and accuracy tested against the W3C's own ACT test cases.
 
-> **Status: design phase.** Nothing is runnable yet. The plan is in [docs/design.md](docs/design.md); work starts with [Phase 0](docs/kickoff-phase-0.md), which proves the two engines can be reconciled on real pages.
+> **Status: pre-release.** Everything planned for v1 is built and passes its tests and accuracy gates, but it has not yet run on a real server or been checked against pages judged by a person. v1.0 is not tagged. The plan is in [docs/design.md](docs/design.md); what has and has not been checked, phase by phase, is in its section 16.
 
 ---
 
