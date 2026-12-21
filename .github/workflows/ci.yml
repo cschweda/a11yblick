@@ -40,7 +40,7 @@ jobs:
 
       # The W3C ACT test cases, pinned to one commit in corpus/act/source.json.
       - name: Cache the ACT test cases
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: corpus/act/.cache
           key: act-${{ hashFiles('corpus/act/source.json') }}
