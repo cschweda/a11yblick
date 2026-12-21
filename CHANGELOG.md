@@ -6,6 +6,10 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Two screenshots showed the “What this is” band and little else.** The pictures of the “Can I trust this?” page (on a11yblick.com's trust page and in the README) and of the sample reports (README) were taken at the top of the page, so since the band was added they cut the page's own heading off. Both now start at the heading.
+
 ## [1.0.0] - 2026-12-21
 
 **Version 1.0.** No change to the software since 0.1.6: this release is the name. Everything planned for v1 (design §3) is built, passes its tests and accuracy gates, and has been monitoring real sites on a first server.
