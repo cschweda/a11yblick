@@ -10,7 +10,7 @@ If anything here conflicts with `docs/design.md`, the design document wins. It i
 
 a11yblick is a self-hosted website accessibility monitor. It crawls sites, runs two rule engines (Alfa and axe-core) on every rendered page, and reports **one score: the automated WCAG 2.1 A/AA score.**
 
-Status: Phases 0 to 4 are built (`scan-core`, `cli`, `db`, `module-api`, `net-policy`, the worker, the egress proxy, the demo site, the compose stack, the web app, retention, backup/restore/doctor, the operations documents, the corpora and their gates). v1.0 is **not** tagged: design §16 lists, phase by phase, what has not yet been checked, and §19 the success criteria that need a deployed instance. `docs/phase-0-report.md` lists the design decisions still open.
+Status: Phases 0 to 4 are built (`scan-core`, `cli`, `db`, `module-api`, `net-policy`, the worker, the egress proxy, the demo site, the compose stack, the web app, retention, backup/restore/doctor, the operations documents, the corpora and their gates). v1.0.0 was tagged on December 21, 2026, on the maintainer's decision and without the success criteria of design §19 being met: design §16 lists, phase by phase, what has not yet been checked, and nothing may say those checks were passed until they are. `docs/phase-0-report.md` lists the design decisions still open.
 
 ## Rules that are not negotiable
 

@@ -2,7 +2,7 @@
 
 # a11yblick
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Status: pre-release](https://img.shields.io/badge/status-pre--release-lightgrey) ![Node 24](https://img.shields.io/badge/node-24-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Status: version 1.0](https://img.shields.io/badge/status-version%201.0-green) ![Node 24](https://img.shields.io/badge/node-24-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blue)
 
 **a11yblick is a commercial-grade accessibility scanner for websites.** It scans a single web page or crawls a whole website, tests every page against WCAG 2.1 A and AA with two rule engines, and reports one score, with every problem it found and how to fix it. It scans web pages and websites, not files: to check an individual file, use [audit.icjia.app](https://audit.icjia.app/).
 
@@ -20,7 +20,7 @@ a11yblick crawls your websites on a schedule, checks every page with open-source
 - **Private by default.** Every instance requires login. No public sign-up.
 - **Honest.** One score, a published formula, and accuracy tested against the W3C's own ACT test cases.
 
-> **Status: pre-release.** Everything planned for v1 is built and passes its tests and accuracy gates, and a first instance has been running on a real server since December 2026. Releases are tagged (0.1.x so far; see the [changelog](CHANGELOG.md)). The name v1.0 is held back until the instance has run unattended for four weeks and its findings have been checked against pages judged by a person. The plan is in [docs/design.md](docs/design.md); what has and has not been checked, phase by phase, is in its section 16.
+> **Status: version 1.0, released December 21, 2026.** Everything planned for v1 is built and passes its tests and accuracy gates, and a first instance has been monitoring real sites on a real server since December 2026. It was released on the maintainer's decision, after that use, and not because the four tests first set for it were met: it has not yet run unattended for four weeks, its findings have not yet been checked against pages judged by a person, and nobody but the maintainer has installed it. It is maintained by one person. Releases are in the [changelog](CHANGELOG.md). The plan is in [docs/design.md](docs/design.md); what has and has not been checked, phase by phase, is in its section 16.
 
 ---
 
@@ -143,9 +143,9 @@ Nuxt 4 + Nuxt UI · Node.js 24 · TypeScript · pnpm · SQLite · Playwright + C
 | 3 | Web app: login, dashboards, review, CSV exports |
 | 4 | History, backups, operations docs, **v1.0** |
 
-All five phases are built, and a first instance is running. What is left before v1.0 is not code: the three tests below.
+All five phases are built, a first instance is running, and version 1.0 was released on December 21, 2026.
 
-v1 is done when ICJIA's sites have been monitored for four straight weeks without intervention, with results trusted over the commercial tool's on the comparison pages, and a second person has installed it from the docs alone.
+Three tests were first set for v1: ICJIA's sites monitored for four straight weeks without intervention, results trusted over the commercial tool's on the comparison pages, and a second person installing it from the docs alone. None had been met when 1.0 was released; the maintainer released it after using it on several sites. They stay as open checks, and design section 16 says what has and has not been checked.
 
 ## Security audits
 
