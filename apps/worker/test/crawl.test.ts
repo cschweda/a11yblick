@@ -1,6 +1,6 @@
-import { openDb, startScan, upsertSite } from "@a11yblick/db";
+import { openDb, setPageAside, startScan, upsertSite } from "@a11yblick/db";
 import { describe, expect, it } from "vitest";
-import { QUERY_VARIANTS, SAME_PAGE, discover, offer, readRobots, refusal, rulesFor } from "../src/crawl.ts";
+import { QUERY_VARIANTS, SAME_PAGE, SET_ASIDE_REASON, discover, offer, readRobots, refusal, rulesFor } from "../src/crawl.ts";
 import type { CrawlRules } from "../src/crawl.ts";
 import { ALLOW_ALL, parseRobots } from "../src/robots.ts";
 
@@ -33,6 +33,21 @@ describe("what a crawl visits", () => {
     expect(offer(db, scanId, "https://site.test/a?b=2&a=1&utm_source=x#top", rules(), { source: "link", depth: 1 })).toBe(true);
     expect(offer(db, scanId, "https://site.test/a?a=1&b=2", rules(), { source: "link", depth: 1 })).toBe(false);
     expect((db.prepare("select url from frontier").all() as { url: string }[]).map((f) => f.url)).toEqual(["https://site.test/a?a=1&b=2"]);
+  });
+
+  it("a page an admin set aside is not visited, whoever names it, until it is put back", () => {
+    const { db, scanId, state, site } = fresh();
+    const siteId = (site as { id: number }).id;
+    db.prepare("insert into pages (site_id, url, first_seen, last_seen, latest_status) values (?, 'https://site.test/calendar', '2026-01-01', '2026-01-01', 'failed')").run(siteId);
+    const pageId = (db.prepare("select id from pages where url = 'https://site.test/calendar'").get() as { id: number }).id;
+    setPageAside(db, pageId, true, "Times out on every scan.", "ada@example.org");
+    expect(offer(db, scanId, "https://site.test/calendar", rules(), { source: "sitemap" })).toBe(false);
+    expect(state("https://site.test/calendar")).toEqual({ state: "skipped", reason: SET_ASIDE_REASON });
+    const again = startScan(db, siteId, { type: "urls", trigger: "user", versions: VERSIONS, pagesFound: 0, state: "discovering" });
+    expect(offer(db, again, "https://site.test/calendar", rules(), { source: "list" })).toBe(false);
+    setPageAside(db, pageId, false, "", "ada@example.org");
+    const later = startScan(db, siteId, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 0, state: "discovering" });
+    expect(offer(db, later, "https://site.test/calendar", rules(), { source: "sitemap" })).toBe(true);
   });
 
   it("an address with a trailing slash and the same address without one are one page", () => {

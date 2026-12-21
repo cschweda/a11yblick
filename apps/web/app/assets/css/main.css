@@ -249,6 +249,8 @@ a:hover { color: var(--accent); }
 .standing { border-left: 6px solid var(--pass); padding: 0.5rem 0 0.5rem 1rem; margin-top: 1.25rem; max-width: 60ch; }
 .standing p { margin: 0.35rem 0 0; }
 .standing[data-kind="provisional"] { border-left-color: var(--caution); padding: 0.75rem 0 0.75rem 1rem; }
+.standing[data-kind="aside"] { border-left-color: var(--rule); padding: 0.75rem 0 0.75rem 1rem; }
+.standing[data-kind="aside"] .standing-h { color: inherit; }
 .standing-h { font-size: 0.8125rem; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 800; color: var(--caution); margin: 0 !important; }
 /* A page's report: what failed in red, what passed in green, each with its word and mark. */
 .verdicts > div[data-kind="fail"] { border-top-color: var(--fail); }

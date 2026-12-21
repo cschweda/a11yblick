@@ -15,7 +15,7 @@ interface Scanning {
   state: "running" | "waiting";
   scanId: number | null;
 }
-const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; page: PageDetail; shot: Shot | null; scanning: Scanning | null }>(`/api/pages/${id}`);
+const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; isAdmin: boolean; page: PageDetail; shot: Shot | null; scanning: Scanning | null }>(`/api/pages/${id}`);
 const numberOf = (path: string | null) => (path ? (data.value.shot?.marks.find((m) => m.path === path)?.n ?? null) : null);
 const page = computed(() => data.value.page);
 const open = computed(() => page.value.findings.filter((f) => f.state === "open"));
@@ -108,6 +108,28 @@ async function rescan() {
     busy.value = false;
   }
 }
+
+// Set this page aside, or put it back (design §7.3): an admin's decision
+// about a page no scan has managed to read, with a reason.
+const setAside = computed(() => page.value.row.setAside);
+const asideReason = ref("");
+const asideError = ref("");
+const asideSaid = ref("");
+async function aside(to: boolean) {
+  busy.value = true;
+  asideError.value = "";
+  asideSaid.value = "";
+  try {
+    await api(`/api/pages/${id}/aside`, { method: "POST", body: { aside: to, reason: asideReason.value } });
+    asideReason.value = "";
+    await refresh();
+    asideSaid.value = to ? "Set aside. The page is no longer counted among the site’s pages, and scans leave it alone." : "Put back. The page is one of the site’s pages again, and the next scan visits it.";
+  } catch (e) {
+    asideError.value = (e as Error).message;
+  } finally {
+    busy.value = false;
+  }
+}
 let timer: ReturnType<typeof setInterval> | undefined;
 onMounted(() => {
   timer = setInterval(() => {
@@ -137,7 +159,13 @@ const titleOf = (url: string) => {
       <p class="mono" style="overflow-wrap: anywhere"><a :href="page.url" rel="noreferrer">{{ page.url }}</a></p>
       <h2 id="res-h" class="label" style="font-size: 0.8125rem; margin-top: 1.5rem">This page, against WCAG 2.1 A and AA</h2>
 
-      <div v-if="!wasRead" class="standing" data-kind="provisional">
+      <div v-if="!wasRead && setAside" class="standing" data-kind="aside">
+        <p class="standing-h"><span aria-hidden="true">– </span>Set aside</p>
+        <p><strong>An admin set this page aside<template v-if="setAside.by"> ({{ setAside.by }}, </template><template v-else> (</template><AppTime :at="setAside.at" format="short" />).</strong> It is not counted among the site’s pages, it is in no figure, and scans leave it alone until it is put back.</p>
+        <p v-if="setAside.reason">The reason given: {{ setAside.reason }}</p>
+        <p class="small muted">Before that: {{ whyNotRead(page.row.status, page.row.reason, page.row.httpStatus) }}</p>
+      </div>
+      <div v-else-if="!wasRead" class="standing" data-kind="provisional">
         <p class="standing-h"><span aria-hidden="true">◔ </span>Not read</p>
         <p><strong>No scan has managed to read this page, so there is no result for it.</strong> {{ whyNotRead(page.row.status, page.row.reason, page.row.httpStatus) }}</p>
         <p v-if="page.row.reason" class="small mono" style="overflow-wrap: anywhere">{{ page.row.reason }}</p>
@@ -160,13 +188,28 @@ const titleOf = (url: string) => {
         <p v-if="page.row.status !== 'scanned'" class="standing" data-kind="provisional" style="margin-top: 1rem"><strong>The latest scan could not read this page.</strong> {{ whyNotRead(page.row.status, page.row.reason, page.row.httpStatus) }} What is shown is its last good result.</p>
       </template>
 
-      <div v-if="data.canEdit" class="rescan">
+      <div v-if="data.isAdmin && setAside" class="rescan">
+        <UButton :disabled="busy" @click="aside(false)">Put this page back</UButton>
+        <p class="small muted">Do this once the page is fixed. It becomes one of the site’s pages again and the next scan visits it; until a scan reads it, the site’s score is provisional. <NuxtLink :to="{ path: `/sites/${data.site.id}/check`, query: { url: page.url } }">Check first whether it can be read now</NuxtLink>, without changing the record.</p>
+      </div>
+      <p v-if="asideSaid" role="status" class="small">{{ asideSaid }}</p>
+      <p v-if="asideError && setAside" role="alert" class="error">{{ asideError }}</p>
+
+      <div v-if="data.canEdit && !setAside" class="rescan">
         <UButton :disabled="busy || !!data.scanning" @click="rescan">Scan this page again</UButton>
         <p class="small muted">Reads this one page again and updates its result, its issues and the site’s score. <NuxtLink :to="{ path: `/sites/${data.site.id}/check`, query: { url: page.url } }">Or check it without changing the record</NuxtLink>.</p>
         <p v-if="data.scanning" role="status" class="small"><span class="state" data-mark="◔">{{ data.scanning.state === "running" ? "A scan of this site is under way." : "A scan is waiting to start." }}</span> <NuxtLink v-if="data.scanning.scanId" :to="`/scans/${data.scanning.scanId}`">See it</NuxtLink> This page shows the new result when it ends.</p>
         <p v-if="asked" role="status" class="small">{{ asked }}</p>
         <p v-if="error" role="alert" class="error">{{ error }}</p>
       </div>
+
+      <form v-if="data.isAdmin && !wasRead && !setAside && page.row.status" class="rescan" aria-labelledby="aside-h" @submit.prevent="aside(true)">
+        <h3 id="aside-h" class="label" style="font-size: 0.8125rem">Set this page aside</h3>
+        <p class="small muted">For a page that cannot be read and will not be for some time. It is no longer counted among the site’s pages, so the score stops waiting for it, and scans leave it alone. The score says, wherever it appears, how many pages are set aside. Put the page back when it is fixed.</p>
+        <div class="field"><label for="aside-reason">Why it is set aside</label><textarea id="aside-reason" v-model="asideReason" class="inp" rows="2" required minlength="10" maxlength="1000" :aria-describedby="asideError ? 'aside-error' : undefined" /></div>
+        <UButton type="submit" color="neutral" variant="outline" :disabled="busy">Set this page aside</UButton>
+        <p v-if="asideError" id="aside-error" role="alert" class="error">{{ asideError }}</p>
+      </form>
     </section>
 
     <section v-if="wasRead" class="section verdict" data-kind="fail" aria-labelledby="failed-h">

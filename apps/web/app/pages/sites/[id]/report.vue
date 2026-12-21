@@ -38,7 +38,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
       </dl>
       <p class="label" style="margin-top: 2rem">Automated WCAG 2.1 AA score</p>
       <p class="score" :data-kind="scoreKind(r.score)">{{ fmtScore(r.score.score) }}</p>
-      <ScoreStanding :score="r.score.score" :provisional="r.score.provisional" :pages-not-read="r.score.pagesNotRead" :pages-included="r.score.pagesIncluded" :site-id="r.site.id" :link="false" />
+      <ScoreStanding :score="r.score.score" :provisional="r.score.provisional" :pages-not-read="r.score.pagesNotRead" :pages-set-aside="r.score.pagesSetAside" :pages-included="r.score.pagesIncluded" :site-id="r.site.id" :link="false" />
       <p v-if="r.score.score === null"><strong>{{ r.score.why ?? "There is no score yet." }}</strong></p>
       <p v-else>Out of 100. {{ fmtInt(r.score.passed + r.score.failed) }} checks of a success criterion on a page: {{ fmtInt(r.score.passed) }} passed, {{ fmtInt(r.score.failed) }} failed, on {{ plural(r.score.pagesIncluded, "page") }}. {{ plural(r.needsReview, "result is", "results are") }} waiting for a person and in neither count.</p>
 

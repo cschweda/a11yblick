@@ -90,6 +90,7 @@ async function add() {
               <NuxtLink :to="`/sites/${site.id}/record`" class="score-s plain" :data-kind="scoreKind(site)">{{ fmtScore(site.score) }}<span class="sr-only">{{ site.provisional ? " (provisional)" : "" }}: the record of {{ site.name }}</span></NuxtLink>
               <div v-if="site.provisional" class="small"><span class="tag tag-provisional">Provisional</span> <NuxtLink :to="{ path: `/sites/${site.id}/pages`, query: { status: 'unread' } }">{{ plural(site.pagesNotRead, "page") }} not read<span class="sr-only">: {{ site.name }}</span></NuxtLink></div>
               <div v-else-if="site.score === null && site.why" class="small muted">{{ site.why }}</div>
+              <div v-if="site.pagesSetAside" class="small"><NuxtLink :to="{ path: `/sites/${site.id}/pages`, query: { status: 'set-aside' } }">{{ plural(site.pagesSetAside, "page") }} set aside<span class="sr-only">: {{ site.name }}</span></NuxtLink></div>
             </td>
             <td><TrendLine :points="site.trend" :height="36" :label="`${site.name}: score`" /></td>
             <td class="r">

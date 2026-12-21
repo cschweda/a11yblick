@@ -5,7 +5,7 @@ import { levelOf, loadRuleMap, notTestable, ratio, scoredCriteria } from "@a11yb
 import type { RuleMap } from "@a11yblick/scan-core";
 import { checkHelp, registerAct } from "./help.ts";
 import type { Db } from "./open.ts";
-import { PAGE_GONE, siteScore } from "./store.ts";
+import { PAGE_GONE, SET_ASIDE, siteScore } from "./store.ts";
 import type { Pair, SiteScore } from "./store.ts";
 
 // What the web app's screens read (design §11.2). Everything here is a
@@ -47,13 +47,21 @@ interface Latest {
   triedAt: string | null;
   /** counted in the score */
   included: boolean;
+  /** set aside by an admin (§7.3): when, by whom and why */
+  setAside: SetAside | null;
+}
+
+export interface SetAside {
+  at: string;
+  by: string | null;
+  reason: string | null;
 }
 
 /** Each page with the result the score uses for it (§7.3): the same pages, the same rule, as siteScore(). */
 function latestPages(db: Db, siteId: number, onlyPageId?: number): Latest[] {
   const rows = db
     .prepare(
-      `select p.id, p.url,
+      `select p.id, p.url, p.set_aside_at, p.set_aside_by, p.set_aside_reason,
         (select a.status from page_attempts a join scans s on s.id = a.scan_id where a.page_id = p.id and s.state = 'completed' order by a.scan_id desc limit 1) as status,
         (select a.reason from page_attempts a join scans s on s.id = a.scan_id where a.page_id = p.id and s.state = 'completed' order by a.scan_id desc limit 1) as reason,
         (select a.http_status from page_attempts a join scans s on s.id = a.scan_id where a.page_id = p.id and s.state = 'completed' order by a.scan_id desc limit 1) as http_status,
@@ -62,10 +70,10 @@ function latestPages(db: Db, siteId: number, onlyPageId?: number): Latest[] {
         (select r.created_at from page_results r join scans s on s.id = r.scan_id where r.page_id = p.id and s.state = 'completed' order by r.scan_id desc limit 1) as scanned_at
        from pages p where p.site_id = ?${onlyPageId === undefined ? "" : " and p.id = ?"} order by p.url`,
     )
-    .all(...(onlyPageId === undefined ? [siteId] : [siteId, onlyPageId])) as { id: number; url: string; status: string | null; reason: string | null; http_status: number | null; tried_at: string | null; pairs: string | null; scanned_at: string | null }[];
+    .all(...(onlyPageId === undefined ? [siteId] : [siteId, onlyPageId])) as { id: number; url: string; set_aside_at: string | null; set_aside_by: string | null; set_aside_reason: string | null; status: string | null; reason: string | null; http_status: number | null; tried_at: string | null; pairs: string | null; scanned_at: string | null }[];
   return rows.map((row) => {
     const pairs = row.pairs ? (JSON.parse(row.pairs) as Record<string, Pair>) : null;
-    return { pageId: row.id, url: row.url, status: row.status, pairs, scannedAt: row.scanned_at, reason: row.reason, httpStatus: row.http_status, triedAt: row.tried_at, included: row.status !== null && pairs !== null && !PAGE_GONE.has(row.status as never) };
+    return { pageId: row.id, url: row.url, status: row.status, pairs, scannedAt: row.scanned_at, reason: row.reason, httpStatus: row.http_status, triedAt: row.tried_at, included: row.status !== null && pairs !== null && !PAGE_GONE.has(row.status as never), setAside: row.set_aside_at ? { at: row.set_aside_at, by: row.set_aside_by, reason: row.set_aside_reason } : null };
   });
 }
 
@@ -157,6 +165,8 @@ export interface SiteSummary {
   /** the score covers only the pages that were read (§7.3) */
   provisional: boolean;
   pagesNotRead: number;
+  /** pages an admin set aside: in no figure, and not waited for (§7.3) */
+  pagesSetAside: number;
   why: string | null;
   pagesIncluded: number;
   openIssues: { content: number; code: number; other: number };
@@ -182,7 +192,7 @@ export function siteSummaries(db: Db, visible: number[] | null): SiteSummary[] {
     .map((row) => {
       const score = siteScore(db, row.id);
       const trend = (db.prepare("select score from (select id, score from score_history where site_id = ? order by id desc limit 20) order by id").all(row.id) as { score: number | null }[]).map((r) => r.score);
-      return { id: row.id, name: row.name, baseUrl: row.base_url, score: score.score, provisional: score.provisional, pagesNotRead: score.pagesNotRead, why: score.why, pagesIncluded: score.pagesIncluded, openIssues: openByOwner(db, row.id), trend };
+      return { id: row.id, name: row.name, baseUrl: row.base_url, score: score.score, provisional: score.provisional, pagesNotRead: score.pagesNotRead, pagesSetAside: score.pagesSetAside, why: score.why, pagesIncluded: score.pagesIncluded, openIssues: openByOwner(db, row.id), trend };
     });
 }
 
@@ -338,7 +348,8 @@ export function siteOverview(db: Db, siteId: number, now: Date = new Date()): Si
   for (const page of pages) {
     if (page.status === null) continue;
     if (!page.included) {
-      excluded.set(page.status, (excluded.get(page.status) ?? 0) + 1);
+      const under = page.setAside && !PAGE_GONE.has(page.status as never) ? SET_ASIDE : page.status;
+      excluded.set(under, (excluded.get(under) ?? 0) + 1);
       continue;
     }
     if (page.scannedAt && page.scannedAt < staleBefore) stale++;
@@ -790,6 +801,8 @@ export interface PageRow {
   reason: string | null;
   httpStatus: number | null;
   triedAt: string | null;
+  /** set aside by an admin: in no figure, not visited by scans, until it is put back */
+  setAside: SetAside | null;
 }
 
 export interface PageFilter {
@@ -834,6 +847,7 @@ function pageRow(page: Latest, fp: Set<number>, issues: number, review: number):
     reason: page.status === "scanned" ? null : page.reason,
     httpStatus: page.httpStatus,
     triedAt: page.triedAt,
+    setAside: page.setAside,
   };
 }
 
@@ -855,7 +869,9 @@ export function pageList(db: Db, siteId: number, filter: PageFilter = {}): { tot
   const review = new Map((db.prepare(`${REVIEW_BY_PAGE} group by page_id`).all(siteId) as { page_id: number; n: number }[]).map((r) => [r.page_id, r.n]));
   let rows = latestPages(db, siteId).map((page) => pageRow(page, fp, issues.get(page.pageId) ?? 0, review.get(page.pageId) ?? 0));
   // "unread": pages of the site with no result to score from, the ones that make a score provisional (§7.3).
-  if (filter.status === "unread") rows = rows.filter((row) => row.status !== null && !row.included && !PAGE_GONE.has(row.status as never));
+  // A page an admin set aside is not among them: it is listed under "set-aside".
+  if (filter.status === "unread") rows = rows.filter((row) => row.status !== null && !row.included && !row.setAside && !PAGE_GONE.has(row.status as never));
+  else if (filter.status === SET_ASIDE) rows = rows.filter((row) => row.setAside !== null);
   else if (filter.status) rows = rows.filter((row) => (filter.status === "not-scanned" ? row.status === null : row.status === filter.status));
   if (filter.q?.trim()) {
     const q = filter.q.trim().toLowerCase();
@@ -1284,6 +1300,8 @@ export interface PublicSummary {
     provisional: boolean;
     /** pages that could not be read; above zero, the score is provisional */
     pagesNotRead: number;
+    /** pages an admin set aside: a count, so that the figure is never read as covering them */
+    pagesSetAside: number;
     lastScanAt: string | null;
     /** the first score on record and the change since, when there are two */
     first: { score: number; at: string } | null;
@@ -1317,6 +1335,7 @@ export function publicSummary(db: Db, choice: PublicChoice): PublicSummary {
       provisional: score.provisional,
       pages: score.pagesIncluded,
       pagesNotRead: score.pagesNotRead,
+      pagesSetAside: score.pagesSetAside,
       lastScanAt: last?.finished_at ?? null,
       first: first && trend.length > 1 ? { score: first.score, at: first.at } : null,
       change: first && trend.length > 1 && score.score !== null ? round1(score.score - first.score) : null,

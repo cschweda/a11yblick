@@ -6,6 +6,14 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+### Scoring
+
+- **A page no scan can read can be set aside by an admin, and put back** (design §7.3). No figure changes: a page that could not be read was already in none. What changes is the score's standing: a site whose only unread pages are set aside is no longer marked Provisional. It is not marked "Every page read" either; it says how many pages the score covers and how many were set aside, with a link to them and the reason for each. Only a page with no scanned result can be set aside, so a page with findings cannot be taken out of the score this way. Each step is in the score's history, the ledger and the audit log.
+
+### Added
+
+- **Set this page aside** and **Put this page back** on a page's report, for admins, with a required reason; a "Set aside by an admin" filter on the Pages list; the count beside the score on the overview, the record, the report, the Sites screen and the public summary (`pagesSetAside`). Scans do not visit a page that is set aside, and "Scan this page again" is refused for one until it is put back. `a11yblick status` prints the count.
+
 ## [0.1.1] - 2026-12-21
 
 ### Scoring
