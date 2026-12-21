@@ -34,7 +34,7 @@
     "@a11yblick/db": "workspace:*",
     "@a11yblick/module-api": "workspace:*",
     "@a11yblick/scan-core": "workspace:*",
-    "@types/node": "24.19.5",
+    "@types/node": "26.6.12",
     "playwright": "1.66.0",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
