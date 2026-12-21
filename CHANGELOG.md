@@ -21,6 +21,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 ### Fixed
 
 - **"Check a page" results are kept for seven days, as documented.** They were removed after one.
+- **Every scan is stamped with the release that made it.** The scanning code called itself 0.0.0 on every result and in its user agent, so a result could not be traced to the code behind it. It now says the release's number (`a11yblick/1.0.1`). Results already stored keep the stamp they have.
 - **CI keeps the gates' results when a gate fails.** The folder's name starts with a dot, and the upload skipped it.
 - **`SECURITY.md` describes the software as it is.** It named features v1 does not have (two-factor sign-in, stored site credentials, deploy hooks, API tokens).
 

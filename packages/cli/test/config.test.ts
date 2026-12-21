@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { SCAN_CORE_VERSION, USER_AGENT } from "@a11yblick/scan-core";
 import config from "../../../a11yblick.config.ts";
 import { drift, envExample } from "../../../scripts/config-sync.ts";
 
@@ -19,6 +20,11 @@ describe("a11yblick.config.ts", () => {
     for (const setting of config.settings) expect(setting.about.length, setting.name).toBeGreaterThan(0);
     const example = envExample();
     for (const name of names) expect(example).toContain(`\n${name}=`);
+  });
+
+  it("is the version stamped on every scan and named in the user agent", () => {
+    expect(SCAN_CORE_VERSION).toBe(config.instance.version);
+    expect(USER_AGENT.startsWith(`a11yblick/${config.instance.version} `)).toBe(true);
   });
 
   it("gives one version: every package.json carries the release the config names", () => {
