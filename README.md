@@ -20,7 +20,7 @@ a11yblick crawls your websites on a schedule, checks every page with open-source
 - **Private by default.** Every instance requires login. No public sign-up.
 - **Honest.** One score, a published formula, and accuracy tested against the W3C's own ACT test cases.
 
-> **Status: pre-release.** Everything planned for v1 is built and passes its tests and accuracy gates, and a first instance has been running on a real server since December 2026. It has not yet been checked against pages judged by a person, and v1.0 is not tagged. The plan is in [docs/design.md](docs/design.md); what has and has not been checked, phase by phase, is in its section 16.
+> **Status: pre-release.** Everything planned for v1 is built and passes its tests and accuracy gates, and a first instance has been running on a real server since December 2026. Releases are tagged (0.1.x so far; see the [changelog](CHANGELOG.md)). The name v1.0 is held back until the instance has run unattended for four weeks and its findings have been checked against pages judged by a person. The plan is in [docs/design.md](docs/design.md); what has and has not been checked, phase by phase, is in its section 16.
 
 ---
 

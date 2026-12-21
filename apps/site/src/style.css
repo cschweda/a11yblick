@@ -5,8 +5,8 @@
   are needed to read any page.
 
   Contrast, measured: body text 17:1 on the page; muted text 7.6:1; near-black
-  on the red block 6.6:1 (dark), white on it 6.9:1 (light); the accent on the
-  page 6.6:1 (dark and light).
+  on the red block 6.4:1 (dark), white on it 5.9:1 (light); the accent on the
+  page 6.4:1 (dark) and 5.6:1 (light).
 */
 @font-face { font-family: "Archivo"; src: url("/fonts/archivo-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: "Archivo Black"; src: url("/fonts/archivo-black-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
@@ -18,15 +18,15 @@
   --fg: #ecece8;
   --muted: #a4a49e;
   --rule: #34343a;
-  --accent: #ff5d6e;
-  --block: #ff5d6e;
+  --accent: #ff5a47;
+  --block: #ff5a47;
   --on-block: #0a0a0a;
   --sans: "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --display: "Archivo Black", "Archivo", ui-sans-serif, system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 /* Dark is the default for everyone; light is the reader's own choice (theme.js). */
-:root[data-theme="light"] { color-scheme: light; --bg: #fafaf7; --bg-2: #f0f0ec; --fg: #111110; --muted: #55554f; --rule: #c9c9c2; --accent: #b3102f; --block: #b3102f; --on-block: #ffffff; }
+:root[data-theme="light"] { color-scheme: light; --bg: #fafaf7; --bg-2: #f0f0ec; --fg: #111110; --muted: #55554f; --rule: #c9c9c2; --accent: #c8102e; --block: #c8102e; --on-block: #ffffff; }
 .themeswitch { font: inherit; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--fg); background: none; border: 2px solid var(--fg); padding: 0.35rem 0.6rem; cursor: pointer; }
 .themeswitch:hover { color: var(--accent); border-color: var(--accent); }
 .themeswitch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -181,9 +181,9 @@ td code, li code { overflow-wrap: anywhere; }
 /* The accent, in a few fixed places, so a long page can be read at a glance:
    the page you are on, each section's label, the figures the page is about,
    and the rule over each column, tile and audit. Text in the accent is
-   6.6:1 on the dark page and on the light one. */
-:root { --mark: #ff5d6e; }
-:root[data-theme="light"] { --mark: #b3102f; }
+   6.4:1 on the dark page and 5.6:1 on the light one. */
+:root { --mark: #ff5a47; }
+:root[data-theme="light"] { --mark: #c8102e; }
 .mast nav a[aria-current] { box-shadow: 0 3px 0 var(--mark); }
 section > .label, .split > div:first-child > .label, .page > div > .label, main > div > .label { color: var(--accent); }
 .display::after { content: ""; display: block; width: 4.5rem; height: 0.5rem; background: var(--mark); margin-top: 1.5rem; }

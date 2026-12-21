@@ -30,10 +30,10 @@
   --muted: #55554f;
   --rule: #c9c9c2;
   --rule-strong: #111110;
-  --accent: #b3102f;
-  --block: #b3102f;
+  --accent: #c8102e;
+  --block: #c8102e;
   --on-block: #ffffff;
-  --line: #b3102f;
+  --line: #c8102e;
   --on-accent: #ffffff;
   --mark: #fff1a8;
   /* Outcomes, always beside a word and a mark, never alone: passed, failed, provisional. */
@@ -66,10 +66,10 @@
   --muted: #a4a49e;
   --rule: #34343a;
   --rule-strong: #ecece8;
-  --accent: #ff5d6e;
-  --block: #ff5d6e;
+  --accent: #ff5a47;
+  --block: #ff5a47;
   --on-block: #0a0a0a;
-  --line: #ff5d6e;
+  --line: #ff5a47;
   --on-accent: #0a0a0a;
   --mark: #4a3f00;
   --pass: #6fd68a;
