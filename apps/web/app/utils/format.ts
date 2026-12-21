@@ -59,6 +59,7 @@ const STATES: Record<string, [string, string]> = {
   "not-html": ["–", "Not a web page"],
   skipped: ["–", "Skipped"],
   "not-scanned": ["○", "Not scanned yet"],
+  "set-aside": ["–", "Set aside"],
   // scans
   completed: ["✓", "Completed"],
   cancelled: ["✕", "Cancelled"],

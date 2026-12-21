@@ -132,7 +132,7 @@ describe("the public summary", () => {
     expect(open.status).toBe(200);
     const body = (await open.json()) as { sites: Record<string, unknown>[]; contact: unknown };
     expect(body.sites.map((s) => s.name)).toEqual(["Site A"]);
-    expect(Object.keys(body.sites[0]!).sort()).toEqual(["address", "change", "first", "lastScanAt", "name", "pages", "pagesNotRead", "provisional", "scans", "score", "trend"]);
+    expect(Object.keys(body.sites[0]!).sort()).toEqual(["address", "change", "first", "lastScanAt", "name", "pages", "pagesNotRead", "pagesSetAside", "provisional", "scans", "score", "trend"]);
     expect((await call("/summary")).status).toBe(200);
     const front = await call("/");
     expect(front.status).toBe(302);

@@ -108,6 +108,9 @@ export function rulesFor(site: SiteRow, robots: Robots): CrawlRules {
   };
 }
 
+/** Why a page an admin set aside is not visited. */
+export const SET_ASIDE_REASON = "set aside by an admin";
+
 /** Why one spelling of a page is set aside; the kept address follows. */
 export const SAME_PAGE = "the same page, with or without a trailing slash, as";
 
@@ -128,6 +131,9 @@ export function offer(db: Db, scanId: number, raw: string, rules: CrawlRules, fa
   }
   if (db.prepare("select 1 from frontier where scan_id = ? and url = ?").get(scanId, url)) return false;
   let why = refusal(url, rules);
+  // A page an admin set aside (§7.3) is not visited, whoever names it,
+  // until it is put back.
+  if (!why && db.prepare("select 1 from pages where site_id = (select site_id from scans where id = ?) and url = ? and set_aside_at is not null").get(scanId, url)) why = SET_ASIDE_REASON;
   if (!why && twin && facts.source !== "list") {
     const other = url === twin ? slashTwin(twin) : twin;
     if (other && db.prepare("select 1 from frontier where scan_id = ? and url = ? and (reason is null or reason not like ?)").get(scanId, other, `${SAME_PAGE}%`)) why = `${SAME_PAGE} ${other}`;

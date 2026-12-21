@@ -18,11 +18,11 @@ const STATUSES = ["scanned", "unstable", "failed", "blocked", "gone", "redirecte
   <div>
     <SiteHead :site="data.site" title="Pages" />
     <div class="filters">
-      <FilterSelect name="status" label="Status" all="Any" :options="[{ value: 'unread', label: 'Could not be read (in no score)' }, ...STATUSES.map((s) => ({ value: s, label: stateOf(s).word }))]" />
+      <FilterSelect name="status" label="Status" all="Any" :options="[{ value: 'unread', label: 'Could not be read (in no score)' }, { value: 'set-aside', label: 'Set aside by an admin' }, ...STATUSES.map((s) => ({ value: s, label: stateOf(s).word }))]" />
       <FilterSearch label="Address contains" />
       <a v-if="mayDownload" :href="csv" style="margin-left: auto">Download CSV</a>
     </div>
-    <p class="small muted" role="status" style="padding-bottom: 0.75rem">{{ plural(data.total, "page") }} match. <template v-if="route.query.status === 'unread'">These are the pages no scan has managed to read. They are in no figure, and while there are any the site’s score is provisional. Each row says why; open a page to scan it again.</template><template v-else>Only pages whose latest result is “Scanned” are in the score.</template></p>
+    <p class="small muted" role="status" style="padding-bottom: 0.75rem">{{ plural(data.total, "page") }} match. <template v-if="route.query.status === 'unread'">These are the pages no scan has managed to read. They are in no figure, and while there are any the site’s score is provisional. Each row says why; open a page to scan it again, or, as an admin, to set it aside.</template><template v-else-if="route.query.status === 'set-aside'">An admin set these pages aside because no scan could read them. They are not counted among the site’s pages, they are in no figure, and scans leave them alone. Open a page to put it back once it is fixed.</template><template v-else>Only pages whose latest result is “Scanned” are in the score.</template></p>
     <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
         <caption class="sr-only">Pages. Column headers sort the table.</caption>
@@ -40,7 +40,7 @@ const STATUSES = ["scanned", "unstable", "failed", "blocked", "gone", "redirecte
         <tbody>
           <tr v-for="p in data.rows" :key="p.id">
             <th scope="row" class="url"><NuxtLink :to="`/pages/${p.id}`">{{ p.url }}</NuxtLink></th>
-            <td><StateWord :value="p.status" /><div v-if="p.status && p.status !== 'scanned' && p.included" class="small muted">Scored from its last good scan</div><div v-if="p.status !== 'scanned'" class="small why">{{ whyNotRead(p.status, p.reason, p.httpStatus) }} <NuxtLink :to="`/pages/${p.id}#history`">Its history<span class="sr-only">: {{ p.url }}</span></NuxtLink></div></td>
+            <td><StateWord :value="p.status" /><div v-if="p.setAside" class="small"><strong>Set aside</strong> <AppTime :at="p.setAside.at" format="short" /><template v-if="p.setAside.reason">: {{ p.setAside.reason }}</template></div><div v-if="p.status && p.status !== 'scanned' && p.included" class="small muted">Scored from its last good scan</div><div v-if="p.status !== 'scanned'" class="small why">{{ whyNotRead(p.status, p.reason, p.httpStatus) }} <NuxtLink :to="`/pages/${p.id}#history`">Its history<span class="sr-only">: {{ p.url }}</span></NuxtLink></div></td>
             <td class="r"><NuxtLink :to="`/pages/${p.id}`">{{ fmtInt(p.failedCriteria) }}<span class="sr-only"> criteria failing: {{ p.url }}</span></NuxtLink></td>
             <td class="r"><NuxtLink :to="`/pages/${p.id}`">{{ fmtInt(p.openIssues) }}<span class="sr-only"> open issues: {{ p.url }}</span></NuxtLink></td>
             <td class="r"><NuxtLink :to="{ path: `/sites/${id}/review`, query: { onpage: p.id } }">{{ fmtInt(p.needsReview) }}<span class="sr-only"> to review: {{ p.url }}</span></NuxtLink></td>

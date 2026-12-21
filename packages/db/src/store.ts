@@ -438,7 +438,8 @@ function storeResult(db: Db, scanId: number, pageId: number, page: PageResult, i
       "on conflict(scan_id, page_id) do update set pairs = excluded.pairs, passed = excluded.passed, failed = excluded.failed, needs_review = excluded.needs_review, not_applicable = excluded.not_applicable, comparison = excluded.comparison",
   ).run(pageId, scanId, json(pairs), score.passed, score.failed, score.needsReview, score.notApplicable, json(page.engineComparison), at);
   const id = (db.prepare("select id from page_results where scan_id = ? and page_id = ?").get(scanId, pageId) as { id: number }).id;
-  db.prepare("update pages set latest_scanned_result_id = ?, content_hash = coalesce(?, content_hash) where id = ?").run(id, page.contentHash ?? null, pageId);
+  // A page that was read is a page of the site again, whoever set it aside.
+  db.prepare("update pages set latest_scanned_result_id = ?, content_hash = coalesce(?, content_hash), set_aside_at = null, set_aside_by = null, set_aside_reason = null where id = ?").run(id, page.contentHash ?? null, pageId);
   return id;
 }
 
@@ -519,6 +520,33 @@ export function markIssue(db: Db, issueId: number, state: "false-positive" | "ac
   });
 }
 
+/** How a page an admin set aside is named where pages are listed by status. It is not a page status (§5.2): no scan gives it. */
+export const SET_ASIDE = "set-aside";
+
+/**
+ * Set a page aside (§7.3), or put it back. Only a page with no scanned
+ * result can be set aside: a page that was read has findings, and taking
+ * those out of the score is not what this is for. Needs a reason. The
+ * score's standing may change with it, so the moment goes into the history
+ * and the ledger, with who and why.
+ */
+export function setPageAside(db: Db, pageId: number, aside: boolean, reason: string, by: string | null = null): void {
+  transaction(db, () => {
+    const page = db.prepare("select site_id, url, set_aside_at, (select count(*) from page_results r where r.page_id = pages.id) as results from pages where id = ?").get(pageId) as { site_id: number; url: string; set_aside_at: string | null; results: number } | undefined;
+    if (!page) throw new Error("no such page");
+    if (aside) {
+      if (page.set_aside_at) return;
+      if (reason.trim() === "") throw new Error("a reason is required");
+      if (page.results > 0) throw new Error("This page has been read, so it has a result and stays in the score. Only a page no scan has managed to read can be set aside.");
+      db.prepare("update pages set set_aside_at = ?, set_aside_by = ?, set_aside_reason = ? where id = ?").run(now(), by, reason.trim(), pageId);
+    } else {
+      if (!page.set_aside_at) return;
+      db.prepare("update pages set set_aside_at = null, set_aside_by = null, set_aside_reason = null where id = ?").run(pageId);
+    }
+    recordScore(db, page.site_id, { cause: "review", note: `page ${page.url} ${aside ? "set aside" : "put back among the site's pages"}${by ? ` by ${by}` : ""}${aside ? `: ${reason.trim()}` : ""}` });
+  });
+}
+
 export interface SiteScore {
   /** null: no page has a scored result; shown as "—" with `why` */
   score: number | null;
@@ -529,6 +557,8 @@ export interface SiteScore {
   pagesExcluded: { url: string; status: string | null }[];
   /** pages that could not be read and have no earlier result to stand for them */
   pagesNotRead: number;
+  /** pages an admin set aside: never read, in no figure, and not waited for (§7.3) */
+  pagesSetAside: number;
   /** (page, criterion) pairs taken out of the failures by a reviewer */
   falsePositives: number;
   /**
@@ -554,20 +584,24 @@ export function siteScore(db: Db, siteId: number): SiteScore {
   // last scanned result from a completed scan.
   const pages = db
     .prepare(
-      `select p.url,
+      `select p.url, p.set_aside_at,
         (select a.status from page_attempts a join scans s on s.id = a.scan_id where a.page_id = p.id and s.state = 'completed' order by a.scan_id desc limit 1) as latest_status,
         (select r.pairs from page_results r join scans s on s.id = r.scan_id where r.page_id = p.id and s.state = 'completed' order by r.scan_id desc limit 1) as pairs
        from pages p where p.site_id = ? order by p.url`,
     )
-    .all(siteId) as { url: string; latest_status: string | null; pairs: string | null }[];
+    .all(siteId) as { url: string; set_aside_at: string | null; latest_status: string | null; pairs: string | null }[];
   const falsePositive = new Set((db.prepare("select id from issues where site_id = ? and state = 'false-positive'").all(siteId) as { id: number }[]).map((r) => r.id));
-  const out: SiteScore = { score: null, passed: 0, failed: 0, needsReview: 0, pagesIncluded: 0, pagesExcluded: [], pagesNotRead: 0, falsePositives: 0, provisional: false, why: null };
+  const out: SiteScore = { score: null, passed: 0, failed: 0, needsReview: 0, pagesIncluded: 0, pagesExcluded: [], pagesNotRead: 0, pagesSetAside: 0, falsePositives: 0, provisional: false, why: null };
   for (const page of pages) {
     if (page.latest_status === null) continue; // seen only by a scan that has not completed
     if (!page.pairs || PAGE_GONE.has(page.latest_status as PageStatus)) {
-      // A page of the site that no completed scan has managed to read.
-      if (!PAGE_GONE.has(page.latest_status as PageStatus)) out.pagesNotRead++;
-      out.pagesExcluded.push({ url: page.url, status: page.latest_status });
+      // A page of the site that no completed scan has managed to read. One
+      // an admin set aside is not waited for; it is counted as set aside,
+      // and the score says so.
+      const waitedFor = !PAGE_GONE.has(page.latest_status as PageStatus);
+      if (waitedFor && page.set_aside_at) out.pagesSetAside++;
+      else if (waitedFor) out.pagesNotRead++;
+      out.pagesExcluded.push({ url: page.url, status: waitedFor && page.set_aside_at ? SET_ASIDE : page.latest_status });
       continue;
     }
     out.pagesIncluded++;
@@ -593,6 +627,7 @@ export function siteScore(db: Db, siteId: number): SiteScore {
     out.why = `Not scored: ${unread}. A score is given only when every page was read.`;
   } else if (total > 0) {
     out.score = ratio(out.passed, out.failed);
+    if (!partial && out.pagesSetAside > 0) out.why = `${out.pagesSetAside} ${out.pagesSetAside === 1 ? "page was" : "pages were"} set aside by an admin and ${out.pagesSetAside === 1 ? "is" : "are"} not in this figure.`;
     if (partial) {
       out.provisional = true;
       out.why = `Provisional: ${unread}, so this figure covers only the ${out.pagesIncluded} that ${out.pagesIncluded === 1 ? "was" : "were"}. It becomes the site's score when every page has been read.`;

@@ -3,32 +3,33 @@ import {
   createSite,
   criteriaTable,
   deleteSite,
+  engineDetail,
+  engineFigures,
   exportCriteria,
   exportIssues,
   exportOccurrences,
   exportPages,
   exportReport,
   exportReportAll,
-  issueGroups,
-  engineFigures,
-  publicSummary,
-  siteRecord,
   getSpotCheck,
   issueDetail,
+  issueGroups,
   issueList,
   markIssue,
   pageDetail,
   pageList,
   pointsGained,
+  publicSummary,
   requestScan,
   requestSpotCheck,
   reviewList,
-  engineDetail,
   scanDetail,
   scanList,
   scoreHistory,
+  setPageAside,
   setVerdict,
   siteOverview,
+  siteRecord,
   siteScore,
   siteSummaries,
   updateSite,
@@ -186,6 +187,49 @@ describe("tables", () => {
     const detail = scanDetail(r.db, scans.rows[0]!.id)!;
     expect(detail.total).toBeGreaterThanOrEqual(14);
     expect(scanDetail(r.db, scans.rows[0]!.id, { status: "scanned" })!.total).toBe(14);
+  });
+
+  it("a page no scan could read can be set aside by an admin, and put back: it leaves the count, and the score says so", () => {
+    const before = siteScore(r.db, r.siteId);
+    const scan = scanList(r.db, r.siteId).rows[0]!.id;
+    const url = `${r.demo.origin}/will-not-load/`;
+    r.db.prepare("insert into pages (site_id, url, first_seen, last_seen) values (?, ?, ?, ?)").run(r.siteId, url, "2026-01-01", "2026-01-01");
+    const pageId = (r.db.prepare("select id from pages where url = ?").get(url) as { id: number }).id;
+    r.db.prepare("insert into page_attempts (scan_id, page_id, status, reason, timing, network, attempts, created_at) values (?, ?, 'failed', 'network: net::ERR_TIMED_OUT', '{}', '{}', 1, '2026-01-01')").run(scan, pageId);
+    expect(siteScore(r.db, r.siteId)).toMatchObject({ provisional: true, pagesNotRead: 1, pagesSetAside: 0 });
+    const history = scoreHistory(r.db, r.siteId).length;
+
+    expect(() => setPageAside(r.db, pageId, true, "  ", "ada@example.org")).toThrow(/reason/);
+    setPageAside(r.db, pageId, true, "The vendor's calendar times out; ticket 4411.", "ada@example.org");
+    const aside = siteScore(r.db, r.siteId);
+    // Not waited for any more, and never passed off as read: counted, and said.
+    expect(aside).toMatchObject({ score: before.score, passed: before.passed, failed: before.failed, pagesIncluded: before.pagesIncluded, provisional: false, pagesNotRead: 0, pagesSetAside: 1 });
+    expect(aside.why).toMatch(/^1 page was set aside by an admin/);
+    expect(pageList(r.db, r.siteId, { status: "unread" }).rows).toEqual([]);
+    const listed = pageList(r.db, r.siteId, { status: "set-aside" }).rows;
+    expect(listed.map((p) => p.url)).toEqual([url]);
+    expect(listed[0]!.setAside).toMatchObject({ by: "ada@example.org", reason: "The vendor's calendar times out; ticket 4411." });
+    expect(listed[0]!.included).toBe(false);
+    expect(siteOverview(r.db, r.siteId).score.excluded).toContainEqual({ status: "set-aside", pages: 1 });
+    expect(siteSummaries(r.db, null).find((s) => s.id === r.siteId)).toMatchObject({ provisional: false, pagesSetAside: 1 });
+    // The step is in the score's history, with who and why.
+    const points = scoreHistory(r.db, r.siteId);
+    expect(points).toHaveLength(history + 1);
+    expect(points.at(-1)).toMatchObject({ cause: "review", score: before.score });
+    expect(points.at(-1)!.note).toMatch(/will-not-load\/ set aside by ada@example\.org: The vendor/);
+
+    // Put back: a page of the site again, and the score waits for it again.
+    setPageAside(r.db, pageId, false, "", "ada@example.org");
+    expect(siteScore(r.db, r.siteId)).toMatchObject({ provisional: true, pagesNotRead: 1, pagesSetAside: 0 });
+    expect(pageList(r.db, r.siteId, { status: "set-aside" }).rows).toEqual([]);
+
+    // A page that was read has a result, and cannot be taken out of the score this way.
+    const read = pageList(r.db, r.siteId, { status: "scanned" }).rows[0]!;
+    expect(() => setPageAside(r.db, read.id, true, "It has too many failures.", "ada@example.org")).toThrow(/has been read/);
+    expect(siteScore(r.db, r.siteId).pagesIncluded).toBe(before.pagesIncluded);
+
+    r.db.prepare("delete from page_attempts where page_id = ?").run(pageId);
+    r.db.prepare("delete from pages where id = ?").run(pageId);
   });
 
   it("a site with a page that could not be read has a provisional score, and says how many", () => {
@@ -373,7 +417,7 @@ describe("the public summary", () => {
   it("carries scores and dates and nothing that names a finding, a page or a person", () => {
     const summary = publicSummary(r.db, choice());
     expect(Object.keys(summary).sort()).toEqual(["contact", "engines", "owner", "sites"]);
-    expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "first", "lastScanAt", "name", "pages", "pagesNotRead", "provisional", "scans", "score", "trend"]);
+    expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "first", "lastScanAt", "name", "pages", "pagesNotRead", "pagesSetAside", "provisional", "scans", "score", "trend"]);
     for (const point of summary.sites[0]!.trend) expect(Object.keys(point).sort()).toEqual(["at", "provisional", "score"]);
     const text = JSON.stringify(summary);
     const paths = (r.db.prepare("select url from pages where site_id = ?").all(r.siteId) as { url: string }[]).map((p) => new URL(p.url).pathname).filter((path) => path.length > 1);

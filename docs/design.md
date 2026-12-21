@@ -376,6 +376,14 @@ Each scan records the formula version, rule-map version, and engine versions. A 
 
 **Decided December 21, 2026: a provisional score for part of a site.** The rule above proved too strict on its first large site: 13 pages of 4,500 that would not load left the whole site with no figure, and the people responsible for it with nothing to work from. A site with pages that could not be read now shows the score over the pages that were read, marked **Provisional** wherever it appears: in words first ("Provisional score: 13 of 4,513 pages could not be read, so this figure covers only the 4,500 that were"), in amber second, with a link to the list of those pages and the reason for each. A score for which every page was read is marked "Every page read", in green. The public summary carries the same mark (`provisional` in `publicSummary()`), and the score history records which points were provisional. Nothing is assumed about a page that was not read. The setting is `scoring.whenPagesUnread` (`"provisional"`, or `"none"` for the rule of December 20), which replaces `scoring.requireEveryPage`.
 
+**Decided December 21, 2026: a page that cannot be read can be set aside.** Some pages will not be read for a long time (a vendor's calendar that times out, a page behind a login), and each one keeps the site's score provisional for as long. An admin can set such a page aside, with a reason, from the page's own report; it is then not counted among the site's pages, the score stops waiting for it, and scans do not visit it (the address is recorded as skipped, "set aside by an admin"). It can be put back at any time, after which the next scan visits it and the score waits for it again. Three limits keep this from becoming a way to improve a figure:
+
+- Only a page with no scanned result can be set aside. A page that was read has findings, and stays in the score.
+- The score never says "Every page read" while a page is set aside. It says how many pages it covers and how many are set aside ("This score covers 4,500 pages. 13 pages were set aside by an admin"), with a link to the list and each reason. The public summary carries the count (`pagesSetAside` in `publicSummary()`), and nothing else about those pages.
+- Setting a page aside and putting it back are each a step in the score's history and an entry in the ledger and the audit log, with who and why. If a scan already under way reads the page after all, it is a page of the site again.
+
+"Set aside" is not a page status (§5.2): no scan gives it, and the page keeps the status of its last attempt. It is called "set aside", not "blocked", because `blocked` is already the status of a page a firewall answered for.
+
 ---
 
 ## 8. Issues and their lifecycle
@@ -800,8 +808,9 @@ Each ships as its own release with its own checks. Suggested order, highest valu
 10. **Guided human review** checklists and an **evidence report** (dated record of monitoring and fixes; a record of effort, not a claim of conformance).
 11. **Documents module** via a File Accessibility Audit instance's fleet API; then Links, SEO, Readability, Spelling.
 12. MCP server, OIDC SSO, white-labeling, DigitalOcean 1-Click.
+13. **Lighthouse module** (asked for December 21, 2026; for a later phase, after the open items of the first releases are settled): Lighthouse's own category scores for a site (Performance, SEO, Best Practices, and whatever categories the Lighthouse version in use has by then; check its documentation, do not assume), each shown as Lighthouse's number under Lighthouse's name, beside the accessibility score and below it. Lighthouse's Agentic Browsing category was experimental on that date, needed Chrome 150 or later, and has no score from 0 to 100, only a count of checks passed out of those run (<https://developer.chrome.com/docs/lighthouse/agentic-browsing/scoring>): if it is shown, it is shown as that count, not as a score. They are never combined with each other or with the accessibility score, and there is no index over them (principle 1). Lighthouse's own Accessibility category is not shown: it would be a second accessibility figure.
 
-Modules never produce a score; each module's checks include "the WCAG score is identical with the module on or off."
+Modules never change the accessibility score; each module's checks include "the WCAG score is identical with the module on or off." A module produces no score of its own, with one exception to be settled when item 13 is built: the Lighthouse module reports the scores Lighthouse itself computes, labelled as Lighthouse's.
 
 ---
 
