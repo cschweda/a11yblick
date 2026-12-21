@@ -1,4 +1,4 @@
-import { alerts, cancelScan, queuedRequest, requestScan, resumeScan, siteScore, siteStatus } from "@a11yblick/db";
+import { alerts, cancelScan, issueRescanPages, queuedRequest, requestScan, resumeScan, siteScore, siteStatus } from "@a11yblick/db";
 import { DISALLOWED_PAGES, PUBLIC_PAGES, planted } from "@a11yblick/demo-site";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openByPage, rig } from "./helpers.ts";
@@ -112,6 +112,37 @@ describe("a full scan of the demo site", { timeout: 180_000 }, () => {
     expect(found["/news/2026-winter-hours/ image-alt"]).toBe(2);
     const fixed = r.db.prepare("select count(*) as n from occurrences o join issues i on i.id = o.issue_id where i.check_id = 'image-alt' and o.state = 'fixed' and o.fixed_scan = ?").get(scan.id) as { n: number };
     expect(fixed.n).toBe(1);
+  });
+
+  it("scanning an issue's pages again, after a fix, marks it fixed, moves the score and keeps the new score in the history", async () => {
+    const issue = r.db.prepare("select id from issues where site_id = ? and check_id = 'image-alt' and state = 'open'").get(r.siteId) as { id: number };
+    // The home page's was fixed above: only the page it is still open on is read again.
+    const pages = issueRescanPages(r.db, issue.id)!;
+    expect(pages.urls.map((url) => new URL(url).pathname)).toEqual(["/news/2026-winter-hours/"]);
+    const before = siteScore(r.db, r.siteId);
+    const history = () => r.db.prepare("select scan_id, cause, score, failed from score_history where site_id = ? order by id desc limit 1").get(r.siteId) as { scan_id: number | null; cause: string; score: number; failed: number };
+
+    r.demo.fixed.add("/news/2026-winter-hours/ image-alt");
+    requestScan(r.db, r.siteId, { type: "urls", trigger: "user", by: "test", urls: pages.urls });
+    await r.worker().drain();
+    const scan = lastScan(r);
+    expect(scan).toMatchObject({ type: "urls", state: "completed", pages_done: 1 });
+    expect(openByPage(r.db, r.siteId)["/news/2026-winter-hours/ image-alt"]).toBeUndefined();
+    expect((r.db.prepare("select state from issues where id = ?").get(issue.id) as { state: string }).state).toBe("fixed");
+    const after = siteScore(r.db, r.siteId);
+    expect(after.failed).toBe(before.failed - 1);
+    expect(after.score!).toBeGreaterThan(before.score!);
+    expect(after.pagesIncluded).toBe(before.pagesIncluded); // the other pages keep their results
+    expect(history()).toMatchObject({ scan_id: scan.id, cause: "scan", score: after.score, failed: after.failed });
+    expect(issueRescanPages(r.db, issue.id)!.urls).toEqual([]);
+
+    // And the other way: the defect comes back, the same button's scan lowers the score again.
+    r.demo.fixed.delete("/news/2026-winter-hours/ image-alt");
+    requestScan(r.db, r.siteId, { type: "urls", trigger: "user", by: "test", urls: pages.urls });
+    await r.worker().drain();
+    expect(siteScore(r.db, r.siteId).score).toBe(before.score);
+    expect(history()).toMatchObject({ scan_id: lastScan(r).id, cause: "scan", score: before.score });
+    expect(issueRescanPages(r.db, issue.id)!.urls).toEqual(pages.urls);
   });
 
   it("a page taken down is recorded as gone at the next full scan, not as fixed", async () => {

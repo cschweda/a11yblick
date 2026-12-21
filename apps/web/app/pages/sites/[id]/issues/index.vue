@@ -1,10 +1,20 @@
 <script setup lang="ts">
 const mayDownload = useMayDownload();
 import type { IssueGroup, IssueRow } from "@a11yblick/db";
+import type { Scanning } from "../../../../composables/scan";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; total: number; rows: IssueRow[]; groups: IssueGroup[] | null; pageSize: number; criteria: { id: string; title: string }[] }>(`/api/sites/${id}/issues`, () => ({ ...route.query }));
+const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; scanning: Scanning | null; where: Record<number, { id: number; url: string }[]>; total: number; rows: IssueRow[]; groups: IssueGroup[] | null; pageSize: number; criteria: { id: string; title: string }[] }>(`/api/sites/${id}/issues`, () => ({ ...route.query }));
+// Fixed it? Each open issue has a button that scans its pages again; asked
+// for several, they become one scan. The list looks again while it runs.
+const rescanned = ref(false);
+const asked = () => {
+  rescanned.value = false;
+  return refresh();
+};
+useScanWatch(() => data.value.scanning, refresh, () => (rescanned.value = true));
+const mayRescan = (i: IssueRow) => data.value.canEdit && (i.state === "open" || i.state === "acknowledged") && i.openOccurrences > 0;
 const sort = computed(() => (typeof route.query.sort === "string" ? route.query.sort : "points"));
 const dir = computed<"asc" | "desc">(() => (route.query.dir === "asc" || route.query.dir === "desc" ? route.query.dir : ["points", "pages", "occurrences"].includes(sort.value) ? "desc" : "asc"));
 const csv = (name: string) => {
@@ -31,6 +41,9 @@ const csv = (name: string) => {
       <span class="muted" role="status">{{ plural(data.total, "issue") }} match.</span>
       <span v-if="mayDownload">Download CSV: <a :href="csv('report')">full report</a> (every page and element, with the success criterion and the fix), <a :href="csv('issues')">issues only</a></span>
     </div>
+
+    <p v-if="data.canEdit" class="small muted" style="max-width: 70ch; margin: 0 0 0.75rem">Fixed something? <strong>Scan again</strong> beside an issue reads the pages it is on now, without waiting for the schedule. What is fixed is marked fixed, and the score moves with it and is kept in the site’s record. Ask for several and they run as one scan.</p>
+    <ScanNote :scanning="data.scanning" :done="rescanned" what="This list" />
 
     <template v-if="data.groups">
       <p v-if="data.groups.length === 0" style="padding: 1.5rem 0">No issue matches these filters.</p>
@@ -62,6 +75,7 @@ const csv = (name: string) => {
                 <th scope="col" class="r">Pages</th>
                 <th scope="col" class="r">Elements</th>
                 <th scope="col" class="r">Points if fixed</th>
+                <th v-if="data.canEdit" scope="col">Fixed it?</th>
               </tr>
             </thead>
             <tbody>
@@ -69,6 +83,7 @@ const csv = (name: string) => {
                 <th scope="row" class="wide">
                   <NuxtLink :to="`/issues/${i.id}`">{{ i.title }}</NuxtLink>
                   <div class="mono muted" style="font-weight: 400">{{ i.check }}</div>
+                  <IssueWhere :issue-id="i.id" :pages="i.pages" :where="data.where[i.id]" />
                   <div v-if="i.label || !i.scored || i.criteria.length > 1" class="small" style="font-weight: 400; margin-top: 0.2rem">
                     <span v-if="i.label" class="tag tag-strong">{{ i.label === "regressed" ? "Came back" : i.label === "engine-update" ? "From an engine update" : "New" }}</span>
                     <span v-if="!i.scored" class="tag" style="margin-left: 0.3rem">Not scored</span>
@@ -81,6 +96,7 @@ const csv = (name: string) => {
                 <td class="r"><NuxtLink :to="`/issues/${i.id}`" :aria-label="`${fmtInt(i.pages)} pages with: ${i.title}`">{{ fmtInt(i.pages) }}</NuxtLink></td>
                 <td class="r"><NuxtLink :to="`/issues/${i.id}`" :aria-label="`${fmtInt(i.openOccurrences)} elements with: ${i.title}`">{{ fmtInt(i.openOccurrences) }}</NuxtLink></td>
                 <td class="r">{{ i.scored && i.state === "open" ? fmtPoints(i.pointsAlone) : "—" }}</td>
+                <td v-if="data.canEdit"><RescanButton v-if="mayRescan(i)" small :path="`/api/issues/${i.id}/rescan`" label="Scan again" :name="`Scan again: the ${plural(i.pages, 'page')} with ${i.title}`" @asked="asked" /><span v-else class="muted">—</span></td>
               </tr>
             </tbody>
           </table>
@@ -102,6 +118,7 @@ const csv = (name: string) => {
             <SortTh field="occurrences" numeric :current="sort" :dir="dir">Elements</SortTh>
             <SortTh field="points" numeric :current="sort" :dir="dir">Points if fixed</SortTh>
             <SortTh field="first" :current="sort" :dir="dir">First seen</SortTh>
+            <th v-if="data.canEdit" scope="col">Fixed it?</th>
           </tr>
         </thead>
         <tbody>
@@ -109,6 +126,7 @@ const csv = (name: string) => {
             <th scope="row" class="wide">
               <NuxtLink :to="`/issues/${i.id}`">{{ i.title }}</NuxtLink>
               <div class="mono muted" style="font-weight: 400">{{ i.check }}</div>
+              <IssueWhere :issue-id="i.id" :pages="i.pages" :where="data.where[i.id]" />
               <div v-if="i.label || !i.scored" class="small" style="font-weight: 400; margin-top: 0.2rem">
                 <span v-if="i.label" class="tag tag-strong">{{ i.label === "regressed" ? "Came back" : i.label === "engine-update" ? "From an engine update" : "New" }}</span>
                 <span v-if="!i.scored" class="tag" style="margin-left: 0.3rem">Not scored</span>
@@ -122,8 +140,9 @@ const csv = (name: string) => {
             <td class="r"><NuxtLink :to="`/issues/${i.id}`" :aria-label="`${fmtInt(i.openOccurrences)} elements with: ${i.title}`">{{ fmtInt(i.openOccurrences) }}</NuxtLink></td>
             <td class="r">{{ i.scored && i.state === "open" ? fmtPoints(i.pointsAlone) : "—" }}</td>
             <td><AppTime :at="i.firstSeen" format="date" /></td>
+            <td v-if="data.canEdit"><RescanButton v-if="mayRescan(i)" small :path="`/api/issues/${i.id}/rescan`" label="Scan again" :name="`Scan again: the ${plural(i.pages, 'page')} with ${i.title}`" @asked="asked" /><span v-else class="muted">—</span></td>
           </tr>
-          <tr v-if="data.rows.length === 0"><td colspan="9">No issue matches these filters.</td></tr>
+          <tr v-if="data.rows.length === 0"><td :colspan="data.canEdit ? 10 : 9">No issue matches these filters.</td></tr>
         </tbody>
       </table>
     </div>

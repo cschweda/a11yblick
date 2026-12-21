@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { IssueDetail } from "@a11yblick/db";
+import type { Scanning } from "../../composables/scan";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
@@ -11,7 +12,7 @@ interface Example {
   height: number;
   mark: { n: number; x: number; y: number; w: number; h: number };
 }
-const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; issue: IssueDetail; example: Example | null; pageSize: number }>(`/api/issues/${id}`, () => ({ page: route.query.page }));
+const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; issue: IssueDetail; example: Example | null; pageSize: number; where: { id: number; url: string }[]; rescanPages: number; scanning: Scanning | null }>(`/api/issues/${id}`, () => ({ page: route.query.page }));
 const issue = computed(() => data.value.issue);
 // Both engines, side by side: each one's rule for this, and whether it reported it on this site.
 const engineRows = computed(() => {
@@ -20,6 +21,27 @@ const engineRows = computed(() => {
     { name: "Alfa", by: "Siteimprove", upper: true, rules: issue.value.engineRules.alfa, reported: by === "both" || by === "mixed" || by === "alfa" },
     { name: "axe-core", by: "Deque", upper: false, rules: issue.value.engineRules.axe, reported: by === "both" || by === "mixed" || by === "axe" },
   ];
+});
+
+// Fixed it? Scan the pages it is on again, all of them or one, without
+// waiting for the schedule. The page looks again while the scan runs.
+const rescanned = ref(false);
+const asked = () => {
+  rescanned.value = false;
+  return refresh();
+};
+useScanWatch(() => data.value.scanning, refresh, () => (rescanned.value = true));
+const mayRescan = computed(() => data.value.canEdit && data.value.rescanPages > 0);
+// One button a page, on the first of its open elements in the table.
+const firstOfPage = computed(() => {
+  const seen = new Set<number>();
+  const first = new Set<number>();
+  for (const o of issue.value.occurrenceRows) {
+    if (o.state !== "open" || seen.has(o.pageId)) continue;
+    seen.add(o.pageId);
+    first.add(o.id);
+  }
+  return first;
 });
 
 const decision = ref<"" | "false-positive" | "acknowledged">("");
@@ -60,6 +82,12 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
           <h2>How to fix it</h2>
           <p class="lede">{{ issue.help.fix }}</p>
           <p class="small"><a :href="issue.help.url" rel="noreferrer">More about this check</a></p>
+          <div v-if="mayRescan" class="rescan">
+            <h2>Fixed it?</h2>
+            <RescanButton primary :path="`/api/issues/${id}/rescan`" :label="data.rescanPages === 1 ? 'Scan its page again' : `Scan its ${fmtInt(data.rescanPages)} pages again`" @asked="asked" />
+            <p class="small muted">Reads {{ data.rescanPages === 1 ? "the page this issue is on" : `the ${fmtInt(data.rescanPages)} pages this issue is on` }} again now, without waiting for the schedule. An element that is gone is marked fixed and the site’s score moves with it, up or down; the scan and the score it left are kept in <NuxtLink :to="`/sites/${data.site.id}/record`">the site’s record</NuxtLink>. To scan one page, use its button under Where it occurs.</p>
+          </div>
+          <ScanNote :scanning="data.scanning" :done="rescanned" what="This page" />
           <p v-if="(issue.state === 'false-positive' || issue.state === 'acknowledged') && issue.reason" class="notice">
             Marked {{ stateOf(issue.state).word.toLowerCase() }}<template v-if="issue.decidedBy"> by {{ issue.decidedBy }}</template><template v-if="issue.decidedAt"> on <AppTime :at="issue.decidedAt" format="date" /></template>: “{{ issue.reason }}”
           </p>
@@ -76,6 +104,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
               <dt>Where</dt>
               <dd class="figure">{{ fmtInt(issue.pages) }}</dd>
               <dd class="small muted">{{ issue.pages === 1 ? "page" : "pages" }}, {{ plural(issue.openOccurrences, "open element") }}</dd>
+              <dd><IssueWhere :issue-id="id" :pages="issue.pages" :where="data.where" more="#occ-h" /></dd>
             </div>
             <div>
               <dt>Found by</dt>
@@ -151,7 +180,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
         <table class="t">
           <caption class="sr-only">Each element with this issue</caption>
           <thead>
-            <tr><th scope="col">Page</th><th scope="col">Element</th><th scope="col">Engines</th><th scope="col">State</th><th scope="col">First seen</th></tr>
+            <tr><th scope="col">Page</th><th scope="col">Element</th><th scope="col">Engines</th><th scope="col">State</th><th scope="col">First seen</th><th v-if="mayRescan" scope="col">Fixed it?</th></tr>
           </thead>
           <tbody>
             <tr v-for="o in issue.occurrenceRows" :key="o.id">
@@ -163,6 +192,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
               <td>{{ agreementWord(o.agreement) }}</td>
               <td><StateWord :value="o.state" /><div v-if="o.fixedAt" class="small muted"><AppTime :at="o.fixedAt" format="date" /></div></td>
               <td><AppTime :at="o.firstSeen" format="date" /></td>
+              <td v-if="mayRescan"><RescanButton v-if="firstOfPage.has(o.id)" small :path="`/api/pages/${o.pageId}/rescan`" label="Scan again" :name="`Scan again: ${o.url}`" @asked="asked" /></td>
             </tr>
           </tbody>
         </table>

@@ -782,6 +782,38 @@ export function issueDetail(db: Db, issueId: number, options: { limit?: number; 
   };
 }
 
+/**
+ * Where each of these issues is: the addresses of the first few pages it is
+ * on, those it is still open on first, so a list of issues can say exactly
+ * where to look.
+ */
+export function issuePages(db: Db, issueIds: number[], limit: number = config.crawl.issuePagesShown): Record<number, { id: number; url: string }[]> {
+  const find = db.prepare(
+    `select p.id, p.url from occurrences o join pages p on p.id = o.page_id where o.issue_id = ?
+     group by p.id order by min(case o.state when 'open' then 0 else 1 end), p.url limit ?`,
+  );
+  return Object.fromEntries(issueIds.map((id) => [id, find.all(id, limit) as { id: number; url: string }[]]));
+}
+
+/**
+ * The pages to read again to find out whether an issue is fixed: every page
+ * the issue is still open on. A page set aside is left alone (design §7.3),
+ * and so is one that has gone.
+ */
+export function issueRescanPages(db: Db, issueId: number): { siteId: number; urls: string[] } | null {
+  const issue = db.prepare("select site_id from issues where id = ?").get(issueId) as { site_id: number } | undefined;
+  if (!issue) return null;
+  const rows = db
+    .prepare(
+      `select distinct p.url from occurrences o join pages p on p.id = o.page_id
+       where o.issue_id = ? and o.state = 'open' and p.set_aside_at is null
+         and (p.latest_status is null or p.latest_status not in (${[...PAGE_GONE].map((status) => `'${status}'`).join(", ")}))
+       order by p.url`,
+    )
+    .all(issueId) as { url: string }[];
+  return { siteId: issue.site_id, urls: rows.map((row) => row.url) };
+}
+
 // -------------------------------------------------------------------- pages
 
 export interface PageRow {

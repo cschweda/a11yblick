@@ -1,5 +1,6 @@
 import { core } from "../../../utils/core";
 import { fail, idParam, num, sessionOf, siteOf } from "../../../utils/http";
+import { scanningOf } from "../../../utils/scanning";
 
 export default defineEventHandler(async (event) => {
   sessionOf(event);
@@ -18,5 +19,7 @@ export default defineEventHandler(async (event) => {
       break;
     }
   }
-  return { site: { id: site.id, name: site.name }, canEdit, issue, example, pageSize: 100 };
+  // How many pages a scan would read again to see whether this is fixed, and whether one is waiting or under way.
+  const rescanPages = lib.issueRescanPages(db, issue.id)?.urls.length ?? 0;
+  return { site: { id: site.id, name: site.name }, canEdit, issue, example, pageSize: 100, where: lib.issuePages(db, [issue.id])[issue.id] ?? [], rescanPages, scanning: scanningOf(db, lib, issue.siteId) };
 });

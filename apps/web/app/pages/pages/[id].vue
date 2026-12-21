@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PageDetail } from "@a11yblick/db";
+import type { Scanning } from "../../composables/scan";
 
 const id = Number(useRoute().params.id);
 interface Shot {
@@ -10,10 +11,6 @@ interface Shot {
   cut: boolean;
   unmarked: number;
   marks: { n: number; path: string }[];
-}
-interface Scanning {
-  state: "running" | "waiting";
-  scanId: number | null;
 }
 const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; isAdmin: boolean; page: PageDetail; shot: Shot | null; scanning: Scanning | null }>(`/api/pages/${id}`);
 const numberOf = (path: string | null) => (path ? (data.value.shot?.marks.find((m) => m.path === path)?.n ?? null) : null);
@@ -130,18 +127,9 @@ async function aside(to: boolean) {
     busy.value = false;
   }
 }
-let timer: ReturnType<typeof setInterval> | undefined;
-onMounted(() => {
-  timer = setInterval(() => {
-    if (!data.value.scanning || document.visibilityState !== "visible") return;
-    refresh()
-      .then(() => {
-        if (!data.value.scanning && asked.value) asked.value = "Scanned again. What is below is the new result.";
-      })
-      .catch(() => {});
-  }, 5000);
+useScanWatch(() => data.value.scanning, refresh, () => {
+  if (asked.value) asked.value = "Scanned again. What is below is the new result.";
 });
-onBeforeUnmount(() => clearInterval(timer));
 const titleOf = (url: string) => {
   try {
     const u = new URL(url);
