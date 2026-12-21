@@ -196,7 +196,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "0.1.1",
+  version: "0.1.2",
   /** Where the name and mark in the header lead: the project's home page. */
   homepage: "https://a11yblick.com/",
   /** The public source, for rows that open onto the code or test behind them. */
