@@ -6,6 +6,13 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-21
+
+### Changed
+
+- **The red accent is the red of w1913.com**, without the shift towards pink that 0.1.4 gave it: `#ff5a47` on the dark page and `#c8102e` on the light one. Measured: accent text 6.4:1 on the dark page and 5.6:1 on the light one; text on the colour block 6.4:1 (dark) and 5.9:1 (light). On the dark page this is the same hue as the red that marks a failure, which is lighter; a failure is always said in a word and a mark as well. The social card and the README screenshots are retaken in it.
+- **The landing page and the README say which release is current**, in place of "Version 1.0 is not tagged yet", which read as if nothing had been released. Releases are tagged; the name 1.0 is held back until the criteria in design §19 are met.
+
 ## [0.1.4] - 2026-12-21
 
 ### Changed
