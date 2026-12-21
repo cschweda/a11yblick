@@ -279,7 +279,7 @@ const home = page(
 
 ${what(false)}
 
-<div class="note"><span class="tag">Pre-release</span><p>The current release is version ${esc(config.instance.version)}, tagged and running on a first server. Everything planned for version 1 is built; the name “version 1.0” is held back until it has run unattended for four weeks and been checked by people. <a href="/whats-new/">What’s new</a></p></div>
+<div class="note"><span class="tag">Version ${esc(config.instance.version)}</span><p>The current release, running on a first server and monitoring real sites. Version 1.0 was released in December 2026 after that use; it has not yet run unattended for four weeks or been checked against pages judged by a person. <a href="/whats-new/">What’s new</a></p></div>
 
 <section class="plain" aria-labelledby="new-h">
 <div class="split">

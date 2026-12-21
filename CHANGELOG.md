@@ -6,6 +6,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-21
+
+**Version 1.0.** No change to the software since 0.1.6: this release is the name. Everything planned for v1 (design §3) is built, passes its tests and accuracy gates, and has been monitoring real sites on a first server.
+
+It is released on the maintainer's decision, after that use, and **without the four success criteria of design §19 being met**: the instance has not yet run unattended for four weeks, no recorded page has a person's verdict to compare the findings with, no check for a false "fixed" has been made over such a period, and nobody but the maintainer has installed it. Those stay open checks (design §16), and the README, the landing page and the design document say so.
+
 ## [0.1.6] - 2026-12-21
 
 ### Added

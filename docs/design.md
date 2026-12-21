@@ -787,7 +787,7 @@ Each phase ends with checks that must pass before the next starts. **Phases 0–
 - **Not checked:**
   - Anything on a real server. On a local Docker VM (arm64, Engine 29.5), the stack was started and updated with `rebuild.sh`, the sentinel's scan of the demo site found all 20 planted issues and nothing else, pictures were written by the sandboxed worker and served to a signed-in user only, and a backup was restored by following `doctor`'s printed steps (which is how it was found that `restore` refused straight after `stop`; fixed). Not done: the same on the production server and on amd64; the sentinel's certificate check against a real certificate; `rebuild.sh`'s own rollback against a deliberately broken build.
   - "A second person installs a working instance from the docs alone": nobody but the author has read the documents.
-  - The v1 success criteria (§19). They need four weeks of real monitoring and the recorded-page corpus, which is still empty. **v1.0 is not tagged.**
+  - The v1 success criteria (§19). They need four weeks of real monitoring and the recorded-page corpus, which is still empty. **v1.0.0 was tagged on December 21, 2026 without them** (§19): they are still not checked.
   - Database size at 2,000 pages. The retention test uses a four-page site.
 
 ---
@@ -839,6 +839,8 @@ Modules never change the accessibility score; each module's checks include "the 
 ## 19. Success criteria, maintenance, and sustainability
 
 ### v1 success criteria
+
+**Decided December 21, 2026: version 1.0.0 is released without these being met.** The maintainer had used the instance on several sites and found it did what it was built to do, and does not expect a second installer. The four criteria below were the tests first set for v1; none had been met on that day (the instance had run for days, not four weeks; no recorded page had a person's verdict; nobody else had installed it). They are kept as open checks, not as conditions, and nothing in the documents may say they were passed until they are.
 
 1. All of ICJIA's sites monitored on app.a11yblick.com with weekly full and nightly incremental scans for **four consecutive weeks** without manual intervention.
 2. On the recorded-page corpus, a11yblick's findings are **at least as trustworthy** as the commercial tool's on the same pages, judged by the maintainer's manual review of every disagreement.
