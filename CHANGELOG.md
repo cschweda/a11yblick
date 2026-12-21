@@ -6,6 +6,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-21
+
+### Changed
+
+- **The red accent is brighter**, a vivid red against the near-black page in place of the dusty one: on the dark page the colour block is bright red with near-black text on it, and on the light page a deep red with white text. Measured: accent text 6.6:1 on both pages; text on the colour block 6.6:1 (dark) and 6.9:1 (light). These are above the 4.5:1 that WCAG AA asks and below the 8 to 9:1 of the first red. The social card and the README screenshots are retaken in it.
+
 ## [0.1.3] - 2026-12-21
 
 ### Added
