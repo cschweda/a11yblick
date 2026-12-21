@@ -36,6 +36,10 @@
   --line: #1f3fd6;
   --on-accent: #ffffff;
   --mark: #fff1a8;
+  /* Outcomes, always beside a word and a mark, never alone: passed, failed, provisional. */
+  --pass: #17692d;
+  --fail: #b3261e;
+  --caution: #8a5300;
 
   --ui-primary: var(--accent);
   --ui-bg: var(--bg);
@@ -68,6 +72,9 @@
   --line: #4f6dff;
   --on-accent: #0a0a0a;
   --mark: #4a3f00;
+  --pass: #6fd68a;
+  --fail: #ff8f85;
+  --caution: #f0b548;
 
   --ui-primary: var(--accent);
   --ui-bg: var(--bg);
@@ -236,6 +243,39 @@ a:hover { color: var(--accent); }
   font-variant-numeric: tabular-nums;
   margin: 0;
 }
+/* A score for the whole site is green; one over only the pages that were read is amber, and says so in words beside it. */
+.score[data-kind="complete"], .score-s[data-kind="complete"], .pub .score[data-kind="complete"] { color: var(--pass); }
+.score[data-kind="provisional"], .score-s[data-kind="provisional"], .pub .score[data-kind="provisional"] { color: var(--caution); }
+.standing { border-left: 6px solid var(--pass); padding: 0.5rem 0 0.5rem 1rem; margin-top: 1.25rem; max-width: 60ch; }
+.standing p { margin: 0.35rem 0 0; }
+.standing[data-kind="provisional"] { border-left-color: var(--caution); padding: 0.75rem 0 0.75rem 1rem; }
+.standing-h { font-size: 0.8125rem; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 800; color: var(--caution); margin: 0 !important; }
+/* A page's report: what failed in red, what passed in green, each with its word and mark. */
+.verdicts > div[data-kind="fail"] { border-top-color: var(--fail); }
+.verdicts > div[data-kind="pass"] { border-top-color: var(--pass); }
+.verdicts > div[data-kind="fail"] dt, .verdicts > div[data-kind="fail"] .figure { color: var(--fail); }
+.verdicts > div[data-kind="pass"] dt, .verdicts > div[data-kind="pass"] .figure { color: var(--pass); }
+.passbar { display: flex; height: 0.75rem; margin-top: 1.5rem; max-width: 60rem; }
+.passbar-pass { background: var(--pass); }
+.passbar-fail { background: var(--fail); }
+.verdict[data-kind="fail"] > h2 { color: var(--fail); }
+.verdict[data-kind="pass"] > h2 { color: var(--pass); }
+.verdict > h2 { border-left: 6px solid currentColor; padding-left: 0.75rem; }
+.passlist { list-style: none; padding: 0; margin: 1rem 0 0; columns: 24rem 2; column-gap: 2.5rem; }
+.passlist li { break-inside: avoid; padding: 0.35rem 0; border-bottom: 1px solid var(--rule); }
+.passlist li > span[aria-hidden] { color: var(--pass); font-weight: 700; }
+.plainlist { list-style: none; padding: 0; margin: 0; }
+.plainlist li + li { margin-top: 0.3rem; }
+.rescan { margin-top: 1.75rem; }
+.rescan p { margin: 0.5rem 0 0; max-width: 60ch; }
+/* While a scan runs: the pages it could not read, as they happen. */
+.notread { border-left: 6px solid var(--fail); padding: 0.5rem 0 0.5rem 1rem; margin-top: 1rem; }
+.notread-h { color: var(--fail); font-weight: 700; margin: 0; }
+.notread p { margin: 0.3rem 0 0; max-width: 60ch; }
+.notread ul { list-style: none; padding: 0; margin: 0.6rem 0 0; max-height: 18rem; overflow-y: auto; }
+.notread li { padding: 0.3rem 0; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
+.notread li .state { color: var(--fail); font-weight: 600; }
+.tag-provisional { border-color: var(--caution); color: var(--caution); font-weight: 700; text-transform: uppercase; }
 .score-s { font-size: 2.25rem; line-height: 1; font-family: var(--font-display); font-weight: 400; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .figure { font-size: 2rem; line-height: 1; font-family: var(--font-display); font-weight: 400; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 1.75rem 2rem; margin: 0; }

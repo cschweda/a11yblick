@@ -196,13 +196,13 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "0.1.0",
+  version: "0.1.1",
   /** Where the name and mark in the header lead: the project's home page. */
   homepage: "https://a11yblick.com/",
   /** The public source, for rows that open onto the code or test behind them. */
   repository: "https://github.com/cschweda/a11yblick",
   /** The branch those links read. Set to "main" once this branch is merged. */
-  sourceBranch: "phase-4",
+  sourceBranch: "main",
   /** Placeholder for `A11YBLICK_DOMAIN` in `deploy/.env.example`. */
   exampleDomain: "app.example.org",
   /**
@@ -240,16 +240,19 @@ export const instance = {
  * `node corpus/ledger.ts --bless --reason "…"`.
  */
 /**
- * `requireEveryPage`: a site has a score only when every one of its pages is
- * covered by a result. A page that could not be read (the scanner restarted,
- * the server did not answer, a firewall blocked it) and has no earlier result
- * to stand for it leaves the site "Not scored", with the count, rather than
- * with a figure for the pages that happened to be read. Design §7.3.
+ * `whenPagesUnread`: what a site shows when some of its pages could not be
+ * read (the scanner restarted, the server did not answer, a firewall blocked
+ * them) and have no earlier result to stand for them. Design §7.3.
+ *
+ * - "provisional": the score over the pages that were read, marked
+ *   provisional everywhere it appears, with the count and the list of the
+ *   pages that were not read. The public summary says so too.
+ * - "none": no figure at all ("Not scored") until every page has been read.
  *
  * A CHANGE HERE CHANGES SCORES: rule 5 applies.
  */
-export const scoring = {
-  requireEveryPage: true,
+export const scoring: { whenPagesUnread: "provisional" | "none" } = {
+  whenPagesUnread: "provisional",
 };
 
 export const scanning = {
@@ -322,6 +325,14 @@ export const crawl = {
   defaultDepthCap: 8,
   /** Variants of one path that differ only in the query string, at most (calendars, filters). */
   queryVariants: 20,
+  /**
+   * An address with a trailing slash and the same address without one are
+   * one page (design §6.1): the first spelling the site gives is scanned,
+   * the other is set aside, and a stored copy of the other is retired. Turn
+   * off only for a site that serves different pages at the two.
+   * A CHANGE HERE CHANGES WHICH PAGES A SCORE COVERS: rule 5 applies.
+   */
+  slashTwinsAreOnePage: true,
   /** Sitemaps named by robots.txt that are read, at most. */
   robotsSitemaps: 5,
   /** Sitemap files read in one discovery, across every sitemap and index. */
@@ -352,6 +363,8 @@ export const crawl = {
    * none stored; each site's own value is in the database.
    */
   defaultStaleDays: 30,
+  /** While a scan runs, the pages it could not read are listed as they happen: the newest this many. */
+  notReadShownLive: 25,
   /** "Check a page" runs at most this many at once, across everyone. */
   spotChecksAtOnce: 3,
 } as const;

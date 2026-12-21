@@ -58,7 +58,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **Content or code**: every issue labeled for the people who can fix it.
 - **History**: new, fixed, regressed, and "appeared after an engine update."
 - **CSV downloads** of issues, occurrences, pages, and success criteria, filtered however you're viewing them — readable by people and by AI coding assistants.
-- **Honest about what was not read.** A site whose pages were not all read shows **Not scored**, never 100, and each unread page gives its reason. An interrupted scan picks up where it stopped.
+- **Honest about what was not read.** A site whose pages were not all read shows a score marked **Provisional**, with the count of pages it does not cover and the reason each was not read; it is never passed off as the site's score. An interrupted scan picks up where it stopped.
 - **Scan now.** Every site shows its last scan and its next one, and a button to scan at once, so a fix can be checked the same day.
 - **Everything opens.** Every figure and every table row leads to what it counts: the checks, the pages, the elements, the scan, the rule.
 - **Each engine's figure beside the score**, never in its place and never averaged, with every check on which the two differ and why.

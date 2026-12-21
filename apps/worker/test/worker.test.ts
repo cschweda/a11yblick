@@ -126,6 +126,28 @@ describe("a full scan of the demo site", { timeout: 180_000 }, () => {
     expect(occurrence.state).toBe("page-gone");
     expect(JSON.parse(scan.status_counts).gone).toBe(1);
   });
+
+  it("a page on record under both spellings is scanned once, and the second copy is retired", async () => {
+    // As an earlier version left it: "/hours" on record beside "/hours/", and never read.
+    const twin = `${r.demo.origin}/hours`;
+    r.db.prepare("insert into pages (site_id, url, first_seen, last_seen, latest_status) values (?, ?, '2026-01-01', '2026-01-01', 'failed')").run(r.siteId, twin);
+    const pageId = (r.db.prepare("select id from pages where url = ?").get(twin) as { id: number }).id;
+    r.db.prepare("insert into page_attempts (scan_id, page_id, status, reason, timing, network, attempts, created_at) values (?, ?, 'failed', 'network: net::ERR_TIMED_OUT', '{}', '{}', 1, '2026-01-01')").run(lastScan(r).id, pageId);
+    expect(siteScore(r.db, r.siteId)).toMatchObject({ provisional: true, pagesNotRead: 1 });
+
+    requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" });
+    await r.worker().drain();
+    const scan = lastScan(r);
+    expect(scan.state).toBe("completed");
+    // Never requested: the scan visited "/hours/" and set the other spelling aside.
+    expect(r.events.filter((e) => e.event === "page" && e.scanId === scan.id && e.url === twin)).toHaveLength(0);
+    const attempt = r.db.prepare("select status, reason from page_attempts where scan_id = ? and page_id = ?").get(scan.id, pageId) as { status: string; reason: string };
+    expect(attempt).toEqual({ status: "skipped", reason: `the same page, with or without a trailing slash, as ${twin}/` });
+    // Retired, so it is no longer a page the score is waiting for, and not counted among the scan's pages.
+    expect(siteScore(r.db, r.siteId)).toMatchObject({ provisional: false, pagesNotRead: 0 });
+    expect(scan.pages_done).toBe(r.events.filter((e) => e.event === "page" && e.scanId === scan.id).length);
+    expect(JSON.parse((r.db.prepare("select note from scans where id = ?").get(scan.id) as { note: string }).note).join(" ")).toMatch(/1 address was set aside as a second spelling/);
+  });
 });
 
 describe("without a sitemap", { timeout: 180_000 }, () => {

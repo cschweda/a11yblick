@@ -38,6 +38,25 @@ export function normalizeUrl(input: string, options: { hashRouting?: boolean; ba
   return url.toString();
 }
 
+/**
+ * The same address spelled the other way: with a trailing slash if it has
+ * none, without if it has one. Null where there is no other spelling: the
+ * root, and a path that ends in a file name ("/report.html").
+ */
+export function slashTwin(url: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if (u.pathname === "/" || u.pathname === "") return null;
+  if (u.pathname.endsWith("/")) u.pathname = u.pathname.replace(/\/+$/, "");
+  else if (/\.[a-z0-9]{1,8}$/i.test(u.pathname)) return null;
+  else u.pathname = `${u.pathname}/`;
+  return u.toString();
+}
+
 const bareHost = (host: string) => host.toLowerCase().replace(/^www\./, "");
 
 /** Is `url` part of the site at `baseUrl`? Same host (www or not), under the base path. */

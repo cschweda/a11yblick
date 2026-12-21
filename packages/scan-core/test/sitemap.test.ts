@@ -1,7 +1,18 @@
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { isPrivateAddress } from "@a11yblick/net-policy";
-import { inScope, normalizeUrl, parseSitemap, readSitemap } from "../src/sitemap.ts";
+import { inScope, normalizeUrl, parseSitemap, readSitemap, slashTwin } from "../src/sitemap.ts";
+
+describe("slashTwin", () => {
+  it("gives the other spelling of a page address, and none where there is none", () => {
+    expect(slashTwin("https://example.org/about")).toBe("https://example.org/about/");
+    expect(slashTwin("https://example.org/about/")).toBe("https://example.org/about");
+    expect(slashTwin("https://example.org/news/?page=2")).toBe("https://example.org/news?page=2");
+    expect(slashTwin("https://example.org/")).toBeNull();
+    expect(slashTwin("https://example.org/report.html")).toBeNull();
+    expect(slashTwin("not a url")).toBeNull();
+  });
+});
 
 describe("normalizeUrl", () => {
   it("strips tracking parameters, sorts the query, and drops the fragment", () => {

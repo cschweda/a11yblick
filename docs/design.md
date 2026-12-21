@@ -291,6 +291,8 @@ Limits: at most `scanning.contrast.maxPerPage` elements a page; an element insid
 - Per-host concurrency and delay; frontier stored in SQLite so a restart resumes.
 - **SPA caveat:** if a site's links are click handlers rather than `<a href>`, the sitemap is the only reliable source. The site settings page warns when link discovery finds far fewer pages than the sitemap lists.
 
+**One page, two spellings** (decided December 21, 2026). An address with a trailing slash and the same address without one are one page: the first spelling offered to a scan is visited, the one already read when only one was; the other is recorded as set aside with the address it duplicates, and a stored copy of it is retired (status `skipped`, its occurrences neither open nor fixed) at the end of a full or incremental scan in which the kept page was read. A path ending in a file name has no second spelling. `crawl.slashTwinsAreOnePage` turns this off for an instance whose sites serve different pages at the two.
+
 ### 6.2 Scan types
 
 | Type | Scans | Typical use |
@@ -316,6 +318,8 @@ Every site shows a live status card (server-sent events), on the Sites list and 
 **The score never changes mid-scan.** The dashboard shows the last completed scan's numbers, with a banner while a scan runs; partial results are viewable on a separate tab. (As built in Phase 2: the score reads completed scans only. Issue and occurrence states are updated page by page as a scan runs, so an issue list opened mid-scan is already partly new. Open point: whether the issue list should also wait for completion.)
 
 The "main-content hash" of the incremental pre-check is a hash of the content area's markup, not its text, so a fix that changes only an attribute (an `alt`, a label) is noticed. A fix made outside the content area (a shared header or footer) is not noticed by the pre-check; the next full scan, or the stale limit, picks it up.
+
+While a scan prepares (state `discovering`) it says what it is doing: reading robots.txt, reading each sitemap, adding the pages on record and setting duplicate addresses aside (`scans.step`). While it runs, the pages it tried and could not read are listed as they happen, newest first, each with its address and reason, in red, beside the control that cancels the scan (`crawl.notReadShownLive`).
 
 ### 6.5 Large sites
 
@@ -369,6 +373,8 @@ Criteria that no automated check covers are listed as **not testable automatical
 Each scan records the formula version, rule-map version, and engine versions. A change to any of them puts a marker on the trend chart with a short explanation.
 
 **Decided December 20, 2026: no score for part of a site.** A site has a score only when every one of its pages is covered by a result. A page that could not be read (the scanner was restarted, the server did not answer, a firewall blocked it, the page would not hold still) and has no earlier scanned result to stand for it leaves the site **Not scored**, with the count ("Not scored: 32 of 35 pages could not be read"), rather than with a figure for the pages that happened to be read. A 100 over three pages of thirty-five says more than was measured. Pages that are gone, lead elsewhere or are not HTML are not pages of the site and do not count. A page that failed this time but has an earlier scanned result keeps that result, as before, and is marked as scored from it. The setting is `scoring.requireEveryPage` in `a11yblick.config.ts`.
+
+**Decided December 21, 2026: a provisional score for part of a site.** The rule above proved too strict on its first large site: 13 pages of 4,500 that would not load left the whole site with no figure, and the people responsible for it with nothing to work from. A site with pages that could not be read now shows the score over the pages that were read, marked **Provisional** wherever it appears: in words first ("Provisional score: 13 of 4,513 pages could not be read, so this figure covers only the 4,500 that were"), in amber second, with a link to the list of those pages and the reason for each. A score for which every page was read is marked "Every page read", in green. The public summary carries the same mark (`provisional` in `publicSummary()`), and the score history records which points were provisional. Nothing is assumed about a page that was not read. The setting is `scoring.whenPagesUnread` (`"provisional"`, or `"none"` for the rule of December 20), which replaces `scoring.requireEveryPage`.
 
 ---
 

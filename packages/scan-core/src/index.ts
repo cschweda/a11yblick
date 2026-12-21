@@ -17,6 +17,6 @@ export type { Engine, EngineRuleMeta } from "./engines/index.ts";
 export { render, installAgent, agent, USER_AGENT, VIEWPORT, TIME_ZONE, SCAN_CORE_VERSION, AGENT_SOURCE } from "./render.ts";
 export { compareEngines } from "./engine-compare.ts";
 export type { EngineComparison, EngineView as EngineCriterionView, Difference, DifferenceKind } from "./engine-compare.ts";
-export { normalizeUrl, inScope, parseSitemap, readSitemap, readSiteFile } from "./sitemap.ts";
+export { normalizeUrl, slashTwin, inScope, parseSitemap, readSitemap, readSiteFile } from "./sitemap.ts";
 export { isPrivateAddress } from "@a11yblick/net-policy";
 export type { SitemapEntry, SitemapResult, ReadSitemapOptions, SitemapTransport, SitemapAnswer, SiteFile } from "./sitemap.ts";

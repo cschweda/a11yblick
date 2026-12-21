@@ -209,8 +209,8 @@ export function recordScore(db: Db, siteId: number, entry: { cause: "scan" | "re
   // The versions are those of the last completed scan: what the number was computed with.
   const versions = db.prepare("select engine_versions, rule_map_version, formula_version from scans where site_id = ? and state = 'completed' order by id desc limit 1").get(siteId) as { engine_versions: string; rule_map_version: string; formula_version: string } | undefined;
   db.prepare(
-    "insert into score_history (site_id, scan_id, cause, note, at, score, passed, failed, needs_review, pages_included, pages_excluded, false_positives, engine_versions, rule_map_version, formula_version) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-  ).run(siteId, entry.scanId ?? null, entry.cause, entry.note ?? null, now(), score.score, score.passed, score.failed, score.needsReview, score.pagesIncluded, score.pagesExcluded.length, score.falsePositives, versions?.engine_versions ?? null, versions?.rule_map_version ?? null, versions?.formula_version ?? null);
+    "insert into score_history (site_id, scan_id, cause, note, at, score, passed, failed, needs_review, pages_included, pages_excluded, false_positives, provisional, pages_not_read, engine_versions, rule_map_version, formula_version) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  ).run(siteId, entry.scanId ?? null, entry.cause, entry.note ?? null, now(), score.score, score.passed, score.failed, score.needsReview, score.pagesIncluded, score.pagesExcluded.length, score.falsePositives, score.provisional ? 1 : 0, score.pagesNotRead, versions?.engine_versions ?? null, versions?.rule_map_version ?? null, versions?.formula_version ?? null);
 }
 
 /** Move a scan between the states it passes through while it runs (§6.4). */
@@ -265,6 +265,8 @@ export interface StoreOptions {
   map: RuleMap;
   /** from versionsChanged(), once per scan */
   versionsChanged: boolean;
+  /** a page retired without being visited (a duplicate address): recorded, but not counted among the scan's pages */
+  uncounted?: boolean;
 }
 
 /**
@@ -284,7 +286,7 @@ export function storePage(db: Db, siteId: number, scanId: number, page: PageResu
         "on conflict(scan_id, page_id) do update set status = excluded.status, reason = excluded.reason, http_status = excluded.http_status, timing = excluded.timing, network = excluded.network, attempts = excluded.attempts",
     ).run(scanId, pageId, page.status, page.statusReason, page.httpStatus, json(page.timing), json(page.network), page.attempts, at);
     db.prepare("update pages set latest_status = ? where id = ?").run(page.status, pageId);
-    if (firstTime) {
+    if (firstTime && !options.uncounted) {
       const scan = db.prepare("select status_counts from scans where id = ?").get(scanId) as { status_counts: string };
       const counts = JSON.parse(scan.status_counts) as Record<string, number>;
       counts[page.status] = (counts[page.status] ?? 0) + 1;
@@ -529,6 +531,12 @@ export interface SiteScore {
   pagesNotRead: number;
   /** (page, criterion) pairs taken out of the failures by a reviewer */
   falsePositives: number;
+  /**
+   * The figure covers only the pages that were read: `pagesNotRead` pages of
+   * the site have no result, so it is not the site's score yet (§7.3).
+   */
+  provisional: boolean;
+  /** why there is no score, or why the score is provisional */
   why: string | null;
 }
 
@@ -553,7 +561,7 @@ export function siteScore(db: Db, siteId: number): SiteScore {
     )
     .all(siteId) as { url: string; latest_status: string | null; pairs: string | null }[];
   const falsePositive = new Set((db.prepare("select id from issues where site_id = ? and state = 'false-positive'").all(siteId) as { id: number }[]).map((r) => r.id));
-  const out: SiteScore = { score: null, passed: 0, failed: 0, needsReview: 0, pagesIncluded: 0, pagesExcluded: [], pagesNotRead: 0, falsePositives: 0, why: null };
+  const out: SiteScore = { score: null, passed: 0, failed: 0, needsReview: 0, pagesIncluded: 0, pagesExcluded: [], pagesNotRead: 0, falsePositives: 0, provisional: false, why: null };
   for (const page of pages) {
     if (page.latest_status === null) continue; // seen only by a scan that has not completed
     if (!page.pairs || PAGE_GONE.has(page.latest_status as PageStatus)) {
@@ -575,12 +583,21 @@ export function siteScore(db: Db, siteId: number): SiteScore {
     }
   }
   const total = out.passed + out.failed;
-  // No figure for part of a site (§7.3): a score over the pages that happened
-  // to be read would say more than was measured.
-  if (config.scoring.requireEveryPage && out.pagesNotRead > 0 && out.pagesIncluded > 0) {
-    const of = out.pagesIncluded + out.pagesNotRead;
-    out.why = `Not scored: ${out.pagesNotRead} of ${of} ${of === 1 ? "page" : "pages"} could not be read. A score is given only when every page was read.`;
-  } else if (total > 0) out.score = ratio(out.passed, out.failed);
+  // Part of a site (§7.3): the figure is given, and marked provisional, so
+  // that it is never read as the whole site's. `scoring.whenPagesUnread`
+  // set to "none" withholds it instead.
+  const partial = out.pagesNotRead > 0 && out.pagesIncluded > 0;
+  const of = out.pagesIncluded + out.pagesNotRead;
+  const unread = `${out.pagesNotRead} of ${of} ${of === 1 ? "page" : "pages"} could not be read`;
+  if (partial && config.scoring.whenPagesUnread === "none") {
+    out.why = `Not scored: ${unread}. A score is given only when every page was read.`;
+  } else if (total > 0) {
+    out.score = ratio(out.passed, out.failed);
+    if (partial) {
+      out.provisional = true;
+      out.why = `Provisional: ${unread}, so this figure covers only the ${out.pagesIncluded} that ${out.pagesIncluded === 1 ? "was" : "were"}. It becomes the site's score when every page has been read.`;
+    }
+  }
   else out.why = pages.every((p) => p.latest_status === null) ? "nothing scanned yet" : out.pagesIncluded === 0 ? "no page could be scanned" : "nothing applicable on the scanned pages";
   return out;
 }

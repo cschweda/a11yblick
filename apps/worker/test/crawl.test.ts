@@ -1,6 +1,6 @@
 import { openDb, startScan, upsertSite } from "@a11yblick/db";
 import { describe, expect, it } from "vitest";
-import { QUERY_VARIANTS, discover, offer, readRobots, refusal, rulesFor } from "../src/crawl.ts";
+import { QUERY_VARIANTS, SAME_PAGE, discover, offer, readRobots, refusal, rulesFor } from "../src/crawl.ts";
 import type { CrawlRules } from "../src/crawl.ts";
 import { ALLOW_ALL, parseRobots } from "../src/robots.ts";
 
@@ -33,6 +33,24 @@ describe("what a crawl visits", () => {
     expect(offer(db, scanId, "https://site.test/a?b=2&a=1&utm_source=x#top", rules(), { source: "link", depth: 1 })).toBe(true);
     expect(offer(db, scanId, "https://site.test/a?a=1&b=2", rules(), { source: "link", depth: 1 })).toBe(false);
     expect((db.prepare("select url from frontier").all() as { url: string }[]).map((f) => f.url)).toEqual(["https://site.test/a?a=1&b=2"]);
+  });
+
+  it("an address with a trailing slash and the same address without one are one page", () => {
+    const { db, scanId, state, site } = fresh();
+    expect(offer(db, scanId, "https://site.test/about", rules(), { source: "sitemap" })).toBe(true);
+    expect(offer(db, scanId, "https://site.test/about/", rules(), { source: "link", depth: 1 })).toBe(false);
+    // The second spelling is on record as set aside, with the address it duplicates.
+    expect(state("https://site.test/about/")).toEqual({ state: "skipped", reason: `${SAME_PAGE} https://site.test/about` });
+    // A file name has no second spelling, and neither has the root.
+    expect(offer(db, scanId, "https://site.test/report.html", rules(), { source: "sitemap" })).toBe(true);
+    expect(state("https://site.test/report.html/")).toBeUndefined();
+
+    // A page already read under one spelling keeps it, whichever is offered first.
+    const siteId = (site as { id: number }).id;
+    db.prepare("insert into pages (site_id, url, first_seen, last_seen, latest_status, latest_scanned_result_id) values (?, 'https://site.test/news/', 'x', 'x', 'scanned', 1)").run(siteId);
+    expect(offer(db, scanId, "https://site.test/news", rules(), { source: "sitemap" })).toBe(true);
+    expect(state("https://site.test/news/")).toMatchObject({ state: "pending" });
+    expect(state("https://site.test/news")).toBeUndefined();
   });
 
   it("a crawl budget stops one address from multiplying through its query string", () => {

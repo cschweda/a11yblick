@@ -2,7 +2,7 @@
 import { crawl as crawlConfig } from "../../../a11yblick.config.ts";
 import { frontierAdd, frontierCounts, syncPagesFound } from "@a11yblick/db";
 import type { Db, FrontierSource, SiteRow } from "@a11yblick/db";
-import { inScope, normalizeUrl, readSiteFile, readSitemap } from "@a11yblick/scan-core";
+import { inScope, normalizeUrl, readSiteFile, readSitemap, slashTwin } from "@a11yblick/scan-core";
 import type { ReadSitemapOptions } from "@a11yblick/scan-core";
 import { ALLOW_ALL, matches, parseRobots } from "./robots.ts";
 import type { Robots } from "./robots.ts";
@@ -108,15 +108,30 @@ export function rulesFor(site: SiteRow, robots: Robots): CrawlRules {
   };
 }
 
+/** Why one spelling of a page is set aside; the kept address follows. */
+export const SAME_PAGE = "the same page, with or without a trailing slash, as";
+
 /**
  * Offer an address to the scan. It is recorded either way: to be visited, or
  * skipped with the reason. Returns true when it will be visited.
  */
 export function offer(db: Db, scanId: number, raw: string, rules: CrawlRules, facts: { source: FrontierSource; depth?: number | null; lastmod?: string | null }): boolean {
-  const url = normalizeUrl(raw, { hashRouting: rules.hashRouting });
+  let url = normalizeUrl(raw, { hashRouting: rules.hashRouting });
   if (!url) return false;
+  // One page, two spellings (with and without a trailing slash): the first
+  // one offered is visited. When only the other spelling has a result on
+  // record, that one is kept instead, so the page keeps its history.
+  const twin = crawlConfig.slashTwinsAreOnePage ? slashTwin(url) : null;
+  if (twin && facts.source !== "list" && !db.prepare("select 1 from frontier where scan_id = ? and url in (?, ?)").get(scanId, url, twin)) {
+    const read = (address: string) => Boolean(db.prepare("select 1 from pages where site_id = (select site_id from scans where id = ?) and url = ? and latest_scanned_result_id is not null").get(scanId, address));
+    if (read(twin) && !read(url)) url = twin;
+  }
   if (db.prepare("select 1 from frontier where scan_id = ? and url = ?").get(scanId, url)) return false;
   let why = refusal(url, rules);
+  if (!why && twin && facts.source !== "list") {
+    const other = url === twin ? slashTwin(twin) : twin;
+    if (other && db.prepare("select 1 from frontier where scan_id = ? and url = ? and (reason is null or reason not like ?)").get(scanId, other, `${SAME_PAGE}%`)) why = `${SAME_PAGE} ${other}`;
+  }
   // Addresses a person or a sitemap named are taken at their word; links are
   // held to the budget, which is what stops calendars, search results and
   // filters from producing addresses without end.
@@ -144,6 +159,9 @@ export function offer(db: Db, scanId: number, raw: string, rules: CrawlRules, fa
 export async function discover(db: Db, scan: { id: number; type: string; urls: string | null }, site: SiteRow, options: DiscoverOptions = {}): Promise<Discovery> {
   const notes: string[] = [];
   const { stop: _stop, ...net } = options;
+  // What the scan is doing while it prepares, for whoever is watching (§6.4).
+  const step = (doing: string | null) => db.prepare("update scans set step = ? where id = ?").run(doing, scan.id);
+  step("Reading robots.txt");
   const robots = await readRobots(site, { ...net, signal: AbortSignal.timeout(60_000) }, notes);
   const rules = rulesFor(site, robots);
 
@@ -180,6 +198,7 @@ export async function discover(db: Db, scan: { id: number; type: string; urls: s
         continue;
       }
       let result;
+      step(`Reading the sitemap ${sitemap}`);
       try {
         result = await readSitemap(sitemap, { baseUrl: site.base_url, hashRouting: rules.hashRouting, max: rules.pageCap ?? DEFAULT_PAGE_CAP, maxFiles: filesLeft, signal: budget, ...(options.stop ? { stop: options.stop } : {}), ...net });
       } catch (error) {
@@ -196,6 +215,7 @@ export async function discover(db: Db, scan: { id: number; type: string; urls: s
       if (result.outOfScope) notes.push(`sitemap ${sitemap} lists ${result.outOfScope} address${result.outOfScope === 1 ? "" : "es"} outside the site`);
     }
     if (listed === 0) notes.push("no sitemap pages were found; the scan follows links from the base page");
+    step("Adding the pages already on record, and setting duplicate addresses aside");
     offer(db, scan.id, site.base_url, rules, { source: "base", depth: 0 });
     // Pages the site is known to have, even if no sitemap or link leads to
     // them any more: they are visited so that what became of them is seen
@@ -207,7 +227,14 @@ export async function discover(db: Db, scan: { id: number; type: string; urls: s
   }
 
   const counts = frontierCounts(db, scan.id);
-  for (const [reason, n] of Object.entries(counts.skippedBy)) notes.push(`${n} address${n === 1 ? "" : "es"} skipped: ${reason}`);
+  // Each duplicate names the address it duplicates: counted together, not one note apiece.
+  let twins = 0;
+  for (const [reason, n] of Object.entries(counts.skippedBy)) {
+    if (reason.startsWith(SAME_PAGE)) twins += n;
+    else notes.push(`${n} address${n === 1 ? "" : "es"} skipped: ${reason}`);
+  }
+  if (twins) notes.push(`${twins} address${twins === 1 ? " was" : "es were"} set aside as a second spelling of a page already listed (the same address with and without a trailing slash); each such page is scanned once`);
+  step(null);
   syncPagesFound(db, scan.id);
   db.prepare("update scans set note = ? where id = ?").run(JSON.stringify(notes), scan.id);
   return { robots, notes };

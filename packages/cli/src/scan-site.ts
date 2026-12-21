@@ -162,7 +162,7 @@ export function siteSummary(db: Db, result: ScanSiteResult): string {
   lines.push(
     s.score === null
       ? `  Automated WCAG 2.1 AA score: — (${s.why})`
-      : `  Automated WCAG 2.1 AA score: ${s.score.toFixed(1)}  (${s.passed} page-criterion pairs passed, ${s.failed} failed; ${s.needsReview} need review; ${s.pagesIncluded} pages included, ${s.pagesExcluded.length} excluded` +
+      : `  Automated WCAG 2.1 AA score: ${s.score.toFixed(1)}${s.provisional ? ` PROVISIONAL (${s.pagesNotRead} more pages could not be read)` : ""}  (${s.passed} page-criterion pairs passed, ${s.failed} failed; ${s.needsReview} need review; ${s.pagesIncluded} pages included, ${s.pagesExcluded.length} excluded` +
           (s.falsePositives ? `; ${s.falsePositives} marked false positive` : "") +
           ")",
   );

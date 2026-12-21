@@ -1,6 +1,8 @@
 // Words and numbers, formatted one way everywhere. English only in v1.
 
 export const fmtInt = (n: number | null | undefined) => (n === null || n === undefined ? "—" : new Intl.NumberFormat("en-US").format(n));
+/** For colouring a score: the whole site's, one over only the pages that were read, or none. */
+export const scoreKind = (score: { score: number | null; provisional?: boolean } | null | undefined): "complete" | "provisional" | undefined => (!score || score.score === null ? undefined : score.provisional ? "provisional" : "complete");
 export const fmtScore = (n: number | null | undefined) => (n === null || n === undefined ? "—" : n.toFixed(1));
 export const fmtPoints = (n: number) => (n > 0 ? `+${n.toFixed(1)}` : n.toFixed(1));
 export const plural = (n: number, one: string, many = `${one}s`) => `${fmtInt(n)} ${n === 1 ? one : many}`;
@@ -148,6 +150,7 @@ export function whyNotRead(status: string | null | undefined, reason: string | n
   if (status === "gone") return `The page is no longer there${httpStatus ? ` (HTTP ${httpStatus})` : ""}.`;
   if (status === "redirected-out") return "The address now leads to another site.";
   if (status === "not-html") return "The address is a file (a PDF, an image), not a web page.";
+  if (status === "skipped" && /^the same page/.test(said)) return "A second spelling of a page that is scanned under its other address (with or without a trailing slash). It is counted once, there.";
   if (status === "skipped") return "Left alone this time: unchanged since its last scan.";
   if (status === "failed") return `The page could not be loaded${httpStatus ? ` (HTTP ${httpStatus})` : ""}.`;
   return "";

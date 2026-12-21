@@ -44,8 +44,9 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
         <div class="pub-grid">
           <div>
             <p class="label">Automated WCAG 2.1 AA score</p>
-            <p class="score">{{ fmtScore(site.score) }}</p>
-            <p class="muted"><template v-if="site.score === null && site.pagesNotRead">Not scored: {{ site.pagesNotRead }} of {{ site.pages + site.pagesNotRead }} pages could not be read on the last check. A score is given only when every page was read.</template><template v-else-if="site.score === null">No score yet: no page of this site has been read.</template><template v-else>out of 100<span v-if="site.score === 100">: no automated failure found</span></template></p>
+            <p class="score" :data-kind="scoreKind(site)">{{ fmtScore(site.score) }}</p>
+            <ScoreStanding :score="site.score" :provisional="site.provisional" :pages-not-read="site.pagesNotRead" :pages-included="site.pages" />
+            <p class="muted"><template v-if="site.score === null && site.pagesNotRead">Not scored: {{ site.pagesNotRead }} of {{ site.pages + site.pagesNotRead }} pages could not be read on the last check.</template><template v-else-if="site.score === null">No score yet: no page of this site has been read.</template><template v-else>out of 100<span v-if="site.score === 100">: no automated failure found</span></template></p>
           </div>
           <div>
             <p class="label">Change over time</p>

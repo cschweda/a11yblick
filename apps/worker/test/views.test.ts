@@ -188,7 +188,7 @@ describe("tables", () => {
     expect(scanDetail(r.db, scans.rows[0]!.id, { status: "scanned" })!.total).toBe(14);
   });
 
-  it("a site with a page that could not be read is not scored, and says how many", () => {
+  it("a site with a page that could not be read has a provisional score, and says how many", () => {
     const before = siteScore(r.db, r.siteId);
     expect(before.score).not.toBeNull();
     expect(before.pagesNotRead).toBe(0);
@@ -198,11 +198,16 @@ describe("tables", () => {
     const pageId = (r.db.prepare("select id from pages where url = ?").get(`${r.demo.origin}/never-read/`) as { id: number }).id;
     r.db.prepare("insert into page_attempts (scan_id, page_id, status, reason, timing, network, attempts, created_at) values (?, ?, 'failed', 'network: net::ERR_PROXY_CONNECTION_FAILED', '{}', '{}', 1, '2026-01-01')").run(scan, pageId);
     const after = siteScore(r.db, r.siteId);
-    expect(after.score).toBeNull();
+    // The figure is the one over the pages that were read, and it is marked: never passed off as the site's.
+    expect(after.score).toBe(before.score);
+    expect(after.provisional).toBe(true);
+    expect(before.provisional).toBe(false);
     expect(after.pagesNotRead).toBe(1);
-    expect(after.why).toMatch(/^Not scored: 1 of \d+ pages could not be read/);
-    // The counts behind it are still there to be read; only the figure is withheld.
+    expect(after.why).toMatch(/^Provisional: 1 of \d+ pages could not be read/);
     expect(after.passed).toBe(before.passed);
+    // The list says which page, and the sites screen and the public summary carry the mark.
+    expect(pageList(r.db, r.siteId, { status: "unread" }).rows.map((p) => p.url)).toEqual([`${r.demo.origin}/never-read/`]);
+    expect(siteSummaries(r.db, null).find((s) => s.id === r.siteId)).toMatchObject({ provisional: true, pagesNotRead: 1 });
     // A page that is gone is not a page of the site: it withholds nothing.
     r.db.prepare("update page_attempts set status = 'gone' where page_id = ?").run(pageId);
     expect(siteScore(r.db, r.siteId).score).toBe(before.score);
@@ -368,8 +373,8 @@ describe("the public summary", () => {
   it("carries scores and dates and nothing that names a finding, a page or a person", () => {
     const summary = publicSummary(r.db, choice());
     expect(Object.keys(summary).sort()).toEqual(["contact", "engines", "owner", "sites"]);
-    expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "first", "lastScanAt", "name", "pages", "pagesNotRead", "scans", "score", "trend"]);
-    for (const point of summary.sites[0]!.trend) expect(Object.keys(point).sort()).toEqual(["at", "score"]);
+    expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "first", "lastScanAt", "name", "pages", "pagesNotRead", "provisional", "scans", "score", "trend"]);
+    for (const point of summary.sites[0]!.trend) expect(Object.keys(point).sort()).toEqual(["at", "provisional", "score"]);
     const text = JSON.stringify(summary);
     const paths = (r.db.prepare("select url from pages where site_id = ?").all(r.siteId) as { url: string }[]).map((p) => new URL(p.url).pathname).filter((path) => path.length > 1);
     expect(paths.length).toBeGreaterThan(0);

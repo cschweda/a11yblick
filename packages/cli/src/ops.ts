@@ -95,7 +95,7 @@ export function status(options: { db: string }): string {
       const s = siteStatus(db, site.id);
       const score = siteScore(db, site.id);
       lines.push("", `${site.name}  ${site.base_url}`);
-      lines.push(`  Automated WCAG 2.1 AA score: ${score.score === null ? `— (${score.why})` : `${score.score.toFixed(1)} (${score.pagesIncluded} pages)`}`);
+      lines.push(`  Automated WCAG 2.1 AA score: ${score.score === null ? `— (${score.why})` : `${score.score.toFixed(1)} (${score.pagesIncluded} pages)${score.provisional ? ` PROVISIONAL: ${score.pagesNotRead} more could not be read` : ""}`}`);
       lines.push(`  last scanned: ${s.lastScan ? `${when(s.lastScan.finishedAt)} (${s.lastScan.type}, ${s.lastScan.pages} pages)` : "never"}`);
       lines.push(`  next scheduled scan: ${s.nextScheduled ? `${when(s.nextScheduled.at)} (${s.nextScheduled.type})` : "no schedule"}`);
       if (s.current) {

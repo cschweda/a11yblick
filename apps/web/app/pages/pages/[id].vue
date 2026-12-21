@@ -11,7 +11,11 @@ interface Shot {
   unmarked: number;
   marks: { n: number; path: string }[];
 }
-const { data } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; page: PageDetail; shot: Shot | null }>(`/api/pages/${id}`);
+interface Scanning {
+  state: "running" | "waiting";
+  scanId: number | null;
+}
+const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; page: PageDetail; shot: Shot | null; scanning: Scanning | null }>(`/api/pages/${id}`);
 const numberOf = (path: string | null) => (path ? (data.value.shot?.marks.find((m) => m.path === path)?.n ?? null) : null);
 const page = computed(() => data.value.page);
 const open = computed(() => page.value.findings.filter((f) => f.state === "open"));
@@ -25,7 +29,97 @@ const groups = computed(() => {
   // What counts toward the score comes first.
   return [...byIssue.values()].sort((a, b) => Number(b.first.scored) - Number(a.first.scored));
 });
+// The page's results, sorted by what came of each success criterion.
 const failing = computed(() => page.value.criteria.filter((c) => c.outcome === "failed"));
+const passing = computed(() => page.value.criteria.filter((c) => c.outcome.startsWith("passed")));
+const unsure = computed(() => page.value.criteria.filter((c) => c.outcome === "needsReview"));
+const settled = computed(() => failing.value.length + passing.value.length);
+const share = computed(() => (settled.value ? (passing.value.length / settled.value) * 100 : 0));
+const wasRead = computed(() => page.value.criteria.length > 0);
+const issuesOf = (ids: number[]) => groups.value.filter((g) => ids.includes(g.first.issueId));
+
+// Everything found on this page, as JSON on the clipboard: made to be handed
+// to an AI assistant or pasted into a ticket, and complete enough to act on
+// without this screen.
+interface View { outcome: string; failed: number; cantTell: number; passed: number }
+interface Compared { criterion: string; alfa: View; axe: View; reconciled: string }
+const copied = ref("");
+function forClipboard() {
+  const compared = new Map((page.value.comparison as Compared[]).map((row) => [row.criterion, row]));
+  const criterion = (cid: string) => {
+    const c = page.value.criteria.find((x) => x.id === cid);
+    const engines = compared.get(cid);
+    return { id: cid, title: c?.title ?? "", level: c?.level ?? "", outcomeOnThisPage: c?.outcome ?? null, alfa: engines?.alfa ?? null, axeCore: engines?.axe ?? null };
+  };
+  return {
+    about: "Automated accessibility findings for one web page, from a11yblick (Alfa and axe-core, reconciled). Standard: WCAG 2.1, levels A and AA. Automated checks find some problems, not all.",
+    page: page.value.url,
+    site: data.value.site.name,
+    copiedAt: new Date().toISOString(),
+    lastScanned: page.value.row.lastScanned,
+    pageStatus: page.value.row.status,
+    summary: { criteriaFailed: failing.value.length, criteriaPassed: passing.value.length, needsReview: page.value.row.needsReview, notApplicable: page.value.notApplicable },
+    failures: groups.value.map((g) => ({
+      issue: g.first.title,
+      check: g.first.check,
+      countsTowardScore: g.first.scored,
+      whatIsWrong: g.first.help.wrong,
+      howToFix: g.first.help.fix,
+      readMore: g.first.help.url,
+      wcag: g.first.criteria.map(criterion),
+      foundBy: g.first.foundBy,
+      enginesAgreement: agreementWord(g.first.agreement),
+      alfaRules: g.first.engineRules.alfa,
+      axeCoreRules: g.first.engineRules.axe,
+      likelyOwner: g.first.owner,
+      firstSeen: g.first.firstSeen,
+      elements: g.all.map((f) => ({ path: f.nodePath ?? "the page as a whole", html: f.snippet, foundBy: f.foundBy })),
+    })),
+    needsReview: page.value.review.map((item) => ({ check: item.title, element: item.nodePath ?? "the page as a whole", why: agreementWord(item.agreement), verdict: item.verdict })),
+    passed: passing.value.map((c) => ({ id: c.id, title: c.title, level: c.level })),
+  };
+}
+async function copyFindings() {
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(forClipboard(), null, 2));
+    copied.value = `Copied: ${groups.value.length === 1 ? "1 issue" : `${groups.value.length} issues`} on this page, as JSON.`;
+  } catch {
+    copied.value = "The browser did not allow copying. Select the table and copy it by hand, or download the CSV from Issues.";
+  }
+}
+
+// Scan this page again, for the record. While a scan is waiting or under
+// way the page looks again every few seconds, and shows the new result when
+// the scan ends.
+const asked = ref("");
+const error = ref("");
+const busy = ref(false);
+async function rescan() {
+  busy.value = true;
+  error.value = "";
+  asked.value = "";
+  try {
+    const answer = await api<{ merged: boolean; waitingFor: number | null }>(`/api/pages/${id}/rescan`, { method: "POST" });
+    asked.value = answer.waitingFor ? "Asked for. Another scan of this site is running; this page is scanned when it ends." : "Asked for. The page is scanned as soon as the scanner is free.";
+    await refresh();
+  } catch (e) {
+    error.value = (e as Error).message;
+  } finally {
+    busy.value = false;
+  }
+}
+let timer: ReturnType<typeof setInterval> | undefined;
+onMounted(() => {
+  timer = setInterval(() => {
+    if (!data.value.scanning || document.visibilityState !== "visible") return;
+    refresh()
+      .then(() => {
+        if (!data.value.scanning && asked.value) asked.value = "Scanned again. What is below is the new result.";
+      })
+      .catch(() => {});
+  }, 5000);
+});
+onBeforeUnmount(() => clearInterval(timer));
 const titleOf = (url: string) => {
   try {
     const u = new URL(url);
@@ -39,22 +133,73 @@ const titleOf = (url: string) => {
 <template>
   <div>
     <SiteHead :site="data.site" :title="titleOf(page.url)" />
-    <section class="section">
+    <section class="section" aria-labelledby="res-h">
       <p class="mono" style="overflow-wrap: anywhere"><a :href="page.url" rel="noreferrer">{{ page.url }}</a></p>
-      <dl class="facts" style="margin-top: 1.25rem">
-        <div><dt>Status</dt><dd style="font-weight: 600"><StateWord :value="page.row.status" /></dd><dd class="small muted">{{ page.row.included ? "In the score" : "Not in the score" }}</dd></div>
-        <div><dt>Criteria failing</dt><dd class="figure">{{ fmtInt(failing.length) }}</dd></div>
-        <div><dt>Open issues</dt><dd class="figure">{{ fmtInt(page.row.openIssues) }}</dd></div>
-        <div><dt>Needs review</dt><dd class="figure">{{ fmtInt(page.row.needsReview) }}</dd></div>
-        <div><dt>Last scanned</dt><dd class="small"><AppTime :at="page.row.lastScanned" /></dd></div>
-      </dl>
-      <p v-if="data.canEdit" style="margin-top: 1.5rem"><NuxtLink :to="{ path: `/sites/${data.site.id}/check`, query: { url: page.url } }">Check this page now</NuxtLink> to see whether a fix worked, without waiting for a scan.</p>
+      <h2 id="res-h" class="label" style="font-size: 0.8125rem; margin-top: 1.5rem">This page, against WCAG 2.1 A and AA</h2>
+
+      <div v-if="!wasRead" class="standing" data-kind="provisional">
+        <p class="standing-h"><span aria-hidden="true">◔ </span>Not read</p>
+        <p><strong>No scan has managed to read this page, so there is no result for it.</strong> {{ whyNotRead(page.row.status, page.row.reason, page.row.httpStatus) }}</p>
+        <p v-if="page.row.reason" class="small mono" style="overflow-wrap: anywhere">{{ page.row.reason }}</p>
+        <p>While a page of the site has no result, the site’s score is provisional. Scan this page again to try once more.</p>
+      </div>
+
+      <template v-else>
+        <dl class="facts verdicts" style="margin-top: 0.75rem">
+          <div data-kind="fail"><dt><span aria-hidden="true">✕ </span>Failed</dt><dd class="figure">{{ fmtInt(failing.length) }}</dd><dd class="small"><a v-if="failing.length" href="#failed-h">See what failed</a><span v-else class="muted">Nothing failed</span></dd></div>
+          <div data-kind="pass"><dt><span aria-hidden="true">✓ </span>Passed</dt><dd class="figure">{{ fmtInt(passing.length) }}</dd><dd class="small"><a v-if="passing.length" href="#passed-h">See what passed</a><span v-else class="muted">Nothing passed</span></dd></div>
+          <div><dt>Needs review</dt><dd class="figure">{{ fmtInt(page.row.needsReview) }}</dd><dd class="small muted">A person has to judge</dd></div>
+          <div><dt>Not applicable</dt><dd class="figure">{{ fmtInt(page.notApplicable) }}</dd><dd class="small muted">Nothing here to test</dd></div>
+          <div><dt>Status</dt><dd style="font-weight: 600"><StateWord :value="page.row.status" /></dd><dd class="small muted">{{ page.row.included ? (page.row.status === "scanned" ? "In the score" : "In the score, from its last good scan") : "Not in the score" }}</dd></div>
+          <div><dt>Last scanned</dt><dd class="small"><AppTime :at="page.row.lastScanned" /></dd></div>
+        </dl>
+        <div v-if="settled" class="passbar" role="img" :aria-label="`${passing.length} of ${settled} success criteria passed, ${failing.length} failed`">
+          <span class="passbar-pass" :style="{ width: `${share}%` }"></span><span class="passbar-fail" :style="{ width: `${100 - share}%` }"></span>
+        </div>
+        <p v-if="settled" class="small muted" style="margin-top: 0.5rem">{{ fmtInt(passing.length) }} of the {{ fmtInt(settled) }} success criteria the engines could settle on this page passed. This is the page’s part of the site’s score, not a score of its own.</p>
+        <p v-if="page.row.status !== 'scanned'" class="standing" data-kind="provisional" style="margin-top: 1rem"><strong>The latest scan could not read this page.</strong> {{ whyNotRead(page.row.status, page.row.reason, page.row.httpStatus) }} What is shown is its last good result.</p>
+      </template>
+
+      <div v-if="data.canEdit" class="rescan">
+        <UButton :disabled="busy || !!data.scanning" @click="rescan">Scan this page again</UButton>
+        <p class="small muted">Reads this one page again and updates its result, its issues and the site’s score. <NuxtLink :to="{ path: `/sites/${data.site.id}/check`, query: { url: page.url } }">Or check it without changing the record</NuxtLink>.</p>
+        <p v-if="data.scanning" role="status" class="small"><span class="state" data-mark="◔">{{ data.scanning.state === "running" ? "A scan of this site is under way." : "A scan is waiting to start." }}</span> <NuxtLink v-if="data.scanning.scanId" :to="`/scans/${data.scanning.scanId}`">See it</NuxtLink> This page shows the new result when it ends.</p>
+        <p v-if="asked" role="status" class="small">{{ asked }}</p>
+        <p v-if="error" role="alert" class="error">{{ error }}</p>
+      </div>
     </section>
 
-    <section class="section" aria-labelledby="found-h">
-      <h2 id="found-h">Open on this page</h2>
+    <section v-if="wasRead" class="section verdict" data-kind="fail" aria-labelledby="failed-h">
+      <h2 id="failed-h"><span aria-hidden="true">✕ </span>Failed <span class="num">({{ fmtInt(failing.length) }})</span></h2>
+      <p v-if="failing.length === 0" class="muted">No success criterion fails on this page.</p>
+      <div v-else class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+        <table class="t">
+          <thead><tr><th scope="col">Success criterion</th><th scope="col">Level</th><th scope="col">What breaks it here</th></tr></thead>
+          <tbody>
+            <tr v-for="c in failing" :key="c.id">
+              <th scope="row"><NuxtLink :to="`/sites/${data.site.id}/criteria#sc-${c.id}`"><span class="num">{{ c.id }}</span> {{ c.title }}</NuxtLink></th>
+              <td>{{ c.level }}</td>
+              <td class="wide">
+                <ul class="plainlist">
+                  <li v-for="g in issuesOf(c.issues)" :key="g.first.issueId"><NuxtLink :to="`/issues/${g.first.issueId}`">{{ g.first.title }}</NuxtLink> <span class="muted">({{ plural(g.all.length, "element") }})</span></li>
+                  <li v-if="issuesOf(c.issues).length === 0" class="muted">See the elements below.</li>
+                </ul>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section v-if="wasRead" class="section" aria-labelledby="found-h">
+      <h2 id="found-h">What to fix on this page</h2>
       <p v-if="open.length === 0" class="muted">Nothing is open on this page.</p>
-      <div v-else class="tablewrap">
+      <div v-if="open.length" class="rescan" style="margin: 0 0 1.25rem">
+        <UButton color="neutral" variant="outline" @click="copyFindings">Copy this page’s findings</UButton>
+        <p class="small muted">Puts everything below on the clipboard as JSON, ready to paste into an AI assistant or a ticket: the address and when it was scanned, each failure with its elements, what Alfa and axe-core each reported and by which rule, and the WCAG success criteria.</p>
+        <p v-if="copied" role="status" class="small">{{ copied }}</p>
+      </div>
+      <div v-if="open.length" class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <thead>
             <tr><th scope="col">Issue</th><th scope="col">Elements</th><th scope="col">Success criteria</th><th scope="col">Engines</th><th scope="col">Whose</th></tr>
@@ -76,6 +221,17 @@ const titleOf = (url: string) => {
           </tbody>
         </table>
       </div>
+    </section>
+
+    <section v-if="wasRead" class="section verdict" data-kind="pass" aria-labelledby="passed-h">
+      <h2 id="passed-h"><span aria-hidden="true">✓ </span>Passed <span class="num">({{ fmtInt(passing.length) }})</span></h2>
+      <p v-if="passing.length === 0" class="muted">No success criterion was settled as passed on this page.</p>
+      <template v-else>
+        <p class="muted" style="max-width: 60rem">Both engines tested these on this page and neither found a failure. A pass here is a pass of what a machine can test, not of everything the criterion asks.</p>
+        <ul class="passlist">
+          <li v-for="c in passing" :key="c.id"><span aria-hidden="true">✓ </span><NuxtLink :to="`/sites/${data.site.id}/criteria#sc-${c.id}`"><span class="num">{{ c.id }}</span> {{ c.title }}</NuxtLink> <span class="muted small">{{ c.level }}</span><span v-if="c.outcome !== 'passed'" class="small muted"> · a reported failure was set aside as a false positive</span></li>
+        </ul>
+      </template>
     </section>
 
     <section v-if="data.shot" class="section" aria-labelledby="shot-h">
@@ -112,18 +268,18 @@ const titleOf = (url: string) => {
       </div>
     </section>
 
-    <section class="section" aria-labelledby="crit-h">
-      <h2 id="crit-h">Success criteria on this page</h2>
+    <section v-if="unsure.length" class="section" aria-labelledby="crit-h">
+      <h2 id="crit-h">Not settled</h2>
+      <p class="muted">Neither engine could decide these on this page. They are in neither count: they do not raise or lower the score.</p>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <thead><tr><th scope="col">Criterion</th><th scope="col">Level</th><th scope="col">Outcome</th></tr></thead>
           <tbody>
-            <tr v-for="c in page.criteria" :key="c.id">
+            <tr v-for="c in unsure" :key="c.id">
               <th scope="row"><NuxtLink :to="`/sites/${data.site.id}/criteria#sc-${c.id}`"><span class="num">{{ c.id }}</span> {{ c.title }}</NuxtLink></th>
               <td>{{ c.level }}</td>
-              <td><StateWord :value="c.outcome === 'failed' ? 'failing' : c.outcome" /></td>
+              <td><StateWord :value="c.outcome" /></td>
             </tr>
-            <tr v-if="page.criteria.length === 0"><td colspan="3">No result on record.</td></tr>
           </tbody>
         </table>
       </div>

@@ -6,6 +6,25 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-21
+
+### Scoring
+
+- **A site with pages that could not be read has a provisional score, not "Not scored"** (design §7.3; `scoring.whenPagesUnread`, which replaces `scoring.requireEveryPage`). Decided December 21, 2026, reversing the rule of the day before: on a site of 4,500 pages, 13 that would not load left the whole site without a figure, and nobody had anything to work from. The figure is now given over the pages that were read and marked **Provisional** wherever it appears (in amber, with the count and the reason in words), on the public summary too; a score for which every page was read is marked so, in green. The count links to the list of the pages that were not read and why. Per-page results, and so the pinned corpus results, are unchanged; a site that showed "Not scored" now shows a provisional figure. Setting `whenPagesUnread` to `"none"` keeps the old behaviour.
+- **An address with a trailing slash and the same address without one are one page** (design §6.1; `crawl.slashTwinsAreOnePage`). Both were scanned and both counted, which doubled a scan's length and counted every such page twice. The first spelling a scan is offered is visited (the one already read, when only one was); the other is set aside, and a stored copy of it is retired at the end of the next full or incremental scan, once the kept page has been read. A site's page and check counts fall accordingly; its score changes only where the two copies had differed.
+
+### Added
+
+- **A page's own report** (`/pages/…`): what failed, in red, and what passed, in green, each with its mark and its word; what to fix; and **Scan this page again**, which reads the one page through the queue and updates its result, its issues and the site's score. "Check a page" remains for a look that changes nothing.
+- **While a scan runs, the pages it could not read are listed as they happen**, in red, with each address and reason, beside the control that cancels the scan. While a scan prepares, it says what it is doing: reading robots.txt, reading each sitemap, setting duplicate addresses aside. The scan's notes count the duplicates set aside.
+- **Copy this page's findings** on a page's report: everything found there as JSON on the clipboard, for an AI assistant or a ticket: the address, when it was scanned, each failure with its elements and how to fix it, what Alfa and axe-core each reported and by which of their rules, and the WCAG success criteria.
+- **A progress bar on every navigation**, and a "Could not be read" filter on the Pages list.
+
+### Fixed
+
+- **Opening a page of a large site took seconds.** Two causes: `page_attempts` had no index by page (migration `0011`), and the page view worked out the whole site's page list to show one row. On a test site of 9,000 pages with three scans, opening a page went from about 3.5 seconds to under a millisecond on the server, and a turn of the Pages list from about 3.5 seconds to about 0.12.
+- **An incremental scan always tries again a page its last attempt could not read**, where a page with an older good result and unchanged content could be skipped and go on being shown as failed.
+
 ## [0.1.0] - 2026-12-20
 
 The first tagged release: a pre-release. Everything planned for v1 is built; v1.0 waits on the success criteria of design §19. From here each deploy is tagged, and the app shows its version (Status, Can I trust this?) where it said "development": the number is `instance.version` in `a11yblick.config.ts`, and every package.json carries it.

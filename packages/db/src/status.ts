@@ -1,3 +1,4 @@
+import config from "../../../a11yblick.config.ts";
 import type { Db } from "./open.ts";
 import { ACTIVE_STATES, queuedRequest } from "./queue.ts";
 import { nextScheduled } from "./schedule.ts";
@@ -19,6 +20,10 @@ export interface ScanProgress {
   /** counts by page status (§5.2) */
   byStatus: Record<string, number>;
   currentUrl: string | null;
+  /** while the scan prepares: what it is doing (reading robots.txt, a sitemap, setting duplicates aside) */
+  step: string | null;
+  /** pages this scan tried and could not read, as they happen: how many, and the newest of them */
+  notRead: { total: number; latest: { pageId: number; url: string; status: string; reason: string | null; httpStatus: number | null; at: string }[] };
   /** from this scan once it has a rate; otherwise from the last full scan */
   pagesPerHour: number | null;
   rateFrom: "this-scan" | "last-full-scan" | null;
@@ -26,6 +31,16 @@ export interface ScanProgress {
   secondsLeft: number | null;
   pauseReason: string | null;
   lastProgressAt: string | null;
+}
+
+const NOT_READ = "a.scan_id = ? and a.status in ('failed', 'blocked', 'unstable')";
+function notReadSoFar(db: Db, scanId: number): ScanProgress["notRead"] {
+  const total = (db.prepare(`select count(*) as n from page_attempts a where ${NOT_READ}`).get(scanId) as { n: number }).n;
+  if (total === 0) return { total, latest: [] };
+  const latest = db
+    .prepare(`select a.page_id, p.url, a.status, a.reason, a.http_status, a.created_at from page_attempts a join pages p on p.id = a.page_id where ${NOT_READ} order by a.id desc limit ?`)
+    .all(scanId, config.crawl.notReadShownLive) as { page_id: number; url: string; status: string; reason: string | null; http_status: number | null; created_at: string }[];
+  return { total, latest: latest.map((r) => ({ pageId: r.page_id, url: r.url, status: r.status, reason: r.reason, httpStatus: r.http_status, at: r.created_at })) };
 }
 
 export interface SiteStatus {
@@ -52,6 +67,7 @@ interface ScanStatusRow {
   pages_done: number;
   status_counts: string;
   current_url: string | null;
+  step: string | null;
   pause_reason: string | null;
   last_progress_at: string | null;
 }
@@ -101,6 +117,8 @@ export function siteStatus(db: Db, siteId: number, at: Date = new Date()): SiteS
       pagesDone: running.pages_done,
       byStatus: JSON.parse(running.status_counts) as Record<string, number>,
       currentUrl: running.current_url,
+      step: running.step,
+      notRead: notReadSoFar(db, running.id),
       pagesPerHour: pagesPerHour === null ? null : Math.round(pagesPerHour),
       rateFrom,
       estimatedFinish: secondsLeft === null ? null : new Date(at.getTime() + secondsLeft * 1000).toISOString(),

@@ -6,7 +6,7 @@ import type { Module } from "@a11yblick/module-api";
 import { failedResult, labelSet, probePage, scanPage } from "@a11yblick/scan-core";
 import type { PageResult, RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
 import type { Browsers } from "./browsers.ts";
-import { discover, offer, rulesFor } from "./crawl.ts";
+import { SAME_PAGE, discover, offer, rulesFor } from "./crawl.ts";
 import type { CrawlRules, DiscoverOptions } from "./crawl.ts";
 
 // One scan, from discovery to its end (design §6). Everything it knows is in
@@ -117,16 +117,19 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
 
     const visit = async (row: FrontierRow): Promise<void> => {
       // Incremental (§6.2): a page is scanned when it is new, its sitemap
-      // date changed, its last result is stale, or its content changed.
+      // date changed, its last result is stale, its last attempt failed, or
+      // its content changed.
       // Otherwise it is left alone, and so are its occurrences.
       let links: string[] | null = null;
       if (scan.type === "incremental") {
         const known = db
           .prepare(
-            "select p.lastmod, p.content_hash, (select r.created_at from page_results r where r.id = p.latest_scanned_result_id) as scanned_at from pages p where p.site_id = ? and p.url = ?",
+            "select p.lastmod, p.content_hash, p.latest_status, (select r.created_at from page_results r where r.id = p.latest_scanned_result_id) as scanned_at from pages p where p.site_id = ? and p.url = ?",
           )
-          .get(site.id, row.url) as { lastmod: string | null; content_hash: string | null; scanned_at: string | null } | undefined;
-        const mustScan = !known?.scanned_at || !known.content_hash || known.scanned_at < staleBefore || (row.lastmod !== null && row.lastmod !== known.lastmod);
+          .get(site.id, row.url) as { lastmod: string | null; content_hash: string | null; latest_status: string | null; scanned_at: string | null } | undefined;
+        // A page the last attempt could not read is always tried in full: skipped as
+        // "unchanged", it would go on being shown as not read when it can be.
+        const mustScan = !known?.scanned_at || known.latest_status !== "scanned" || !known.content_hash || known.scanned_at < staleBefore || (row.lastmod !== null && row.lastmod !== known.lastmod);
         if (!mustScan) {
           const probe = await options.browsers.use((browser) => probePage(browser, row.url, pageOptions));
           if (probe.status === "scanned" && probe.contentHash === known.content_hash) {
@@ -280,6 +283,24 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
     }
     setScanState(db, scanId, "finalizing");
     syncPagesFound(db, scanId);
+    // A page on record under the spelling this scan set aside (design §6.1)
+    // is retired: it is the same page as the one just scanned, and left in
+    // place it would be counted twice. Its occurrences are neither open nor
+    // fixed; the kept page carries them now.
+    if (scan.type !== "urls") {
+      const twins = db
+        .prepare("select f.url, f.reason from frontier f join pages p on p.site_id = ? and p.url = f.url where f.scan_id = ? and f.state = 'skipped' and f.reason like ? and (p.latest_status is null or p.latest_status not in ('gone', 'redirected-out', 'skipped', 'not-html'))")
+        .all(site.id, scanId, `${SAME_PAGE}%`) as { url: string; reason: string }[];
+      for (const twin of twins) {
+        const kept = twin.reason.slice(SAME_PAGE.length + 1);
+        // Only when the kept spelling was read: a page is never retired in favour of one that was not.
+        const read = db.prepare("select 1 from page_attempts a join pages p on p.id = a.page_id where a.scan_id = ? and p.site_id = ? and p.url = ? and a.status = 'scanned'").get(scanId, site.id, kept) ?? db.prepare("select 1 from frontier where scan_id = ? and url = ? and reason = 'unchanged since its last scan'").get(scanId, kept);
+        if (!read) continue;
+        const gone = await options.browsers.use(async (browser) => ({ ...failedResult(browser, twin.url, twin.reason, options.map, options.trust), status: "skipped" as const }));
+        storePage(db, site.id, scanId, gone, { map: options.map, versionsChanged: changed, uncounted: true });
+      }
+      if (twins.length) log({ event: "duplicates-retired", scanId, pages: twins.length });
+    }
     if (unmapped.size) alert(db, { siteId: site.id, scanId, kind: "unmapped-rules", message: `Not in the rule map, so reported but not scored: ${[...unmapped].sort().join(", ").slice(0, 900)}` });
     finishScan(db, scanId, "completed");
     pruneSite(db, site.id, options.keepScans);

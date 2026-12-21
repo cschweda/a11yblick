@@ -18,11 +18,11 @@ const STATUSES = ["scanned", "unstable", "failed", "blocked", "gone", "redirecte
   <div>
     <SiteHead :site="data.site" title="Pages" />
     <div class="filters">
-      <FilterSelect name="status" label="Status" all="Any" :options="STATUSES.map((s) => ({ value: s, label: stateOf(s).word }))" />
+      <FilterSelect name="status" label="Status" all="Any" :options="[{ value: 'unread', label: 'Could not be read (in no score)' }, ...STATUSES.map((s) => ({ value: s, label: stateOf(s).word }))]" />
       <FilterSearch label="Address contains" />
       <a v-if="mayDownload" :href="csv" style="margin-left: auto">Download CSV</a>
     </div>
-    <p class="small muted" role="status" style="padding-bottom: 0.75rem">{{ plural(data.total, "page") }} match. Only pages whose latest result is “Scanned” are in the score.</p>
+    <p class="small muted" role="status" style="padding-bottom: 0.75rem">{{ plural(data.total, "page") }} match. <template v-if="route.query.status === 'unread'">These are the pages no scan has managed to read. They are in no figure, and while there are any the site’s score is provisional. Each row says why; open a page to scan it again.</template><template v-else>Only pages whose latest result is “Scanned” are in the score.</template></p>
     <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
         <caption class="sr-only">Pages. Column headers sort the table.</caption>
