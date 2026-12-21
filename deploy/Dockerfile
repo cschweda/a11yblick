@@ -18,7 +18,7 @@
 # Node and two source folders. No npm packages at all: the proxy is the one
 # part that faces both the worker and the internet, and it stays small enough
 # to read.
-FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS egress-proxy
+FROM node:25-bookworm-slim@sha256:81db02c4b671288a03915da9534dbd54f96d0e7c24d80ccc54f5b36b2e684370 AS egress-proxy
 WORKDIR /app
 COPY a11yblick.config.ts ./
 COPY packages/net-policy packages/net-policy
@@ -34,7 +34,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
 CMD ["node", "apps/egress-proxy/src/main.ts"]
 
 # ------------------------------------------------------------------- demo site
-FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS demo-site
+FROM node:25-bookworm-slim@sha256:81db02c4b671288a03915da9534dbd54f96d0e7c24d80ccc54f5b36b2e684370 AS demo-site
 WORKDIR /app
 COPY a11yblick.config.ts ./
 COPY apps/demo-site apps/demo-site
@@ -47,7 +47,7 @@ CMD ["node", "apps/demo-site/src/main.ts"]
 
 # ------------------------------------------------------------------------ base
 # The workspace with its production dependencies.
-FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS base
+FROM node:25-bookworm-slim@sha256:81db02c4b671288a03915da9534dbd54f96d0e7c24d80ccc54f5b36b2e684370 AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=1 COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 WORKDIR /app
