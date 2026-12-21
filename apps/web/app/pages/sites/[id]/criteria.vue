@@ -60,9 +60,9 @@ const set = (key: string, event: Event) => navigateTo({ query: { ...route.query,
             </th>
             <td>{{ c.level }}</td>
             <td><StateWord :value="c.status" /></td>
-            <td class="r"><NuxtLink :to="`/sites/${id}/issues?criterion=${c.id}`">{{ fmtInt(c.pagesFailing) }}<span class="sr-only"> pages failing {{ c.id }}: the issues</span></NuxtLink></td>
+            <td class="r" :class="c.pagesFailing > 0 ? 'tone-bad' : ''"><NuxtLink :to="`/sites/${id}/issues?criterion=${c.id}`">{{ fmtInt(c.pagesFailing) }}<span class="sr-only"> pages failing {{ c.id }}: the issues</span></NuxtLink></td>
             <td class="r"><NuxtLink :to="{ path: `/sites/${id}/engines`, query: { engine: 'axe', outcome: 'passed', criterion: c.id } }">{{ fmtInt(c.pagesPassing) }}<span class="sr-only"> pages passing {{ c.id }}: the checks</span></NuxtLink></td>
-            <td class="r">
+            <td class="r" :class="countTone(c.pagesReview, 'caution')">
               <NuxtLink v-if="c.pagesReview" :to="`/sites/${id}/review?criterion=${c.id}`">{{ fmtInt(c.pagesReview) }}</NuxtLink><template v-else>0</template>
             </td>
             <td class="r">
