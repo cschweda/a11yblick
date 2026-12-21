@@ -1,0 +1,381 @@
+{
+  "//": "Canonical checks (design §5.5). Each names one or more W3C ACT rules; engine rules join a check through the ACT ids in their own metadata. Check ids are part of every fingerprint: never rename one without a fingerprint migration (design §8.1).",
+  "version": "0.1.0",
+  "checks": [
+    {
+      "id": "image-alt",
+      "title": "Image has an accessible name",
+      "act": [
+        "23a2a8"
+      ],
+      "editorial": "always"
+    },
+    {
+      "id": "input-image-alt",
+      "title": "Image button has an accessible name",
+      "act": [
+        "59796f"
+      ]
+    },
+    {
+      "id": "svg-img-alt",
+      "title": "SVG image has an accessible name",
+      "act": [
+        "7d6734"
+      ]
+    },
+    {
+      "id": "object-alt",
+      "title": "Object has an accessible name",
+      "act": [
+        "8fc3b6"
+      ]
+    },
+    {
+      "id": "color-contrast",
+      "title": "Text has minimum contrast",
+      "act": [
+        "afw4f7"
+      ]
+    },
+    {
+      "id": "color-contrast-enhanced",
+      "title": "Text has enhanced contrast",
+      "act": [
+        "09o5cg"
+      ]
+    },
+    {
+      "id": "inline-spacing",
+      "title": "Inline text spacing can be overridden",
+      "act": [
+        "24afc2",
+        "78fd32",
+        "9e45ec"
+      ]
+    },
+    {
+      "id": "page-title",
+      "title": "Page has a title",
+      "act": [
+        "2779a5"
+      ]
+    },
+    {
+      "id": "page-title-descriptive",
+      "title": "Page title is descriptive",
+      "act": [
+        "c4a8a4"
+      ]
+    },
+    {
+      "id": "html-has-lang",
+      "title": "Page has a lang attribute",
+      "act": [
+        "b5c3f8"
+      ]
+    },
+    {
+      "id": "html-lang-valid",
+      "title": "Page lang attribute is valid",
+      "act": [
+        "bf051a"
+      ]
+    },
+    {
+      "id": "html-lang-matches",
+      "title": "Page lang subtag matches the default language",
+      "act": [
+        "ucwvc8"
+      ]
+    },
+    {
+      "id": "html-xml-lang-mismatch",
+      "title": "lang and xml:lang agree",
+      "act": [
+        "5b7ae0"
+      ]
+    },
+    {
+      "id": "valid-lang",
+      "title": "Element lang attribute is valid",
+      "act": [
+        "de46e4"
+      ]
+    },
+    {
+      "id": "link-name",
+      "title": "Link has an accessible name",
+      "act": [
+        "c487ae"
+      ],
+      "editorial": "always"
+    },
+    {
+      "id": "identical-links-same-purpose",
+      "title": "Links with the same name have the same purpose",
+      "act": [
+        "b20e66"
+      ],
+      "editorial": "always"
+    },
+    {
+      "id": "identical-links-same-context",
+      "title": "Links with the same name and context have the same purpose",
+      "act": [
+        "fd3a94"
+      ],
+      "editorial": "always"
+    },
+    {
+      "id": "button-name",
+      "title": "Button or menu item has an accessible name",
+      "act": [
+        "97a4e1",
+        "m6b1q3"
+      ]
+    },
+    {
+      "id": "form-label",
+      "title": "Form field has an accessible name",
+      "act": [
+        "e086e5"
+      ]
+    },
+    {
+      "id": "summary-name",
+      "title": "Summary element has an accessible name",
+      "act": [
+        "2t702h"
+      ]
+    },
+    {
+      "id": "label-in-name",
+      "title": "Visible label is part of the accessible name",
+      "act": [
+        "2ee8b8"
+      ]
+    },
+    {
+      "id": "autocomplete-valid",
+      "title": "autocomplete attribute is valid",
+      "act": [
+        "73f2c2"
+      ]
+    },
+    {
+      "id": "frame-title",
+      "title": "Iframe has an accessible name",
+      "act": [
+        "cae760"
+      ]
+    },
+    {
+      "id": "frame-title-unique",
+      "title": "Iframes with the same name have the same purpose",
+      "act": [
+        "4b1c6c"
+      ]
+    },
+    {
+      "id": "frame-focusable-content",
+      "title": "Iframe with interactive content is in the tab order",
+      "act": [
+        "akn7bn"
+      ]
+    },
+    {
+      "id": "empty-heading",
+      "title": "Heading has an accessible name",
+      "act": [
+        "ffd0e9"
+      ],
+      "editorial": "in-main"
+    },
+    {
+      "id": "heading-descriptive",
+      "title": "Heading is descriptive",
+      "act": [
+        "b49b2e"
+      ],
+      "editorial": "in-main"
+    },
+    {
+      "id": "role-valid",
+      "title": "role attribute has a valid value",
+      "act": [
+        "674b10"
+      ]
+    },
+    {
+      "id": "aria-valid-attr",
+      "title": "ARIA attribute is defined",
+      "act": [
+        "5f99a7"
+      ]
+    },
+    {
+      "id": "aria-valid-attr-value",
+      "title": "ARIA attribute has a valid value",
+      "act": [
+        "6a7281"
+      ]
+    },
+    {
+      "id": "aria-allowed-attr",
+      "title": "ARIA attribute is permitted on the element",
+      "act": [
+        "5c01ea",
+        "kb1m8s"
+      ]
+    },
+    {
+      "id": "aria-required-attr",
+      "title": "Role has its required states and properties",
+      "act": [
+        "4e8ab6"
+      ]
+    },
+    {
+      "id": "aria-required-children",
+      "title": "Role has its required owned elements",
+      "act": [
+        "bc4a75"
+      ]
+    },
+    {
+      "id": "aria-required-parent",
+      "title": "Role has its required context role",
+      "act": [
+        "ff89c9"
+      ]
+    },
+    {
+      "id": "aria-hidden-focus",
+      "title": "aria-hidden content is not focusable",
+      "act": [
+        "6cfa84"
+      ]
+    },
+    {
+      "id": "presentation-role-conflict",
+      "title": "Decorative element is not exposed",
+      "act": [
+        "46ca7f"
+      ]
+    },
+    {
+      "id": "nested-interactive",
+      "title": "Element with presentational children has no focusable content",
+      "act": [
+        "307n5z"
+      ]
+    },
+    {
+      "id": "scrollable-region-focusable",
+      "title": "Scrollable content can be reached by keyboard",
+      "act": [
+        "0ssw9k"
+      ]
+    },
+    {
+      "id": "focus-visible",
+      "title": "Focused element has a visible focus indicator",
+      "act": [
+        "oj04fd"
+      ]
+    },
+    {
+      "id": "td-headers-attr",
+      "title": "headers attribute refers to cells in the same table",
+      "act": [
+        "a25f45"
+      ],
+      "editorial": "in-main"
+    },
+    {
+      "id": "th-has-data-cells",
+      "title": "Table header cell has assigned cells",
+      "act": [
+        "d0f69e"
+      ],
+      "editorial": "in-main"
+    },
+    {
+      "id": "meta-viewport",
+      "title": "Viewport allows zoom",
+      "act": [
+        "b4f0c3"
+      ]
+    },
+    {
+      "id": "meta-refresh",
+      "title": "Page has no timed refresh",
+      "act": [
+        "bc659a"
+      ]
+    },
+    {
+      "id": "meta-refresh-no-exceptions",
+      "title": "Page has no refresh at all",
+      "act": [
+        "bisz58"
+      ]
+    },
+    {
+      "id": "orientation-lock",
+      "title": "Orientation is not locked with CSS",
+      "act": [
+        "b33eff"
+      ]
+    },
+    {
+      "id": "bypass",
+      "title": "Page has a way to bypass repeated blocks",
+      "act": [
+        "cf77f2",
+        "047fe0",
+        "b40fd1",
+        "3e12e1",
+        "ye5d6e"
+      ]
+    },
+    {
+      "id": "duplicate-id",
+      "title": "id attribute values are unique",
+      "act": [
+        "3ea0c8"
+      ]
+    },
+    {
+      "id": "audio-alternative",
+      "title": "Audio has a transcript or is a media alternative",
+      "act": [
+        "2eb176",
+        "afb423"
+      ],
+      "editorial": "always"
+    },
+    {
+      "id": "video-caption",
+      "title": "Video has captions",
+      "act": [
+        "eac66b"
+      ],
+      "editorial": "always"
+    },
+    {
+      "id": "no-autoplay-audio",
+      "title": "Audio does not play automatically",
+      "act": [
+        "80f0bf"
+      ]
+    }
+  ],
+  "editorial": {
+    "//": "Engine-specific checks (no ACT rule) whose fix is usually editorial.",
+    "axe-heading-order": "in-main",
+    "axe-image-redundant-alt": "always",
+    "alfa-sia-r39": "always"
+  }
+}

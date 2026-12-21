@@ -1,0 +1,23 @@
+{
+  "//": "Challenge and denial page markers (design §5.2). To add one, append an entry. `where` is one of: title, html, header, frame, selector. `pattern` is a case-insensitive regular expression (for `selector`, a CSS selector; for `header`, matched against `name: value`). `sparse: true` means the marker only counts on a page with almost no content of its own, because ordinary pages embed the same widget.",
+  "version": "0.1.0",
+  "blockingStatus": [403, 429, 503],
+  "sparseTextLimit": 600,
+  "markers": [
+    { "id": "cloudflare-title", "vendor": "Cloudflare", "where": "title", "pattern": "^(just a moment\\.\\.\\.|attention required! \\| cloudflare|access denied \\| .* used cloudflare)" },
+    { "id": "cloudflare-challenge-form", "vendor": "Cloudflare", "where": "selector", "pattern": "#challenge-form, #challenge-running, #cf-challenge-running, .cf-error-details" },
+    { "id": "cloudflare-challenge-script", "vendor": "Cloudflare", "where": "html", "pattern": "/cdn-cgi/challenge-platform/|window\\._cf_chl_opt" },
+    { "id": "cloudflare-mitigated", "vendor": "Cloudflare", "where": "header", "pattern": "^cf-mitigated: challenge" },
+    { "id": "cloudflare-turnstile-frame", "vendor": "Cloudflare", "where": "frame", "pattern": "challenges\\.cloudflare\\.com", "sparse": true },
+    { "id": "akamai-denied", "vendor": "Akamai", "where": "html", "pattern": "errors\\.edgesuite\\.net|Reference&#32;&#35;[0-9a-f.]+" },
+    { "id": "akamai-title", "vendor": "Akamai", "where": "title", "pattern": "^access denied$", "sparse": true },
+    { "id": "imperva-incapsula", "vendor": "Imperva", "where": "html", "pattern": "_Incapsula_Resource|Incapsula incident ID" },
+    { "id": "perimeterx", "vendor": "HUMAN (PerimeterX)", "where": "selector", "pattern": "#px-captcha, .px-captcha-container" },
+    { "id": "datadome", "vendor": "DataDome", "where": "html", "pattern": "captcha-delivery\\.com|geo\\.captcha-delivery" },
+    { "id": "aws-waf", "vendor": "AWS WAF", "where": "html", "pattern": "awswaf\\.com/.*/challenge\\.js|AwsWafIntegration" },
+    { "id": "sucuri", "vendor": "Sucuri", "where": "title", "pattern": "sucuri website firewall" },
+    { "id": "recaptcha-frame", "vendor": "Google reCAPTCHA", "where": "frame", "pattern": "(google\\.com|recaptcha\\.net)/recaptcha/", "sparse": true },
+    { "id": "hcaptcha-frame", "vendor": "hCaptcha", "where": "frame", "pattern": "hcaptcha\\.com/", "sparse": true },
+    { "id": "generic-interstitial", "vendor": "generic", "where": "title", "pattern": "^(verifying you are human|checking your browser|please verify you are a human|are you a robot\\??|bot verification|security check(point)?|pardon our interruption)", "sparse": true }
+  ]
+}

@@ -83,7 +83,7 @@ These are rules, not aspirations. Code review and the accuracy gates (§15) enfo
 | Sites | Many sites per instance; sitemaps + link fallback; scope rules; page caps; full and incremental scans; single-page spot checks | Page groups; pause windows; template sampling; deploy hooks |
 | Results | One score; Level A/AA breakdown; success-criterion table; issues grouped by fingerprint; content/code labels; Needs review; history; false-positive marking | Guided human review checklists; evidence report |
 | Exports | CSV: issues, occurrences, pages, success criteria | XLSX/JSON; AI fix packs with source hints; content task lists |
-| Access | Local accounts, Argon2id, login rate limiting and lockout, sessions, roles (admin/editor/viewer), per-site access, first-run setup token, copy-link invitations, audit log | TOTP 2FA; SMTP email (invitations, digests); email-domain and IP allowlists; OIDC SSO |
+| Access | Local accounts, Argon2id, login rate limiting and lockout, sessions, roles (superadmin/admin/editor/auditor), per-site access, first-run setup token, copy-link invitations, audit log | TOTP 2FA; SMTP email (invitations, digests); email-domain and IP allowlists; OIDC SSO |
 | Deployment | Docker Compose (Caddy or existing Nginx), in-container admin CLI, backup/restore, forward-only migrations | `npx create-a11yblick` installer and bootstrap script; DigitalOcean 1-Click |
 | Integration | — | CI CLI + GitHub Action; API tokens; MCP server |
 | Public | Static landing page | Public single-page checker (paste-HTML first, then URL) |
@@ -122,7 +122,7 @@ These are rules, not aspirations. Code review and the accuracy gates (§15) enfo
 | `caddy` | TLS (Let's Encrypt) and reverse proxy. The only service with published ports. (An Nginx variant of the compose file omits it for servers that already run Nginx.) |
 | `web` | Nuxt 4 + Nuxt UI dashboard and API; authentication; enqueues scans; the only holder of the encryption key and session secret |
 | `worker` | Scheduler, crawler, page scanner. Has no keys. Its network is internal-only; it reaches the internet only through the egress proxy |
-| `egress-proxy` | Forward proxy that does its own DNS resolution and refuses connections to non-public addresses (an established SSRF-safe proxy such as Smokescreen, evaluated in Phase 2) |
+| `egress-proxy` | Forward proxy that does its own DNS resolution and refuses connections to non-public addresses (as built: a small proxy of our own in `apps/egress-proxy`, sharing its address policy with the sitemap reader; see §10.1) |
 | SQLite | One database file on a local volume, WAL mode, `busy_timeout` set; written by web (sessions, settings, audit) and worker (scan results) |
 
 ### Repo layout (pnpm workspace)
@@ -141,6 +141,7 @@ a11yblick/
     act/                 W3C ACT test-case runner and expected outcomes
     traps/               hand-built trap pages with done-right twins
     recorded/            recorded real pages (HAR) with human-verified verdicts
+  rebuild.sh             the update command (§13.2)
   deploy/                docker-compose.yml, docker-compose.nginx.yml, Caddyfile,
                          nginx site template, .env.example
   demo-site/             sample site with planted issues (compose profile: demo)
@@ -166,7 +167,7 @@ Implemented in `packages/scan-core`, shared by the worker, the CLI, and (later) 
 - Fresh browser context per page; no state carried between pages.
 - **Fixed emulation** so results are comparable: viewport 1280×1024, `colorScheme: light`, `reducedMotion: reduce`, locale `en-US`, fixed time zone. Service workers blocked. Downloads, pop-ups, permissions (camera, mic, geolocation, notifications) denied. WebRTC disabled.
 - All requests go through the egress proxy (§10).
-- Wait for `load`, then **stabilize**: inject a stylesheet that disables CSS animations and transitions, then wait until the DOM has had no mutations for 500 ms (hard cap 5 s). Optional per-site "wait for selector."
+- Wait for `load`, then **stabilize**: wait for the page's own requests to finish (cap 10 s; WebSockets, event streams and media never hold a scan up), because a single-page app is an empty shell at `load` and gets its content from an API afterwards, with the DOM perfectly still in between; inject a stylesheet that disables CSS animations and transitions, scroll through the page once so lazy content loads, then wait until the DOM has had no mutations for 500 ms (hard cap 5 s). Then move the page's clock forward 5 s, once, so timers the page set for later fire now (a script that patches attributes two seconds after load would otherwise land during the engine run on one scan and after it on the next), and wait for requests and the quiet window again. Each result records how many requests were still open when the engines ran. Optional per-site "wait for selector."
 - Hard limits: 30 s page load, 15 MB total transfer, 50,000 elements.
 
 ### 5.2 Page status
@@ -191,6 +192,7 @@ The user agent is honest: `a11yblick/<version> (+https://a11yblick.com/scanner)`
 ### 5.3 Run the engines
 
 - Both engines run on the same stabilized page. A mutation counter runs across both engine passes; if the DOM changed, the page is re-stabilized and both engines re-run once; if it changes again, the page is `unstable`.
+- Stored results are sorted (engine, rule, element), since the engines do not promise an order.
 - Engine versions are recorded with every result.
 
 ### 5.4 Node identity
@@ -214,6 +216,7 @@ Each result becomes:
 
 - Stored snippets are the element's outer HTML with: `value` attributes and form-field contents removed, email addresses and phone numbers masked, text content longer than 80 characters shortened. Structure is kept; personal data isn't stored.
 - One viewport screenshot per page, with the failing elements outlined, JPEG. Off by default for any site that uses a login (after v1).
+- *As built:* the picture is of the whole page, to 6,000 pixels down, not of the first screen only, because most failing elements are below it. Outlines are numbered, 60 at most, scored failures first. Form fields, editable regions, frames, email addresses and phone numbers are covered with grey blocks before it is taken, so it holds no more personal data than a snippet does. The blocks are in the browser's top layer, and if they cannot be shown to be on top, there is no picture. Email addresses and phone numbers are found by pattern, in text that is actually drawn, read both broken at every box and line break and with side-by-side boxes (flex and grid items, inline blocks) run together; whatever either reading finds is covered. A phone number may begin and end at the edge of a piece of text whatever lies beyond it, and its groups may be spaced any way. Pattern matching is best effort: an address or number deliberately written across separate table cells, or across a visible line break, is read as separate pieces and is not covered; a number in a format the pattern does not know is not covered. Known limit: text drawn inside an image, a canvas or a video is not read, so an address in a photograph stays in the picture, as it would on the public page. It is taken last, after both engines, and a page whose picture fails is still a scanned page. Elements inside frames, or not visible, have no outline; the screen says how many. Spot checks take no picture.
 
 ### 5.7 Content or code
 
@@ -226,7 +229,9 @@ The label drives filters, exports, and (after v1) fix packs for developers vs. t
 
 ### 5.8 Reconciling the two engines
 
-Both engines run on every page, always. Alfa is what makes a11yblick's findings recognizable to Siteimprove users (same open-source engine, same `sia-r…` rule IDs); axe-core is the engine the industry already trusts. a11yblick never shows two scores and never averages them. It reconciles their findings into **one set of outcomes**, then scores that (§7).
+Both engines run on every page, always. Alfa is what makes a11yblick's findings recognizable to Siteimprove users (same open-source engine, same `sia-r…` rule IDs); axe-core is the engine the industry already trusts. a11yblick never averages two scores. It reconciles their findings into **one set of outcomes**, then scores that (§7).
+
+**Decided December 20, 2026: each engine's own figure is shown beside the score.** The first design showed no figure for a single engine, because the engines test different sets of rules and two such numbers invite a comparison they cannot bear. The owner asked for them twice, for a practical reason: auditors and counsel ask "what does Siteimprove's engine say on its own?", and the record handed to them has to answer. So a site's overview and its record (§11) show, for Alfa and for axe-core, the score's ratio over the checks that engine settled by itself, with the number of checks. They are labelled as the engine's own figure, sit beside the combined score and never replace it, are not averaged, do not apply reviewers' false positives (they are what the engine said), and are not on the public summary (§10.5). The combined score pools more checks than either engine settles, so it can be above or below either figure; the screens say so.
 
 **Per merged finding (same element, same check):**
 
@@ -253,10 +258,23 @@ The policy is **union**: a failure from either engine counts. Monitoring should 
 
 - One score.
 - On every issue: which engine(s) found it, each engine's own rule ID (e.g. Alfa `sia-r110`, axe `aria-allowed-role`), and the agreement label.
-- An **engine agreement** panel per site, in counts, never scores: findings both engines agree on, Alfa-only, axe-only, and moved to review by low trust. Filters on the Issues screen for each.
+- **Both engines' results, side by side.** For every criterion on a page and across a site: what Alfa found and what axe-core found, as outcomes and counts. Where they are identical, it says so. Where they differ, it says what the difference is (one engine has no rule for the check; one engine did not treat the element as in scope; one passed what the other failed; one could not decide; both failed it but name different criteria; the finding was moved to review by rule trust) and suggests how to reconcile it (nothing to do, judge by hand, mark false positive, or record an override in `rule-map/`). The CLI prints the same comparison. It never becomes two scores.
+- An **engine agreement** panel per site, in counts, never scores: the failed checks behind the score (a criterion on a page) by who found the failure (both on the same element, each on different elements, Alfa only, axe-core only), and what was moved to review. Asked for on December 20, 2026 as "a score per engine", and answered this way: the engines test different rule sets, so two scores would not be comparable. Filters on the Issues screen for each.
 - Teams moving from Siteimprove can filter to Alfa findings and recognize the rule IDs; developers used to axe tooling can do the same with axe.
 
 **If element-level matching falls short.** Reconciliation normally happens per element (node identity, §5.4). Where an engine's target can't be resolved to an element, its finding is reconciled at the **(page, check)** level instead: it still counts and is still labeled; it just can't be paired with the other engine's finding on the same element. The engine-agreement panel shows how many findings were reconciled this way. Dropping an engine is never the fallback.
+
+**Decided December 20, 2026: ARIA attribute checks stay as they are.** For `aria-valid-attr`, `aria-valid-attr-value` and `aria-allowed-attr`, Alfa's rules declare no WCAG criterion and axe's declare 4.1.2. A failure both engines report is scored under 4.1.2; a failure only Alfa reports is shown and not scored. Charging it to 4.1.2 would be this project guessing a criterion the rule's authors did not give it (§5.5), and only WCAG 2.1 A and AA failures may move the score (§2).
+
+### 5.9 Measuring contrast the engines could not decide
+
+axe-core answers "can't tell" for text whose background it cannot work out from the styles: text over a picture, a gradient, a positioned layer. Those items go to Needs review, and on a site with a banner image on every page there are hundreds, each asking a person to open the page and measure.
+
+So the scanner measures. For each `color-contrast` finding left in Needs review (axe-core could not tell, or only a rule not trusted to decide failed it, §5.8), after both engines have run and the result is fixed, it hides the element's own text, takes a picture of the place where it sits, reads fifteen points of it, and works out the ratio against the text's colour by WCAG's formula. Over a uniform background it uses the middle colour; over a picture or gradient, the point where the text is hardest to read. It records the two colours, the ratio, what WCAG 1.4.3 asks of text that size (4.5:1, or 3:1 for large text), whether the ratio meets it, and, when it does not, the nearest text colour that would. The method is the one the `contrastcap` tool uses.
+
+**The measurement is evidence, not a result.** The item stays in Needs review, the score is what it was, and the ledger entry is unchanged: principle 4 holds, because a picture sampled at fifteen points is not a proof. What changes is the reviewer's work: the Needs review list shows the measured ratio beside each item and can be narrowed to the ones that fall short, so the items most likely to be real failures are looked at first and the rest can be passed quickly. Whether a measured failure should one day count against the score is an open decision (§21); it would be a scoring change, with a ledger re-bless.
+
+Limits: at most `scanning.contrast.maxPerPage` elements a page; an element inside a frame or a shadow tree is not measured; the AAA check (`color-contrast-enhanced`) is not measured; the measurement is at the scan's one viewport.
 
 ---
 
@@ -267,9 +285,13 @@ The policy is **union**: a failure from either engine counts. Monitoring should 
 - Seeds: sitemap URLs (indexes supported) and the base URL; link-following fallback for missing or stale sitemaps.
 - Scope: include/exclude patterns, page cap, depth cap, per-site handling of hash routes.
 - URL normalization: strip tracking parameters, sort query strings, drop fragments unless hash routing is on.
-- robots.txt honored by default; an admin can override it per site with a recorded reason (for sites the organization owns).
+- robots.txt honored by default; an admin can override it per site with a recorded reason (for sites the organization owns). Per RFC 9309: a missing robots.txt (4xx) allows everything; one that cannot be read (5xx, timeout) disallows everything until it can.
+- Sitemaps: the ones configured for the site; otherwise the ones its robots.txt names on the site's own host (at most five); otherwise `/sitemap.xml`. One discovery reads at most 50 sitemap files in at most five minutes.
+- A full scan also revisits every page it already knows, so a page that has dropped out of the sitemap and lost its links is found to be gone instead of keeping its last result.
 - Per-host concurrency and delay; frontier stored in SQLite so a restart resumes.
 - **SPA caveat:** if a site's links are click handlers rather than `<a href>`, the sitemap is the only reliable source. The site settings page warns when link discovery finds far fewer pages than the sitemap lists.
+
+**One page, two spellings** (decided December 21, 2026). An address with a trailing slash and the same address without one are one page: the first spelling offered to a scan is visited, the one already read when only one was; the other is recorded as set aside with the address it duplicates, and a stored copy of it is retired (status `skipped`, its occurrences neither open nor fixed) at the end of a full or incremental scan in which the kept page was read. A path ending in a file name has no second spelling. `crawl.slashTwinsAreOnePage` turns this off for an instance whose sites serve different pages at the two.
 
 ### 6.2 Scan types
 
@@ -291,9 +313,13 @@ The policy is **union**: a failure from either engine counts. Monitoring should 
 
 ### 6.4 Status while scanning
 
-Every site shows a live status card (server-sent events): state (`queued`, `discovering`, `scanning`, `paused`, `finalizing`, `completed`, `failed`, `cancelled`, `stalled`), pages done of pages found, pages per hour, estimated finish, current URL, counts by page status (§5.2), and what's next in line. A scan with no completed page for 15 minutes becomes `stalled` and admins are notified. Status survives restarts.
+Every site shows a live status card (server-sent events), on the Sites list and on its own overview: when the last scan finished, when the next scheduled scan starts, and state (`queued`, `discovering`, `scanning`, `paused`, `finalizing`, `completed`, `failed`, `cancelled`, `stalled`), pages done of pages found, pages per hour, estimated finish and time left (from the pages-per-hour rate of this scan, or of the last full scan until this one has a rate), current URL, counts by page status (§5.2), and what's next in line. A scan with no completed page for 15 minutes becomes `stalled` and admins are notified. Status survives restarts.
 
-**The score never changes mid-scan.** The dashboard shows the last completed scan's numbers, with a banner while a scan runs; partial results are viewable on a separate tab.
+**The score never changes mid-scan.** The dashboard shows the last completed scan's numbers, with a banner while a scan runs; partial results are viewable on a separate tab. (As built in Phase 2: the score reads completed scans only. Issue and occurrence states are updated page by page as a scan runs, so an issue list opened mid-scan is already partly new. Open point: whether the issue list should also wait for completion.)
+
+The "main-content hash" of the incremental pre-check is a hash of the content area's markup, not its text, so a fix that changes only an attribute (an `alt`, a label) is noticed. A fix made outside the content area (a shared header or footer) is not noticed by the pre-check; the next full scan, or the stale limit, picks it up.
+
+While a scan prepares (state `discovering`) it says what it is doing: reading robots.txt, reading each sitemap, adding the pages on record and setting duplicate addresses aside (`scans.step`). While it runs, the pages it tried and could not read are listed as they happen, newest first, each with its address and reason, in red, beside the control that cancels the scan (`crawl.notReadShownLive`).
 
 ### 6.5 Large sites
 
@@ -319,6 +345,7 @@ Criteria that no automated check covers are listed as **not testable automatical
 ### 7.2 Formulas
 
 - **Site score** = (passed pairs across all included pages) ÷ (passed + failed pairs across all included pages) × 100, to one decimal place. Pooling across pages means a one-criterion page can't swing the site score, and pages with nothing applicable simply don't count.
+- **100 is kept for no failures.** A ratio that would round to 100.0 while any pair has failed (one failure in 2,000 pairs is 99.95) is shown as 99.9. Decided December 20, 2026; formula version 2.
 - **Page score** = the same ratio for one page. A page with no passed or failed pairs shows "—", not 0 or 100.
 - A site with no scored pages shows "—" and says why (nothing scanned yet, all blocked, etc.).
 
@@ -345,6 +372,10 @@ Criteria that no automated check covers are listed as **not testable automatical
 
 Each scan records the formula version, rule-map version, and engine versions. A change to any of them puts a marker on the trend chart with a short explanation.
 
+**Decided December 20, 2026: no score for part of a site.** A site has a score only when every one of its pages is covered by a result. A page that could not be read (the scanner was restarted, the server did not answer, a firewall blocked it, the page would not hold still) and has no earlier scanned result to stand for it leaves the site **Not scored**, with the count ("Not scored: 32 of 35 pages could not be read"), rather than with a figure for the pages that happened to be read. A 100 over three pages of thirty-five says more than was measured. Pages that are gone, lead elsewhere or are not HTML are not pages of the site and do not count. A page that failed this time but has an earlier scanned result keeps that result, as before, and is marked as scored from it. The setting is `scoring.requireEveryPage` in `a11yblick.config.ts`.
+
+**Decided December 21, 2026: a provisional score for part of a site.** The rule above proved too strict on its first large site: 13 pages of 4,500 that would not load left the whole site with no figure, and the people responsible for it with nothing to work from. A site with pages that could not be read now shows the score over the pages that were read, marked **Provisional** wherever it appears: in words first ("Provisional score: 13 of 4,513 pages could not be read, so this figure covers only the 4,500 that were"), in amber second, with a link to the list of those pages and the reason for each. A score for which every page was read is marked "Every page read", in green. The public summary carries the same mark (`provisional` in `publicSummary()`), and the score history records which points were provisional. Nothing is assumed about a page that was not read. The setting is `scoring.whenPagesUnread` (`"provisional"`, or `"none"` for the rule of December 20), which replaces `scoring.requireEveryPage`.
+
 ---
 
 ## 8. Issues and their lifecycle
@@ -365,6 +396,9 @@ Each scan records the formula version, rule-map version, and engine versions. A 
 | `page-gone` | Its page is now `gone` or out of scope |
 
 An occurrence whose page wasn't scanned, failed, was blocked, or was unstable **stays open**.
+
+- "Out of scope" includes a page that now answers as something other than HTML (`not-html`) or that scope rules exclude (`skipped`).
+- **An element that only moved is the same occurrence.** Within one issue on one page, occurrences are matched to the new result by element path first; what is left over on both sides is paired in order. Adding a paragraph above a defect therefore does not produce one "fixed" and one "new".
 
 ### 8.3 Issue states
 
@@ -408,9 +442,29 @@ Each needs-review item can be judged `pass` or `fail` by a person, with name, da
 | `users`, `user_sites`, `sessions`, `invitations` | roles, per-site access |
 | `audit_log` | actor, action, target, details, at |
 
+Added while building Phase 1, all in the first migration:
+
+- `page_results.pairs` holds, for each failed criterion, the ids of the issues that fail it on that page. That is what lets a reviewer's false positive leave the score (§7.1) without rescanning. It also holds the side-by-side engine comparison (§5.8).
+- `occurrences` also carries the agreement label and the criteria that finding is charged to.
+- `review_items` carries `present`: an item a person has judged is kept, marked absent, when it disappears from the page; an unjudged one is dropped.
+- `module_runs` and `module_findings` hold what modules report. Nothing that computes a score reads them.
+- The database is opened with Node's built-in SQLite driver (`node:sqlite`): nothing native to compile into the image, and the Nuxt server can import the same package.
+
 **Occurrences are stored once and updated**, with first-seen, last-seen, and fixed-in scan ids, instead of one row per scan. A 2,000-page site with 50 occurrences per page holds about 100,000 occurrence rows whether it's been scanned 5 times or 500. Per-scan history comes from `page_results` and scan-level counts, which are small. Retention prunes `page_results`, `page_attempts`, and screenshots older than N scans.
 
 ---
+
+### 9.1 The scan ledger
+
+Decided December 20, 2026. The working tables keep page-by-page detail for a site's newest ten scans (§9, retention). That is enough to run the product and not enough to answer "what exactly did the scan of last March find on this page, and how do I know nobody changed it?" The people who ask that are auditors and counsel, and the answer has to be something that came out of the application unaltered.
+
+- **`scan_ledger`**: one entry when a page is stored by a scan (its address, status and reason, what each success criterion came to, each engine's outcome per criterion, the scored checks that failed and on how many elements, the versions), one when a scan ends (its counts and the score it settled), and one when a reviewer's decision moves a score. No snippet of a page is written, so no personal data is.
+- **Chained.** Each entry stores `prev_hash` and `hash = SHA-256(JSON([prev_hash, seq, at, kind, site_id, scan_id, url, entry]))`: the whole row, in an unambiguous encoding. The first entry follows from 64 zeros.
+- **Append-only in the database.** Triggers abort any update, and any delete of an entry younger than `ledger_policy.keep_years` (from `retention.ledgerYears`, 7 by default). The table has no foreign keys: an entry outlives its site, page and scan.
+- **Checkpoints out of the worker's reach.** The worker writes the ledger and runs untrusted pages. Every thirty seconds the web app copies the newest (seq, hash) into `ledger_checkpoints` in the accounts database, which the worker cannot open.
+- **Verification** (`verifyLedger`; Admin → Answers for auditors; written to the audit log) recomputes every hash in order and compares the chain with every checkpoint. A ledger that does not begin at entry 1 verifies only if a checkpoint of a removed entry is itself older than the retention period, and no younger checkpoint's entry may be missing.
+- **What this is not.** Tamper-evident, not tamper-proof. Someone who controls the server can rewrite the ledger and the checkpoints together. The newest hash is shown to admins and belongs on printed records and in off-server backups: a copy held elsewhere pins everything before it. Anchoring it to an outside service is §17 material.
+- **Cost.** About 1.5 KB for each page of each scan; a 2,000-page site scanned weekly is roughly 160 MB a year.
 
 ## 10. Security
 
@@ -419,19 +473,22 @@ Each needs-review item can be judged `pass` or `fail` by a person, with name, da
 Every scanned page runs its own JavaScript in Chromium on your server. So:
 
 - **No keys in the worker.** The encryption key and session secret live only in the `web` container. After v1, when sites need logins, the worker requests one site's decrypted session for one scan over the internal API with a scan-scoped token, injects it into that scan's browser contexts, and discards it.
-- **Chromium sandbox on.** Chromium runs as a non-root user with its sandbox enabled (using the seccomp profile Playwright documents for Docker). Phase 2 proves the sandbox is actually active; `--no-sandbox` is never used.
-- **Network enforcement, not just interception.** The worker container sits on an internal-only Docker network. Its only route out is the egress proxy, which resolves DNS itself, connects only to the IP it vetted (so DNS rebinding can't work), and refuses private, loopback, link-local, carrier-grade NAT, and cloud-metadata ranges on every connection, including redirects, subresources, and WebSockets. Service workers and WebRTC are disabled in the browser as well.
+- **Chromium sandbox on.** Chromium runs as a non-root user with its sandbox enabled, in a container with every capability dropped, a read-only file system and `no-new-privileges`. The seccomp profile (`deploy/docker/seccomp-chromium.json`) is the one Playwright publishes for Docker, with two changes: `chroot` is allowed (Docker allows it only to a container that holds the chroot capability, the worker holds none, and Chromium's sandbox calls it inside its own user namespace), and `io_uring` is not. **The worker proves the sandbox is on before it takes any scan, and refuses to start otherwise.** The proof is what only a sandboxed renderer shows: a user namespace of its own and one seccomp filter more than the container's. ("Under a seccomp filter" proves nothing in a container, where every process is.) `A11YBLICK_ALLOW_NO_SANDBOX=1` switches the sandbox off for a developer's own machine; it is not set in any compose file.
+- **Accounts are out of the worker's reach.** The worker shares the main database with `web`, so a page that broke out of the browser could read scan results. Users, password hashes, sessions, invitations and the audit log are therefore in a second database (`accounts.db`) on a volume only `web` mounts. Session and invitation tokens are stored as hashes even there.
+- **Network enforcement, not just interception.** The worker container sits on an internal-only Docker network that is also isolated from the host (no host address on its bridge; Docker Engine 27.1 or later), so nothing listening on the server itself can be reached from it. Its only route out is the egress proxy (`apps/egress-proxy`, a small proxy of our own: every decision in it is this project's address policy, `packages/net-policy`, the same code that guards the sitemap reader), which resolves DNS itself, connects only to the IP it vetted (so DNS rebinding can't work), and refuses private, loopback, link-local, carrier-grade NAT, and cloud-metadata ranges on every connection, including redirects, subresources, and WebSockets. Service workers and WebRTC are disabled in the browser as well.
 - **Limits:** CPU and memory limits on the worker container; per-page timeouts; browser recycling.
 
 ### 10.2 Web application
 
 - TLS everywhere; HttpOnly, Secure, SameSite cookies; CSRF protection on state-changing routes; security headers (CSP, frame-ancestors, referrer policy).
-- Every route requires a session except login, invitation acceptance, first-run setup (token-gated), and `/health` (reveals only up/down).
+- Every route requires a session except login, invitation acceptance, first-run setup (token-gated), `/health` (reveals only up/down), and, when an admin has turned it on, the public summary (§10.5).
 - Passwords: minimum 12 characters, checked against a common/breached password list, Argon2id.
 - Login protection: per-IP and per-account rate limits, progressive delays, temporary lockout, admin notice in the app.
 - Sessions: idle timeout and absolute lifetime; revoked on password change; "sign out everywhere."
-- Roles: `admin` (users, all sites, instance settings), `editor` (assigned sites: settings, scan requests, review, false positives), `viewer` (assigned sites: read and export).
-- Audit log: sign-ins, failures, lockouts, user/role changes, site settings, false-positive and acknowledged decisions, review verdicts.
+- Roles: `admin` (users, all sites including adding and deleting them, instance settings), `editor` (assigned sites: settings, scan requests, review, false positives), `viewer` (assigned sites: read and export).
+- Audit log: sign-ins, failures, lockouts, user/role changes, sites added and deleted, site settings, false-positive and acknowledged decisions, review verdicts.
+
+**Decided December 20, 2026: four roles.** *Superadmin*: everything. *Admin*: every site, adding sites, their settings and schedules, scans, reports, verdicts, and the admin screens that read (audit log, ledger, answers for auditors, system); not people and their access, the public summary, lifting a sign-in lock, or deleting a site, which are a superadmin's, because they decide who sees what and what the public sees, or cannot be undone. *Editor*: on the sites they are given, scans, settings, verdicts and reports. *Auditor* (stored as `viewer`): on the sites they are given, everything on screen, down to the element, and nothing that changes anything or leaves the app: no scan, no setting, no verdict, no CSV. A report on paper or in a file is asked of an admin. The instance always has a superadmin who can sign in. A superadmin is stored as an admin with a flag (accounts migration `0004`), so no table was rebuilt; accounts that were admins before it are superadmins.
 
 ### 10.3 First-run setup
 
@@ -443,6 +500,19 @@ On first start, `web` prints a one-time setup link (60 minutes). Without the tok
 - Backups contain everything; the docs tell admins to store them encrypted and off-server.
 - Nothing from any commercial product (screenshots, exports, text) is stored in the repo or the app. Personal comparison notes live in the git-ignored `reference/` folder.
 
+### 10.5 The public summary
+
+Decided December 20, 2026. The first design had nothing public. The owner needs one address to give a manager, an auditor or a lawyer that shows the sites are being checked, without making accounts for them.
+
+- **Off by default.** An admin turns it on (Admin → Public summary), chooses which sites are on it, and names the contact. Each change is in the audit log. Turned off, the page and its address answer as any other closed route does.
+- **What it shows:** for each chosen site its name and address, the Automated WCAG 2.1 AA score, the number of pages in that score, the date of the last completed scan, how many scans have completed, and the score each time a scan settled it. Then what the two engines are, with links to their makers' own pages, how to read a score, what a score does not show, and who to contact.
+- **What it never shows:** a finding, a page address, an issue or review count, a download, a per-engine figure, any person but the contact, or any site not chosen. `publicSummary()` in `packages/db` is the only source of the page's data, and tests list its fields exactly.
+- With it, two more pages are public: "Can I trust this?" and "Technical details" (`/trust`, `/technical`, `GET /api/public/trust`). They say what the software is and what its test suite measured; the instance's own counts on the trust page are shown only to people who are signed in. The Security page is never public in the app.
+- The switch, the contact and the chosen sites are kept in the accounts database, which the worker cannot open (security audit of December 20, 2026).
+- The summary is one page (`/summary`) and one read-only address (`GET /api/public/summary`), counted at most once every thirty seconds. With the summary on, a visitor to `/` who is not signed in is sent to it; it links to sign-in. It asks search engines not to index it.
+- **Status** (`/status`, `GET /api/public/status`) is public with the rest: whether the web app, its database and the scanner are working, up or down and nothing else, with the version. The header of every page carries it as a dot and a word: green, yellow when only the scanner is silent, red when the database cannot be read. Signed in, the status page goes on to the queue, the last day of scans, what each part last reported, the ledger and the disk (`GET /api/status`): counts and times, no site named. Every page's footer carries the same indicator as a mark and a word. What an admin needs beyond that stays on Admin → System.
+- It never says "compliant" or "conforms": it says what was measured, and that a person still has to check what a machine cannot.
+
 ---
 
 ## 11. Interface
@@ -452,7 +522,7 @@ On first start, `web` prints a one-time setup link (60 minutes). Without the tok
 A new design, deliberately unlike commercial dashboards, **inspired by Swiss (International Typographic Style) design** and built with Nuxt UI v4:
 
 - Strict 12-column grid, asymmetric left-anchored layouts, generous space.
-- One typeface (Inter, self-hosted), hierarchy by size and weight; flush-left text.
+- One family look, shared with the sister sites audit.icjia.app and accessibility.icjia.app so that moving between them is easy (decided December 20, 2026): Archivo for text and Archivo Black for headlines and figures, both self-hosted; near-black pages; thick white rules; small tracked capitals for labels; flush-left text. The landing site (`apps/site`) uses the same.
 - **The score is a number, not a gauge**: a large numeral with a thin trend line. No dials, rings, or donuts.
 - Hairline rules and space instead of cards and shadows; no gradients or illustrations.
 - Near-black, near-white, greys, one accent color. Status always has a word or symbol, never color alone.
@@ -467,7 +537,7 @@ A new design, deliberately unlike commercial dashboards, **inspired by Swiss (In
 
 | Screen | Contents |
 |---|---|
-| **Sites** | Every site: score, trend, open issues (content / code), last scan, status |
+| **Sites** | Every site: score, trend, open issues (content / code), and its scan status in plain words: **when it was last scanned**, **when the next scheduled scan starts** (or "no schedule"), and, while a scan is running or queued, **that it is in progress, pages done of pages found, and the estimated time left** (§6.4). **Add site** and **Delete site** for admins, done in the app with no outside party involved: adding takes a name and a base URL and opens Site settings; deleting asks for the site name to be typed, cancels any running scan, and removes the site with its pages, results, and history |
 | **Site overview** | The score with its trend line and version markers; engine agreement panel (counts); pages included/excluded; untestable, needs-review, false-positive, and confirmed-by-review counts (§7.4); Level A / AA breakdown; **Fix these first** (by simulated points gained, with pages affected and owner); **Recently fixed** and **Regressed**; live status card; Request scan; Check a page |
 | **Success criteria** | All WCAG 2.1 A/AA criteria: failing (pages, issues), passing, needs review, not applicable, not testable automatically |
 | **Issues** | Filter by owner (content/code), criterion, level, state, label, engine (both / Alfa only / axe only / moved to review by low trust); download CSV |
@@ -478,6 +548,7 @@ A new design, deliberately unlike commercial dashboards, **inspired by Swiss (In
 | **Site settings** | Sitemaps, scope, caps, schedules, content-area selector, robots override |
 | **Admin** | Users and invitations, roles and site access, audit log, unmapped rules, instance settings |
 | **About** | Version, engine versions, disclaimer, how the score works |
+| **Can I trust this?** | In the main navigation. This instance's own counts, read when the page is asked for and again every ten seconds (pages read, checks settled, results kept out of the score, failed checks by which engine found them); what Alfa and axe-core each are, why they disagree and how they are reconciled (§5.8); and what the accuracy gates last measured (`rule-map/proof.json`, written by `pnpm gates`, never by hand) |
 
 ---
 
@@ -490,6 +561,7 @@ A download button on every table; the file matches the current filters and sort.
 | Export | One row per | Columns |
 |---|---|---|
 | Issues | issue | id, owner (content/code, "likely"), check, criteria, level, rule ids, found by, engines agree, severity, state, label, pages affected, open occurrences, points gained alone (simulated), first seen, last seen, what's wrong, how to fix, CSS selector, example URL, example HTML (redacted, untruncated), help URL |
+| Report | element on a page | site, site address, page URL, WCAG success criteria, criterion names, level, counts toward the score, issue id, issue, check, what's wrong, how to fix, whose, severity, element path, HTML (redacted), found by, engines, state, label, first and last seen on the page, help URL. Offered per site (with the Issues filters) and for every site the user may see, in one file |
 | Occurrences | issue × page | issue id, page URL, node path, CSS selector, snippet, found by, state, first seen, last seen |
 | Pages | page | URL, latest status, last scanned, page score, failed criteria, open issues, needs review |
 | Success criteria | criterion | criterion, name, level, status, pages failing, issues |
@@ -526,12 +598,21 @@ docker compose logs web | grep setup    # one-time setup link
 ### 13.2 Updates and migrations
 
 - **Migrations are forward-only.** Every update takes a backup first.
-- `docker compose pull && docker compose up -d` updates. On start, web runs migrations, then health checks.
+- **`./rebuild.sh` is the update, one command, the same every time.** It lives at the repository root and is run by hand on the server by whoever maintains the instance. The default is **build on the server**: the images are built from the git checkout, so the instance needs no registry and no outside build service.
+  1. Preflight: Docker and Compose present, enough disk and memory to build, `.env` complete. `./rebuild.sh --check` runs only this step and changes nothing.
+  2. Back up (`a11yblick backup`).
+  3. `git pull`, then `docker compose build`. The running containers are untouched while this happens: a failed build changes nothing.
+  4. Tag the images that are running now as `previous`, then `docker compose up -d`. On start, web runs migrations, then health checks. The worker finishes or re-queues the page it is on; a scan in progress resumes (§6.4).
+  5. Wait for `/health`. If it does not come up, start the `previous` images again and print the command that restores the backup from step 2.
+  6. Everything is written to a timestamped log outside the checkout.
+- **Nothing else is needed to keep it running.** Docker restarts the containers after a crash or a reboot (`restart: unless-stopped`), so there is no process manager (PM2, systemd units) to install or configure, and no Node on the host.
+- **Updates are not automatic.** A push to GitHub does not rebuild an instance: no webhook, no deploy action, no inbound access from GitHub to the server. An update is a decision someone makes, with a backup taken first. (Deploy hooks are in §17.)
+- Installers who prefer the published images use `docker compose pull && docker compose up -d` instead of steps 3 and 4.
 - **If an update fails,** the recovery is: restore the pre-update backup and pin the previous image tag. Data written after the update is lost; since the backup is taken seconds before, that's normally nothing. `doctor` prints the exact commands.
 
 ### 13.3 Backups
 
-`a11yblick backup` uses SQLite's backup API for a consistent snapshot, plus screenshots, into a folder to sync off-server. `restore` reverses it. A round-trip test is part of Phase 4.
+`a11yblick backup` uses SQLite's backup API for a consistent snapshot into a folder to sync off-server. (As built: the accounts database is copied with it; page pictures are not, since the next scan takes them again.) `restore` reverses it. A round-trip test is part of Phase 4.
 
 ### 13.4 Operations docs (v1)
 
@@ -625,7 +706,7 @@ Each phase ends with checks that must pass before the next starts. **Phases 0–
 
 ### Phase 2: Worker, crawler, queue, network safety, compose
 
-**Build:** `apps/worker` (job queue with priorities and per-site fairness, scheduler, crawler with link fallback, robots.txt, full and incremental scans, URL-list scans, queue rules §6.3, status and stall detection §6.4), egress proxy and internal network, sandboxed Chromium, browser recycling, first compose stack (web placeholder, worker, egress proxy, demo-site profile), images built in CI.
+**Build:** `apps/worker` (job queue with priorities and per-site fairness, scheduler, crawler with link fallback, robots.txt, full and incremental scans, URL-list scans, queue rules §6.3, status and stall detection §6.4), egress proxy and internal network, sandboxed Chromium, browser recycling, first compose stack (web placeholder, worker, egress proxy, demo-site profile), `rebuild.sh` (§13.2: preflight, backup, build on the server, health gate, return to the previous images), images built in CI.
 
 **Checks:**
 - On a fresh droplet, the demo profile starts and the worker finds every planted issue in the demo site.
@@ -635,8 +716,16 @@ Each phase ends with checks that must pass before the next starts. **Phases 0–
 - Kill the worker mid-scan; it resumes and finishes; status survives.
 - Queue rules: a request during a scan queues; three more merge into one; a scheduled scan due mid-scan queues; the queued scan starts automatically.
 - A block-page fixture (challenge page) is classified `blocked`, not scored; at >10% blocked, the scan pauses and alerts.
-- Scale: a 10-page site in under a minute; a ~2,000-page site (icjia.illinois.gov, with DoIT's WAF allowlisting arranged first) completes a full scan within 3 hours on the 4 GB tier, with flat memory. Record pages per hour.
+- Scale: a 10-page site in under a minute; a ~2,000-page site (icjia.illinois.gov; its front end is served by Netlify, not from behind DoIT's firewall, so no allowlisting is needed for it) completes a full scan within 3 hours on the 4 GB tier, with flat memory. Record pages per hour.
 - An incremental scan with no changes takes a small fraction of the full scan; editing one page rescans only that page.
+
+**Phase 2 as built (2026-12-18).**
+
+- Checked and passing: network safety (real Chromium through the proxy: metadata address, private-address image, private name, redirect to a private address, WebSocket, HTTPS to a private address, DNS rebinding, all refused and logged, none reaching the stand-in server); resume after `kill -9` (same scan finishes, no page twice); queue rules; block page classified `blocked` and the scan paused with an alert above 10%; editing one page rescans only that page; a removed page is `gone`.
+- Checked in a local Docker VM (Ubuntu 24.04, Docker Engine 29.5, arm64), not yet on the droplet: the demo profile starts and the worker finds all 20 planted issues and nothing else (14 pages in 9 s at three pages at once); the sandbox proof passes with the sandbox and fails without it; the worker runs as uid 1000 with no capabilities, a read-only file system and no secret-looking variable; it cannot reach the internet, the host, or the web container directly, and through the proxy cannot reach the metadata address, private addresses or the other containers; `rebuild.sh` runs end to end (preflight, backup, build, start, health). Memory at rest: worker about 120 MB, 390 MB while scanning three pages at once; web 70 MB; proxy 35 MB.
+- **Not yet checked:** the same on the droplet (Docker is not installed there yet; Ubuntu 26.04's AppArmor rules for user namespaces may need a line of their own); the 2,000-page scale run and its pages-per-hour figure; `rebuild.sh`'s return to the previous images on a failed health check; the images on amd64; CI.
+- Incremental with nothing changed took about 70% of a full scan's time on the 14-page demo site (6.7 s against 9.2 s): the pre-check still renders every page whose sitemap date gives no answer, and on so small a site start-up dominates. This does not yet meet "a small fraction"; the scale run will show the real ratio, and sites whose sitemaps carry `lastmod` skip the rendering altogether.
+- Differences from the plan: the egress proxy is our own (about 300 lines) instead of an existing one, so that one address policy serves the proxy and the sitemap reader; the demo site is `apps/demo-site`; schedules are calendar rules (`{every: "day" | "week" | "month", hour, weekday?, day?}` in the instance's time zone), a missed run fires once; compose is `deploy/compose.base.yml` plus one small file per front (Caddy, or an existing Nginx).
 
 ### Phase 3: Web app
 
@@ -653,6 +742,20 @@ Each phase ends with checks that must pass before the next starts. **Phases 0–
 - Self-scan passes in both themes; a manual keyboard pass and an NVDA pass of the main flows find no blockers.
 - ICJIA's sites are configured on app.a11yblick.com.
 
+**Phase 3 as built (2026-12-18).**
+
+- Built: the web app (Nuxt 4, Nuxt UI 4) with every v1 screen of §11.2: sign-in, first-run setup, invitation, Sites, site overview, success criteria, issues, issue, pages, page (with Alfa and axe-core side by side), scans, scan, needs review, site settings (schedule, scope, limits, robots.txt, delete), check a page, admin (people, audit log, system) and About. Live scan status over server-sent events. Four CSV exports. `a11yblick admin create`; backups now include the accounts database. The app is not bundled with the scan library: the server loads `@a11yblick/db` from the workspace at run time, since it reads files beside itself.
+- Checked and passing (`apps/web/test/access.test.ts`, 36 tests against the built server; `packages/db/test/auth.test.ts`; `apps/worker/test/views.test.ts`): lockdown (signed out, every API route answers 401 and every page redirects, except sign-in, invitation, setup and `/health`; no sign-up page exists; setup needs the token and works once); CSRF (no Origin, a foreign Origin, or a wrong token is refused); a site a person was not given answers exactly like one that does not exist; viewers cannot change anything; only admins add or delete sites, set robots.txt aside, or reach admin screens; sign-in lockout and rate limits; invitation links work once; a disabled account's session stops at once; a false positive moves the score by what "points if fixed" said, is counted and audited; acknowledged does not move it; CSV columns, filters and the formula guard.
+- **Self-scan gate is active:** 22 screens, in both themes, scanned by both engines through the built server: 0 automated A/AA failures. It found and I fixed three on first run (an empty toast list injected by the UI kit, a scrollable code block that could not be focused, button names that did not contain their visible text). What it leaves for a person: repeated links with the same text, and a few contrast results on text over hairlines.
+- Checked by driving a browser through the built app, not yet kept as a test: sign-in returning to the page asked for, the skip link first in tab order, filters and sorting, an issue decision made and withdrawn, a review verdict, settings saved and a bad one refused with its message, a spot check with its comparison against the last scan, a requested scan appearing and ending without a reload, the theme surviving a reload, an invitation link. The web image was built in the local Docker VM and run read-only with all capabilities dropped: it prints the setup link, answers `/health`, and uses about 90 MB.
+- **Not yet checked:** a manual keyboard pass and an NVDA pass (needs a person, and Windows); CSV files opened in Excel; a 2,000-page export; the app on the droplet; ICJIA's sites configured. `.vue` files are not type-checked (the server code and the app's plain TypeScript are): `vue-tsc` has not been tried against TypeScript 7.
+- **Differs from the plan above:**
+  - No screenshots with outlines (§5.6): scan-core does not capture them yet. Issues show the element's path and its redacted HTML. Moved to Phase 4, and built there.
+  - Checks that only Alfa has (45 of them) are named in this project's own words (`packages/db/src/help.ts`), written from what each rule's open-source code tests; only the ~45 most common checks have their own "what is wrong / how to fix" text, the rest link to the W3C or the engine's public rule page.
+  - Rules an engine reports that the map does not know are raised as an alert at the end of a scan and listed on Admin → System; until this phase they were only in each page's result.
+  - The theme is kept in a cookie as well as on the account, so the first paint is already in the right theme.
+  - The issue list shows scored issues by default; "reported only" issues (AAA, best practice) are one filter away and can never move the score.
+
 ### Phase 4: History, operations, v1.0
 
 **Build:** trend charts with version markers, recently fixed and regressed views, engine-update labeling, retention, backup/restore, `doctor`, production sentinels, install/firewall/WAF/runbook/if-the-maintainer-is-unavailable docs, user docs for content editors, "How the score works" page.
@@ -664,6 +767,20 @@ Each phase ends with checks that must pass before the next starts. **Phases 0–
 - Backup/restore round-trip on a populated instance; a deliberately failed update is recovered using `doctor`'s instructions.
 - A second person installs a working instance from the docs alone.
 - **v1 success criteria** (§19) are met; tag v1.0.
+
+**Phase 4 as built (2026-12-18).**
+
+- Built: retention (`packages/db/src/retention.ts`; ten scans of page detail for each site, the default the design left open), `restore`, `doctor`, `deploy/sentinel.sh`, page pictures (§5.6), and the documents in `docs/`: install, operations, runbook, if-the-maintainer-is-unavailable, guide-for-editors. Trend with version markers, recently fixed and regressed, and "How the score works" were built with the web app in Phase 3.
+- Checked, by tests that run with `pnpm test`:
+  - Fix, then break again: `fixed`, then `regressed` (lifecycle gate, since Phase 1).
+  - A change of tool versions: new findings carry the engine-update label and the trend has a marker at that scan (lifecycle test). This was done by changing the rule map's version, not by installing another engine release.
+  - Retention: twenty scans of a test site; the database file is the same size after the twentieth as after the twelfth, the score never moves, all twenty scans and trend points remain.
+  - Backup and restore round trip on an instance with scans, a decision and accounts: every table identical afterwards. A database left ahead of the code by a rolled-back update: `doctor` says so and its instructions recover it.
+- **Not checked:**
+  - Anything on a real server. On a local Docker VM (arm64, Engine 29.5), the stack was started and updated with `rebuild.sh`, the sentinel's scan of the demo site found all 20 planted issues and nothing else, pictures were written by the sandboxed worker and served to a signed-in user only, and a backup was restored by following `doctor`'s printed steps (which is how it was found that `restore` refused straight after `stop`; fixed). Not done: the same on the production server and on amd64; the sentinel's certificate check against a real certificate; `rebuild.sh`'s own rollback against a deliberately broken build.
+  - "A second person installs a working instance from the docs alone": nobody but the author has read the documents.
+  - The v1 success criteria (§19). They need four weeks of real monitoring and the recorded-page corpus, which is still empty. **v1.0 is not tagged.**
+  - Database size at 2,000 pages. The retention test uses a four-page site.
 
 ---
 
@@ -763,6 +880,7 @@ The project must outlive the maintainer's involvement: boring stack, no hosted s
 | Retention defaults | Phase 4 |
 
 ---
+- **Should a measured contrast failure count?** (§5.9) Today a measured ratio is shown to the reviewer and never scored. Counting it would turn hundreds of Needs review items into results without a person, and would be a scoring change.
 
 ## 22. Changes from Draft 2
 

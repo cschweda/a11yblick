@@ -1,0 +1,44 @@
+# Nginx in front of a11yblick, for docker-compose.nginx.yml.
+#
+# On a Laravel Forge server: create the site (so Forge issues its
+# certificate), then put the `location /` block below in the site's Nginx
+# configuration in place of the one Forge generated. Elsewhere, replace
+# A11YBLICK_DOMAIN and the certificate paths and use the whole file.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name A11YBLICK_DOMAIN;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name A11YBLICK_DOMAIN;
+
+    ssl_certificate     /etc/letsencrypt/live/A11YBLICK_DOMAIN/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/A11YBLICK_DOMAIN/privkey.pem;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "same-origin" always;
+
+    client_max_body_size 2m;
+
+    location / {
+        proxy_pass http://127.0.0.1:5150;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+        # Live status is sent as server-sent events: do not buffer it, and
+        # do not close it while a long scan runs.
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+    }
+}

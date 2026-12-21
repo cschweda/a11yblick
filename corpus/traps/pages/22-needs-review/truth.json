@@ -1,0 +1,31 @@
+{
+  "id": "needs-review",
+  "tests": "Text over a photograph: neither engine can compute the contrast. It must go to Needs review, and must not pass or fail 1.4.3.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "criteria": {
+        "1.4.3": "needsReview"
+      },
+      "findings": [
+        {
+          "check": "color-contrast",
+          "outcome": "needsReview",
+          "min": 1
+        }
+      ],
+      "none": [
+        {
+          "check": "color-contrast",
+          "outcome": "failed"
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "criteria": {
+        "1.4.3": "passed"
+      }
+    }
+  }
+}

@@ -1,0 +1,154 @@
+<script setup lang="ts">
+import type { SiteRecord } from "@a11yblick/db";
+
+// A site's record: one page to print, save as a PDF or read aloud in a
+// meeting. Everything on it is the site as it stands when the page is opened.
+const id = Number(useRoute().params.id);
+const { data } = await usePageData<SiteRecord>(`/api/sites/${id}/record`);
+const r = computed(() => data.value);
+const print = () => window.print();
+const mayDownload = useMayDownload();
+const rows = computed(() => [
+  { name: "Combined: the Automated WCAG 2.1 AA score", note: "Both engines, reconciled. A failure counts when it comes from a rule that has earned trust on the W3C’s test pages, from either engine; any other is put to a person in Needs review. This is the site’s score.", score: r.value.score.score, passed: r.value.score.passed, failed: r.value.score.failed, strong: true, engine: "" },
+  { name: "Alfa alone", note: "What Siteimprove’s open-source engine reports by itself.", score: r.value.engines.alfa.score, passed: r.value.engines.alfa.passed, failed: r.value.engines.alfa.failed, strong: false, engine: "alfa" },
+  { name: "axe-core alone", note: "What Deque’s open-source engine reports by itself.", score: r.value.engines.axe.score, passed: r.value.engines.axe.passed, failed: r.value.engines.axe.failed, strong: false, engine: "axe" },
+]);
+const notRead = computed(() => r.value.pages.filter((p) => p.status !== "scanned").length);
+// The engine with more failures of its own, when the two figures are not the same.
+const differ = computed(() => (r.value.engines.alfa.score === r.value.engines.axe.score ? "" : r.value.engines.alfa.failed >= r.value.engines.axe.failed ? "alfa" : "axe"));
+const statusLine = (by: Record<string, number>) => Object.entries(by).map(([status, n]) => `${fmtInt(n)} ${status}`).join(", ") || "—";
+</script>
+
+<template>
+  <div class="record">
+    <SiteHead :site="{ id: r.site.id, name: r.site.name }" title="Record" />
+
+    <div class="noprint" style="display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; padding: 1.25rem 0">
+      <UButton type="button" @click="print">Print, or save as PDF</UButton>
+      <NuxtLink v-if="mayDownload" :to="`/sites/${r.site.id}/report`">Audit report, to print and sign</NuxtLink>
+      <span class="small muted">A record of this site’s automated accessibility checks, for auditors, counsel and managers. It lists findings: share it deliberately.</span>
+    </div>
+
+    <section class="section" aria-labelledby="rec-h">
+      <p class="label">Record of automated accessibility checks</p>
+      <h2 id="rec-h" class="rec-title">{{ r.site.name }}</h2>
+      <p class="mono">{{ r.site.address }}</p>
+      <p class="small muted">As it stood on <AppTime :at="r.madeAt" />. Standard tested: WCAG 2.1, levels A and AA.</p>
+
+      <div class="grid12" style="margin-top: 2rem">
+        <div class="col-5">
+          <p class="label">Automated WCAG 2.1 AA score</p>
+          <p class="score" :data-kind="scoreKind(r.score)">{{ fmtScore(r.score.score) }}</p>
+          <ScoreStanding :score="r.score.score" :provisional="r.score.provisional" :pages-not-read="r.score.pagesNotRead" :pages-included="r.score.pagesIncluded" :site-id="r.site.id" />
+          <p v-if="r.score.score === null && r.score.why" class="lede"><strong>{{ r.score.why }}</strong></p>
+          <p class="muted">Out of 100. <NuxtLink :to="`/sites/${r.site.id}/criteria`">{{ fmtInt(r.score.passed + r.score.failed) }} checks</NuxtLink> of a success criterion on a page: {{ fmtInt(r.score.passed) }} passed, <NuxtLink :to="`/sites/${r.site.id}/issues`">{{ fmtInt(r.score.failed) }} failed</NuxtLink>, on <NuxtLink :to="{ path: `/sites/${r.site.id}/pages`, query: { status: 'scanned' } }">{{ plural(r.score.pagesIncluded, "page") }}</NuxtLink><template v-if="notRead"> of {{ fmtInt(r.pages.length) }}. <NuxtLink to="#pages-h"><strong>{{ plural(notRead, "page was", "pages were") }} not read</strong></NuxtLink> and {{ notRead === 1 ? "is" : "are" }} in no figure here: see why, below</template>.</p>
+          <p v-if="differ" class="differ"><strong>The engines differ.</strong> axe-core alone: {{ fmtScore(r.engines.axe.score) }}. Alfa alone: {{ fmtScore(r.engines.alfa.score) }}. <NuxtLink :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: differ, outcome: 'failed' } }">See each check {{ differ === "alfa" ? "Alfa" : "axe-core" }} failed, what the other engine said, and what the score counts it as</NuxtLink>.</p>
+        </div>
+        <div class="col-7">
+          <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+            <table class="t">
+              <caption class="sr-only">The combined score, and what each engine reports alone</caption>
+              <thead><tr><th scope="col">Measured by</th><th scope="col" class="r">Score</th><th scope="col" class="r">Checks</th><th scope="col" class="r">Passed</th><th scope="col" class="r">Failed</th></tr></thead>
+              <tbody>
+                <tr v-for="row in rows" :key="row.name">
+                  <th scope="row" class="wide"><span :style="{ fontWeight: row.strong ? 800 : 600 }">{{ row.name }}</span><div class="small muted" style="font-weight: 400">{{ row.note }}</div></th>
+                  <td class="r"><span :class="row.strong ? 'score-s' : 'figure'">{{ fmtScore(row.score) }}</span></td>
+                  <td class="r"><NuxtLink :to="row.engine ? { path: `/sites/${r.site.id}/engines`, query: { engine: row.engine, outcome: 'failed' } } : `/sites/${r.site.id}/criteria`">{{ fmtInt(row.passed + row.failed) }}<span class="sr-only"> checks: open them</span></NuxtLink></td>
+                  <td class="r"><NuxtLink v-if="row.engine" :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: row.engine, outcome: 'passed' } }">{{ fmtInt(row.passed) }}<span class="sr-only"> passed: see them</span></NuxtLink><NuxtLink v-else :to="`/sites/${r.site.id}/criteria`">{{ fmtInt(row.passed) }}<span class="sr-only"> passed: by success criterion</span></NuxtLink></td>
+                  <td class="r"><NuxtLink v-if="row.engine" :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: row.engine, outcome: 'failed' } }">{{ fmtInt(row.failed) }}<span class="sr-only"> failed: see them and why</span></NuxtLink><NuxtLink v-else :to="`/sites/${r.site.id}/issues`">{{ fmtInt(row.failed) }}<span class="sr-only"> failed: the issues</span></NuxtLink></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p v-if="r.score.score !== null" class="small" style="margin-top: 0.75rem"><strong>Not an average.</strong> {{ notAverage(r.score, r.engines) }}</p>
+          <p class="small muted" style="margin-top: 0.75rem">The two engines test different sets of rules, so they settle different numbers of checks, and their own figures are not a contest. The combined score counts every failure either engine finds with a rule that has earned trust on the W3C’s test pages, over every check either engine could settle; a failure from any other rule goes to Needs review, which is how one engine’s own figure can sit below the score. Each number opens the checks behind it; because it pools more checks, it can be higher or lower than either engine’s own figure. {{ fmtInt(r.needsReview) }} results neither engine could settle are waiting for a person and are in none of these figures<span v-if="r.falsePositives">; a reviewer has marked {{ plural(r.falsePositives, "issue") }} as a false positive, which the combined score leaves out and the engines’ own figures do not</span>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="scans-h">
+      <h2 id="scans-h">Every check, newest first</h2>
+      <p class="muted">{{ plural(r.scansTotal, "scan") }} on record<span v-if="r.scansTotal > r.scans.length">; the latest {{ r.scans.length }} are listed</span>. The score is the site’s score as it was settled when that scan completed.</p>
+      <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+        <table class="t">
+          <caption class="sr-only">Scans of this site, newest first</caption>
+          <thead><tr><th scope="col">Started</th><th scope="col">Kind</th><th scope="col">Result</th><th scope="col" class="r">Pages read</th><th scope="col">Pages by outcome</th><th scope="col" class="r">Score after</th><th scope="col">Engines</th></tr></thead>
+          <tbody>
+            <tr v-for="scan in r.scans" :key="scan.id">
+              <th scope="row"><AppTime :at="scan.startedAt" /></th>
+              <td>{{ scanTypeWord(scan.type) }}</td>
+              <td>{{ scanStateWord(scan.state) }}</td>
+              <td class="r"><NuxtLink :to="`/scans/${scan.id}`">{{ fmtInt(scan.pagesDone) }}<span class="sr-only"> pages in this scan</span></NuxtLink></td>
+              <td>{{ statusLine(scan.byStatus) }}</td>
+              <td class="r">{{ fmtScore(scan.score) }}</td>
+              <td class="small">{{ scan.engines }}</td>
+            </tr>
+            <tr v-if="r.scans.length === 0"><td colspan="7">No scan yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="pages-h">
+      <h2 id="pages-h">Pages</h2>
+      <p class="muted">{{ plural(r.pages.length, "page") }}, each at its latest result. A page that could not be read is listed and not scored.</p>
+      <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+        <table class="t">
+          <caption class="sr-only">Every page of the site with its address and latest result</caption>
+          <thead><tr><th scope="col">Address</th><th scope="col">Latest status</th><th scope="col">Last read</th><th scope="col" class="r">Criteria failing</th><th scope="col" class="r">Open issues</th><th scope="col" class="r">Needs review</th></tr></thead>
+          <tbody>
+            <tr v-for="page in r.pages" :key="page.id">
+              <th scope="row" class="wide" style="font-weight: 400; overflow-wrap: anywhere"><NuxtLink :to="`/pages/${page.id}`" class="mono">{{ page.url }}</NuxtLink></th>
+              <td>
+                <NuxtLink :to="`/pages/${page.id}#history`">{{ page.status ?? "not scanned" }}</NuxtLink><span v-if="page.status && !page.included" class="muted"> (not in the score)</span>
+                <div v-if="page.status !== 'scanned'" class="small why">{{ whyNotRead(page.status, page.reason, page.httpStatus) }}<span v-if="page.reason" class="muted mono" style="display: block; overflow-wrap: anywhere">{{ page.reason }}</span><span v-if="page.triedAt" class="muted" style="display: block">Tried <AppTime :at="page.triedAt" format="short" /></span></div>
+              </td>
+              <td><AppTime :at="page.lastScanned" format="date" /></td>
+              <td class="r"><NuxtLink :to="`/pages/${page.id}`">{{ fmtInt(page.failedCriteria) }}<span class="sr-only"> criteria failing on this page</span></NuxtLink></td>
+              <td class="r"><NuxtLink :to="`/pages/${page.id}`">{{ fmtInt(page.openIssues) }}<span class="sr-only"> open issues on this page</span></NuxtLink></td>
+              <td class="r"><NuxtLink :to="{ path: `/sites/${r.site.id}/review`, query: { onpage: page.id } }">{{ fmtInt(page.needsReview) }}<span class="sr-only"> to review on this page</span></NuxtLink></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="find-h">
+      <h2 id="find-h">Open findings, by success criterion</h2>
+      <p v-if="r.findingsTotal === 0" class="lede">No open finding.</p>
+      <p v-else class="muted">{{ plural(r.findingsTotal, "open issue") }}. Findings outside WCAG 2.1 A and AA are listed last and do not count toward the score. The full list of pages and elements is in the CSV report.</p>
+      <div v-for="g in r.findings" :key="g.criterion ?? 'other'" class="group">
+        <div class="group-head">
+          <h3 style="font-size: 1.125rem; margin: 0"><span v-if="g.criterion" class="num">{{ g.criterion }}&nbsp;</span>{{ g.title }}<span v-if="g.level" class="muted" style="font-weight: 400"> · Level {{ g.level }}</span></h3>
+          <p class="small muted">{{ plural(g.issues.length, "issue") }} on {{ plural(g.pages, "page") }}{{ g.criterion ? "" : " · not scored" }}</p>
+        </div>
+        <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+          <table class="t">
+            <caption class="sr-only">Open issues under {{ g.criterion ?? "no WCAG 2.1 A or AA criterion" }} {{ g.title }}</caption>
+            <thead><tr><th scope="col">Finding</th><th scope="col">Found by</th><th scope="col">Whose</th><th scope="col" class="r">Pages</th><th scope="col" class="r">Elements</th><th scope="col">First seen</th></tr></thead>
+            <tbody>
+              <tr v-for="i in g.issues" :key="i.id">
+                <th scope="row" class="wide"><NuxtLink :to="`/issues/${i.id}`">{{ i.title }}</NuxtLink></th>
+                <td>{{ foundByWord(i.foundBy) }}</td>
+                <td>{{ ownerWord(i.owner) }}</td>
+                <td class="r">{{ fmtInt(i.pages) }}</td>
+                <td class="r">{{ fmtInt(i.openOccurrences) }}</td>
+                <td><AppTime :at="i.firstSeen" format="date" /></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section grid12" aria-labelledby="method-h">
+      <div class="col-4"><h2 id="method-h">How this was measured</h2></div>
+      <div class="col-8">
+        <p>Each page was loaded in a real browser and tested by two open-source engines: <strong>Alfa</strong>, the engine Siteimprove built and publishes, which in Siteimprove’s words “powers the Siteimprove Accessibility product” (alfa.siteimprove.com/code-checker/faq), and <strong>axe-core</strong>, by Deque, a separate product and the engine behind the accessibility audit in Google’s Lighthouse (github.com/dequelabs/axe-core). Both were used unmodified<span v-if="r.versions"> ({{ r.versions.engines }}; rule map {{ r.versions.ruleMap }}; score formula {{ r.versions.formula }})</span>.</p>
+        <p>A check is one WCAG 2.1 level A or AA success criterion on one page. The score is the share of checks that passed. Only WCAG 2.1 A and AA failures can move it.</p>
+        <p><strong>What this record does not show.</strong> It is not a statement that the site conforms to WCAG. {{ r.notTestable.length }} of the A and AA success criteria cannot be tested by a machine at all, and most others only in part: keyboard use, captions, reading order and whether alternative text is meaningful need a person.</p>
+        <p class="small muted">An issue is recorded as fixed only when a completed scan read its page and no longer found it.</p>
+      </div>
+    </section>
+  </div>
+</template>

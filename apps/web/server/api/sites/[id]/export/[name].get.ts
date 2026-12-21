@@ -1,0 +1,28 @@
+import { core } from "../../../../utils/core";
+import { sendCsv } from "../../../../utils/csv";
+import { issueFilter, pageFilter } from "../../../../utils/filters";
+import { fail, record, siteOf } from "../../../../utils/http";
+
+// CSV downloads (design §12.1): the table as it is filtered and sorted on
+// screen, UTF-8 with a byte-order mark, streamed.
+export default defineEventHandler(async (event) => {
+  // A report is taken away from the app: for those who may change the site, not for an auditor who reads it.
+  const { siteId } = await siteOf(event, "edit");
+  const { db, lib } = await core();
+  const name = (getRouterParam(event, "name") ?? "").replace(/\.csv$/, "");
+  const file =
+    name === "report"
+      ? lib.exportReport(db, siteId, issueFilter(event))
+      : name === "issues"
+      ? lib.exportIssues(db, siteId, issueFilter(event))
+      : name === "occurrences"
+        ? lib.exportOccurrences(db, siteId, issueFilter(event))
+        : name === "pages"
+          ? lib.exportPages(db, siteId, pageFilter(event))
+          : name === "success-criteria"
+            ? lib.exportCriteria(db, siteId)
+            : null;
+  if (!file) return fail(404, "Not found.");
+  await record(event, "export", `site:${siteId}`, { file: name });
+  return sendCsv(event, file);
+});

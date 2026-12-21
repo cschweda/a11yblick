@@ -1,0 +1,91 @@
+{
+  "autoNamedChecks": [],
+  "conflicts": [],
+  "criteriaDisagreements": [
+    {
+      "check": "color-contrast",
+      "alfa": [
+        "1.4.3",
+        "1.4.6"
+      ],
+      "axe": [
+        "1.4.3"
+      ]
+    },
+    {
+      "check": "link-name",
+      "alfa": [
+        "2.4.4",
+        "2.4.9",
+        "4.1.2"
+      ],
+      "axe": [
+        "2.4.4",
+        "4.1.2"
+      ]
+    },
+    {
+      "check": "empty-heading",
+      "alfa": [
+        "1.3.1"
+      ],
+      "axe": []
+    },
+    {
+      "check": "role-valid",
+      "alfa": [
+        "1.3.1"
+      ],
+      "axe": [
+        "4.1.2"
+      ]
+    },
+    {
+      "check": "aria-valid-attr",
+      "alfa": [],
+      "axe": [
+        "4.1.2"
+      ]
+    },
+    {
+      "check": "aria-valid-attr-value",
+      "alfa": [],
+      "axe": [
+        "4.1.2"
+      ]
+    },
+    {
+      "check": "aria-allowed-attr",
+      "alfa": [],
+      "axe": [
+        "4.1.2"
+      ]
+    },
+    {
+      "check": "aria-required-attr",
+      "alfa": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "axe": [
+        "4.1.2"
+      ]
+    },
+    {
+      "check": "meta-refresh",
+      "alfa": [
+        "2.2.1",
+        "2.2.4",
+        "3.2.5"
+      ],
+      "axe": [
+        "2.2.1"
+      ]
+    }
+  ],
+  "counts": {
+    "act": 97,
+    "override": 3,
+    "engine-metadata": 94
+  }
+}

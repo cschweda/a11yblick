@@ -1,0 +1,24 @@
+{
+  "id": "delayed-change",
+  "tests": "A script adds an image two seconds after load, well after the DOM has gone quiet. Timers due in the next five seconds are fired before the engines run, so the late image is always in the page that gets scanned: its missing alt is found every time, not only when the timer happens to land before the engines start.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "1.1.1"
+      ],
+      "findings": [
+        {
+          "check": "image-alt",
+          "outcome": "failed",
+          "count": 1
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100
+    }
+  }
+}

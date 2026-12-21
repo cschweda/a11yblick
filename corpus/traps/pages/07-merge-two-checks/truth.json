@@ -1,0 +1,38 @@
+{
+  "id": "merge-two-checks",
+  "tests": "One link wraps one image; neither has a name. Two different checks fail on two elements: two findings, each agreed by both engines, never four.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "findings": [
+        {
+          "check": "image-alt",
+          "outcome": "failed",
+          "count": 1,
+          "label": "both-agree"
+        },
+        {
+          "check": "link-name",
+          "outcome": "failed",
+          "count": 1,
+          "label": "both-agree"
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100,
+      "none": [
+        {
+          "check": "image-alt",
+          "outcome": "failed"
+        },
+        {
+          "check": "link-name",
+          "outcome": "failed"
+        }
+      ]
+    }
+  }
+}

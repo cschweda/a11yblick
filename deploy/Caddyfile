@@ -1,0 +1,21 @@
+{
+	email {$A11YBLICK_EMAIL}
+}
+
+{$A11YBLICK_DOMAIN} {
+	encode zstd gzip
+	# The app refuses anything larger than it can use; this stops it sooner.
+	request_body {
+		max_size 2MB
+	}
+	reverse_proxy web:3000 {
+		# Live status is sent as server-sent events: do not buffer it.
+		flush_interval -1
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		-Server
+	}
+}

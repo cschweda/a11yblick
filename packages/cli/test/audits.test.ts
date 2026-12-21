@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { inStep, loadAudits, readmeSection, tally } from "../../../scripts/audits-sync.ts";
+
+// security/audits.json is the one record of the security audits. The README,
+// the app's Security page and a11yblick.com/security/ are written from it.
+
+describe("the security audits", () => {
+  const audits = loadAudits();
+
+  it("are in the README as they are in the file", () => {
+    expect(inStep(), "run `pnpm audits:sync` and commit the README").toBe(true);
+  });
+
+  it("are listed newest first, the newest open and the others folded", () => {
+    expect(audits.length).toBeGreaterThan(0);
+    const dates = audits.map((a) => a.date);
+    expect(dates).toEqual([...dates].sort().reverse());
+    const section = readmeSection(audits);
+    expect(section.match(/<details open>/g)).toHaveLength(1);
+    expect(section.match(/<details/g)).toHaveLength(audits.length);
+    expect(section.indexOf("<details open>")).toBe(section.indexOf("<details"));
+  });
+
+  it("say, for every finding, how severe it is, what was done and where it stands", () => {
+    for (const audit of audits) {
+      expect(audit.audited, audit.id).toMatch(/^[0-9a-f]{7,40}$/);
+      expect(new Set(audit.findings.map((f) => f.id)).size).toBe(audit.findings.length);
+      for (const f of audit.findings) {
+        expect(["Critical", "High", "Medium", "Low", "Informational"], f.id).toContain(f.severity);
+        expect(["Fixed", "Mitigated", "Accepted", "Open"], f.id).toContain(f.status);
+        for (const text of [f.title, f.finding, f.mitigation, f.where]) expect(text.length, f.id).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("leave no critical or high finding open", () => {
+    for (const audit of audits) for (const f of audit.findings) if (f.severity === "Critical" || f.severity === "High") expect(f.status, `${audit.id} ${f.id}`).not.toBe("Open");
+    expect(tally(audits[0]!).open).toBe(audits[0]!.findings.filter((f) => f.status === "Open").length);
+  });
+});

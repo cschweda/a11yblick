@@ -1,0 +1,30 @@
+{
+  "id": "different-defects",
+  "tests": "Two images with no alt in different places and different markup are different issues: their fingerprints must differ.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "1.1.1"
+      ],
+      "findings": [
+        {
+          "check": "image-alt",
+          "outcome": "failed",
+          "count": 2
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100
+    }
+  },
+  "differentFingerprint": [
+    {
+      "check": "image-alt",
+      "page": "flawed"
+    }
+  ]
+}

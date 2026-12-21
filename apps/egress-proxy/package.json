@@ -1,0 +1,13 @@
+{
+  "name": "@a11yblick/egress-proxy",
+  "version": "0.1.1",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/proxy.ts"
+  },
+  "dependencies": {
+    "@a11yblick/net-policy": "workspace:*"
+  }
+}

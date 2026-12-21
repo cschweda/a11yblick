@@ -1,0 +1,12 @@
+{
+  "title": "Staff directory",
+  "people": [
+    {
+      "name": "Ada Example",
+      "alt": "Ada Example"
+    },
+    {
+      "name": "Ben Example"
+    }
+  ]
+}

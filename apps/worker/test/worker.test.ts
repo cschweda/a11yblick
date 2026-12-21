@@ -1,0 +1,265 @@
+import { alerts, cancelScan, queuedRequest, requestScan, resumeScan, siteScore, siteStatus } from "@a11yblick/db";
+import { DISALLOWED_PAGES, PUBLIC_PAGES, planted } from "@a11yblick/demo-site";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { openByPage, rig } from "./helpers.ts";
+import type { Rig } from "./helpers.ts";
+
+// The worker against the demo site (design §16, Phase 2). The demo site
+// says exactly which defects were planted where; the worker has to find
+// every one of them, by crawling, without being told the pages.
+
+const want = (fixed: string[] = []) => Object.fromEntries(planted(fixed).map((p) => [`${p.page} ${p.check}`, p.count]));
+const scanRow = (r: Rig, scanId: number) => r.db.prepare("select * from scans where id = ?").get(scanId) as Record<string, unknown>;
+const lastScan = (r: Rig) => r.db.prepare("select * from scans where site_id = ? order by id desc limit 1").get(r.siteId) as { id: number; state: string; type: string; pages_found: number; pages_done: number; status_counts: string; note: string };
+const paths = (r: Rig, scanId: number, state: string) => (r.db.prepare("select url from frontier where scan_id = ? and state = ? order by url").all(scanId, state) as { url: string }[]).map((f) => new URL(f.url).pathname + new URL(f.url).search);
+
+describe("a full scan of the demo site", { timeout: 180_000 }, () => {
+  let r: Rig;
+  let seconds = 0;
+  beforeAll(async () => {
+    r = await rig();
+    requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" });
+    const started = performance.now();
+    await r.worker().drain();
+    seconds = (performance.now() - started) / 1000;
+  }, 180_000);
+  afterAll(() => r.close());
+
+  it("completes, and finds every planted issue and nothing else that scores", () => {
+    const scan = lastScan(r);
+    expect(scan.state).toBe("completed");
+    expect(scan.pages_done).toBe(scan.pages_found);
+    const found = openByPage(r.db, r.siteId);
+    // Pages of the endless calendar carry the footer's defect too; they are
+    // the site's pages, just not ones the truth list names one by one.
+    const calendar = Object.keys(found).filter((k) => k.startsWith("/events/calendar/"));
+    for (const key of calendar) {
+      expect(key.endsWith(" link-name")).toBe(true);
+      delete found[key];
+    }
+    expect(found).toEqual(want());
+  });
+
+  it("reaches pages the sitemap does not list, by following links", () => {
+    const scan = lastScan(r);
+    const done = paths(r, scan.id, "done");
+    for (const page of PUBLIC_PAGES) expect(done).toContain(page);
+    expect(done).toContain("/events/seed-swap/"); // linked from /events/, not in the sitemap
+    const sources = Object.fromEntries((r.db.prepare("select source, count(*) as n from frontier where scan_id = ? and state = 'done' group by source").all(scan.id) as { source: string; n: number }[]).map((s) => [s.source, s.n]));
+    expect(sources.sitemap).toBe(9);
+    expect(sources.link).toBeGreaterThanOrEqual(2);
+  });
+
+  it("respects robots.txt: the disallowed page is never requested", () => {
+    for (const page of DISALLOWED_PAGES) expect(r.demo.hits.get(page)).toBeUndefined();
+    const skipped = r.db.prepare("select url, reason from frontier where scan_id = ? and state = 'skipped'").all(lastScan(r).id) as { url: string; reason: string }[];
+    expect(skipped.find((s) => s.url.endsWith("/staff/"))?.reason).toBe("disallowed by robots.txt");
+  });
+
+  it("does not load files that are not pages, and stops at the depth cap on the endless calendar", () => {
+    const scan = lastScan(r);
+    const skipped = Object.fromEntries((r.db.prepare("select url, reason from frontier where scan_id = ? and state = 'skipped'").all(scan.id) as { url: string; reason: string }[]).map((s) => [new URL(s.url).pathname + new URL(s.url).search, s.reason]));
+    expect(skipped["/files/events.pdf"]).toBe("not a page");
+    expect(paths(r, scan.id, "done").filter((p) => p.startsWith("/events/calendar/"))).toEqual(["/events/calendar/?month=1", "/events/calendar/?month=2", "/events/calendar/?month=3"]);
+    expect(skipped["/events/calendar/?month=4"]).toBe("beyond the depth cap");
+  });
+
+  it("groups the footer's defect as one issue with an occurrence on every page", () => {
+    const issue = r.db.prepare("select i.id, count(o.id) as n, count(distinct o.page_id) as pages from issues i join occurrences o on o.issue_id = i.id where i.site_id = ? and i.check_id = 'link-name' group by i.id").all(r.siteId) as { n: number; pages: number }[];
+    expect(issue).toHaveLength(1);
+    expect(issue[0]!.pages).toBe(lastScan(r).pages_done);
+  });
+
+  it("a small site takes well under a minute", () => {
+    // 14 pages, three at a time.
+    expect(seconds).toBeLessThan(60);
+  });
+
+  it("reports one score, from the completed scan, and the status says when", () => {
+    const score = siteScore(r.db, r.siteId);
+    expect(score.score).not.toBeNull();
+    expect(score.pagesIncluded).toBe(lastScan(r).pages_done);
+    const status = siteStatus(r.db, r.siteId);
+    expect(status.current).toBeNull();
+    expect(status.lastScan).toMatchObject({ scanId: lastScan(r).id, type: "full" });
+  });
+
+  it("an incremental scan with nothing changed scans no page", async () => {
+    const before = lastScan(r);
+    const full = r.events.filter((e) => e.event === "page" && e.scanId === before.id).length;
+    requestScan(r.db, r.siteId, { type: "incremental", trigger: "user", by: "test" });
+    const started = performance.now();
+    await r.worker().drain();
+    const took = (performance.now() - started) / 1000;
+    const scan = lastScan(r);
+    expect(scan).toMatchObject({ type: "incremental", state: "completed", pages_done: 0 });
+    expect(r.events.filter((e) => e.event === "page" && e.scanId === scan.id)).toHaveLength(0);
+    expect(paths(r, scan.id, "skipped").filter((p) => PUBLIC_PAGES.includes(p))).toHaveLength(PUBLIC_PAGES.length);
+    expect(openByPage(r.db, r.siteId)).toMatchObject(want()); // nothing was "fixed" by not looking
+    expect(siteScore(r.db, r.siteId).pagesIncluded).toBe(full);
+    r.events.push({ event: "measured", what: "incremental-unchanged-seconds", took, fullSeconds: seconds });
+  });
+
+  it("after one page is edited, an incremental scan rescans that page only and records the fix", async () => {
+    r.demo.fixed.add("/ image-alt");
+    requestScan(r.db, r.siteId, { type: "incremental", trigger: "user", by: "test" });
+    await r.worker().drain();
+    const scan = lastScan(r);
+    expect(scan).toMatchObject({ type: "incremental", state: "completed", pages_done: 1 });
+    expect(paths(r, scan.id, "done")).toEqual(["/"]);
+    const found = openByPage(r.db, r.siteId);
+    expect(found["/ image-alt"]).toBeUndefined();
+    expect(found["/news/2026-winter-hours/ image-alt"]).toBe(2);
+    const fixed = r.db.prepare("select count(*) as n from occurrences o join issues i on i.id = o.issue_id where i.check_id = 'image-alt' and o.state = 'fixed' and o.fixed_scan = ?").get(scan.id) as { n: number };
+    expect(fixed.n).toBe(1);
+  });
+
+  it("a page taken down is recorded as gone at the next full scan, not as fixed", async () => {
+    r.demo.removed.add("/catalog/");
+    requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" });
+    await r.worker().drain();
+    const scan = lastScan(r);
+    expect(scan.state).toBe("completed");
+    // The sitemap no longer lists it and nothing… the navigation still links
+    // to it; either way it is visited because the site is known to have had it.
+    const occurrence = r.db.prepare("select o.state from occurrences o join pages p on p.id = o.page_id join issues i on i.id = o.issue_id where p.url like '%/catalog/' and i.check_id = 'form-label'").get() as { state: string };
+    expect(occurrence.state).toBe("page-gone");
+    expect(JSON.parse(scan.status_counts).gone).toBe(1);
+  });
+
+  it("a page on record under both spellings is scanned once, and the second copy is retired", async () => {
+    // As an earlier version left it: "/hours" on record beside "/hours/", and never read.
+    const twin = `${r.demo.origin}/hours`;
+    r.db.prepare("insert into pages (site_id, url, first_seen, last_seen, latest_status) values (?, ?, '2026-01-01', '2026-01-01', 'failed')").run(r.siteId, twin);
+    const pageId = (r.db.prepare("select id from pages where url = ?").get(twin) as { id: number }).id;
+    r.db.prepare("insert into page_attempts (scan_id, page_id, status, reason, timing, network, attempts, created_at) values (?, ?, 'failed', 'network: net::ERR_TIMED_OUT', '{}', '{}', 1, '2026-01-01')").run(lastScan(r).id, pageId);
+    expect(siteScore(r.db, r.siteId)).toMatchObject({ provisional: true, pagesNotRead: 1 });
+
+    requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" });
+    await r.worker().drain();
+    const scan = lastScan(r);
+    expect(scan.state).toBe("completed");
+    // Never requested: the scan visited "/hours/" and set the other spelling aside.
+    expect(r.events.filter((e) => e.event === "page" && e.scanId === scan.id && e.url === twin)).toHaveLength(0);
+    const attempt = r.db.prepare("select status, reason from page_attempts where scan_id = ? and page_id = ?").get(scan.id, pageId) as { status: string; reason: string };
+    expect(attempt).toEqual({ status: "skipped", reason: `the same page, with or without a trailing slash, as ${twin}/` });
+    // Retired, so it is no longer a page the score is waiting for, and not counted among the scan's pages.
+    expect(siteScore(r.db, r.siteId)).toMatchObject({ provisional: false, pagesNotRead: 0 });
+    expect(scan.pages_done).toBe(r.events.filter((e) => e.event === "page" && e.scanId === scan.id).length);
+    expect(JSON.parse((r.db.prepare("select note from scans where id = ?").get(scan.id) as { note: string }).note).join(" ")).toMatch(/1 address was set aside as a second spelling/);
+  });
+});
+
+describe("without a sitemap", { timeout: 180_000 }, () => {
+  it("finds every page by following links from the base page", async () => {
+    const r = await rig({ noSitemap: true });
+    try {
+      requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" });
+      await r.worker().drain();
+      const scan = lastScan(r);
+      expect(scan.state).toBe("completed");
+      const done = paths(r, scan.id, "done");
+      for (const page of PUBLIC_PAGES) expect(done).toContain(page);
+      expect(JSON.parse(scan.note)).toContain("no sitemap pages were found; the scan follows links from the base page");
+      const found = openByPage(r.db, r.siteId);
+      for (const [key, count] of Object.entries(want())) expect(found[key], key).toBe(count);
+    } finally {
+      await r.close();
+    }
+  });
+});
+
+describe("a site that blocks the scanner", { timeout: 180_000 }, () => {
+  it("is never scored; the scan pauses and alerts, and carries on when resumed", async () => {
+    const r = await rig({ blocking: { on: true } });
+    try {
+      requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" });
+      await r.worker({ blockedAfter: 4, concurrency: 2 }).drain();
+      let scan = lastScan(r);
+      expect(scan.state).toBe("paused");
+      const counts = JSON.parse(scan.status_counts) as Record<string, number>;
+      expect(counts.blocked).toBeGreaterThanOrEqual(4);
+      expect(counts.scanned).toBeUndefined();
+      expect(String(scanRow(r, scan.id).pause_reason)).toMatch(/were blocked/);
+      expect(alerts(r.db, { unseenOnly: true }).map((a) => a.kind)).toEqual(["paused-blocked"]);
+      // A challenge page is not a page of the site: no score, no issues.
+      expect(siteScore(r.db, r.siteId)).toMatchObject({ score: null, passed: 0, failed: 0 });
+      expect(openByPage(r.db, r.siteId)).toEqual({});
+      // Paused, it still holds the site: a new request waits.
+      requestScan(r.db, r.siteId, { type: "urls", urls: [`${r.demo.origin}/hours/`], trigger: "user", by: "test" });
+      await r.worker().drain();
+      expect(lastScan(r).id).toBe(scan.id);
+      expect(queuedRequest(r.db, r.siteId)).not.toBeNull();
+
+      // The firewall is opened; an admin resumes. The blocked pages are tried again.
+      r.demo.blocking.on = false;
+      expect(resumeScan(r.db, scan.id)).toBe(true);
+      const worker = r.worker();
+      await worker.drain();
+      scan = r.db.prepare("select * from scans where id = ?").get(scan.id) as typeof scan;
+      expect(scan.state).toBe("completed");
+      expect(JSON.parse(scan.status_counts).blocked).toBeUndefined();
+      expect(scan.pages_done).toBe(scan.pages_found);
+      const found = openByPage(r.db, r.siteId);
+      for (const [key, count] of Object.entries(want())) expect(found[key], key).toBe(count);
+      // …and the request that waited started by itself afterwards.
+      expect(lastScan(r)).toMatchObject({ type: "urls", state: "completed", pages_done: 1 });
+      expect(queuedRequest(r.db, r.siteId)).toBeNull();
+    } finally {
+      await r.close();
+    }
+  });
+});
+
+describe("cancelling", { timeout: 180_000 }, () => {
+  it("stops a running scan; its results never reach the score", async () => {
+    const r = await rig({ delayMs: 150 });
+    try {
+      requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" });
+      const worker = r.worker({ concurrency: 1 });
+      await worker.tick();
+      for (;;) {
+        const scan = lastScan(r);
+        if (scan.pages_done >= 2) break;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      const mid = siteStatus(r.db, r.siteId);
+      expect(mid.current).toMatchObject({ state: "scanning" });
+      expect(siteScore(r.db, r.siteId).score).toBeNull(); // the score does not move mid-scan
+      expect(cancelScan(r.db, lastScan(r).id)).toBe(true);
+      await worker.drain();
+      const scan = lastScan(r);
+      expect(scan.state).toBe("cancelled");
+      expect(scan.pages_done).toBeGreaterThanOrEqual(2);
+      expect(scan.pages_done).toBeLessThan(PUBLIC_PAGES.length);
+      // Kept for viewing…
+      expect((r.db.prepare("select count(*) as n from page_results where scan_id = ?").get(scan.id) as { n: number }).n).toBeGreaterThanOrEqual(2);
+      // …and never part of the score.
+      expect(siteScore(r.db, r.siteId)).toMatchObject({ score: null, why: "nothing scanned yet" });
+    } finally {
+      await r.close();
+    }
+  });
+});
+
+describe("when the scanner's own proxy is unreachable", { timeout: 120_000 }, () => {
+  let r: Rig;
+  beforeAll(async () => {
+    r = await rig();
+    requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" });
+    // A proxy address nothing listens on: every page load fails before it reaches the site.
+    await r.worker({ browser: { sandbox: false, proxy: "http://127.0.0.1:9" }, proxyRetries: 2, proxyRetryWaitMs: 20 }).drain();
+  }, 120_000);
+  afterAll(() => r.close());
+
+  it("each page is put back and tried again before it is recorded as failed", () => {
+    const tries = r.events.filter((e) => e.event === "proxy-unreachable");
+    expect(tries.length).toBeGreaterThan(0);
+    const first = tries[0]!.url as string;
+    expect(tries.filter((e) => e.url === first).map((e) => e.tries)).toEqual([1, 2]);
+    const scan = lastScan(r);
+    expect((r.db.prepare("select count(*) as n from page_attempts where scan_id = ? and status = 'scanned'").get(scan.id) as { n: number }).n).toBe(0);
+    // Nothing was read, so nothing is scored.
+    expect(siteScore(r.db, r.siteId).score).toBeNull();
+  });
+});

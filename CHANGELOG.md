@@ -6,10 +6,208 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-21
+
+### Scoring
+
+- **A site with pages that could not be read has a provisional score, not "Not scored"** (design §7.3; `scoring.whenPagesUnread`, which replaces `scoring.requireEveryPage`). Decided December 21, 2026, reversing the rule of the day before: on a site of 4,500 pages, 13 that would not load left the whole site without a figure, and nobody had anything to work from. The figure is now given over the pages that were read and marked **Provisional** wherever it appears (in amber, with the count and the reason in words), on the public summary too; a score for which every page was read is marked so, in green. The count links to the list of the pages that were not read and why. Per-page results, and so the pinned corpus results, are unchanged; a site that showed "Not scored" now shows a provisional figure. Setting `whenPagesUnread` to `"none"` keeps the old behaviour.
+- **An address with a trailing slash and the same address without one are one page** (design §6.1; `crawl.slashTwinsAreOnePage`). Both were scanned and both counted, which doubled a scan's length and counted every such page twice. The first spelling a scan is offered is visited (the one already read, when only one was); the other is set aside, and a stored copy of it is retired at the end of the next full or incremental scan, once the kept page has been read. A site's page and check counts fall accordingly; its score changes only where the two copies had differed.
+
 ### Added
+
+- **A page's own report** (`/pages/…`): what failed, in red, and what passed, in green, each with its mark and its word; what to fix; and **Scan this page again**, which reads the one page through the queue and updates its result, its issues and the site's score. "Check a page" remains for a look that changes nothing.
+- **While a scan runs, the pages it could not read are listed as they happen**, in red, with each address and reason, beside the control that cancels the scan. While a scan prepares, it says what it is doing: reading robots.txt, reading each sitemap, setting duplicate addresses aside. The scan's notes count the duplicates set aside.
+- **Copy this page's findings** on a page's report: everything found there as JSON on the clipboard, for an AI assistant or a ticket: the address, when it was scanned, each failure with its elements and how to fix it, what Alfa and axe-core each reported and by which of their rules, and the WCAG success criteria.
+- **A progress bar on every navigation**, and a "Could not be read" filter on the Pages list.
+
+### Fixed
+
+- **Opening a page of a large site took seconds.** Two causes: `page_attempts` had no index by page (migration `0011`), and the page view worked out the whole site's page list to show one row. On a test site of 9,000 pages with three scans, opening a page went from about 3.5 seconds to under a millisecond on the server, and a turn of the Pages list from about 3.5 seconds to about 0.12.
+- **An incremental scan always tries again a page its last attempt could not read**, where a page with an older good result and unchanged content could be skipped and go on being shown as failed.
+
+## [0.1.0] - 2026-12-20
+
+The first tagged release: a pre-release. Everything planned for v1 is built; v1.0 waits on the success criteria of design §19. From here each deploy is tagged, and the app shows its version (Status, Can I trust this?) where it said "development": the number is `instance.version` in `a11yblick.config.ts`, and every package.json carries it.
+
+### Security
+
+- **First red team and blue team audit** (December 20, 2026; `security/audits.json`, and the README). No critical or high finding; two medium and seven low, all fixed or mitigated here:
+  - A sign-in lock is never longer than an hour (it doubled to a day, which let anyone who knew an address keep its owner out), and an admin can lift one (Admin → People).
+  - The address sign-in returns to is resolved and must be on the app's own origin; `/\evil.example` no longer passes.
+  - The public summary's switch, contact and chosen sites are kept in the accounts database, which the worker cannot open. Migration `0007` removes them from the scan database. **If you had turned the summary on, turn it on again** (Admin → Public summary).
+  - Refused sign-ins write one audit row for an address in a window, not one for each request.
+  - The app refuses a request over 256 KB before reading it (`instance.requestBodyKb`); Caddy refuses over 2 MB.
+  - The public summary's kept copy is tied to its settings: a site taken off it is gone on the next request.
+  - The origin check reads `Host` only; the Nginx configuration sets `X-Forwarded-Host` itself. **Nginx instances: add `proxy_set_header X-Forwarded-Host $host;`** (see `deploy/nginx-site.conf.template`).
+  - Reading the System screen no longer marks notices as read; About reads only the sites the person may see; a sort that is not one no longer fails; scans take web addresses only; the public contact address takes an address and nothing more.
+
+### Changed
+
+- **The public summary's box of three figures fills its height.** They sat at the bottom under an empty space; they now run from top to bottom. The README is rewritten for what the app does now, with sixteen fresh screenshots.
+
+- "Can I trust this?" says plainly that the two engines' results on the W3C's test pages grade the engines, not any website or this app, and that their misses are their makers' to fix.
+
+- **The app is blue, as a11yblick.com is, and the public summary is laid out in the same tone**: the question in a block of the accent, the counts in an outlined box beside it, and the accent on scores, section labels and rules. A site's score now sizes itself to its column; it used to run under the next column on mid-width screens. The mark beside the name was nearly invisible in the app and is now the accent.
+
+- a11yblick.com: blue in place of orange, and the home page now says plainly what this is: commercial-quality monitoring without the license fee, with a table of what an organization gets and what is left out on purpose. The accent marks the same few things on every page: the page you are on, each section's label, the figures, and the rule over each tile, column and audit.
+
+- a11yblick.com is dark for everyone by default, as the app is; a "Light mode" button in the header switches it and the choice is remembered in that browser. It used to follow the device's setting.
+
+### Scoring
+
+- **A site is "Not scored" unless every page was read** (design §7.3; `scoring.requireEveryPage`). Before, the score was worked out over whichever pages a scan managed to read: a site with 3 of 35 pages read, after the scanner was restarted in the middle of its scan, showed 100. Now a page that could not be read and has no earlier result leaves the site without a figure, with the count and the reason for each page. Why: a score for part of a site says more than was measured. Per-page results, and so the pinned corpus results, are unchanged; a site's score can change from a figure to "Not scored" until its pages are read.
+
+### Added
+
+- **Every row of every table opens onto something.** A page's criteria, its engine comparison and its review items; each audit-log entry (the site, scan, finding, page or person it is about, and every entry of the same action); the score history under Answers for auditors; the one-page check; every table of the audit report. Each success criterion has an address on a site's Success criteria screen, which those rows open. The explanatory tables open too: a security finding onto the file it was in, a release gate onto the script that runs it, each row of the reconciliation table onto the test that holds it, and each part on the status page onto what it last reported. Links into the source read `instance.repository` and `instance.sourceBranch` (a11yblick.config.ts).
+
+- **Every row of the sample reports opens onto something.** A finding opens to the WCAG 2.1 success criterion it breaks (linked to the W3C's explanation), each engine's own rule for it with a link and whether that engine reported it, what is wrong, how to fix it, and every element it is on with its snippet. A page opens to every criterion tested on it and every finding. Each engine's row opens to every check that engine failed, beside what the other said and what the score counted. All of it is written by `scripts/site-samples.ts` from a real scan.
+- **A finding in the app opens with the WCAG 2.1 rule it breaks**, linked to the W3C's explanation, then both engines side by side: each one's own rule, linked to that engine's page for it, and whether it reported the finding on this site.
+- **Wherever the score stands beside the two engines' figures in the app** (a site's overview, its record, the printed audit report), a line gives each as a fraction and says it is not an average.
+- **The three figures are shown with their arithmetic.** The home page's example gives each as a fraction (112 of 145, 80 of 113, 98 of 131) and says why the combined score is not an average of the two engines' figures and can be higher than both: the engines test different criteria, so together they settle more checks.
+
+- **The guided tour on the sample reports is gold**, frame and card, in both themes, in the manner of the tour on audit.icjia.app: the card in the page's own colors was easy to lose against the page.
+
+- **The landing page's example box is filled and read from the sample scan.** It had an empty top half, and its figures were typed and had gone stale (11 open issues where the sample has 28). It now shows the score, each engine's own figure beside it, and the counts, all from `samples.json`.
+
+- **Inviting someone says what happened, where you asked.** A refused invitation is said under its button, not at the top of the screen. One that was sent reads "Sent to … through the mail service", with the reminder that the person's mail system may still hold or refuse it, since the app cannot know. The link stays inside its box. A waiting invitation has **Send again**: a new link for the same person, role and sites, and the earlier one stops working.
+
+- **More figures open onto what they count.** Status: each count of scans (running, waiting, paused, stalled, and the last day's) goes to a new list of those scans, each linked to its scan and site. Admin → Answers for auditors: the score, each engine's figure, the passed and failed counts, the pages, the completed scans and the ledger entries. The scan progress line on a site: the pages read, and each count of pages not read. The issues lists: pages and elements. Can I trust this?: the instance's counts open the sites they were counted over, and the test figures open the description of each test.
+
+- **An audit report to print and sign**, for each site (Record → "Audit report, to print and sign"). A top sheet with the score, what the report is and is not, signature lines for the person who prepared it and the person who received it, and the newest scan-ledger entry about the site, with its hash; then the score with each engine's figure, every success criterion tested with the site's result, the criteria no software can test, every page with its result (and the reason for any page not read), the open findings and every scan. The top sheet prints on a page of its own. For those who may download reports, not auditors; each one made is in the audit log.
+
+- **Invitations by email, when the instance has a Resend key** (`A11YBLICK_RESEND_KEY`, `A11YBLICK_MAIL_FROM`; `docs/install.md` §8). The link is still shown to the superadmin; with a key it is also sent to the person, with no tracking, and the People screen says whether it went. Without a key nothing is sent and nothing else changes. The key is given to the web container only.
+
+- **Four roles** (design §10): Superadmin, Admin, Editor and Auditor. An admin does everything a superadmin does except manage people and their access, switch the public summary, lift a sign-in lock or delete a site. An auditor (the role that was called Viewer) reads everything on screen for the sites they are given and can no longer download CSV reports; the links are hidden and the server refuses. Accounts that were admins are superadmins. Accounts migration `0004`.
+
+- Under a site's score: when it was last scanned, when the next scan is and whether it is a full or an incremental one, and **Scan now**, so a change can be checked without waiting for the schedule.
+- The name and mark in the app's header lead to the project's home page (`instance.homepage`).
+
+- **Each engine's own results, opened up** (a site's Record and Overview → any engine figure; `/sites/:id/engines`). For every check an engine failed, passed or could not decide: the success criterion, the page, what Alfa said, what axe-core said, what the score counts it as, and why the two differ. Where the two engines' figures are not the same, the Overview and the Record say so in a line of their own with a link to the checks.
+- **Why a page was not read**, in plain words beside the scanner's own, on the Record, the Pages list, a scan and a page's history: the scanner was being restarted, the address does not resolve, a firewall answered, and so on.
+- **Figures are links.** On the sites list, a site's Overview, its Record, Pages, Scans and Success criteria screens, each count opens what it counts.
+- A page that fails because the scanner cannot reach its own egress proxy (during an update) is put back and tried again, `crawl.proxyRetries` times, instead of being recorded as failed. An update in the middle of a scan failed 32 of a site's 35 pages before this.
+
+- **Contrast is measured where the engines could not decide** (design §5.9). For text over a picture, a gradient or a layer, which axe-core reports as "can't tell", the scanner now looks at the page as drawn and records the text colour, the background, the ratio, what WCAG asks, and a colour that would meet it. Needs review shows the measurement beside each item and can be narrowed to the ones that fall short. Every contrast item in Needs review is measured, whether axe-core could not tell or only Alfa's rule failed it. It is evidence for the reviewer: the item stays in Needs review and no score changes. Measurements appear after a site's next scan. Migration `0009`; `scanning.contrast` in `a11yblick.config.ts`. Text in an SVG (a chart's labels) is measured by its `fill`, which is what paints it.
+- The status dot and the status page say **Operational**, **Degraded** or **Outage**.
+
+- **The public summary can show every site**, including ones added later (Admin → Public summary → "Every site"), and the page refreshes itself every minute, so a site appears there as soon as it is added and its score as soon as it is scanned. A site with no score yet says so, and "Last checked" gives the time as well as the day.
+
+- **A status dot in the header of every page**, signed in or not: green when everything works, yellow when the scanner is silent or a scan has stalled, red when the database or the app cannot be reached, always with the word beside it. It links to the status page.
+- **The full status page for people who are signed in**: what is running and waiting, the last 24 hours of scans, and what each part last reported (uptime, memory, the scanner's last report, the size of the data, free disk, the ledger and its last checkpoint). Visitors still see only the three parts, up or down. An account limited to some sites sees the queue and the day's scans counted over those sites only; the server's own details are an admin's.
+
+- **The latest changes, dated, on a11yblick.com's home page**: the newest three entries of this changelog and the day it last changed, with a link to the rest.
+
+- **A guided tour of the sample reports** on a11yblick.com: "Show me around" frames each part in turn (the score, the two engines, the findings, the pages, the spreadsheet, the ledger) and says in two sentences what it is, for a reader who has never seen an accessibility report. The same six explanations are printed on the page for anyone who skips the tour. Keyboard and screen-reader operable; `/samples/?tour=start` opens it running.
+
+- A mark beside the name at the top of every page, in the app and on a11yblick.com: the favicon's bar and square, with the square in the accent color.
+
+- **Sample reports on a11yblick.com** (`/samples/`): the score with each engine's own figure, the findings by success criterion, every page, the full CSV to download, and two ledger entries as written, all from one real scan of the demo site (`node scripts/site-samples.ts`). The landing site does not scan pages for visitors.
+
+- **The scan ledger.** What every scan finds on every page is now written once to a hash-chained, append-only record and kept for seven years (`retention.ledgerYears`), whatever happens to the site. The database refuses to change an entry; the web app keeps checkpoints of the newest hash where the scanner cannot reach; a verification recomputes every hash. Design §9.1 says what this does and does not protect against. It begins with this version: earlier scans are not in it.
+- **Admin → Answers for auditors.** For a site: when it was first and last scanned, every score that was settled, every scan. The ledger, searched by site, kind, page address and date, with each entry's own content and hash, a CSV of exactly what is in the database, and a button that verifies the whole chain (the check is written to the audit log). And standing answers to the questions that come up every time, among them "why not Siteimprove?" and "how can I trust this when you built it?".
+- **A status page** (`/status`) and a health indicator in every page's footer: the web app, the database and the scanner, working or down. Public when the public pages are on.
+- Scrolling tables and code blocks can be reached and scrolled with a keyboard throughout the app.
+- Nothing is wider than a phone's screen: four screens (Issues, Needs review, Can I trust this?, Admin → People) scrolled sideways at 320 and 390 pixels. Every main screen was checked in both themes at five widths, signed in and as a visitor.
+
+- **Security audits, in three places from one file** (`security/audits.json`): the README, a **Security** page in the app (signed in) and [a11yblick.com/security](https://a11yblick.com/security/). Newest first, the newest open and the others folded, with a table of findings and mitigations. `pnpm audits:sync` writes the README; `pnpm audits:due` says whether a weekly audit is owed (code changed since the last one).
+- **Technical details**, in the app and on a11yblick.com: the score, the engines, how a page is scanned, the gates every release must pass with their latest results, and how the software is built. It replaces About (`/about` goes there).
+- **Public pages.** When an admin has turned the public summary on, "Can I trust this?" and "Technical details" are public too, with a shared navigation and a theme switch for visitors. A visitor's trust page shows what the test suite measured and none of the instance's own counts. Security stays behind sign-in.
+
+- **Issues grouped by success criterion.** The Issues screen now lists issues under the WCAG criterion they fail, in WCAG's order, with the pages and elements each group covers and a link to the W3C's explanation; checks outside WCAG 2.1 A and AA are in a group of their own. Every issue clicks through to its pages and elements. The one sortable table is still there ("Show").
+- **A full report as CSV**, for one site (with the Issues filters) and for every site at once (Sites screen): one row for each element on each page, carrying the site, the page address, the success criteria with their names and level, whether it counts toward the score, the issue, what is wrong, how to fix it, whose it is, the element, its HTML, which engine found it and when.
+- **"Can I trust this?"**, in the main navigation. This instance's own counts, read when the page opens and again every ten seconds; what Alfa and axe-core each are, why they give different opinions and how they are reconciled; and what the accuracy gates last measured. No number on it is typed: `pnpm gates` writes `rule-map/proof.json`.
+- **The engines behind the score.** A site's overview shows the score's failed checks by who found the failure: both engines on the same element, each on different elements, Alfa only, axe-core only. Counts, not a score per engine: the engines test different rule sets, so two scores would not be comparable (design §5.8).
+- **a11yblick.com** (`apps/site`): the landing site, a "Can I trust this?" page, "What's new" (this file) and a page for site owners who find the scanner in their logs (the address in its user agent). Static, no packages, built by Netlify from `netlify.toml`, and only when something it is made from changes.
+- **A public summary**, off until an admin turns it on (Admin → Public summary). One page, open without signing in, for managers, auditors and counsel: each chosen site's Automated WCAG 2.1 AA score, large, with how it has changed, the pages tested and the date of the last check; what the two engines are, with Siteimprove's own statement that Alfa powers its accessibility product and links to both engines' sources; and who to contact for the detail. It shows no finding, page address, count of issues or download, and everything else still needs a sign-in. The admin chooses which sites are on it and whose name and address it gives.
+- **A site's record** (Record, in each site's navigation): one page to print or save as a PDF, with the score, what each engine reports alone, every scan newest first, every page with its address and result, the open findings under their success criteria, and how it was measured and what it does not show.
+- **Each engine's own figure.** A site's overview and record show what Alfa alone and axe-core alone report, beside the combined score and never in its place. This reverses an earlier decision (design §5.8, with the reason).
+- Screenshots in the README.
+
+- **The web app** (`apps/web`, Nuxt 4 and Nuxt UI 4), replacing the placeholder. Screens: Sites (add a site, each site's score, trend, open issues, last scan, next scan, and a scan in progress with pages done and time left), site overview (the one Automated WCAG 2.1 AA score set large, what it counts, what it leaves out, fix-first list with points gained, levels A and AA, what each engine found), success criteria, issues, issue (what is wrong, how to fix it, where, decisions), pages, page (Alfa and axe-core side by side with each difference explained), scans, needs review, settings (schedule, scope, limits, robots.txt, delete), check a page, admin (people and invitations, audit log, system), account, About the score. Swiss-style, dark by default, light and match-system themes.
+- Sign-in, first-run setup by a one-time link printed in the web container's log, accounts by invitation only, roles (admin, editor, viewer) and per-site access. Every route needs a session except sign-in, invitation acceptance, setup and `/health`. CSRF protection, a content security policy with per-request nonces, and an audit log entry for every change.
+- Live scan status in the browser over server-sent events.
+- CSV downloads of issues, occurrences, pages and success criteria, as filtered and sorted on screen.
+- **Self-scan gate:** `pnpm gates` now builds the app and scans 22 of its own screens in both themes with both engines; any automated A/AA failure fails the gate.
+- `a11yblick admin create --email … --name …`, for when nobody can sign in. `a11yblick backup` also copies the accounts database.
+- Plain names for the 45 checks only Alfa has.
+- The worker raises an alert when an engine reports a rule the rule map does not know.
+- `scanPage` accepts cookies, for scanning screens behind a sign-in the operator owns.
 
 - Design document (`docs/design.md`), Draft 3: v1 cut line, precise scoring and issue lifecycle, page status and block detection, security model with egress proxy, content/code labels, accuracy program with W3C ACT test cases and recorded pages, and permanent reconciliation of the Alfa and axe-core engines.
 - Phase 0 kickoff prompt (`docs/kickoff-phase-0.md`).
 - README, MIT license, third-party notices, security policy, contributing guide, agent guide.
 - Social preview image (`.github/assets/og-image.png`).
 - Node 24 pin (`.nvmrc`), `.gitignore`, `.editorconfig`, Prettier config, Dependabot config.
+- **Phase 0 (engine spike).**
+  - `packages/scan-core`: rendering with fixed emulation, stabilization, page status and block detection, both engines (Alfa 0.121.0, axe-core 4.14.1) behind one interface, node identity by canonical path, normalization, merge and reconciliation, fingerprints, snippets redacted at capture, content/code labels, scoring (formula 1).
+  - `packages/cli`: `a11yblick scan <url>`, `scan --har <file>`, `record <url>`.
+  - `rule-map/`: canonical checks named after W3C ACT rules, the derived rule map with an unmapped-rule report, overrides with reasons, and the first ACT-based rule-trust table.
+  - `corpus/`: W3C ACT test-case runner (pinned to one commit of the W3C repository), 24 trap pages with done-right twins and designed truths, and the recorded-page runner (recordings and verdicts to be supplied by the maintainer). `pnpm corpus` runs all three and writes `docs/phase-0-report.md`.
+  - **Alfa and axe-core side by side.** Every page result carries each engine's own outcome per criterion, whether the two are identical, and for each difference what it is and how to reconcile it. The CLI prints it; the report has a section for it. Outcomes and counts only: there is still one score.
+  - **Single-page apps.** The scan waits for the page's own requests before testing, so a page that is an empty shell until its API answers is scanned with its content. Recordings are made after the same wait, and a replayed API call whose body carries a timestamp is answered from the closest recorded body. Each result says how many requests were still open, approximated, or unanswered.
+  - Stabilization also scrolls the page through once (lazy content) and fires timers due in the next five seconds before the engines run, and stored results are sorted, so the same page gives the same result every time.
+  - Unit tests (Vitest), including Chromium-backed tests for redaction, node identity, hydration and replay.
+- **Phase 1 (data model, single-site scan, gates).**
+  - `packages/db`: SQLite through Node's built-in driver (WAL), numbered forward-only migrations, backup. Sites, scans, pages, attempts, results, checks, issues, occurrences, review items.
+  - **Issue lifecycle** (design §8): an occurrence is `fixed` only when its page was scanned again successfully and it was not there; a page that failed, was blocked, was unstable or was not visited changes nothing; a page that is gone moves its occurrences to `page-gone`; a defect that comes back reopens its issue as `regressed`; an element that only moved is the same occurrence. A reviewer's false positive leaves the score and is counted beside it.
+  - `a11yblick scan-site --sitemap <url> --max <n>`: scans a site one page at a time into the database. Scanning again creates no duplicates.
+  - Sitemap reader (indexes, gzip, plain lists) and URL normalization. It reads sitemap files only from the site's own host, refuses private and local addresses unless the site is declared local, connects to the address it checked, caps the response at 50 MB while streaming, and parses in linear time.
+  - `packages/module-api`: the module contract, a harness in which a module cannot change a score or stop a scan, and a dummy module.
+  - **Gates** (`pnpm gates`, and in CI): ACT conformance and rule trust, trap truths, score ledger, legal basis, lifecycle, grouping. The **score ledger** pins every corpus result and the trust table; a change fails until re-blessed with a written reason, logged in `corpus/ledger/log.md`. The ACT run no longer rewrites `rule-map/trust.json` by itself.
+  - GitHub Actions workflow running typecheck and all gates.
+- **Phase 2 (worker, crawler, queue, network safety, compose).**
+  - `apps/worker`: crawler (sitemaps, link following, scope patterns, depth and page caps, robots.txt per RFC 9309 with a recorded admin override), full, incremental and URL-list scans, the queue rules of design §6.3, calendar schedules, live status with pages per hour and time left, stall detection, pause and alert when more than 10% of pages are blocked, cancel, browser recycling, and resume after the worker is killed.
+  - `apps/egress-proxy` and `packages/net-policy`: the worker's only way out. Names are resolved by the proxy, every address is checked, and the connection goes to the address that was checked; private, loopback, link-local, carrier-grade NAT and metadata addresses are refused, including redirects, subresources, WebSockets and DNS rebinding.
+  - `apps/demo-site`: an invented library site with planted, known issues, for checking an installation end to end.
+  - `deploy/`: one Dockerfile, compose files for Caddy or an existing Nginx, a demo profile. The worker's network is isolated from the internet and from the host; the worker has no capabilities, a read-only file system and no secrets, and proves Chromium's sandbox is on before it scans.
+  - `./rebuild.sh`: the one update command (preflight, backup, pull, build, start, health check, return to the previous images on failure).
+  - `a11yblick status` and `a11yblick backup`.
+  - Accounts database (`packages/db/src/auth.ts`), separate from the scan data and out of the worker's reach: Argon2id passwords checked against a list of breached ones, sign-in limits per address and per account with lockout, sessions with idle and absolute lifetimes, roles and per-site access, copy-link invitations, the one-time setup token, audit log.
+- Design: admins add and delete sites in the app, with no outside party involved (§10.2, §11.2).
+- Design: every site shows when it was last scanned, when the next scan starts, and while a scan runs, its progress and estimated time left (§6.4, §11.2).
+- Design: `./rebuild.sh` is the one update command, building on the server, with a backup first and a return to the previous images if the health check fails; no process manager and no automatic deploys (§13.2).
+- Design: both engines' results are shown side by side with differences explained (§5.8); stabilization additions (§5.1, §5.3).
+- **Retention.** Page-by-page results are kept for each site's ten most recent scans (`A11YBLICK_KEEP_SCANS`); older scans keep their date, counts and score, and the Scans screen says their page record is no longer kept. A page's newest result is never pruned, because the score is made of those. Finished spot checks go after 7 days, alerts 90 days after someone saw them. Scores, trends, issues, occurrences, review decisions and the audit log are kept for good. Twenty scans of a test site leave the database the size it was after eleven, with the score unchanged.
+- **A picture of each scanned page** (design §5.6), taken after both engines have finished, with the failing elements outlined and numbered. Form fields, email addresses and phone numbers are blocked out before it is taken. The page screen shows it whole and says which number each element is; an issue's screen shows the part around one element. One JPEG for each page, replaced at each scan, beside the database; served only to people who may see the site. `A11YBLICK_SCREENSHOTS=0` turns them off. Asking for a picture changes nothing else in a page's result. The blocks are drawn in the browser's top layer, above an open dialog; frames and editable regions are blocked out too, and an address split between elements is still found. If the blocks cannot be shown to be on top, no picture is taken. The web app reads a picture only if it is a plain JPEG file inside the pictures folder: it follows no link out of it.
+- `a11yblick restore --from <backup>`: checks the file, puts it back with the accounts copy taken with it, keeps what was there beside it, and refuses while the worker is running. A worker that stopped in good order says so, so `stop` then `restore` needs no waiting.
+- `a11yblick doctor`: looks at the databases, migrations, worker, stuck scans, alerts, admin accounts, backups and free disk, changes nothing, and prints the command for each problem, including how to get back from an update that changed the database and was then rolled back.
+- `deploy/sentinel.sh`, for a weekly cron job: the live instance scans the stack's demo site and must find exactly the planted issues; the TLS certificate must have more than 14 days left; `doctor` must be clean.
+- Documents: `docs/install.md` (both compose variants, firewall, first sign-in, settings), `docs/operations.md` (update, backup, restore, a failed update, WAF allowlisting, the sentinel, what is kept), `docs/runbook.md` (each alert and symptom), `docs/if-the-maintainer-is-unavailable.md`, `docs/guide-for-editors.md`.
+
+- **Recorded-page corpus:** ten pages chosen from icjia.illinois.gov's sitemap to cover its page types (two share a template) and two static U.S. federal pages, each recorded once and scanned from the recording. The determinism gate is now active: 12 of 12 pages give the same result over five runs. The verdict files are empty until a person fills them in, so the verdict gate is not active yet.
+
+### Scoring
+
+- **Formula version 2: 100 is kept for no failures.** A site with one failed page-and-criterion pair in 2,000 used to round to 100.0. A score with any failure in it now shows at most 99.9. No pinned trap result changed. The site score, the page score and "points if fixed" now all use the one formula in `scan-core`.
+- **Issues found on `html`, `head` or `body` have new fingerprints.** Their stored snippets no longer copy the element's contents (which are the whole page), so the same defect on these elements is now one issue across pages, and stays the same issue from scan to scan. Ledger re-blessed with the reason; no score, status or criterion outcome changed.
+- Decided, and left as it was: a failure of an ARIA attribute check that only Alfa reports is shown and not scored (design §5.8).
+
+### Fixed
+
+- The determinism gate failed about one run in three on a recorded page, for a reason that was not a scan result: the list of requests a replay could not answer from its recording depends on when analytics timers fire. That list is no longer part of what two runs are compared on.
+- **No HTTPS site could be scanned through the egress proxy.** The worker's own requests for `robots.txt` and sitemaps opened a tunnel through the proxy and then did not use it: Node ignored the connection it was handed and looked the site's name up itself, which the worker's network (rightly) cannot do. `robots.txt` then counted as unreadable and nothing was crawled: a scan "completed" with 0 pages. Found by the first real site on a server; the demo site is plain HTTP and never took this path. A test now requests a host name that cannot be resolved, through a tunnel.
+Found by the first real recorded pages:
+
+- A page whose scripts add a stylesheet to the head on some loads and not others gave a different element count and snippet from run to run. What the head holds is no longer counted or copied.
+- A page that numbers its generated ids as it draws (`table1-h0` on one load, `table2-h0` on the next) looked changed to the incremental pre-check every time. The content hash now takes ids by their order, and still sees a reference that moves to another element.
+- Replaying a recording that holds a request which was never answered (a script the other server refused) hung until the page-load limit, and the page was reported `failed`. Such a request now fails at once, as it did when recorded.
+- **A fresh clone could not scan a page.** `.gitignore` hid `packages/scan-core/data/block-markers.json`, so the file was never committed; it existed only on the machine the project was written on. Found by the first install on a real server, where every page ended as `failed`.
+- Requests a recording cannot answer are listed by address without the query string, where statistics calls put a random number.
+
+### Security
+
+- A live status stream re-reads the account on every tick: disabling an account, or taking a site away from it, ends or narrows a stream that is already open.
+- Five wrong "current password" tries on the account screen within 15 minutes end every session of the account, and the password cannot be changed until the tries have run out with time. Tries are counted before the password is looked at, so sending many at once gains nothing. Each is in the audit log.
+- `restore` signs everyone out and withdraws open invitations, so a session ended or an invitation withdrawn since the backup does not work again; it says that account changes made since the backup are undone.
+- A site's number is never given to another site, so access granted to a deleted site cannot come to mean a new one. Access can no longer be granted to a site that is being deleted.
+
+### Changed
+
+- **A shared look** with audit.icjia.app and accessibility.icjia.app, so that moving between them is easy: Archivo and Archivo Black in place of Inter, near-black pages, thick rules, tracked capital labels. Layout and wording are unchanged.
+- **`a11yblick.config.ts`, at the top of the repository, is now the single place every port, path, limit and default is set**, each with its explanation: ports, container memory, database paths, scan waits and page limits, crawl caps, sign-in and session rules, retention, module limits, and the list of settings an instance may put in `deploy/.env`. The code reads it directly. The files that cannot (compose files, Dockerfile, `rebuild.sh`, Caddy and Nginx configuration, `deploy/.env.example`, commands quoted in the documents) are written from it by `pnpm config:sync`, and a test fails when any of them is out of step. No value changed in the move.
+- **The app's port on the server is 5150 by default, not 3000**, which other programs often take. It still listens on `127.0.0.1` only; `A11YBLICK_PORT` changes it. An instance that already proxies to 3000 needs the new port in its Nginx configuration (or `A11YBLICK_PORT=3000` in `deploy/.env`).
+- The one-time setup link is printed with the instance's own address. With the Nginx variant it said `localhost:3000`, because the domain was not passed to the web container.
+- The web image is built in its own stage; the build tools stay out of the images that run.
+- The demo site can listen on one address (`DEMO_HOST`).
+

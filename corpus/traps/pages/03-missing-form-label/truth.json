@@ -1,0 +1,31 @@
+{
+  "id": "missing-form-label",
+  "tests": "A text field with no label fails 4.1.2; both engines report it on the same element.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "4.1.2"
+      ],
+      "findings": [
+        {
+          "check": "form-label",
+          "outcome": "failed",
+          "count": 1,
+          "label": "both-agree"
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100,
+      "none": [
+        {
+          "check": "form-label",
+          "outcome": "failed"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,70 @@
+# a11yblick for content editors
+
+For people who write and maintain pages, not code. It takes about ten minutes to read.
+
+## Contents
+
+1. What the number means
+2. What it does not mean
+3. Finding what is yours to fix
+4. Fixing an issue, and seeing that it worked
+5. When the scanner is wrong
+6. Needs review
+7. Words used in the app
+
+## 1. What the number means
+
+Each site has one number: the **Automated WCAG 2.1 AA score**, out of 100.
+
+Every page that was scanned is tested against each accessibility requirement a machine can test (WCAG 2.1, levels A and AA). A page either passes a requirement or fails it. The score is the share of those tests that passed, over all the scanned pages. If a site has 100 pages and 30 testable requirements, that is up to 3,000 tests; 2,700 passing is a score of 90.
+
+So one missing image description on one page costs very little, and a mistake in the site's template that appears on every page costs a lot. That is why fixing what is in the template matters most, and why the list on the site's first screen is called **Fix first**.
+
+## 2. What it does not mean
+
+- **It does not say the site is accessible.** A machine can check that an image has a description; it cannot tell whether the description is any good. It cannot check that a page works with a keyboard, that captions are accurate, or that instructions make sense. A person has to. A high score means the machine-testable part is in good order.
+- **It is not about the whole site**, only the pages that were scanned. The overview says how many, and which were left out and why.
+- **It will not go up because a page broke.** If a page could not be loaded, its problems stay open and its last good result keeps counting.
+
+## 3. Finding what is yours to fix
+
+Open the site, then **Issues**. Set **Whose** to "Likely content". These are problems inside the part of the page that editors write: images without descriptions, headings out of order, links that say "click here", tables without headers. "Likely code" problems are in the template or the site's software, and go to whoever maintains that.
+
+"Likely" is a guess from where the problem is on the page. If something is labelled wrongly, it is still the same problem; pass it to the right person.
+
+Sort by **Points if fixed** to see what helps the score most, or by **Pages** to see what is most widespread. Each issue opens to a page that says, in plain words, **what is wrong**, **how to fix it**, and **where**: every page it is on, the exact element, and a picture of the page with that element outlined.
+
+You can download any list as a spreadsheet (**Download CSV**) to share or to work through.
+
+## 4. Fixing an issue, and seeing that it worked
+
+1. Fix the page in your content system and publish it.
+2. In a11yblick, open the site and choose **Check a page**. Paste the page's address. In under a minute it tells you what is still there, what is gone, and anything new.
+3. That check is only a look. The issue is recorded as **fixed**, and the score moves, when the next scan of the site completes. Scans run on a schedule; an editor can also press **Incremental scan** on the site's overview, which re-reads changed pages and pages with open issues.
+
+If an issue you fixed comes back later, it is labelled **Came back**. That usually means an old version of the content was published again, or a template was changed.
+
+## 5. When the scanner is wrong
+
+It sometimes is. Open the issue and, under **Your decision**:
+
+- **Mark it a false positive** if the page is right and the scanner is mistaken. Say why in a sentence. The issue leaves the score, and is counted on the overview as a decision made by a person, with your name, so anyone can check it later.
+- **Acknowledge it** if it is real but cannot be fixed yet. Nothing about the score changes; it is just marked as known.
+
+Both can be withdrawn.
+
+## 6. Needs review
+
+Two different scanning engines test every page. Mostly they agree. When one is unsure, or they cannot tell at all (text over a photograph, for instance, where contrast depends on the picture), the result is not counted as a failure and not as a pass. It goes to **Needs review** for a person to look at and judge **Pass** or **Fail**. Your verdicts are recorded and counted beside the score; they never change the automated number.
+
+## 7. Words used in the app
+
+| Word | Meaning |
+|---|---|
+| Success criterion | One numbered requirement of WCAG, such as 1.1.1 "Non-text Content" |
+| Level A, AA | How basic a requirement is. A and AA are what the law generally asks for; both count toward the score |
+| Not scored | A real finding about something outside WCAG 2.1 A and AA (a best practice, or a stricter AAA requirement). Shown, never counted |
+| Open / Fixed / Page gone | Still there at the last scan / no longer found by a completed scan / the page itself no longer exists |
+| Alfa, axe-core | The two engines. An issue page says which found it; when both did, it is very likely real |
+| Full scan / incremental scan | Every page / only changed pages and pages with open issues |
+| Scanned, Failed, Blocked, Unstable | What happened to a page: read properly / did not load / a firewall refused the scanner / the page never stopped changing. Only "Scanned" pages are scored |

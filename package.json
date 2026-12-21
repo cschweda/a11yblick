@@ -1,0 +1,42 @@
+{
+  "name": "a11yblick",
+  "version": "0.1.1",
+  "private": true,
+  "description": "Self-hosted website accessibility monitor: one automated WCAG 2.1 A/AA score from Alfa and axe-core, reconciled.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "a11yblick": "node packages/cli/src/main.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "corpus": "node corpus/run.ts",
+    "rule-map": "node scripts/build-rule-map.ts",
+    "corpus:act": "node corpus/act/run.ts",
+    "corpus:traps": "node corpus/traps/run.ts",
+    "corpus:recorded": "node corpus/recorded/run.ts",
+    "browsers": "playwright install chromium",
+    "corpus:record": "node corpus/recorded/record.ts",
+    "corpus:report": "node corpus/report.ts",
+    "gates": "node corpus/gates.ts",
+    "ledger": "node corpus/ledger.ts",
+    "ledger:bless": "node corpus/ledger.ts --bless",
+    "config:sync": "node scripts/config-sync.ts",
+    "config:check": "node scripts/config-sync.ts --check",
+    "audits:sync": "node scripts/audits-sync.ts",
+    "audits:check": "node scripts/audits-sync.ts --check",
+    "audits:due": "node scripts/audits-sync.ts --due"
+  },
+  "devDependencies": {
+    "@a11yblick/db": "workspace:*",
+    "@a11yblick/module-api": "workspace:*",
+    "@a11yblick/scan-core": "workspace:*",
+    "@types/node": "24.19.5",
+    "playwright": "1.66.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

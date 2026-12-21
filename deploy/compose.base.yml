@@ -1,0 +1,158 @@
+# The parts every a11yblick install has. Not started on its own: use
+# docker-compose.yml (Caddy) or docker-compose.nginx.yml (a server that
+# already runs Nginx), which include this file.
+
+name: a11yblick
+
+services:
+  # The dashboard and API (Nuxt). It runs the migrations when it starts, and
+  # is the only container that holds accounts and sessions.
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: web
+    image: a11yblick-web:${A11YBLICK_TAG:-current}
+    restart: unless-stopped
+    init: true
+    environment:
+      A11YBLICK_DB: /data/a11yblick.db
+      # Accounts, sessions and the audit log: a second database, on a volume
+      # the worker does not mount. A page that broke out of the browser could
+      # read the scan results, but not a password hash or a session.
+      A11YBLICK_ACCOUNTS_DB: /private/accounts.db
+      # The name people use: the one-time setup link is printed with it.
+      A11YBLICK_DOMAIN: ${A11YBLICK_DOMAIN:-}
+      # Optional: invitations by email, through Resend. Here and nowhere else:
+      # the worker is never given a key.
+      A11YBLICK_RESEND_KEY: ${A11YBLICK_RESEND_KEY:-}
+      A11YBLICK_MAIL_FROM: ${A11YBLICK_MAIL_FROM:-}
+      TZ: ${TZ:-America/Chicago}
+    volumes:
+      - data:/data
+      - private:/private
+      - backups:/backups
+    networks:
+      - public
+    # Only this machine can reach it; Caddy or Nginx stands in front.
+    ports:
+      - "127.0.0.1:${A11YBLICK_PORT:-5150}:3000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+
+  # Runs other sites' JavaScript in Chromium (design §10.1). It has no
+  # secrets, no published port, and no route to the internet or to this
+  # server's own network except through the egress proxy.
+  worker:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: worker
+    image: a11yblick-worker:${A11YBLICK_TAG:-current}
+    restart: unless-stopped
+    init: true
+    depends_on:
+      web:
+        condition: service_healthy
+      egress-proxy:
+        condition: service_healthy
+    environment:
+      A11YBLICK_DB: /data/a11yblick.db
+      EGRESS_PROXY: http://egress-proxy:3128
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-}
+      A11YBLICK_KEEP_SCANS: ${A11YBLICK_KEEP_SCANS:-}
+      A11YBLICK_SCREENSHOTS: ${A11YBLICK_SCREENSHOTS:-}
+      TZ: ${TZ:-America/Chicago}
+    volumes:
+      - data:/data
+    networks:
+      - scanning
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g,exec,mode=1777
+    shm_size: 1gb
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+      # Docker's default profile plus user namespaces, which Chromium's
+      # sandbox is made of. Published by Playwright for this purpose.
+      - seccomp=./docker/seccomp-chromium.json
+    mem_limit: ${WORKER_MEMORY:-3g}
+    pids_limit: 2048
+    # Pages in progress are allowed to finish; the scan itself resumes.
+    stop_grace_period: 90s
+
+  # The worker's only way out. Resolves every name itself, refuses private,
+  # loopback, link-local, carrier-grade NAT and cloud-metadata addresses, and
+  # connects to the address it checked.
+  egress-proxy:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: egress-proxy
+    image: a11yblick-egress-proxy:${A11YBLICK_TAG:-current}
+    restart: unless-stopped
+    init: true
+    environment:
+      # Empty except with the demo profile (see below).
+      EGRESS_ALLOW: ${EGRESS_ALLOW:-}
+    networks:
+      - scanning
+      - public
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+
+  # A sample site with planted issues, so a new install has something to
+  # scan and a way to prove the scanner works:
+  #
+  #   EGRESS_ALLOW=demo-site:8080 docker compose --profile demo up -d
+  #   docker compose exec worker node apps/worker/src/demo-check.ts
+  demo-site:
+    profiles:
+      - demo
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: demo-site
+    image: a11yblick-demo-site:${A11YBLICK_TAG:-current}
+    restart: unless-stopped
+    init: true
+    environment:
+      DEMO_PUBLIC_URL: http://demo-site:8080
+    networks:
+      - scanning
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+
+networks:
+  # No way out: containers on it cannot reach the internet. `isolated` also
+  # takes the host's own address off the bridge, so nothing listening on the
+  # server itself (a database, another site) can be reached from the worker
+  # either. Needs Docker Engine 27.1 or later; rebuild.sh checks.
+  scanning:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+  public: {}
+
+volumes:
+  data: {}
+  # web only: accounts, sessions, the audit log
+  private: {}
+  backups: {}

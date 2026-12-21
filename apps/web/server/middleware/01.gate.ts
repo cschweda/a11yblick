@@ -1,0 +1,112 @@
+import { randomBytes } from "node:crypto";
+import config from "../../../../a11yblick.config.ts";
+import { core } from "../utils/core";
+import { COOKIE, fail, sameText } from "../utils/http";
+
+// Every request passes here first (design §10.2).
+//
+// 1. Security headers, on everything.
+// 2. The session, if the cookie names a good one.
+// 3. For anything that changes something: the request must come from this
+//    app's own pages (Origin), and carry the session's CSRF token.
+// 4. No session: only sign-in, invitation acceptance, the token-gated setup
+//    and /health answer. Everything else is a redirect to sign in (pages)
+//    or 401 (the API).
+// 5. One exception an admin can turn on (design §10.5): the public pages.
+//    The summary carries each chosen site's score and its history and
+//    nothing else; "Can I trust this?" and "Technical details" carry what
+//    the software is and how it was tested, and nothing of this instance's
+//    data. Off, none of them exists for a visitor.
+
+const OPEN_PAGES = [/^\/login\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/];
+const OPEN_API = [/^\/api\/auth\/(login|setup|invitation)$/];
+// The public pages: the summary, and the two that say how it is measured.
+// The Security page is not among them.
+const PUBLIC_PAGE = /^\/(summary|trust|technical|status)\/?$/;
+const PUBLIC_API = /^\/api\/public\/(summary|trust|status)$/;
+const BODY_LIMIT: number = config.instance.requestBodyKb * 1024;
+// The app's own scripts, styles and fonts: the sign-in page needs them, and they hold no data.
+const ASSETS = [/^\/_nuxt\//, /^\/favicon\.svg$/, /^\/robots\.txt$/, /^\/__nuxt_error/];
+
+export default defineEventHandler(async (event) => {
+  const path = (event.path.split("?")[0] ?? "/").replace(/\/{2,}/g, "/");
+  const method = event.method.toUpperCase();
+  const asset = ASSETS.some((p) => p.test(path));
+
+  const nonce = randomBytes(16).toString("base64");
+  event.context.cspNonce = nonce;
+  setResponseHeaders(event, {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "same-origin",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  });
+  if (getRequestHeader(event, "x-forwarded-proto") === "https") setResponseHeader(event, "Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  // The development server injects scripts of its own; the policy is for the built app.
+  if (!import.meta.dev) {
+    setResponseHeader(
+      event,
+      "Content-Security-Policy",
+      [`default-src 'self'`, `script-src 'self' 'nonce-${nonce}'`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data:`, `font-src 'self'`, `connect-src 'self'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`, `object-src 'none'`].join("; "),
+    );
+  }
+  if (asset) return;
+  // Nothing private is kept by a browser or a proxy.
+  setResponseHeader(event, "Cache-Control", "no-store");
+  if (path === "/health") return;
+
+  // No request this app takes is large. Refused here, before anything reads
+  // it, so the limit does not depend on the proxy in front.
+  const declared = Number(getRequestHeader(event, "content-length") ?? 0);
+  if (declared > BODY_LIMIT) return fail(413, "That request is too large.");
+  if (!["GET", "HEAD", "OPTIONS"].includes(method) && !getRequestHeader(event, "content-length") && getRequestHeader(event, "transfer-encoding")) return fail(411, "Send the length of the request.");
+
+  const { accounts, auth } = await core();
+  const session = auth.sessionFor(accounts, getCookie(event, COOKIE));
+  event.context.session = session;
+  const api = path.startsWith("/api/");
+
+  if (api && !["GET", "HEAD", "OPTIONS"].includes(method)) {
+    const origin = getRequestHeader(event, "origin");
+    // Host, as the proxy passes it on. X-Forwarded-Host is not read: a client can send its own.
+    const host = getRequestHeader(event, "host") || "";
+    let originHost = "";
+    try {
+      originHost = origin ? new URL(origin).host : "";
+    } catch {
+      originHost = "";
+    }
+    if (!originHost || originHost !== host) return fail(403, "This request did not come from the app.");
+    if (session) {
+      if (!sameText(getRequestHeader(event, "x-csrf-token") ?? "", session.csrf)) return fail(403, "Your session has moved on. Reload the page and try again.");
+    } else if (getRequestHeader(event, "x-a11yblick") !== "1") {
+      // A header a plain cross-site form cannot send.
+      return fail(403, "This request did not come from the app.");
+    }
+  }
+
+  if (session) {
+    if (OPEN_PAGES.slice(0, 2).some((p) => p.test(path))) return sendRedirect(event, "/", 302);
+    return;
+  }
+  // Asked on each request, so turning the summary off closes it at once.
+  const summaryOn = () => auth.setupState(accounts) !== "pending" && auth.publicSettings(accounts).enabled;
+  if (api) {
+    if (OPEN_API.some((p) => p.test(path))) return;
+    if (PUBLIC_API.test(path) && method === "GET" && summaryOn()) return;
+    return fail(401, "Sign in to continue.");
+  }
+  if (PUBLIC_PAGE.test(path) && summaryOn()) return;
+  // The front door: with the summary on, a visitor sees it, with a link to sign in.
+  if (path === "/" && summaryOn()) return sendRedirect(event, "/summary", 302);
+  if (OPEN_PAGES.some((p) => p.test(path))) {
+    // Until the first admin exists there is nothing to sign in to.
+    if (auth.setupState(accounts) === "pending" && !/^\/setup\/?$/.test(path)) return sendRedirect(event, "/setup", 302);
+    return;
+  }
+  if (auth.setupState(accounts) === "pending") return sendRedirect(event, "/setup", 302);
+  const next = path.startsWith("/") && !path.startsWith("//") && path !== "/" ? `?next=${encodeURIComponent(event.path)}` : "";
+  return sendRedirect(event, `/login${next}`, 302);
+});

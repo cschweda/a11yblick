@@ -1,0 +1,21 @@
+{
+  "id": "block-403",
+  "tests": "The server answers 403 with an error page. Status must be blocked, never scored, even though the error page is valid HTML.",
+  "serve": {
+    "flawed": {
+      "status": 403
+    }
+  },
+  "pages": {
+    "flawed": {
+      "status": "blocked",
+      "scored": false,
+      "noFindings": true
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100
+    }
+  }
+}

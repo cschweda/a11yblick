@@ -1,0 +1,34 @@
+{
+  "id": "decorative-alt",
+  "tests": "alt=\"\" marks an image as decorative and must never be a failure; the same image with no alt attribute at all is one.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "1.1.1"
+      ],
+      "findings": [
+        {
+          "check": "image-alt",
+          "outcome": "failed",
+          "count": 1
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100,
+      "none": [
+        {
+          "check": "image-alt",
+          "outcome": "failed"
+        },
+        {
+          "check": "image-alt",
+          "outcome": "needsReview"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,9 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+# Install scripts run only for the packages named here. esbuild (through
+# Nuxt and Vite) installs its platform binary; vue-demi's script only
+# rewrites its own files for Vue 2, which is not used.
+allowBuilds:
+  esbuild: true
+  vue-demi: false

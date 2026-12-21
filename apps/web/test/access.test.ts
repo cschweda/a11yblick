@@ -1,0 +1,454 @@
+import { spawn, spawnSync } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { auth, createSite, openDb } from "@a11yblick/db";
+import type { Db } from "@a11yblick/db";
+
+// The built app, started on this machine against an empty instance, and
+// asked what each kind of visitor may do (AGENTS.md rule 10, design §10.2).
+
+const web = fileURLToPath(new URL("../", import.meta.url));
+let server: ChildProcess;
+let origin = "";
+let dir = "";
+let db: Db;
+let accounts: Db;
+let siteA = 0;
+let siteB = 0;
+let setupToken = "";
+const log: string[] = [];
+
+interface Who {
+  cookie: string;
+  csrf: string;
+}
+const who: Record<"admin" | "editor" | "viewer", Who> = { admin: { cookie: "", csrf: "" }, editor: { cookie: "", csrf: "" }, viewer: { cookie: "", csrf: "" } };
+
+const call = (path: string, options: { as?: Who; method?: string; body?: unknown; headers?: Record<string, string>; origin?: string | null } = {}) => {
+  const method = options.method ?? "GET";
+  const headers: Record<string, string> = { ...(options.body !== undefined ? { "content-type": "application/json" } : {}) };
+  if (method !== "GET" && options.origin !== null) headers.origin = options.origin ?? origin;
+  if (options.as) {
+    headers.cookie = options.as.cookie;
+    if (method !== "GET") headers["x-csrf-token"] = options.as.csrf;
+  } else if (method !== "GET") headers["x-a11yblick"] = "1";
+  return fetch(`${origin}${path}`, { method, headers: { ...headers, ...options.headers }, redirect: "manual", ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}) });
+};
+
+async function signIn(email: string, password: string): Promise<Who> {
+  const res = await call("/api/auth/login", { method: "POST", body: { email, password } });
+  expect(res.status).toBe(200);
+  const cookie = res.headers.getSetCookie()[0]!.split(";")[0]!;
+  const me = (await (await call("/api/auth/me", { as: { cookie, csrf: "" } })).json()) as { csrf: string };
+  return { cookie, csrf: me.csrf };
+}
+
+const PASSWORD = { admin: "orchard kettle violin 41 meadow", editor: "lantern pebble harbor 77 quilt", viewer: "thimble canyon marble 12 fennel" };
+
+beforeAll(async () => {
+  const built = spawnSync("pnpm", ["--filter", "@a11yblick/web", "build"], { cwd: join(web, "../.."), stdio: ["ignore", "ignore", "pipe"] });
+  if (built.status !== 0) throw new Error(`the web app did not build: ${built.stderr}`);
+  dir = mkdtempSync(join(tmpdir(), "a11yblick-web-"));
+  db = openDb(join(dir, "a11yblick.db"));
+  siteA = createSite(db, { name: "Site A", baseUrl: "https://a.example.org/" }).id;
+  siteB = createSite(db, { name: "Site B", baseUrl: "https://b.example.org/" }).id;
+  const port = await new Promise<number>((resolve) => {
+    const probe = createServer().listen(0, "127.0.0.1", () => {
+      const { port } = probe.address() as { port: number };
+      probe.close(() => resolve(port));
+    });
+  });
+  origin = `http://localhost:${port}`;
+  server = spawn(process.execPath, [join(web, ".output/server/index.mjs")], {
+    cwd: web,
+    env: { PATH: process.env.PATH ?? "", A11YBLICK_APP_DIR: web, A11YBLICK_DB: join(dir, "a11yblick.db"), A11YBLICK_ACCOUNTS_DB: join(dir, "accounts.db"), NITRO_HOST: "localhost", NITRO_PORT: String(port), A11YBLICK_URL: origin },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  server.stdout!.on("data", (chunk: Buffer) => log.push(chunk.toString()));
+  for (let i = 0; i < 150; i++) {
+    if (await fetch(`${origin}/health`).then((r) => r.ok, () => false)) break;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  setupToken = /setup\?token=([\w-]+)/.exec(log.join(""))?.[1] ?? "";
+  accounts = auth.openAuthDb(join(dir, "accounts.db"));
+}, 120_000);
+
+afterAll(() => {
+  server?.kill();
+  accounts?.close();
+  db?.close();
+  if (dir) rmSync(dir, { recursive: true, force: true });
+});
+
+describe("before anyone has an account", () => {
+  it("prints a one-time setup link, and sends every page to setup", async () => {
+    expect(setupToken.length).toBeGreaterThan(20);
+    const res = await call("/");
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/setup");
+  });
+
+  it("answers /health with up or down and nothing else", async () => {
+    expect(await (await call("/health")).json()).toEqual({ ok: true });
+  });
+
+  it("refuses setup without the token, and a weak password with it", async () => {
+    expect((await call("/api/auth/setup", { method: "POST", body: { token: "wrong", email: "a@example.org", name: "A", password: PASSWORD.admin } })).status).toBe(400);
+    const weak = await call("/api/auth/setup", { method: "POST", body: { token: setupToken, email: "admin@example.org", name: "Ada Admin", password: "password1234" } });
+    expect(weak.status).toBe(400);
+    expect(auth.userCount(accounts)).toBe(0);
+  });
+
+  it("makes the first admin once; the link is then dead", async () => {
+    const res = await call("/api/auth/setup", { method: "POST", body: { token: setupToken, email: "admin@example.org", name: "Ada Admin", password: PASSWORD.admin } });
+    expect(res.status).toBe(200);
+    expect(res.headers.getSetCookie()[0]).toMatch(/HttpOnly/i);
+    expect(res.headers.getSetCookie()[0]).toMatch(/Secure/i);
+    expect(res.headers.getSetCookie()[0]).toMatch(/SameSite=Lax/i);
+    expect((await call("/api/auth/setup", { method: "POST", body: { token: setupToken, email: "b@example.org", name: "B", password: PASSWORD.editor } })).status).toBe(400);
+    expect(auth.userCount(accounts)).toBe(1);
+    who.admin = await signIn("admin@example.org", PASSWORD.admin);
+  });
+});
+
+describe("the public summary", () => {
+  it("does not exist until an admin turns it on", async () => {
+    expect((await call("/api/public/summary")).status).toBe(401);
+    const page = await call("/summary");
+    expect(page.status).toBe(302);
+    expect(page.headers.get("location")).toMatch(/^\/login/);
+    expect((await call("/api/admin/public", { method: "PUT", body: { enabled: true } })).status).toBe(401);
+  });
+
+  it("is turned on by an admin only, and then shows scores and nothing else", async () => {
+    const res = await call("/api/admin/public", { as: who.admin, method: "PUT", body: { enabled: true, owner: "Example Agency", contactName: "Ada Admin", contactEmail: "ada@example.org", sites: [siteA] } });
+    expect(res.status).toBe(200);
+    const open = await call("/api/public/summary");
+    expect(open.status).toBe(200);
+    const body = (await open.json()) as { sites: Record<string, unknown>[]; contact: unknown };
+    expect(body.sites.map((s) => s.name)).toEqual(["Site A"]);
+    expect(Object.keys(body.sites[0]!).sort()).toEqual(["address", "change", "first", "lastScanAt", "name", "pages", "pagesNotRead", "provisional", "scans", "score", "trend"]);
+    expect((await call("/summary")).status).toBe(200);
+    const front = await call("/");
+    expect(front.status).toBe(302);
+    expect(front.headers.get("location")).toBe("/summary");
+    // The two pages that say how it is measured open with it, and carry none of the instance's data.
+    expect((await call("/trust")).status).toBe(200);
+    expect((await call("/technical")).status).toBe(200);
+    const about = await call("/api/public/trust");
+    expect(about.status).toBe(200);
+    expect(Object.keys((await about.json()) as object).sort()).toEqual(["proof", "version"]);
+    // Status says up or down and nothing else.
+    const status = await call("/api/public/status");
+    expect(status.status).toBe(200);
+    const said = (await status.json()) as { parts: Record<string, string> };
+    expect(Object.keys(said).sort()).toEqual(["at", "level", "ok", "parts", "scanning", "version"]);
+    // The full status is for people who have signed in.
+    expect((await call("/api/status")).status).toBe(401);
+    expect(Object.keys(said.parts).sort()).toEqual(["database", "web", "worker"]);
+    expect((await call("/status")).status).toBe(200);
+    // The ledger and the answers for auditors are an admin's.
+    for (const path of ["/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export"]) expect((await call(path)).status, path).toBe(401);
+    // Security does not: it needs a sign-in, like everything else.
+    expect((await call("/security")).headers.get("location")).toMatch(/^\/login/);
+    expect((await call("/api/security")).status).toBe(401);
+    expect((await call("/api/security", { as: who.admin })).status).toBe(200);
+    // It is read-only, and it opens nothing else.
+    expect((await call("/api/public/summary", { method: "POST", body: {} })).status).toBe(401);
+    for (const path of ["/api/sites", `/api/sites/${siteA}`, `/api/sites/${siteA}/record`, `/api/sites/${siteA}/export/report.csv`, "/api/export/report.csv", "/api/trust", "/api/admin/public"]) expect((await call(path)).status, path).toBe(401);
+  });
+
+  it("closes at once when turned off", async () => {
+    // Taking a site off is seen at once, not when a kept copy runs out.
+    expect((await call("/api/admin/public", { as: who.admin, method: "PUT", body: { sites: [] } })).status).toBe(200);
+    expect(((await (await call("/api/public/summary")).json()) as { sites: unknown[] }).sites).toEqual([]);
+    expect((await call("/api/admin/public", { as: who.admin, method: "PUT", body: { enabled: false } })).status).toBe(200);
+    expect((await call("/api/public/summary")).status).toBe(401);
+    expect((await call("/")).headers.get("location")).toMatch(/^\/login/);
+  });
+});
+
+describe("signed out", () => {
+  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/public/status", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/status/stream", "/api/sites/1", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/pages/1", "/api/scans/1", "/api/checks/1"];
+  it.each(closed)("%s answers 401", async (path) => {
+    expect((await call(path)).status).toBe(401);
+  });
+
+  it.each(["/", "/sites/1", "/admin", "/security", "/trust", "/technical", "/summary", "/status", "/admin/evidence", "/account", "/issues/1"])("%s goes to sign-in", async (path) => {
+    const res = await call(path);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toMatch(/^\/login/);
+  });
+
+  it("serves sign-in with a content security policy, no framing and no caching", async () => {
+    const res = await call("/login");
+    expect(res.status).toBe(200);
+    const csp = res.headers.get("content-security-policy") ?? "";
+    expect(csp).toMatch(/default-src 'self'/);
+    expect(csp).toMatch(/script-src 'self' 'nonce-[^']+'/);
+    expect(csp).not.toMatch(/script-src[^;]*unsafe-inline/);
+    expect(csp).toMatch(/frame-ancestors 'none'/);
+    expect(res.headers.get("x-frame-options")).toBe("DENY");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const html = await res.text();
+    // every inline script carries the nonce
+    const nonce = /'nonce-([^']+)'/.exec(csp)![1]!;
+    for (const tag of html.match(/<script(?![^>]*\bsrc=)[^>]*>/g) ?? []) expect(tag).toContain(`nonce="${nonce}"`);
+  });
+
+  it("says the same thing for a wrong password and an unknown address", async () => {
+    const wrong = await call("/api/auth/login", { method: "POST", body: { email: "admin@example.org", password: "not the password at all" } });
+    const unknown = await call("/api/auth/login", { method: "POST", body: { email: "nobody@example.org", password: "not the password at all" } });
+    expect(wrong.status).toBe(401);
+    expect(unknown.status).toBe(401);
+    expect(((await wrong.json()) as { message: string }).message).toBe(((await unknown.json()) as { message: string }).message);
+  });
+});
+
+describe("requests that did not come from the app", () => {
+  it("refuses a change with no Origin, another site's Origin, or no CSRF token", async () => {
+    expect((await call("/api/sites", { as: who.admin, method: "POST", body: { name: "X", baseUrl: "https://x.example.org/" }, origin: null })).status).toBe(403);
+    expect((await call("/api/sites", { as: who.admin, method: "POST", body: { name: "X", baseUrl: "https://x.example.org/" }, origin: "https://evil.example" })).status).toBe(403);
+    expect((await call("/api/sites", { as: { cookie: who.admin.cookie, csrf: "wrong" }, method: "POST", body: { name: "X", baseUrl: "https://x.example.org/" } })).status).toBe(403);
+    expect((await call("/api/auth/login", { method: "POST", body: { email: "admin@example.org", password: PASSWORD.admin }, headers: { "x-a11yblick": "" } })).status).toBe(403);
+    expect(db.prepare("select count(*) as n from sites").get()).toEqual({ n: 2 });
+  });
+
+  it("does not take a client's word for the app's own address", async () => {
+    // Origin and X-Forwarded-Host agree with each other and with nothing else.
+    const res = await call("/api/sites", { as: who.admin, method: "POST", body: { name: "X", baseUrl: "https://x.example.org/" }, origin: "https://evil.example", headers: { "x-forwarded-host": "evil.example" } });
+    expect(res.status).toBe(403);
+  });
+
+  it("refuses a request too large to be one of its own, before reading it", async () => {
+    const res = await fetch(`${origin}/api/auth/login`, { method: "POST", headers: { "content-type": "application/json", origin, "x-a11yblick": "1" }, body: JSON.stringify({ email: "a@example.org", password: "x".repeat(600_000) }) });
+    expect(res.status).toBe(413);
+  });
+
+  it("does not let a link mark an admin's notices as read, or a sort that is not one break a list", async () => {
+    accounts.prepare("insert into notices (at, kind, message) values (?, 'lockout', 'test')").run(new Date().toISOString());
+    expect((await call("/api/admin/system", { as: who.admin })).status).toBe(200);
+    expect((accounts.prepare("select count(*) as n from notices where seen_at is null").get() as { n: number }).n).toBeGreaterThan(0);
+    expect((await call(`/api/sites/${siteA}/issues?sort=__proto__`, { as: who.admin })).status).toBe(200);
+    expect((await call(`/api/sites/${siteA}/pages?sort=constructor`, { as: who.admin })).status).toBe(200);
+  });
+
+  it("scans only web addresses", async () => {
+    const res = await call(`/api/sites/${siteA}/scan`, { as: who.admin, method: "POST", body: { type: "urls", urls: ["file://a.example.org/etc/passwd"] } });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe("roles", () => {
+  it("an admin invites an editor and a viewer to one site each; each link works once", async () => {
+    for (const [role, siteId] of [["editor", siteA], ["viewer", siteA]] as const) {
+      const made = await call("/api/admin/invitations", { as: who.admin, method: "POST", body: { email: `${role}@example.org`, role, siteIds: [siteId] } });
+      expect(made.status).toBe(200);
+      const { link } = (await made.json()) as { link: string };
+      const token = link.split("/invite/")[1]!;
+      expect(link.startsWith(`${origin}/invite/`)).toBe(true);
+      expect(((await (await call(`/api/auth/invitation?token=${token}`)).json()) as { valid: boolean }).valid).toBe(true);
+      expect((await call("/api/auth/invitation", { method: "POST", body: { token, name: `${role} person`, password: PASSWORD[role] } })).status).toBe(200);
+      expect((await call("/api/auth/invitation", { method: "POST", body: { token, name: "again", password: PASSWORD[role] } })).status).toBe(400);
+      who[role] = await signIn(`${role}@example.org`, PASSWORD[role]);
+    }
+  });
+
+  it("a site someone was not given looks exactly like one that does not exist", async () => {
+    for (const person of [who.editor, who.viewer]) {
+      const list = (await (await call("/api/sites", { as: person })).json()) as { sites: { id: number }[]; canAdd: boolean };
+      expect(list.sites.map((s) => s.id)).toEqual([siteA]);
+      expect(list.canAdd).toBe(false);
+      const hidden = await call(`/api/sites/${siteB}`, { as: person });
+      const missing = await call("/api/sites/987654", { as: person });
+      expect(hidden.status).toBe(404);
+      expect(missing.status).toBe(404);
+      expect(((await hidden.json()) as { message: string }).message).toBe(((await missing.json()) as { message: string }).message);
+      for (const path of ["settings", "issues", "pages", "scans", "review", "criteria", "export/issues.csv"]) expect((await call(`/api/sites/${siteB}/${path}`, { as: person })).status).toBe(404);
+      expect((await call(`/api/sites/${siteB}/scan`, { as: person, method: "POST", body: { type: "full" } })).status).toBe(404);
+    }
+  });
+
+  it("a viewer reads; only an editor or admin changes", async () => {
+    expect((await call(`/api/sites/${siteA}`, { as: who.viewer })).status).toBe(200);
+    expect((await call(`/api/sites/${siteA}/scan`, { as: who.viewer, method: "POST", body: { type: "full" } })).status).toBe(403);
+    expect((await call(`/api/sites/${siteA}/settings`, { as: who.viewer, method: "PUT", body: { name: "Renamed" } })).status).toBe(403);
+    expect((await call(`/api/sites/${siteA}/check`, { as: who.viewer, method: "POST", body: { url: "https://a.example.org/" } })).status).toBe(403);
+    expect((await call(`/api/sites/${siteA}/scan`, { as: who.editor, method: "POST", body: { type: "full" } })).status).toBe(200);
+    expect((await call(`/api/sites/${siteA}/settings`, { as: who.editor, method: "PUT", body: { name: "Site A, renamed" } })).status).toBe(200);
+    expect(db.prepare("select name from sites where id = ?").get(siteA)).toEqual({ name: "Site A, renamed" });
+  });
+
+  it("only an admin adds or deletes sites, sets robots.txt aside, or sees admin screens", async () => {
+    for (const person of [who.editor, who.viewer]) {
+      expect((await call("/api/sites", { as: person, method: "POST", body: { name: "New", baseUrl: "https://new.example.org/" } })).status).toBe(403);
+      expect((await call(`/api/sites/${siteA}`, { as: person, method: "DELETE", body: { confirm: "Site A, renamed" } })).status).toBe(403);
+      for (const path of ["/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/admin/public", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export"]) expect((await call(path, { as: person })).status, path).toBe(403);
+      expect((await call("/api/admin/ledger/verify", { as: person, method: "POST", body: {} })).status).toBe(403);
+      expect((await call("/api/admin/invitations", { as: person, method: "POST", body: { email: "x@example.org", role: "admin" } })).status).toBe(403);
+      expect((await call(`/api/admin/users/1`, { as: person, method: "POST", body: { role: "viewer" } })).status).toBe(403);
+    }
+    // An admin reads the ledger, downloads it and checks it; the check is in the audit log.
+    expect((await call("/api/admin/evidence", { as: who.admin })).status).toBe(200);
+    // The full status: an admin sees the server's own details; anyone else sees counts for their own sites and nothing of the server.
+    const forAdmin = (await (await call("/api/status", { as: who.admin })).json()) as Record<string, unknown>;
+    expect(Object.keys(forAdmin).sort()).toEqual(["admin", "at", "database", "day", "last", "ledger", "level", "queue", "scans", "sites", "version", "web", "worker"]);
+    for (const person of [who.editor, who.viewer]) {
+      const said = (await (await call("/api/status", { as: person })).json()) as Record<string, unknown>;
+      expect(Object.keys(said).sort()).toEqual(["admin", "at", "day", "last", "level", "queue", "scans", "sites"]);
+      // The scans listed under the counts are of sites this person may see, and of no other.
+      for (const scan of said.scans as { siteId: number }[]) expect((await call(`/api/sites/${scan.siteId}`, { as: person })).status).toBe(200);
+      expect(said.sites as number).toBeLessThan(forAdmin.sites as number);
+    }
+    expect((await call(`/api/admin/evidence?site=${siteA}`, { as: who.admin })).status).toBe(200);
+    expect((await call("/api/admin/ledger?kind=page&from=2026-01-01", { as: who.admin })).status).toBe(200);
+    const file = await call("/api/admin/ledger/export", { as: who.admin });
+    expect(file.headers.get("content-type")).toMatch(/text\/csv/);
+    expect((await file.text()).split("\r\n")[0]).toContain("Hash of the entry before");
+    const verified = await call("/api/admin/ledger/verify", { as: who.admin, method: "POST", body: {} });
+    expect(await verified.json()).toMatchObject({ ok: true, brokenAt: null });
+    expect(auth.auditLog(accounts, { limit: 20 }).map((row) => row.action)).toContain("ledger.verified");
+    expect((await call(`/api/sites/${siteA}/settings`, { as: who.editor, method: "PUT", body: { robotsOverride: true, robotsReason: "ours" } })).status).toBe(403);
+    expect((await call(`/api/sites/${siteA}/cancel`, { as: who.editor, method: "POST", body: { what: "running" } })).status).toBe(403);
+  });
+
+  it("four roles: an auditor downloads nothing, and an admin does everything but people, the public summary and deleting a site", async () => {
+    // An auditor (the viewer role) reads on screen and takes nothing away; an editor may download.
+    expect((await call(`/api/sites/${siteA}/issues`, { as: who.viewer })).status).toBe(200);
+    for (const file of ["report", "issues", "pages", "success-criteria"]) {
+      expect((await call(`/api/sites/${siteA}/export/${file}.csv`, { as: who.viewer })).status).toBe(403);
+      expect((await call(`/api/sites/${siteA}/export/${file}.csv`, { as: who.editor })).status).toBe(200);
+    }
+    // The audit report is taken away on paper: the same rule.
+    expect((await call(`/api/sites/${siteA}/report`, { as: who.viewer })).status).toBe(403);
+    const report = await call(`/api/sites/${siteA}/report`, { as: who.editor });
+    expect(report.status).toBe(200);
+    const onPaper = (await report.json()) as { preparedBy: object; criteria: unknown[]; pages: unknown[] };
+    expect(Object.keys(onPaper.preparedBy).sort()).toEqual(["email", "name"]);
+    expect(Array.isArray(onPaper.criteria) && Array.isArray(onPaper.pages)).toBe(true);
+    expect((await call("/api/export/report.csv", { as: who.viewer })).status).toBe(403);
+    expect((await call("/api/export/report.csv", { as: who.editor })).status).toBe(200);
+
+    // The first account is a superadmin; it makes an admin.
+    const made = await call("/api/admin/invitations", { as: who.admin, method: "POST", body: { email: "manager@example.org", role: "admin" } });
+    const token = ((await made.json()) as { link: string }).link.split("/invite/")[1]!;
+    const password = "copper lantern sparrow 58 tundra";
+    expect((await call("/api/auth/invitation", { method: "POST", body: { token, name: "Mid Admin", password } })).status).toBe(200);
+    const manager = await signIn("manager@example.org", password);
+    const users = ((await (await call("/api/admin/users", { as: who.admin })).json()) as { users: { id: number; email: string; role: string }[] }).users;
+    expect(users.find((u) => u.email === "admin@example.org")!.role).toBe("superadmin");
+    expect(users.find((u) => u.email === "manager@example.org")!.role).toBe("admin");
+
+    // An admin: every site, adding sites, scans, settings, downloads and the admin screens that only read.
+    for (const path of [`/api/sites/${siteA}`, `/api/sites/${siteB}`, `/api/sites/${siteA}/export/report.csv`, "/api/admin/audit", "/api/admin/system", "/api/admin/evidence", "/api/admin/ledger"]) expect((await call(path, { as: manager })).status, path).toBe(200);
+    const added = await call("/api/sites", { as: manager, method: "POST", body: { name: "Site D", baseUrl: "https://d.example.org/" } });
+    expect(added.status).toBe(200);
+    const { id } = (await added.json()) as { id: number };
+    expect((await call(`/api/sites/${id}/settings`, { as: manager, method: "PUT", body: { name: "Site D, renamed" } })).status).toBe(200);
+    // Not people, not the public summary, not deleting a site.
+    for (const path of ["/api/admin/users", "/api/admin/public"]) expect((await call(path, { as: manager })).status, path).toBe(403);
+    expect((await call("/api/admin/invitations", { as: manager, method: "POST", body: { email: "x@example.org", role: "viewer" } })).status).toBe(403);
+    expect((await call(`/api/admin/users/${users.find((u) => u.email === "manager@example.org")!.id}`, { as: manager, method: "POST", body: { role: "superadmin" } })).status).toBe(403);
+    expect((await call("/api/admin/public", { as: manager, method: "PUT", body: { enabled: true } })).status).toBe(403);
+    expect((await call(`/api/sites/${id}`, { as: manager, method: "DELETE", body: { confirm: "Site D, renamed" } })).status).toBe(403);
+    expect((await call(`/api/sites/${id}`, { as: who.admin, method: "DELETE", body: { confirm: "Site D, renamed" } })).status).toBe(200);
+  });
+
+  it("an admin adds a site, and deletes one only by typing its name", async () => {
+    const made = await call("/api/sites", { as: who.admin, method: "POST", body: { name: "Site C", baseUrl: "https://c.example.org/" } });
+    expect(made.status).toBe(200);
+    const { id } = (await made.json()) as { id: number };
+    expect((await call(`/api/sites/${id}`, { as: who.admin, method: "DELETE", body: { confirm: "site c" } })).status).toBe(400);
+    expect((await call(`/api/sites/${id}`, { as: who.admin, method: "DELETE", body: { confirm: "Site C" } })).status).toBe(200);
+    expect((await call(`/api/sites/${id}`, { as: who.admin })).status).toBe(404);
+    // Nobody can be given a site that is being deleted, and its number is never used for another site.
+    const users = ((await (await call("/api/admin/users", { as: who.admin })).json()) as { users: { id: number; email: string; siteIds: number[] }[] }).users;
+    const editor = users.find((u) => u.email === "editor@example.org")!;
+    expect((await call(`/api/admin/users/${editor.id}`, { as: who.admin, method: "POST", body: { siteIds: [...editor.siteIds, id] } })).status).toBe(200);
+    const after = ((await (await call("/api/admin/users", { as: who.admin })).json()) as { users: { id: number; siteIds: number[] }[] }).users.find((u) => u.id === editor.id)!;
+    expect(after.siteIds).toEqual(editor.siteIds);
+    const next = (await (await call("/api/sites", { as: who.admin, method: "POST", body: { name: "Site D", baseUrl: "https://d.example.org/" } })).json()) as { id: number };
+    expect(next.id).toBeGreaterThan(id);
+  });
+
+  it("writes what was done to the audit log, with who did it", async () => {
+    const { rows } = (await (await call("/api/admin/audit", { as: who.admin })).json()) as { rows: { actor: string; action: string }[] };
+    const actions = rows.map((r) => `${r.actor} ${r.action}`);
+    expect(actions).toContain("admin@example.org site.added");
+    expect(actions).toContain("admin@example.org site.deleted");
+    expect(actions).toContain("editor@example.org scan.requested");
+    expect(actions).toContain("editor@example.org site.settings-changed");
+    expect(actions).toContain("admin@example.org invitation.created");
+  });
+});
+
+describe("sessions", () => {
+  it("a disabled account's session stops working at once", async () => {
+    const users = ((await (await call("/api/admin/users", { as: who.admin })).json()) as { users: { id: number; email: string }[] }).users;
+    const viewer = users.find((u) => u.email === "viewer@example.org")!;
+    // A live status stream that is already open ends too.
+    const stream = await call("/api/status/stream", { as: who.viewer });
+    expect(stream.status).toBe(200);
+    expect((await call(`/api/admin/users/${viewer.id}`, { as: who.admin, method: "POST", body: { disabled: true } })).status).toBe(200);
+    expect((await call("/api/sites", { as: who.viewer })).status).toBe(401);
+    const reader = stream.body!.getReader();
+    const ended = await Promise.race([
+      (async () => {
+        for (;;) if ((await reader.read()).done) return true;
+      })(),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 8000)),
+    ]);
+    if (!ended) await reader.cancel();
+    expect(ended).toBe(true);
+  });
+
+  it("an admin cannot disable or demote the last admin", async () => {
+    const users = ((await (await call("/api/admin/users", { as: who.admin })).json()) as { me: number }).me;
+    expect((await call(`/api/admin/users/${users}`, { as: who.admin, method: "POST", body: { disabled: true } })).status).toBe(400);
+    expect((await call(`/api/admin/users/${users}`, { as: who.admin, method: "POST", body: { role: "viewer" } })).status).toBe(400);
+  });
+
+  it("changing the password needs the current one, and signs the other sessions out", async () => {
+    const second = await signIn("editor@example.org", PASSWORD.editor);
+    expect((await call("/api/auth/account", { as: who.editor, method: "POST", body: { currentPassword: "wrong wrong wrong", newPassword: "saddle orbit pumpkin 58 ferry" } })).status).toBe(400);
+    expect((await call("/api/auth/account", { as: who.editor, method: "POST", body: { currentPassword: PASSWORD.editor, newPassword: "saddle orbit pumpkin 58 ferry" } })).status).toBe(200);
+    expect((await call("/api/auth/me", { as: who.editor })).status).toBe(200);
+    expect((await call("/api/auth/me", { as: second })).status).toBe(401);
+  });
+
+  it("signing out ends the session", async () => {
+    expect((await call("/api/auth/logout", { as: who.editor, method: "POST", body: {} })).status).toBe(200);
+    expect((await call("/api/auth/me", { as: who.editor })).status).toBe(401);
+  });
+
+  it("a session is not a way to guess the password: five wrong tries end every session", async () => {
+    const one = await signIn("editor@example.org", "saddle orbit pumpkin 58 ferry");
+    const two = await signIn("editor@example.org", "saddle orbit pumpkin 58 ferry");
+    const guess = (n: number) => call("/api/auth/account", { as: one, method: "POST", body: { currentPassword: `not it ${n}`, newPassword: "walnut trolley 93 glacier moth" } });
+    for (let n = 1; n <= 4; n++) expect((await guess(n)).status).toBe(400);
+    expect((await guess(5)).status).toBe(401);
+    expect((await call("/api/auth/me", { as: one })).status).toBe(401);
+    expect((await call("/api/auth/me", { as: two })).status).toBe(401);
+    // The password did not change.
+    await signIn("editor@example.org", "saddle orbit pumpkin 58 ferry");
+    const entries = ((await (await call("/api/admin/audit", { as: who.admin })).json()) as { rows: { action: string }[] }).rows.map((r) => r.action);
+    expect(entries.filter((a) => a === "account.password-check-failed").length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("wrong tries sent all at once are counted as surely as one after another", async () => {
+    const extra = await signIn("admin@example.org", PASSWORD.admin);
+    const answers = await Promise.all(Array.from({ length: 9 }, (_, n) => call("/api/auth/account", { as: extra, method: "POST", body: { currentPassword: `guess ${n}`, newPassword: "walnut trolley 93 glacier moth" } }).then((r) => r.status)));
+    expect(answers.filter((status) => status === 400).length).toBeLessThanOrEqual(4);
+    // The rest are refused: signed out (401), or arriving after the session ended (403).
+    expect(answers.filter((status) => ![400, 401, 403].includes(status))).toEqual([]);
+    expect((await call("/api/auth/me", { as: extra })).status).toBe(401);
+    // The right password is no use either until the tries have run out with time.
+    const again = await signIn("admin@example.org", PASSWORD.admin);
+    expect((await call("/api/auth/account", { as: again, method: "POST", body: { currentPassword: PASSWORD.admin, newPassword: "walnut trolley 93 glacier moth" } })).status).toBe(401);
+  });
+});

@@ -12,6 +12,13 @@ a11yblick itself is licensed under the MIT License (see `LICENSE`). It depends o
 | Nuxt UI | UI components | MIT | https://github.com/nuxt/ui |
 | Inter | Typeface (self-hosted) | SIL Open Font License 1.1 | https://github.com/rsms/inter |
 
+## Files included in this repository
+
+| File | From | License | Changes |
+|---|---|---|---|
+| `deploy/docker/seccomp-chromium.json` | Playwright's seccomp profile for running Chromium in Docker (v1.66.0), itself Docker's default profile plus user namespaces | Apache License 2.0 | `chroot` allowed without the chroot capability; `io_uring_setup`, `io_uring_enter` and `io_uring_register` removed |
+| `packages/db/wordlists/common-passwords.txt` | The entries of 12 characters or more from the "100k most used passwords" list published by the UK National Cyber Security Centre with Have I Been Pwned, taken from the SecLists collection | MIT (SecLists) | lower-cased, sorted, shorter entries dropped |
+
 ## Planned optional module
 
 | Project | Used for | License | Source |

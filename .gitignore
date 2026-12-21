@@ -21,7 +21,9 @@ dist/
 *.db-shm
 *.sqlite
 *.sqlite3
-data/
+# Only the folder at the top: `data/` alone also hid packages/scan-core/data,
+# which holds a file every scan reads.
+/data/
 
 # Scan artifacts
 screenshots/
@@ -59,3 +61,12 @@ Thumbs.db
 
 # Local reference material (never commit third-party product screenshots or exports)
 reference/
+
+# Downloaded corpora caches (pinned, fetched at run time)
+.cache/
+
+# CLI recordings made outside the corpus
+/recordings/
+
+# Report data written by pnpm corpus (holds timings)
+corpus/.results/

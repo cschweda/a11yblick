@@ -1,0 +1,38 @@
+# The default install: Caddy in front, with automatic HTTPS.
+#
+#   docker compose up -d
+
+include:
+  - compose.base.yml
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      A11YBLICK_DOMAIN: ${A11YBLICK_DOMAIN:?set A11YBLICK_DOMAIN in .env}
+      A11YBLICK_EMAIL: ${A11YBLICK_EMAIL:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - public
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+
+volumes:
+  caddy-data: {}
+  caddy-config: {}

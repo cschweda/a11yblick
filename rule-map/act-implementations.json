@@ -1,0 +1,449 @@
+{
+  "source": "w3c/wcag-act-rules@2c5186bec21849efc9dd6db896cac5dcb7c57fbf _data/wcag-act-rules/implementations/alfa.json (Alfa 0.118.0, 13 July 2026)",
+  "rules": {
+    "047fe0": {
+      "name": "Document has heading for non-repeated content",
+      "alfa": []
+    },
+    "09o5cg": {
+      "name": "Text has enhanced contrast",
+      "alfa": [
+        "sia-r66"
+      ]
+    },
+    "0ssw9k": {
+      "name": "Scrollable content can be reached with sequential focus navigation",
+      "alfa": [
+        "sia-r84"
+      ]
+    },
+    "0va7u6": {
+      "name": "HTML images contain no text",
+      "alfa": []
+    },
+    "1a02b0": {
+      "name": "Audio and visuals of video element have transcript",
+      "alfa": []
+    },
+    "1ea59c": {
+      "name": "Video element visual content has audio description",
+      "alfa": []
+    },
+    "1ec09b": {
+      "name": "Video element visual content has strict accessible alternative",
+      "alfa": []
+    },
+    "23a2a8": {
+      "name": "Image has non-empty accessible name",
+      "alfa": [
+        "sia-r2"
+      ]
+    },
+    "24afc2": {
+      "name": "Important letter spacing in style attributes is wide enough",
+      "alfa": [
+        "sia-r91"
+      ]
+    },
+    "2779a5": {
+      "name": "HTML page has non-empty title",
+      "alfa": [
+        "sia-r1"
+      ]
+    },
+    "2eb176": {
+      "name": "Audio element content has transcript",
+      "alfa": []
+    },
+    "2ee8b8": {
+      "name": "Visible label is part of accessible name",
+      "alfa": [
+        "sia-r14"
+      ]
+    },
+    "2t702h": {
+      "name": "Summary element has non-empty accessible name",
+      "alfa": [
+        "sia-r116"
+      ]
+    },
+    "307n5z": {
+      "name": "Element with presentational children has no focusable content",
+      "alfa": [
+        "sia-r90"
+      ]
+    },
+    "36b590": {
+      "name": "Error message describes invalid form field value",
+      "alfa": []
+    },
+    "3e12e1": {
+      "name": "Block of repeated content is collapsible",
+      "alfa": []
+    },
+    "46ca7f": {
+      "name": "Element marked as decorative is not exposed",
+      "alfa": [
+        "sia-r86"
+      ]
+    },
+    "4b1c6c": {
+      "name": "Iframe elements with identical accessible names have equivalent purpose",
+      "alfa": [
+        "sia-r15"
+      ]
+    },
+    "4c31df": {
+      "name": "Audio or video element that plays automatically has a control mechanism",
+      "alfa": []
+    },
+    "4e8ab6": {
+      "name": "Element with role attribute has required states and properties",
+      "alfa": [
+        "sia-r16"
+      ]
+    },
+    "59796f": {
+      "name": "Image button has non-empty accessible name",
+      "alfa": [
+        "sia-r28"
+      ]
+    },
+    "59br37": {
+      "name": "Zoomed text node is not clipped with CSS overflow",
+      "alfa": []
+    },
+    "5c01ea": {
+      "name": "ARIA state or property is permitted",
+      "alfa": [
+        "sia-r18"
+      ]
+    },
+    "5effbb": {
+      "name": "Link in context is descriptive",
+      "alfa": []
+    },
+    "5f99a7": {
+      "name": "ARIA attribute is defined in WAI-ARIA",
+      "alfa": [
+        "sia-r20"
+      ]
+    },
+    "674b10": {
+      "name": "Role attribute has valid value",
+      "alfa": [
+        "sia-r110"
+      ]
+    },
+    "6a7281": {
+      "name": "ARIA state or property has valid value",
+      "alfa": [
+        "sia-r19"
+      ]
+    },
+    "6cfa84": {
+      "name": "Element with aria-hidden has no content in sequential focus navigation",
+      "alfa": [
+        "sia-r17"
+      ]
+    },
+    "73f2c2": {
+      "name": "`autocomplete` attribute has valid value",
+      "alfa": [
+        "sia-r10"
+      ]
+    },
+    "7677a9": {
+      "name": "Device motion based changes to the content can also be created from the user interface",
+      "alfa": []
+    },
+    "78fd32": {
+      "name": "Important line height in style attributes is wide enough",
+      "alfa": [
+        "sia-r93"
+      ]
+    },
+    "7d6734": {
+      "name": "SVG element with explicit role has non-empty accessible name",
+      "alfa": [
+        "sia-r43"
+      ]
+    },
+    "80af7b": {
+      "name": "Focusable element has no keyboard trap",
+      "alfa": []
+    },
+    "80f0bf": {
+      "name": "Audio or video element avoids automatically playing audio",
+      "alfa": []
+    },
+    "8fc3b6": {
+      "name": "Object element rendering non-text content has non-empty accessible name",
+      "alfa": [
+        "sia-r63"
+      ]
+    },
+    "97a4e1": {
+      "name": "Button has non-empty accessible name",
+      "alfa": [
+        "sia-r12"
+      ]
+    },
+    "9bd38c": {
+      "name": "Content has alternative for visual reference",
+      "alfa": []
+    },
+    "9e45ec": {
+      "name": "Important word spacing in style attributes is wide enough",
+      "alfa": [
+        "sia-r92"
+      ]
+    },
+    "a1b64e": {
+      "name": "Focusable element has no keyboard trap via standard navigation",
+      "alfa": []
+    },
+    "a25f45": {
+      "name": "Headers attribute specified on a cell refers to cells in the same table element",
+      "alfa": [
+        "sia-r45"
+      ]
+    },
+    "aaa1bf": {
+      "name": "Audio or video element that plays automatically has no audio that lasts more than 3 seconds",
+      "alfa": []
+    },
+    "ab4d13": {
+      "name": "Video element content is media alternative for text",
+      "alfa": []
+    },
+    "afb423": {
+      "name": "Audio element content is media alternative for text",
+      "alfa": []
+    },
+    "afw4f7": {
+      "name": "Text has minimum contrast",
+      "alfa": [
+        "sia-r69"
+      ]
+    },
+    "aizyf1": {
+      "name": "Link is descriptive",
+      "alfa": []
+    },
+    "akn7bn": {
+      "name": "Iframe with interactive elements is not excluded from tab-order",
+      "alfa": [
+        "sia-r95"
+      ]
+    },
+    "b20e66": {
+      "name": "Links with identical accessible names have equivalent purpose",
+      "alfa": [
+        "sia-r41"
+      ]
+    },
+    "b33eff": {
+      "name": "Orientation of the page is not restricted using CSS transforms",
+      "alfa": [
+        "sia-r44"
+      ]
+    },
+    "b40fd1": {
+      "name": "Document has a landmark with non-repeated content",
+      "alfa": []
+    },
+    "b49b2e": {
+      "name": "Heading is descriptive",
+      "alfa": [
+        "sia-r115"
+      ]
+    },
+    "b4f0c3": {
+      "name": "Meta viewport allows for zoom",
+      "alfa": [
+        "sia-r47"
+      ]
+    },
+    "b5c3f8": {
+      "name": "HTML page has lang attribute",
+      "alfa": [
+        "sia-r4"
+      ]
+    },
+    "bc4a75": {
+      "name": "ARIA required owned elements",
+      "alfa": [
+        "sia-r68"
+      ]
+    },
+    "bc659a": {
+      "name": "Meta element has no refresh delay",
+      "alfa": [
+        "sia-r9"
+      ]
+    },
+    "bf051a": {
+      "name": "HTML page `lang` attribute has valid language tag",
+      "alfa": [
+        "sia-r5"
+      ]
+    },
+    "bisz58": {
+      "name": "Meta element has no refresh delay (no exception)",
+      "alfa": [
+        "sia-r96"
+      ]
+    },
+    "c249d5": {
+      "name": "Device motion based changes to the content can be disabled",
+      "alfa": []
+    },
+    "c3232f": {
+      "name": "Video element visual-only content has accessible alternative",
+      "alfa": []
+    },
+    "c487ae": {
+      "name": "Link has non-empty accessible name",
+      "alfa": [
+        "sia-r11"
+      ]
+    },
+    "c4a8a4": {
+      "name": "HTML page title is descriptive",
+      "alfa": [
+        "sia-r114"
+      ]
+    },
+    "c5a4ea": {
+      "name": "Video element visual content has accessible alternative",
+      "alfa": []
+    },
+    "cae760": {
+      "name": "Iframe element has non-empty accessible name",
+      "alfa": [
+        "sia-r13"
+      ]
+    },
+    "cc0f0a": {
+      "name": "Form field label is descriptive",
+      "alfa": []
+    },
+    "cf77f2": {
+      "name": "Bypass Blocks of Repeated Content",
+      "alfa": []
+    },
+    "d0f69e": {
+      "name": "Table header cell has assigned cells",
+      "alfa": [
+        "sia-r46"
+      ]
+    },
+    "d7ba54": {
+      "name": "Video element visual-only content has audio track alternative",
+      "alfa": []
+    },
+    "de46e4": {
+      "name": "Element with lang attribute has valid language tag",
+      "alfa": [
+        "sia-r7"
+      ]
+    },
+    "e086e5": {
+      "name": "Form field has non-empty accessible name",
+      "alfa": [
+        "sia-r8"
+      ]
+    },
+    "e7aa44": {
+      "name": "Audio element content has text alternative",
+      "alfa": []
+    },
+    "e88epe": {
+      "name": "Image not in the accessibility tree is decorative",
+      "alfa": []
+    },
+    "eac66b": {
+      "name": "Video element auditory content has accessible alternative",
+      "alfa": []
+    },
+    "ebe86a": {
+      "name": "Focusable element has no keyboard trap via non-standard navigation",
+      "alfa": []
+    },
+    "ee13b5": {
+      "name": "Video element visual-only content has transcript",
+      "alfa": []
+    },
+    "efbfc7": {
+      "name": "Text content that changes automatically can be paused, stopped or hidden",
+      "alfa": []
+    },
+    "f51b46": {
+      "name": "Video element auditory content has captions",
+      "alfa": []
+    },
+    "fd26cf": {
+      "name": "Video element visual-only content is media alternative for text",
+      "alfa": []
+    },
+    "fd3a94": {
+      "name": "Links with identical accessible names and same context serve equivalent purpose",
+      "alfa": [
+        "sia-r81"
+      ]
+    },
+    "ff89c9": {
+      "name": "ARIA required context role",
+      "alfa": [
+        "sia-r42"
+      ]
+    },
+    "ffbc54": {
+      "name": "No keyboard shortcut uses only printable characters",
+      "alfa": []
+    },
+    "ffd0e9": {
+      "name": "Heading has non-empty accessible name",
+      "alfa": [
+        "sia-r64"
+      ]
+    },
+    "kb1m8s": {
+      "name": "ARIA global properties not used where prohibited",
+      "alfa": [
+        "sia-r18"
+      ]
+    },
+    "m6b1q3": {
+      "name": "Menuitem has non-empty accessible name",
+      "alfa": [
+        "sia-r94"
+      ]
+    },
+    "off6ek": {
+      "name": "HTML element language subtag matches language",
+      "alfa": []
+    },
+    "oj04fd": {
+      "name": "Element in sequential focus order has visible focus",
+      "alfa": [
+        "sia-r65"
+      ]
+    },
+    "qt1vmo": {
+      "name": "Image accessible name is descriptive",
+      "alfa": []
+    },
+    "ucwvc8": {
+      "name": "HTML page language subtag matches default language",
+      "alfa": [
+        "sia-r109"
+      ]
+    },
+    "ye5d6e": {
+      "name": "Document has an instrument to move focus to non-repeated content",
+      "alfa": []
+    }
+  }
+}

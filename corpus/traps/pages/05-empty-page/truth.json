@@ -1,0 +1,27 @@
+{
+  "id": "empty-page",
+  "tests": "A page with no content: only document-level criteria apply. Nothing that needs content may pass or fail. (4.1.2 is not asserted: axe's aria-hidden-body rule checks the body element itself and maps to 4.1.2, so that criterion is applicable to any document.)",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "2.4.2",
+        "3.1.1"
+      ],
+      "criteria": {
+        "1.1.1": "notApplicable",
+        "1.4.3": "notApplicable"
+      }
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "criteria": {
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "1.1.1": "notApplicable",
+        "1.4.3": "notApplicable"
+      }
+    }
+  }
+}

@@ -1,0 +1,129 @@
+import config from "../../../a11yblick.config.ts";
+import { closeSync, constants, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve, sep } from "node:path";
+import type { PageShot, ShotMark } from "@a11yblick/scan-core";
+import type { Db } from "./open.ts";
+
+// Page pictures (design §5.6). One JPEG for each page, in a folder beside
+// the database: <root>/<site id>/<page id>.jpg. The worker writes them; the
+// web app reads them, for people who may see the site. They are not in a
+// backup: the next scan takes them again.
+
+/** Where the pictures of the database at `dbPath` are kept. */
+export function shotRoot(dbPath: string): string {
+  return join(dirname(resolve(dbPath)), "screenshots");
+}
+
+export interface ShotInfo {
+  at: string;
+  scanId: number;
+  width: number;
+  height: number;
+  /** the page is taller than the picture */
+  cut: boolean;
+  marks: ShotMark[];
+  /** failing elements that could not be outlined */
+  unmarked: number;
+}
+
+const fileOf = (root: string, siteId: number, pageId: number) => join(root, String(siteId), `${pageId}.jpg`);
+
+/** Keep this page's picture, in place of the one before. */
+export function saveShot(db: Db, root: string, siteId: number, pageId: number, scanId: number, shot: PageShot, now: Date = new Date()): void {
+  const file = fileOf(root, siteId, pageId);
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  // Written beside and moved into place: nobody is ever served half a file.
+  const part = `${file}.part`;
+  rmSync(part, { force: true });
+  writeFileSync(part, shot.jpeg, { mode: 0o600, flag: "wx" });
+  renameSync(part, file);
+  const info: ShotInfo = { at: now.toISOString(), scanId, width: shot.width, height: shot.height, cut: shot.cut, marks: shot.marks, unmarked: shot.unmarked };
+  db.prepare("update pages set shot = ? where id = ?").run(JSON.stringify(info), pageId);
+}
+
+const whole = (n: unknown, max: number): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= max;
+
+/** What the database says about a picture, or null if it is not what this code wrote. */
+function readInfo(text: string): ShotInfo | null {
+  try {
+    const v = JSON.parse(text) as Record<string, unknown>;
+    if (typeof v.at !== "string" || Number.isNaN(Date.parse(v.at)) || !whole(v.scanId, Number.MAX_SAFE_INTEGER) || !whole(v.width, 10_000) || !whole(v.height, 20_000) || !Array.isArray(v.marks) || v.marks.length > 200) return null;
+    const marks: ShotMark[] = [];
+    for (const m of v.marks as Record<string, unknown>[]) {
+      if (!m || typeof m.path !== "string" || m.path.length > 2000 || !whole(m.n, 1000) || !whole(m.x, 100_000) || !whole(m.y, 100_000) || !whole(m.w, 100_000) || !whole(m.h, 100_000)) return null;
+      marks.push({ n: m.n, path: m.path, x: m.x, y: m.y, w: m.w, h: m.h });
+    }
+    return { at: new Date(v.at).toISOString(), scanId: v.scanId, width: v.width, height: v.height, cut: v.cut === true, marks, unmarked: whole(v.unmarked, 100_000) ? v.unmarked : 0 };
+  } catch {
+    return null;
+  }
+}
+
+/** This page's picture: what is known about it and where the file is. Null when there is none. */
+export function shotOf(db: Db, root: string, pageId: number): (ShotInfo & { file: string }) | null {
+  const row = db.prepare("select site_id, shot from pages where id = ?").get(pageId) as { site_id: number; shot: string | null } | undefined;
+  if (!row?.shot || !Number.isInteger(row.site_id)) return null;
+  const info = readInfo(row.shot);
+  if (!info) return null;
+  const file = fileOf(root, row.site_id, pageId);
+  return existsSync(file) ? { ...info, file } : null;
+}
+
+/** The largest picture that is served. One of 1,920 by 6,000 pixels at this quality is well under it. */
+const SHOT_MAX_BYTES: number = config.scanning.picture.maxBytes;
+
+/**
+ * The picture's bytes, for sending to a browser. The folder is written by
+ * the worker, which runs pages from the internet, so nothing in it is taken
+ * on trust: the file must be a plain file inside the folder (no link, at
+ * any level, leads out of it), of a sane size, and a JPEG.
+ */
+export function readShot(db: Db, root: string, pageId: number): Buffer | null {
+  const shot = shotOf(db, root, pageId);
+  if (!shot) return null;
+  let fd: number | null = null;
+  try {
+    const base = realpathSync(root);
+    const real = realpathSync(shot.file);
+    if (!real.startsWith(base + sep) || real !== join(base, shot.file.slice(resolve(root).length + 1))) return null;
+    // Non-blocking: opening a pipe left there must return at once, to be turned away as not a file.
+    fd = openSync(real, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    const stat = fstatSync(fd);
+    if (!stat.isFile() || stat.size < 4 || stat.size > SHOT_MAX_BYTES) return null;
+    const bytes = readFileSync(fd);
+    return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? bytes : null;
+  } catch {
+    return null;
+  } finally {
+    if (fd !== null) closeSync(fd);
+  }
+}
+
+/**
+ * Remove pictures nothing refers to any more: of sites that were deleted, of
+ * pages that are gone, and files left half-written. Returns how many files
+ * went.
+ */
+export function tidyShots(db: Db, root: string): number {
+  if (!existsSync(root)) return 0;
+  let removed = 0;
+  const sites = new Set((db.prepare("select id from sites").all() as { id: number }[]).map((r) => String(r.id)));
+  const keep = db.prepare("select 1 from pages where id = ? and site_id = ? and shot is not null and coalesce(latest_status, '') != 'gone'");
+  for (const site of readdirSync(root, { withFileTypes: true })) {
+    if (!site.isDirectory()) continue;
+    const dir = join(root, site.name);
+    if (!sites.has(site.name)) {
+      removed += readdirSync(dir).length;
+      rmSync(dir, { recursive: true, force: true });
+      continue;
+    }
+    for (const name of readdirSync(dir)) {
+      const m = /^(\d+)\.jpg$/.exec(name);
+      if (m && keep.get(Number(m[1]), Number(site.name))) continue;
+      rmSync(join(dir, name), { force: true });
+      removed++;
+    }
+  }
+  db.prepare("update pages set shot = null where shot is not null and latest_status = 'gone'").run();
+  return removed;
+}

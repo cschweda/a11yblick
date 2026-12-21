@@ -1,0 +1,199 @@
+import config from "../../../a11yblick.config.ts";
+import { enqueueDue, heartbeat, markStalled, nextRequest, pruneInstance, pruneLedger, purgeDeletedSites, tidyShots, startRequest, startScan, workerStarted } from "@a11yblick/db";
+import type { Db } from "@a11yblick/db";
+import type { Module } from "@a11yblick/module-api";
+import { loadRuleMap, loadTrust, scanVersions } from "@a11yblick/scan-core";
+import type { RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
+import { Browsers } from "./browsers.ts";
+import type { BrowserSettings } from "./browsers.ts";
+import type { DiscoverOptions } from "./crawl.ts";
+import { Slots, runScan } from "./run-scan.ts";
+import { runSpotCheck } from "./spot-check.ts";
+import type { ScanEnd } from "./run-scan.ts";
+
+// The worker's loop (design §6): keep the heartbeat, put due schedules in
+// the queue, notice stalled scans, pick up scans a previous worker left
+// unfinished, and start waiting requests when there is room. It holds no
+// secrets; all it has is the database and a way out through the proxy.
+
+export interface WorkerOptions {
+  db: Db;
+  browser: BrowserSettings;
+  /** pages scanned at once, across all sites */
+  concurrency?: number;
+  /** scans in progress at once; default: 2, or the concurrency if that is higher */
+  maxScans?: number;
+  recycleEvery?: number;
+  modules?: Module[];
+  net?: DiscoverOptions;
+  scan?: Pick<ScanOptions, "limits" | "markers">;
+  blockedAfter?: number;
+  stallMinutes?: number;
+  /** tries, and the wait between them, when the egress proxy itself is unreachable */
+  proxyRetries?: number;
+  proxyRetryWaitMs?: number;
+  /** folder for page pictures; none are taken without it */
+  shots?: string;
+  /** page-by-page detail is kept for this many of a site's most recent scans */
+  keepScans?: number;
+  ruleMap?: RuleMap;
+  trust?: TrustTable;
+  log?: (event: Record<string, unknown>) => void;
+  /** for tests */
+  browsers?: Browsers;
+}
+
+export class Worker {
+  readonly browsers: Browsers;
+  private readonly slots: Slots;
+  private tidiedAt = 0;
+  private readonly map: RuleMap;
+  private readonly trust: TrustTable;
+  private readonly running = new Map<number, Promise<ScanEnd>>();
+  private readonly sites = new Map<number, number>();
+  private stopping = false;
+  private first = true;
+  private spot: Promise<unknown> | null = null;
+  readonly ended: { scanId: number; end: ScanEnd }[] = [];
+
+  private readonly options: WorkerOptions;
+
+  constructor(options: WorkerOptions) {
+    this.options = options;
+    const concurrency = Math.max(1, options.concurrency ?? 1);
+    this.slots = new Slots(concurrency);
+    this.browsers = options.browsers ?? new Browsers(options.browser, options.recycleEvery ?? config.scanning.recycleBrowserEvery);
+    this.map = options.ruleMap ?? loadRuleMap();
+    this.trust = options.trust ?? loadTrust();
+  }
+
+  private get maxScans(): number {
+    return this.options.maxScans ?? Math.max(2, this.slots.size);
+  }
+
+  private log(event: Record<string, unknown>): void {
+    (this.options.log ?? ((e) => process.stdout.write(JSON.stringify({ at: new Date().toISOString(), ...e }) + "\n")))(event);
+  }
+
+  private begin(scanId: number, siteId: number): void {
+    this.sites.set(scanId, siteId);
+    const run = runScan(
+      {
+        db: this.options.db,
+        browsers: this.browsers,
+        slots: this.slots,
+        map: this.map,
+        trust: this.trust,
+        stopping: () => this.stopping,
+        log: (event) => this.log(event),
+        ...(this.options.modules ? { modules: this.options.modules } : {}),
+        ...(this.options.net ? { net: this.options.net } : {}),
+        ...(this.options.scan ? { scan: this.options.scan } : {}),
+        ...(this.options.keepScans ? { keepScans: this.options.keepScans } : {}),
+        ...(this.options.proxyRetries !== undefined ? { proxyRetries: this.options.proxyRetries } : {}),
+        ...(this.options.proxyRetryWaitMs !== undefined ? { proxyRetryWaitMs: this.options.proxyRetryWaitMs } : {}),
+        ...(this.options.shots ? { shots: this.options.shots } : {}),
+        ...(this.options.blockedAfter !== undefined ? { blockedAfter: this.options.blockedAfter } : {}),
+      },
+      scanId,
+    ).then(
+      (end) => {
+        this.ended.push({ scanId, end });
+        this.log({ event: "scan-ended", scanId, end });
+        return end;
+      },
+      (error: unknown) => {
+        this.log({ event: "scan-crashed", scanId, reason: error instanceof Error ? error.message : String(error) });
+        return "failed" as const;
+      },
+    );
+    this.running.set(scanId, run);
+    void run.finally(() => {
+      this.running.delete(scanId);
+      this.sites.delete(scanId);
+    });
+  }
+
+  /** One pass of the loop. Returns how many scans are in progress. */
+  async tick(at: Date = new Date()): Promise<number> {
+    const { db } = this.options;
+    if (this.first) {
+      this.first = false;
+      workerStarted(db, { concurrency: this.slots.size, maxScans: this.maxScans, proxy: Boolean(this.options.browser.proxy), sandbox: this.options.browser.sandbox, node: process.version });
+    } else heartbeat(db);
+    if (this.stopping) return this.running.size;
+
+    // Sites deleted in the app go once no scan of them is running.
+    for (const siteId of purgeDeletedSites(db, at)) this.log({ event: "site-deleted", siteId });
+    // Once an hour: finished spot checks and alerts that were seen long ago.
+    if (at.getTime() - this.tidiedAt > 3_600_000) {
+      this.tidiedAt = at.getTime();
+      pruneInstance(db, at);
+      pruneLedger(db, at);
+      if (this.options.shots) tidyShots(db, this.options.shots);
+    }
+    // A spot check does not wait for the queue or for a page slot: it is one
+    // page, asked for by someone who is waiting to see it. One at a time.
+    if (!this.spot) {
+      this.spot = runSpotCheck({ db, browsers: this.browsers, map: this.map, trust: this.trust, log: (event) => this.log(event), ...(this.options.scan ? { scan: this.options.scan } : {}), ...(this.options.net ? { net: this.options.net } : {}) })
+        .catch((error: unknown) => void this.log({ event: "spot-check-failed", reason: error instanceof Error ? error.message : String(error) }))
+        .finally(() => (this.spot = null));
+    }
+
+    for (const due of enqueueDue(db, at)) this.log({ event: "schedule-due", ...due });
+    for (const scanId of markStalled(db, this.options.stallMinutes ?? config.crawl.stallMinutes, at)) this.log({ event: "stalled", scanId });
+
+    // Scans nobody is running: left by a worker that stopped or was killed,
+    // or resumed by an admin after a pause. A stalled scan this worker does
+    // not hold is one of these too.
+    const adrift = db.prepare("select id, site_id from scans where state in ('discovering', 'scanning', 'finalizing', 'stalled') order by id").all() as { id: number; site_id: number }[];
+    for (const scan of adrift) {
+      if (this.running.has(scan.id) || this.running.size >= this.maxScans) continue;
+      this.log({ event: "scan-picked-up", scanId: scan.id });
+      this.begin(scan.id, scan.site_id);
+    }
+
+    // Waiting requests, in order of priority and fairness (§6.3).
+    while (this.running.size < this.maxScans) {
+      const request = nextRequest(db, [...this.sites.values()]);
+      if (!request) break;
+      const versions = await this.browsers.use(async (browser) => scanVersions(browser, this.map, this.trust));
+      const urls = JSON.parse(request.urls) as string[];
+      const scanId = startScan(db, request.site_id, { type: request.type, trigger: request.trigger, versions, pagesFound: 0, state: "discovering", requestId: request.id, requestedBy: JSON.parse(request.requested_by) as string[], ...(request.type === "urls" ? { urls } : {}) });
+      startRequest(db, request.id, scanId);
+      this.log({ event: "scan-started", scanId, siteId: request.site_id, type: request.type, trigger: request.trigger });
+      this.begin(scanId, request.site_id);
+    }
+    return this.running.size;
+  }
+
+  /** Run until there is nothing in progress and nothing waiting that can start. For tests and one-off runs. */
+  async drain(): Promise<void> {
+    for (;;) {
+      const busy = await this.tick();
+      if (this.spot) await this.spot;
+      if (busy === 0) return;
+      await Promise.race([...this.running.values()]);
+    }
+  }
+
+  /** Run until stopped. */
+  async run(intervalMs = 2000): Promise<void> {
+    while (!this.stopping) {
+      try {
+        await this.tick();
+      } catch (error) {
+        this.log({ event: "tick-failed", reason: error instanceof Error ? error.message : String(error) });
+      }
+      await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    }
+    await Promise.all([...this.running.values()]);
+  }
+
+  /** Finish the pages in progress and stop. Scans stay as they are, to be picked up again. */
+  async stop(): Promise<void> {
+    this.stopping = true;
+    await Promise.all([...this.running.values(), this.spot]);
+    await this.browsers.close();
+  }
+}

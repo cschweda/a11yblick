@@ -1,0 +1,40 @@
+# a11yblick.com: the public landing site (apps/site). Static pages, built by
+# one Node script with no packages to install. The app itself is not built
+# or hosted here: it runs on your own server (docs/install.md).
+#
+# Node's version comes from .nvmrc at the top of the repository.
+
+[build]
+  base = "apps/site"
+  command = "node src/build.ts"
+  publish = "dist"
+  # Build only when something the site is made from has changed: its own
+  # folder, the changelog, the measured numbers, the security audits, the config file or the
+  # screenshots. Any other commit is skipped (exit 0 means "skip").
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ../../CHANGELOG.md ../../rule-map/proof.json ../../a11yblick.config.ts ../../.github/assets ../../security/audits.json ../../netlify.toml"
+  # (apps/site holds the sample reports too: src/samples.json, written by scripts/site-samples.ts.)
+
+[build.environment]
+  # The site needs no packages. If Netlify installs the workspace's anyway,
+  # this keeps it from downloading a browser it will not use.
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+
+[[headers]]
+  for = "/fonts/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[redirects]]
+  from = "/changelog"
+  to = "/whats-new/"
+  status = 301

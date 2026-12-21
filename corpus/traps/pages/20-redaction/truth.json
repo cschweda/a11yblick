@@ -1,0 +1,38 @@
+{
+  "id": "redaction",
+  "tests": "A form holding a visitor's email, a phone number in text, and prefilled values. Nothing stored may contain them.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "4.1.2"
+      ],
+      "findings": [
+        {
+          "check": "form-label",
+          "outcome": "failed",
+          "count": 3
+        }
+      ],
+      "neverStored": [
+        "jane.doe@mail.example",
+        "help@agency.example",
+        "312-555-0199",
+        "312-555-0142",
+        "case number"
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100,
+      "neverStored": [
+        "jane.doe@mail.example",
+        "help@agency.example",
+        "312-555-0199",
+        "312-555-0142",
+        "case number"
+      ]
+    }
+  }
+}

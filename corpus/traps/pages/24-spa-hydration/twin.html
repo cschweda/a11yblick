@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Staff directory</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+    body{font:16px/1.5 system-ui,sans-serif;color:#1a1a1a;background:#fff;margin:2rem;max-width:40rem}
+    a{color:#0b3d91}
+    </style>
+  </head>
+  <body>
+    <!-- A single-page app: the document is an empty shell until the API answers. -->
+    <div id="app"></div>
+    <script>
+      fetch("api-twin.json")
+        .then(function (response) { return response.json(); })
+        .then(function (data) {
+          var main = document.createElement("main");
+          var h1 = document.createElement("h1");
+          h1.textContent = data.title;
+          main.appendChild(h1);
+          data.people.forEach(function (person) {
+            var p = document.createElement("p");
+            var img = document.createElement("img");
+            img.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+            img.width = 40;
+            img.height = 40;
+            if (person.alt !== undefined) img.alt = person.alt;
+            p.appendChild(img);
+            p.appendChild(document.createTextNode(" " + person.name));
+            main.appendChild(p);
+          });
+          document.getElementById("app").appendChild(main);
+        });
+    </script>
+  </body>
+</html>

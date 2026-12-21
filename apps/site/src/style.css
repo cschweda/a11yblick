@@ -1,0 +1,213 @@
+/*
+  a11yblick.com. The same look as the app and its sister sites: Archivo and
+  Archivo Black, near-black pages, thick white rules, small tracked capitals.
+  Dark by default; light when the reader's system asks for it. No scripts
+  are needed to read any page.
+
+  Contrast, measured: body text 17:1 on the page; muted text 7.6:1; white on
+  the blue block 5.2:1; the accent on the page 6.9:1.
+*/
+@font-face { font-family: "Archivo"; src: url("/fonts/archivo-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Archivo Black"; src: url("/fonts/archivo-black-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  --bg: #0a0a0a;
+  --bg-2: #161617;
+  --fg: #ecece8;
+  --muted: #a4a49e;
+  --rule: #34343a;
+  --accent: #8fa8ff;
+  --block: #1f3fd6;
+  --on-block: #ffffff;
+  --sans: "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: "Archivo Black", "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+/* Dark is the default for everyone; light is the reader's own choice (theme.js). */
+:root[data-theme="light"] { color-scheme: light; --bg: #fafaf7; --bg-2: #f0f0ec; --fg: #111110; --muted: #55554f; --rule: #c9c9c2; --accent: #1a34b8; }
+.themeswitch { font: inherit; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--fg); background: none; border: 2px solid var(--fg); padding: 0.35rem 0.6rem; cursor: pointer; }
+.themeswitch:hover { color: var(--accent); border-color: var(--accent); }
+.themeswitch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+* { box-sizing: border-box; }
+html { font-family: var(--sans); -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-size: 1.0625rem; line-height: 1.55; }
+.page { max-width: 80rem; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem); }
+a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+a:hover { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+p { margin: 0 0 1rem; max-width: 66ch; }
+code { font-family: var(--mono); font-size: 0.9em; }
+pre { font-family: var(--mono); font-size: 0.875rem; background: var(--bg-2); border-left: 3px solid var(--fg); padding: 1rem 1.25rem; overflow-x: auto; margin: 0 0 1rem; }
+img { max-width: 100%; height: auto; display: block; }
+
+.skip { position: absolute; left: 1rem; top: -4rem; background: var(--fg); color: var(--bg); padding: 0.6rem 0.9rem; font-weight: 700; text-decoration: none; }
+.skip:focus { top: 0.5rem; }
+
+.mast { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 2rem; padding: 1.25rem 0; }
+.brand { font-weight: 800; font-size: 1.125rem; text-transform: uppercase; letter-spacing: -0.01em; text-decoration: none; }
+.mast nav { margin-left: auto; }
+.mast ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; list-style: none; margin: 0; padding: 0; }
+.mast nav a { text-decoration: none; padding: 0.35rem 0; display: inline-block; }
+.mast nav a:hover { text-decoration: underline; }
+.mast nav a[aria-current] { font-weight: 700; box-shadow: 0 3px 0 var(--fg); }
+
+.label { font-size: 0.75rem; line-height: 1.3; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin: 0 0 0.6rem; }
+h1, h2, h3 { margin: 0; }
+.display { font-family: var(--display); font-weight: 400; font-size: clamp(2.5rem, 7vw, 5.25rem); line-height: 0.95; letter-spacing: -0.04em; }
+.display .accent { color: var(--accent); }
+h2 { font-family: var(--display); font-weight: 400; font-size: clamp(1.75rem, 4vw, 3rem); line-height: 1; letter-spacing: -0.03em; margin-bottom: 1.25rem; max-width: 20ch; }
+h3 { font-size: 1.1875rem; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 0.5rem; }
+.lede { font-size: 1.25rem; line-height: 1.45; max-width: 52ch; }
+.muted { color: var(--muted); }
+.small { font-size: 0.9375rem; }
+
+/* The opening: a solid block beside an outlined one, as on the sister sites. */
+.hero { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 2rem; padding: 1rem 0 3rem; }
+.block { background: var(--block); color: var(--on-block); padding: clamp(1.5rem, 3vw, 2.5rem); display: flex; flex-direction: column; }
+.block .label { color: var(--on-block); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; margin-bottom: 2rem; }
+.block h1 { font-family: var(--display); font-weight: 400; font-size: clamp(2.25rem, 5.4vw, 4.5rem); line-height: 0.95; letter-spacing: -0.04em; margin-bottom: 2rem; }
+.block p { max-width: 46ch; }
+.block a:hover { color: var(--on-block); text-decoration-thickness: 3px; }
+.block :focus-visible { outline-color: var(--on-block); }
+/* The label sits level with the block's beside it; the rest is spread down the box, so no end of it is left empty. */
+.outline { border: 3px solid var(--fg); padding: clamp(1.5rem, 3vw, 2.5rem); display: flex; flex-direction: column; justify-content: space-between; gap: 1.5rem; }
+.outline > .label { margin-bottom: 0; }
+.outline .alone .label { margin-bottom: 0.25rem; }
+.outline .alone p:not(.label):not(.small) { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; border-top: 1px solid var(--rule); padding: 0.55rem 0; margin: 0; }
+.outline .alone strong { font-family: var(--display); font-weight: 400; font-size: 1.75rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.outline .alone .small { border-top: 1px solid var(--rule); padding-top: 0.55rem; margin: 0; }
+.outline .big { font-family: var(--display); font-size: clamp(4.5rem, 12vw, 9rem); line-height: 0.85; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; margin: 0 0 0.75rem; }
+.outline dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 1.5rem 0 0; }
+.outline dl > div { border-top: 3px solid var(--fg); padding-top: 0.5rem; display: flex; flex-direction: column; }
+.outline dd { order: 1; margin: 0; font-family: var(--display); font-size: 1.75rem; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.outline dt { order: 2; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-top: 0.3rem; }
+
+.note { border: 1px solid var(--rule); background: var(--bg-2); padding: 1rem 1.25rem; display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: baseline; }
+.note .tag { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; border: 1px solid var(--fg); padding: 0.15rem 0.5rem; white-space: nowrap; }
+.note p { margin: 0; max-width: none; flex: 1 1 24rem; }
+
+section { padding: 4rem 0; border-top: 3px solid var(--fg); margin-top: 3rem; }
+section.plain { border-top: 0; margin-top: 0; padding-top: 2rem; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 2.5rem 2rem; margin-top: 2rem; }
+.cols > div { border-top: 3px solid var(--fg); padding-top: 0.9rem; }
+.cols p { font-size: 1rem; color: var(--muted); margin: 0; }
+.cols p + p { margin-top: 0.75rem; }
+.cols p.label { margin-top: 0.15rem; font-size: 0.75rem; }
+.block .label span { white-space: nowrap; }
+
+.counted { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 2rem; border: 3px solid var(--fg); padding: 1.1rem 1.4rem; margin: 2rem 0; }
+.counted p { margin: 0; }
+.counted .when { font-family: var(--display); font-size: 1.5rem; letter-spacing: -0.01em; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 2.25rem 1.5rem; margin: 0; }
+.tiles > div { border-top: 3px solid var(--fg); padding-top: 0.75rem; display: flex; flex-direction: column; }
+.tiles dd { margin: 0; }
+.tiles .n { order: 1; font-family: var(--display); font-size: 2.75rem; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.tiles .n span { font-family: var(--sans); font-size: 1.125rem; font-weight: 600; letter-spacing: 0; color: var(--muted); }
+.tiles dt { order: 2; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-top: 0.4rem; }
+.tiles .t { order: 3; font-size: 0.9375rem; color: var(--muted); margin-top: 0.6rem; max-width: 36ch; }
+
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1.5rem 3rem; }
+.split + .split { margin-top: 3rem; }
+ul.list { padding-left: 1.1rem; margin: 0 0 1rem; max-width: 66ch; }
+ul.list li { margin-bottom: 0.6rem; }
+
+.tablewrap { overflow-x: auto; border-top: 3px solid var(--fg); }
+table { border-collapse: collapse; width: 100%; font-size: 0.9375rem; }
+th, td { text-align: left; padding: 0.6rem 1rem 0.6rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+thead th { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+
+figure { margin: 2rem 0 0; }
+figure img { border: 1px solid var(--rule); }
+figcaption { font-size: 0.875rem; color: var(--muted); margin-top: 0.6rem; max-width: 66ch; }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 2rem; }
+
+.button { display: inline-block; background: var(--fg); color: var(--bg); font-weight: 800; padding: 0.8rem 1.25rem; text-decoration: none; }
+.button:hover { background: var(--accent); color: var(--bg); }
+.button.ghost { background: none; color: var(--fg); box-shadow: inset 0 0 0 3px var(--fg); }
+.button.ghost:hover { color: var(--accent); box-shadow: inset 0 0 0 3px var(--accent); }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
+
+.log h2 { font-size: 2rem; margin-top: 3rem; max-width: none; }
+.log h3 { font-size: 0.75rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); border-top: 3px solid var(--fg); padding-top: 0.6rem; margin: 2.25rem 0 0.9rem; }
+.log li { max-width: 80ch; margin-bottom: 0.7rem; }
+.log ul { padding-left: 1.1rem; }
+
+footer { border-top: 1px solid var(--rule); margin-top: 4rem; padding: 2rem 0 3rem; font-size: 0.9375rem; color: var(--muted); }
+footer p { max-width: 72ch; }
+
+@media (max-width: 56rem) {
+  .hero, .split { grid-template-columns: minmax(0, 1fr); }
+  .mast nav { margin-left: 0; }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
+/* Security audits: the newest open, older ones folded. */
+details.audit { border-top: 3px solid var(--fg); }
+details.audit:last-of-type { border-bottom: 1px solid var(--rule); }
+details.audit > summary { display: grid; gap: 0.3rem; padding: 1.25rem 0; cursor: pointer; }
+details.audit > summary .label { margin: 0; }
+.audit-title { font-family: var(--display); font-size: clamp(1.5rem, 3vw, 2.25rem); letter-spacing: -0.02em; line-height: 1.05; }
+.audit-tally { font-size: 0.875rem; color: var(--muted); }
+.audit-body { padding-bottom: 2.5rem; }
+td code, li code { overflow-wrap: anywhere; }
+.tablewrap:focus-visible, pre:focus-visible, details.audit > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+/* The accent, in a few fixed places, so a long page can be read at a glance:
+   the page you are on, each section's label, the figures the page is about,
+   and the rule over each column, tile and audit. Text in the accent is
+   8.6:1 on the dark page and 9.4:1 on the light one. */
+:root { --mark: #4f6dff; }
+:root[data-theme="light"] { --mark: #1f3fd6; }
+.mast nav a[aria-current] { box-shadow: 0 3px 0 var(--mark); }
+section > .label, .split > div:first-child > .label, .page > div > .label, main > div > .label { color: var(--accent); }
+.display::after { content: ""; display: block; width: 4.5rem; height: 0.5rem; background: var(--mark); margin-top: 1.5rem; }
+.tiles > div, .cols > div { border-top-color: var(--mark); }
+.tiles .n { color: var(--accent); }
+.tiles .n span { color: var(--muted); }
+.counted { border-color: var(--mark); }
+.outline .big { color: var(--accent); }
+details.audit { border-top-color: var(--mark); }
+pre { border-left-color: var(--mark); }
+thead th { border-bottom: 2px solid var(--mark); }
+.note .tag { border-color: var(--accent); color: var(--accent); }
+
+/* The mark beside the name: the favicon's bar and square, the square in the accent. */
+.brand { display: inline-flex; align-items: center; gap: 0.55rem; }
+.brandmark { width: 1.4rem; height: 1.4rem; flex: none; }
+.brandmark-accent { fill: var(--mark, var(--accent)); }
+
+/* The guided tour of the sample reports (tour.js). The frame's very wide
+   shadow is what dims the rest of the page; nothing on the page is changed. */
+.tour-frame { position: absolute; z-index: 40; pointer-events: none; border: 4px solid #e5b04a; box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.72); transition: top 0.2s, left 0.2s, width 0.2s, height 0.2s; }
+.tour-card { position: fixed; z-index: 41; left: 50%; bottom: 1rem; transform: translateX(-50%); width: min(34rem, calc(100vw - 1.5rem)); --tour-ink: #1a1405; background: #ffd978; color: var(--tour-ink); border: 3px solid var(--tour-ink); padding: 1.1rem 1.25rem 1rem; }
+/* Gold in both themes, like the frame it explains: in the page's own surface color the card was lost against the page. */
+.tour-card h2, .tour-card p { color: var(--tour-ink); }
+.tour-card:focus { outline: none; }
+.tour-card:focus-visible { outline: 3px solid #ffffff; outline-offset: 2px; }
+.tour-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.25rem 1rem; }
+.tour-card h2 { font-size: 1.375rem; margin: 0; max-width: none; letter-spacing: -0.02em; line-height: 1.1; }
+#tour-count { margin: 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--tour-ink); white-space: nowrap; }
+#tour-body { margin: 0.6rem 0 0.9rem; font-size: 1rem; max-width: none; }
+.tour-row, .tour-nav { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.tour-row { justify-content: space-between; }
+.tour-btn { font: inherit; font-size: 0.875rem; font-weight: 700; color: var(--tour-ink); background: none; border: 2px solid var(--tour-ink); padding: 0.45rem 0.85rem; cursor: pointer; }
+.tour-btn.tour-next { background: var(--tour-ink); color: #ffd978; }
+.tour-btn:hover { background: color-mix(in srgb, var(--tour-ink) 14%, transparent); }
+.tour-btn.tour-next:hover { background: #3a2c08; color: #ffd978; }
+.tour-btn:focus-visible { outline: 3px solid var(--tour-ink); outline-offset: 2px; }
+button.button { font: inherit; font-weight: 800; border: 0; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .tour-frame { transition: none; } }
+@media print { .tour-frame, .tour-card, #tour-start { display: none; } }
+
+/* A row that opens onto something: the whole row is the link's target, and says so. */
+tr.go { position: relative; }
+tr.go > th a::after { content: ""; position: absolute; inset: 0; }
+tr.go:hover > * { background: var(--bg-2); }
+tr.go > th a:focus-visible { outline: none; }
+tr.go:has(a:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+pre.snip { margin: 0 0 0.4rem; padding: 0.6rem 0.8rem; font-size: 0.8125rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.outline .alone small { font-size: 0.8125rem; color: var(--muted); }
+.outline .alone p:not(.label):not(.small) { align-items: center; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

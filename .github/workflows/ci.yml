@@ -1,0 +1,60 @@
+name: CI
+
+# Every accuracy gate of design §15.2 except the production sentinels, which
+# need a live instance. `pnpm gates` is the same command locally.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # By hand, from the Actions tab or `gh workflow run ci.yml --ref <branch>`.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    name: Typecheck and gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      # The W3C ACT test cases, pinned to one commit in corpus/act/source.json.
+      - name: Cache the ACT test cases
+        uses: actions/cache@v4
+        with:
+          path: corpus/act/.cache
+          key: act-${{ hashFiles('corpus/act/source.json') }}
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Gates
+        run: pnpm gates
+
+      - name: Keep the results when a gate fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-results
+          path: corpus/.results
+          retention-days: 7

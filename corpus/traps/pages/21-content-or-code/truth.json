@@ -1,0 +1,41 @@
+{
+  "id": "content-or-code",
+  "tests": "With a content-area selector, a defect inside the article body is likely content and one in the site header is likely code.",
+  "contentSelector": "main .article-body",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "1.1.1",
+        "4.1.2"
+      ],
+      "findings": [
+        {
+          "check": "image-alt",
+          "outcome": "failed",
+          "count": 1,
+          "nodePath": "/html[1]/body[1]/main[1]/div[1]/img[1]",
+          "kind": "likely content"
+        },
+        {
+          "check": "image-alt",
+          "outcome": "failed",
+          "count": 1,
+          "nodePath": "/html[1]/body[1]/header[1]/a[1]/img[1]",
+          "kind": "likely code"
+        },
+        {
+          "check": "button-name",
+          "outcome": "failed",
+          "count": 1,
+          "kind": "likely code"
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100
+    }
+  }
+}

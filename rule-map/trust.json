@@ -1,0 +1,29 @@
+{
+  "version": "0.1.0",
+  "source": "w3c/wcag-act-rules@2c5186bec21849efc9dd6db896cac5dcb7c57fbf; Alfa 0.121.0, axe-core 4.14.1",
+  "rules": {
+    "alfa:sia-r17": {
+      "trust": "low",
+      "reason": "Reports a failure on 1 W3C ACT test case whose expected outcome is passed.",
+      "cases": [
+        "6cfa84/d343bc6a2877b62d80153453c3781debc33e0b1d (Passed Example 4)"
+      ]
+    },
+    "alfa:sia-r66": {
+      "trust": "low",
+      "reason": "Reports a failure on 2 W3C ACT test cases whose expected outcome is passed.",
+      "cases": [
+        "09o5cg/2845a8409b1c07caa856d1bfbf42ed244b0de9c2 (Passed Example 6)",
+        "09o5cg/5cd71d7ee71bddaed9ff5fbd349ce0809141e425 (Passed Example 6)"
+      ]
+    },
+    "alfa:sia-r69": {
+      "trust": "low",
+      "reason": "Reports a failure on 2 W3C ACT test cases whose expected outcome is passed.",
+      "cases": [
+        "afw4f7/2845a8409b1c07caa856d1bfbf42ed244b0de9c2 (Passed Example 7)",
+        "afw4f7/eb4bfbbeba4e803fef10ebad17427f32e306ae82 (Passed Example 7)"
+      ]
+    }
+  }
+}

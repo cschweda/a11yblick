@@ -1,0 +1,10 @@
+{
+  "name": "@a11yblick/demo-site",
+  "version": "0.1.1",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/site.ts"
+  }
+}

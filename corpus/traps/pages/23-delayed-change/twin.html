@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Annual report</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+    body{font:16px/1.5 system-ui,sans-serif;color:#1a1a1a;background:#fff;margin:2rem;max-width:40rem}
+    a{color:#0b3d91}
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Annual report</h1>
+      <p>The figures for this year are below.</p>
+      <div id="late"></div>
+    </main>
+    <script>
+      // Two seconds after load, long after the DOM has gone quiet.
+      setTimeout(function () {
+        var img = document.createElement("img");
+        img.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+        img.width = 40;
+        img.height = 40;
+        img.alt = "Chart of this year's figures";
+        document.getElementById("late").appendChild(img);
+      }, 2000);
+    </script>
+  </body>
+</html>

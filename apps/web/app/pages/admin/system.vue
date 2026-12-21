@@ -1,0 +1,50 @@
+<script setup lang="ts">
+interface Sys {
+  worker: { heartbeatAt: string; startedAt: string; info: Record<string, unknown> } | null;
+  alerts: { id: number; site_id: number | null; kind: string; message: string; created_at: string }[];
+  unmapped: unknown[]; autoNamed: unknown[]; conflicts: unknown[]; criteriaDisagreements: unknown[];
+  files: { scanData: number | null; accounts: number | null }; timeZone: string; node: string;
+}
+const { data } = await usePageData<Sys>("/api/admin/system");
+const alive = computed(() => !!data.value.worker && Date.now() - new Date(data.value.worker.heartbeatAt).getTime() < 90_000);
+const mb = (n: number | null) => (n === null ? "—" : `${(n / 1048576).toFixed(1)} MB`);
+const line = (x: unknown) => (typeof x === "string" ? x : JSON.stringify(x));
+</script>
+
+<template>
+  <div>
+    <AdminNav title="System" />
+    <section class="section">
+      <dl class="facts">
+        <div><dt>Worker</dt><dd style="font-weight: 600"><StateWord :value="alive ? 'completed' : 'stalled'" /></dd><dd class="small muted">{{ alive ? "Running" : data.worker ? "Has not reported for over a minute" : "Has never reported" }}<template v-if="data.worker">; last heard <AppTime :at="data.worker.heartbeatAt" format="short" /></template></dd></div>
+        <div><dt>Scan data</dt><dd class="figure">{{ mb(data.files.scanData) }}</dd></div>
+        <div><dt>Accounts data</dt><dd class="figure">{{ mb(data.files.accounts) }}</dd></div>
+        <div><dt>Time zone</dt><dd>{{ data.timeZone }}</dd><dd class="small muted">Node {{ data.node }}</dd></div>
+      </dl>
+      <details v-if="data.worker" style="margin-top: 1.25rem"><summary>What the worker reported at start</summary><pre class="snippet" tabindex="0">{{ JSON.stringify(data.worker.info, null, 2) }}</pre></details>
+    </section>
+    <section class="section" aria-labelledby="al-h">
+      <h2 id="al-h">Alerts</h2>
+      <p v-if="data.alerts.length === 0" class="muted">None.</p>
+      <ul v-else style="list-style: none; padding: 0">
+        <li v-for="a in data.alerts" :key="a.id" style="padding: 0.6rem 0; border-bottom: 1px solid var(--rule)">
+          {{ a.message }}<div class="small muted"><AppTime :at="a.created_at" /> · <span class="mono">{{ a.kind }}</span><template v-if="a.site_id"> · <NuxtLink :to="`/sites/${a.site_id}/scans`">the site's scans</NuxtLink></template></div>
+        </li>
+      </ul>
+    </section>
+    <section class="section" aria-labelledby="um-h">
+      <h2 id="um-h">Rules the map does not know</h2>
+      <p class="muted">A rule an engine reports that the rule map has no entry for is shown, never scored, and never guessed at. It needs a mapping in the next release.</p>
+      <p v-if="data.unmapped.length === 0">None: every rule either engine can report is mapped.</p>
+      <ul v-else class="mono small"><li v-for="(u, i) in data.unmapped" :key="i">{{ line(u) }}</li></ul>
+      <template v-if="data.conflicts.length">
+        <h3 style="margin-top: 1.25rem">Conflicts found when the map was built</h3>
+        <ul class="mono small"><li v-for="(u, i) in data.conflicts" :key="i">{{ line(u) }}</li></ul>
+      </template>
+      <template v-if="data.criteriaDisagreements.length">
+        <h3 style="margin-top: 1.25rem">Where the engines' own criteria differ from the map</h3>
+        <ul class="mono small"><li v-for="(u, i) in data.criteriaDisagreements" :key="i">{{ line(u) }}</li></ul>
+      </template>
+    </section>
+  </div>
+</template>

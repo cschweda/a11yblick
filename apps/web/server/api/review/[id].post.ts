@@ -1,0 +1,18 @@
+import { core } from "../../utils/core";
+import { attempt, fail, idParam, oneOf, record, sessionOf, siteOf, text } from "../../utils/http";
+
+// A person's judgment of an uncertain item. Recorded and counted beside the score; it never changes the automated score.
+export default defineEventHandler(async (event) => {
+  const session = sessionOf(event);
+  const { db, lib } = await core();
+  const itemId = idParam(event);
+  const row = db.prepare("select site_id from review_items where id = ?").get(itemId) as { site_id: number } | undefined;
+  if (!row) return fail(404, "Not found.");
+  await siteOf(event, "edit", row.site_id);
+  const body = ((await readBody(event)) ?? {}) as Record<string, unknown>;
+  const verdict = oneOf(body.verdict, ["pass", "fail", "unreviewed"] as const);
+  if (!verdict) return fail(400, "Choose pass or fail.");
+  await attempt(() => lib.setVerdict(db, itemId, verdict, session.user.email, text(body.note, 1000)));
+  await record(event, "review.verdict", `review:${itemId}`, { site: row.site_id, verdict });
+  return { ok: true };
+});
