@@ -1,16 +1,24 @@
 <script setup lang="ts">
 const mayDownload = useMayDownload();
 import type { PageRow } from "@a11yblick/db";
+import type { Scanning } from "../../../../composables/scan";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data } = await usePageData<{ site: { id: number; name: string }; total: number; rows: PageRow[]; pageSize: number }>(`/api/sites/${id}/pages`, () => ({ ...route.query }));
+const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; scanning: Scanning | null; total: number; rows: PageRow[]; pageSize: number }>(`/api/sites/${id}/pages`, () => ({ ...route.query }));
 const sort = computed(() => (typeof route.query.sort === "string" ? route.query.sort : "failed"));
 const dir = computed<"asc" | "desc">(() => (route.query.dir === "asc" || route.query.dir === "desc" ? route.query.dir : ["url", "status", "score"].includes(sort.value) ? "asc" : "desc"));
 const csv = computed(() => {
   const query = new URLSearchParams(Object.entries(route.query).filter((e): e is [string, string] => typeof e[1] === "string" && e[0] !== "page"));
   return `/api/sites/${id}/export/pages.csv${query.size ? `?${query}` : ""}`;
 });
+// Each page has a button that scans it again; asked for several, they become one scan.
+const rescanned = ref(false);
+const asked = () => {
+  rescanned.value = false;
+  return refresh();
+};
+useScanWatch(() => data.value.scanning, refresh, () => (rescanned.value = true));
 const STATUSES = ["scanned", "unstable", "failed", "blocked", "gone", "redirected-out", "not-html", "skipped", "not-scanned"];
 </script>
 
@@ -23,6 +31,7 @@ const STATUSES = ["scanned", "unstable", "failed", "blocked", "gone", "redirecte
       <a v-if="mayDownload" :href="csv" style="margin-left: auto">Download CSV</a>
     </div>
     <p class="small muted" role="status" style="padding-bottom: 0.75rem">{{ plural(data.total, "page") }} match. <template v-if="route.query.status === 'unread'">These are the pages no scan has managed to read. They are in no figure, and while there are any the site’s score is provisional. Each row says why; open a page to scan it again, or, as an admin, to set it aside.</template><template v-else-if="route.query.status === 'set-aside'">An admin set these pages aside because no scan could read them. They are not counted among the site’s pages, they are in no figure, and scans leave them alone. Open a page to put it back once it is fixed.</template><template v-else>Only pages whose latest result is “Scanned” are in the score.</template></p>
+    <ScanNote :scanning="data.scanning" :done="rescanned" what="This list" />
     <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
         <caption class="sr-only">Pages. Column headers sort the table.</caption>
@@ -35,6 +44,7 @@ const STATUSES = ["scanned", "unstable", "failed", "blocked", "gone", "redirecte
             <SortTh field="review" numeric :current="sort" :dir="dir">Needs review</SortTh>
             <SortTh field="score" numeric first-dir="asc" :current="sort" :dir="dir">Criteria passing</SortTh>
             <SortTh field="scanned" :current="sort" :dir="dir" first-dir="desc">Last scanned</SortTh>
+            <th v-if="data.canEdit" scope="col">Fixed it?</th>
           </tr>
         </thead>
         <tbody>
@@ -46,8 +56,9 @@ const STATUSES = ["scanned", "unstable", "failed", "blocked", "gone", "redirecte
             <td class="r"><NuxtLink :to="{ path: `/sites/${id}/review`, query: { onpage: p.id } }">{{ fmtInt(p.needsReview) }}<span class="sr-only"> to review: {{ p.url }}</span></NuxtLink></td>
             <td class="r">{{ p.pageScore === null ? "—" : `${p.pageScore.toFixed(0)}%` }}</td>
             <td><AppTime :at="p.lastScanned" format="short" /></td>
+            <td v-if="data.canEdit"><RescanButton v-if="!p.setAside" small :path="`/api/pages/${p.id}/rescan`" label="Scan again" :name="`Scan again: ${p.url}`" @asked="asked" /><span v-else class="muted">—</span></td>
           </tr>
-          <tr v-if="data.rows.length === 0"><td colspan="7">No page matches.</td></tr>
+          <tr v-if="data.rows.length === 0"><td :colspan="data.canEdit ? 8 : 7">No page matches.</td></tr>
         </tbody>
       </table>
     </div>

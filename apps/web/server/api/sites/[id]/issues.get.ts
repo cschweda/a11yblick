@@ -1,6 +1,7 @@
 import { core } from "../../../utils/core";
 import { issueFilter } from "../../../utils/filters";
 import { siteOf } from "../../../utils/http";
+import { scanningOf } from "../../../utils/scanning";
 
 export default defineEventHandler(async (event) => {
   const { site, siteId, canEdit } = await siteOf(event);
@@ -10,5 +11,7 @@ export default defineEventHandler(async (event) => {
   const grouped = getQuery(event).group !== "none";
   const { total, rows } = grouped ? { total: 0, rows: [] } : lib.issueList(db, siteId, filter);
   const groups = grouped ? lib.issueGroups(db, siteId, filter) : null;
-  return { site: { id: site.id, name: site.name }, canEdit, total: groups ? groups.total : total, rows, groups: groups?.groups ?? null, pageSize: filter.limit, criteria: lib.criteriaTable(db, siteId).map((c) => ({ id: c.id, title: c.title })) };
+  // Each issue with the addresses of the first pages it is on.
+  const where = lib.issuePages(db, groups ? groups.groups.flatMap((g) => g.issues.map((i) => i.id)) : rows.map((i) => i.id));
+  return { site: { id: site.id, name: site.name }, canEdit, where, scanning: scanningOf(db, lib, siteId), total: groups ? groups.total : total, rows, groups: groups?.groups ?? null, pageSize: filter.limit, criteria: lib.criteriaTable(db, siteId).map((c) => ({ id: c.id, title: c.title })) };
 });

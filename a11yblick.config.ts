@@ -398,6 +398,8 @@ export const crawl = {
   defaultStaleDays: 30,
   /** While a scan runs, the pages it could not read are listed as they happen: the newest this many. */
   notReadShownLive: 25,
+  /** A list of issues names the pages each issue is on, by address: the first this many, then a count of the rest. */
+  issuePagesShown: 3,
   /** "Check a page" runs at most this many at once, across everyone. */
   spotChecksAtOnce: 3,
 } as const;

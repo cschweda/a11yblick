@@ -6,6 +6,11 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+### Added
+
+- **Scan again, beside every finding.** For the moment after something has been fixed: the issues list has a **Scan again** button on each issue, which reads every page the issue is still open on; an issue's own page has **Scan its pages again**, and a button for each page under Where it occurs; the pages list has one on each page. It is a scan for the record (design §6.2), through the queue: what is fixed is marked fixed, what has come back is reopened, the site's score moves with it, up or down, and the scan and the score it left go into the score history and the ledger like any other scan. Buttons pressed while a request is waiting become one scan. The page looks again every few seconds while the scan runs and says when the new result is in. Editors and admins only; pages set aside are left alone; each request is in the audit log.
+- **A list of issues says which pages.** Under each issue, the exact address of the first pages it is on (`crawl.issuePagesShown`, three), each a link to that page's findings, then a count of the rest. The issue's own page lists them beside the page count too.
+
 ## [0.1.5] - 2026-12-21
 
 ### Changed
