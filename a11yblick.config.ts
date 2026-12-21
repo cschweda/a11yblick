@@ -196,7 +196,40 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "0.1.2",
+  version: "0.1.3",
+  /**
+   * What a11yblick is, in two sentences, said the same way wherever someone
+   * may meet it without knowing: every page of a11yblick.com, the app's
+   * sign-in page and its public pages. (The README repeats it by hand.)
+   */
+  pitch:
+    "a11yblick is a commercial-grade accessibility scanner for websites. It scans a single web page or crawls a whole website, tests every page against WCAG 2.1 A and AA with two rule engines, and reports one score, with every problem it found and how to fix it.",
+  /**
+   * The same thing as a picture, for the top of every public page: a
+   * heading, three steps, and what is scanned and what is not.
+   */
+  what: {
+    heading: "A commercial-grade accessibility scanner for websites",
+    steps: [
+      { title: "Give it a web address", text: "One web page, or a whole website." },
+      { title: "It tests every page", text: "Against WCAG 2.1 A and AA, with two rule engines." },
+      { title: "You get one score", text: "And every problem it found, with how to fix it." },
+    ],
+    scans: "Scans web pages and whole websites",
+    doesNot: "Does not scan files",
+    instead: "To check an individual file, use",
+    /**
+     * For auditors and lawyers. True of the code: neither the scanner nor
+     * the app calls an AI service (the engines are Alfa and axe-core, fixed
+     * rules). If that ever changes, this sentence changes first.
+     */
+    noAi: {
+      title: "No AI is used",
+      text: "Every check is a fixed, published rule: deterministic, rule-based testing by two open-source engines. No page, finding or address is sent to an AI service or used to train one. Findings are kept in the instance's own private database, behind a sign-in.",
+    },
+  },
+  /** What it does not do, and where to go instead. The sentence ends with the link. */
+  notFiles: { text: "It scans web pages and websites, not files. To check an individual file, use", name: "audit.icjia.app", url: "https://audit.icjia.app/" },
   /** Where the name and mark in the header lead: the project's home page. */
   homepage: "https://a11yblick.com/",
   /** The public source, for rows that open onto the code or test behind them. */

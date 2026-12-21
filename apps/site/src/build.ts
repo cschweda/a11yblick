@@ -14,6 +14,9 @@ const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const ROOT = at("../../../");
 const OUT = at("../dist/");
 const REPO = config.instance.repository;
+// What a11yblick is, in two sentences (a11yblick.config.ts): at the top of every page, so nobody has to work it out.
+const PITCH = config.instance.pitch;
+const NOT_FILES = config.instance.notFiles;
 // A file in the public source, for rows that open onto the code or the test behind what they say.
 const src = (path: string, commit?: string) => `${REPO}/blob/${commit ?? config.instance.sourceBranch}/${path.split("/").map(encodeURIComponent).join("/")}`;
 const isFile = (file: string) => /^[\w@.\-\[\]/]+(\.[a-z]+|\/(Caddyfile|Dockerfile))$/i.test(file);
@@ -83,6 +86,21 @@ const NAV: [string, string][] = [
   ["/scanner/", "The scanner"],
 ];
 
+const W = config.instance.what;
+// The band at the top of every page. On the home page the heading is the page's own, so the band goes without it.
+const what = (withHeading: boolean) => `<aside class="what" aria-label="What a11yblick is">
+<p class="label">What this is</p>
+${withHeading ? `<p class="what-h">${esc(W.heading)}</p>` : ""}
+<ol class="what-steps">
+${W.steps.map((step, i) => `<li><span class="what-n" aria-hidden="true">${i + 1}</span><strong>${esc(step.title)}</strong><span>${esc(step.text)}</span></li>`).join("\n")}
+</ol>
+<ul class="what-scope">
+<li data-kind="yes"><span class="what-mark" aria-hidden="true">✓</span><span><strong>${esc(W.scans)}</strong></span></li>
+<li data-kind="no"><span class="what-mark" aria-hidden="true">✕</span><span><strong>${esc(W.doesNot)}.</strong> ${esc(W.instead)} <a href="${NOT_FILES.url}" rel="noopener noreferrer">${esc(NOT_FILES.name)}</a>.</span></li>
+</ul>
+<p class="what-noai"><span class="what-mark" aria-hidden="true">⊘</span><span><strong>${esc(W.noAi.title)}.</strong> ${esc(W.noAi.text)}</span></p>
+</aside>`;
+
 function page(path: string, title: string, description: string, body: string, under: string = path): string {
   const nav = NAV.map(([href, label]) => `<li><a href="${href}"${href === under ? (under === path ? ' aria-current="page"' : ' aria-current="true"') : ""}>${label}</a></li>`).join("");
   return `<!doctype html>
@@ -112,6 +130,7 @@ function page(path: string, title: string, description: string, body: string, un
 <nav aria-label="Main"><ul>${nav}<li><a href="${REPO}">Source on GitHub</a></li><li><button type="button" class="themeswitch" id="theme" hidden>Light mode</button></li></ul></nav>
 </header>
 <main id="main">
+${path === "/" ? "" : what(true)}
 ${body}
 </main>
 <footer>
@@ -226,14 +245,15 @@ const news = latest(readFileSync(`${ROOT}CHANGELOG.md`, "utf8"), 3);
 
 const home = page(
   "/",
-  "a11yblick: enterprise-grade accessibility monitoring, free and open source",
-  "Enterprise-grade website accessibility monitoring without the license fee. Whole-site scans on a schedule, two rule engines on every page, one Automated WCAG 2.1 AA score, and a record auditors can check. Free, open source, self-hosted.",
+  "a11yblick: a commercial-grade accessibility scanner for websites, free and open source",
+  `${PITCH} ${NOT_FILES.text} ${NOT_FILES.name}. Free, open source, self-hosted.`,
   `
 <div class="hero">
 <div class="block">
-<p class="label"><span>Enterprise-grade</span><span>WCAG 2.1 A/AA</span></p>
-<h1>Commercial-quality accessibility monitoring, without the license fee</h1>
-<p>a11yblick does the job that commercial accessibility platforms charge thousands of dollars a year for. It crawls your websites on a schedule, tests every page with two rule engines, one of them the engine behind Siteimprove’s own product, and reports one number: the Automated WCAG 2.1 AA score. Free, open source, and on your own server.</p>
+<p class="label"><span>Accessibility scanner for websites</span><span>WCAG 2.1 A/AA</span></p>
+<h1>${esc(W.heading)}, without the license fee</h1>
+<p><strong>${esc(PITCH)}</strong></p>
+<p>It does the job that commercial accessibility platforms charge thousands of dollars a year for, on a schedule, with one of its two engines the engine behind Siteimprove’s own product. Free, open source, and on your own server.</p>
 <p><a href="/samples/"><strong>See sample reports</strong></a> · <a href="/trust/">Can I trust it?</a> · <a href="#install">How to install it</a></p>
 </div>
 <div class="outline" role="group" aria-label="An example, from the demonstration site that ships with a11yblick">
@@ -256,6 +276,8 @@ const home = page(
 </dl>
 </div>
 </div>
+
+${what(false)}
 
 <div class="note"><span class="tag">Pre-release</span><p>Everything planned for version 1 is built and running on a first server. Version 1.0 is not tagged yet. <a href="/whats-new/">What’s new</a></p></div>
 

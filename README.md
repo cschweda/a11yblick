@@ -1,10 +1,14 @@
-![a11yblick — open-source accessibility monitoring for one site or many](.github/assets/og-image.png)
+![a11yblick: a commercial-grade accessibility scanner for websites. Scans a web page or a whole website against WCAG 2.1 A and AA. Free, open source, on your own server.](.github/assets/og-image.png)
 
 # a11yblick
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Status: pre-release](https://img.shields.io/badge/status-pre--release-lightgrey) ![Node 24](https://img.shields.io/badge/node-24-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blue)
 
-**Open-source accessibility monitoring for one site or many. Everything you expect from a commercial accessibility monitor — free, on your own server.**
+**a11yblick is a commercial-grade accessibility scanner for websites.** It scans a single web page or crawls a whole website, tests every page against WCAG 2.1 A and AA with two rule engines, and reports one score, with every problem it found and how to fix it. It scans web pages and websites, not files: to check an individual file, use [audit.icjia.app](https://audit.icjia.app/).
+
+**No AI is used.** Every check is a fixed, published rule: deterministic, rule-based testing by two open-source engines. No page, finding or address is sent to an AI service or used to train one. Findings are kept in your instance's own private database, behind a sign-in.
+
+**Everything you expect from a commercial accessibility monitor — free, open source, on your own server.**
 
 **Project site:** https://a11yblick.com · **Source:** https://github.com/cschweda/a11yblick
 

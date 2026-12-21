@@ -79,6 +79,7 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
       </div>
     </header>
     <main id="main" tabindex="-1" style="outline: none">
+      <WhatThisIs v-if="!me || route.path === '/trust' || route.path === '/technical'" />
       <slot />
     </main>
     <footer class="foot">

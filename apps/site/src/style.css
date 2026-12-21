@@ -5,7 +5,7 @@
   are needed to read any page.
 
   Contrast, measured: body text 17:1 on the page; muted text 7.6:1; white on
-  the blue block 5.2:1; the accent on the page 6.9:1.
+  the red block 7.1:1; the accent on the page 9.6:1 (dark) and 8.0:1 (light).
 */
 @font-face { font-family: "Archivo"; src: url("/fonts/archivo-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: "Archivo Black"; src: url("/fonts/archivo-black-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
@@ -17,15 +17,15 @@
   --fg: #ecece8;
   --muted: #a4a49e;
   --rule: #34343a;
-  --accent: #8fa8ff;
-  --block: #1f3fd6;
+  --accent: #e6a3ab;
+  --block: #9a3442;
   --on-block: #ffffff;
   --sans: "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --display: "Archivo Black", "Archivo", ui-sans-serif, system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 /* Dark is the default for everyone; light is the reader's own choice (theme.js). */
-:root[data-theme="light"] { color-scheme: light; --bg: #fafaf7; --bg-2: #f0f0ec; --fg: #111110; --muted: #55554f; --rule: #c9c9c2; --accent: #1a34b8; }
+:root[data-theme="light"] { color-scheme: light; --bg: #fafaf7; --bg-2: #f0f0ec; --fg: #111110; --muted: #55554f; --rule: #c9c9c2; --accent: #8a2c3a; }
 .themeswitch { font: inherit; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--fg); background: none; border: 2px solid var(--fg); padding: 0.35rem 0.6rem; cursor: pointer; }
 .themeswitch:hover { color: var(--accent); border-color: var(--accent); }
 .themeswitch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -59,6 +59,29 @@ h1, h2, h3 { margin: 0; }
 .display .accent { color: var(--accent); }
 h2 { font-family: var(--display); font-weight: 400; font-size: clamp(1.75rem, 4vw, 3rem); line-height: 1; letter-spacing: -0.03em; margin-bottom: 1.25rem; max-width: 20ch; }
 h3 { font-size: 1.1875rem; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 0.5rem; }
+/* What this is, as a picture, at the top of every page: a heading, three
+   steps, what is scanned and what is not. Yes and no are said in a word and
+   a mark; the green and red (10.6:1 and 8.9:1 on the dark page, 6.6:1 and
+   6.4:1 on the light one) only help the eye. */
+:root { --yes: #6fd68a; --no: #ff8f85; }
+:root[data-theme="light"] { --yes: #17692d; --no: #b3261e; }
+.what { border: 3px solid var(--fg); padding: clamp(1rem, 2.5vw, 1.75rem); margin: 1.25rem 0 2.5rem; }
+.what .label { margin: 0 0 0.5rem; }
+.what-h { font-family: var(--display); font-size: clamp(1.75rem, 4.2vw, 3.25rem); line-height: 1; letter-spacing: -0.02em; margin: 0 0 1.5rem; max-width: 22ch; }
+.what-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1.25rem 1.5rem; }
+.what-steps li { border-top: 6px solid var(--mark); padding-top: 0.6rem; display: flex; flex-direction: column; gap: 0.2rem; }
+.what-n { font-family: var(--display); font-size: clamp(2.5rem, 5vw, 3.75rem); line-height: 1; color: var(--accent); }
+.what-steps strong { font-size: 1.25rem; line-height: 1.2; font-weight: 750; }
+.what-steps li > span:last-child { color: var(--muted); }
+.what-scope { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.75rem 1.5rem; }
+.what-scope li { display: flex; align-items: flex-start; gap: 0.75rem; font-size: 1.125rem; line-height: 1.35; border-left: 6px solid; padding: 0.4rem 0 0.4rem 0.75rem; }
+.what-scope li[data-kind="yes"] { border-left-color: var(--yes); }
+.what-scope li[data-kind="no"] { border-left-color: var(--no); }
+.what-noai { display: flex; align-items: flex-start; gap: 0.75rem; margin: 1.25rem 0 0; padding: 0.9rem 0 0; border-top: 3px solid var(--fg); font-size: 1.0625rem; line-height: 1.45; max-width: none; }
+.what-noai strong { font-family: var(--display); font-weight: 400; font-size: 1.375rem; letter-spacing: -0.01em; text-transform: uppercase; margin-right: 0.35rem; }
+.what-mark { font-weight: 800; font-size: 1.5rem; line-height: 1; }
+.what-scope li[data-kind="yes"] .what-mark { color: var(--yes); }
+.what-scope li[data-kind="no"] .what-mark { color: var(--no); }
 .lede { font-size: 1.25rem; line-height: 1.45; max-width: 52ch; }
 .muted { color: var(--muted); }
 .small { font-size: 0.9375rem; }
@@ -157,9 +180,9 @@ td code, li code { overflow-wrap: anywhere; }
 /* The accent, in a few fixed places, so a long page can be read at a glance:
    the page you are on, each section's label, the figures the page is about,
    and the rule over each column, tile and audit. Text in the accent is
-   8.6:1 on the dark page and 9.4:1 on the light one. */
-:root { --mark: #4f6dff; }
-:root[data-theme="light"] { --mark: #1f3fd6; }
+   9.6:1 on the dark page and 8.0:1 on the light one. */
+:root { --mark: #c95a68; }
+:root[data-theme="light"] { --mark: #9a3442; }
 .mast nav a[aria-current] { box-shadow: 0 3px 0 var(--mark); }
 section > .label, .split > div:first-child > .label, .page > div > .label, main > div > .label { color: var(--accent); }
 .display::after { content: ""; display: block; width: 4.5rem; height: 0.5rem; background: var(--mark); margin-top: 1.5rem; }
