@@ -2,6 +2,110 @@
   "note": "Security audits of a11yblick, newest first. The README, the app's Security page and a11yblick.com/security/ are all written from this file (pnpm audits:sync). Add an audit at the top; never edit an old one except to record a later fix.",
   "audits": [
     {
+      "id": "2026-12-21",
+      "date": "2026-12-21",
+      "number": 2,
+      "title": "Second red team and blue team audit",
+      "audited": "d91fe13",
+      "fixed": "e31d3c7",
+      "scope": "The whole repository at version 1.0.1, with most attention on what the first audit did not try: what a hostile page can do to the scanner's time, memory and disk, what is left in stored snippets, the dependencies of the build, and the two findings the first audit left open.",
+      "method": "Red team: a read of the source, then an attempt at each lead on the auditor's own machine, with small hostile pages, a filled crawl list and a local copy of the built app. No request was sent to a running instance. Blue team: a fix for each finding. Findings 01 to 05 and 07 to 09 each have a test that fails on the old code and passes on the new; 06 is checked by pnpm audit.",
+      "result": "No critical or high finding in the software that runs. Two medium, four low and three informational findings, all fixed; the two findings the first audit left open are fixed as well. The new container images were built and run in a local Docker VM (arm64), where the scanner found all 20 issues planted in the demo site and nothing else; they have not been on a server yet.",
+      "findings": [
+        {
+          "id": "01",
+          "severity": "Medium",
+          "title": "One page could hold the scanner for good",
+          "finding": "Loading a page had a time limit; testing it had none. A page whose script never yields (an endless loop after it loads) answered no question, so its place in the scanner was never given back. With one page scanned at a time, that stops every site's scans. Shown with two such pages: both still held the scanner when the trial was stopped at 45 seconds.",
+          "mitigation": "Everything done with one page now has one limit, five minutes. When it is over the page is closed and recorded as failed, with the reason, and the browser goes on to the next. A page that is not read never counts as fixed.",
+          "status": "Fixed",
+          "where": "packages/scan-core/src/scan.ts, packages/scan-core/src/status.ts, a11yblick.config.ts"
+        },
+        {
+          "id": "02",
+          "severity": "Low",
+          "title": "Names that do not resolve could hold up every other lookup",
+          "finding": "The egress proxy looked names up on Node's default of four threads and without a time limit. A page that names many hosts whose name servers do not answer could make the lookups of every other page wait. Shown with slow work standing in for slow name servers: a lookup that took milliseconds took 1.9 seconds behind eight slow ones.",
+          "mitigation": "A lookup that takes longer than a connection may is given up and its slot returned. The proxy's image sets 64 threads for lookups; with that number the same trial took 1 millisecond.",
+          "status": "Fixed",
+          "where": "apps/egress-proxy/src/proxy.ts, deploy/Dockerfile, a11yblick.config.ts"
+        },
+        {
+          "id": "03",
+          "severity": "Medium",
+          "title": "A site that makes up links could fill the database and slow the scanner",
+          "finding": "Every new link was written to the scan's list, those it would skip included, up to 5,000 for each page and without a limit for the scan. Each one also counted the whole list. With 60,000 addresses listed, one page's links took 11 seconds, during which the worker did nothing else.",
+          "mitigation": "Once a scan's list holds 50,000 addresses, a link that would be skipped is not written down; what is visited does not change. The counts read only what they need: the same trial takes 0.8 seconds, however long the list.",
+          "status": "Fixed",
+          "where": "apps/worker/src/crawl.ts, apps/worker/src/run-scan.ts, a11yblick.config.ts"
+        },
+        {
+          "id": "04",
+          "severity": "Low",
+          "title": "An encoded email address was kept in a stored snippet",
+          "finding": "Email addresses are masked before a snippet is stored, but not in the form a link may carry them: ada%40example.org.",
+          "mitigation": "Masked in that form too, when the snippet is written. The fingerprint of an issue is made before that step and is unchanged, so no issue changes identity. Snippets already stored stay as they are until their page is scanned again; entries of the scan ledger are never changed.",
+          "status": "Fixed",
+          "where": "packages/scan-core/src/redact.ts"
+        },
+        {
+          "id": "05",
+          "severity": "Low",
+          "title": "No limit on live status connections",
+          "finding": "Each open Status or site screen holds a connection that reads the database every two seconds. One account could open any number.",
+          "mitigation": "At most 20 for each account; the next is refused until one closes.",
+          "status": "Fixed",
+          "where": "apps/web/server/api/status/stream.get.ts, a11yblick.config.ts"
+        },
+        {
+          "id": "06",
+          "severity": "Low",
+          "title": "Build tools with published advisories",
+          "finding": "pnpm audit listed 24 advisories (21 high, 3 moderate), all in two packages, tar and minimatch, that Nuxt's build tooling brings in. They are development dependencies, used when the app is built and not when it runs.",
+          "mitigation": "Both are held at patched releases. pnpm audit lists none, and the app builds with them.",
+          "status": "Fixed",
+          "where": "pnpm-workspace.yaml, pnpm-lock.yaml"
+        },
+        {
+          "id": "07",
+          "severity": "Informational",
+          "title": "The public summary could show a deleted site for thirty seconds",
+          "finding": "The copy kept for thirty seconds was renewed when the summary's settings changed, but not when a site was deleted.",
+          "mitigation": "It is renewed when the sites change too.",
+          "status": "Fixed",
+          "where": "apps/web/server/api/public/summary.get.ts"
+        },
+        {
+          "id": "08",
+          "severity": "Informational",
+          "title": "A page number without end broke a list",
+          "finding": "Asking for page 1e300 of a list made the request fail with a server error (signed-in people only).",
+          "mitigation": "Page numbers have an upper bound; past the end, a list is empty.",
+          "status": "Fixed",
+          "where": "apps/web/server/utils/http.ts, apps/web/server/api/admin/ledger/index.get.ts"
+        },
+        {
+          "id": "09",
+          "severity": "Informational",
+          "title": "The audit log named the wrong role for an account made on the server",
+          "finding": "a11yblick admin create makes a superadmin, and the audit log said admin.",
+          "mitigation": "It says superadmin. Entries already written are not changed.",
+          "status": "Fixed",
+          "where": "packages/cli/src/ops.ts"
+        }
+      ],
+      "held": [
+        "The access gate: thirteen addresses that try to reach the API or a screen through the exception for the app's own assets (dot segments, encoded and doubled slashes, backslashes, the framework's error page) gave a visitor nothing.",
+        "A scan database replaced by a link to the accounts database, as a worker that broke out of its browser might leave: opening it fails, the change is rolled back, and the accounts database keeps its own tables.",
+        "Sign-in: the lock on an account, the limit for an address, the same answer for a wrong password and an unknown address.",
+        "Authorization on every API route, and the Origin and token checks on every change, read again.",
+        "SQL: every value is bound. No page or component writes unescaped HTML, and no command is built from text.",
+        "The egress proxy's address rules, and the connection to the address that was checked.",
+        "The scan ledger: append-only, hash-chained, and verified against checkpoints the worker cannot open.",
+        "Sitemaps and robots.txt: limits on size, time and number, and no pattern that a hostile file can make slow."
+      ]
+    },
+    {
       "id": "2026-12-20",
       "date": "2026-12-20",
       "number": 1,
@@ -125,8 +229,8 @@
           "severity": "Informational",
           "title": "Images and build actions are pinned by tag, not by digest",
           "finding": "The base images and the GitHub Actions used in CI are named by version tag. A tag can be moved by its publisher.",
-          "mitigation": "Not changed in this release. Planned: pin by digest and commit, with automated update requests.",
-          "status": "Open",
+          "mitigation": "Not changed in that release. Fixed on December 21, 2026 (second audit): the base images are named by digest and the GitHub Actions by commit, and Dependabot proposes the newer ones.",
+          "status": "Fixed",
           "where": "deploy/Dockerfile, .github/workflows/ci.yml"
         },
         {
@@ -134,8 +238,8 @@
           "severity": "Informational",
           "title": "The sign-in limit counts single addresses",
           "finding": "An attacker with a whole IPv6 network has as many addresses as they like; only the lock on the account then holds.",
-          "mitigation": "Not changed in this release. The account lock is the control that matters here; grouping IPv6 addresses by network is planned.",
-          "status": "Open",
+          "mitigation": "Not changed in that release. Fixed on December 21, 2026 (second audit): the limit counts an IPv6 address by its /64 network, the block one customer is given.",
+          "status": "Fixed",
           "where": "packages/db/src/auth.ts"
         }
       ],

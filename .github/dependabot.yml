@@ -9,6 +9,10 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 10
+    ignore:
+      # The types follow the Node that runs (.nvmrc, deploy/Dockerfile).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       accessibility-engines:
         patterns:
@@ -26,6 +30,19 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
+    schedule:
+      interval: weekly
+      day: monday
+
+  # Base images, pinned by digest (deploy/Dockerfile, the Caddy variant).
+  - package-ecosystem: docker
+    directory: /deploy
+    schedule:
+      interval: weekly
+      day: monday
+
+  - package-ecosystem: docker-compose
+    directory: /deploy
     schedule:
       interval: weekly
       day: monday

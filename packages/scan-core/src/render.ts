@@ -1,13 +1,14 @@
 import { readFileSync } from "node:fs";
 import type { Browser, BrowserContext, Page, Request, Response } from "playwright";
-import { scanning } from "../../../a11yblick.config.ts";
+import { instance, scanning } from "../../../a11yblick.config.ts";
 import { LIMITS } from "./status.ts";
 import type { Limits, PageFacts } from "./status.ts";
 
 // Rendering (design §5.1): a fresh context per page with fixed emulation, so
 // two scans of the same page are comparable.
 
-export const SCAN_CORE_VERSION = "0.0.0";
+/** The release this code belongs to: stamped on every page's result, and in the user agent. */
+export const SCAN_CORE_VERSION: string = instance.version;
 // The values below are set in a11yblick.config.ts (`scanning`), where each is explained.
 export const USER_AGENT = `a11yblick/${SCAN_CORE_VERSION} (+${scanning.userAgentUrl})`;
 export const VIEWPORT = { ...scanning.viewport };

@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { auth, createSite, openDb } from "@a11yblick/db";
+import { auth, createSite, deleteSite, openDb } from "@a11yblick/db";
+import config from "../../../a11yblick.config.ts";
 import type { Db } from "@a11yblick/db";
 
 // The built app, started on this machine against an empty instance, and
@@ -163,6 +164,15 @@ describe("the public summary", () => {
     for (const path of ["/api/sites", `/api/sites/${siteA}`, `/api/sites/${siteA}/record`, `/api/sites/${siteA}/export/report.csv`, "/api/export/report.csv", "/api/trust", "/api/admin/public"]) expect((await call(path)).status, path).toBe(401);
   });
 
+  it("drops a deleted site at once, not when the kept copy runs out", async () => {
+    const gone = createSite(db, { name: "Site Gone", baseUrl: "https://gone.example.org/" }).id;
+    expect((await call("/api/admin/public", { as: who.admin, method: "PUT", body: { sites: [siteA, gone] } })).status).toBe(200);
+    const names = async () => ((await (await call("/api/public/summary")).json()) as { sites: { name: string }[] }).sites.map((s) => s.name).sort();
+    expect(await names()).toEqual(["Site A", "Site Gone"]);
+    deleteSite(db, gone);
+    expect(await names()).toEqual(["Site A"]);
+  });
+
   it("closes at once when turned off", async () => {
     // Taking a site off is seen at once, not when a kept copy runs out.
     expect((await call("/api/admin/public", { as: who.admin, method: "PUT", body: { sites: [] } })).status).toBe(200);
@@ -170,6 +180,35 @@ describe("the public summary", () => {
     expect((await call("/api/admin/public", { as: who.admin, method: "PUT", body: { enabled: false } })).status).toBe(200);
     expect((await call("/api/public/summary")).status).toBe(401);
     expect((await call("/")).headers.get("location")).toMatch(/^\/login/);
+  });
+});
+
+describe("one account asking for too much", () => {
+  it("may hold only so many live status streams open", async () => {
+    const most = config.instance.liveStreamsPerAccount;
+    const held: AbortController[] = [];
+    const open = async () => {
+      const stop = new AbortController();
+      const res = await fetch(`${origin}/api/status/stream`, { headers: { cookie: who.admin.cookie }, signal: stop.signal });
+      if (res.status === 200) held.push(stop);
+      else await res.body?.cancel();
+      return res.status;
+    };
+    for (let i = 0; i < most; i++) expect(await open()).toBe(200);
+    expect(await open()).toBe(429);
+    // Closing one makes room for one.
+    held.pop()!.abort();
+    let again = 429;
+    for (let i = 0; i < 40 && again !== 200; i++) {
+      await new Promise((done) => setTimeout(done, 100));
+      again = await open();
+    }
+    expect(again).toBe(200);
+    for (const stop of held) stop.abort();
+  });
+
+  it("gets an empty list for a page number without end, not an error", async () => {
+    for (const path of [`/api/sites/${siteA}/issues?page=1e300`, `/api/sites/${siteA}/pages?page=1e300`, `/api/sites/${siteA}/scans?page=1e300`, "/api/admin/ledger?offset=1e300&limit=2.5"]) expect((await call(path, { as: who.admin })).status, path).toBe(200);
   });
 });
 

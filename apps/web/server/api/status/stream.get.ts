@@ -1,12 +1,19 @@
 import { core } from "../../utils/core";
-import { sessionOf } from "../../utils/http";
+import config from "../../../../../a11yblick.config.ts";
+import { fail, sessionOf } from "../../utils/http";
 
 // Live scan status (design §6.4), as server-sent events: each visible
 // site's status, sent when it changes, looked at every two seconds. The
 // stream ends with the session.
+/** streams open now, by account; one web process serves an instance */
+const open = new Map<number, number>();
+
 export default defineEventHandler(async (event) => {
   const session = sessionOf(event);
   const { db, lib, accounts, auth } = await core();
+  const userId = session.user.id;
+  if ((open.get(userId) ?? 0) >= config.instance.liveStreamsPerAccount) return fail(429, "Too many live status connections are open for this account. Close some tabs.");
+  open.set(userId, (open.get(userId) ?? 0) + 1);
   const stream = createEventStream(event);
   const last = new Map<number, string>();
   let closed = false;
@@ -38,7 +45,11 @@ export default defineEventHandler(async (event) => {
   const timer = setInterval(() => void look().catch(() => {}), 2000);
   const beat = setInterval(() => void stream.push({ event: "ping", data: "" }).catch(() => {}), 25_000);
   stream.onClosed(() => {
+    if (closed) return;
     closed = true;
+    const left = (open.get(userId) ?? 1) - 1;
+    if (left > 0) open.set(userId, left);
+    else open.delete(userId);
     clearInterval(timer);
     clearInterval(beat);
   });

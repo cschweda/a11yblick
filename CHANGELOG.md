@@ -6,6 +6,32 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-21
+
+### Security
+
+- **Second red team and blue team audit** (December 21, 2026; `security/audits.json`, and the README). No critical or high finding in the software that runs; two medium, four low and three informational, all fixed:
+  - One page could hold the scanner for good: a page whose script never yields was never given up. Everything done with one page now has one limit, five minutes (`scanning.limits.pageMs`), after which it is recorded as failed.
+  - A site that makes up links could fill the database and slow the scanner. A scan's list stops noting links it would skip at 50,000 addresses (`addressesNoted`), and adding a page's links no longer takes longer as the list grows.
+  - Names that do not resolve could hold up every other lookup in the egress proxy. Lookups have a time limit, and 64 threads instead of four.
+  - An email address in a link's encoded form (`ada%40example.org`) was kept in stored snippets. It is masked; issue fingerprints are unchanged.
+  - Live status connections are limited to 20 for each account.
+  - `tar` and `minimatch`, used by Nuxt's build tooling only, are held at releases without published advisories.
+  - The public summary drops a deleted site at once; a page number without end gives an empty list, not an error; the audit log names the right role for an account made with `a11yblick admin create`.
+- **The two findings the first audit left open are fixed.** Base images are named by digest and GitHub Actions by commit, with Dependabot proposing newer ones; the sign-in limit counts an IPv6 address by its /64 network.
+
+### Fixed
+
+- **"Check a page" results are kept for seven days, as documented.** They were removed after one.
+- **Every scan is stamped with the release that made it.** The scanning code called itself 0.0.0 on every result and in its user agent, so a result could not be traced to the code behind it. It now says the release's number (`a11yblick/1.0.2`). Results already stored keep the stamp they have.
+- **CI keeps the gates' results when a gate fails.** The folder's name starts with a dot, and the upload skipped it.
+- **`SECURITY.md` describes the software as it is.** It named features v1 does not have (two-factor sign-in, stored site credentials, deploy hooks, API tokens).
+
+### Scoring
+
+- **The accuracy baseline is now CI's Linux run**, because servers run Linux; it was recorded on a Mac, and two gates had been failing in CI over it, version 1.0.0's and 1.0.1's included. No score, rule or trust level changed. On Linux axe-core gets one more W3C test case right, and one recorded page has one item fewer to review (`corpus/ledger/log.md`).
+- No change to how a page is scored. A page that takes more than five minutes to test is now recorded as failed; before, its scan did not go on.
+
 ## [1.0.1] - 2026-12-21
 
 ### Added

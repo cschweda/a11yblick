@@ -1,11 +1,11 @@
 import { core } from "../../../utils/core";
-import { num, oneOf, siteOf, text } from "../../../utils/http";
+import { num, oneOf, pageNum, siteOf, text } from "../../../utils/http";
 
 export default defineEventHandler(async (event) => {
   const { site, siteId, canEdit } = await siteOf(event);
   const { db, lib } = await core();
   const q = getQuery(event);
-  const page = Math.max(1, Math.floor(num(q.page) ?? 1));
+  const page = pageNum(q.page);
   const verdict = oneOf(q.verdict, ["unreviewed", "pass", "fail", "all"] as const) ?? "unreviewed";
   const agreement = oneOf(q.why, ["needs-review", "low-trust-review", "alfa-failed-axe-unsure", "axe-failed-alfa-unsure"] as const);
   const onPage = num(q.onpage);

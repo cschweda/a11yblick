@@ -7,6 +7,6 @@ export default defineEventHandler(async (event) => {
   adminOf(event);
   const { db, lib } = await core();
   const q = getQuery(event);
-  const { total, rows } = lib.ledgerEntries(db, { ...ledgerFilter(event), limit: Math.min(num(q.limit) ?? 50, 200), offset: num(q.offset) ?? 0 });
+  const { total, rows } = lib.ledgerEntries(db, { ...ledgerFilter(event), limit: Math.floor(Math.min(num(q.limit) ?? 50, 200)), offset: Math.floor(Math.min(num(q.offset) ?? 0, Number.MAX_SAFE_INTEGER)) });
   return { total, rows: rows.map((r) => ({ ...r, entry: JSON.parse(r.entry) as unknown })) };
 });

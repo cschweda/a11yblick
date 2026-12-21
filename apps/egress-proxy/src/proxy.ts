@@ -88,13 +88,18 @@ export async function startProxy(options: ProxyOptions = {}): Promise<RunningPro
       }
     };
     let vetted;
+    let slow: NodeJS.Timeout | undefined;
     try {
-      vetted = await vet(host, port, policy);
+      // A lookup has no time limit of its own; one that takes longer than a
+      // connection may gives its slot back.
+      vetted = await Promise.race([vet(host, port, policy), new Promise<never>((_, reject) => (slow = setTimeout(() => reject(new Refused("unresolvable", "the name lookup timed out")), connectTimeoutMs)))]);
     } catch (error) {
       release();
       const reason = error instanceof Error ? error.message : "could not be checked";
       entry("blocked", method, host, port, { reason });
       return { status: 403, reason };
+    } finally {
+      clearTimeout(slow);
     }
     return new Promise((resolve) => {
       // The address, not the name: no second resolution.

@@ -1,6 +1,6 @@
 import { openDb, setPageAside, startScan, upsertSite } from "@a11yblick/db";
 import { describe, expect, it } from "vitest";
-import { QUERY_VARIANTS, SAME_PAGE, SET_ASIDE_REASON, discover, offer, readRobots, refusal, rulesFor } from "../src/crawl.ts";
+import { QUERY_VARIANTS, SAME_PAGE, SET_ASIDE_REASON, discover, offer, offerLinks, readRobots, refusal, rulesFor } from "../src/crawl.ts";
 import type { CrawlRules } from "../src/crawl.ts";
 import { ALLOW_ALL, parseRobots } from "../src/robots.ts";
 
@@ -33,6 +33,20 @@ describe("what a crawl visits", () => {
     expect(offer(db, scanId, "https://site.test/a?b=2&a=1&utm_source=x#top", rules(), { source: "link", depth: 1 })).toBe(true);
     expect(offer(db, scanId, "https://site.test/a?a=1&b=2", rules(), { source: "link", depth: 1 })).toBe(false);
     expect((db.prepare("select url from frontier").all() as { url: string }[]).map((f) => f.url)).toEqual(["https://site.test/a?a=1&b=2"]);
+  });
+
+  it("stops noting links it would skip once the list is full, and still lists what it will visit", () => {
+    const { db, scanId, state } = fresh();
+    const total = () => (db.prepare("select count(*) as n from frontier").get() as { n: number }).n;
+    offerLinks(db, scanId, Array.from({ length: 50 }, (_, i) => `https://other.test/${i}`), rules(), 1, 20);
+    expect(total()).toBe(20);
+    // Links already on the list do not use up room.
+    offerLinks(db, scanId, ["https://other.test/1", "https://other.test/2", "https://other.test/99"], rules(), 1, 21);
+    expect(state("https://other.test/99")).toEqual({ state: "skipped", reason: "outside the site" });
+    offerLinks(db, scanId, ["https://other.test/100", "https://site.test/a", "https://site.test/a/"], rules(), 1, 20);
+    expect(state("https://other.test/100")).toBeUndefined();
+    expect(state("https://site.test/a")?.state).toBe("pending");
+    expect(state("https://site.test/a/")?.reason).toBe(`${SAME_PAGE} https://site.test/a`);
   });
 
   it("a page an admin set aside is not visited, whoever names it, until it is put back", () => {

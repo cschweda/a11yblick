@@ -49,6 +49,8 @@ export interface Limits {
   loadMs: number;
   transferBytes: number;
   elements: number;
+  /** everything done with one page; no limit when left out */
+  pageMs?: number;
 }
 
 /** Set in a11yblick.config.ts (`scanning.limits`). */

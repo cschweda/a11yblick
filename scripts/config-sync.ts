@@ -58,6 +58,7 @@ const FILES: Record<string, Rule[]> = {
   "deploy/docker-compose.yml": [{ what: "Caddy memory", at: /(\n    mem_limit: )\S+()/, value: containers.caddy.memory, within: service("caddy") }],
   "deploy/Dockerfile": [
     { what: "egress proxy port", at: /(\nEXPOSE )\d+()/, value: ports.egressProxy, within: stage("egress-proxy") },
+    { what: "egress proxy lookup threads", at: /(UV_THREADPOOL_SIZE=)\d+()/, value: containers.egressProxy.lookupThreads, within: stage("egress-proxy") },
     { what: "egress proxy health check", at: /(\.connect\()\d+(,)/, value: ports.egressProxy, within: stage("egress-proxy") },
     { what: "demo site port", at: /(\nEXPOSE )\d+()/, value: ports.demoSite.container, within: stage("demo-site") },
     { what: "demo site health check", at: /(fetch\('http:\/\/127\.0\.0\.1:)\d+(\/health'\))/, value: ports.demoSite.container, within: stage("demo-site") },

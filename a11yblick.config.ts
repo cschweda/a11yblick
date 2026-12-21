@@ -149,7 +149,16 @@ export const containers = {
      */
     stopGrace: "90s",
   },
-  egressProxy: { memory: "256m" },
+  egressProxy: {
+    memory: "256m",
+    /**
+     * Threads Node may use for name lookups (`UV_THREADPOOL_SIZE`). Its
+     * default is 4, of which lookups get half: two names whose servers do
+     * not answer then hold up every other page's (security audit of
+     * December 21, 2026, finding 2).
+     */
+    lookupThreads: 64,
+  },
   demoSite: { memory: "128m" },
   /** Only in the Caddy variant (`deploy/docker-compose.yml`). */
   caddy: { memory: "256m" },
@@ -196,7 +205,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.1",
+  version: "1.0.2",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -258,6 +267,11 @@ export const instance = {
    * 2026, finding 5).
    */
   requestBodyKb: 256,
+  /**
+   * Live status streams one account may hold open at once, over all its
+   * tabs. Each one looks at the database every two seconds.
+   */
+  liveStreamsPerAccount: 20,
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -333,6 +347,14 @@ export const scanning = {
     transferBytes: 15 * MB,
     /** Elements in the page. */
     elements: 50_000,
+    /**
+     * Everything done with one page, from opening it to its picture. A page
+     * whose script never yields answers nothing, so without this it would
+     * hold its place in the scanner for good. Far above what a real page
+     * takes (the slowest recorded one: 40 seconds), and below
+     * `crawl.stallMinutes`.
+     */
+    pageMs: 5 * 60_000,
   },
   /** Pages rendered in one browser before it is closed and a fresh one started (memory creeps). */
   recycleBrowserEvery: 200,
@@ -366,6 +388,12 @@ export const crawl = {
    * A CHANGE HERE CHANGES WHICH PAGES A SCORE COVERS: rule 5 applies.
    */
   slashTwinsAreOnePage: true,
+  /**
+   * Once a scan's list holds this many addresses, a link that would only be
+   * noted as skipped is no longer written down. What is visited does not
+   * change: an address to visit is always listed (the page cap bounds those).
+   */
+  addressesNoted: 50_000,
   /** Sitemaps named by robots.txt that are read, at most. */
   robotsSitemaps: 5,
   /** Sitemap files read in one discovery, across every sitemap and index. */
@@ -400,7 +428,7 @@ export const crawl = {
   notReadShownLive: 25,
   /** A list of issues names the pages each issue is on, by address: the first this many, then a count of the rest. */
   issuePagesShown: 3,
-  /** "Check a page" runs at most this many at once, across everyone. */
+  /** "Check a page": at most this many waiting or running for one person. */
   spotChecksAtOnce: 3,
 } as const;
 

@@ -157,7 +157,41 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 <!-- audits:start (written by pnpm audits:sync from security/audits.json; do not edit by hand) -->
 
 <details open>
-<summary><strong>December 20, 2026: First red team and blue team audit</strong> (0 critical, 0 high, 2 medium, 7 low, 5 informational; 2 open)</summary>
+<summary><strong>December 21, 2026: Second red team and blue team audit</strong> (0 critical, 0 high, 2 medium, 4 low, 3 informational; 0 open)</summary>
+
+No critical or high finding in the software that runs. Two medium, four low and three informational findings, all fixed; the two findings the first audit left open are fixed as well. The new container images were built and run in a local Docker VM (arm64), where the scanner found all 20 issues planted in the demo site and nothing else; they have not been on a server yet.
+
+- **Audited:** commit `d91fe13`; fixes in `e31d3c7`
+- **Scope:** The whole repository at version 1.0.1, with most attention on what the first audit did not try: what a hostile page can do to the scanner's time, memory and disk, what is left in stored snippets, the dependencies of the build, and the two findings the first audit left open.
+- **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, with small hostile pages, a filled crawl list and a local copy of the built app. No request was sent to a running instance. Blue team: a fix for each finding. Findings 01 to 05 and 07 to 09 each have a test that fails on the old code and passes on the new; 06 is checked by pnpm audit.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | Medium | **One page could hold the scanner for good.** Loading a page had a time limit; testing it had none. A page whose script never yields (an endless loop after it loads) answered no question, so its place in the scanner was never given back. With one page scanned at a time, that stops every site's scans. Shown with two such pages: both still held the scanner when the trial was stopped at 45 seconds. | Everything done with one page now has one limit, five minutes. When it is over the page is closed and recorded as failed, with the reason, and the browser goes on to the next. A page that is not read never counts as fixed. | Fixed |
+| 02 | Low | **Names that do not resolve could hold up every other lookup.** The egress proxy looked names up on Node's default of four threads and without a time limit. A page that names many hosts whose name servers do not answer could make the lookups of every other page wait. Shown with slow work standing in for slow name servers: a lookup that took milliseconds took 1.9 seconds behind eight slow ones. | A lookup that takes longer than a connection may is given up and its slot returned. The proxy's image sets 64 threads for lookups; with that number the same trial took 1 millisecond. | Fixed |
+| 03 | Medium | **A site that makes up links could fill the database and slow the scanner.** Every new link was written to the scan's list, those it would skip included, up to 5,000 for each page and without a limit for the scan. Each one also counted the whole list. With 60,000 addresses listed, one page's links took 11 seconds, during which the worker did nothing else. | Once a scan's list holds 50,000 addresses, a link that would be skipped is not written down; what is visited does not change. The counts read only what they need: the same trial takes 0.8 seconds, however long the list. | Fixed |
+| 04 | Low | **An encoded email address was kept in a stored snippet.** Email addresses are masked before a snippet is stored, but not in the form a link may carry them: ada%40example.org. | Masked in that form too, when the snippet is written. The fingerprint of an issue is made before that step and is unchanged, so no issue changes identity. Snippets already stored stay as they are until their page is scanned again; entries of the scan ledger are never changed. | Fixed |
+| 05 | Low | **No limit on live status connections.** Each open Status or site screen holds a connection that reads the database every two seconds. One account could open any number. | At most 20 for each account; the next is refused until one closes. | Fixed |
+| 06 | Low | **Build tools with published advisories.** pnpm audit listed 24 advisories (21 high, 3 moderate), all in two packages, tar and minimatch, that Nuxt's build tooling brings in. They are development dependencies, used when the app is built and not when it runs. | Both are held at patched releases. pnpm audit lists none, and the app builds with them. | Fixed |
+| 07 | Informational | **The public summary could show a deleted site for thirty seconds.** The copy kept for thirty seconds was renewed when the summary's settings changed, but not when a site was deleted. | It is renewed when the sites change too. | Fixed |
+| 08 | Informational | **A page number without end broke a list.** Asking for page 1e300 of a list made the request fail with a server error (signed-in people only). | Page numbers have an upper bound; past the end, a list is empty. | Fixed |
+| 09 | Informational | **The audit log named the wrong role for an account made on the server.** a11yblick admin create makes a superadmin, and the audit log said admin. | It says superadmin. Entries already written are not changed. | Fixed |
+
+**What was attacked and held:**
+
+- The access gate: thirteen addresses that try to reach the API or a screen through the exception for the app's own assets (dot segments, encoded and doubled slashes, backslashes, the framework's error page) gave a visitor nothing.
+- A scan database replaced by a link to the accounts database, as a worker that broke out of its browser might leave: opening it fails, the change is rolled back, and the accounts database keeps its own tables.
+- Sign-in: the lock on an account, the limit for an address, the same answer for a wrong password and an unknown address.
+- Authorization on every API route, and the Origin and token checks on every change, read again.
+- SQL: every value is bound. No page or component writes unescaped HTML, and no command is built from text.
+- The egress proxy's address rules, and the connection to the address that was checked.
+- The scan ledger: append-only, hash-chained, and verified against checkpoints the worker cannot open.
+- Sitemaps and robots.txt: limits on size, time and number, and no pattern that a hostile file can make slow.
+
+</details>
+
+<details>
+<summary><strong>December 20, 2026: First red team and blue team audit</strong> (0 critical, 0 high, 2 medium, 7 low, 5 informational; 0 open)</summary>
 
 No critical or high finding. Two medium and seven low findings; all nine are fixed or mitigated in this release. One residual risk is accepted and stated.
 
@@ -179,8 +213,8 @@ No critical or high finding. Two medium and seven low findings; all nine are fix
 | 10 | Informational | **A sort that is not a sort broke a list.** Asking for a list sorted by `__proto__` made the request fail (signed-in people only). | Sort names are looked up as own names only. | Fixed |
 | 11 | Informational | **A scan request accepted an address that is not a web address.** `file://` addresses on the site's host name were stored; the worker dropped them later. | Refused when the scan is requested. | Fixed |
 | 12 | Informational | **The contact address could carry a ready-written message.** The check on the public summary's contact address accepted `?subject=` and `body=` parts. | An address and nothing more is accepted. | Fixed |
-| 13 | Informational | **Images and build actions are pinned by tag, not by digest.** The base images and the GitHub Actions used in CI are named by version tag. A tag can be moved by its publisher. | Not changed in this release. Planned: pin by digest and commit, with automated update requests. | Open |
-| 14 | Informational | **The sign-in limit counts single addresses.** An attacker with a whole IPv6 network has as many addresses as they like; only the lock on the account then holds. | Not changed in this release. The account lock is the control that matters here; grouping IPv6 addresses by network is planned. | Open |
+| 13 | Informational | **Images and build actions are pinned by tag, not by digest.** The base images and the GitHub Actions used in CI are named by version tag. A tag can be moved by its publisher. | Not changed in that release. Fixed on December 21, 2026 (second audit): the base images are named by digest and the GitHub Actions by commit, and Dependabot proposes the newer ones. | Fixed |
+| 14 | Informational | **The sign-in limit counts single addresses.** An attacker with a whole IPv6 network has as many addresses as they like; only the lock on the account then holds. | Not changed in that release. Fixed on December 21, 2026 (second audit): the limit counts an IPv6 address by its /64 network, the block one customer is given. | Fixed |
 
 **What was attacked and held:**
 

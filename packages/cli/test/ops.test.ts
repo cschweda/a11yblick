@@ -6,10 +6,28 @@ import type { Db } from "@a11yblick/db";
 import { chromium } from "playwright";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { backup, doctor, doctorText, listBackups, restore } from "../src/ops.ts";
+import { backup, createAdmin, doctor, doctorText, listBackups, restore } from "../src/ops.ts";
 import { scanSite } from "../src/scan-site.ts";
 import { testSite } from "./site.ts";
 import type { TestSite } from "./site.ts";
+
+describe("admin create", () => {
+  it("records the role the account was given", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "a11yblick-admin-"));
+    const file = join(folder, "accounts.db");
+    try {
+      await createAdmin({ accounts: file, email: "ada@example.org", name: "Ada Quill" });
+      const db = auth.openAuthDb(file);
+      const user = db.prepare("select role, superadmin from users").get() as { role: string; superadmin: number };
+      const entry = db.prepare("select detail from audit_log where action = 'user.created'").get() as { detail: string };
+      db.close();
+      expect({ ...user }).toEqual({ role: "admin", superadmin: 1 }); // how a superadmin is stored
+      expect((JSON.parse(entry.detail) as { role: string }).role).toBe("superadmin");
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+});
 
 // Backup, restore and doctor (design §13.2, §13.3; §16 Phase 4): a round
 // trip on an instance with data in it, and an update that went wrong.
