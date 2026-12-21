@@ -87,8 +87,8 @@ const diskUsed = computed(() => { const d = full.value?.database; return d?.disk
         <dl class="facts">
           <div><dt>Scans running</dt><dd class="figure"><a href="#st-scans">{{ fmtInt(full.queue.running) }}</a></dd></div>
           <div><dt>Waiting to start</dt><dd class="figure"><a href="#st-scans">{{ fmtInt(full.queue.queued) }}</a></dd></div>
-          <div><dt>Paused</dt><dd class="figure"><a href="#st-scans">{{ fmtInt(full.queue.paused) }}</a></dd></div>
-          <div><dt>Stalled</dt><dd class="figure"><a href="#st-scans">{{ fmtInt(full.queue.stalled) }}</a></dd></div>
+          <div><dt>Paused</dt><dd class="figure" :class="countTone(full.queue.paused, 'caution')"><a href="#st-scans">{{ fmtInt(full.queue.paused) }}</a></dd></div>
+          <div><dt>Stalled</dt><dd class="figure" :class="full.queue.stalled > 0 ? 'tone-bad' : ''"><a href="#st-scans">{{ fmtInt(full.queue.stalled) }}</a></dd></div>
           <div><dt>{{ full.admin ? "Sites" : "Your sites" }}</dt><dd class="figure"><NuxtLink to="/">{{ fmtInt(full.sites) }}</NuxtLink></dd></div>
         </dl>
         <p v-if="full.queue.stalled" class="small" style="margin-top: 1rem">A stalled scan stopped making progress and was set aside. Its site’s Scans page says where it stopped and can resume it.</p>
@@ -98,8 +98,8 @@ const diskUsed = computed(() => { const d = full.value?.database; return d?.disk
         <h2 id="st-day">The last 24 hours</h2>
         <dl class="facts">
           <div><dt>Scans completed</dt><dd class="figure"><a href="#st-scans">{{ fmtInt(full.day.completed) }}</a></dd></div>
-          <div><dt>Scans failed</dt><dd class="figure"><a href="#st-scans">{{ fmtInt(full.day.failed) }}</a></dd></div>
-          <div><dt>Scans cancelled</dt><dd class="figure"><a href="#st-scans">{{ fmtInt(full.day.cancelled) }}</a></dd></div>
+          <div><dt>Scans failed</dt><dd class="figure" :class="full.day.failed > 0 ? 'tone-bad' : ''"><a href="#st-scans">{{ fmtInt(full.day.failed) }}</a></dd></div>
+          <div><dt>Scans cancelled</dt><dd class="figure" :class="countTone(full.day.cancelled, 'caution')"><a href="#st-scans">{{ fmtInt(full.day.cancelled) }}</a></dd></div>
           <div><dt>Pages read</dt><dd class="figure"><a href="#st-scans">{{ fmtInt(full.day.pages) }}</a></dd></div>
           <div><dt>Last scan ended</dt><dd style="font-weight: 700"><AppTime v-if="full.last?.finishedAt" :at="full.last.finishedAt" /><span v-else>Never</span><span v-if="full.last" class="muted" style="font-weight: 400"> · {{ full.last.state }}</span></dd></div>
         </dl>

@@ -6,6 +6,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-21
+
+### Added
+
+- **Colour says what state a thing is in.** Throughout the app a state is now red when something is wrong and counts (Open, Failing, Failed, Stalled, Judged a failure), green when it is settled and sound (Fixed, Scanned, Passing, Passed, Completed), and amber when a person has to look or a page was not read (Needs review, Not judged, Acknowledged, False positive, Blocked, Unstable, Paused, Cancelled). Counts follow: criteria failing and open issues are red when there are any and green at none, and things to review are amber, in the lists of pages, issues, criteria and sites, a scan's pages, the record, and the figures on the overview, a page, Check a page and Status. The word and the mark still say it, so nothing depends on colour alone; print stays black.
+
 ### Fixed
 
 - **Two screenshots showed the “What this is” band and little else.** The pictures of the “Can I trust this?” page (on a11yblick.com's trust page and in the README) and of the sample reports (README) were taken at the top of the page, so since the band was added they cut the page's own heading off. Both now start at the heading.

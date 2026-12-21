@@ -338,6 +338,12 @@ table.t .url { overflow-wrap: anywhere; min-width: 14rem; }
 
 /* Words carry status; the mark beside them is never the only signal. */
 .state { white-space: nowrap; }
+/* A state's colour: red for what is wrong, green for what is sound, amber for what a person has to look at. Never the only sign: the word and the mark say it too. */
+.state[data-tone="bad"], .tone-bad, .tone-bad a { color: var(--fail); }
+.state[data-tone="good"], .tone-good, .tone-good a { color: var(--pass); }
+.state[data-tone="caution"], .tone-caution, .tone-caution a { color: var(--caution); }
+.state[data-tone] { font-weight: 600; }
+@media print { .state[data-tone], .tone-bad, .tone-good, .tone-caution, .tone-bad a, .tone-good a, .tone-caution a { color: inherit; } }
 .state::before { content: attr(data-mark); display: inline-block; width: 1.25em; }
 .tag { display: inline-block; border: 1px solid var(--rule); padding: 0 0.4rem; font-size: 0.75rem; line-height: 1.5; letter-spacing: 0.04em; white-space: nowrap; }
 .tag-strong { border-color: var(--fg); }

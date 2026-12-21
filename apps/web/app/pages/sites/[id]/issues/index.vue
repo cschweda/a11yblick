@@ -93,8 +93,8 @@ const csv = (name: string) => {
                 <td>{{ ownerWord(i.owner) }}</td>
                 <td>{{ foundByWord(i.foundBy) }}</td>
                 <td><StateWord :value="i.state" /></td>
-                <td class="r"><NuxtLink :to="`/issues/${i.id}`" :aria-label="`${fmtInt(i.pages)} pages with: ${i.title}`">{{ fmtInt(i.pages) }}</NuxtLink></td>
-                <td class="r"><NuxtLink :to="`/issues/${i.id}`" :aria-label="`${fmtInt(i.openOccurrences)} elements with: ${i.title}`">{{ fmtInt(i.openOccurrences) }}</NuxtLink></td>
+                <td class="r" :class="countTone(i.pages, 'bad')"><NuxtLink :to="`/issues/${i.id}`" :aria-label="`${fmtInt(i.pages)} pages with: ${i.title}`">{{ fmtInt(i.pages) }}</NuxtLink></td>
+                <td class="r" :class="countTone(i.openOccurrences, 'bad')"><NuxtLink :to="`/issues/${i.id}`" :aria-label="`${fmtInt(i.openOccurrences)} elements with: ${i.title}`">{{ fmtInt(i.openOccurrences) }}</NuxtLink></td>
                 <td class="r">{{ i.scored && i.state === "open" ? fmtPoints(i.pointsAlone) : "—" }}</td>
                 <td v-if="data.canEdit"><RescanButton v-if="mayRescan(i)" small :path="`/api/issues/${i.id}/rescan`" label="Scan again" :name="`Scan again: the ${plural(i.pages, 'page')} with ${i.title}`" @asked="asked" /><span v-else class="muted">—</span></td>
               </tr>
@@ -136,8 +136,8 @@ const csv = (name: string) => {
             <td>{{ ownerWord(i.owner) }}</td>
             <td>{{ foundByWord(i.foundBy) }}</td>
             <td><StateWord :value="i.state" /></td>
-            <td class="r"><NuxtLink :to="`/issues/${i.id}`" :aria-label="`${fmtInt(i.pages)} pages with: ${i.title}`">{{ fmtInt(i.pages) }}</NuxtLink></td>
-            <td class="r"><NuxtLink :to="`/issues/${i.id}`" :aria-label="`${fmtInt(i.openOccurrences)} elements with: ${i.title}`">{{ fmtInt(i.openOccurrences) }}</NuxtLink></td>
+            <td class="r" :class="countTone(i.pages, 'bad')"><NuxtLink :to="`/issues/${i.id}`" :aria-label="`${fmtInt(i.pages)} pages with: ${i.title}`">{{ fmtInt(i.pages) }}</NuxtLink></td>
+            <td class="r" :class="countTone(i.openOccurrences, 'bad')"><NuxtLink :to="`/issues/${i.id}`" :aria-label="`${fmtInt(i.openOccurrences)} elements with: ${i.title}`">{{ fmtInt(i.openOccurrences) }}</NuxtLink></td>
             <td class="r">{{ i.scored && i.state === "open" ? fmtPoints(i.pointsAlone) : "—" }}</td>
             <td><AppTime :at="i.firstSeen" format="date" /></td>
             <td v-if="data.canEdit"><RescanButton v-if="mayRescan(i)" small :path="`/api/issues/${i.id}/rescan`" label="Scan again" :name="`Scan again: the ${plural(i.pages, 'page')} with ${i.title}`" @asked="asked" /><span v-else class="muted">—</span></td>

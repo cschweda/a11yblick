@@ -84,10 +84,10 @@ onBeforeUnmount(() => clearTimeout(timer));
           This page's status is “{{ stateOf(result.status).word }}”{{ result.statusReason ? `: ${result.statusReason}` : "" }}. A page that is not “Scanned” gives no result to trust, so nothing is concluded from it.
         </p>
         <dl v-else class="facts">
-          <div><dt>Criteria failing</dt><dd class="figure">{{ fmtInt(result.score?.failed ?? 0) }}</dd></div>
+          <div><dt>Criteria failing</dt><dd class="figure" :class="countTone(result.score?.failed, 'bad')">{{ fmtInt(result.score?.failed ?? 0) }}</dd></div>
           <div><dt>Criteria passing</dt><dd class="figure">{{ fmtInt(result.score?.passed ?? 0) }}</dd></div>
-          <div><dt>Needs review</dt><dd class="figure">{{ fmtInt(result.score?.needsReview ?? 0) }}</dd></div>
-          <div><dt>Elements failing</dt><dd class="figure">{{ fmtInt(failed.length) }}</dd></div>
+          <div><dt>Needs review</dt><dd class="figure" :class="countTone(result.score?.needsReview, 'caution')">{{ fmtInt(result.score?.needsReview ?? 0) }}</dd></div>
+          <div><dt>Elements failing</dt><dd class="figure" :class="countTone(failed.length, 'bad')">{{ fmtInt(failed.length) }}</dd></div>
         </dl>
       </section>
 

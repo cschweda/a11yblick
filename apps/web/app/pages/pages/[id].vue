@@ -164,7 +164,7 @@ const titleOf = (url: string) => {
         <dl class="facts verdicts" style="margin-top: 0.75rem">
           <div data-kind="fail"><dt><span aria-hidden="true">✕ </span>Failed</dt><dd class="figure">{{ fmtInt(failing.length) }}</dd><dd class="small"><a v-if="failing.length" href="#failed-h">See what failed</a><span v-else class="muted">Nothing failed</span></dd></div>
           <div data-kind="pass"><dt><span aria-hidden="true">✓ </span>Passed</dt><dd class="figure">{{ fmtInt(passing.length) }}</dd><dd class="small"><a v-if="passing.length" href="#passed-h">See what passed</a><span v-else class="muted">Nothing passed</span></dd></div>
-          <div><dt>Needs review</dt><dd class="figure">{{ fmtInt(page.row.needsReview) }}</dd><dd class="small muted">A person has to judge</dd></div>
+          <div><dt>Needs review</dt><dd class="figure" :class="page.row.needsReview > 0 ? 'tone-caution' : ''">{{ fmtInt(page.row.needsReview) }}</dd><dd class="small muted">A person has to judge</dd></div>
           <div><dt>Not applicable</dt><dd class="figure">{{ fmtInt(page.notApplicable) }}</dd><dd class="small muted">Nothing here to test</dd></div>
           <div><dt>Status</dt><dd style="font-weight: 600"><StateWord :value="page.row.status" /></dd><dd class="small muted">{{ page.row.included ? (page.row.status === "scanned" ? "In the score" : "In the score, from its last good scan") : "Not in the score" }}</dd></div>
           <div><dt>Last scanned</dt><dd class="small"><AppTime :at="page.row.lastScanned" /></dd></div>

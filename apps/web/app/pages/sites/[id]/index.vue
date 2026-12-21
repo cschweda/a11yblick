@@ -104,7 +104,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
           <dl class="facts">
             <div>
               <dt>Needs review</dt>
-              <dd><NuxtLink :to="`/sites/${id}/review`" class="figure plain">{{ fmtInt(o.needsReview) }}</NuxtLink></dd>
+              <dd :class="o.needsReview > 0 ? 'tone-caution' : ''"><NuxtLink :to="`/sites/${id}/review`" class="figure plain">{{ fmtInt(o.needsReview) }}</NuxtLink></dd>
               <dd class="small muted">Results neither engine could settle. They are not in the score.</dd>
             </div>
             <div>
@@ -122,7 +122,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
             </div>
             <div>
               <dt>Confirmed by a person</dt>
-              <dd><NuxtLink :to="`/sites/${id}/review?verdict=fail`" class="figure plain">{{ fmtInt(o.confirmedByReview) }}</NuxtLink></dd>
+              <dd :class="o.confirmedByReview > 0 ? 'tone-bad' : ''"><NuxtLink :to="`/sites/${id}/review?verdict=fail`" class="figure plain">{{ fmtInt(o.confirmedByReview) }}</NuxtLink></dd>
               <dd class="small muted">Uncertain results a reviewer judged to be failures. Counted here; never in the automated score.</dd>
             </div>
           </dl>

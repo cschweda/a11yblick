@@ -93,7 +93,7 @@ async function add() {
               <div v-if="site.pagesSetAside" class="small"><NuxtLink :to="{ path: `/sites/${site.id}/pages`, query: { status: 'set-aside' } }">{{ plural(site.pagesSetAside, "page") }} set aside<span class="sr-only">: {{ site.name }}</span></NuxtLink></div>
             </td>
             <td><TrendLine :points="site.trend" :height="36" :label="`${site.name}: score`" /></td>
-            <td class="r">
+            <td class="r" :class="countTone(site.openIssues.content + site.openIssues.code, 'bad')">
               <NuxtLink :to="`/sites/${site.id}/issues?owner=content`">{{ fmtInt(site.openIssues.content) }}<span class="sr-only"> content issues, {{ site.name }}</span></NuxtLink> / <NuxtLink :to="`/sites/${site.id}/issues?owner=code`">{{ fmtInt(site.openIssues.code) }}<span class="sr-only"> code issues, {{ site.name }}</span></NuxtLink>
               <div v-if="site.openIssues.other" class="small"><NuxtLink :to="`/sites/${site.id}/issues?scored=no`">{{ fmtInt(site.openIssues.other) }} not scored<span class="sr-only">, {{ site.name }}</span></NuxtLink></div>
             </td>

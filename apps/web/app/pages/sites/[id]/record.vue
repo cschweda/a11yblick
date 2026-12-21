@@ -104,9 +104,9 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
                 <div v-if="page.status !== 'scanned'" class="small why">{{ whyNotRead(page.status, page.reason, page.httpStatus) }}<span v-if="page.reason" class="muted mono" style="display: block; overflow-wrap: anywhere">{{ page.reason }}</span><span v-if="page.triedAt" class="muted" style="display: block">Tried <AppTime :at="page.triedAt" format="short" /></span></div>
               </td>
               <td><AppTime :at="page.lastScanned" format="date" /></td>
-              <td class="r"><NuxtLink :to="`/pages/${page.id}`">{{ fmtInt(page.failedCriteria) }}<span class="sr-only"> criteria failing on this page</span></NuxtLink></td>
-              <td class="r"><NuxtLink :to="`/pages/${page.id}`">{{ fmtInt(page.openIssues) }}<span class="sr-only"> open issues on this page</span></NuxtLink></td>
-              <td class="r"><NuxtLink :to="{ path: `/sites/${r.site.id}/review`, query: { onpage: page.id } }">{{ fmtInt(page.needsReview) }}<span class="sr-only"> to review on this page</span></NuxtLink></td>
+              <td class="r" :class="countTone(page.failedCriteria, 'bad')"><NuxtLink :to="`/pages/${page.id}`">{{ fmtInt(page.failedCriteria) }}<span class="sr-only"> criteria failing on this page</span></NuxtLink></td>
+              <td class="r" :class="countTone(page.openIssues, 'bad')"><NuxtLink :to="`/pages/${page.id}`">{{ fmtInt(page.openIssues) }}<span class="sr-only"> open issues on this page</span></NuxtLink></td>
+              <td class="r" :class="countTone(page.needsReview, 'caution')"><NuxtLink :to="{ path: `/sites/${r.site.id}/review`, query: { onpage: page.id } }">{{ fmtInt(page.needsReview) }}<span class="sr-only"> to review on this page</span></NuxtLink></td>
             </tr>
           </tbody>
         </table>

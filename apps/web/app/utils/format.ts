@@ -85,6 +85,19 @@ const STATES: Record<string, [string, string]> = {
   running: ["◔", "Checking"],
   done: ["✓", "Done"],
 };
+/**
+ * What a state means at a glance: bad (something is wrong and counts), good
+ * (settled and sound), caution (a person has to look, or a page was not
+ * read). The word and the mark still say it; the colour only helps the eye.
+ */
+const TONES: Record<string, "bad" | "good" | "caution"> = {
+  open: "bad", failed: "bad", failing: "bad", fail: "bad", stalled: "bad",
+  fixed: "good", scanned: "good", completed: "good", passing: "good", passed: "good", pass: "good", done: "good",
+  acknowledged: "caution", unstable: "caution", blocked: "caution", paused: "caution", cancelled: "caution", "needs review": "caution", needsReview: "caution", unreviewed: "caution", "false-positive": "caution",
+};
+export const toneOf = (value: string | null | undefined): "bad" | "good" | "caution" | undefined => TONES[value ?? ""];
+/** The colour of a count: failures are red when there are any and green at none; things to review are amber when there are any. */
+export const countTone = (n: number | null | undefined, kind: "bad" | "caution"): string => ((n ?? 0) > 0 ? `tone-${kind}` : kind === "bad" ? "tone-good" : "");
 export const stateOf = (value: string | null | undefined): { mark: string; word: string } => {
   const [mark, word] = STATES[value ?? "not-scanned"] ?? ["·", value ?? ""];
   return { mark, word };
