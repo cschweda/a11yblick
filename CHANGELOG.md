@@ -6,6 +6,17 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-21
+
+### Added
+
+- **What a11yblick is, said at the top of every public page**, as a picture: "A commercial-grade accessibility scanner for websites", three steps (give it a web address, it tests every page, you get one score), what it scans (web pages and whole websites) and what it does not (files: for those, audit.icjia.app), and that **no AI is used**: every check is a fixed, published rule, nothing is sent to an AI service or used to train one, and findings stay in the instance's own private database. On every page of a11yblick.com, on the app's sign-in page and every page a visitor can read, and on "Can I trust this?" and "Technical details" for everyone. The words are set once, in `a11yblick.config.ts` (`instance.what`, `instance.pitch`). The README opens with the same.
+
+### Changed
+
+- **A new social card and new README screenshots**, in the red, from a fresh scan of the demonstration site.
+- **The accent colour is a desaturated red**, in place of blue, in the app, on a11yblick.com and in the favicon, so that each of the accessibility tools has its own colour. Measured: accent text 8.0:1 on the light page and 9.6:1 on the dark one; white on the colour block 7.1:1. Failures keep their own, stronger red, and are still always said in a word and a mark as well.
+
 ## [0.1.2] - 2026-12-21
 
 ### Scoring
