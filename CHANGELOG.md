@@ -6,6 +6,8 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-21
+
 ### Security
 
 - **Second red team and blue team audit** (December 21, 2026; `security/audits.json`, and the README). No critical or high finding in the software that runs; two medium, four low and three informational, all fixed:
@@ -21,12 +23,13 @@ Any release that changes scores says so under **Scoring**, with the reason.
 ### Fixed
 
 - **"Check a page" results are kept for seven days, as documented.** They were removed after one.
-- **Every scan is stamped with the release that made it.** The scanning code called itself 0.0.0 on every result and in its user agent, so a result could not be traced to the code behind it. It now says the release's number (`a11yblick/1.0.1`). Results already stored keep the stamp they have.
+- **Every scan is stamped with the release that made it.** The scanning code called itself 0.0.0 on every result and in its user agent, so a result could not be traced to the code behind it. It now says the release's number (`a11yblick/1.0.2`). Results already stored keep the stamp they have.
 - **CI keeps the gates' results when a gate fails.** The folder's name starts with a dot, and the upload skipped it.
 - **`SECURITY.md` describes the software as it is.** It named features v1 does not have (two-factor sign-in, stored site credentials, deploy hooks, API tokens).
 
 ### Scoring
 
+- **The accuracy baseline is now CI's Linux run**, because servers run Linux; it was recorded on a Mac, and two gates had been failing in CI over it, version 1.0.0's and 1.0.1's included. No score, rule or trust level changed. On Linux axe-core gets one more W3C test case right, and one recorded page has one item fewer to review (`corpus/ledger/log.md`).
 - No change to how a page is scored. A page that takes more than five minutes to test is now recorded as failed; before, its scan did not go on.
 
 ## [1.0.1] - 2026-12-21

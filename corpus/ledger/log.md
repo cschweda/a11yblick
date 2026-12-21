@@ -58,3 +58,14 @@ Engines: Alfa 0.121.0, axe-core 4.14.1. Rule map 0.1.0.
 - traps › 06-one-criterion/flawed › issues: now "html-has-lang 1828ebe5cb54358e ×1 scored"
 - …and 88 more
 
+## 2026-12-21
+
+**Reason:** The baseline is now CI's Linux run (GitHub Actions run 50903712661), because the servers a11yblick runs on are Linux; it was recorded on a Mac, and these results have differed in every CI run since. No engine, rule, trust level or score changed: on Linux axe-core's avoid-inline-spacing gets one more W3C case right, and one recorded page has one item fewer to review.
+
+Engines: Alfa 0.121.0, axe-core 4.14.1. Rule map 0.1.0.
+
+- act › rules › axe:avoid-inline-spacing 78fd32 › missed: no longer "67159173d21bc9cf00d1bb5a7ec817696ccee05c"
+- act › rules › axe:avoid-inline-spacing 78fd32 › verdicts › correct: 22 → 23
+- act › rules › axe:avoid-inline-spacing 78fd32 › verdicts › missed: 1 → 0
+- recorded › section508-laws › needsReview: 117 → 116
+

@@ -159,7 +159,7 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 <details open>
 <summary><strong>December 21, 2026: Second red team and blue team audit</strong> (0 critical, 0 high, 2 medium, 4 low, 3 informational; 0 open)</summary>
 
-No critical or high finding in the software that runs. Two medium, four low and three informational findings, all fixed; the two findings the first audit left open are fixed as well. The new container images have not been built or run yet: the changes to them are checked by reading only.
+No critical or high finding in the software that runs. Two medium, four low and three informational findings, all fixed; the two findings the first audit left open are fixed as well. The new container images were built and run in a local Docker VM (arm64), where the scanner found all 20 issues planted in the demo site and nothing else; they have not been on a server yet.
 
 - **Audited:** commit `d91fe13`
 - **Scope:** The whole repository at version 1.0.1, with most attention on what the first audit did not try: what a hostile page can do to the scanner's time, memory and disk, what is left in stored snippets, the dependencies of the build, and the two findings the first audit left open.

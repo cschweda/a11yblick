@@ -5,8 +5,8 @@
     "axe": "4.14.1"
   },
   "tests": {
-    "total": 431,
-    "passed": 431
+    "total": 432,
+    "passed": 432
   },
   "act": {
     "cases": 1213,
@@ -22,9 +22,9 @@
     "axe": {
       "rules": 63,
       "cases": 1031,
-      "correct": 855,
+      "correct": 856,
       "couldNotTell": 58,
-      "missed": 116,
+      "missed": 115,
       "falsePositives": 2
     },
     "lowTrustRules": 3
@@ -41,6 +41,6 @@
   "selfScan": {
     "screens": 34,
     "failures": 0,
-    "toReview": 226
+    "toReview": 218
   }
 }
