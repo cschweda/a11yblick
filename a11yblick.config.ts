@@ -191,6 +191,12 @@ export const instance = {
    * scanned in; that one is fixed, in `scanning.timeZone`.
    */
   timeZone: "America/Chicago",
+  /**
+   * The release this code is: the git tag without its "v". The app shows it
+   * (Status, Can I trust this?), and every package.json carries the same
+   * number; a test fails when one differs. Raise it with each deploy.
+   */
+  version: "0.1.0",
   /** Where the name and mark in the header lead: the project's home page. */
   homepage: "https://a11yblick.com/",
   /** The public source, for rows that open onto the code or test behind them. */
@@ -545,7 +551,6 @@ export const settings: readonly Setting[] = [
  *   Set by the images and compose files themselves:
  *     A11YBLICK_DB, A11YBLICK_ACCOUNTS_DB, A11YBLICK_BACKUPS   see `paths`
  *     A11YBLICK_APP_DIR      where the web app's workspace packages are
- *     A11YBLICK_VERSION      the commit an image was built from (About page)
  *     A11YBLICK_TAG          image tag; rebuild.sh uses it to go back
  *     EGRESS_PROXY           the worker's way out: http://egress-proxy:<ports.egressProxy>
  *     NITRO_HOST, NITRO_PORT the web app's listener: 0.0.0.0:<ports.web.container>

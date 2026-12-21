@@ -1,3 +1,4 @@
+import config from "../../../../../a11yblick.config.ts";
 import { core } from "../../utils/core";
 
 // What a visitor is told about the software: its version and what its test
@@ -5,5 +6,5 @@ import { core } from "../../utils/core";
 // data is here; those figures are on /api/trust, for people who are signed in.
 export default defineEventHandler(async () => {
   const { lib } = await core();
-  return { version: process.env.A11YBLICK_VERSION ?? "development", proof: lib.loadProof() };
+  return { version: config.instance.version, proof: lib.loadProof() };
 });

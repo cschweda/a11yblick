@@ -6,6 +6,10 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-20
+
+The first tagged release: a pre-release. Everything planned for v1 is built; v1.0 waits on the success criteria of design §19. From here each deploy is tagged, and the app shows its version (Status, Can I trust this?) where it said "development": the number is `instance.version` in `a11yblick.config.ts`, and every package.json carries it.
+
 ### Security
 
 - **First red team and blue team audit** (December 20, 2026; `security/audits.json`, and the README). No critical or high finding; two medium and seven low, all fixed or mitigated here:

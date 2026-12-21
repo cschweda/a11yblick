@@ -482,13 +482,16 @@ function changelog(markdown: string): string {
     if (list) out.push("</ul>");
     list = false;
   };
-  for (const line of markdown.split("\n").slice(1)) {
+  // Nothing waiting for the next release: no empty "Unreleased" heading.
+  for (const line of markdown.replace(/^## \[Unreleased\]\n+(?=## )/m, "").split("\n").slice(1)) {
     const heading = /^(#{2,3}) (.+)$/.exec(line);
     const item = /^- (.+)$/.exec(line);
     if (heading) {
       close();
       const level = heading[1]!.length;
-      out.push(`<h${level}>${inline(heading[2]!.replace(/^\[(.+)\]$/, "$1"))}</h${level}>`);
+      // A release: "[0.1.0] - 2026-12-20" reads "Version 0.1.0, December 20, 2026".
+      const release = /^\[(\d[^\]]*)\] - (\d{4}-\d{2}-\d{2})$/.exec(heading[2]!);
+      out.push(`<h${level}>${release ? `Version ${esc(release[1]!)}, ${day(release[2]!)}` : inline(heading[2]!.replace(/^\[(.+)\]$/, "$1"))}</h${level}>`);
     } else if (item) {
       if (!list) out.push("<ul>");
       list = true;

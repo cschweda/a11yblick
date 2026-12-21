@@ -1,3 +1,4 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import config from "../../../a11yblick.config.ts";
 import { drift, envExample } from "../../../scripts/config-sync.ts";
@@ -18,6 +19,13 @@ describe("a11yblick.config.ts", () => {
     for (const setting of config.settings) expect(setting.about.length, setting.name).toBeGreaterThan(0);
     const example = envExample();
     for (const name of names) expect(example).toContain(`\n${name}=`);
+  });
+
+  it("gives one version: every package.json carries the release the config names", () => {
+    const root = new URL("../../../", import.meta.url);
+    const files = ["package.json", ...["packages", "apps"].flatMap((dir) => readdirSync(new URL(`${dir}/`, root)).map((name) => `${dir}/${name}/package.json`))].filter((file) => existsSync(new URL(file, root)));
+    expect(files.length).toBeGreaterThan(5);
+    for (const file of files) expect(JSON.parse(readFileSync(new URL(file, root), "utf8")).version, file).toBe(config.instance.version);
   });
 
   it("keeps the app off the ports other programs usually take", () => {

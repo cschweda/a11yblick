@@ -1,3 +1,4 @@
+import config from "../../../../a11yblick.config.ts";
 import { core } from "../utils/core";
 import { sessionOf } from "../utils/http";
 
@@ -8,5 +9,5 @@ import { sessionOf } from "../utils/http";
 export default defineEventHandler(async (event) => {
   const session = sessionOf(event);
   const { db, lib, accounts, auth } = await core();
-  return { at: new Date().toISOString(), version: process.env.A11YBLICK_VERSION ?? "development", counts: lib.instanceCounts(db, auth.visibleSites(accounts, session.user)), proof: lib.loadProof() };
+  return { at: new Date().toISOString(), version: config.instance.version, counts: lib.instanceCounts(db, auth.visibleSites(accounts, session.user)), proof: lib.loadProof() };
 });

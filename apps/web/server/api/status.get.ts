@@ -82,5 +82,5 @@ export default defineEventHandler(async (event) => {
   const level = database.state !== "working" ? "down" : worker.state !== "working" || queue.stalled > 0 ? "degraded" : "ok";
   const shared = { level, at: at.toISOString(), admin, sites, queue, day, last, scans };
   if (!admin) return shared;
-  return { ...shared, version: process.env.A11YBLICK_VERSION ?? "development", web, database, worker, ledger };
+  return { ...shared, version: config.instance.version, web, database, worker, ledger };
 });

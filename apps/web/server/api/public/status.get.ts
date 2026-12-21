@@ -23,5 +23,5 @@ export default defineEventHandler(async () => {
   }
   const parts = { web: "working" as const, database, worker };
   const level = database !== "working" ? "down" : worker !== "working" ? "degraded" : "ok";
-  return { ok: level === "ok", level, at: at.toISOString(), version: process.env.A11YBLICK_VERSION ?? "development", parts, scanning };
+  return { ok: level === "ok", level, at: at.toISOString(), version: config.instance.version, parts, scanning };
 });
