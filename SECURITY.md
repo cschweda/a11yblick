@@ -20,15 +20,13 @@ Please do not:
 
 - **Server-side request forgery (SSRF):** the scanner loads arbitrary URLs in a real browser behind an egress proxy. Any way to make it reach private, loopback, link-local, or cloud-metadata addresses — directly, by redirect, through a subresource or WebSocket, or by DNS rebinding — is in scope.
 - **The scanning browser:** it runs JavaScript from the sites it scans. Any way for a scanned page to escape the Chromium sandbox or the worker container, or to reach the host, the database, other sites' data, or stored secrets.
-- **Stored site credentials:** form-login recipes, session state, and cookies are encrypted at rest. Any way to read them back.
-- **Authentication and authorization:** any way to use an instance without an account, create an account without an invitation, bypass 2FA or login rate limits, or see or change a site you aren't assigned to.
+- **Authentication and authorization:** any way to use an instance without an account, create an account without an invitation, get around the sign-in limits, or see or change a site you aren't assigned to.
 - **The public single-page check (check.a11yblick.com, after v1):** any way to make it scan more than one page, reach internal addresses, get around its rate limits, retrieve someone else's result, or use it to load a target site heavily.
-- **Exports and fix packs:** any way to get unredacted personal data into an export.
-- **Deploy hooks and API tokens.**
+- **Exports:** any way to get unredacted personal data into an export.
 
 ## Supported versions
 
-Until v1.0, only the latest commit on `main` is supported.
+Only the latest release is supported. Fixes are made on `main` and released from there.
 
 ## Response
 

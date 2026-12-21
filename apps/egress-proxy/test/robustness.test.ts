@@ -88,6 +88,21 @@ describe("the egress proxy stays up", () => {
     }
   });
 
+  it("gives a slot back when a lookup never ends", async () => {
+    const log: LogEntry[] = [];
+    const proxy = await startProxy({ port: 0, host: "127.0.0.1", maxConnections: 1, connectTimeoutMs: 200, log: (e) => log.push(e), resolve: () => new Promise(() => {}) });
+    try {
+      for (const method of ["CONNECT never.test:443", "GET http://never.test/"]) {
+        const answer = await ask(proxy.port, `${method} HTTP/1.1\r\nHost: never.test\r\nConnection: close\r\n\r\n`);
+        expect(answer).toMatch(/^HTTP\/1\.1 403/);
+        expect(proxy.connections()).toBe(0);
+      }
+      expect(log.map((e) => e.reason).join()).toContain("the name lookup timed out");
+    } finally {
+      await proxy.close();
+    }
+  });
+
   it("gives a slot back when the client leaves before the lookup ends", async () => {
     let letGo: () => void = () => {};
     const gate = new Promise<void>((resolve) => (letGo = resolve));

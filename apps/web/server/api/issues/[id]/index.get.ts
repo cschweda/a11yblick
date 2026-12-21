@@ -1,11 +1,11 @@
 import { core } from "../../../utils/core";
-import { fail, idParam, num, sessionOf, siteOf } from "../../../utils/http";
+import { fail, idParam, pageNum, sessionOf, siteOf } from "../../../utils/http";
 import { scanningOf } from "../../../utils/scanning";
 
 export default defineEventHandler(async (event) => {
   sessionOf(event);
   const { db, lib, shots } = await core();
-  const page = Math.max(1, Math.floor(num(getQuery(event).page) ?? 1));
+  const page = pageNum(getQuery(event).page);
   const issue = lib.issueDetail(db, idParam(event), { limit: 100, offset: (page - 1) * 100 });
   if (!issue) return fail(404, "Not found.");
   const { site, canEdit } = await siteOf(event, "see", issue.siteId);

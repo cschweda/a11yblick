@@ -9,7 +9,8 @@ import { fail } from "../../utils/http";
 //
 // Counted at most once every thirty seconds, so the page cannot be used to
 // keep the database busy. The copy is kept under the settings it was made
-// from: a change to them, or turning the summary off, is seen at once.
+// from and the sites that existed: a change to either, or turning the summary
+// off, is seen at once.
 let kept: { at: number; settings: string; value: unknown } | null = null;
 
 export default defineEventHandler(async () => {
@@ -19,7 +20,8 @@ export default defineEventHandler(async () => {
     kept = null;
     return fail(404, "Not found.");
   }
-  const key = JSON.stringify(settings);
-  if (!kept || kept.settings !== key || Date.now() - kept.at > 30_000) kept = { at: Date.now(), settings: key, value: lib.publicSummary(db, settings.allSites ? { ...settings, siteIds: lib.liveSiteIds(db) } : settings) };
+  const live = lib.liveSiteIds(db);
+  const key = JSON.stringify([settings, live]);
+  if (!kept || kept.settings !== key || Date.now() - kept.at > 30_000) kept = { at: Date.now(), settings: key, value: lib.publicSummary(db, settings.allSites ? { ...settings, siteIds: live } : settings) };
   return kept.value;
 });

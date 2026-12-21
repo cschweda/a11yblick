@@ -6,7 +6,7 @@ import type { Module } from "@a11yblick/module-api";
 import { failedResult, labelSet, probePage, scanPage } from "@a11yblick/scan-core";
 import type { PageResult, RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
 import type { Browsers } from "./browsers.ts";
-import { SAME_PAGE, discover, offer, rulesFor } from "./crawl.ts";
+import { SAME_PAGE, discover, offerLinks, rulesFor } from "./crawl.ts";
 import type { CrawlRules, DiscoverOptions } from "./crawl.ts";
 
 // One scan, from discovery to its end (design §6). Everything it knows is in
@@ -134,7 +134,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
           const probe = await options.browsers.use((browser) => probePage(browser, row.url, pageOptions));
           if (probe.status === "scanned" && probe.contentHash === known.content_hash) {
             frontierSkip(db, scanId, row.url, "unchanged since its last scan");
-            for (const link of probe.links) offer(db, scanId, link, rules, { source: "link", depth: (row.depth ?? 0) + 1 });
+            offerLinks(db, scanId, probe.links, rules, (row.depth ?? 0) + 1);
             syncPagesFound(db, scanId);
             db.prepare("update scans set last_progress_at = ? where id = ?").run(new Date().toISOString(), scanId);
             return;
@@ -189,7 +189,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
       db.prepare("update scans set state = 'scanning' where id = ? and state = 'stalled'").run(scanId);
 
       if (scan.type !== "urls" && page.status === "scanned") {
-        for (const link of links) offer(db, scanId, link, rules, { source: "link", depth: (row.depth ?? 0) + 1 });
+        offerLinks(db, scanId, links, rules, (row.depth ?? 0) + 1);
         syncPagesFound(db, scanId);
       }
 

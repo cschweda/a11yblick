@@ -7,3 +7,12 @@ packages:
 allowBuilds:
   esbuild: true
   vue-demi: false
+# Nitro's build tooling (never in an image that runs) still asks for releases
+# of these with published advisories. Remove an override once Nitro asks for a
+# patched one itself. Security audit of December 21, 2026.
+minimumReleaseAgeExclude:
+  - minimatch@11.0.21
+  - tar@8.1.12
+overrides:
+  "tar@<8.0.2": 8.1.12
+  "minimatch@>=7.0.0 <11.0.8": 11.0.21

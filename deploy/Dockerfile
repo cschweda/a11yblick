@@ -10,13 +10,15 @@
 # Node runs the TypeScript sources directly (type stripping), so there is no
 # compile step and what runs is what is in the repository.
 
-ARG NODE_IMAGE=node:24-bookworm-slim
+# The base image is named by digest, so that a moved tag cannot change what is
+# built. Dependabot proposes the newer ones; merge them, or the images stop
+# getting Debian's and Node's fixes.
 
 # ---------------------------------------------------------------- egress proxy
 # Node and two source folders. No npm packages at all: the proxy is the one
 # part that faces both the worker and the internet, and it stays small enough
 # to read.
-FROM ${NODE_IMAGE} AS egress-proxy
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS egress-proxy
 WORKDIR /app
 COPY a11yblick.config.ts ./
 COPY packages/net-policy packages/net-policy
@@ -24,14 +26,15 @@ COPY apps/egress-proxy apps/egress-proxy
 RUN mkdir -p apps/egress-proxy/node_modules/@a11yblick \
  && ln -s ../../../../packages/net-policy apps/egress-proxy/node_modules/@a11yblick/net-policy
 USER node
-ENV NODE_ENV=production
+# Threads for name lookups: see containers.egressProxy.lookupThreads in a11yblick.config.ts.
+ENV NODE_ENV=production UV_THREADPOOL_SIZE=64
 EXPOSE 3128
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
   CMD ["node", "-e", "require('node:net').connect(3128,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
 CMD ["node", "apps/egress-proxy/src/main.ts"]
 
 # ------------------------------------------------------------------- demo site
-FROM ${NODE_IMAGE} AS demo-site
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS demo-site
 WORKDIR /app
 COPY a11yblick.config.ts ./
 COPY apps/demo-site apps/demo-site
@@ -44,7 +47,7 @@ CMD ["node", "apps/demo-site/src/main.ts"]
 
 # ------------------------------------------------------------------------ base
 # The workspace with its production dependencies.
-FROM ${NODE_IMAGE} AS base
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=1 COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 WORKDIR /app

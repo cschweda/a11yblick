@@ -71,7 +71,7 @@ export async function createAdmin(options: { accounts: string; email: string; na
   try {
     const password = randomBytes(18).toString("base64url");
     const user = await auth.createUser(db, { email: options.email, name: options.name, role: "superadmin", password });
-    auth.audit(db, { userId: user.id, actor: "command line", action: "user.created", target: `user:${user.id}`, detail: { email: user.email, role: "admin", by: "a11yblick admin create" } });
+    auth.audit(db, { userId: user.id, actor: "command line", action: "user.created", target: `user:${user.id}`, detail: { email: user.email, role: "superadmin", by: "a11yblick admin create" } });
     return { email: user.email, password };
   } finally {
     db.close();

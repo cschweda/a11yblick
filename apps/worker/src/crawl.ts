@@ -31,6 +31,8 @@ export interface CrawlRules {
 export const QUERY_VARIANTS: number = crawlConfig.queryVariants;
 /** Link depth followed when the site sets no cap. */
 export const DEFAULT_DEPTH_CAP: number = crawlConfig.defaultDepthCap;
+/** Addresses a scan's list holds before links it would only skip are left out of it. */
+export const ADDRESSES_NOTED: number = crawlConfig.addressesNoted;
 /** Pages visited when the site sets no cap. */
 export const DEFAULT_PAGE_CAP: number = crawlConfig.defaultPageCap;
 
@@ -118,7 +120,7 @@ export const SAME_PAGE = "the same page, with or without a trailing slash, as";
  * Offer an address to the scan. It is recorded either way: to be visited, or
  * skipped with the reason. Returns true when it will be visited.
  */
-export function offer(db: Db, scanId: number, raw: string, rules: CrawlRules, facts: { source: FrontierSource; depth?: number | null; lastmod?: string | null }): boolean {
+export function offer(db: Db, scanId: number, raw: string, rules: CrawlRules, facts: { source: FrontierSource; depth?: number | null; lastmod?: string | null }, noteSkipped = true): boolean {
   let url = normalizeUrl(raw, { hashRouting: rules.hashRouting });
   if (!url) return false;
   // One page, two spellings (with and without a trailing slash): the first
@@ -146,16 +148,37 @@ export function offer(db: Db, scanId: number, raw: string, rules: CrawlRules, fa
     if (NOT_A_PAGE.test(u.pathname)) why = "not a page";
     else if (facts.depth !== null && facts.depth !== undefined && facts.depth > (rules.depthCap ?? DEFAULT_DEPTH_CAP)) why = "beyond the depth cap";
     else if (u.search) {
-      const variants = (db.prepare("select count(*) as n from frontier where scan_id = ? and state != 'skipped' and (url = ? or url like ? escape '\\')").get(scanId, `${u.origin}${u.pathname}`, `${`${u.origin}${u.pathname}`.replace(/[\\%_]/g, "\\$&")}?%`) as { n: number }).n;
+      const variants = (db.prepare("select count(*) as n from frontier where scan_id = ? and state in ('pending', 'claimed', 'done') and (url = ? or url like ? escape '\\')").get(scanId, `${u.origin}${u.pathname}`, `${`${u.origin}${u.pathname}`.replace(/[\\%_]/g, "\\$&")}?%`) as { n: number }).n;
       if (variants >= QUERY_VARIANTS) why = "crawl budget: too many variants of one address";
     }
   }
   if (!why && facts.source !== "list") {
-    const visiting = (db.prepare("select count(*) as n from frontier where scan_id = ? and state != 'skipped'").get(scanId) as { n: number }).n;
+    const visiting = (db.prepare("select count(*) as n from frontier where scan_id = ? and state in ('pending', 'claimed', 'done')").get(scanId) as { n: number }).n;
     if (visiting >= (rules.pageCap ?? DEFAULT_PAGE_CAP)) why = "beyond the page cap";
   }
+  // The two reasons always kept are read later, and there are never more of
+  // them than there are pages.
+  if (why && !noteSkipped && why !== SET_ASIDE_REASON && !why.startsWith(SAME_PAGE)) return false;
   frontierAdd(db, scanId, url, { source: facts.source, depth: facts.depth ?? null, lastmod: facts.lastmod ?? null, ...(why ? { skip: why } : {}) });
   return !why;
+}
+
+/**
+ * Offer the links found on a page. Pages that make up links without end would
+ * fill the database with addresses nobody will visit, so once the list holds
+ * `addressesNoted` of them, a link that would be skipped is not written down.
+ */
+export function offerLinks(db: Db, scanId: number, links: string[], rules: CrawlRules, depth: number, addressesNoted: number = ADDRESSES_NOTED): void {
+  const roomLeft = () => addressesNoted - (db.prepare("select count(*) as n from frontier where scan_id = ?").get(scanId) as { n: number }).n;
+  // Counting reads the whole list, so it is done again only when the last
+  // count may be used up; a list that is full stays full.
+  let room = roomLeft();
+  let full = room <= 0;
+  for (const link of links) {
+    if (!full && room <= 0) full = (room = roomLeft()) <= 0;
+    offer(db, scanId, link, rules, { source: "link", depth }, !full);
+    room--;
+  }
 }
 
 /**

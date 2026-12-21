@@ -32,6 +32,10 @@ const REAL = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
 <script>fetch("/collect?visitor=" + Math.random() + "#" + Math.random()).catch(() => {});</script>
 </body></html>`;
 
+// Never lets go once it has loaded.
+const LOOP = `<!doctype html><html lang="en"><head><title>Loop</title></head><body><h1>Loop</h1><script>addEventListener("load", () => setTimeout(() => { for (;;); }, 50));</script></body></html>`;
+const TRAP = `<!doctype html><html lang="en"><head><title>Trap</title></head><body><h1>Trap</h1><script>document.querySelectorAll = () => { for (;;); };</script></body></html>`;
+
 let server: Server;
 let origin = "";
 let browser: Browser;
@@ -48,6 +52,10 @@ beforeAll(async () => {
     }
     if (request.url === "/refused.js") return void request.socket.destroy();
     if (request.url?.startsWith("/collect")) return void response.writeHead(204).end();
+    if (request.url === "/loop" || request.url === "/trap") {
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      return void response.end(request.url === "/loop" ? LOOP : TRAP);
+    }
     if (request.url === "/real") {
       response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       return void response.end(REAL);
@@ -70,6 +78,21 @@ afterAll(async () => {
 });
 
 const missingAlt = (page: Awaited<ReturnType<typeof scanPage>>) => page.findings.filter((f) => f.check === "image-alt" && f.outcome === "failed").length;
+
+describe("a page that never yields", () => {
+  // One stops answering before the scanner has read anything; the other lies
+  // in wait for the scanner's own first question.
+  for (const path of ["/loop", "/trap"]) {
+    it(`is given up as failed when its time is over (${path})`, async () => {
+      const page = await scanPage(browser, origin + path, { limits: { ...LIMITS, pageMs: 4_000 } });
+      expect(page.status).toBe("failed");
+      expect(page.statusReason).toBe("timed out: the page was still not tested after 4 seconds");
+      expect(page.findings).toEqual([]);
+      // The browser is still good for the next page.
+      expect((await scanPage(browser, `${origin}/`)).status).toBe("scanned");
+    }, 25_000);
+  }
+});
 
 describe("single-page apps", () => {
   it("waits for the page's own API call, though the DOM is quiet meanwhile", async () => {

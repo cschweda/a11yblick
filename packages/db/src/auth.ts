@@ -1,6 +1,7 @@
 import config from "../../../a11yblick.config.ts";
 import { argon2, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { isIP } from "node:net";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { loadMigrations, openDb, transaction } from "./open.ts";
@@ -417,11 +418,30 @@ export type LoginResult =
 // as a wrong password.
 let dummyHash: Promise<string> | null = null;
 
+/**
+ * What the sign-in limit counts: an IPv4 address, or an IPv6 network. One
+ * IPv6 customer holds a whole /64 (18 billion billion addresses), so counting
+ * its addresses one by one would be no limit at all.
+ */
+export function networkOf(ip: string): string {
+  const address = ip.replace(/%.*$/, "").toLowerCase();
+  if (isIP(address) !== 6) return ip;
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(address);
+  if (mapped) return mapped[1]!;
+  // An IPv4 ending ("64:ff9b::192.0.2.1") stands for the last two groups.
+  const [head = "", tail] = address.replace(/:\d+\.\d+\.\d+\.\d+$/, ":0:0").split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = tail === undefined ? left : [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return `${groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(":")}::/64`;
+}
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function login(db: Db, input: { email: string; password: string; ip: string; userAgent?: string | null }, now: Date = new Date(), options: { delay?: boolean } = {}): Promise<LoginResult> {
   const email = input.email.trim().toLowerCase().slice(0, 254);
   const ip = input.ip || "unknown";
+  const network = networkOf(ip);
   const at = iso(now);
   type Account = { id: number; password_hash: string; disabled_at: string | null };
 
@@ -436,15 +456,15 @@ export async function login(db: Db, input: { email: string; password: string; ip
     db.prepare("delete from login_attempts where at < ?").run(dayAgo);
     db.prepare("delete from login_state where last_failure_at < ? and (locked_until is null or locked_until <= ?)").run(dayAgo, at);
 
-    const fromIp = (db.prepare("select count(*) as n from login_attempts where ip = ? and ok = 0 and at >= ?").get(ip, iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000))) as { n: number }).n;
+    const fromIp = (db.prepare("select count(*) as n from login_attempts where ip = ? and ok = 0 and at >= ?").get(network, iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000))) as { n: number }).n;
     if (fromIp >= LOGIN.perIp) {
       // Written once for an address in a window, not once for each request:
       // otherwise the limit would itself be a way to fill the log.
       const since = iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000));
-      if (!db.prepare("select 1 from audit_log where action = 'sign-in.rate-limited' and ip = ? and at >= ? limit 1").get(ip, since)) audit(db, { actor: email || "unknown", action: "sign-in.rate-limited", ip });
+      if (!db.prepare("select 1 from audit_log where action = 'sign-in.rate-limited' and ip = ? and at >= ? limit 1").get(network, since)) audit(db, { actor: email || "unknown", action: "sign-in.rate-limited", ip: network });
       return { refuse: { ok: false, reason: "rate-limited", retryAfterSeconds: LOGIN.windowMinutes * 60 } };
     }
-    const attempt = Number(db.prepare("insert into login_attempts (at, ip, email, ok) values (?, ?, ?, 0)").run(at, ip, email).lastInsertRowid);
+    const attempt = Number(db.prepare("insert into login_attempts (at, ip, email, ok) values (?, ?, ?, 0)").run(at, network, email).lastInsertRowid);
     const state = db.prepare("select failures, locked_until from login_state where email = ?").get(email) as { failures: number; locked_until: string | null } | undefined;
     if (state?.locked_until && state.locked_until > at) {
       // Once for a lock, not once for each attempt made while it lasts.

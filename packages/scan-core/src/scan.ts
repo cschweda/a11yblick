@@ -240,6 +240,14 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
   const { context, page, facts, network } = rendered;
   timing.loadMs = rendered.loadMs;
 
+  // A page whose script never yields answers no question, and a question to
+  // a page has no time limit of its own. Closing the page ends them all.
+  let outOfTime = false;
+  const deadline = limits.pageMs === undefined ? undefined : setTimeout(() => {
+    outOfTime = true;
+    void context.close().catch(() => {});
+  }, Math.max(0, limits.pageMs - (performance.now() - started)));
+
   try {
     result.httpStatus = facts.httpStatus ?? null;
     result.finalUrl = facts.finalUrl ?? null;
@@ -381,10 +389,11 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
     return result;
   } catch (error) {
     result.status = "failed";
-    result.statusReason = `scan error: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`;
+    result.statusReason = outOfTime ? `timed out: the page was still not tested after ${Math.round(limits.pageMs! / 1000)} seconds` : `scan error: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`;
     result.score = null;
     return result;
   } finally {
+    clearTimeout(deadline);
     timing.totalMs = Math.round(performance.now() - started);
     await context.close().catch(() => {});
   }

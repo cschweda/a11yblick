@@ -111,4 +111,6 @@ export const num = (value: unknown): number | undefined => {
   const n = typeof value === "string" && value !== "" ? Number(value) : typeof value === "number" ? value : Number.NaN;
   return Number.isFinite(n) ? n : undefined;
 };
+/** A list's page number, from the address: 1 when it is not one, and never so large that the database refuses it. */
+export const pageNum = (value: unknown): number => Math.min(1_000_000, Math.max(1, Math.floor(num(value) ?? 1)));
 export const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | undefined => (allowed.includes(value as T) ? (value as T) : undefined);

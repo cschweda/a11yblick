@@ -29,3 +29,16 @@ updates:
     schedule:
       interval: weekly
       day: monday
+
+  # Base images, pinned by digest (deploy/Dockerfile, the Caddy variant).
+  - package-ecosystem: docker
+    directory: /deploy
+    schedule:
+      interval: weekly
+      day: monday
+
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule:
+      interval: weekly
+      day: monday

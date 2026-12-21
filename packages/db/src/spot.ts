@@ -3,7 +3,8 @@ import { inScope, normalizeUrl } from "@a11yblick/scan-core";
 import type { Db } from "./open.ts";
 
 // Spot checks (design §6.2): one address, checked at once, outside the
-// queue. "Did my fix work?" The result lives in its own table for a day and
+// queue. "Did my fix work?" The result lives in its own table for
+// `retention.spotCheckDays` and
 // never touches a site's score, history or issue states.
 
 const iso = (date: Date = new Date()) => date.toISOString();
@@ -62,7 +63,7 @@ export function recentSpotChecks(db: Db, siteId: number, limit = 10): SpotCheck[
 
 /** For the worker: take the oldest waiting check. Checks left `running` by a worker that died are taken again. */
 export function claimSpotCheck(db: Db, now: Date = new Date()): SpotCheck | null {
-  db.prepare("delete from spot_checks where created_at < ?").run(iso(new Date(now.getTime() - 86_400_000)));
+  db.prepare("delete from spot_checks where created_at < ?").run(iso(new Date(now.getTime() - config.retention.spotCheckDays * 86_400_000)));
   db.prepare("update spot_checks set state = 'queued' where state = 'running' and created_at < ?").run(iso(new Date(now.getTime() - 5 * 60_000)));
   const row = db.prepare("update spot_checks set state = 'running' where id = (select id from spot_checks where state = 'queued' order by id limit 1) returning *").get() as Row | undefined;
   return row ? shape(row) : null;

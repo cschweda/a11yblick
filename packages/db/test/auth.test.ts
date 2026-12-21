@@ -15,6 +15,7 @@ import {
   invitationFor,
   invite,
   login,
+  networkOf,
   openAuthDb,
   passwordProblems,
   publicSettings,
@@ -161,6 +162,27 @@ describe("signing in", () => {
     // Another address is not affected, and the first is let back in later.
     expect((await login(db, { email: "ada@example.org", password: GOOD, ip: "198.51.100.8" }, at, quick)).ok).toBe(true);
     expect((await login(db, { email: "ada@example.org", password: GOOD, ip: "198.51.100.7" }, new Date(at.getTime() + (LOGIN.windowMinutes + 1) * 60_000), quick)).ok).toBe(true);
+  });
+});
+
+describe("the network an address belongs to", () => {
+  it("is the address itself for IPv4, and the /64 for IPv6, however it is written", () => {
+    expect(networkOf("198.51.100.7")).toBe("198.51.100.7");
+    expect(networkOf("::ffff:198.51.100.7")).toBe("198.51.100.7");
+    expect(networkOf("unknown")).toBe("unknown");
+    for (const same of ["2001:db8:1:2::1", "2001:db8:1:2:ffff:ffff:ffff:ffff", "2001:0DB8:0001:0002::", "2001:db8:1:2::9%en0", "2001:db8:1:2::192.0.2.1"]) expect(networkOf(same), same).toBe("2001:db8:1:2::/64");
+    expect(networkOf("2001:db8:1:3::1")).toBe("2001:db8:1:3::/64");
+    expect(networkOf("2001:db8::1")).toBe("2001:db8:0:0::/64");
+    expect(networkOf("::1")).toBe("0:0:0:0::/64");
+  });
+
+  it("is what the sign-in limit counts", async () => {
+    const db = fresh();
+    await admin(db);
+    const at = new Date("2026-12-01T10:00:00Z");
+    for (let i = 0; i < LOGIN.perIp; i++) await login(db, { email: `guess${i}@example.org`, password: "wrong-password-1", ip: `2001:db8:1:2::${i.toString(16)}` }, at, quick);
+    expect(await login(db, { email: "ada@example.org", password: GOOD, ip: "2001:db8:1:2:aaaa::1" }, at, quick)).toMatchObject({ ok: false, reason: "rate-limited" });
+    expect((await login(db, { email: "ada@example.org", password: GOOD, ip: "2001:db8:1:3::1" }, at, quick)).ok).toBe(true);
   });
 });
 
