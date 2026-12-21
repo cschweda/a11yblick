@@ -30,10 +30,10 @@ The app in its default dark mode, with the demonstration site that ships with it
 
 | | |
 |---|---|
-| ![A site's overview: a provisional score set large in amber, with a note that 2 of 21 pages could not be read and a link to them, the checks behind the figure, and when the site was last scanned](.github/assets/screens/overview.png) | ![Issues grouped under the WCAG success criterion they fail, with pages, elements and which engine found each](.github/assets/screens/issues.png) |
-| **A site's overview.** One number, set large, and the checks it is made of. Last scan, next scan, and **Scan now** so nobody waits for the schedule. | **Issues**, grouped under the success criterion they fail. Every row opens; the full report downloads as CSV. |
-| ![One issue: what is wrong, how to fix it, the WCAG 2.1 success criterion it breaks linked to the W3C, and the rule of each engine that reported it](.github/assets/screens/issue.png) | ![One page's report: 3 success criteria failed in red and 7 passed in green, a bar showing the share, a button to scan the page again, and the list of what failed](.github/assets/screens/page.png) |
-| **One issue.** What is wrong, how to fix it, the WCAG 2.1 rule it breaks (linked to the W3C), and what each engine says, with each engine's own rule. | **One page.** Every element behind every open issue, and both engines' results side by side. |
+| ![A site's overview: a score of 77.9 set large, a note that every one of the 19 pages was read, the checks behind the figure, when the site was last scanned and the buttons to scan it now](.github/assets/screens/overview.png) | ![Issues grouped under the WCAG success criterion they fail: each with the address of the page it is on, its pages, elements, which engine found it, and a Scan again button](.github/assets/screens/issues.png) |
+| **A site's overview.** One number, set large, and the checks it is made of. Last scan, next scan, and **Scan now** so nobody waits for the schedule. | **Issues**, grouped under the success criterion they fail, each with the exact page it is on and a **Scan again** button for when it has been fixed. Every row opens; the full report downloads as CSV. |
+| ![One issue: what is wrong, how to fix it, a button to scan its pages again, the addresses of the pages it is on, the WCAG 2.1 success criterion it breaks linked to the W3C, and the rule of each engine that reported it](.github/assets/screens/issue.png) | ![One page's report: 3 success criteria failed in red and 7 passed in green, a bar showing the share, a button to scan the page again, and the list of what failed](.github/assets/screens/page.png) |
+| **One issue.** What is wrong, how to fix it, the pages it is on, **Scan its pages again**, the WCAG 2.1 rule it breaks (linked to the W3C), and what each engine says, with each engine's own rule. | **One page.** Every element behind every open issue, and both engines' results side by side. |
 | ![Every WCAG 2.1 A and AA success criterion and how the site stands on each](.github/assets/screens/criteria.png) | ![Each engine's own results: Alfa alone and axe-core alone, check by check, beside what the score counts](.github/assets/screens/engines.png) |
 | **Success criteria.** Failing, passing, needs review, or not testable by a machine. | **Each engine's own results.** What Alfa and axe-core each reported alone, check by check, beside what the score counts and why they differ. |
 | ![A site's record: the combined score with its checks, and each engine's own figure with its checks, each given as passed over settled](.github/assets/screens/record.png) | ![The audit report: a top sheet with the site, the standard, the scan, the engines and the score, made to print and sign](.github/assets/screens/report.png) |
@@ -64,6 +64,9 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **CSV downloads** of issues, occurrences, pages, and success criteria, filtered however you're viewing them — readable by people and by AI coding assistants.
 - **Honest about what was not read.** A site whose pages were not all read shows a score marked **Provisional**, with the count of pages it does not cover and the reason each was not read; it is never passed off as the site's score. An interrupted scan picks up where it stopped.
 - **Scan now.** Every site shows its last scan and its next one, and a button to scan at once, so a fix can be checked the same day.
+- **Scan again, beside every finding.** Each issue, and each page, has a button that reads just those pages again. What is fixed is marked fixed, the score moves with it, up or down, and the scan and its score are kept in the site's history and ledger. Several asked for together run as one scan.
+- **Says exactly where.** Every issue is listed with the address of the pages it is on, each a link to that page's findings.
+- **Pages that cannot be read can be set aside** by an admin, with a reason: they leave the page count and the score stops being provisional on their account, and they are put back when fixed. A page that has a result can never be set aside.
 - **Everything opens.** Every figure and every table row leads to what it counts: the checks, the pages, the elements, the scan, the rule.
 - **Each engine's figure beside the score**, never in its place and never averaged, with every check on which the two differ and why.
 - **Contrast measured.** Where an engine cannot decide a contrast result, the colors are measured on the rendered page and shown to the reviewer as evidence.
@@ -133,7 +136,7 @@ Estimates, until an instance has been measured on real sites.
 
 Nuxt 4 + Nuxt UI · Node.js 24 · TypeScript · pnpm · SQLite · Playwright + Chromium · Docker Compose + Caddy · Archivo typeface
 
-## Roadmap to v1
+## How v1 was built
 
 | Phase | Deliverable |
 |---|---|

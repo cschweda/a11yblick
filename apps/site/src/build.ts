@@ -322,7 +322,8 @@ ${news.items.map((item) => `<li>${inline(item)}</li>`).join("\n")}
 <h2 id="what-h">One job: find what is broken, on which page, and say how to fix it.</h2>
 <div class="cols">
 <div><h3>Scans whole sites</h3><p>From the sitemap, or by following links. Full scans on a schedule, quick ones for pages that changed, and a single page on demand. Ten pages or two thousand.</p></div>
-<div><h3>Groups what it finds</h3><p>One defect in a template is one issue, not four hundred. Issues are listed under the WCAG success criterion they fail; click through to every page and element.</p></div>
+<div><h3>Checks a fix at once</h3><p>Beside every issue and every page is a Scan again button. It reads just those pages; what is fixed is marked fixed, and the score moves with it and is kept in the site’s record.</p></div>
+<div><h3>Groups what it finds</h3><p>One defect in a template is one issue, not four hundred. Issues are listed under the WCAG success criterion they fail, each with the exact address of the pages it is on; click through to every element.</p></div>
 <div><h3>Says whose it is</h3><p>Each issue is marked likely content (an editor can fix it) or likely code (a developer must), with what is wrong and how to fix it in plain words.</p></div>
 <div><h3>Downloads as CSV</h3><p>One file for a site or for all of them: the success criterion, the page address, the element, the fix. Rows stand on their own, for people and for coding assistants.</p></div>
 <div><h3>Keeps people in charge</h3><p>What neither engine can settle waits under Needs review. A reviewer’s verdict is recorded with a name and a reason, and never passes as a measurement.</p></div>
@@ -343,7 +344,7 @@ ${ENGINES}
 <p><a href="/trust/#engines">Why they disagree, and exactly how they are reconciled</a></p>
 </div>
 </div>
-${shot("issues.png", "The Issues screen: issues grouped under WCAG success criteria such as 1.1.1 Non-text Content, with pages, elements and which engine found each.", "Issues, grouped under the success criterion they fail, with which engine found each one.")}
+${shot("issues.png", "The Issues screen: issues grouped under WCAG success criteria such as 1.1.1 Non-text Content, each with the address of the page it is on, its pages, elements, which engine found it and a Scan again button.", "Issues, grouped under the success criterion they fail, each with the page it is on, which engine found it, and a button to scan it again once it is fixed.")}
 </section>
 
 <section aria-labelledby="proof-h">
