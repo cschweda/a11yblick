@@ -1,5 +1,5 @@
-// What is wrong and how to fix it, in plain words, for the checks that turn
-// up most. Written for this project; nothing here is taken from a commercial
+// What is wrong and how to fix it, in plain words, for the checks in
+// the rule map (packages/db/test/help.test.ts fails when one has none). Written for this project; nothing here is taken from a commercial
 // product. A check without an entry gets its title and the public W3C or
 // engine documentation for its rule.
 
@@ -130,7 +130,7 @@ const HELP: Record<string, { wrong: string; fix: string }> = {
   },
   "scrollable-region-focusable": {
     wrong: "A part of the page scrolls, and a keyboard user cannot reach it to scroll it.",
-    fix: "Add tabindex=\"0\" to the scrolling element, and give it a name with aria-label.",
+    fix: "Add tabindex=\"0\" to the scrolling element, with role=\"region\" and an aria-label that says what it is. For a code block or a wide table this is best done once, in the template.",
   },
   "frame-focusable-content": {
     wrong: "An iframe with interactive content has been taken out of the tab order, so keyboard users cannot reach what is in it.",
@@ -138,7 +138,7 @@ const HELP: Record<string, { wrong: string; fix: string }> = {
   },
   "label-in-name": {
     wrong: "A control's visible label is not part of its accessible name. Someone using voice control says the words they see, and nothing happens.",
-    fix: "Make the accessible name start with, or at least contain, the visible text.",
+    fix: "Make the accessible name start with, or at least contain, the visible text. If aria-label says something else, change it or remove it. If what is visible is only a symbol, such as an arrow, wrap it in <span aria-hidden=\"true\">, remove the aria-label, and put its words in the control as visually hidden text (a class such as sr-only).",
   },
   "autocomplete-valid": {
     wrong: "A field's autocomplete attribute has a value browsers do not recognise, so they cannot fill the field in.",
@@ -183,6 +183,398 @@ const HELP: Record<string, { wrong: string; fix: string }> = {
   "inline-spacing": {
     wrong: "Text spacing is set with !important in a style attribute, so readers who need wider spacing cannot apply their own.",
     fix: "Remove !important from letter-spacing, word-spacing and line-height in style attributes.",
+  },
+  "alfa-sia-r111": {
+    wrong: "A link, button or field is smaller than 44 by 44 pixels, so it is easy to miss with a finger, a tremor or a head pointer. This is level AAA advice.",
+    fix: "In the CSS, give the control min-width: 44px and min-height: 44px, or add padding until it is that size. Links inside a sentence are exempt. Start with menus, icon buttons and pagers: one shared style usually fixes many pages.",
+  },
+  "alfa-sia-r113": {
+    wrong: "A link, button or field is smaller than 24 by 24 pixels and sits too close to another, so the wrong one is easily pressed. This is a WCAG 2.2 criterion.",
+    fix: "Give the control min-width: 24px and min-height: 24px, or add margin so that a 24-pixel circle centred on it touches no other control.",
+  },
+  "axe-target-size": {
+    wrong: "A link, button or field is smaller than 24 by 24 pixels and sits too close to another, so the wrong one is easily pressed. This is a WCAG 2.2 criterion.",
+    fix: "Give the control min-width: 24px and min-height: 24px, or add margin so that a 24-pixel circle centred on it touches no other control.",
+  },
+  "alfa-sia-r21": {
+    wrong: "A role attribute holds no real ARIA role, so it is ignored.",
+    fix: "Correct the spelling of the role, or remove the attribute and use the native HTML element for the job.",
+  },
+  "alfa-sia-r22": {
+    wrong: "A video has no captions, so people who are deaf or hard of hearing miss what is said.",
+    fix: "Add a caption file with <track kind=\"captions\" srclang=\"en\" src=\"…\">, or turn on captions in the video player and correct the automatic ones.",
+  },
+  "alfa-sia-r23": {
+    wrong: "An audio recording has no transcript.",
+    fix: "Publish a transcript on the page, or link to it right next to the player.",
+  },
+  "alfa-sia-r24": {
+    wrong: "A video has no transcript that covers both what is said and what is shown.",
+    fix: "Publish a transcript next to the video that includes the speech and describes what happens on screen.",
+  },
+  "alfa-sia-r25": {
+    wrong: "A video shows something that its sound does not say, so people who cannot see it miss it.",
+    fix: "Add an audio-described version, or have the speaker say what is on screen.",
+  },
+  "alfa-sia-r26": {
+    wrong: "A silent video is not marked as a version of text that is on the page.",
+    fix: "Label the video as an alternative to the text beside it, or give it a description of its own.",
+  },
+  "alfa-sia-r27": {
+    wrong: "A video with sound has neither captions nor a transcript.",
+    fix: "Add captions with <track kind=\"captions\">, or turn them on in the video player and correct the automatic ones.",
+  },
+  "alfa-sia-r29": {
+    wrong: "An audio recording is not marked as a version of text that is on the page.",
+    fix: "Label the recording as an alternative to the text beside it, or publish a transcript.",
+  },
+  "alfa-sia-r30": {
+    wrong: "An audio recording has no text alternative.",
+    fix: "Publish a transcript on the page, or link to it right next to the player.",
+  },
+  "alfa-sia-r31": {
+    wrong: "A video is not marked as a version of text that is on the page.",
+    fix: "Label the video as an alternative to the text beside it, or give it captions and a transcript.",
+  },
+  "alfa-sia-r32": {
+    wrong: "A silent video has no audio version of what it shows.",
+    fix: "Add an audio track that describes what happens, or publish a written description next to it.",
+  },
+  "alfa-sia-r33": {
+    wrong: "A silent video has no transcript of what it shows.",
+    fix: "Publish a written description of what happens in the video next to it.",
+  },
+  "alfa-sia-r35": {
+    wrong: "A silent video has no alternative, so people who cannot see it get nothing.",
+    fix: "Publish a written description next to it, or add an audio track that describes it.",
+  },
+  "alfa-sia-r37": {
+    wrong: "A video has no audio description, so people who cannot see it miss what is only shown.",
+    fix: "Add an audio-described version, or have the speaker say everything important that is on screen.",
+  },
+  "alfa-sia-r38": {
+    wrong: "A video has no alternative for what it shows.",
+    fix: "Add an audio-described version, or publish a transcript that also describes what is on screen.",
+  },
+  "alfa-sia-r39": {
+    wrong: "An image's text alternative is its file name, such as \"IMG_2041.jpg\", which tells a listener nothing.",
+    fix: "Replace the alt text with a few words that say what the image tells a sighted reader. If it is only decoration, use alt=\"\".",
+  },
+  "alfa-sia-r40": {
+    wrong: "A region has no name, so a screen reader announces \"region\" and nothing more.",
+    fix: "Add aria-labelledby pointing at the region's heading, or an aria-label. If it needs no name, use a plain <div>.",
+  },
+  "alfa-sia-r48": {
+    wrong: "Sound that starts by itself plays for more than three seconds, talking over a screen reader.",
+    fix: "Remove autoplay, or make the sound three seconds or shorter.",
+  },
+  "alfa-sia-r49": {
+    wrong: "Sound that starts by itself cannot be paused or stopped.",
+    fix: "Remove autoplay, or add a visible pause button near the top of the page.",
+  },
+  "alfa-sia-r50": {
+    wrong: "Sound that starts by itself lasts more than three seconds and cannot be stopped.",
+    fix: "Remove autoplay, or add a visible pause button near the top of the page.",
+  },
+  "alfa-sia-r53": {
+    wrong: "A heading skips a level, such as an h4 right after an h2. Screen reader users take that for a missing section.",
+    fix: "Change the heading to the next level down from the one before it. Choose the level by the outline, and set the size in CSS.",
+  },
+  "axe-heading-order": {
+    wrong: "A heading skips a level, such as an h4 right after an h2. Screen reader users take that for a missing section.",
+    fix: "Change the heading to the next level down from the one before it. Choose the level by the outline, and set the size in CSS.",
+  },
+  "alfa-sia-r54": {
+    wrong: "A part of the page that announces its changes reads out only the piece that changed, which may make no sense alone.",
+    fix: "Add aria-atomic=\"true\" to the live region, so that it is read as a whole.",
+  },
+  "alfa-sia-r55": {
+    wrong: "Two landmarks have the same name but hold different things, so a list of landmarks cannot tell them apart.",
+    fix: "Give each its own aria-label, such as \"Main menu\" and \"Footer menu\".",
+  },
+  "alfa-sia-r56": {
+    wrong: "Several landmarks of one kind, such as two <nav> elements, have no names that tell them apart.",
+    fix: "Give each its own aria-label, such as \"Main menu\", \"Breadcrumb\" and \"Footer menu\". This is usually in the page template.",
+  },
+  "axe-landmark-unique": {
+    wrong: "Several landmarks of one kind, such as two <nav> elements, have no names that tell them apart.",
+    fix: "Give each its own aria-label, such as \"Main menu\", \"Breadcrumb\" and \"Footer menu\". This is usually in the page template.",
+  },
+  "alfa-sia-r57": {
+    wrong: "Some text is outside every landmark, so people who move by landmark never reach it.",
+    fix: "Move the text inside <header>, <nav>, <main>, <aside> or <footer>. This is usually in the page template: a banner, a cookie notice or a pop-up.",
+  },
+  "axe-region": {
+    wrong: "Some of the page is outside every landmark, so people who move by landmark never reach it.",
+    fix: "Move it inside <header>, <nav>, <main>, <aside> or <footer>. This is usually in the page template: a banner, a cookie notice or a pop-up.",
+  },
+  "alfa-sia-r59": {
+    wrong: "The page has no headings, so screen reader users cannot see its outline or jump between its parts.",
+    fix: "Add an <h1> that names the page, and an <h2> for each section.",
+  },
+  "alfa-sia-r60": {
+    wrong: "A group of form fields, such as a set of radio buttons, has no name, so the question they answer is not announced.",
+    fix: "Put the fields in a <fieldset> with a <legend> that asks the question, or add aria-labelledby to the group.",
+  },
+  "alfa-sia-r61": {
+    wrong: "The page's first heading is not a level 1 heading.",
+    fix: "Make the page's own title an <h1>, and let it come before any other heading. Headings in a menu or banner above it can be plain text.",
+  },
+  "axe-page-has-heading-one": {
+    wrong: "The page has no level 1 heading, which is what screen reader users look for to know where they are.",
+    fix: "Make the page's title an <h1>.",
+  },
+  "alfa-sia-r62": {
+    wrong: "A link inside a paragraph differs from the words around it only by its color, so some readers cannot see that it is a link.",
+    fix: "Underline links in running text: a { text-decoration: underline; }.",
+  },
+  "axe-link-in-text-block": {
+    wrong: "A link inside a paragraph differs from the words around it only by its color, so some readers cannot see that it is a link.",
+    fix: "Underline links in running text: a { text-decoration: underline; }.",
+  },
+  "alfa-sia-r67": {
+    wrong: "An image marked as decoration is still announced by screen readers, because something else gives it a name.",
+    fix: "If it is decoration, keep alt=\"\" and remove its title, aria-label and aria-labelledby. If it means something, describe it in alt.",
+  },
+  "alfa-sia-r70": {
+    wrong: "The page uses an HTML element that is no longer part of the standard, such as <center>, <font> or <marquee>.",
+    fix: "Replace it with a current element, and set its look in CSS. The element is named in the markup shown for this issue.",
+  },
+  "alfa-sia-r71": {
+    wrong: "A paragraph is justified on both sides. The uneven gaps make it hard to follow for people with dyslexia. This is level AAA advice.",
+    fix: "In the CSS, replace text-align: justify with text-align: left.",
+  },
+  "alfa-sia-r72": {
+    wrong: "A paragraph is set in capitals by its style. Words in capitals lose their shape, and are slower to read. This is advice, not a WCAG requirement.",
+    fix: "Remove text-transform: uppercase from the style that applies to the paragraph, and use bold or size for emphasis.",
+  },
+  "alfa-sia-r73": {
+    wrong: "A paragraph's lines are closer together than one and a half times the text size, which makes it hard to keep the place. This is level AAA advice.",
+    fix: "In the CSS, set line-height: 1.5 (with no unit) on body text. If only some paragraphs are listed, look for a class on them that sets a smaller line-height.",
+  },
+  "alfa-sia-r74": {
+    wrong: "Text size is set in a fixed unit such as px, so it does not follow the text size a reader has chosen in the browser. This is level AAA advice.",
+    fix: "In the CSS, change font-size from px to rem: divide by 16, so 14px becomes 0.875rem and 18px becomes 1.125rem.",
+  },
+  "alfa-sia-r75": {
+    wrong: "Text is smaller than 9 pixels, too small for many people to read.",
+    fix: "Raise its font-size. Body text is best at 1rem (16 pixels) or more.",
+  },
+  "alfa-sia-r76": {
+    wrong: "A table's header cell is not exposed as a header, so its column or row is read without its heading.",
+    fix: "Use <th scope=\"col\"> or <th scope=\"row\">, and remove any role attribute that overrides it.",
+  },
+  "alfa-sia-r77": {
+    wrong: "A cell in a data table has no header cell, so a screen reader reads the value without saying what it is.",
+    fix: "Check that the row or column of the cell has a <th>, with scope=\"col\" at the top of a column and scope=\"row\" at the start of a row. Common causes: the first cell of a row is a <td>, a cell spans several rows or columns, or a headers attribute names the wrong ids. If the table is only for layout, add role=\"presentation\".",
+  },
+  "axe-td-has-header": {
+    wrong: "A cell in a data table has no header cell, so a screen reader reads the value without saying what it is.",
+    fix: "Mark the table's headings as <th>, with scope=\"col\" at the top of a column and scope=\"row\" at the start of a row.",
+  },
+  "alfa-sia-r78": {
+    wrong: "A heading has nothing under it before the next heading of the same or a higher level. Often it is text made a heading for its look.",
+    fix: "If a section belongs there, add its content. If it is only large text, make it a <p> and set its size in CSS.",
+  },
+  "alfa-sia-r79": {
+    wrong: "Preformatted text that is not code, such as a drawing made of characters, is read out symbol by symbol.",
+    fix: "Put it in a <figure> with a <figcaption> that says what it shows, or use a real table or image instead. For code, put it in <pre><code>.",
+  },
+  "alfa-sia-r80": {
+    wrong: "A paragraph's line height is set in a fixed unit such as px, so lines overlap when a reader makes text larger. This is level AAA advice.",
+    fix: "In the CSS, give line-height a number with no unit: line-height: 1.5.",
+  },
+  "alfa-sia-r85": {
+    wrong: "A whole paragraph is in italics, which many people with dyslexia find hard to read. This is advice, not a WCAG requirement.",
+    fix: "Remove font-style: italic from the paragraph. Keep italics for a few words, and set a note or quotation apart with a border or indent.",
+  },
+  "alfa-sia-r87": {
+    wrong: "The first thing the Tab key reaches is not a working link to the main content, so keyboard users go through the whole menu on every page.",
+    fix: "Add <a href=\"#main\">Skip to main content</a> as the first thing in the body, and id=\"main\" on the <main> element. The link may be hidden until it has focus.",
+  },
+  "axe-skip-link": {
+    wrong: "The skip link points at something that is not on the page, so it does nothing.",
+    fix: "Make the link's href match the id of the main content, such as href=\"#main\" and <main id=\"main\" tabindex=\"-1\">.",
+  },
+  "axe-accesskeys": {
+    wrong: "Two controls on the page use the same accesskey, so the shortcut does not work as expected.",
+    fix: "Give each a different key, or better, remove accesskey: it often clashes with browser and screen reader shortcuts.",
+  },
+  "axe-aria-allowed-role": {
+    wrong: "An element has a role that HTML does not allow on it, so it may be announced wrongly.",
+    fix: "Remove the role, or use an element made for the job: a <button> for an action, an <a> for a link.",
+  },
+  "axe-aria-braille-equivalent": {
+    wrong: "An element has a braille-only label or role description, with no ordinary one for people who listen.",
+    fix: "Add aria-label beside aria-braillelabel, and aria-roledescription beside aria-brailleroledescription, or remove the braille ones.",
+  },
+  "axe-aria-dialog-name": {
+    wrong: "A dialog has no name, so a screen reader does not say what has opened.",
+    fix: "Add aria-labelledby to the dialog, pointing at its heading, or an aria-label.",
+  },
+  "axe-aria-hidden-body": {
+    wrong: "The whole page is hidden from screen readers by aria-hidden on the <body>.",
+    fix: "Remove aria-hidden from <body>. If a script sets it while a dialog is open, hide the content behind the dialog instead.",
+  },
+  "axe-aria-meter-name": {
+    wrong: "A meter has no name, so its value is read without saying what it measures.",
+    fix: "Add an aria-label, such as \"Storage used\".",
+  },
+  "axe-aria-progressbar-name": {
+    wrong: "A progress bar has no name, so its value is read without saying what is in progress.",
+    fix: "Add an aria-label, such as \"Upload progress\".",
+  },
+  "axe-aria-roledescription": {
+    wrong: "An element with no role of its own has aria-roledescription, which has nothing to describe.",
+    fix: "Remove aria-roledescription, or give the element a real role.",
+  },
+  "axe-aria-tab-name": {
+    wrong: "A tab has no name, so a screen reader cannot say what it opens.",
+    fix: "Put text in the tab, or add an aria-label.",
+  },
+  "axe-aria-text": {
+    wrong: "Something marked as plain text with role=\"text\" holds a link or a control, which then is not announced.",
+    fix: "Remove role=\"text\", or move the control outside it.",
+  },
+  "axe-aria-tooltip-name": {
+    wrong: "A tooltip has no text a screen reader can announce.",
+    fix: "Put the text inside the tooltip element, or add an aria-label.",
+  },
+  "axe-aria-treeitem-name": {
+    wrong: "An item in a tree has no name.",
+    fix: "Put text in the item, or add an aria-label.",
+  },
+  "axe-blink": {
+    wrong: "Text blinks, which distracts readers and cannot be stopped.",
+    fix: "Remove the <blink> element, and use bold or color with enough contrast instead.",
+  },
+  "axe-marquee": {
+    wrong: "Text scrolls by itself, and cannot be stopped.",
+    fix: "Remove the <marquee> element, and show the text standing still.",
+  },
+  "axe-definition-list": {
+    wrong: "A <dl> holds something other than terms and their descriptions, so its structure is not announced.",
+    fix: "Keep only <dt> and <dd> directly inside <dl>, each <dt> followed by its <dd>. A <div> around each pair is allowed.",
+  },
+  "axe-dlitem": {
+    wrong: "A <dt> or <dd> is not inside a <dl>, so it is not announced as a term or its description.",
+    fix: "Put it inside a <dl>, or use a <p>.",
+  },
+  "axe-list": {
+    wrong: "A <ul> or <ol> holds something other than list items, so screen readers may miscount the list.",
+    fix: "Put everything in the list inside an <li>. Move headings and wrappers outside the <ul> or <ol>.",
+  },
+  "axe-listitem": {
+    wrong: "An <li> is not inside a <ul> or <ol>, so it is not announced as part of a list.",
+    fix: "Wrap the items in a <ul> or <ol>, and remove any role on it that overrides \"list\".",
+  },
+  "axe-empty-table-header": {
+    wrong: "A table's header cell has no text, so the cells it heads have no heading.",
+    fix: "Put a short heading in it. If the corner cell is meant to be blank, make it a <td>.",
+  },
+  "axe-focus-order-semantics": {
+    wrong: "Something the Tab key stops at has no role that says what it is.",
+    fix: "Use a <button> or a link if it does something. If not, remove tabindex.",
+  },
+  "axe-form-field-multiple-labels": {
+    wrong: "A form field has more than one <label>, and screen readers may read only one of them.",
+    fix: "Keep one <label>. Put further help in an element that the field names with aria-describedby.",
+  },
+  "axe-label-title-only": {
+    wrong: "A form field's only label is a title or a description, which is not shown on the page.",
+    fix: "Add a visible <label> whose for attribute matches the field's id.",
+  },
+  "axe-frame-tested": {
+    wrong: "The content of an iframe could not be tested, so nothing is known about it.",
+    fix: "Nothing to fix in the page itself. Test the framed page on its own, and ask its owner for its accessibility record if it is another organization's.",
+  },
+  "axe-hidden-content": {
+    wrong: "Part of the page is hidden, and hidden content is not tested.",
+    fix: "Nothing to fix yet. Open the menus, tabs and dialogs on the page, and check what they show with \"Check a page\" or by hand.",
+  },
+  "axe-image-redundant-alt": {
+    wrong: "An image's text alternative repeats the words right beside it, so a screen reader says them twice.",
+    fix: "Give the image an empty alternative, alt=\"\", because the text beside it already says it.",
+  },
+  "axe-landmark-banner-is-top-level": {
+    wrong: "The page's banner is inside another landmark, so it is not found where it is expected.",
+    fix: "Move the site's <header> out of <main>, <nav>, <aside> and any element with a landmark role.",
+  },
+  "axe-landmark-complementary-is-top-level": {
+    wrong: "An <aside> is inside another landmark, so it is harder to find.",
+    fix: "Move the <aside> out, beside <main>. If it belongs to the text around it, use a <div>.",
+  },
+  "axe-landmark-contentinfo-is-top-level": {
+    wrong: "The page's footer is inside another landmark, so it is not found where it is expected.",
+    fix: "Move the site's <footer> out of <main>, <nav>, <aside> and any element with a landmark role.",
+  },
+  "axe-landmark-main-is-top-level": {
+    wrong: "The main content is inside another landmark, so it is not found where it is expected.",
+    fix: "Move <main> out, so that it stands beside <header> and <footer>.",
+  },
+  "axe-landmark-no-duplicate-banner": {
+    wrong: "The page has more than one banner.",
+    fix: "Keep one <header> for the site. Remove role=\"banner\" from the others.",
+  },
+  "axe-landmark-no-duplicate-contentinfo": {
+    wrong: "The page has more than one page footer.",
+    fix: "Keep one <footer> for the site. Remove role=\"contentinfo\" from the others.",
+  },
+  "axe-landmark-no-duplicate-main": {
+    wrong: "The page has more than one <main>, so it is not clear where the content starts.",
+    fix: "Keep one <main>, and turn the others into <div> or <section>.",
+  },
+  "axe-landmark-one-main": {
+    wrong: "The page has no <main>, so screen reader users cannot jump to the content.",
+    fix: "Put the page's content in one <main> element. This is usually in the page template.",
+  },
+  "axe-meta-viewport-large": {
+    wrong: "The page limits how far people can zoom in.",
+    fix: "Remove maximum-scale and user-scalable=no from the viewport meta tag.",
+  },
+  "axe-p-as-heading": {
+    wrong: "A paragraph is made to look like a heading, so it is missing from the page's outline.",
+    fix: "Make it a real heading, <h2> or <h3>, at the level its place in the page calls for.",
+  },
+  "axe-scope-attr-valid": {
+    wrong: "A scope attribute is on the wrong element, or has a value that does not exist.",
+    fix: "Use scope only on <th>, with \"col\", \"row\", \"colgroup\" or \"rowgroup\".",
+  },
+  "axe-server-side-image-map": {
+    wrong: "A picture's clickable areas are worked out by the server from the mouse position, so they cannot be used from a keyboard.",
+    fix: "Remove ismap, and use ordinary links or a <map> with an <area> and alt text for each link.",
+  },
+  "axe-summary-name": {
+    wrong: "A <summary> element has no text, so the control that opens the details has no name.",
+    fix: "Put text in the summary that says what it opens.",
+  },
+  "axe-tabindex": {
+    wrong: "A tabindex above zero pulls a control out of its place, so the Tab key jumps around the page.",
+    fix: "Change it to tabindex=\"0\", or remove it, and put the elements in the right order in the HTML.",
+  },
+  "axe-table-duplicate-name": {
+    wrong: "A table's summary repeats its caption, so it is read twice.",
+    fix: "Keep the <caption>, and remove the summary attribute.",
+  },
+  "axe-table-fake-caption": {
+    wrong: "A table's title is typed into a cell that spans the table, so it is read as data.",
+    fix: "Remove that row, and put the title in a <caption> as the first thing inside <table>.",
+  },
+  "color-contrast-enhanced": {
+    wrong: "Text meets the AA contrast, but not the stronger level AAA one.",
+    fix: "For AAA, darken the text or change the background until the ratio is at least 7 to 1, or 4.5 to 1 for large text.",
+  },
+  "identical-links-same-purpose": {
+    wrong: "Links with the same text go to different places. This is level AAA advice.",
+    fix: "Make each link's own text say where it goes.",
+  },
+  "meta-refresh-no-exceptions": {
+    wrong: "The page refreshes or redirects itself, however long it waits. This is level AAA advice.",
+    fix: "Remove the meta refresh. Redirect on the server, or let the reader choose when to reload.",
+  },
+  "presentation-role-conflict": {
+    wrong: "Something marked as decoration still takes focus or has a name, so it is announced after all.",
+    fix: "If it is decoration, remove its tabindex, aria-label and title. If it matters, remove role=\"presentation\", role=\"none\" or the empty alt.",
   },
 };
 
