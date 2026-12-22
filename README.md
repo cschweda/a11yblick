@@ -161,9 +161,9 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 
 No critical or high finding. Two medium, three low and two informational findings, all fixed. Held: access between sites and roles, sign-out and role changes taking effect at once, invitations, the address a sign-in leads to, page text shown in the app and in CSV files, and the public pages. Not tried: the web app inside a container at its memory limit.
 
-- **Audited:** commit `1be91c9`; fixes in `9b84fc1`
+- **Audited:** commit `1be91c9`; fixes in `e6a44fc`
 - **Scope:** The whole repository at version 1.0.4 with the dependency updates of 1.0.5. Most attention went to what changed since the second audit, to whether its fixes hold, and to what one signed-in account can do to everyone else.
-- **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, with large invented pages for the scanner and a copy of the built app holding an invented site of 4,000 pages. No request was sent to a running instance. Blue team: a fix for each finding, and the attempts on 01 to 04 repeated against the fixed code. Findings 01, 02, 04 and 05 have tests of their own. A second review, of the fixes themselves, found three gaps in those for 02 and 04; they are closed, and what is written here is the result.
+- **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, with large invented pages for the scanner and a copy of the built app holding an invented site of 4,000 pages. No request was sent to a running instance. Blue team: a fix for each finding, and the attempts on 01 to 04 repeated against the fixed code. Findings 01, 02, 04 and 05 have tests of their own. A second review, of the fixes themselves, found four gaps in those for 02 and 04; they are closed, and what is written here is the result.
 
 | # | Severity | Finding | Mitigation | Status |
 |---|---|---|---|---|
