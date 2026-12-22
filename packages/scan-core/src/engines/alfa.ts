@@ -41,7 +41,10 @@ function audit(snapshot: Snapshot, signal?: AbortSignal): Promise<EngineResult[]
       } else void thread.terminate();
       then();
     };
-    const onMessage = (answer: { results: EngineResult[] } | { error: string }) => settle(true, () => ("error" in answer ? reject(new Error(answer.error)) : resolve(answer.results)));
+    const onMessage = (answer: { results: EngineResult[]; heapMb: number } | { error: string }) =>
+      // What a large page left behind would be held until the next one, on top
+      // of all the scanner needs meanwhile: such a thread is let go.
+      settle(!("error" in answer) && answer.heapMb < scanning.limits.engineKeepMb, () => ("error" in answer ? reject(new Error(answer.error)) : resolve(answer.results)));
     const onError = (error: unknown) => settle(false, () => reject(error instanceof Error ? error : new Error(String(error))));
     const onExit = () => settle(false, () => reject(new Error("Alfa's thread ended before it answered")));
     const onAbort = () => settle(false, () => reject(new Error("given up")));

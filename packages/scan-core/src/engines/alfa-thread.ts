@@ -1,3 +1,4 @@
+import { getHeapStatistics } from "node:v8";
 import { parentPort } from "node:worker_threads";
 import { Audit } from "@siteimprove/alfa-act";
 import { Node } from "@siteimprove/alfa-dom";
@@ -91,7 +92,7 @@ async function audit(snapshot: Snapshot): Promise<EngineResult[]> {
 
 parentPort!.on("message", (snapshot: Snapshot) => {
   audit(snapshot).then(
-    (results) => parentPort!.postMessage({ results }),
+    (results) => parentPort!.postMessage({ results, heapMb: getHeapStatistics().total_heap_size / 1_048_576 }),
     (error: unknown) => parentPort!.postMessage({ error: error instanceof Error ? error.message : String(error) }),
   );
 });

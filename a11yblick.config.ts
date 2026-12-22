@@ -391,6 +391,12 @@ export const scanning = {
      * that needs more is recorded as failed; the scanner goes on.
      */
     engineMemoryMb: 1024,
+    /**
+     * Alfa's thread is used again for the next page unless its memory (MB)
+     * has grown past this; then it is ended, which gives the memory back, and
+     * the next page starts a new one.
+     */
+    engineKeepMb: 256,
   },
   /** Pages rendered in one browser before it is closed and a fresh one started (memory creeps). */
   recycleBrowserEvery: 200,
