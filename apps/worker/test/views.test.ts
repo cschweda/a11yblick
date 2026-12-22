@@ -432,6 +432,34 @@ describe("the public summary", () => {
     for (const word of ["snippet", "issue", "check", "criteria", "requested", "accessible name"]) expect(text).not.toContain(word);
   });
 
+  it("counts every check that read a page or gave a score, and never fewer than the trend shows", async () => {
+    const own = await rig();
+    try {
+      const summary = () => publicSummary(own.db, { ...choice(), siteIds: [own.siteId] }).sites[0]!;
+      const scan = async (type: "full" | "incremental") => {
+        requestScan(own.db, own.siteId, { type, trigger: "schedule", by: "schedule" });
+        await own.worker().drain();
+        return own.db.prepare("select id, state, pages_done from scans order by id desc limit 1").get() as { id: number; state: string; pages_done: number };
+      };
+      const first = await scan("full");
+      // A night on which nothing had changed: no page is read again, and the score stands.
+      const quiet = await scan("incremental");
+      own.db.prepare("update scans set pages_done = 0 where id = ?").run(quiet.id);
+      expect(quiet.state).toBe("completed");
+      expect(summary().scans).toBe(2);
+      expect(summary().trend).toHaveLength(2);
+      // A check that read pages and settled no score was still a check, with no point in the trend.
+      own.db.prepare("update score_history set score = null where scan_id = ?").run(first.id);
+      expect(summary().scans).toBe(2);
+      expect(summary().trend).toHaveLength(1);
+      // One that reached nothing was not.
+      own.db.prepare("update scans set pages_done = 0 where id = ?").run(first.id);
+      expect(summary().scans).toBe(1);
+    } finally {
+      await own.close();
+    }
+  }, 120_000);
+
   it("is not decided by the scan database, which the worker writes", () => {
     const tables = (r.db.prepare("select name from sqlite_master where type = 'table'").all() as { name: string }[]).map((t) => t.name);
     expect(tables).not.toContain("instance_settings");

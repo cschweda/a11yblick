@@ -56,11 +56,19 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
               <p class="pub-change"><span v-if="moved(site.change)!.mark" aria-hidden="true">{{ moved(site.change)!.mark }}&nbsp;</span>{{ moved(site.change)!.word }}</p>
               <p class="muted">from {{ site.first.score.toFixed(1) }} on <AppTime :at="site.first.at" format="date" /> to {{ fmtScore(site.score) }} now.</p>
               <TrendLine :points="site.trend.map((p) => p.score)" :height="96" figures :label="`${site.name}: score`" />
-              <p class="small muted">The score each time the site was checked, oldest to newest.</p>
+              <p class="small muted">The score from each check that gave one, oldest to newest.</p>
+            </template>
+            <template v-else-if="site.trend.length === 1">
+              <p class="pub-change">First score</p>
+              <p class="muted">This site has one score so far. Its change over time will appear here once it has another.</p>
+            </template>
+            <template v-else-if="site.trend.length === 0">
+              <p class="pub-change">No score yet</p>
+              <p class="muted">Its change over time will appear here once it has two scores.</p>
             </template>
             <template v-else>
-              <p class="pub-change">First measurement</p>
-              <p class="muted">This site has been checked once so far. Its change over time will appear here after the next check.</p>
+              <p class="pub-change">Not known now</p>
+              <p class="muted">The site has no score at the moment, so there is nothing to compare its earlier scores with.</p>
             </template>
           </div>
           <dl class="facts">

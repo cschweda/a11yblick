@@ -6,6 +6,22 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-22
+
+### Changed
+
+- The README's and a11yblick.com's screenshots show the app as it is since 1.0.3.
+- **The sample score on a11yblick.com is coloured by the app's rule**, so its 77.2 is amber. It was in the site's red, which now means below 70.
+
+### Fixed
+
+- **"Times checked" on the public summary counts every check.** It left out scheduled scans that found no changed page, though the trend beside it included them: a site checked three times could say 1.
+- **The public summary no longer says a site "has been checked once" when it has one score.** A check that could not settle a score is still a check. It now says that the site has one score so far, and says so when it has none.
+
+### Scoring
+
+- No change.
+
 ## [1.0.3] - 2026-12-22
 
 ### Changed

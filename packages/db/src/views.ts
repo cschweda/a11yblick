@@ -1383,7 +1383,16 @@ export function publicSummary(db: Db, choice: PublicChoice): PublicSummary {
       lastScanAt: last?.finished_at ?? null,
       first: first && trend.length > 1 ? { score: first.score, at: first.at } : null,
       change: first && trend.length > 1 && score.score !== null ? round1(score.score - first.score) : null,
-      scans: (db.prepare("select count(*) as n from scans where site_id = ? and state = 'completed' and pages_done > 0").get(site.id) as { n: number }).n,
+      // A check counts when it read a page or gave a score. An incremental scan
+      // that finds nothing changed reads no page and still gives one, which is
+      // in the trend; a scan that reached nothing does neither.
+      scans: (
+        db
+          .prepare(
+            "select count(*) as n from scans s where s.site_id = ? and s.state = 'completed' and (s.pages_done > 0 or exists (select 1 from score_history h where h.scan_id = s.id and h.cause = 'scan' and h.score is not null))",
+          )
+          .get(site.id) as { n: number }
+      ).n,
       trend,
     };
   });
