@@ -24,13 +24,14 @@ export class Slots {
     this.size = size;
     this.free = size;
   }
-  async take(): Promise<void> {
+  /** `first`: ahead of those already waiting, for a page someone is waiting to see. */
+  async take(first = false): Promise<void> {
     if (this.free > 0) {
       this.free--;
       return;
     }
     // First come, first served: scans take turns, page by page.
-    await new Promise<void>((resolve) => this.waiting.push(resolve));
+    await new Promise<void>((resolve) => (first ? this.waiting.unshift(resolve) : this.waiting.push(resolve)));
   }
   give(): void {
     const next = this.waiting.shift();
@@ -39,10 +40,20 @@ export class Slots {
   }
 }
 
+/** What the scans of one site share, when a rescan runs beside another: its pages at once, and its delay between page starts. */
+export interface SitePace {
+  slots: Slots;
+  /** whose turn it is to start a page, when the site asks for a delay: one waits it out, the rest stand in line */
+  turn: Slots;
+  nextStart: number;
+}
+
 export interface RunOptions {
   db: Db;
   browsers: Browsers;
   slots: Slots;
+  /** by site; shared by every scan the worker runs */
+  pace?: Map<number, SitePace>;
   map: RuleMap;
   trust: TrustTable;
   modules?: Module[];
@@ -109,7 +120,18 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
     const pageOptions: ScanOptions = { ...options.scan, ruleMap: options.map, trust: options.trust, scopeHosts: hostsOf(site.base_url), ...(contentSelector ? { contentSelector } : {}), ...(options.shots ? { screenshot: true } : {}) };
 
     let end: ScanEnd | null = null;
-    let nextStart = 0;
+    const lanes = Math.max(1, Math.min(site.concurrency ?? options.slots.size, options.slots.size));
+    const pace: SitePace = options.pace?.get(site.id) ?? { slots: new Slots(lanes), turn: new Slots(1), nextStart: 0 };
+    options.pace?.set(site.id, pace);
+    // A few pages someone has just changed go ahead of a long scan's; a long list takes turns with it.
+    const first = scan.type === "urls" && (JSON.parse(scan.urls ?? "[]") as string[]).length <= config.crawl.rescanFirstPages;
+    // While pages are left to another scan of the site, this one is waiting, not stalled.
+    let toldAt = Date.now();
+    const waitForOther = () => {
+      if (Date.now() - toldAt < 60_000) return;
+      toldAt = Date.now();
+      db.prepare("update scans set last_progress_at = ? where id = ?").run(new Date().toISOString(), scanId);
+    };
     const failures = new Map<string, number>();
     const proxyFailures = new Map<string, number>();
     // Rules an engine reported that the map has no entry for: shown to an admin, never scored (design §5.5).
@@ -192,6 +214,15 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
         offerLinks(db, scanId, links, rules, (row.depth ?? 0) + 1);
         syncPagesFound(db, scanId);
       }
+      // A full or incremental scan running beside this one leaves the page to
+      // it (frontierClaim), so the links on it are handed over.
+      if (scan.type === "urls" && page.status === "scanned") {
+        const beside = db.prepare("select f.scan_id, f.depth from frontier f join scans s on s.id = f.scan_id where f.url = ? and s.site_id = ? and s.id < ? and s.type <> 'urls' and s.state in ('discovering', 'scanning', 'stalled', 'paused')").all(row.url, site.id, scanId) as { scan_id: number; depth: number | null }[];
+        for (const other of beside) {
+          offerLinks(db, other.scan_id, links, rules, (other.depth ?? 0) + 1);
+          syncPagesFound(db, other.scan_id);
+        }
+      }
 
       if (options.modules?.length && page.status === "scanned") {
         const enabled = new Set(JSON.parse(site.enabled_modules || "[]") as string[]);
@@ -238,8 +269,14 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
           alert(db, { siteId: site.id, scanId, kind: "paused-blocked", message: why });
           return;
         }
-        const row = frontierClaim(db, scanId);
+        let held = false;
+        const row = frontierClaim(db, scanId, () => (held = true));
         if (!row) {
+          if (held) {
+            waitForOther();
+            await sleep(250);
+            continue;
+          }
           // Nothing waiting. Another lane may still add links; done when no
           // page is in progress either.
           const busy = (db.prepare("select count(*) as n from frontier where scan_id = ? and state = 'claimed'").get(scanId) as { n: number }).n;
@@ -249,11 +286,14 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
         }
         // The site's delay between page starts (its own setting or robots.txt).
         if (delayMs > 0) {
-          const wait = nextStart - Date.now();
-          nextStart = Math.max(Date.now(), nextStart) + delayMs;
+          await pace.turn.take(first);
+          const wait = pace.nextStart - Date.now();
           if (wait > 0) await sleep(wait);
+          pace.nextStart = Date.now() + delayMs;
+          pace.turn.give();
         }
-        await options.slots.take();
+        await pace.slots.take(first);
+        await options.slots.take(first);
         try {
           db.prepare("update scans set current_url = ? where id = ?").run(row.url, scanId);
           await visit(row);
@@ -263,11 +303,11 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
           throw error;
         } finally {
           options.slots.give();
+          pace.slots.give();
         }
       }
     };
 
-    const lanes = Math.max(1, Math.min(site.concurrency ?? options.slots.size, options.slots.size));
     await Promise.all(Array.from({ length: lanes }, lane));
 
     if (end === "paused") return "paused";
@@ -289,7 +329,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
     // fixed; the kept page carries them now.
     if (scan.type !== "urls") {
       const twins = db
-        .prepare("select f.url, f.reason from frontier f join pages p on p.site_id = ? and p.url = f.url where f.scan_id = ? and f.state = 'skipped' and f.reason like ? and (p.latest_status is null or p.latest_status not in ('gone', 'redirected-out', 'skipped', 'not-html'))")
+        .prepare("select f.url, f.reason from frontier f join pages p on p.site_id = ? and p.url = f.url where f.scan_id = ? and f.state = 'skipped' and f.reason like ? and (p.latest_status is null or p.latest_status not in ('gone', 'redirected-out', 'skipped', 'not-html')) and not exists (select 1 from page_attempts a where a.page_id = p.id and a.scan_id > f.scan_id)")
         .all(site.id, scanId, `${SAME_PAGE}%`) as { url: string; reason: string }[];
       for (const twin of twins) {
         const kept = twin.reason.slice(SAME_PAGE.length + 1);

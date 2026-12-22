@@ -51,7 +51,7 @@ const problems = computed(() => Object.entries(current.value?.byStatus ?? {}).fi
       </div>
     </template>
     <p v-if="status.queued" class="small" style="margin: 0">
-      <StateWord value="queued" />: a {{ scanTypeWord(status.queued.type) }} scan{{ current ? " will start when this one ends" : "" }}<template v-if="status.queued.merged > 0"> ({{ plural(status.queued.merged + 1, "request") }} merged)</template>.
+      <StateWord value="queued" />: a {{ scanTypeWord(status.queued.type) }} scan{{ !current ? "" : status.queued.type === "urls" && current.type !== "urls" ? " will start in a moment, beside this one" : " will start when this one ends" }}<template v-if="status.queued.merged > 0"> ({{ plural(status.queued.merged + 1, "request") }} merged)</template>.
     </p>
     <p class="small" :class="{ muted: !!current }" style="margin: 0">
       <template v-if="status.lastScan">Last scanned <NuxtLink :to="`/scans/${status.lastScan.scanId}`"><AppTime :at="status.lastScan.finishedAt" /></NuxtLink> ({{ scanTypeWord(status.lastScan.type) }}, {{ plural(status.lastScan.pages, "page") }}).</template>

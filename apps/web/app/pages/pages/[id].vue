@@ -103,7 +103,7 @@ async function rescan() {
   asked.value = "";
   try {
     const answer = await api<{ merged: boolean; waitingFor: number | null }>(`/api/pages/${id}/rescan`, { method: "POST" });
-    asked.value = answer.waitingFor ? "Asked for. Another scan of this site is running; this page is scanned when it ends." : "Asked for. The page is scanned as soon as the scanner is free.";
+    asked.value = answer.waitingFor ? "Asked for. It is scanned when the pages being scanned again now are done." : "Asked for. The page is scanned in a moment, even if a long scan of the site is running.";
     await refresh();
   } catch (e) {
     error.value = (e as Error).message;
@@ -133,8 +133,13 @@ async function aside(to: boolean) {
     busy.value = false;
   }
 }
+// This page is itself waiting to be read again, or being read.
+const inRescan = computed(() => {
+  const rescan = data.value.scanning?.rescan;
+  return !!rescan && [...rescan.running, ...rescan.waiting].includes(page.value.row.url);
+});
 useScanWatch(() => data.value.scanning, refresh, () => {
-  if (asked.value) asked.value = "Scanned again. What is below is the new result.";
+  if (asked.value && !inRescan.value) asked.value = "Scanned again. What is below is the new result.";
 });
 const titleOf = (url: string) => {
   try {
@@ -190,9 +195,9 @@ const titleOf = (url: string) => {
       <p v-if="asideError && setAside" role="alert" class="error">{{ asideError }}</p>
 
       <div v-if="data.canEdit && !setAside" class="rescan">
-        <UButton :disabled="busy || !!data.scanning" @click="rescan">Scan this page again</UButton>
+        <UButton :disabled="busy || inRescan" @click="rescan">Scan this page again</UButton>
         <p class="small muted">Reads this one page again and updates its result, its issues and the site’s score. <NuxtLink :to="{ path: `/sites/${data.site.id}/check`, query: { url: page.url } }">Or check it without changing the record</NuxtLink>.</p>
-        <p v-if="data.scanning" role="status" class="small"><span class="state" data-mark="◔">{{ data.scanning.state === "running" ? "A scan of this site is under way." : "A scan is waiting to start." }}</span> <NuxtLink v-if="data.scanning.scanId" :to="`/scans/${data.scanning.scanId}`">See it</NuxtLink> This page shows the new result when it ends.</p>
+        <ScanNote :scanning="data.scanning" what="This page" />
         <p v-if="asked" role="status" class="small">{{ asked }}</p>
         <p v-if="error" role="alert" class="error">{{ error }}</p>
       </div>

@@ -7,16 +7,28 @@ import type { Scanning } from "../composables/scan";
 const props = defineProps<{ id: number; url: string; canScan: boolean; scanning: Scanning | null | undefined; mono?: boolean }>();
 const emit = defineEmits<{ asked: [] }>();
 const busy = ref(false);
-const asked = ref<"" | "behind" | "next">("");
+const asked = ref(false);
 const error = ref("");
+// Where this page stands in the rescan running or waiting, whoever asked for it.
+const place = computed(() => {
+  const rescan = props.scanning?.rescan;
+  if (rescan?.running.includes(props.url)) return "running";
+  return rescan?.waiting.includes(props.url) ? "waiting" : null;
+});
+// It has been seen there: once it is there no longer, the page has been read.
+const seen = ref(false);
+watch(place, (now) => {
+  if (now) seen.value = true;
+});
+const underway = computed(() => place.value !== null || (asked.value && !seen.value));
 async function ask() {
   if (busy.value || underway.value) return;
   busy.value = true;
   error.value = "";
   try {
-    const answer = await api<{ waitingFor: number | null }>(`/api/pages/${props.id}/rescan`, { method: "POST" });
-    asked.value = answer.waitingFor ? "behind" : "next";
+    await api(`/api/pages/${props.id}/rescan`, { method: "POST" });
     seen.value = false;
+    asked.value = true;
     emit("asked");
   } catch (e) {
     error.value = (e as Error).message;
@@ -24,17 +36,11 @@ async function ask() {
     busy.value = false;
   }
 }
-// Over once the scan that was asked for has been seen here and is there no longer.
-const seen = ref(false);
-watch(() => props.scanning, (now) => {
-  if (asked.value && now) seen.value = true;
-});
-const underway = computed(() => asked.value !== "" && !(seen.value && !props.scanning));
 const said = computed(() => {
-  if (!asked.value) return "";
-  if (!underway.value) return "Scanned again. This is the new result.";
-  if (asked.value === "behind") return "Asked for. It starts when the scan of this site now running ends.";
-  return props.scanning?.state === "running" ? "Scanning now…" : "Asked for. It starts as soon as the scanner is free.";
+  if (place.value === "running") return "Scanning now…";
+  if (place.value === "waiting" && props.scanning?.rescan?.scanId) return "Asked for. It starts when the pages being scanned again now are done.";
+  if (underway.value) return "Asked for. It starts in a moment.";
+  return asked.value ? "Scanned again. This is the new result." : "";
 });
 </script>
 

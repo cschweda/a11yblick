@@ -1,6 +1,7 @@
 import { alerts, cancelScan, issueRescanPages, queuedRequest, requestScan, resumeScan, siteScore, siteStatus } from "@a11yblick/db";
 import { DISALLOWED_PAGES, PUBLIC_PAGES, planted } from "@a11yblick/demo-site";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Slots } from "../src/run-scan.ts";
 import { openByPage, rig } from "./helpers.ts";
 import type { Rig } from "./helpers.ts";
 
@@ -217,7 +218,7 @@ describe("a site that blocks the scanner", { timeout: 180_000 }, () => {
       expect(siteScore(r.db, r.siteId)).toMatchObject({ score: null, passed: 0, failed: 0 });
       expect(openByPage(r.db, r.siteId)).toEqual({});
       // Paused, it still holds the site: a new request waits.
-      requestScan(r.db, r.siteId, { type: "urls", urls: [`${r.demo.origin}/hours/`], trigger: "user", by: "test" });
+      requestScan(r.db, r.siteId, { type: "incremental", trigger: "user", by: "test" });
       await r.worker().drain();
       expect(lastScan(r).id).toBe(scan.id);
       expect(queuedRequest(r.db, r.siteId)).not.toBeNull();
@@ -234,11 +235,66 @@ describe("a site that blocks the scanner", { timeout: 180_000 }, () => {
       const found = openByPage(r.db, r.siteId);
       for (const [key, count] of Object.entries(want())) expect(found[key], key).toBe(count);
       // …and the request that waited started by itself afterwards.
-      expect(lastScan(r)).toMatchObject({ type: "urls", state: "completed", pages_done: 1 });
+      expect(lastScan(r)).toMatchObject({ type: "incremental", state: "completed" });
       expect(queuedRequest(r.db, r.siteId)).toBeNull();
     } finally {
       await r.close();
     }
+  });
+});
+
+describe("a rescan during a long scan", { timeout: 180_000 }, () => {
+  it("is read at once, moves the score, and the long scan still ends right", async () => {
+    const r = await rig({ delayMs: 150 });
+    try {
+      requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" });
+      await r.worker().drain();
+      const before = siteScore(r.db, r.siteId).score!;
+      requestScan(r.db, r.siteId, { type: "full", trigger: "schedule", by: "schedule" });
+      // One page at a time, and room for one long scan only: the rescan has to get past both.
+      const worker = r.worker({ concurrency: 1, maxScans: 1 });
+      await worker.tick();
+      const long = lastScan(r).id;
+      while (Number(scanRow(r, long).pages_done) < 2) await new Promise((resolve) => setTimeout(resolve, 20));
+      // The last page of the long scan's list, fixed and asked for now.
+      const url = (r.db.prepare("select url from frontier where scan_id = ? and state = 'pending' and url like '%/hours/'").get(long) as { url: string } | undefined)?.url ?? `${r.demo.origin}/hours/`;
+      for (const p of planted().filter((p) => p.page === "/hours/")) r.demo.fixed.add(`${p.page} ${p.check}`);
+      requestScan(r.db, r.siteId, { type: "urls", urls: [url], trigger: "user", by: "test" });
+      await worker.tick();
+      const rescan = lastScan(r).id;
+      expect(rescan).toBeGreaterThan(long);
+      while (scanRow(r, rescan).state !== "completed") await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(scanRow(r, long).state).toBe("scanning");
+      expect(siteScore(r.db, r.siteId).score!).toBeGreaterThan(before);
+      const settled = siteScore(r.db, r.siteId);
+      await worker.drain();
+      expect(scanRow(r, long).state).toBe("completed");
+      expect(siteScore(r.db, r.siteId)).toEqual(settled);
+      // For every page, the latest scan to hold it is the one that read it last.
+      const order = r.db.prepare("select page_id, scan_id from page_attempts order by created_at, id").all() as { page_id: number; scan_id: number }[];
+      const newest = new Map<number, number>();
+      for (const row of order) {
+        expect(row.scan_id).toBeGreaterThan(newest.get(row.page_id) ?? 0);
+        newest.set(row.page_id, row.scan_id);
+      }
+    } finally {
+      await r.close();
+    }
+  });
+});
+
+describe("page slots", () => {
+  it("give a page someone is waiting for the next free place, ahead of a long scan's", async () => {
+    const slots = new Slots(1);
+    const order: string[] = [];
+    await slots.take();
+    const all = [slots.take().then(() => order.push("long 1")), slots.take().then(() => order.push("long 2")), slots.take(true).then(() => order.push("rescan"))];
+    for (const one of [0, 1, 2]) {
+      slots.give();
+      await new Promise((resolve) => setTimeout(resolve, one));
+    }
+    await Promise.all(all);
+    expect(order).toEqual(["rescan", "long 1", "long 2"]);
   });
 });
 

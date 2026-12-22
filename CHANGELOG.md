@@ -6,6 +6,17 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.7] - 2026-12-22
+
+### Changed
+
+- **A page scanned again no longer waits for a long scan.** Asked for while a full or incremental scan of the site is running, it starts at once beside it, takes the next free page slot, and moves the score when it ends. Before, it waited until the long scan was over, which on a large site is hours, or was folded into the next one. The number of pages read at once is the same as before.
+- The screens say which of the two they mean: the pages being scanned again, or the scan of the whole site.
+
+### Scoring
+
+- No change to how a score is worked out. A page's newest result is still the one read last: a long scan leaves out a page that was scanned again while it ran (design §6.3).
+
 ## [1.0.6] - 2026-12-22
 
 ### Added

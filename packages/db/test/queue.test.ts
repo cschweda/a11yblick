@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeScan, cancelRequest, cancelScan, enqueueDue, finishScan, markStalled, alerts, nextOccurrence, nextRequest, nextScheduled, openDb, queuedRequest, requestScan, setSchedules, siteStatus, startRequest, startScan, upsertSite } from "../src/index.ts";
+import { activeScan, cancelRequest, cancelScan, enqueueDue, finishScan, markStalled, alerts, nextOccurrence, nextRequest, nextScheduled, openDb, queuedRequest, queuedRescan, activeRescan, frontierAdd, frontierClaim, frontierDone, storePage, requestScan, setSchedules, siteStatus, startRequest, startScan, upsertSite } from "../src/index.ts";
 import type { Db } from "../src/index.ts";
 
 const VERSIONS = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never;
@@ -29,33 +29,90 @@ describe("queue rules (design §6.3)", () => {
     expect(queuedRequest(db, site)).toBeNull();
   });
 
-  it("a request during a scan queues; it never starts a second scan for the site", () => {
+  it("a second full or incremental request waits; a rescan of pages runs beside the long scan", () => {
     const { db, site } = fresh();
     requestScan(db, site, { type: "full", trigger: "user", by: "ana" });
-    const running = start(db)!;
+    const long = start(db)!;
+    expect(requestScan(db, site, { type: "incremental", trigger: "schedule", by: "schedule" })).toMatchObject({ merged: false, waitingFor: long });
+    expect(start(db)).toBeNull();
+    // Not folded into what waits, and not kept waiting by what runs.
     const asked = requestScan(db, site, { type: "urls", urls: ["https://one.test/a"], trigger: "user", by: "ben" });
-    expect(asked).toMatchObject({ merged: false, waitingFor: running });
-    expect(start(db)).toBeNull(); // one scan per site at a time
-    expect(queuedRequest(db, site)).toMatchObject({ type: "urls" });
+    expect(asked).toMatchObject({ merged: false, waitingFor: null });
+    const rescan = start(db)!;
+    expect(activeRescan(db, site)).toMatchObject({ id: rescan });
+    expect(activeScan(db, site)).toMatchObject({ id: long });
+    expect(siteStatus(db, site).current).toMatchObject({ scanId: long });
+    // One rescan at a time: the next list waits for it.
+    expect(requestScan(db, site, { type: "urls", urls: ["https://one.test/b"], trigger: "user", by: "ben" })).toMatchObject({ waitingFor: rescan });
+    expect(start(db)).toBeNull();
+    finishScan(db, rescan, "completed");
+    expect(start(db)).not.toBeNull();
+    expect(queuedRequest(db, site)).toMatchObject({ type: "incremental" });
   });
 
-  it("three more requests merge into the one that waits; everyone who asked is kept", () => {
+  it("a full scan does not start while a rescan runs", () => {
     const { db, site } = fresh();
+    requestScan(db, site, { type: "urls", urls: ["https://one.test/a"], trigger: "user", by: "ben" });
+    const rescan = start(db)!;
     requestScan(db, site, { type: "full", trigger: "user", by: "ana" });
-    start(db);
+    expect(start(db)).toBeNull();
+    finishScan(db, rescan, "completed");
+    expect(start(db)).not.toBeNull();
+  });
+
+  it("requests of one kind merge into the one that waits; everyone who asked is kept", () => {
+    const { db, site } = fresh();
     requestScan(db, site, { type: "urls", urls: ["https://one.test/a"], trigger: "user", by: "ben" });
     expect(requestScan(db, site, { type: "urls", urls: ["https://one.test/b", "https://one.test/a"], trigger: "user", by: "cy" }).merged).toBe(true);
-    // URL lists combine
-    expect(JSON.parse(queuedRequest(db, site)!.urls)).toEqual(["https://one.test/a", "https://one.test/b"]);
-    // an incremental scan absorbs URL lists
-    expect(requestScan(db, site, { type: "incremental", trigger: "user", by: "ben" }).request).toMatchObject({ type: "incremental", urls: "[]" });
+    expect(JSON.parse(queuedRescan(db, site)!.urls)).toEqual(["https://one.test/a", "https://one.test/b"]);
+    expect(JSON.parse(queuedRescan(db, site)!.requested_by)).toEqual(["ben", "cy"]);
+    requestScan(db, site, { type: "incremental", trigger: "schedule", by: "schedule" });
     // a full scan absorbs an incremental one, and a narrower request does not narrow it again
-    expect(requestScan(db, site, { type: "full", trigger: "user", by: "dee" }).request.type).toBe("full");
-    expect(requestScan(db, site, { type: "urls", urls: ["https://one.test/c"], trigger: "user", by: "ana" }).request.type).toBe("full");
-    const waiting = queuedRequest(db, site)!;
-    expect(waiting.merged).toBe(4);
-    expect(JSON.parse(waiting.requested_by)).toEqual(["ben", "cy", "dee", "ana"]);
-    expect((db.prepare("select count(*) as n from scan_requests where site_id = ? and state = 'queued'").get(site) as { n: number }).n).toBe(1);
+    expect(requestScan(db, site, { type: "full", trigger: "user", by: "dee" }).request).toMatchObject({ type: "full", trigger: "user" });
+    expect(requestScan(db, site, { type: "incremental", trigger: "user", by: "ana" }).request.type).toBe("full");
+    expect(JSON.parse(queuedRequest(db, site)!.requested_by)).toEqual(["schedule", "dee", "ana"]);
+    expect((db.prepare("select count(*) as n from scan_requests where site_id = ? and state = 'queued'").get(site) as { n: number }).n).toBe(2);
+  });
+
+  it("no page is read by a scan after a later scan has read it", () => {
+    const { db, site } = fresh();
+    const [a, b, c] = ["https://one.test/a", "https://one.test/b", "https://one.test/c"];
+    const begin = (type: "full" | "urls") => startScan(db, site, { type, trigger: "user", versions: VERSIONS, pagesFound: 0 });
+    const read = (scanId: number, url: string) => {
+      storePage(db, site, scanId, { url, status: "failed", statusReason: "t", httpStatus: null, timing: {}, network: {}, attempts: 1, findings: [] } as never, { map: { checks: {} } as never, versionsChanged: false });
+      frontierDone(db, scanId, url);
+    };
+    const claim = (scanId: number) => {
+      let held = false;
+      const row = frontierClaim(db, scanId, () => (held = true));
+      return row ? row.url : held ? "held" : null;
+    };
+    const long = begin("full");
+    for (const url of [a, b, c]) frontierAdd(db, long, url, { source: "sitemap" });
+    expect(claim(long)).toBe(a);
+    const rescan = begin("urls");
+    for (const url of [a, b]) frontierAdd(db, rescan, url, { source: "list" });
+    // The long scan is on /a at this moment: the rescan takes /b first, then waits.
+    expect(claim(rescan)).toBe(b);
+    expect(claim(rescan)).toBe("held");
+    // /b belongs to the rescan now: the long scan passes over it.
+    read(long, a);
+    expect(claim(long)).toBe(c);
+    read(long, c);
+    expect(claim(long)).toBe("held");
+    expect(claim(rescan)).toBe(a);
+    read(rescan, a);
+    read(rescan, b);
+    finishScan(db, rescan, "completed");
+    expect(claim(long)).toBeNull();
+    expect(db.prepare("select state, reason from frontier where scan_id = ? and url = ?").get(long, b)).toMatchObject({ state: "skipped", reason: `read by scan ${rescan} while this one ran` });
+    // A rescan that was cancelled counts for nothing: the long scan reads the page itself.
+    frontierAdd(db, long, "https://one.test/d", { source: "link", depth: 1 });
+    const dropped = begin("urls");
+    frontierAdd(db, dropped, "https://one.test/d", { source: "list" });
+    expect(claim(long)).toBe("held");
+    finishScan(db, dropped, "cancelled");
+    expect(claim(long)).toBe("https://one.test/d");
   });
 
   it("the queued scan starts when the running one finishes", () => {

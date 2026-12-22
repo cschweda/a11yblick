@@ -304,12 +304,16 @@ Limits: at most `scanning.contrast.maxPerPage` elements a page; an element insid
 
 ### 6.3 Queue rules
 
-1. One scan per site at a time.
-2. If nothing is running, a requested scan starts (subject to instance concurrency).
-3. If a scan is running, the request is queued and starts automatically when it finishes.
-4. At most one queued request per site; new requests merge into it (full absorbs incremental; incremental absorbs URL lists; URL lists combine). All requesters are notified.
-5. Scheduled scans follow the same rules: queued and merged, never parallel, never silently dropped.
+1. One full or incremental scan per site at a time, and one URL-list scan (a rescan). A rescan runs beside the site's other scan.
+2. A requested scan starts when nothing of its kind is running for the site (subject to instance concurrency). A full or incremental scan does not start while a rescan runs.
+3. Otherwise the request is queued and starts automatically.
+4. At most one queued request of each kind per site; new requests merge into it (full absorbs incremental; URL lists combine). All requesters are notified.
+5. Scheduled scans follow the same rules: queued and merged, never silently dropped.
 6. Queued requests can be cancelled by their requester or an admin; a running scan by an admin. A cancelled scan's results are kept for viewing but never update the score.
+
+**Rescans beside a long scan** (decided December 22, 2026). Someone who has just fixed a page wants to see it read, and a full scan of a large site takes hours. So a rescan has a place of its own, outside the limit on scans at once, and one of at most `crawl.rescanFirstPages` pages takes the next free page slot. The number of pages read at once does not rise, and the site's own delay and page limit are shared by both scans.
+
+What a page's newest result is, everywhere, is the result of the latest scan that holds it. For that to stay true with two scans of a site at once, no page is read by a scan after a later scan has read it: a full or incremental scan leaves out a page a later rescan has read, waits for one it is about to read, and takes the links found on it; a rescan waits while the earlier scan is on the page at that moment. A rescan that is cancelled or fails counts for nothing, and the long scan reads its pages itself.
 
 ### 6.4 Status while scanning
 
