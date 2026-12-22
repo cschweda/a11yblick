@@ -6,6 +6,15 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+### Changed
+
+- Vue 3.5.48 and TypeScript 7.1.2. Dependabot no longer proposes another major version of Node for the images: the project stays on Node 24.
+- The unattended run among v1's open checks is two weeks, not four (design §19). It has not begun.
+
+### Scoring
+
+- No change.
+
 ## [1.0.4] - 2026-12-22
 
 ### Changed
