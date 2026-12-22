@@ -6,6 +6,17 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.8] - 2026-12-22
+
+### Added
+
+- **Every check now says what to change.** 98 of the 141 checks, among them the ones found most often (target size, font size units, line height, capitals), only pointed at the rule's documentation. Each has its own words for what is wrong and how to fix it, on screen and in the CSV, and a test fails if a check is ever added without them.
+- The advice for a control whose visible label is only a symbol, such as a footnote's return arrow, is a change both engines pass.
+
+### Scoring
+
+- No change.
+
 ## [1.0.7] - 2026-12-22
 
 ### Changed
