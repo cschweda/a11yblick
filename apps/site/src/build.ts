@@ -329,7 +329,7 @@ ${news.items.map((item) => `<li>${inline(item)}</li>`).join("\n")}
 <div><h3>Keeps people in charge</h3><p>What neither engine can settle waits under Needs review. A reviewer’s verdict is recorded with a name and a reason, and never passes as a measurement.</p></div>
 <div><h3>Stays private</h3><p>Your own server, sign-in required, accounts by invitation. No public sign-up, no tracking, and the scanner’s only way out is a proxy that refuses private addresses.</p></div>
 </div>
-${shot("overview.png", "A site’s overview in a11yblick: a large score of 77.9, counts of results needing review and pages in the score, and the scan controls.", "A site’s overview. The score is a number, set large, with what it is made of written underneath.")}
+${shot("overview.png", "A site’s overview in a11yblick: a large score of 79.3 in amber, the score over time, counts of results needing review and pages in the score, and the scan controls.", "A site’s overview. The score is a number, set large, with what it is made of written underneath.")}
 </section>
 
 <section aria-labelledby="engines-h">
