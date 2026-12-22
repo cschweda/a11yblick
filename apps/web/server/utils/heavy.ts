@@ -3,7 +3,8 @@ import config from "../../../../a11yblick.config.ts";
 import { fail, sessionOf } from "./http";
 import { TooMany, turns } from "./turns";
 
-const take = turns(config.instance.heavyRequestsPerAccount);
+/** Everybody's heavy work, one piece at a time. */
+export const take = turns(config.instance.heavyRequestsPerAccount);
 
 /** A route that reads a whole site's results: signed in, and in its turn (see turns.ts). */
 export const heavyHandler = <T>(handler: (event: H3Event) => Promise<T>) =>

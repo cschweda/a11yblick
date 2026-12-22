@@ -292,6 +292,8 @@ export const instance = {
    * this many is refused (security audit of December 22, 2026, finding 2).
    */
   heavyRequestsPerAccount: 12,
+  /** CSV downloads one account may have running at once. */
+  downloadsPerAccount: 3,
   /** Screens being put together at once for one account; the next ones wait, and `waiting` is how many may. */
   screensPerAccount: { atOnce: 2, waiting: 20 },
 } as const;

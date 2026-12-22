@@ -9,10 +9,13 @@ export class TooMany extends Error {}
 export function turns(perAccount: number) {
   const waiting = new Map<number, number>();
   let last: Promise<unknown> = Promise.resolve();
-  return async function take<T>(account: number, work: () => T | Promise<T>): Promise<T> {
-    const mine = waiting.get(account) ?? 0;
-    if (mine >= perAccount) throw new TooMany();
-    waiting.set(account, mine + 1);
+  // `account` null: work already let in (the next part of a download), which waits its turn and is never refused.
+  return async function take<T>(account: number | null, work: () => T | Promise<T>): Promise<T> {
+    if (account !== null) {
+      const mine = waiting.get(account) ?? 0;
+      if (mine >= perAccount) throw new TooMany();
+      waiting.set(account, mine + 1);
+    }
     const before = last;
     let done = () => {};
     last = new Promise<void>((resolve) => (done = resolve));
@@ -23,9 +26,11 @@ export function turns(perAccount: number) {
       return await work();
     } finally {
       done();
-      const left = (waiting.get(account) ?? 1) - 1;
-      if (left > 0) waiting.set(account, left);
-      else waiting.delete(account);
+      if (account !== null) {
+        const left = (waiting.get(account) ?? 1) - 1;
+        if (left > 0) waiting.set(account, left);
+        else waiting.delete(account);
+      }
     }
   };
 }

@@ -16,6 +16,7 @@ import {
   invite,
   login,
   networkOf,
+  checksNow,
   openAuthDb,
   passwordProblems,
   publicSettings,
@@ -209,6 +210,25 @@ describe("many sign-ins at once (security audit 3, finding 4)", () => {
     expect((db.prepare("select count(*) as n from login_attempts").get() as { n: number }).n).toBe(LOGIN.checksAtOnce);
     expect((await login(db, { email: "ada@example.org", password: GOOD, ip: "10.3.0.1" }, at, quick)).ok).toBe(true);
   });
+
+  it("keeps to that number when sign-ins that were made to wait all come back at once", async () => {
+    const db = fresh();
+    await admin(db);
+    const at = new Date("2026-12-01T10:00:00Z");
+    const people = Array.from({ length: LOGIN.checksAtOnce + 28 }, (_, i) => ({ email: `guess${i}@example.org`, password: "wrong-password-1", ip: `10.4.${i}.1` }));
+    // One failure each, a few at a time, so that the next answer to every one of them is slowed.
+    for (let i = 0; i < people.length; i += 20) await Promise.all(people.slice(i, i + 20).map((p) => login(db, p, at, quick)));
+    const slowed = Promise.all(people.map((p) => login(db, p, at)));
+    await new Promise((resolve) => setTimeout(resolve, LOGIN.delayStepMs - 100));
+    let most = 0;
+    const watch = setInterval(() => (most = Math.max(most, checksNow())), 1);
+    const reasons = (await slowed).map((r) => (r.ok ? "ok" : r.reason));
+    clearInterval(watch);
+    // All were let in before the wait, so all are answered; never too many at once.
+    expect(reasons).toEqual(people.map(() => "invalid"));
+    expect(most).toBe(LOGIN.checksAtOnce);
+    expect(checksNow()).toBe(0);
+  }, 30_000);
 });
 
 describe("the public summary's settings", () => {

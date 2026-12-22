@@ -440,6 +440,20 @@ export function networkOf(ip: string): string {
 
 /** Passwords being checked now, or waiting to be: each takes memory and a processor for as long as it lasts. */
 let checking = 0;
+/** Sign-ins that were made to wait and now find every place taken: let in, in order, as places come free. */
+const held: (() => void)[] = [];
+/** How many are being checked: for the tests. */
+export const checksNow = () => checking;
+async function startChecking(): Promise<void> {
+  if (checking < LOGIN.checksAtOnce) checking++;
+  // The place is handed over by the one that finishes: `checking` stays as it is.
+  else await new Promise<void>((resolve) => held.push(resolve));
+}
+function doneChecking(): void {
+  const next = held.shift();
+  if (next) next();
+  else checking--;
+}
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -499,7 +513,7 @@ export async function login(db: Db, input: { email: string; password: string; ip
   // The wait is not counted as checking: it costs the server nothing, and a
   // few slow answers must not use up everybody's turns.
   if (options.delay !== false && reserved.failures > 1) await sleep(Math.min((reserved.failures - 1) * LOGIN.delayStepMs, 5000));
-  checking++;
+  await startChecking();
   let good: boolean;
   let rehash: string | null;
   try {
@@ -507,7 +521,7 @@ export async function login(db: Db, input: { email: string; password: string; ip
     good = await verifyPassword(input.password, account?.password_hash ?? (await dummyHash));
     rehash = good && account && !hashIsCurrent(account.password_hash) ? await hashPassword(input.password) : null;
   } finally {
-    checking--;
+    doneChecking();
   }
 
   // 3. Settle, again without a pause. The account is read again: a password

@@ -31,6 +31,11 @@ describe("work on a whole site's results", () => {
     expect(await take(1, () => "again")).toBe("again");
   });
 
+  it("never refuses the next part of something already let in, and does not count it", async () => {
+    const take = turns(1);
+    expect(await Promise.all([take(1, () => "a"), take(null, () => "b"), take(null, () => "c")])).toEqual(["a", "b", "c"]);
+  });
+
   it("goes on after a piece that fails", async () => {
     const take = turns(3);
     const [bad, good] = await Promise.allSettled([take(1, () => Promise.reject(new Error("no"))), take(1, () => "fine")]);
