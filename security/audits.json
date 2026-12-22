@@ -9,7 +9,7 @@
       "audited": "1be91c9",
       "fixed": "9b84fc1",
       "scope": "The whole repository at version 1.0.4 with the dependency updates of 1.0.5. Most attention went to what changed since the second audit, to whether its fixes hold, and to what one signed-in account can do to everyone else.",
-      "method": "Red team: a read of the source, then an attempt at each lead on the auditor's own machine, with large invented pages for the scanner and a copy of the built app holding an invented site of 4,000 pages. No request was sent to a running instance. Blue team: a fix for each finding, and the attempts on 01 to 04 repeated against the fixed code. Findings 01, 02, 04 and 05 have tests of their own. A second review, of the fixes themselves, found three gaps in those for 02 and 04; they are closed, and what is written here is the result.",
+      "method": "Red team: a read of the source, then an attempt at each lead on the auditor's own machine, with large invented pages for the scanner and a copy of the built app holding an invented site of 4,000 pages. No request was sent to a running instance. Blue team: a fix for each finding, and the attempts on 01 to 04 repeated against the fixed code. Findings 01, 02, 04 and 05 have tests of their own. A second review, of the fixes themselves, found four gaps in those for 02 and 04; they are closed, and what is written here is the result.",
       "result": "No critical or high finding. Two medium, three low and two informational findings, all fixed. Held: access between sites and roles, sign-out and role changes taking effect at once, invitations, the address a sign-in leads to, page text shown in the app and in CSV files, and the public pages. Not tried: the web app inside a container at its memory limit.",
       "findings": [
         {
@@ -28,7 +28,7 @@
           "finding": "A site's overview, its record and the lists of its checks are worked out from every page's result in one go, during which the server answers nobody. Any account that can see a large site could ask for many at once. With 4,000 pages, 60 requests for the record held every other request for up to 38 seconds and took 1.5 GB of memory, where the container has 512 MB.",
           "mitigation": "These requests take turns, with everything else answered in between, and one account may have 12 waiting. Screens are put together two at a time for each account, with 20 waiting. A CSV download waits its turn for each part of the file, and an account may have three running. Past these numbers a request is refused with a message. The same 60 requests now hold others for 5 seconds at most and take 0.6 GB; 20 hold them for about 1.",
           "status": "Fixed",
-          "where": "apps/web/server/utils/turns.ts, apps/web/server/utils/heavy.ts, apps/web/server/utils/csv.ts, apps/web/server/middleware/01.gate.ts, a11yblick.config.ts"
+          "where": "apps/web/server/utils/turns.ts, apps/web/server/utils/heavy.ts, apps/web/server/utils/csv.ts, apps/web/server/utils/lines.ts, apps/web/server/middleware/01.gate.ts, a11yblick.config.ts"
         },
         {
           "id": "03",
