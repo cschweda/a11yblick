@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { safeNext } from "../app/utils/format.ts";
+import { fmtScore, safeNext, scoreBand } from "../app/utils/format.ts";
 
 // Where sign-in sends someone afterwards (security audit of December 20, 2026, finding 2).
 describe("after signing in", () => {
@@ -17,5 +17,16 @@ describe("after signing in", () => {
     expect(to.startsWith("//")).toBe(false);
     // And it is still this site when followed as written, as the browser will.
     expect(new URL(to, `${origin}/login`).origin).toBe(origin);
+  });
+});
+
+describe("the colour of a score", () => {
+  it.each([[100, "good"], [90, "good"], [89.9, "caution"], [77.9, "caution"], [70, "caution"], [69.9, "bad"], [69, "bad"], [0, "bad"], [null, undefined]] as const)("%s is %s", (score, band) => {
+    expect(scoreBand(score)).toBe(band);
+  });
+
+  it("goes by the figure on screen, so the two never disagree", () => {
+    expect([fmtScore(89.96), scoreBand(89.96)]).toEqual(["90.0", "good"]);
+    expect([fmtScore(69.94), scoreBand(69.94)]).toEqual(["69.9", "bad"]);
   });
 });

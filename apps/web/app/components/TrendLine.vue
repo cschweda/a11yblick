@@ -2,7 +2,7 @@
 // The score over time: one thin line. Vertical dashes mark the points where
 // the engines, the rule map or the formula changed, so a step there is read
 // as the tools moving, not the site (design §7.6).
-const props = defineProps<{ points: (number | null)[]; markers?: number[]; height?: number; label?: string }>();
+const props = defineProps<{ points: (number | null)[]; markers?: number[]; height?: number; label?: string; figures?: boolean }>();
 const W = 300;
 const H = computed(() => props.height ?? 60);
 const known = computed(() => props.points.map((score, i) => ({ score, i })).filter((p): p is { score: number; i: number } => p.score !== null));
@@ -31,10 +31,18 @@ const summary = computed(() => {
 </script>
 
 <template>
+  <div>
   <svg class="trend" :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="none" role="img" :aria-label="summary" :style="{ height: `${H}px` }">
     <line class="axis" x1="0" :y1="H - 0.5" :x2="W" :y2="H - 0.5" />
     <line v-for="m in markers ?? []" :key="m" class="marker" :x1="x(m)" y1="0" :x2="x(m)" :y2="H" />
     <polyline v-if="known.length > 1" :points="path" />
     <line v-if="last" class="dot" :x1="x(last.i)" :y1="y(last.score)" :x2="x(last.i)" :y2="y(last.score)" />
   </svg>
+  <p v-if="figures && known.length > 1" class="trend-figures num" aria-hidden="true">
+    <span>First <strong>{{ known[0]!.score.toFixed(1) }}</strong></span>
+    <span>Lowest <strong>{{ Math.min(...known.map((p) => p.score)).toFixed(1) }}</strong></span>
+    <span>Highest <strong>{{ Math.max(...known.map((p) => p.score)).toFixed(1) }}</strong></span>
+    <span>Now <strong>{{ last!.score.toFixed(1) }}</strong></span>
+  </p>
+  </div>
 </template>

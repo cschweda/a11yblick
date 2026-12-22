@@ -8,8 +8,9 @@
   The same look as its sister sites (audit.icjia.app and
   accessibility.icjia.app), so moving between them is easy: Archivo for
   text, Archivo Black for headlines and figures, near-black pages, thick
-  white rules, small tracked capitals for labels. A left-anchored grid. Hairlines and space, no cards, no
-  shadows, no gradients, no rounded corners. Near-black, near-white, greys
+  white rules, small tracked capitals for labels. A left-anchored grid. Each block
+  of data stands in its own panel: square, flat, ruled, never shadowed. No
+  gradients, no rounded corners. Near-black, near-white, greys
   and one accent. Dark by default; both themes come from the tokens below.
 
   Contrast on the page background, measured: body text 16:1 (dark) and 17:1
@@ -30,6 +31,9 @@
   --muted: #55554f;
   --rule: #c9c9c2;
   --rule-strong: #111110;
+  --panel: #ffffff;
+  --panel-rule: #b4b4ac;
+  --panel-hover: #f3f3ef;
   --accent: #c8102e;
   --block: #c8102e;
   --on-block: #ffffff;
@@ -66,6 +70,9 @@
   --muted: #a4a49e;
   --rule: #34343a;
   --rule-strong: #ecece8;
+  --panel: #131315;
+  --panel-rule: #3f3f46;
+  --panel-hover: #1e1e21;
   --accent: #ff5a47;
   --block: #ff5a47;
   --on-block: #0a0a0a;
@@ -196,7 +203,7 @@ a:hover { color: var(--accent); }
 }
 .skip:focus { top: 0.5rem; color: var(--bg); }
 
-/* Rules instead of boxes. */
+/* Rules between passages of text; blocks of data stand in panels (below). */
 .rule { border: 0; border-top: 1px solid var(--rule); margin: 0; }
 .rule-strong { border: 0; border-top: 2px solid var(--rule-strong); margin: 0; }
 .section { padding: 2.5rem 0; border-top: 1px solid var(--rule); }
@@ -243,10 +250,14 @@ a:hover { color: var(--accent); }
   font-variant-numeric: tabular-nums;
   margin: 0;
 }
-/* A score for the whole site is green; one over only the pages that were read is amber, and says so in words beside it. */
-.score[data-kind="complete"], .score-s[data-kind="complete"], .pub .score[data-kind="complete"] { color: var(--pass); }
-.score[data-kind="provisional"], .score-s[data-kind="provisional"], .pub .score[data-kind="provisional"] { color: var(--caution); }
-.standing { border-left: 6px solid var(--pass); padding: 0.5rem 0 0.5rem 1rem; margin-top: 1.25rem; max-width: 60ch; }
+/* The colour of a score says how high it is and nothing else: green, amber or red by `scoreColours` in a11yblick.config.ts. Whether every page was read is said in words beside it. */
+[data-band="good"], .pub .score[data-band="good"] { color: var(--pass); }
+[data-band="caution"], .pub .score[data-band="caution"] { color: var(--caution); }
+[data-band="bad"], .pub .score[data-band="bad"] { color: var(--fail); }
+.scorekey { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; color: var(--muted); }
+.scorekey li { display: inline-flex; align-items: center; gap: 0.5rem; }
+.scorekey-mark { width: 0.75rem; height: 0.75rem; background: currentColor; flex: none; }
+.standing { border-left: 6px solid var(--panel-rule); padding: 0.5rem 0 0.5rem 1rem; margin-top: 1.25rem; max-width: 60ch; }
 .standing p { margin: 0.35rem 0 0; }
 .standing[data-kind="provisional"] { border-left-color: var(--caution); padding: 0.75rem 0 0.75rem 1rem; }
 /* What this is, as a picture: a heading, three steps, what is scanned and what is not. */
@@ -572,9 +583,6 @@ select.sel, input.inp, textarea.inp { max-width: 100%; }
 .why { margin-top: 0.2rem; max-width: 34rem; }
 .differ { border-left: 4px solid var(--line, currentColor); padding: 0.75rem 1rem; margin-top: 1.25rem; }
 
-/* Under a site's score: when it was last scanned, when it is next, and a way to scan now. */
-.whenscan { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--rule); max-width: 40rem; }
-.whenscan p { margin: 0.15rem 0; }
 
 /* The audit report (a site's Report): a top sheet to sign, then the tables. */
 .report .sheet { padding: 2rem 0 2.5rem; border-bottom: 4px solid var(--rule-strong); }
@@ -599,3 +607,99 @@ select.sel, input.inp, textarea.inp { max-width: 100%; }
   .report .section p { max-width: none; }
 }
 @media print { .report table.t td:nth-child(3) { white-space: nowrap; } }
+
+/* Panels: one for each site, and one for each block of data on a screen, so
+   that where one ends and the next begins is never in doubt. Square, flat,
+   a hairline round it and a thick rule on top. Rules inside are thin: the
+   thick one says "a new thing starts here". */
+.panel { background: var(--panel); border: 1px solid var(--panel-rule); border-top: 3px solid var(--rule-strong); padding: clamp(1rem, 2vw, 1.75rem); margin: 0 0 1.25rem; min-width: 0; }
+.subnav + .panel, .filters + .panel { margin-top: 1.5rem; }
+.panel.section, .panel.section:first-of-type { border-top: 3px solid var(--rule-strong); margin-top: 1.5rem; }
+.panel.section + .panel.section { margin-top: 0; }
+.panel > :last-child, .panelstack > :last-child { margin-bottom: 0; }
+.panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin: 0 0 1.25rem; align-items: start; }
+.panels-lead { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); margin-top: 1.5rem; }
+.panels > .panel { margin: 0; height: 100%; }
+.panelstack { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; height: 100%; }
+.panelstack > .panel { margin: 0; }
+.panelstack > .panel:last-child { flex: 1; }
+@media (max-width: 62rem) { .panels, .panels-lead { grid-template-columns: minmax(0, 1fr); } }
+.panel .facts > div { border-top: 1px solid var(--panel-rule); }
+.facts-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
+
+/* A table is a panel too; inside one, it is ruled off instead. */
+.tablewrap { background: var(--panel); border: 1px solid var(--panel-rule); border-top: 3px solid var(--rule-strong); }
+table.t thead th { background: var(--panel); }
+table.t th:first-child, table.t td:first-child { padding-left: 1rem; }
+table.t th:last-child, table.t td:last-child { padding-right: 1rem; }
+table.t caption:not(.sr-only) { padding-left: 1rem; }
+table.t tbody:last-child tr:last-child > * { border-bottom: 0; }
+table.t tbody tr:hover td, table.t tbody tr:hover th { background: var(--panel-hover); }
+.panel .tablewrap { border: 0; border-top: 1px solid var(--panel-rule); border-bottom: 1px solid var(--panel-rule); }
+.panel table.t th:first-child, .panel table.t td:first-child { padding-left: 0.5rem; }
+.panel table.t th:last-child, .panel table.t td:last-child { padding-right: 0.5rem; }
+/* A break inside a long table: what the rows below it have in common. */
+table.t tr.break th, table.t tbody tr.break:hover th { background: var(--bg-2); font-size: 0.9375rem; font-weight: 800; padding-top: 0.9rem; border-bottom: 2px solid var(--rule-strong); }
+table.t tr.break .muted { font-weight: 400; margin-left: 0.5rem; }
+
+/* Filters stand apart from what they filter. */
+.filters { border: 1px solid var(--panel-rule); background: var(--panel); padding: 1rem; margin: 1.5rem 0 1rem; }
+
+/* One table for each criterion, with the same columns in the same places. */
+.group.panel { padding-top: 1.25rem; }
+@media (min-width: 62rem) {
+  .t-issues { table-layout: fixed; }
+  .t-issues th:nth-child(1) { width: 32%; }
+  .t-issues th:nth-child(3) { width: 14%; }
+  .t-issues.t thead th { white-space: normal; }
+}
+
+/* The list of sites: a panel for each, its figures in the same columns all the way down. */
+.sitecards { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.25rem; }
+.sitecard { margin: 0; padding: 0; }
+.sitecard-name { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1.5rem; padding: 1rem 1.25rem 0.9rem; }
+.sitecard-name h2 { font-size: 1.5rem; margin: 0; overflow-wrap: anywhere; }
+.sitecard-name p { margin: 0; overflow-wrap: anywhere; }
+.sitecard-figures { display: grid; grid-template-columns: 1.4fr 1.6fr 1.3fr 1fr; margin: 0; border-top: 1px solid var(--panel-rule); }
+.sitecard-figures > div { padding: 0.9rem 1.25rem 1rem; min-width: 0; }
+.sitecard-figures > div + div { border-left: 1px solid var(--panel-rule); }
+.sitecard-figures dt { font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin-bottom: 0.5rem; }
+.sitecard-figures dd { margin: 0; }
+.sitecard-figures dd + dd { margin-top: 0.4rem; }
+.sitecard-figures .score-s { font-size: 3rem; }
+.sitecard-none { font-size: 1.25rem; font-weight: 700; }
+.sitecard-scans { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 1.75rem; padding: 0.7rem 1.25rem; border-top: 1px solid var(--panel-rule); background: var(--bg-2); }
+.sitecard-scans > * + * { margin-top: 0 !important; }
+.sitecard-scans > .bar { flex: 1 1 10rem; background: var(--rule); }
+@media (max-width: 62rem) {
+  .sitecard-figures { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .sitecard-figures > div:nth-child(odd) { border-left: 0; }
+  .sitecard-figures > div:nth-child(n + 3) { border-top: 1px solid var(--panel-rule); }
+}
+@media (max-width: 30rem) {
+  .sitecard-figures { grid-template-columns: minmax(0, 1fr); }
+  .sitecard-figures > div + div { border-left: 0; border-top: 1px solid var(--panel-rule); }
+  .panel .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 1rem; }
+  .panel .facts dt, .panel .facts dd { overflow-wrap: anywhere; letter-spacing: 0.06em; }
+  .panel .facts dd { letter-spacing: 0; }
+}
+
+.trend-figures { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin: 0.5rem 0 0; font-size: 0.875rem; color: var(--muted); }
+.trend-figures strong { color: var(--fg); }
+.bar-outcomes .a { background: var(--pass); }
+.bar-outcomes .c { background: var(--fail); }
+.bar-outcomes .b { background: var(--caution); }
+.pub-site.panel { padding: 1.5rem clamp(1rem, 2.5vw, 2rem) 2rem; margin-bottom: 1.5rem; }
+
+/* On paper there are no panels: the rules and the space do the work. */
+@media print {
+  .panel, .panel.section, .panel.section:first-of-type, .tablewrap, .panel .tablewrap, .filters { background: none; border: 0; padding-left: 0; padding-right: 0; }
+  .panel.section { padding: 1.25rem 0; margin: 0; border-top: 1px solid var(--rule); }
+  .tablewrap, .panel .tablewrap { border-top: 1px solid var(--rule-strong); }
+  table.t thead th, table.t tr.break th { background: none; }
+  table.t tr > :first-child, .panel table.t tr > :first-child { padding-left: 0; }
+  table.t tr > :last-child, .panel table.t tr > :last-child { padding-right: 0; }
+  /* White paper takes the light theme's colours, whichever theme is on screen. */
+  .dark { --pass: #17692d; --fail: #b3261e; --caution: #8a5300; --line: #000000; }
+}

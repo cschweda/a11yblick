@@ -36,7 +36,8 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
 
       <p v-if="s.sites.length === 0" class="lede">No site has been published here yet.</p>
 
-      <section v-for="site in s.sites" :key="site.address" class="pub-site" :aria-label="site.name">
+      <ScoreKey v-if="s.sites.length" style="margin-bottom: 1rem" />
+      <section v-for="site in s.sites" :key="site.address" class="pub-site panel" :aria-label="site.name">
         <div class="pub-name">
           <h2>{{ site.name }}</h2>
           <p class="mono muted" style="overflow-wrap: anywhere">{{ site.address }}</p>
@@ -44,16 +45,17 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
         <div class="pub-grid">
           <div>
             <p class="label">Automated WCAG 2.1 AA score</p>
-            <p class="score" :data-kind="scoreKind(site)">{{ fmtScore(site.score) }}</p>
+            <p class="score" :data-band="scoreBand(site.score)">{{ fmtScore(site.score) }}</p>
+            <p v-if="site.score !== null" class="muted" style="margin: 0.5rem 0 0">out of 100<span v-if="site.score === 100">: no automated failure found</span></p>
             <ScoreStanding :score="site.score" :provisional="site.provisional" :pages-not-read="site.pagesNotRead" :pages-set-aside="site.pagesSetAside" :pages-included="site.pages" />
-            <p class="muted"><template v-if="site.score === null && site.pagesNotRead">Not scored: {{ site.pagesNotRead }} of {{ site.pages + site.pagesNotRead }} pages could not be read on the last check.</template><template v-else-if="site.score === null">No score yet: no page of this site has been read.</template><template v-else>out of 100<span v-if="site.score === 100">: no automated failure found</span></template></p>
+            <p v-if="site.score === null" class="muted"><template v-if="site.pagesNotRead">Not scored: {{ site.pagesNotRead }} of {{ site.pages + site.pagesNotRead }} pages could not be read on the last check.</template><template v-else>No score yet: no page of this site has been read.</template></p>
           </div>
           <div>
             <p class="label">Change over time</p>
             <template v-if="site.first && moved(site.change)">
               <p class="pub-change"><span v-if="moved(site.change)!.mark" aria-hidden="true">{{ moved(site.change)!.mark }}&nbsp;</span>{{ moved(site.change)!.word }}</p>
               <p class="muted">from {{ site.first.score.toFixed(1) }} on <AppTime :at="site.first.at" format="date" /> to {{ fmtScore(site.score) }} now.</p>
-              <TrendLine :points="site.trend.map((p) => p.score)" :height="96" :label="`${site.name}: score`" />
+              <TrendLine :points="site.trend.map((p) => p.score)" :height="96" figures :label="`${site.name}: score`" />
               <p class="small muted">The score each time the site was checked, oldest to newest.</p>
             </template>
             <template v-else>

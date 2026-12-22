@@ -6,6 +6,30 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-22
+
+### Changed
+
+- **Every site and every block of data stands in its own panel.** The list of sites is now a panel for each site, with its score, trend, open issues, pages and scans in the same columns all the way down; on a phone every figure is shown, where the table hid all but the score. A site's overview, its issues (a panel for each success criterion, columns aligned between them), an issue, a page, scans, settings, the record, the public summary, Status and Admin follow. On paper there are no panels.
+- **Long tables are broken where the subject changes**: success criteria by the four WCAG principles, with the count in each state above them; a page's findings by whether they count toward the score.
+- **The colour of a score says how high it is**: green at 90 or above, amber from 70 to 89.9, red below 70, with a key beside the scores (`scoreColours` in `a11yblick.config.ts`). It used to say whether every page had been read, so a 77 was green; that is still said in words beside the score, and a provisional score keeps its label.
+- **Trends say their figures**: first, lowest, highest and now on a site's overview and the public summary, and the change in words in the list of sites.
+- **One place to scan from on a site's overview.** There were two, with different buttons marked as the main one.
+- The bars by conformance level use the colours of passed, failed and needs review.
+
+### Fixed
+
+- **Pages passing a success criterion open onto those pages.** The figure always opened axe-core's own passes, so a criterion only Alfa tests (2.4.7, for one) said 14 and opened an empty list. It now opens the checks as the score counts them, a reviewer's false positives included.
+- **Status counts scans that are waiting to start**, and names them. It said 0 while one was waiting.
+- **Issues not sorted into content or code were labelled "not scored" in the list of sites**, and linked to the wrong list. They are scored. They are now called "not sorted", are in the site's total, and can be filtered for.
+- **A site that has never been scanned no longer shows 0 open issues in green.** It says that the number is not known yet.
+- Pages printed from the dark theme use the darker green, red and amber: the score was pale green on white paper.
+- Admin → System said the worker was "Completed" when it was running.
+
+### Scoring
+
+- No change.
+
 ## [1.0.2] - 2026-12-21
 
 ### Security

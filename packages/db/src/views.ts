@@ -1271,9 +1271,21 @@ export interface EngineDetailRow {
   differences: { kind: string; check: string | null; count: number; rules: string[]; explanation: string; suggestion: string }[];
 }
 
-export function engineDetail(db: Db, siteId: number, filter: { engine: "alfa" | "axe"; outcome: "failed" | "passed" | "cantTell"; criterion?: string; limit?: number; offset?: number }): { total: number; rows: EngineDetailRow[]; countedAs: Record<string, number> } {
+/**
+ * `engine: "score"` lists the checks by what the score counts them as (a
+ * reviewer's false positives applied), whichever engine settled them: the
+ * list behind a figure of the success criteria table.
+ */
+export function engineDetail(db: Db, siteId: number, filter: { engine: "alfa" | "axe" | "score"; outcome: "failed" | "passed" | "cantTell"; criterion?: string; limit?: number; offset?: number }): { total: number; rows: EngineDetailRow[]; countedAs: Record<string, number> } {
   const scored = new Set(scoredCriteria(map()).map((c) => c.id));
-  const included = new Set(latestPages(db, siteId).filter((p) => p.included).map((p) => p.pageId));
+  const included = new Map(latestPages(db, siteId).filter((p) => p.included).map((p) => [p.pageId, p.pairs!]));
+  const fp = falsePositives(db, siteId);
+  const inScore = { failed: "failed", passed: "passed", cantTell: "needsReview" }[filter.outcome];
+  const outcomeIs = (pageId: number, entry: Omit<EngineDetailRow, "pageId" | "url">): boolean => {
+    if (filter.engine !== "score") return entry[filter.engine]?.outcome === filter.outcome;
+    const pair = included.get(pageId)?.[entry.criterion];
+    return pair !== undefined && effective(pair, fp) === inScore;
+  };
   const pages = (
     db
       .prepare(
@@ -1286,7 +1298,7 @@ export function engineDetail(db: Db, siteId: number, filter: { engine: "alfa" | 
   const countedAs: Record<string, number> = {};
   for (const page of pages) {
     for (const entry of parse<Omit<EngineDetailRow, "pageId" | "url">[]>(page.comparison, [])) {
-      if (!scored.has(entry.criterion) || entry[filter.engine]?.outcome !== filter.outcome || (filter.criterion && entry.criterion !== filter.criterion)) continue;
+      if (!scored.has(entry.criterion) || !outcomeIs(page.id, entry) || (filter.criterion && entry.criterion !== filter.criterion)) continue;
       countedAs[entry.reconciled] = (countedAs[entry.reconciled] ?? 0) + 1;
       all.push({ pageId: page.id, url: page.url, criterion: entry.criterion, title: entry.title, alfa: entry.alfa, axe: entry.axe, reconciled: entry.reconciled, differences: entry.differences ?? [] });
     }

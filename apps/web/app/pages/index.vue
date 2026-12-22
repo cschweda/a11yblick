@@ -15,6 +15,19 @@ watch(running, (now, before) => {
   if (now < before) void refresh();
 });
 
+const openOf = (site: SiteSummary) => site.openIssues.content + site.openIssues.code + site.openIssues.other;
+const known = (points: (number | null)[]) => points.filter((p): p is number => p !== null);
+// The first and last scores of the line beside it, in words.
+function moved(points: (number | null)[]): string {
+  const scores = known(points);
+  if (scores.length === 0) return "No score to compare yet";
+  if (scores.length === 1) return "One score so far";
+  const first = scores[0]!;
+  const last = scores.at(-1)!;
+  const change = Math.round((last - first) * 10) / 10;
+  return `${change === 0 ? "No change" : `${change > 0 ? "▲ Up" : "▼ Down"} ${Math.abs(change).toFixed(1)}`}: ${first.toFixed(1)} to ${last.toFixed(1)}, over ${scores.length} scores`;
+}
+
 const adding = ref(false);
 const form = reactive({ name: "", baseUrl: "" });
 const error = ref("");
@@ -67,42 +80,48 @@ async function add() {
       {{ data.canAdd ? "No sites yet. Add one to start scanning." : "You have not been given access to any site yet. Ask an admin." }}
     </p>
 
-    <div v-if="data.sites.length" class="tablewrap">
-      <table class="t">
-        <caption class="sr-only">Sites, with each one's Automated WCAG 2.1 AA score, open issues and scan status</caption>
-        <thead>
-          <tr>
-            <th scope="col">Site</th>
-            <th scope="col" class="r">Automated WCAG 2.1 AA score</th>
-            <th scope="col" style="width: 11rem">Trend</th>
-            <th scope="col" class="r">Open issues<br />content / code</th>
-            <th scope="col" class="r">Pages</th>
-            <th scope="col" class="wide">Scans</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="site in data.sites" :key="site.id">
-            <th scope="row">
-              <NuxtLink :to="`/sites/${site.id}`" style="font-size: 1.125rem; font-weight: 650">{{ site.name }}</NuxtLink>
-              <div class="small muted" style="font-weight: 400; overflow-wrap: anywhere">{{ site.baseUrl }}</div>
-            </th>
-            <td class="r">
-              <NuxtLink :to="`/sites/${site.id}/record`" class="score-s plain" :data-kind="scoreKind(site)">{{ fmtScore(site.score) }}<span class="sr-only">{{ site.provisional ? " (provisional)" : "" }}: the record of {{ site.name }}</span></NuxtLink>
-              <div v-if="site.provisional" class="small"><span class="tag tag-provisional">Provisional</span> <NuxtLink :to="{ path: `/sites/${site.id}/pages`, query: { status: 'unread' } }">{{ plural(site.pagesNotRead, "page") }} not read<span class="sr-only">: {{ site.name }}</span></NuxtLink></div>
-              <div v-else-if="site.score === null && site.why" class="small muted">{{ site.why }}</div>
-              <div v-if="site.pagesSetAside" class="small"><NuxtLink :to="{ path: `/sites/${site.id}/pages`, query: { status: 'set-aside' } }">{{ plural(site.pagesSetAside, "page") }} set aside<span class="sr-only">: {{ site.name }}</span></NuxtLink></div>
-            </td>
-            <td><TrendLine :points="site.trend" :height="36" :label="`${site.name}: score`" /></td>
-            <td class="r" :class="countTone(site.openIssues.content + site.openIssues.code, 'bad')">
-              <NuxtLink :to="`/sites/${site.id}/issues?owner=content`">{{ fmtInt(site.openIssues.content) }}<span class="sr-only"> content issues, {{ site.name }}</span></NuxtLink> / <NuxtLink :to="`/sites/${site.id}/issues?owner=code`">{{ fmtInt(site.openIssues.code) }}<span class="sr-only"> code issues, {{ site.name }}</span></NuxtLink>
-              <div v-if="site.openIssues.other" class="small"><NuxtLink :to="`/sites/${site.id}/issues?scored=no`">{{ fmtInt(site.openIssues.other) }} not scored<span class="sr-only">, {{ site.name }}</span></NuxtLink></div>
-            </td>
-            <td class="r"><NuxtLink :to="`/sites/${site.id}/pages`">{{ fmtInt(site.pagesIncluded) }}<span class="sr-only"> pages, {{ site.name }}</span></NuxtLink></td>
-            <td><ScanStatus :status="statusOf(site)" /></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <ScoreKey v-if="data.sites.length" style="margin-bottom: 1rem" />
+    <ul v-if="data.sites.length" class="sitecards" aria-label="Sites, with each one's Automated WCAG 2.1 AA score, open issues and scan status">
+      <li v-for="site in data.sites" :key="site.id" class="panel sitecard">
+        <div class="sitecard-name">
+          <h2><NuxtLink :to="`/sites/${site.id}`">{{ site.name }}</NuxtLink></h2>
+          <p class="small muted">{{ site.baseUrl }}</p>
+        </div>
+        <dl class="sitecard-figures">
+          <div>
+            <dt>Automated WCAG 2.1 AA score</dt>
+            <dd>
+              <NuxtLink v-if="site.score !== null" :to="`/sites/${site.id}/record`" class="score-s plain" :data-band="scoreBand(site.score)">{{ fmtScore(site.score) }}<span class="sr-only">{{ site.provisional ? " (provisional)" : "" }}: the record of {{ site.name }}</span></NuxtLink>
+              <span v-else class="sitecard-none">No score yet</span>
+            </dd>
+            <dd v-if="site.provisional" class="small"><span class="tag tag-provisional">Provisional</span> <NuxtLink :to="{ path: `/sites/${site.id}/pages`, query: { status: 'unread' } }">{{ plural(site.pagesNotRead, "page") }} not read<span class="sr-only">: {{ site.name }}</span></NuxtLink></dd>
+            <dd v-else-if="site.score === null && site.why" class="small muted">{{ site.why }}</dd>
+            <dd v-else-if="site.score !== null && !site.pagesSetAside" class="small muted">Every page read</dd>
+            <dd v-if="site.pagesSetAside" class="small"><NuxtLink :to="{ path: `/sites/${site.id}/pages`, query: { status: 'set-aside' } }">{{ plural(site.pagesSetAside, "page") }} set aside<span class="sr-only">: {{ site.name }}</span></NuxtLink></dd>
+          </div>
+          <div class="sitecard-trend">
+            <dt>Trend</dt>
+            <dd v-if="known(site.trend).length > 1"><TrendLine :points="site.trend" :height="36" :label="`${site.name}: score`" /></dd>
+            <dd class="small muted">{{ moved(site.trend) }}</dd>
+          </div>
+          <div>
+            <dt>Open issues</dt>
+            <template v-if="site.pagesIncluded">
+              <dd class="figure" :class="countTone(openOf(site), 'bad')"><NuxtLink :to="`/sites/${site.id}/issues`" class="plain">{{ fmtInt(openOf(site)) }}<span class="sr-only"> open issues, {{ site.name }}</span></NuxtLink></dd>
+              <dd v-if="openOf(site)" class="small muted">
+                <NuxtLink :to="`/sites/${site.id}/issues?owner=content`">{{ fmtInt(site.openIssues.content) }} content<span class="sr-only"> issues, {{ site.name }}</span></NuxtLink> · <NuxtLink :to="`/sites/${site.id}/issues?owner=code`">{{ fmtInt(site.openIssues.code) }} code<span class="sr-only"> issues, {{ site.name }}</span></NuxtLink><template v-if="site.openIssues.other"> · <NuxtLink :to="`/sites/${site.id}/issues?owner=other`">{{ fmtInt(site.openIssues.other) }} not sorted<span class="sr-only"> into content or code, {{ site.name }}</span></NuxtLink></template>
+              </dd>
+            </template>
+            <dd v-else class="small muted">Not known until a scan completes</dd>
+          </div>
+          <div>
+            <dt>Pages in the score</dt>
+            <dd class="figure"><NuxtLink v-if="site.pagesIncluded" :to="`/sites/${site.id}/pages`" class="plain">{{ fmtInt(site.pagesIncluded) }}<span class="sr-only"> pages, {{ site.name }}</span></NuxtLink><template v-else>0</template></dd>
+          </div>
+        </dl>
+        <ScanStatus :status="statusOf(site)" class="sitecard-scans" />
+      </li>
+    </ul>
     <p v-if="data.sites.length && mayDownload" class="small" style="padding-top: 1rem"><a href="/api/export/report.csv">Download the report for every site (CSV)</a>: each open issue on each page, with its success criterion, what is wrong and how to fix it.</p>
   </div>
 </template>

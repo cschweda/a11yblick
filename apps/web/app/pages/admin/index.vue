@@ -83,7 +83,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
     <p v-if="said" class="notice-quiet" role="status" style="margin-top: 1.5rem">{{ said }}</p>
     <p v-if="error" class="error" role="alert" style="margin-top: 1.5rem">{{ error }}</p>
 
-    <section class="section" aria-labelledby="u-h">
+    <section class="section panel" aria-labelledby="u-h">
       <h2 id="u-h">Accounts</h2>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
@@ -127,7 +127,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
       </div>
     </section>
 
-    <section class="section grid12" aria-labelledby="i-h">
+    <section class="section panel grid12" aria-labelledby="i-h">
       <div class="col-4">
         <h2 id="i-h">Invite someone</h2>
         <p class="small muted">There is no public sign-up. You get a link to pass on, and where this instance has email set up the person is sent it too. It works once, for seven days.</p>
@@ -151,7 +151,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
       </div>
     </section>
 
-    <section v-if="data.invitations.length" class="section" aria-labelledby="il-h">
+    <section v-if="data.invitations.length" class="section panel" aria-labelledby="il-h">
       <h2 id="il-h">Invitations</h2>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">

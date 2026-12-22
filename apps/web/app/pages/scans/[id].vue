@@ -12,12 +12,12 @@ const statuses = computed(() => Object.entries(scan.value.byStatus).filter(([, n
 <template>
   <div>
     <SiteHead :site="data.site" :title="`Scan of ${fmtDate(scan.startedAt, tz)}`" />
-    <section class="section">
+    <section class="section panel">
       <dl class="facts">
         <div><dt>State</dt><dd style="font-weight: 600"><StateWord :value="scan.state" /></dd><dd v-if="scan.pauseReason" class="small">{{ scan.pauseReason }}</dd></div>
         <div><dt>Kind</dt><dd>{{ scanTypeWord(scan.type) }}</dd><dd class="small muted">{{ scan.trigger === "schedule" ? "Scheduled" : `Asked for by ${scan.requestedBy.join(", ") || scan.trigger}` }}</dd></div>
         <div><dt>Pages</dt><dd class="figure">{{ fmtInt(scan.pagesDone) }}</dd><dd class="small muted">of {{ fmtInt(scan.pagesFound) }} found</dd></div>
-        <div><dt>Score after</dt><dd class="figure">{{ scan.state === "completed" ? fmtScore(scan.score) : "—" }}</dd><dd v-if="scan.state !== 'completed'" class="small muted">Only a completed scan changes the score.</dd></div>
+        <div><dt>Score after</dt><dd class="figure" :data-band="scan.state === 'completed' ? scoreBand(scan.score) : undefined">{{ scan.state === "completed" ? fmtScore(scan.score) : "—" }}</dd><dd v-if="scan.state !== 'completed'" class="small muted">Only a completed scan changes the score.</dd></div>
         <div><dt>Finished</dt><dd class="small"><AppTime :at="scan.finishedAt" /></dd></div>
       </dl>
       <p v-for="n in scan.notes" :key="n" class="notice-quiet small" style="margin-top: 1rem">{{ n }}</p>

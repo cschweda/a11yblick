@@ -26,6 +26,12 @@ const groups = computed(() => {
   // What counts toward the score comes first.
   return [...byIssue.values()].sort((a, b) => Number(b.first.scored) - Number(a.first.scored));
 });
+const parts = computed(() =>
+  [
+    { name: "Counts toward the score", groups: groups.value.filter((g) => g.first.scored) },
+    { name: "Reported, not scored", groups: groups.value.filter((g) => !g.first.scored) },
+  ].filter((part) => part.groups.length),
+);
 // The page's results, sorted by what came of each success criterion.
 const failing = computed(() => page.value.criteria.filter((c) => c.outcome === "failed"));
 const passing = computed(() => page.value.criteria.filter((c) => c.outcome.startsWith("passed")));
@@ -143,7 +149,7 @@ const titleOf = (url: string) => {
 <template>
   <div>
     <SiteHead :site="data.site" :title="titleOf(page.url)" />
-    <section class="section" aria-labelledby="res-h">
+    <section class="section panel" aria-labelledby="res-h">
       <p class="mono" style="overflow-wrap: anywhere"><a :href="page.url" rel="noreferrer">{{ page.url }}</a></p>
       <h2 id="res-h" class="label" style="font-size: 0.8125rem; margin-top: 1.5rem">This page, against WCAG 2.1 A and AA</h2>
 
@@ -200,7 +206,7 @@ const titleOf = (url: string) => {
       </form>
     </section>
 
-    <section v-if="wasRead" class="section verdict" data-kind="fail" aria-labelledby="failed-h">
+    <section v-if="wasRead" class="section panel verdict" data-kind="fail" aria-labelledby="failed-h">
       <h2 id="failed-h"><span aria-hidden="true">✕ </span>Failed <span class="num">({{ fmtInt(failing.length) }})</span></h2>
       <p v-if="failing.length === 0" class="muted">No success criterion fails on this page.</p>
       <div v-else class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
@@ -222,7 +228,7 @@ const titleOf = (url: string) => {
       </div>
     </section>
 
-    <section v-if="wasRead" class="section" aria-labelledby="found-h">
+    <section v-if="wasRead" class="section panel" aria-labelledby="found-h">
       <h2 id="found-h">What to fix on this page</h2>
       <p v-if="open.length === 0" class="muted">Nothing is open on this page.</p>
       <div v-if="open.length" class="rescan" style="margin: 0 0 1.25rem">
@@ -235,8 +241,9 @@ const titleOf = (url: string) => {
           <thead>
             <tr><th scope="col">Issue</th><th scope="col">Elements</th><th scope="col">Success criteria</th><th scope="col">Engines</th><th scope="col">Whose</th></tr>
           </thead>
-          <tbody>
-            <tr v-for="g in groups" :key="g.first.issueId">
+          <tbody v-for="part in parts" :key="part.name">
+            <tr class="break"><th scope="rowgroup" colspan="5">{{ part.name }} <span class="muted">{{ plural(part.groups.length, "issue") }}</span></th></tr>
+            <tr v-for="g in part.groups" :key="g.first.issueId">
               <th scope="row"><NuxtLink :to="`/issues/${g.first.issueId}`">{{ g.first.title }}</NuxtLink><div v-if="!g.first.scored" class="small" style="font-weight: 400"><span class="tag">Not scored</span></div></th>
               <td class="wide">
                 <span class="mono" style="overflow-wrap: anywhere">{{ g.first.nodePath ?? "The page as a whole" }}</span> <span v-if="numberOf(g.first.nodePath)" class="tag">Number {{ numberOf(g.first.nodePath) }} in the picture</span><pre v-if="g.first.snippet" class="snippet">{{ g.first.snippet }}</pre>
@@ -254,7 +261,7 @@ const titleOf = (url: string) => {
       </div>
     </section>
 
-    <section v-if="wasRead" class="section verdict" data-kind="pass" aria-labelledby="passed-h">
+    <section v-if="wasRead" class="section panel verdict" data-kind="pass" aria-labelledby="passed-h">
       <h2 id="passed-h"><span aria-hidden="true">✓ </span>Passed <span class="num">({{ fmtInt(passing.length) }})</span></h2>
       <p v-if="passing.length === 0" class="muted">No success criterion was settled as passed on this page.</p>
       <template v-else>
@@ -265,7 +272,7 @@ const titleOf = (url: string) => {
       </template>
     </section>
 
-    <section v-if="data.shot" class="section" aria-labelledby="shot-h">
+    <section v-if="data.shot" class="section panel" aria-labelledby="shot-h">
       <h2 id="shot-h">The page as it was scanned</h2>
       <p class="muted" style="max-width: 60rem">
         Taken <AppTime :at="data.shot.at" />, during <NuxtLink :to="`/scans/${data.shot.scanId}`">that scan</NuxtLink>.
@@ -276,12 +283,12 @@ const titleOf = (url: string) => {
       <ShotView :page-id="page.id" :width="data.shot.width" :height="data.shot.height" :version="data.shot.at" :alt="`The page as it was scanned${data.shot.marks.length ? `, with ${data.shot.marks.length === 1 ? 'one failing element' : `${data.shot.marks.length} failing elements`} outlined and numbered` : ''}. Each element is described in the table above.`" />
     </section>
 
-    <section class="section" aria-labelledby="cmp-h">
+    <section class="section panel" aria-labelledby="cmp-h">
       <h2 id="cmp-h">Alfa and axe-core, side by side</h2>
       <EngineComparison :rows="page.comparison" :site-id="data.site.id" />
     </section>
 
-    <section v-if="page.review.length" class="section" aria-labelledby="rev-h">
+    <section v-if="page.review.length" class="section panel" aria-labelledby="rev-h">
       <h2 id="rev-h">Needs review</h2>
       <p class="muted">What neither engine could settle on this page. <NuxtLink :to="`/sites/${data.site.id}/review`">Judge these</NuxtLink></p>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
@@ -299,7 +306,7 @@ const titleOf = (url: string) => {
       </div>
     </section>
 
-    <section v-if="unsure.length" class="section" aria-labelledby="crit-h">
+    <section v-if="unsure.length" class="section panel" aria-labelledby="crit-h">
       <h2 id="crit-h">Not settled</h2>
       <p class="muted">Neither engine could decide these on this page. They are in neither count: they do not raise or lower the score.</p>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
@@ -316,7 +323,7 @@ const titleOf = (url: string) => {
       </div>
     </section>
 
-    <section class="section" aria-labelledby="hist-h">
+    <section class="section panel" aria-labelledby="hist-h">
       <h2 id="hist-h"><span id="history"></span>Scan history</h2>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">

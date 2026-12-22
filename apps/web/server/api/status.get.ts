@@ -18,6 +18,8 @@ export default defineEventHandler(async (event) => {
   const database: { state: "working" | "down"; scanDataBytes: number | null; diskFreeBytes: number | null; diskTotalBytes: number | null } = { state: "down", scanDataBytes: null, diskFreeBytes: null, diskTotalBytes: null };
   const worker: { state: "working" | "down"; heartbeatAt: string | null; startedAt: string | null; silentAfterSeconds: number } = { state: "down", heartbeatAt: null, startedAt: null, silentAfterSeconds: config.instance.workerSilentSeconds };
   let queue = { running: 0, queued: 0, paused: 0, stalled: 0 };
+  // Asked for and not started: these have no scan of their own yet.
+  let waiting: { siteId: number; site: string; type: string; since: string }[] = [];
   let day = { completed: 0, failed: 0, cancelled: 0, pages: 0 };
   let last: { finishedAt: string | null; state: string } | null = null;
   let ledger: { entries: number; newestAt: string | null; checkpointAt: string | null; checkpointsBehind: number } = { entries: 0, newestAt: null, checkpointAt: null, checkpointsBehind: 0 };
@@ -49,9 +51,12 @@ export default defineEventHandler(async (event) => {
       worker.startedAt = beat.started_at;
       if (at.getTime() - new Date(beat.heartbeat_at).getTime() < config.instance.workerSilentSeconds * 1000) worker.state = "working";
     }
+    waiting = db
+      .prepare(`select r.site_id as siteId, s.name as site, r.type, r.created_at as since from scan_requests r join sites s on s.id = r.site_id where ${mine.replace("site_id", "r.site_id")} and r.state = 'queued' order by r.created_at`)
+      .all(...ids) as typeof waiting;
     queue = {
       running: n(`select count(*) as n from scans where ${mine} and state in ('discovering', 'scanning', 'finalizing')`, ...ids),
-      queued: n(`select count(*) as n from scans where ${mine} and state = 'queued'`, ...ids),
+      queued: waiting.length + n(`select count(*) as n from scans where ${mine} and state = 'queued'`, ...ids),
       paused: n(`select count(*) as n from scans where ${mine} and state = 'paused'`, ...ids),
       stalled: n(`select count(*) as n from scans where ${mine} and state = 'stalled'`, ...ids),
     };
@@ -80,7 +85,7 @@ export default defineEventHandler(async (event) => {
     database.state = "down";
   }
   const level = database.state !== "working" ? "down" : worker.state !== "working" || queue.stalled > 0 ? "degraded" : "ok";
-  const shared = { level, at: at.toISOString(), admin, sites, queue, day, last, scans };
+  const shared = { level, at: at.toISOString(), admin, sites, queue, day, last, waiting, scans };
   if (!admin) return shared;
   return { ...shared, version: config.instance.version, web, database, worker, ledger };
 });

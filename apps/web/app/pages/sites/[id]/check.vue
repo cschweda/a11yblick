@@ -55,7 +55,7 @@ onBeforeUnmount(() => clearTimeout(timer));
 <template>
   <div>
     <SiteHead :site="data.site" title="Check a page" />
-    <section class="section grid12">
+    <section class="section panel grid12">
       <div class="col-5">
         <p class="lede">Test one page of this site now, with both engines, and see the result in under a minute.</p>
         <p class="muted">Use it to see whether a fix worked. It is a look, not a scan: nothing it finds changes the score, the issue list or the history. Those move at the next completed scan.</p>
@@ -72,13 +72,13 @@ onBeforeUnmount(() => clearTimeout(timer));
       <p v-else class="col-7 notice-quiet">Checking a page needs the editor role on this site.</p>
     </section>
 
-    <section v-if="check && check.state === 'failed'" class="section">
+    <section v-if="check && check.state === 'failed'" class="section panel">
       <h2 ref="heading" tabindex="-1">The page could not be checked</h2>
       <p class="error">{{ check.error }}</p>
     </section>
 
     <template v-if="result">
-      <section class="section">
+      <section class="section panel">
         <h2 ref="heading" tabindex="-1">Result: {{ result.title ?? result.url }}</h2>
         <p v-if="result.status !== 'scanned'" class="notice">
           This page's status is “{{ stateOf(result.status).word }}”{{ result.statusReason ? `: ${result.statusReason}` : "" }}. A page that is not “Scanned” gives no result to trust, so nothing is concluded from it.
@@ -91,7 +91,7 @@ onBeforeUnmount(() => clearTimeout(timer));
         </dl>
       </section>
 
-      <section v-if="result.against" class="section" aria-labelledby="vs-h">
+      <section v-if="result.against" class="section panel" aria-labelledby="vs-h">
         <h2 id="vs-h">Against the last scan</h2>
         <p class="muted">Compared with what the scan of <AppTime :at="result.against.lastScanned" /> left open on this page.</p>
         <div class="grid12">
@@ -111,7 +111,7 @@ onBeforeUnmount(() => clearTimeout(timer));
         </div>
       </section>
 
-      <section v-if="result.status === 'scanned'" class="section" aria-labelledby="f-h">
+      <section v-if="result.status === 'scanned'" class="section panel" aria-labelledby="f-h">
         <h2 id="f-h">Failing now</h2>
         <p v-if="failed.length === 0" class="muted">Neither engine found a failure it could settle.</p>
         <div v-else class="tablewrap">
@@ -130,13 +130,13 @@ onBeforeUnmount(() => clearTimeout(timer));
         <p v-if="unsure.length" class="small muted" style="margin-top: 0.75rem">{{ plural(unsure.length, "more result") }} could not be settled by either engine and would go to Needs review.</p>
       </section>
 
-      <section v-if="result.status === 'scanned'" class="section" aria-labelledby="c-h">
+      <section v-if="result.status === 'scanned'" class="section panel" aria-labelledby="c-h">
         <h2 id="c-h">Alfa and axe-core, side by side</h2>
         <EngineComparison :rows="result.comparison" />
       </section>
     </template>
 
-    <section v-if="!check && data.spotChecks.length" class="section" aria-labelledby="recent-h">
+    <section v-if="!check && data.spotChecks.length" class="section panel" aria-labelledby="recent-h">
       <h2 id="recent-h">Recent checks</h2>
       <ul style="list-style: none; padding: 0">
         <li v-for="c in data.spotChecks" :key="c.id" class="small" style="padding: 0.5rem 0; border-bottom: 1px solid var(--rule)">

@@ -84,7 +84,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
     <p v-if="off" class="notice-quiet" style="margin-top: 1.75rem">You can read these settings. Changing them needs the editor role on this site.</p>
 
     <form @submit.prevent="save">
-      <section class="section grid12" aria-labelledby="s-site">
+      <section class="section panel grid12" aria-labelledby="s-site">
         <div class="col-4"><h2 id="s-site">The site</h2></div>
         <div class="col-8 form">
           <div class="field"><label for="name">Name</label><input id="name" v-model="form.name" class="inp full" required maxlength="200" :disabled="off" /></div>
@@ -96,7 +96,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
         </div>
       </section>
 
-      <section class="section grid12" aria-labelledby="s-when">
+      <section class="section panel grid12" aria-labelledby="s-when">
         <div class="col-4">
           <h2 id="s-when">Schedule</h2>
           <p class="muted small">Times are in the instance's time zone, {{ data.timeZone }}. If two sites are due at once they are scanned one after the other.</p>
@@ -119,7 +119,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
         </div>
       </section>
 
-      <section class="section grid12" aria-labelledby="s-scope">
+      <section class="section panel grid12" aria-labelledby="s-scope">
         <div class="col-4">
           <h2 id="s-scope">Which pages</h2>
           <p class="muted small">Pages are found from the sitemap and by following links from the address, on the same host.</p>
@@ -137,7 +137,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
         </div>
       </section>
 
-      <section class="section grid12" aria-labelledby="s-how">
+      <section class="section panel grid12" aria-labelledby="s-how">
         <div class="col-4"><h2 id="s-how">How it is read</h2></div>
         <div class="col-8 form">
           <div class="field"><label for="selector">Where the content is</label><input id="selector" v-model="form.contentSelector" class="inp full mono" :disabled="off" placeholder="main" aria-describedby="selector-h" /><p id="selector-h" class="hint">A CSS selector for the part of each page that editors write. Issues inside it are labelled “likely content”; issues outside it, or on most pages, “likely code”. Empty: the page's <span class="mono">main</span> landmark.</p></div>
@@ -161,7 +161,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
       </section>
     </form>
 
-    <section v-if="data.isAdmin" class="section grid12" aria-labelledby="s-delete">
+    <section v-if="data.isAdmin" class="section panel grid12" aria-labelledby="s-delete">
       <div class="col-4"><h2 id="s-delete">Delete this site</h2></div>
       <form class="col-8 form" @submit.prevent="remove">
         <p>Deleting removes the site with its pages, results, issues and history. It cannot be undone, except by restoring a backup. Any scan in progress is stopped.</p>

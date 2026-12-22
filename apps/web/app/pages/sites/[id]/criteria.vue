@@ -10,6 +10,10 @@ const status = computed(() => (typeof route.query.status === "string" ? route.qu
 const level = computed(() => (typeof route.query.level === "string" ? route.query.level : ""));
 const rows = computed(() => data.value.rows.filter((r) => (!status.value || r.status === status.value) && (!level.value || r.level === level.value)));
 const counts = computed(() => Object.fromEntries(STATUSES.map((s) => [s, data.value.rows.filter((r) => r.status === s).length])));
+// The four principles of WCAG: the first number of a criterion.
+const PRINCIPLES = { 1: "Perceivable", 2: "Operable", 3: "Understandable", 4: "Robust" } as const;
+const principles = computed(() => ([1, 2, 3, 4] as const).map((n) => ({ n, name: PRINCIPLES[n], rows: rows.value.filter((r) => r.id.startsWith(`${n}.`)) })).filter((p) => p.rows.length));
+const TONE: Partial<Record<(typeof STATUSES)[number], string>> = { failing: "tone-bad", "needs review": "tone-caution", passing: "tone-good" };
 const set = (key: string, event: Event) => navigateTo({ query: { ...route.query, [key]: (event.target as HTMLSelectElement).value || undefined } });
 </script>
 
@@ -17,9 +21,13 @@ const set = (key: string, event: Event) => navigateTo({ query: { ...route.query,
   <div>
     <SiteHead :site="data.site" title="Success criteria" />
     <p class="lede" style="padding-top: 1.75rem">
-      Every WCAG 2.1 level A and AA success criterion, and where this site stands on it:
-      {{ counts.failing }} failing, {{ counts["needs review"] }} need review, {{ counts.passing }} passing, {{ counts["not applicable"] }} not applicable, {{ counts["not testable automatically"] }} that no automated check covers.
+      Every WCAG 2.1 level A and AA success criterion, and where this site stands on it.
     </p>
+    <section class="panel" aria-label="How many criteria are in each state">
+      <dl class="facts">
+        <div v-for="s in STATUSES" :key="s"><dt>{{ stateOf(s).word }}</dt><dd class="figure" :class="counts[s] ? TONE[s] : ''"><NuxtLink :to="{ query: { ...route.query, status: s } }" class="plain">{{ fmtInt(counts[s]) }}<span class="sr-only"> criteria: {{ stateOf(s).word }}</span></NuxtLink></dd></div>
+      </dl>
+    </section>
     <div class="filters">
       <div>
         <label for="f-status">Status</label>
@@ -52,25 +60,26 @@ const set = (key: string, event: Event) => navigateTo({ query: { ...route.query,
             <th scope="col" class="r">Open issues</th>
           </tr>
         </thead>
-        <tbody>
-          <tr v-for="c in rows" :key="c.id" :id="`sc-${c.id}`">
+        <tbody v-for="p in principles" :key="p.n">
+          <tr class="break"><th scope="rowgroup" colspan="7">{{ p.n }}. {{ p.name }} <span class="muted">{{ plural(p.rows.length, "criterion", "criteria") }}</span></th></tr>
+          <tr v-for="c in p.rows" :key="c.id" :id="`sc-${c.id}`">
             <th scope="row" class="wide">
               <span class="num">{{ c.id }}</span> {{ c.title }}
               <div class="small" style="font-weight: 400"><a :href="c.understanding" rel="noreferrer">Understanding {{ c.id }}<span class="sr-only"> {{ c.title }}</span> (W3C)</a></div>
             </th>
             <td>{{ c.level }}</td>
             <td><StateWord :value="c.status" /></td>
-            <td class="r" :class="c.pagesFailing > 0 ? 'tone-bad' : ''"><NuxtLink :to="`/sites/${id}/issues?criterion=${c.id}`">{{ fmtInt(c.pagesFailing) }}<span class="sr-only"> pages failing {{ c.id }}: the issues</span></NuxtLink></td>
-            <td class="r"><NuxtLink :to="{ path: `/sites/${id}/engines`, query: { engine: 'axe', outcome: 'passed', criterion: c.id } }">{{ fmtInt(c.pagesPassing) }}<span class="sr-only"> pages passing {{ c.id }}: the checks</span></NuxtLink></td>
+            <td class="r" :class="c.pagesFailing > 0 ? 'tone-bad' : ''"><NuxtLink v-if="c.pagesFailing" :to="`/sites/${id}/issues?criterion=${c.id}`">{{ fmtInt(c.pagesFailing) }}<span class="sr-only"> pages failing {{ c.id }}: the issues</span></NuxtLink><span v-else class="muted">0</span></td>
+            <td class="r"><NuxtLink v-if="c.pagesPassing" :to="{ path: `/sites/${id}/engines`, query: { engine: 'score', outcome: 'passed', criterion: c.id } }">{{ fmtInt(c.pagesPassing) }}<span class="sr-only"> pages passing {{ c.id }}: the checks</span></NuxtLink><span v-else class="muted">0</span></td>
             <td class="r" :class="countTone(c.pagesReview, 'caution')">
-              <NuxtLink v-if="c.pagesReview" :to="`/sites/${id}/review?criterion=${c.id}`">{{ fmtInt(c.pagesReview) }}</NuxtLink><template v-else>0</template>
+              <NuxtLink v-if="c.pagesReview" :to="`/sites/${id}/review?criterion=${c.id}`">{{ fmtInt(c.pagesReview) }}</NuxtLink><span v-else class="muted">0</span>
             </td>
             <td class="r">
-              <NuxtLink v-if="c.issues" :to="`/sites/${id}/issues?criterion=${c.id}`">{{ fmtInt(c.issues) }}</NuxtLink><template v-else>0</template>
+              <NuxtLink v-if="c.issues" :to="`/sites/${id}/issues?criterion=${c.id}`">{{ fmtInt(c.issues) }}</NuxtLink><span v-else class="muted">0</span>
             </td>
           </tr>
-          <tr v-if="rows.length === 0"><td colspan="7">No criterion matches.</td></tr>
         </tbody>
+        <tbody v-if="rows.length === 0"><tr><td colspan="7">No criterion matches.</td></tr></tbody>
       </table>
     </div>
   </div>
