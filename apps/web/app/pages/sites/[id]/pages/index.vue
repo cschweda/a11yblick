@@ -30,7 +30,7 @@ const STATUSES = ["scanned", "unstable", "failed", "blocked", "gone", "redirecte
       <FilterSearch label="Address contains" />
       <a v-if="mayDownload" :href="csv" style="margin-left: auto">Download CSV</a>
     </div>
-    <p class="small muted" role="status" style="padding-bottom: 0.75rem">{{ plural(data.total, "page") }} match. <template v-if="route.query.status === 'unread'">These are the pages no scan has managed to read. They are in no figure, and while there are any the site’s score is provisional. Each row says why; open a page to scan it again, or, as an admin, to set it aside.</template><template v-else-if="route.query.status === 'set-aside'">An admin set these pages aside because no scan could read them. They are not counted among the site’s pages, they are in no figure, and scans leave them alone. Open a page to put it back once it is fixed.</template><template v-else>Only pages whose latest result is “Scanned” are in the score.</template></p>
+    <p class="small muted" role="status" style="padding-bottom: 0.75rem">{{ plural(data.total, "page") }} match. <template v-if="route.query.status === 'unread'">These are the pages no scan has managed to read. They are in no figure, and while there are any the site’s score is provisional. Each row says why; open a page to scan it again, or, as an admin, to set it aside.</template><template v-else-if="route.query.status === 'set-aside'">An admin set these pages aside because no scan could read them. They are not counted among the site’s pages, they are in no figure, and scans leave them alone. Open a page to put it back once it is fixed.</template><template v-else>Only pages whose latest result is “Scanned” are in the score.</template><template v-if="data.canEdit"> Changed a page? The arrow beside it scans it again now.</template></p>
     <ScanNote :scanning="data.scanning" :done="rescanned" what="This list" />
     <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
@@ -44,21 +44,19 @@ const STATUSES = ["scanned", "unstable", "failed", "blocked", "gone", "redirecte
             <SortTh field="review" numeric :current="sort" :dir="dir">Needs review</SortTh>
             <SortTh field="score" numeric first-dir="asc" :current="sort" :dir="dir">Criteria passing</SortTh>
             <SortTh field="scanned" :current="sort" :dir="dir" first-dir="desc">Last scanned</SortTh>
-            <th v-if="data.canEdit" scope="col">Fixed it?</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="p in data.rows" :key="p.id">
-            <th scope="row" class="url"><NuxtLink :to="`/pages/${p.id}`">{{ p.url }}</NuxtLink></th>
+            <th scope="row" class="url"><PageCell :id="p.id" :url="p.url" :can-scan="data.canEdit && !p.setAside" :scanning="data.scanning" @asked="asked" /></th>
             <td><StateWord :value="p.status" /><div v-if="p.setAside" class="small"><strong>Set aside</strong> <AppTime :at="p.setAside.at" format="short" /><template v-if="p.setAside.reason">: {{ p.setAside.reason }}</template></div><div v-if="p.status && p.status !== 'scanned' && p.included" class="small muted">Scored from its last good scan</div><div v-if="p.status !== 'scanned'" class="small why">{{ whyNotRead(p.status, p.reason, p.httpStatus) }} <NuxtLink :to="`/pages/${p.id}#history`">Its history<span class="sr-only">: {{ p.url }}</span></NuxtLink></div></td>
             <td class="r" :class="countTone(p.failedCriteria, 'bad')"><NuxtLink :to="`/pages/${p.id}`">{{ fmtInt(p.failedCriteria) }}<span class="sr-only"> criteria failing: {{ p.url }}</span></NuxtLink></td>
             <td class="r" :class="countTone(p.openIssues, 'bad')"><NuxtLink :to="`/pages/${p.id}`">{{ fmtInt(p.openIssues) }}<span class="sr-only"> open issues: {{ p.url }}</span></NuxtLink></td>
             <td class="r" :class="countTone(p.needsReview, 'caution')"><NuxtLink :to="{ path: `/sites/${id}/review`, query: { onpage: p.id } }">{{ fmtInt(p.needsReview) }}<span class="sr-only"> to review: {{ p.url }}</span></NuxtLink></td>
             <td class="r">{{ p.pageScore === null ? "—" : `${p.pageScore.toFixed(0)}%` }}</td>
             <td><AppTime :at="p.lastScanned" format="short" /></td>
-            <td v-if="data.canEdit"><RescanButton v-if="!p.setAside" small :path="`/api/pages/${p.id}/rescan`" label="Scan again" :name="`Scan again: ${p.url}`" @asked="asked" /><span v-else class="muted">—</span></td>
           </tr>
-          <tr v-if="data.rows.length === 0"><td :colspan="data.canEdit ? 8 : 7">No page matches.</td></tr>
+          <tr v-if="data.rows.length === 0"><td colspan="7">No page matches.</td></tr>
         </tbody>
       </table>
     </div>

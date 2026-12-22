@@ -6,6 +6,22 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-22
+
+### Added
+
+- **A button to the left of every page scans it again, at once.** It is on the Record (which had none), on Pages, and on the list of where an issue occurs, for anyone who may change the site. How the scan is going is said under the page's address, and the figures change when it ends.
+
+- **The Record says which page each open finding is on.** It gave only how many. Where a finding is on several pages, the first are shown and a button lists the others in place, here, on Issues and on an issue's own screen; each page can be scanned again from there.
+
+### Fixed
+
+- **The score no longer runs into the table beside it.** On the Record and the overview it is as large as its own column has room for.
+
+### Scoring
+
+- No change.
+
 ## [1.0.5] - 2026-12-22
 
 ### Security

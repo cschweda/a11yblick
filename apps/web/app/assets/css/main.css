@@ -250,6 +250,9 @@ a:hover { color: var(--accent); }
   font-variant-numeric: tabular-nums;
   margin: 0;
 }
+/* In a column, the score is as large as the column has room for: "100.0" on one line. */
+.scorebox { container-type: inline-size; }
+.scorebox .score { font-size: clamp(3.5rem, 32cqw, 12rem); white-space: nowrap; }
 /* The colour of a score says how high it is and nothing else: green, amber or red by `scoreColours` in a11yblick.config.ts. Whether every page was read is said in words beside it. */
 [data-band="good"], .pub .score[data-band="good"] { color: var(--pass); }
 [data-band="caution"], .pub .score[data-band="caution"] { color: var(--caution); }
@@ -299,8 +302,23 @@ a:hover { color: var(--accent); }
 .plainlist li + li { margin-top: 0.3rem; }
 .rescan { margin-top: 1.75rem; }
 .rescan p { margin: 0.5rem 0 0; max-width: 60ch; }
-.where { list-style: none; margin: 0.35rem 0 0; padding: 0; font-weight: 400; font-size: 0.875rem; overflow-wrap: anywhere; }
-.where li { margin: 0.1rem 0 0; }
+.where > ul { margin: 0; padding: 0; list-style: none; }
+.where { margin: 0.7rem 0 0; padding: 0; font-weight: 400; font-size: 0.875rem; overflow-wrap: anywhere; }
+.where li + li { margin-top: 0.5rem; }
+.where .linkbutton { margin-top: 0.4rem; }
+.printonly { display: none; }
+/* A page in a list, with the button that scans it again to its left. */
+.pagecell { display: flex; align-items: flex-start; gap: 0.75rem; }
+.pagecell-what { min-width: 0; overflow-wrap: anywhere; }
+.pagecell-said { margin: 0.2rem 0 0; font-weight: 400; }
+.pagecell-said:empty { margin: 0; }
+.iconbtn { flex: none; width: 2rem; height: 2rem; margin-top: -0.3rem; display: grid; place-items: center; background: none; border: 1px solid var(--muted); color: var(--fg); cursor: pointer; }
+.iconbtn:hover { border-color: var(--accent); color: var(--accent); }
+.iconbtn[aria-disabled="true"] { cursor: default; border-color: var(--rule); color: var(--muted); }
+.iconbtn svg { width: 1rem; height: 1rem; }
+.turning { animation: turning 1.2s linear infinite; }
+@keyframes turning { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .turning { animation: none; } }
 .rescan-btn button { white-space: nowrap; }
 .rescan-btn { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
 .scan-note { margin: 0 0 0.75rem; display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
@@ -487,7 +505,8 @@ footer.foot { margin-top: 5rem; padding: 1.25rem 0 3rem; border-top: 1px solid v
   .mast, .subnav, .foot, .skip, .noprint, .what { display: none !important; }
   .page { max-width: none; padding: 0; }
   .section { padding: 1.25rem 0; }
-  .score { font-size: 4.5rem; }
+  .score, .scorebox .score { font-size: 4.5rem; }
+  .printonly { display: block; margin: 0.2rem 0 0; }
   .tablewrap { overflow: visible; }
   table.t { font-size: 9pt; }
   tr, .group-head { break-inside: avoid; }

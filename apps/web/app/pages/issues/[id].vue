@@ -104,7 +104,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
               <dt>Where</dt>
               <dd class="figure">{{ fmtInt(issue.pages) }}</dd>
               <dd class="small muted">{{ issue.pages === 1 ? "page" : "pages" }}, {{ plural(issue.openOccurrences, "open element") }}</dd>
-              <dd><IssueWhere :issue-id="id" :pages="issue.pages" :where="data.where" more="#occ-h" /></dd>
+              <dd><IssueWhere :issue-id="id" :pages="issue.pages" :where="data.where" /></dd>
             </div>
             <div>
               <dt>Found by</dt>
@@ -180,11 +180,11 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
         <table class="t">
           <caption class="sr-only">Each element with this issue</caption>
           <thead>
-            <tr><th scope="col">Page</th><th scope="col">Element</th><th scope="col">Engines</th><th scope="col">State</th><th scope="col">First seen</th><th v-if="mayRescan" scope="col">Fixed it?</th></tr>
+            <tr><th scope="col">Page</th><th scope="col">Element</th><th scope="col">Engines</th><th scope="col">State</th><th scope="col">First seen</th></tr>
           </thead>
           <tbody>
             <tr v-for="o in issue.occurrenceRows" :key="o.id">
-              <th scope="row" class="url"><NuxtLink :to="`/pages/${o.pageId}`">{{ o.url }}</NuxtLink></th>
+              <th scope="row" class="url"><PageCell :id="o.pageId" :url="o.url" :can-scan="mayRescan && firstOfPage.has(o.id)" :scanning="data.scanning" @asked="asked" /></th>
               <td class="wide">
                 <span class="mono" style="overflow-wrap: anywhere">{{ o.nodePath ?? "The page as a whole" }}</span>
                 <pre v-if="o.snippet" class="snippet">{{ o.snippet }}</pre>
@@ -192,7 +192,6 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
               <td>{{ agreementWord(o.agreement) }}</td>
               <td><StateWord :value="o.state" /><div v-if="o.fixedAt" class="small muted"><AppTime :at="o.fixedAt" format="date" /></div></td>
               <td><AppTime :at="o.firstSeen" format="date" /></td>
-              <td v-if="mayRescan"><RescanButton v-if="firstOfPage.has(o.id)" small :path="`/api/pages/${o.pageId}/rescan`" label="Scan again" :name="`Scan again: ${o.url}`" @asked="asked" /></td>
             </tr>
           </tbody>
         </table>
