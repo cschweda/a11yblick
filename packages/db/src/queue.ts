@@ -4,16 +4,22 @@ import { transaction } from "./open.ts";
 // The scan queue (design §6.3). The web app and the CLI ask for scans here;
 // the worker takes them from here. The rules:
 //
-//   1. One scan per site at a time.
-//   2. If nothing is running for the site, a requested scan starts (when the
-//      instance has room).
-//   3. If a scan is running, the request waits and starts when it finishes.
-//   4. At most one request waits per site; new ones merge into it. A full
-//      scan absorbs an incremental one, an incremental absorbs URL lists,
-//      URL lists combine. Everyone who asked is kept, to be told.
-//   5. Scheduled scans follow the same rules: never parallel, never dropped.
+//   1. One full or incremental scan per site at a time, and one list of
+//      pages (a rescan). A rescan runs beside the site's other scan: whoever
+//      fixed a page is not kept waiting for hours (decided 2026-12-22).
+//   2. A requested scan starts when nothing of its kind is running for the
+//      site and the instance has room. A full or incremental scan does not
+//      start while a rescan runs: it waits for it to end.
+//   3. Otherwise the request waits, and starts by itself.
+//   4. At most one request of each kind waits per site; new ones merge into
+//      it. A full scan absorbs an incremental one; URL lists combine.
+//      Everyone who asked is kept, to be told.
+//   5. Scheduled scans follow the same rules, and are never dropped.
 //   6. A waiting request can be cancelled; so can a running scan. A cancelled
 //      scan's results stay viewable and never reach the score.
+//
+// What keeps two scans of one site from disagreeing about a page is in
+// frontier.ts: a page is never read by a scan after a later scan has read it.
 
 export type ScanType = "full" | "incremental" | "urls";
 export type Trigger = "schedule" | "user" | "hook" | "ci";
@@ -40,7 +46,7 @@ export interface RequestRow {
   updated_at: string;
 }
 
-/** States in which a scan holds its site: nothing else may start for it. */
+/** States in which a scan is not over. */
 export const ACTIVE_STATES = ["queued", "discovering", "scanning", "paused", "finalizing", "stalled"] as const;
 const ACTIVE = ACTIVE_STATES.map((s) => `'${s}'`).join(", ");
 
@@ -55,11 +61,11 @@ export interface Requested {
   request: RequestRow;
   /** true when this was folded into a request already waiting */
   merged: boolean;
-  /** the scan now running for the site, if any: this request waits for it */
+  /** the scan this request waits for, if any */
   waitingFor: number | null;
 }
 
-/** Ask for a scan. Never starts a second scan for a site; never drops a request. */
+/** Ask for a scan. Never drops one. */
 export function requestScan(db: Db, siteId: number, input: RequestInput): Requested {
   return transaction(db, () => {
     const at = now();
@@ -67,10 +73,11 @@ export function requestScan(db: Db, siteId: number, input: RequestInput): Reques
     if (!site || site.deleting_at) throw new Error("no such site");
     const urls = input.type === "urls" ? unique(input.urls ?? []) : [];
     if (input.type === "urls" && urls.length === 0) throw new Error("a URL-list scan needs at least one address");
-    const running = db.prepare(`select id from scans where site_id = ? and state in (${ACTIVE}) order by id desc limit 1`).get(siteId) as { id: number } | undefined;
-    const waiting = db.prepare("select * from scan_requests where site_id = ? and state = 'queued'").get(siteId) as RequestRow | undefined;
+    const pages = input.type === "urls";
+    const running = pages ? activeRescan(db, siteId) : activeScan(db, siteId);
+    const waiting = pages ? queuedRescan(db, siteId) : queuedSiteScan(db, siteId);
     if (waiting) {
-      // Rule 4: the wider scan wins; URL lists combine.
+      // Rule 4: the wider scan wins; lists of pages combine.
       const type = RANK[input.type] > RANK[waiting.type] ? input.type : waiting.type;
       const merged = type === "urls" ? unique([...(JSON.parse(waiting.urls) as string[]), ...urls]) : [];
       const by = unique([...(JSON.parse(waiting.requested_by) as string[]), input.by]);
@@ -106,20 +113,21 @@ export function cancelScan(db: Db, scanId: number): boolean {
 }
 
 /**
- * The next request that may start: its site has no scan in progress, and it
- * is first by priority (a person before a schedule), then by how long its
- * site has gone without a scan starting (so one busy site cannot hold the
- * line), then by age. `busy` names sites to pass over.
+ * The next request that may start: nothing of its kind is in progress for its
+ * site (rules 1 and 2), and it is first by priority (a person before a
+ * schedule), then by how long its site has gone without a scan starting (so
+ * one busy site cannot hold the line), then by age. `busy` names sites to
+ * pass over; `kind` asks for rescans alone, or for the others alone.
  */
-export function nextRequest(db: Db, busy: number[] = []): RequestRow | null {
+export function nextRequest(db: Db, busy: number[] = [], kind?: "site" | "pages"): RequestRow | null {
   const rows = db
     .prepare(
       `select r.*, (select max(s.started_at) from scans s where s.site_id = r.site_id) as last_started
        from scan_requests r
-       where r.state = 'queued' and not exists (select 1 from scans s where s.site_id = r.site_id and s.state in (${ACTIVE}))`,
+       where r.state = 'queued' and not exists (select 1 from scans s where s.site_id = r.site_id and s.state in (${ACTIVE}) and (r.type <> 'urls' or s.type = 'urls'))`,
     )
     .all() as unknown as (RequestRow & { last_started: string | null })[];
-  const free = rows.filter((r) => !busy.includes(r.site_id));
+  const free = rows.filter((r) => !busy.includes(r.site_id) && (kind === undefined || (r.type === "urls") === (kind === "pages")));
   free.sort((a, b) => PRIORITY[a.trigger] - PRIORITY[b.trigger] || (a.last_started ?? "").localeCompare(b.last_started ?? "") || a.id - b.id);
   return free[0] ?? null;
 }
@@ -129,13 +137,24 @@ export function startRequest(db: Db, requestId: number, scanId: number): void {
   db.prepare("update scan_requests set state = 'started', scan_id = ?, updated_at = ? where id = ?").run(scanId, now(), requestId);
 }
 
+const queuedSiteScan = (db: Db, siteId: number) => (db.prepare("select * from scan_requests where site_id = ? and state = 'queued' and type <> 'urls'").get(siteId) as RequestRow | undefined) ?? null;
+
+/** The list of pages waiting to be scanned again, if any. */
+export const queuedRescan = (db: Db, siteId: number): RequestRow | null => (db.prepare("select * from scan_requests where site_id = ? and state = 'queued' and type = 'urls'").get(siteId) as RequestRow | undefined) ?? null;
+
+/** What waits for this site: the full or incremental scan if there is one, else the rescan. */
 export function queuedRequest(db: Db, siteId: number): RequestRow | null {
-  return (db.prepare("select * from scan_requests where site_id = ? and state = 'queued'").get(siteId) as RequestRow | undefined) ?? null;
+  return queuedSiteScan(db, siteId) ?? queuedRescan(db, siteId);
 }
 
-/** The site's scan in progress, if any. */
+/** The site's scan in progress, if any: the full or incremental one before a rescan beside it. */
 export function activeScan(db: Db, siteId: number): { id: number; state: string } | null {
-  return (db.prepare(`select id, state from scans where site_id = ? and state in (${ACTIVE}) order by id desc limit 1`).get(siteId) as { id: number; state: string } | undefined) ?? null;
+  return (db.prepare(`select id, state from scans where site_id = ? and state in (${ACTIVE}) order by type = 'urls', id desc limit 1`).get(siteId) as { id: number; state: string } | undefined) ?? null;
+}
+
+/** The rescan in progress, if any. */
+export function activeRescan(db: Db, siteId: number): { id: number; state: string; urls: string } | null {
+  return (db.prepare(`select id, state, coalesce(urls, '[]') as urls from scans where site_id = ? and type = 'urls' and state in (${ACTIVE}) order by id desc limit 1`).get(siteId) as { id: number; state: string; urls: string } | undefined) ?? null;
 }
 
 export interface AlertRow {

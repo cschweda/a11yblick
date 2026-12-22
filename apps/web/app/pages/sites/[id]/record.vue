@@ -12,7 +12,7 @@ const scanning = ref(data.value.scanning);
 const rescanned = ref(false);
 const look = async () => {
   const now = (await api<{ scanning: Scanning | null }>(`/api/sites/${id}/scanning`)).scanning;
-  if (!now) await refresh();
+  if (scanEnded(scanning.value, now)) await refresh();
   scanning.value = now;
 };
 const asked = () => {

@@ -13,7 +13,7 @@ async function ask() {
   error.value = "";
   try {
     const answer = await api<{ merged: boolean; waitingFor: number | null }>(props.path, { method: "POST" });
-    said.value = answer.waitingFor ? "Asked for. It starts when the scan now running ends." : answer.merged ? "Added to the scan that is waiting." : "Asked for. It starts as soon as the scanner is free.";
+    said.value = answer.waitingFor ? "Asked for. It starts when the pages being scanned again now are done." : answer.merged ? "Added to the pages waiting to be scanned again." : "Asked for. It starts as soon as the scanner is free.";
     emit("asked");
   } catch (e) {
     error.value = (e as Error).message;

@@ -9,7 +9,7 @@ import type { BrowserSettings } from "./browsers.ts";
 import type { DiscoverOptions } from "./crawl.ts";
 import { Slots, runScan } from "./run-scan.ts";
 import { runSpotCheck } from "./spot-check.ts";
-import type { ScanEnd } from "./run-scan.ts";
+import type { ScanEnd, SitePace } from "./run-scan.ts";
 
 // The worker's loop (design §6): keep the heartbeat, put due schedules in
 // the queue, notice stalled scans, pick up scans a previous worker left
@@ -21,7 +21,7 @@ export interface WorkerOptions {
   browser: BrowserSettings;
   /** pages scanned at once, across all sites */
   concurrency?: number;
-  /** scans in progress at once; default: 2, or the concurrency if that is higher */
+  /** full and incremental scans in progress at once, and as many rescans beside them; default: 2, or the concurrency if that is higher */
   maxScans?: number;
   recycleEvery?: number;
   modules?: Module[];
@@ -50,7 +50,8 @@ export class Worker {
   private readonly map: RuleMap;
   private readonly trust: TrustTable;
   private readonly running = new Map<number, Promise<ScanEnd>>();
-  private readonly sites = new Map<number, number>();
+  private readonly sites = new Map<number, { siteId: number; pages: boolean }>();
+  private readonly pace = new Map<number, SitePace>();
   private stopping = false;
   private first = true;
   private spot: Promise<unknown> | null = null;
@@ -75,13 +76,19 @@ export class Worker {
     (this.options.log ?? ((e) => process.stdout.write(JSON.stringify({ at: new Date().toISOString(), ...e }) + "\n")))(event);
   }
 
-  private begin(scanId: number, siteId: number): void {
-    this.sites.set(scanId, siteId);
+  /** The sites with a scan of this kind in progress: rescans of a few pages have places of their own, so they never wait for a long scan (design §6.3). */
+  private busy(kind: "site" | "pages"): number[] {
+    return [...this.sites.values()].filter((s) => s.pages === (kind === "pages")).map((s) => s.siteId);
+  }
+
+  private begin(scanId: number, siteId: number, type: string): void {
+    this.sites.set(scanId, { siteId, pages: type === "urls" });
     const run = runScan(
       {
         db: this.options.db,
         browsers: this.browsers,
         slots: this.slots,
+        pace: this.pace,
         map: this.map,
         trust: this.trust,
         stopping: () => this.stopping,
@@ -111,6 +118,7 @@ export class Worker {
     void run.finally(() => {
       this.running.delete(scanId);
       this.sites.delete(scanId);
+      if (![...this.sites.values()].some((s) => s.siteId === siteId)) this.pace.delete(siteId);
     });
   }
 
@@ -146,23 +154,23 @@ export class Worker {
     // Scans nobody is running: left by a worker that stopped or was killed,
     // or resumed by an admin after a pause. A stalled scan this worker does
     // not hold is one of these too.
-    const adrift = db.prepare("select id, site_id from scans where state in ('discovering', 'scanning', 'finalizing', 'stalled') order by id").all() as { id: number; site_id: number }[];
+    const adrift = db.prepare("select id, site_id, type from scans where state in ('discovering', 'scanning', 'finalizing', 'stalled') order by id").all() as { id: number; site_id: number; type: string }[];
     for (const scan of adrift) {
-      if (this.running.has(scan.id) || this.running.size >= this.maxScans) continue;
+      if (this.running.has(scan.id) || this.busy(scan.type === "urls" ? "pages" : "site").length >= this.maxScans) continue;
       this.log({ event: "scan-picked-up", scanId: scan.id });
-      this.begin(scan.id, scan.site_id);
+      this.begin(scan.id, scan.site_id, scan.type);
     }
 
     // Waiting requests, in order of priority and fairness (§6.3).
-    while (this.running.size < this.maxScans) {
-      const request = nextRequest(db, [...this.sites.values()]);
+    for (const kind of ["pages", "site"] as const) while (this.busy(kind).length < this.maxScans) {
+      const request = nextRequest(db, kind === "pages" ? this.busy("pages") : [...this.busy("site"), ...this.busy("pages")], kind);
       if (!request) break;
       const versions = await this.browsers.use(async (browser) => scanVersions(browser, this.map, this.trust));
       const urls = JSON.parse(request.urls) as string[];
       const scanId = startScan(db, request.site_id, { type: request.type, trigger: request.trigger, versions, pagesFound: 0, state: "discovering", requestId: request.id, requestedBy: JSON.parse(request.requested_by) as string[], ...(request.type === "urls" ? { urls } : {}) });
       startRequest(db, request.id, scanId);
       this.log({ event: "scan-started", scanId, siteId: request.site_id, type: request.type, trigger: request.trigger });
-      this.begin(scanId, request.site_id);
+      this.begin(scanId, request.site_id, request.type);
     }
     return this.running.size;
   }

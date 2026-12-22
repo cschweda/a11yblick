@@ -83,9 +83,9 @@ function rate(row: ScanStatusRow, until: Date): number | null {
 
 export function siteStatus(db: Db, siteId: number, at: Date = new Date()): SiteStatus {
   const active = ACTIVE_STATES.map((s) => `'${s}'`).join(", ");
-  const last = db.prepare("select * from scans where site_id = ? and state = 'completed' order by id desc limit 1").get(siteId) as ScanStatusRow | undefined;
-  const problem = db.prepare("select * from scans where site_id = ? and state in ('failed', 'cancelled') order by id desc limit 1").get(siteId) as ScanStatusRow | undefined;
-  const running = db.prepare(`select * from scans where site_id = ? and state in (${active}) order by id desc limit 1`).get(siteId) as ScanStatusRow | undefined;
+  const last = db.prepare("select * from scans where site_id = ? and state = 'completed' order by finished_at desc, id desc limit 1").get(siteId) as ScanStatusRow | undefined;
+  const problem = db.prepare("select * from scans where site_id = ? and state in ('failed', 'cancelled') order by finished_at desc, id desc limit 1").get(siteId) as ScanStatusRow | undefined;
+  const running = db.prepare(`select * from scans where site_id = ? and state in (${active}) order by type = 'urls', id desc limit 1`).get(siteId) as ScanStatusRow | undefined;
   const waiting = queuedRequest(db, siteId);
 
   let current: ScanProgress | null = null;
@@ -131,7 +131,7 @@ export function siteStatus(db: Db, siteId: number, at: Date = new Date()): SiteS
   return {
     siteId,
     lastScan: last?.finished_at ? { scanId: last.id, type: last.type, finishedAt: last.finished_at, pages: last.pages_done } : null,
-    lastProblem: problem && (!last || problem.id > last.id) ? { scanId: problem.id, state: problem.state, finishedAt: problem.finished_at } : null,
+    lastProblem: problem && (!last || (problem.finished_at ?? "") > (last.finished_at ?? "")) ? { scanId: problem.id, state: problem.state, finishedAt: problem.finished_at } : null,
     nextScheduled: nextScheduled(db, siteId),
     current,
     queued: waiting ? { requestId: waiting.id, type: waiting.type, trigger: waiting.trigger, requestedBy: JSON.parse(waiting.requested_by) as string[], merged: waiting.merged, since: waiting.created_at } : null,

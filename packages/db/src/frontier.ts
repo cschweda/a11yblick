@@ -25,11 +25,40 @@ export function frontierAdd(db: Db, scanId: number, url: string, facts: { depth?
   return result.changes > 0;
 }
 
-/** Take the next address to visit, sitemap and list entries first, then by depth. */
-export function frontierClaim(db: Db, scanId: number): FrontierRow | null {
+/**
+ * Take the next address to visit, sitemap and list entries first, then by
+ * depth.
+ *
+ * Two scans of one site can run at once: a full or incremental one, and a
+ * later one of a few pages (design §6.3). Everything that asks for a page's
+ * newest result takes the one of the latest scan, so for every page the
+ * later scan must also be the one that read it last:
+ *   - a page a later scan has read is left out of this one;
+ *   - a page a later scan is about to read is left for now;
+ *   - a page an earlier scan is on at this moment is left until it is done.
+ * `onHeld` is called when nothing can be taken because of the
+ * last two.
+ */
+export function frontierClaim(db: Db, scanId: number, onHeld?: () => void): FrontierRow | null {
   return transaction(db, () => {
-    const row = db.prepare("select * from frontier where scan_id = ? and state = 'pending' order by (depth is not null), depth, url limit 1").get(scanId) as FrontierRow | undefined;
-    if (!row) return null;
+    const others = db
+      .prepare("select id, state from scans where site_id = (select site_id from scans where id = ?) and id <> ? and (state in ('discovering', 'scanning', 'finalizing', 'stalled') or (id > ? and state in ('completed', 'paused')))")
+      .all(scanId, scanId, scanId) as { id: number; state: string }[];
+    const held: string[] = [];
+    for (const other of others) {
+      const over = other.state === "completed" || other.state === "paused";
+      if (over) {
+        db.prepare(
+          "update frontier set state = 'skipped', reason = ? where scan_id = ? and state = 'pending' and url in (select p.url from page_attempts a join pages p on p.id = a.page_id where a.scan_id = ?)",
+        ).run(`read by scan ${other.id} while this one ran`, scanId, other.id);
+      } else held.push(`select url from frontier where scan_id = ${other.id} and state ${other.id > scanId ? "<> 'skipped'" : "= 'claimed'"}`);
+    }
+    const free = held.map((query) => `and url not in (${query})`).join(" ");
+    const row = db.prepare(`select * from frontier where scan_id = ? and state = 'pending' ${free} order by (depth is not null), depth, url limit 1`).get(scanId) as FrontierRow | undefined;
+    if (!row) {
+      if (held.length && db.prepare("select 1 from frontier where scan_id = ? and state = 'pending' limit 1").get(scanId)) onHeld?.();
+      return null;
+    }
     db.prepare("update frontier set state = 'claimed' where scan_id = ? and url = ?").run(scanId, row.url);
     return row;
   });
