@@ -269,6 +269,12 @@ describe("tables", () => {
         expect(Object.values(detail.countedAs).reduce((a, b) => a + b, 0)).toBe(n);
       }
     }
+    // Every count in the success criteria table opens onto that many checks, whichever engine settled them.
+    for (const row of criteriaTable(r.db, r.siteId)) {
+      for (const [outcome, n] of [["failed", row.pagesFailing], ["passed", row.pagesPassing], ["cantTell", row.pagesReview]] as const) {
+        expect(engineDetail(r.db, r.siteId, { engine: "score", outcome, criterion: row.id, limit: 500 }).total, `${row.id} ${outcome}`).toBe(n);
+      }
+    }
     const one = engineDetail(r.db, r.siteId, { engine: "axe", outcome: "failed", limit: 500 }).rows[0]!;
     expect(engineDetail(r.db, r.siteId, { engine: "axe", outcome: "failed", criterion: one.criterion, limit: 500 }).rows.every((row) => row.criterion === one.criterion)).toBe(true);
     const pages = pageList(r.db, r.siteId, { limit: 500 }).all;
@@ -425,6 +431,34 @@ describe("the public summary", () => {
     for (const path of paths) expect(text).not.toContain(path);
     for (const word of ["snippet", "issue", "check", "criteria", "requested", "accessible name"]) expect(text).not.toContain(word);
   });
+
+  it("counts every check that read a page or gave a score, and never fewer than the trend shows", async () => {
+    const own = await rig();
+    try {
+      const summary = () => publicSummary(own.db, { ...choice(), siteIds: [own.siteId] }).sites[0]!;
+      const scan = async (type: "full" | "incremental") => {
+        requestScan(own.db, own.siteId, { type, trigger: "schedule", by: "schedule" });
+        await own.worker().drain();
+        return own.db.prepare("select id, state, pages_done from scans order by id desc limit 1").get() as { id: number; state: string; pages_done: number };
+      };
+      const first = await scan("full");
+      // A night on which nothing had changed: no page is read again, and the score stands.
+      const quiet = await scan("incremental");
+      own.db.prepare("update scans set pages_done = 0 where id = ?").run(quiet.id);
+      expect(quiet.state).toBe("completed");
+      expect(summary().scans).toBe(2);
+      expect(summary().trend).toHaveLength(2);
+      // A check that read pages and settled no score was still a check, with no point in the trend.
+      own.db.prepare("update score_history set score = null where scan_id = ?").run(first.id);
+      expect(summary().scans).toBe(2);
+      expect(summary().trend).toHaveLength(1);
+      // One that reached nothing was not.
+      own.db.prepare("update scans set pages_done = 0 where id = ?").run(first.id);
+      expect(summary().scans).toBe(1);
+    } finally {
+      await own.close();
+    }
+  }, 120_000);
 
   it("is not decided by the scan database, which the worker writes", () => {
     const tables = (r.db.prepare("select name from sqlite_master where type = 'table'").all() as { name: string }[]).map((t) => t.name);

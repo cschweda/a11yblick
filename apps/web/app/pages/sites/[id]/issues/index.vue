@@ -30,7 +30,7 @@ const csv = (name: string) => {
       <FilterSelect name="group" label="Show" fallback="criterion" :options="[{ value: 'criterion', label: 'Grouped by success criterion' }, { value: 'none', label: 'One sortable table' }]" />
       <FilterSelect name="state" label="State" fallback="open" :options="[{ value: 'open', label: 'Open' }, { value: 'fixed', label: 'Fixed' }, { value: 'acknowledged', label: 'Acknowledged' }, { value: 'false-positive', label: 'False positive' }, { value: 'page-gone', label: 'Page gone' }, { value: 'all', label: 'All' }]" />
       <FilterSelect name="scored" label="Counts toward the score" fallback="yes" :options="[{ value: 'yes', label: 'Yes: WCAG 2.1 A or AA' }, { value: 'no', label: 'No: reported only' }, { value: 'all', label: 'Either' }]" />
-      <FilterSelect name="owner" label="Whose" all="Anyone's" :options="[{ value: 'content', label: 'Likely content' }, { value: 'code', label: 'Likely code' }]" />
+      <FilterSelect name="owner" label="Whose" all="Anyone's" :options="[{ value: 'content', label: 'Likely content' }, { value: 'code', label: 'Likely code' }, { value: 'other', label: 'Not sorted' }]" />
       <FilterSelect name="level" label="Level" all="Any" :options="[{ value: 'A', label: 'A' }, { value: 'AA', label: 'AA' }, { value: 'other', label: 'Not A or AA' }]" />
       <FilterSelect name="criterion" label="Success criterion" all="Any" :options="data.criteria.map((c) => ({ value: c.id, label: `${c.id} ${c.title}` }))" />
       <FilterSelect name="engine" label="Found by" all="Either engine" :options="[{ value: 'both', label: 'Alfa and axe-core' }, { value: 'alfa', label: 'Alfa only' }, { value: 'axe', label: 'axe-core only' }]" />
@@ -52,7 +52,7 @@ const csv = (name: string) => {
           <li v-for="g in data.groups" :key="g.criterion ?? 'other'"><a :href="`#c-${g.criterion ?? 'other'}`">{{ g.criterion ?? "Not scored" }}</a> <span class="muted num">{{ fmtInt(g.issues.length) }}</span></li>
         </ul>
       </nav>
-      <section v-for="g in data.groups" :id="`c-${g.criterion ?? 'other'}`" :key="g.criterion ?? 'other'" class="group" :aria-labelledby="`h-${g.criterion ?? 'other'}`">
+      <section v-for="g in data.groups" :id="`c-${g.criterion ?? 'other'}`" :key="g.criterion ?? 'other'" class="group panel" :aria-labelledby="`h-${g.criterion ?? 'other'}`">
         <div class="group-head">
           <h2 :id="`h-${g.criterion ?? 'other'}`">
             <span v-if="g.criterion" class="num">{{ g.criterion }}&nbsp;</span>{{ g.title }}<span v-if="g.level" class="muted" style="font-weight: 400"> · Level {{ g.level }}</span>
@@ -64,7 +64,7 @@ const csv = (name: string) => {
           </p>
         </div>
         <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
-          <table class="t">
+          <table class="t t-issues">
             <caption class="sr-only">Issues failing {{ g.criterion ?? "no WCAG 2.1 A or AA criterion" }} {{ g.title }}</caption>
             <thead>
               <tr>

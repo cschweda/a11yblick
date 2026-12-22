@@ -5,8 +5,9 @@ import type { EngineDetailRow, EngineFigures } from "@a11yblick/db";
 // engine said about the same check, and what the score counts it as.
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data } = await usePageData<{ site: { id: number; name: string }; engine: "alfa" | "axe"; outcome: "failed" | "passed" | "cantTell"; criterion: string | null; total: number; rows: EngineDetailRow[]; countedAs: Record<string, number>; figures: EngineFigures; pageSize: number }>(`/api/sites/${id}/engines`, () => ({ ...route.query }));
-const NAME = { alfa: "Alfa", axe: "axe-core" } as const;
+const { data } = await usePageData<{ site: { id: number; name: string }; engine: "alfa" | "axe" | "score"; outcome: "failed" | "passed" | "cantTell"; criterion: string | null; total: number; rows: EngineDetailRow[]; countedAs: Record<string, number>; figures: EngineFigures; pageSize: number }>(`/api/sites/${id}/engines`, () => ({ ...route.query }));
+const NAME = { alfa: "Alfa", axe: "axe-core", score: "the score" } as const;
+const COUNTS = { failed: "failed", passed: "passed", cantTell: "waiting for a person" } as const;
 const WORD = { failed: "failed", passed: "passed", cantTell: "could not decide" } as const;
 type View = EngineDetailRow["alfa"];
 const view = (v: View) => {
@@ -40,10 +41,10 @@ const link = (engine: string, outcome: string) => ({ path: `/sites/${id}/engines
       </table>
     </div>
 
-    <section class="section" aria-labelledby="eng-h">
-      <h2 id="eng-h">{{ plural(data.total, "check") }} that {{ NAME[data.engine] }} {{ WORD[data.outcome] }}<template v-if="data.criterion"> under {{ data.criterion }}</template></h2>
+    <section class="section panel" aria-labelledby="eng-h">
+      <h2 id="eng-h">{{ plural(data.total, "check") }} that {{ NAME[data.engine] }} {{ data.engine === "score" ? `counts as ${COUNTS[data.outcome]}` : WORD[data.outcome] }}<template v-if="data.criterion"> under {{ data.criterion }}</template></h2>
       <p v-if="data.criterion" class="small"><NuxtLink :to="link(data.engine, data.outcome)">Show every success criterion</NuxtLink></p>
-      <p v-if="data.outcome === 'failed' && data.total" role="status">
+      <p v-if="data.engine !== 'score' && data.outcome === 'failed' && data.total" role="status">
         Of these, the score counts <strong>{{ fmtInt(counted("failed")) }}</strong> as failed<template v-if="counted('needsReview')">, and <strong>{{ fmtInt(counted("needsReview")) }}</strong> are in <NuxtLink :to="`/sites/${id}/review`">Needs review</NuxtLink> instead</template><template v-if="counted('passed')">, and <strong>{{ fmtInt(counted("passed")) }}</strong> as passed</template>.
         <template v-if="counted('needsReview')"> A failure reaches the score only from a rule that has earned it on the W3C’s test pages; a failure from a rule that has not is put before a person, with the reason in the last column. That is why this engine’s own figure can be lower than the site’s score.</template>
       </p>
@@ -54,7 +55,7 @@ const link = (engine: string, outcome: string) => ({ path: `/sites/${id}/engines
           <tbody>
             <tr v-for="r in data.rows" :key="`${r.pageId}-${r.criterion}`">
               <th scope="row"><span class="num">{{ r.criterion }}</span> {{ r.title }}</th>
-              <td><NuxtLink :to="`/pages/${r.pageId}`" style="overflow-wrap: anywhere">{{ r.url }}</NuxtLink><div class="small"><NuxtLink :to="{ path: `/sites/${id}/review`, query: { criterion: r.criterion, verdict: 'all' } }">Items to review for {{ r.criterion }}</NuxtLink></div></td>
+              <td class="url"><NuxtLink :to="`/pages/${r.pageId}`" style="overflow-wrap: anywhere">{{ r.url }}</NuxtLink><div class="small"><NuxtLink :to="{ path: `/sites/${id}/review`, query: { criterion: r.criterion, verdict: 'all' } }">Items to review for {{ r.criterion }}</NuxtLink></div></td>
               <td>{{ view(r.alfa) }}</td>
               <td>{{ view(r.axe) }}</td>
               <td><StateWord :value="r.reconciled === 'failed' ? 'failing' : r.reconciled" /></td>

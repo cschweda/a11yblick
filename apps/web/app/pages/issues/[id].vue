@@ -68,9 +68,8 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
   <div>
     <SiteHead :site="data.site" :title="issue.title" />
 
-    <section class="section">
-      <div class="grid12">
-        <div class="col-7 stack">
+    <div class="panels panels-lead">
+      <section class="panel stack" aria-label="The issue">
           <p style="display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: baseline">
             <strong><StateWord :value="issue.state" /></strong>
             <span v-if="issue.label" class="tag tag-strong">{{ issue.label === "regressed" ? "Came back" : issue.label === "engine-update" ? "From an engine update" : "New" }}</span>
@@ -91,9 +90,10 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
           <p v-if="(issue.state === 'false-positive' || issue.state === 'acknowledged') && issue.reason" class="notice">
             Marked {{ stateOf(issue.state).word.toLowerCase() }}<template v-if="issue.decidedBy"> by {{ issue.decidedBy }}</template><template v-if="issue.decidedAt"> on <AppTime :at="issue.decidedAt" format="date" /></template>: “{{ issue.reason }}”
           </p>
-        </div>
-        <div class="col-5">
-          <dl class="facts">
+      </section>
+      <div class="panelstack">
+        <section class="panel" aria-label="In figures">
+          <dl class="facts facts-2">
             <div>
               <dt>Points if fixed</dt>
               <dd class="figure">{{ issue.scored && issue.state === "open" ? fmtPoints(issue.gain.alone) : "—" }}</dd>
@@ -116,7 +116,8 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
               <dd class="small">First <AppTime :at="issue.firstSeen" format="date" /><br />Last <AppTime :at="issue.lastSeen" format="date" /></dd>
             </div>
           </dl>
-          <div style="margin-top: 1.5rem">
+        </section>
+        <section class="panel" aria-label="The rule and the engines">
             <h3>The WCAG 2.1 rule it breaks</h3>
             <p v-if="issue.criteriaInfo.length === 0" class="small muted">None in WCAG 2.1 A or AA: it is reported and does not count toward the score.</p>
             <ul v-else style="list-style: none; padding: 0">
@@ -138,12 +139,11 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
               </table>
             </div>
             <p v-if="issue.act.length" class="small muted" style="margin-top: 0.5rem">W3C ACT rule: <template v-for="(a, n) in issue.act" :key="a">{{ n ? ", " : "" }}<a :href="`https://www.w3.org/WAI/standards-guidelines/act/rules/${a}/`" rel="noreferrer" class="mono">{{ a }}</a></template>, the W3C’s shared definition both engines’ rules are checked against.</p>
-          </div>
-        </div>
+          </section>
       </div>
-    </section>
+    </div>
 
-    <section v-if="data.canEdit && issue.state !== 'fixed' && issue.state !== 'page-gone'" class="section" aria-labelledby="decide-h">
+    <section v-if="data.canEdit && issue.state !== 'fixed' && issue.state !== 'page-gone'" class="section panel" aria-labelledby="decide-h">
       <h2 id="decide-h">Your decision</h2>
       <template v-if="issue.state === 'open'">
         <p class="muted">Fixing the page is the only thing that marks an issue fixed. If the engines are wrong about it, or it is known and waiting, say so here; every decision is recorded with your name.</p>
@@ -166,7 +166,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
       </template>
     </section>
 
-    <section v-if="data.example" class="section" aria-labelledby="see-h">
+    <section v-if="data.example" class="section panel" aria-labelledby="see-h">
       <h2 id="see-h">What it looks like</h2>
       <p class="muted" style="max-width: 60rem">
         Number {{ data.example.mark.n }}, outlined, on <NuxtLink :to="`/pages/${data.example.pageId}`">{{ data.example.url }}</NuxtLink> as it was scanned <AppTime :at="data.example.at" />. Form fields, email addresses and phone numbers are blocked out in grey.
@@ -174,7 +174,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
       <ShotView :page-id="data.example.pageId" :width="data.example.width" :height="data.example.height" :version="data.example.at" :focus="data.example.mark" :alt="`Part of the page, with the element that has this issue outlined and numbered ${data.example.mark.n}. Its markup is in the table that follows.`" />
     </section>
 
-    <section class="section" aria-labelledby="occ-h">
+    <section class="section panel" aria-labelledby="occ-h">
       <h2 id="occ-h">Where it occurs</h2>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">

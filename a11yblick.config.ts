@@ -205,7 +205,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.2",
+  version: "1.0.4",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -301,6 +301,13 @@ export const instance = {
 export const scoring: { whenPagesUnread: "provisional" | "none" } = {
   whenPagesUnread: "provisional",
 };
+
+/**
+ * The colour a score is shown in: green from `good` up, amber from `caution`
+ * up to `good`, red below `caution`. Colour only: nothing here changes a
+ * score, and none of it says a site conforms to WCAG.
+ */
+export const scoreColours = { good: 90, caution: 70 } as const;
 
 export const scanning = {
   /** Every page is rendered at this size. Contrast, reflow and what is visible depend on it. */
@@ -650,5 +657,5 @@ export const settings: readonly Setting[] = [
  */
 export const otherVariables = "see the comment above" as const;
 
-const config = { ports, egressAllowedPorts, containers, paths, instance, scoring, scanning, crawl, accounts, retention, modules, mail, settings } as const;
+const config = { ports, egressAllowedPorts, containers, paths, instance, scoring, scoreColours, scanning, crawl, accounts, retention, modules, mail, settings } as const;
 export default config;

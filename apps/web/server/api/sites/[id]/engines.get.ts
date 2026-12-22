@@ -2,12 +2,13 @@ import { core } from "../../../utils/core";
 import { oneOf, pageNum, siteOf, text } from "../../../utils/http";
 
 // The checks behind one engine's own figure: which criterion, on which page,
-// what the other engine said, and what the score counts it as.
+// what the other engine said, and what the score counts it as. `engine=score`
+// lists them by what the score counts, whichever engine settled them.
 export default defineEventHandler(async (event) => {
   const { site, siteId } = await siteOf(event);
   const { db, lib } = await core();
   const q = getQuery(event);
-  const engine = oneOf(q.engine, ["alfa", "axe"] as const) ?? "alfa";
+  const engine = oneOf(q.engine, ["alfa", "axe", "score"] as const) ?? "alfa";
   const outcome = oneOf(q.outcome, ["failed", "passed", "cantTell"] as const) ?? "failed";
   const criterion = /^\d+\.\d+\.\d+$/.test(text(q.criterion, 12)) ? text(q.criterion, 12) : undefined;
   const page = pageNum(q.page);
