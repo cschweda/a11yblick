@@ -11,8 +11,8 @@ Any release that changes scores says so under **Scoring**, with the reason.
 ### Added
 
 - **A button to the left of every page scans it again, at once.** It is on the Record (which had none), on Pages, and on the list of where an issue occurs, for anyone who may change the site. How the scan is going is said under the page's address, and the figures change when it ends.
-
 - **The Record says which page each open finding is on.** It gave only how many. Where a finding is on several pages, the first are shown and a button lists the others in place, here, on Issues and on an issue's own screen; each page can be scanned again from there.
+- **An issue's own screen offers its full CSV beside the button that scans its pages again:** every element still to fix, on every page, with its HTML, what is wrong and how to fix it.
 
 ### Fixed
 

@@ -213,7 +213,7 @@ describe("one account asking for too much", () => {
 });
 
 describe("signed out", () => {
-  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/public/status", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/status/stream", "/api/sites/1", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/pages/1", "/api/scans/1", "/api/checks/1"];
+  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/public/status", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/status/stream", "/api/sites/1", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/issues/1/pages", "/api/issues/1/report.csv", "/api/pages/1", "/api/scans/1", "/api/checks/1"];
   it.each(closed)("%s answers 401", async (path) => {
     expect((await call(path)).status).toBe(401);
   });

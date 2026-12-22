@@ -1564,16 +1564,19 @@ export function exportOccurrences(db: Db, siteId: number, filter: IssueFilter = 
 const REPORT_HEADER = ["site", "site address", "page URL", "WCAG success criteria", "criterion names", "level", "counts toward the score", "issue id", "issue", "check", "what's wrong", "how to fix", "whose", "severity", "element path", "HTML (redacted)", "found by", "engines", "state", "label", "first seen on this page", "last seen on this page", "help URL"];
 
 /** The report's rows for one site: one per element on a page, each carrying everything needed to act on it. */
-function* reportRows(db: Db, siteId: number, filter: IssueFilter): Generator<unknown[]> {
+function* reportRows(db: Db, siteId: number, filter: IssueFilter, only?: number): Generator<unknown[]> {
   const m = map();
   const site = db.prepare("select name, base_url from sites where id = ?").get(siteId) as { name: string; base_url: string } | undefined;
   if (!site) return;
   const names = new Map(scoredCriteria(m).map((c) => [c.id, c.title]));
+  // One issue alone is a list of what is still to fix: its open elements.
+  const where = only === undefined ? "o.issue_id = ?" : "o.issue_id = ? and o.state = 'open'";
   for (const issue of issueList(db, siteId, filter).all) {
+    if (only !== undefined && issue.id !== only) continue;
     const help = checkHelp(issue.check, m.checks[issue.check]?.title ?? issue.title);
     const criteria = issue.criteria.map((c) => (names.has(c) ? `${c} ${names.get(c)}` : c));
     for (let offset = 0; ; offset += 500) {
-      const batch = occurrenceRows(db, "o.issue_id = ?", [issue.id], 500, offset);
+      const batch = occurrenceRows(db, where, [issue.id], 500, offset);
       for (const o of batch) {
         yield [site.name, site.base_url, o.url, issue.criteria, criteria, issue.level ?? "", issue.scored ? "yes" : "no", issue.id, issue.title, issue.check, help.wrong, help.fix, ownerWord(issue.owner), issue.severity ?? "", o.nodePath ?? "", o.snippet ?? "", o.foundBy.map((e) => (e === "axe" ? "axe-core" : "Alfa")), o.agreement, o.state, issue.label ?? "", o.firstSeen, o.lastSeen, help.url];
       }
@@ -1589,6 +1592,13 @@ function* reportRows(db: Db, siteId: number, filter: IssueFilter): Generator<unk
  */
 export function exportReport(db: Db, siteId: number, filter: IssueFilter = {}, now: Date = new Date()): Csv {
   return csv(db, siteId, "report", REPORT_HEADER, reportRows(db, siteId, filter), now);
+}
+
+/** The same report for one issue: every element still open, on every page it is on. */
+export function exportIssueReport(db: Db, issueId: number, now: Date = new Date()): Csv | null {
+  const issue = db.prepare("select site_id from issues where id = ?").get(issueId) as { site_id: number } | undefined;
+  if (!issue) return null;
+  return csv(db, issue.site_id, `issue-${issueId}`, REPORT_HEADER, reportRows(db, issue.site_id, { state: "all", scored: "all" }, issueId), now);
 }
 
 /** The same report for several sites in one file (`null`: every site). Open issues, scored or not. */

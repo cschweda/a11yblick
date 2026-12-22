@@ -301,6 +301,7 @@ a:hover { color: var(--accent); }
 .plainlist { list-style: none; padding: 0; margin: 0; }
 .plainlist li + li { margin-top: 0.3rem; }
 .rescan { margin-top: 1.75rem; }
+.rescan-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
 .rescan p { margin: 0.5rem 0 0; max-width: 60ch; }
 .where > ul { margin: 0; padding: 0; list-style: none; }
 .where { margin: 0.7rem 0 0; padding: 0; font-weight: 400; font-size: 0.875rem; overflow-wrap: anywhere; }

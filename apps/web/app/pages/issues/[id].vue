@@ -31,6 +31,7 @@ const asked = () => {
   return refresh();
 };
 useScanWatch(() => data.value.scanning, refresh, () => (rescanned.value = true));
+const mayDownload = useMayDownload();
 const mayRescan = computed(() => data.value.canEdit && data.value.rescanPages > 0);
 // One button a page, on the first of its open elements in the table.
 const firstOfPage = computed(() => {
@@ -83,8 +84,12 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
           <p class="small"><a :href="issue.help.url" rel="noreferrer">More about this check</a></p>
           <div v-if="mayRescan" class="rescan">
             <h2>Fixed it?</h2>
-            <RescanButton primary :path="`/api/issues/${id}/rescan`" :label="data.rescanPages === 1 ? 'Scan its page again' : `Scan its ${fmtInt(data.rescanPages)} pages again`" @asked="asked" />
-            <p class="small muted">Reads {{ data.rescanPages === 1 ? "the page this issue is on" : `the ${fmtInt(data.rescanPages)} pages this issue is on` }} again now, without waiting for the schedule. An element that is gone is marked fixed and the site’s score moves with it, up or down; the scan and the score it left are kept in <NuxtLink :to="`/sites/${data.site.id}/record`">the site’s record</NuxtLink>. To scan one page, use its button under Where it occurs.</p>
+            <div class="rescan-row">
+              <RescanButton primary :path="`/api/issues/${id}/rescan`" :label="data.rescanPages === 1 ? 'Scan its page again' : `Scan its ${fmtInt(data.rescanPages)} pages again`" @asked="asked" />
+              <UButton v-if="mayDownload" :to="`/api/issues/${id}/report.csv`" external download color="neutral" variant="outline">Download the full CSV</UButton>
+            </div>
+            <p v-if="mayDownload" class="small muted">The CSV lists every element still to fix, on every page: its address, where the element is, its HTML, what is wrong and how to fix it. Fix them, then scan the pages again.</p>
+            <p class="small muted">The scan reads {{ data.rescanPages === 1 ? "the page this issue is on" : `the ${fmtInt(data.rescanPages)} pages this issue is on` }} again now, without waiting for the schedule. An element that is gone is marked fixed and the site’s score moves with it, up or down; the scan and the score it left are kept in <NuxtLink :to="`/sites/${data.site.id}/record`">the site’s record</NuxtLink>. To scan one page, use its button under Where it occurs.</p>
           </div>
           <ScanNote :scanning="data.scanning" :done="rescanned" what="This page" />
           <p v-if="(issue.state === 'false-positive' || issue.state === 'acknowledged') && issue.reason" class="notice">
