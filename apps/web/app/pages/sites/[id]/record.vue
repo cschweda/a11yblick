@@ -29,7 +29,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
       <span class="small muted">A record of this site’s automated accessibility checks, for auditors, counsel and managers. It lists findings: share it deliberately.</span>
     </div>
 
-    <section class="section" aria-labelledby="rec-h">
+    <section class="section panel" aria-labelledby="rec-h">
       <p class="label">Record of automated accessibility checks</p>
       <h2 id="rec-h" class="rec-title">{{ r.site.name }}</h2>
       <p class="mono">{{ r.site.address }}</p>
@@ -38,7 +38,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
       <div class="grid12" style="margin-top: 2rem">
         <div class="col-5">
           <p class="label">Automated WCAG 2.1 AA score</p>
-          <p class="score" :data-kind="scoreKind(r.score)">{{ fmtScore(r.score.score) }}</p>
+          <p class="score" :data-band="scoreBand(r.score.score)">{{ fmtScore(r.score.score) }}</p>
           <ScoreStanding :score="r.score.score" :provisional="r.score.provisional" :pages-not-read="r.score.pagesNotRead" :pages-set-aside="r.score.pagesSetAside" :pages-included="r.score.pagesIncluded" :site-id="r.site.id" />
           <p v-if="r.score.score === null && r.score.why" class="lede"><strong>{{ r.score.why }}</strong></p>
           <p class="muted">Out of 100. <NuxtLink :to="`/sites/${r.site.id}/criteria`">{{ fmtInt(r.score.passed + r.score.failed) }} checks</NuxtLink> of a success criterion on a page: {{ fmtInt(r.score.passed) }} passed, <NuxtLink :to="`/sites/${r.site.id}/issues`">{{ fmtInt(r.score.failed) }} failed</NuxtLink>, on <NuxtLink :to="{ path: `/sites/${r.site.id}/pages`, query: { status: 'scanned' } }">{{ plural(r.score.pagesIncluded, "page") }}</NuxtLink><template v-if="notRead"> of {{ fmtInt(r.pages.length) }}. <NuxtLink to="#pages-h"><strong>{{ plural(notRead, "page was", "pages were") }} not read</strong></NuxtLink> and {{ notRead === 1 ? "is" : "are" }} in no figure here: see why, below</template>.</p>
@@ -52,7 +52,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
               <tbody>
                 <tr v-for="row in rows" :key="row.name">
                   <th scope="row" class="wide"><span :style="{ fontWeight: row.strong ? 800 : 600 }">{{ row.name }}</span><div class="small muted" style="font-weight: 400">{{ row.note }}</div></th>
-                  <td class="r"><span :class="row.strong ? 'score-s' : 'figure'">{{ fmtScore(row.score) }}</span></td>
+                  <td class="r"><span :class="row.strong ? 'score-s' : 'figure'" :data-band="row.strong ? scoreBand(row.score) : undefined">{{ fmtScore(row.score) }}</span></td>
                   <td class="r"><NuxtLink :to="row.engine ? { path: `/sites/${r.site.id}/engines`, query: { engine: row.engine, outcome: 'failed' } } : `/sites/${r.site.id}/criteria`">{{ fmtInt(row.passed + row.failed) }}<span class="sr-only"> checks: open them</span></NuxtLink></td>
                   <td class="r"><NuxtLink v-if="row.engine" :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: row.engine, outcome: 'passed' } }">{{ fmtInt(row.passed) }}<span class="sr-only"> passed: see them</span></NuxtLink><NuxtLink v-else :to="`/sites/${r.site.id}/criteria`">{{ fmtInt(row.passed) }}<span class="sr-only"> passed: by success criterion</span></NuxtLink></td>
                   <td class="r"><NuxtLink v-if="row.engine" :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: row.engine, outcome: 'failed' } }">{{ fmtInt(row.failed) }}<span class="sr-only"> failed: see them and why</span></NuxtLink><NuxtLink v-else :to="`/sites/${r.site.id}/issues`">{{ fmtInt(row.failed) }}<span class="sr-only"> failed: the issues</span></NuxtLink></td>
@@ -66,7 +66,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
       </div>
     </section>
 
-    <section class="section" aria-labelledby="scans-h">
+    <section class="section panel" aria-labelledby="scans-h">
       <h2 id="scans-h">Every check, newest first</h2>
       <p class="muted">{{ plural(r.scansTotal, "scan") }} on record<span v-if="r.scansTotal > r.scans.length">; the latest {{ r.scans.length }} are listed</span>. The score is the site’s score as it was settled when that scan completed.</p>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
@@ -89,7 +89,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
       </div>
     </section>
 
-    <section class="section" aria-labelledby="pages-h">
+    <section class="section panel" aria-labelledby="pages-h">
       <h2 id="pages-h">Pages</h2>
       <p class="muted">{{ plural(r.pages.length, "page") }}, each at its latest result. A page that could not be read is listed and not scored.</p>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
@@ -113,7 +113,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
       </div>
     </section>
 
-    <section class="section" aria-labelledby="find-h">
+    <section class="section panel" aria-labelledby="find-h">
       <h2 id="find-h">Open findings, by success criterion</h2>
       <p v-if="r.findingsTotal === 0" class="lede">No open finding.</p>
       <p v-else class="muted">{{ plural(r.findingsTotal, "open issue") }}. Findings outside WCAG 2.1 A and AA are listed last and do not count toward the score. The full list of pages and elements is in the CSV report.</p>
@@ -141,7 +141,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
       </div>
     </section>
 
-    <section class="section grid12" aria-labelledby="method-h">
+    <section class="section panel grid12" aria-labelledby="method-h">
       <div class="col-4"><h2 id="method-h">How this was measured</h2></div>
       <div class="col-8">
         <p>Each page was loaded in a real browser and tested by two open-source engines: <strong>Alfa</strong>, the engine Siteimprove built and publishes, which in Siteimprove’s words “powers the Siteimprove Accessibility product” (alfa.siteimprove.com/code-checker/faq), and <strong>axe-core</strong>, by Deque, a separate product and the engine behind the accessibility audit in Google’s Lighthouse (github.com/dequelabs/axe-core). Both were used unmodified<span v-if="r.versions"> ({{ r.versions.engines }}; rule map {{ r.versions.ruleMap }}; score formula {{ r.versions.formula }})</span>.</p>

@@ -13,7 +13,7 @@ const problems = (row: ScanListRow) => Object.entries(row.byStatus).filter(([s, 
 <template>
   <div>
     <SiteHead :site="data.site" title="Scans" />
-    <section class="section"><ScanStatus :status="status" detailed /></section>
+    <section class="section panel"><ScanStatus :status="status" detailed /></section>
     <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
         <caption class="sr-only">Every scan of this site, newest first</caption>
@@ -31,7 +31,7 @@ const problems = (row: ScanListRow) => Object.entries(row.byStatus).filter(([s, 
             </td>
             <td class="r"><NuxtLink :to="`/scans/${s.id}`">{{ fmtInt(s.pagesDone) }}<span class="sr-only"> pages in this scan</span></NuxtLink><span v-if="s.pagesFound !== s.pagesDone" class="muted"> of {{ fmtInt(s.pagesFound) }}</span></td>
             <td><span v-for="([st, n], i) in problems(s)" :key="st">{{ i ? ", " : "" }}<NuxtLink :to="`/scans/${s.id}?status=${st}`">{{ fmtInt(n) }} {{ stateOf(st).word.toLowerCase() }}</NuxtLink></span><span v-if="problems(s).length === 0" class="muted">None</span></td>
-            <td class="r"><NuxtLink v-if="s.state === 'completed'" :to="`/scans/${s.id}`">{{ fmtScore(s.score) }}<span class="sr-only">: this scan</span></NuxtLink><span v-else>—</span></td>
+            <td class="r"><NuxtLink v-if="s.state === 'completed'" :to="`/scans/${s.id}`" :data-band="scoreBand(s.score)">{{ fmtScore(s.score) }}<span class="sr-only">: this scan</span></NuxtLink><span v-else>—</span></td>
             <td class="small">{{ s.trigger === "schedule" ? "The schedule" : s.requestedBy.join(", ") || s.trigger }}</td>
           </tr>
           <tr v-if="data.rows.length === 0"><td colspan="7">No scan yet.</td></tr>

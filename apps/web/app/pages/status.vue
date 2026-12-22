@@ -10,6 +10,7 @@ interface Full {
   queue: { running: number; queued: number; paused: number; stalled: number };
   day: { completed: number; failed: number; cancelled: number; pages: number };
   last: { finishedAt: string | null; state: string } | null;
+  waiting: { siteId: number; site: string; type: string; since: string }[];
   scans: { id: number; siteId: number; site: string; state: string; type: string; pagesDone: number; startedAt: string | null; finishedAt: string | null }[];
   // The server's own details are an admin's.
   version?: string;
@@ -81,7 +82,7 @@ const diskUsed = computed(() => { const d = full.value?.database; return d?.disk
     </div>
 
     <template v-if="full">
-      <section class="section" aria-labelledby="st-now">
+      <section class="section panel" aria-labelledby="st-now">
         <h2 id="st-now">Right now</h2>
         <p v-if="!full.admin" class="small muted">Counted over the sites you have access to.</p>
         <dl class="facts">
@@ -94,7 +95,7 @@ const diskUsed = computed(() => { const d = full.value?.database; return d?.disk
         <p v-if="full.queue.stalled" class="small" style="margin-top: 1rem">A stalled scan stopped making progress and was set aside. Its site’s Scans page says where it stopped and can resume it.</p>
       </section>
 
-      <section class="section" aria-labelledby="st-day">
+      <section class="section panel" aria-labelledby="st-day">
         <h2 id="st-day">The last 24 hours</h2>
         <dl class="facts">
           <div><dt>Scans completed</dt><dd class="figure"><a href="#st-scans">{{ fmtInt(full.day.completed) }}</a></dd></div>
@@ -105,14 +106,23 @@ const diskUsed = computed(() => { const d = full.value?.database; return d?.disk
         </dl>
       </section>
 
-      <section class="section" aria-labelledby="st-scans">
+      <section class="section panel" aria-labelledby="st-scans">
         <h2 id="st-scans" tabindex="-1">The scans behind these figures</h2>
-        <p v-if="!full.scans.length" class="muted">No scan is running or waiting, and none ended in the last 24 hours.</p>
+        <p v-if="!full.scans.length && !full.waiting.length" class="muted">No scan is running or waiting, and none ended in the last 24 hours.</p>
         <div v-else class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
           <table class="t">
             <caption class="sr-only">Scans running, waiting, or ended in the last 24 hours</caption>
             <thead><tr><th scope="col">Scan</th><th scope="col">Site</th><th scope="col">Kind</th><th scope="col">State</th><th scope="col" class="r">Pages read</th><th scope="col">Started</th><th scope="col">Ended</th></tr></thead>
             <tbody>
+              <tr v-for="w in full.waiting" :key="`w-${w.siteId}`">
+                <th scope="row"><NuxtLink :to="`/sites/${w.siteId}/scans`">Next scan<span class="sr-only">: {{ w.site }}</span></NuxtLink></th>
+                <td><NuxtLink :to="`/sites/${w.siteId}`">{{ w.site }}</NuxtLink></td>
+                <td>{{ scanTypeWord(w.type) }}</td>
+                <td><StateWord value="queued" /></td>
+                <td class="r">—</td>
+                <td>Not yet; asked for <AppTime :at="w.since" /></td>
+                <td>—</td>
+              </tr>
               <tr v-for="scan in full.scans" :key="scan.id">
                 <th scope="row"><NuxtLink :to="`/scans/${scan.id}`">Scan {{ scan.id }}</NuxtLink></th>
                 <td><NuxtLink :to="`/sites/${scan.siteId}`">{{ scan.site }}</NuxtLink></td>
@@ -127,7 +137,7 @@ const diskUsed = computed(() => { const d = full.value?.database; return d?.disk
         </div>
       </section>
 
-      <section v-if="full.web && full.database && full.worker && full.ledger" class="section" aria-labelledby="st-parts">
+      <section v-if="full.web && full.database && full.worker && full.ledger" class="section panel" aria-labelledby="st-parts">
         <h2 id="st-parts">Each part, in detail</h2>
         <div class="tablewrap" tabindex="0" role="group" aria-label="Details table: scrolls sideways on a narrow screen">
           <table class="t">

@@ -1,8 +1,13 @@
 // Words and numbers, formatted one way everywhere. English only in v1.
+import { scoreColours } from "../../../../a11yblick.config.ts";
 
 export const fmtInt = (n: number | null | undefined) => (n === null || n === undefined ? "—" : new Intl.NumberFormat("en-US").format(n));
-/** For colouring a score: the whole site's, one over only the pages that were read, or none. */
-export const scoreKind = (score: { score: number | null; provisional?: boolean } | null | undefined): "complete" | "provisional" | undefined => (!score || score.score === null ? undefined : score.provisional ? "provisional" : "complete");
+/** The colour of a score (`scoreColours` in a11yblick.config.ts): green, amber or red. Taken from the figure as it is shown, to one decimal. */
+export const scoreBand = (score: number | null | undefined): "good" | "caution" | "bad" | undefined => {
+  if (score === null || score === undefined) return undefined;
+  const shown = Number(score.toFixed(1));
+  return shown >= scoreColours.good ? "good" : shown >= scoreColours.caution ? "caution" : "bad";
+};
 export const fmtScore = (n: number | null | undefined) => (n === null || n === undefined ? "—" : n.toFixed(1));
 export const fmtPoints = (n: number) => (n > 0 ? `+${n.toFixed(1)}` : n.toFixed(1));
 export const plural = (n: number, one: string, many = `${one}s`) => `${fmtInt(n)} ${n === 1 ? one : many}`;

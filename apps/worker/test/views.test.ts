@@ -269,6 +269,12 @@ describe("tables", () => {
         expect(Object.values(detail.countedAs).reduce((a, b) => a + b, 0)).toBe(n);
       }
     }
+    // Every count in the success criteria table opens onto that many checks, whichever engine settled them.
+    for (const row of criteriaTable(r.db, r.siteId)) {
+      for (const [outcome, n] of [["failed", row.pagesFailing], ["passed", row.pagesPassing], ["cantTell", row.pagesReview]] as const) {
+        expect(engineDetail(r.db, r.siteId, { engine: "score", outcome, criterion: row.id, limit: 500 }).total, `${row.id} ${outcome}`).toBe(n);
+      }
+    }
     const one = engineDetail(r.db, r.siteId, { engine: "axe", outcome: "failed", limit: 500 }).rows[0]!;
     expect(engineDetail(r.db, r.siteId, { engine: "axe", outcome: "failed", criterion: one.criterion, limit: 500 }).rows.every((row) => row.criterion === one.criterion)).toBe(true);
     const pages = pageList(r.db, r.siteId, { limit: 500 }).all;

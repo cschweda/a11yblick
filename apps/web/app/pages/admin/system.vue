@@ -14,16 +14,16 @@ const line = (x: unknown) => (typeof x === "string" ? x : JSON.stringify(x));
 <template>
   <div>
     <AdminNav title="System" />
-    <section class="section">
+    <section class="section panel">
       <dl class="facts">
-        <div><dt>Worker</dt><dd style="font-weight: 600"><StateWord :value="alive ? 'completed' : 'stalled'" /></dd><dd class="small muted">{{ alive ? "Running" : data.worker ? "Has not reported for over a minute" : "Has never reported" }}<template v-if="data.worker">; last heard <AppTime :at="data.worker.heartbeatAt" format="short" /></template></dd></div>
+        <div><dt>Worker</dt><dd style="font-weight: 600"><span class="statusdot" :class="alive ? 'statusdot-ok' : 'statusdot-down'"><span class="dot" aria-hidden="true" />{{ alive ? "Running" : "Not answering" }}</span></dd><dd class="small muted">{{ alive ? "Reporting" : data.worker ? "Has not reported for over a minute" : "Has never reported" }}<template v-if="data.worker">; last heard <AppTime :at="data.worker.heartbeatAt" format="short" /></template></dd></div>
         <div><dt>Scan data</dt><dd class="figure">{{ mb(data.files.scanData) }}</dd></div>
         <div><dt>Accounts data</dt><dd class="figure">{{ mb(data.files.accounts) }}</dd></div>
         <div><dt>Time zone</dt><dd>{{ data.timeZone }}</dd><dd class="small muted">Node {{ data.node }}</dd></div>
       </dl>
       <details v-if="data.worker" style="margin-top: 1.25rem"><summary>What the worker reported at start</summary><pre class="snippet" tabindex="0">{{ JSON.stringify(data.worker.info, null, 2) }}</pre></details>
     </section>
-    <section class="section" aria-labelledby="al-h">
+    <section class="section panel" aria-labelledby="al-h">
       <h2 id="al-h">Alerts</h2>
       <p v-if="data.alerts.length === 0" class="muted">None.</p>
       <ul v-else style="list-style: none; padding: 0">
@@ -32,7 +32,7 @@ const line = (x: unknown) => (typeof x === "string" ? x : JSON.stringify(x));
         </li>
       </ul>
     </section>
-    <section class="section" aria-labelledby="um-h">
+    <section class="section panel" aria-labelledby="um-h">
       <h2 id="um-h">Rules the map does not know</h2>
       <p class="muted">A rule an engine reports that the rule map has no entry for is shown, never scored, and never guessed at. It needs a mapping in the next release.</p>
       <p v-if="data.unmapped.length === 0">None: every rule either engine can report is mapped.</p>

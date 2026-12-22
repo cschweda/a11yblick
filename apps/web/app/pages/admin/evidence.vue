@@ -49,7 +49,7 @@ const kindWord = (kind: string) => ({ page: "Page result", scan: "Scan ended", r
   <div>
     <AdminNav title="Answers for auditors" />
 
-    <section class="section grid12" aria-labelledby="ev-what">
+    <section class="section panel grid12" aria-labelledby="ev-what">
       <div class="col-4"><h2 id="ev-what">What this is</h2></div>
       <div class="col-8">
         <p class="lede">The questions an auditor, a manager or counsel asks, answered from the database while you look.</p>
@@ -57,7 +57,7 @@ const kindWord = (kind: string) => ({ page: "Page result", scan: "Scan ended", r
       </div>
     </section>
 
-    <section class="section" aria-labelledby="ev-site">
+    <section class="section panel" aria-labelledby="ev-site">
       <div class="grid12">
         <div class="col-4"><h2 id="ev-site">About a site</h2></div>
         <div class="col-8">
@@ -73,7 +73,7 @@ const kindWord = (kind: string) => ({ page: "Page result", scan: "Scan ended", r
           <div><dt>Last scanned</dt><dd style="font-weight: 700"><AppTime :at="e.site.lastScanAt" /></dd></div>
           <div><dt>First scanned</dt><dd style="font-weight: 700"><AppTime :at="e.site.firstScanAt" /></dd></div>
           <div><dt>Completed scans</dt><dd class="figure"><NuxtLink :to="`/sites/${e.site.site.id}/scans`">{{ fmtInt(e.site.scansCompleted) }}</NuxtLink></dd></div>
-          <div><dt>Score now</dt><dd class="figure"><NuxtLink :to="`/sites/${e.site.site.id}/record`">{{ fmtScore(e.site.score.score) }}</NuxtLink></dd><dd class="small muted"><NuxtLink :to="`/sites/${e.site.site.id}/criteria`">{{ fmtInt(e.site.score.passed) }} passed, {{ fmtInt(e.site.score.failed) }} failed</NuxtLink>, on <NuxtLink :to="`/sites/${e.site.site.id}/pages`">{{ plural(e.site.score.pagesIncluded, "page") }}</NuxtLink></dd></div>
+          <div><dt>Score now</dt><dd class="figure" :data-band="scoreBand(e.site.score.score)"><NuxtLink :to="`/sites/${e.site.site.id}/record`">{{ fmtScore(e.site.score.score) }}</NuxtLink></dd><dd class="small muted"><NuxtLink :to="`/sites/${e.site.site.id}/criteria`">{{ fmtInt(e.site.score.passed) }} passed, {{ fmtInt(e.site.score.failed) }} failed</NuxtLink>, on <NuxtLink :to="`/sites/${e.site.site.id}/pages`">{{ plural(e.site.score.pagesIncluded, "page") }}</NuxtLink></dd></div>
           <div><dt>Alfa alone</dt><dd class="figure"><NuxtLink :to="{ path: `/sites/${e.site.site.id}/engines`, query: { engine: 'alfa', outcome: 'failed' } }">{{ fmtScore(e.site.engines.alfa.score) }}</NuxtLink></dd></div>
           <div><dt>axe-core alone</dt><dd class="figure"><NuxtLink :to="{ path: `/sites/${e.site.site.id}/engines`, query: { engine: 'axe', outcome: 'failed' } }">{{ fmtScore(e.site.engines.axe.score) }}</NuxtLink></dd></div>
           <div><dt>Ledger entries</dt><dd class="figure"><a href="#ev-ledger">{{ fmtInt(e.site.ledger.entries) }}</a></dd><dd class="small muted">{{ fmtInt(e.site.ledger.pages) }} page results<template v-if="e.site.ledger.first">, since <AppTime :at="e.site.ledger.first" format="date" /></template></dd></div>
@@ -121,7 +121,7 @@ const kindWord = (kind: string) => ({ page: "Page result", scan: "Scan ended", r
       </div>
     </section>
 
-    <section class="section" aria-labelledby="ev-ledger">
+    <section class="section panel" aria-labelledby="ev-ledger">
       <div class="grid12">
         <div class="col-4">
           <h2 id="ev-ledger">The scan ledger</h2>
@@ -183,7 +183,7 @@ const kindWord = (kind: string) => ({ page: "Page result", scan: "Scan ended", r
       </div>
     </section>
 
-    <section class="section" aria-labelledby="ev-qa">
+    <section class="section panel" aria-labelledby="ev-qa">
       <div class="grid12"><div class="col-4"><h2 id="ev-qa">Standing answers</h2></div><div class="col-8"><p class="muted">Short answers to the questions that come up every time, with where to check each one.</p></div></div>
       <div class="qa">
         <details>

@@ -33,6 +33,8 @@ const me = useMe();
         <p class="lede">One score for a site: the Automated WCAG 2.1 AA score.</p>
         <p>Each scanned page is tested against each WCAG 2.1 level A and AA success criterion that a machine can test. A page either passes a criterion or fails it. The score is the share of those page-and-criterion checks that passed, out of 100, pooled over every scanned page.</p>
         <p>100 means no automated failure was found. While even one remains, the score shows 99.9 at most, however large the site.</p>
+        <p>The colour of a score only says how high it is. It is the same rule everywhere, and it is not a mark of conformance.</p>
+        <ScoreKey style="margin-bottom: 1rem" />
         <p>Only failures of WCAG 2.1 A and AA criteria can move it. Best practices, AAA criteria and criteria new in WCAG 2.2 are reported, labelled “not scored”, and left out of the number.</p>
         <p>It is not a statement that a site conforms to WCAG. Automated checks can settle only part of the standard: they cannot judge whether alternative text is meaningful, whether a page works by keyboard, whether captions are accurate.</p>
       </div>
