@@ -1,10 +1,11 @@
 import { core } from "../../../utils/core";
+import { heavyHandler } from "../../../utils/heavy";
 import { oneOf, pageNum, siteOf, text } from "../../../utils/http";
 
 // The checks behind one engine's own figure: which criterion, on which page,
 // what the other engine said, and what the score counts it as. `engine=score`
 // lists them by what the score counts, whichever engine settled them.
-export default defineEventHandler(async (event) => {
+export default heavyHandler(async (event) => {
   const { site, siteId } = await siteOf(event);
   const { db, lib } = await core();
   const q = getQuery(event);

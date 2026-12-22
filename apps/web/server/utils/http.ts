@@ -89,6 +89,20 @@ export async function siteOf(event: H3Event, need: "see" | "edit" = "see", id?: 
   return { session, site, siteId, canEdit: auth.canEdit(accounts, session.user, siteId), isAdmin: ADMINS.has(session.user.role), isSuper: session.user.role === "superadmin" };
 }
 
+/**
+ * The site an issue, a page or a scan belongs to, if this user may see it.
+ * Asked before anything about it is worked out, so that one the user may not
+ * see takes no longer to refuse than one that does not exist.
+ */
+export async function siteOfRow(event: H3Event, table: "issues" | "pages" | "scans", need: "see" | "edit" = "see") {
+  sessionOf(event);
+  const { db } = await core();
+  const id = idParam(event);
+  const row = db.prepare(`select site_id from ${table} where id = ?`).get(id) as { site_id: number } | undefined;
+  if (!row) return fail(404, "Not found.");
+  return { id, ...(await siteOf(event, need, row.site_id)) };
+}
+
 export async function record(event: H3Event, action: string, target: string | null, detail: Record<string, unknown> = {}): Promise<void> {
   const { accounts, auth } = await core();
   const session = event.context.session as Session | null | undefined;

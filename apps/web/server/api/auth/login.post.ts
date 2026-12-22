@@ -7,6 +7,10 @@ export default defineEventHandler(async (event) => {
   const result = await auth.login(accounts, { email: text(body?.email, 254), password: text(body?.password, 1000), ip: clientIp(event), userAgent: getRequestHeader(event, "user-agent") ?? null });
   if (!result.ok) {
     if (result.reason === "invalid") return fail(401, "That email address and password do not match an account.");
+    if (result.reason === "busy") {
+      setResponseHeader(event, "Retry-After", 5);
+      return fail(503, "Too many people are signing in at this moment. Try again in a few seconds.");
+    }
     const minutes = Math.max(1, Math.ceil((result.retryAfterSeconds ?? 60) / 60));
     setResponseHeader(event, "Retry-After", result.retryAfterSeconds ?? 60);
     return fail(429, result.reason === "locked" ? `Too many failed sign-ins for this address. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.` : `Too many failed sign-ins from this network. Try again in ${minutes} minutes.`);

@@ -1,9 +1,10 @@
 import { core } from "../../utils/core";
+import { heavyHandler } from "../../utils/heavy";
 import { sessionOf } from "../../utils/http";
 
 // The Sites screen: every site this user may see, with its score, its open
 // issues and its scan status in words (design §11.2).
-export default defineEventHandler(async (event) => {
+export default heavyHandler(async (event) => {
   const session = sessionOf(event);
   const { db, lib, accounts, auth } = await core();
   const sites = lib.siteSummaries(db, auth.visibleSites(accounts, session.user)).map((site) => ({ ...site, status: lib.siteStatus(db, site.id) }));

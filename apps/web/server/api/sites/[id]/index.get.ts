@@ -1,7 +1,8 @@
 import { core } from "../../../utils/core";
+import { heavyHandler } from "../../../utils/heavy";
 import { siteOf } from "../../../utils/http";
 
-export default defineEventHandler(async (event) => {
+export default heavyHandler(async (event) => {
   const { site, siteId, canEdit, isAdmin } = await siteOf(event);
   const { db, lib } = await core();
   return {

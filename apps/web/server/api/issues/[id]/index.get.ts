@@ -1,14 +1,14 @@
 import { core } from "../../../utils/core";
-import { fail, idParam, pageNum, sessionOf, siteOf } from "../../../utils/http";
+import { heavyHandler } from "../../../utils/heavy";
+import { fail, pageNum, siteOfRow } from "../../../utils/http";
 import { scanningOf } from "../../../utils/scanning";
 
-export default defineEventHandler(async (event) => {
-  sessionOf(event);
+export default heavyHandler(async (event) => {
+  const { id, site, canEdit } = await siteOfRow(event, "issues");
   const { db, lib, shots } = await core();
   const page = pageNum(getQuery(event).page);
-  const issue = lib.issueDetail(db, idParam(event), { limit: 100, offset: (page - 1) * 100 });
+  const issue = lib.issueDetail(db, id, { limit: 100, offset: (page - 1) * 100 });
   if (!issue) return fail(404, "Not found.");
-  const { site, canEdit } = await siteOf(event, "see", issue.siteId);
   // One place to see it: the first element, still open, that is outlined in its page's picture.
   let example: { pageId: number; url: string; at: string; width: number; height: number; mark: { n: number; x: number; y: number; w: number; h: number } } | null = null;
   for (const o of issue.occurrenceRows.filter((row) => row.state === "open" && row.nodePath).slice(0, 12)) {

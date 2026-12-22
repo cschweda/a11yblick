@@ -242,9 +242,12 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
 
   // A page whose script never yields answers no question, and a question to
   // a page has no time limit of its own. Closing the page ends them all.
+  // The abort ends what is not a question to the page: an engine's own work.
   let outOfTime = false;
+  const over = new AbortController();
   const deadline = limits.pageMs === undefined ? undefined : setTimeout(() => {
     outOfTime = true;
+    over.abort();
     void context.close().catch(() => {});
   }, Math.max(0, limits.pageMs - (performance.now() - started)));
 
@@ -305,7 +308,7 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
       }
       await agent<number>(page, "begin");
       const runs: EngineRun[] = [];
-      for (const engine of engines) runs.push(await engine.run(page));
+      for (const engine of engines) runs.push(await engine.run(page, over.signal));
       const mutated = await agent<number>(page, "mutations");
 
       const flat = runs.flatMap((run) => run.results);

@@ -398,6 +398,8 @@ export function reconcileSites(db: Db, existing: number[]): number[] {
 // Set in a11yblick.config.ts (`accounts`), where each value is explained.
 export const LOGIN = {
   perIp: config.accounts.signIn.perAddress as number,
+  perWideNetwork: config.accounts.signIn.perWideNetwork as number,
+  checksAtOnce: config.accounts.signIn.checksAtOnce as number,
   windowMinutes: config.accounts.signIn.windowMinutes as number,
   lockAfter: config.accounts.signIn.lockAfter as number,
   lockMinutes: config.accounts.signIn.lockMinutes as number,
@@ -412,7 +414,7 @@ export const SESSION = {
 
 export type LoginResult =
   | { ok: true; token: string; csrf: string; user: User; expiresAt: string }
-  | { ok: false; reason: "invalid" | "locked" | "rate-limited"; retryAfterSeconds?: number };
+  | { ok: false; reason: "invalid" | "locked" | "rate-limited" | "busy"; retryAfterSeconds?: number };
 
 // Verified when the email is unknown, so that a wrong address takes as long
 // as a wrong password.
@@ -436,6 +438,9 @@ export function networkOf(ip: string): string {
   return `${groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(":")}::/64`;
 }
 
+/** Passwords being checked now, or waiting to be: each takes memory and a processor for as long as it lasts. */
+let checking = 0;
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function login(db: Db, input: { email: string; password: string; ip: string; userAgent?: string | null }, now: Date = new Date(), options: { delay?: boolean } = {}): Promise<LoginResult> {
@@ -443,6 +448,9 @@ export async function login(db: Db, input: { email: string; password: string; ip
   const ip = input.ip || "unknown";
   const network = networkOf(ip);
   const at = iso(now);
+  // Asked before the attempt is counted: a sign-in turned away because the
+  // server is busy is nobody's failure, and leaves no row behind.
+  if (checking >= LOGIN.checksAtOnce) return { ok: false, reason: "busy", retryAfterSeconds: 5 };
   type Account = { id: number; password_hash: string; disabled_at: string | null };
 
   // 1. Reserve the attempt. Everything here happens without a pause, so any
@@ -457,7 +465,9 @@ export async function login(db: Db, input: { email: string; password: string; ip
     db.prepare("delete from login_state where last_failure_at < ? and (locked_until is null or locked_until <= ?)").run(dayAgo, at);
 
     const fromIp = (db.prepare("select count(*) as n from login_attempts where ip = ? and ok = 0 and at >= ?").get(network, iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000))) as { n: number }).n;
-    if (fromIp >= LOGIN.perIp) {
+    const wide = network.endsWith("::/64") ? `${network.split(":").slice(0, 3).join(":")}:` : null;
+    const fromWide = wide ? (db.prepare("select count(*) as n from login_attempts where substr(ip, 1, ?) = ? and ip like '%::/64' and ok = 0 and at >= ?").get(wide.length, wide, iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000))) as { n: number }).n : 0;
+    if (fromIp >= LOGIN.perIp || fromWide >= LOGIN.perWideNetwork) {
       // Written once for an address in a window, not once for each request:
       // otherwise the limit would itself be a way to fill the log.
       const since = iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000));
@@ -486,10 +496,19 @@ export async function login(db: Db, input: { email: string; password: string; ip
 
   // 2. The slow part. Each failure in a row makes the next answer slower,
   // and an unknown address costs the same work as a wrong password.
+  // The wait is not counted as checking: it costs the server nothing, and a
+  // few slow answers must not use up everybody's turns.
   if (options.delay !== false && reserved.failures > 1) await sleep(Math.min((reserved.failures - 1) * LOGIN.delayStepMs, 5000));
-  dummyHash ??= hashPassword(randomBytes(24).toString("base64url"));
-  const good = await verifyPassword(input.password, account?.password_hash ?? (await dummyHash));
-  const rehash = good && account && !hashIsCurrent(account.password_hash) ? await hashPassword(input.password) : null;
+  checking++;
+  let good: boolean;
+  let rehash: string | null;
+  try {
+    dummyHash ??= hashPassword(randomBytes(24).toString("base64url"));
+    good = await verifyPassword(input.password, account?.password_hash ?? (await dummyHash));
+    rehash = good && account && !hashIsCurrent(account.password_hash) ? await hashPassword(input.password) : null;
+  } finally {
+    checking--;
+  }
 
   // 3. Settle, again without a pause. The account is read again: a password
   // changed or an account disabled while this sign-in was being checked

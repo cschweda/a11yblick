@@ -186,6 +186,31 @@ describe("the network an address belongs to", () => {
   });
 });
 
+describe("many sign-ins at once (security audit 3, finding 4)", () => {
+  it("counts a /48, which one customer may hold, as well as each /64 in it", async () => {
+    const db = fresh();
+    await admin(db);
+    const at = new Date("2026-12-01T10:00:00Z");
+    for (let i = 0; i < LOGIN.perWideNetwork; i++) await login(db, { email: `guess${i}@example.org`, password: "wrong-password-1", ip: `2001:db8:1:${(i + 1).toString(16)}::1` }, at, quick);
+    expect(await login(db, { email: "ada@example.org", password: GOOD, ip: "2001:db8:1:ffff::1" }, at, quick)).toMatchObject({ ok: false, reason: "rate-limited" });
+    // The next /48, and one whose text merely starts the same way.
+    expect((await login(db, { email: "ada@example.org", password: GOOD, ip: "2001:db8:2:1::1" }, at, quick)).ok).toBe(true);
+    expect((await login(db, { email: "ada@example.org", password: GOOD, ip: "2001:db8:1a:1::1" }, at, quick)).ok).toBe(true);
+  });
+
+  it("checks only so many passwords at once; one turned away is not counted as a failure", async () => {
+    const db = fresh();
+    await admin(db);
+    const at = new Date("2026-12-01T10:00:00Z");
+    const flood = await Promise.all(Array.from({ length: LOGIN.checksAtOnce + 20 }, (_, i) => login(db, { email: `guess${i}@example.org`, password: "wrong-password-1", ip: `10.2.${i}.1` }, at, quick)));
+    const reasons = flood.map((r) => (r.ok ? "ok" : r.reason));
+    expect(reasons.filter((r) => r === "invalid")).toHaveLength(LOGIN.checksAtOnce);
+    expect(reasons.filter((r) => r === "busy")).toHaveLength(20);
+    expect((db.prepare("select count(*) as n from login_attempts").get() as { n: number }).n).toBe(LOGIN.checksAtOnce);
+    expect((await login(db, { email: "ada@example.org", password: GOOD, ip: "10.3.0.1" }, at, quick)).ok).toBe(true);
+  });
+});
+
 describe("the public summary's settings", () => {
   it("are off until set, keep only whole site ids, and say what changed", () => {
     const db = fresh();

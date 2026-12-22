@@ -1,13 +1,13 @@
 import { core } from "../../utils/core";
-import { fail, idParam, sessionOf, siteOf } from "../../utils/http";
+import { heavyHandler } from "../../utils/heavy";
+import { fail, siteOfRow } from "../../utils/http";
 import { scanningOf } from "../../utils/scanning";
 
-export default defineEventHandler(async (event) => {
-  sessionOf(event);
+export default heavyHandler(async (event) => {
+  const { id, site, canEdit, isAdmin } = await siteOfRow(event, "pages");
   const { db, lib, shots } = await core();
-  const page = lib.pageDetail(db, idParam(event));
+  const page = lib.pageDetail(db, id);
   if (!page) return fail(404, "Not found.");
-  const { site, canEdit, isAdmin } = await siteOf(event, "see", page.siteId);
   const found = lib.shotOf(db, shots, page.id);
   // Where the picture is kept is nobody's business but the server's.
   const shot = found ? { at: found.at, scanId: found.scanId, width: found.width, height: found.height, cut: found.cut, marks: found.marks, unmarked: found.unmarked } : null;

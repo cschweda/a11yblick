@@ -1,6 +1,6 @@
 {
   "name": "@a11yblick/cli",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -11,6 +11,6 @@
     "@a11yblick/db": "workspace:*",
     "@a11yblick/module-api": "workspace:*",
     "@a11yblick/scan-core": "workspace:*",
-    "playwright": "1.66.0"
+    "playwright": "1.66.1"
   }
 }
