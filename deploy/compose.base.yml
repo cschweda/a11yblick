@@ -45,6 +45,7 @@ services:
     security_opt:
       - no-new-privileges:true
     mem_limit: 512m
+    pids_limit: 512
 
   # Runs other sites' JavaScript in Chromium (design §10.1). It has no
   # secrets, no published port, and no route to the internet or to this
@@ -85,6 +86,8 @@ services:
       # sandbox is made of. Published by Playwright for this purpose.
       - seccomp=./docker/seccomp-chromium.json
     mem_limit: ${WORKER_MEMORY:-3g}
+    # Half the usual share: the web app comes before a scan when the server is busy.
+    cpu_shares: 512
     pids_limit: 2048
     # Pages in progress are allowed to finish; the scan itself resumes.
     stop_grace_period: 90s
@@ -112,6 +115,7 @@ services:
     security_opt:
       - no-new-privileges:true
     mem_limit: 256m
+    pids_limit: 512
 
   # A sample site with planted issues, so a new install has something to
   # scan and a way to prove the scanner works:

@@ -1,11 +1,12 @@
 import { core } from "../../../../utils/core";
 import { sendCsv } from "../../../../utils/csv";
 import { issueFilter, pageFilter } from "../../../../utils/filters";
+import { heavyHandler } from "../../../../utils/heavy";
 import { fail, record, siteOf } from "../../../../utils/http";
 
 // CSV downloads (design §12.1): the table as it is filtered and sorted on
 // screen, UTF-8 with a byte-order mark, streamed.
-export default defineEventHandler(async (event) => {
+export default heavyHandler(async (event) => {
   // A report is taken away from the app: for those who may change the site, not for an auditor who reads it.
   const { siteId } = await siteOf(event, "edit");
   const { db, lib } = await core();

@@ -1,4 +1,5 @@
 import { core } from "../../../utils/core";
+import { heavyHandler } from "../../../utils/heavy";
 import { fail, record, siteOf } from "../../../utils/http";
 
 // The audit report, to print and sign: the site's record, every success
@@ -6,7 +7,7 @@ import { fail, record, siteOf } from "../../../utils/http";
 // which fixes what the record was when the report was made. It leaves the
 // app on paper, so it is for those who may change the site, and each one
 // made is in the audit log.
-export default defineEventHandler(async (event) => {
+export default heavyHandler(async (event) => {
   const { siteId, session } = await siteOf(event, "edit");
   const { db, lib } = await core();
   const report = lib.siteRecord(db, siteId);

@@ -1,9 +1,10 @@
 import { core } from "../../../utils/core";
 import { pageFilter } from "../../../utils/filters";
+import { heavyHandler } from "../../../utils/heavy";
 import { siteOf } from "../../../utils/http";
 import { scanningOf } from "../../../utils/scanning";
 
-export default defineEventHandler(async (event) => {
+export default heavyHandler(async (event) => {
   const { site, siteId, canEdit } = await siteOf(event);
   const { db, lib } = await core();
   const filter = pageFilter(event);

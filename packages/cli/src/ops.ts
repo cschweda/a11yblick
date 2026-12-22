@@ -1,6 +1,6 @@
 import config from "../../../a11yblick.config.ts";
 import { randomBytes } from "node:crypto";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statfsSync, statSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { auth, backupDb, loadMigrations, openDb, siteScore, siteStatus, workerRunning } from "@a11yblick/db";
 
@@ -18,9 +18,12 @@ export const defaultDb = () => process.env.A11YBLICK_DB ?? "a11yblick.db";
 export async function backup(options: { db: string; to: string; keep?: number; accounts?: string | undefined }): Promise<string> {
   if (!existsSync(options.db)) throw new Error(`no database at ${options.db}`);
   const dir = resolve(options.to);
-  mkdirSync(dir, { recursive: true });
+  // A folder made here, and every copy, is for this account of the server alone.
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
   const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
   const copyOf = async (source: string, file: string) => {
+    // Closed to others before anything is in it, not after.
+    writeFileSync(file, "", { mode: 0o600, flag: "wx" });
     // Opened without migrating: a backup is of the database as it is.
     const db = openDb(source, { migrate: false });
     try {
@@ -45,7 +48,6 @@ export async function backup(options: { db: string; to: string; keep?: number; a
   if (options.accounts && existsSync(options.accounts)) {
     const accountsFile = join(dir, `a11yblick-accounts-${stamp}.db`);
     await copyOf(options.accounts, accountsFile);
-    chmodSync(accountsFile, 0o600);
   }
   if (options.keep && options.keep > 0) {
     for (const pattern of [/^a11yblick-\d{8}T\d{6}Z\.db$/, /^a11yblick-accounts-\d{8}T\d{6}Z\.db$/]) {

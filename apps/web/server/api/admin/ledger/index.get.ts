@@ -1,9 +1,10 @@
 import { core } from "../../../utils/core";
+import { heavyHandler } from "../../../utils/heavy";
 import { adminOf, num } from "../../../utils/http";
 import { ledgerFilter } from "../../../utils/ledger";
 
 // Entries of the scan ledger, newest first, exactly as they were written.
-export default defineEventHandler(async (event) => {
+export default heavyHandler(async (event) => {
   adminOf(event);
   const { db, lib } = await core();
   const q = getQuery(event);

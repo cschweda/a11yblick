@@ -123,6 +123,8 @@ export const containers = {
   web: {
     /** The web app uses about 80 to 90 MB at rest. */
     memory: "512m",
+    /** Processes and threads. */
+    pids: 512,
   },
   worker: {
     /**
@@ -144,6 +146,15 @@ export const containers = {
     /** Processes and threads. A runaway page cannot fork the server to death. */
     pids: 2048,
     /**
+     * The worker's weight when the processors are all busy; any other
+     * container has 1024. The web app, and whatever else the server runs,
+     * then comes before a scan. A share and not a ceiling: an idle server is
+     * used in full, and the stack still starts on a server with fewer
+     * processors than a ceiling would name (security audit of December 22,
+     * 2026, finding 7).
+     */
+    cpuShares: 512,
+    /**
      * How long Docker waits for the worker to stop. Pages in progress are
      * allowed to finish; the scan itself resumes where it was.
      */
@@ -151,6 +162,8 @@ export const containers = {
   },
   egressProxy: {
     memory: "256m",
+    /** Processes and threads: room for `lookupThreads` several times over. */
+    pids: 512,
     /**
      * Threads Node may use for name lookups (`UV_THREADPOOL_SIZE`). Its
      * default is 4, of which lookups get half: two names whose servers do
@@ -205,7 +218,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.4",
+  version: "1.0.5",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -272,6 +285,17 @@ export const instance = {
    * tabs. Each one looks at the database every two seconds.
    */
   liveStreamsPerAccount: 20,
+  /**
+   * Requests for a whole site's results (its overview, its record, a list of
+   * its checks) that one account may have waiting at once. They are worked
+   * out one after another, with everything else answered in between; one past
+   * this many is refused (security audit of December 22, 2026, finding 2).
+   */
+  heavyRequestsPerAccount: 12,
+  /** CSV downloads one account may have running at once. */
+  downloadsPerAccount: 3,
+  /** Screens being put together at once for one account; the next ones wait, and `waiting` is how many may. */
+  screensPerAccount: { atOnce: 2, waiting: 20 },
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -362,6 +386,17 @@ export const scanning = {
      * `crawl.stallMinutes`.
      */
     pageMs: 5 * 60_000,
+    /**
+     * Memory (MB) Alfa may use for one page, on the thread it runs on. A page
+     * that needs more is recorded as failed; the scanner goes on.
+     */
+    engineMemoryMb: 1024,
+    /**
+     * Alfa's thread is used again for the next page unless its memory (MB)
+     * has grown past this; then it is ended, which gives the memory back, and
+     * the next page starts a new one.
+     */
+    engineKeepMb: 256,
   },
   /** Pages rendered in one browser before it is closed and a fresh one started (memory creeps). */
   recycleBrowserEvery: 200,
@@ -460,6 +495,13 @@ export const accounts = {
   signIn: {
     /** Failed sign-ins from one address in the window before it must wait. */
     perAddress: 20,
+    /**
+     * The same for a wider IPv6 network (a /48, which one customer may hold:
+     * 65,536 of the /64 networks that the limit above counts).
+     */
+    perWideNetwork: 100,
+    /** Passwords being checked, or waiting to be, at once. A sign-in past this is asked to try again, and is not counted. */
+    checksAtOnce: 32,
     /** The window, for the limit above. */
     windowMinutes: 15,
     /** Failures in a row before an account is locked. */

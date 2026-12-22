@@ -1,10 +1,11 @@
 import { core } from "../../../utils/core";
+import { heavyHandler } from "../../../utils/heavy";
 import { adminOf, record } from "../../../utils/http";
 
 // Recompute every hash in the ledger and compare it with the checkpoints the
 // web app has kept where the worker cannot reach. Written to the audit log,
 // with the result: "we checked, on this day, and it held" is itself evidence.
-export default defineEventHandler(async (event) => {
+export default heavyHandler(async (event) => {
   adminOf(event);
   const { db, lib, accounts, auth } = await core();
   const check = lib.verifyLedger(db, auth.ledgerCheckpoints(accounts));

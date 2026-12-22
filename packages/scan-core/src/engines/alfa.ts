@@ -1,51 +1,59 @@
+import { Worker } from "node:worker_threads";
 import type { Page } from "playwright";
-import { Audit } from "@siteimprove/alfa-act";
-import { Node } from "@siteimprove/alfa-dom";
-import { Playwright } from "@siteimprove/alfa-playwright";
+import * as deviceNative from "@siteimprove/alfa-device/native";
+import * as domNative from "@siteimprove/alfa-dom/native";
 import rules, { alfaVersion } from "@siteimprove/alfa-rules";
-import type { EngineResult, EngineRun, Outcome } from "../types.ts";
+import { scanning } from "../../../../a11yblick.config.ts";
+import type { EngineResult, EngineRun } from "../types.ts";
+import { ruleIdOf } from "./alfa-rule-id.ts";
+import type { Snapshot } from "./alfa-thread.ts";
 import type { Engine, EngineRuleMeta } from "./engine.ts";
 
-/** "https://alfa.siteimprove.com/rules/sia-r2" -> "sia-r2" */
-function ruleIdOf(uri: string): string {
-  return uri.slice(uri.lastIndexOf("/") + 1);
+/** Threads that have finished a page and wait for the next: starting one loads all of Alfa. */
+const idle: Worker[] = [];
+
+function start(): Worker {
+  const thread = new Worker(new URL("./alfa-thread.ts", import.meta.url), { resourceLimits: { maxOldGenerationSizeMb: scanning.limits.engineMemoryMb } });
+  // A thread that ends while it waits is not used again.
+  const gone = () => {
+    const at = idle.indexOf(thread);
+    if (at >= 0) idle.splice(at, 1);
+  };
+  thread.on("error", gone);
+  thread.on("exit", gone);
+  return thread;
 }
 
-interface PathLike {
-  path(options?: unknown): string;
-}
-
-function isPathLike(value: unknown): value is PathLike {
-  return typeof value === "object" && value !== null && typeof (value as PathLike).path === "function";
-}
-
-/**
- * Alfa targets are elements, text nodes, attributes, the document, or a group
- * of those. Each becomes one path; a group becomes one result per member.
- */
-function pathsOf(target: unknown): string[] {
-  if (isPathLike(target)) return [target.path(Node.composedNested)];
-  if (typeof target === "object" && target !== null && Symbol.iterator in target) {
-    const out: string[] = [];
-    for (const member of target as Iterable<unknown>) out.push(...pathsOf(member));
-    return out;
-  }
-  return [];
-}
-
-interface ResultLike {
-  isErr(): boolean;
-  getErr(): { message: string };
-}
-
-function messageOf(outcome: any): string {
-  if (outcome.outcome === "cantTell") return String(outcome.diagnostic?.message ?? "");
-  if (outcome.outcome !== "failed" && outcome.outcome !== "passed") return "";
-  const messages: string[] = [];
-  for (const [, result] of outcome.expectations.toArray() as [string, ResultLike & { getUnsafe?(): any }][]) {
-    if (outcome.outcome === "failed" && result.isErr()) messages.push(result.getErr().message);
-  }
-  return messages.join(" ").replace(/\s+/g, " ").trim();
+function audit(snapshot: Snapshot, signal?: AbortSignal): Promise<EngineResult[]> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new Error("given up"));
+    const thread = idle.pop() ?? start();
+    // While it works it keeps the process alive; while it waits it does not.
+    thread.ref();
+    const settle = (reuse: boolean, then: () => void) => {
+      thread.off("message", onMessage);
+      thread.off("error", onError);
+      thread.off("exit", onExit);
+      signal?.removeEventListener("abort", onAbort);
+      if (reuse) {
+        thread.unref();
+        idle.push(thread);
+      } else void thread.terminate();
+      then();
+    };
+    const onMessage = (answer: { results: EngineResult[]; heapMb: number } | { error: string }) =>
+      // What a large page left behind would be held until the next one, on top
+      // of all the scanner needs meanwhile: such a thread is let go.
+      settle(!("error" in answer) && answer.heapMb < scanning.limits.engineKeepMb, () => ("error" in answer ? reject(new Error(answer.error)) : resolve(answer.results)));
+    const onError = (error: unknown) => settle(false, () => reject(error instanceof Error ? error : new Error(String(error))));
+    const onExit = () => settle(false, () => reject(new Error("Alfa's thread ended before it answered")));
+    const onAbort = () => settle(false, () => reject(new Error("given up")));
+    thread.on("message", onMessage);
+    thread.on("error", onError);
+    thread.on("exit", onExit);
+    signal?.addEventListener("abort", onAbort);
+    thread.postMessage(snapshot);
+  });
 }
 
 export const alfaEngine: Engine = {
@@ -70,32 +78,19 @@ export const alfaEngine: Engine = {
     });
   },
 
-  async run(page: Page): Promise<EngineRun> {
+  async run(page: Page, signal?: AbortSignal): Promise<EngineRun> {
     const started = performance.now();
-    // Alfa works on a snapshot: the page is serialized once, then audited in
-    // Node. No oracle is supplied, so questions come back as cantTell.
+    // Alfa works on a snapshot: the page is serialized once, by Alfa's own
+    // code, then audited in Node. No oracle is supplied, so questions come
+    // back as cantTell.
     const handle = await page.evaluateHandle(() => window.document);
-    const alfaPage = await Playwright.toPage(handle);
+    const snapshot: Snapshot = {
+      node: await handle.evaluate(domNative.Native.fromNode, undefined),
+      device: await (await page.evaluateHandle(() => window)).evaluate(deviceNative.Native.fromWindow),
+      href: await page.evaluate(() => window.location.href),
+    };
     await handle.dispose();
-    const outcomes = await Audit.of(alfaPage, rules).evaluate();
-    const results: EngineResult[] = [];
-    for (const outcome of outcomes as Iterable<any>) {
-      const ruleId = ruleIdOf(outcome.rule.uri);
-      const value = outcome.outcome as Outcome;
-      if (value === "inapplicable") {
-        results.push({ engine: "alfa", ruleId, outcome: value, target: null, message: "" });
-        continue;
-      }
-      const message = messageOf(outcome);
-      const paths = pathsOf(outcome.target);
-      if (paths.length === 0) {
-        results.push({ engine: "alfa", ruleId, outcome: value, target: null, message });
-        continue;
-      }
-      for (const path of paths) {
-        results.push({ engine: "alfa", ruleId, outcome: value, target: { kind: "alfa", path }, message });
-      }
-    }
+    const results = await audit(snapshot, signal);
     return { engine: "alfa", version: alfaVersion, durationMs: Math.round(performance.now() - started), results };
   },
 };

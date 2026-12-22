@@ -23,7 +23,8 @@ export interface Engine {
   version: string;
   /** every rule this engine could report, enabled or not */
   rules(): EngineRuleMeta[];
-  run(page: Page): Promise<EngineRun>;
+  /** `signal`: the page's time is over; stop work and reject. */
+  run(page: Page, signal?: AbortSignal): Promise<EngineRun>;
 }
 
 export function ruleKey(engine: EngineId, ruleId: string): string {

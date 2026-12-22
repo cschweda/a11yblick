@@ -40,6 +40,11 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    ignore:
+      # The images run the Node the project is on (.nvmrc); moving to another
+      # major version is a decision, not an update.
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker-compose
     directory: /deploy

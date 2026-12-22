@@ -94,6 +94,34 @@ describe("a page that never yields", () => {
   }
 });
 
+describe("a page that is a great deal of work to test", () => {
+  it("is given up when its time is over, and holds up nothing else meanwhile", async () => {
+    const links = Array.from({ length: 8_000 }, (_, i) => `<a href="/p${i}">x${i}</a>`).join(" ");
+    const heavy = createServer((_, response) => response.writeHead(200, { "content-type": "text/html" }).end(`<!doctype html><html lang="en"><title>t</title><style>a{display:inline-block;width:20px;height:20px}</style><main><h1>h</h1>${links}</main></html>`));
+    await new Promise<void>((resolve) => heavy.listen(0, "127.0.0.1", resolve));
+    const { port } = heavy.address() as { port: number };
+    // How long this process went without being able to do anything else.
+    let last = performance.now();
+    let held = 0;
+    const beat = setInterval(() => {
+      held = Math.max(held, performance.now() - last);
+      last = performance.now();
+    }, 50);
+    try {
+      const page = await scanPage(browser, `http://127.0.0.1:${port}/`, { limits: { ...LIMITS, pageMs: 12_000 } });
+      held = Math.max(held, performance.now() - last);
+      expect(page.status).toBe("failed");
+      expect(page.statusReason).toBe("timed out: the page was still not tested after 12 seconds");
+      expect(held).toBeLessThan(4_000);
+      expect((await scanPage(browser, `${origin}/`)).status).toBe("scanned");
+    } finally {
+      clearInterval(beat);
+      heavy.closeAllConnections();
+      await new Promise((resolve) => heavy.close(resolve));
+    }
+  }, 90_000);
+});
+
 describe("single-page apps", () => {
   it("waits for the page's own API call, though the DOM is quiet meanwhile", async () => {
     const page = await scanPage(browser, `${origin}/`);

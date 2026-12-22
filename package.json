@@ -1,6 +1,6 @@
 {
   "name": "a11yblick",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "description": "Self-hosted website accessibility monitor: one automated WCAG 2.1 A/AA score from Alfa and axe-core, reconciled.",
   "license": "MIT",
@@ -35,8 +35,8 @@
     "@a11yblick/module-api": "workspace:*",
     "@a11yblick/scan-core": "workspace:*",
     "@types/node": "24.19.5",
-    "playwright": "1.66.0",
-    "typescript": "7.0.2",
+    "playwright": "1.66.1",
+    "typescript": "7.1.2",
     "vitest": "5.1.2"
   }
 }

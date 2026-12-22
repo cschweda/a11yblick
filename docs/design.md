@@ -44,7 +44,7 @@ It is **self-hosted software**, not a service. Each organization runs its own pr
 - **a11yblick.com**: landing page and docs (static).
 - **app.a11yblick.com**: the maintainer's own private instance.
 
-**v1 is done when** ICJIA's own sites are monitored on app.a11yblick.com every week for four consecutive weeks without manual intervention, with results the maintainer trusts more than the commercial tool's on the comparison pages, and a second person has installed a working instance from the docs alone (§19).
+**v1 is done when** ICJIA's own sites are monitored on app.a11yblick.com for two consecutive weeks without manual intervention, with results the maintainer trusts more than the commercial tool's on the comparison pages, and a second person has installed a working instance from the docs alone (§19).
 
 ---
 
@@ -484,7 +484,7 @@ Every scanned page runs its own JavaScript in Chromium on your server. So:
 - **Chromium sandbox on.** Chromium runs as a non-root user with its sandbox enabled, in a container with every capability dropped, a read-only file system and `no-new-privileges`. The seccomp profile (`deploy/docker/seccomp-chromium.json`) is the one Playwright publishes for Docker, with two changes: `chroot` is allowed (Docker allows it only to a container that holds the chroot capability, the worker holds none, and Chromium's sandbox calls it inside its own user namespace), and `io_uring` is not. **The worker proves the sandbox is on before it takes any scan, and refuses to start otherwise.** The proof is what only a sandboxed renderer shows: a user namespace of its own and one seccomp filter more than the container's. ("Under a seccomp filter" proves nothing in a container, where every process is.) `A11YBLICK_ALLOW_NO_SANDBOX=1` switches the sandbox off for a developer's own machine; it is not set in any compose file.
 - **Accounts are out of the worker's reach.** The worker shares the main database with `web`, so a page that broke out of the browser could read scan results. Users, password hashes, sessions, invitations and the audit log are therefore in a second database (`accounts.db`) on a volume only `web` mounts. Session and invitation tokens are stored as hashes even there.
 - **Network enforcement, not just interception.** The worker container sits on an internal-only Docker network that is also isolated from the host (no host address on its bridge; Docker Engine 27.1 or later), so nothing listening on the server itself can be reached from it. Its only route out is the egress proxy (`apps/egress-proxy`, a small proxy of our own: every decision in it is this project's address policy, `packages/net-policy`, the same code that guards the sitemap reader), which resolves DNS itself, connects only to the IP it vetted (so DNS rebinding can't work), and refuses private, loopback, link-local, carrier-grade NAT, and cloud-metadata ranges on every connection, including redirects, subresources, and WebSockets. Service workers and WebRTC are disabled in the browser as well.
-- **Limits:** CPU and memory limits on the worker container; per-page timeouts; browser recycling.
+- **Limits:** a memory and a process limit on every container that faces the network, and half the usual processor share for the worker, so the web app comes before a scan when the server is busy; per-page timeouts, which also end an engine's own work (Alfa's audit runs on a thread that can be stopped); browser recycling.
 
 ### 10.2 Web application
 
@@ -787,7 +787,7 @@ Each phase ends with checks that must pass before the next starts. **Phases 0–
 - **Not checked:**
   - Anything on a real server. On a local Docker VM (arm64, Engine 29.5), the stack was started and updated with `rebuild.sh`, the sentinel's scan of the demo site found all 20 planted issues and nothing else, pictures were written by the sandboxed worker and served to a signed-in user only, and a backup was restored by following `doctor`'s printed steps (which is how it was found that `restore` refused straight after `stop`; fixed). Not done: the same on the production server and on amd64; the sentinel's certificate check against a real certificate; `rebuild.sh`'s own rollback against a deliberately broken build.
   - "A second person installs a working instance from the docs alone": nobody but the author has read the documents.
-  - The v1 success criteria (§19). They need four weeks of real monitoring and the recorded-page corpus, which is still empty. **v1.0.0 was tagged on December 21, 2026 without them** (§19): they are still not checked.
+  - The v1 success criteria (§19). They need two weeks of real monitoring (four until December 22, 2026; §19) and the recorded-page corpus, which is still empty. **v1.0.0 was tagged on December 21, 2026 without them** (§19): they are still not checked.
   - Database size at 2,000 pages. The retention test uses a four-page site.
 
 ---
@@ -842,9 +842,11 @@ Modules never change the accessibility score; each module's checks include "the 
 
 **Decided December 21, 2026: version 1.0.0 is released without these being met.** The maintainer had used the instance on several sites and found it did what it was built to do, and does not expect a second installer. The four criteria below were the tests first set for v1; none had been met on that day (the instance had run for days, not four weeks; no recorded page had a person's verdict; nobody else had installed it). They are kept as open checks, not as conditions, and nothing in the documents may say they were passed until they are.
 
-1. All of ICJIA's sites monitored on app.a11yblick.com with weekly full and nightly incremental scans for **four consecutive weeks** without manual intervention.
+**Decided December 22, 2026: two weeks, not four.** The maintainer shortened the unattended run in criteria 1 and 3 so that it is finished well before the April 2027 accessibility deadline. What has to happen in it is unchanged: every site, a full scan each week and an incremental one each night. Two weeks see two full scans of each site and fourteen nights, which is less chance of catching a rare fault than four weeks gave. Any account of the result says two weeks. On the day of this decision the run had not begun: the instance's schedules did not yet ask for those scans.
+
+1. All of ICJIA's sites monitored on app.a11yblick.com with weekly full and nightly incremental scans for **two consecutive weeks** without manual intervention.
 2. On the recorded-page corpus, a11yblick's findings are **at least as trustworthy** as the commercial tool's on the same pages, judged by the maintainer's manual review of every disagreement.
-3. **No false "fixed"** in those four weeks (spot-checked against manual review).
+3. **No false "fixed"** in those two weeks (spot-checked against manual review).
 4. A **second person** installs a working instance from the docs alone.
 
 ### After v1

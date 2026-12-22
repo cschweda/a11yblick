@@ -1,9 +1,10 @@
 import { core } from "../../utils/core";
+import { heavyHandler } from "../../utils/heavy";
 import { adminOf, num } from "../../utils/http";
 
 // Answers for auditors: what the instance holds, and (for one site) when it
 // was scanned, every score, every scan. Read from the database when asked.
-export default defineEventHandler(async (event) => {
+export default heavyHandler(async (event) => {
   adminOf(event);
   const { db, lib, accounts, auth } = await core();
   const head = lib.ledgerHead(db);

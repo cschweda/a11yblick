@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import config from "../../../../a11yblick.config.ts";
 import { core } from "../utils/core";
 import { COOKIE, fail, sameText } from "../utils/http";
+import { places, TooMany } from "../utils/turns";
 
 // Every request passes here first (design §10.2).
 //
@@ -24,6 +25,7 @@ const OPEN_API = [/^\/api\/auth\/(login|setup|invitation)$/];
 // The Security page is not among them.
 const PUBLIC_PAGE = /^\/(summary|trust|technical|status)\/?$/;
 const PUBLIC_API = /^\/api\/public\/(summary|trust|status)$/;
+const screens = places(config.instance.screensPerAccount.atOnce, config.instance.screensPerAccount.waiting);
 const BODY_LIMIT: number = config.instance.requestBodyKb * 1024;
 // The app's own scripts, styles and fonts: the sign-in page needs them, and they hold no data.
 const ASSETS = [/^\/_nuxt\//, /^\/favicon\.svg$/, /^\/robots\.txt$/, /^\/__nuxt_error/];
@@ -89,6 +91,23 @@ export default defineEventHandler(async (event) => {
 
   if (session) {
     if (OPEN_PAGES.slice(0, 2).some((p) => p.test(path))) return sendRedirect(event, "/", 302);
+    // Putting a screen together holds the server while it is done. A few tabs
+    // opened at once wait for each other; a flood of them is turned away.
+    if (!api) {
+      const leave = await screens(session.user.id).catch((error: unknown) => {
+        if (error instanceof TooMany) return null;
+        throw error;
+      });
+      if (!leave) {
+        setResponseStatus(event, 429);
+        setResponseHeader(event, "Retry-After", 5);
+        setResponseHeader(event, "Content-Type", "text/plain; charset=utf-8");
+        return "Too many screens are being opened at once from your account. Try again in a moment.";
+      }
+      // Given back when the answer has gone out, or the visitor has.
+      if (event.node.res.closed || event.node.req.socket.destroyed) leave();
+      else event.node.res.once("close", leave);
+    }
     return;
   }
   // Asked on each request, so turning the summary off closes it at once.

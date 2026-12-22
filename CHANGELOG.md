@@ -6,6 +6,25 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-22
+
+### Security
+
+- **The third red team and blue team audit: seven findings, all fixed; none critical or high** (README, "Security audits").
+- **A large page can no longer hold the scanner past its time limit.** Alfa's audit runs on a thread of its own, which can be stopped (`scanning.limits.engineMemoryMb` is its memory limit) and is ended when a large page has made it grow (`engineKeepMb`). On the heaviest page of a real site the scanner needs less memory than before: 1.2 GB for one page at a time, 2.2 GB for two.
+- **One account can no longer hold up the app for everyone.** Requests for a whole site's results take turns, and only so many may wait for one account.
+- Access is checked before an issue, a page or a scan is looked up in full; failed sign-ins are counted for a wider IPv6 network too, and only 32 passwords are checked at once; a backup is private from its first byte; the scanner gives way to the web app when the server is busy.
+
+### Changed
+
+- Playwright 1.66.1, which brings Chromium 161. The accuracy run on Linux gave the pinned results.
+- Vue 3.5.48 and TypeScript 7.1.2. Dependabot no longer proposes another major version of Node for the images: the project stays on Node 24.
+- The unattended run among v1's open checks is two weeks, not four (design §19). It has not begun.
+
+### Scoring
+
+- No change.
+
 ## [1.0.4] - 2026-12-22
 
 ### Changed

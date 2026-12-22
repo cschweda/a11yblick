@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { auth, heartbeat, markIssue, openDb, siteScore, workerStarted, workerStopped } from "@a11yblick/db";
@@ -110,6 +110,20 @@ describe("backup and restore", () => {
     const [newest] = listBackups(backups);
     expect(newest!.file).toBe(taken);
     expect(newest!.accounts).not.toBeNull();
+  });
+
+  it("makes the folder and every copy readable by this account of the server alone", async () => {
+    const folder = join(dir, "new-backups");
+    const was = process.umask(0o022);
+    try {
+      const file = await backup({ db: dbFile, to: folder, accounts: accountsFile });
+      const mode = (path: string) => (statSync(path).mode & 0o777).toString(8);
+      expect(mode(folder)).toBe("700");
+      expect(mode(file)).toBe("600");
+      expect(readdirSync(folder).map((name) => mode(join(folder, name)))).toEqual(["600", "600"]);
+    } finally {
+      process.umask(was);
+    }
   });
 
   it("brings back exactly what was there, after the instance has moved on", async () => {

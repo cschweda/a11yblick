@@ -20,7 +20,7 @@ a11yblick crawls your websites on a schedule, checks every page with open-source
 - **Private by default.** Every instance requires login. No public sign-up.
 - **Honest.** One score, a published formula, and accuracy tested against the W3C's own ACT test cases.
 
-> **Status: version 1.0, released December 21, 2026.** Everything planned for v1 is built and passes its tests and accuracy gates, and a first instance has been monitoring real sites on a real server since December 2026. It was released on the maintainer's decision, after that use, and not because the four tests first set for it were met: it has not yet run unattended for four weeks, its findings have not yet been checked against pages judged by a person, and nobody but the maintainer has installed it. It is maintained by one person. Releases are in the [changelog](CHANGELOG.md). The plan is in [docs/design.md](docs/design.md); what has and has not been checked, phase by phase, is in its section 16.
+> **Status: version 1.0, released December 21, 2026.** Everything planned for v1 is built and passes its tests and accuracy gates, and a first instance has been monitoring real sites on a real server since December 2026. It was released on the maintainer's decision, after that use, and not because the four tests first set for it were met: it has not yet run unattended for two weeks (the test first asked for four), its findings have not yet been checked against pages judged by a person, and nobody but the maintainer has installed it. It is maintained by one person. Releases are in the [changelog](CHANGELOG.md). The plan is in [docs/design.md](docs/design.md); what has and has not been checked, phase by phase, is in its section 16.
 
 ---
 
@@ -157,6 +157,39 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 <!-- audits:start (written by pnpm audits:sync from security/audits.json; do not edit by hand) -->
 
 <details open>
+<summary><strong>December 22, 2026: Third red team and blue team audit</strong> (0 critical, 0 high, 2 medium, 3 low, 2 informational; 0 open)</summary>
+
+No critical or high finding. Two medium, three low and two informational findings, all fixed. Held: access between sites and roles, sign-out and role changes taking effect at once, invitations, the address a sign-in leads to, page text shown in the app and in CSV files, and the public pages. The containers were run in a local Docker VM (arm64) with the memory limits of the live server: the scanner found all 20 issues planted in the demo site, and the flood of finding 02 left the web app at 315 of its 512 MB.
+
+- **Audited:** commit `1be91c9`; fixes in `f4d3d5c`
+- **Scope:** The whole repository at version 1.0.4 with the dependency updates of 1.0.5. Most attention went to what changed since the second audit, to whether its fixes hold, and to what one signed-in account can do to everyone else.
+- **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, with large invented pages for the scanner and a copy of the built app holding an invented site of 4,000 pages. No request was sent to a running instance. Blue team: a fix for each finding, and the attempts on 01 to 04 repeated against the fixed code. Findings 01, 02, 04 and 05 have tests of their own. A second review, of the fixes themselves, found four gaps in those for 02 and 04; they are closed, and what is written here is the result.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | Medium | **A large page could still hold the scanner past its time limit.** The second audit gave each page a limit of five minutes. Alfa's audit is one long calculation, and it ran in the scanner's own process, so the timer that was to end it could not fire until it was over, and nothing else ran meanwhile: no other page, and no sign of life for the Status page. The time grows faster than the page. With the limit set to 20 seconds, a page of 8,000 links held the process for 43; up to 50,000 elements are let in. | Alfa's audit runs on a thread of its own, which is stopped when the page's time is over, has a memory limit, and is ended when a large page has made it grow. The page is recorded as failed and the scan goes on. A page of 40,000 links is now given up at 20 seconds and holds nothing. Both engines still run on every page, and Alfa's results are the same: 25,989 of them, on the twelve recorded pages, were compared. | Fixed |
+| 02 | Medium | **One signed-in person could hold up the app for everyone.** A site's overview, its record and the lists of its checks are worked out from every page's result in one go, during which the server answers nobody. Any account that can see a large site could ask for many at once. With 4,000 pages, 60 requests for the record held every other request for up to 38 seconds and took 1.5 GB of memory, where the container has 512 MB. | These requests take turns, with everything else answered in between, and one account may have 12 waiting. Screens are put together two at a time for each account, with 20 waiting. A CSV download waits its turn for each part of the file, and an account may have three running. Past these numbers a request is refused with a message. The same 60 requests now hold others for 5 seconds at most and take 0.6 GB; 20 hold them for about 1. | Fixed |
+| 03 | Low | **The time an answer took told which issue numbers exist.** An issue's details were worked out before access was checked. Someone without access to its site was refused either way, but after about 95 milliseconds for an issue that exists and at once for one that does not. It also let them add to the load of finding 02. | Access is checked first, for issues, pages and scans. Both answers now take under a millisecond. | Fixed |
+| 04 | Low | **Sign-in attempts from many IPv6 networks were not limited together.** Failed sign-ins are counted for each IPv4 address or IPv6 /64 network. One customer may hold 65,536 such networks. With 80 sign-ins at once, each from a network of its own, every password was checked, and an ordinary sign-in took 25 times as long. | A /48 network is counted as well, at 100 failures in 15 minutes. At most 32 passwords are checked at once, those of slowed sign-ins included; a new sign-in past that is asked to try again, and is not counted as a failure. | Fixed |
+| 05 | Low | **A backup could be read by other accounts of the server.** `a11yblick backup --to` a new folder made the folder and the copy of the scan data readable by every account of the machine. The copy of the accounts was closed to them, but only once it had been written. The backup folder of a standard installation was closed already. | The folder is made for its owner alone, and each copy is closed to others before anything is written to it. A folder that already exists keeps its permissions. | Fixed |
+| 06 | Informational | **A stored page address became a link whatever it was.** A page's address was made a link without a look at its scheme. The crawler stores only web addresses, but a scanner that had been taken over could write a `javascript:` one. The app's content security policy should stop such a script from running. | Only http and https addresses become links; any other is shown as text. | Fixed |
+| 07 | Informational | **The scanner had no processor limit, though the design said it had.** The design promises processor and memory limits for the scanner's container. It had only the memory limit. The web app and the egress proxy had no limit on processes. | The scanner has half of a container's usual share, so the web app comes first when the server is busy; a share and not a ceiling, so that an idle server is used in full. The other two containers have a limit on processes. The design says what is there. | Fixed |
+
+**What was attacked and held:**
+
+- Access between sites: an editor and an auditor of one site tried fifteen kinds of request against another (site, record, report, settings, downloads, pictures, scans, decisions, deletion). Each was answered as if the site did not exist, and the admin screens were refused.
+- Roles: an auditor could not download, scan, decide or change settings on their own site; an admin could not list or invite people, make themselves a superadmin, or change the public summary.
+- Taking access away: a role made smaller and an account disabled both counted from the next request.
+- Invitations: one link used three times at once made one account, and only a hash of the link is stored.
+- Where a sign-in leads: twelve hostile addresses all stayed inside the app.
+- Text from scanned pages: a script tag in a stored snippet was shown as text, and a spreadsheet formula was made plain text in the CSV file.
+- A page with 5,000 failing elements: it was scanned in 9 seconds and held nothing up.
+- The public summary, read again and timed: it is answered from its copy in about a millisecond.
+- Read only: setup links, restoring accounts, the serving of page pictures, the build's permissions and its pinned actions, and the landing site's content security policy.
+
+</details>
+
+<details>
 <summary><strong>December 21, 2026: Second red team and blue team audit</strong> (0 critical, 0 high, 2 medium, 4 low, 3 informational; 0 open)</summary>
 
 No critical or high finding in the software that runs. Two medium, four low and three informational findings, all fixed; the two findings the first audit left open are fixed as well. The new container images were built and run in a local Docker VM (arm64), where the scanner found all 20 issues planted in the demo site and nothing else; they have not been on a server yet.
