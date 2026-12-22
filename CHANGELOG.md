@@ -11,6 +11,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 ### Changed
 
 - The README's and a11yblick.com's screenshots show the app as it is since 1.0.3.
+- **The sample score on a11yblick.com is coloured by the app's rule**, so its 77.2 is amber. It was in the site's red, which now means below 70.
 
 ### Fixed
 

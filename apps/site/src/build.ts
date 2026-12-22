@@ -73,6 +73,8 @@ const sample = JSON.parse(readFileSync(at("./samples.json"), "utf8")) as Samples
 const listedTwice = sample.findings.groups.reduce((n, g) => n + g.issues.length, 0) - sample.findings.total;
 const notAverage = `Not an average. Each figure is passed checks divided by checks settled. The two engines test different success criteria, so together they settle more checks (${int(sample.score.passed + sample.score.failed)}) than either alone (${int(sample.engines.alfa.passed + sample.engines.alfa.failed)} and ${int(sample.engines.axe.passed + sample.engines.axe.failed)})${sample.engines.alfa.failed === sample.score.failed && sample.engines.axe.failed === sample.score.failed ? `, and the same ${int(sample.score.failed)} failures weigh less among more checks` : ""}. Every failure either engine finds is counted.`;
 const one = (n: number | null) => (n === null ? "—" : n.toFixed(1));
+/** The colour a score is shown in, by the app's own rule (`scoreColours` in a11yblick.config.ts), judged on the figure as shown. */
+const band = (n: number | null) => (n === null ? "none" : Number(one(n)) >= config.scoreColours.good ? "good" : Number(one(n)) >= config.scoreColours.caution ? "caution" : "bad");
 const pct = (n: number, of: number) => `${Math.round((n / of) * 100)}%`;
 const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 
@@ -259,7 +261,7 @@ const home = page(
 <div class="outline" role="group" aria-label="An example, from the demonstration site that ships with a11yblick">
 <p class="label">Automated WCAG 2.1 AA score · demonstration site</p>
 <div>
-<p class="big">${one(sample.score.score)}</p>
+<p class="big" data-band="${band(sample.score.score)}">${one(sample.score.score)}</p>
 <p class="small muted">Of ${int(sample.score.passed + sample.score.failed)} checks of a success criterion on a page that both engines could settle, ${int(sample.score.passed)} passed and ${int(sample.score.failed)} failed.</p>
 </div>
 <div class="alone">
@@ -564,7 +566,7 @@ const samples = page(
 <div class="split">
 <div><p class="label">1 · The score</p><h2 id="s-score" style="font-size:1.75rem">One number, and what it is made of</h2></div>
 <div>
-<div class="outline" data-tour="score" style="padding:1.5rem"><p class="label">Automated WCAG 2.1 AA score</p><p class="big">${one(sample.score.score)}</p><p>${int(sample.score.passed + sample.score.failed)} checks of a success criterion on a page: ${int(sample.score.passed)} passed, ${int(sample.score.failed)} failed, on ${sample.score.pages} pages. ${int(sample.score.needsReview)} more could not be settled by a machine and wait for a person.</p></div>
+<div class="outline" data-tour="score" style="padding:1.5rem"><p class="label">Automated WCAG 2.1 AA score</p><p class="big" data-band="${band(sample.score.score)}">${one(sample.score.score)}</p><p>${int(sample.score.passed + sample.score.failed)} checks of a success criterion on a page: ${int(sample.score.passed)} passed, ${int(sample.score.failed)} failed, on ${sample.score.pages} pages. ${int(sample.score.needsReview)} more could not be settled by a machine and wait for a person.</p></div>
 </div>
 </div>
 <div ${TW} data-tour="engines" style="margin-top:1.5rem">
