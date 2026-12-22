@@ -6,6 +6,7 @@ import {
   engineDetail,
   engineFigures,
   exportCriteria,
+  exportIssueReport,
   exportIssues,
   exportOccurrences,
   exportPages,
@@ -380,6 +381,18 @@ describe("the report CSV", () => {
     expect(occurrences).toBeGreaterThan(0);
     expect(lines[1]).toMatch(/^Harbor County Library,http/);
     expect(lines.slice(1).every((line) => /,(A|AA),yes,\d+,/.test(line))).toBe(true);
+  });
+
+  it("lists one issue's open elements, all of them and nothing else", () => {
+    for (const issue of issueList(r.db, r.siteId, { state: "all", scored: "all", limit: 500 }).all) {
+      const file = exportIssueReport(r.db, issue.id, new Date("2026-12-18T12:00:00Z"))!;
+      expect(file.filename).toBe(`a11yblick-harbor-county-library-issue-${issue.id}-2026-12-18.csv`);
+      const open = (r.db.prepare("select count(*) as n from occurrences where issue_id = ? and state = 'open'").get(issue.id) as { n: number }).n;
+      const rows = [...file.lines].slice(1);
+      expect(rows).toHaveLength(open);
+      expect(rows.every((row) => row.includes(`,${issue.id},`))).toBe(true);
+    }
+    expect(exportIssueReport(r.db, 999_999)).toBeNull();
   });
 
   it("covers every site asked for, and only those", () => {

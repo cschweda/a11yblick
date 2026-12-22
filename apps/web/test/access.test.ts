@@ -161,7 +161,7 @@ describe("the public summary", () => {
     expect((await call("/api/security", { as: who.admin })).status).toBe(200);
     // It is read-only, and it opens nothing else.
     expect((await call("/api/public/summary", { method: "POST", body: {} })).status).toBe(401);
-    for (const path of ["/api/sites", `/api/sites/${siteA}`, `/api/sites/${siteA}/record`, `/api/sites/${siteA}/export/report.csv`, "/api/export/report.csv", "/api/trust", "/api/admin/public"]) expect((await call(path)).status, path).toBe(401);
+    for (const path of ["/api/sites", `/api/sites/${siteA}`, `/api/sites/${siteA}/record`, `/api/sites/${siteA}/scanning`, `/api/sites/${siteA}/export/report.csv`, "/api/export/report.csv", "/api/trust", "/api/admin/public"]) expect((await call(path)).status, path).toBe(401);
   });
 
   it("drops a deleted site at once, not when the kept copy runs out", async () => {
@@ -213,7 +213,7 @@ describe("one account asking for too much", () => {
 });
 
 describe("signed out", () => {
-  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/public/status", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/status/stream", "/api/sites/1", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/pages/1", "/api/scans/1", "/api/checks/1"];
+  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/public/status", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/status/stream", "/api/sites/1", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/issues/1/pages", "/api/issues/1/report.csv", "/api/pages/1", "/api/scans/1", "/api/checks/1"];
   it.each(closed)("%s answers 401", async (path) => {
     expect((await call(path)).status).toBe(401);
   });
@@ -308,7 +308,7 @@ describe("roles", () => {
       expect(hidden.status).toBe(404);
       expect(missing.status).toBe(404);
       expect(((await hidden.json()) as { message: string }).message).toBe(((await missing.json()) as { message: string }).message);
-      for (const path of ["settings", "issues", "pages", "scans", "review", "criteria", "export/issues.csv"]) expect((await call(`/api/sites/${siteB}/${path}`, { as: person })).status).toBe(404);
+      for (const path of ["settings", "issues", "pages", "scanning", "record", "scans", "review", "criteria", "export/issues.csv"]) expect((await call(`/api/sites/${siteB}/${path}`, { as: person })).status).toBe(404);
       expect((await call(`/api/sites/${siteB}/scan`, { as: person, method: "POST", body: { type: "full" } })).status).toBe(404);
     }
   });

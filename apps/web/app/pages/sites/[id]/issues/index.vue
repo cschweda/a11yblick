@@ -83,7 +83,7 @@ const csv = (name: string) => {
                 <th scope="row" class="wide">
                   <NuxtLink :to="`/issues/${i.id}`">{{ i.title }}</NuxtLink>
                   <div class="mono muted" style="font-weight: 400">{{ i.check }}</div>
-                  <IssueWhere :issue-id="i.id" :pages="i.pages" :where="data.where[i.id]" />
+                  <IssueWhere :issue-id="i.id" :pages="i.pages" :where="data.where[i.id]" :can-scan="data.canEdit" :scanning="data.scanning" @asked="asked" />
                   <div v-if="i.label || !i.scored || i.criteria.length > 1" class="small" style="font-weight: 400; margin-top: 0.2rem">
                     <span v-if="i.label" class="tag tag-strong">{{ i.label === "regressed" ? "Came back" : i.label === "engine-update" ? "From an engine update" : "New" }}</span>
                     <span v-if="!i.scored" class="tag" style="margin-left: 0.3rem">Not scored</span>
@@ -126,7 +126,7 @@ const csv = (name: string) => {
             <th scope="row" class="wide">
               <NuxtLink :to="`/issues/${i.id}`">{{ i.title }}</NuxtLink>
               <div class="mono muted" style="font-weight: 400">{{ i.check }}</div>
-              <IssueWhere :issue-id="i.id" :pages="i.pages" :where="data.where[i.id]" />
+              <IssueWhere :issue-id="i.id" :pages="i.pages" :where="data.where[i.id]" :can-scan="data.canEdit" :scanning="data.scanning" @asked="asked" />
               <div v-if="i.label || !i.scored" class="small" style="font-weight: 400; margin-top: 0.2rem">
                 <span v-if="i.label" class="tag tag-strong">{{ i.label === "regressed" ? "Came back" : i.label === "engine-update" ? "From an engine update" : "New" }}</span>
                 <span v-if="!i.scored" class="tag" style="margin-left: 0.3rem">Not scored</span>

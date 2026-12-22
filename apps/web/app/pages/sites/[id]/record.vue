@@ -1,10 +1,25 @@
 <script setup lang="ts">
 import type { SiteRecord } from "@a11yblick/db";
+import type { Scanning } from "../../../composables/scan";
 
 // A site's record: one page to print, save as a PDF or read aloud in a
 // meeting. Everything on it is the site as it stands when the page is opened.
 const id = Number(useRoute().params.id);
-const { data } = await usePageData<SiteRecord>(`/api/sites/${id}/record`);
+const { data, refresh } = await usePageData<SiteRecord & { where: Record<number, { id: number; url: string }[]>; canEdit: boolean; scanning: Scanning | null }>(`/api/sites/${id}/record`);
+// A page can be scanned again from the list below. The record is long, so
+// while a scan runs only that is asked, and the record is read when it ends.
+const scanning = ref(data.value.scanning);
+const rescanned = ref(false);
+const look = async () => {
+  const now = (await api<{ scanning: Scanning | null }>(`/api/sites/${id}/scanning`)).scanning;
+  if (!now) await refresh();
+  scanning.value = now;
+};
+const asked = () => {
+  rescanned.value = false;
+  return look().catch(() => {});
+};
+useScanWatch(() => scanning.value, look, () => (rescanned.value = true));
 const r = computed(() => data.value);
 const print = () => window.print();
 const mayDownload = useMayDownload();
@@ -36,7 +51,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
       <p class="small muted">As it stood on <AppTime :at="r.madeAt" />. Standard tested: WCAG 2.1, levels A and AA.</p>
 
       <div class="grid12" style="margin-top: 2rem">
-        <div class="col-5">
+        <div class="col-5 scorebox">
           <p class="label">Automated WCAG 2.1 AA score</p>
           <p class="score" :data-band="scoreBand(r.score.score)">{{ fmtScore(r.score.score) }}</p>
           <ScoreStanding :score="r.score.score" :provisional="r.score.provisional" :pages-not-read="r.score.pagesNotRead" :pages-set-aside="r.score.pagesSetAside" :pages-included="r.score.pagesIncluded" :site-id="r.site.id" />
@@ -91,14 +106,15 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
 
     <section class="section panel" aria-labelledby="pages-h">
       <h2 id="pages-h">Pages</h2>
-      <p class="muted">{{ plural(r.pages.length, "page") }}, each at its latest result. A page that could not be read is listed and not scored.</p>
+      <p class="muted">{{ plural(r.pages.length, "page") }}, each at its latest result. A page that could not be read is listed and not scored.<span v-if="r.canEdit" class="noprint"> Changed a page? The arrow beside it scans it again now.</span></p>
+      <ScanNote class="noprint" :scanning="scanning" :done="rescanned" what="This record" />
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <caption class="sr-only">Every page of the site with its address and latest result</caption>
           <thead><tr><th scope="col">Address</th><th scope="col">Latest status</th><th scope="col">Last read</th><th scope="col" class="r">Criteria failing</th><th scope="col" class="r">Open issues</th><th scope="col" class="r">Needs review</th></tr></thead>
           <tbody>
             <tr v-for="page in r.pages" :key="page.id">
-              <th scope="row" class="wide" style="font-weight: 400; overflow-wrap: anywhere"><NuxtLink :to="`/pages/${page.id}`" class="mono">{{ page.url }}</NuxtLink></th>
+              <th scope="row" class="wide" style="font-weight: 400; overflow-wrap: anywhere"><PageCell :id="page.id" :url="page.url" mono :can-scan="r.canEdit && !page.setAside" :scanning="scanning" @asked="asked" /></th>
               <td>
                 <NuxtLink :to="`/pages/${page.id}#history`">{{ page.status ?? "not scanned" }}</NuxtLink><span v-if="page.status && !page.included" class="muted"> (not in the score)</span>
                 <div v-if="page.status !== 'scanned'" class="small why">{{ whyNotRead(page.status, page.reason, page.httpStatus) }}<span v-if="page.reason" class="muted mono" style="display: block; overflow-wrap: anywhere">{{ page.reason }}</span><span v-if="page.triedAt" class="muted" style="display: block">Tried <AppTime :at="page.triedAt" format="short" /></span></div>
@@ -116,7 +132,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
     <section class="section panel" aria-labelledby="find-h">
       <h2 id="find-h">Open findings, by success criterion</h2>
       <p v-if="r.findingsTotal === 0" class="lede">No open finding.</p>
-      <p v-else class="muted">{{ plural(r.findingsTotal, "open issue") }}. Findings outside WCAG 2.1 A and AA are listed last and do not count toward the score. The full list of pages and elements is in the CSV report.</p>
+      <p v-else class="muted">{{ plural(r.findingsTotal, "open issue") }}. Findings outside WCAG 2.1 A and AA are listed last and do not count toward the score. Under each is the page it is on; where there are several, the list opens in place. Every element is in the CSV report.</p>
       <div v-for="g in r.findings" :key="g.criterion ?? 'other'" class="group">
         <div class="group-head">
           <h3 style="font-size: 1.125rem; margin: 0"><span v-if="g.criterion" class="num">{{ g.criterion }}&nbsp;</span>{{ g.title }}<span v-if="g.level" class="muted" style="font-weight: 400"> · Level {{ g.level }}</span></h3>
@@ -128,7 +144,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
             <thead><tr><th scope="col">Finding</th><th scope="col">Found by</th><th scope="col">Whose</th><th scope="col" class="r">Pages</th><th scope="col" class="r">Elements</th><th scope="col">First seen</th></tr></thead>
             <tbody>
               <tr v-for="i in g.issues" :key="i.id">
-                <th scope="row" class="wide"><NuxtLink :to="`/issues/${i.id}`">{{ i.title }}</NuxtLink></th>
+                <th scope="row" class="wide"><NuxtLink :to="`/issues/${i.id}`">{{ i.title }}</NuxtLink><IssueWhere :issue-id="i.id" :pages="i.pages" :where="r.where[i.id]" :can-scan="r.canEdit" :scanning="scanning" @asked="asked" /></th>
                 <td>{{ foundByWord(i.foundBy) }}</td>
                 <td>{{ ownerWord(i.owner) }}</td>
                 <td class="r">{{ fmtInt(i.pages) }}</td>

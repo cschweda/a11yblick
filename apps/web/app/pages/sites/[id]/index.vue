@@ -63,7 +63,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
     <SiteHead :site="data.site" />
 
     <div class="panels panels-lead">
-      <section class="panel" aria-labelledby="score-h">
+      <section class="panel scorebox" aria-labelledby="score-h">
           <h2 id="score-h" class="label" style="font-size: 0.8125rem">Automated WCAG 2.1 AA score</h2>
           <p class="score" :data-band="scoreBand(o.score.score)">{{ fmtScore(o.score.score) }}</p>
           <ScoreKey v-if="o.score.score !== null" style="margin-top: 1rem" />

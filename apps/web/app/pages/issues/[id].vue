@@ -31,6 +31,7 @@ const asked = () => {
   return refresh();
 };
 useScanWatch(() => data.value.scanning, refresh, () => (rescanned.value = true));
+const mayDownload = useMayDownload();
 const mayRescan = computed(() => data.value.canEdit && data.value.rescanPages > 0);
 // One button a page, on the first of its open elements in the table.
 const firstOfPage = computed(() => {
@@ -83,8 +84,12 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
           <p class="small"><a :href="issue.help.url" rel="noreferrer">More about this check</a></p>
           <div v-if="mayRescan" class="rescan">
             <h2>Fixed it?</h2>
-            <RescanButton primary :path="`/api/issues/${id}/rescan`" :label="data.rescanPages === 1 ? 'Scan its page again' : `Scan its ${fmtInt(data.rescanPages)} pages again`" @asked="asked" />
-            <p class="small muted">Reads {{ data.rescanPages === 1 ? "the page this issue is on" : `the ${fmtInt(data.rescanPages)} pages this issue is on` }} again now, without waiting for the schedule. An element that is gone is marked fixed and the site’s score moves with it, up or down; the scan and the score it left are kept in <NuxtLink :to="`/sites/${data.site.id}/record`">the site’s record</NuxtLink>. To scan one page, use its button under Where it occurs.</p>
+            <div class="rescan-row">
+              <RescanButton primary :path="`/api/issues/${id}/rescan`" :label="data.rescanPages === 1 ? 'Scan its page again' : `Scan its ${fmtInt(data.rescanPages)} pages again`" @asked="asked" />
+              <UButton v-if="mayDownload" :to="`/api/issues/${id}/report.csv`" external download color="neutral" variant="outline">Download the full CSV</UButton>
+            </div>
+            <p v-if="mayDownload" class="small muted">The CSV lists every element still to fix, on every page: its address, where the element is, its HTML, what is wrong and how to fix it. Fix them, then scan the pages again.</p>
+            <p class="small muted">The scan reads {{ data.rescanPages === 1 ? "the page this issue is on" : `the ${fmtInt(data.rescanPages)} pages this issue is on` }} again now, without waiting for the schedule. An element that is gone is marked fixed and the site’s score moves with it, up or down; the scan and the score it left are kept in <NuxtLink :to="`/sites/${data.site.id}/record`">the site’s record</NuxtLink>. To scan one page, use its button under Where it occurs.</p>
           </div>
           <ScanNote :scanning="data.scanning" :done="rescanned" what="This page" />
           <p v-if="(issue.state === 'false-positive' || issue.state === 'acknowledged') && issue.reason" class="notice">
@@ -104,7 +109,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
               <dt>Where</dt>
               <dd class="figure">{{ fmtInt(issue.pages) }}</dd>
               <dd class="small muted">{{ issue.pages === 1 ? "page" : "pages" }}, {{ plural(issue.openOccurrences, "open element") }}</dd>
-              <dd><IssueWhere :issue-id="id" :pages="issue.pages" :where="data.where" more="#occ-h" /></dd>
+              <dd><IssueWhere :issue-id="id" :pages="issue.pages" :where="data.where" /></dd>
             </div>
             <div>
               <dt>Found by</dt>
@@ -180,11 +185,11 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
         <table class="t">
           <caption class="sr-only">Each element with this issue</caption>
           <thead>
-            <tr><th scope="col">Page</th><th scope="col">Element</th><th scope="col">Engines</th><th scope="col">State</th><th scope="col">First seen</th><th v-if="mayRescan" scope="col">Fixed it?</th></tr>
+            <tr><th scope="col">Page</th><th scope="col">Element</th><th scope="col">Engines</th><th scope="col">State</th><th scope="col">First seen</th></tr>
           </thead>
           <tbody>
             <tr v-for="o in issue.occurrenceRows" :key="o.id">
-              <th scope="row" class="url"><NuxtLink :to="`/pages/${o.pageId}`">{{ o.url }}</NuxtLink></th>
+              <th scope="row" class="url"><PageCell :id="o.pageId" :url="o.url" :can-scan="mayRescan && firstOfPage.has(o.id)" :scanning="data.scanning" @asked="asked" /></th>
               <td class="wide">
                 <span class="mono" style="overflow-wrap: anywhere">{{ o.nodePath ?? "The page as a whole" }}</span>
                 <pre v-if="o.snippet" class="snippet">{{ o.snippet }}</pre>
@@ -192,7 +197,6 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
               <td>{{ agreementWord(o.agreement) }}</td>
               <td><StateWord :value="o.state" /><div v-if="o.fixedAt" class="small muted"><AppTime :at="o.fixedAt" format="date" /></div></td>
               <td><AppTime :at="o.firstSeen" format="date" /></td>
-              <td v-if="mayRescan"><RescanButton v-if="firstOfPage.has(o.id)" small :path="`/api/pages/${o.pageId}/rescan`" label="Scan again" :name="`Scan again: ${o.url}`" @asked="asked" /></td>
             </tr>
           </tbody>
         </table>
