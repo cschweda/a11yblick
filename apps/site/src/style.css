@@ -179,18 +179,20 @@ td code, li code { overflow-wrap: anywhere; }
 .tablewrap:focus-visible, pre:focus-visible, details.audit > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 
 /* The accent, in a few fixed places, so a long page can be read at a glance:
-   the page you are on, each section's label, the figures the page is about,
-   and the rule over each column, tile and audit. Text in the accent is
-   6.4:1 on the dark page and 5.6:1 on the light one. */
-:root { --mark: #ff5a47; --pass: #6fd68a; --caution: #f0b548; --fail: #ff8f85; }
-:root[data-theme="light"] { --mark: #c8102e; --pass: #17692d; --caution: #8a5300; --fail: #b3261e; }
+   the page you are on, each section's label, and the rule over each column
+   and audit. Text in the accent is 6.4:1 on the dark page and 5.6:1 on the
+   light one. Figures that were measured are blue, as in the app: 8.5:1 and
+   8.3:1. */
+:root { --mark: #ff5a47; --data: #7eabf6; --pass: #6fd68a; --caution: #f0b548; --fail: #ff8f85; }
+:root[data-theme="light"] { --mark: #c8102e; --data: #244698; --pass: #17692d; --caution: #8a5300; --fail: #b3261e; }
 .mast nav a[aria-current] { box-shadow: 0 3px 0 var(--mark); }
 section > .label, .split > div:first-child > .label, .page > div > .label, main > div > .label { color: var(--accent); }
 .display::after { content: ""; display: block; width: 4.5rem; height: 0.5rem; background: var(--mark); margin-top: 1.5rem; }
-.tiles > div, .cols > div { border-top-color: var(--mark); }
-.tiles .n { color: var(--accent); }
+.cols > div { border-top-color: var(--mark); }
+.tiles > div { border-top-color: var(--data); }
+.tiles .n { color: var(--data); }
 .tiles .n span { color: var(--muted); }
-.counted { border-color: var(--mark); }
+.counted { border-color: var(--data); }
 /* A score's colour says how high it is, as in the app: never the accent. */
 .outline .big[data-band="good"] { color: var(--pass); }
 .outline .big[data-band="caution"] { color: var(--caution); }

@@ -75,9 +75,9 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
           <p v-if="o.score.score !== null && o.engineFigures.alfa.score !== o.engineFigures.axe.score" class="differ"><strong>The engines differ.</strong> axe-core alone: {{ fmtScore(o.engineFigures.axe.score) }}. Alfa alone: {{ fmtScore(o.engineFigures.alfa.score) }}. <NuxtLink :to="{ path: `/sites/${id}/engines`, query: { engine: o.engineFigures.alfa.failed >= o.engineFigures.axe.failed ? 'alfa' : 'axe', outcome: 'failed' } }">See each check, what the other engine said, and what the score counts it as</NuxtLink>.</p>
           <div style="margin-top: 1.75rem; max-width: 40rem">
             <h3 class="label">The score over time</h3>
-            <TrendLine :points="o.trend.map((p) => p.score)" :markers="markers" :height="84" figures />
+            <TrendLine :points="o.trend" :markers="markers" :height="84" figures />
             <p class="small muted" style="margin-top: 0.4rem">
-              The score each time it was settled, oldest to newest.<template v-if="markers.length"> A dashed line marks a change of engine, rule map or formula: a step there is the tools moving, not the site.</template>
+              One dot for each time the score was settled, oldest to newest.<template v-if="markers.length"> A dashed line marks a change of engine, rule map or formula: a step there is the tools moving, not the site.</template>
             </p>
           </div>
       </section>
@@ -214,14 +214,14 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
                     <div class="small muted" style="font-weight: 400">{{ row.note }}</div>
                   </th>
                   <td class="r"><NuxtLink :to="row.engine ? `/sites/${id}/issues?engine=${row.engine}` : `/sites/${id}/issues`">{{ fmtInt(row.n) }}<span class="sr-only"> failed checks: {{ row.label }}</span></NuxtLink></td>
-                  <td class="r">{{ row.share.toFixed(0) }}%</td>
+                  <td class="r share">{{ row.share.toFixed(0) }}%<span class="sharebar" aria-hidden="true"><span :data-engine="row.engine || 'both'" :style="{ width: `${row.share}%` }" /></span></td>
                 </tr>
               </tbody>
             </table>
           </div>
           <dl class="facts" style="margin-top: 1.5rem">
-            <div><dt>Alfa alone</dt><dd class="figure">{{ fmtScore(o.engineFigures.alfa.score) }}</dd><dd class="small muted"><NuxtLink :to="{ path: `/sites/${id}/engines`, query: { engine: 'alfa', outcome: 'failed' } }">{{ fmtInt(o.engineFigures.alfa.failed) }} of the {{ fmtInt(o.engineFigures.alfa.checks) }} checks it settled failed: see them and why</NuxtLink></dd></div>
-            <div><dt>axe-core alone</dt><dd class="figure">{{ fmtScore(o.engineFigures.axe.score) }}</dd><dd class="small muted"><NuxtLink :to="{ path: `/sites/${id}/engines`, query: { engine: 'axe', outcome: 'failed' } }">{{ fmtInt(o.engineFigures.axe.failed) }} of the {{ fmtInt(o.engineFigures.axe.checks) }} checks it settled failed: see them and why</NuxtLink></dd></div>
+            <div><dt><span class="eng" data-engine="alfa">Alfa alone</span></dt><dd class="figure">{{ fmtScore(o.engineFigures.alfa.score) }}</dd><dd class="small muted"><NuxtLink :to="{ path: `/sites/${id}/engines`, query: { engine: 'alfa', outcome: 'failed' } }">{{ fmtInt(o.engineFigures.alfa.failed) }} of the {{ fmtInt(o.engineFigures.alfa.checks) }} checks it settled failed: see them and why</NuxtLink></dd></div>
+            <div><dt><span class="eng" data-engine="axe">axe-core alone</span></dt><dd class="figure">{{ fmtScore(o.engineFigures.axe.score) }}</dd><dd class="small muted"><NuxtLink :to="{ path: `/sites/${id}/engines`, query: { engine: 'axe', outcome: 'failed' } }">{{ fmtInt(o.engineFigures.axe.failed) }} of the {{ fmtInt(o.engineFigures.axe.checks) }} checks it settled failed: see them and why</NuxtLink></dd></div>
           </dl>
           <p v-if="o.score.score !== null" class="small" style="margin-top: 0.75rem"><strong>Not an average.</strong> {{ notAverage(o.score, o.engineFigures) }}</p>
           <p class="small muted" style="margin-top: 0.75rem">A check is one success criterion on one page. Each engine’s own figure is what it would report by itself; they test different sets of rules, so the two are not a contest, and the site’s score is the combined one above. <NuxtLink to="/trust#engines">What each engine is, and how they are reconciled</NuxtLink> · <NuxtLink :to="`/sites/${id}/record`">This site’s record, to print</NuxtLink></p>

@@ -30,7 +30,7 @@ const view = (v: View) => {
         <table class="t">
           <caption class="sr-only">Alfa and axe-core, criterion by criterion</caption>
           <thead>
-            <tr><th scope="col">Success criterion</th><th scope="col">Alfa</th><th scope="col">axe-core</th><th scope="col">Counted as</th><th scope="col">Difference, and what to do</th></tr>
+            <tr><th scope="col">Success criterion</th><th scope="col"><span class="eng" data-engine="alfa">Alfa</span></th><th scope="col"><span class="eng" data-engine="axe">axe-core</span></th><th scope="col">Counted as</th><th scope="col">Difference, and what to do</th></tr>
           </thead>
           <tbody>
             <tr v-for="r in shown" :key="r.criterion">
