@@ -51,9 +51,10 @@ The app in its default dark mode, with the demonstration site that ships with it
 
 ## What v1 does
 
-- **Monitors many sites** from their sitemaps, with link-following fallback, scope rules, and page caps — from 10-page sites to 2,000+.
+- **Monitors many sites** from their sitemaps, with link-following fallback, scope rules, and page caps — from 10-page sites to 2,000+. An address with and without its last slash is one page.
+- **A site inside another site's folder is its own site**: `https://www.example.gov/parks/` gets its own pages, score and history, and can be left out of the larger site's. A page left out of a site's scope leaves its score at the next scan, and is never called fixed.
 - **Full and incremental scans**: weekly full scans, nightly checks of new and changed pages, rescans of specific URLs, and instant single-page spot checks.
-- **Live scan status**: progress, pages per hour, estimated finish, and a fair queue — a rescan requested mid-scan waits its turn and starts automatically.
+- **Live scan status**: progress, pages per hour, estimated finish, and a fair queue. A rescan of a few pages runs beside a long scan instead of waiting for it.
 - **One honest score**, pooled across pages by WCAG success criterion, with a published formula. Shown with how many pages it covers, what automation can't test, and any items a reviewer removed as false positives.
 - **Never a false "fixed."** An issue is fixed only when its pages were successfully rescanned and it's gone. Pages that time out, are blocked by a firewall, or weren't scanned prove nothing — and firewall challenge pages are never scored.
 - **Success-criterion view** of every WCAG 2.1 A/AA criterion: failing, passing, needs review, not applicable, or not testable automatically.
@@ -69,7 +70,10 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **Pages that cannot be read can be set aside** by an admin, with a reason: they leave the page count and the score stops being provisional on their account, and they are put back when fixed. A page that has a result can never be set aside.
 - **Everything opens.** Every figure and every table row leads to what it counts: the checks, the pages, the elements, the scan, the rule.
 - **Each engine's figure beside the score**, never in its place and never averaged, with every check on which the two differ and why.
-- **Contrast measured.** Where an engine cannot decide a contrast result, the colors are measured on the rendered page and shown to the reviewer as evidence.
+- **Needs review is about WCAG 2.1 A and AA.** What neither engine could settle waits for a person, each element once however many pages it is on. AAA, WCAG 2.2 and best practices are kept behind a filter. A verdict is recorded with a name and a date, beside the score and never in it.
+- **Contrast measured.** Where an engine cannot decide a contrast result, the colors are measured on the rendered page and shown to the reviewer as evidence. Those that measured well enough on a plain background can be passed in one step; one that measures worse in a later scan is open again.
+- **Keyboard focus, seen.** Where no engine can say whether focus shows, the reviewer gets the element's picture without focus and with it.
+- **A check on pull requests**: a GitHub Action compares a change's preview with the live site and reports only the failures that are new. It can be set to block them ([docs/ci.md](docs/ci.md)).
 - **A record for auditors**: a per-site record, a print-and-sign audit report, and an admin screen that answers an auditor's questions from the database.
 - **A scan ledger that cannot be quietly changed**: every page result is appended to a hash-chained ledger, kept for seven years by default.
 - **Four roles** (Superadmin, Admin, Editor, Auditor), invitations by email, and an audit log of who did what.
@@ -83,7 +87,7 @@ Automated testing finds a portion of accessibility barriers, not all of them. A 
 
 ## After v1
 
-In rough order: CI/CD checks that fail a build on *new* issues · AI-ready fix packs for developers and task lists for content editors · scanning pages behind a login · two-factor sign-in · a one-command installer · page groups · a Best practices module · a public single-page checker on a11yblick.com · keyboard, reflow, and text-spacing checks · Documents, Links, SEO, Readability, and Spelling modules.
+In rough order: AI-ready fix packs for developers and task lists for content editors · scanning pages behind a login · two-factor sign-in · a one-command installer · page groups · a Best practices module · a public single-page checker on a11yblick.com · keyboard, reflow, and text-spacing checks · Documents, Links, SEO, Readability, and Spelling modules.
 
 **Modules are never scored.** They report findings and counts under "Other checks (not scored)." There is no blended "overall" index.
 
