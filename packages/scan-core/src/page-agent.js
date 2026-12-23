@@ -632,6 +632,12 @@
     return el.matches(FIELDS) || el.isContentEditable === true;
   }
 
+  /** Take away what prepareShot put on the page. */
+  function clearShot() {
+    const old = document.getElementById(SHOT_ID);
+    if (old) old.remove();
+  }
+
   /**
    * Get the page ready for its picture (design §5.6), after the engines are
    * done with it: outline the elements named, in order, with their number;
@@ -645,8 +651,7 @@
    * @param {number} maxMarks
    */
   function prepareShot(wanted, maxMarks) {
-    const old = document.getElementById(SHOT_ID);
-    if (old) old.remove();
+    clearShot();
     window.scrollTo(0, 0);
     const order = new Map(wanted.map((path, i) => [path, i]));
     /** @type {{path: string, x: number, y: number, w: number, h: number}[]} */
@@ -955,6 +960,7 @@
     resolve,
     pageInfo,
     prepareShot,
+    clearShot,
     capture: (el) => capture(el, 0),
     landmarkOf,
     mask,

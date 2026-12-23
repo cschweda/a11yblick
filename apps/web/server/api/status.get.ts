@@ -3,6 +3,7 @@ import { dirname } from "node:path";
 import config from "../../../../a11yblick.config.ts";
 import { core } from "../utils/core";
 import { sessionOf } from "../utils/http";
+import { memoryReport } from "../utils/memory";
 
 // The full status, for anyone signed in: the queue and the last day's scans,
 // counted over the sites that account may see and no others, and, for an
@@ -87,5 +88,5 @@ export default defineEventHandler(async (event) => {
   const level = database.state !== "working" ? "down" : worker.state !== "working" || queue.stalled > 0 ? "degraded" : "ok";
   const shared = { level, at: at.toISOString(), admin, sites, queue, day, last, waiting, scans };
   if (!admin) return shared;
-  return { ...shared, version: config.instance.version, web, database, worker, ledger };
+  return { ...shared, version: config.instance.version, web, database, worker, ledger, memory: memoryReport() };
 });

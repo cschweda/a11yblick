@@ -12,6 +12,9 @@ export default heavyHandler(async (event) => {
   const onPage = num(q.onpage);
   const measured = oneOf(q.measured, ["fails", "meets", "none"] as const);
   const criterion = /^\d+\.\d+\.\d+$/.test(text(q.criterion, 12)) ? text(q.criterion, 12) : undefined;
-  const { total, rows } = lib.reviewList(db, siteId, { verdict, ...(agreement ? { agreement } : {}), ...(criterion ? { criterion } : {}), ...(measured ? { measured } : {}), ...(onPage ? { pageId: Math.floor(onPage) } : {}), limit: 50, offset: (page - 1) * 50 });
-  return { site: { id: site.id, name: site.name }, canEdit, total, rows, pageSize: 50 };
+  // Each element once, unless every page is asked for or the list is one page's.
+  const grouped = !onPage && q.list !== "every";
+  const filter = { verdict, ...(agreement ? { agreement } : {}), ...(criterion ? { criterion } : {}), ...(measured ? { measured } : {}), ...(onPage ? { pageId: Math.floor(onPage) } : {}), limit: 50, offset: (page - 1) * 50 };
+  const found = grouped ? lib.reviewGroups(db, siteId, filter) : lib.reviewList(db, siteId, filter);
+  return { site: { id: site.id, name: site.name }, canEdit, grouped, items: found.total, ...found, pageSize: 50 };
 });

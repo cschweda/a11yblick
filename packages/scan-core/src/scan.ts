@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import type { Browser, Page } from "playwright";
 import { labelSet } from "./content-code.ts";
 import { compareEngines } from "./engine-compare.ts";
-import { measureContrast } from "./contrast.ts";
+import { measureContrast, measureOnPhone } from "./contrast.ts";
 import type { ContrastTarget } from "./contrast.ts";
 import { engines, ruleKey } from "./engines/index.ts";
 import { merge } from "./merge.ts";
@@ -357,6 +357,7 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
     // Compared for unstable pages too: the criteria are worked out, not scored.
     const criteria = (result.score ?? scorePage(result.findings, map)).criteria;
     result.engineComparison = compareEngines(result.results, result.findings, criteria, map);
+    const unsure: ContrastTarget[] = [];
     if (scanning.contrast.measure && result.status === "scanned") {
       // After everything that decides the result: this hides text for an
       // instant to see what is behind it, and what it finds is evidence for
@@ -371,7 +372,6 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
         const [only, ...rest] = r.target.selector;
         if (typeof only === "string" && rest.length === 0) selectors.set(path, only);
       });
-      const unsure: ContrastTarget[] = [];
       for (const finding of result.findings) {
         if (finding.check !== "color-contrast" || finding.outcome !== "needsReview" || !finding.nodePath) continue;
         // axe-core's own selector when it has one; else the element's path, which is an XPath.
@@ -383,11 +383,18 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
       }
     }
     if (options.screenshot && result.status === "scanned") {
-      // Last of all: the picture changes the page (outlines, blocked-out
-      // fields), and nothing reads the page after it. A page whose picture
+      // After everything that reads the page: the picture changes the page (outlines, blocked-out
+      // fields), and only the phone measurement comes after it, with what the picture added taken away. A page whose picture
       // cannot be taken is still a scanned page.
       const shot = await takeShot(page, result.findings).catch(() => null);
       if (shot) result.screenshot = shot;
+    }
+    const known = new Set((result.contrast ?? []).map((m) => m.nodePath));
+    const missed = unsure.filter((t) => !known.has(t.nodePath));
+    if (missed.length) {
+      // Last of all: it narrows the page to a phone's width (design §5.9).
+      const onPhone = await agent<void>(page, "clearShot").then(() => measureOnPhone(page, missed)).catch(() => []);
+      if (onPhone.length) result.contrast = [...(result.contrast ?? []), ...onPhone].sort((a, b) => a.nodePath.localeCompare(b.nodePath));
     }
     return result;
   } catch (error) {

@@ -16,7 +16,7 @@ import type { ContrastMeasure } from "./types.ts";
 // never a result: the item stays in Needs review, and the score is unchanged
 // (AGENTS.md rules 1 and 4). The method is the one `contrastcap` uses.
 
-const { maxPerPage, varianceStdDev } = config.scanning.contrast;
+const { maxPerPage, varianceStdDev, phone } = config.scanning.contrast;
 
 type Rgb = [number, number, number];
 
@@ -80,6 +80,26 @@ export async function measureContrast(page: Page, targets: ContrastTarget[]): Pr
     }
   }
   return out.sort((a, b) => a.nodePath.localeCompare(b.nodePath));
+}
+
+/**
+ * The targets that have no place on the page as it is drawn (a phone's menu,
+ * hidden on a wide screen), measured at a phone's width. It leaves the page
+ * at that width, so nothing may read the page after it.
+ */
+export async function measureOnPhone(page: Page, targets: ContrastTarget[]): Promise<ContrastMeasure[]> {
+  const hidden: ContrastTarget[] = [];
+  for (const target of targets) {
+    if (hidden.length >= maxPerPage) break;
+    const element = await page.$(target.selector).catch(() => null);
+    const box = element && (await element.boundingBox().catch(() => null));
+    if (element && (!box || box.width < 1 || box.height < 1)) hidden.push(target);
+    await element?.dispose().catch(() => {});
+  }
+  if (hidden.length === 0) return [];
+  await page.setViewportSize({ ...phone });
+  await page.waitForTimeout(250); // for a layout that a script changes
+  return (await measureContrast(page, hidden)).map((m) => ({ ...m, phoneWidth: phone.width }));
 }
 
 async function measureOne(page: Page, target: ContrastTarget): Promise<ContrastMeasure | null> {

@@ -200,6 +200,8 @@ export interface ContrastMeasure {
   uniform: boolean;
   /** a text colour that would meet the ratio here; null when it meets, or none would */
   suggestion: string | null;
+  /** set when the text is not on the page at the scan's own size and was measured on a screen this many pixels wide */
+  phoneWidth?: number;
 }
 
 export interface PageResult {

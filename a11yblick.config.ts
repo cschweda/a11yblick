@@ -218,7 +218,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.9",
+  version: "1.0.10",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -273,6 +273,14 @@ export const instance = {
   workerSilentSeconds: 90,
   /** How many scans the status page lists under its counts (those running, waiting, or ended in the last day). */
   statusScansListed: 50,
+  /**
+   * When the server's memory counts as low, as the part still available
+   * (without swapping) of the whole. An admin's status page says so, and an
+   * alert is recorded once it has been low for `samplesBeforeAlert` looks in
+   * a row; another only after it was back above `recoverPercent`, or fell to
+   * "very low".
+   */
+  memory: { lowPercent: 15, veryLowPercent: 7, recoverPercent: 20, lookEverySeconds: 20, samplesBeforeAlert: 3 },
   /**
    * The largest request the web app reads, in kilobytes. Its largest real
    * one is a list of 500 page addresses. Anything bigger is refused before
@@ -342,9 +350,10 @@ export const scanning = {
    * to the reviewer beside the item; it never changes a result or a score.
    * `maxPerPage` bounds the time one page can take; `varianceStdDev` is how
    * much the colours behind the text may differ before the background counts
-   * as a picture and the least favourable point is used.
+   * as a picture and the least favourable point is used. Text with no place
+   * on the page at the size above (a phone's menu) is measured at `phone`.
    */
-  contrast: { measure: true, maxPerPage: 60, varianceStdDev: 12 },
+  contrast: { measure: true, maxPerPage: 60, varianceStdDev: 12, phone: { width: 375, height: 812 } },
   /**
    * The time zone pages are rendered in, the same on every instance so that
    * a page showing a date gives the same result everywhere. Not `TZ`.
@@ -470,6 +479,8 @@ export const crawl = {
   notReadShownLive: 25,
   /** A list of issues names the pages each issue is on, by address: the first this many, then a count of the rest. */
   issuePagesShown: 3,
+  /** Addresses listed under an element in Needs review that is on several pages. */
+  reviewPagesShown: 100,
   /** A rescan of at most this many pages goes ahead of a long scan's pages; a longer list takes turns with it. */
   rescanFirstPages: 25,
   /** Pages listed at most when such a list is opened in place; the rest are on the issue's own screen. */
