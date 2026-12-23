@@ -6,6 +6,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.17] - 2026-12-23
+
+### Fixed
+
+- **Every contrast on a long page is measured.** The scanner stopped after 60 on a page, so an article with more footnotes than that had the rest listed as not measured. It now measures up to 200, in at most 20 seconds a page. Measurements are shown to a reviewer; no result and no score changes.
+
 ## [1.0.16] - 2026-12-23
 
 ### Added
