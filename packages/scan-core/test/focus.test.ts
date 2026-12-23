@@ -29,12 +29,15 @@ input{border:2px solid #777;background:#000;color:#fff} input:focus{outline:none
 <a href="/x" id="mail" style="${at(430)}">dana.whitfield@example.org</a>
 <label for="name" style="${at(500)}">Name</label><input id="name" type="text" value="Dana Whitfield" style="${at(530)}width:200px;height:30px">
 <button type="button" id="menu" style="${at(600)}">Contact</button><p style="${at(625)}display:none;margin:0;background:#000;color:#fff">312-555-0142</p>
+<div style="${at(700)}transform:scale(2);transform-origin:0 0"><input id="big" aria-label="Scaled" type="text" value="Dana Whitfield, 12 Elm Street" style="width:200px;height:20px"></div>
+<div style="${at(800)}zoom:1.7"><input id="zoomed" aria-label="Zoomed" type="text" value="Dana Whitfield, 12 Elm Street" style="width:200px;height:20px"></div>
+<div style="${at(900)}transform:rotate(6deg)"><input id="turned" aria-label="Turned" type="text" value="Dana Whitfield, 12 Elm Street" style="width:200px;height:20px"></div>
 <button type="button" id="far" class="quiet" style="${at(2200)}">Far down</button>
 <script>addEventListener("keydown",(e)=>{if(e.key==="Tab")document.body.classList.add("using-keyboard")});
 const c=document.getElementById("clock");let n=0;const tick=()=>{if(document.body.classList.contains("using-keyboard")){c.style.color=(n++%2)?"#f00":"#00f"}setTimeout(tick,40)};tick();</script>
 </main></body></html>`;
 
-const IDS = ["none", "ring", "faint", "tabbed", "moving", "mail", "name", "menu", "far"];
+const IDS = ["none", "ring", "faint", "tabbed", "moving", "mail", "name", "menu", "far", "big", "zoomed", "turned"];
 const pathOf = (id: string) => `//*[@id="${id}"]`;
 
 let server: Server;
@@ -109,6 +112,11 @@ describe("keyboard focus, seen", () => {
     expect(share(menu.before, grey)).toBeLessThan(0.01);
     expect(share(menu.after, grey)).toBeGreaterThan(0.05);
     for (const png of [name.before, name.after]) {
+      expect(share(png, dark)).toBeLessThan(0.01);
+      expect(share(png, grey)).toBeGreaterThan(0.2);
+    }
+    // Also in a field that is scaled, zoomed or turned: its content is white on black.
+    for (const id of ["big", "zoomed", "turned"]) for (const png of [of(id).before, of(id).after]) {
       expect(share(png, dark)).toBeLessThan(0.01);
       expect(share(png, grey)).toBeGreaterThan(0.2);
     }

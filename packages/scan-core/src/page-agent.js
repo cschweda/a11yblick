@@ -839,7 +839,10 @@
           const r = el.getBoundingClientRect();
           if (r.width > 0 && r.height > 0) {
             // What a field holds is drawn inside its border; the border itself says nothing.
-            const inside = field && el.clientWidth > 0 && el.clientHeight > 0 ? { x: Math.floor(r.left + window.scrollX + el.clientLeft), y: Math.floor(r.top + window.scrollY + el.clientTop), w: Math.ceil(el.clientWidth) + 1, h: Math.ceil(el.clientHeight) + 1 } : null;
+            // Only for a field drawn at the size it was laid out: one that is
+            // scaled, zoomed or turned is covered whole.
+            const asLaidOut = Math.abs(r.width - el.offsetWidth) <= 1 && Math.abs(r.height - el.offsetHeight) <= 1;
+            const inside = field && asLaidOut && el.clientWidth > 0 && el.clientHeight > 0 ? { x: Math.floor(r.left + window.scrollX + el.clientLeft), y: Math.floor(r.top + window.scrollY + el.clientTop), w: Math.ceil(el.clientWidth) + 1, h: Math.ceil(el.clientHeight) + 1 } : null;
             hide.push(inside ? { ...box(r), inside } : box(r));
           }
         }
