@@ -1136,6 +1136,8 @@ export interface ReviewRow {
   reviewer: string | null;
   note: string | null;
   reviewedAt: string | null;
+  /** "measured": passed with every other item whose measured contrast meets the ratio (§5.9) */
+  basis: "measured" | null;
   /** what each engine said about it; empty for results from before it was kept */
   notes: EngineNote[];
 }
@@ -1171,11 +1173,11 @@ function reviewRows(db: Db, where: string, args: (string | number)[], tail = "")
   return (
     db
       .prepare(
-        `select r.id, r.page_id, p.url, r.check_id, c.name, r.node_path, r.snippet, r.agreement, r.criteria, r.measured, r.focus, r.verdict, r.reviewer, r.note, r.reviewed_at, n.body as notes
+        `select r.id, r.page_id, p.url, r.check_id, c.name, r.node_path, r.snippet, r.agreement, r.criteria, r.measured, r.focus, r.verdict, r.reviewer, r.note, r.reviewed_at, r.basis, n.body as notes
          from review_items r join pages p on p.id = r.page_id left join engine_notes n on n.id = r.note_id left join checks c on c.id = r.check_id where ${where} order by r.check_id, p.url, r.id ${tail}`,
       )
-      .all(...args) as { id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; measured: string | null; focus: string | null; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null; notes: string | null }[]
-  ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: parse<string[]>(r.criteria, []), measured: parse<ReviewRow["measured"]>(r.measured, null), focus: parse<ReviewRow["focus"]>(r.focus, null), verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at, notes: parse<EngineNote[]>(r.notes, []) }));
+      .all(...args) as { id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; measured: string | null; focus: string | null; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null; basis: ReviewRow["basis"]; notes: string | null }[]
+  ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: parse<string[]>(r.criteria, []), measured: parse<ReviewRow["measured"]>(r.measured, null), focus: parse<ReviewRow["focus"]>(r.focus, null), verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at, basis: r.basis, notes: parse<EngineNote[]>(r.notes, []) }));
 }
 
 export function reviewList(db: Db, siteId: number, filter: ReviewFilter = {}): { total: number; rows: ReviewRow[] } {
@@ -1188,8 +1190,8 @@ export function reviewList(db: Db, siteId: number, filter: ReviewFilter = {}): {
 // the same HTML, uncertain for the same reason, with the same contrast
 // measured and the same seen of its focus. If any of these differs it is another question: the same menu
 // link over another background must be judged by itself.
-const SAME = ["check_id", "node_path", "snippet", "agreement", "measured", "focus_seen", "verdict", "reviewer"];
-const sameAs = "r.site_id = g.site_id and r.present = 1 and r.check_id = g.check_id and r.node_path is g.node_path and r.snippet is g.snippet and r.agreement = g.agreement and r.measured is g.measured and r.focus_seen is g.focus_seen and r.verdict = g.verdict and r.reviewer is g.reviewer";
+const SAME = ["check_id", "node_path", "snippet", "agreement", "measured", "focus_seen", "verdict", "reviewer", "basis"];
+const sameAs = "r.site_id = g.site_id and r.present = 1 and r.check_id = g.check_id and r.node_path is g.node_path and r.snippet is g.snippet and r.agreement = g.agreement and r.measured is g.measured and r.focus_seen is g.focus_seen and r.verdict = g.verdict and r.reviewer is g.reviewer and r.basis is g.basis";
 
 export interface ReviewGroup extends ReviewRow {
   /** how many items one judgment covers */
@@ -1226,9 +1228,42 @@ export function setVerdict(db: Db, itemId: number, verdict: "unreviewed" | "pass
   const which = options.everywhere ? `id in (select r.id from review_items g join review_items r on ${sameAs} where g.id = ?)` : "id = ?";
   const done =
     verdict === "unreviewed"
-      ? db.prepare(`update review_items set verdict = 'unreviewed', reviewer = null, note = null, reviewed_at = null where ${which}`).run(itemId)
-      : db.prepare(`update review_items set verdict = ?, reviewer = ?, note = ?, reviewed_at = ? where ${which}`).run(verdict, reviewer, note?.trim() || null, new Date().toISOString(), itemId);
+      ? db.prepare(`update review_items set verdict = 'unreviewed', reviewer = null, note = null, reviewed_at = null, basis = null where ${which}`).run(itemId)
+      : db.prepare(`update review_items set verdict = ?, reviewer = ?, note = ?, reviewed_at = ?, basis = null where ${which}`).run(verdict, reviewer, note?.trim() || null, new Date().toISOString(), itemId);
   return { siteId: item.site_id, items: Number(done.changes) };
+}
+
+// What may be passed on its measurement (§5.9): the engines could not tell
+// (none called it a failure), the background is one plain colour, and the
+// ratio meets WCAG 1.4.3. Over a picture or gradient a person looks.
+const ENOUGH = "r.site_id = ? and r.present = 1 and r.check_id = 'color-contrast' and r.agreement = 'needs-review' and r.measured_meets = 1 and json_extract(r.measured, '$.uniform') = 1";
+
+export interface MeasuredEnough {
+  /** not judged, and may be passed on the measurement */
+  waiting: { elements: number; items: number };
+  /** passed that way, and standing */
+  passed: { elements: number; items: number };
+}
+
+export function measuredEnough(db: Db, siteId: number): MeasuredEnough {
+  const by = SAME.map((column) => `r.${column}`).join(", ");
+  const count = (where: string) => db.prepare(`select count(*) as elements, coalesce(sum(n), 0) as items from (select count(*) as n from review_items r where ${where} group by ${by})`).get(siteId) as { elements: number; items: number };
+  return { waiting: count(`${ENOUGH} and r.verdict = 'unreviewed'`), passed: count("r.site_id = ? and r.present = 1 and r.basis = 'measured'") };
+}
+
+/**
+ * One person's pass for every item not judged yet whose measured contrast is
+ * enough. Each item keeps who and when, and that it rests on the measurement:
+ * a later scan that no longer measures it so opens it again. Never writes
+ * over a verdict, and never touches the score.
+ */
+export function passMeasured(db: Db, siteId: number, reviewer: string): number {
+  return Number(db.prepare(`update review_items as r set verdict = 'pass', reviewer = ?, note = null, reviewed_at = ?, basis = 'measured' where ${ENOUGH} and r.verdict = 'unreviewed'`).run(reviewer, new Date().toISOString(), siteId).changes);
+}
+
+/** Take back every pass given that way. Verdicts given one at a time stay. */
+export function withdrawMeasured(db: Db, siteId: number): number {
+  return Number(db.prepare("update review_items set verdict = 'unreviewed', reviewer = null, note = null, reviewed_at = null, basis = null where site_id = ? and basis = 'measured'").run(siteId).changes);
 }
 
 // ------------------------------------------------------------------- trust

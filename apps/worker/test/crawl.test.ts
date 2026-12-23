@@ -162,6 +162,23 @@ describe("robots.txt and discovery", () => {
     expect(rulesFor(site, ALLOW_ALL).baseUrl).toBe("https://site.test/");
   });
 
+  it("a site in a folder reads its own sitemap there, and its home page is one page with or without the slash", async () => {
+    const { db, site, scanId, state } = fresh({ name: "Pools", baseUrl: "https://site.test/pools/" });
+    const files = { "/robots.txt": { body: "Sitemap: https://site.test/sitemap.xml\n" }, "/sitemap.xml": { body: urlset(["/", "/about/"]) }, "/pools/sitemap.xml": { body: urlset(["/pools", "/pools/hours", "/pools/hours/"]) } };
+    await discover(db, { id: scanId, type: "full", urls: null }, site, net(files));
+    const visited = () => (db.prepare("select url from frontier where scan_id = ? and state = 'pending' order by url").all(scanId) as { url: string }[]).map((row) => row.url);
+    expect(visited()).toEqual(["https://site.test/pools", "https://site.test/pools/hours"]);
+    expect(state("https://site.test/pools/")?.reason).toBe(`${SAME_PAGE} https://site.test/pools`);
+    offerLinks(db, scanId, ["https://site.test/pools/", "https://site.test/pools/hours/", "https://site.test/about/", "https://site.test/pools-old/"], rulesFor(site, ALLOW_ALL), 1);
+    expect(visited()).toHaveLength(2);
+
+    // Without one there, nothing is said about it: it was only a guess.
+    const none = fresh({ name: "Pools", baseUrl: "https://site.test/pools/" });
+    const { notes } = await discover(none.db, { id: none.scanId, type: "full", urls: null }, none.site, net({ "/robots.txt": files["/robots.txt"], "/sitemap.xml": { body: urlset(["/pools/a"]) } }));
+    expect(none.state("https://site.test/pools/a")?.state).toBe("pending");
+    expect(notes.join(" ")).not.toContain("pools/sitemap.xml");
+  });
+
   it("reads only a few sitemaps named by robots.txt, and none on another host", async () => {
     const { db, site, scanId } = fresh();
     const asked: string[] = [];

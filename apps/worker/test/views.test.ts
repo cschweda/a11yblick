@@ -601,6 +601,10 @@ describe("adding, changing and deleting sites", () => {
     const site = createSite(r.db, { name: "  Parks  ", baseUrl: "https://parks.example.gov/visit/index.html?x=1#top" });
     expect(site).toMatchObject({ name: "Parks", base_url: "https://parks.example.gov/visit/" });
     expect(() => createSite(r.db, { name: "Parks again", baseUrl: "https://parks.example.gov/visit/" })).toThrow(/already a site/);
+    // A folder typed without its slash is still the folder, not the site above it.
+    const folder = createSite(r.db, { name: "Pools", baseUrl: "https://parks.example.gov/pools" });
+    expect(folder.base_url).toBe("https://parks.example.gov/pools/");
+    r.db.prepare("delete from sites where id = ?").run(folder.id);
     expect(() => createSite(r.db, { name: "", baseUrl: "https://x.example/" })).toThrow(/needs a name/);
     expect(() => createSite(r.db, { name: "X", baseUrl: "ftp://x.example/" })).toThrow(/https/);
     expect(() => createSite(r.db, { name: "X", baseUrl: "https://user:pw@x.example/" })).toThrow(/user name or password/);

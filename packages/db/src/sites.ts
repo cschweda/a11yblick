@@ -36,7 +36,9 @@ function cleanBase(url: string): string {
   if (parsed.username || parsed.password) throw new Error("The address must not contain a user name or password.");
   parsed.hash = "";
   parsed.search = "";
-  if (!parsed.pathname.endsWith("/")) parsed.pathname = parsed.pathname.replace(/[^/]*$/, "");
+  // A file's name is dropped ("/library/index.html" is the site "/library/");
+  // anything else is a folder typed without its slash, and part of the site.
+  if (!parsed.pathname.endsWith("/")) parsed.pathname = /\.(?:html?|php|aspx?|jsp|cfm)$/i.test(parsed.pathname) ? parsed.pathname.replace(/[^/]*$/, "") : `${parsed.pathname}/`;
   return parsed.href;
 }
 
