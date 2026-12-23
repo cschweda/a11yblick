@@ -596,6 +596,18 @@ export const retention = {
 // ---------------------------------------------------------------------------
 
 /** Limits on a module (design §3; modules never score). */
+/** `a11yblick ci`: a pull request's preview compared with the live site (design §17.1). */
+export const ci = {
+  /** Pages compared, at most, unless `--max` says otherwise. */
+  maxPages: 20,
+  /** Pages open in the browser at once, preview and live together. */
+  concurrency: 3,
+  /** Paths a hosting service adds to its previews (Netlify's toolbar and its measuring script), refused on both sides. */
+  refusePaths: ["/.netlify/scripts/"],
+  /** New failures written out in full in the report; the rest are counted. */
+  shownInReport: 25,
+} as const;
+
 export const modules = {
   /** A module that takes longer than this on one page is stopped; the scan goes on. */
   timeoutMs: 10_000,

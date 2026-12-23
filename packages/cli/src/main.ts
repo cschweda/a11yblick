@@ -6,6 +6,7 @@ import { harPage, labelSet, loadRuleMap, recordPage, scanPages, scoreSet } from 
 import type { PageResult } from "@a11yblick/scan-core";
 import { openDb } from "@a11yblick/db";
 import { dummyModule } from "@a11yblick/module-api";
+import { ci, markdown } from "./ci.ts";
 import { scanSite, siteSummary } from "./scan-site.ts";
 import { backup, createAdmin, defaultDb, doctor, doctorText, restore, status } from "./ops.ts";
 import { pageSummary, setSummary } from "./summary.ts";
@@ -18,6 +19,9 @@ Usage
   a11yblick record <url...>          record pages to HAR files for later scans
   a11yblick scan-site --sitemap <url>   scan a site's pages, one at a time, into a database
   a11yblick scan-site <url...> --base <url>   the same, for a list of pages
+  a11yblick ci --preview <url> --live <url>
+                                     compare a preview with the live site: only a
+                                     failure the live site does not have is new
   a11yblick status                   every site: score, last and next scan, what is in progress
   a11yblick backup --to <dir>        a consistent copy of the database, taken while running
   a11yblick restore --from <file>    put a backup back; the app must be stopped
@@ -41,6 +45,14 @@ scan-site
   --module dummy            run the dummy module on every page (for testing)
   --local                   the site is on this machine or a private network;
                             without it a sitemap at such an address is refused
+
+ci
+  --page <path>             a page to compare (repeat); default: the preview's sitemap
+  --sitemap <path>          where the preview's sitemap is (default: /sitemap.xml)
+  --max <n>                 compare at most this many pages
+  --out <dir>               write report.md and result.json there
+  Ends with 0 when nothing new fails, 1 when something does, 3 when it could
+  not be fully checked.
 
 status, backup
   --db <file>               the database (default: $A11YBLICK_DB, or a11yblick.db)
@@ -165,6 +177,32 @@ async function site(urls: string[], values: { sitemap?: string; base?: string; n
   return 0;
 }
 
+const CI_EXIT = { clear: 0, "new-failures": 1, undecided: 3 } as const;
+
+async function compareSites(values: { preview?: string; live?: string; page?: string[]; sitemap?: string; max?: string; out?: string; quiet?: boolean }, concurrency: number | undefined): Promise<number> {
+  if (!values.preview || !values.live) throw new Error("ci needs --preview <url> and --live <url>");
+  const max = values.max === undefined ? undefined : Number(values.max);
+  if (max !== undefined && (!Number.isInteger(max) || max < 1)) throw new Error("--max must be a positive whole number");
+  for (const path of values.page ?? []) if (!path.startsWith("/")) throw new Error(`--page takes a path that begins with "/", not "${path}"`);
+  const browser = await chromium.launch();
+  try {
+    const result = await ci(browser, {
+      preview: values.preview,
+      live: values.live,
+      ...(values.page ? { paths: values.page } : {}),
+      ...(values.sitemap ? { sitemap: values.sitemap } : {}),
+      ...(max ? { max } : {}),
+      ...(concurrency ? { concurrency } : {}),
+      ...(values.out ? { out: values.out } : {}),
+      ...(values.quiet ? {} : { log: (line: string) => console.log(line) }),
+    });
+    if (!values.quiet) console.log("\n" + markdown(result, loadRuleMap()));
+    return CI_EXIT[result.verdict];
+  } finally {
+    await browser.close();
+  }
+}
+
 interface Flags {
   out?: string;
   contentSelector?: string;
@@ -193,6 +231,9 @@ async function main(): Promise<number> {
       keep: { type: "string" },
       email: { type: "string" },
       from: { type: "string" },
+      preview: { type: "string" },
+      live: { type: "string" },
+      page: { type: "string", multiple: true },
       "accounts-from": { type: "string" },
       backups: { type: "string" },
       force: { type: "boolean", default: false },
@@ -233,6 +274,7 @@ async function main(): Promise<number> {
   }
   const concurrency = Number(values.concurrency ?? 3);
   if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error("--concurrency must be a positive whole number");
+  if (command === "ci") return compareSites(values, values.concurrency ? concurrency : undefined);
   const flags: Flags = { concurrency, quiet: values.quiet ?? false };
   if (values.out) flags.out = values.out;
   if (values["content-selector"]) flags.contentSelector = values["content-selector"];

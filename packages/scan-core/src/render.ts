@@ -51,6 +51,11 @@ export interface RenderOptions {
    */
   confine?: { hosts: string[]; rewrite?: Record<string, string> };
   /**
+   * Paths on the page's own host that are refused: what a hosting service
+   * adds to a preview and is no part of the site (its toolbar's script).
+   */
+  refusePaths?: string[];
+  /**
    * Cookies to hold before the page loads. For scanning a page behind a
    * sign-in that the operator owns: the app's own screens (the self-scan).
    */
@@ -131,6 +136,12 @@ export async function render(browser: Browser, url: string, options: RenderOptio
   if (options.har) {
     await context.routeFromHAR(options.har, { notFound: "abort" });
     unanswered = await replayBodies(context, options.har, network);
+  }
+
+  if (options.refusePaths?.length) {
+    const own = new URL(url).host;
+    const paths = options.refusePaths;
+    await context.route((asked) => asked.host === own && paths.some((path) => asked.pathname.startsWith(path)), (route) => route.abort("blockedbyclient"));
   }
 
   if (options.confine) {
