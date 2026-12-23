@@ -134,7 +134,9 @@ describe("text that is only on a phone's screen", () => {
     const page = await context.newPage();
     await page.goto(`${origin}/`);
     const targets = [{ nodePath: "/phone", selector: "#phone" }, { nodePath: "/dark", selector: "#dark" }, { nodePath: "/none", selector: "#not-there" }];
+    const began = performance.now();
     expect((await measureContrast(page, targets)).map((m) => m.nodePath)).toEqual(["/dark"]);
+    expect(performance.now() - began).toBeLessThan(1500); // what is not displayed is not waited for
     // Only what has no place on the wide page; what does was measured there.
     const measured = await measureOnPhone(page, targets);
     expect(measured).toHaveLength(1);
