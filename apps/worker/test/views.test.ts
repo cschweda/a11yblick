@@ -17,6 +17,7 @@ import {
   issueGroups,
   issueList,
   markIssue,
+  instanceCounts,
   pageDetail,
   pageList,
   pointsGained,
@@ -332,6 +333,36 @@ describe("tables", () => {
     expect(setVerdict(r.db, a!, "unreviewed", "ada@example.org", null, { everywhere: true }).items).toBe(3);
     expect(verdictOf(c!).verdict).toBe("fail");
     r.db.prepare(`delete from review_items where id in (${[a, b, c, other].join(", ")})`).run();
+  });
+
+  it("only WCAG 2.1 A and AA is counted as waiting for review; the rest is kept, and listed apart", () => {
+    const page = pageList(r.db, r.siteId).all[0]!;
+    const scan = scanList(r.db, r.siteId).rows[0]!.id;
+    const count = () => ({ site: siteOverview(r.db, r.siteId).needsReview, reasons: Object.values(siteOverview(r.db, r.siteId).reviewByLabel).reduce((a, b) => a + b, 0), page: pageList(r.db, r.siteId).all.find((p) => p.id === page.id)!.needsReview, instance: instanceCounts(r.db, [r.siteId]).needsReview });
+    const list = (standard?: "aa" | "other") => reviewList(r.db, r.siteId, standard ? { standard } : {}).total;
+    const before = count();
+    const [all, aa, other] = [list(), list("aa"), list("other")];
+    expect(all).toBe(aa + other);
+    expect(before.site).toBe(aa);
+    const add = (criteria: string[]) => Number(r.db.prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, first_seen_scan, last_seen_scan) values (?, 'fp-level', ?, 'color-contrast', '/html/body/p[2]', '<p>…</p>', 'needs-review', ?, ?, ?)").run(r.siteId, page.id, JSON.stringify(criteria), scan, scan).lastInsertRowid);
+    // AAA, new in WCAG 2.2, a criterion that no longer scores (4.1.1), and a best practice.
+    const outside = [["1.4.6"], ["2.4.9", "1.4.6"], ["2.5.8"], ["4.1.1"], []].map(add);
+    expect(count()).toEqual(before);
+    expect([list(), list("aa"), list("other")]).toEqual([all + 5, aa, other + 5]);
+    expect(reviewGroups(r.db, r.siteId, { standard: "aa" }).items).toBe(aa);
+    // An item about both is A/AA work.
+    const both = add(["1.4.3", "1.4.6"]);
+    expect(count()).toEqual({ site: before.site + 1, reasons: before.reasons + 1, page: before.page + 1, instance: before.instance + 1 });
+    const detail = pageDetail(r.db, page.id)!;
+    expect(detail.review.map((row) => row.id)).toContain(both);
+    expect(detail.reviewOther.map((row) => row.id)).toEqual(expect.arrayContaining(outside));
+    // Judged a failure: beside the score only when it is about A or AA.
+    const confirmed = siteOverview(r.db, r.siteId).confirmedByReview;
+    setVerdict(r.db, outside[0]!, "fail", "ada@example.org");
+    expect(siteOverview(r.db, r.siteId).confirmedByReview).toBe(confirmed);
+    setVerdict(r.db, both, "fail", "ada@example.org");
+    expect(siteOverview(r.db, r.siteId).confirmedByReview).toBe(confirmed + 1);
+    r.db.prepare(`delete from review_items where id in (${[...outside, both].join(", ")})`).run();
   });
 });
 

@@ -6,6 +6,16 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.15] - 2026-12-23
+
+### Changed
+
+- **Needs review is about WCAG 2.1 A and AA.** The list opens on those items, and every count of it (overview, pages, record, report, trust page) counts only them, as does "Confirmed by a person". Items about AAA, WCAG 2.2 or best practices are kept: a filter, "Standard", shows them, and the list says how many it is leaving out. No score changes.
+
+### Fixed
+
+- **A page left out of a site's scope after it had been read now leaves the score and Needs review.** It kept its last result for good. The next full or incremental scan now records it as skipped, with the reason; its open findings are marked "page gone", never fixed. A page let back in is read again. This can move a site's score, at that scan, if pages were left out after they had been read.
+
 ## [1.0.14] - 2026-12-23
 
 ### Fixed

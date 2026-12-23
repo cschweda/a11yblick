@@ -88,7 +88,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
             <div>
               <dt>Needs review</dt>
               <dd :class="o.needsReview > 0 ? 'tone-caution' : ''"><NuxtLink :to="`/sites/${id}/review`" class="figure plain">{{ fmtInt(o.needsReview) }}</NuxtLink></dd>
-              <dd class="small muted">Results neither engine could settle. They are not in the score.</dd>
+              <dd class="small muted">WCAG 2.1 A and AA results neither engine could settle. They are not in the score.</dd>
             </div>
             <div>
               <dt>Pages in the score</dt>

@@ -295,7 +295,7 @@ const titleOf = (url: string) => {
 
     <section v-if="page.review.length" class="section panel" aria-labelledby="rev-h">
       <h2 id="rev-h">Needs review</h2>
-      <p class="muted">What neither engine could settle on this page. <NuxtLink :to="`/sites/${data.site.id}/review`">Judge these</NuxtLink></p>
+      <p class="muted">What neither engine could settle about WCAG 2.1 A and AA on this page. <NuxtLink :to="`/sites/${data.site.id}/review`">Judge these</NuxtLink></p>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <thead><tr><th scope="col">Check</th><th scope="col">Element</th><th scope="col">Why it is uncertain</th><th scope="col">Verdict</th></tr></thead>
@@ -310,6 +310,8 @@ const titleOf = (url: string) => {
         </table>
       </div>
     </section>
+
+    <p v-if="page.reviewOther.length" class="small muted">Also uncertain on this page, and outside WCAG 2.1 A and AA: {{ plural(page.reviewOther.length, "item") }} about AAA, WCAG 2.2 or best practices. <NuxtLink :to="{ path: `/sites/${data.site.id}/review`, query: { onpage: page.id, standard: 'other' } }">See them</NuxtLink></p>
 
     <section v-if="unsure.length" class="section panel" aria-labelledby="crit-h">
       <h2 id="crit-h">Not settled</h2>
