@@ -6,6 +6,16 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.16] - 2026-12-23
+
+### Added
+
+- **One pass for every contrast that measured well enough.** On Needs review, an editor can pass in one step every item not judged yet where the engines could not tell, the text is on one plain color and the measured ratio meets WCAG 1.4.3. Text over a picture or gradient, anything an engine called a failure and anything not measured stay to be looked at. The button says how many it covers and asks again; each item keeps who passed it and when, and says it rests on the measurement; the audit log has an entry. If a later scan no longer measures one as enough, it is open again. All of them can be taken back at once. No score changes.
+
+### Fixed
+
+- **A site in a folder of another site can be added as it is typed.** `https://www.example.gov/parks`, without a slash at the end, was cut back to `https://www.example.gov/`, which is another site. It now keeps its folder. Its own `sitemap.xml` in that folder is read when there is one, even if robots.txt names only the larger site's, and the folder's address without the slash counts as the same page as with it.
+
 ## [1.0.15] - 2026-12-23
 
 ### Changed

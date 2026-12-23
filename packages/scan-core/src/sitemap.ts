@@ -71,7 +71,7 @@ export function inScope(url: string, baseUrl: string): boolean {
   }
   if (bareHost(u.hostname) !== bareHost(base.hostname)) return false;
   const root = base.pathname.endsWith("/") ? base.pathname : `${base.pathname}/`;
-  return root === "/" || u.pathname === base.pathname || u.pathname.startsWith(root);
+  return root === "/" || u.pathname === base.pathname || `${u.pathname}/` === root || u.pathname.startsWith(root);
 }
 
 export interface SitemapEntry {

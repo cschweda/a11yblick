@@ -221,7 +221,11 @@ export async function discover(db: Db, scan: { id: number; type: string; urls: s
     const elsewhere = robots.sitemaps.length - named.length;
     if (!configured.length && elsewhere > 0) notes.push(`robots.txt names ${elsewhere} sitemap${elsewhere === 1 ? "" : "s"} on another host; not read`);
     if (!configured.length && named.length > ROBOTS_SITEMAPS) notes.push(`robots.txt names ${named.length} sitemaps; the first ${ROBOTS_SITEMAPS} are read`);
+    // A site in a folder of a larger one has its own sitemap there, if any:
+    // robots.txt speaks for the whole host and may not name it.
+    const own = !configured.length && new URL(site.base_url).pathname !== "/" ? new URL("sitemap.xml", site.base_url).toString() : null;
     const sitemaps = configured.length ? configured : named.length ? named.slice(0, ROBOTS_SITEMAPS) : [new URL("/sitemap.xml", site.base_url).toString()];
+    if (own && !sitemaps.includes(own)) sitemaps.unshift(own);
     let listed = 0;
     // One budget of files and of time for the whole discovery, however many
     // sitemaps and indexes there are.
@@ -245,7 +249,7 @@ export async function discover(db: Db, scan: { id: number; type: string; urls: s
       for (const entry of result.urls) if (offer(db, scan.id, entry.loc, rules, { source: "sitemap", lastmod: entry.lastmod ?? null })) listed++;
       // The usual place being empty is not worth a note; a sitemap someone
       // set up and that cannot be read is.
-      const guessed = !configured.length && !robots.sitemaps.length;
+      const guessed = sitemap === own || (!configured.length && !robots.sitemaps.length);
       for (const problem of result.problems) if (!guessed) notes.push(`sitemap ${problem.url}: ${problem.problem}`);
       if (result.capped) notes.push(`sitemap ${sitemap} lists more pages than the page cap; the rest were left out`);
       if (result.outOfScope) notes.push(`sitemap ${sitemap} lists ${result.outOfScope} address${result.outOfScope === 1 ? "" : "es"} outside the site`);

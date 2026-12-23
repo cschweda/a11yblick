@@ -310,12 +310,16 @@ describe("roles", () => {
       expect(((await hidden.json()) as { message: string }).message).toBe(((await missing.json()) as { message: string }).message);
       for (const path of ["settings", "issues", "pages", "scanning", "record", "scans", "review", "criteria", "export/issues.csv"]) expect((await call(`/api/sites/${siteB}/${path}`, { as: person })).status).toBe(404);
       expect((await call(`/api/sites/${siteB}/scan`, { as: person, method: "POST", body: { type: "full" } })).status).toBe(404);
+      expect((await call(`/api/sites/${siteB}/review-measured`, { as: person, method: "POST", body: { verdict: "pass" } })).status).toBe(404);
     }
   });
 
   it("a viewer reads; only an editor or admin changes", async () => {
     expect((await call(`/api/sites/${siteA}`, { as: who.viewer })).status).toBe(200);
     expect((await call(`/api/sites/${siteA}/scan`, { as: who.viewer, method: "POST", body: { type: "full" } })).status).toBe(403);
+    expect((await call(`/api/sites/${siteA}/review-measured`, { as: who.viewer, method: "POST", body: { verdict: "pass" } })).status).toBe(403);
+    expect((await call(`/api/sites/${siteA}/review-measured`, { as: who.editor, method: "POST", body: { verdict: "fail" } })).status).toBe(400);
+    expect(await (await call(`/api/sites/${siteA}/review-measured`, { as: who.editor, method: "POST", body: { verdict: "pass" } })).json()).toEqual({ ok: true, items: 0 });
     expect((await call(`/api/sites/${siteA}/settings`, { as: who.viewer, method: "PUT", body: { name: "Renamed" } })).status).toBe(403);
     expect((await call(`/api/sites/${siteA}/check`, { as: who.viewer, method: "POST", body: { url: "https://a.example.org/" } })).status).toBe(403);
     expect((await call(`/api/sites/${siteA}/scan`, { as: who.editor, method: "POST", body: { type: "full" } })).status).toBe(200);

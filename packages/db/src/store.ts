@@ -483,9 +483,14 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
     const look = finding.check === "focus-visible" && finding.nodePath ? page.focus?.find((f) => f.nodePath === finding.nodePath) : undefined;
     const focus = look ? json({ seen: look.seen, pixels: look.pixels, strong: look.strong, hidden: look.hidden, cursor: look.cursor, width: look.width, height: look.height }) : null;
     const existing = db
-      .prepare("select id from review_items where page_id = ? and fingerprint = ? and node_path is ?")
-      .get(pageId, finding.fingerprint!, finding.nodePath) as { id: number } | undefined;
+      .prepare("select id, basis from review_items where page_id = ? and fingerprint = ? and node_path is ?")
+      .get(pageId, finding.fingerprint!, finding.nodePath) as { id: number; basis: string | null } | undefined;
     if (existing) {
+      // Passed because of what was measured, and that is no longer what is
+      // measured: the question is open again (§5.9).
+      if (existing.basis === "measured" && !(measure?.meets && measure.uniform && finding.label === "needs-review")) {
+        db.prepare("update review_items set verdict = 'unreviewed', reviewer = null, note = null, reviewed_at = null, basis = null where id = ?").run(existing.id);
+      }
       db.prepare("update review_items set present = 1, snippet = ?, agreement = ?, criteria = ?, measured = ?, measured_meets = ?, focus = ?, focus_seen = ?, note_id = ?, last_seen_scan = ? where id = ?").run(finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, noteId(db, finding), scanId, existing.id);
       present.add(existing.id);
     } else {

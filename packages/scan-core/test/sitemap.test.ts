@@ -43,6 +43,8 @@ describe("inScope", () => {
     expect(inScope("https://example.org.evil.test/a", "https://example.org/")).toBe(false);
     expect(inScope("https://example.org/docs/a", "https://example.org/docs/")).toBe(true);
     expect(inScope("https://example.org/docs", "https://example.org/docs")).toBe(true);
+    expect(inScope("https://example.org/docs", "https://example.org/docs/")).toBe(true);
+    expect(inScope("https://example.org/doc", "https://example.org/docs/")).toBe(false);
     expect(inScope("https://example.org/docs-old/a", "https://example.org/docs")).toBe(false);
     expect(inScope("https://example.org/blog/a", "https://example.org/docs/")).toBe(false);
   });

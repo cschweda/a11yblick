@@ -19,5 +19,5 @@ export default heavyHandler(async (event) => {
   const grouped = !onPage && q.list !== "every";
   const filter = { verdict, ...(standard === "all" ? {} : { standard }), ...(agreement ? { agreement } : {}), ...(criterion ? { criterion } : {}), ...(measured ? { measured } : {}), ...(focus ? { focus } : {}), ...(onPage ? { pageId: Math.floor(onPage) } : {}), limit: 50, offset: (page - 1) * 50 };
   const found = grouped ? lib.reviewGroups(db, siteId, filter) : lib.reviewList(db, siteId, filter);
-  return { site: { id: site.id, name: site.name }, canEdit, grouped, items: found.total, ...found, standard, elsewhere: standard === "aa" ? lib.reviewList(db, siteId, { ...filter, standard: "other", limit: 1, offset: 0 }).total : 0, pageSize: 50 };
+  return { site: { id: site.id, name: site.name }, canEdit, grouped, items: found.total, ...found, standard, elsewhere: standard === "aa" ? lib.reviewList(db, siteId, { ...filter, standard: "other", limit: 1, offset: 0 }).total : 0, enough: canEdit && !onPage ? lib.measuredEnough(db, siteId) : null, pageSize: 50 };
 });
