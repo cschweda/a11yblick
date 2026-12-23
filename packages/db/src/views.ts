@@ -1116,6 +1116,8 @@ export interface ReviewRow {
   criteria: string[];
   /** contrast measured from the page as drawn (§5.9): evidence, never a result */
   measured: import("@a11yblick/scan-core").ContrastMeasure | null;
+  /** the element seen with and without keyboard focus (§5.10): evidence, never a result */
+  focus: Omit<import("@a11yblick/scan-core").FocusEvidence, "nodePath" | "before" | "after"> | null;
   verdict: "unreviewed" | "pass" | "fail";
   reviewer: string | null;
   note: string | null;
@@ -1129,6 +1131,7 @@ export interface ReviewFilter {
   agreement?: string;
   criterion?: string;
   measured?: "fails" | "meets" | "none";
+  focus?: import("@a11yblick/scan-core").FocusSeen;
   pageId?: number;
   limit?: number;
   offset?: number;
@@ -1142,6 +1145,7 @@ function reviewWhere(siteId: number, filter: ReviewFilter): { where: string; arg
   if (filter.agreement) (where.push("r.agreement = ?"), args.push(filter.agreement));
   if (filter.pageId) (where.push("r.page_id = ?"), args.push(filter.pageId));
   if (filter.measured) where.push(filter.measured === "none" ? "r.measured_meets is null" : `r.measured_meets = ${filter.measured === "meets" ? 1 : 0}`);
+  if (filter.focus) (where.push("r.focus_seen = ?"), args.push(filter.focus));
   if (filter.criterion) (where.push("exists (select 1 from json_each(r.criteria) where value = ?)"), args.push(filter.criterion));
   return { where: where.join(" and "), args };
 }
@@ -1150,11 +1154,11 @@ function reviewRows(db: Db, where: string, args: (string | number)[], tail = "")
   return (
     db
       .prepare(
-        `select r.id, r.page_id, p.url, r.check_id, c.name, r.node_path, r.snippet, r.agreement, r.criteria, r.measured, r.verdict, r.reviewer, r.note, r.reviewed_at, n.body as notes
+        `select r.id, r.page_id, p.url, r.check_id, c.name, r.node_path, r.snippet, r.agreement, r.criteria, r.measured, r.focus, r.verdict, r.reviewer, r.note, r.reviewed_at, n.body as notes
          from review_items r join pages p on p.id = r.page_id left join engine_notes n on n.id = r.note_id left join checks c on c.id = r.check_id where ${where} order by r.check_id, p.url, r.id ${tail}`,
       )
-      .all(...args) as { id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; measured: string | null; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null; notes: string | null }[]
-  ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: parse<string[]>(r.criteria, []), measured: parse<ReviewRow["measured"]>(r.measured, null), verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at, notes: parse<EngineNote[]>(r.notes, []) }));
+      .all(...args) as { id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; measured: string | null; focus: string | null; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null; notes: string | null }[]
+  ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: parse<string[]>(r.criteria, []), measured: parse<ReviewRow["measured"]>(r.measured, null), focus: parse<ReviewRow["focus"]>(r.focus, null), verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at, notes: parse<EngineNote[]>(r.notes, []) }));
 }
 
 export function reviewList(db: Db, siteId: number, filter: ReviewFilter = {}): { total: number; rows: ReviewRow[] } {
@@ -1165,10 +1169,10 @@ export function reviewList(db: Db, siteId: number, filter: ReviewFilter = {}): {
 
 // The same question asked on several pages: one check, at one place, about
 // the same HTML, uncertain for the same reason, with the same contrast
-// measured. If any of these differs it is another question: the same menu
+// measured and the same seen of its focus. If any of these differs it is another question: the same menu
 // link over another background must be judged by itself.
-const SAME = ["check_id", "node_path", "snippet", "agreement", "measured", "verdict", "reviewer"];
-const sameAs = "r.site_id = g.site_id and r.present = 1 and r.check_id = g.check_id and r.node_path is g.node_path and r.snippet is g.snippet and r.agreement = g.agreement and r.measured is g.measured and r.verdict = g.verdict and r.reviewer is g.reviewer";
+const SAME = ["check_id", "node_path", "snippet", "agreement", "measured", "focus_seen", "verdict", "reviewer"];
+const sameAs = "r.site_id = g.site_id and r.present = 1 and r.check_id = g.check_id and r.node_path is g.node_path and r.snippet is g.snippet and r.agreement = g.agreement and r.measured is g.measured and r.focus_seen is g.focus_seen and r.verdict = g.verdict and r.reviewer is g.reviewer";
 
 export interface ReviewGroup extends ReviewRow {
   /** how many items one judgment covers */

@@ -278,6 +278,16 @@ Limits: at most `scanning.contrast.maxPerPage` elements a page; an element insid
 
 **One verdict for the same element on every page.** A header is the same question on every page. Needs review lists such an element once, with the pages it is on, and one verdict covers them all; each item keeps the verdict, who gave it and when. Two items are the same only when their check, place, HTML, reason and measured contrast all are, and a verdict someone else gave is never written over.
 
+### 5.10 Keyboard focus, seen
+
+Whether an element shows that it has the keyboard's focus (WCAG 2.4.7) is left to a person: Alfa asks, and axe-core has no rule for it. For each `focus-visible` finding in Needs review the scanner takes two pictures of the place where the element sits, without focus and with it, and the reviewer sees them side by side. It is done last of all, after the page's own picture, because giving focus can open menus and move the page. The Tab key is pressed once first, for pages that show focus only to keyboard users; then each element is given focus, and is left out unless the browser itself says focus should be visible (`:focus-visible`).
+
+The two are compared pixel by pixel. A second picture from before the focus shows what moves by itself, and that is not counted. "No visible change", "a faint change" and "a clear change" are the three answers; clear means that the pixels that changed by a contrast of 3:1 or more would draw a line one pixel thick around the element. That is a way of sorting the list, not WCAG's test: 2.4.7 sets no threshold. The numbers are in `scanning.focus`.
+
+**Evidence, not a result,** as in §5.9: the item stays in Needs review and the score and the ledger are unchanged. **Privacy:** the comparison is made in memory; in what is kept, form contents, frames, email addresses and phone numbers are painted over by the scanner itself, outside the page, and there is no picture when they moved while it was taken. The files are kept beside the page's picture (§5.6), under the same rules, and only when page pictures are.
+
+Limits: `scanning.focus.maxPerPage` elements a page and `budgetMs` in all; elements inside a frame or a shadow tree are left out; a text field's blinking cursor, which WCAG accepts as a sign of focus, is not in the pictures, and the screen says so.
+
 ---
 
 ## 6. Crawling and scanning a site

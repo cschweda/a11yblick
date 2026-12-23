@@ -6,6 +6,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.11] - 2026-12-23
+
+### Added
+
+- **Keyboard focus, seen.** For each element whose keyboard focus only a person can judge (WCAG 2.4.7), a scan now takes two pictures, without focus and with it, and Needs review shows them side by side and says whether anything changed. "Keyboard focus" narrows the list to no visible change, a faint change or a clear one. Evidence for the reviewer: no result and no score changes. Form contents, email addresses and phone numbers are painted over before a picture is kept. They appear after a page is next scanned (design §5.10, migration `0017`, `scanning.focus`).
+
 ## [1.0.10] - 2026-12-23
 
 ### Added

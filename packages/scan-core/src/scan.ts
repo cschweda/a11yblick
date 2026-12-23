@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import type { Browser, Page } from "playwright";
 import { labelSet } from "./content-code.ts";
 import { compareEngines } from "./engine-compare.ts";
+import { seeFocus } from "./focus.ts";
+import type { Box } from "./focus.ts";
 import { measureContrast, measureOnPhone } from "./contrast.ts";
 import type { ContrastTarget } from "./contrast.ts";
 import { engines, ruleKey } from "./engines/index.ts";
@@ -384,7 +386,7 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
     }
     if (options.screenshot && result.status === "scanned") {
       // After everything that reads the page: the picture changes the page (outlines, blocked-out
-      // fields), and only the phone measurement comes after it, with what the picture added taken away. A page whose picture
+      // fields), and only the phone measurement and the look at focus come after it, with what the picture added taken away. A page whose picture
       // cannot be taken is still a scanned page.
       const shot = await takeShot(page, result.findings).catch(() => null);
       if (shot) result.screenshot = shot;
@@ -392,9 +394,25 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
     const known = new Set((result.contrast ?? []).map((m) => m.nodePath));
     const missed = unsure.filter((t) => !known.has(t.nodePath));
     if (missed.length) {
-      // Last of all: it narrows the page to a phone's width (design §5.9).
+      // It narrows the page to a phone's width (design §5.9).
       const onPhone = await agent<void>(page, "clearShot").then(() => measureOnPhone(page, missed)).catch(() => []);
       if (onPhone.length) result.contrast = [...(result.contrast ?? []), ...onPhone].sort((a, b) => a.nodePath.localeCompare(b.nodePath));
+    }
+    if (options.screenshot && scanning.focus.capture && result.status === "scanned") {
+      const paths = result.findings.filter((f) => f.check === "focus-visible" && f.outcome === "needsReview" && f.nodePath).map((f) => f.nodePath!);
+      if (paths.length) {
+        // Last of all: giving focus can open menus and move the page (design §5.10).
+        const seen = await (async () => {
+          await agent<void>(page, "clearShot");
+          const view = page.viewportSize();
+          if (view && view.width !== scanning.viewport.width) {
+            await page.setViewportSize({ ...scanning.viewport });
+            await page.waitForTimeout(250);
+          }
+          return seeFocus(page, paths, () => agent<Box[]>(page, "privateOnScreen"));
+        })().catch(() => []);
+        if (seen.length) result.focus = seen;
+      }
     }
     return result;
   } catch (error) {

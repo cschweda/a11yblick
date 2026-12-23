@@ -480,16 +480,18 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
     const measure = finding.check === "color-contrast" && finding.nodePath ? (measures.get(finding.nodePath) ?? null) : null;
     const measured = measure ? json(measure) : null;
     const meets = measure ? (measure.meets ? 1 : 0) : null;
+    const look = finding.check === "focus-visible" && finding.nodePath ? page.focus?.find((f) => f.nodePath === finding.nodePath) : undefined;
+    const focus = look ? json({ seen: look.seen, pixels: look.pixels, strong: look.strong, hidden: look.hidden, cursor: look.cursor, width: look.width, height: look.height }) : null;
     const existing = db
       .prepare("select id from review_items where page_id = ? and fingerprint = ? and node_path is ?")
       .get(pageId, finding.fingerprint!, finding.nodePath) as { id: number } | undefined;
     if (existing) {
-      db.prepare("update review_items set present = 1, snippet = ?, agreement = ?, criteria = ?, measured = ?, measured_meets = ?, note_id = ?, last_seen_scan = ? where id = ?").run(finding.snippet, finding.label, json(finding.criteria), measured, meets, noteId(db, finding), scanId, existing.id);
+      db.prepare("update review_items set present = 1, snippet = ?, agreement = ?, criteria = ?, measured = ?, measured_meets = ?, focus = ?, focus_seen = ?, note_id = ?, last_seen_scan = ? where id = ?").run(finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, noteId(db, finding), scanId, existing.id);
       present.add(existing.id);
     } else {
       const result = db
-        .prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, measured, measured_meets, note_id, first_seen_scan, last_seen_scan) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .run(siteId, finding.fingerprint!, pageId, finding.check, finding.nodePath, finding.snippet, finding.label, json(finding.criteria), measured, meets, noteId(db, finding), scanId, scanId);
+        .prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, measured, measured_meets, focus, focus_seen, note_id, first_seen_scan, last_seen_scan) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(siteId, finding.fingerprint!, pageId, finding.check, finding.nodePath, finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, noteId(db, finding), scanId, scanId);
       present.add(Number(result.lastInsertRowid));
     }
   }

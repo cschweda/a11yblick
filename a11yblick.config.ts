@@ -218,7 +218,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.10",
+  version: "1.0.11",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -354,6 +354,16 @@ export const scanning = {
    * on the page at the size above (a phone's menu) is measured at `phone`.
    */
   contrast: { measure: true, maxPerPage: 60, varianceStdDev: 12, phone: { width: 375, height: 812 } },
+  /**
+   * Pictures of an element with and without the keyboard's focus, for the
+   * ones only a person can judge (design §5.10). They are shown to the
+   * reviewer and never change a result or a score. Taken only when page
+   * pictures are. `budgetMs` and `maxPerPage` bound the time one page takes;
+   * `difference` is how far a pixel's red, green or blue must move (of 255)
+   * to count as changed; `clearRatio` is the contrast between before and
+   * after from which a changed pixel counts as clear.
+   */
+  focus: { capture: true, maxPerPage: 40, budgetMs: 30_000, settleMs: 100, marginPx: 16, maxWidthPx: 1000, maxHeightPx: 600, difference: 6, clearRatio: 3, maxBytes: 2 * MB },
   /**
    * The time zone pages are rendered in, the same on every instance so that
    * a page showing a date gives the same result everywhere. Not `TZ`.

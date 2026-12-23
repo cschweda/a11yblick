@@ -1,4 +1,4 @@
-import { inflateSync } from "node:zlib";
+import { crc32, deflateSync, inflateSync } from "node:zlib";
 
 // Just enough PNG to read the pixels of a screenshot: 8 bits a channel, RGB
 // or RGBA, not interlaced, which is what the browser writes. Anything else is
@@ -69,4 +69,29 @@ export function decodePng(file: Buffer): Pixels {
       return [out[i]!, out[i + 1]!, out[i + 2]!];
     },
   };
+}
+
+/** Pixels as a PNG file: 8 bits a channel, RGB, each row stored as its difference from the one above. */
+export function encodePng(width: number, height: number, rgb: Uint8Array): Buffer {
+  if (rgb.length !== width * height * 3) throw new Error("pixels that do not fill the picture");
+  const stride = width * 3;
+  const raw = Buffer.alloc((stride + 1) * height);
+  for (let y = 0; y < height; y++) {
+    raw[y * (stride + 1)] = 2;
+    for (let x = 0; x < stride; x++) raw[y * (stride + 1) + 1 + x] = (rgb[y * stride + x]! - (y > 0 ? rgb[(y - 1) * stride + x]! : 0)) & 0xff;
+  }
+  const chunk = (type: string, body: Buffer) => {
+    const named = Buffer.concat([Buffer.from(type, "latin1"), body]);
+    const out = Buffer.alloc(named.length + 8);
+    out.writeUInt32BE(body.length, 0);
+    named.copy(out, 4);
+    out.writeUInt32BE(crc32(named), named.length + 4);
+    return out;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 2;
+  return Buffer.concat([SIGNATURE, chunk("IHDR", header), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
 }

@@ -204,6 +204,31 @@ export interface ContrastMeasure {
   phoneWidth?: number;
 }
 
+/** Whether anything showed when an element got the keyboard's focus. */
+export type FocusSeen = "none" | "faint" | "clear";
+
+/**
+ * An element with and without the keyboard's focus (design §5.10). Evidence
+ * for a reviewer; never a result, and never part of the score.
+ */
+export interface FocusEvidence {
+  nodePath: string;
+  seen: FocusSeen;
+  /** how many pixels changed */
+  pixels: number;
+  /** how many of them by a contrast of 3:1 or more */
+  strong: number;
+  /** every change is in a part painted over in the kept pictures */
+  hidden: boolean;
+  /** a text field: its blinking cursor shows focus too, and is not in the pictures */
+  cursor: boolean;
+  width: number;
+  height: number;
+  /** PNG files */
+  before: Buffer;
+  after: Buffer;
+}
+
 export interface PageResult {
   url: string;
   finalUrl: string | null;
@@ -249,6 +274,8 @@ export interface PageResult {
   screenshot?: PageShot;
   /** contrast measured for "can't tell" contrast results; absent when there were none */
   contrast?: ContrastMeasure[];
+  /** elements seen with and without keyboard focus, when pictures are kept (design §5.10) */
+  focus?: FocusEvidence[];
 }
 
 export interface SetScore {
