@@ -218,7 +218,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.13",
+  version: "1.0.14",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -375,6 +375,12 @@ export const scanning = {
   quietMs: 500,
   /** The longest the wait for a still DOM may take. After it, the engines run anyway. */
   stabilizeCapMs: 5_000,
+  /**
+   * How often a page is scrolled through, at most, so that what loads on
+   * coming into view does. Once is enough unless content arrives afterwards;
+   * the limit is for a page that never stops adding some.
+   */
+  scrollPasses: 4,
   /**
    * How far the page's clock is moved forward, once, before the engines run.
    * A timer the page set for later (a script that patches attributes two

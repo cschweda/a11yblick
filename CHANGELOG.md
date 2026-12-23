@@ -6,6 +6,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.14] - 2026-12-23
+
+### Fixed
+
+- **Images on a page whose content arrives late are now loaded before it is tested.** A page is scrolled through once so that images which wait to come into view load. When a page asked for its content a moment after loading, that scroll had already passed, and its images were tested as empty placeholders. Such a page is now scrolled through again. It showed as a recorded page giving different results in one of five runs. On the twelve recorded pages no finding and no score changes; four of them take about half a second to a second longer.
+
 ## [1.0.13] - 2026-12-23
 
 ### Changed

@@ -82,6 +82,8 @@ interface Stabilized {
   stable: boolean;
   waitedMs: number;
   mutations: number;
+  /** from the page: content came in below the first screen after it was scrolled through */
+  arrived?: boolean;
   /** only from stabilize(): requests still open when the wait gave up */
   pendingRequests?: number;
 }
@@ -91,26 +93,34 @@ interface Stabilized {
  * content after `load`), animations go off, lazy content loads, and the DOM
  * goes quiet. Then the page's clock jumps forward once, so timers it set for
  * the next few seconds fire now, and the same wait runs again.
+ *
+ * Content that arrives after the page was scrolled through has it scrolled
+ * through again: otherwise its lazy images would never load, and whether they
+ * did would depend on how fast the machine was.
  */
 async function stabilize(page: Page, network: Network): Promise<Stabilized> {
   const deadline = performance.now() + NETWORK_CAP_MS;
   const total: Stabilized = { stable: false, waitedMs: 0, mutations: 0, pendingRequests: 0 };
-  const quiesce = async (method: "stabilize" | "settle") => {
-    for (let round = 0; ; round++) {
+  let passes = 0;
+  const quiesce = async (scroll: boolean) => {
+    for (;;) {
       const before = performance.now();
       await network.drained(deadline);
       const waited = Math.round(performance.now() - before);
-      const dom = await agent<Stabilized>(page, round === 0 ? method : "settle", QUIET_MS, STABILIZE_CAP_MS);
+      if (scroll) passes++;
+      const dom = await agent<Stabilized>(page, scroll ? "stabilize" : "settle", QUIET_MS, STABILIZE_CAP_MS);
       total.stable = dom.stable;
       total.waitedMs += waited + dom.waitedMs;
       total.mutations += dom.mutations;
-      // A response that arrived during the quiet window starts the wait over.
-      if (network.pending() === 0 || performance.now() >= deadline) break;
+      // A response that arrived during the quiet window starts the wait over,
+      // and so does content that was not there to be scrolled past.
+      scroll = dom.arrived === true && passes < scanning.scrollPasses;
+      if ((network.pending() === 0 && !scroll) || performance.now() >= deadline) break;
     }
   };
-  await quiesce("stabilize");
+  await quiesce(true);
   await page.clock.fastForward(TIMER_HORIZON_MS);
-  await quiesce("settle");
+  await quiesce(false);
   total.pendingRequests = network.pending();
   return total;
 }
