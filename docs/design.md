@@ -834,6 +834,18 @@ Modules never change the accessibility score; each module's checks include "the 
 
 ---
 
+### 17.1 The check before a site goes live (built in 1.0.12)
+
+`a11yblick ci --preview <url> --live <url>` scans the pages of a pull request's preview and the same pages of the live site, on the same machine and at the same time, with both engines and the rules everything else uses. Its question is one only: **what fails on the preview that does not fail on the live site?** An old problem is counted and never held against a change; an item for Needs review is not counted at all.
+
+- **The baseline is the live site, scanned then and there,** not a stored file: nothing goes stale, and the two sides differ only by the change.
+- **The pages** come from the preview's own sitemap, so a page the change adds is among them; its addresses are read as the preview's. At most `ci.maxPages`, one of each section first; the report says how many were left out.
+- **The same problem** is recognized by its fingerprint, then by its HTML with the preview's address read as the live one, then by its place. Each live failure answers for one only, so a second copy of an old problem is new. On a new page, a problem the live site has anywhere is an old one: it comes from a shared part.
+- **What the hosting service adds** to a preview (Netlify's toolbar) is refused on both sides (`ci.refusePaths`).
+- **Not tested is never a pass.** A page that could not be read, on either side, makes the answer "could not be fully checked" (exit 3), not "no new failures" (exit 0). New failures are exit 1.
+
+`ci/action.yml` is the same thing as a GitHub Action. It waits for the preview Netlify reports for that very commit, writes the report to the run's summary and to one comment on the pull request, kept up to date, and only warns unless `block` is "true". It needs no secret and nothing of any instance: it runs on GitHub's machine. `docs/ci.md` says how to use it. Content changed in a CMS passes through no pull request, so the scheduled scans remain the check on content. Still to come: Markdown aside, SARIF; API tokens; deploy hooks; sending results to an instance.
+
 ## 18. Risks
 
 | Risk | Mitigation |

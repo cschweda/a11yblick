@@ -179,7 +179,7 @@ async function site(urls: string[], values: { sitemap?: string; base?: string; n
 
 const CI_EXIT = { clear: 0, "new-failures": 1, undecided: 3 } as const;
 
-async function compareSites(values: { preview?: string; live?: string; page?: string[]; sitemap?: string; max?: string; out?: string; quiet?: boolean }, concurrency: number | undefined): Promise<number> {
+async function compareSites(values: { preview?: string; live?: string; page?: string[]; sitemap?: string; max?: string; out?: string; quiet?: boolean; local?: boolean }, concurrency: number | undefined): Promise<number> {
   if (!values.preview || !values.live) throw new Error("ci needs --preview <url> and --live <url>");
   const max = values.max === undefined ? undefined : Number(values.max);
   if (max !== undefined && (!Number.isInteger(max) || max < 1)) throw new Error("--max must be a positive whole number");
@@ -194,6 +194,7 @@ async function compareSites(values: { preview?: string; live?: string; page?: st
       ...(max ? { max } : {}),
       ...(concurrency ? { concurrency } : {}),
       ...(values.out ? { out: values.out } : {}),
+      ...(values.local ? { local: true } : {}),
       ...(values.quiet ? {} : { log: (line: string) => console.log(line) }),
     });
     if (!values.quiet) console.log("\n" + markdown(result, loadRuleMap()));

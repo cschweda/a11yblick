@@ -41,6 +41,7 @@ Status: Phases 0 to 4 are built (`scan-core`, `cli`, `db`, `module-api`, `net-po
 - `apps/demo-site`: invented site with planted issues, for end-to-end checks.
 - `deploy/` and `rebuild.sh`: compose stack and the update command.
 - `packages/cli`: `a11yblick` command (scan, record, scan-site, status, backup, restore, doctor, admin create).
+- `ci/`: the GitHub Action around `a11yblick ci`, which compares a pull request's preview with the live site (`docs/ci.md`, design §17.1). Other repositories use it by commit.
 - `packages/module-api`: module contract, harness, dummy module.
 - Playwright + Chromium for rendering.
 

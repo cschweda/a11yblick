@@ -167,6 +167,8 @@ export interface CiOptions {
   sitemap?: string;
   max?: number;
   concurrency?: number;
+  /** the sites are on this machine or a private network */
+  local?: boolean;
   out?: string;
   log?: (line: string) => void;
 }
@@ -180,7 +182,7 @@ export async function ci(browser: Browser, options: CiOptions): Promise<CiResult
     // The preview's own sitemap, so that a page the change adds is in it. It
     // names pages, and further sitemap files, by the live site's address.
     const swap = (url: string) => (url.startsWith(origins.live + "/") ? origins.preview + url.slice(origins.live.length) : url);
-    const read = await readSitemap(origins.preview + (options.sitemap ?? "/sitemap.xml"), { baseUrl: origins.live + "/", fetch: (input, init) => fetch(swap(String(input instanceof Request ? input.url : input)), init) });
+    const read = await readSitemap(origins.preview + (options.sitemap ?? "/sitemap.xml"), { baseUrl: origins.live + "/", ...(options.local ? { allowPrivateHosts: true } : {}), fetch: (input, init) => fetch(swap(String(input instanceof Request ? input.url : input)), init) });
     const all = read.urls.map(({ loc }) => new URL(loc)).map((u) => u.pathname + u.search);
     if (all.length === 0) throw new Error(`no pages in the preview's sitemap${read.problems.length ? ` (${JSON.stringify(read.problems[0])})` : ""}; name them with --page`);
     found = new Set(all).size;
