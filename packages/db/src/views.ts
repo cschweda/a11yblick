@@ -416,12 +416,12 @@ export function siteOverview(db: Db, siteId: number, now: Date = new Date()): Si
     agreement: tally("select o.agreement as label, count(*) as n from occurrences o join issues i on i.id = o.issue_id where i.site_id = ? and i.state = 'open' and i.scored = 1 and o.state = 'open' group by o.agreement"),
     engines: engineSplit(db, siteId, pages, fp),
     engineFigures: engineFigures(db, siteId),
-    reviewByLabel: tally("select agreement as label, count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed' group by agreement"),
+    reviewByLabel: tally("select agreement as label, count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed' and " + isAA("criteria") + " group by agreement"),
     openIssues: openByOwner(db, siteId),
-    needsReview: count("select count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed'"),
+    needsReview: count(`select count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed' and ${isAA("criteria")}`),
     falsePositiveIssues: count("select count(*) as n from issues where site_id = ? and state = 'false-positive'"),
     acknowledgedIssues: count("select count(*) as n from issues where site_id = ? and state = 'acknowledged'"),
-    confirmedByReview: count("select count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'fail'"),
+    confirmedByReview: count(`select count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'fail' and ${isAA("criteria")}`),
     notTestable: scoredCriteria(m).filter((c) => untestable.has(c.id)),
     fixFirst,
     recentlyFixed,
@@ -905,21 +905,21 @@ function pageRow(page: Latest, fp: Set<number>, issues: number, review: number):
 }
 
 const OPEN_ISSUES_BY_PAGE = "select o.page_id, count(distinct o.issue_id) as n from occurrences o join issues i on i.id = o.issue_id where i.site_id = ? and i.state = 'open' and i.scored = 1 and o.state = 'open'";
-const REVIEW_BY_PAGE = "select page_id, count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed'";
+const reviewByPage = () => `select page_id, count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed' and ${isAA("criteria")}`;
 
 /** One page's row, read for that page alone: the cost does not grow with the site. */
 function onePageRow(db: Db, siteId: number, pageId: number): PageRow | null {
   const page = latestPages(db, siteId, pageId)[0];
   if (!page) return null;
   const issues = (db.prepare(`${OPEN_ISSUES_BY_PAGE} and o.page_id = ?`).get(siteId, pageId) as { n: number }).n;
-  const review = (db.prepare(`${REVIEW_BY_PAGE} and page_id = ?`).get(siteId, pageId) as { n: number }).n;
+  const review = (db.prepare(`${reviewByPage()} and page_id = ?`).get(siteId, pageId) as { n: number }).n;
   return pageRow(page, falsePositives(db, siteId), issues, review);
 }
 
 export function pageList(db: Db, siteId: number, filter: PageFilter = {}): { total: number; rows: PageRow[]; all: PageRow[] } {
   const fp = falsePositives(db, siteId);
   const issues = new Map((db.prepare(`${OPEN_ISSUES_BY_PAGE} group by o.page_id`).all(siteId) as { page_id: number; n: number }[]).map((r) => [r.page_id, r.n]));
-  const review = new Map((db.prepare(`${REVIEW_BY_PAGE} group by page_id`).all(siteId) as { page_id: number; n: number }[]).map((r) => [r.page_id, r.n]));
+  const review = new Map((db.prepare(`${reviewByPage()} group by page_id`).all(siteId) as { page_id: number; n: number }[]).map((r) => [r.page_id, r.n]));
   let rows = latestPages(db, siteId).map((page) => pageRow(page, fp, issues.get(page.pageId) ?? 0, review.get(page.pageId) ?? 0));
   // "unread": pages of the site with no result to score from, the ones that make a score provisional (§7.3).
   // A page an admin set aside is not among them: it is listed under "set-aside".
@@ -961,7 +961,9 @@ export interface PageDetail {
   /** success criteria with nothing on this page to test: counted, not listed (they are in no figure) */
   notApplicable: number;
   findings: PageFinding[];
+  /** about WCAG 2.1 A and AA; the rest is in `reviewOther` */
   review: ReviewRow[];
+  reviewOther: ReviewRow[];
   /** Alfa and axe-core side by side, criterion by criterion, with every difference explained (§5.8) */
   comparison: unknown[];
   history: { scanId: number; at: string; scanType: string; scanState: string; status: string; reason: string | null; httpStatus: number | null }[];
@@ -995,7 +997,7 @@ export function pageDetail(db: Db, pageId: number): PageDetail | null {
       .prepare("select a.scan_id, a.created_at, s.type, s.state, a.status, a.reason, a.http_status from page_attempts a join scans s on s.id = a.scan_id where a.page_id = ? order by a.scan_id desc limit 50")
       .all(pageId) as { scan_id: number; created_at: string; type: string; state: string; status: string; reason: string | null; http_status: number | null }[]
   ).map((r) => ({ scanId: r.scan_id, at: r.created_at, scanType: r.type, scanState: r.state, status: r.status, reason: r.reason, httpStatus: r.http_status }));
-  return { id: page.id, siteId: page.site_id, url: page.url, row, criteria, notApplicable: latest?.not_applicable ?? 0, findings, review: reviewList(db, page.site_id, { pageId, verdict: "all", limit: 500 }).rows, comparison: parse<unknown[]>(latest?.comparison, []), history };
+  return { id: page.id, siteId: page.site_id, url: page.url, row, criteria, notApplicable: latest?.not_applicable ?? 0, findings, review: reviewList(db, page.site_id, { pageId, verdict: "all", standard: "aa", limit: 500 }).rows, reviewOther: reviewList(db, page.site_id, { pageId, verdict: "all", standard: "other", limit: 500 }).rows, comparison: parse<unknown[]>(latest?.comparison, []), history };
 }
 
 // -------------------------------------------------------------------- scans
@@ -1103,6 +1105,18 @@ export function scanDetail(db: Db, scanId: number, options: { status?: string; l
 
 // -------------------------------------------------------------- needs review
 
+/**
+ * SQL: whether a review item's criteria include one that can score, a WCAG
+ * 2.1 A or AA criterion. Everything else an engine is unsure of (AAA, WCAG
+ * 2.2, best practices) is kept, and is never in a count a reader takes for
+ * the A/AA work left to do (§8.5). The ids come from the rule map.
+ */
+let scoredIds = "";
+const isAA = (column: string): string => {
+  scoredIds ||= scoredCriteria(map()).map((c) => `'${c.id}'`).join(", ");
+  return `exists (select 1 from json_each(${column}) where value in (${scoredIds}))`;
+};
+
 export interface ReviewRow {
   id: number;
   pageId: number;
@@ -1130,6 +1144,8 @@ export interface ReviewFilter {
   verdict?: string;
   agreement?: string;
   criterion?: string;
+  /** "aa": about a WCAG 2.1 A or AA criterion; "other": everything else. Left out: both */
+  standard?: "aa" | "other";
   measured?: "fails" | "meets" | "none";
   focus?: import("@a11yblick/scan-core").FocusSeen;
   pageId?: number;
@@ -1144,6 +1160,7 @@ function reviewWhere(siteId: number, filter: ReviewFilter): { where: string; arg
   if (verdict !== "all") (where.push("r.verdict = ?"), args.push(verdict));
   if (filter.agreement) (where.push("r.agreement = ?"), args.push(filter.agreement));
   if (filter.pageId) (where.push("r.page_id = ?"), args.push(filter.pageId));
+  if (filter.standard) where.push(`${filter.standard === "aa" ? "" : "not "}${isAA("r.criteria")}`);
   if (filter.measured) where.push(filter.measured === "none" ? "r.measured_meets is null" : `r.measured_meets = ${filter.measured === "meets" ? 1 : 0}`);
   if (filter.focus) (where.push("r.focus_seen = ?"), args.push(filter.focus));
   if (filter.criterion) (where.push("exists (select 1 from json_each(r.criteria) where value = ?)"), args.push(filter.criterion));
@@ -1253,7 +1270,7 @@ export function instanceCounts(db: Db, siteIds: number[] | null): InstanceCounts
     out.pagesNotCounted += score.pagesExcluded.length;
     const split = engineSplit(db, id, latestPages(db, id), falsePositives(db, id));
     for (const key of ["failed", "both", "separately", "alfaOnly", "axeOnly"] as const) out.engines[key] += split[key];
-    out.needsReview += (db.prepare("select count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed'").get(id) as { n: number }).n;
+    out.needsReview += (db.prepare(`select count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed' and ${isAA("criteria")}`).get(id) as { n: number }).n;
     out.falsePositives += (db.prepare("select count(*) as n from issues where site_id = ? and state = 'false-positive'").get(id) as { n: number }).n;
   }
   if (lastId) {

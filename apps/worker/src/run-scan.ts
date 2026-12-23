@@ -6,8 +6,8 @@ import type { Module } from "@a11yblick/module-api";
 import { failedResult, labelSet, probePage, scanPage } from "@a11yblick/scan-core";
 import type { PageResult, RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
 import type { Browsers } from "./browsers.ts";
-import { SAME_PAGE, discover, offerLinks, rulesFor } from "./crawl.ts";
-import type { CrawlRules, DiscoverOptions } from "./crawl.ts";
+import { SAME_PAGE, discover, offerLinks, outOfScope, rulesFor } from "./crawl.ts";
+import type { CrawlRules, DiscoverOptions, Scope } from "./crawl.ts";
 
 // One scan, from discovery to its end (design §6). Everything it knows is in
 // the database: a worker that is killed picks the scan up again and loses
@@ -341,6 +341,25 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
         storePage(db, site.id, scanId, gone, { map: options.map, versionsChanged: changed, uncounted: true });
       }
       if (twins.length) log({ event: "duplicates-retired", scanId, pages: twins.length });
+      // So is a page the site's settings have left out since it was read
+      // (design §7.3: the score is of the pages in scope). robots.txt does
+      // not retire a page: one that cannot be read refuses everything.
+      const scope = JSON.parse(site.scope || "{}") as Scope;
+      const known = db
+        .prepare("select url from pages p where site_id = ? and (latest_status is null or latest_status not in ('gone', 'redirected-out', 'skipped', 'not-html')) and not exists (select 1 from page_attempts a where a.page_id = p.id and a.scan_id > ?)")
+        .all(site.id, scanId) as { url: string }[];
+      const leftOut = known.flatMap(({ url }) => {
+        const why = outOfScope(url, scope);
+        return why ? [{ url, why }] : [];
+      });
+      if (leftOut.length) {
+        await options.browsers.use(async (browser) => {
+          for (const { url, why } of leftOut) {
+            storePage(db, site.id, scanId, { ...failedResult(browser, url, why, options.map, options.trust), status: "skipped" as const }, { map: options.map, versionsChanged: changed, uncounted: true });
+          }
+        });
+        log({ event: "out-of-scope-retired", scanId, pages: leftOut.length });
+      }
     }
     if (unmapped.size) alert(db, { siteId: site.id, scanId, kind: "unmapped-rules", message: `Not in the rule map, so reported but not scored: ${[...unmapped].sort().join(", ").slice(0, 900)}` });
     finishScan(db, scanId, "completed");

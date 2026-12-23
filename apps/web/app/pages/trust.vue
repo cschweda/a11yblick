@@ -86,7 +86,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
         <div>
           <dt>kept out of the score</dt>
           <dd class="tile-n"><NuxtLink :to="behind">{{ fmtInt(c.needsReview) }}</NuxtLink></dd>
-          <dd class="tile-t">Results neither engine could settle. They wait for a person under Needs review; a guess never moves the number.</dd>
+          <dd class="tile-t">WCAG 2.1 A and AA results neither engine could settle. They wait for a person under Needs review; a guess never moves the number.</dd>
         </div>
         <div>
           <dt>failed checks both engines found</dt>

@@ -48,14 +48,21 @@ function patternMatches(pattern: string, target: string): boolean {
   return matches(p.startsWith("/") ? p : `*${p}`, target);
 }
 
+/** Why the site's own settings leave this address out, or null when they do not. */
+export function outOfScope(url: string, scope: Scope): string | null {
+  const u = new URL(url);
+  const target = u.pathname + u.search;
+  if (scope.exclude?.some((p) => patternMatches(p, target))) return "excluded by the site's scope";
+  if (scope.include?.length && !scope.include.some((p) => patternMatches(p, target))) return "not in the site's scope";
+  return null;
+}
+
 /** Why this address is not visited, or null when it may be. */
 export function refusal(url: string, rules: CrawlRules): string | null {
   if (url.length > 2000) return "address too long";
   if (!inScope(url, rules.baseUrl)) return "outside the site";
-  const u = new URL(url);
-  const target = u.pathname + u.search;
-  if (rules.scope.exclude?.some((p) => patternMatches(p, target))) return "excluded by the site's scope";
-  if (rules.scope.include?.length && !rules.scope.include.some((p) => patternMatches(p, target))) return "not in the site's scope";
+  const why = outOfScope(url, rules.scope);
+  if (why) return why;
   if (!rules.robots.allowed(url)) return "disallowed by robots.txt";
   return null;
 }

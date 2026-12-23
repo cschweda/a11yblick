@@ -371,6 +371,7 @@ Criteria that no automated check covers are listed as **not testable automatical
 - The site score uses each in-scope page's **latest `scanned` result**, from any completed scan type except spot checks.
 - Results older than the **stale limit** (default 30 days, or two full-scan cycles if longer) still count but are flagged; the score shows "based on 1,980 pages; 42 results older than 30 days."
 - Pages whose latest status is `gone` or `redirected-out` drop out of the score.
+- A page the site's own settings (its include and exclude patterns) have left out since it was read drops out too, when the next full or incremental scan completes: it is recorded as `skipped`, with the reason, and its occurrences are neither open nor fixed (built in 1.0.15; until then such a page kept its last result in the score for good). A setting alone never moves the score, and robots.txt never retires a page, because one that cannot be read refuses everything. A page let back in is read again by the next scan.
 - Pages whose latest status is `failed`, `blocked`, or `unstable` keep their last `scanned` result, flagged, until the stale limit.
 
 ### 7.4 Shown with every score
@@ -445,6 +446,8 @@ An issue that reappears after being `fixed` reopens as **regressed**.
 ### 8.5 Needs review
 
 Each needs-review item can be judged `pass` or `fail` by a person, with name, date, and note. Judgments are kept across scans while the fingerprint persists. They never change the automated score; confirmed failures are shown beside it (§7.4).
+
+**WCAG 2.1 A and AA first** (decided December 23, 2026). The work a reviewer has to do is about the criteria the score is about. Every count of Needs review (overview, pages, record, report, trust page) and of failures confirmed by review counts only items about a WCAG 2.1 A or AA criterion that can score, and the list opens on those. Items about AAA, WCAG 2.2 or best practices are kept, can be listed and judged, and are named as what they are: on the first large site they were 57,199 of 89,187 items, and hid the rest.
 
 ---
 

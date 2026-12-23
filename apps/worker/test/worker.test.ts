@@ -180,6 +180,43 @@ describe("a full scan of the demo site", { timeout: 180_000 }, () => {
     expect(scan.pages_done).toBe(r.events.filter((e) => e.event === "page" && e.scanId === scan.id).length);
     expect(JSON.parse((r.db.prepare("select note from scans where id = ?").get(scan.id) as { note: string }).note).join(" ")).toMatch(/1 address was set aside as a second spelling/);
   });
+
+  it("a page the settings leave out after it was read drops out of the score, and is not called fixed", async () => {
+    const scope = (exclude: string[]) => r.db.prepare("update sites set scope = ? where id = ?").run(JSON.stringify({ include: [], exclude }), r.siteId);
+    const scan = async (type: "full" | "incremental") => {
+      requestScan(r.db, r.siteId, { type, trigger: "user", by: "test" });
+      await r.worker().drain();
+      return lastScan(r);
+    };
+    // The page with the most open findings.
+    const page = r.db.prepare("select p.id, p.url, count(*) as open from occurrences o join pages p on p.id = o.page_id where p.site_id = ? and o.state = 'open' group by p.id order by open desc limit 1").get(r.siteId) as { id: number; url: string; open: number };
+    const states = () => Object.fromEntries((r.db.prepare("select state, count(*) as n from occurrences where page_id = ? group by state").all(page.id) as { state: string; n: number }[]).map((s) => [s.state, s.n]));
+    const before = siteScore(r.db, r.siteId);
+    const gone = states()["page-gone"] ?? 0;
+    const fixed = states().fixed ?? 0;
+
+    scope([new URL(page.url).pathname]);
+    expect(siteScore(r.db, r.siteId)).toEqual(before); // the score moves with a scan, never with a setting alone
+    const left = await scan("incremental");
+    expect(left.state).toBe("completed");
+    expect(r.events.filter((e) => e.event === "page" && e.scanId === left.id && e.url === page.url)).toHaveLength(0);
+    expect(r.db.prepare("select status, reason from page_attempts where scan_id = ? and page_id = ?").get(left.id, page.id)).toEqual({ status: "skipped", reason: "excluded by the site's scope" });
+    const after = siteScore(r.db, r.siteId);
+    expect(after.pagesIncluded).toBe(before.pagesIncluded - 1);
+    expect(after.failed).toBeLessThan(before.failed);
+    expect(after.pagesNotRead).toBe(before.pagesNotRead);
+    expect(states().open).toBeUndefined();
+    expect(states()["page-gone"]).toBe(gone + page.open);
+    expect(states().fixed ?? 0).toBe(fixed);
+
+    // Once only; and back among the site's pages, it is read again and counts again.
+    const again = await scan("incremental");
+    expect(r.db.prepare("select 1 from page_attempts where scan_id = ? and page_id = ?").get(again.id, page.id)).toBeUndefined();
+    scope([]);
+    await scan("full");
+    expect(siteScore(r.db, r.siteId)).toMatchObject({ pagesIncluded: before.pagesIncluded, passed: before.passed, failed: before.failed });
+    expect(states().open).toBe(page.open);
+  });
 });
 
 describe("without a sitemap", { timeout: 180_000 }, () => {
