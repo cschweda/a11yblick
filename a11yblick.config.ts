@@ -218,7 +218,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.16",
+  version: "1.0.17",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -348,12 +348,13 @@ export const scanning = {
    * Measuring contrast where the engines could not decide (design §5.9): text
    * over a picture, a gradient or a positioned layer. The measurement is shown
    * to the reviewer beside the item; it never changes a result or a score.
-   * `maxPerPage` bounds the time one page can take; `varianceStdDev` is how
+   * `maxPerPage` and `budgetMs` bound the time one page can take (a long
+   * article can have over a hundred footnote arrows); `varianceStdDev` is how
    * much the colours behind the text may differ before the background counts
    * as a picture and the least favourable point is used. Text with no place
    * on the page at the size above (a phone's menu) is measured at `phone`.
    */
-  contrast: { measure: true, maxPerPage: 60, varianceStdDev: 12, phone: { width: 375, height: 812 } },
+  contrast: { measure: true, maxPerPage: 200, budgetMs: 20_000, varianceStdDev: 12, phone: { width: 375, height: 812 } },
   /**
    * Pictures of an element with and without the keyboard's focus, for the
    * ones only a person can judge (design §5.10). They are shown to the

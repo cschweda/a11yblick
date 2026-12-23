@@ -42,6 +42,22 @@ afterAll(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
+describe("a page with a great many of them", () => {
+  it("is measured to the end, as a long article's footnote arrows are, unless the time is up", async () => {
+    const page = await browser.newPage();
+    try {
+      await page.setContent(`<main style="background:#fff">${Array.from({ length: 131 }, (_, i) => `<p><a href="#r${i}" id="a${i}" style="color:#1565c0">↩︎</a></p>`).join("")}</main>`);
+      const targets = Array.from({ length: 131 }, (_, i) => ({ nodePath: `a${i}`, selector: `#a${i}` }));
+      const measured = await measureContrast(page, targets, 60_000);
+      expect(measured).toHaveLength(131);
+      expect(measured.every((m) => m.meets && m.uniform && m.background === "#ffffff")).toBe(true);
+      expect(await measureContrast(page, targets, -1)).toEqual([]);
+    } finally {
+      await page.close();
+    }
+  }, 60_000);
+});
+
 describe("the arithmetic", () => {
   it("is WCAG's: black on white is 21, and the thresholds are 4.5 and 3", () => {
     expect(ratioOf([0, 0, 0], [255, 255, 255])).toBeCloseTo(21, 5);

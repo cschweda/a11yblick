@@ -16,7 +16,7 @@ import type { ContrastMeasure } from "./types.ts";
 // never a result: the item stays in Needs review, and the score is unchanged
 // (AGENTS.md rules 1 and 4). The method is the one `contrastcap` uses.
 
-const { maxPerPage, varianceStdDev, phone } = config.scanning.contrast;
+const { maxPerPage, budgetMs, varianceStdDev, phone } = config.scanning.contrast;
 
 type Rgb = [number, number, number];
 
@@ -64,12 +64,13 @@ export interface ContrastTarget {
   selector: string;
 }
 
-/** Measure each target on the page as it is drawn now. Never throws: an element that cannot be measured is left out. */
-export async function measureContrast(page: Page, targets: ContrastTarget[]): Promise<ContrastMeasure[]> {
+/** Measure each target on the page as it is drawn now, until the time is up. Never throws: an element that cannot be measured is left out. */
+export async function measureContrast(page: Page, targets: ContrastTarget[], budget: number = budgetMs): Promise<ContrastMeasure[]> {
+  const until = performance.now() + budget;
   const out: ContrastMeasure[] = [];
   const seen = new Set<string>();
   for (const target of targets) {
-    if (out.length >= maxPerPage) break;
+    if (out.length >= maxPerPage || performance.now() > until) break;
     if (seen.has(target.nodePath)) continue;
     seen.add(target.nodePath);
     try {
