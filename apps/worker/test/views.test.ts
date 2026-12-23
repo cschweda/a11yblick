@@ -23,6 +23,7 @@ import {
   publicSummary,
   requestScan,
   requestSpotCheck,
+  reviewGroups,
   reviewList,
   scanDetail,
   scanList,
@@ -311,6 +312,26 @@ describe("tables", () => {
     expect(reviewList(r.db, r.siteId, { measured: "fails" }).rows.map((row) => row.measured)).toEqual([measure]);
     expect(reviewList(r.db, r.siteId, { measured: "meets" }).total).toBe(0);
     expect(siteScore(r.db, r.siteId)).toEqual(before);
+
+    // The same element on other pages: one judgment for all of them, and for nothing that differs.
+    const others = r.db.prepare("select id from pages where site_id = ? and id <> ? order by id limit 4").all(r.siteId, item!.pageId) as { id: number }[];
+    const copy = r.db.prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, measured, measured_meets, first_seen_scan, last_seen_scan) select site_id, fingerprint, ?, check_id, node_path, snippet, agreement, criteria, ?, measured_meets, first_seen_scan, last_seen_scan from review_items where id = ?");
+    const [a, b, c, other] = others.map((p, i) => Number(copy.run(p.id, JSON.stringify(i === 3 ? { ...measure, background: "#dddddd" } : measure), item!.id).lastInsertRowid));
+    const list = reviewGroups(r.db, r.siteId, { criterion: "1.4.3", measured: "fails" });
+    expect(list).toMatchObject({ total: 2, items: 5 });
+    expect(list.rows[0]).toMatchObject({ items: 4, pagesTotal: 4, verdict: "unreviewed", measured: measure });
+    expect(list.rows[0]!.pages).toHaveLength(4);
+    const verdictOf = (id: number) => (r.db.prepare("select verdict, reviewer from review_items where id = ?").get(id) as { verdict: string; reviewer: string | null });
+    setVerdict(r.db, c!, "fail", "bo@example.org"); // judged by someone else before
+    expect(setVerdict(r.db, item!.id, "pass", "ada@example.org", null, { everywhere: true })).toEqual({ siteId: r.siteId, items: 3 });
+    expect([a!, b!].map(verdictOf)).toEqual([{ verdict: "pass", reviewer: "ada@example.org" }, { verdict: "pass", reviewer: "ada@example.org" }]);
+    expect(verdictOf(c!)).toEqual({ verdict: "fail", reviewer: "bo@example.org" });
+    expect(verdictOf(other!).verdict).toBe("unreviewed"); // over another background: another question
+    expect(() => setVerdict(r.db, c!, "pass", "ada@example.org", null, { everywhere: true })).toThrow(/judged this already/);
+    expect(siteScore(r.db, r.siteId)).toEqual(before);
+    expect(setVerdict(r.db, a!, "unreviewed", "ada@example.org", null, { everywhere: true }).items).toBe(3);
+    expect(verdictOf(c!).verdict).toBe("fail");
+    r.db.prepare(`delete from review_items where id in (${[a, b, c, other].join(", ")})`).run();
   });
 });
 

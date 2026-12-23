@@ -12,7 +12,9 @@ export default defineEventHandler(async (event) => {
   const body = ((await readBody(event)) ?? {}) as Record<string, unknown>;
   const verdict = oneOf(body.verdict, ["pass", "fail", "unreviewed"] as const);
   if (!verdict) return fail(400, "Choose pass or fail.");
-  await attempt(() => lib.setVerdict(db, itemId, verdict, session.user.email, text(body.note, 1000)));
-  await record(event, "review.verdict", `review:${itemId}`, { site: row.site_id, verdict });
-  return { ok: true };
+  // `everywhere`: the same element on every page of the site it is on, in one judgment.
+  const everywhere = body.everywhere === true;
+  const { items } = await attempt(() => lib.setVerdict(db, itemId, verdict, session.user.email, text(body.note, 1000), { everywhere }));
+  await record(event, "review.verdict", `review:${itemId}`, { site: row.site_id, verdict, ...(everywhere ? { items } : {}) });
+  return { ok: true, items };
 });

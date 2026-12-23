@@ -6,6 +6,18 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.10] - 2026-12-23
+
+### Added
+
+- **One verdict for the same element on every page.** Needs review lists an element that is the same on several pages once, with the pages it is on, and "Pass on all 42 pages" judges them together. Items are the same only if their check, place, HTML, reason and measured contrast are; a verdict someone else gave is never written over. "Every page separately" shows the list as before. Migration `0016`.
+- **Contrast in the phone layout.** Text that is not on the page on a wide screen, such as a phone's menu, is measured at 375 pixels wide, and the measurement says so. Like every contrast measurement it is evidence for the reviewer and changes no score. It appears after a page is next scanned.
+- **The server's memory, for admins, on the status page:** what is available now, the lowest in the last 24 hours, and swap. The page warns when less than 15% is available, and an alert is kept under Admin, System when that lasts for a minute (`instance.memory` in `a11yblick.config.ts`). The public status page is unchanged.
+
+### Fixed
+
+- The status page's link to Admin, System was missing for superadmins.
+
 ## [1.0.9] - 2026-12-23
 
 ### Added

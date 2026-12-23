@@ -4,7 +4,7 @@ import { deflateSync } from "node:zlib";
 import { chromium } from "playwright";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { isLarge, ratioOf, required, suggest } from "../src/contrast.ts";
+import { isLarge, measureContrast, measureOnPhone, ratioOf, required, suggest } from "../src/contrast.ts";
 import { decodePng } from "../src/png.ts";
 import { scanPage } from "../src/scan.ts";
 
@@ -14,7 +14,8 @@ import { scanPage } from "../src/scan.ts";
 
 const box = (id: string, style: string, text: string) => `<p id="${id}" style="margin:0 0 20px;padding:10px;width:600px;${style}">${text}</p>`;
 const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Contrast</title>
-<style>body{margin:20px;font:16px/24px Arial,sans-serif;color:#000;background:#fff}</style></head><body><main><h1>Contrast</h1>
+<style>body{margin:20px;font:16px/24px Arial,sans-serif;color:#000;background:#fff} .menu{display:none} @media (max-width:600px){.menu{display:block} .wide{display:none}}</style></head><body><main><h1>Contrast</h1>
+<div style="background:linear-gradient(90deg,#ffffff,#fafafa)"><button type="button" class="menu" style="background:none;border:0;font:16px Arial"><span id="phone" style="color:#767676">Menu</span></button></div>
 ${box("dark", "color:#ffffff;background:linear-gradient(90deg,#000000,#404040)", "White on a dark gradient: plainly readable.")}
 ${box("pale", "color:#ffffff;background:linear-gradient(90deg,#dddddd,#f4f4f4)", "White on a pale gradient: plainly not.")}
 ${box("big", "color:#8a8a8a;font-size:32px;line-height:40px;background:linear-gradient(90deg,#ffffff,#fafafa)", "Large grey text.")}
@@ -125,4 +126,20 @@ describe("contrast the engines could not decide", () => {
     const again = await scanPage(browser, `${origin}/`);
     expect(again.contrast).toEqual(page.contrast);
   }, 60_000);
+});
+
+describe("text that is only on a phone's screen", () => {
+  it("is measured at a phone's width, says so, and is not measured at the scan's own", async () => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 1024 } });
+    const page = await context.newPage();
+    await page.goto(`${origin}/`);
+    const targets = [{ nodePath: "/phone", selector: "#phone" }, { nodePath: "/dark", selector: "#dark" }, { nodePath: "/none", selector: "#not-there" }];
+    expect((await measureContrast(page, targets)).map((m) => m.nodePath)).toEqual(["/dark"]);
+    // Only what has no place on the wide page; what does was measured there.
+    const measured = await measureOnPhone(page, targets);
+    expect(measured).toHaveLength(1);
+    expect(measured[0]).toMatchObject({ nodePath: "/phone", text: "#767676", phoneWidth: 375, required: 4.5 });
+    expect(measured[0]!.ratio).toBeGreaterThan(4.2);
+    await context.close();
+  });
 });

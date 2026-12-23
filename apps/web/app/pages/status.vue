@@ -18,6 +18,7 @@ interface Full {
   database?: { state: string; scanDataBytes: number | null; diskFreeBytes: number | null; diskTotalBytes: number | null };
   worker?: { state: string; heartbeatAt: string | null; startedAt: string | null; silentAfterSeconds: number };
   ledger?: { entries: number; newestAt: string | null; checkpointAt: string | null; checkpointsBehind: number };
+  memory?: { totalBytes: number; availableBytes: number; swapTotalBytes: number; swapFreeBytes: number; level: "ok" | "low" | "very-low"; lowest: { at: string; availableBytes: number } | null; lowBelowBytes: number; since: string } | null;
 }
 const me = useMe();
 const { data, refresh } = await usePageData<Status>("/api/public/status");
@@ -51,6 +52,8 @@ const parts = computed(() => [
 ]);
 const mb = (bytes: number | null) => (bytes === null ? "—" : bytes >= 1073741824 ? `${(bytes / 1073741824).toFixed(1)} GB` : `${(bytes / 1048576).toFixed(1)} MB`);
 const diskUsed = computed(() => { const d = full.value?.database; return d?.diskTotalBytes && d.diskFreeBytes !== null ? Math.round((1 - d.diskFreeBytes / d.diskTotalBytes) * 100) : null; });
+const memory = computed(() => full.value?.memory ?? null);
+const part = (some: number, all: number) => (all ? Math.round((some / all) * 100) : 0);
 </script>
 
 <template>
@@ -79,6 +82,10 @@ const diskUsed = computed(() => { const d = full.value?.database; return d?.disk
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <div v-if="memory && memory.level !== 'ok'" class="notice" role="alert" style="margin-top: 1.5rem">
+      <strong>The server is {{ memory.level === "low" ? "low" : "very low" }} on memory:</strong> {{ mb(memory.availableBytes) }} of {{ mb(memory.totalBytes) }} is available. {{ s.scanning ? "A scan is running, which takes most of it; if this lasts, scan fewer pages at once or wait for the scan to end." : "No scan is running, so something else on the server is using it." }} <NuxtLink v-if="seesAll(me?.user.role)" to="/admin/system">Alerts</NuxtLink>
     </div>
 
     <template v-if="full">
@@ -137,6 +144,16 @@ const diskUsed = computed(() => { const d = full.value?.database; return d?.disk
         </div>
       </section>
 
+      <section v-if="memory" class="section panel" aria-labelledby="st-mem">
+        <h2 id="st-mem">The server’s memory</h2>
+        <dl class="facts">
+          <div><dt>Available now</dt><dd class="figure" :class="{ 'tone-caution': memory.level === 'low', 'tone-bad': memory.level === 'very-low' }">{{ mb(memory.availableBytes) }}</dd><dd class="small muted">of {{ mb(memory.totalBytes) }} ({{ part(memory.availableBytes, memory.totalBytes) }}%)</dd></div>
+          <div v-if="memory.lowest"><dt>Lowest seen</dt><dd class="figure">{{ mb(memory.lowest.availableBytes) }}</dd><dd class="small muted"><AppTime :at="memory.lowest.at" /></dd></div>
+          <div><dt>Swap used</dt><dd class="figure">{{ memory.swapTotalBytes ? `${part(memory.swapTotalBytes - memory.swapFreeBytes, memory.swapTotalBytes)}%` : "None" }}</dd><dd v-if="memory.swapTotalBytes" class="small muted">{{ mb(memory.swapTotalBytes - memory.swapFreeBytes) }} of {{ mb(memory.swapTotalBytes) }}</dd></div>
+        </dl>
+        <p class="small muted" style="margin-top: 1rem; max-width: 60rem">Available memory is the figure to watch: under {{ mb(memory.lowBelowBytes) }} this page warns, and an alert is kept under Admin, System. Swap is disk space that holds memory nothing has used for a while. It stays full until those programs restart, and that is harmless while memory is available. “Lowest seen” covers the last 24 hours, or since <AppTime :at="memory.since" /> if that is later.</p>
+      </section>
+
       <section v-if="full.web && full.database && full.worker && full.ledger" class="section panel" aria-labelledby="st-parts">
         <h2 id="st-parts">Each part, in detail</h2>
         <div class="tablewrap" tabindex="0" role="group" aria-label="Details table: scrolls sideways on a narrow screen">
@@ -160,6 +177,6 @@ const diskUsed = computed(() => { const d = full.value?.database; return d?.disk
       </section>
     </template>
 
-    <p class="small muted" style="margin-top: 1.5rem">a11yblick {{ s.version }}.<template v-if="!me"> Staff who sign in see more here: the queue, the last day’s scans, the ledger and the disk.</template><template v-if="me?.user.role === 'admin'"> <NuxtLink to="/admin/system">More for admins: alerts, the worker’s report, the data files</NuxtLink></template></p>
+    <p class="small muted" style="margin-top: 1.5rem">a11yblick {{ s.version }}.<template v-if="!me"> Staff who sign in see more here: the queue, the last day’s scans, the ledger and the disk.</template><template v-if="seesAll(me?.user.role)"> <NuxtLink to="/admin/system">More for admins: alerts, the worker’s report, the data files</NuxtLink></template></p>
   </div>
 </template>

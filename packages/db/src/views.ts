@@ -1124,7 +1124,17 @@ export interface ReviewRow {
   notes: EngineNote[];
 }
 
-export function reviewList(db: Db, siteId: number, filter: { verdict?: string; agreement?: string; criterion?: string; measured?: "fails" | "meets" | "none"; pageId?: number; limit?: number; offset?: number } = {}): { total: number; rows: ReviewRow[] } {
+export interface ReviewFilter {
+  verdict?: string;
+  agreement?: string;
+  criterion?: string;
+  measured?: "fails" | "meets" | "none";
+  pageId?: number;
+  limit?: number;
+  offset?: number;
+}
+
+function reviewWhere(siteId: number, filter: ReviewFilter): { where: string; args: (string | number)[] } {
   const where = ["r.site_id = ?", "r.present = 1"];
   const args: (string | number)[] = [siteId];
   const verdict = filter.verdict ?? "unreviewed";
@@ -1133,16 +1143,53 @@ export function reviewList(db: Db, siteId: number, filter: { verdict?: string; a
   if (filter.pageId) (where.push("r.page_id = ?"), args.push(filter.pageId));
   if (filter.measured) where.push(filter.measured === "none" ? "r.measured_meets is null" : `r.measured_meets = ${filter.measured === "meets" ? 1 : 0}`);
   if (filter.criterion) (where.push("exists (select 1 from json_each(r.criteria) where value = ?)"), args.push(filter.criterion));
-  const total = (db.prepare(`select count(*) as n from review_items r where ${where.join(" and ")}`).get(...args) as { n: number }).n;
-  const rows = (
+  return { where: where.join(" and "), args };
+}
+
+function reviewRows(db: Db, where: string, args: (string | number)[], tail = ""): ReviewRow[] {
+  return (
     db
       .prepare(
         `select r.id, r.page_id, p.url, r.check_id, c.name, r.node_path, r.snippet, r.agreement, r.criteria, r.measured, r.verdict, r.reviewer, r.note, r.reviewed_at, n.body as notes
-         from review_items r join pages p on p.id = r.page_id left join engine_notes n on n.id = r.note_id left join checks c on c.id = r.check_id where ${where.join(" and ")} order by r.check_id, p.url, r.id limit ? offset ?`,
+         from review_items r join pages p on p.id = r.page_id left join engine_notes n on n.id = r.note_id left join checks c on c.id = r.check_id where ${where} order by r.check_id, p.url, r.id ${tail}`,
       )
-      .all(...args, Math.min(filter.limit ?? 50, 500), filter.offset ?? 0) as { id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; measured: string | null; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null; notes: string | null }[]
+      .all(...args) as { id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; measured: string | null; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null; notes: string | null }[]
   ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: parse<string[]>(r.criteria, []), measured: parse<ReviewRow["measured"]>(r.measured, null), verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at, notes: parse<EngineNote[]>(r.notes, []) }));
-  return { total, rows };
+}
+
+export function reviewList(db: Db, siteId: number, filter: ReviewFilter = {}): { total: number; rows: ReviewRow[] } {
+  const { where, args } = reviewWhere(siteId, filter);
+  const total = (db.prepare(`select count(*) as n from review_items r where ${where}`).get(...args) as { n: number }).n;
+  return { total, rows: reviewRows(db, where, [...args, Math.min(filter.limit ?? 50, 500), filter.offset ?? 0], "limit ? offset ?") };
+}
+
+// The same question asked on several pages: one check, at one place, about
+// the same HTML, uncertain for the same reason, with the same contrast
+// measured. If any of these differs it is another question: the same menu
+// link over another background must be judged by itself.
+const SAME = ["check_id", "node_path", "snippet", "agreement", "measured", "verdict", "reviewer"];
+const sameAs = "r.site_id = g.site_id and r.present = 1 and r.check_id = g.check_id and r.node_path is g.node_path and r.snippet is g.snippet and r.agreement = g.agreement and r.measured is g.measured and r.verdict = g.verdict and r.reviewer is g.reviewer";
+
+export interface ReviewGroup extends ReviewRow {
+  /** how many items one judgment covers */
+  items: number;
+  /** the pages it is on, as many as are listed */
+  pages: { id: number; url: string }[];
+  pagesTotal: number;
+}
+
+/** Needs review with each element once, those on the most pages first. */
+export function reviewGroups(db: Db, siteId: number, filter: ReviewFilter = {}): { total: number; items: number; rows: ReviewGroup[] } {
+  const { where, args } = reviewWhere(siteId, filter);
+  const by = SAME.map((column) => `r.${column}`).join(", ");
+  const counted = db.prepare(`select count(*) as total, coalesce(sum(n), 0) as items from (select count(*) as n from review_items r where ${where} group by ${by})`).get(...args) as { total: number; items: number };
+  const groups = db
+    .prepare(`select min(r.id) as id, count(*) as items, count(distinct r.page_id) as pages from review_items r where ${where} group by ${by} order by items desc, r.check_id, id limit ? offset ?`)
+    .all(...args, Math.min(filter.limit ?? 50, 500), filter.offset ?? 0) as { id: number; items: number; pages: number }[];
+  if (groups.length === 0) return { ...counted, rows: [] };
+  const rows = new Map(reviewRows(db, `r.id in (${groups.map(() => "?").join(", ")})`, groups.map((g) => g.id)).map((r) => [r.id, r]));
+  const pages = db.prepare(`select distinct p.id, p.url from review_items g join review_items r on ${sameAs} join pages p on p.id = r.page_id where g.id = ? order by p.url limit ?`);
+  return { ...counted, rows: groups.map((g) => ({ ...rows.get(g.id)!, items: g.items, pagesTotal: g.pages, pages: pages.all(g.id, config.crawl.reviewPagesShown) as { id: number; url: string }[] })) };
 }
 
 /**
@@ -1150,12 +1197,17 @@ export function reviewList(db: Db, siteId: number, filter: { verdict?: string; a
  * beside the score ("confirmed by review"); it never changes the automated
  * score (§7.4, §8.3).
  */
-export function setVerdict(db: Db, itemId: number, verdict: "unreviewed" | "pass" | "fail", reviewer: string, note: string | null = null): { siteId: number } {
-  const item = db.prepare("select site_id from review_items where id = ?").get(itemId) as { site_id: number } | undefined;
+export function setVerdict(db: Db, itemId: number, verdict: "unreviewed" | "pass" | "fail", reviewer: string, note: string | null = null, options: { everywhere?: boolean } = {}): { siteId: number; items: number } {
+  const item = db.prepare("select site_id, verdict from review_items where id = ?").get(itemId) as { site_id: number; verdict: string } | undefined;
   if (!item) throw new Error("no such item");
-  if (verdict === "unreviewed") db.prepare("update review_items set verdict = 'unreviewed', reviewer = null, note = null, reviewed_at = null where id = ?").run(itemId);
-  else db.prepare("update review_items set verdict = ?, reviewer = ?, note = ?, reviewed_at = ? where id = ?").run(verdict, reviewer, note?.trim() || null, new Date().toISOString(), itemId);
-  return { siteId: item.site_id };
+  // One judgment for the same element on every page never writes over another person's.
+  if (options.everywhere && verdict !== "unreviewed" && item.verdict !== "unreviewed") throw new Error("Someone has judged this already. Load the page again to see their verdict.");
+  const which = options.everywhere ? `id in (select r.id from review_items g join review_items r on ${sameAs} where g.id = ?)` : "id = ?";
+  const done =
+    verdict === "unreviewed"
+      ? db.prepare(`update review_items set verdict = 'unreviewed', reviewer = null, note = null, reviewed_at = null where ${which}`).run(itemId)
+      : db.prepare(`update review_items set verdict = ?, reviewer = ?, note = ?, reviewed_at = ? where ${which}`).run(verdict, reviewer, note?.trim() || null, new Date().toISOString(), itemId);
+  return { siteId: item.site_id, items: Number(done.changes) };
 }
 
 // ------------------------------------------------------------------- trust

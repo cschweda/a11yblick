@@ -1,5 +1,6 @@
 import config from "../../../../a11yblick.config.ts";
 import { core } from "../utils/core";
+import { watchMemory } from "../utils/memory";
 
 // On start: open both databases, print the one-time setup link if nobody
 // has an account yet (design §10.3), and keep the small housekeeping going.
@@ -30,6 +31,13 @@ export default defineNitroPlugin(async (nitro) => {
     }
   }, 30_000);
   tidy.unref();
+  watchMemory((alert) => {
+    try {
+      lib.alert(db, alert);
+    } catch (error) {
+      say({ event: "alert-not-kept", ...alert, reason: error instanceof Error ? error.message : String(error) });
+    }
+  });
   nitro.hooks.hook("close", () => clearInterval(tidy));
 
   // The page's own inline scripts carry the nonce the policy names.

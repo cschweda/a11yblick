@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { ReviewRow } from "@a11yblick/db";
+import type { ReviewGroup, ReviewRow } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; total: number; rows: ReviewRow[]; pageSize: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
+const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; grouped: boolean; total: number; items: number; rows: (ReviewRow & Partial<ReviewGroup>)[]; pageSize: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
 const error = ref("");
 const said = ref("");
 const busy = ref(0);
@@ -11,8 +11,9 @@ async function judge(row: ReviewRow, verdict: "pass" | "fail" | "unreviewed") {
   busy.value = row.id;
   error.value = "";
   try {
-    await api(`/api/review/${row.id}`, { method: "POST", body: { verdict } });
-    said.value = verdict === "unreviewed" ? "Verdict withdrawn." : `Recorded: ${verdict === "pass" ? "a pass" : "a failure"}.`;
+    const { items } = await api<{ items: number }>(`/api/review/${row.id}`, { method: "POST", body: { verdict, everywhere: data.value.grouped } });
+    const where = items > 1 ? `, for ${plural(items, "item")}` : "";
+    said.value = verdict === "unreviewed" ? `Verdict withdrawn${where}.` : `Recorded: ${verdict === "pass" ? "a pass" : "a failure"}${where}.`;
     await refresh();
   } catch (e) {
     error.value = (e as Error).message;
@@ -20,18 +21,23 @@ async function judge(row: ReviewRow, verdict: "pass" | "fail" | "unreviewed") {
     busy.value = 0;
   }
 }
+// "on all 42 pages", or nothing for an element on one page.
+const onAll = (r: Partial<ReviewGroup>) => ((r.pagesTotal ?? 1) > 1 ? ` on all ${fmtInt(r.pagesTotal!)} pages` : "");
+const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath ?? "the page as a whole"}${onAll(r) || ` on ${r.url}`}`;
 </script>
 
 <template>
   <div>
     <SiteHead :site="data.site" title="Needs review" />
     <p class="lede" style="padding-top: 1.75rem">What the engines could not settle. A person can. Your verdicts are recorded and counted beside the score; they never change the automated score.</p>
+    <p v-if="data.grouped" class="muted" style="max-width: 60rem">An element that is the same on several pages is listed once, and one verdict covers every page it is on. It is the same only if its place, its HTML and its measured contrast are.</p>
     <div class="filters">
+      <FilterSelect name="list" label="List" all="Each element once" :options="[{ value: 'every', label: 'Every page separately' }]" />
       <FilterSelect name="verdict" label="Verdict" fallback="unreviewed" :options="[{ value: 'unreviewed', label: 'Not judged yet' }, { value: 'fail', label: 'Judged a failure' }, { value: 'pass', label: 'Judged a pass' }, { value: 'all', label: 'All' }]" />
       <FilterSelect name="why" label="Why it is uncertain" all="Any reason" :options="[{ value: 'needs-review', label: 'Neither engine could tell' }, { value: 'alfa-failed-axe-unsure', label: 'Alfa failed it; axe-core could not tell' }, { value: 'axe-failed-alfa-unsure', label: 'axe-core failed it; Alfa could not tell' }, { value: 'low-trust-review', label: 'A rule not trusted to decide alone' }]" />
       <FilterSelect name="measured" label="Measured contrast" all="Any" :options="[{ value: 'fails', label: 'Measured: falls short' }, { value: 'meets', label: 'Measured: meets the ratio' }, { value: 'none', label: 'Not measured' }]" />
     </div>
-    <p class="small muted" style="padding-bottom: 0.75rem"><span role="status">{{ plural(data.total, "item") }}. {{ said }}</span></p>
+    <p class="small muted" style="padding-bottom: 0.75rem"><span role="status"><template v-if="data.total === 0">Nothing here.</template><template v-else-if="data.grouped">{{ plural(data.total, "element") }} to look at, standing for {{ plural(data.items, "item") }}.</template><template v-else>{{ plural(data.total, "item") }}.</template> {{ said }}</span></p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
@@ -41,7 +47,14 @@ async function judge(row: ReviewRow, verdict: "pass" | "fail" | "unreviewed") {
           <tr v-for="r in data.rows" :key="r.id">
             <th scope="row">{{ r.title }}<div class="small muted num" style="font-weight: 400">{{ r.criteria.join(", ") }}</div></th>
             <td class="wide">
-              <NuxtLink :to="`/pages/${r.pageId}`" style="overflow-wrap: anywhere">{{ r.url }}</NuxtLink>
+              <details v-if="(r.pagesTotal ?? 1) > 1">
+                <summary>On {{ fmtInt(r.pagesTotal!) }} pages<span class="sr-only">: {{ r.title }}, {{ r.nodePath }}</span></summary>
+                <ul class="plainlist small" style="margin: 0.4rem 0 0.6rem">
+                  <li v-for="p in r.pages" :key="p.id"><NuxtLink :to="`/pages/${p.id}`" style="overflow-wrap: anywhere">{{ p.url }}</NuxtLink></li>
+                  <li v-if="r.pagesTotal! > r.pages!.length" class="muted">and {{ plural(r.pagesTotal! - r.pages!.length, "more page") }}</li>
+                </ul>
+              </details>
+              <NuxtLink v-else :to="`/pages/${r.pageId}`" style="overflow-wrap: anywhere">{{ r.url }}</NuxtLink>
               <div class="mono muted" style="overflow-wrap: anywhere">{{ r.nodePath ?? "The page as a whole" }}</div>
               <pre v-if="r.snippet" class="snippet">{{ r.snippet }}</pre>
               <p v-if="r.measured" class="measured">
@@ -50,6 +63,7 @@ async function judge(row: ReviewRow, verdict: "pass" | "fail" | "unreviewed") {
                   <strong class="num">Measured {{ r.measured.ratio.toFixed(2) }}:1.</strong>
                   WCAG asks {{ r.measured.required }}:1 for {{ r.measured.large ? "large" : "this size of" }} text: <strong>{{ r.measured.meets ? "it meets that" : "it falls short" }}</strong>.
                   Text <span class="mono">{{ r.measured.text }}</span> on <span class="mono">{{ r.measured.background }}</span><template v-if="!r.measured.uniform">, the least favorable point of a picture or gradient</template>.
+                  <template v-if="r.measured.phoneWidth"> Measured in the phone layout ({{ r.measured.phoneWidth }} pixels wide): it is not on the page on a wide screen.</template>
                   <template v-if="r.measured.suggestion"> <span class="mono">{{ r.measured.suggestion }}</span> would meet it.</template>
                   <span class="muted"> A measurement from the page as drawn, for your judgment; it is not a result.</span>
                 </span>
@@ -61,10 +75,10 @@ async function judge(row: ReviewRow, verdict: "pass" | "fail" | "unreviewed") {
               <div v-if="r.reviewer" class="small muted">{{ r.reviewer }}, <AppTime :at="r.reviewedAt" format="date" /></div>
               <div v-if="data.canEdit" style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem">
                 <template v-if="r.verdict === 'unreviewed'">
-                  <UButton size="xs" color="neutral" variant="outline" :disabled="busy === r.id" @click="judge(r, 'pass')">Pass<span class="sr-only">: {{ r.title }} on {{ r.url }}</span></UButton>
-                  <UButton size="xs" color="neutral" variant="outline" :disabled="busy === r.id" @click="judge(r, 'fail')">Fail<span class="sr-only">: {{ r.title }} on {{ r.url }}</span></UButton>
+                  <UButton size="xs" color="neutral" variant="outline" :disabled="busy === r.id" @click="judge(r, 'pass')">Pass{{ onAll(r) }}<span class="sr-only">: {{ about(r) }}</span></UButton>
+                  <UButton size="xs" color="neutral" variant="outline" :disabled="busy === r.id" @click="judge(r, 'fail')">Fail{{ onAll(r) }}<span class="sr-only">: {{ about(r) }}</span></UButton>
                 </template>
-                <UButton v-else size="xs" color="neutral" variant="ghost" :disabled="busy === r.id" @click="judge(r, 'unreviewed')">Withdraw<span class="sr-only"> the verdict: {{ r.title }} on {{ r.url }}</span></UButton>
+                <UButton v-else size="xs" color="neutral" variant="ghost" :disabled="busy === r.id" @click="judge(r, 'unreviewed')">Withdraw{{ onAll(r) }}<span class="sr-only"> the verdict: {{ about(r) }}</span></UButton>
               </div>
             </td>
           </tr>
@@ -72,6 +86,6 @@ async function judge(row: ReviewRow, verdict: "pass" | "fail" | "unreviewed") {
         </tbody>
       </table>
     </div>
-    <Pager :total="data.total" :page-size="data.pageSize" what="items" />
+    <Pager :total="data.total" :page-size="data.pageSize" :what="data.grouped ? 'elements' : 'items'" />
   </div>
 </template>
