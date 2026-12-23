@@ -448,7 +448,7 @@ pre.snippet {
 .trend .dot-at { stroke: var(--fg); stroke-width: 10; }
 .trend .hair { stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .trend-plot { padding: 4px; margin: 0 -4px; touch-action: pan-y; }
-.trend-dates { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; margin: 0.25rem 0 0; font-size: 0.8125rem; line-height: 1.5; color: var(--muted); }
+.trend-dates { max-width: none; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; margin: 0.25rem 0 0; font-size: 0.8125rem; line-height: 1.5; color: var(--muted); }
 .trend-dates.is-at { justify-content: flex-start; }
 .trend-dates strong { color: var(--fg); }
 .trend-all { margin: 0.5rem 0 0.75rem; }
