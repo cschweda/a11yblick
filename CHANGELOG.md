@@ -6,6 +6,18 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.13] - 2026-12-23
+
+### Changed
+
+- **Red no longer means two things.** It stays the main color: the brand, buttons, section labels, the focus ring. What was measured has colors of its own, the same on every screen: blue for score history, scan progress, counts and review evidence, purple for Alfa, cyan for axe-core. Passed, needs review and failed keep green, amber and red. The colors are muted, high in contrast, and can be told apart with red-green color blindness (design §11.1).
+- **A dot for each check on every trend line,** with the first and last dates under it. Point at the line to read any dot's date and score; under the larger charts, "Every score and its date" lists them all.
+- The engines table on a site's overview shows each share as a bar.
+
+### Fixed
+
+- The pull request check could finish without its comment: during a comparison of about two minutes GitHub closed the idle connection, and the comment was sent into it. The report was only in the run's summary. A dropped connection is now noticed and tried again.
+
 ## [1.0.12] - 2026-12-23
 
 ### Added

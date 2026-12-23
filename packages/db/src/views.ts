@@ -171,7 +171,7 @@ export interface SiteSummary {
   pagesIncluded: number;
   openIssues: { content: number; code: number; other: number };
   /** the score each time it was settled, oldest first (the last 20) */
-  trend: (number | null)[];
+  trend: { at: string; score: number | null }[];
 }
 
 const OWNERS = { "likely content": "content", "likely code": "code" } as const;
@@ -191,7 +191,7 @@ export function siteSummaries(db: Db, visible: number[] | null): SiteSummary[] {
     .filter((row) => visible === null || visible.includes(row.id))
     .map((row) => {
       const score = siteScore(db, row.id);
-      const trend = (db.prepare("select score from (select id, score from score_history where site_id = ? order by id desc limit 20) order by id").all(row.id) as { score: number | null }[]).map((r) => r.score);
+      const trend = (db.prepare("select at, score from (select id, at, score from score_history where site_id = ? order by id desc limit 20) order by id").all(row.id) as { at: string; score: number | null }[]).map((r) => ({ at: r.at, score: r.score }));
       return { id: row.id, name: row.name, baseUrl: row.base_url, score: score.score, provisional: score.provisional, pagesNotRead: score.pagesNotRead, pagesSetAside: score.pagesSetAside, why: score.why, pagesIncluded: score.pagesIncluded, openIssues: openByOwner(db, row.id), trend };
     });
 }

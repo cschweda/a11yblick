@@ -51,7 +51,7 @@ const link = (engine: string, outcome: string) => ({ path: `/sites/${id}/engines
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <caption class="sr-only">The checks, with what each engine said</caption>
-          <thead><tr><th scope="col">Success criterion</th><th scope="col">Page</th><th scope="col">Alfa</th><th scope="col">axe-core</th><th scope="col">Counted in the score as</th><th scope="col">Why they differ, and what to do</th></tr></thead>
+          <thead><tr><th scope="col">Success criterion</th><th scope="col">Page</th><th scope="col"><span class="eng" data-engine="alfa">Alfa</span></th><th scope="col"><span class="eng" data-engine="axe">axe-core</span></th><th scope="col">Counted in the score as</th><th scope="col">Why they differ, and what to do</th></tr></thead>
           <tbody>
             <tr v-for="r in data.rows" :key="`${r.pageId}-${r.criterion}`">
               <th scope="row"><span class="num">{{ r.criterion }}</span> {{ r.title }}</th>

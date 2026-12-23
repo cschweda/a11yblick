@@ -1,11 +1,12 @@
 // The GitHub side of `a11yblick ci` (design §17.1): find this commit's
 // preview, run the comparison, and put the report where people look. Values
 // come in as environment variables, never as part of a command line.
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { github } from "./github.mjs";
 
 const env = process.env;
 const MARK = "<!-- a11yblick-ci -->";
@@ -13,15 +14,6 @@ const event = env.GITHUB_EVENT_PATH ? JSON.parse(readFileSync(env.GITHUB_EVENT_P
 const pull = event.pull_request;
 const commit = pull?.head?.sha ?? env.GITHUB_SHA;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function github(path, options = {}) {
-  const answer = await fetch(`${env.GITHUB_API_URL ?? "https://api.github.com"}/repos/${env.GITHUB_REPOSITORY}${path}`, {
-    ...options,
-    headers: { accept: "application/vnd.github+json", authorization: `Bearer ${env.CI_TOKEN}`, "content-type": "application/json" },
-  });
-  if (!answer.ok) throw new Error(`GitHub answered ${answer.status} for ${path.split("?")[0]}`);
-  return answer.json();
-}
 
 /** The address Netlify reports for this very commit, so that an older preview is never tested in its place. */
 async function previewOf(sha) {
@@ -69,9 +61,13 @@ try {
   // What a page says is printed too, and must not be read as a command to GitHub.
   const pause = randomUUID();
   console.log(`::stop-commands::${pause}`);
-  const ran = spawnSync(process.execPath, args, { stdio: "inherit", env: clean });
+  // Not spawnSync: that would stop this process for as long as the comparison
+  // takes, and it would not notice GitHub closing the connection meanwhile.
+  const exit = await new Promise((resolve, reject) => {
+    spawn(process.execPath, args, { stdio: "inherit", env: clean }).once("error", reject).once("close", (code, signal) => resolve(code ?? signal));
+  });
   console.log(`::${pause}::`);
-  if (!existsSync(join(out, "report.md"))) throw new Error(`the comparison did not finish (exit ${ran.status ?? ran.signal})`);
+  if (!existsSync(join(out, "report.md"))) throw new Error(`the comparison did not finish (exit ${exit})`);
   const report = readFileSync(join(out, "report.md"), "utf8");
   const { verdict } = JSON.parse(readFileSync(join(out, "result.json"), "utf8"));
   finish(verdict, report);

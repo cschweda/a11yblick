@@ -16,9 +16,9 @@ watch(running, (now, before) => {
 });
 
 const openOf = (site: SiteSummary) => site.openIssues.content + site.openIssues.code + site.openIssues.other;
-const known = (points: (number | null)[]) => points.filter((p): p is number => p !== null);
+const known = (points: { score: number | null }[]) => points.map((p) => p.score).filter((p): p is number => p !== null);
 // The first and last scores of the line beside it, in words.
-function moved(points: (number | null)[]): string {
+function moved(points: { score: number | null }[]): string {
   const scores = known(points);
   if (scores.length === 0) return "No score to compare yet";
   if (scores.length === 1) return "One score so far";

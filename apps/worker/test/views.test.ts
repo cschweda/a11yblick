@@ -72,7 +72,7 @@ describe("the overview and the one score", () => {
     const [site] = siteSummaries(r.db, null);
     expect(site).toMatchObject({ name: "Harbor County Library", score: siteScore(r.db, r.siteId).score, pagesIncluded: 14 });
     expect(site!.openIssues.content + site!.openIssues.code + site!.openIssues.other).toBe(issueList(r.db, r.siteId).total);
-    expect(site!.trend).toEqual([siteScore(r.db, r.siteId).score]);
+    expect(site!.trend).toEqual([{ at: expect.any(String), score: siteScore(r.db, r.siteId).score }]);
     expect(siteSummaries(r.db, [])).toEqual([]);
     expect(siteSummaries(r.db, [r.siteId])).toHaveLength(1);
   });

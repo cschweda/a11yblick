@@ -55,8 +55,8 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
             <template v-if="site.first && moved(site.change)">
               <p class="pub-change"><span v-if="moved(site.change)!.mark" aria-hidden="true">{{ moved(site.change)!.mark }}&nbsp;</span>{{ moved(site.change)!.word }}</p>
               <p class="muted">from {{ site.first.score.toFixed(1) }} on <AppTime :at="site.first.at" format="date" /> to {{ fmtScore(site.score) }} now.</p>
-              <TrendLine :points="site.trend.map((p) => p.score)" :height="96" figures :label="`${site.name}: score`" />
-              <p class="small muted">The score from each check that gave one, oldest to newest.</p>
+              <TrendLine :points="site.trend" :height="96" figures :label="`${site.name}: score`" />
+              <p class="small muted">One dot for each check that gave a score, oldest to newest.</p>
             </template>
             <template v-else-if="site.trend.length === 1">
               <p class="pub-change">First score</p>
@@ -90,13 +90,13 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
             <p class="small"><a href="https://www.w3.org/TR/WCAG21/" rel="noopener noreferrer">W3C: WCAG 2.1</a></p>
           </div>
           <div>
-            <h3>Alfa</h3>
+            <h3><span class="eng" data-engine="alfa">Alfa</span></h3>
             <p class="label">Siteimprove’s engine, open source<span v-if="s.engines"> · version {{ s.engines.alfa }}</span></p>
             <p>Alfa is the accessibility engine that Siteimprove built and publishes as open source. In Siteimprove’s own words, “It powers the Siteimprove Accessibility product.” These sites are tested with that engine, unmodified, so this is not a different opinion from Siteimprove’s: it is Siteimprove’s engine reading the same pages.</p>
             <p class="small"><a href="https://alfa.siteimprove.com/code-checker/faq" rel="noopener noreferrer">Siteimprove: what Alfa is and what it powers</a><br /><a href="https://alfa.siteimprove.com/code-checker" rel="noopener noreferrer">Siteimprove: the Alfa code checker</a><br /><a href="https://github.com/Siteimprove/alfa" rel="noopener noreferrer">Alfa’s source code</a></p>
           </div>
           <div>
-            <h3>axe-core</h3>
+            <h3><span class="eng" data-engine="axe">axe-core</span></h3>
             <p class="label">The industry standard, open source<span v-if="s.engines"> · version {{ s.engines.axe }}</span></p>
             <p>axe-core, by Deque, is the most widely used accessibility engine in the world. It is the engine behind the accessibility audit in Google’s Lighthouse, in every copy of Chrome, and inside Microsoft’s Accessibility Insights. Its makers design it to raise no false alarms. It is a separate product by a separate company, so it works as a second, independent check on the first.</p>
             <p class="small"><a href="https://github.com/dequelabs/axe-core" rel="noopener noreferrer">axe-core’s source code</a><br /><a href="https://developer.chrome.com/docs/lighthouse/accessibility/scoring" rel="noopener noreferrer">Google: Lighthouse’s accessibility audit runs on axe-core</a></p>
