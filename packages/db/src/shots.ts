@@ -1,7 +1,8 @@
 import config from "../../../a11yblick.config.ts";
+import { createHash } from "node:crypto";
 import { closeSync, constants, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
-import type { PageShot, ShotMark } from "@a11yblick/scan-core";
+import type { FocusEvidence, PageShot, ShotMark } from "@a11yblick/scan-core";
 import type { Db } from "./open.ts";
 
 // Page pictures (design §5.6). One JPEG for each page, in a folder beside
@@ -80,23 +81,46 @@ const SHOT_MAX_BYTES: number = config.scanning.picture.maxBytes;
  */
 export function readShot(db: Db, root: string, pageId: number): Buffer | null {
   const shot = shotOf(db, root, pageId);
-  if (!shot) return null;
+  return shot && readPicture(root, shot.file, SHOT_MAX_BYTES, "ffd8ff");
+}
+
+function readPicture(root: string, file: string, maxBytes: number, signature: string): Buffer | null {
   let fd: number | null = null;
   try {
     const base = realpathSync(root);
-    const real = realpathSync(shot.file);
-    if (!real.startsWith(base + sep) || real !== join(base, shot.file.slice(resolve(root).length + 1))) return null;
+    const real = realpathSync(file);
+    if (!real.startsWith(base + sep) || real !== join(base, file.slice(resolve(root).length + 1))) return null;
     // Non-blocking: opening a pipe left there must return at once, to be turned away as not a file.
     fd = openSync(real, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     const stat = fstatSync(fd);
-    if (!stat.isFile() || stat.size < 4 || stat.size > SHOT_MAX_BYTES) return null;
+    if (!stat.isFile() || stat.size < 4 || stat.size > maxBytes) return null;
     const bytes = readFileSync(fd);
-    return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? bytes : null;
+    return bytes.toString("hex", 0, signature.length / 2) === signature ? bytes : null;
   } catch {
     return null;
   } finally {
     if (fd !== null) closeSync(fd);
   }
+}
+
+// An element with and without the keyboard's focus (design §5.10): two PNG
+// files beside the page's picture, named after the page and the element.
+const focusFile = (root: string, siteId: number, pageId: number, nodePath: string, view: "before" | "after") =>
+  join(root, String(siteId), `${pageId}-${createHash("sha256").update(nodePath).digest("hex").slice(0, 16)}-${view}.png`);
+
+/** Keep these, in place of all the page had before. */
+export function saveFocus(root: string, siteId: number, pageId: number, seen: FocusEvidence[]): void {
+  const dir = join(root, String(siteId));
+  if (existsSync(dir)) for (const name of readdirSync(dir)) if (name.startsWith(`${pageId}-`)) rmSync(join(dir, name), { force: true });
+  if (seen.length === 0) return;
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  for (const one of seen) for (const view of ["before", "after"] as const) if (one[view].length <= config.scanning.focus.maxBytes) writeFileSync(focusFile(root, siteId, pageId, one.nodePath, view), one[view], { mode: 0o600, flag: "wx" });
+}
+
+/** One of an item's two pictures, for sending to a browser; read with the same care as a page's. */
+export function readFocus(db: Db, root: string, itemId: number, view: "before" | "after"): Buffer | null {
+  const item = db.prepare("select site_id, page_id, node_path from review_items where id = ? and focus is not null and node_path is not null").get(itemId) as { site_id: number; page_id: number; node_path: string } | undefined;
+  return item ? readPicture(root, focusFile(root, item.site_id, item.page_id, item.node_path, view), config.scanning.focus.maxBytes, "89504e470d0a1a0a") : null;
 }
 
 /**
@@ -118,7 +142,7 @@ export function tidyShots(db: Db, root: string): number {
       continue;
     }
     for (const name of readdirSync(dir)) {
-      const m = /^(\d+)\.jpg$/.exec(name);
+      const m = /^(\d+)(?:\.jpg|-[0-9a-f]{16}-(?:before|after)\.png)$/.exec(name);
       if (m && keep.get(Number(m[1]), Number(site.name))) continue;
       rmSync(join(dir, name), { force: true });
       removed++;

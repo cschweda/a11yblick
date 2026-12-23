@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { deleteSite, readShot, requestScan, shotOf, shotRoot, siteScore, tidyShots } from "@a11yblick/db";
+import { deleteSite, readFocus, readShot, requestScan, shotOf, shotRoot, siteScore, tidyShots } from "@a11yblick/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { rig } from "./helpers.ts";
 import type { Rig } from "./helpers.ts";
@@ -20,7 +20,9 @@ afterAll(async () => {
   await r.close();
 });
 
-const files = () => (existsSync(join(root, String(r.siteId))) ? readdirSync(join(root, String(r.siteId))) : []);
+const all = () => (existsSync(join(root, String(r.siteId))) ? readdirSync(join(root, String(r.siteId))) : []);
+// The pages' own pictures; those of keyboard focus (design §5.10) are PNGs beside them.
+const files = () => all().filter((name) => !name.endsWith(".png"));
 
 describe("page pictures", () => {
   let score: number | null = null;
@@ -80,6 +82,15 @@ describe("page pictures", () => {
     expect(readShot(r.db, root, third!.id)).toBeNull();
   });
 
+  it("an element seen with and without focus: two PNG files for each such item, and no others", () => {
+    const items = r.db.prepare("select id, page_id, node_path, focus_seen from review_items where site_id = ? and focus is not null").all(r.siteId) as { id: number; page_id: number; node_path: string; focus_seen: string }[];
+    expect(all().filter((name) => name.endsWith(".png")).length).toBe(new Set(items.map((i) => `${i.page_id} ${i.node_path}`)).size * 2);
+    for (const item of items) for (const view of ["before", "after"] as const) expect(readFocus(r.db, root, item.id, view)!.subarray(1, 4).toString()).toBe("PNG");
+    const other = r.db.prepare("select id from review_items where site_id = ? and focus is null limit 1").get(r.siteId) as { id: number };
+    expect(readFocus(r.db, root, other.id, "after")).toBeNull();
+    console.log("focus items on the demo site:", items.length);
+  });
+
   it("scanning again replaces them: still one for each page", async () => {
     const before = files().length;
     requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" });
@@ -90,7 +101,7 @@ describe("page pictures", () => {
 
   it("a deleted site's pictures go with it", () => {
     expect(tidyShots(r.db, root)).toBe(0);
-    const count = files().length;
+    const count = all().length;
     deleteSite(r.db, r.siteId);
     expect(tidyShots(r.db, root)).toBe(count);
     expect(existsSync(join(root, String(r.siteId)))).toBe(false);

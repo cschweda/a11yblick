@@ -21,6 +21,7 @@ async function judge(row: ReviewRow, verdict: "pass" | "fail" | "unreviewed") {
     busy.value = 0;
   }
 }
+const focusWord = { none: "No visible change when it got focus.", faint: "Something changed when it got focus, but only faintly or in a small part.", clear: "It changed clearly when it got focus." };
 // "on all 42 pages", or nothing for an element on one page.
 const onAll = (r: Partial<ReviewGroup>) => ((r.pagesTotal ?? 1) > 1 ? ` on all ${fmtInt(r.pagesTotal!)} pages` : "");
 const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath ?? "the page as a whole"}${onAll(r) || ` on ${r.url}`}`;
@@ -30,12 +31,13 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
   <div>
     <SiteHead :site="data.site" title="Needs review" />
     <p class="lede" style="padding-top: 1.75rem">What the engines could not settle. A person can. Your verdicts are recorded and counted beside the score; they never change the automated score.</p>
-    <p v-if="data.grouped" class="muted" style="max-width: 60rem">An element that is the same on several pages is listed once, and one verdict covers every page it is on. It is the same only if its place, its HTML and its measured contrast are.</p>
+    <p v-if="data.grouped" class="muted" style="max-width: 60rem">An element that is the same on several pages is listed once, and one verdict covers every page it is on. It is the same only if its place, its HTML and what was measured of it are.</p>
     <div class="filters">
       <FilterSelect name="list" label="List" all="Each element once" :options="[{ value: 'every', label: 'Every page separately' }]" />
       <FilterSelect name="verdict" label="Verdict" fallback="unreviewed" :options="[{ value: 'unreviewed', label: 'Not judged yet' }, { value: 'fail', label: 'Judged a failure' }, { value: 'pass', label: 'Judged a pass' }, { value: 'all', label: 'All' }]" />
       <FilterSelect name="why" label="Why it is uncertain" all="Any reason" :options="[{ value: 'needs-review', label: 'Neither engine could tell' }, { value: 'alfa-failed-axe-unsure', label: 'Alfa failed it; axe-core could not tell' }, { value: 'axe-failed-alfa-unsure', label: 'axe-core failed it; Alfa could not tell' }, { value: 'low-trust-review', label: 'A rule not trusted to decide alone' }]" />
       <FilterSelect name="measured" label="Measured contrast" all="Any" :options="[{ value: 'fails', label: 'Measured: falls short' }, { value: 'meets', label: 'Measured: meets the ratio' }, { value: 'none', label: 'Not measured' }]" />
+      <FilterSelect name="focus" label="Keyboard focus" all="Any" :options="[{ value: 'none', label: 'No visible change' }, { value: 'faint', label: 'A faint change' }, { value: 'clear', label: 'A clear change' }]" />
     </div>
     <p class="small muted" style="padding-bottom: 0.75rem"><span role="status"><template v-if="data.total === 0">Nothing here.</template><template v-else-if="data.grouped">{{ plural(data.total, "element") }} to look at, standing for {{ plural(data.items, "item") }}.</template><template v-else>{{ plural(data.total, "item") }}.</template> {{ said }}</span></p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
@@ -68,6 +70,20 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
                   <span class="muted"> A measurement from the page as drawn, for your judgment; it is not a result.</span>
                 </span>
               </p>
+              <div v-if="r.focus" class="focusseen">
+                <div class="focuspair">
+                  <figure v-for="view in ['before', 'after'] as const" :key="view">
+                    <figcaption>{{ view === "before" ? "Without focus" : "With keyboard focus" }}</figcaption>
+                    <img :src="`/api/review/${r.id}/focus?view=${view}`" :width="r.focus.width" :height="r.focus.height" loading="lazy" :alt="`${r.nodePath}, ${view === 'before' ? 'without focus' : 'with keyboard focus'}`" />
+                  </figure>
+                </div>
+                <p>
+                  <strong>{{ focusWord[r.focus.seen] }}</strong>
+                  <template v-if="r.focus.seen === 'none' && r.focus.cursor"> It is a text field, whose blinking cursor is left out of the pictures. WCAG accepts a visible cursor as the sign of focus.</template>
+                  <template v-if="r.focus.hidden"> The change is in a part that is blocked out here, so look at the page itself.</template>
+                  <span class="muted"> Form contents, email addresses and phone numbers are blocked out. Pictures for your judgment; they are not a result.</span>
+                </p>
+              </div>
             </td>
             <td><EngineWhy :agreement="r.agreement" :notes="r.notes" :about="`${agreementWord(r.agreement)}, for ${r.title} on ${r.url}`" /></td>
             <td style="min-width: 11rem">

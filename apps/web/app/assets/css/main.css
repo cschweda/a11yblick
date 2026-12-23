@@ -616,6 +616,11 @@ select.sel, input.inp, textarea.inp { max-width: 100%; }
 .measured { display: flex; gap: 0.75rem; align-items: flex-start; margin-top: 0.6rem; padding: 0.6rem 0.75rem; border-left: 4px solid var(--line, currentColor); font-size: 0.875rem; max-width: 44rem; }
 .measured .swatch { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid currentColor; }
 .measured .swatch > span { width: 55%; height: 22%; }
+.focusseen { margin-top: 0.6rem; padding: 0.6rem 0.75rem; border-left: 4px solid var(--line, currentColor); font-size: 0.875rem; max-width: 64rem; }
+.focusseen > p { margin-top: 0.6rem; max-width: 40rem; }
+.focuspair { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: flex-end; }
+.focuspair figure { margin: 0; max-width: 100%; }
+.focuspair img { display: block; max-width: 100%; height: auto; border: 1px solid var(--rule); }
 .why { margin-top: 0.2rem; max-width: 34rem; }
 .differ { border-left: 4px solid var(--line, currentColor); padding: 0.75rem 1rem; margin-top: 1.25rem; }
 

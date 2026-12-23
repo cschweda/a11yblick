@@ -639,24 +639,13 @@
   }
 
   /**
-   * Get the page ready for its picture (design §5.6), after the engines are
-   * done with it: outline the elements named, in order, with their number;
-   * block out form fields, frames, email addresses and phone numbers, so
-   * the picture holds no more personal data than the stored snippets do.
-   * The blocks go in the browser's top layer, above an open dialog or
-   * anything else the page has put there. Returns where each outline is, in
-   * page coordinates; `ok` is false when a block could not be shown to be
-   * on top, and then no picture may be taken.
-   * @param {string[]} wanted canonical paths, most important first
-   * @param {number} maxMarks
+   * Where the page shows what a picture of it may not keep: form fields,
+   * frames, email addresses and phone numbers, in page coordinates. `each`
+   * is called for every element of the page's own document on the way.
+   * @param {((el: Element, box: (r: DOMRect) => {x: number, y: number, w: number, h: number}) => void) | null} each
    */
-  function prepareShot(wanted, maxMarks) {
-    clearShot();
-    window.scrollTo(0, 0);
-    const order = new Map(wanted.map((path, i) => [path, i]));
-    /** @type {{path: string, x: number, y: number, w: number, h: number}[]} */
-    const found = [];
-    /** @type {{x: number, y: number, w: number, h: number}[]} */
+  function privateBoxes(each) {
+    /** @type {{x: number, y: number, w: number, h: number, inside?: {x: number, y: number, w: number, h: number}}[]} */
     const hide = [];
     const box = (r) => ({ x: Math.round(r.left + window.scrollX), y: Math.round(r.top + window.scrollY), w: Math.round(r.width), h: Math.round(r.height) });
     // An address or a number may be split over several elements
@@ -844,20 +833,64 @@
       (el) => {
         // Only what is in the page's own document can be placed in its picture.
         if (el.ownerDocument !== document) return;
-        const path = paths.get(el);
-        if (path && order.has(path)) {
+        if (each) each(el, box);
+        const field = isField(el);
+        if (field || el.matches(EMBEDS)) {
           const r = el.getBoundingClientRect();
-          if (r.width > 0 && r.height > 0) found.push({ path, ...box(r) });
-        }
-        if (isField(el) || el.matches(EMBEDS)) {
-          const r = el.getBoundingClientRect();
-          if (r.width > 0 && r.height > 0) hide.push(box(r));
+          if (r.width > 0 && r.height > 0) {
+            // What a field holds is drawn inside its border; the border itself says nothing.
+            // Only for a field drawn at the size it was laid out: one that is
+            // scaled, zoomed or turned is covered whole.
+            const asLaidOut = Math.abs(r.width - el.offsetWidth) <= 1 && Math.abs(r.height - el.offsetHeight) <= 1;
+            const inside = field && asLaidOut && el.clientWidth > 0 && el.clientHeight > 0 ? { x: Math.floor(r.left + window.scrollX + el.clientLeft), y: Math.floor(r.top + window.scrollY + el.clientTop), w: Math.ceil(el.clientWidth) + 1, h: Math.ceil(el.clientHeight) + 1 } : null;
+            hide.push(inside ? { ...box(r), inside } : box(r));
+          }
         }
       },
       (root) => {
         if (root === document || (root.nodeType === 11 && root.ownerDocument === document)) texts(root);
       },
     );
+    return hide;
+  }
+
+  /**
+   * The same, for a picture of one place on the screen (design §5.10), in
+   * the window's coordinates. Of a field only what is inside its border: the
+   * border is where keyboard focus shows.
+   */
+  function privateOnScreen() {
+    return privateBoxes(null)
+      .map((r) => r.inside || r)
+      .map((r) => ({ x: r.x - Math.round(window.scrollX), y: r.y - Math.round(window.scrollY), w: r.w, h: r.h }))
+      .filter((r) => r.x < window.innerWidth && r.y < window.innerHeight && r.x + r.w > 0 && r.y + r.h > 0);
+  }
+
+  /**
+   * Get the page ready for its picture (design §5.6), after the engines are
+   * done with it: outline the elements named, in order, with their number;
+   * block out form fields, frames, email addresses and phone numbers, so
+   * the picture holds no more personal data than the stored snippets do.
+   * The blocks go in the browser's top layer, above an open dialog or
+   * anything else the page has put there. Returns where each outline is, in
+   * page coordinates; `ok` is false when a block could not be shown to be
+   * on top, and then no picture may be taken.
+   * @param {string[]} wanted canonical paths, most important first
+   * @param {number} maxMarks
+   */
+  function prepareShot(wanted, maxMarks) {
+    clearShot();
+    window.scrollTo(0, 0);
+    const order = new Map(wanted.map((path, i) => [path, i]));
+    /** @type {{path: string, x: number, y: number, w: number, h: number}[]} */
+    const found = [];
+    const hide = privateBoxes((el, box) => {
+      const path = paths.get(el);
+      if (path && order.has(path)) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) found.push({ path, ...box(r) });
+      }
+    });
     found.sort((a, b) => order.get(a.path) - order.get(b.path));
     const marks = found.slice(0, maxMarks).map((m, i) => ({ n: i + 1, ...m }));
 
@@ -961,6 +994,7 @@
     pageInfo,
     prepareShot,
     clearShot,
+    privateOnScreen,
     capture: (el) => capture(el, 0),
     landmarkOf,
     mask,
