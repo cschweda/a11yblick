@@ -543,6 +543,10 @@ A new design, deliberately unlike commercial dashboards, **inspired by Swiss (In
 
 **Dark mode by default**, with a light/dark/system toggle saved per user. Both themes come from one token set; both pass WCAG 2.1 AA contrast, with body text targeting 7:1.
 
+**Times** are shown in the server's own zone (`instance.timeZone`), or in the one a person chooses under Your account, and always name the zone. Schedules stay in the server's zone.
+
+**Evidence of a fix.** A fixed issue says when its last page was read without it, by which scan, and that scan's ledger entry (§9.1). Every screen of a site can be printed as it stands, headed with who printed it, when and from which address. Beside each engines cell an icon opens what each engine answered about that element and its own reason (`engine_notes`, kept once per distinct answer, redacted like snippets); the score never reads it, and a result from before reasons were kept says so.
+
 **The app's own accessibility:** full keyboard operation, visible focus, skip link, landmarks, proper table semantics, polite and rate-limited live announcements for scan progress, reduced motion respected, usable at 400% zoom / 320 px width.
 
 ### 11.2 v1 screens

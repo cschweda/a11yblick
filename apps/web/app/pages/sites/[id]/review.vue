@@ -55,7 +55,7 @@ async function judge(row: ReviewRow, verdict: "pass" | "fail" | "unreviewed") {
                 </span>
               </p>
             </td>
-            <td>{{ agreementWord(r.agreement) }}</td>
+            <td><EngineWhy :agreement="r.agreement" :notes="r.notes" :about="`${agreementWord(r.agreement)}, for ${r.title} on ${r.url}`" /></td>
             <td style="min-width: 11rem">
               <StateWord :value="r.verdict" />
               <div v-if="r.reviewer" class="small muted">{{ r.reviewer }}, <AppTime :at="r.reviewedAt" format="date" /></div>

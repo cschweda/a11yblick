@@ -183,7 +183,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
           <ul v-else style="list-style: none; padding: 0; margin: 0">
             <li v-for="f in o.recentlyFixed" :key="f.issueId" style="padding: 0.6rem 0; border-bottom: 1px solid var(--rule)">
               <NuxtLink :to="`/issues/${f.issueId}`">{{ f.title }}</NuxtLink>
-              <div class="small muted"><AppTime :at="f.fixedAt" format="date" /> · {{ plural(f.pages, "page") }}</div>
+              <div class="small muted"><AppTime :at="f.fixedAt" /> · {{ plural(f.pages, "page") }}</div>
             </li>
           </ul>
         </section>

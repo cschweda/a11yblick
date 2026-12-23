@@ -17,7 +17,7 @@ export function fmtDate(iso: string | null | undefined, timeZone: string, style:
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";
   const options: Intl.DateTimeFormatOptions =
-    style === "date" ? { day: "numeric", month: "short", year: "numeric" } : style === "short" ? { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" } : { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" };
+    style === "date" ? { day: "numeric", month: "short", year: "numeric" } : style === "short" ? { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" } : { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" };
   return new Intl.DateTimeFormat("en-US", { ...options, timeZone }).format(date);
 }
 
@@ -118,6 +118,50 @@ const AGREEMENT: Record<string, string> = {
   "low-trust-review": "Reported by a rule that is not trusted to decide alone",
 };
 export const agreementWord = (label: string) => AGREEMENT[label] ?? label;
+const ANSWER: Record<string, string> = { failed: "Failed.", cantTell: "Could not tell.", passed: "Passed.", none: "Did not report it." };
+/**
+ * What each engine answered about one element and why, for the icon beside an
+ * engines cell. The engine's own reason where the scan kept it; for a result
+ * from before that, what the agreement label alone can say.
+ */
+export function engineReasons(agreement: string, notes: { engine: string; rule: string; outcome: string; message: string }[]): { engine: string; answer: string; why: string }[] {
+  const weight: Record<string, number> = { failed: 3, cantTell: 2, passed: 1 };
+  const known: Record<string, [string, string]> = {
+    "both-agree": ["failed", "failed"],
+    "alfa-only": ["failed", "none"],
+    "axe-only": ["none", "failed"],
+    "alfa-failed-axe-unsure": ["failed", "cantTell"],
+    "axe-failed-alfa-unsure": ["cantTell", "failed"],
+  };
+  const rows = (["alfa", "axe"] as const).map((engine, i) => {
+    const own = notes.filter((n) => n.engine === engine).sort((a, b) => (weight[b.outcome] ?? 0) - (weight[a.outcome] ?? 0));
+    const answer = own[0]?.outcome ?? (notes.length ? "none" : known[agreement]?.[i]);
+    if (!answer) return null;
+    const said = [...new Set(own.filter((n) => n.outcome === answer).map((n) => plainReason(n.message)))].filter(Boolean).join(" ");
+    const rule = own[0] ? ` Rule: ${own[0].rule.replace(/^sia-r/, "SIA-R")}.` : "";
+    const why =
+      answer === "none"
+        ? "Its rules had nothing to say about this element, or it has no rule for this."
+        : answer === "passed"
+          ? `Its own rule found nothing wrong here.${rule}`
+          : said
+            ? `${said}${rule}`
+            : answer === "cantTell"
+              ? `It could not settle this without a person.${rule || " Its exact reason was not kept: scans keep it since version 1.0.9."}`
+              : `The element breaks its rule.${rule || " Its exact reason was not kept: scans keep it since version 1.0.9."}`;
+    return { engine: engineWord(engine), answer: ANSWER[answer] ?? answer, why };
+  });
+  const out = rows.filter((row) => row !== null);
+  if (agreement === "low-trust-review") out.push({ engine: "Why it is not counted", answer: "", why: "Only one engine reported it, by a rule that has failed pages the W3C’s own tests say are right. A person has to look." });
+  if (agreement === "needs-review" && !notes.length) out.push({ engine: "Both engines", answer: "", why: "Neither could settle this without a person. The exact reasons were not kept: scans keep them since version 1.0.9." });
+  return out;
+}
+/** An engine's message as a sentence: axe-core's "Fix any of the following:" headings are left out, Alfa's quotes tidied. */
+export function plainReason(message: string): string {
+  const text = message.replace(/Fix (any|all) of the following:/g, " ").replace(/`/g, "").replace(/\s+/g, " ").trim();
+  if (!text) return "";
+  return `${text[0]!.toUpperCase()}${text.slice(1)}${/[.!?…]$/.test(text) ? "" : "."}`;
+}
 export const foundByWord = (found: string) => ({ both: "Alfa and axe-core", alfa: "Alfa", axe: "axe-core", mixed: "Alfa or axe-core, by element" })[found] ?? found;
 export const ownerWord = (owner: string | null) => (owner === "likely content" ? "Likely content" : owner === "likely code" ? "Likely code" : "—");
 export const engineWord = (engine: string) => (engine === "axe" ? "axe-core" : engine === "alfa" ? "Alfa" : engine);

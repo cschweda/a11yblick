@@ -4,6 +4,19 @@ const me = useMe();
 const name = ref(me.value?.user.name ?? "");
 const current = ref("");
 const next = ref("");
+// Times are shown in the instance's own zone unless this person chose another.
+const own = useInstanceTimeZone();
+const shown = useTimeZone();
+const zone = ref(me.value?.user.timeZone ?? "");
+const zones = Intl.supportedValuesOf("timeZone");
+async function saveZone() {
+  await send("zone", { timeZone: zone.value }, "Time zone saved.");
+  if (error.value) return;
+  shown.value = zone.value || own.value;
+  if (me.value) me.value.user.timeZone = zone.value || null;
+}
+const now = ref<string | null>(null);
+onMounted(() => (now.value = new Date().toISOString()));
 const said = ref("");
 const error = ref("");
 const busy = ref("");
@@ -40,6 +53,20 @@ async function everywhere() {
       <div class="col-4"><h2 id="a-name">Name</h2></div>
       <form class="col-8 form" @submit.prevent="send('name', { name }, 'Name saved.')">
         <div class="field"><label for="name">Your name</label><input id="name" v-model="name" class="inp full" required maxlength="120" autocomplete="name" /></div>
+        <div><UButton type="submit" :disabled="!!busy">Save</UButton></div>
+      </form>
+    </section>
+    <section class="section grid12" aria-labelledby="a-zone">
+      <div class="col-4"><h2 id="a-zone">Time zone</h2><p class="small muted">Every time on screen and on paper is shown in it, for you only.</p></div>
+      <form class="col-8 form" @submit.prevent="saveZone">
+        <div class="field">
+          <label for="zone">Show times in</label>
+          <select id="zone" v-model="zone" class="sel full" aria-describedby="zone-hint">
+            <option value="">This server’s time zone ({{ own.replaceAll("_", " ") }})</option>
+            <option v-for="z in zones" :key="z" :value="z">{{ z.replaceAll("_", " ") }}</option>
+          </select>
+          <p id="zone-hint" class="hint">Now: {{ fmtDate(now, zone || own) }}. Scan schedules stay in the server’s time zone.</p>
+        </div>
         <div><UButton type="submit" :disabled="!!busy">Save</UButton></div>
       </form>
     </section>

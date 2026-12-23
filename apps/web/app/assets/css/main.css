@@ -308,6 +308,17 @@ a:hover { color: var(--accent); }
 .where li + li { margin-top: 0.5rem; }
 .where .linkbutton { margin-top: 0.4rem; }
 .printonly { display: none; }
+/* An engine's answer, with an icon that opens its reason. */
+.why { min-width: 9rem; }
+.why-btn { display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; margin: -0.3rem 0 -0.3rem 0.15rem; padding: 0; vertical-align: middle; background: none; border: 0; color: var(--muted); cursor: help; }
+.why-btn:hover, .why-btn[aria-expanded="true"] { color: var(--fg); }
+.why-btn:focus-visible { outline: 2px solid var(--accent); }
+.why-btn svg { width: 1.1rem; height: 1.1rem; }
+.why-panel { position: fixed; inset: auto; margin: 0; width: min(24rem, calc(100vw - 1rem)); max-height: 60vh; overflow: auto; padding: 0.9rem 1rem; background: var(--panel); color: var(--fg); border: 1px solid var(--rule-strong); border-top-width: 3px; font-size: 0.875rem; font-weight: 400; line-height: 1.5; overflow-wrap: anywhere; }
+.why-one > strong { display: block; }
+.why-one + .why-one { margin-top: 0.7rem; }
+.fixedfact { border-left: 3px solid var(--pass); padding: 0.25rem 0 0.25rem 1rem; }
+.fixedfact p { margin: 0 0 0.3rem; }
 /* A page in a list, with the button that scans it again to its left. */
 .pagecell { display: flex; align-items: flex-start; gap: 0.75rem; }
 .pagecell-what { min-width: 0; overflow-wrap: anywhere; }
@@ -508,6 +519,11 @@ footer.foot { margin-top: 5rem; padding: 1.25rem 0 3rem; border-top: 1px solid v
   .section { padding: 1.25rem 0; }
   .score, .scorebox .score { font-size: 4.5rem; }
   .printonly { display: block; margin: 0.2rem 0 0; }
+  .printhead { border-top: 3px solid #000000; border-bottom: 1px solid #000000; padding: 0.5rem 0; margin: 0.75rem 0; font-size: 9pt; }
+  .printhead p { margin: 0.1rem 0; max-width: none; }
+  .printhead-kind { font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+  .why-panel { display: none !important; }
+  .panel { border-width: 1px 0 0; padding: 0.75rem 0; }
   .tablewrap { overflow: visible; }
   table.t { font-size: 9pt; }
   tr, .group-head { break-inside: avoid; }

@@ -18,7 +18,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
 
 <template>
   <div class="record report">
-    <div class="noprint"><SiteHead :site="{ id: r.site.id, name: r.site.name }" title="Audit report" /></div>
+    <div class="noprint"><SiteHead :site="{ id: r.site.id, name: r.site.name }" title="Audit report" own-print /></div>
     <div class="noprint" style="display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; padding: 1.25rem 0">
       <UButton type="button" @click="print">Print, or save as PDF</UButton>
       <span class="small muted">A top sheet to sign, then every test, every page and every figure. Each report made is noted in the audit log.</span>

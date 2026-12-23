@@ -1,11 +1,14 @@
 export interface Me {
-  user: { id: number; email: string; name: string; role: "superadmin" | "admin" | "editor" | "viewer"; theme: "dark" | "light" | "system" };
+  user: { id: number; email: string; name: string; role: "superadmin" | "admin" | "editor" | "viewer"; theme: "dark" | "light" | "system"; timeZone?: string | null };
   csrf: string;
 }
 
 /** Who is signed in. Set on the server from the session; null on the sign-in pages. */
 export const useMe = () => useState<Me | null>("me", () => null);
 /** The instance's time zone: every time in the app is shown in it, the same on the server and in the browser. */
+/** the zone the instance runs in: schedules are in it */
+export const useInstanceTimeZone = () => useState<string>("instance-tz", () => "UTC");
+/** the zone times are shown in: the person's own choice, or the instance's */
 export const useTimeZone = () => useState<string>("tz", () => "UTC");
 
 export function messageOf(error: unknown): string {

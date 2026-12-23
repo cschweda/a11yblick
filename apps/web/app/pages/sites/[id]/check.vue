@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { SpotCheck } from "@a11yblick/db";
+import type { EngineNote, SpotCheck } from "@a11yblick/db";
 
-interface Finding { check: string; title: string; nodePath: string | null; snippet: string | null; outcome: string; label: string; foundBy: string[]; criteria: string[]; scored: boolean; owner: string | null }
+interface Finding { check: string; title: string; nodePath: string | null; snippet: string | null; outcome: string; label: string; foundBy: string[]; criteria: string[]; scored: boolean; owner: string | null; notes?: EngineNote[] }
 interface Ref3 { issueId?: number; check: string; title: string; nodePath: string | null; scored: boolean }
 interface Result {
   url: string; finalUrl: string | null; status: string; statusReason: string | null; title: string | null;
@@ -122,7 +122,7 @@ onBeforeUnmount(() => clearTimeout(timer));
                 <th scope="row">{{ f.title }}<div v-if="!f.scored" class="small" style="font-weight: 400"><span class="tag">Not scored</span></div></th>
                 <td class="wide"><span class="mono" style="overflow-wrap: anywhere">{{ f.nodePath ?? "The page as a whole" }}</span><pre v-if="f.snippet" class="snippet">{{ f.snippet }}</pre></td>
                 <td class="num"><template v-if="f.criteria.length"><template v-for="(c, n) in f.criteria" :key="c">{{ n ? ", " : "" }}<NuxtLink :to="`/sites/${id}/criteria#sc-${c}`">{{ c }}</NuxtLink></template></template><template v-else>—</template></td>
-                <td>{{ agreementWord(f.label) }}</td>
+                <td><EngineWhy :agreement="f.label" :notes="f.notes" :about="`${agreementWord(f.label)}, for ${f.title}`" /></td>
               </tr>
             </tbody>
           </table>
