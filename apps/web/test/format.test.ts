@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fmtScore, safeNext, scoreBand } from "../app/utils/format.ts";
+import { engineReasons, fmtDate, fmtScore, safeNext, scoreBand } from "../app/utils/format.ts";
 
 // Where sign-in sends someone afterwards (security audit of December 20, 2026, finding 2).
 describe("after signing in", () => {
@@ -28,5 +28,30 @@ describe("the colour of a score", () => {
   it("goes by the figure on screen, so the two never disagree", () => {
     expect([fmtScore(89.96), scoreBand(89.96)]).toEqual(["90.0", "good"]);
     expect([fmtScore(69.94), scoreBand(69.94)]).toEqual(["69.9", "bad"]);
+  });
+});
+
+describe("a time on screen", () => {
+  it("names its zone, summer and winter", () => {
+    expect(fmtDate("2026-12-23T09:24:00Z", "America/Chicago")).toMatch(/3:24\sAM CST/);
+    expect(fmtDate("2027-07-01T09:24:00Z", "America/Chicago")).toMatch(/4:24\sAM CDT/);
+  });
+});
+
+describe("why an engine failed something or could not tell", () => {
+  const note = (engine: string, rule: string, outcome: string, message = "") => ({ engine, rule, outcome, message });
+  it("gives each engine's own reason, as a sentence", () => {
+    const [alfa, axe] = engineReasons("axe-failed-alfa-unsure", [note("alfa", "sia-r69", "cantTell", "Could not fully resolve colors"), note("axe", "color-contrast", "failed", "Fix any of the following:\n  Element has insufficient color contrast of 2.1")]);
+    expect(alfa).toEqual({ engine: "Alfa", answer: "Could not tell.", why: "Could not fully resolve colors. Rule: SIA-R69." });
+    expect(axe).toEqual({ engine: "axe-core", answer: "Failed.", why: "Element has insufficient color contrast of 2.1. Rule: color-contrast." });
+  });
+  it("says so when no reason was kept, and never makes one up", () => {
+    const rows = engineReasons("alfa-failed-axe-unsure", []);
+    expect(rows.map((r) => r.answer)).toEqual(["Failed.", "Could not tell."]);
+    for (const r of rows) expect(r.why).toMatch(/was not kept/);
+  });
+  it("tells an engine that said nothing from one that passed it", () => {
+    expect(engineReasons("alfa-only", [note("alfa", "sia-r2", "failed", "x")])[1]!.answer).toBe("Did not report it.");
+    expect(engineReasons("alfa-only", [note("alfa", "sia-r2", "failed", "x"), note("axe", "image-alt", "passed")])[1]!.answer).toBe("Passed.");
   });
 });

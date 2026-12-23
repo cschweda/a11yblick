@@ -36,12 +36,14 @@ export interface User {
   name: string;
   role: Role;
   theme: "dark" | "light" | "system";
+  /** the time zone this person reads times in; null: the instance's own */
+  time_zone: string | null;
   created_at: string;
   disabled_at: string | null;
   locked_until: string | null;
 }
 
-const USER_COLUMNS = `id, email, name, ${ROLE_SQL}, theme, created_at, disabled_at, (select locked_until from login_state where login_state.email = users.email) as locked_until`;
+const USER_COLUMNS = `id, email, name, ${ROLE_SQL}, theme, time_zone, created_at, disabled_at, (select locked_until from login_state where login_state.email = users.email) as locked_until`;
 const iso = (date: Date = new Date()) => date.toISOString();
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 const newToken = () => randomBytes(32).toString("base64url");
@@ -312,7 +314,16 @@ export async function setPassword(db: Db, userId: number, password: string, opti
   });
 }
 
-export function updateUser(db: Db, userId: number, change: { name?: string; role?: Role; theme?: User["theme"]; disabled?: boolean; siteIds?: number[] }): User {
+function isTimeZone(name: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: name });
+    return /^[A-Za-z]/.test(name);
+  } catch {
+    return false;
+  }
+}
+
+export function updateUser(db: Db, userId: number, change: { name?: string; role?: Role; theme?: User["theme"]; timeZone?: string | null; disabled?: boolean; siteIds?: number[] }): User {
   return transaction(db, () => {
     const before = getUser(db, userId);
     if (!before) throw new Error("No such user.");
@@ -328,6 +339,10 @@ export function updateUser(db: Db, userId: number, change: { name?: string; role
       db.prepare("update users set role = ?, superadmin = ? where id = ?").run(...stored(change.role), userId);
     }
     if (change.theme !== undefined) db.prepare("update users set theme = ? where id = ?").run(change.theme, userId);
+    if (change.timeZone !== undefined) {
+      if (change.timeZone !== null && !isTimeZone(change.timeZone)) throw new Error("That is not a time zone.");
+      db.prepare("update users set time_zone = ? where id = ?").run(change.timeZone, userId);
+    }
     if (change.disabled !== undefined) {
       db.prepare("update users set disabled_at = ? where id = ?").run(change.disabled ? iso() : null, userId);
       if (change.disabled) db.prepare("delete from sessions where user_id = ?").run(userId);

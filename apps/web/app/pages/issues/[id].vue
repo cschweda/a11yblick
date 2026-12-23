@@ -77,12 +77,17 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
             <span v-if="!issue.scored" class="tag">Not scored: reported only</span>
             <span class="muted">{{ ownerWord(issue.owner) }}</span>
           </p>
+          <div v-if="issue.fixed" class="fixedfact">
+            <p><strong>Found fixed <AppTime :at="issue.fixed.at" /></strong></p>
+            <p class="small"><NuxtLink :to="`/scans/${issue.fixed.scanId}`">Scan {{ issue.fixed.scanId }}</NuxtLink> read {{ issue.fixed.pages === 1 ? "the page" : `the last of its ${fmtInt(issue.fixed.pages)} pages` }} again at that time and did not find it. {{ issue.fixed.elements === 1 ? "The one element that had it is fixed." : `All ${fmtInt(issue.fixed.elements)} elements that had it are fixed.` }}</p>
+            <p v-if="issue.fixed.ledger" class="small muted">That scan is entry {{ fmtInt(issue.fixed.ledger.seq) }} in the scan ledger, where a changed entry breaks the chain: <span class="mono" style="overflow-wrap: anywhere">{{ issue.fixed.ledger.hash }}</span></p>
+          </div>
           <h2>What is wrong</h2>
           <p class="lede">{{ issue.help.wrong }}</p>
           <h2>How to fix it</h2>
           <p class="lede">{{ issue.help.fix }}</p>
           <p class="small"><a :href="issue.help.url" rel="noreferrer">More about this check</a></p>
-          <div v-if="mayRescan" class="rescan">
+          <div v-if="mayRescan" class="rescan noprint">
             <h2>Fixed it?</h2>
             <div class="rescan-row">
               <RescanButton primary :path="`/api/issues/${id}/rescan`" :label="data.rescanPages === 1 ? 'Scan its page again' : `Scan its ${fmtInt(data.rescanPages)} pages again`" @asked="asked" />
@@ -148,7 +153,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
       </div>
     </div>
 
-    <section v-if="data.canEdit && issue.state !== 'fixed' && issue.state !== 'page-gone'" class="section panel" aria-labelledby="decide-h">
+    <section v-if="data.canEdit && issue.state !== 'fixed' && issue.state !== 'page-gone'" class="section panel noprint" aria-labelledby="decide-h">
       <h2 id="decide-h">Your decision</h2>
       <template v-if="issue.state === 'open'">
         <p class="muted">Fixing the page is the only thing that marks an issue fixed. If the engines are wrong about it, or it is known and waiting, say so here; every decision is recorded with your name.</p>
@@ -194,8 +199,8 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
                 <span class="mono" style="overflow-wrap: anywhere">{{ o.nodePath ?? "The page as a whole" }}</span>
                 <pre v-if="o.snippet" class="snippet">{{ o.snippet }}</pre>
               </td>
-              <td>{{ agreementWord(o.agreement) }}</td>
-              <td><StateWord :value="o.state" /><div v-if="o.fixedAt" class="small muted"><AppTime :at="o.fixedAt" format="date" /></div></td>
+              <td><EngineWhy :agreement="o.agreement" :notes="o.notes" :about="`${agreementWord(o.agreement)}, on ${o.url}`" /></td>
+              <td><StateWord :value="o.state" /><div v-if="o.fixedAt" class="small muted"><AppTime :at="o.fixedAt" /></div></td>
               <td><AppTime :at="o.firstSeen" format="date" /></td>
             </tr>
           </tbody>

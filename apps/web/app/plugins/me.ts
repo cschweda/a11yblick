@@ -2,8 +2,11 @@
 export default defineNuxtPlugin(() => {
   if (!import.meta.server) return;
   const event = useRequestEvent();
-  const session = event?.context.session as { csrf: string; user: { id: number; email: string; name: string; role: "superadmin" | "admin" | "editor" | "viewer"; theme: "dark" | "light" | "system" } } | null | undefined;
+  const session = event?.context.session as { csrf: string; user: { id: number; email: string; name: string; role: "superadmin" | "admin" | "editor" | "viewer"; theme: "dark" | "light" | "system"; time_zone: string | null } } | null | undefined;
   const me = useMe();
-  me.value = session ? { user: { id: session.user.id, email: session.user.email, name: session.user.name, role: session.user.role, theme: session.user.theme }, csrf: session.csrf } : null;
-  useTimeZone().value = process.env.TZ || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  me.value = session ? { user: { id: session.user.id, email: session.user.email, name: session.user.name, role: session.user.role, theme: session.user.theme, timeZone: session.user.time_zone }, csrf: session.csrf } : null;
+  // The instance's own zone is the one schedules run in; a person may read times in another.
+  const own = process.env.TZ || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  useInstanceTimeZone().value = own;
+  useTimeZone().value = session?.user.time_zone || own;
 });

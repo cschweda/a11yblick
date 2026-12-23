@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const props = defineProps<{ site: { id: number; name: string }; title?: string }>();
+const props = defineProps<{ site: { id: number; name: string }; title?: string; /** the screen has a print button of its own */ ownPrint?: boolean }>();
 const route = useRoute();
 const names = useState<Record<number, string>>("site-names", () => ({}));
 names.value = { ...names.value, [props.site.id]: props.site.name };
@@ -24,6 +24,7 @@ useHead({ title: `${props.title ? `${props.title} Â· ` : ""}${props.site.name} Â
     <div style="padding: 2.25rem 0 1.5rem">
       <p class="label"><NuxtLink to="/" class="plain">Sites</NuxtLink> / {{ title ? "" : "Site" }}<NuxtLink v-if="title" :to="base" class="plain">{{ site.name }}</NuxtLink></p>
       <h1>{{ title ?? site.name }}</h1>
+      <PrintReport v-if="!ownPrint" :site="site.name" :title="title ?? 'Overview'" style="margin-top: 1rem" />
     </div>
     <nav class="subnav" :aria-label="`${site.name}`">
       <ul>

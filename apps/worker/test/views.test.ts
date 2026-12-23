@@ -155,6 +155,13 @@ describe("tables", () => {
     expect(detail.criteriaInfo[0]).toMatchObject({ id: "1.1.1", level: "A" });
     expect(detail.occurrenceRows.length).toBe(detail.occurrencesTotal);
     expect(detail.occurrenceRows[0]!.snippet).toMatch(/<img/);
+    // Each engine's own reason is kept with the element, and nothing is fixed yet.
+    for (const o of detail.occurrenceRows) {
+      expect(o.notes.length).toBeGreaterThan(0);
+      for (const note of o.notes.filter((n) => n.outcome === "failed")) expect(note.message).toMatch(/\w/);
+      for (const engine of o.foundBy) expect(o.notes.some((n) => n.engine === engine)).toBe(true);
+    }
+    expect(detail.fixed).toBeNull();
     expect(detail.rules.length).toBeGreaterThan(0);
     // Both engines' own rules for the check, each with the engine's page for it, and no rule of one filed under the other.
     for (const rule of detail.engineRules.alfa) expect(rule.url).toBe(`https://alfa.siteimprove.com/rules/${rule.id}`);

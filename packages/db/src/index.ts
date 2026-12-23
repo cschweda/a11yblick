@@ -1,7 +1,7 @@
 export { openDb, migrate, loadMigrations, backupDb, transaction, MIGRATIONS_DIR } from "./open.ts";
 export type { Db, Migration, OpenOptions } from "./open.ts";
-export { upsertSite, syncChecks, startScan, finishScan, setScanState, versionsChanged, storePage, markIssue, siteScore, engineVersions } from "./store.ts";
-export type { SiteInput, SiteRow, ScanRow, StartScan, StoredPage, StoreOptions, SiteScore, Pair } from "./store.ts";
+export { upsertSite, syncChecks, startScan, finishScan, setScanState, versionsChanged, engineNotes, storePage, markIssue, siteScore, engineVersions } from "./store.ts";
+export type { SiteInput, SiteRow, ScanRow, StartScan, StoredPage, StoreOptions, SiteScore, Pair, EngineNote } from "./store.ts";
 export { storeModuleRun } from "./modules.ts";
 export type { ModuleRunInput } from "./modules.ts";
 export { requestScan, cancelRequest, cancelScan, nextRequest, startRequest, queuedRequest, queuedRescan, activeScan, activeRescan, alert, alerts, markStalled, ACTIVE_STATES } from "./queue.ts";

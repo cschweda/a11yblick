@@ -6,6 +6,20 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.9] - 2026-12-23
+
+### Added
+
+- **Proof of a fix, on one sheet.** A fixed issue says when it was found fixed, to the minute and with the time zone, which scan found it, how many pages and elements it covers, and that scan's entry and hash in the scan ledger. Each element in the list has its own time.
+- **Print this as a report**, on every screen of a site: prints what is on the screen, filters included, headed with the site, who printed it, when, the version and the address it came from.
+- **An information icon beside each engines cell** (an issue, a page, Needs review, Check a page): what Alfa and axe-core each answered about that element and why it failed or could not tell, in the engine's own reason. It opens on hover, keyboard focus or a tap, and the reasons are written out on paper. Scans keep the reasons from this version on; a result from before says that its reason was not kept.
+- **Time zone**, under Your account: times are shown in it for that person. Until one is chosen they are in the server's own zone, where scan schedules stay.
+
+### Changed
+
+- Every time on screen names its time zone.
+- An element's fix time is when its page was read, no longer when the whole scan ended.
+
 ## [1.0.8] - 2026-12-22
 
 ### Added

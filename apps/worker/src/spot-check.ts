@@ -1,5 +1,5 @@
-import { claimSpotCheck, finishSpotCheck } from "@a11yblick/db";
-import type { Db, SiteRow, SpotCheck } from "@a11yblick/db";
+import { claimSpotCheck, engineNotes, finishSpotCheck } from "@a11yblick/db";
+import type { Db, EngineNote, SiteRow, SpotCheck } from "@a11yblick/db";
 import { labelSet, scanPage } from "@a11yblick/scan-core";
 import type { PageResult, RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
 import type { Browsers } from "./browsers.ts";
@@ -24,6 +24,8 @@ export interface SpotFinding {
   scored: boolean;
   owner: string | null;
   fingerprint: string | null;
+  /** what each engine said about it */
+  notes: EngineNote[];
 }
 
 export interface SpotResult {
@@ -54,7 +56,7 @@ const key = (fingerprint: string | null, nodePath: string | null) => `${fingerpr
 export function summarize(db: Db, siteId: number | null, page: PageResult): SpotResult {
   const findings: SpotFinding[] = page.findings
     .filter((f) => f.outcome !== "passed")
-    .map((f) => ({ check: f.check, nodePath: f.nodePath, snippet: f.snippet, outcome: f.outcome, label: f.label, foundBy: f.foundBy, criteria: f.criteria, scored: f.scored, owner: f.kind, fingerprint: f.fingerprint }));
+    .map((f) => ({ check: f.check, nodePath: f.nodePath, snippet: f.snippet, outcome: f.outcome, label: f.label, foundBy: f.foundBy, criteria: f.criteria, scored: f.scored, owner: f.kind, fingerprint: f.fingerprint, notes: engineNotes(f) }));
   let against: SpotResult["against"] = null;
   const known = siteId === null ? undefined : (db.prepare("select id from pages where site_id = ? and url = ?").get(siteId, page.url) as { id: number } | undefined);
   if (known && page.status === "scanned") {

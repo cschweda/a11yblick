@@ -6,7 +6,7 @@ import type { RuleMap } from "@a11yblick/scan-core";
 import { checkHelp, registerAct } from "./help.ts";
 import type { Db } from "./open.ts";
 import { PAGE_GONE, SET_ASIDE, siteScore } from "./store.ts";
-import type { Pair, SiteScore } from "./store.ts";
+import type { EngineNote, Pair, SiteScore } from "./store.ts";
 
 // What the web app's screens read (design §11.2). Everything here is a
 // read; nothing here can move a score. The one number, the Automated WCAG
@@ -694,7 +694,10 @@ export interface OccurrenceRow {
   state: string;
   firstSeen: string;
   lastSeen: string;
+  /** when the page was read again and this was not on it any more */
   fixedAt: string | null;
+  /** what each engine said about it; empty for results from before it was kept */
+  notes: EngineNote[];
 }
 
 export interface IssueDetail extends IssueRow {
@@ -708,6 +711,8 @@ export interface IssueDetail extends IssueRow {
   decidedBy: string | null;
   decidedAt: string | null;
   gain: { alone: number; together: { criterion: string; issues: number; points: number }[] };
+  /** for a fixed issue: the last page found without it, the scan that read it, and that scan's entry in the ledger */
+  fixed: { at: string; scanId: number; pages: number; elements: number; ledger: { seq: number; hash: string } | null } | null;
   occurrencesTotal: number;
   occurrenceRows: OccurrenceRow[];
 }
@@ -716,11 +721,11 @@ function occurrenceRows(db: Db, where: string, args: (string | number)[], limit:
   return (
     db
       .prepare(
-        `select o.id, o.page_id, p.url, o.node_path, o.snippet, o.found_by, o.agreement, o.criteria, o.state, fs.started_at as first_seen, ls.started_at as last_seen, xs.finished_at as fixed_at
-         from occurrences o join pages p on p.id = o.page_id join scans fs on fs.id = o.first_seen_scan join scans ls on ls.id = o.last_seen_scan left join scans xs on xs.id = o.fixed_scan
+        `select o.id, o.page_id, p.url, o.node_path, o.snippet, o.found_by, o.agreement, o.criteria, o.state, fs.started_at as first_seen, ls.started_at as last_seen, coalesce(xa.created_at, xs.finished_at) as fixed_at, n.body as notes
+         from occurrences o join pages p on p.id = o.page_id left join engine_notes n on n.id = o.note_id left join page_attempts xa on xa.scan_id = o.fixed_scan and xa.page_id = o.page_id join scans fs on fs.id = o.first_seen_scan join scans ls on ls.id = o.last_seen_scan left join scans xs on xs.id = o.fixed_scan
          where ${where} order by case o.state when 'open' then 0 when 'fixed' then 1 else 2 end, p.url, o.id limit ? offset ?`,
       )
-      .all(...args, limit, offset) as { id: number; page_id: number; url: string; node_path: string | null; snippet: string | null; found_by: string; agreement: string; criteria: string; state: string; first_seen: string; last_seen: string; fixed_at: string | null }[]
+      .all(...args, limit, offset) as { id: number; page_id: number; url: string; node_path: string | null; snippet: string | null; found_by: string; agreement: string; criteria: string; state: string; first_seen: string; last_seen: string; fixed_at: string | null; notes: string | null }[]
   ).map((row) => ({
     id: row.id,
     pageId: row.page_id,
@@ -734,6 +739,7 @@ function occurrenceRows(db: Db, where: string, args: (string | number)[], limit:
     firstSeen: row.first_seen,
     lastSeen: row.last_seen,
     fixedAt: row.fixed_at,
+    notes: parse<EngineNote[]>(row.notes, []),
   }));
 }
 
@@ -749,6 +755,20 @@ export function engineRules(rules: string[], axeVersion: string): Record<"alfa" 
     alfa: of("alfa").map((id) => ({ id, url: `https://alfa.siteimprove.com/rules/${id}` })),
     axe: of("axe").map((id) => ({ id, url: `https://dequeuniversity.com/rules/axe/${docs}/${id}` })),
   };
+}
+
+/** When an issue was found to be fixed, and what shows it. */
+function fixedFacts(db: Db, issueId: number): IssueDetail["fixed"] {
+  const last = db
+    .prepare(
+      `select coalesce(a.created_at, s.finished_at) as at, o.fixed_scan as scan from occurrences o join scans s on s.id = o.fixed_scan
+       left join page_attempts a on a.scan_id = o.fixed_scan and a.page_id = o.page_id where o.issue_id = ? and o.state = 'fixed' order by at desc limit 1`,
+    )
+    .get(issueId) as { at: string; scan: number } | undefined;
+  if (!last?.at) return null;
+  const counts = db.prepare("select count(*) as elements, count(distinct page_id) as pages from occurrences where issue_id = ? and state = 'fixed'").get(issueId) as { elements: number; pages: number };
+  const entry = db.prepare("select seq, hash from scan_ledger where scan_id = ? and kind = 'scan' order by seq desc limit 1").get(last.scan) as { seq: number; hash: string } | undefined;
+  return { at: last.at, scanId: last.scan, pages: counts.pages, elements: counts.elements, ledger: entry ? { seq: entry.seq, hash: entry.hash } : null };
 }
 
 export function issueDetail(db: Db, issueId: number, options: { limit?: number; offset?: number } = {}): IssueDetail | null {
@@ -777,6 +797,7 @@ export function issueDetail(db: Db, issueId: number, options: { limit?: number; 
     decidedBy: base.decided_by,
     decidedAt: base.decided_at,
     gain: { alone: gains.byIssue.get(issueId)?.alone ?? 0, together },
+    fixed: row.state === "fixed" ? fixedFacts(db, issueId) : null,
     occurrencesTotal: row.occurrences,
     occurrenceRows: occurrenceRows(db, "o.issue_id = ?", [issueId], Math.min(options.limit ?? 100, 500), options.offset ?? 0),
   };
@@ -1099,6 +1120,8 @@ export interface ReviewRow {
   reviewer: string | null;
   note: string | null;
   reviewedAt: string | null;
+  /** what each engine said about it; empty for results from before it was kept */
+  notes: EngineNote[];
 }
 
 export function reviewList(db: Db, siteId: number, filter: { verdict?: string; agreement?: string; criterion?: string; measured?: "fails" | "meets" | "none"; pageId?: number; limit?: number; offset?: number } = {}): { total: number; rows: ReviewRow[] } {
@@ -1114,11 +1137,11 @@ export function reviewList(db: Db, siteId: number, filter: { verdict?: string; a
   const rows = (
     db
       .prepare(
-        `select r.id, r.page_id, p.url, r.check_id, c.name, r.node_path, r.snippet, r.agreement, r.criteria, r.measured, r.verdict, r.reviewer, r.note, r.reviewed_at
-         from review_items r join pages p on p.id = r.page_id left join checks c on c.id = r.check_id where ${where.join(" and ")} order by r.check_id, p.url, r.id limit ? offset ?`,
+        `select r.id, r.page_id, p.url, r.check_id, c.name, r.node_path, r.snippet, r.agreement, r.criteria, r.measured, r.verdict, r.reviewer, r.note, r.reviewed_at, n.body as notes
+         from review_items r join pages p on p.id = r.page_id left join engine_notes n on n.id = r.note_id left join checks c on c.id = r.check_id where ${where.join(" and ")} order by r.check_id, p.url, r.id limit ? offset ?`,
       )
-      .all(...args, Math.min(filter.limit ?? 50, 500), filter.offset ?? 0) as { id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; measured: string | null; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null }[]
-  ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: parse<string[]>(r.criteria, []), measured: parse<ReviewRow["measured"]>(r.measured, null), verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at }));
+      .all(...args, Math.min(filter.limit ?? 50, 500), filter.offset ?? 0) as { id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; measured: string | null; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null; notes: string | null }[]
+  ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: parse<string[]>(r.criteria, []), measured: parse<ReviewRow["measured"]>(r.measured, null), verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at, notes: parse<EngineNote[]>(r.notes, []) }));
   return { total, rows };
 }
 

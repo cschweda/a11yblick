@@ -8,13 +8,17 @@ const WINDOW_MS = config.accounts.passwordChange.windowMinutes * 60_000;
 /** wrong current-password tries, by account; one web process serves an instance */
 const wrong = new Map<number, number[]>();
 
-// Changes to one's own account: name, theme, password.
+// Changes to one's own account: name, theme, time zone, password.
 export default defineEventHandler(async (event) => {
   const session = sessionOf(event);
   const body = ((await readBody(event)) ?? {}) as Record<string, unknown>;
   const { accounts, auth } = await core();
   const theme = oneOf(body.theme, ["dark", "light", "system"] as const);
   if (theme) auth.updateUser(accounts, session.user.id, { theme });
+  if (typeof body.timeZone === "string") {
+    const timeZone = text(body.timeZone, 64) || null; // empty: the instance's own
+    await attempt(() => auth.updateUser(accounts, session.user.id, { timeZone }));
+  }
   if (typeof body.name === "string") {
     await attempt(() => auth.updateUser(accounts, session.user.id, { name: text(body.name, 120) }));
     await record(event, "account.name-changed", `user:${session.user.id}`);

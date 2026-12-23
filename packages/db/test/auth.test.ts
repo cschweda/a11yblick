@@ -320,6 +320,10 @@ describe("roles and site access", () => {
   it("never leaves the instance without an admin", async () => {
     const db = fresh();
     const ada = await admin(db);
+    expect(ada.time_zone).toBeNull();
+    expect(updateUser(db, ada.id, { timeZone: "America/New_York" }).time_zone).toBe("America/New_York");
+    expect(() => updateUser(db, ada.id, { timeZone: "Mars/Olympus" })).toThrow(/not a time zone/);
+    expect(updateUser(db, ada.id, { timeZone: null }).time_zone).toBeNull();
     expect(() => updateUser(db, ada.id, { role: "viewer" })).toThrow(/only superadmin/);
     expect(() => updateUser(db, ada.id, { disabled: true })).toThrow(/only superadmin/);
     const bea = await createUser(db, { email: "bea@example.org", name: "Bea", role: "superadmin", password: GOOD });

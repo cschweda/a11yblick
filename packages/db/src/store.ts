@@ -380,8 +380,8 @@ function storeFindings(db: Db, siteId: number, scanId: number, pageId: number, p
         matched.push([finding, moved]);
       } else {
         const result = db
-          .prepare("insert into occurrences (issue_id, page_id, node_path, snippet, found_by, agreement, criteria, state, first_seen_scan, last_seen_scan) values (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)")
-          .run(issue.id, pageId, finding.nodePath, finding.snippet, json(finding.foundBy), finding.label, json(finding.criteria), scanId, scanId);
+          .prepare("insert into occurrences (issue_id, page_id, node_path, snippet, found_by, agreement, criteria, note_id, state, first_seen_scan, last_seen_scan) values (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)")
+          .run(issue.id, pageId, finding.nodePath, finding.snippet, json(finding.foundBy), finding.label, json(finding.criteria), noteId(db, finding), scanId, scanId);
         seen.add(Number(result.lastInsertRowid));
         stored.opened++;
       }
@@ -389,12 +389,13 @@ function storeFindings(db: Db, siteId: number, scanId: number, pageId: number, p
     for (const [finding, occurrence] of matched) {
       if (occurrence.state === "fixed") stored.regressed++;
       else stored.stillOpen++;
-      db.prepare("update occurrences set node_path = ?, snippet = ?, found_by = ?, agreement = ?, criteria = ?, state = 'open', last_seen_scan = ?, fixed_scan = null where id = ?").run(
+      db.prepare("update occurrences set node_path = ?, snippet = ?, found_by = ?, agreement = ?, criteria = ?, note_id = ?, state = 'open', last_seen_scan = ?, fixed_scan = null where id = ?").run(
         finding.nodePath,
         finding.snippet,
         json(finding.foundBy),
         finding.label,
         json(finding.criteria),
+        noteId(db, finding),
         scanId,
         occurrence.id,
       );
@@ -413,11 +414,36 @@ function storeFindings(db: Db, siteId: number, scanId: number, pageId: number, p
   return issueIdsByCriterion;
 }
 
+const NOTE_MAX = 400;
+/** What each engine said about an element: its rules, their answers and their reasons, each said once. */
+export function engineNotes(finding: Pick<Finding, "rules">): EngineNote[] {
+  const seen = new Set<string>();
+  return finding.rules
+    .map((r): EngineNote => ({ engine: r.engine, rule: r.ruleId, outcome: r.outcome, message: r.outcome === "passed" ? "" : r.message.replace(/\s+/g, " ").trim().slice(0, NOTE_MAX) }))
+    .filter((n) => !seen.has(json(n)) && seen.add(json(n)));
+}
+
+/** The notes' row: one for all the elements the engines said the same of. */
+function noteId(db: Db, finding: Finding): number | null {
+  if (finding.rules.length === 0) return null;
+  const body = json(engineNotes(finding));
+  db.prepare("insert into engine_notes (body) values (?) on conflict(body) do nothing").run(body);
+  return (db.prepare("select id from engine_notes where body = ?").get(body) as { id: number }).id;
+}
+
 const scoredIdCache = new WeakMap<RuleMap, Set<string>>();
 function scoredIds(map: RuleMap): Set<string> {
   let ids = scoredIdCache.get(map);
   if (!ids) scoredIdCache.set(map, (ids = new Set(scoredCriteria(map).map((c) => c.id))));
   return ids;
+}
+
+/** One engine's answer about one element, and its own reason. */
+export interface EngineNote {
+  engine: string;
+  rule: string;
+  outcome: string;
+  message: string;
 }
 
 export interface Pair {
@@ -458,12 +484,12 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
       .prepare("select id from review_items where page_id = ? and fingerprint = ? and node_path is ?")
       .get(pageId, finding.fingerprint!, finding.nodePath) as { id: number } | undefined;
     if (existing) {
-      db.prepare("update review_items set present = 1, snippet = ?, agreement = ?, criteria = ?, measured = ?, measured_meets = ?, last_seen_scan = ? where id = ?").run(finding.snippet, finding.label, json(finding.criteria), measured, meets, scanId, existing.id);
+      db.prepare("update review_items set present = 1, snippet = ?, agreement = ?, criteria = ?, measured = ?, measured_meets = ?, note_id = ?, last_seen_scan = ? where id = ?").run(finding.snippet, finding.label, json(finding.criteria), measured, meets, noteId(db, finding), scanId, existing.id);
       present.add(existing.id);
     } else {
       const result = db
-        .prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, measured, measured_meets, first_seen_scan, last_seen_scan) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .run(siteId, finding.fingerprint!, pageId, finding.check, finding.nodePath, finding.snippet, finding.label, json(finding.criteria), measured, meets, scanId, scanId);
+        .prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, measured, measured_meets, note_id, first_seen_scan, last_seen_scan) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(siteId, finding.fingerprint!, pageId, finding.check, finding.nodePath, finding.snippet, finding.label, json(finding.criteria), measured, meets, noteId(db, finding), scanId, scanId);
       present.add(Number(result.lastInsertRowid));
     }
   }
