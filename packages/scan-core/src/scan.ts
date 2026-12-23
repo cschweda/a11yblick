@@ -55,6 +55,8 @@ export interface ScanOptions {
   limits?: Limits;
   /** keep the page to these hosts (see RenderOptions.confine) */
   confine?: { hosts: string[]; rewrite?: Record<string, string> };
+  /** paths on the page's host that are refused (see RenderOptions.refusePaths) */
+  refusePaths?: string[];
   ruleMap?: RuleMap;
   trust?: TrustTable;
   markers?: BlockMarkers;
@@ -236,6 +238,7 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
     ...(options.recordHar ? { recordHar: options.recordHar } : {}),
     ...(fixedTime ? { fixedTime } : {}),
     ...(options.confine ? { confine: options.confine } : {}),
+    ...(options.refusePaths ? { refusePaths: options.refusePaths } : {}),
     ...(options.cookies ? { cookies: options.cookies } : {}),
     limits,
   });

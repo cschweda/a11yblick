@@ -218,7 +218,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.11",
+  version: "1.0.12",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -596,6 +596,18 @@ export const retention = {
 // ---------------------------------------------------------------------------
 
 /** Limits on a module (design §3; modules never score). */
+/** `a11yblick ci`: a pull request's preview compared with the live site (design §17.1). */
+export const ci = {
+  /** Pages compared, at most, unless `--max` says otherwise. */
+  maxPages: 20,
+  /** Pages open in the browser at once, preview and live together. */
+  concurrency: 3,
+  /** Paths a hosting service adds to its previews (Netlify's toolbar and its measuring script), refused on both sides. */
+  refusePaths: ["/.netlify/scripts/"],
+  /** New failures written out in full in the report; the rest are counted. */
+  shownInReport: 25,
+} as const;
+
 export const modules = {
   /** A module that takes longer than this on one page is stopped; the scan goes on. */
   timeoutMs: 10_000,
@@ -724,5 +736,5 @@ export const settings: readonly Setting[] = [
  */
 export const otherVariables = "see the comment above" as const;
 
-const config = { ports, egressAllowedPorts, containers, paths, instance, scoring, scoreColours, scanning, crawl, accounts, retention, modules, mail, settings } as const;
+const config = { ports, egressAllowedPorts, containers, paths, instance, scoring, scoreColours, scanning, crawl, accounts, retention, ci, modules, mail, settings } as const;
 export default config;

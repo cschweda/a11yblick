@@ -106,6 +106,8 @@ async function measureOne(page: Page, target: ContrastTarget): Promise<ContrastM
   const element = await page.$(target.selector);
   if (!element) return null;
   try {
+    // One that is not displayed would be waited for until the time is up.
+    if (await element.evaluate((el) => el.getClientRects().length === 0)) return null;
     await element.scrollIntoViewIfNeeded({ timeout: 2000 });
     const facts = await element.evaluate((el): Facts | null => {
       const style = getComputedStyle(el);

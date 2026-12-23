@@ -6,6 +6,16 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.12] - 2026-12-23
+
+### Added
+
+- **A check before a site goes live.** `a11yblick ci` compares the preview of a pull request with the live site, page by page, with both engines, and reports only the failures that are new, each with its element and how to fix it. `ci/action.yml` runs it as a GitHub Action: it waits for the preview Netlify made for that commit, writes one comment and keeps it up to date, and only warns unless told to block (`docs/ci.md`, design §17.1).
+
+### Fixed
+
+- Measuring contrast waited two seconds for every element that is not displayed, such as a phone's menu on a wide screen. A page with four of them took eight seconds longer to scan than it needed.
+
 ## [1.0.11] - 2026-12-23
 
 ### Added
