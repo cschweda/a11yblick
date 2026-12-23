@@ -174,9 +174,29 @@
    */
   async function stabilize(quietMs, capMs) {
     quiet();
+    passed = new WeakSet();
+    walk(document, (el) => void passed.add(el));
     await scrollThrough();
     await imagesLoaded(Math.min(2000, capMs));
     return settle(quietMs, capMs);
+  }
+
+  /** The elements that were there when the page was last scrolled through. @type {WeakSet<Element>} */
+  let passed = new WeakSet();
+
+  /**
+   * Whether anything below the first screen has arrived since the last
+   * scroll through began. Such content was never near the viewport, so what
+   * it loads on coming into view (its images) has not been asked for.
+   */
+  function arrivedBelow() {
+    let found = false;
+    walk(document, (el) => {
+      if (found || passed.has(el)) return;
+      const box = el.getBoundingClientRect();
+      found = box.width > 0 && box.height > 0 && (box.bottom > window.innerHeight || el.ownerDocument !== document);
+    });
+    return found;
   }
 
   /** Wait (briefly) for images that have started loading to finish. */
@@ -231,7 +251,7 @@
         clearTimeout(timer);
         clearTimeout(cap);
         for (const o of local) o.disconnect();
-        resolve({ stable, waitedMs: Math.round(performance.now() - started), mutations: seen });
+        resolve({ stable, waitedMs: Math.round(performance.now() - started), mutations: seen, arrived: arrivedBelow() });
       };
       const arm = () => {
         clearTimeout(timer);
