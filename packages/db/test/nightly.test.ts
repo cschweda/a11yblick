@@ -113,7 +113,7 @@ describe("the nightly backup", () => {
     const other = new DatabaseSync(db);
     other.exec("create table recipes (id integer primary key)");
     other.close();
-    await expect(take()).rejects.toThrow(/no such table/);
+    await expect(take()).rejects.toThrow(/did not make/);
     expect(nightlyFiles(to)).toEqual([]);
     expect(readdirSync(to).filter((name) => name.startsWith("a11yblick-"))).toEqual([]);
   });

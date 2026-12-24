@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { HAND_OVER, handedOver } from "./hand-over.ts";
+import { HAND_OVER, begin, handedOver } from "./hand-over.ts";
 import type { Page } from "playwright";
 import { scanning } from "../../../a11yblick.config.ts";
 import { checkResolutions } from "./answers.ts";
@@ -135,7 +135,7 @@ export async function crossCheck(page: Page, findings: Finding[], map: RuleMap, 
   // Opened first: a busy page would not answer to it later.
   const session = await page.context().newCDPSession(page);
   let over = false;
-  const running = page.evaluateHandle(inPage).then((job) => handedOver(job, ANSWER_MAX, () => over));
+  const running = begin(session, inPage).then((job) => handedOver(session, job, ANSWER_MAX, () => over));
   running.catch(() => {}); // it may end long after nobody waits for it
   const answer = await Promise.race([running, new Promise<typeof NEVER>((done) => (timer = setTimeout(() => done(NEVER), capMs)))]).finally(() => {
     clearTimeout(timer);

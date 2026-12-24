@@ -1,3 +1,4 @@
+import { storedPairs } from "./stored.ts";
 import { levelOf, ratio, scoredCriteria } from "@a11yblick/scan-core";
 import { imagePages } from "./images.ts";
 import { ledgerPage, ledgerReview, ledgerScan } from "./ledger.ts";
@@ -664,7 +665,7 @@ export function siteScore(db: Db, siteId: number): SiteScore {
       continue;
     }
     out.pagesIncluded++;
-    for (const pair of Object.values(JSON.parse(page.pairs) as Record<string, Pair>)) {
+    for (const pair of Object.values(storedPairs(page.pairs) ?? {})) {
       if (pair.outcome === "passed") out.passed++;
       else if (pair.outcome === "needsReview") out.needsReview++;
       else if (pair.outcome === "failed") {

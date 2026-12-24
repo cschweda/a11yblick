@@ -4,7 +4,7 @@ import { keepBackups } from "../utils/backups";
 import { opened } from "../utils/core";
 import { mailConfigured, sendMail } from "../utils/mail";
 import { watchMemory } from "../utils/memory";
-import { fetchReadings, voicecapOn } from "../utils/voicecap";
+import { fetchReadings, readElsewhere, voicecapOn } from "../utils/voicecap";
 
 // On start: open both databases, print the one-time setup link if nobody
 // has an account yet (design §10.3), and keep the small housekeeping going.
@@ -91,7 +91,7 @@ export default defineNitroPlugin(async (nitro) => {
   // What a screen reader said on these pages, when the instance has a Voicecap address.
   const listen = async () => {
     try {
-      const got = await fetchReadings({ db: scanDb, lib });
+      const got = await fetchReadings({ db: scanDb, lib, read: (held) => readElsewhere(files.library, held) });
       if (got.kept || got.failed.length) say({ event: "voicecap-read", ...got });
     } catch (error) {
       say({ event: "voicecap-not-read", reason: error instanceof Error ? error.message : String(error) });
@@ -99,9 +99,12 @@ export default defineNitroPlugin(async (nitro) => {
   };
   const watchReadings = voicecapOn() ? setInterval(() => void listen(), config.voicecap.everyHours * 3_600_000) : undefined;
   watchReadings?.unref();
-  if (watchReadings) void listen();
+  // Not at once: whoever is waiting for the app to start comes first.
+  const firstReading = voicecapOn() ? setTimeout(() => void listen(), config.voicecap.firstAfterSeconds * 1000) : undefined;
+  firstReading?.unref();
   nitro.hooks.hook("close", () => {
     clearInterval(watchReadings);
+    clearTimeout(firstReading);
     clearInterval(tidy);
     clearInterval(watchAlerts);
     endBackups();

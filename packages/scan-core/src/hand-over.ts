@@ -1,4 +1,4 @@
-import type { JSHandle } from "playwright";
+import type { CDPSession } from "playwright";
 
 // How an answer leaves a page. What is refused on the scanner's side has
 // already filled its memory, so the size is held to in the page; and a page
@@ -14,6 +14,9 @@ import type { JSHandle } from "playwright";
 //     as an error, which can be as long as a page likes. The work is started,
 //     asked after ("is it done?"), and then its text is fetched: each a plain
 //     answer to a plain question.
+//   - The questions go over the browser's own protocol. Playwright's way of
+//     running a function in a page uses the page's `eval`.
+//   - What came is counted once more on this side before it is read.
 //
 // A page that meddles gets its answer refused, or read as whatever it wrote,
 // which is checked like any other (answers.ts).
@@ -70,16 +73,59 @@ export const HAND_OVER = `((work, most) => {
 
 const ASK_AGAIN_MS = 15;
 
-/** Wait for a job made by `HAND_OVER` and take its answer. Throws when there is none, when it is refused, and when `stopped` says so. */
-export async function handedOver(job: JSHandle, most: number, stopped: () => boolean = () => false): Promise<unknown> {
-  for (;;) {
-    const state = await job.evaluate((j) => ((j as unknown as { state: unknown }).state === 1 ? 1 : (j as unknown as { state: unknown }).state === 0 ? 0 : 2));
-    if (state === 1) break;
-    if (state !== 0) throw new Error("the page gave no answer, or one that cannot be right");
-    if (stopped()) throw new Error("the page's answer is no longer waited for");
-    await new Promise((done) => setTimeout(done, ASK_AGAIN_MS));
+/** Room the lists, records and values in a JSON text take, by the marks that begin and part them; for a text of any origin. */
+export function roomOf(text: string): number {
+  let room = text.length;
+  let inText = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (inText) {
+      if (c === 92) i++;
+      else if (c === 34) inText = false;
+    } else if (c === 34) inText = true;
+    else if (c === 91 || c === 123) room += EACH;
   }
-  const text = await job.evaluate((j) => (j as unknown as { text: string }).text);
-  if (typeof text !== "string" || text.length > most) throw new Error("the page gave an answer that cannot be right (its size)");
-  return text === "" ? undefined : JSON.parse(text);
+  return room;
+}
+
+/** What a page's own scripts cannot stand between: the browser's protocol. */
+type Protocol = Pick<CDPSession, "send">;
+
+/** Run an expression that gives a record, and get a reference to it and none of what it holds. */
+export async function begin(session: Protocol, expression: string): Promise<string> {
+  const { result, exceptionDetails } = await session.send("Runtime.evaluate", { expression, returnByValue: false });
+  if (exceptionDetails || !result.objectId) throw new Error("the page would not let the scanner work in it");
+  return result.objectId;
+}
+
+/** Call a function on a record, with what a question needs. The function is ours, and gives a record or a short answer. */
+async function call(session: Protocol, objectId: string, functionDeclaration: string, args: unknown[], returnByValue: boolean) {
+  const { result, exceptionDetails } = await session.send("Runtime.callFunctionOn", { objectId, functionDeclaration, arguments: args.map((value) => ({ value })), returnByValue });
+  if (exceptionDetails) throw new Error("the page would not let the scanner work in it");
+  return result;
+}
+
+/** Start a job on a record that holds `api` and `handOver`. */
+export async function start(session: Protocol, objectId: string, method: string, args: unknown[], most: number): Promise<string> {
+  const { objectId: job } = await call(session, objectId, "function (method, args, most) { const api = this.api; return this.handOver(() => api[method](...args), most); }", [method, args, most], false);
+  if (!job) throw new Error("the page would not let the scanner work in it");
+  return job;
+}
+
+/** Wait for a job made by `HAND_OVER` and take its answer. Throws when there is none, when it is refused, and when `stopped` says so. */
+export async function handedOver(session: Protocol, job: string, most: number, stopped: () => boolean = () => false): Promise<unknown> {
+  try {
+    for (;;) {
+      const { value: state } = await call(session, job, "function () { return this.state === 1 ? 1 : this.state === 0 ? 0 : 2; }", [], true);
+      if (state === 1) break;
+      if (state !== 0) throw new Error("the page gave no answer, or one that cannot be right");
+      if (stopped()) throw new Error("the page's answer is no longer waited for");
+      await new Promise((done) => setTimeout(done, ASK_AGAIN_MS));
+    }
+    const { value: text } = await call(session, job, "function (most) { const t = this.text; return typeof t === 'string' && t.length <= most ? t : null; }", [most], true);
+    if (typeof text !== "string" || roomOf(text) > most) throw new Error("the page gave an answer that cannot be right (its size)");
+    return text === "" ? undefined : JSON.parse(text);
+  } finally {
+    void session.send("Runtime.releaseObject", { objectId: job }).catch(() => {});
+  }
 }

@@ -106,7 +106,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
     // Discovery. Done again after an interruption: it only adds.
     syncChecks(db, options.map);
     if (scan.state !== "discovering") setScanState(db, scanId, "discovering");
-    const released = frontierReleaseAll(db, scanId);
+    const released = frontierReleaseAll(db, scanId, true);
     if (released) log({ event: "resumed", scanId, pagesRetried: released });
     const { robots, notes } = await discover(db, scan, site, { ...options.net, stop: () => Boolean(options.stopping?.()) || read().cancel_requested === 1 });
     const rules = rulesFor(site, robots);
@@ -170,7 +170,9 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
 
       let page: PageResult;
       try {
-        page = await options.browsers.use((browser) => scanPage(browser, row.url, home ? { ...pageOptions, homePicture: true } : pageOptions));
+        // The count is kept in the database: the scanner that would have remembered is the one that went down.
+        if (row.lost >= config.crawl.lostAtMost) page = await options.browsers.use(async (browser) => failedResult(browser, row.url, `the scanner stopped ${row.lost} times while it was on this page`, options.map, options.trust));
+        else page = await options.browsers.use((browser) => scanPage(browser, row.url, home ? { ...pageOptions, homePicture: true } : pageOptions));
       } catch (error) {
         // The scanner's own failure (a browser that died), not the page's.
         const tries = (failures.get(row.url) ?? 0) + 1;

@@ -537,6 +537,8 @@ export const crawl = {
   stallMinutes: 15,
   /** The web app raises an alert when the worker has reported nothing for this long. */
   workerSilentMinutes: 10,
+  /** A page the scanner went down on this many times is recorded as failed, and not tried again in that scan. */
+  lostAtMost: 3,
   /**
    * When the scanner cannot reach its own egress proxy (it is restarting,
    * during an update), the page is not at fault: it is put back and tried
@@ -761,10 +763,18 @@ export interface Setting {
 export const voicecap = {
   /** How often the list of reports is asked for. A report is fetched only when the list says it changed. */
   everyHours: 6,
+  firstAfterSeconds: 20,
   timeoutMs: 30_000,
   /** The largest report so far is 8 MB. */
-  maxBytes: 32 * MB,
+  maxBytes: 16 * MB,
+  /** The list of reports is a few KB. */
+  maxListBytes: 1 * MB,
   maxSites: 200,
+  /** Pages kept of one report; the largest so far has about 300. */
+  maxPages: 5_000,
+  /** What reads the reports is a process of its own, held to this much memory and time. */
+  childMemoryMb: 160,
+  childMinutes: 10,
 } as const;
 
 /**

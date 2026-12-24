@@ -1,6 +1,6 @@
-import { HAND_OVER, handedOver } from "./hand-over.ts";
+import { HAND_OVER, begin, handedOver, start } from "./hand-over.ts";
 import { readFileSync } from "node:fs";
-import type { Browser, BrowserContext, JSHandle, Page, Request, Response } from "playwright";
+import type { Browser, BrowserContext, CDPSession, Page, Request, Response } from "playwright";
 import { instance, scanning } from "../../../a11yblick.config.ts";
 import { LIMITS } from "./status.ts";
 import type { Limits, PageFacts } from "./status.ts";
@@ -35,7 +35,7 @@ const LONG_LIVED = new Set(["websocket", "eventsource", "media", "ping"]);
 
 export const AGENT_SOURCE = readFileSync(new URL("./page-agent.js", import.meta.url), "utf8");
 /** Each page's agent. Held from here and under no name in the page, so a page can neither put its own in its place nor find it. */
-const agents = new WeakMap<Page, JSHandle>();
+const agents = new WeakMap<Page, { session: CDPSession; api: string }>();
 
 export interface RenderOptions {
   /** replay this HAR instead of the network; anything not in it is aborted */
@@ -305,7 +305,8 @@ async function replayBodies(context: BrowserContext, har: string, network: Netwo
  * without 'unsafe-eval' does not stop it.
  */
 export async function installAgent(page: Page): Promise<void> {
-  agents.set(page, await page.evaluateHandle(`({ api: (${AGENT_SOURCE}\n), handOver: ${HAND_OVER} })`));
+const session = await page.context().newCDPSession(page);
+  agents.set(page, { session, api: await begin(session, `({ __proto__: null, api: (${AGENT_SOURCE}\n), handOver: ${HAND_OVER} })`) });
 }
 
 /** Characters in one answer of the agent, many times the most seen on a real page. */
@@ -313,19 +314,7 @@ const ANSWER_MAX = 80_000_000;
 
 /** Ask the agent. The answer is the page's word: check it (answers.ts) before using it. */
 export async function agent<T>(page: Page, method: string, ...args: unknown[]): Promise<T> {
-  const handle = agents.get(page);
-  if (!handle) throw new Error("the page agent is not installed");
-  // A handle to the job, and no value: the job is a record, so nothing of what it holds comes with it.
-  const job = await handle.evaluateHandle(
-    (kept, { method, args, most }) => {
-      const { api, handOver } = kept as unknown as { api: Record<string, (...a: unknown[]) => unknown>; handOver: (work: () => unknown, most: number) => object };
-      return handOver(() => api[method]!(...args), most);
-    },
-    { method, args, most: ANSWER_MAX },
-  );
-  try {
-    return (await handedOver(job, ANSWER_MAX)) as T;
-  } finally {
-    void job.dispose().catch(() => {});
-  }
+  const at = agents.get(page);
+  if (!at) throw new Error("the page agent is not installed");
+  return (await handedOver(at.session, await start(at.session, at.api, method, args, ANSWER_MAX), ANSWER_MAX)) as T;
 }

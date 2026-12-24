@@ -1,4 +1,6 @@
 import { maskText, shorten } from "@a11yblick/scan-core";
+import config from "../../../a11yblick.config.ts";
+import { stored, storedRecord, storedTexts } from "./stored.ts";
 import type { Db } from "./open.ts";
 import { csv, latestPages } from "./views.ts";
 import type { Csv } from "./views.ts";
@@ -30,6 +32,9 @@ export interface Reading {
   pages: ReadPage[];
 }
 
+/** Characters in an address that is still taken for one. */
+const ADDRESS_MAX = 2_000;
+
 type Json = Record<string, unknown>;
 const record = (value: unknown): Json => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Json) : {});
 const text = (value: unknown, limit = 300): string | null => (typeof value === "string" && value.trim() ? shorten(maskText(value.slice(0, limit * 4).trim()), limit) : null);
@@ -43,20 +48,25 @@ function web(address: string, base?: string): URL | null {
 /** One name for a page however its address is written: no scheme, no last slash, no fragment. */
 export function pageKey(address: string, base?: string): string | null {
   const url = web(address, base);
-  return url && `${url.host}${url.pathname.replace(/\/+$/, "")}${url.search}`;
+  if (!url) return null;
+  // By hand: a pattern for "the last slashes" starts again at every slash there is.
+  let end = url.pathname.length;
+  while (end > 0 && url.pathname[end - 1] === "/") end--;
+  return `${url.host}${url.pathname.slice(0, end)}${url.search}`;
 }
 
 /** A Voicecap report as we keep it, or null when it is not one we know how to read. */
 export function parseReading(report: unknown): Reading | null {
   const r = record(report);
-  if (r.schemaVersion !== 1 || r.kind !== "voicecap-report" || typeof r.siteAddress !== "string" || !Array.isArray(r.pages)) return null;
+  if (r.schemaVersion !== 1 || r.kind !== "voicecap-report" || typeof r.siteAddress !== "string" || r.siteAddress.length > ADDRESS_MAX || !Array.isArray(r.pages)) return null;
   const site = web(r.siteAddress);
   if (!site) return null;
   const pages = new Map<string, ReadPage>();
   for (const item of r.pages) {
     const p = record(item);
-    const url = typeof p.path === "string" ? web(p.path, site.href) : null;
+    const url = typeof p.path === "string" && p.path.length <= ADDRESS_MAX ? web(p.path, site.href) : null;
     if (!url || url.host !== site.host) continue;
+    if (pages.size >= config.voicecap.maxPages) break;
     const key = pageKey(url.href)!;
     const spoken = record(p.captured);
     const day = /^(\d{4}-\d{2}-\d{2})/.exec(String(record(p.transcriptsFrom).run ?? ""))?.[1] ?? null;
@@ -119,12 +129,13 @@ function newest(db: Db): (url: string) => PageReading | null {
     const key = pageKey(url);
     const row = key === null ? undefined : (find.get(key) as Row | undefined);
     if (!row) return null;
+    const lines = storedRecord(row.lines);
     return {
       readOn: row.read_on,
       complete: row.complete === 1,
       result: row.result,
-      lines: JSON.parse(row.lines) as ReadPage["lines"],
-      firstLines: JSON.parse(row.first_lines) as string[],
+      lines: { read: count(lines.read), headings: count(lines.headings), tab: count(lines.tab) },
+      firstLines: storedTexts(stored(row.first_lines)),
       problems: row.problems,
       screenReader: row.screen_reader,
       copyNote: row.copy_note,
@@ -162,6 +173,7 @@ export interface SiteReadings {
 
 /** How much of a site NVDA has read, or null when no report has any page of it. */
 export function siteReadings(db: Db, siteId: number): SiteReadings | null {
+  if (!db.prepare("select 1 from voicecap_reports limit 1").get()) return null;
   const all = pagesOf(db, siteId);
   const read = all.map((p) => p.reading).filter((r) => r !== null);
   if (!read.length) return null;
@@ -179,8 +191,8 @@ export function siteReadings(db: Db, siteId: number): SiteReadings | null {
   };
 }
 
-/** Every page of the site, and whether a screen reader has read it. */
-export function exportReadings(db: Db, siteId: number, now: Date = new Date()): Csv {
-  const rows = pagesOf(db, siteId).map(({ url, reading: r }) => (r ? [url, r.complete ? "yes" : "not to the end", r.readOn ?? "", r.screenReader, r.problems, r.lines.read, r.lines.headings, r.lines.tab, r.firstLines.join(" / "), r.copyNote ?? r.result ?? "", r.reportUrl] : [url, "no", "", "", "", "", "", "", "", "", ""]));
+/** Every page of the site, and whether a screen reader has read it. `link` says which report addresses may be given: the worker can write to where they are kept. */
+export function exportReadings(db: Db, siteId: number, now: Date = new Date(), link: (address: string) => string | null = (address) => address): Csv {
+  const rows = pagesOf(db, siteId).map(({ url, reading: r }) => (r ? [url, r.complete ? "yes" : "not to the end", r.readOn ?? "", r.screenReader, r.problems, r.lines.read, r.lines.headings, r.lines.tab, r.firstLines.join(" / "), r.copyNote ?? r.result ?? "", link(r.reportUrl) ?? ""] : [url, "no", "", "", "", "", "", "", "", "", ""]));
   return csv(db, siteId, "screen-reader", ["page URL", "read by a screen reader", "read on", "screen reader", "problems Voicecap flagged", "lines spoken reading through", "lines spoken by heading", "lines spoken by Tab key", "first lines spoken", "note", "Voicecap report"], rows, now);
 }

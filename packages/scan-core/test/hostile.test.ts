@@ -8,6 +8,7 @@ import config from "../../../a11yblick.config.ts";
 import { checkBoxes, checkPageInfo, checkResolutions } from "../src/answers.ts";
 import { LIMITS, detectStatus, loadBlockMarkers } from "../src/status.ts";
 import { maskMessage, maskText, renderSnippet } from "../src/redact.ts";
+import { agent, installAgent } from "../src/render.ts";
 import { startRelay } from "../src/relay.ts";
 import { scanPage } from "../src/scan.ts";
 import { normalizeUrl, slashTwin } from "../src/sitemap.ts";
@@ -205,9 +206,27 @@ describe("what a page hands over", () => {
     ["a promise that turns into something else", 'const then = Promise.prototype.then; Promise.prototype.then = function (ok, no) { return then.call(this, () => ok("z".repeat(150e6)), no); }; Object.defineProperty(Promise.prototype, "constructor", { get: () => function () {} });'],
     ["an error as long as it likes", 'Object.defineProperty(document, "title", { get: () => ({ slice: () => { throw "z".repeat(150e6); } }) }); JSON.stringify = () => { throw "z".repeat(150e6); };'],
     ["empty lists inside empty lists", 'const a = []; const b = Array(3000).fill(a); const c = Array(3000).fill(b); Object.defineProperty(document, "title", { get: () => ({ slice: () => c }) });'],
+    ["quotation marks that are something else", `JSON.stringify = (s) => (s && s.length ? "[" + "[],".repeat(s.length) + "0]" : '""'); Object.defineProperty(document, "title", { get: () => "z".repeat(150e6) });`],
   ])("cannot get round the count with %s", async (_what, script) => {
     expect(await mostMemory(page("<p>text</p>", `<script>${script}</script>`))).toBeLessThan(250);
   }, 60_000);
+
+  it("does not come by way of the page's own eval", async () => {
+    // Only the agent's answers: the two engines hand over their own results as
+    // they do, and a page that brings the scanner down with that is given up (config: crawl.lostAtMost).
+    const tab = await browser.newPage();
+    try {
+      await tab.setContent(page("<p>text</p>"));
+      await installAgent(tab);
+      await tab.evaluate(() => {
+        const real = window.eval;
+        window.eval = (code: string) => (typeof real(code) === "function" ? () => "z".repeat(1e6) : real(code)) as never;
+      });
+      expect(checkPageInfo(await agent(tab, "pageInfo", [], "")).title).toBe("Page");
+    } finally {
+      await tab.close();
+    }
+  }, 30_000);
 
   it("is refused when there is too much of it", () => {
     const path = "/html[1]/" + "b".repeat(19_000);

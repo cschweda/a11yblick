@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as lib from "@a11yblick/db";
-import { fetchReadings, ownReport, voicecapOn } from "../server/utils/voicecap.ts";
+import { fetchReadings as fetchAll, ownReport, readElsewhere, voicecapOn } from "../server/utils/voicecap.ts";
 
 const base = "https://voicecap.example.org/";
 const report = { schemaVersion: 1, kind: "voicecap-report", siteAddress: "https://dvfr.example.org/", screenReader: "NVDA", generated: { at: "2026-11-11" }, pages: [{ path: "/", status: "transcribed", captured: { read: 3 }, firstLines: ["link"], flags: [], transcriptsFrom: { run: "2026-11-04_0654" } }] };
@@ -16,6 +16,10 @@ function server(answers: Record<string, unknown>) {
   return { asked, fetcher };
 }
 const env = { A11YBLICK_VOICECAP_URL: base } as NodeJS.ProcessEnv;
+
+/** As the app does it, but in this process and with these answers. */
+const fetchReadings = (o: { db: () => lib.Db; lib: typeof lib; env: NodeJS.ProcessEnv; fetch: typeof fetch; maxBytes?: number }) =>
+  fetchAll({ db: o.db, lib: o.lib, read: (held) => lib.voicecapReports({ env: o.env, held, fetch: o.fetch, ...(o.maxBytes === undefined ? {} : { maxBytes: o.maxBytes }) }) });
 
 describe("the Voicecap reports", () => {
   it("is off until an address is set, and that address must be https", () => {

@@ -15,6 +15,8 @@ export interface FrontierRow {
   lastmod: string | null;
   state: "pending" | "claimed" | "done" | "skipped";
   reason: string | null;
+  /** times the scanner stopped while on it */
+  lost: number;
 }
 
 /** Add an address. False when the scan already knew it. */
@@ -77,9 +79,9 @@ export function frontierRelease(db: Db, scanId: number, url: string): void {
   db.prepare("update frontier set state = 'pending' where scan_id = ? and url = ? and state = 'claimed'").run(scanId, url);
 }
 
-/** After a restart: whatever was being visited is visited again. */
-export function frontierReleaseAll(db: Db, scanId: number): number {
-  return Number(db.prepare("update frontier set state = 'pending' where scan_id = ? and state = 'claimed'").run(scanId).changes);
+/** After a restart, or a pause: whatever was being visited is visited again. `lost`: the scanner stopped without a word, and one of these pages may be why. */
+export function frontierReleaseAll(db: Db, scanId: number, lost = false): number {
+  return Number(db.prepare(`update frontier set state = 'pending'${lost ? ", lost = lost + 1" : ""} where scan_id = ? and state = 'claimed'`).run(scanId).changes);
 }
 
 export interface FrontierCounts {

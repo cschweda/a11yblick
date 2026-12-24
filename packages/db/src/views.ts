@@ -1,3 +1,4 @@
+import { stored, storedComparison, storedMeasure, storedNotes, storedNumber, storedNumbers, storedPairs, storedRecord, storedTexts, storedVersions } from "./stored.ts";
 import config from "../../../a11yblick.config.ts";
 import { LEDGER_HEADER, ledgerCsvRow, ledgerEntries } from "./ledger.ts";
 import type { LedgerFilter } from "./ledger.ts";
@@ -34,6 +35,8 @@ const parse = <T>(text: string | null | undefined, fallback: T): T => {
     return fallback;
   }
 };
+/** A column holding a list, as SQL that does not fail when it holds something else. */
+const listed = (column: string) => `case when json_valid(${column}) then ${column} else '[]' end`;
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 // ---------------------------------------------------------------- the pages
@@ -76,7 +79,7 @@ export function latestPages(db: Db, siteId: number, onlyPageId?: number): Latest
     )
     .all(...(onlyPageId === undefined ? [siteId] : [siteId, onlyPageId])) as { id: number; url: string; set_aside_at: string | null; set_aside_by: string | null; set_aside_reason: string | null; status: string | null; reason: string | null; http_status: number | null; tried_at: string | null; pairs: string | null; scanned_at: string | null }[];
   return rows.map((row) => {
-    const pairs = row.pairs ? (JSON.parse(row.pairs) as Record<string, Pair>) : null;
+    const pairs = storedPairs(row.pairs);
     return { pageId: row.id, url: row.url, status: row.status, pairs, scannedAt: row.scanned_at, reason: row.reason, httpStatus: row.http_status, triedAt: row.tried_at, included: row.status !== null && pairs !== null && !PAGE_GONE.has(row.status as never), setAside: row.set_aside_at ? { at: row.set_aside_at, by: row.set_aside_by, reason: row.set_aside_reason } : null };
   });
 }
@@ -100,7 +103,7 @@ const effective = (pair: Pair, fp: Set<number>): "passed" | "failed" | "needsRev
  */
 function undecided(db: Db, siteId: number): Set<string> {
   const rows = db.prepare("select distinct page_id, criteria from review_items where site_id = ? and present = 1 and verdict = 'unreviewed'").all(siteId) as { page_id: number; criteria: string }[];
-  return new Set(rows.flatMap((row) => parse<string[]>(row.criteria, []).map((criterion) => `${row.page_id}:${criterion}`)));
+  return new Set(rows.flatMap((row) => storedTexts(stored(row.criteria)).map((criterion) => `${row.page_id}:${criterion}`)));
 }
 
 // ------------------------------------------------------------ points gained
@@ -231,16 +234,19 @@ function failing(db: Db, siteId: number): Failing {
              where i.site_id = ? and i.scored = 1 and i.state = 'open' and o.state = 'open'`)
     .get(siteId) as Omit<Failing, "other" | "fixed">;
   const fixed = db
-    .prepare(`with done as materialized (
-                select o.page_id, o.issue_id, i.state from occurrences o join issues i on i.id = o.issue_id
-                 where i.site_id = ? and i.scored = 1 and i.state in ('open', 'acknowledged', 'fixed') and o.state = 'fixed'
-                   and not exists (select 1 from occurrences x join issues j on j.id = x.issue_id
-                                    where x.page_id = o.page_id and x.state = 'open' and j.check_id = i.check_id and j.id != i.id and j.scored = 1 and j.state in ('open', 'acknowledged')))
+    // Each list is made once and looked things up in. Asking of every element
+    // whether another is still open reads the whole page again each time, and
+    // a page can have as many as it likes.
+    .prepare(`with still as materialized (
+                select o.page_id, i.check_id, min(i.id) as one, max(i.id) as other from occurrences o join issues i on i.id = o.issue_id
+                 where i.site_id = ? and i.scored = 1 and i.state in ('open', 'acknowledged') and o.state = 'open' group by o.page_id, i.check_id),
+              done as materialized (
+                select o.page_id, o.issue_id, i.state from occurrences o join issues i on i.id = o.issue_id left join still s on s.page_id = o.page_id and s.check_id = i.check_id
+                 where i.site_id = ? and i.scored = 1 and i.state in ('open', 'acknowledged', 'fixed') and o.state = 'fixed' and (s.one is null or (s.one = i.id and s.other = i.id)))
               select (select count(*) from done) as elements,
-                     (select count(*) from (select distinct page_id from done) d
-                       where not exists (select 1 from occurrences x join issues j on j.id = x.issue_id where x.page_id = d.page_id and x.state = 'open' and j.scored = 1 and j.state in ('open', 'acknowledged'))) as pages,
+                     (select count(*) from (select page_id from done except select page_id from still)) as pages,
                      (select count(distinct issue_id) from done where state = 'fixed') as groups`)
-    .get(siteId) as Failing["fixed"];
+    .get(siteId, siteId) as Failing["fixed"];
   return { ...row, other: row.elements - row.content - row.code, fixed: { ...fixed } };
 }
 
@@ -248,7 +254,7 @@ function failing(db: Db, siteId: number): Failing {
 /** Parts of the site's address that its settings leave out of every scan: no figure covers them, and each screen with a score says so. */
 export function partsLeftOut(db: Db, siteId: number): number {
   const row = db.prepare("select scope from sites where id = ?").get(siteId) as { scope: string } | undefined;
-  return (JSON.parse(row?.scope || "{}") as { exclude?: string[] }).exclude?.length ?? 0;
+  return storedTexts(storedRecord(row?.scope).exclude).length;
 }
 export type CoveredScore = SiteScore & { partsLeftOut: number };
 const coveredScore = (db: Db, siteId: number): CoveredScore => ({ ...siteScore(db, siteId), partsLeftOut: partsLeftOut(db, siteId) });
@@ -389,7 +395,7 @@ function engineSplit(db: Db, siteId: number, pages: Latest[], fp: Set<number>): 
   for (const row of rows) {
     if (fp.has(row.issue_id)) continue;
     const kind = sourceOf(row.agreement);
-    for (const criterion of parse<string[]>(row.criteria, [])) {
+    for (const criterion of storedTexts(stored(row.criteria))) {
       const key = `${row.page_id}|${criterion}`;
       const set = kinds.get(key) ?? new Set<Source>();
       set.add(kind);
@@ -460,7 +466,7 @@ export function siteOverview(db: Db, siteId: number, now: Date = new Date()): Si
     .all(siteId) as { id: number; check_id: string; name: string | null; criteria: string; owner: string | null; pages: number }[];
   const fixFirst: FixFirst[] = open
     .map((row) => {
-      const criteria = parse<string[]>(row.criteria, []);
+      const criteria = storedTexts(stored(row.criteria));
       const alone = gains.byIssue.get(row.id)?.alone ?? 0;
       let together: FixFirst["together"] = null;
       for (const criterion of criteria) {
@@ -678,7 +684,7 @@ export function issueList(db: Db, siteId: number, filter: IssueFilter = {}): { t
           (select count(*) from occurrences o where o.issue_id = i.id and o.state = 'open') as unsettledoccurrences,
           (select count(*) from occurrences o where o.issue_id = i.id) as occurrences,
           (select count(*) from occurrences o where o.issue_id = i.id and o.state = 'fixed') as fixed,
-          (select count(distinct o.page_id) from occurrences o where o.issue_id = i.id and o.state = 'fixed' and not exists (select 1 from occurrences x where x.issue_id = i.id and x.page_id = o.page_id and x.state = 'open')) as fixed_pages,
+          (select count(*) from (select o.page_id from occurrences o where o.issue_id = i.id and o.state = 'fixed' except select x.page_id from occurrences x where x.issue_id = i.id and x.state = 'open')) as fixed_pages,
           (select group_concat(distinct o.agreement) from occurrences o where o.issue_id = i.id) as agreements,
           fs.started_at as first_seen, ls.started_at as last_seen
          from issues i left join checks c on c.id = i.check_id join scans fs on fs.id = i.first_seen_scan join scans ls on ls.id = i.last_seen_scan
@@ -705,7 +711,7 @@ export function issueList(db: Db, siteId: number, filter: IssueFilter = {}): { t
       last_seen: string;
     }[]
   ).map((row): IssueRow => {
-    const criteria = parse<string[]>(row.criteria, []);
+    const criteria = storedTexts(stored(row.criteria));
     const agreements = (row.agreements ?? "").split(",").filter(Boolean);
     return {
       id: row.id,
@@ -843,14 +849,14 @@ function occurrenceRows(db: Db, where: string, args: (string | number)[], limit:
     url: row.url,
     nodePath: row.node_path,
     snippet: row.snippet,
-    foundBy: parse<string[]>(row.found_by, []),
+    foundBy: storedTexts(stored(row.found_by)),
     agreement: row.agreement,
-    criteria: parse<string[]>(row.criteria, []),
+    criteria: storedTexts(stored(row.criteria)),
     state: row.state,
     firstSeen: row.first_seen,
     lastSeen: row.last_seen,
     fixedAt: row.fixed_at,
-    notes: parse<EngineNote[]>(row.notes, []),
+    notes: storedNotes(row.notes),
   }));
 }
 
@@ -1089,7 +1095,7 @@ export function pageDetail(db: Db, pageId: number): PageDetail | null {
   if (!row) return null;
   const latest = db.prepare("select r.pairs, r.comparison, r.not_applicable from page_results r join scans s on s.id = r.scan_id where r.page_id = ? and s.state = 'completed' order by r.scan_id desc limit 1").get(pageId) as { pairs: string; comparison: string; not_applicable: number } | undefined;
   const fp = falsePositives(db, page.site_id);
-  const pairs = parse<Record<string, Pair>>(latest?.pairs, {});
+  const pairs = storedPairs(latest?.pairs) ?? {};
   const criteria = Object.entries(pairs)
     .map(([id, pair]) => {
       const info = m.criteria.find((c) => c.id === id);
@@ -1168,12 +1174,12 @@ function scanRows(db: Db, where: string, args: (string | number)[], limit: numbe
     finishedAt: r.finished_at,
     pagesFound: r.pages_found,
     pagesDone: r.pages_done,
-    byStatus: parse<Record<string, number>>(r.status_counts, {}),
-    requestedBy: parse<string[]>(r.requested_by, []),
+    byStatus: Object.fromEntries(Object.entries(storedRecord(r.status_counts)).map(([k, n]) => [k, storedNumber(n)])),
+    requestedBy: storedTexts(stored(r.requested_by)),
     engines: r.engine_versions,
     ruleMap: r.rule_map_version,
     formula: r.formula_version,
-    notes: parse<string[]>(r.note, []),
+    notes: storedTexts(stored(r.note)),
     pauseReason: r.pause_reason,
     score: r.score,
     pruned: r.pruned_at !== null,
@@ -1227,7 +1233,7 @@ export function scanDetail(db: Db, scanId: number, options: { status?: string; l
 /** What this site shows of the results outside WCAG 2.1 A and AA. Nothing, unless its settings say so (§7.7). */
 export function alsoShown(db: Db, siteId: number): Beyond[] {
   const row = db.prepare("select also_show from sites where id = ?").get(siteId) as { also_show: string } | undefined;
-  const listed = parse<unknown>(row?.also_show, []);
+  const listed = stored(row?.also_show);
   return Array.isArray(listed) ? BEYOND.filter((kind) => listed.includes(kind)) : [];
 }
 
@@ -1235,7 +1241,7 @@ const aaaIds = () => map().criteria.filter((c) => c.level === "AAA").map((c) => 
 
 /** The same rule in SQL. `scored` is a condition that already means A or AA, where the row has one. */
 const isShown = (column: string, also: Beyond[], scored: string = isAA(column)): string => {
-  const isAAA = `exists (select 1 from json_each(${column}) where value in (${aaaIds().map((id) => `'${id}'`).join(", ")}))`;
+  const isAAA = `exists (select 1 from json_each(${listed(column)}) where value in (${aaaIds().map((id) => `'${id}'`).join(", ")}))`;
   return `(${[scored, ...(also.includes("aaa") ? [isAAA] : []), ...(also.includes("other") ? [`not ${isAAA}`] : [])].join(" or ")})`;
 };
 
@@ -1250,13 +1256,13 @@ export function shownIn(db: Db, siteId: number | null): (criteria: string[], sco
 /** False for an issue its site's settings keep out of sight, however it was come by. */
 export function issueShown(db: Db, issueId: number): boolean {
   const issue = db.prepare("select site_id, criteria, scored from issues where id = ?").get(issueId) as { site_id: number; criteria: string; scored: number } | undefined;
-  return issue ? shownIn(db, issue.site_id)(parse<string[]>(issue.criteria, []), issue.scored === 1) : false;
+  return issue ? shownIn(db, issue.site_id)(storedTexts(stored(issue.criteria)), issue.scored === 1) : false;
 }
 
 let scoredIds = "";
 export const isAA = (column: string): string => {
   scoredIds ||= scoredCriteria(map()).map((c) => `'${c.id}'`).join(", ");
-  return `exists (select 1 from json_each(${column}) where value in (${scoredIds}))`;
+  return `exists (select 1 from json_each(${listed(column)}) where value in (${scoredIds}))`;
 };
 
 export interface ReviewRow {
@@ -1312,7 +1318,7 @@ function reviewWhere(db: Db, siteId: number, filter: ReviewFilter): { where: str
   if (filter.standard) where.push(`${filter.standard === "aa" ? "" : "not "}${isAA("r.criteria")}`);
   if (filter.measured) where.push(filter.measured === "none" ? "r.measured_meets is null" : `r.measured_meets = ${filter.measured === "meets" ? 1 : 0}`);
   if (filter.focus) (where.push("r.focus_seen = ?"), args.push(filter.focus));
-  if (filter.criterion) (where.push("exists (select 1 from json_each(r.criteria) where value = ?)"), args.push(filter.criterion));
+  if (filter.criterion) (where.push(`exists (select 1 from json_each(${listed("r.criteria")}) where value = ?)`), args.push(filter.criterion));
   return { where: where.join(" and "), args };
 }
 
@@ -1324,7 +1330,7 @@ function reviewRows(db: Db, where: string, args: (string | number)[], tail = "")
          from review_items r join pages p on p.id = r.page_id left join engine_notes n on n.id = r.note_id left join checks c on c.id = r.check_id where ${where} order by r.check_id, p.url, r.id ${tail}`,
       )
       .all(...args) as { id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; measured: string | null; focus: string | null; image_text: string | null; place: string | null; last_seen_scan: number; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null; basis: ReviewRow["basis"]; notes: string | null }[]
-  ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: parse<string[]>(r.criteria, []), measured: parse<ReviewRow["measured"]>(r.measured, null), focus: parse<ReviewRow["focus"]>(r.focus, null), imageText: parse<ReviewRow["imageText"]>(r.image_text, null), place: parse<ReviewRow["place"]>(r.place, null), lastSeenScan: r.last_seen_scan, verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at, basis: r.basis, notes: parse<EngineNote[]>(r.notes, []) }));
+  ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: storedTexts(stored(r.criteria)), measured: storedMeasure(r.measured), focus: storedNumbers<NonNullable<ReviewRow["focus"]>>(r.focus, "pixels", "strong", "width", "height"), imageText: storedNumbers<NonNullable<ReviewRow["imageText"]>>(r.image_text, "words", "missing"), place: storedNumbers<NonNullable<ReviewRow["place"]>>(r.place, "x", "y", "w", "h"), lastSeenScan: r.last_seen_scan, verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at, basis: r.basis, notes: storedNotes(r.notes) }));
 }
 
 export function reviewList(db: Db, siteId: number, filter: ReviewFilter = {}): { total: number; rows: ReviewRow[] } {
@@ -1383,7 +1389,7 @@ export function setVerdict(db: Db, itemId: number, verdict: "unreviewed" | "pass
 // What may be passed on its measurement (§5.9): the engines could not tell
 // (none called it a failure), the background is one plain colour, and the
 // ratio meets WCAG 1.4.3. Over a picture or gradient a person looks.
-const ENOUGH = "r.site_id = ? and r.present = 1 and r.check_id = 'color-contrast' and r.agreement = 'needs-review' and r.measured_meets = 1 and json_extract(r.measured, '$.uniform') = 1";
+const ENOUGH = "r.site_id = ? and r.present = 1 and r.check_id = 'color-contrast' and r.agreement = 'needs-review' and r.measured_meets = 1 and json_extract(case when json_valid(r.measured) then r.measured end, '$.uniform') = 1";
 
 export interface MeasuredEnough {
   /** not judged, and may be passed on the measurement */
@@ -1458,7 +1464,7 @@ export function instanceCounts(db: Db, siteIds: number[] | null): InstanceCounts
   if (lastId) {
     const last = db.prepare("select versions, finished_at from scans where id = ?").get(lastId) as { versions: string; finished_at: string };
     out.lastScanAt = last.finished_at;
-    out.versions = parse<Record<string, string> | null>(last.versions, null);
+    out.versions = storedVersions(last.versions);
   }
   return out;
 }
@@ -1500,7 +1506,7 @@ function tallyEngines(rows: { comparison: string }[], scored: Set<string>): Engi
   const blank = (): EngineFigure => ({ score: null, passed: 0, failed: 0, couldNotTell: 0, checks: 0 });
   const out: EngineFigures = { alfa: blank(), axe: blank() };
   for (const row of rows) {
-    for (const entry of parse<Compared[]>(row.comparison, [])) {
+    for (const entry of storedComparison<Compared>(row.comparison)) {
       if (!scored.has(entry.criterion)) continue;
       for (const engine of ["alfa", "axe"] as const) {
         const outcome = entry[engine]?.outcome;
@@ -1575,7 +1581,7 @@ export function engineDetail(db: Db, siteId: number, filter: { engine: "alfa" | 
   const all: EngineDetailRow[] = [];
   const countedAs: Record<string, number> = {};
   for (const page of pages) {
-    for (const entry of parse<Omit<EngineDetailRow, "pageId" | "url">[]>(page.comparison, [])) {
+    for (const entry of storedComparison<Omit<EngineDetailRow, "pageId" | "url">>(page.comparison)) {
       if (!scored.has(entry.criterion) || !outcomeIs(page.id, entry) || (filter.criterion && entry.criterion !== filter.criterion)) continue;
       countedAs[entry.reconciled] = (countedAs[entry.reconciled] ?? 0) + 1;
       all.push({ pageId: page.id, url: page.url, criterion: entry.criterion, title: entry.title, alfa: entry.alfa, axe: entry.axe, reconciled: entry.reconciled, differences: entry.differences ?? [] });
@@ -1679,7 +1685,7 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
     const last = db.prepare("select finished_at, versions from scans where site_id = ? and state = 'completed' order by id desc limit 1").get(site.id) as { finished_at: string; versions: string } | undefined;
     if (last && last.finished_at > newest) {
       newest = last.finished_at;
-      versions = parse<{ alfa?: string; axe?: string } | null>(last.versions, null);
+      versions = storedVersions(last.versions);
     }
     const first = trend[0] ?? null;
     return {

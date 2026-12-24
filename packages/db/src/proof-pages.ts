@@ -1,5 +1,6 @@
 import { ratio } from "@a11yblick/scan-core";
 import type { Db } from "./open.ts";
+import { storedComparison } from "./stored.ts";
 import { pageDetail } from "./views.ts";
 
 // Real pages on the public Proof page (design §10.5), each chosen by a
@@ -33,7 +34,7 @@ export function proofPages(db: Db, chosen: { siteId: number; url: string }[]): P
       .get(siteId, url) as { id: number; name: string; comparison: string; created_at: string } | undefined;
     const page = row && pageDetail(db, row.id);
     if (!page || page.row.status !== "scanned" || !page.row.included) return [];
-    const comparison = JSON.parse(row.comparison) as { alfa: { outcome: string }; axe: { outcome: string } }[];
+    const comparison = storedComparison(row.comparison);
     const alone = (engine: "alfa" | "axe") => {
       const n = (outcome: string) => comparison.filter((c) => c[engine].outcome === outcome).length;
       return tally(n("passed"), n("failed"));

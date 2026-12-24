@@ -98,19 +98,25 @@ export async function backupDb(db: Db, to: string): Promise<void> {
 let ours: Set<string> | null = null;
 
 /**
- * Names of views, triggers and virtual tables that no migration of ours made
- * (design §10.4). The worker can write the scan database, and a worker that
- * was taken over could put a view that never ends where a table was: whoever
- * read it would never answer again. We have no views, and two triggers.
+ * Names of what no migration of ours made as it stands (design §10.4). The
+ * worker can write the scan database, and a worker that was taken over could
+ * put a view that never ends where a table was, or a column that is worked
+ * out for hours each time it is read: whoever read it would never answer
+ * again. So everything in it must be, word for word, what our migrations make.
+ *
+ * At any version: a backup from before an update is ours too. The version is
+ * not asked of the database, which could say what it likes.
  */
 export function foreignSchema(db: Db): string[] {
-  const made = (from: Db) =>
-    // By what the row would build, not by what it calls itself: everything
-    // that is not a plain table or an index. SQLite writes these words itself.
-    from.prepare("select name, type || ' ' || name || ' ' || tbl_name || ' ' || sql as made from sqlite_master where sql is not null and not (type = 'table' and sql like 'create table %') and not (type = 'index' and (sql like 'create index %' or sql like 'create unique index %'))").all() as { name: string; made: string }[];
+  const made = (from: Db) => from.prepare("select name, type || ' ' || name || ' ' || tbl_name || ' ' || sql as made from sqlite_master where sql is not null").all() as { name: string; made: string }[];
   if (!ours) {
-    const fresh = openDb(":memory:");
-    ours = new Set(made(fresh).map((o) => o.made));
+    ours = new Set();
+    const fresh = new DatabaseSync(":memory:");
+    const migrations = loadMigrations();
+    for (let n = 0; n <= migrations.length; n++) {
+      migrate(fresh, migrations.slice(0, n));
+      for (const o of made(fresh)) ours.add(o.made);
+    }
     fresh.close();
   }
   return made(db).filter((o) => !ours!.has(o.made)).map((o) => o.name);

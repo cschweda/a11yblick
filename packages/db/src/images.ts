@@ -1,3 +1,4 @@
+import { storedNumbers } from "./stored.ts";
 import { checkHelp } from "./help.ts";
 import type { Db } from "./open.ts";
 import { csv, latestPages } from "./views.ts";
@@ -53,8 +54,8 @@ function all(db: Db, siteId: number): ImageRow[] {
   return rows
     .filter((r) => counted.has(r.page_id))
     .map((r) => {
-      const text = r.image_text ? (JSON.parse(r.image_text) as { words: number; missing: number; pdf: boolean }) : null;
-      return { kind: r.kind, pageId: r.page_id, url: r.url, nodePath: r.node_path, snippet: r.snippet, issueId: r.issue_id, words: text?.words ?? null, missing: text?.missing ?? null, pdf: text?.pdf ?? false, verdict: r.verdict };
+      const text = storedNumbers<{ words: number; missing: number; pdf?: boolean }>(r.image_text, "words", "missing");
+      return { kind: r.kind, pageId: r.page_id, url: r.url, nodePath: r.node_path, snippet: r.snippet, issueId: r.issue_id, words: text?.words ?? null, missing: text?.missing ?? null, pdf: text?.pdf === true, verdict: r.verdict };
     });
 }
 

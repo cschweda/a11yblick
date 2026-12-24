@@ -23,6 +23,8 @@ export { checkHelp, faultHelp, faultOf } from "./help.ts";
 export type { Help } from "./help.ts";
 export { crossFigures } from "./cross-check.ts";
 export type { CrossFigures } from "./cross-check.ts";
+export { reports as voicecapReports } from "./voicecap-fetch.ts";
+export type { Report as VoicecapReport } from "./voicecap-fetch.ts";
 export { exportReadings, keepReading, pageKey, pageReading, parseReading, readingsKept, siteReadings } from "./voicecap.ts";
 export type { PageReading, Reading, ReadPage, SiteReadings } from "./voicecap.ts";
 export { getSite, siteIds, liveSiteIds, createSite, updateSite, deleteSite, purgeDeletedSites } from "./sites.ts";

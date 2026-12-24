@@ -1,4 +1,5 @@
 import { ratio } from "@a11yblick/scan-core";
+import { storedRecord } from "./stored.ts";
 import type { Db } from "./open.ts";
 import { latestPages } from "./views.ts";
 import type { EngineFigure } from "./views.ts";
@@ -24,12 +25,6 @@ export interface CrossFigures extends EngineFigure {
   reviewPages: number;
 }
 
-interface Kept {
-  ran?: false;
-  version: string;
-  criteria: Record<string, "passed" | "failed" | "unsure">;
-}
-
 /** Null until a scan has run it. */
 export function crossFigures(db: Db, siteId: number): CrossFigures | null {
   const pages = latestPages(db, siteId).filter((p) => p.included);
@@ -38,14 +33,15 @@ export function crossFigures(db: Db, siteId: number): CrossFigures | null {
   for (const page of pages) {
     const text = (latest.get(page.pageId) as { kept: string | null } | undefined)?.kept;
     if (!text) continue;
-    const kept = JSON.parse(text) as Kept;
-    if (kept.ran === false) {
+    const kept = storedRecord(text);
+    if (typeof kept.version !== "string" || typeof kept.criteria !== "object" || kept.criteria === null) {
       out.notRun++;
       continue;
     }
     out.pages++;
     out.version = kept.version;
-    for (const [criterion, outcome] of Object.entries(kept.criteria)) {
+    for (const [criterion, outcome] of Object.entries(kept.criteria as Record<string, unknown>)) {
+      if (outcome !== "passed" && outcome !== "failed" && outcome !== "unsure") continue;
       if (outcome === "unsure") {
         out.couldNotTell++;
         continue;
