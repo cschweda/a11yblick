@@ -69,6 +69,26 @@ describe("the overview and the one score", () => {
     expect(Object.values(overview.agreement).reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
   });
 
+  it("counts the passes that had something nobody could decide, and never moves the score for them", () => {
+    const before = siteOverview(r.db, r.siteId);
+    // A page that passes 1.4.3, and that nothing is undecided about.
+    const page = r.db.prepare("select r.page_id, r.scan_id from page_results r where json_extract(r.pairs, '$.\"1.4.3\".outcome') = 'passed' and not exists (select 1 from review_items i where i.page_id = r.page_id and i.criteria like '%1.4.3%')").get() as { page_id: number; scan_id: number };
+    const add = () => Number(r.db.prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, agreement, criteria, first_seen_scan, last_seen_scan) values (?, 'fp-undecided', ?, 'color-contrast', '/html[1]', 'needs-review', '[\"1.4.3\"]', ?, ?)").run(r.siteId, page.page_id, page.scan_id, page.scan_id).lastInsertRowid);
+    const [one, two] = [add(), add()];
+    const after = siteOverview(r.db, r.siteId);
+    // Two undecided elements, one check: a check is a criterion on a page.
+    expect(after.undecidedPasses).toBe(before.undecidedPasses + 1);
+    expect(after.score).toEqual(before.score);
+    const row = (o = criteriaTable(r.db, r.siteId)) => o.find((c) => c.id === "1.4.3")!;
+    expect(criteriaTable(r.db, r.siteId).reduce((n, c) => n + c.pagesUndecided, 0)).toBe(after.undecidedPasses);
+    expect(row().pagesUndecided).toBeLessThanOrEqual(row().pagesPassing);
+    expect(siteRecord(r.db, r.siteId)!.undecidedPasses).toBe(after.undecidedPasses);
+    // Once a person has judged them, they are decided.
+    r.db.prepare(`update review_items set verdict = 'pass' where id in (${one}, ${two})`).run();
+    expect(siteOverview(r.db, r.siteId).undecidedPasses).toBe(before.undecidedPasses);
+    r.db.prepare(`delete from review_items where id in (${one}, ${two})`).run();
+  });
+
   it("lists the site with its score, open issues by owner and a trend point", () => {
     const [site] = siteSummaries(r.db, null);
     expect(site).toMatchObject({ name: "Harbor County Library", score: siteScore(r.db, r.siteId).score, pagesIncluded: 14 });

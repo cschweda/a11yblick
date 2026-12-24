@@ -171,6 +171,15 @@ export function alert(db: Db, input: { siteId?: number | null; scanId?: number |
   db.prepare("insert into alerts (site_id, scan_id, kind, message, created_at) values (?, ?, ?, ?, ?)").run(input.siteId ?? null, input.scanId ?? null, input.kind, input.message, now());
 }
 
+/** Alerts newer than the one numbered `id`, oldest first, with the site's name: for sending them on. */
+export function alertsAfter(db: Db, id: number): { id: number; kind: string; message: string; site: string | null }[] {
+  return db.prepare("select a.id, a.kind, a.message, s.name as site from alerts a left join sites s on s.id = a.site_id where a.id > ? order by a.id").all(id) as { id: number; kind: string; message: string; site: string | null }[];
+}
+
+export function newestAlert(db: Db): number {
+  return (db.prepare("select coalesce(max(id), 0) as id from alerts").get() as { id: number }).id;
+}
+
 export function alerts(db: Db, options: { unseenOnly?: boolean } = {}): AlertRow[] {
   return db.prepare(`select * from alerts ${options.unseenOnly ? "where seen_at is null" : ""} order by id desc limit 200`).all() as unknown as AlertRow[];
 }

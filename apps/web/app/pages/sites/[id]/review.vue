@@ -100,7 +100,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
                 </ul>
               </details>
               <NuxtLink v-else :to="`/pages/${r.pageId}`" style="overflow-wrap: anywhere">{{ r.url }}</NuxtLink>
-              <div class="mono muted" style="overflow-wrap: anywhere">{{ r.nodePath ?? "The page as a whole" }}</div>
+              <div class="mono muted" style="overflow-wrap: anywhere">{{ whereOf(r.nodePath, r.notes) }}</div>
               <pre v-if="r.snippet" class="snippet">{{ r.snippet }}</pre>
               <p v-if="r.measured" class="measured">
                 <span class="swatch" :style="{ background: r.measured.background }" aria-hidden="true"><span :style="{ background: r.measured.text }"></span></span>

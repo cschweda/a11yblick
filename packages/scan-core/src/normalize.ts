@@ -17,7 +17,7 @@ export interface Resolution {
  * §5.5. A rule the map does not know keeps `check: null`: it is stored and
  * reported, and can never reach the score.
  */
-export function normalize(result: EngineResult, resolution: Resolution | null, map: RuleMap): NormalizedResult {
+export function normalize(result: EngineResult, resolution: Resolution | null, map: RuleMap, frame?: string | null): NormalizedResult {
   const info = map.rules[ruleKey(result.engine, result.ruleId)];
   const criteria = info ? info.criteria : [];
   const out: NormalizedResult = {
@@ -36,5 +36,6 @@ export function normalize(result: EngineResult, resolution: Resolution | null, m
     message: maskText(result.message),
   };
   if (result.impact) out.impact = result.impact;
+  if (frame) out.frame = frame;
   return out;
 }

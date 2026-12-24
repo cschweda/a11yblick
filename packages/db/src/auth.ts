@@ -280,6 +280,19 @@ export function setPublicSettings(db: Db, input: Partial<PublicSettings>): strin
   return changed;
 }
 
+const MAILED_KEY = "alerts-mailed-through";
+
+/** The number of the last alert that was emailed; null: none was ever looked at. */
+export function alertsMailedThrough(db: Db): number | null {
+  const row = db.prepare("select value from settings where key = ?").get(MAILED_KEY) as { value: string } | undefined;
+  const id = Number(row?.value ?? Number.NaN);
+  return Number.isInteger(id) ? id : null;
+}
+
+export function setAlertsMailedThrough(db: Db, id: number): void {
+  db.prepare("insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value").run(MAILED_KEY, String(id));
+}
+
 // -------------------------------------------------- the ledger's checkpoints
 
 /**

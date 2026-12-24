@@ -358,9 +358,10 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
     }
 
     result.identity = identityStats(pass.flat, pass.resolutions);
+    const frames = await framesOf(page, pass);
     // Engines do not promise an order (Alfa's varies run to run), so the
     // stored results are put in one: same page, same bytes out.
-    result.results = pass.flat.map((r, i) => normalize(r, pass!.resolutions[i] ?? null, map)).sort(byIdentity);
+    result.results = pass.flat.map((r, i) => normalize(r, pass!.resolutions[i] ?? null, map, frames[i])).sort(byIdentity);
     result.rulesFired = rulesFired(result.results, map);
     result.unmappedRules = result.rulesFired.filter((r) => r.mappedBy === "unmapped").map((r) => ruleKey(r.engine, r.ruleId));
     const merged = merge(result.results, map, trust);
@@ -513,6 +514,36 @@ export function stableView(result: PageResult): unknown {
   // says something about the replay, nothing about the page's result.
   const { replayUnmatched: _unmatched, ...network } = rest.network;
   return { ...rest, network };
+}
+
+/**
+ * For each result about an element inside a frame the page cannot reach into
+ * (someone else's chart, map or video): the host the frame was loaded from.
+ * The host only: the rest of an address can carry keys.
+ */
+async function framesOf(page: Page, pass: Pick<Pass, "flat" | "resolutions">): Promise<(string | null)[]> {
+  const known = new Map<string, string | null>();
+  const out: (string | null)[] = [];
+  for (const [i, result] of pass.flat.entries()) {
+    const target = result.target;
+    const outer = target?.kind === "axe" && target.selector.length > 1 ? target.selector[0] : null;
+    if (result.outcome === "passed" || typeof outer !== "string" || pass.resolutions[i]?.path) {
+      out.push(null);
+      continue;
+    }
+    if (!known.has(outer)) {
+      let host: string | null = null;
+      try {
+        const element = await page.$(outer);
+        host = new URL((await (await element?.contentFrame())?.url()) ?? "").host || null;
+      } catch {
+        // The frame has gone, or has no address: nothing to say about it.
+      }
+      known.set(outer, host);
+    }
+    out.push(known.get(outer) ?? null);
+  }
+  return out;
 }
 
 /** What a page looks like without checking it: is it there, did it change, where does it link. */

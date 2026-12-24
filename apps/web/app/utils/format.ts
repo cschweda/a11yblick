@@ -247,3 +247,10 @@ export function trendText(points: { at: string; score: number }[], timeZone: str
   const between = low < Math.min(first.score, last.score) || high > Math.max(first.score, last.score);
   return `${over} from ${fmtScore(first.score)} on ${day(first.at)} to ${fmtScore(last.score)} on ${day(last.at)}.${between ? ` Lowest ${fmtScore(low)}, highest ${fmtScore(high)}.` : ""}`;
 }
+
+/** Where a result is: its element's path; or whose embedded frame it is inside; or the whole page. */
+export function whereOf(nodePath: string | null, notes: { frame?: string }[] = []): string {
+  if (nodePath) return nodePath;
+  const frame = notes.find((n) => n.frame)?.frame;
+  return frame ? `Inside an embedded frame from ${frame}` : "The page as a whole";
+}

@@ -89,6 +89,16 @@ const effective = (pair: Pair, fp: Set<number>): "passed" | "failed" | "needsRev
   return "other";
 };
 
+/**
+ * Pairs that have something on the page neither engine could settle and no
+ * person has judged yet, as "page:criterion". A pair that passed with such a
+ * thing beside it still passed (§7.1); the screens say how many there are.
+ */
+function undecided(db: Db, siteId: number): Set<string> {
+  const rows = db.prepare("select distinct page_id, criteria from review_items where site_id = ? and present = 1 and verdict = 'unreviewed'").all(siteId) as { page_id: number; criteria: string }[];
+  return new Set(rows.flatMap((row) => parse<string[]>(row.criteria, []).map((criterion) => `${row.page_id}:${criterion}`)));
+}
+
 // ------------------------------------------------------------ points gained
 
 export interface Gain {
@@ -258,6 +268,8 @@ export interface SiteOverview {
   score: Omit<SiteScore, "pagesExcluded"> & { pagesExcluded: number; excluded: { status: string; pages: number }[] };
   /** results older than the stale limit still count, and are said to (§7.3) */
   stale: { days: number; results: number };
+  /** passed checks that had something beside them neither engine could settle and nobody has judged (§7.1) */
+  undecidedPasses: number;
   levels: { A: LevelCount; AA: LevelCount };
   /** open findings behind the score, by how the two engines stand on them (§5.8) */
   agreement: Record<string, number>;
@@ -343,6 +355,8 @@ export function siteOverview(db: Db, siteId: number, now: Date = new Date()): Si
 
   const levels = { A: { passed: 0, failed: 0, needsReview: 0 }, AA: { passed: 0, failed: 0, needsReview: 0 } };
   const levelByCriterion = new Map(scoredCriteria(m).map((c) => [c.id, c.level as "A" | "AA"]));
+  const unsettled = undecided(db, siteId);
+  let undecidedPasses = 0;
   let stale = 0;
   const excluded = new Map<string, number>();
   for (const page of pages) {
@@ -357,6 +371,7 @@ export function siteOverview(db: Db, siteId: number, now: Date = new Date()): Si
       const level = levelByCriterion.get(criterion);
       const outcome = effective(pair, fp);
       if (level && outcome !== "other") levels[level][outcome]++;
+      if (level && outcome === "passed" && unsettled.has(`${page.pageId}:${criterion}`)) undecidedPasses++;
     }
   }
 
@@ -412,6 +427,7 @@ export function siteOverview(db: Db, siteId: number, now: Date = new Date()): Si
   return {
     score: { ...rest, pagesExcluded: pagesExcluded.length, excluded: [...excluded].map(([status, n]) => ({ status, pages: n })).sort((a, b) => b.pages - a.pages) },
     stale: { days: staleDays, results: stale },
+    undecidedPasses,
     levels,
     agreement: tally("select o.agreement as label, count(*) as n from occurrences o join issues i on i.id = o.issue_id where i.site_id = ? and i.state = 'open' and i.scored = 1 and o.state = 'open' group by o.agreement"),
     engines: engineSplit(db, siteId, pages, fp),
@@ -442,6 +458,8 @@ export interface CriterionRow {
   pagesFailing: number;
   pagesPassing: number;
   pagesReview: number;
+  /** of the pages passing, those with something on them nobody could settle yet */
+  pagesUndecided: number;
   issues: number;
   understanding: string;
 }
@@ -458,16 +476,20 @@ export function criteriaTable(db: Db, siteId: number): CriterionRow[] {
   const m = map();
   const fp = falsePositives(db, siteId);
   const untestable = new Set(notTestable(m));
-  const tally = new Map<string, { failing: number; passing: number; review: number; issues: Set<number> }>();
+  const tally = new Map<string, { failing: number; passing: number; review: number; undecided: number; issues: Set<number> }>();
+  const unsettled = undecided(db, siteId);
   for (const page of latestPages(db, siteId)) {
     if (!page.included) continue;
     for (const [criterion, pair] of Object.entries(page.pairs!)) {
-      const entry = tally.get(criterion) ?? { failing: 0, passing: 0, review: 0, issues: new Set<number>() };
+      const entry = tally.get(criterion) ?? { failing: 0, passing: 0, review: 0, undecided: 0, issues: new Set<number>() };
       const outcome = effective(pair, fp);
       if (outcome === "failed") {
         entry.failing++;
         for (const id of pair.issues) if (!fp.has(id)) entry.issues.add(id);
-      } else if (outcome === "passed") entry.passing++;
+      } else if (outcome === "passed") {
+        entry.passing++;
+        if (unsettled.has(`${page.pageId}:${criterion}`)) entry.undecided++;
+      }
       else if (outcome === "needsReview") entry.review++;
       tally.set(criterion, entry);
     }
@@ -483,6 +505,7 @@ export function criteriaTable(db: Db, siteId: number): CriterionRow[] {
       pagesFailing: entry?.failing ?? 0,
       pagesPassing: entry?.passing ?? 0,
       pagesReview: entry?.review ?? 0,
+      pagesUndecided: entry?.undecided ?? 0,
       issues: entry?.issues.size ?? 0,
       understanding: understandingUrl(criterion.title),
     };
@@ -570,7 +593,7 @@ export function issueList(db: Db, siteId: number, filter: IssueFilter = {}): { t
       .prepare(
         `select i.id, i.check_id, c.name, i.criteria, i.scored, i.owner, i.severity, i.state, i.label, i.reason,
           (select count(distinct o.page_id) from occurrences o where o.issue_id = i.id and o.state = 'open') as pages,
-          (select count(*) from occurrences o where o.issue_id = i.id and o.state = 'open') as open_occurrences,
+          (select count(*) from occurrences o where o.issue_id = i.id and o.state = 'open') as unsettledoccurrences,
           (select count(*) from occurrences o where o.issue_id = i.id) as occurrences,
           (select group_concat(distinct o.agreement) from occurrences o where o.issue_id = i.id) as agreements,
           fs.started_at as first_seen, ls.started_at as last_seen
@@ -589,7 +612,7 @@ export function issueList(db: Db, siteId: number, filter: IssueFilter = {}): { t
       label: string | null;
       reason: string | null;
       pages: number;
-      open_occurrences: number;
+      unsettledoccurrences: number;
       occurrences: number;
       agreements: string | null;
       first_seen: string;
@@ -611,7 +634,7 @@ export function issueList(db: Db, siteId: number, filter: IssueFilter = {}): { t
       label: row.label,
       reason: row.reason,
       pages: row.pages,
-      openOccurrences: row.open_occurrences,
+      openOccurrences: row.unsettledoccurrences,
       occurrences: row.occurrences,
       foundBy: foundBy(agreements),
       enginesAgree: agreements.length > 0 && agreements.every((label) => label === "both-agree"),
@@ -1545,6 +1568,7 @@ export interface SiteRecord {
   engines: EngineFigures;
   split: EngineSplit;
   needsReview: number;
+  undecidedPasses: number;
   falsePositives: number;
   versions: { engines: string; ruleMap: string; formula: string; at: string } | null;
   pages: PageRow[];
@@ -1568,6 +1592,7 @@ export function siteRecord(db: Db, siteId: number, now: Date = new Date()): Site
     engines: engineFigures(db, siteId),
     split: overview.engines,
     needsReview: overview.needsReview,
+    undecidedPasses: overview.undecidedPasses,
     falsePositives: overview.falsePositiveIssues,
     versions: overview.versions,
     pages: pageList(db, siteId, { limit: 500 }).all,

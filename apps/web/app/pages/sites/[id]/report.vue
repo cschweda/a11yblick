@@ -40,7 +40,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
       <p class="score" :data-band="scoreBand(r.score.score)">{{ fmtScore(r.score.score) }}</p>
       <ScoreStanding :score="r.score.score" :provisional="r.score.provisional" :pages-not-read="r.score.pagesNotRead" :pages-set-aside="r.score.pagesSetAside" :pages-included="r.score.pagesIncluded" :site-id="r.site.id" :link="false" />
       <p v-if="r.score.score === null"><strong>{{ r.score.why ?? "There is no score yet." }}</strong></p>
-      <p v-else>Out of 100. {{ fmtInt(r.score.passed + r.score.failed) }} checks of a success criterion on a page: {{ fmtInt(r.score.passed) }} passed, {{ fmtInt(r.score.failed) }} failed, on {{ plural(r.score.pagesIncluded, "page") }}. {{ plural(r.needsReview, "result is", "results are") }} waiting for a person and in neither count.</p>
+      <p v-else>Out of 100. {{ fmtInt(r.score.passed + r.score.failed) }} checks of a success criterion on a page: {{ fmtInt(r.score.passed) }} passed, {{ fmtInt(r.score.failed) }} failed, on {{ plural(r.score.pagesIncluded, "page") }}. {{ plural(r.needsReview, "result is", "results are") }} waiting for a person and in neither count.<template v-if="r.undecidedPasses"> {{ fmtInt(r.undecidedPasses) }} of the passed checks had such a result beside them: what the engines could settle passed.</template></p>
 
       <h3 style="margin-top: 1.75rem">What this report is</h3>
       <p>The results of automated tests, run by two open-source rule engines (Alfa and axe-core) on every page listed, against the WCAG 2.1 level A and AA success criteria that software can test. It lists every criterion, every page and every open finding as they stood when the report was made.</p>

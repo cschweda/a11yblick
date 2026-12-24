@@ -6,6 +6,13 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+### Added
+
+- **New alerts are emailed to every superadmin** when email is set up: a scan that failed, stalled or was blocked, a backup that failed, a server low on memory. One message for several at once; alerts from before the update are not sent.
+- **An alert when the scanner stops reporting** for ten minutes. Until now only the status page showed it.
+- **A failure inside an embedded chart, map or video says whose it is:** "Inside an embedded frame from" and the host, in place of "The page as a whole". It appears once the page is next scanned. The failure counts as before.
+- **How many passed checks had something undecided beside them,** on the overview, for each success criterion and on the printed report. The score is unchanged.
+
 ## [1.0.18] - 2026-12-24
 
 ### Added

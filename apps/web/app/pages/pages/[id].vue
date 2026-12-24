@@ -251,10 +251,10 @@ const titleOf = (url: string) => {
             <tr v-for="g in part.groups" :key="g.first.issueId">
               <th scope="row"><NuxtLink :to="`/issues/${g.first.issueId}`">{{ g.first.title }}</NuxtLink><div v-if="!g.first.scored" class="small" style="font-weight: 400"><span class="tag">Not scored</span></div></th>
               <td class="wide">
-                <span class="mono" style="overflow-wrap: anywhere">{{ g.first.nodePath ?? "The page as a whole" }}</span> <span v-if="numberOf(g.first.nodePath)" class="tag">Number {{ numberOf(g.first.nodePath) }} in the picture</span><pre v-if="g.first.snippet" class="snippet">{{ g.first.snippet }}</pre>
+                <span class="mono" style="overflow-wrap: anywhere">{{ whereOf(g.first.nodePath, g.first.notes) }}</span> <span v-if="numberOf(g.first.nodePath)" class="tag">Number {{ numberOf(g.first.nodePath) }} in the picture</span><pre v-if="g.first.snippet" class="snippet">{{ g.first.snippet }}</pre>
                 <details v-if="g.all.length > 1" style="margin-top: 0.5rem">
                   <summary>{{ g.all.length - 1 }} more {{ g.all.length === 2 ? "element" : "elements" }}<span class="sr-only"> with “{{ g.first.title }}”</span></summary>
-                  <div v-for="f in g.all.slice(1)" :key="f.id" style="margin-top: 0.6rem"><span class="mono" style="overflow-wrap: anywhere">{{ f.nodePath ?? "The page as a whole" }}</span><pre v-if="f.snippet" class="snippet">{{ f.snippet }}</pre></div>
+                  <div v-for="f in g.all.slice(1)" :key="f.id" style="margin-top: 0.6rem"><span class="mono" style="overflow-wrap: anywhere">{{ whereOf(f.nodePath, f.notes) }}</span><pre v-if="f.snippet" class="snippet">{{ f.snippet }}</pre></div>
                 </details>
               </td>
               <td class="num">{{ g.first.criteria.join(", ") || "—" }}</td>
@@ -302,7 +302,7 @@ const titleOf = (url: string) => {
           <tbody>
             <tr v-for="r in page.review" :key="r.id">
               <th scope="row"><NuxtLink :to="{ path: `/sites/${data.site.id}/review`, query: { onpage: page.id } }">{{ r.title }}</NuxtLink></th>
-              <td class="wide"><span class="mono" style="overflow-wrap: anywhere">{{ r.nodePath ?? "The page as a whole" }}</span></td>
+              <td class="wide"><span class="mono" style="overflow-wrap: anywhere">{{ whereOf(r.nodePath, r.notes) }}</span></td>
               <td><EngineWhy :agreement="r.agreement" :notes="r.notes" :about="`${agreementWord(r.agreement)}, for ${r.title}`" /></td>
               <td><StateWord :value="r.verdict" /></td>
             </tr>

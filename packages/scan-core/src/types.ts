@@ -67,6 +67,8 @@ export interface NormalizedResult {
   landmark: string | null;
   inContent: boolean | null;
   message: string;
+  /** the host of the embedded frame the element is in, when it could not be reached inside it */
+  frame?: string;
   impact?: string;
 }
 
@@ -89,6 +91,8 @@ export interface FindingRule {
   ruleId: string;
   outcome: Outcome;
   message: string;
+  /** see NormalizedResult.frame */
+  frame?: string;
   impact?: string;
 }
 

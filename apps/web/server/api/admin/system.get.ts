@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { core, workspace } from "../../utils/core";
 import { adminOf } from "../../utils/http";
+import { mailConfigured } from "../../utils/mail";
 
 // What an admin needs to see about the instance: the worker, the alerts,
 // the rules the map does not know (reported, never scored), the files.
@@ -32,5 +33,6 @@ export default defineEventHandler(async (event) => {
     files: { scanData: size(process.env.A11YBLICK_DB), accounts: size(process.env.A11YBLICK_ACCOUNTS_DB) },
     timeZone: process.env.TZ ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
     node: process.version,
+    emailed: mailConfigured(),
   };
 });

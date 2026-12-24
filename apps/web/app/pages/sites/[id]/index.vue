@@ -72,6 +72,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
           <p v-else class="muted" style="margin-top: 1.25rem">
             Out of 100. Of <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(total) }} checks</NuxtLink> of a success criterion on a page that both engines could settle, <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(o.score.passed) }} passed</NuxtLink> and <NuxtLink :to="`/sites/${id}/issues`" class="num">{{ fmtInt(o.score.failed) }} failed</NuxtLink>, across <NuxtLink :to="`/sites/${id}/pages?status=scanned`">{{ plural(o.score.pagesIncluded, "scanned page") }}</NuxtLink>.
           </p>
+          <p v-if="o.undecidedPasses" class="muted">{{ fmtInt(o.undecidedPasses) }} of the passed checks also had something on the page neither engine could settle, and nobody has judged it yet. <NuxtLink :to="`/sites/${id}/review`">Review it</NuxtLink></p>
           <p v-if="o.score.score !== null && o.engineFigures.alfa.score !== o.engineFigures.axe.score" class="differ"><strong>The engines differ.</strong> axe-core alone: {{ fmtScore(o.engineFigures.axe.score) }}. Alfa alone: {{ fmtScore(o.engineFigures.alfa.score) }}. <NuxtLink :to="{ path: `/sites/${id}/engines`, query: { engine: o.engineFigures.alfa.failed >= o.engineFigures.axe.failed ? 'alfa' : 'axe', outcome: 'failed' } }">See each check, what the other engine said, and what the score counts it as</NuxtLink>.</p>
           <div style="margin-top: 1.75rem; max-width: 40rem">
             <h3 class="label">The score over time</h3>

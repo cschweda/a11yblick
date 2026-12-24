@@ -89,6 +89,7 @@ function build(group: Group, map: RuleMap, trust: TrustTable, scored: Set<string
     .map((r) => {
       const rule: FindingRule = { engine: r.engine, ruleId: r.ruleId, outcome: r.outcome, message: r.message };
       if (r.impact) rule.impact = r.impact;
+      if (r.frame) rule.frame = r.frame;
       return rule;
     })
     .sort((a, b) => ruleKey(a.engine, a.ruleId).localeCompare(ruleKey(b.engine, b.ruleId)));

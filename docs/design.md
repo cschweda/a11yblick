@@ -267,6 +267,8 @@ The policy is **union**: a failure from either engine counts. Monitoring should 
 
 **Decided December 20, 2026: ARIA attribute checks stay as they are.** For `aria-valid-attr`, `aria-valid-attr-value` and `aria-allowed-attr`, Alfa's rules declare no WCAG criterion and axe's declare 4.1.2. A failure both engines report is scored under 4.1.2; a failure only Alfa reports is shown and not scored. Charging it to 4.1.2 would be this project guessing a criterion the rule's authors did not give it (§5.5), and only WCAG 2.1 A and AA failures may move the score (§2).
 
+**Inside someone else's frame** (added December 24, 2026). axe-core tests embedded charts, maps and videos too. When the frame is from another origin the page cannot reach into it, so such a failure has no element path or snippet. The scan notes the host the frame came from, and only the host, because the rest of an address can carry keys. It is kept with the engine's reason, takes no part in a fingerprint, and changes no result.
+
 ### 5.9 Measuring contrast the engines could not decide
 
 axe-core answers "can't tell" for text whose background it cannot work out from the styles: text over a picture, a gradient, a positioned layer. Those items go to Needs review, and on a site with a banner image on every page there are hundreds, each asking a person to open the page and measure.
@@ -358,6 +360,8 @@ The unit is a **(page, WCAG 2.1 A/AA success criterion)** pair, using only pages
 | **Passed** | At least one check mapped to this criterion was applicable, and none failed |
 | **Needs review** | Only "can't tell" / "incomplete" results; excluded from the score |
 | **Not applicable** | No mapped check applied to the page |
+
+**Passed, with something undecided** (decided December 24, 2026). A pair passes when something passed and nothing failed, even if other elements on the page could not be settled. The score keeps that rule. The overview, the criteria list and the printed report now say how many passed pairs have such an element that nobody has judged, so the figure cannot be read as more than it is.
 
 Criteria that no automated check covers are listed as **not testable automatically**. 4.1.1 Parsing is excluded (the W3C errata treats it as always satisfied for HTML). WCAG 2.2-only and AAA criteria are out of scope.
 

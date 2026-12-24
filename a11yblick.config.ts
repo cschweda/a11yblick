@@ -486,6 +486,8 @@ export const crawl = {
   blockedShareToPause: 0.1,
   /** A scan whose worker has said nothing for this long is marked `stalled`. */
   stallMinutes: 15,
+  /** The web app raises an alert when the worker has reported nothing for this long. */
+  workerSilentMinutes: 10,
   /**
    * When the scanner cannot reach its own egress proxy (it is restarting,
    * during an update), the page is not at fault: it is put back and tried
@@ -662,6 +664,15 @@ export const mail = {
   apiUrl: "https://api.resend.com/emails",
   /** How long one send may take before it is given up; the link is still shown. */
   timeoutMs: 10_000,
+  /** New alerts, emailed to every superadmin when email is set up. */
+  alerts: {
+    /** The web app looks this often for new ones. */
+    lookEverySeconds: 60,
+    /** After a send that failed for everyone, the next try is this much later. */
+    retryMinutes: 15,
+    /** Alerts written out in one message; the rest are counted. */
+    atMost: 10,
+  },
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -718,12 +729,12 @@ export const settings: readonly Setting[] = [
   {
     name: "A11YBLICK_RESEND_KEY",
     example: "",
-    about: ["Optional. A Resend API key (resend.com): invitations are then emailed as", "well as shown. Empty: no email is sent. Only the web container reads it."],
+    about: ["Optional. A Resend API key (resend.com): invitations, and alerts to the", "superadmins, are then emailed as well as shown. Empty: no email is sent. Only the web container reads it."],
   },
   {
     name: "A11YBLICK_MAIL_FROM",
     example: "",
-    about: ["The address invitations are sent from, on a domain verified with Resend.", "  A11YBLICK_MAIL_FROM=a11yblick <noreply@example.org>"],
+    about: ["The address email is sent from, on a domain verified with Resend.", "  A11YBLICK_MAIL_FROM=a11yblick <noreply@example.org>"],
   },
   {
     name: "A11YBLICK_COMPOSE",
