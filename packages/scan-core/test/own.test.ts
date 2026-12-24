@@ -38,6 +38,15 @@ describe("a description that is a file name", () => {
     expect(ownFindings([result("axe", "color-contrast", "passed", "/html[1]/p[1]", { snippetTree: tree("p", [["alt", "a.png"]]) })], map)).toEqual([]);
   });
 
+  it("counts a PDF's name only where the image itself is a PDF, which no visitor can see", () => {
+    for (const src of ["https://example.org/uploads/Training_Flyer_c4af.pdf", "/a/Flyer.PDF?v=2", "flyer.pdf#page=1"]) expect(ownFindings(image([["src", src], ["alt", "Training Flyer.pdf"]]), map), src).toHaveLength(1);
+    // An icon that links to a document may fairly be named after it.
+    for (const src of ["/icons/pdf.svg", "/thumb.png?of=report.pdf"]) expect(ownFindings(image([["src", src], ["alt", "Annual report.pdf"]]), map), src).toEqual([]);
+    expect(ownFindings(image([["alt", "Annual report.pdf"]]), map)).toEqual([]);
+    expect(ownFindings(image([["src", "flyer.pdf"], ["alt", "Training on May 9, College of DuPage"]]), map)).toEqual([]);
+    expect(ownFindings(image([["src", "flyer.pdf"], ["alt", "Download flyer.pdf"]]), map)).toEqual([]);
+  });
+
   it("goes by the name a screen reader uses: aria-label before alt", () => {
     expect(ownFindings(image([["alt", "a.png"], ["aria-label", "Agency logo"]]), map)).toEqual([]);
     expect(ownFindings(image([["alt", "a.png"], ["aria-labelledby", "caption"]]), map)).toEqual([]);

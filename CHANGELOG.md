@@ -6,6 +6,14 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+### Scoring
+
+- **A PDF placed on a page as if it were an image, and described only by the PDF's file name, now fails 1.1.1.** Most browsers show a broken image there, and 1.0.20 looked only for the names of image files. A PDF's name on a real image, such as an icon, is still left alone. One page on the sites we scan is known to have this.
+
+### Fixed
+
+- **The overview said the count of pages with an unreadable image "is not part of the score"** beside a score those very pages had lowered. It now says how many of them lower it and why, and that Needs review counts single results, not pages.
+
 ### Security
 
 - **A real page chosen for Proof is shown only while the public summary is on.** With it off, someone signed in could still read the address and score of a chosen page on a site they were not given. No page had been chosen on any instance we run.
