@@ -47,6 +47,7 @@ The fourth red team and blue team audit: one high finding, six medium, four low 
 
 ### Changed
 
+- **"Commercial-grade" is gone** from every page, the README and the social card. The heading says what can be checked instead: "Two industry accessibility engines. Every page. One score."
 - **The name in the top bar opens this app's own front page,** not a11yblick.com, which is now linked at the foot of every page.
 - **a11yblick.com's front page shows a real site's first score** in place of the demonstration site's, whose faults are planted. The sample reports are as they were.
 - **The account link in the top bar says "Your account"** in place of the person's name. For an account named "admin" there were two links that read alike.

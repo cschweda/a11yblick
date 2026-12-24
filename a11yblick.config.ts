@@ -234,7 +234,7 @@ export const instance = {
    * sign-in page and its public pages. (The README repeats it by hand.)
    */
   pitch:
-    "a11yblick is a commercial-grade accessibility scanner for websites. It scans a single web page or crawls a whole website, tests every page against WCAG 2.1 A and AA with two rule engines, and reports one score, with every problem it found and how to fix it.",
+    "a11yblick is an accessibility scanner for websites. It scans a single web page or crawls a whole website, tests every page against WCAG 2.1 A and AA with two outside engines, Siteimprove’s Alfa and Deque’s axe-core, and reports one score, with every problem it found and how to fix it.",
   /**
    * The same thing as a picture, for the top of every public page: a
    * heading, three steps, and what is scanned and what is not.
@@ -247,7 +247,7 @@ export const instance = {
      * (`.github/assets/og-image.html`).
      */
     tagline: "Your site’s accessibility, at a glance.",
-    heading: "A commercial-grade accessibility scanner for websites",
+    heading: "Two industry accessibility engines. Every page. One score.",
     steps: [
       { title: "Give it a web address", text: "One web page, or a whole website." },
       { title: "It tests every page", text: "Against WCAG 2.1 A and AA, with two rule engines." },

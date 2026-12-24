@@ -255,13 +255,13 @@ const news = latest(readFileSync(`${ROOT}CHANGELOG.md`, "utf8"), 3);
 
 const home = page(
   "/",
-  "a11yblick: a commercial-grade accessibility scanner for websites, free and open source",
+  "a11yblick: an accessibility scanner for websites, free and open source",
   `${PITCH} ${NOT_FILES.text} ${NOT_FILES.name}. Free, open source, self-hosted.`,
   `
 <div class="hero">
 <div class="block">
 <p class="label"><span>Accessibility scanner for websites</span><span>WCAG 2.1 A/AA</span></p>
-<h1>${esc(W.heading)}, without the license fee</h1>
+<h1>${esc(W.heading)}</h1>
 <p class="tagline">${esc(W.tagline)}</p>
 <p><strong>${esc(PITCH)}</strong></p>
 <p>It does the job that commercial accessibility platforms charge thousands of dollars a year for, on a schedule, with one of its two engines the engine behind Siteimprove’s own product. Free, open source, and on your own server.</p>
