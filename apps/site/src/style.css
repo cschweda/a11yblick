@@ -93,6 +93,7 @@ h3 { font-size: 1.1875rem; font-weight: 800; letter-spacing: -0.01em; margin-bot
 .block .label { color: var(--on-block); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; margin-bottom: 2rem; }
 .block h1 { font-family: var(--display); font-weight: 400; font-size: clamp(2.25rem, 5.4vw, 4.5rem); line-height: 0.95; letter-spacing: -0.04em; margin-bottom: 2rem; }
 .block p { max-width: 46ch; }
+.block .tagline { font-family: var(--display); font-size: clamp(1.375rem, 2.4vw, 1.875rem); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 1.5rem; }
 .block a:hover { color: var(--on-block); text-decoration-thickness: 3px; }
 .block :focus-visible { outline-color: var(--on-block); }
 /* The label sits level with the block's beside it; the rest is spread down the box, so no end of it is left empty. */

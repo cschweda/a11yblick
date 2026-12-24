@@ -21,7 +21,7 @@ Run them on the server, in the `a11yblick` folder (usually `~/a11yblick`). Where
 | See whether anything is wrong, and what to do | `dc exec web a11yblick doctor` |
 | See every site's score and scans | `dc exec web a11yblick status` |
 | Start everything | `dc up -d` |
-| Take a backup now | `dc exec web a11yblick backup --to /backups --keep 14` |
+| Take a backup now (one is taken every night by itself) | `dc exec web a11yblick backup --nightly` |
 
 `doctor` changes nothing and is always safe to run. Read what it prints: each problem comes with the command that fixes it.
 
@@ -44,13 +44,13 @@ Run them on the server, in the `a11yblick` folder (usually `~/a11yblick`). Where
 
 ## If the server is lost
 
-A new server, [install.md](install.md), then restore the newest pair of backup files ([operations.md](operations.md), sections 3 and 9). This only works if the backups were being copied somewhere else. Check that today:
+A new server, [install.md](install.md), then restore the newest pair of backup files ([operations.md](operations.md), sections 3 and 9). This only works if the backups were being copied somewhere else, or the hosting provider keeps backups of the whole server. Check that today:
 
 ```bash
 dc exec web a11yblick doctor | grep backup
 ```
 
-and ask where the off-server copies go. If the answer is "nowhere", set that up before anything else ([operations.md](operations.md), section 2).
+and ask where the off-server copies go, or whether the provider's backups are on. If the answer is "nowhere", set that up before anything else ([operations.md](operations.md), section 2).
 
 ## Who to ask
 

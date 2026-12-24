@@ -19,6 +19,14 @@ interface Full {
   worker?: { state: string; heartbeatAt: string | null; startedAt: string | null; silentAfterSeconds: number };
   ledger?: { entries: number; newestAt: string | null; checkpointAt: string | null; checkpointsBehind: number };
   memory?: { totalBytes: number; availableBytes: number; swapTotalBytes: number; swapFreeBytes: number; level: "ok" | "low" | "very-low"; lowest: { at: string; availableBytes: number } | null; lowBelowBytes: number; since: string } | null;
+  backup?: Backup | null;
+}
+interface Backup {
+  state: "ok" | "failing" | "late" | "none";
+  last: { finishedAt: string; bytes: number; holds: { sites: number; scans: number; pages: number; ledgerEntries: number; accounts: number }; damaged: string[] } | null;
+  failure: { at: string; reason: string } | null;
+  kept: number; oldestAt: string | null; nextAt: string;
+  schedule: { hour: number; minute: number; keep: number; staleHours: number; retryMinutes: number };
 }
 const me = useMe();
 const { data, refresh } = await usePageData<Status>("/api/public/status");
@@ -53,6 +61,9 @@ const parts = computed(() => [
 const mb = (bytes: number | null) => (bytes === null ? "—" : bytes >= 1073741824 ? `${(bytes / 1073741824).toFixed(1)} GB` : `${(bytes / 1048576).toFixed(1)} MB`);
 const diskUsed = computed(() => { const d = full.value?.database; return d?.diskTotalBytes && d.diskFreeBytes !== null ? Math.round((1 - d.diskFreeBytes / d.diskTotalBytes) * 100) : null; });
 const memory = computed(() => full.value?.memory ?? null);
+const backup = computed(() => full.value?.backup ?? null);
+const BACKUP = { ok: { word: "Up to date", dot: "ok" }, failing: { word: "Last try failed", dot: "degraded" }, late: { word: "Late", dot: "down" }, none: { word: "None yet", dot: "degraded" } } as const;
+const nightlyAt = computed(() => { const t = backup.value?.schedule; return t ? `${t.hour % 12 || 12}:${String(t.minute).padStart(2, "0")} ${t.hour < 12 ? "AM" : "PM"}` : ""; });
 const part = (some: number, all: number) => (all ? Math.round((some / all) * 100) : 0);
 </script>
 
@@ -80,12 +91,24 @@ const part = (some: number, all: number) => (all ? Math.round((some / all) * 100
             <td>{{ p.what }}</td>
             <td class="nowrap"><span class="statusdot" :class="p.state === 'working' ? 'statusdot-ok' : 'statusdot-down'"><span class="dot" aria-hidden="true" />{{ p.state === "working" ? "Operational" : "Outage" }}</span></td>
           </tr>
+          <tr v-if="backup">
+            <th scope="row"><a href="#st-backup">Backup</a></th>
+            <td>A copy of both databases, taken and checked every night. Shown to admins only.</td>
+            <td class="nowrap"><span class="statusdot" :class="`statusdot-${BACKUP[backup.state].dot}`"><span class="dot" aria-hidden="true" />{{ BACKUP[backup.state].word }}</span></td>
+          </tr>
         </tbody>
       </table>
     </div>
 
     <div v-if="memory && memory.level !== 'ok'" class="notice" role="alert" style="margin-top: 1.5rem">
       <strong>The server is {{ memory.level === "low" ? "low" : "very low" }} on memory:</strong> {{ mb(memory.availableBytes) }} of {{ mb(memory.totalBytes) }} is available. {{ s.scanning ? "A scan is running, which takes most of it; if this lasts, scan fewer pages at once or wait for the scan to end." : "No scan is running, so something else on the server is using it." }} <NuxtLink v-if="seesAll(me?.user.role)" to="/admin/system">Alerts</NuxtLink>
+    </div>
+
+    <div v-if="backup && (backup.state === 'late' || backup.state === 'failing')" class="notice" role="alert" style="margin-top: 1.5rem">
+      <strong>{{ backup.state === "late" ? "The nightly backup is late:" : "The last try at a nightly backup failed:" }}</strong>
+      <template v-if="backup.last"> the newest is from <AppTime :at="backup.last.finishedAt" />.</template><template v-else> there is none yet.</template>
+      <template v-if="backup.failure"> At <AppTime :at="backup.failure.at" /> it said: {{ backup.failure.reason }}. It is tried again every {{ backup.schedule.retryMinutes }} minutes.</template>
+      Scans and scores are not affected. <a href="#st-backup">Details</a>
     </div>
 
     <template v-if="full">
@@ -152,6 +175,19 @@ const part = (some: number, all: number) => (all ? Math.round((some / all) * 100
           <div><dt>Swap used</dt><dd class="figure">{{ memory.swapTotalBytes ? `${part(memory.swapTotalBytes - memory.swapFreeBytes, memory.swapTotalBytes)}%` : "None" }}</dd><dd v-if="memory.swapTotalBytes" class="small muted">{{ mb(memory.swapTotalBytes - memory.swapFreeBytes) }} of {{ mb(memory.swapTotalBytes) }}</dd></div>
         </dl>
         <p class="small muted" style="margin-top: 1rem; max-width: 60rem">Available memory is the figure to watch: under {{ mb(memory.lowBelowBytes) }} this page warns, and an alert is kept under Admin, System. Swap is disk space that holds memory nothing has used for a while. It stays full until those programs restart, and that is harmless while memory is available. “Lowest seen” covers the last 24 hours, or since <AppTime :at="memory.since" /> if that is later.</p>
+      </section>
+
+      <section v-if="backup" class="section panel" aria-labelledby="st-backup">
+        <h2 id="st-backup" tabindex="-1">Nightly backup</h2>
+        <dl class="facts">
+          <div><dt>Last backup</dt><dd style="font-weight: 700"><AppTime v-if="backup.last" :at="backup.last.finishedAt" /><span v-else>None yet</span></dd><dd class="small"><span class="statusdot" :class="`statusdot-${BACKUP[backup.state].dot}`"><span class="dot" aria-hidden="true" />{{ BACKUP[backup.state].word }}</span></dd></div>
+          <div v-if="backup.last"><dt>Size</dt><dd class="figure">{{ mb(backup.last.bytes) }}</dd><dd class="small muted">compressed</dd></div>
+          <div><dt>Kept</dt><dd class="figure">{{ fmtInt(backup.kept) }}</dd><dd class="small muted">of {{ backup.schedule.keep }} at most<template v-if="backup.oldestAt">; oldest <AppTime :at="backup.oldestAt" /></template></dd></div>
+          <div><dt>Next backup</dt><dd style="font-weight: 700"><AppTime :at="backup.nextAt" /></dd></div>
+        </dl>
+        <p v-if="backup.last" style="margin-top: 1rem; max-width: 60rem">The last one holds {{ plural(backup.last.holds.sites, "site") }}, {{ plural(backup.last.holds.scans, "scan") }}, {{ plural(backup.last.holds.pages, "page") }}, {{ plural(backup.last.holds.ledgerEntries, "scan ledger entry", "scan ledger entries") }} and {{ plural(backup.last.holds.accounts, "account") }}, counted in the copy after it was read back from the disk.</p>
+        <p v-if="backup.last?.damaged.length" class="tone-caution" style="max-width: 60rem">{{ plural(backup.last.damaged.length, "older copy", "older copies") }} can no longer be opened and {{ backup.last.damaged.length === 1 ? "is" : "are" }} not counted: {{ backup.last.damaged.join(", ") }}</p>
+        <p class="small muted" style="max-width: 60rem">Taken every night at {{ nightlyAt }}, server time, and called late after {{ backup.schedule.staleHours }} hours; a failure raises an alert under Admin, System. These copies are on this server: they undo a mistake or a damaged file. For the loss of the server itself, rely on the hosting provider’s backups. Pictures of pages are not included.</p>
       </section>
 
       <section v-if="full.web && full.database && full.worker && full.ledger" class="section panel" aria-labelledby="st-parts">

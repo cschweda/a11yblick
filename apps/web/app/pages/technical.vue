@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { egressAllowedPorts } from "../../../../a11yblick.config.ts";
 // Technical details: what the score is, how the software is built and how it
 // is tested. Nothing here is this instance's data, so the page can be public
 // (design §10.5). The numbers are from rule-map/proof.json, written by the gates.
@@ -53,7 +54,8 @@ const me = useMe();
             </tbody>
           </table>
         </div>
-        <p style="margin-top: 1rem">Both run on every page, unmodified. Their results are matched element by element and combined before anything is counted: a failure either engine finds counts, provided the rule that found it has shown on the W3C’s test cases that it can be trusted to decide alone. Where one engine fails something and the other cannot tell, or neither can tell, the result goes to Needs review and stays out of the score. <NuxtLink to="/trust#engines">More on why they differ and how they are reconciled</NuxtLink></p>
+        <p style="margin-top: 1rem">Both run on every page, unmodified. Their results are matched element by element and combined before anything is counted. <NuxtLink to="/trust#engines">More on why they differ and how they are reconciled</NuxtLink></p>
+        <p>A failure either engine finds counts, even when the other passes the element or cannot tell. The exception is a rule the W3C’s own ACT test cases have shown to be wrong. The threshold is one: a rule that reports a failure on even one case, of an approved ACT rule, whose published answer is “passed” no longer decides alone. What only such rules report goes to Needs review, until a later engine version gets the case right. A rule the W3C has no cases for is taken at its word. Where neither engine reports a failure and at least one cannot tell, the result also goes to Needs review. Nothing in Needs review is in the score.</p>
       </div>
     </section>
 
@@ -116,7 +118,7 @@ const me = useMe();
       <div class="col-8">
         <ul class="plainlist">
           <li><strong>Self-hosted.</strong> It runs on the organization’s own server, as containers. Nothing is sent to a11yblick’s authors or to either engine’s maker.</li>
-          <li><strong>The worker is treated as untrusted.</strong> It runs other people’s JavaScript, so it holds no keys, cannot open the accounts database, has a read-only file system and no capabilities, and reaches the internet only through a proxy that refuses private and internal addresses.</li>
+          <li><strong>The worker is treated as untrusted.</strong> It runs other people’s JavaScript, so it holds no keys, cannot open the accounts database, has a read-only file system and no capabilities, and reaches the internet only through a proxy. For every connection the proxy looks the name up itself, refuses it if any address it gives is not public, and connects to the address it checked, so a second lookup cannot answer differently. Refused are private networks (RFC 1918), loopback, link-local (which includes the cloud metadata address, 169.254.169.254), carrier-grade NAT and reserved ranges, their IPv6 counterparts, and every port but {{ egressAllowedPorts.join(" and ") }}. Only an exact host and port named by whoever runs the server is exempt.</li>
           <li><strong>The web app</strong> holds the accounts: passwords hashed with Argon2id, sessions as hashed tokens, roles by site, every change in an audit log. Everything needs a sign-in except what an admin has chosen to make public.</li>
           <li><strong>Data</strong> is SQLite on the server’s disk, with numbered forward-only migrations, backup and restore commands and a retention schedule.</li>
           <li><strong>Stack:</strong> TypeScript on Node 24; Nuxt 4 for the web app; Playwright and Chromium for rendering; Alfa and axe-core for the rules.</li>

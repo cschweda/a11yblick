@@ -1,7 +1,7 @@
-import { mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, statSync, truncateSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { auth, heartbeat, markIssue, openDb, siteScore, workerStarted, workerStopped } from "@a11yblick/db";
+import { auth, heartbeat, markIssue, nightlyFolder, noteNightlyFailure, openDb, siteScore, takeNightly, workerStarted, workerStopped } from "@a11yblick/db";
 import type { Db } from "@a11yblick/db";
 import { chromium } from "playwright";
 import type { Browser } from "playwright";
@@ -141,7 +141,7 @@ describe("backup and restore", () => {
     expect(withDb((db) => siteScore(db, 1).score)).not.toBe(scoreBefore);
 
     // Someone is signed in and an invitation is open when the backup is put back.
-    const said = restore({ db: dbFile, from: taken, accounts: accountsFile, force: true });
+    const said = await restore({ db: dbFile, from: taken, accounts: accountsFile, force: true });
     expect(said.join("\n")).toMatch(/Everyone is signed out/);
     expect(picture(dbFile)).toBe(before);
     expect(withDb((db) => siteScore(db, 1).score)).toBe(scoreBefore);
@@ -156,25 +156,57 @@ describe("backup and restore", () => {
     expect(result.fixed).toBeGreaterThan(0);
   });
 
-  it("refuses while the worker is running, and refuses a file that is not a good database", () => {
+  it("refuses while the worker is running, and refuses a file that is not a good database", async () => {
     withDb((db) => heartbeat(db));
-    expect(() => restore({ db: dbFile, from: taken })).toThrow(/Stop the app first/);
+    await expect(restore({ db: dbFile, from: taken })).rejects.toThrow(/Stop the app first/);
     // A worker that has just stopped in good order is known to be stopped: no waiting, no --force.
     withDb((db) => workerStopped(db));
-    expect(restore({ db: dbFile, from: taken }).length).toBeGreaterThan(0);
+    expect((await restore({ db: dbFile, from: taken })).length).toBeGreaterThan(0);
     withDb((db) => heartbeat(db));
-    expect(() => restore({ db: dbFile, from: taken })).toThrow(/Stop the app first/);
-    expect(() => restore({ db: dbFile, from: join(backups, "a11yblick-19990101T000000Z.db"), force: true })).toThrow(/no backup/);
+    await expect(restore({ db: dbFile, from: taken })).rejects.toThrow(/Stop the app first/);
+    await expect(restore({ db: dbFile, from: join(backups, "a11yblick-19990101T000000Z.db"), force: true })).rejects.toThrow(/no backup/);
+  });
+
+  it("puts a nightly, compressed backup back, accounts and all", async () => {
+    const nightly = nightlyFolder(backups);
+    const made = await takeNightly({ db: dbFile, accounts: accountsFile, to: nightly });
+    const then = picture(dbFile);
+    withDb((db) => db.prepare("update sites set name = 'Renamed since'").run());
+    const accounts = auth.openAuthDb(accountsFile);
+    accounts.prepare("update users set name = 'Renamed since'").run();
+    accounts.close();
+
+    const said = await restore({ db: dbFile, from: join(nightly, made.file), accounts: accountsFile, force: true });
+    expect(said.join("\n")).toMatch(/Everyone is signed out/);
+    expect(picture(dbFile)).toBe(then);
+    const restored = auth.openAuthDb(accountsFile);
+    expect(auth.listUsers(restored).map((u) => u.name)).toEqual(["Ada"]);
+    restored.close();
+    // Nothing half done is left beside the databases.
+    expect([...readdirSync(join(dir, "data")), ...readdirSync(join(dir, "private"))].filter((name) => name.includes("restoring"))).toEqual([]);
+  });
+
+  it("leaves everything as it was when a compressed backup is damaged", async () => {
+    const nightly = join(dir, "damaged");
+    const made = await takeNightly({ db: dbFile, accounts: accountsFile, to: nightly });
+    truncateSync(join(nightly, made.accountsFile!), 100);
+    const then = picture(dbFile);
+    const files = readdirSync(join(dir, "data")).filter((name) => !/-(wal|shm)$/.test(name));
+    await expect(restore({ db: dbFile, from: join(nightly, made.file), accounts: accountsFile, force: true })).rejects.toThrow(/cannot be read; nothing was restored/);
+    expect(picture(dbFile)).toBe(then);
+    expect(readdirSync(join(dir, "data")).filter((name) => !/-(wal|shm)$/.test(name))).toEqual(files);
   });
 });
 
 describe("doctor", () => {
   const look = (now?: Date) => doctor({ db: dbFile, accounts: accountsFile, backups, ...(now ? { now } : {}) });
 
-  it("finds nothing wrong with a healthy instance", () => {
+  it("finds nothing wrong with a healthy instance", async () => {
     withDb((db) => heartbeat(db));
+    await takeNightly({ db: dbFile, accounts: accountsFile, to: nightlyFolder(backups) });
     const findings = look();
     expect(findings.filter((f) => !f.ok).map((f) => f.what)).toEqual([]);
+    expect(findings.map((f) => f.what).join("\n")).toMatch(/nightly backup: .*\.db\.gz/);
     expect(doctorText(findings)).toMatch(/Nothing to deal with\./);
   });
 
@@ -187,17 +219,27 @@ describe("doctor", () => {
     const problem = look().find((f) => !f.ok && /migration 99/.test(f.what));
     expect(problem?.fix).toContain(`a11yblick restore --from ${taken}`);
     expect(problem?.fix).toMatch(/stop web worker/);
-    restore({ db: dbFile, from: taken, accounts: accountsFile, force: true });
+    await restore({ db: dbFile, from: taken, accounts: accountsFile, force: true });
     openDb(dbFile).close();
     withDb((db) => heartbeat(db));
     expect(look().filter((f) => !f.ok)).toEqual([]);
   });
 
-  it("notices a stopped worker, old backups, and an instance nobody can administer", () => {
-    const later = new Date(Date.now() + 10 * 86_400_000);
+  it("says when the nightly backup is failing, why, and how to take one by hand", () => {
+    const folder = join(dir, "never");
+    const findings = (backups: string) => doctor({ db: dbFile, accounts: accountsFile, backups }).filter((f) => !f.ok && /nightly backup/.test(f.what));
+    expect(findings(folder)[0]?.what).toMatch(/no nightly backup yet/);
+    noteNightlyFailure(nightlyFolder(folder), "disk full");
+    const [failing] = findings(folder);
+    expect(failing?.what).toMatch(/disk full/);
+    expect(failing?.fix).toMatch(/a11yblick backup --nightly/);
+  });
+
+  it("notices a stopped worker, a late backup, and an instance nobody can administer", () => {
+    const later = new Date(Date.now() + 10 * 86_400_000 + 3_600_000);
     const what = look(later).filter((f) => !f.ok).map((f) => f.what).join("\n");
     expect(what).toMatch(/the worker last reported/);
-    expect(what).toMatch(/newest backup: .*\(10 days old/);
+    expect(what).toMatch(/nightly backup: .*10 days old/);
     const accounts = auth.openAuthDb(accountsFile);
     accounts.prepare("update users set disabled_at = ?").run(new Date().toISOString());
     accounts.close();

@@ -1,4 +1,5 @@
 import config from "../../../../a11yblick.config.ts";
+import { keepBackups } from "../utils/backups";
 import { core } from "../utils/core";
 import { watchMemory } from "../utils/memory";
 
@@ -6,7 +7,7 @@ import { watchMemory } from "../utils/memory";
 // has an account yet (design §10.3), and keep the small housekeeping going.
 
 export default defineNitroPlugin(async (nitro) => {
-  const { db, lib, accounts, auth } = await core();
+  const { db, lib, accounts, auth, files } = await core();
   const say = (event: Record<string, unknown>) => process.stdout.write(JSON.stringify({ at: new Date().toISOString(), ...event }) + "\n");
 
   const forgotten = auth.reconcileSites(accounts, lib.siteIds(db));
@@ -31,14 +32,19 @@ export default defineNitroPlugin(async (nitro) => {
     }
   }, 30_000);
   tidy.unref();
-  watchMemory((alert) => {
+  const raise = (alert: { kind: string; message: string }) => {
     try {
       lib.alert(db, alert);
     } catch (error) {
       say({ event: "alert-not-kept", ...alert, reason: error instanceof Error ? error.message : String(error) });
     }
+  };
+  watchMemory(raise);
+  const endBackups = keepBackups({ lib, ...files, raise, say });
+  nitro.hooks.hook("close", () => {
+    clearInterval(tidy);
+    endBackups();
   });
-  nitro.hooks.hook("close", () => clearInterval(tidy));
 
   // The page's own inline scripts carry the nonce the policy names.
   nitro.hooks.hook("render:html", (html, { event }) => {

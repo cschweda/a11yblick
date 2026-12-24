@@ -1,11 +1,12 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 import { harPage, labelSet, loadRuleMap, recordPage, scanPages, scoreSet } from "@a11yblick/scan-core";
 import type { PageResult } from "@a11yblick/scan-core";
-import { openDb } from "@a11yblick/db";
+import { nightlyFolder, openDb, takeNightly } from "@a11yblick/db";
 import { dummyModule } from "@a11yblick/module-api";
+import config from "../../../a11yblick.config.ts";
 import { ci, markdown } from "./ci.ts";
 import { scanSite, siteSummary } from "./scan-site.ts";
 import { backup, createAdmin, defaultDb, doctor, doctorText, restore, status } from "./ops.ts";
@@ -24,6 +25,7 @@ Usage
                                      failure the live site does not have is new
   a11yblick status                   every site: score, last and next scan, what is in progress
   a11yblick backup --to <dir>        a consistent copy of the database, taken while running
+  a11yblick backup --nightly         the nightly backup, now (the web app takes it by itself)
   a11yblick restore --from <file>    put a backup back; the app must be stopped
   a11yblick doctor                   look the instance over; says what to do about each problem
   a11yblick admin create --email <address> --name "<name>"
@@ -238,6 +240,7 @@ async function main(): Promise<number> {
       "accounts-from": { type: "string" },
       backups: { type: "string" },
       force: { type: "boolean", default: false },
+      nightly: { type: "boolean", default: false },
     },
   });
   const [command, ...rest] = positionals;
@@ -249,6 +252,12 @@ async function main(): Promise<number> {
     process.stdout.write(status({ db: values.db ?? defaultDb() }) + "\n");
     return 0;
   }
+  if (command === "backup" && values.nightly) {
+    const folder = nightlyFolder(process.env.A11YBLICK_BACKUPS?.trim() || config.paths.container.backups);
+    const made = await takeNightly({ db: values.db ?? defaultDb(), accounts: process.env.A11YBLICK_ACCOUNTS_DB, to: folder });
+    process.stdout.write(`${join(folder, made.file)}\n`);
+    return 0;
+  }
   if (command === "backup") {
     if (!values.to) throw new Error("backup needs --to <dir>");
     const file = await backup({ db: values.db ?? defaultDb(), to: values.to, accounts: process.env.A11YBLICK_ACCOUNTS_DB, ...(values.keep ? { keep: Number(values.keep) } : {}) });
@@ -257,7 +266,7 @@ async function main(): Promise<number> {
   }
   if (command === "restore") {
     if (!values.from) throw new Error("restore needs --from <backup file>. `a11yblick doctor` names the newest one.");
-    for (const line of restore({ db: values.db ?? defaultDb(), from: values.from, accounts: process.env.A11YBLICK_ACCOUNTS_DB, accountsFrom: values["accounts-from"], force: values.force ?? false })) process.stdout.write(`${line}\n`);
+    for (const line of await restore({ db: values.db ?? defaultDb(), from: values.from, accounts: process.env.A11YBLICK_ACCOUNTS_DB, accountsFrom: values["accounts-from"], force: values.force ?? false })) process.stdout.write(`${line}\n`);
     return 0;
   }
   if (command === "doctor") {

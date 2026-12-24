@@ -232,3 +232,18 @@ export function notAverage(score: { passed: number; failed: number }, engines: {
   const of = (x: { passed: number; failed: number }) => `${fmtInt(x.passed)} of ${fmtInt(x.passed + x.failed)}`;
   return `Each figure is passed checks divided by checks settled. Combined: ${of(score)}. Alfa alone: ${of(engines.alfa)}. axe-core alone: ${of(engines.axe)}. The two engines test different success criteria, so together they settle a different number of checks than either does alone, and the score can be higher or lower than both of their figures.`;
 }
+
+/** A chart of scores in words, for someone who cannot see its line: where it began, where it is, and how far it went between. */
+export function trendText(points: { at: string; score: number }[], timeZone: string, label = "Score"): string {
+  const first = points[0];
+  const last = points.at(-1);
+  if (!first || !last) return "No score history yet.";
+  const day = (at: string) => fmtDate(at, timeZone, "date");
+  if (points.length === 1) return `One score so far: ${fmtScore(first.score)}, on ${day(first.at)}.`;
+  const scores = points.map((p) => p.score);
+  const [low, high] = [Math.min(...scores), Math.max(...scores)];
+  const over = `${label} over the last ${points.length} times it was settled:`;
+  if (low === high) return `${over} ${fmtScore(low)} every time, from ${day(first.at)} to ${day(last.at)}.`;
+  const between = low < Math.min(first.score, last.score) || high > Math.max(first.score, last.score);
+  return `${over} from ${fmtScore(first.score)} on ${day(first.at)} to ${fmtScore(last.score)} on ${day(last.at)}.${between ? ` Lowest ${fmtScore(low)}, highest ${fmtScore(high)}.` : ""}`;
+}

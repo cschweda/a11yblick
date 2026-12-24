@@ -1,8 +1,10 @@
 import config from "../../../a11yblick.config.ts";
 import { randomBytes } from "node:crypto";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { auth, backupDb, loadMigrations, openDb, siteScore, siteStatus, workerRunning } from "@a11yblick/db";
+import { chmodSync, createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import { pipeline } from "node:stream/promises";
+import { createGunzip } from "node:zlib";
+import { auth, backupDb, loadMigrations, nightlyFolder, nightlyReport, openDb, siteScore, siteStatus, workerRunning } from "@a11yblick/db";
 
 // Operations commands: what the person who keeps an instance running uses.
 // In an installed instance they run inside the web container
@@ -117,7 +119,8 @@ export function status(options: { db: string }): string {
   }
 }
 
-const STAMP = /^a11yblick-(\d{8}T\d{6}Z)\.db$/;
+/** A backup's name: plain when `backup --to` took it, `.gz` when the nightly run did. */
+const STAMP = /^a11yblick-(\d{8}T\d{6}Z)\.db(\.gz)?$/;
 const stampNow = () => new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
 
 /** The backups in a folder, newest first, each with the accounts copy taken with it, if there is one. */
@@ -128,7 +131,7 @@ export function listBackups(dir: string): { file: string; accounts: string | nul
     .filter((m): m is RegExpExecArray => m !== null)
     .map((m) => {
       const file = join(dir, m[0]);
-      const accounts = join(dir, `a11yblick-accounts-${m[1]}.db`);
+      const accounts = join(dir, `a11yblick-accounts-${m[1]}.db${m[2] ?? ""}`);
       const s = m[1]!;
       const at = new Date(`${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}T${s.slice(9, 11)}:${s.slice(11, 13)}:${s.slice(13, 15)}Z`);
       return { file, accounts: existsSync(accounts) ? accounts : null, at, size: statSync(file).size };
@@ -136,19 +139,38 @@ export function listBackups(dir: string): { file: string; accounts: string | nul
     .sort((a, b) => b.at.getTime() - a.at.getTime());
 }
 
-function checkedCopy(file: string): void {
+/**
+ * The backup as a plain database beside the one it will replace, checked. On
+ * the same disk, so that putting it in place is a change of name; not in /tmp,
+ * which in the container is memory.
+ */
+async function ready(file: string, target: string): Promise<string> {
   if (!existsSync(file)) throw new Error(`no backup at ${file}`);
-  const copy = openDb(file, { migrate: false });
+  mkdirSync(dirname(target), { recursive: true });
+  const plain = `${target}.restoring`;
+  discard(plain);
   try {
-    const check = copy.prepare("pragma integrity_check").get() as { integrity_check: string };
-    if (check.integrity_check !== "ok") throw new Error(`${file} fails its integrity check (${check.integrity_check}); it is not restored`);
-  } finally {
-    copy.close();
+    writeFileSync(plain, "", { mode: 0o600, flag: "wx" });
+    await (file.endsWith(".gz") ? pipeline(createReadStream(file), createGunzip(), createWriteStream(plain)) : pipeline(createReadStream(file), createWriteStream(plain)));
+    const copy = openDb(plain, { migrate: false });
+    try {
+      const check = copy.prepare("pragma integrity_check").get() as { integrity_check: string };
+      if (check.integrity_check !== "ok") throw new Error(`it fails its integrity check (${check.integrity_check})`);
+    } finally {
+      copy.close();
+    }
+  } catch (error) {
+    discard(plain);
+    throw new Error(`${file} cannot be read; nothing was restored: ${error instanceof Error ? error.message : String(error)}`);
   }
+  return plain;
 }
 
-function putBack(backupFile: string, target: string, stamp: string): string | null {
-  mkdirSync(dirname(target), { recursive: true });
+function discard(plain: string): void {
+  for (const suffix of ["", "-wal", "-shm"]) rmSync(`${plain}${suffix}`, { force: true });
+}
+
+function putBack(plain: string, target: string, stamp: string): string | null {
   let aside: string | null = null;
   if (existsSync(target)) {
     aside = `${target}.before-restore-${stamp}`;
@@ -156,7 +178,8 @@ function putBack(backupFile: string, target: string, stamp: string): string | nu
   }
   // The journal belongs to the database that was there, not to the one coming back.
   for (const suffix of ["-wal", "-shm"]) rmSync(`${target}${suffix}`, { force: true });
-  copyFileSync(backupFile, target);
+  renameSync(plain, target);
+  discard(plain);
   return aside;
 }
 
@@ -165,14 +188,13 @@ function putBack(backupFile: string, target: string, stamp: string): string | nu
  * a running one would write over it. What was there is kept beside it, with
  * `.before-restore-<time>` on its name, until someone removes it.
  */
-export function restore(options: { db: string; from: string; accounts?: string | undefined; accountsFrom?: string | undefined; force?: boolean }): string[] {
+export async function restore(options: { db: string; from: string; accounts?: string | undefined; accountsFrom?: string | undefined; force?: boolean }): Promise<string[]> {
   const done: string[] = [];
-  checkedCopy(options.from);
+  if (!existsSync(options.from)) throw new Error(`no backup at ${options.from}`);
   // The accounts copy taken with this backup, unless another was named.
-  const m = STAMP.exec(options.from.split("/").pop() ?? "");
-  const paired = m ? join(dirname(options.from), `a11yblick-accounts-${m[1]}.db`) : null;
+  const m = STAMP.exec(basename(options.from));
+  const paired = m ? join(dirname(options.from), `a11yblick-accounts-${m[1]}.db${m[2] ?? ""}`) : null;
   const accountsFrom = options.accountsFrom ?? (paired && existsSync(paired) ? paired : null);
-  if (accountsFrom) checkedCopy(accountsFrom);
   if (existsSync(options.db) && !options.force) {
     const live = openDb(options.db, { migrate: false });
     try {
@@ -184,11 +206,20 @@ export function restore(options: { db: string; from: string; accounts?: string |
       live.close();
     }
   }
+  // Both are unpacked and checked before either is touched.
+  const plain = await ready(options.from, options.db);
+  let plainAccounts: string | null = null;
+  try {
+    if (accountsFrom && options.accounts) plainAccounts = await ready(accountsFrom, options.accounts);
+  } catch (error) {
+    discard(plain);
+    throw error;
+  }
   const stamp = stampNow();
-  const aside = putBack(options.from, options.db, stamp);
+  const aside = putBack(plain, options.db, stamp);
   done.push(`restored ${options.db} from ${options.from}${aside ? ` (what was there is kept as ${aside})` : ""}`);
-  if (accountsFrom && options.accounts) {
-    const asideAccounts = putBack(accountsFrom, options.accounts, stamp);
+  if (plainAccounts && options.accounts) {
+    const asideAccounts = putBack(plainAccounts, options.accounts, stamp);
     chmodSync(options.accounts, 0o600);
     // Nothing that was signed in or invited when the backup was taken comes
     // back to life: a session ended since, or an invitation withdrawn since,
@@ -221,11 +252,16 @@ export function doctor(options: { db: string; accounts?: string | undefined; bac
   const now = options.now ?? new Date();
   const out: Finding[] = [];
   const compose = "docker compose --project-directory deploy -f deploy/$A11YBLICK_COMPOSE";
-  const backups = options.backups ? listBackups(options.backups) : [];
-  const newest = backups[0];
-  const restoreSteps = newest
-    ? `${compose} stop web worker\n      ${compose} run --rm --no-deps web a11yblick restore --from ${newest.file}\n      ${compose} up -d`
-    : "there is no backup to restore; take one as soon as the instance runs: ./rebuild.sh takes one before every update";
+  const beforeUpdates = options.backups ? listBackups(options.backups) : [];
+  const nightly = options.backups ? listBackups(nightlyFolder(options.backups)) : [];
+  const [newest] = [...beforeUpdates, ...nightly].sort((a, b) => b.at.getTime() - a.at.getTime());
+  const stepsWith = (backup: { file: string } | undefined) =>
+    backup
+      ? `${compose} stop web worker\n      ${compose} run --rm --no-deps web a11yblick restore --from ${backup.file}\n      ${compose} up -d`
+      : "there is no backup to restore; take one as soon as the instance runs: ./rebuild.sh takes one before every update";
+  const restoreSteps = stepsWith(newest);
+  // What goes back past an update is the copy taken before it, not last night's.
+  const beforeUpdate = beforeUpdates[0] ?? newest;
 
   // The scan database.
   if (!existsSync(options.db)) out.push({ ok: false, what: `no database at ${options.db}`, fix: `If this is a new instance, start it: it makes the database. Otherwise restore a backup:\n      ${restoreSteps}` });
@@ -241,7 +277,7 @@ export function doctor(options: { db: string; accounts?: string | undefined; bac
           out.push({
             ok: false,
             what: `the database is at migration ${at}; this version of a11yblick knows only up to ${known}`,
-            fix: `An update changed the database and was then rolled back. Either run the newer version again (./rebuild.sh), or go back to the backup taken before the update:\n      ${restoreSteps}`,
+            fix: `An update changed the database and was then rolled back. Either run the newer version again (./rebuild.sh), or go back to the backup taken before the update:\n      ${stepsWith(beforeUpdate)}`,
           });
         else if (at < known) out.push({ ok: true, what: `migrations ${at + 1} to ${known} are waiting; they run when the web container starts` });
         else out.push({ ok: true, what: `database is at migration ${at}, as this version expects` });
@@ -287,12 +323,21 @@ export function doctor(options: { db: string; accounts?: string | undefined; bac
 
   // Backups.
   if (options.backups) {
-    if (!newest) out.push({ ok: false, what: `no backup in ${options.backups}`, fix: `${compose} exec web a11yblick backup --to /backups --keep 14, and copy the folder off this server on a schedule.` });
+    const size = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MB`;
+    const age = (at: Date) => {
+      const days = Math.floor((now.getTime() - at.getTime()) / 86_400_000);
+      return days < 1 ? "less than a day old" : `${days} day${days === 1 ? "" : "s"} old`;
+    };
+    const report = nightlyReport(nightlyFolder(options.backups), now);
+    const why = report.failure ? `; the last try, at ${report.failure.at}, failed: ${report.failure.reason}` : "";
+    const byHand = `The web app takes it by itself every night and tries again after a failure; ${compose} logs web | grep backup says how that went. Take one now: ${compose} exec web a11yblick backup --nightly`;
+    const last = nightly[0];
+    if (!last) out.push({ ok: false, what: `no nightly backup yet${why}`, fix: byHand });
     else {
-      const days = (now.getTime() - newest.at.getTime()) / 86_400_000;
-      const said = `newest backup: ${newest.file} (${days < 1 ? "today" : `${Math.floor(days)} day${Math.floor(days) === 1 ? "" : "s"} old`}, ${(newest.size / 1048576).toFixed(1)} MB${newest.accounts ? ", with accounts" : ", WITHOUT accounts"}); ${backups.length} kept`;
-      out.push(days > config.retention.backupStaleDays ? { ok: false, what: said, fix: `Backups are only taken by ./rebuild.sh unless you schedule them. Take one now: ${compose} exec web a11yblick backup --to /backups --keep 14` } : { ok: true, what: said });
+      const said = `nightly backup: ${last.file} (${age(last.at)}, ${size(last.size)}${last.accounts ? ", with accounts" : ", WITHOUT accounts"}); ${nightly.length} kept${why}`;
+      out.push(report.state === "ok" ? { ok: true, what: said } : { ok: false, what: said, fix: byHand });
     }
+    if (beforeUpdates[0]) out.push({ ok: true, what: `backup before the last update: ${beforeUpdates[0].file} (${age(beforeUpdates[0].at)}, ${size(beforeUpdates[0].size)}${beforeUpdates[0].accounts ? ", with accounts" : ", WITHOUT accounts"}); ${beforeUpdates.length} kept` });
   }
 
   // Room.
@@ -309,8 +354,8 @@ export function doctor(options: { db: string; accounts?: string | undefined; bac
   out.push({
     ok: true,
     what: "if an update went wrong (./rebuild.sh said the new version did not come up)",
-    fix: newest
-      ? `rebuild.sh has already started the previous images. If they do not start either, the update changed the database: put back the backup it took first, with the previous images, then start again.\n      ${restoreSteps.replaceAll(compose, previous + compose)}\n      and return the checkout to the version that was running: git checkout <the commit rebuild.sh named>`
+    fix: beforeUpdate
+      ? `rebuild.sh has already started the previous images. If they do not start either, the update changed the database: put back the backup it took first, with the previous images, then start again.\n      ${stepsWith(beforeUpdate).replaceAll(compose, previous + compose)}\n      and return the checkout to the version that was running: git checkout <the commit rebuild.sh named>`
       : "rebuild.sh has already started the previous images. There is no backup here to go back to if they do not start: rebuild.sh takes one before every update once the instance runs.",
   });
   return out;
