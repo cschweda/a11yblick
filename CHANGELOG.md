@@ -13,6 +13,21 @@ No score changes with this release.
 - **A third engine checks the score.** IBM's Equal Access Checker tests each page after its score is settled. It never changes the score, up or down. A site's overview and its auditors' page show how often it agrees with the score, its own figure, and how many elements only it reports. Those elements wait in Needs review, with the reason "Only the third engine reports it", for a person to judge. The figures appear after a site's next scan.
 - The trust page shows how the third engine does on the W3C's test cases, misses and false alarms included, as it does for the other two. The technical details say how it is used and why it does not count.
 
+### Security
+
+The fifth red team and blue team audit. One high, five medium, three low and three informational findings; eleven are fixed and one, informational, is accepted. The Security page describes each.
+
+- **A page can no longer hold up the scanner or fill its memory** with very long element names, titles or answers. What a page hands over is counted before it is sent and again when it arrives.
+- **A page that brings the scanner down is given up after three times.** It is recorded as failed, which closes no issue, and the rest of the site is scanned. The same goes for "Check one page".
+- **No scanned site can hold up the app for everyone** by swapping thousands of failures for others, or with addresses full of slashes.
+- **Voicecap's reports are read by a process of its own,** with a limit on its memory. A bad report costs only that reading.
+- **The app refuses a scan database whose tables are not as a11yblick makes them,** and one bad value in it no longer breaks a screen or the public pages.
+
+### Changed
+
+- **A restore leaves the public pages off** and says so, if they were on when the backup was taken. Turn them on again under Admin → Public summary.
+- **Choosing a page for Proof that is in more than one site asks which site is meant.** The form shows the site's name, because the name is public.
+
 ## [1.0.24] - 2026-12-24
 
 ### Added
