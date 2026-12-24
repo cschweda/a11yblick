@@ -1,6 +1,6 @@
 import { openDb, setPageAside, startScan, upsertSite } from "@a11yblick/db";
 import { describe, expect, it } from "vitest";
-import { QUERY_VARIANTS, SAME_PAGE, SET_ASIDE_REASON, discover, offer, offerLinks, readRobots, refusal, rulesFor } from "../src/crawl.ts";
+import { QUERY_VARIANTS, SAME_PAGE, SAME_PAGE_HTTP, SET_ASIDE_REASON, discover, offer, offerLinks, readRobots, refusal, rulesFor } from "../src/crawl.ts";
 import type { CrawlRules } from "../src/crawl.ts";
 import { ALLOW_ALL, parseRobots } from "../src/robots.ts";
 
@@ -62,6 +62,37 @@ describe("what a crawl visits", () => {
     setPageAside(db, pageId, false, "", "ada@example.org");
     const later = startScan(db, siteId, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 0, state: "discovering" });
     expect(offer(db, later, "https://site.test/calendar", rules(), { source: "sitemap" })).toBe(true);
+  });
+
+  it("the http address of a page on an https site is that page", () => {
+    const { db, scanId, state, site } = fresh();
+    const siteId = (site as { id: number }).id;
+    db.prepare("insert into pages (site_id, url, first_seen, last_seen, latest_status) values (?, 'http://site.test/', '2026-01-01', '2026-01-01', 'scanned')").run(siteId);
+    // Named first, it still leads to the https page, which is the one visited.
+    expect(offer(db, scanId, "http://site.test/", rules(), { source: "known", depth: 1 })).toBe(true);
+    expect(state("https://site.test/")?.state).toBe("pending");
+    expect(state("http://site.test/")).toEqual({ state: "skipped", reason: `${SAME_PAGE_HTTP} https://site.test/` });
+    // The address named is the one visited, whichever way its slash goes.
+    offer(db, scanId, "https://site.test/about", rules(), { source: "sitemap" });
+    expect(offer(db, scanId, "http://site.test/about/", rules(), { source: "link", depth: 1 })).toBe(false);
+    expect(state("http://site.test/about/")?.reason).toBe(`${SAME_PAGE_HTTP} https://site.test/about`);
+  });
+
+  it("http addresses that are not a page on record are not noted once the list is full", () => {
+    const { db, scanId, state } = fresh();
+    expect(offer(db, scanId, "http://site.test/a", rules(), { source: "link", depth: 1 }, false)).toBe(true);
+    expect(state("https://site.test/a")?.state).toBe("pending");
+    expect(state("http://site.test/a")).toBeUndefined();
+  });
+
+  it("leaves http addresses alone on an http site, on another port, and where a person named the address", () => {
+    const { db, scanId, state } = fresh();
+    offer(db, scanId, "http://site.test/a", rules({ baseUrl: "http://site.test/" }), { source: "link", depth: 1 });
+    expect(state("http://site.test/a")?.state).toBe("pending");
+    offer(db, scanId, "http://site.test:8080/b", rules(), { source: "link", depth: 1 });
+    expect(state("http://site.test:8080/b")?.state).toBe("pending");
+    offer(db, scanId, "http://site.test/c", rules(), { source: "list" });
+    expect(state("http://site.test/c")?.state).toBe("pending");
   });
 
   it("an address with a trailing slash and the same address without one are one page", () => {

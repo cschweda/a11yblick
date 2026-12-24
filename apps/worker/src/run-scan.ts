@@ -6,7 +6,7 @@ import type { Module } from "@a11yblick/module-api";
 import { failedResult, labelSet, probePage, scanPage } from "@a11yblick/scan-core";
 import type { PageResult, RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
 import type { Browsers } from "./browsers.ts";
-import { SAME_PAGE, discover, offerLinks, outOfScope, rulesFor } from "./crawl.ts";
+import { SAME_PAGE, SAME_PAGE_HTTP, discover, offerLinks, outOfScope, rulesFor } from "./crawl.ts";
 import type { CrawlRules, DiscoverOptions, Scope } from "./crawl.ts";
 
 // One scan, from discovery to its end (design §6). Everything it knows is in
@@ -330,10 +330,10 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
     // fixed; the kept page carries them now.
     if (scan.type !== "urls") {
       const twins = db
-        .prepare("select f.url, f.reason from frontier f join pages p on p.site_id = ? and p.url = f.url where f.scan_id = ? and f.state = 'skipped' and f.reason like ? and (p.latest_status is null or p.latest_status not in ('gone', 'redirected-out', 'skipped', 'not-html')) and not exists (select 1 from page_attempts a where a.page_id = p.id and a.scan_id > f.scan_id)")
-        .all(site.id, scanId, `${SAME_PAGE}%`) as { url: string; reason: string }[];
+        .prepare("select f.url, f.reason from frontier f join pages p on p.site_id = ? and p.url = f.url where f.scan_id = ? and f.state = 'skipped' and (f.reason like ? or f.reason like ?) and (p.latest_status is null or p.latest_status not in ('gone', 'redirected-out', 'skipped', 'not-html')) and not exists (select 1 from page_attempts a where a.page_id = p.id and a.scan_id > f.scan_id)")
+        .all(site.id, scanId, `${SAME_PAGE}%`, `${SAME_PAGE_HTTP}%`) as { url: string; reason: string }[];
       for (const twin of twins) {
-        const kept = twin.reason.slice(SAME_PAGE.length + 1);
+        const kept = twin.reason.slice((twin.reason.startsWith(SAME_PAGE) ? SAME_PAGE : SAME_PAGE_HTTP).length + 1);
         // Only when the kept spelling was read: a page is never retired in favour of one that was not.
         const read = db.prepare("select 1 from page_attempts a join pages p on p.id = a.page_id where a.scan_id = ? and p.site_id = ? and p.url = ? and a.status = 'scanned'").get(scanId, site.id, kept) ?? db.prepare("select 1 from frontier where scan_id = ? and url = ? and reason = 'unchanged since its last scan'").get(scanId, kept);
         if (!read) continue;

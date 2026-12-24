@@ -122,6 +122,17 @@ export const SET_ASIDE_REASON = "set aside by an admin";
 
 /** Why one spelling of a page is set aside; the kept address follows. */
 export const SAME_PAGE = "the same page, with or without a trailing slash, as";
+/** The same, for the http address of a page on an https site. */
+export const SAME_PAGE_HTTP = "the same page, by its http address, as";
+
+/** The https address of a page on an https site, given its http one; null for any other address. */
+function secureTwin(url: string, baseUrl: string): string | null {
+  const u = new URL(url);
+  const base = new URL(baseUrl);
+  if (u.protocol !== "http:" || base.protocol !== "https:" || u.port || base.port) return null;
+  u.protocol = "https:";
+  return u.toString();
+}
 
 /**
  * Offer an address to the scan. It is recorded either way: to be visited, or
@@ -130,6 +141,20 @@ export const SAME_PAGE = "the same page, with or without a trailing slash, as";
 export function offer(db: Db, scanId: number, raw: string, rules: CrawlRules, facts: { source: FrontierSource; depth?: number | null; lastmod?: string | null }, noteSkipped = true): boolean {
   let url = normalizeUrl(raw, { hashRouting: rules.hashRouting });
   if (!url) return false;
+  // On an https site the http address is the same page: the https one is
+  // offered in its place. A person who names an http address gets that one.
+  const secure = crawlConfig.httpAddressIsHttpsPage && facts.source !== "list" ? secureTwin(url, rules.baseUrl) : null;
+  if (secure) {
+    const visited = offer(db, scanId, secure, rules, facts, noteSkipped);
+    // Written down where there is a stored copy to retire, or room for a note.
+    const stored = db.prepare("select 1 from pages where site_id = (select site_id from scans where id = ?) and url = ?").get(scanId, url);
+    if ((stored || noteSkipped) && !refusal(url, rules)) {
+      const row = db.prepare("select reason from frontier where scan_id = ? and url = ?").get(scanId, secure) as { reason: string | null } | undefined;
+      const kept = row?.reason?.startsWith(SAME_PAGE) ? row.reason.slice(SAME_PAGE.length + 1) : secure;
+      frontierAdd(db, scanId, url, { source: facts.source, depth: facts.depth ?? null, lastmod: facts.lastmod ?? null, skip: `${SAME_PAGE_HTTP} ${kept}` });
+    }
+    return visited;
+  }
   // One page, two spellings (with and without a trailing slash): the first
   // one offered is visited. When only the other spelling has a result on
   // record, that one is kept instead, so the page keeps its history.
@@ -270,10 +295,10 @@ export async function discover(db: Db, scan: { id: number; type: string; urls: s
   // Each duplicate names the address it duplicates: counted together, not one note apiece.
   let twins = 0;
   for (const [reason, n] of Object.entries(counts.skippedBy)) {
-    if (reason.startsWith(SAME_PAGE)) twins += n;
+    if (reason.startsWith(SAME_PAGE) || reason.startsWith(SAME_PAGE_HTTP)) twins += n;
     else notes.push(`${n} address${n === 1 ? "" : "es"} skipped: ${reason}`);
   }
-  if (twins) notes.push(`${twins} address${twins === 1 ? " was" : "es were"} set aside as a second spelling of a page already listed (the same address with and without a trailing slash); each such page is scanned once`);
+  if (twins) notes.push(`${twins} address${twins === 1 ? " was" : "es were"} set aside as a second spelling of a page already listed (the same address with and without a trailing slash, or by http and https); each such page is scanned once`);
   step(null);
   syncPagesFound(db, scan.id);
   db.prepare("update scans set note = ? where id = ?").run(JSON.stringify(notes), scan.id);

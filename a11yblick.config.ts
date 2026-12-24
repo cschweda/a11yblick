@@ -464,6 +464,13 @@ export const crawl = {
    */
   slashTwinsAreOnePage: true,
   /**
+   * On a site whose address is https, a page's http address is the same page:
+   * the https one is scanned and a stored copy under http is retired. Turn off
+   * only for a site that serves different pages at the two.
+   * A CHANGE HERE CHANGES WHICH PAGES A SCORE COVERS: rule 5 applies.
+   */
+  httpAddressIsHttpsPage: true,
+  /**
    * Once a scan's list holds this many addresses, a link that would only be
    * noted as skipped is no longer written down. What is visited does not
    * change: an address to visit is always listed (the page cap bounds those).

@@ -13,6 +13,10 @@ Any release that changes scores says so under **Scoring**, with the reason.
 - **A failure inside an embedded chart, map or video says whose it is:** "Inside an embedded frame from" and the host, in place of "The page as a whole". It appears once the page is next scanned. The failure counts as before.
 - **How many passed checks had something undecided beside them,** on the overview, for each success criterion and on the printed report. The score is unchanged.
 
+### Changed
+
+- **A page's `http://` address is no longer a second page** on an `https://` site. The https page is scanned, and a stored http copy is retired at the end of the next full or incremental scan: neither open nor fixed. **This changes which pages a score covers.** On the first instance it affects one page, the ICJIA home page, which was counted twice.
+
 ## [1.0.18] - 2026-12-24
 
 ### Added

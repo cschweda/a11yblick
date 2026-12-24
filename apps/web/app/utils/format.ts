@@ -213,7 +213,7 @@ export function whyNotRead(status: string | null | undefined, reason: string | n
   if (status === "gone") return `The page is no longer there${httpStatus ? ` (HTTP ${httpStatus})` : ""}.`;
   if (status === "redirected-out") return "The address now leads to another site.";
   if (status === "not-html") return "The address is a file (a PDF, an image), not a web page.";
-  if (status === "skipped" && /^the same page/.test(said)) return "A second spelling of a page that is scanned under its other address (with or without a trailing slash). It is counted once, there.";
+  if (status === "skipped" && /^the same page/.test(said)) return "A second spelling of a page that is scanned under its other address (with or without a trailing slash, or https instead of http). It is counted once, there.";
   if (status === "skipped") return "Left alone this time: unchanged since its last scan.";
   if (status === "failed") return `The page could not be loaded${httpStatus ? ` (HTTP ${httpStatus})` : ""}.`;
   return "";
