@@ -4,7 +4,7 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
-## [Unreleased]
+## [1.0.22] - 2026-12-24
 
 ### Added
 
