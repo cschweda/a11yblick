@@ -83,6 +83,7 @@ const notAverage = `Not an average. Each figure is passed checks divided by chec
 const one = (n: number | null) => (n === null ? "—" : n.toFixed(1));
 /** The colour a score is shown in, by the app's own rule (`scoreColours` in a11yblick.config.ts), judged on the figure as shown. */
 const band = (n: number | null) => (n === null ? "none" : Number(one(n)) >= config.scoreColours.good ? "good" : Number(one(n)) >= config.scoreColours.caution ? "caution" : "bad");
+const plural = (n: number, word: string) => `${int(n)} ${word}${n === 1 || word === "high" || word === "medium" ? "" : "s"}`;
 const pct = (n: number, of: number) => `${Math.round((n / of) * 100)}%`;
 const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 
@@ -91,6 +92,7 @@ const NAV: [string, string][] = [
   ["/samples/", "Sample reports"],
   ["/proof/", "Proof"],
   ["/trust/", "Can I trust this?"],
+  ["/questions/", "Hard questions"],
   ["/technical/", "Technical details"],
   ["/security/", "Security"],
   ["/whats-new/", "What’s new"],
@@ -921,7 +923,7 @@ const security = page(
 <p class="label">Red team and blue team</p>
 <h1 class="display">Security audits</h1>
 <p class="lede" style="margin-top:1.5rem">Each week in which the code has changed, a11yblick is attacked and then repaired, and the result is written down here: every finding, how severe it was, and what was done about it. Nothing critical or high may be left open in a release.</p>
-<p>The red team reads the code as an adversary would and reports what it can break. The blue team fixes each finding and adds a test that fails on the old code. To report a problem yourself, see <a href="${src("SECURITY.md")}">SECURITY.md</a>.</p>
+<p>The red team reads the code as an adversary would and reports what it can break. The blue team fixes each finding, and adds a test that fails on the old code wherever one can be written. To report a problem yourself, see <a href="${src("SECURITY.md")}">SECURITY.md</a>.</p>
 </div>
 ${audits
   .map(
@@ -951,6 +953,138 @@ ${a.held.map((line) => `<li>${esc(line)}</li>`).join("\n")}
 </details>`,
   )
   .join("\n")}
+`,
+);
+
+// The questions of somebody who doubts it, each answered in a few sentences and
+// with a way to check the answer. No figure is typed: they are read from the
+// files the gates and the audits write. What has not been shown is said here
+// too (design §19), and changes only when it has been.
+const design = src("docs/design.md");
+const wrongOn = (e: EngineProof) => `${int(e.missed)} missed and ${int(e.falsePositives)} false ${e.falsePositives === 1 ? "alarm" : "alarms"} in ${int(e.cases)}`;
+const auditTally = (severity: string) => audits.reduce((n, a) => n + countOf(a, severity), 0);
+const ASKED: { id: string; q: string; a: string; check: string }[] = [
+  {
+    id: "home-made",
+    q: "You built this yourselves. Why should anyone believe it?",
+    a: `<p>Don’t believe us. Most of the testing is not ours. Two published engines do it: Alfa, by Siteimprove, and axe-core, by Deque. Both are used unmodified. We wrote what is around them: the part that visits the pages, combines the two answers, counts, and keeps the record. One scored test is ours, and it can only lower a score.</p>`,
+    check: `Run either engine yourself on any page we scored, and compare. All of <a href="${REPO}">our code</a> can be read too.`,
+  },
+  {
+    id: "own-homework",
+    q: "Isn’t this marking your own homework?",
+    a: `<p>Yes, whenever an organization scans its own websites. That is a fair objection, and nothing we say about ourselves can answer it. What answers it is that somebody else can repeat the test. The pages are public, the engines are free, and the rules are published.</p>
+<p>A third engine, by IBM, also tests every page after its score is settled. It cannot change the score. Where it disagrees, the disagreement is shown beside the score to the people who work on the site.</p>`,
+    check: `Test the same page with <a href="https://wave.webaim.org/">WAVE</a> or with <a href="https://www.ibm.com/able/toolkit/tools/">IBM’s checker</a>. Neither takes anything from us.`,
+  },
+  {
+    id: "high-scores",
+    q: "Why are the scores so high?",
+    a: `<p>Because of what is counted. Each page is tested against each WCAG 2.1 A and AA requirement a machine can settle, and each of those is one pass or one fail. An ordinary page passes most of them even when it has a real problem. So 95 is not “nearly perfect”: it can mean a failure on many pages. Read the number of failed checks, not only the score.</p>
+<p>A score of 100 is shown only when nothing failed. With one failure left, the most a site can show is 99.9.</p>`,
+    check: `<a href="/proof/">Proof</a> has pages we broke on purpose, with the low scores they got.`,
+  },
+  {
+    id: "legal",
+    q: "Does 100 mean the site is accessible, or meets the law?",
+    a: `<p>No. It means the automated tests found no failure on the pages that were read. A machine cannot tell whether a description of a picture is true, whether captions are right, or whether a form makes sense when it is read aloud. People have to check those. a11yblick never says that a site conforms to WCAG, and nobody should quote it as saying so.</p>`,
+    check: `<a href="/trust/">Can I trust this?</a> says what is measured and what is not.`,
+  },
+  {
+    id: "misses",
+    q: "How often is it wrong?",
+    a: `<p>Every engine is wrong sometimes, and we publish how often. The W3C, which writes WCAG, also publishes small test pages with the right answer for each. On the ones each engine has a rule for:</p>
+<ul class="list">
+<li><strong>Alfa:</strong> ${wrongOn(proof.act.alfa)}.</li>
+<li><strong>axe-core:</strong> ${wrongOn(proof.act.axe)}.</li>
+${proof.act.ibm ? `<li><strong>IBM’s, which does not score:</strong> ${wrongOn(proof.act.ibm)}.</li>\n` : ""}</ul>
+<p>That is why two engines score every page: they miss different things. All of them can still miss the same thing. These figures are for test pages, and do not say how often a result on a real website is wrong.</p>`,
+    check: `The <a href="https://www.w3.org/WAI/standards-guidelines/act/rules/">W3C’s rules and test cases</a> are public. So is <a href="${src("corpus/act/run.ts")}">the program that runs them here</a>.`,
+  },
+  {
+    id: "other-tool",
+    q: "Another tool gives a different score. Which one is right?",
+    a: `<p>Possibly both. There is no standard way to turn accessibility into one number. One tool may count elements, another pages, another may give some problems more weight or add advice that WCAG does not require. Comparing two scores tells you little. Comparing what each tool found on the same page tells you a lot.</p>`,
+    check: `Pick one page and one failure from the other tool, and look for it in the list here. If it is a WCAG 2.1 A or AA failure and we do not have it, <a href="${REPO}/issues">tell us</a>.`,
+  },
+  {
+    id: "hide",
+    q: "Could somebody hide a bad result?",
+    a: `<p>A person can take something out of the score in three ways, and each leaves a trace. A failure can be marked a false positive: the name, the reason and the date are kept. A single page can be set aside. A part of a website can be left out of the scan. The public summary says how many pages were set aside and how many parts were left out.</p>
+<p>What each scan found is also written to a ledger in which every entry is tied to the one before. Changing an old entry breaks the chain, and a check shows it. There is a limit to this: somebody in control of the whole server could rewrite all of it. A copy of the last entry’s code kept elsewhere, such as on a printed record, would show that.</p>`,
+    check: `<a href="/technical/">Technical details</a> explains the ledger and how to verify it.`,
+  },
+  {
+    id: "fixed",
+    q: "How do you know that something was really fixed?",
+    a: `<p>A problem counts as fixed only when a later scan has read the same page and no longer finds it. If the page would not load, was blocked, or never settled, the problem stays open. A firewall’s “are you human?” page is never scored as the website.</p>`,
+    check: `Two of our <a href="/proof/">test pages</a> are of this kind, and get no score.`,
+  },
+  {
+    id: "ai",
+    q: "Does AI decide any of this?",
+    a: `<p>No. Every scored result comes from a fixed, published rule, so the same page should give the same answer each time. We test that: ${proof.recorded.identical} of ${proof.recorded.pages} recorded real pages gave exactly the same result in ${proof.recorded.runsEach} scans each. One program, which runs on the same server, reads the words in pictures, to point out images full of text. It can misread, so it only asks a person to look. It never changes a score.</p>`,
+    check: `<a href="${src("corpus/recorded/run.ts")}">The test that scans the same pages again and again</a> is in the source.`,
+  },
+  {
+    id: "security",
+    q: "Is it secure, and who says so?",
+    a: `<p>We attack it ourselves, and publish what we find. ${audits.length} audits so far have found ${plural(auditTally("Critical"), "critical problem")}, ${plural(auditTally("High"), "high")} and ${plural(auditTally("Medium"), "medium")}; ${audits.reduce((n, a) => n + openOf(a), 0) === 0 ? "none is open" : `${audits.reduce((n, a) => n + openOf(a), 0)} are still open`}. These are the project’s own audits. No outside firm has tested it.</p>`,
+    check: `<a href="/security/">Every finding</a> is listed, with what was done about it.`,
+  },
+  {
+    id: "not-shown",
+    q: "What have you not shown yet?",
+    a: `<ul class="list">
+<li>No outside organization has reviewed a11yblick, its method or its security.</li>
+<li>Nobody but its maker is known to have installed it from the instructions alone.</li>
+<li>It has not yet finished its first test of two weeks without anyone stepping in.</li>
+<li>No person has yet gone through a set of real pages by hand to compare every result with their own judgement.</li>
+</ul>
+<p>These were goals for version 1.0, and it was released without them. Until they are met, we will not say they are.</p>`,
+    check: `They are written down in <a href="${design}">the design document</a>, section 19.`,
+  },
+];
+const questions = page(
+  "/questions/",
+  "Hard questions · a11yblick",
+  "What a sceptical manager, auditor or lawyer asks about a home-made accessibility checker, answered plainly, each with a way to check the answer.",
+  `
+<div style="padding:3rem 0 1rem">
+<p class="label">a11yblick · For the sceptic</p>
+<h1 class="display">You have doubts.<br><span class="accent">Good. Start here.</span></h1>
+<p class="lede" style="margin-top:1.5rem">These are the questions we would ask about a checker somebody else had built. Each answer is short, and each ends with a way to check it without taking our word.</p>
+</div>
+
+<nav aria-labelledby="asked-h">
+<h2 id="asked-h">The questions</h2>
+<ol class="list">
+${ASKED.map((x) => `<li><a href="#${x.id}">${esc(x.q)}</a></li>`).join("\n")}
+</ol>
+</nav>
+
+${ASKED.map((x) => `<section aria-labelledby="${x.id}">
+<div class="split asked">
+<h2 id="${x.id}">${esc(x.q)}</h2>
+<div>
+${x.a}
+<p class="check"><strong>Check it:</strong> ${x.check}</p>
+</div>
+</div>
+</section>`).join("\n\n")}
+
+<section aria-labelledby="ten-h">
+<p class="label">Ten minutes, without us</p>
+<h2 id="ten-h">Check one score yourself</h2>
+<ol class="list">
+<li>Open any page of a website that has a score here.</li>
+<li>Test it with <a href="https://wave.webaim.org/">WAVE</a>: type in the page’s address. It is free, and needs no account.</li>
+<li>Or open Chrome’s developer tools, choose Lighthouse, and run its accessibility audit. That is axe-core, one of the two engines used here, run by you.</li>
+<li>Compare what each one found with the failures listed for that page, not the two scores.</li>
+<li>If either finds a WCAG 2.1 A or AA failure that is missing here, and the page has not changed since our scan, you may have found a fault in a11yblick. <a href="${REPO}/issues">Please report it.</a></li>
+</ol>
+<p class="small muted">Figures on this page were last counted on ${day(proof.countedOn)}.</p>
+</section>
 `,
 );
 
@@ -1112,6 +1246,7 @@ const pages: [string, string][] = [
   ["index.html", home],
   ["proof/index.html", proofPage],
   ["trust/index.html", trust],
+  ["questions/index.html", questions],
   ["samples/index.html", samples],
   ["technical/index.html", technical],
   ["security/index.html", security],

@@ -12,6 +12,7 @@ No score changes with this release.
 
 - **A third engine checks the score.** IBM's Equal Access Checker tests each page after its score is settled. It never changes the score, up or down. A site's overview and its auditors' page show how often it agrees with the score, its own figure, and how many elements only it reports. Those elements wait in Needs review, with the reason "Only the third engine reports it", for a person to judge. The figures appear after a site's next scan.
 - The trust page shows how the third engine does on the W3C's test cases, misses and false alarms included, as it does for the other two. The technical details say how it is used and why it does not count.
+- **a11yblick.com has a page of hard questions:** what a sceptical manager, auditor or lawyer asks about a home-made checker, each answered in a few sentences with a way to check the answer. It says what has not been shown yet, too. The trust page links to it.
 
 ### Security
 
@@ -22,6 +23,10 @@ The fifth red team and blue team audit. One high, five medium, three low and thr
 - **No scanned site can hold up the app for everyone** by swapping thousands of failures for others, or with addresses full of slashes.
 - **Voicecap's reports are read by a process of its own,** with a limit on its memory. A bad report costs only that reading.
 - **The app refuses a scan database whose tables are not as a11yblick makes them,** and one bad value in it no longer breaks a screen or the public pages.
+
+### Fixed
+
+- The trust page said that marking a false positive was the only way to take something out of the score by hand. A page can also be set aside, and part of a site left out. It says so now.
 
 ### Changed
 

@@ -101,7 +101,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
         <div>
           <dt>taken out by a reviewer</dt>
           <dd class="tile-n"><NuxtLink :to="behind">{{ fmtInt(c.falsePositives) }}</NuxtLink></dd>
-          <dd class="tile-t">Issues a named person marked false positive, each with a reason, in the audit log. The only way anything leaves the score by hand.</dd>
+          <dd class="tile-t">Issues a named person marked false positive, each with a reason, in the audit log. The only other way to take something out of the score by hand is to set a page aside or leave part of a site out; both are counted beside the score.</dd>
         </div>
       </dl>
       <p v-if="c.lastScanAt" class="small muted">Last completed scan: <AppTime :at="c.lastScanAt" />. These figures cover the sites you have access to and are counted again every ten seconds while this page is open.</p>
@@ -252,9 +252,9 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
           <li><strong>Let a result be quietly changed.</strong> What every scan found on every page is written once to a ledger in which each entry carries a hash of the one before it; the database refuses to alter an entry, and it is kept for seven years. <NuxtLink to="/technical#t-ledger">How the ledger works</NuxtLink></li>
           <li><strong>Change a score silently.</strong> Engine, rule-map and formula versions are recorded on every scan, and a step in the trend caused by them is marked as such.</li>
           <li><strong>Call a site compliant.</strong> It reports an automated score. Conformance is a claim only people can make.</li>
-          <li><strong>Send your pages anywhere.</strong> It runs on your server. Nothing is sent to a11yblick’s authors or to either engine’s maker.</li>
+          <li><strong>Send your pages anywhere.</strong> It runs on your server. Nothing is sent to a11yblick’s authors or to any engine’s maker.</li>
         </ul>
-        <p class="small muted">a11yblick is open source (MIT) and is not affiliated with Siteimprove, Deque or IBM. <NuxtLink to="/technical">Technical details</NuxtLink></p>
+        <p class="small muted">a11yblick is open source (MIT) and is not affiliated with Siteimprove, Deque or IBM. <NuxtLink to="/technical">Technical details</NuxtLink> · <a :href="`${useRuntimeConfig().public.homepage}questions/`">Hard questions, answered</a></p>
       </div>
     </section>
   </div>

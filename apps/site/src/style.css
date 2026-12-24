@@ -168,8 +168,10 @@ section.plain { border-top: 0; margin-top: 0; padding-top: 2rem; }
 
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1.5rem 3rem; }
 .split + .split { margin-top: 3rem; }
-ul.list { padding-left: 1.1rem; margin: 0 0 1rem; max-width: 66ch; }
-ul.list li { margin-bottom: 0.6rem; }
+.asked h2 { font-size: clamp(1.5rem, 2.4vw, 2rem); line-height: 1.1; }
+.asked .check { border-left: 6px solid var(--mark); padding-left: 1rem; }
+ul.list, ol.list { padding-left: 1.1rem; margin: 0 0 1rem; max-width: 66ch; }
+ul.list li, ol.list li { margin-bottom: 0.6rem; }
 
 .tablewrap { overflow-x: auto; border-top: 3px solid var(--fg); }
 table { border-collapse: collapse; width: 100%; font-size: 0.9375rem; }
