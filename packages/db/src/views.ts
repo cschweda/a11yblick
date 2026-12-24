@@ -27,14 +27,6 @@ const map = (): RuleMap => {
   }
   return cachedMap;
 };
-const parse = <T>(text: string | null | undefined, fallback: T): T => {
-  if (!text) return fallback;
-  try {
-    return JSON.parse(text) as T;
-  } catch {
-    return fallback;
-  }
-};
 /** A column holding a list, as SQL that does not fail when it holds something else. */
 const listed = (column: string) => `case when json_valid(${column}) then ${column} else '[]' end`;
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -1116,7 +1108,7 @@ export function pageDetail(db: Db, pageId: number): PageDetail | null {
       .prepare("select a.scan_id, a.created_at, s.type, s.state, a.status, a.reason, a.http_status from page_attempts a join scans s on s.id = a.scan_id where a.page_id = ? order by a.scan_id desc limit 50")
       .all(pageId) as { scan_id: number; created_at: string; type: string; state: string; status: string; reason: string | null; http_status: number | null }[]
   ).map((r) => ({ scanId: r.scan_id, at: r.created_at, scanType: r.type, scanState: r.state, status: r.status, reason: r.reason, httpStatus: r.http_status }));
-  return { id: page.id, siteId: page.site_id, url: page.url, row, criteria, notApplicable: latest?.not_applicable ?? 0, findings, review: reviewList(db, page.site_id, { pageId, verdict: "all", standard: "aa", limit: 500 }).rows, reviewOther: reviewList(db, page.site_id, { pageId, verdict: "all", standard: "other", limit: 500 }).rows, comparison: parse<unknown[]>(latest?.comparison, []), history };
+  return { id: page.id, siteId: page.site_id, url: page.url, row, criteria, notApplicable: latest?.not_applicable ?? 0, findings, review: reviewList(db, page.site_id, { pageId, verdict: "all", standard: "aa", limit: 500 }).rows, reviewOther: reviewList(db, page.site_id, { pageId, verdict: "all", standard: "other", limit: 500 }).rows, comparison: storedComparison<Compared>(latest?.comparison), history };
 }
 
 // -------------------------------------------------------------------- scans

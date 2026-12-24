@@ -47,7 +47,12 @@ export function storedPairs(text: string | null | undefined): Record<string, Pai
 
 /** What each engine made of each criterion on a page. */
 export function storedComparison<T extends { criterion: string; alfa: { outcome: string }; axe: { outcome: string } }>(text: string | null | undefined): T[] {
-  return storedRecords(text).filter((c) => typeof c.criterion === "string" && [c.alfa, c.axe].every((e) => isRecord(e) && typeof e.outcome === "string")) as unknown as T[];
+  return comparisonOf(stored(text));
+}
+
+/** The same, of a list already read. */
+export function comparisonOf<T extends { criterion: string; alfa: { outcome: string }; axe: { outcome: string } }>(list: unknown): T[] {
+  return (Array.isArray(list) ? list.filter(isRecord) : []).filter((c) => typeof c.criterion === "string" && [c.alfa, c.axe].every((e) => isRecord(e) && typeof e.outcome === "string")) as unknown as T[];
 }
 
 /** A record in which each of these is a number, or null. */

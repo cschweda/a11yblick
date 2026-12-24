@@ -21,7 +21,7 @@ export { siteSummaries, siteOverview, scoreHistory, pointsGained, criteriaTable,
 export type { SiteSummary, SiteOverview, ScorePoint, Gains, Gain, CriterionGain, FixFirst, LevelCount, CriterionRow, IssueFilter, IssueRow, IssueDetail, OccurrenceRow, PageFilter, PageRow, PageDetail, PageFinding, ScanListRow, ScanPageRow, ReviewRow, ReviewGroup, ReviewFilter, Csv, IssueGroup, EngineSplit, InstanceCounts, EngineFigure, EngineFigures, EngineDetailRow, PublicChoice, PublicSummary, SiteRecord } from "./views.ts";
 export { checkHelp, faultHelp, faultOf } from "./help.ts";
 export type { Help } from "./help.ts";
-export { stored, storedRecord, storedTexts } from "./stored.ts";
+export { comparisonOf, stored, storedRecord, storedTexts } from "./stored.ts";
 export { crossFigures } from "./cross-check.ts";
 export type { CrossFigures } from "./cross-check.ts";
 export { reports as voicecapReports } from "./voicecap-fetch.ts";

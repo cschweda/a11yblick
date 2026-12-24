@@ -96,7 +96,8 @@ describe("a value in the scan database that is not what it should be", () => {
         siteSummaries(db, null);
         siteOverview(db, one.id);
         issueList(db, one.id);
-        pageDetail(db, pageId);
+        // The page's screen reads each of these by its criterion.
+        for (const row of pageDetail(db, pageId)!.comparison as { criterion: unknown }[]) expect(typeof row.criterion).toBe("string");
         reviewList(db, one.id, { verdict: "all" });
         crossFigures(db, one.id);
         imagePages(db, one.id);

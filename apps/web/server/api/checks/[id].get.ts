@@ -19,6 +19,7 @@ export default heavyHandler(async (event) => {
   const raw = check.result as Record<string, unknown> | null;
   if (raw && (typeof raw !== "object" || Array.isArray(raw))) check.result = null;
   else if (raw) {
+    raw.comparison = lib.comparisonOf(raw.comparison);
     raw.findings = kept(raw.findings).map((f) => ({ ...f, criteria: lib.storedTexts(f.criteria) }));
     if (typeof raw.against !== "object" || Array.isArray(raw.against)) raw.against = null;
     if (raw.against) for (const key of ["gone", "still", "added"]) (raw.against as Record<string, unknown>)[key] = kept((raw.against as Record<string, unknown>)[key]);
