@@ -56,6 +56,7 @@ const me = useMe();
         </div>
         <p style="margin-top: 1rem">Both run on every page, unmodified. Their results are matched element by element and combined before anything is counted. <NuxtLink to="/trust#engines">More on why they differ and how they are reconciled</NuxtLink></p>
         <p>A failure either engine finds counts, even when the other passes the element or cannot tell. The exception is a rule the W3C’s own ACT test cases have shown to be wrong. The threshold is one: a rule that reports a failure on even one case, of an approved ACT rule, whose published answer is “passed” no longer decides alone. What only such rules report goes to Needs review, until a later engine version gets the case right. A rule the W3C has no cases for is taken at its word. Where neither engine reports a failure and at least one cannot tell, the result also goes to Needs review. Nothing in Needs review is in the score.</p>
+        <p>A large image with a lot of text that is not on the page is pointed out for a person and never scored. Its text is read by Tesseract (Apache 2.0), compiled to WebAssembly, on this server: the older engine, which compares letter shapes and has no neural network. The words are compared with the page and thrown away; only how many there were is kept.</p>
       </div>
     </section>
 

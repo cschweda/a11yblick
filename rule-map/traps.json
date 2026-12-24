@@ -1548,6 +1548,49 @@
      "by": []
     }
    ]
+  },
+  {
+   "trap": "26-image-of-text",
+   "page": "flawed",
+   "title": "A flyer full of text, described in five words",
+   "plain": "The date, the place and how to register are only in the picture. Whether that is enough is for a person to judge, so it goes on the list for one, and the score does not move.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    }
+   },
+   "fails": [],
+   "found": []
   }
  ],
  "composite": {

@@ -8,7 +8,7 @@
 
 **Check any result with a third checker.** [IBM’s accessibility checker](https://www.ibm.com/able/toolkit/tools/) is free, uses neither of the engines used here, and has no part in the score. Run it on any page and compare.
 
-**No AI is used.** Every check is a fixed, published rule: deterministic, rule-based testing by two open-source engines. No page, finding or address is sent to an AI service or used to train one. Findings are kept in your instance's own private database, behind a sign-in.
+**No AI is used.** Every check is a fixed, published rule: deterministic, rule-based testing by two open-source engines. The program that reads text in images compares letter shapes and has no neural network. No page, finding or address is sent to an AI service or used to train one. Findings are kept in your instance's own private database, behind a sign-in.
 
 **Everything you expect from a commercial accessibility monitor — free, open source, on your own server.**
 
@@ -62,6 +62,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **Success-criterion view** of every WCAG 2.1 A/AA criterion: failing, passing, needs review, not applicable, or not testable automatically.
 - **Two engines, one answer**: every page is checked by both Alfa (Siteimprove's open-source engine) and axe-core (the industry standard). Their findings are reconciled into one score; every issue shows which engine found it and each engine's rule ID, and engine rules that fail the W3C's own test cases are trusted less.
 - **One check of its own, which can only lower a score**: an image whose description is just its file name ("Mock Trial Flyer.jpg") passes both engines, because it has a description. The W3C lists it as a failure of 1.1.1 ([F30](https://www.w3.org/WAI/WCAG21/Techniques/failures/F30)), so a11yblick fails it, and credits neither engine.
+- **Images full of text, pointed out but never scored**: a flyer posted as a picture, whose details are not on the page. The words are read on your server only to compare them with the page, then thrown away. The signed-in screens count the pages, list them, and give a CSV to send to the people who can edit them.
 - **Template-level fixes**: one layout defect is one issue across all its pages, ranked by how much fixing it would actually raise the score.
 - **Content or code**: every issue labeled for the people who can fix it.
 - **History**: new, fixed, regressed, and "appeared after an engine update."

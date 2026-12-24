@@ -307,7 +307,19 @@ Both engines ask whether an image has a text alternative, not whether it says an
 - **It is in the rule map** under `own` in `rule-map/checks.json`, with its reason. A further check of our own needs the same: a failure the W3C documents, no judgment in it, and a decision recorded here.
 - Trap page 25 holds it.
 
-Next, and never scored: a large image with a lot of text that is not on the page. Its words are read on the server only to be compared with the page, and are not kept. It is a strong sign, not a certainty, so it goes to a person.
+### 5.12 Images full of text
+
+Agencies post flyers and newsletters as pictures. When the details in the picture are not on the page, someone who cannot see it does not get them, and no engine can tell. Decided December 24, 2026: **a11yblick points these out and never scores them.** Whether the page says the same in other words is a judgment.
+
+- **What is asked about.** A large image in which a text reader finds many words, enough of which are not in the page's text (its description included). The limits are `scanning.imageText` in the config, set from a survey of 188 large images on six sites and 30 news items of a seventh: every flyer had 11 or more missing words and nearly all photos and software screenshots had 9 or fewer. An image the file-name check (§5.11) already failed is not asked about again.
+- **Where it goes.** Needs review, under `image-of-text` (1.1.1), label `own-review`. It counts in no engine's figure. When the page links to a PDF, the item says so: a PDF with the same text may be enough.
+- **The words are not kept.** They are read on the server, compared, and dropped. How many were read and how many are missing is all that is stored, and no word goes into a log or a snippet (rule 9).
+- **The reader** is Tesseract compiled to WebAssembly, using its older engine, which compares letter shapes and has no neural network: "No AI is used" stays true. It runs in the worker, in a thread of its own that is stopped when an image takes too long; it has no network and opens no file. It forgets each image before the next, so that one image always reads the same. An image it cannot read in time is counted as unread and said to be, never as fine.
+- **It misreads.** Small or decorated lettering is missed, and a screenshot of a web page can be asked about. That is why it is a question.
+- **Counted by page, beside the score, when signed in** (`packages/db/src/images.ts`): pages with either kind, the file-name kind or this one, each page once, with a list, a CSV for the people who can edit the pages, and the count at each settled score. Before a scan has looked, the screen says so and shows no zero. A person's pass, or a false positive, takes the image off. The count is on no public page.
+- Trap page 26 holds it.
+
+**Seeing it.** A reviewer can enlarge a measured colour pair and see the element outlined in the page's own picture. Its place is stored with the item and used only with the picture of the same scan.
 
 ## 6. Crawling and scanning a site
 

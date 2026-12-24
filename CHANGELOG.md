@@ -17,7 +17,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Added
 
-- **A trap page for it** on the Proof page: both engines give it 100, and the combined score is 85.7.
+- **Images full of text are pointed out, and never scored.** A large image with a lot of text that is not on the page goes to Needs review, with what to do: type the details on the page, or delete the image. It says when the page links to a PDF. The words are read on the server, compared and thrown away; only how many there were is kept. The reader has no neural network.
+- **"Pages with an unreadable image", beside the score.** Each page counted once, with a list that says which kind each image is, how the count has changed, and a CSV to send to the people who can edit the pages. Signed-in screens only.
+- **The color sample in Needs review enlarges**, and shows the element outlined on the page's own picture. The outline appears after the site's next scan.
+- **A site's picture on the first screen opens that site.**
+- **A trap page for the image full of text** (26): it scores 100 and must be asked about.
+- **A trap page for the file name** (25), on the Proof page: both engines give it 100, and the combined score is 85.7.
 - **"a11yblick's own check"** as a choice under Found by on Issues, and as a row in the overview's table of who found what.
 
 ## [1.0.19] - 2026-12-24
