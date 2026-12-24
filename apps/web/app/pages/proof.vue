@@ -45,7 +45,7 @@ const why = (x: Trap) => (x.status === "blocked" ? "Blocked: the real page was n
 
     <section v-if="data.real.length" class="section" aria-labelledby="real-h">
       <h2 id="real-h">Real pages, real scores</h2>
-      <p>These are pages from the sites checked here, with the figures from the latest scan of each. Open the page and look for yourself. Then ask WAVE, a free checker by WebAIM that shares nothing with a11yblick.</p>
+      <p>These are pages from the sites checked here, with the figures from the latest scan of each. Open the page and look for yourself. Then ask WAVE, a free checker by WebAIM with an engine of its own.</p>
       <ul class="traps">
         <li v-for="p in data.real" :key="p.url" class="panel realpage">
           <h3>{{ p.site }}</h3>

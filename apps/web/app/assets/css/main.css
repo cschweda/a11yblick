@@ -489,7 +489,7 @@ footer.foot { margin-top: 5rem; padding: 1.25rem 0 3rem; border-top: 1px solid v
   background: #fff;
 }
 .shot { position: relative; }
-.shotmark { position: absolute; box-sizing: content-box; margin: -6px; padding: 3px; border: 3px solid #d6006e; outline: 1px solid #fff; }
+.shotmark { position: absolute; box-sizing: content-box; margin: -6px; padding: 3px; border: 5px solid #0b57d0; outline: 2px solid #fff; }
 .shot img {
   display: block;
   width: 100%;
