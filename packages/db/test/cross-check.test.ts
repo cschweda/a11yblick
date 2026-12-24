@@ -32,6 +32,12 @@ describe("the third engine's figures", () => {
     expect(siteOverview(db, site).failing.elements).toBe(0);
   });
 
+  it("say what became of the checks it settled and the score did not", () => {
+    const { db, site, scan } = rig();
+    scan({ "/a": { criteria: { "1.1.1": "passed", "1.3.1": "failed", "4.1.2": "passed", "2.4.4": "passed" } } });
+    expect(crossFigures(db, site)).toMatchObject({ checks: 4, same: 1, onlyIt: 0, onlyScore: 0, unshared: { passed: 2, failed: 1 } });
+  });
+
   it("are null until a scan has run it, and count the pages where it could not run", () => {
     const { db, site, scan } = rig();
     scan({ "/a": undefined });

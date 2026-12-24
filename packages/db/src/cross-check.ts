@@ -17,6 +17,8 @@ export interface CrossFigures extends EngineFigure {
   same: number;
   onlyIt: number;
   onlyScore: number;
+  /** checks it settled and the score did not */
+  unshared: { passed: number; failed: number };
   /** what only it reports and nobody has judged: elements, and the pages they are on */
   toReview: number;
   reviewPages: number;
@@ -32,7 +34,7 @@ interface Kept {
 export function crossFigures(db: Db, siteId: number): CrossFigures | null {
   const pages = latestPages(db, siteId).filter((p) => p.included);
   const latest = db.prepare("select r.cross_check as kept from page_results r join scans s on s.id = r.scan_id where r.page_id = ? and s.state = 'completed' order by r.scan_id desc limit 1");
-  const out: CrossFigures = { version: "", score: null, passed: 0, failed: 0, couldNotTell: 0, checks: 0, pages: 0, of: pages.length, notRun: 0, same: 0, onlyIt: 0, onlyScore: 0, toReview: 0, reviewPages: 0 };
+  const out: CrossFigures = { version: "", score: null, passed: 0, failed: 0, couldNotTell: 0, checks: 0, pages: 0, of: pages.length, notRun: 0, same: 0, onlyIt: 0, onlyScore: 0, unshared: { passed: 0, failed: 0 }, toReview: 0, reviewPages: 0 };
   for (const page of pages) {
     const text = (latest.get(page.pageId) as { kept: string | null } | undefined)?.kept;
     if (!text) continue;
@@ -50,7 +52,10 @@ export function crossFigures(db: Db, siteId: number): CrossFigures | null {
       }
       out[outcome]++;
       const scored = page.pairs?.[criterion]?.outcome;
-      if (scored !== "passed" && scored !== "failed") continue;
+      if (scored !== "passed" && scored !== "failed") {
+        out.unshared[outcome]++;
+        continue;
+      }
       if (scored === outcome) out.same++;
       else if (outcome === "failed") out.onlyIt++;
       else out.onlyScore++;
