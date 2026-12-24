@@ -1,7 +1,7 @@
 // What the app's "Proof" page shows: each trap page, what each engine made of
 // it alone, the combined score, and the same for its repaired copy. Written to
 // rule-map/traps.json from a run of the traps; nothing in it is typed but the
-// two plain sentences in show.json.
+// plain sentences in show.json: its title, what is wrong, and what to fix.
 //
 //   node corpus/traps/run.ts             fails if the file differs from the run
 //   node corpus/traps/run.ts --write     writes the file, and the pictures
@@ -13,7 +13,7 @@ import type { PageResult } from "@a11yblick/scan-core";
 
 const FILE = fileURLToPath(new URL("../../rule-map/traps.json", import.meta.url));
 const PICTURES = fileURLToPath(new URL("../../apps/web/public/trap-pages/", import.meta.url));
-const SHOW = JSON.parse(readFileSync(new URL("./show.json", import.meta.url), "utf8")) as Record<string, [title: string, plain: string]>;
+const SHOW = JSON.parse(readFileSync(new URL("./show.json", import.meta.url), "utf8")) as Record<string, [title: string, plain: string, fix?: string]>;
 
 export interface Tally { score: number | null; passed: number; failed: number }
 export type Trio = Record<"combined" | "alfa" | "axe", Tally>;
@@ -22,6 +22,10 @@ export interface ShownTrap {
   page: string;
   title: string;
   plain: string;
+  /** what to change; null where nothing needs it or nothing can be */
+  fix: string | null;
+  /** its copy on a11yblick.com is the page that was scanned: one that needs no script, sub-page or refusal to show its fault */
+  live: boolean;
   status: string;
   scores: Trio | null;
   repaired: Trio;
@@ -51,6 +55,12 @@ const pool = (all: Trio[]): Trio => {
   return { combined: sum("combined"), alfa: sum("alfa"), axe: sum("axe") };
 };
 
+/** A page another checker can fetch from a plain web server and find the same fault in. */
+const standsAlone = (trap: string, page: string): boolean => {
+  const html = readFileSync(new URL(`./pages/${trap}/${page}.html`, import.meta.url), "utf8");
+  return !html.includes("<script") && trap !== "10-identity-iframe";
+};
+
 export function shown(pages: { trap: string; page: string; result: PageResult }[], engines: Shown["engines"]): Omit<Shown, "countedOn"> {
   const twins = new Map(pages.filter((p) => p.page === "twin").map((p) => [p.trap, trio(p.result)]));
   const traps = pages.filter((p) => p.page !== "twin").map(({ trap, page, result }): ShownTrap => {
@@ -58,7 +68,7 @@ export function shown(pages: { trap: string; page: string; result: PageResult }[
     if (!words) throw new Error(`corpus/traps/show.json says nothing about ${trap}/${page}`);
     const scanned = result.status === "scanned" && result.score !== null;
     return {
-      trap, page, title: words[0], plain: words[1], status: result.status,
+      trap, page, title: words[0], plain: words[1], fix: words[2] ?? null, live: scanned && standsAlone(trap, page), status: result.status,
       scores: scanned ? trio(result) : null,
       repaired: twins.get(trap)!,
       fails: scanned ? result.score!.criteria.filter((c) => c.outcome === "failed").map((c) => ({ id: c.criterion, title: c.title, level: c.level })) : [],

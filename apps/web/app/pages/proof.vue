@@ -6,13 +6,17 @@
 useHead({ title: "Proof: what does not score 100 · a11yblick" });
 interface Tally { score: number | null; passed: number; failed: number }
 type Trio = Record<"combined" | "alfa" | "axe", Tally>;
-interface Trap { trap: string; page: string; title: string; plain: string; status: string; scores: Trio | null; repaired: Trio; fails: { id: string; title: string; level: string }[]; found: { snippet: string; by: string[] }[] }
+interface Trap { trap: string; page: string; title: string; plain: string; fix: string | null; live: boolean; status: string; scores: Trio | null; repaired: Trio; fails: { id: string; title: string; level: string }[]; found: { snippet: string; by: string[] }[] }
 interface Shown { countedOn: string; engines: { alfa: string; axe: string }; traps: Trap[]; composite: { pages: number; broken: Trio; repaired: Trio } }
+interface Real { site: string; url: string; scannedAt: string; scores: Trio; needsReview: number; setAside: number; fails: { id: string; title: string; level: string }[] }
 interface Act { cases: number; run: number }
-const { data } = await usePageData<{ traps: Shown | null; act: Act | null }>("/api/public/proof");
+const { data } = await usePageData<{ traps: Shown | null; act: Act | null; real: Real[] }>("/api/public/proof");
 const source = useSource();
 const t = computed(() => data.value.traps);
-const faulty = computed(() => t.value?.traps.filter((x) => x.fails.length) ?? []);
+// The commonest real one first: a flyer whose words are only in the picture.
+const FIRST = "27-flyer-no-description";
+const faulty = computed(() => (t.value?.traps.filter((x) => x.fails.length) ?? []).sort((a, b) => Number(b.trap === FIRST) - Number(a.trap === FIRST)));
+const live = (x: Trap, page = x.page) => `${useRuntimeConfig().public.homepage}examples/${x.trap}/${page}.html`;
 const unread = computed(() => t.value?.traps.filter((x) => !x.scores) ?? []);
 const clean = computed(() => t.value?.traps.filter((x) => x.scores && !x.fails.length) ?? []);
 const rows = [{ id: "alfa", name: "Alfa", maker: "Siteimprove" }, { id: "axe", name: "axe-core", maker: "Deque" }] as const;
@@ -29,6 +33,34 @@ const why = (x: Trap) => (x.status === "blocked" ? "Blocked: the real page was n
       <h1 class="display">A 100 is earned.<br /><span class="accent">Here is what doesn’t earn it.</span></h1>
       <p class="lede">If every site scored 100, you would be right to ask whether the scanner can find anything. So here are pages we broke on purpose, and what it made of each.</p>
     </header>
+
+    <nav class="proofnav" aria-label="On this page">
+      <ul>
+        <li v-if="data.real.length"><a href="#real-h">Real pages, real scores</a></li>
+        <li><a href="#each-h">Pages broken on purpose</a></li>
+        <li><a href="#ok-h">What 100 does not mean</a></li>
+        <li><a href="#self-h">Check it without us</a></li>
+      </ul>
+    </nav>
+
+    <section v-if="data.real.length" class="section" aria-labelledby="real-h">
+      <h2 id="real-h">Real pages, real scores</h2>
+      <p>These are pages from the sites checked here, with the figures from the latest scan of each. Open the page and look for yourself. Then ask WAVE, a free checker by WebAIM that shares nothing with a11yblick.</p>
+      <ul class="traps">
+        <li v-for="p in data.real" :key="p.url" class="panel realpage">
+          <h3>{{ p.site }}</h3>
+          <p><a :href="p.url" rel="noopener noreferrer" class="mono" style="overflow-wrap: anywhere">{{ p.url }}</a></p>
+          <dl class="trap-scores">
+            <div><dt>Score</dt><dd :data-band="scoreBand(p.scores.combined.score)">{{ fmtScore(p.scores.combined.score) }}</dd></div>
+            <div v-for="e in rows" :key="e.id"><dt><span class="eng" :data-engine="e.id">{{ e.name }}</span> alone</dt><dd>{{ fmtScore(p.scores[e.id].score) }}</dd></div>
+          </dl>
+          <p>{{ p.scores.combined.passed }} of {{ plural(p.scores.combined.passed + p.scores.combined.failed, "test") }} passed. <template v-if="p.fails.length"><strong>Fails:</strong> <template v-for="(c, i) in p.fails" :key="c.id">{{ i ? "; " : "" }}{{ c.id }} {{ c.title }} (level {{ c.level }})</template>.</template><template v-else>No automated failure found.</template></p>
+          <p v-if="p.needsReview || p.setAside" class="small muted"><template v-if="p.needsReview">{{ plural(p.needsReview, "result") }} on this page could not be settled by a machine and {{ p.needsReview === 1 ? "waits" : "wait" }} for a person. </template><template v-if="p.setAside">A reviewer judged {{ plural(p.setAside, "failed test") }} to be a false alarm, and {{ p.setAside === 1 ? "it counts" : "they count" }} as passed.</template></p>
+          <p class="small muted">Scanned <AppTime :at="p.scannedAt" />. If the page has changed since, a check today can differ.</p>
+          <WaveLink :url="p.url" :about="p.url" />
+        </li>
+      </ul>
+    </section>
 
     <p v-if="!t" class="notice">This copy of a11yblick has no trap results to show.</p>
     <template v-else>
@@ -61,13 +93,15 @@ const why = (x: Trap) => (x.status === "blocked" ? "Blocked: the real page was n
 
       <section class="section" aria-labelledby="each-h">
         <h2 id="each-h">Page by page</h2>
-        <p>The red outline is added here to show where the fault is. The pages are plain because they are made for testing.</p>
+        <p>Each one says what is wrong, what to fix, and what every checker made of it. The red outline is added to the picture to show where the fault is. The pages are plain because they are made for testing.</p>
+        <p><strong>Not convinced?</strong> Under most of them is a button that opens the same page in WAVE, a free checker by WebAIM, which we have no part in. WAVE counts in its own way and gives no score out of 100, so compare the faults it finds and not the numbers. Then try the repaired copy.</p>
         <ul class="traps">
           <li v-for="x in faulty" :key="x.trap + x.page" class="panel trap">
             <img :src="picture(x)" width="560" height="300" alt="" loading="lazy" />
             <div>
               <h3>{{ x.title }}</h3>
               <p>{{ x.plain }}</p>
+              <p v-if="x.fix"><strong>What to fix:</strong> {{ x.fix }}</p>
               <p class="small"><strong>Fails:</strong> <template v-for="(c, i) in x.fails" :key="c.id">{{ i ? "; " : "" }}{{ c.id }} {{ c.title }} (level {{ c.level }})</template></p>
               <dl class="trap-scores">
                 <div v-for="e in rows" :key="e.id"><dt><span class="eng" :data-engine="e.id">{{ e.name }}</span></dt><dd>{{ fmtScore(x.scores![e.id].score) }}</dd></div>
@@ -78,6 +112,8 @@ const why = (x: Trap) => (x.status === "blocked" ? "Blocked: the real page was n
                 <summary>The code at fault<span class="sr-only">: {{ x.title }}</span></summary>
                 <p v-for="(f, i) in x.found" :key="i"><code>{{ f.snippet }}</code><br />Reported by {{ f.by.length === 0 ? "a11yblick’s own check; neither engine" : f.by.length === 2 ? "both engines" : f.by[0] === "alfa" ? "Alfa only" : "axe-core only" }}</p>
               </details>
+              <p v-if="x.live"><WaveLink :url="live(x)" :about="x.title" /></p>
+              <p v-if="x.live" class="small"><a :href="live(x)" rel="noopener noreferrer">Open the broken page<span class="sr-only">: {{ x.title }}</span></a> · <a :href="live(x, 'twin')" rel="noopener noreferrer">Open the repaired copy<span class="sr-only">: {{ x.title }}</span></a></p>
               <p class="small"><a :href="file(x)" rel="noopener noreferrer">The broken page’s code<span class="sr-only">: {{ x.title }}</span></a> · <a :href="twin(x)" rel="noopener noreferrer">The repaired copy’s<span class="sr-only">: {{ x.title }}</span></a></p>
             </div>
           </li>
@@ -101,7 +137,7 @@ const why = (x: Trap) => (x.status === "blocked" ? "Blocked: the real page was n
         <ul class="traps">
           <li v-for="x in clean" :key="x.trap + x.page" class="panel trap">
             <img :src="picture(x)" width="560" height="300" alt="" loading="lazy" />
-            <div><h3>{{ x.title }}</h3><p>{{ x.plain }}</p><p><strong>Score: <span :data-band="scoreBand(x.scores!.combined.score)">{{ fmtScore(x.scores!.combined.score) }}</span></strong></p><p class="small"><a :href="file(x)" rel="noopener noreferrer">The page’s code<span class="sr-only">: {{ x.title }}</span></a></p></div>
+            <div><h3>{{ x.title }}</h3><p>{{ x.plain }}</p><p v-if="x.fix"><strong>What to fix:</strong> {{ x.fix }}</p><p><strong>Score: <span :data-band="scoreBand(x.scores!.combined.score)">{{ fmtScore(x.scores!.combined.score) }}</span></strong></p><p v-if="x.live"><WaveLink :url="live(x)" :about="x.title" /></p><p class="small"><a :href="file(x)" rel="noopener noreferrer">The page’s code<span class="sr-only">: {{ x.title }}</span></a></p></div>
           </li>
         </ul>
       </section>

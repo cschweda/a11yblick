@@ -236,7 +236,12 @@ export interface PublicSettings {
   /** every site, the ones added later too; when false, only `siteIds` */
   allSites: boolean;
   siteIds: number[];
+  /** real pages the Proof page shows with their scores (design §10.5): chosen one by one */
+  proofPages: ProofChoice[];
 }
+/** By address: an id can be given to another page once this one is deleted. */
+export interface ProofChoice { siteId: number; url: string }
+const PROOF_PAGES_MOST = 12;
 
 const PUBLIC_KEY = "public-summary";
 
@@ -255,6 +260,7 @@ export function publicSettings(db: Db): PublicSettings {
     contactEmail: typeof saved.contactEmail === "string" ? saved.contactEmail : "",
     allSites: saved.allSites === true,
     siteIds: Array.isArray(saved.siteIds) ? saved.siteIds.filter((id): id is number => Number.isInteger(id)) : [],
+    proofPages: Array.isArray(saved.proofPages) ? saved.proofPages.filter((p) => Number.isInteger(p?.siteId) && typeof p?.url === "string") : [],
   };
 }
 
@@ -268,7 +274,9 @@ export function setPublicSettings(db: Db, input: Partial<PublicSettings>): strin
     contactEmail: (input.contactEmail ?? before.contactEmail).trim().slice(0, 200),
     allSites: input.allSites ?? before.allSites,
     siteIds: [...new Set(input.siteIds ?? before.siteIds)].filter((id) => Number.isInteger(id) && id > 0).sort((a, b) => a - b),
+    proofPages: input.proofPages ?? before.proofPages,
   };
+  if (next.proofPages.length > PROOF_PAGES_MOST) throw new Error(`The Proof page shows ${PROOF_PAGES_MOST} real pages at most.`);
   // An address and nothing more: no "?subject=…" that would fill in a message for the reader.
   if (next.contactEmail && !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(next.contactEmail)) throw new Error("The contact email does not look like an address.");
   const changed: string[] = (["enabled", "owner", "contactName", "contactEmail", "allSites"] as const).filter((key) => next[key] !== before[key]);
@@ -276,6 +284,10 @@ export function setPublicSettings(db: Db, input: Partial<PublicSettings>): strin
   const now = new Set(next.siteIds);
   for (const id of next.siteIds) if (!was.has(id)) changed.push(`site ${id} shown`);
   for (const id of before.siteIds) if (!now.has(id)) changed.push(`site ${id} hidden`);
+  const pagesBefore = new Set(before.proofPages.map((p) => p.url));
+  const pagesNow = new Set(next.proofPages.map((p) => p.url));
+  for (const url of pagesNow) if (!pagesBefore.has(url)) changed.push(`page shown on Proof: ${url}`);
+  for (const url of pagesBefore) if (!pagesNow.has(url)) changed.push(`page no longer on Proof: ${url}`);
   db.prepare("insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value").run(PUBLIC_KEY, JSON.stringify(next));
   return changed;
 }
@@ -419,6 +431,7 @@ export function forgetSite(db: Db, siteId: number): void {
     // Nor on the public summary: a new site given this id would otherwise be public from its first scan.
     const shown = publicSettings(db);
     if (shown.siteIds.includes(siteId)) setPublicSettings(db, { siteIds: shown.siteIds.filter((id) => id !== siteId) });
+    if (shown.proofPages.some((p) => p.siteId === siteId)) setPublicSettings(db, { proofPages: shown.proofPages.filter((p) => p.siteId !== siteId) });
     // Every invitation, used or not: none is left naming an id that a new site could be given.
     for (const row of db.prepare("select id, site_ids from invitations").all() as { id: number; site_ids: string }[]) {
       const ids = JSON.parse(row.site_ids) as number[];
@@ -432,6 +445,7 @@ export function reconcileSites(db: Db, existing: number[]): number[] {
   const known = new Set(existing);
   const named = new Set<number>((db.prepare("select distinct site_id from site_access").all() as { site_id: number }[]).map((r) => r.site_id));
   for (const id of publicSettings(db).siteIds) named.add(id);
+  for (const page of publicSettings(db).proofPages) named.add(page.siteId);
   for (const row of db.prepare("select site_ids from invitations where accepted_at is null and revoked_at is null").all() as { site_ids: string }[]) for (const id of JSON.parse(row.site_ids) as number[]) named.add(id);
   const gone = [...named].filter((id) => !known.has(id));
   for (const id of gone) forgetSite(db, id);

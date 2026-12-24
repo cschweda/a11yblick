@@ -234,9 +234,9 @@ describe("many sign-ins at once (security audit 3, finding 4)", () => {
 describe("the public summary's settings", () => {
   it("are off until set, keep only whole site ids, and say what changed", () => {
     const db = fresh();
-    expect(publicSettings(db)).toEqual({ enabled: false, owner: "", contactName: "", contactEmail: "", allSites: false, siteIds: [] });
+    expect(publicSettings(db)).toEqual({ enabled: false, owner: "", contactName: "", contactEmail: "", allSites: false, siteIds: [], proofPages: [] });
     expect(setPublicSettings(db, { enabled: true, owner: " Example Agency ", contactName: "Ada", contactEmail: "ada@example.org", siteIds: [3, 1, 3, 0, 2.5] })).toEqual(["enabled", "owner", "contactName", "contactEmail", "site 1 shown", "site 3 shown"]);
-    expect(publicSettings(db)).toEqual({ enabled: true, owner: "Example Agency", contactName: "Ada", contactEmail: "ada@example.org", allSites: false, siteIds: [1, 3] });
+    expect(publicSettings(db)).toEqual({ enabled: true, owner: "Example Agency", contactName: "Ada", contactEmail: "ada@example.org", allSites: false, siteIds: [1, 3], proofPages: [] });
     expect(setPublicSettings(db, { allSites: true })).toEqual(["allSites"]);
     expect(publicSettings(db).allSites).toBe(true);
     setPublicSettings(db, { allSites: false });

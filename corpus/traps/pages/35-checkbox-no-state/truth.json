@@ -1,0 +1,28 @@
+{
+  "id": "checkbox-no-state",
+  "tests": "A home-made checkbox that never says whether it is ticked.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": ["1.3.1", "4.1.2"],
+      "findings": [
+        {
+          "check": "aria-required-attr",
+          "outcome": "failed",
+          "min": 1
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100,
+      "none": [
+        {
+          "check": "aria-required-attr",
+          "outcome": "failed"
+        }
+      ]
+    }
+  }
+}

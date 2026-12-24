@@ -1,0 +1,53 @@
+import { ratio } from "@a11yblick/scan-core";
+import type { Db } from "./open.ts";
+import { pageDetail } from "./views.ts";
+
+// Real pages on the public Proof page (design §10.5), each chosen by a
+// superadmin. What is returned is public: the page's address, its figures and
+// the names of the requirements it fails. Never an element, its code, an
+// issue or a person.
+
+interface Tally { score: number | null; passed: number; failed: number }
+export interface ProofPage {
+  site: string;
+  url: string;
+  scannedAt: string;
+  scores: { combined: Tally; alfa: Tally; axe: Tally };
+  /** results waiting for a person: not in the score */
+  needsReview: number;
+  /** requirements that pass only because a reviewer called every failure of them false */
+  setAside: number;
+  fails: { id: string; title: string; level: string }[];
+}
+
+const tally = (passed: number, failed: number): Tally => ({ score: ratio(passed, failed), passed, failed });
+
+/** The chosen pages that still have a result; one that was removed, blocked or never read is left out. */
+export function proofPages(db: Db, chosen: { siteId: number; url: string }[]): ProofPage[] {
+  return chosen.flatMap(({ siteId, url }) => {
+    const row = db
+      .prepare(
+        `select p.id, s.name, r.comparison, r.created_at from pages p join sites s on s.id = p.site_id and s.deleting_at is null
+         join page_results r on r.id = p.latest_scanned_result_id where p.site_id = ? and p.url = ?`,
+      )
+      .get(siteId, url) as { id: number; name: string; comparison: string; created_at: string } | undefined;
+    const page = row && pageDetail(db, row.id);
+    if (!page || page.row.status !== "scanned" || !page.row.included) return [];
+    const comparison = JSON.parse(row.comparison) as { alfa: { outcome: string }; axe: { outcome: string } }[];
+    const alone = (engine: "alfa" | "axe") => {
+      const n = (outcome: string) => comparison.filter((c) => c[engine].outcome === outcome).length;
+      return tally(n("passed"), n("failed"));
+    };
+    const fails = page.criteria.filter((c) => c.outcome === "failed");
+    const passed = page.criteria.filter((c) => c.outcome.startsWith("passed"));
+    return [{
+      site: row.name,
+      url,
+      scannedAt: row.created_at,
+      scores: { combined: tally(page.row.passedCriteria, page.row.failedCriteria), alfa: alone("alfa"), axe: alone("axe") },
+      needsReview: page.review.filter((r) => r.verdict === "unreviewed").length,
+      setAside: passed.filter((c) => c.outcome !== "passed").length,
+      fails: fails.map((c) => ({ id: c.id, title: c.title, level: c.level })),
+    }];
+  });
+}

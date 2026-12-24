@@ -10,6 +10,8 @@
    "page": "flawed",
    "title": "A picture with no description",
    "plain": "A screen reader has nothing to say about it.",
+   "fix": "Describe the picture in its alt text.",
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -67,6 +69,8 @@
    "page": "flawed",
    "title": "One picture marked as decoration, one just left bare",
    "plain": "Only the bare one is a fault. The other is done properly and must not be reported.",
+   "fix": "Describe the bare picture, or mark it as decoration with an empty alt text.",
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -124,6 +128,8 @@
    "page": "flawed",
    "title": "A form field with no label",
    "plain": "Someone using a screen reader is not told what to type.",
+   "fix": "Add a visible label tied to the field.",
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -181,6 +187,8 @@
    "page": "flawed",
    "title": "Pale grey text on white",
    "plain": "Too faint for many people to read: 2.3 to 1, where the standard asks for 4.5 to 1.",
+   "fix": "Make the text darker, to at least 4.5 to 1.",
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -238,6 +246,8 @@
    "page": "flawed",
    "title": "An empty page",
    "plain": "It has no title and does not say what language it is in. An empty page must not earn a clean score by having nothing to test.",
+   "fix": "Give the page a title and say what language it is in.",
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -307,6 +317,8 @@
    "page": "flawed",
    "title": "A page that does not say its language",
    "plain": "A screen reader may read it with the wrong pronunciation.",
+   "fix": "Say the language in the page’s code: lang=\"en\".",
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -364,6 +376,8 @@
    "page": "flawed",
    "title": "A link that is only a picture, with no description",
    "plain": "Neither the link nor the picture has a name. That breaks three requirements, and all three are counted.",
+   "fix": "Describe where the link goes in the picture’s alt text.",
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -438,6 +452,8 @@
    "page": "flawed",
    "title": "Two pictures with no description",
    "plain": "Each is reported. The page fails one requirement, not two.",
+   "fix": "Describe both pictures.",
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -502,6 +518,8 @@
    "page": "flawed",
    "title": "A nameless button inside a web component",
    "plain": "The button is in a part of the page that ordinary page searches do not reach.",
+   "fix": "Give the button a name.",
+   "live": false,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -559,6 +577,8 @@
    "page": "flawed",
    "title": "A picture with no description, inside an embedded page",
    "plain": "The fault is in a page within the page.",
+   "fix": "Describe the picture in the embedded page.",
+   "live": false,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -616,6 +636,8 @@
    "page": "flawed",
    "title": "Faint text broken into pieces",
    "plain": "The same fault as pale grey text, split up so that it is easy to miscount.",
+   "fix": "Make the text darker, to at least 4.5 to 1.",
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -680,6 +702,8 @@
    "page": "flawed",
    "title": "A form field with no label, on a page built by a program",
    "plain": "Its internal name changes each time the page is made. The fault is still the same fault.",
+   "fix": "Add a visible label tied to the field.",
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -737,6 +761,8 @@
    "page": "flawed-b",
    "title": "The same field, with a different internal name",
    "plain": "It must be recognised as the same problem as the one before.",
+   "fix": "Add a visible label tied to the field.",
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -794,6 +820,8 @@
    "page": "flawed",
    "title": "Two undescribed pictures in different places",
    "plain": "A logo and a portrait: two separate problems to fix.",
+   "fix": "Describe the logo and the portrait.",
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -858,6 +886,8 @@
    "page": "flawed",
    "title": "A firewall's “are you a robot?” page",
    "plain": "It was sent in place of the real page. Scoring it would be scoring the firewall.",
+   "fix": null,
+   "live": false,
    "status": "blocked",
    "scores": null,
    "repaired": {
@@ -885,6 +915,8 @@
    "page": "flawed",
    "title": "An “access denied” page",
    "plain": "The site refused the scanner. The refusal is a tidy page, and still must not be scored.",
+   "fix": null,
+   "live": false,
    "status": "blocked",
    "scores": null,
    "repaired": {
@@ -912,6 +944,8 @@
    "page": "flawed",
    "title": "A page that never stops moving",
    "plain": "Its slides change several times a second, so two looks at it would not agree.",
+   "fix": null,
+   "live": false,
    "status": "unstable",
    "scores": null,
    "repaired": {
@@ -939,6 +973,8 @@
    "page": "flawed",
    "title": "An endless animation beside an undescribed picture",
    "plain": "The movement must not hide the fault.",
+   "fix": "Describe the picture.",
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -996,6 +1032,8 @@
    "page": "flawed",
    "title": "Text too faint for level AA",
    "plain": "At 2.8 to 1, it is below the 4.5 to 1 that the standard asks for.",
+   "fix": "Make the text darker, to at least 4.5 to 1.",
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -1053,6 +1091,8 @@
    "page": "aaa-only",
    "title": "Text that meets level AA and not the stricter AAA",
    "plain": "The law asks for level AA, so this page is right to score 100.",
+   "fix": null,
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -1096,6 +1136,8 @@
    "page": "flawed",
    "title": "A page that does not say its language, with untidy headings",
    "plain": "Only the missing language breaks the standard, and only that is counted.",
+   "fix": "Say the language in the page’s code: lang=\"en\".",
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -1153,6 +1195,8 @@
    "page": "best-practice-only",
    "title": "Untidy headings, and nothing else",
    "plain": "Good advice, but not a requirement of WCAG 2.1 A or AA, so it costs nothing.",
+   "fix": null,
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -1196,6 +1240,8 @@
    "page": "flawed",
    "title": "Form fields with no labels, holding personal details",
    "plain": "The faults are found. The email address and phone number are not kept.",
+   "fix": "Add a visible label to each field.",
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -1267,6 +1313,8 @@
    "page": "flawed",
    "title": "Undescribed pictures and a nameless menu button",
    "plain": "Some of it is for the writer to fix and some for the developer.",
+   "fix": "Describe the pictures, and give the menu button a name.",
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -1343,6 +1391,8 @@
    "page": "flawed",
    "title": "Text over a photograph",
    "plain": "Neither engine can tell whether it can be read. It is not passed and not failed: it is put on a list for a person to check.",
+   "fix": null,
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -1386,6 +1436,8 @@
    "page": "flawed",
    "title": "An undescribed picture that arrives late",
    "plain": "It appears two seconds after the page has loaded. A hurried scanner would miss it.",
+   "fix": "Describe the picture.",
+   "live": false,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -1443,6 +1495,8 @@
    "page": "flawed",
    "title": "An app that starts out blank",
    "plain": "The page fills itself in after a second and a half. A hurried scanner would see an empty page.",
+   "fix": "Describe the picture.",
+   "live": false,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -1500,6 +1554,8 @@
    "page": "flawed",
    "title": "A flyer described only by its file name",
    "plain": "Someone who cannot see it hears “Mock Trial Flyer FY26.jpg” and none of the details. Neither engine fails this, because the image does have a description. a11yblick’s own check does.",
+   "fix": "Type the flyer’s details on the page as text, and replace the file name with a short description.",
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -1554,6 +1610,8 @@
    "page": "flawed",
    "title": "A flyer full of text, described in five words",
    "plain": "The date, the place and how to register are only in the picture. Whether that is enough is for a person to judge, so it goes on the list for one, and the score does not move.",
+   "fix": "Type the date, the place and how to register on the page as text. Or delete the picture.",
+   "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
@@ -1591,41 +1649,646 @@
    },
    "fails": [],
    "found": []
+  },
+  {
+   "trap": "27-flyer-no-description",
+   "page": "flawed",
+   "title": "A flyer full of text, with no description at all",
+   "plain": "The date, the place and how to register are all inside the picture. A screen reader cannot read them, and the page does not say them anywhere else.",
+   "fix": "Type the flyer’s details on the page as text, and give the picture a short description.",
+   "live": true,
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    },
+    "axe": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "1.1.1",
+     "title": "Non-text Content",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<img src=\"flyer.png\" width=\"480\" height=\"600\">",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "28-nameless-button",
+   "page": "flawed",
+   "title": "A menu button that is only a symbol",
+   "plain": "A screen reader says “button”, and not what it is for.",
+   "fix": "Give the button a name: aria-label=\"Menu\".",
+   "live": true,
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    },
+    "axe": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "4.1.2",
+     "title": "Name, Role, Value",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<button type=\"button\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z\"></path></svg></button>",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "29-no-title",
+   "page": "flawed",
+   "title": "A page with no title",
+   "plain": "The title is the first thing a screen reader says, and it is the name on the browser tab. This page has none.",
+   "fix": "Add a title that says what the page is.",
+   "live": true,
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 75,
+     "passed": 3,
+     "failed": 1
+    },
+    "axe": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "2.4.2",
+     "title": "Page Titled",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<html lang=\"en\"></html>",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "30-broken-list",
+   "page": "flawed",
+   "title": "A list that is not really a list",
+   "plain": "It looks like one, but its items are not marked as items. A screen reader cannot say how many there are.",
+   "fix": "Mark each item as a list item (li).",
+   "live": true,
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 75,
+     "passed": 3,
+     "failed": 1
+    },
+    "axe": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "1.3.1",
+     "title": "Info and Relationships",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<ul><div>Photo identification</div><div>Your case number</div><div>Proof of address</div></ul>",
+     "by": [
+      "alfa"
+     ]
+    },
+    {
+     "snippet": "<ul><div>Photo identification</div><div>Your case number</div><div>Proof of address</div></ul>",
+     "by": [
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "31-no-zoom",
+   "page": "flawed",
+   "title": "A page that forbids zooming",
+   "plain": "Someone with low vision cannot enlarge it on a phone that obeys this.",
+   "fix": "Remove user-scalable=no from the page’s code.",
+   "live": true,
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 80,
+     "passed": 4,
+     "failed": 1
+    },
+    "axe": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "1.4.4",
+     "title": "Resize Text",
+     "level": "AA"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, user-scalable=no\">",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "32-reloads-itself",
+   "page": "flawed",
+   "title": "A page that reloads itself every minute",
+   "plain": "Someone who reads slowly, or listens to the page, is sent back to the top before they finish.",
+   "fix": "Remove the automatic reload and offer a link instead.",
+   "live": true,
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 80,
+     "passed": 4,
+     "failed": 1
+    },
+    "axe": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 10,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 8,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 9,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "2.2.1",
+     "title": "Timing Adjustable",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<meta http-equiv=\"refresh\" content=\"60\">",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "33-link-by-color",
+   "page": "flawed",
+   "title": "A link shown only by its color",
+   "plain": "Someone who cannot tell the two colors apart does not know there is a link in the sentence.",
+   "fix": "Underline the link.",
+   "live": true,
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 90.9,
+     "passed": 10,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 87.5,
+     "passed": 7,
+     "failed": 1
+    },
+    "axe": {
+     "score": 90,
+     "passed": 9,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 10,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 8,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 9,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "1.4.1",
+     "title": "Use of Color",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<a href=\"/rules\" style=\"color:#1a1a80;text-decoration:none\">the program rules</a>",
+     "by": [
+      "alfa"
+     ]
+    },
+    {
+     "snippet": "<a href=\"/rules\" style=\"color:#1a1a80;text-decoration:none\">the program rules</a>",
+     "by": [
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "34-nameless-frame",
+   "page": "flawed",
+   "title": "An embedded map with no name",
+   "plain": "A screen reader says there is a frame, and not what is in it.",
+   "fix": "Name the frame: title=\"Map of the office\".",
+   "live": true,
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 80,
+     "passed": 4,
+     "failed": 1
+    },
+    "axe": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 5,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "4.1.2",
+     "title": "Name, Role, Value",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<iframe src=\"map.html\" width=\"400\" height=\"160\"></iframe>",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "35-checkbox-no-state",
+   "page": "flawed",
+   "title": "A home-made checkbox that does not say if it is ticked",
+   "plain": "The tick is only a drawing. A screen reader cannot tell whether the box is on or off.",
+   "fix": "Use a real checkbox, which says so by itself.",
+   "live": true,
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 75,
+     "passed": 6,
+     "failed": 2
+    },
+    "alfa": {
+     "score": 71.4,
+     "passed": 5,
+     "failed": 2
+    },
+    "axe": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 8,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "1.3.1",
+     "title": "Info and Relationships",
+     "level": "A"
+    },
+    {
+     "id": "4.1.2",
+     "title": "Name, Role, Value",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<div role=\"checkbox\" tabindex=\"0\" aria-label=\"Send me the newsletter\">☑ Send me the newsletter</div>",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "36-wrong-language-code",
+   "page": "flawed",
+   "title": "A page with its language misspelled in the code",
+   "plain": "It says “english” where the code is “en”, so a screen reader may use the wrong voice.",
+   "fix": "Write lang=\"en\".",
+   "live": true,
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 75,
+     "passed": 3,
+     "failed": 1
+    },
+    "axe": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "3.1.1",
+     "title": "Language of Page",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<html lang=\"english\"></html>",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
   }
  ],
  "composite": {
-  "pages": 22,
+  "pages": 32,
   "broken": {
    "combined": {
-    "score": 84,
-    "passed": 137,
-    "failed": 26
+    "score": 84.2,
+    "passed": 197,
+    "failed": 37
    },
    "alfa": {
     "score": 79.8,
-    "passed": 99,
-    "failed": 25
+    "passed": 142,
+    "failed": 36
    },
    "axe": {
-    "score": 83.9,
-    "passed": 130,
-    "failed": 25
+    "score": 84.3,
+    "passed": 188,
+    "failed": 35
    }
   },
   "repaired": {
    "combined": {
     "score": 100,
-    "passed": 166,
+    "passed": 239,
     "failed": 0
    },
    "alfa": {
     "score": 100,
-    "passed": 126,
+    "passed": 181,
     "failed": 0
    },
    "axe": {
     "score": 100,
-    "passed": 158,
+    "passed": 227,
     "failed": 0
    }
   }

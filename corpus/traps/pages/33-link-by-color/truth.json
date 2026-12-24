@@ -1,0 +1,17 @@
+{
+  "id": "link-by-color",
+  "tests": "A link inside a sentence, told from the words around it by color alone.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "1.4.1"
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "id": "nameless-frame",
+  "tests": "A map embedded with no name.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "4.1.2"
+      ],
+      "findings": [
+        {
+          "check": "frame-title",
+          "outcome": "failed",
+          "min": 1
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100,
+      "none": [
+        {
+          "check": "frame-title",
+          "outcome": "failed"
+        }
+      ]
+    }
+  }
+}

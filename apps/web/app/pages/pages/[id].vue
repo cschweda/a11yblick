@@ -235,6 +235,7 @@ const titleOf = (url: string) => {
 
     <section v-if="wasRead" class="section panel" aria-labelledby="found-h">
       <h2 id="found-h">What to fix on this page</h2>
+      <p class="noprint"><WaveLink :url="page.url" :about="page.url" /> <span class="small muted">Opens WAVE, a free checker by WebAIM. It tells WebAIM this address, and it can only see a page that is public.</span></p>
       <p v-if="open.length === 0" class="muted">Nothing is open on this page.</p>
       <div v-if="open.length" class="rescan" style="margin: 0 0 1.25rem">
         <UButton color="neutral" variant="outline" @click="copyFindings">Copy this page’s findings</UButton>

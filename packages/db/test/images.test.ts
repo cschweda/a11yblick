@@ -1,6 +1,6 @@
 import { loadRuleMap } from "@a11yblick/scan-core";
 import { describe, expect, it } from "vitest";
-import { exportImages, finishScan, imagePages, imageRows, markIssue, openDb, reviewList, setVerdict, siteScore, startScan, storePage, upsertSite } from "../src/index.ts";
+import { proofPages, exportImages, finishScan, imagePages, imageRows, markIssue, openDb, reviewList, setVerdict, siteScore, startScan, storePage, upsertSite } from "../src/index.ts";
 
 // Pages with an image a screen reader may not be able to read (design §5.12).
 const VERSIONS = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never;
@@ -82,5 +82,18 @@ describe("pages with an image a screen reader may not be able to read", () => {
     expect(text).toContain("https://one.test/a");
     expect(text).toMatch(/type them on the page as text/i);
     expect(text).toMatch(/links to a PDF/);
+  });
+});
+
+describe("real pages on the Proof page", () => {
+  it("shows a chosen page's own score and the requirements it fails, and nothing found on it", () => {
+    const { db, site, scan } = rig();
+    scan({ "/bad": { images: [{ file: "Flyer.jpg" }] }, "/good": { images: [] } });
+    const shown = proofPages(db, [{ siteId: site, url: "https://one.test/bad" }, { siteId: site, url: "https://one.test/good" }, { siteId: site, url: "https://one.test/never" }, { siteId: site + 1, url: "https://one.test/good" }]);
+    expect(shown.map((p) => p.url)).toEqual(["https://one.test/bad", "https://one.test/good"]);
+    expect(shown[0]).toMatchObject({ site: "One", scores: { combined: { score: 0, passed: 0, failed: 1 }, alfa: { score: null }, axe: { score: null } }, fails: [{ id: "1.1.1", title: expect.any(String), level: "A" }] });
+    expect(shown[1]).toMatchObject({ scores: { combined: { score: 100 } }, fails: [] });
+    expect(Object.keys(shown[0]!).sort()).toEqual(["fails", "needsReview", "scannedAt", "scores", "setAside", "site", "url"]);
+    expect(JSON.stringify(shown)).not.toContain("Flyer.jpg");
   });
 });

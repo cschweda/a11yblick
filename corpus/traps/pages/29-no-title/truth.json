@@ -1,0 +1,17 @@
+{
+  "id": "no-title",
+  "tests": "A page with no title.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "2.4.2"
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100
+    }
+  }
+}

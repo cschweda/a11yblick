@@ -1,0 +1,30 @@
+{
+  "id": "flyer-no-description",
+  "tests": "A flyer full of text, posted as a picture with no description. It must fail 1.1.1.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "1.1.1"
+      ],
+      "findings": [
+        {
+          "check": "image-alt",
+          "outcome": "failed",
+          "min": 1
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100,
+      "none": [
+        {
+          "check": "image-alt",
+          "outcome": "failed"
+        }
+      ]
+    }
+  }
+}

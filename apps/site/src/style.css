@@ -49,10 +49,43 @@ img { max-width: 100%; height: auto; display: block; }
 .mast { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 2rem; padding: 1.25rem 0; }
 .brand { font-weight: 800; font-size: 1.125rem; text-transform: uppercase; letter-spacing: -0.01em; text-decoration: none; }
 .mast nav { margin-left: auto; }
-.mast ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; list-style: none; margin: 0; padding: 0; }
+.mast ul { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.15rem; font-size: 0.875rem; list-style: none; margin: 0; padding: 0; }
 .mast nav a { text-decoration: none; padding: 0.35rem 0; display: inline-block; }
 .mast nav a:hover { text-decoration: underline; }
 .mast nav a[aria-current] { font-weight: 700; box-shadow: 0 3px 0 var(--fg); }
+
+.mast .home, .menubutton { display: none; }
+/* Too narrow for one row: the links fold behind a button. Without scripts they stay in view. */
+@media (max-width: 74rem) {
+  .mast .home { display: list-item; }
+  [data-js] .menubutton { display: inline-flex; align-items: center; gap: 0.5rem; margin-left: auto; min-height: 2.75rem; padding: 0.4rem 0.9rem; font: inherit; font-weight: 700; color: var(--fg); background: none; border: 2px solid var(--fg); cursor: pointer; }
+  .menubutton:hover, .menubutton[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+  .mast nav { flex-basis: 100%; margin-left: 0; }
+  [data-js] .mast nav:not([data-open="true"]) { display: none; }
+  [data-js] .mast ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 0 2rem; font-size: 1.0625rem; border-top: 3px solid var(--fg); }
+  [data-js] .mast li { border-bottom: 1px solid var(--rule); display: flex; align-items: center; min-height: 3rem; }
+  [data-js] .mast nav a { flex: 1; padding: 0.7rem 0; }
+  [data-js] .mast nav a[aria-current] { box-shadow: inset 5px 0 0 var(--mark); padding-left: 1rem; }
+}
+
+/* The proof page: each broken page beside its picture, its repair and its scores. */
+.traps { list-style: none; margin: 2rem 0 0; padding: 0; display: grid; gap: 1.5rem; }
+.trap { display: grid; grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); gap: 1.25rem 2rem; align-items: start; background: var(--bg-2); border-top: 6px solid var(--fg); padding: clamp(1rem, 2.5vw, 1.5rem); }
+.trap img { width: 100%; border: 1px solid var(--rule); background: #fff; }
+.trap p { margin: 0 0 0.75rem; }
+.trap code { overflow-wrap: anywhere; }
+.trap details { margin: 0.75rem 0; }
+.trap summary { cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; padding: 0.25rem 0; }
+.trap-scores { display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; margin: 1rem 0; }
+.trap-scores dt { font-size: 0.875rem; }
+.trap-scores dd { margin: 0; font-size: 1.75rem; line-height: 1.1; }
+.fig { font-family: var(--display); font-variant-numeric: tabular-nums; }
+.fig[data-band="good"] { color: var(--pass); }
+.fig[data-band="caution"] { color: var(--caution); }
+.fig[data-band="bad"] { color: var(--fail); }
+.sum { font-family: var(--display); font-size: clamp(1.75rem, 5vw, 3rem); line-height: 1.1; }
+tr.total > * { border-top: 3px solid var(--fg); font-weight: 700; }
+@media (max-width: 48rem) { .trap { grid-template-columns: minmax(0, 1fr); } .trap img { max-width: 24rem; } }
 
 .label { font-size: 0.75rem; line-height: 1.3; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin: 0 0 0.6rem; }
 h1, h2, h3 { margin: 0; }
@@ -146,7 +179,7 @@ thead th { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.14em; text-
 figure { margin: 2rem 0 0; }
 figure img { border: 1px solid var(--rule); }
 figcaption { font-size: 0.875rem; color: var(--muted); margin-top: 0.6rem; max-width: 66ch; }
-.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 2rem; }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 2rem; }
 
 .button { display: inline-block; background: var(--fg); color: var(--bg); font-weight: 800; padding: 0.8rem 1.25rem; text-decoration: none; }
 .button:hover { background: var(--accent); color: var(--bg); }
@@ -164,7 +197,6 @@ footer p { max-width: 72ch; }
 
 @media (max-width: 56rem) {
   .hero, .split { grid-template-columns: minmax(0, 1fr); }
-  .mast nav { margin-left: 0; }
 }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 
@@ -245,3 +277,6 @@ pre.snip { margin: 0 0 0.4rem; padding: 0.6rem 0.8rem; font-size: 0.8125rem; whi
 .outline .alone small { font-size: 0.8125rem; color: var(--muted); }
 .outline .alone p:not(.label):not(.small) { align-items: center; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* At 320 pixels, or a wide screen zoomed to 400%, nothing may be wider than the page. */
+@media (max-width: 30rem) { .block .label span, .note .tag { white-space: normal; } }

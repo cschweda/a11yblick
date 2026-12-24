@@ -142,7 +142,11 @@ describe("the public summary", () => {
     expect((await call("/trust")).status).toBe(200);
     expect((await call("/proof")).status).toBe(200);
     const proof = (await (await call("/api/public/proof")).json()) as Record<string, unknown>;
-    expect(Object.keys(proof).sort()).toEqual(["act", "traps"]);
+    expect(Object.keys(proof).sort()).toEqual(["act", "real", "traps"]);
+    expect(proof.real).toEqual([]); // no page is shown until one is chosen
+    for (const as of [who.viewer, who.editor]) expect((await call("/api/admin/public", { as, method: "PUT", body: { proofPages: [] } })).status).toBe(403);
+    const unknown = await call("/api/admin/public", { as: who.admin, method: "PUT", body: { proofPages: ["https://nowhere.example.org/"] } });
+    expect(unknown.status).toBe(400);
     expect(JSON.stringify(proof)).not.toContain("Site A");
     expect((await call("/technical")).status).toBe(200);
     const about = await call("/api/public/trust");
