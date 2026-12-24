@@ -8,6 +8,8 @@
 //
 //   node corpus/self-scan.ts            build, then scan
 //   node corpus/self-scan.ts --no-build use the build that is there
+//   ... --theme dark                    one theme only: run dark and light side by side while working;
+//                                       each has its own server and database. The gate runs both.
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
@@ -15,7 +17,7 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { auth, createSite, markIssue, requestScan, getSpotCheck, requestPageCheck, requestSpotCheck, shotRoot, updateSite } from "@a11yblick/db";
+import { auth, createSite, keepReading, markIssue, parseReading, requestScan, getSpotCheck, requestPageCheck, requestSpotCheck, shotRoot, updateSite } from "@a11yblick/db";
 import { scanPage } from "@a11yblick/scan-core";
 import { rig } from "../apps/worker/test/helpers.ts";
 import { RESULTS_DIR } from "./lib/out.ts";
@@ -62,6 +64,9 @@ const page = r.db.prepare("select id, url from pages where site_id = ? order by 
 const scan = r.db.prepare("select id from scans where site_id = ? order by id desc limit 1").get(r.siteId) as { id: number };
 requestSpotCheck(r.db, { siteId: r.siteId, url: page.url, by: admin.email });
 // And a page checked as one that belongs to no site, whose result has a screen of its own.
+// What a screen reader said on it, as a Voicecap report gives it.
+const reading = parseReading({ schemaVersion: 1, kind: "voicecap-report", siteAddress: page.url, screenReader: "NVDA", generated: { at: "2026-11-11" }, pages: [{ path: new URL(page.url).pathname, status: "transcribed", captured: { read: 36, headings: 4, tab: 29 }, firstLines: ["same page, link, Skip to navigation"], flags: [], transcriptsFrom: { run: "2026-11-04_0654" } }] });
+keepReading(r.db, reading!, { url: "https://voicecap.example.org/report.html", shared: "one" });
 const single = requestPageCheck(r.db, { url: page.url, by: admin.email }, { privateHosts: true });
 // One at a time: the worker takes one such check each time round.
 for (let i = 0; i < 5 && getSpotCheck(r.db, single.id)!.state !== "done"; i++) await worker.drain();
@@ -86,6 +91,10 @@ const server = spawn(process.execPath, [join(web, ".output/server/index.mjs")], 
   env: { PATH: process.env.PATH ?? "", A11YBLICK_APP_DIR: web, A11YBLICK_DB: r.dbPath, A11YBLICK_ACCOUNTS_DB: join(r.dir, "accounts.db"), A11YBLICK_BACKUPS: join(r.dir, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(port), TZ: "America/Chicago" },
   stdio: ["ignore", "ignore", "inherit"],
 });
+const asked = process.argv.indexOf("--theme");
+const only = asked === -1 ? null : process.argv[asked + 1];
+if (only !== null && only !== "dark" && only !== "light") throw new Error("--theme takes dark or light");
+const THEMES: ("dark" | "light")[] = only ? [only] : ["dark", "light"];
 const report: SelfScanReport = { screens: 0, scans: 0, failures: [], needsReview: 0, review: {} };
 let browser;
 try {
@@ -104,7 +113,7 @@ try {
   report.screens = signedIn.length + signedOut.length + alsoShown.length;
   browser = await chromium.launch();
   const cookies = [{ name: "a11yblick_session", value: session.token, url: origin }];
-  for (const theme of ["dark", "light"] as const) {
+  for (const theme of THEMES) {
     // The theme is the user's own setting, and the signed-out screens follow the system's.
     auth.updateUser(accounts, admin.id, { theme });
     // A page in both lists (the public ones) is scanned once signed in and once as a visitor.
@@ -130,8 +139,8 @@ try {
 }
 
 mkdirSync(RESULTS_DIR, { recursive: true });
-writeFileSync(`${RESULTS_DIR}self-scan.json`, JSON.stringify(report, null, 2));
+writeFileSync(`${RESULTS_DIR}self-scan${only ? `-${only}` : ""}.json`, JSON.stringify(report, null, 2));
 for (const f of report.failures) console.log(`  ${f.theme} ${f.path}: ${f.check} ${f.criterion} ${f.nodePath ?? ""}`);
 console.log(`  to review by hand: ${Object.entries(report.review).map(([check, n]) => `${check} ${n}`).join(", ") || "nothing"}`);
-console.log(`self-scan: ${report.screens} screens in 2 themes, ${report.failures.length} A/AA failures, ${report.needsReview} results to review`);
+console.log(`self-scan: ${report.screens} screens in ${only ? `the ${only} theme` : "2 themes"}, ${report.failures.length} A/AA failures, ${report.needsReview} results to review`);
 process.exit(report.failures.length === 0 ? 0 : 1);

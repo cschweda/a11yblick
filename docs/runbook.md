@@ -100,3 +100,7 @@ Five wrong passwords in a row lock that account for 15 minutes, and longer each 
 ### An account may be compromised
 
 **Admin → People → Change → Disable the account**: its sessions end at once. The **Audit log** shows everything it did and from which address.
+
+## Voicecap readings are old or missing
+
+Only on an instance with `A11YBLICK_VOICECAP_URL` set. `dc logs web | grep voicecap` says when reports were last read (`voicecap-read`, with any that failed) and why the list could not be had (`voicecap-not-read`). The last reading stays on screen with its date, and no score depends on it. The web app asks when it starts and every six hours, so restarting it asks at once.

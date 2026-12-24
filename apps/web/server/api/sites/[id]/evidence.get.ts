@@ -1,6 +1,7 @@
 import { core } from "../../../utils/core";
 import { heavyHandler } from "../../../utils/heavy";
 import { fail, siteOf } from "../../../utils/http";
+import { readingsOf } from "../../../utils/voicecap";
 
 const SHOWN = 10;
 
@@ -17,5 +18,5 @@ export default heavyHandler(async (event) => {
     const answer = lib.answerQuestion(db, siteId, id)!;
     return { ...answer, rows: answer.rows.slice(0, SHOWN), total: answer.rows.length };
   });
-  return { at: new Date().toISOString(), site, score, engines, firstScanAt, lastScanAt, scansCompleted, ledger: { ...ledger, head: lib.ledgerHeadFor(db, siteId) }, answers };
+  return { at: new Date().toISOString(), site, score, engines, firstScanAt, lastScanAt, scansCompleted, ledger: { ...ledger, head: lib.ledgerHeadFor(db, siteId) }, answers, readings: readingsOf(lib.siteReadings(db, siteId)) };
 });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Answer, SiteEvidence } from "@a11yblick/db";
+import type { Answer, SiteEvidence, SiteReadings } from "@a11yblick/db";
 
 // What an auditor asks about this site, answered on one page: to print, or
 // to read signed in, where each figure leads to what is behind it.
@@ -7,6 +7,7 @@ type Evidence = Pick<SiteEvidence, "site" | "score" | "engines" | "firstScanAt" 
   at: string;
   ledger: SiteEvidence["ledger"] & { head: { seq: number; hash: string; at: string } | null };
   answers: (Answer & { total: number })[];
+  readings: SiteReadings | null;
 };
 const id = Number(useRoute().params.id);
 const { data } = await usePageData<Evidence>(`/api/sites/${id}/evidence`);
@@ -39,6 +40,8 @@ const admin = computed(() => me.value?.user.role === "admin");
         <p v-if="a.total > a.rows.length || admin" class="small muted" style="margin-top: 0.5rem"><template v-if="a.total > a.rows.length">The first {{ a.rows.length }} of {{ fmtInt(a.total) }} rows. </template><a v-if="admin" class="noprint" :href="`/api/admin/questions/${a.id}/export?site=${e.site.id}`">Download {{ a.total === 1 ? "the row" : `all ${fmtInt(a.total)} rows` }} (CSV)<span class="sr-only">: {{ a.question }}</span></a></p>
       </template>
     </section>
+
+    <ReadingsPanel v-if="data.readings" :readings="data.readings" :site-id="data.site.id" />
 
     <section class="section panel" aria-labelledby="ev-proof">
       <h2 id="ev-proof" style="font-size: 1.375rem">How can it be shown that a result was not changed later?</h2>
