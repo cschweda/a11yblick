@@ -124,13 +124,16 @@ describe("a shared table that cannot be read", () => {
     expect(state.sent).toHaveLength(2);
   });
 
-  it("gives up no more than a short word for a kind, and no number JavaScript cannot hold", () => {
+  it("gives up no more than a short word for a kind, and calls an impossible number unreadable", () => {
     const db = openDb(":memory:");
     alert(db, { kind: "x".repeat(5000), message: "m" });
     alert(db, { kind: "stalled", message: "m" });
+    // SQLite's length() stops at a NUL; what is handed over does not.
+    db.prepare("insert into alerts (kind, message, created_at) values (cast(? as text), 'm', '2026-12-24')").run(Buffer.from("stalled\0" + "x".repeat(5000)));
+    expect(newestAlert(db)).toBe(3);
+    expect(alertsAfter(db, 0)).toEqual([{ id: 1, kind: "" }, { id: 2, kind: "stalled" }, { id: 3, kind: "" }]);
     db.exec("insert into alerts (id, kind, message, created_at) values (9223372036854775806, 'stalled', 'm', '2026-12-24')");
-    expect(newestAlert(db)).toBe(2);
-    expect(alertsAfter(db, 0)).toEqual([{ id: 1, kind: "" }, { id: 2, kind: "stalled" }]);
+    expect(() => newestAlert(db)).toThrow(/out of range/);
     db.close();
   });
 });

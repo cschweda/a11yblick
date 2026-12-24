@@ -171,13 +171,16 @@ export function alert(db: Db, input: { siteId?: number | null; scanId?: number |
   db.prepare("insert into alerts (site_id, scan_id, kind, message, created_at) values (?, ?, ?, ?, ?)").run(input.siteId ?? null, input.scanId ?? null, input.kind, input.message, now());
 }
 
-/** Alerts newer than the one numbered `id`, oldest first: that they are there, and their kind. The worker writes this table and the web app reads it: a kind that is not a short word comes back empty, and a number past what JavaScript can hold is not looked at. */
+/** Alerts newer than the one numbered `id`, oldest first: that they are there, and their kind. The worker writes this table and the web app reads it: a kind that is not a short word comes back empty, measured in bytes. */
 export function alertsAfter(db: Db, id: number): { id: number; kind: string }[] {
-  return db.prepare("select id, case when length(kind) <= 40 then kind else '' end as kind from alerts where id > ? and id <= 9007199254740991 order by id limit 1000").all(id) as { id: number; kind: string }[];
+  return db.prepare("select id, case when octet_length(kind) <= 40 then kind else '' end as kind from alerts where id > ? and id <= 9007199254740991 order by id limit 1000").all(id) as { id: number; kind: string }[];
 }
 
 export function newestAlert(db: Db): number {
-  return (db.prepare("select coalesce(max(id), 0) as id from alerts where id <= 9007199254740991").get() as { id: number }).id;
+  // SQLite numbers rows from 1 up. One past what JavaScript can hold was put there on purpose.
+  const row = db.prepare("select coalesce(max(id), 0) > 9007199254740991 as beyond, min(coalesce(max(id), 0), 9007199254740991) as id from alerts").get() as { beyond: number; id: number };
+  if (row.beyond) throw new Error("the list of alerts has a number out of range");
+  return row.id;
 }
 
 export function alerts(db: Db, options: { unseenOnly?: boolean } = {}): AlertRow[] {
