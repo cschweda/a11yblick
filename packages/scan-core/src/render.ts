@@ -1,3 +1,4 @@
+import { HAND_OVER, handedOver } from "./hand-over.ts";
 import { readFileSync } from "node:fs";
 import type { Browser, BrowserContext, JSHandle, Page, Request, Response } from "playwright";
 import { instance, scanning } from "../../../a11yblick.config.ts";
@@ -304,39 +305,22 @@ async function replayBodies(context: BrowserContext, har: string, network: Netwo
  * without 'unsafe-eval' does not stop it.
  */
 export async function installAgent(page: Page): Promise<void> {
-  agents.set(page, await page.evaluateHandle(`(${AGENT_SOURCE}\n)`));
+  agents.set(page, await page.evaluateHandle(`({ api: (${AGENT_SOURCE}\n), handOver: ${HAND_OVER} })`));
 }
 
-/** Characters in one answer, and in one text in it. The longest text asked for is the content area, cut at two million. */
+/** Characters in one answer of the agent, many times the most seen on a real page. */
 const ANSWER_MAX = 80_000_000;
-const STRING_MAX = 2_000_000;
 
 /** Ask the agent. The answer is the page's word: check it (answers.ts) before using it. */
 export async function agent<T>(page: Page, method: string, ...args: unknown[]): Promise<T> {
   const handle = agents.get(page);
   if (!handle) throw new Error("the page agent is not installed");
-  return handle.evaluate(
-    async (api, { method, args, most, longest }) => {
-      const answer = await (api as unknown as Record<string, (...a: unknown[]) => unknown>)[method]!(...args);
-      // Counted here, before it leaves the page: what is refused on the other
-      // side has already filled the scanner's memory. In operators alone: a
-      // page can change every function and method, and none of these.
-      let size = 0;
-      const seen = (v: unknown, depth: number): void => {
-        if (typeof v === "string") {
-          if (v.length > longest) throw "the page gave an answer that cannot be right (its length)";
-          size += v.length;
-        } else if (typeof v === "object" && v !== null && depth < 40) {
-          for (const key in v) {
-            size += key.length + 1;
-            seen((v as Record<string, unknown>)[key], depth + 1);
-          }
-        }
-        if (size > most) throw "the page gave an answer that cannot be right (its size)";
-      };
-      seen(answer, 0);
-      return answer as T;
+  const text = await handle.evaluate(
+    (kept, { method, args, most }) => {
+      const { api, handOver } = kept as unknown as { api: Record<string, (...a: unknown[]) => unknown>; handOver: (work: () => unknown, most: number) => Promise<string> };
+      return handOver(() => api[method]!(...args), most);
     },
-    { method, args, most: ANSWER_MAX, longest: STRING_MAX },
-  ) as Promise<T>;
+    { method, args, most: ANSWER_MAX },
+  );
+  return handedOver(text) as T;
 }

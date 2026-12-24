@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { HAND_OVER, handedOver } from "./hand-over.ts";
 import type { Page } from "playwright";
 import { scanning } from "../../../a11yblick.config.ts";
 import { checkResolutions } from "./answers.ts";
@@ -72,9 +73,11 @@ export function crossRules(): ReadonlyMap<string, CrossRule> {
 const SOURCE = readFileSync(require.resolve(`${PACKAGE}/ace.js`), "utf8");
 const FAILED_MAX = 500;
 const MESSAGE_MAX = 300;
+/** Characters in its whole answer. */
+const ANSWER_MAX = 5_000_000;
 
 /** Runs in the page, in a function of its own, so nothing of it is left there. */
-const inPage = `(async () => {
+const inPage = `${HAND_OVER}(async () => {
 ${SOURCE}
 ;const report = await new ace.Checker().check(document, [${JSON.stringify(RULESET)}]);
 const out = { passed: {}, unsure: {}, failed: [], more: 0, answers: {} };
@@ -91,7 +94,7 @@ for (const r of report.results) {
   else out.more++;
 }
 return out;
-})()`;
+}, ${ANSWER_MAX})`;
 
 export interface Read {
   passed: string[];
@@ -138,7 +141,7 @@ export async function crossCheck(page: Page, findings: Finding[], map: RuleMap, 
   if (answer === NEVER) await Promise.race([session.send("Runtime.terminateExecution").catch(() => {}), new Promise((done) => setTimeout(done, 1_000))]);
   void session.detach().catch(() => {});
   if (answer === NEVER) throw new Error("the cross-check took too long");
-  const read = readCrossCheck(answer);
+  const read = readCrossCheck(handedOver(answer));
   const rules = crossRules();
   const scored = new Set(scoredCriteria(map).map((c) => c.id));
 

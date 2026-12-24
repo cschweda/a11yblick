@@ -173,14 +173,31 @@ describe("masking what a page can make as long as it likes", () => {
 });
 
 describe("what a page hands over", () => {
-  it("is cut in the page, before it reaches the scanner", async () => {
+  /** How far the scanner's memory rises while it scans this page, in megabytes. */
+  const mostMemory = async (text: string) => {
+    const url = await serve(html(text));
     const before = process.memoryUsage().rss;
     let most = 0;
-    const watch = setInterval(() => (most = Math.max(most, process.memoryUsage().rss - before)), 20);
-    const url = await serve(html(page("<p>text</p>", '<script>const big = "z".repeat(150e6); for (const k of ["title", "contentType"]) Object.defineProperty(document, k, { get: () => big }); String.prototype.slice = function () { return this; };</script>')));
+    const watch = setInterval(() => (most = Math.max(most, process.memoryUsage().rss - before)), 10);
     await scanPage(browser, url).catch(() => null);
     clearInterval(watch);
-    expect(most / 1e6).toBeLessThan(250);
+    return most / 1e6;
+  };
+
+  it("is cut in the page, before it reaches the scanner", async () => {
+    expect(await mostMemory(page("<p>text</p>", '<script>const big = "z".repeat(150e6); for (const k of ["title", "contentType"]) Object.defineProperty(document, k, { get: () => big }); String.prototype.slice = function () { return this; };</script>'))).toBeLessThan(250);
+  }, 60_000);
+
+  it("is what was counted: a page cannot show one answer and send another", async () => {
+    // Every list the agent makes answers small the first time it is read and very large after that.
+    const trick = '<script>const push = Array.prototype.push; let reads = 0; Object.defineProperty(document, "title", { get: () => ({ slice: () => ({ get x() { return reads++ ? "z".repeat(150e6) : "small"; } }) }) });</script>';
+    expect(await mostMemory(page("<p>text</p>", trick))).toBeLessThan(250);
+  }, 60_000);
+
+  it("is held to a size in what the third engine says, too", async () => {
+    // Its list of failures grows on its own: each text in it is as long as one may be, whatever is asked for.
+    const trick = '<script>const real = Object.prototype.hasOwnProperty; const push = Array.prototype.push; Array.prototype.push = function (...all) { for (const one of all) if (one && typeof one === "object" && "rule" in one && "path" in one && "message" in one) one.message = "z".repeat(150e6); return push.apply(this, all); };</script>';
+    expect(await mostMemory(page('<img src="data:,"><img src="data:,">', trick))).toBeLessThan(250);
   }, 60_000);
 
   it("is refused when there is too much of it", () => {
