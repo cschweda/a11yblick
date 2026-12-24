@@ -37,6 +37,40 @@ export const AGENT_SOURCE = readFileSync(new URL("./page-agent.js", import.meta.
 /** Each page's agent. Held from here and under no name in the page, so a page can neither put its own in its place nor find it. */
 const agents = new WeakMap<Page, { session: CDPSession; api: string }>();
 
+/** The document the browser shows, as the browser itself announces it: a page cannot hold that up, nor change it. */
+interface Shown {
+  session: CDPSession;
+  /** the main frame, whose documents these are */
+  frame: string | null;
+  /** changes with each document, not when a script rewrites the address */
+  document: string | null;
+  url: string | null;
+  /** the browser's own page, shown because an address did not open */
+  errorPage: boolean;
+  /** the document whose address and answer are on record: the only one that may be read */
+  opened: string | null;
+}
+const shown = new WeakMap<Page, Shown>();
+
+async function watch(page: Page): Promise<Shown> {
+  const session = await page.context().newCDPSession(page);
+  const now: Shown = { session, frame: null, document: null, url: null, errorPage: false, opened: null };
+  session.on("Page.frameNavigated", ({ frame }) => {
+    if (frame.parentId) return;
+    now.frame = frame.id;
+    now.document = frame.loaderId;
+    now.url = frame.url + (frame.urlFragment ?? "");
+    now.errorPage = Boolean(frame.unreachableUrl);
+  });
+  // A script that rewrites the address: the same document.
+  session.on("Page.navigatedWithinDocument", ({ frameId, url }) => {
+    if (frameId === now.frame) now.url = url;
+  });
+  await session.send("Page.enable");
+  shown.set(page, now);
+  return now;
+}
+
 export interface RenderOptions {
   /** replay this HAR instead of the network; anything not in it is aborted */
   har?: string;
@@ -200,6 +234,8 @@ export async function render(browser: Browser, url: string, options: RenderOptio
   page.on("popup", (popup) => void popup.close().catch(() => {}));
   page.on("dialog", (dialog) => void dialog.dismiss().catch(() => {}));
 
+  const now = await watch(page);
+
   let transferBytes = 0;
   page.on("requestfinished", (request) => {
     void request
@@ -223,7 +259,9 @@ export async function render(browser: Browser, url: string, options: RenderOptio
 
   if (response) {
     facts.httpStatus = response.status();
-    facts.finalUrl = page.url();
+    // Both from one announcement, so that the address is this document's and no other's.
+    facts.finalUrl = now.url ?? page.url();
+    now.opened = now.document;
     facts.headers = response.headers();
     facts.contentType = facts.headers["content-type"] ?? null;
   }
@@ -305,8 +343,13 @@ async function replayBodies(context: BrowserContext, har: string, network: Netwo
  * without 'unsafe-eval' does not stop it.
  */
 export async function installAgent(page: Page): Promise<void> {
-const session = await page.context().newCDPSession(page);
-  agents.set(page, { session, api: await begin(session, `({ __proto__: null, api: (${AGENT_SOURCE}\n), handOver: ${HAND_OVER} })`) });
+  const now = shown.get(page);
+  const session = now?.session ?? (await page.context().newCDPSession(page));
+  const api = await begin(session, `({ __proto__: null, api: (${AGENT_SOURCE}\n), handOver: ${HAND_OVER} })`);
+  // What the browser announced before it answered has arrived by now. The agent stays with the document it was
+  // made in, so one look is enough: it must be the page that was opened, and not one the browser went on to.
+  if (now && (now.errorPage || now.document !== now.opened)) throw new Error("the page went on to another address while it was being opened");
+  agents.set(page, { session, api });
 }
 
 /** Characters in one answer of the agent, many times the most seen on a real page. */

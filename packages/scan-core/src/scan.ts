@@ -473,7 +473,11 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
     if (scanning.crossCheck.run && result.status === "scanned") {
       // The score is settled and the pictures are taken: a third engine can change neither (design §5.14).
       const from = performance.now();
-      result.crossCheck = await agent<void>(page, "clearShot").then(() => crossCheck(page, result.findings, map)).catch(() => null);
+      result.crossCheck = await agent<void>(page, "clearShot")
+        .then(() => crossCheck(page, result.findings, map))
+        // Asked once more: the agent answers only while the page that was scored is still there.
+        .then((cross) => agent<void>(page, "clearShot").then(() => cross))
+        .catch(() => null);
       timing.crossMs = Math.round(performance.now() - from);
     }
     const known = new Set((result.contrast ?? []).map((m) => m.nodePath));

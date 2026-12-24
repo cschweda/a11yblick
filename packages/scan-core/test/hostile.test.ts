@@ -43,6 +43,47 @@ afterAll(async () => {
   }
 });
 
+describe("a page that sends the browser to an address that does not open", () => {
+  // The browser then shows an error page of its own, with no title and no language: not the site's page, so nothing there is its failure, or its fix.
+  it.each([
+    ["at once", `<meta http-equiv="refresh" content="0; URL='http://127.0.0.1:9/'">`],
+    ["after a moment", `<meta http-equiv="refresh" content="1; URL='http://127.0.0.1:9/'">`],
+  ])("%s is not scanned", async (_, head) => {
+    const at = await serve(html(page("<p>Words</p>", head)));
+    const result = await scanPage(browser, `${at}/`);
+    expect(result.status).toBe("failed");
+    expect(result.score).toBeNull();
+    expect(result.findings).toEqual([]);
+  }, 60_000);
+
+  it("is not scanned with only the test's own machine to go to, as the W3C's cases are", async () => {
+    // As short as theirs: the browser is on its error page before the scanner has asked anything.
+    const at = await serve(html(`<html>\n<head>\n<meta http-equiv="refresh" content="0; URL='https://w3.org'" />\n</head>\n<body>\n</body>\n</html>`));
+    const results = await Promise.all([1, 2, 3, 4].map(() => scanPage(browser, `${at}/`, { confine: { hosts: [new URL(at).host] } })));
+    for (const result of results) expect([result.status, result.score]).toEqual(["failed", null]);
+  }, 60_000);
+});
+
+describe("a page that goes on to another page", () => {
+  it.each([
+    ["as soon as it is loaded", `<script>onload = () => { location.href = "/other"; }</script>`],
+    ["at once", `<meta http-equiv="refresh" content="0; URL=/other">`],
+    ["by a script", `<script>location.href = "/other"</script>`],
+  ])("%s never gives the other page's results under its own address", async (_, head) => {
+    const at = await serve((req, res) => (req.url === "/other" ? void setTimeout(() => html(page("<p>Words</p>").replace("Page", "Other"))(req, res), 50) : html(page("<p>Words</p>", head))(req, res)));
+    for (let i = 0; i < 3; i++) {
+      const result = await scanPage(browser, `${at}/first`);
+      if (result.status === "scanned") expect([result.title, new URL(result.finalUrl!).pathname]).toEqual(["Other", "/other"]);
+      else expect(result.status).toBe("failed");
+    }
+  }, 60_000);
+
+  it("is still read when its script only rewrites its address", async () => {
+    const at = await serve(html(page("<p>Words</p>", `<script>history.replaceState(0, "", "/en/"); onload = () => setTimeout(() => history.pushState(0, "", "/en/#top"), 5);</script>`)));
+    expect((await scanPage(browser, `${at}/`)).status).toBe("scanned");
+  }, 60_000);
+});
+
 describe("a page's own way out", () => {
   /** A proxy that refuses what is asked for under /refused, as the egress proxy does when it is full. */
   const proxy = () =>
