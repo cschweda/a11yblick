@@ -323,6 +323,9 @@ importers:
       '@tesseract.js-data/eng':
         specifier: 1.0.0
         version: 1.0.0
+      accessibility-checker-engine:
+        specifier: 4.0.36
+        version: 4.0.36
       axe-core:
         specifier: 4.14.1
         version: 4.14.1
@@ -2447,6 +2450,9 @@ packages:
   abort-controller@3.0.0:
     resolution: {integrity: sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg==}
     engines: {node: '>=6.5'}
+
+  accessibility-checker-engine@4.0.36:
+    resolution: {integrity: sha512-rsEmKuzJmHQ2f6feiRsPUJ9QewvnOpnneXlcpf35QMWFScv7lpC42D6vQFW5a9oBRZJD3vY8FD6+OEgTTnJ15Q==}
 
   acorn-import-attributes@1.9.5:
     resolution: {integrity: sha512-n02Vykv5uA3eHGM/Z2dQrcD56kL8TyDb2p1+0P83PClMnC/nc+anbQRhIOWnSq4Ke/KvDPrY3C9hDtC/A3eHnQ==}
@@ -7399,6 +7405,8 @@ snapshots:
   abort-controller@3.0.0:
     dependencies:
       event-target-shim: 5.0.1
+
+  accessibility-checker-engine@4.0.36: {}
 
   acorn-import-attributes@1.9.5(acorn@8.19.2):
     dependencies:

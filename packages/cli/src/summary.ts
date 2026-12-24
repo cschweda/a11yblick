@@ -10,6 +10,7 @@ const LABELS: Record<Finding["label"], string> = {
   "low-trust-review": "moved to review by rule trust",
   "own-check": "a11yblick's own check",
   "own-review": "a person has to look",
+  "ibm-only": "only the third engine reports it",
 };
 
 export function showScore(score: number | null): string {

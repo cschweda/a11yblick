@@ -15,6 +15,7 @@ export { buildRuleMap } from "./rule-map-build.ts";
 export { engines, alfaEngine, axeEngine, ruleKey } from "./engines/index.ts";
 export type { Engine, EngineRuleMeta } from "./engines/index.ts";
 export { render, installAgent, agent, USER_AGENT, VIEWPORT, TIME_ZONE, SCAN_CORE_VERSION, AGENT_SOURCE } from "./render.ts";
+export { crossCheck, crossRules, CROSS_CHECK_VERSION } from "./cross-check.ts";
 export { compareEngines } from "./engine-compare.ts";
 export type { EngineComparison, EngineView as EngineCriterionView, Difference, DifferenceKind } from "./engine-compare.ts";
 export { normalizeUrl, slashTwin, inScope, parseSitemap, readSitemap, readSiteFile } from "./sitemap.ts";

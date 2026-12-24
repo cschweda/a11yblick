@@ -86,7 +86,9 @@ export type AgreementLabel =
   /** a11yblick's own check, not an engine's (design §5.11) */
   | "own-check"
   /** a11yblick's own question for a person (design §5.12) */
-  | "own-review";
+  | "own-review"
+  /** only the third engine, which never scores, reports it (design §5.14) */
+  | "ibm-only";
 
 export type EngineView = Outcome | "none";
 
@@ -166,6 +168,8 @@ export interface Timing {
   axeMs: number;
   alfaMs: number;
   resolveMs: number;
+  /** the third engine, when it was run (design §5.14) */
+  crossMs?: number;
   totalMs: number;
 }
 
@@ -251,6 +255,27 @@ export interface ImageTextEvidence {
   pdf: boolean;
 }
 
+/** A failure only the third engine reports: a question for a person, never in the score. */
+export interface CrossFinding extends Finding {
+  /** the rule, in the engine's own words */
+  title: string;
+  /** what the engine said, masked */
+  message: string;
+}
+
+/** What a third engine said about the page, beside the score (design §5.14). */
+export interface CrossCheck {
+  version: string;
+  /** its own outcome for each WCAG 2.1 A and AA criterion it had something to say about */
+  criteria: Record<string, "passed" | "failed" | "unsure">;
+  /** elements it failed */
+  failures: number;
+  /** of those, the ones neither the score nor Needs review has */
+  alone: CrossFinding[];
+  /** of those, the ones whose element could not be found again, in someone else's frame for instance */
+  unplaced: number;
+}
+
 export interface PageResult {
   url: string;
   finalUrl: string | null;
@@ -300,6 +325,8 @@ export interface PageResult {
   homePicture?: Buffer;
   /** contrast measured for "can't tell" contrast results; absent when there were none */
   contrast?: ContrastMeasure[];
+  /** a third engine beside the score; null when it could not be run here, absent when it was not asked */
+  crossCheck?: CrossCheck | null;
   /** elements seen with and without keyboard focus, when pictures are kept (design §5.10) */
   focus?: FocusEvidence[];
 }

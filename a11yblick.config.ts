@@ -407,6 +407,12 @@ export const scanning = {
    */
   imageText: { read: true, minSidePx: 200, minAreaPx: 90_000, scale: 2, maxWidthPx: 2_600, maxHeightPx: 3_000, minLetters: 4, minConfidence: 70, missingWords: 15, missingShare: 1 / 3, maxListed: 200, maxPerPage: 6, imageMs: 15_000, budgetMs: 30_000, remembered: 300 },
   /**
+   * A third engine, IBM's Equal Access Checker, beside the score and never in
+   * it (design §5.14). `capMs`: the longest it may take on a page. It needs
+   * about 50 ms on most.
+   */
+  crossCheck: { run: true, capMs: 10_000 },
+  /**
    * The time zone pages are rendered in, the same on every instance so that
    * a page showing a date gives the same result everywhere. Not `TZ`.
    */
