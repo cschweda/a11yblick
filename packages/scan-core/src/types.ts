@@ -82,7 +82,9 @@ export type AgreementLabel =
   | "alfa-failed-axe-unsure"
   | "axe-failed-alfa-unsure"
   | "needs-review"
-  | "low-trust-review";
+  | "low-trust-review"
+  /** a11yblick's own check, not an engine's (design §5.11) */
+  | "own-check";
 
 export type EngineView = Outcome | "none";
 

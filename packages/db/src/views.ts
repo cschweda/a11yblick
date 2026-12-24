@@ -319,24 +319,33 @@ export interface EngineSplit {
   alfaOnly: number;
   /** only axe-core failed it */
   axeOnly: number;
+  /** neither engine failed it: a11yblick's own check did (design §5.11) */
+  own: number;
 }
 
+type Source = "both" | "alfa" | "axe" | "own";
+/** Who a finding with this agreement label is credited to. */
+const sourceOf = (label: string): Source => (label === "own-check" ? "own" : label.startsWith("alfa") ? "alfa" : label.startsWith("axe") ? "axe" : "both");
+const sourceWord = (engine: string) => (engine === "axe" ? "axe-core" : "Alfa");
+/** The sources of one element, for a file: its engines, or a11yblick's own check. */
+const sourcesOf = (o: { foundBy: string[]; agreement: string }) => (o.agreement === "own-check" ? ["a11yblick"] : o.foundBy.map(sourceWord));
+
 function engineSplit(db: Db, siteId: number, pages: Latest[], fp: Set<number>): EngineSplit {
-  const kinds = new Map<string, Set<"both" | "alfa" | "axe">>();
+  const kinds = new Map<string, Set<Source>>();
   const rows = db
     .prepare("select o.page_id, o.issue_id, o.agreement, o.criteria from occurrences o join issues i on i.id = o.issue_id where i.site_id = ? and i.scored = 1 and o.state = 'open'")
     .all(siteId) as { page_id: number; issue_id: number; agreement: string; criteria: string }[];
   for (const row of rows) {
     if (fp.has(row.issue_id)) continue;
-    const kind = row.agreement === "both-agree" ? "both" : row.agreement.startsWith("alfa") ? "alfa" : row.agreement.startsWith("axe") ? "axe" : "both";
+    const kind = sourceOf(row.agreement);
     for (const criterion of parse<string[]>(row.criteria, [])) {
       const key = `${row.page_id}|${criterion}`;
-      const set = kinds.get(key) ?? new Set();
+      const set = kinds.get(key) ?? new Set<Source>();
       set.add(kind);
       kinds.set(key, set);
     }
   }
-  const split: EngineSplit = { failed: 0, both: 0, separately: 0, alfaOnly: 0, axeOnly: 0 };
+  const split: EngineSplit = { failed: 0, both: 0, separately: 0, alfaOnly: 0, axeOnly: 0, own: 0 };
   for (const page of pages) {
     if (!page.included) continue;
     for (const [criterion, pair] of Object.entries(page.pairs!)) {
@@ -346,7 +355,8 @@ function engineSplit(db: Db, siteId: number, pages: Latest[], fp: Set<number>): 
       if (!found || found.has("both")) split.both++;
       else if (found.has("alfa") && found.has("axe")) split.separately++;
       else if (found.has("alfa")) split.alfaOnly++;
-      else split.axeOnly++;
+      else if (found.has("axe")) split.axeOnly++;
+      else split.own++;
     }
   }
   return split;
@@ -531,7 +541,7 @@ export interface IssueFilter {
   criterion?: string;
   level?: "A" | "AA" | "other";
   label?: string;
-  engine?: "both" | "alfa" | "axe";
+  engine?: Source;
   /** scored issues only (the default), unscored only, or all */
   scored?: "yes" | "no" | "all";
   q?: string;
@@ -559,17 +569,17 @@ export interface IssueRow {
   openOccurrences: number;
   occurrences: number;
   /** which engine reported it, across its open occurrences */
-  foundBy: "both" | "alfa" | "axe" | "mixed";
+  foundBy: Source | "mixed";
   enginesAgree: boolean;
   firstSeen: string;
   lastSeen: string;
   pointsAlone: number;
 }
 
-const ENGINE_LABELS: Record<NonNullable<IssueFilter["engine"]>, string[]> = { both: ["both-agree"], alfa: ["alfa-only", "alfa-failed-axe-unsure"], axe: ["axe-only", "axe-failed-alfa-unsure"] };
+const ENGINE_LABELS: Record<NonNullable<IssueFilter["engine"]>, string[]> = { both: ["both-agree"], alfa: ["alfa-only", "alfa-failed-axe-unsure"], axe: ["axe-only", "axe-failed-alfa-unsure"], own: ["own-check"] };
 
 function foundBy(agreements: string[]): IssueRow["foundBy"] {
-  const kinds = new Set(agreements.map((label) => (label === "both-agree" ? "both" : label.startsWith("alfa") ? "alfa" : label.startsWith("axe") ? "axe" : "both")));
+  const kinds = new Set(agreements.map(sourceOf));
   if (kinds.size === 1) return [...kinds][0] as IssueRow["foundBy"];
   return kinds.size === 0 ? "both" : "mixed";
 }
@@ -1359,7 +1369,7 @@ export interface InstanceCounts {
 /** `siteIds` null: every site. Otherwise only those (a person sees counts for the sites they may see). */
 export function instanceCounts(db: Db, siteIds: number[] | null): InstanceCounts {
   const ids = (db.prepare("select id from sites where deleting_at is null").all() as { id: number }[]).map((r) => r.id).filter((id) => siteIds === null || siteIds.includes(id));
-  const out: InstanceCounts = { sites: ids.length, scans: 0, pagesRead: 0, checks: { passed: 0, failed: 0 }, engines: { failed: 0, both: 0, separately: 0, alfaOnly: 0, axeOnly: 0 }, needsReview: 0, falsePositives: 0, pagesNotCounted: 0, lastScanAt: null, versions: null };
+  const out: InstanceCounts = { sites: ids.length, scans: 0, pagesRead: 0, checks: { passed: 0, failed: 0 }, engines: { failed: 0, both: 0, separately: 0, alfaOnly: 0, axeOnly: 0, own: 0 }, needsReview: 0, falsePositives: 0, pagesNotCounted: 0, lastScanAt: null, versions: null };
   let lastId = 0;
   for (const id of ids) {
     const scans = db.prepare("select count(*) as n, coalesce(sum(pages_done), 0) as pages, max(id) as last from scans where site_id = ? and state = 'completed'").get(id) as { n: number; pages: number; last: number | null };
@@ -1371,7 +1381,7 @@ export function instanceCounts(db: Db, siteIds: number[] | null): InstanceCounts
     out.checks.failed += score.failed;
     out.pagesNotCounted += score.pagesExcluded.length;
     const split = engineSplit(db, id, latestPages(db, id), falsePositives(db, id));
-    for (const key of ["failed", "both", "separately", "alfaOnly", "axeOnly"] as const) out.engines[key] += split[key];
+    for (const key of ["failed", "both", "separately", "alfaOnly", "axeOnly", "own"] as const) out.engines[key] += split[key];
     out.needsReview += (db.prepare(`select count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed' and ${isAA("criteria")}`).get(id) as { n: number }).n;
     out.falsePositives += (db.prepare("select count(*) as n from issues where site_id = ? and state = 'false-positive'").get(id) as { n: number }).n;
   }
@@ -1767,7 +1777,7 @@ export function csv(db: Db, siteId: number, name: string, header: string[], rows
 }
 
 const ownerWord = (owner: string | null) => owner ?? "";
-const foundByWord = (found: IssueRow["foundBy"]) => ({ both: "Alfa and axe-core", alfa: "Alfa", axe: "axe-core", mixed: "Alfa on some elements, axe-core on others" })[found];
+const foundByWord = (found: IssueRow["foundBy"]) => ({ both: "Alfa and axe-core", alfa: "Alfa", axe: "axe-core", own: "a11yblick's own check", mixed: "Alfa on some elements, axe-core on others" })[found];
 
 /** The four exports of design §12.1. Each takes the filter of the table it is downloaded from. */
 export function exportIssues(db: Db, siteId: number, filter: IssueFilter = {}, now: Date = new Date()): Csv {
@@ -1790,7 +1800,7 @@ export function exportOccurrences(db: Db, siteId: number, filter: IssueFilter = 
     for (const issue of all) {
       for (let offset = 0; ; offset += 500) {
         const batch = occurrenceRows(db, "o.issue_id = ?", [issue.id], 500, offset);
-        for (const o of batch) yield [issue.id, issue.title, o.url, o.nodePath ?? "", o.snippet ?? "", o.foundBy.map((e) => (e === "axe" ? "axe-core" : "Alfa")), o.agreement, o.state, o.firstSeen, o.lastSeen];
+        for (const o of batch) yield [issue.id, issue.title, o.url, o.nodePath ?? "", o.snippet ?? "", sourcesOf(o), o.agreement, o.state, o.firstSeen, o.lastSeen];
         if (batch.length < 500) break;
       }
     }
@@ -1823,7 +1833,7 @@ function* reportRows(db: Db, siteId: number, filter: IssueFilter, only?: number)
     for (let offset = 0; ; offset += 500) {
       const batch = occurrenceRows(db, where, [issue.id], 500, offset);
       for (const o of batch) {
-        yield [site.name, site.base_url, o.url, issue.criteria, criteria, issue.level ?? "", issue.scored ? "yes" : "no", issue.id, issue.title, issue.check, help.wrong, help.fix, ownerWord(issue.owner), issue.severity ?? "", placeOf(o.nodePath, o.notes), o.snippet ?? "", o.foundBy.map((e) => (e === "axe" ? "axe-core" : "Alfa")), o.agreement, o.state, issue.label ?? "", o.firstSeen, o.lastSeen, help.url, saidOf(o.notes)];
+        yield [site.name, site.base_url, o.url, issue.criteria, criteria, issue.level ?? "", issue.scored ? "yes" : "no", issue.id, issue.title, issue.check, help.wrong, help.fix, ownerWord(issue.owner), issue.severity ?? "", placeOf(o.nodePath, o.notes), o.snippet ?? "", sourcesOf(o), o.agreement, o.state, issue.label ?? "", o.firstSeen, o.lastSeen, help.url, saidOf(o.notes)];
       }
       if (batch.length < 500) break;
     }

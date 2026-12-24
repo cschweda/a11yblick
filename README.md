@@ -61,6 +61,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **Never a false "fixed."** An issue is fixed only when its pages were successfully rescanned and it's gone. Pages that time out, are blocked by a firewall, or weren't scanned prove nothing — and firewall challenge pages are never scored.
 - **Success-criterion view** of every WCAG 2.1 A/AA criterion: failing, passing, needs review, not applicable, or not testable automatically.
 - **Two engines, one answer**: every page is checked by both Alfa (Siteimprove's open-source engine) and axe-core (the industry standard). Their findings are reconciled into one score; every issue shows which engine found it and each engine's rule ID, and engine rules that fail the W3C's own test cases are trusted less.
+- **One check of its own, which can only lower a score**: an image whose description is just its file name ("Mock Trial Flyer.jpg") passes both engines, because it has a description. The W3C lists it as a failure of 1.1.1 ([F30](https://www.w3.org/WAI/WCAG21/Techniques/failures/F30)), so a11yblick fails it, and credits neither engine.
 - **Template-level fixes**: one layout defect is one issue across all its pages, ranked by how much fixing it would actually raise the score.
 - **Content or code**: every issue labeled for the people who can fix it.
 - **History**: new, fixed, regressed, and "appeared after an engine update."

@@ -16,7 +16,7 @@ export function issueFilter(event: H3Event): IssueFilter {
   if (level) filter.level = level;
   const label = oneOf(q.label, ["new", "engine-update", "regressed"] as const);
   if (label) filter.label = label;
-  const engine = oneOf(q.engine, ["both", "alfa", "axe"] as const);
+  const engine = oneOf(q.engine, ["both", "alfa", "axe", "own"] as const);
   if (engine) filter.engine = engine;
   const scored = oneOf(q.scored, ["yes", "no", "all"] as const);
   if (scored) filter.scored = scored;

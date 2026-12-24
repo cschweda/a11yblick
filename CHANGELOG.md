@@ -6,6 +6,15 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+### Scoring
+
+- **An image described only by its file name now fails 1.1.1.** Agency flyers were posted as images with descriptions such as "Mock Trial Flyer.jpg", and sites holding them scored 100: both engines pass an image that has any description. The W3C lists a file name as a failure (technique F30). This is the one scored test that is a11yblick's own. It can only lower a score, is labelled as its own, and is credited to neither engine. A site with such images scores lower from its next full scan, and each one fixed or deleted raises it again.
+
+### Added
+
+- **A trap page for it** on the Proof page: both engines give it 100, and the combined score is 85.7.
+- **"a11yblick's own check"** as a choice under Found by on Issues, and as a row in the overview's table of who found what.
+
 ## [1.0.19] - 2026-12-24
 
 ### Added

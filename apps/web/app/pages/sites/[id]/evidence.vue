@@ -28,7 +28,7 @@ const admin = computed(() => me.value?.user.role === "admin");
         <div><dt>First scanned</dt><dd style="font-weight: 700"><AppTime :at="e.firstScanAt" /></dd></div>
         <div><dt>Completed scans</dt><dd class="figure">{{ fmtInt(e.scansCompleted) }}</dd></div>
       </dl>
-      <p style="margin-top: 1.25rem">The score is the share of automated checks that passed. Two independent engines, Alfa and axe-core, test every page. A machine can test only part of WCAG, so this is evidence of regular testing and of what it found, not a statement of conformance.</p>
+      <p style="margin-top: 1.25rem">The score is the share of automated checks that passed. Two independent engines, Alfa and axe-core, test every page. One more test is a11yblick’s own: an image whose description is only its file name fails 1.1.1, as the W3C’s technique F30 says it should. A machine can test only part of WCAG, so this is evidence of regular testing and of what it found, not a statement of conformance.</p>
     </section>
 
     <section v-for="a in e.answers" :key="a.id" class="section panel" :aria-labelledby="`q-${a.id}`">

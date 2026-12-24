@@ -350,7 +350,7 @@ ${ENGINES}
 <div class="split" style="margin-top:3rem">
 <div><h3>One score, not two</h3></div>
 <div>
-<p>a11yblick reconciles the two engines’ results element by element and scores the result once. A failure from either engine counts, and every issue says which engine found it. What each engine reports alone is shown beside the score, never in its place: they test different sets of rules, so the higher figure would only mean that engine looked at less.</p>
+<p>a11yblick reconciles the two engines’ results element by element and scores the result once. A failure from either engine counts, and every issue says which engine found it. One more test is a11yblick’s own: an image whose description is only its file name fails 1.1.1, as the W3C’s technique F30 says it should. What each engine reports alone is shown beside the score, never in its place: they test different sets of rules, so the higher figure would only mean that engine looked at less.</p>
 <p><a href="/trust/#engines">Why they disagree, and exactly how they are reconciled</a></p>
 </div>
 </div>
@@ -409,7 +409,7 @@ const trust = page(
 <div style="padding:3rem 0 1rem">
 <p class="label">a11yblick · Automated WCAG 2.1 AA score</p>
 <h1 class="display">Don’t take the score on trust.<br><span class="accent">Check it.</span></h1>
-<p class="lede" style="margin-top:1.5rem">Every number on this page is written by the test suite when it runs. The method is published, the code is open, and the two engines doing the testing are not ours.</p>
+<p class="lede" style="margin-top:1.5rem">Every number on this page is written by the test suite when it runs. The method is published, the code is open, and the two engines doing the testing are not ours. One extra test is, and it can only lower a score: an image described by nothing but its file name.</p>
 </div>
 
 <div class="counted"><p class="label" style="margin:0">Every number below was counted on</p><p class="when">${day(proof.countedOn)}</p></div>

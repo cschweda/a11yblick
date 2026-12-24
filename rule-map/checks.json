@@ -1,6 +1,15 @@
 {
   "//": "Canonical checks (design §5.5). Each names one or more W3C ACT rules; engine rules join a check through the ACT ids in their own metadata. Check ids are part of every fingerprint: never rename one without a fingerprint migration (design §8.1).",
   "version": "0.1.0",
+  "own": [
+    {
+      "id": "image-alt-file-name",
+      "title": "Image description is not a file name",
+      "criteria": ["1.1.1"],
+      "editorial": "always",
+      "why": "W3C failure technique F30: a file name is not a text alternative. Both engines pass such an image, because it has a description. Decided December 24, 2026."
+    }
+  ],
   "checks": [
     {
       "id": "image-alt",

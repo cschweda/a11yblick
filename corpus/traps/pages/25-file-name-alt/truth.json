@@ -1,0 +1,36 @@
+{
+  "id": "file-name-alt",
+  "tests": "A flyer posted as an image whose alt is its file name. Both engines pass it, because it has an alt; the W3C lists a file name as a failure of 1.1.1 (F30). a11yblick's own check must fail it, once, and charge neither engine.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "1.1.1"
+      ],
+      "findings": [
+        {
+          "check": "image-alt-file-name",
+          "outcome": "failed",
+          "count": 1,
+          "label": "own-check",
+          "scored": true
+        },
+        {
+          "check": "image-alt",
+          "outcome": "passed",
+          "count": 1
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "none": [
+        {
+          "check": "image-alt-file-name",
+          "outcome": "failed"
+        }
+      ]
+    }
+  }
+}

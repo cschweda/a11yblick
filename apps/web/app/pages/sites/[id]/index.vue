@@ -52,7 +52,8 @@ const engineRows = computed(() => {
       { label: "Alfa and axe-core, on different elements", note: "Each found a failure the other did not.", engine: "", n: e.separately, share: share(e.separately) },
       { label: "Alfa only", note: "axe-core passed it, could not tell, or has no rule for it.", engine: "alfa", n: e.alfaOnly, share: share(e.alfaOnly) },
       { label: "axe-core only", note: "Alfa passed it, could not tell, or has no rule for it.", engine: "axe", n: e.axeOnly, share: share(e.axeOnly) },
-    ].filter((row) => row.n > 0 || row.engine !== ""),
+      { label: "a11yblick's own check", note: "An image described only by its file name. Both engines passed it.", engine: "own", n: e.own, share: share(e.own) },
+    ].filter((row) => row.n > 0 || (row.engine !== "" && row.engine !== "own")),
   };
 });
 const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter(([, n]) => n > 0));
@@ -201,7 +202,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
       </div>
       <section class="panel" aria-labelledby="engines-h">
           <h2 id="engines-h">Two engines, one score</h2>
-          <p class="muted">Every page is tested by Alfa and by axe-core, and their results are combined into the one score. This is where they differed on the {{ fmtInt(engineRows.failed) }} failed checks in it.</p>
+          <p class="muted">Every page is tested by Alfa and by axe-core, and their results are combined into the one score, with one check of a11yblick’s own for images described only by a file name. This is where they differed on the {{ fmtInt(engineRows.failed) }} failed checks in it.</p>
           <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
             <table class="t">
               <caption class="sr-only">Failed checks in the score, by which engine found the failure</caption>

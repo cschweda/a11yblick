@@ -2010,6 +2010,15 @@
       "rules": [
         "axe:video-caption"
       ]
+    },
+    "image-alt-file-name": {
+      "title": "Image description is not a file name",
+      "act": [],
+      "criteria": [
+        "1.1.1"
+      ],
+      "editorial": "always",
+      "rules": []
     }
   },
   "rules": {

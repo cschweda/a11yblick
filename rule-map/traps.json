@@ -1494,41 +1494,95 @@
      ]
     }
    ]
+  },
+  {
+   "trap": "25-file-name-alt",
+   "page": "flawed",
+   "title": "A flyer described only by its file name",
+   "plain": "Someone who cannot see it hears “Mock Trial Flyer FY26.jpg” and none of the details. Neither engine fails this, because the image does have a description. a11yblick’s own check does.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "1.1.1",
+     "title": "Non-text Content",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<img src=\"flyer.svg\" width=\"240\" height=\"180\" alt=\"Mock Trial Flyer FY26.jpg\">",
+     "by": []
+    }
+   ]
   }
  ],
  "composite": {
-  "pages": 21,
+  "pages": 22,
   "broken": {
    "combined": {
     "score": 84,
-    "passed": 131,
-    "failed": 25
+    "passed": 137,
+    "failed": 26
    },
    "alfa": {
-    "score": 78.8,
-    "passed": 93,
+    "score": 79.8,
+    "passed": 99,
     "failed": 25
    },
    "axe": {
-    "score": 83.1,
-    "passed": 123,
+    "score": 83.9,
+    "passed": 130,
     "failed": 25
    }
   },
   "repaired": {
    "combined": {
     "score": 100,
-    "passed": 159,
+    "passed": 166,
     "failed": 0
    },
    "alfa": {
     "score": 100,
-    "passed": 120,
+    "passed": 126,
     "failed": 0
    },
    "axe": {
     "score": 100,
-    "passed": 151,
+    "passed": 158,
     "failed": 0
    }
   }

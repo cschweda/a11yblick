@@ -10,6 +10,7 @@ import { measureContrast, measureOnPhone } from "./contrast.ts";
 import type { ContrastTarget } from "./contrast.ts";
 import { engines, ruleKey } from "./engines/index.ts";
 import { merge } from "./merge.ts";
+import { IMAGE_CHECK, ownFindings } from "./own.ts";
 import { normalize } from "./normalize.ts";
 import type { Resolution } from "./normalize.ts";
 import { NETWORK_CAP_MS, QUIET_MS, SCAN_CORE_VERSION, STABILIZE_CAP_MS, TIMER_HORIZON_MS, agent, installAgent, render } from "./render.ts";
@@ -122,6 +123,8 @@ async function stabilize(page: Page, network: Network): Promise<Stabilized> {
 }
 
 interface Pass {
+  /** the images the engines passed, with their attributes, for own.ts */
+  images: NormalizedResult[];
   runs: EngineRun[];
   mutated: number;
   resolutions: (Resolution | null)[];
@@ -370,19 +373,18 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
         .map((r, index) => ({ r, index }))
         .filter(({ r }) => r.target !== null)
         .map(({ r, index }) => ({ index, ref: r.target, detail: r.outcome !== "passed" }));
-      const answers = checkResolutions(
-        await agent(
-          page,
-          "resolve",
-          requests.map(({ ref, detail }) => ({ ref, detail })),
-          options.contentSelector ?? "",
-        ),
-        requests.length,
-      );
+      // The images the engines passed are asked for again with their attributes,
+      // for a11yblick's own check (own.ts). Kept apart, so a stored engine
+      // result stays exactly what it was.
+      const images = flat.filter((r) => r.target !== null && r.outcome === "passed" && map.rules[ruleKey(r.engine, r.ruleId)]?.check === IMAGE_CHECK);
+      const refs = [...requests.map(({ ref, detail }) => ({ ref, detail })), ...images.map((r) => ({ ref: r.target, detail: true }))];
+      const all = checkResolutions(await agent(page, "resolve", refs, options.contentSelector ?? ""), refs.length);
+      const answers = all.slice(0, requests.length);
+      const seenImages = images.map((r, i) => normalize(r, all[requests.length + i] ?? null, map));
       await agent<void>(page, "stopCounting");
       const resolutions: (Resolution | null)[] = flat.map(() => null);
       requests.forEach(({ index }, i) => (resolutions[index] = answers[i] ?? null));
-      pass = { runs, mutated, resolutions, flat, resolveMs: Math.round(performance.now() - resolveStarted) };
+      pass = { runs, mutated, resolutions, flat, images: seenImages, resolveMs: Math.round(performance.now() - resolveStarted) };
       if (mutated === 0) break;
     }
     if (!pass) throw new Error("no engine pass ran");
@@ -406,7 +408,7 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
     result.rulesFired = rulesFired(result.results, map);
     result.unmappedRules = result.rulesFired.filter((r) => r.mappedBy === "unmapped").map((r) => ruleKey(r.engine, r.ruleId));
     const merged = merge(result.results, map, trust);
-    result.findings = merged.findings;
+    result.findings = [...merged.findings, ...ownFindings(pass.images, map)];
     result.pageLevelFindings = merged.pageLevel;
     // An unstable page keeps its results, marked; it is never scored (§5.2).
     result.score = result.status === "scanned" ? scorePage(result.findings, map) : null;

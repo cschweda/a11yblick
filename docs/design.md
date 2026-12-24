@@ -248,6 +248,8 @@ Both engines run on every page, always. Alfa is what makes a11yblick's findings 
 | pass / not applicable / can't tell | can't tell | **Needs review** | — |
 | pass | pass | **Pass** | Both engines agree |
 
+One scored failure comes from neither engine: §5.11.
+
 The policy is **union**: a failure from either engine counts. Monitoring should err toward finding problems, and every single-engine finding is labeled so people can see it.
 
 **Keeping union honest, with evidence instead of opinion:**
@@ -295,6 +297,17 @@ The two are compared pixel by pixel. A second picture from before the focus show
 Limits: `scanning.focus.maxPerPage` elements a page and `budgetMs` in all; elements inside a frame or a shadow tree are left out; a text field's blinking cursor, which WCAG accepts as a sign of focus, is not in the pictures, and the screen says so.
 
 ---
+
+### 5.11 a11yblick's own check: a file name as a description
+
+Both engines ask whether an image has a text alternative, not whether it says anything, so `alt="Mock Trial Flyer.jpg"` passes both. The W3C documents it as a failure of 1.1.1 (technique F30). On December 24, 2026, 30 images on 28 of 109 pages of one site that scored 100 were found to be flyers described this way. **Decided the same day: it counts,** through the normal formula and not as a flat deduction, which nobody could explain and which fixing most of the pages would not move.
+
+- **Only the certain kind.** An `<img>` that an engine passed under `image-alt`, whose whole name (`aria-label`, else `alt`) ends as an image file does (`packages/scan-core/src/own.ts`). An image marked as decoration, one named by other text (`aria-labelledby`), and a name that starts with "Download" are left alone. A long name cut off at capture is not guessed at.
+- **It can only add a failure**, never a pass, and is stated wherever the score is explained. The label is `own-check`; `foundBy` is empty; each engine's own figure stays what that engine reported.
+- **It is in the rule map** under `own` in `rule-map/checks.json`, with its reason. A further check of our own needs the same: a failure the W3C documents, no judgment in it, and a decision recorded here.
+- Trap page 25 holds it.
+
+Next, and never scored: a large image with a lot of text that is not on the page. Its words are read on the server only to be compared with the page, and are not kept. It is a strong sign, not a certainty, so it goes to a person.
 
 ## 6. Crawling and scanning a site
 

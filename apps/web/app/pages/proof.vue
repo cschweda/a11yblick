@@ -56,7 +56,7 @@ const why = (x: Trap) => (x.status === "blocked" ? "Blocked: the real page was n
             </tbody>
           </table>
         </div>
-        <p style="margin-top: 1.25rem"><strong>Why a broken page can still score in the 80s.</strong> These are very small pages, and most have one fault. A page with seven things to test and one of them wrong passes six of seven, which is 85.7. What matters here is that no page with a planted A or AA fault reaches 100, with either engine.</p>
+        <p style="margin-top: 1.25rem"><strong>Why a broken page can still score in the 80s.</strong> These are very small pages, and most have one fault. A page with seven things to test and one of them wrong passes six of seven, which is 85.7. What matters here is that no page with a planted A or AA fault reaches 100. Both engines miss one of them, the flyer described only by its file name, and give it 100. a11yblick’s own check is there to catch it.</p>
       </section>
 
       <section class="section" aria-labelledby="each-h">
@@ -76,7 +76,7 @@ const why = (x: Trap) => (x.status === "blocked" ? "Blocked: the real page was n
               </dl>
               <details class="small">
                 <summary>The code at fault<span class="sr-only">: {{ x.title }}</span></summary>
-                <p v-for="(f, i) in x.found" :key="i"><code>{{ f.snippet }}</code><br />Reported by {{ f.by.length === 2 ? "both engines" : f.by[0] === "alfa" ? "Alfa only" : "axe-core only" }}</p>
+                <p v-for="(f, i) in x.found" :key="i"><code>{{ f.snippet }}</code><br />Reported by {{ f.by.length === 0 ? "a11yblick’s own check; neither engine" : f.by.length === 2 ? "both engines" : f.by[0] === "alfa" ? "Alfa only" : "axe-core only" }}</p>
               </details>
               <p class="small"><a :href="file(x)" rel="noopener noreferrer">The broken page’s code<span class="sr-only">: {{ x.title }}</span></a> · <a :href="twin(x)" rel="noopener noreferrer">The repaired copy’s<span class="sr-only">: {{ x.title }}</span></a></p>
             </div>
@@ -109,7 +109,7 @@ const why = (x: Trap) => (x.status === "blocked" ? "Blocked: the real page was n
       <section class="section" aria-labelledby="self-h">
         <h2 id="self-h">Check it without us</h2>
         <ul>
-          <li><strong>The engines are not ours.</strong> Alfa {{ t.engines.alfa }} is Siteimprove’s and axe-core {{ t.engines.axe }} is Deque’s. Both are open source and used here unmodified. Run either on any page and compare.</li>
+          <li><strong>The engines are not ours.</strong> Alfa {{ t.engines.alfa }} is Siteimprove’s and axe-core {{ t.engines.axe }} is Deque’s. Both are open source and used here unmodified. Run either on any page and compare. One scored test is ours, and it can only lower a score: an image described by nothing but its file name, which the W3C lists as a failure (<a href="https://www.w3.org/WAI/WCAG21/Techniques/failures/F30" rel="noopener noreferrer">technique F30</a>).</li>
           <li><strong>Ask a third checker.</strong> <a href="https://wave.webaim.org/" rel="noopener noreferrer">WAVE</a>, from WebAIM, and the <a href="https://www.ibm.com/able/toolkit/tools/" rel="noopener noreferrer">IBM Equal Access Accessibility Checker</a> are free, and each has an engine of its own.</li>
           <li><strong>The pages are public.</strong> Open any of them above, or run them all: <code>pnpm corpus:traps</code> in <a :href="source('corpus/traps/run.ts')" rel="noopener noreferrer">the source</a>.</li>
           <li><strong>These figures cannot drift.</strong> Every release scans the trap pages again. If one is missed, or a figure on this page differs from the new run, the release’s tests fail.</li>

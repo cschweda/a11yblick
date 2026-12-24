@@ -25,5 +25,6 @@
   "21-content-or-code/flawed": ["Undescribed pictures and a nameless menu button", "Some of it is for the writer to fix and some for the developer."],
   "22-needs-review/flawed": ["Text over a photograph", "Neither engine can tell whether it can be read. It is not passed and not failed: it is put on a list for a person to check."],
   "23-delayed-change/flawed": ["An undescribed picture that arrives late", "It appears two seconds after the page has loaded. A hurried scanner would miss it."],
-  "24-spa-hydration/flawed": ["An app that starts out blank", "The page fills itself in after a second and a half. A hurried scanner would see an empty page."]
+  "24-spa-hydration/flawed": ["An app that starts out blank", "The page fills itself in after a second and a half. A hurried scanner would see an empty page."],
+  "25-file-name-alt/flawed": ["A flyer described only by its file name", "Someone who cannot see it hears “Mock Trial Flyer FY26.jpg” and none of the details. Neither engine fails this, because the image does have a description. a11yblick’s own check does."]
 }
