@@ -41,6 +41,7 @@ const csv = (name: string) => {
       <span class="muted" role="status">{{ plural(data.total, "issue") }} match.</span>
       <span v-if="mayDownload" style="display: flex; flex-wrap: wrap; gap: 0.5rem"><UButton :to="csv('report')" external download color="neutral" variant="outline">Download the full CSV</UButton><UButton :to="csv('issues')" external download color="neutral" variant="outline">One row per issue (CSV)</UButton></span>
     </div>
+    <p class="small muted" style="max-width: 70ch; margin: 0 0 0.75rem">Each issue below is a group: elements with the same problem, written the same way in the page’s code. One problem can therefore be listed more than once, and one group can be on many pages. The pages and elements say how much there is to fix. Under them is what a scan has already found fixed.</p>
     <p v-if="mayDownload" class="small muted" style="max-width: 70ch; margin: 0 0 0.75rem">The full CSV has a row for every element: its page, its HTML, the success criterion, what is wrong, what the engines said and how to fix it. Each row makes sense by itself, so the file can be given to a developer or an AI assistant as it is. Both files follow the filters above.</p>
 
     <p v-if="data.canEdit" class="small muted" style="max-width: 70ch; margin: 0 0 0.75rem">Fixed something? <strong>Scan again</strong> beside an issue reads the pages it is on now, without waiting for the schedule. What is fixed is marked fixed, and the score moves with it and is kept in the site’s record. Ask for several and they run as one scan.</p>
@@ -59,7 +60,7 @@ const csv = (name: string) => {
             <span v-if="g.criterion" class="num">{{ g.criterion }}&nbsp;</span>{{ g.title }}<span v-if="g.level" class="muted" style="font-weight: 400"> · Level {{ g.level }}</span>
           </h2>
           <p class="small muted">
-            {{ plural(g.issues.length, "issue") }} on {{ plural(g.pages, "page") }}, {{ plural(g.elements, "element") }}.
+            <strong>{{ plural(g.pages, "page") }}, {{ plural(g.elements, "element") }}</strong><template v-if="g.issues.length > 1">, in {{ fmtInt(g.issues.length) }} groups</template>.
             <a v-if="g.understanding" :href="g.understanding" rel="noopener">What the W3C says this criterion requires</a>
             <span v-else>Not required for WCAG 2.1 AA: AAA, WCAG 2.2 and best practices. Never scored.</span>
           </p>
@@ -94,8 +95,8 @@ const csv = (name: string) => {
                 <td>{{ ownerWord(i.owner) }}</td>
                 <td>{{ foundByWord(i.foundBy) }}</td>
                 <td><StateWord :value="i.state" /></td>
-                <td class="r" :class="countTone(i.pages, 'bad')"><NuxtLink :to="`/issues/${i.id}`" :aria-label="`${fmtInt(i.pages)} pages with: ${i.title}`">{{ fmtInt(i.pages) }}</NuxtLink></td>
-                <td class="r" :class="countTone(i.openOccurrences, 'bad')"><NuxtLink :to="`/issues/${i.id}`" :aria-label="`${fmtInt(i.openOccurrences)} elements with: ${i.title}`">{{ fmtInt(i.openOccurrences) }}</NuxtLink></td>
+                <td class="r" :class="countTone(i.pages, 'bad')"><NuxtLink :to="`/issues/${i.id}`" :aria-label="`${fmtInt(i.pages)} pages with: ${i.title}`">{{ fmtInt(i.pages) }}</NuxtLink><div v-if="i.fixedPages" class="small muted">{{ fmtInt(i.fixedPages) }} cleared</div></td>
+                <td class="r" :class="countTone(i.openOccurrences, 'bad')"><NuxtLink :to="`/issues/${i.id}`" :aria-label="`${fmtInt(i.openOccurrences)} elements with: ${i.title}`">{{ fmtInt(i.openOccurrences) }}</NuxtLink><div v-if="i.fixedOccurrences" class="small muted">{{ fmtInt(i.fixedOccurrences) }} fixed</div></td>
                 <td class="r">{{ i.scored && i.state === "open" ? fmtPoints(i.pointsAlone) : "—" }}</td>
                 <td v-if="data.canEdit"><RescanButton v-if="mayRescan(i)" small :path="`/api/issues/${i.id}/rescan`" label="Scan again" :name="`Scan again: the ${plural(i.pages, 'page')} with ${i.title}`" @asked="asked" /><span v-else class="muted">—</span></td>
               </tr>
@@ -137,8 +138,8 @@ const csv = (name: string) => {
             <td>{{ ownerWord(i.owner) }}</td>
             <td>{{ foundByWord(i.foundBy) }}</td>
             <td><StateWord :value="i.state" /></td>
-            <td class="r" :class="countTone(i.pages, 'bad')"><NuxtLink :to="`/issues/${i.id}`" :aria-label="`${fmtInt(i.pages)} pages with: ${i.title}`">{{ fmtInt(i.pages) }}</NuxtLink></td>
-            <td class="r" :class="countTone(i.openOccurrences, 'bad')"><NuxtLink :to="`/issues/${i.id}`" :aria-label="`${fmtInt(i.openOccurrences)} elements with: ${i.title}`">{{ fmtInt(i.openOccurrences) }}</NuxtLink></td>
+            <td class="r" :class="countTone(i.pages, 'bad')"><NuxtLink :to="`/issues/${i.id}`" :aria-label="`${fmtInt(i.pages)} pages with: ${i.title}`">{{ fmtInt(i.pages) }}</NuxtLink><div v-if="i.fixedPages" class="small muted">{{ fmtInt(i.fixedPages) }} cleared</div></td>
+            <td class="r" :class="countTone(i.openOccurrences, 'bad')"><NuxtLink :to="`/issues/${i.id}`" :aria-label="`${fmtInt(i.openOccurrences)} elements with: ${i.title}`">{{ fmtInt(i.openOccurrences) }}</NuxtLink><div v-if="i.fixedOccurrences" class="small muted">{{ fmtInt(i.fixedOccurrences) }} fixed</div></td>
             <td class="r">{{ i.scored && i.state === "open" ? fmtPoints(i.pointsAlone) : "—" }}</td>
             <td><AppTime :at="i.firstSeen" format="date" /></td>
             <td v-if="data.canEdit"><RescanButton v-if="mayRescan(i)" small :path="`/api/issues/${i.id}/rescan`" label="Scan again" :name="`Scan again: the ${plural(i.pages, 'page')} with ${i.title}`" @asked="asked" /><span v-else class="muted">—</span></td>

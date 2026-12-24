@@ -103,9 +103,45 @@ describe("the overview and the one score", () => {
     const [site] = siteSummaries(r.db, null);
     expect(site).toMatchObject({ name: "Harbor County Library", score: siteScore(r.db, r.siteId).score, pagesIncluded: 14 });
     expect(site!.openIssues.content + site!.openIssues.code + site!.openIssues.other).toBe(issueList(r.db, r.siteId).total);
+    // What is affected, not how many groups it was sorted into: pages and elements, each once.
+    const rows = r.db.prepare("select o.page_id, i.check_id, i.owner from occurrences o join issues i on i.id = o.issue_id where i.site_id = ? and i.scored = 1 and i.state = 'open' and o.state = 'open'").all(r.siteId) as { page_id: number; check_id: string; owner: string }[];
+    expect(site!.failing).toEqual({ pages: new Set(rows.map((o) => o.page_id)).size, elements: rows.length, groups: issueList(r.db, r.siteId).total, problems: new Set(rows.map((o) => o.check_id)).size, content: rows.filter((o) => o.owner === "likely content").length, code: rows.filter((o) => o.owner === "likely code").length, other: rows.filter((o) => !["likely content", "likely code"].includes(o.owner)).length, fixed: { pages: 0, elements: 0, groups: 0 } });
+    expect(siteOverview(r.db, r.siteId).failing).toEqual(site!.failing);
+    expect(site!.failing.pages).toBe(14); // the footer's defect alone is on every page
+    expect(site!.failing.elements).toBeGreaterThan(issueList(r.db, r.siteId).total);
     expect(site!.trend).toEqual([{ at: expect.any(String), score: siteScore(r.db, r.siteId).score }]);
     expect(siteSummaries(r.db, [])).toEqual([]);
     expect(siteSummaries(r.db, [r.siteId])).toHaveLength(1);
+  });
+
+  it("says what has been fixed, by element, page and group, and never more than was", () => {
+    const issue = issueList(r.db, r.siteId).all.find((i) => i.pages > 2)!;
+    const spots = r.db.prepare("select id, page_id from occurrences where issue_id = ? and state = 'open' order by page_id").all(issue.id) as { id: number; page_id: number }[];
+    const before = siteOverview(r.db, r.siteId).failing;
+    const set = (id: number, state: string) => r.db.prepare("update occurrences set state = ? where id = ?").run(state, id);
+    set(spots[0]!.id, "fixed");
+    let now = siteOverview(r.db, r.siteId).failing;
+    expect(now.elements).toBe(before.elements - 1);
+    expect(now.fixed).toMatchObject({ elements: 1, groups: 0 });
+    expect(issueList(r.db, r.siteId).all.find((i) => i.id === issue.id)).toMatchObject({ pages: issue.pages - 1, fixedOccurrences: 1, fixedPages: 1 });
+    // A page is cleared only when nothing scored is left on it.
+    const others = (page: number) => (r.db.prepare("select count(*) as n from occurrences o join issues i on i.id = o.issue_id where o.page_id = ? and o.state = 'open' and i.state = 'open' and i.scored = 1").get(page) as { n: number }).n;
+    expect(now.fixed.pages).toBe(others(spots[0]!.page_id) ? 0 : 1);
+    // Rewritten and still wrong: the same problem is open on that page under another issue, so it is not said to be fixed.
+    const copy = Number(r.db.prepare("insert into issues (site_id, fingerprint, check_id, criteria, scored, state, first_seen_scan, last_seen_scan) select site_id, 'rewritten', check_id, criteria, scored, 'open', first_seen_scan, last_seen_scan from issues where id = ?").run(issue.id).lastInsertRowid);
+    r.db.prepare("insert into occurrences (issue_id, page_id, node_path, found_by, agreement, criteria, state, first_seen_scan, last_seen_scan) select ?, page_id, node_path, found_by, agreement, criteria, 'open', first_seen_scan, last_seen_scan from occurrences where id = ?").run(copy, spots[0]!.id);
+    expect(siteOverview(r.db, r.siteId).failing.fixed).toEqual({ pages: 0, elements: 0, groups: 0 });
+    r.db.prepare("delete from occurrences where issue_id = ?").run(copy);
+    r.db.prepare("delete from issues where id = ?").run(copy);
+    // Every element of it fixed: one group finished.
+    for (const s of spots) set(s.id, "fixed");
+    r.db.prepare("update issues set state = 'fixed' where id = ?").run(issue.id);
+    now = siteOverview(r.db, r.siteId).failing;
+    expect(now.fixed).toMatchObject({ elements: spots.length, groups: 1 });
+    expect(now.groups).toBe(before.groups - 1);
+    for (const s of spots) set(s.id, "open");
+    r.db.prepare("update issues set state = 'open' where id = ?").run(issue.id);
+    expect(siteOverview(r.db, r.siteId).failing).toEqual(before);
   });
 
   it("puts the footer defect first: one issue, on every page", () => {

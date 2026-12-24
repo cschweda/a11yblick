@@ -113,7 +113,8 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
             <div>
               <dt>Where</dt>
               <dd class="figure">{{ fmtInt(issue.pages) }}</dd>
-              <dd class="small muted">{{ issue.pages === 1 ? "page" : "pages" }}, {{ plural(issue.openOccurrences, "open element") }}</dd>
+              <dd class="small muted">{{ issue.pages === 1 ? "page" : "pages" }}, {{ plural(issue.openOccurrences, "element") }} still to fix</dd>
+              <dd v-if="issue.fixedOccurrences" class="small muted">{{ plural(issue.fixedOccurrences, "element") }} fixed so far{{ issue.fixedPages ? `, ${plural(issue.fixedPages, "page")} cleared` : "" }}</dd>
               <dd><IssueWhere :issue-id="id" :pages="issue.pages" :where="data.where" /></dd>
             </div>
             <div>

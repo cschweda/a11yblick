@@ -15,7 +15,6 @@ watch(running, (now, before) => {
   if (now < before) void refresh();
 });
 
-const openOf = (site: SiteSummary) => site.openIssues.content + site.openIssues.code + site.openIssues.other;
 const known = (points: { score: number | null }[]) => points.map((p) => p.score).filter((p): p is number => p !== null);
 // The first and last scores of the line beside it, in words.
 function moved(points: { score: number | null }[]): string {
@@ -81,7 +80,7 @@ async function add() {
     </p>
 
     <ScoreKey v-if="data.sites.length" style="margin-bottom: 1rem" />
-    <ul v-if="data.sites.length" class="sitecards" aria-label="Sites, with each one's Automated WCAG 2.1 AA score, open issues and scan status">
+    <ul v-if="data.sites.length" class="sitecards" aria-label="Sites, with each one's Automated WCAG 2.1 AA score, pages with failures and scan status">
       <li v-for="site in data.sites" :key="site.id" class="panel sitecard">
         <NuxtLink v-if="site.pictured" :to="`/sites/${site.id}`" class="sitecard-pic"><img class="homepic" :src="`/api/sites/${site.id}/picture?v=${site.pictured}`" :alt="`Open ${site.name}: a picture of its home page`" width="1280" height="800" loading="lazy" /></NuxtLink>
         <div class="sitecard-name">
@@ -106,12 +105,14 @@ async function add() {
             <dd class="small muted">{{ moved(site.trend) }}</dd>
           </div>
           <div>
-            <dt>Open issues</dt>
+            <dt>Pages with failures</dt>
             <template v-if="site.pagesIncluded">
-              <dd class="figure" :class="countTone(openOf(site), 'bad')"><NuxtLink :to="`/sites/${site.id}/issues`" class="plain">{{ fmtInt(openOf(site)) }}<span class="sr-only"> open issues, {{ site.name }}</span></NuxtLink></dd>
-              <dd v-if="openOf(site)" class="small muted">
-                <NuxtLink :to="`/sites/${site.id}/issues?owner=content`">{{ fmtInt(site.openIssues.content) }} content<span class="sr-only"> issues, {{ site.name }}</span></NuxtLink> · <NuxtLink :to="`/sites/${site.id}/issues?owner=code`">{{ fmtInt(site.openIssues.code) }} code<span class="sr-only"> issues, {{ site.name }}</span></NuxtLink><template v-if="site.openIssues.other"> · <NuxtLink :to="`/sites/${site.id}/issues?owner=other`">{{ fmtInt(site.openIssues.other) }} not sorted<span class="sr-only"> into content or code, {{ site.name }}</span></NuxtLink></template>
+              <dd class="figure" :class="countTone(site.failing.pages, 'bad')"><NuxtLink :to="`/sites/${site.id}/issues`" class="plain">{{ fmtInt(site.failing.pages) }}<span class="sr-only"> pages with failures, {{ site.name }}</span></NuxtLink></dd>
+              <dd v-if="site.failing.elements" class="small">{{ plural(site.failing.elements, "element") }} to fix, in {{ plural(site.failing.groups, "group") }}</dd>
+              <dd v-if="site.failing.elements" class="small muted">
+                <NuxtLink :to="`/sites/${site.id}/issues?owner=content`">{{ fmtInt(site.failing.content) }} in content<span class="sr-only">, {{ site.name }}</span></NuxtLink> · <NuxtLink :to="`/sites/${site.id}/issues?owner=code`">{{ fmtInt(site.failing.code) }} in code<span class="sr-only">, {{ site.name }}</span></NuxtLink><template v-if="site.failing.other"> · <NuxtLink :to="`/sites/${site.id}/issues?owner=other`">{{ fmtInt(site.failing.other) }} not sorted<span class="sr-only"> into content or code, {{ site.name }}</span></NuxtLink></template>
               </dd>
+              <dd v-if="site.failing.elements || site.failing.fixed.elements" class="small muted"><FixedSoFar :fixed="site.failing.fixed" /></dd>
             </template>
             <dd v-else class="small muted">Not known until a scan completes</dd>
           </div>

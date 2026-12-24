@@ -145,8 +145,29 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
     </div>
 
     <section class="panel" aria-labelledby="fix-h">
-      <h2 id="fix-h">Fix first</h2>
-      <p class="muted">Open issues in order of what fixing each would add to the score. Where several issues fail the same criterion on the same pages, the gain comes only when all of them are fixed, and is shown for the group.</p>
+      <h2 id="fix-h">What is left to fix</h2>
+      <template v-if="o.failing.elements || o.failing.fixed.elements">
+        <dl class="facts" style="margin-bottom: 1rem">
+          <div>
+            <dt>Pages with failures</dt>
+            <dd class="figure" :class="countTone(o.failing.pages, 'bad')">{{ fmtInt(o.failing.pages) }}</dd>
+            <dd class="small muted">Pages with at least one failure of WCAG 2.1 A or AA. {{ o.failing.fixed.pages ? `${plural(o.failing.fixed.pages, "page")} had failures and ${o.failing.fixed.pages === 1 ? "has" : "have"} none now.` : "No page has been cleared yet." }}</dd>
+          </div>
+          <div>
+            <dt>Elements to fix</dt>
+            <dd class="figure" :class="countTone(o.failing.elements, 'bad')">{{ fmtInt(o.failing.elements) }}</dd>
+            <dd class="small muted">Every single image, link, field or piece of text that fails. {{ o.failing.fixed.elements ? `${plural(o.failing.fixed.elements, "element")} ${o.failing.fixed.elements === 1 ? "has" : "have"} been fixed.` : "None has been fixed yet." }}</dd>
+          </div>
+          <div>
+            <dt>Groups</dt>
+            <dd class="figure">{{ fmtInt(o.failing.groups) }}</dd>
+            <dd class="small muted">The same elements, sorted: one group is one problem, written one way in the page’s code. {{ plural(o.failing.problems, "kind") }} of problem in all. {{ o.failing.fixed.groups ? `${plural(o.failing.fixed.groups, "group")} finished.` : "No group is finished yet." }}</dd>
+          </div>
+        </dl>
+        <p class="small muted" style="max-width: 70ch">Something in the site’s template, such as its footer, is one repair for every page in its group. Something in the content, such as an image, is repaired one element at a time. Something counts as fixed only when a scan has read its page again and no longer found it.</p>
+      </template>
+      <h3>Fix first</h3>
+      <p class="muted">Each row is one group, in the order of what fixing all of it would add to the score. Where several groups fail the same criterion on the same pages, the gain comes only when all of them are fixed, and is shown beside them.</p>
       <p v-if="o.fixFirst.length === 0" class="lede">{{ o.score.score === null ? "Nothing to show until a scan completes." : "No open issue is holding the score down." }}</p>
       <div v-else class="tablewrap">
         <table class="t">

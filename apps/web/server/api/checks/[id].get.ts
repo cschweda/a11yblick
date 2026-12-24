@@ -11,8 +11,8 @@ export default defineEventHandler(async (event) => {
   const site = check.siteId === null ? null : (await siteOf(event, "see", check.siteId)).site;
   // The worker records checks by id; people read their names.
   const titles = new Map((db.prepare("select id, name as title from checks").all() as { id: string; title: string }[]).map((c) => [c.id, c.title]));
-  const named = <T extends { check: string }>(items: T[] | undefined): (T & { title: string })[] => (items ?? []).map((item) => ({ ...item, title: lib.checkHelp(item.check, titles.get(item.check) ?? item.check).title }));
-  const result = check.result as { findings?: { check: string; criteria: string[]; scored: boolean }[]; against?: null | Record<"gone" | "still" | "added", { check: string; scored: boolean }[]> } | null;
+  const named = <T extends { check: string; outcome?: string }>(items: T[] | undefined): (T & { title: string })[] => (items ?? []).map((item) => ({ ...item, title: (item.outcome === undefined || item.outcome === "failed" ? lib.faultHelp : lib.checkHelp)(item.check, titles.get(item.check) ?? item.check).title }));
+  const result = check.result as { findings?: { check: string; outcome: string; criteria: string[]; scored: boolean }[]; against?: null | Record<"gone" | "still" | "added", { check: string; scored: boolean }[]> } | null;
   // The check found everything; the site's settings say what is shown (design §7.7).
   const shown = lib.shownIn(db, check.siteId);
   const criteriaOf = new Map((db.prepare("select id, criteria from checks").all() as { id: string; criteria: string }[]).map((c) => [c.id, JSON.parse(c.criteria) as string[]]));
