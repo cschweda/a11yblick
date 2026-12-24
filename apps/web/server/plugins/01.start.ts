@@ -36,6 +36,7 @@ export default defineNitroPlugin(async (nitro) => {
   tidy.unref();
   const raise = (alert: { kind: string; message: string }) => {
     try {
+      if (mailConfigured()) auth.setAlertsToMail(accounts, [...auth.alertsToMail(accounts), alert.kind]);
       lib.alert(db, alert);
     } catch (error) {
       say({ event: "alert-not-kept", ...alert, reason: error instanceof Error ? error.message : String(error) });
@@ -50,6 +51,8 @@ export default defineNitroPlugin(async (nitro) => {
     newest: () => lib.newestAlert(db),
     through: () => auth.alertsMailedThrough(accounts),
     setThrough: (id) => auth.setAlertsMailedThrough(accounts, id),
+    own: () => auth.alertsToMail(accounts),
+    clearOwn: (n) => auth.setAlertsToMail(accounts, auth.alertsToMail(accounts).slice(n)),
     recipients: () => auth.listUsers(accounts).filter((u) => u.role === "superadmin" && !u.disabled_at).map((u) => u.email),
     send: (mail) => sendMail(mail),
     link: `${base}/admin/system`,

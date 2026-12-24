@@ -670,8 +670,11 @@ export const mail = {
     lookEverySeconds: 60,
     /** After a send that failed for everyone, the next try is this much later. */
     retryMinutes: 15,
-    /** Alerts written out in one message; the rest are counted. */
-    atMost: 10,
+    /**
+     * Messages a day about alerts the worker raised, to each superadmin. The
+     * web app's own alerts are not limited by it.
+     */
+    atMostADay: 12,
   },
 } as const;
 

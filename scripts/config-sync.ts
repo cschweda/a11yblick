@@ -83,6 +83,7 @@ const FILES: Record<string, Rule[]> = {
   ],
   "docs/runbook.md": [
     { what: "the health command", at: /(curl -s http:\/\/127\.0\.0\.1:)\d+(\/health)/, value: ports.web.host },
+    { what: "alert messages a day", at: /(its alerts send )\d+( messages a day)/, value: config.mail.alerts.atMostADay },
     { what: "when a quiet worker is reported", at: /(has not reported for over )\d+( minutes)/, value: crawl.workerSilentMinutes },
     { what: "nights kept", at: /(limited in number: )\d+( nights)/, value: retention.nightly.kept },
     { what: "backups kept", at: /(nights, and )\d+( from before updates)/, value: retention.backupsKept },

@@ -171,9 +171,9 @@ export function alert(db: Db, input: { siteId?: number | null; scanId?: number |
   db.prepare("insert into alerts (site_id, scan_id, kind, message, created_at) values (?, ?, ?, ?, ?)").run(input.siteId ?? null, input.scanId ?? null, input.kind, input.message, now());
 }
 
-/** Alerts newer than the one numbered `id`, oldest first, with the site's name: for sending them on. */
-export function alertsAfter(db: Db, id: number): { id: number; kind: string; message: string; site: string | null }[] {
-  return db.prepare("select a.id, a.kind, a.message, s.name as site from alerts a left join sites s on s.id = a.site_id where a.id > ? order by a.id").all(id) as { id: number; kind: string; message: string; site: string | null }[];
+/** Alerts newer than the one numbered `id`, oldest first: that they are there, and their kind. */
+export function alertsAfter(db: Db, id: number): { id: number; kind: string }[] {
+  return db.prepare("select id, kind from alerts where id > ? order by id limit 1000").all(id) as { id: number; kind: string }[];
 }
 
 export function newestAlert(db: Db): number {

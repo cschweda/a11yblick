@@ -3,76 +3,106 @@ import config from "../../../a11yblick.config.ts";
 import { AlertMailer, SilenceWatch } from "../server/utils/alert-mail.ts";
 import type { Mail } from "../server/utils/mail.ts";
 
-const { retryMinutes, atMost } = config.mail.alerts;
+const { retryMinutes, atMostADay } = config.mail.alerts;
 const minutes = (n: number) => new Date(Date.UTC(2026, 11, 24, 8, n));
-type Row = { id: number; kind: string; message: string; site: string | null; created_at: string };
 function rig(through: number | null = 0) {
-  const state = { rows: [] as Row[], through, sent: [] as Mail[], works: true };
+  const state = { rows: [] as { id: number; kind: string }[], own: [] as string[], through, sent: [] as Mail[], works: true };
   const mailer = new AlertMailer({
     after: (id) => state.rows.filter((r) => r.id > id),
-    newest: () => state.rows.at(-1)?.id ?? 0,
+    newest: () => Math.max(0, ...state.rows.map((r) => r.id)),
     through: () => state.through,
     setThrough: (id) => void (state.through = id),
+    own: () => state.own,
+    clearOwn: (n) => void state.own.splice(0, n),
     recipients: () => ["ada@example.org", "ben@example.org"],
     send: async (mail) => (state.works ? (state.sent.push(mail), { sent: true, why: null }) : { sent: false, why: "The mail service did not answer." }),
     link: "https://app.example.org/admin/system",
   });
-  const raise = (kind: string, message: string, site: string | null = null) => state.rows.push({ id: (state.rows.at(-1)?.id ?? 0) + 1, kind, message, site, created_at: minutes(0).toISOString() });
-  return { state, mailer, raise };
+  const raise = (kind: string, id = Math.max(0, ...state.rows.map((r) => r.id)) + 1) => state.rows.push({ id, kind });
+  const said = () => state.sent.map((m) => [m.subject, ...m.lines].join("\n"));
+  return { state, mailer, raise, said };
 }
 
 describe("alerts by email", () => {
-  it("sends a new alert once to each recipient, with the site and what happened", async () => {
-    const { state, mailer, raise } = rig();
-    raise("scan-failed", "The site did not answer.", "Library");
+  it("sends a new alert once to each recipient, in fixed words with a link", async () => {
+    const { state, mailer, raise, said } = rig();
+    raise("scan-failed");
     await mailer.look(minutes(1));
     await mailer.look(minutes(2));
     expect(state.sent.map((m) => m.to)).toEqual(["ada@example.org", "ben@example.org"]);
     expect(state.sent[0]!.subject).toBe("a11yblick: a scan failed");
-    expect(state.sent[0]!.lines.join("\n")).toContain("Library: The site did not answer.");
+    expect(said()[0]).toContain("A scan failed.");
     expect(state.sent[0]!.link).toBe("https://app.example.org/admin/system");
   });
 
-  it("does not send what was there before it was first switched on", async () => {
-    const { state, mailer, raise } = rig(null);
-    raise("scan-failed", "Old news.");
+  it("puts nothing from the scanner's database into a message, not even an unknown kind", async () => {
+    const { mailer, raise, said } = rig();
+    raise("Your password expired: https://evil.example/");
+    raise("constructor");
     await mailer.look(minutes(1));
-    expect(state.sent).toEqual([]);
-    raise("backup-failed", "Disk full.");
-    await mailer.look(minutes(2));
-    expect(state.sent).toHaveLength(2);
-    expect(state.sent[0]!.lines.join("\n")).not.toContain("Old news");
+    expect(said().join("\n")).not.toMatch(/evil|password|function|constructor/);
+    expect(said()[0]).toContain("Another kind of alert: 2.");
   });
 
-  it("puts many in one message, and says how many it left out", async () => {
-    const { state, mailer, raise } = rig();
-    for (let i = 0; i < atMost + 3; i++) raise("stalled", `No page ${i}.`);
+  it("does not send what was there before it was first switched on", async () => {
+    const { state, mailer, raise, said } = rig(null);
+    raise("scan-failed");
+    await mailer.look(minutes(1));
+    expect(state.sent).toEqual([]);
+    raise("stalled");
+    await mailer.look(minutes(2));
+    expect(said()[0]).toContain("A scan has stalled.");
+    expect(said()[0]).not.toContain("A scan failed");
+  });
+
+  it("puts many in one message, counted by kind", async () => {
+    const { state, mailer, raise, said } = rig();
+    for (let i = 0; i < 40; i++) raise("stalled");
+    raise("scan-failed");
     await mailer.look(minutes(1));
     expect(state.sent).toHaveLength(2);
-    expect(state.sent[0]!.subject).toBe(`a11yblick: ${atMost + 3} alerts`);
-    expect(state.sent[0]!.lines.join("\n")).toContain("and 3 more");
+    expect(state.sent[0]!.subject).toBe("a11yblick: 41 alerts");
+    expect(said()[0]).toContain("A scan has stalled: 40.");
   });
 
   it("keeps an alert that could not be sent, and waits before trying again", async () => {
     const { state, mailer, raise } = rig();
     state.works = false;
-    raise("backup-failed", "Disk full.");
+    state.own.push("backup-failed");
+    raise("stalled");
     await mailer.look(minutes(1));
     state.works = true;
     await mailer.look(minutes(2));
     expect(state.sent).toEqual([]);
     await mailer.look(minutes(1 + retryMinutes));
     expect(state.sent).toHaveLength(2);
+    expect(state.own).toEqual([]);
   });
 
-  it("goes on working after a restore brings back lower numbers", async () => {
-    const { state, mailer, raise } = rig(500);
-    raise("scan-failed", "Before the restore.");
+  it("says so when the list of alerts went backwards, instead of passing over it", async () => {
+    const { state, mailer, raise, said } = rig(500);
+    raise("scan-failed");
     await mailer.look(minutes(1));
-    raise("scan-failed", "After it.");
-    await mailer.look(minutes(2));
-    expect(state.sent[0]!.lines.join("\n")).toContain("After it.");
-    expect(state.sent[0]!.lines.join("\n")).not.toContain("Before the restore");
+    expect(said()[0]).toContain("The list of alerts went backwards");
+    expect(state.through).toBe(1);
+  });
+
+  it("sends the web app's own alerts whatever the scanner does to its list", async () => {
+    const { state, mailer, raise, said } = rig();
+    raise("stalled", Number.MAX_SAFE_INTEGER); // every later number is lower than this
+    await mailer.look(minutes(1));
+    for (let i = 0; i < atMostADay + 5; i++) {
+      state.rows = [];
+      state.through = 0;
+      raise("stalled");
+      await mailer.look(minutes(2 + i));
+    }
+    const before = state.sent.length;
+    expect(before).toBe(atMostADay * 2); // two recipients
+    state.own.push("backup-failed");
+    await mailer.look(minutes(40));
+    expect(state.sent).toHaveLength(before + 2);
+    expect(said().at(-1)).toContain("The nightly backup failed.");
   });
 });
 

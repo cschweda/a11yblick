@@ -1,27 +1,31 @@
 import config from "../../../../a11yblick.config.ts";
 import type { Mail, Sent } from "./mail.ts";
 
-// New alerts, by email to the people who run the instance (design §6.4). They
-// are listed on Admin → System whether or not this works. The web app sends
-// them: the worker raises most of them, but it holds no keys. How far the
-// sending has come is kept in the accounts database, which the worker cannot
-// open, so nothing a page does to the worker can silence or repeat them.
+// New alerts, by email to the people who run the instance (design §6.4). The
+// web app sends them, because the worker holds no keys.
+//
+// The worker runs other people's JavaScript and writes the alerts table, so
+// nothing in that table is trusted here. A message says what kind of alert it
+// is, in the words below, and links to the list; no text from the table, not
+// even a site's name, is put in it. The worker's alerts can send only so many
+// messages a day. The web app's own alerts (the backup, the memory, a scanner
+// gone quiet) are queued in the accounts database, which the worker cannot
+// open: whatever it does to its table, those are still sent. A worker that
+// was taken over can of course keep quiet about its own troubles.
 
-const { retryMinutes, atMost } = config.mail.alerts;
-
-export interface NewAlert {
-  id: number;
-  kind: string;
-  message: string;
-  site: string | null;
-}
+const { retryMinutes, atMostADay } = config.mail.alerts;
+const DAY = 86_400_000;
 
 export interface MailerOptions {
-  /** alerts with a higher number than this, oldest first */
-  after: (id: number) => NewAlert[];
+  /** alerts in the shared table with a higher number than this, oldest first */
+  after: (id: number) => { id: number; kind: string }[];
   newest: () => number;
   through: () => number | null;
   setThrough: (id: number) => void;
+  /** the kinds of the web app's own alerts still to be sent, oldest first */
+  own: () => string[];
+  /** the first `n` of those were sent */
+  clearOwn: (n: number) => void;
   recipients: () => string[];
   send: (mail: Mail) => Promise<Sent>;
   link: string | null;
@@ -29,20 +33,27 @@ export interface MailerOptions {
   failed?: (why: string | null) => void;
 }
 
-const SUBJECT: Record<string, string> = {
-  "scan-failed": "a scan failed",
-  stalled: "a scan has stalled",
-  "paused-blocked": "a scan is paused, the site is blocking it",
-  "unmapped-rules": "an engine used a rule the map does not know",
-  "backup-failed": "the nightly backup failed",
-  "worker-silent": "the scanner is not answering",
-  "memory-low": "the server is low on memory",
-  "memory-very-low": "the server is very low on memory",
-};
+/** The kinds the web app raises. In the shared table they are for the screen only. */
+export const OWN_KINDS: ReadonlySet<string> = new Set(["backup-failed", "worker-silent", "memory-low", "memory-very-low"]);
+
+const WORDS = new Map([
+  ["scan-failed", "a scan failed"],
+  ["stalled", "a scan has stalled"],
+  ["paused-blocked", "a scan is paused: the site is blocking it"],
+  ["unmapped-rules", "an engine used a rule the map does not know"],
+  ["backup-failed", "the nightly backup failed"],
+  ["worker-silent", "the scanner is not answering"],
+  ["memory-low", "the server is low on memory"],
+  ["memory-very-low", "the server is very low on memory"],
+  ["alerts-reset", "the list of alerts went backwards. That is expected after restoring a backup; otherwise find out why"],
+]);
+const wordsFor = (kind: string) => WORDS.get(kind) ?? "another kind of alert";
 
 export class AlertMailer {
   private busy = false;
   private notBefore = 0;
+  /** when messages about the worker's alerts went out, within the last day */
+  private recent: number[] = [];
   private readonly options: MailerOptions;
 
   constructor(options: MailerOptions) {
@@ -50,29 +61,46 @@ export class AlertMailer {
   }
 
   async look(now: Date = new Date()): Promise<void> {
-    const { after, newest, through, setThrough, recipients, send, link, failed } = this.options;
-    if (this.busy || now.getTime() < this.notBefore) return;
+    const { after, newest, through, setThrough, own, clearOwn, recipients, send, link, failed } = this.options;
+    const time = now.getTime();
+    if (this.busy || time < this.notBefore) return;
     this.busy = true;
     try {
       const last = through();
       const top = newest();
-      // The first time, or after a restore brought back lower numbers: begin from here.
-      if (last === null || last > top) return setThrough(top);
-      const alerts = after(last);
+      if (last === null) setThrough(top); // the first time: begin from here
+      const mine = [...own()];
+      this.recent = this.recent.filter((at) => time - at < DAY);
+      let theirs: string[] = [];
+      let upTo = last ?? top;
+      if (last !== null && this.recent.length < atMostADay) {
+        if (last > top) theirs = ["alerts-reset"];
+        else theirs = after(last).map((a) => a.kind).filter((kind) => !OWN_KINDS.has(kind));
+        upTo = top;
+      }
       const people = recipients();
-      if (!alerts.length || !people.length) return;
+      const count = mine.length + theirs.length;
+      if (!count) {
+        if (last !== null && upTo !== last) setThrough(upTo);
+        return;
+      }
+      if (!people.length) return;
+      const tally = new Map<string, number>();
+      for (const kind of [...mine, ...theirs]) tally.set(wordsFor(kind), (tally.get(wordsFor(kind)) ?? 0) + 1);
       const lines = [
-        ...alerts.slice(0, atMost).map((a) => `${a.site ? `${a.site}: ` : ""}${a.message}`),
-        ...(alerts.length > atMost ? [`…and ${alerts.length - atMost} more.`] : []),
+        ...[...tally].map(([words, n]) => `${words[0]!.toUpperCase()}${words.slice(1)}${n > 1 ? `: ${n}` : ""}.`),
         "",
-        "Every alert is listed under Admin, System. You get this because you are a superadmin of this a11yblick.",
+        "What happened, and on which site, is under Admin, System. You get this because you are a superadmin of this a11yblick.",
       ];
-      const subject = `a11yblick: ${alerts.length === 1 ? (SUBJECT[alerts[0]!.kind] ?? "an alert") : `${alerts.length} alerts`}`;
+      const subject = `a11yblick: ${count === 1 ? wordsFor([...mine, ...theirs][0]!).split(/[.:]/)[0] : `${count} alerts`}`;
       const outcomes: Sent[] = [];
       for (const to of people) outcomes.push(await send({ to, subject, lines, ...(link ? { link } : {}) }));
       // Once anyone has it, it is not sent again: trying again for one would repeat it to the others.
-      if (outcomes.some((o) => o.sent)) setThrough(alerts.at(-1)!.id);
-      else this.notBefore = now.getTime() + retryMinutes * 60_000;
+      if (outcomes.some((o) => o.sent)) {
+        clearOwn(mine.length);
+        if (theirs.length) this.recent.push(time);
+        if (last !== null && upTo !== last) setThrough(upTo);
+      } else this.notBefore = time + retryMinutes * 60_000;
       const refused = outcomes.find((o) => !o.sent);
       if (refused) failed?.(refused.why);
     } finally {
