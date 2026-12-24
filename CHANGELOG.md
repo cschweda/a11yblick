@@ -21,6 +21,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Changed
 
+- **Technical details says exactly when a rule stops deciding alone, and what the scanner's proxy refuses.** One wrong failure on an approved W3C test case is enough. The page also said that a failure goes to Needs review when the other engine cannot tell; it counts, as it always has, and the page now says so.
 - **A tagline: "Your site's accessibility, at a glance."** It is on a11yblick.com and on the social card, and the public scores page opens with the same words.
 - **The public scores page says what 99.9 means:** while even one test fails, the score shows 99.9 at most. The page publishes nothing it did not before.
 
