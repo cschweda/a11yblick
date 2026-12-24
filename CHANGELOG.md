@@ -17,6 +17,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 - **A backup can no longer start over without end.** SQLite begins a copy again whenever something is written to the database meanwhile, and the scanner writes every two seconds. The copy on a small server already took nearly that long, so as the database grew, backups, and with them updates, would have stopped finishing.
 - On a phone, a date on the status page no longer runs over the figure beside it.
+- **A score chart's description for screen readers gives the lowest and highest score too,** which the line shows to everyone else. Every score and its date was already in the table below the chart.
+
+### Changed
+
+- **A tagline: "Your site's accessibility, at a glance."** It is on a11yblick.com and on the social card, and the public scores page opens with the same words.
+- **The public scores page says what 99.9 means:** while even one test fails, the score shows 99.9 at most. The page publishes nothing it did not before.
 
 ## [1.0.17] - 2026-12-23
 

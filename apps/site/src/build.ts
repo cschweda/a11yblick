@@ -254,6 +254,7 @@ const home = page(
 <div class="block">
 <p class="label"><span>Accessibility scanner for websites</span><span>WCAG 2.1 A/AA</span></p>
 <h1>${esc(W.heading)}, without the license fee</h1>
+<p class="tagline">${esc(W.tagline)}</p>
 <p><strong>${esc(PITCH)}</strong></p>
 <p>It does the job that commercial accessibility platforms charge thousands of dollars a year for, on a schedule, with one of its two engines the engine behind Siteimprove’s own product. Free, open source, and on your own server.</p>
 <p><a href="/samples/"><strong>See sample reports</strong></a> · <a href="/trust/">Can I trust it?</a> · <a href="#install">How to install it</a></p>

@@ -1,4 +1,4 @@
-![a11yblick: a commercial-grade accessibility scanner for websites. Scans a web page or a whole website against WCAG 2.1 A and AA. Free, open source, on your own server.](.github/assets/og-image.png)
+![a11yblick. Your site’s accessibility, at a glance. A commercial-grade accessibility scanner for websites. Scans a web page or a whole website against WCAG 2.1 A and AA. Free, open source, on your own server.](.github/assets/og-image.png)
 
 # a11yblick
 

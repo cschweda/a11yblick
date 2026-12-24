@@ -21,7 +21,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
   <div class="pub">
       <div class="pub-hero">
         <div class="pub-block">
-          <p class="label">{{ s.owner || "Website accessibility" }} · WCAG 2.1 level AA</p>
+          <p class="label"><template v-if="s.owner">{{ s.owner }} · </template>Website accessibility, at a glance</p>
           <h1 class="display">How accessible are our websites?</h1>
           <p class="lede">Every page of each site below is tested, again and again, against WCAG 2.1 level AA: the accessibility standard the law requires of public websites. Each site gets one score out of 100. Higher is better. This page updates itself as sites are checked.</p>
         </div>
@@ -105,7 +105,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
         <div class="grid12" style="margin-top: 2.5rem">
           <div class="col-4"><h3>How to read a score</h3></div>
           <div class="col-8">
-            <p>Each page is tested by both engines against each WCAG 2.1 level A and AA requirement a machine can test. A page either passes a requirement or fails it, and a failure found by either engine counts. The score is the share of those tests that passed. 100 means no automated failure was found.</p>
+            <p>Each page is tested by both engines against each WCAG 2.1 level A and AA requirement a machine can test. A page either passes a requirement or fails it, and a failure found by either engine counts. The score is the share of those tests that passed. 100 means no automated failure was found. While even one test fails, the score shows 99.9 at most, so on a large site 99.9 can mean only a few failed tests among many thousands.</p>
             <p>Each page’s result is written, when it is scanned, to a ledger that cannot be changed afterwards without it showing, and is kept for seven years. <NuxtLink to="/technical#t-ledger">How that works</NuxtLink></p>
             <p>Automated testing can settle only part of the standard. Whether a description of an image is meaningful, or whether a page can be used with a keyboard alone, takes a person. A score is evidence that the machine-testable part is in good order on the pages tested; it is not, on its own, a statement that a site conforms to WCAG.</p>
           </div>

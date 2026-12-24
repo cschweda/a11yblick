@@ -31,11 +31,7 @@ const last = computed(() => known.value.at(-1));
 // Many dots are drawn smaller, so that they stay dots.
 const dot = computed(() => (known.value.length <= 25 ? 7 : known.value.length <= 60 ? 5 : 3));
 const day = (at: string) => fmtDate(at, tz.value, "date");
-const summary = computed(() => {
-  if (!first.value || !last.value) return "No score history yet.";
-  if (known.value.length === 1) return `One score so far: ${first.value.score.toFixed(1)}, on ${day(first.value.at)}.`;
-  return `${props.label ?? "Score"} over the last ${known.value.length} times it was settled: from ${first.value.score.toFixed(1)} on ${day(first.value.at)} to ${last.value.score.toFixed(1)} on ${day(last.value.at)}.`;
-});
+const summary = computed(() => trendText(known.value, tz.value, props.label));
 
 const pointed = ref<number | null>(null);
 const at = computed(() => (pointed.value === null ? null : (known.value[pointed.value] ?? null)));

@@ -231,6 +231,13 @@ export const instance = {
    * heading, three steps, and what is scanned and what is not.
    */
   what: {
+    /**
+     * The tagline ("Blick" is German for a glance). It says what a11yblick is
+     * for, not what it proves: wherever it stands, the words "Automated WCAG
+     * 2.1 AA score" stand near it. The social card repeats it by hand
+     * (`.github/assets/og-image.html`).
+     */
+    tagline: "Your site’s accessibility, at a glance.",
     heading: "A commercial-grade accessibility scanner for websites",
     steps: [
       { title: "Give it a web address", text: "One web page, or a whole website." },
