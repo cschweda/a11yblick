@@ -28,6 +28,11 @@ import {
   publicSummary,
   requestScan,
   requestSpotCheck,
+  requestPageCheck,
+  recentPageChecks,
+  recentSpotChecks,
+  PAGE_CHECKS_PER_HOUR,
+  SPOT_CHECKS_AT_ONCE,
   reviewGroups,
   reviewList,
   scanDetail,
@@ -791,6 +796,65 @@ describe("spot checks", () => {
     for (let i = 0; i < 3; i++) requestSpotCheck(r.db, { siteId: r.siteId, url: `${r.demo.origin}/about/`, by: "bo@example.org" });
     expect(() => requestSpotCheck(r.db, { siteId: r.siteId, url: `${r.demo.origin}/about/`, by: "bo@example.org" })).toThrow(/in progress/);
     r.db.prepare("delete from spot_checks where requested_by = 'bo@example.org'").run();
+  });
+});
+
+describe("checking one page that belongs to no site", () => {
+  const local = { privateHosts: true }; // the demo site is on this machine
+
+  it("scans it with both engines, and writes nothing to any site", async () => {
+    const rows = () => Object.fromEntries(["sites", "pages", "scans", "page_results", "issues", "occurrences", "review_items", "score_history", "scan_ledger", "scan_requests"].map((t) => [t, (r.db.prepare(`select count(*) as n from ${t}`).get() as { n: number }).n]));
+    const before = rows();
+    const asked = requestPageCheck(r.db, { url: `${r.demo.origin}/hours/`, by: "ada@example.org" }, local);
+    expect(asked).toMatchObject({ siteId: null, state: "queued" });
+    await r.worker().drain();
+    const done = getSpotCheck(r.db, asked.id)!;
+    expect(done.error).toBeNull();
+    const result = done.result as SpotResult;
+    expect(result.status).toBe("scanned");
+    expect(result.score!.failed).toBeGreaterThan(0);
+    expect(result.findings.filter((f) => f.outcome === "failed" && f.scored).map((f) => f.check)).toContain("color-contrast");
+    // The page is on a site's record too. Whoever asks may not be allowed to see that site.
+    expect(result.against).toBeNull();
+    expect(rows()).toEqual(before);
+  }, 60_000);
+
+  it("obeys that server's robots.txt", async () => {
+    const hits = r.demo.hits.get("/staff/");
+    const asked = requestPageCheck(r.db, { url: `${r.demo.origin}/staff/`, by: "ada@example.org" }, local);
+    await r.worker().drain();
+    expect(getSpotCheck(r.db, asked.id)).toMatchObject({ state: "failed", result: null });
+    expect(getSpotCheck(r.db, asked.id)!.error).toMatch(/robots\.txt/);
+    expect(r.demo.hits.get("/staff/")).toBe(hits);
+  }, 60_000);
+
+  it("takes public web addresses only, before the scanner is ever asked", () => {
+    const ask = (url: string) => () => requestPageCheck(r.db, { url, by: "eve@example.org" });
+    for (const url of ["", "not an address", "/etc/passwd", "file:///etc/passwd", "javascript:alert(1)", "data:text/html,x", "ftp://example.org/"]) expect(ask(url), url).toThrow(/web address/);
+    for (const url of ["http://127.0.0.1/", "http://localhost/", "http://localhost./", "http://a.localhost/", "http://169.254.169.254/latest/meta-data/", "http://10.0.0.5/", "http://192.168.1.1/", "http://2130706433/", "http://0x7f.1/", "http://[::1]/", "http://[::ffff:127.0.0.1]/", "http://[fd00::1]/", "http://web/", "http://egress-proxy/", "http://db.internal/", "http://printer.local/"]) expect(ask(url), url).toThrow(/public/);
+    for (const url of ["http://example.org:22/", "https://example.org:5150/"]) expect(ask(url), url).toThrow(/port/);
+    expect(ask("https://ada:secret@example.org/")).toThrow(/password/);
+    expect(ask(`https://example.org/${"a".repeat(5000)}`)).toThrow();
+    expect(r.db.prepare("select count(*) as n from spot_checks where requested_by = 'eve@example.org'").get()).toEqual({ n: 0 });
+  });
+
+  it("is limited for each person: a few at a time, and so many an hour", () => {
+    const ask = (n: number) => requestPageCheck(r.db, { url: `https://example.org/${n}`, by: "bo@example.org" });
+    for (let i = 0; i < SPOT_CHECKS_AT_ONCE; i++) ask(i);
+    expect(() => ask(9)).toThrow(/in progress/);
+    const finish = () => r.db.prepare("update spot_checks set state = 'done' where requested_by = 'bo@example.org'").run();
+    finish();
+    for (let i = SPOT_CHECKS_AT_ONCE; i < PAGE_CHECKS_PER_HOUR; i++) {
+      ask(i);
+      finish();
+    }
+    expect(() => ask(1000)).toThrow(/hour/);
+    expect(requestPageCheck(r.db, { url: "https://example.org/", by: "cy@example.org" }).state).toBe("queued");
+    r.db.prepare("update spot_checks set created_at = '2020-01-01T00:00:00.000Z' where requested_by = 'bo@example.org'").run();
+    expect(ask(1001).state).toBe("queued");
+    expect(recentPageChecks(r.db, "cy@example.org").map((c) => c.url)).toEqual(["https://example.org/"]);
+    expect(recentSpotChecks(r.db, r.siteId).filter((c) => c.siteId === null)).toEqual([]);
+    r.db.prepare("delete from spot_checks where requested_by in ('bo@example.org', 'cy@example.org')").run();
   });
 });
 

@@ -62,6 +62,13 @@ export function adminOf(event: H3Event): Session {
   return session;
 }
 
+/** Someone who may change at least what they are given: an editor or an admin. Not an Auditor login. */
+export function editorOf(event: H3Event): Session {
+  const session = sessionOf(event);
+  if (session.user.role !== "editor" && !ADMINS.has(session.user.role)) return fail(403, "Checking a page needs the editor role.");
+  return session;
+}
+
 /** A superadmin only: people and their access, the public summary, sign-in locks, deleting a site. */
 export function superOf(event: H3Event): Session {
   const session = sessionOf(event);

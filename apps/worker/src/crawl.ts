@@ -116,7 +116,7 @@ export async function readRobots(site: Pick<SiteRow, "base_url" | "robots_overri
   return robots;
 }
 
-export function rulesFor(site: SiteRow, robots: Robots): CrawlRules {
+export function rulesFor(site: Pick<SiteRow, "base_url" | "scope" | "page_cap" | "depth_cap" | "hash_routing">, robots: Robots): CrawlRules {
   return {
     baseUrl: site.base_url,
     scope: JSON.parse(site.scope || "{}") as Scope,

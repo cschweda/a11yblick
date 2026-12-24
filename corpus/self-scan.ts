@@ -15,7 +15,7 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { auth, createSite, markIssue, requestScan, requestSpotCheck, shotRoot, updateSite } from "@a11yblick/db";
+import { auth, createSite, markIssue, requestScan, getSpotCheck, requestPageCheck, requestSpotCheck, shotRoot, updateSite } from "@a11yblick/db";
 import { scanPage } from "@a11yblick/scan-core";
 import { rig } from "../apps/worker/test/helpers.ts";
 import { RESULTS_DIR } from "./lib/out.ts";
@@ -61,7 +61,11 @@ markIssue(r.db, other.id, "acknowledged", "Known, and waiting for the next relea
 const page = r.db.prepare("select id, url from pages where site_id = ? order by id limit 1").get(r.siteId) as { id: number; url: string };
 const scan = r.db.prepare("select id from scans where site_id = ? order by id desc limit 1").get(r.siteId) as { id: number };
 requestSpotCheck(r.db, { siteId: r.siteId, url: page.url, by: admin.email });
-await worker.drain();
+// And a page checked as one that belongs to no site, whose result has a screen of its own.
+const single = requestPageCheck(r.db, { url: page.url, by: admin.email }, { privateHosts: true });
+// One at a time: the worker takes one such check each time round.
+for (let i = 0; i < 5 && getSpotCheck(r.db, single.id)!.state !== "done"; i++) await worker.drain();
+if (getSpotCheck(r.db, single.id)!.state !== "done") throw new Error("the page check did not finish");
 const fresh = createSite(r.db, { name: "A site just added", baseUrl: "https://new.example.org/" });
 // The public summary is off until an admin turns it on; here it is on, so that it is scanned too.
 auth.setPublicSettings(accounts, { enabled: true, owner: "Harbor County", contactName: "Self Scan", contactEmail: "self-scan@example.org", siteIds: [r.siteId], proofPages: [{ siteId: r.siteId, url: page.url }] });
@@ -92,7 +96,7 @@ try {
     await new Promise((done) => setTimeout(done, 100));
   }
   const s = `/sites/${r.siteId}`;
-  const signedIn = ["/", s, `${s}/criteria`, `${s}/issues`, `${s}/issues?state=all&scored=all`, `${s}/pages`, `${s}/scans`, `${s}/review`, `${s}/review?verdict=all`, `${s}/images`, `${s}/settings`, `/sites/${fresh.id}/settings?new=1`, `${s}/check`, `/issues/${issue.id}`, `/issues/${other.id}`, `/pages/${page.id}`, `/scans/${scan.id}`, "/admin", "/admin/audit", "/admin/system", "/technical", "/security", "/status", "/admin/evidence", `/admin/evidence?site=${r.siteId}`, `/admin/evidence?site=${r.siteId}&ask=criteria`, `/admin/evidence?site=${r.siteId}&ask=open`, "/trust", `${s}/issues?group=none`, `${s}/record`, `${s}/evidence`, "/admin/public", "/account"];
+  const signedIn = ["/", s, `${s}/criteria`, `${s}/issues`, `${s}/issues?state=all&scored=all`, `${s}/pages`, `${s}/scans`, `${s}/review`, `${s}/review?verdict=all`, `${s}/images`, `${s}/settings`, `/sites/${fresh.id}/settings?new=1`, `${s}/check`, `/issues/${issue.id}`, `/issues/${other.id}`, `/pages/${page.id}`, `/scans/${scan.id}`, "/admin", "/admin/audit", "/admin/system", "/technical", "/security", "/status", "/admin/evidence", `/admin/evidence?site=${r.siteId}`, `/admin/evidence?site=${r.siteId}&ask=criteria`, `/admin/evidence?site=${r.siteId}&ask=open`, "/trust", `${s}/issues?group=none`, `${s}/record`, `${s}/evidence`, "/admin/public", "/account", "/check", `/check?id=${single.id}`];
   const signedOut = ["/login", "/invite/not-a-real-invitation", "/summary", "/trust", "/proof", "/technical", "/status"];
   // The screens that change when a site is set to show what is outside WCAG 2.1 A and AA (design §7.7).
   const beyond = r.db.prepare("select id from issues where scored = 0 order by id limit 1").get() as { id: number } | undefined;

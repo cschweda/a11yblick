@@ -23,7 +23,7 @@ export { checkHelp } from "./help.ts";
 export type { Help } from "./help.ts";
 export { getSite, siteIds, liveSiteIds, createSite, updateSite, deleteSite, purgeDeletedSites } from "./sites.ts";
 export type { SiteSettings } from "./sites.ts";
-export { requestSpotCheck, getSpotCheck, recentSpotChecks, claimSpotCheck, finishSpotCheck, SPOT_CHECKS_AT_ONCE } from "./spot.ts";
+export { requestSpotCheck, getSpotCheck, recentSpotChecks, claimSpotCheck, finishSpotCheck, SPOT_CHECKS_AT_ONCE, requestPageCheck, recentPageChecks, PAGE_CHECKS_PER_HOUR } from "./spot.ts";
 export type { SpotCheck } from "./spot.ts";
 export * as auth from "./auth.ts";
 export { pruneSite, pruneInstance, RETENTION } from "./retention.ts";

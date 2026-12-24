@@ -367,6 +367,26 @@ describe("roles", () => {
     expect(await set(who.admin, { proofPages: [] })).toBe(200);
   });
 
+  it("one page of no site is checked by editors and admins, and its result is its asker's alone", async () => {
+    const ask = (as: Who | undefined, url: string) => call("/api/checks", { ...(as ? { as } : {}), method: "POST", body: { url } });
+    expect((await ask(undefined, "https://example.org/")).status).toBe(401);
+    expect((await call("/api/checks")).status).toBe(401);
+    expect((await ask(who.viewer, "https://example.org/")).status).toBe(403);
+    expect((await call("/api/checks", { as: who.viewer })).status).toBe(403);
+    expect((await call("/api/checks", { as: { ...who.editor, csrf: "wrong" }, method: "POST", body: { url: "https://example.org/" } })).status).toBe(403);
+    for (const url of ["http://169.254.169.254/", "http://localhost:5150/", "http://egress-proxy:3128/", "file:///etc/passwd", ""]) expect((await ask(who.editor, url)).status, url).toBe(400);
+    const res = await ask(who.editor, "https://example.org/a");
+    expect(res.status).toBe(200);
+    const { id } = (await res.json()) as { id: number };
+    expect(await (await call(`/api/checks/${id}`, { as: who.editor })).json()).toMatchObject({ site: null, check: { state: "queued", url: "https://example.org/a" } });
+    for (const as of [who.viewer, who.admin]) expect((await call(`/api/checks/${id}`, { as })).status).toBe(404);
+    const mine = async (as: Who) => ((await (await call("/api/checks", { as })).json()) as { checks: { id: number }[] }).checks.map((c) => c.id);
+    expect(await mine(who.editor)).toEqual([id]);
+    expect(await mine(who.admin)).toEqual([]);
+    expect(accounts.prepare("select actor, detail from audit_log where action = 'page-check.requested'").all()).toEqual([{ actor: "editor@example.org", detail: '{"url":"https://example.org/a"}' }]);
+    db.prepare("delete from spot_checks where id = ?").run(id);
+  });
+
   it("a new site says it was never scanned, until its first scan is asked for", async () => {
     const id = createSite(db, { name: "Site New", baseUrl: "https://new-one.example.org/" }).id;
     const never = async () => ((await (await call(`/api/sites/${id}/settings`, { as: who.admin })).json()) as { neverScanned: boolean }).neverScanned;

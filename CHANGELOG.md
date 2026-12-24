@@ -4,6 +4,16 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.23] - 2026-12-24
+
+### Added
+
+- **Check one page**, in the main menu for editors and admins: type any public web address and see its score, every failure with its code, what a person should look at, and what each engine said. The page need not belong to a site. Nothing is written to any site, only whoever asked sees the result, and it is deleted after a week. The other server's robots.txt is obeyed, private addresses are refused, and each person has an hourly limit.
+
+### Changed
+
+- The main menu is set a little tighter, so that it stays on one line with the new item.
+
 ## [1.0.22] - 2026-12-24
 
 ### Added

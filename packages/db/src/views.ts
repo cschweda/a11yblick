@@ -1181,8 +1181,9 @@ const isShown = (column: string, also: Beyond[], scored: string = isAA(column)):
 };
 
 /** Whether a result of this site is shown, by its criteria and whether it counts toward the score. */
-export function shownIn(db: Db, siteId: number): (criteria: string[], scored: boolean) => boolean {
-  const also = alsoShown(db, siteId);
+/** `null`: a page that belongs to no site, which shows what every site shows by default. */
+export function shownIn(db: Db, siteId: number | null): (criteria: string[], scored: boolean) => boolean {
+  const also = siteId === null ? [] : alsoShown(db, siteId);
   const aaa = new Set(aaaIds());
   return (criteria, scored) => scored || also.includes(criteria.some((id) => aaa.has(id)) ? "aaa" : "other");
 }

@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.22",
+  version: "1.0.23",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -566,6 +566,8 @@ export const crawl = {
   issuePagesListed: 500,
   /** "Check a page": at most this many waiting or running for one person. */
   spotChecksAtOnce: 3,
+  /** "Check one page", for a page that belongs to no site: at most this many an hour for one person, so that the scanner cannot be made to press on someone else's server. */
+  pageChecksPerHour: 30,
 } as const;
 
 // ---------------------------------------------------------------------------
