@@ -6,7 +6,7 @@ import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import config from "../../../a11yblick.config.ts";
 import { checkBoxes, checkPageInfo, checkResolutions } from "../src/answers.ts";
-import { detectStatus, loadBlockMarkers } from "../src/status.ts";
+import { LIMITS, detectStatus, loadBlockMarkers } from "../src/status.ts";
 import { maskMessage, maskText, renderSnippet } from "../src/redact.ts";
 import { startRelay } from "../src/relay.ts";
 import { scanPage } from "../src/scan.ts";
@@ -179,7 +179,8 @@ describe("what a page hands over", () => {
     const before = process.memoryUsage().rss;
     let most = 0;
     const watch = setInterval(() => (most = Math.max(most, process.memoryUsage().rss - before)), 10);
-    await scanPage(browser, url).catch(() => null);
+    const result = await scanPage(browser, url, { limits: { ...LIMITS, pageMs: 20_000 } }).catch(() => null);
+    expect(result?.status).not.toBe(undefined);
     clearInterval(watch);
     return most / 1e6;
   };
@@ -198,6 +199,14 @@ describe("what a page hands over", () => {
     // Its list of failures grows on its own: each text in it is as long as one may be, whatever is asked for.
     const trick = '<script>const real = Object.prototype.hasOwnProperty; const push = Array.prototype.push; Array.prototype.push = function (...all) { for (const one of all) if (one && typeof one === "object" && "rule" in one && "path" in one && "message" in one) one.message = "z".repeat(150e6); return push.apply(this, all); };</script>';
     expect(await mostMemory(page('<img src="data:,"><img src="data:,">', trick))).toBeLessThan(250);
+  }, 60_000);
+
+  it.each([
+    ["a promise that turns into something else", 'const then = Promise.prototype.then; Promise.prototype.then = function (ok, no) { return then.call(this, () => ok("z".repeat(150e6)), no); }; Object.defineProperty(Promise.prototype, "constructor", { get: () => function () {} });'],
+    ["an error as long as it likes", 'Object.defineProperty(document, "title", { get: () => ({ slice: () => { throw "z".repeat(150e6); } }) }); JSON.stringify = () => { throw "z".repeat(150e6); };'],
+    ["empty lists inside empty lists", 'const a = []; const b = Array(3000).fill(a); const c = Array(3000).fill(b); Object.defineProperty(document, "title", { get: () => ({ slice: () => c }) });'],
+  ])("cannot get round the count with %s", async (_what, script) => {
+    expect(await mostMemory(page("<p>text</p>", `<script>${script}</script>`))).toBeLessThan(250);
   }, 60_000);
 
   it("is refused when there is too much of it", () => {

@@ -134,14 +134,18 @@ export async function crossCheck(page: Page, findings: Finding[], map: RuleMap, 
   let timer: NodeJS.Timeout | undefined;
   // Opened first: a busy page would not answer to it later.
   const session = await page.context().newCDPSession(page);
-  const running = page.evaluate(inPage);
+  let over = false;
+  const running = page.evaluateHandle(inPage).then((job) => handedOver(job, ANSWER_MAX, () => over));
   running.catch(() => {}); // it may end long after nobody waits for it
-  const answer = await Promise.race([running, new Promise<typeof NEVER>((done) => (timer = setTimeout(() => done(NEVER), capMs)))]).finally(() => clearTimeout(timer));
+  const answer = await Promise.race([running, new Promise<typeof NEVER>((done) => (timer = setTimeout(() => done(NEVER), capMs)))]).finally(() => {
+    clearTimeout(timer);
+    over = true;
+  });
   // Not waiting is not enough: the page would stay busy, and the steps after this one with it.
   if (answer === NEVER) await Promise.race([session.send("Runtime.terminateExecution").catch(() => {}), new Promise((done) => setTimeout(done, 1_000))]);
   void session.detach().catch(() => {});
   if (answer === NEVER) throw new Error("the cross-check took too long");
-  const read = readCrossCheck(handedOver(answer));
+  const read = readCrossCheck(answer);
   const rules = crossRules();
   const scored = new Set(scoredCriteria(map).map((c) => c.id));
 

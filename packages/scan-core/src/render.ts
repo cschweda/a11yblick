@@ -315,12 +315,17 @@ const ANSWER_MAX = 80_000_000;
 export async function agent<T>(page: Page, method: string, ...args: unknown[]): Promise<T> {
   const handle = agents.get(page);
   if (!handle) throw new Error("the page agent is not installed");
-  const text = await handle.evaluate(
+  // A handle to the job, and no value: the job is a record, so nothing of what it holds comes with it.
+  const job = await handle.evaluateHandle(
     (kept, { method, args, most }) => {
-      const { api, handOver } = kept as unknown as { api: Record<string, (...a: unknown[]) => unknown>; handOver: (work: () => unknown, most: number) => Promise<string> };
+      const { api, handOver } = kept as unknown as { api: Record<string, (...a: unknown[]) => unknown>; handOver: (work: () => unknown, most: number) => object };
       return handOver(() => api[method]!(...args), most);
     },
     { method, args, most: ANSWER_MAX },
   );
-  return handedOver(text) as T;
+  try {
+    return (await handedOver(job, ANSWER_MAX)) as T;
+  } finally {
+    void job.dispose().catch(() => {});
+  }
 }
