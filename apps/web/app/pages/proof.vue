@@ -94,7 +94,7 @@ const why = (x: Trap) => (x.status === "blocked" ? "Blocked: the real page was n
       <section class="section" aria-labelledby="each-h">
         <h2 id="each-h">Page by page</h2>
         <p>Each one says what is wrong, what to fix, and what every checker made of it. The red outline is added to the picture to show where the fault is. The pages are plain because they are made for testing.</p>
-        <p><strong>Not convinced?</strong> Under most of them is a button that opens the same page in WAVE, a free checker by WebAIM, which we have no part in. WAVE counts in its own way and gives no score out of 100, so compare the faults it finds and not the numbers. Then try the repaired copy.</p>
+        <p><strong>Not convinced?</strong> Under most of them is a button that opens the same page in WAVE, a free checker by WebAIM, which we have no part in. WAVE has a score of its own, out of 10 and worked out differently, so compare the faults and not the numbers. No checker tests everything: WAVE can miss a fault that is here, or raise a point we do not count. Then try the repaired copy.</p>
         <ul class="traps">
           <li v-for="x in faulty" :key="x.trap + x.page" class="panel trap">
             <img :src="picture(x)" width="560" height="300" alt="" loading="lazy" />

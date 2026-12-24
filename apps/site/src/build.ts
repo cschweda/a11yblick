@@ -468,7 +468,7 @@ ${pooled("Combined: the score", "combined", true)}
 <p class="label">Page by page</p>
 <h2 id="each-h">What is wrong, and what to fix</h2>
 <p>The red outline is added to the picture to show where the fault is. The pages are plain because they are made for testing.</p>
-<p><strong>Not convinced?</strong> The button under most of them opens the same page in WAVE, a free checker by WebAIM, which we have no part in. WAVE counts in its own way and gives no score out of 100, so compare the faults it finds and not the numbers. Then try the repaired copy.</p>
+<p><strong>Not convinced?</strong> The button under most of them opens the same page in WAVE, a free checker by WebAIM, which we have no part in. WAVE has a score of its own, out of 10 and worked out differently, so compare the faults and not the numbers. No checker tests everything: WAVE can miss a fault that is here, or raise a point we do not count. Then try the repaired copy.</p>
 <ul class="traps">
 ${faulty
   .map((t) =>
