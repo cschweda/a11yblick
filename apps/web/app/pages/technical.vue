@@ -46,16 +46,18 @@ const me = useMe();
       <div class="col-8">
         <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
           <table class="t">
-            <caption class="sr-only">The two rule engines a11yblick runs on every page</caption>
+            <caption class="sr-only">The rule engines a11yblick runs on every page</caption>
             <thead><tr><th scope="col">Engine</th><th scope="col">By</th><th scope="col">Licence</th><th scope="col">Version</th><th scope="col">How it tests</th></tr></thead>
             <tbody>
               <tr><th scope="row"><a href="https://github.com/Siteimprove/alfa" rel="noopener noreferrer">Alfa</a></th><td>Siteimprove</td><td>MIT</td><td class="mono">{{ p?.engines.alfa ?? "—" }}</td><td>Outside the page, on a copy of the rendered page with its styles and layout. Rules named SIA-R1, SIA-R2 and so on, written to the W3C’s ACT rules format. Siteimprove: “It powers the Siteimprove Accessibility product” (<a href="https://alfa.siteimprove.com/code-checker/faq" rel="noopener noreferrer">source</a>).</td></tr>
               <tr><th scope="row"><a href="https://github.com/dequelabs/axe-core" rel="noopener noreferrer">axe-core</a></th><td>Deque</td><td>MPL 2.0</td><td class="mono">{{ p?.engines.axe ?? "—" }}</td><td>Inside the live page, in the browser. The engine behind the accessibility audit in Google’s Lighthouse and Chrome’s developer tools.</td></tr>
+              <tr><th scope="row"><a href="https://github.com/IBMa/equal-access" rel="noopener noreferrer">Equal Access Checker</a></th><td>IBM</td><td>Apache 2.0</td><td class="mono">{{ p?.engines.ibm ?? "—" }}</td><td>Inside the live page, after the score is settled. A cross-check only: it never scores.</td></tr>
             </tbody>
           </table>
         </div>
-        <p style="margin-top: 1rem">Both run on every page, unmodified. Their results are matched element by element and combined before anything is counted. <NuxtLink to="/trust#engines">More on why they differ and how they are reconciled</NuxtLink></p>
+        <p style="margin-top: 1rem">All three run on every page, unmodified. The score is made by the first two: their results are matched element by element and combined before anything is counted. <NuxtLink to="/trust#engines">More on why they differ and how they are reconciled</NuxtLink></p>
         <p>A failure either engine finds counts, even when the other passes the element or cannot tell. The exception is a rule the W3C’s own ACT test cases have shown to be wrong. The threshold is one: a rule that reports a failure on even one case, of an approved ACT rule, whose published answer is “passed” no longer decides alone. What only such rules report goes to Needs review, until a later engine version gets the case right. A rule the W3C has no cases for is taken at its word. Where neither engine reports a failure and at least one cannot tell, the result also goes to Needs review. Nothing in Needs review is in the score.</p>
+        <p>The third engine tests the page again once its score is settled. Only its rules for WCAG 2.1 A and AA that report violations are used. Its figure is worked out by the same formula and shown beside the score with how often the two agree. What it alone reports goes to Needs review. If it cannot run on a page, the page keeps its score and is counted as not cross-checked. <NuxtLink to="/trust#third">Why it does not count</NuxtLink></p>
         <p>A large image with a lot of text that is not on the page is pointed out for a person and never scored. Its text is read by Tesseract (Apache 2.0), compiled to WebAssembly, on this server: the older engine, which compares letter shapes and has no neural network. The words are compared with the page and thrown away; only how many there were is kept.</p>
       </div>
     </section>
@@ -71,6 +73,7 @@ const me = useMe();
           <li><strong>Reconciled and mapped.</strong> The two sets of results are merged, and each rule is mapped to its WCAG success criteria by a written rule map. A rule the map does not know is flagged, never guessed.</li>
           <li><strong>Recorded.</strong> Each finding becomes an occurrence of an issue. An issue is fixed only when a later completed scan reads its page and no longer finds it. Snippets are redacted when captured: no form values, email addresses or phone numbers are stored.</li>
           <li><strong>Scored.</strong> With the engine versions, rule-map version and formula version stamped on the scan, so a change in any of them is visible on the trend.</li>
+          <li><strong>Checked again.</strong> IBM’s engine tests the same page. Its answers are kept apart from the results above and change none of them.</li>
         </ol>
       </div>
     </section>
@@ -118,12 +121,12 @@ const me = useMe();
       <div class="col-4"><h2 id="t-arch">How it is built</h2></div>
       <div class="col-8">
         <ul class="plainlist">
-          <li><strong>Self-hosted.</strong> It runs on the organization’s own server, as containers. Nothing is sent to a11yblick’s authors or to either engine’s maker.</li>
+          <li><strong>Self-hosted.</strong> It runs on the organization’s own server, as containers. Nothing is sent to a11yblick’s authors or to any engine’s maker.</li>
           <li><strong>The worker is treated as untrusted.</strong> It runs other people’s JavaScript, so it holds no keys, cannot open the accounts database, has a read-only file system and no capabilities, and reaches the internet only through a proxy. For every connection the proxy looks the name up itself, refuses it if any address it gives is not public, and connects to the address it checked, so a second lookup cannot answer differently. Refused are private networks (RFC 1918), loopback, link-local (which includes the cloud metadata address, 169.254.169.254), carrier-grade NAT and reserved ranges, their IPv6 counterparts, and every port but {{ egressAllowedPorts.join(" and ") }}. Only an exact host and port named by whoever runs the server is exempt.</li>
           <li><strong>The web app</strong> holds the accounts: passwords hashed with Argon2id, sessions as hashed tokens, roles by site, every change in an audit log. Everything needs a sign-in except what an admin has chosen to make public.</li>
           <li><strong>Data</strong> is SQLite on the server’s disk, with numbered forward-only migrations, backup and restore commands and a retention schedule.</li>
-          <li><strong>Stack:</strong> TypeScript on Node 24; Nuxt 4 for the web app; Playwright and Chromium for rendering; Alfa and axe-core for the rules.</li>
-          <li><strong>Open source</strong>, MIT licence. Not affiliated with Siteimprove or Deque.</li>
+          <li><strong>Stack:</strong> TypeScript on Node 24; Nuxt 4 for the web app; Playwright and Chromium for rendering; Alfa and axe-core for the rules, and IBM’s Equal Access Checker for the cross-check.</li>
+          <li><strong>Open source</strong>, MIT licence. Not affiliated with Siteimprove, Deque or IBM.</li>
         </ul>
         <p v-if="me"><NuxtLink to="/security">Security audits</NuxtLink></p>
       </div>

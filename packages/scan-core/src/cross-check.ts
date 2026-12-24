@@ -8,7 +8,7 @@ import { maskMessage, renderSnippet, shorten } from "./redact.ts";
 import { agent } from "./render.ts";
 import { levelOf, scoredCriteria } from "./rule-map.ts";
 import type { RuleMap } from "./rule-map.ts";
-import type { CrossCheck, CrossFinding, Finding } from "./types.ts";
+import type { CrossCheck, CrossFinding, Finding, Outcome } from "./types.ts";
 
 // A third engine, IBM's Equal Access Checker, run on the same page after the
 // score is settled (design §5.14). It is a second opinion, not a vote: it
@@ -35,6 +35,25 @@ interface IbmRule {
   act?: string | CrossRule["act"];
 }
 
+/**
+ * One rule's outcome for one W3C ACT rule, by the package's own table of what
+ * each of its reasons means there; null when it does not implement the rule.
+ */
+export function crossOutcome(rule: string, actRule: string, answers: CrossCheck["answers"]): Outcome | null {
+  const act = crossRules().get(rule)?.act.find((a) => (typeof a === "string" ? a === actRule : Object.hasOwn(a, actRule)));
+  if (!act) return null;
+  const table = typeof act === "string" ? null : act[actRule]!;
+  const word: Record<string, Outcome> = { pass: "passed", fail: "failed", cantTell: "cantTell", inapplicable: "inapplicable" };
+  const weight: Record<Outcome, number> = { failed: 3, cantTell: 2, passed: 1, inapplicable: 0 };
+  let worst: Outcome = "inapplicable";
+  for (const a of answers) {
+    if (a.rule !== rule) continue;
+    const outcome = table ? (word[table[a.reason] ?? ""] ?? (a.outcome === "passed" ? "inapplicable" : "cantTell")) : a.outcome;
+    if (weight[outcome] > weight[worst]) worst = outcome;
+  }
+  return worst;
+}
+
 const list = <T>(value: T | T[] | undefined): T[] => (value === undefined ? [] : Array.isArray(value) ? value : [value]);
 
 let known: ReadonlyMap<string, CrossRule> | undefined;
@@ -58,9 +77,10 @@ const MESSAGE_MAX = 300;
 const inPage = `(async () => {
 ${SOURCE}
 ;const report = await new ace.Checker().check(document, [${JSON.stringify(RULESET)}]);
-const out = { passed: {}, unsure: {}, failed: [], more: 0 };
+const out = { passed: {}, unsure: {}, failed: [], more: 0, answers: {} };
 for (const r of report.results) {
   if (r.value[0] !== "VIOLATION") continue;
+  out.answers[r.ruleId + "|" + r.reasonId + "|" + (r.value[1] === "PASS" ? "passed" : r.value[1] === "FAIL" ? "failed" : "cantTell")] = 1;
   if (r.value[1] === "PASS") out.passed[r.ruleId] = (out.passed[r.ruleId] || 0) + 1;
   else if (r.value[1] !== "FAIL") out.unsure[r.ruleId] = (out.unsure[r.ruleId] || 0) + 1;
   else if (out.failed.length < ${FAILED_MAX}) out.failed.push({ rule: r.ruleId, path: String(r.path && r.path.dom), message: String(r.message).slice(0, 2000) });
@@ -73,6 +93,7 @@ export interface Read {
   passed: string[];
   unsure: string[];
   failed: { rule: string; path: string; message: string }[];
+  answers: CrossCheck["answers"];
 }
 
 /** The answer came through the page, which may have made it up: only rules we know, in sizes we allow. */
@@ -86,7 +107,14 @@ export function readCrossCheck(value: unknown): Read {
     if (typeof item?.rule !== "string" || !rules.has(item.rule) || typeof item.path !== "string" || item.path.length > 4000) continue;
     failed.push({ rule: item.rule, path: item.path, message: shorten(maskMessage(typeof item.message === "string" ? item.message : ""), MESSAGE_MAX) });
   }
-  return { passed: names(v.passed), unsure: names(v.unsure), failed };
+  const answers: Read["answers"] = [];
+  const said = (v as { answers?: unknown }).answers;
+  for (const line of typeof said === "object" && said !== null ? Object.keys(said).slice(0, 2000) : []) {
+    const [rule = "", reason = "", outcome] = line.split("|");
+    if (rules.has(rule) && /^\w{1,80}$/.test(reason) && (outcome === "passed" || outcome === "failed" || outcome === "cantTell")) answers.push({ rule, reason, outcome });
+  }
+  answers.sort((a, b) => a.rule.localeCompare(b.rule) || a.reason.localeCompare(b.reason) || a.outcome.localeCompare(b.outcome));
+  return { answers, passed: names(v.passed), unsure: names(v.unsure), failed };
 }
 
 /** Its way of writing where an element is, in ours: `/iframe[1]/html[1]` and `/#document-fragment[1]/`. */
@@ -97,9 +125,14 @@ const NEVER = Symbol("too long");
 /** Throws when it cannot be done; the caller goes on without it. */
 export async function crossCheck(page: Page, findings: Finding[], map: RuleMap, capMs: number = scanning.crossCheck.capMs): Promise<CrossCheck> {
   let timer: NodeJS.Timeout | undefined;
+  // Opened first: a busy page would not answer to it later.
+  const session = await page.context().newCDPSession(page);
   const running = page.evaluate(inPage);
   running.catch(() => {}); // it may end long after nobody waits for it
   const answer = await Promise.race([running, new Promise<typeof NEVER>((done) => (timer = setTimeout(() => done(NEVER), capMs)))]).finally(() => clearTimeout(timer));
+  // Not waiting is not enough: the page would stay busy, and the steps after this one with it.
+  if (answer === NEVER) await Promise.race([session.send("Runtime.terminateExecution").catch(() => {}), new Promise((done) => setTimeout(done, 1_000))]);
+  void session.detach().catch(() => {});
   if (answer === NEVER) throw new Error("the cross-check took too long");
   const read = readCrossCheck(answer);
   const rules = crossRules();
@@ -149,5 +182,5 @@ export async function crossCheck(page: Page, findings: Finding[], map: RuleMap, 
       message: f.message,
     });
   });
-  return { version: CROSS_CHECK_VERSION, criteria, failures: read.failed.length, alone, unplaced };
+  return { version: CROSS_CHECK_VERSION, criteria, answers: read.answers, failures: read.failed.length, alone, unplaced };
 }

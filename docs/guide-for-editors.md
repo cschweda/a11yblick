@@ -66,5 +66,6 @@ Two different scanning engines test every page. Mostly they agree. When one is u
 | Not required for AA | A finding about something outside WCAG 2.1 A and AA (AAA, WCAG 2.2 or a best practice). It never counts, and is seen only if the site's settings ask for it (Settings, Which guidelines to show) |
 | Open / Fixed / Page gone | Still there at the last scan / no longer found by a completed scan / the page itself no longer exists |
 | Alfa, axe-core | The two engines. An issue page says which found it; when both did, it is very likely real |
+| Third engine, IBM Equal Access | A checker that tests each page again after the score is settled. It never changes the score. What only it reports waits in Needs review for a person to look at |
 | Full scan / incremental scan | Every page / only changed pages and pages with open issues |
 | Scanned, Failed, Blocked, Unstable | What happened to a page: read properly / did not load / a firewall refused the scanner / the page never stopped changing. Only "Scanned" pages are scored |

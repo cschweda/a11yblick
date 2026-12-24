@@ -32,9 +32,9 @@ interface EngineProof {
 }
 interface Proof {
   countedOn: string;
-  engines: { alfa: string; axe: string };
+  engines: { alfa: string; axe: string; ibm?: string };
   tests: { total: number; passed: number };
-  act: { cases: number; run: number; alfa: EngineProof; axe: EngineProof; lowTrustRules: number };
+  act: { cases: number; run: number; alfa: EngineProof; axe: EngineProof; ibm?: EngineProof; lowTrustRules: number };
   traps: { total: number; held: number };
   recorded: { pages: number; runsEach: number; identical: number };
   selfScan: { screens: number; failures: number; toReview: number };
@@ -149,7 +149,7 @@ ${body}
 </main>
 <footer>
 <p>Automated checks find some accessibility problems, not all of them. The score counts what two rule engines can test on the pages that were scanned; it is not a statement that a site conforms to WCAG, and a person still has to check what a machine cannot.</p>
-<p>a11yblick is open source under the MIT licence. Alfa is by Siteimprove (MIT); axe-core is by Deque (MPL 2.0). a11yblick is not affiliated with either. This site sets no cookies and loads nothing from anyone else.</p>
+<p>a11yblick is open source under the MIT licence. Alfa is by Siteimprove (MIT); axe-core is by Deque (MPL 2.0); the Equal Access Checker is by IBM (Apache 2.0). a11yblick is not affiliated with any of them. This site sets no cookies and loads nothing from anyone else.</p>
 </footer>
 </div>
 </body>
@@ -202,6 +202,7 @@ const TILES = `
 <div><dt>W3C test cases</dt><dd class="n">${int(proof.act.run)}</dd><dd class="t">Small test pages published by the W3C, each with the right answer. Both engines are run on them for every release, to see how often each engine is right.</dd></div>
 ${engineTile("Alfa", proof.act.alfa)}
 ${engineTile("axe-core", proof.act.axe)}
+${proof.act.ibm ? engineTile("IBM Equal Access", proof.act.ibm).replace("Those are its maker’s to fix; they are why a second engine checks every page.", "It is the cross-check: it never changes a score.") : ""}
 <div><dt>trap pages</dt><dd class="n">${proof.traps.held} <span>of ${proof.traps.total}</span></dd><dd class="t">Pages built to fool a scanner: a firewall’s challenge page, a page that never stops loading, one defect repeated by a template. Each has a written truth the scanner must reach.</dd></div>
 <div><dt>real pages, scanned ${proof.recorded.runsEach} times each</dt><dd class="n">${proof.recorded.identical} <span>of ${proof.recorded.pages}</span></dd><dd class="t">Recorded pages from real government sites, replayed. This many gave exactly the same result every time.</dd></div>
 <div><dt>automated tests</dt><dd class="n">${int(proof.tests.passed)} <span>of ${int(proof.tests.total)}</span></dd><dd class="t">Including the ones that prove an issue is never reported fixed when its page could not be read.</dd></div>
@@ -215,7 +216,7 @@ const WONT = `
 <li><strong>Let a result be quietly changed.</strong> What every scan found on every page is written once to a ledger in which each entry carries a hash of the one before it; the database refuses to alter an entry, and it is kept for seven years. <a href="/technical/#ledger">How the ledger works</a></li>
 <li><strong>Change a score silently.</strong> Engine, rule-map and formula versions are recorded on every scan, and a step in the trend caused by them is marked as such.</li>
 <li><strong>Call a site compliant.</strong> It reports an automated score. Conformance is a claim only people can make.</li>
-<li><strong>Send your pages anywhere.</strong> It runs on your server. Nothing is sent to its authors or to either engine’s maker.</li>
+<li><strong>Send your pages anywhere.</strong> It runs on your server. Nothing is sent to its authors or to any engine’s maker.</li>
 </ul>`;
 
 const shot = (file: string, alt: string, caption: string) => (existsSync(`${ROOT}.github/assets/screens/${file}`) ? `<figure><img src="/screens/${file}" alt="${esc(alt)}" loading="lazy" width="1280" height="800"><figcaption>${caption}</figcaption></figure>` : "");
@@ -354,6 +355,7 @@ ${ENGINES}
 <div><h3>One score, not two</h3></div>
 <div>
 <p>a11yblick reconciles the two engines’ results element by element and scores the result once. A failure from either engine counts, and every issue says which engine found it. One more test is a11yblick’s own: an image whose description is only its file name fails 1.1.1, as the W3C’s technique F30 says it should. What each engine reports alone is shown beside the score, never in its place: they test different sets of rules, so the higher figure would only mean that engine looked at less.</p>
+<p><strong>Then a third engine checks the other two.</strong> IBM’s Equal Access Checker tests the same page after the score is settled. It cannot change the score. Its own figure, and how often it agrees, are shown beside it, and what only it reports goes to a person.</p>
 <p><a href="/trust/#engines">Why they disagree, and exactly how they are reconciled</a></p>
 </div>
 </div>
@@ -508,7 +510,8 @@ ${spotless.map((t) => card(t, `<p><strong>Score:</strong> ${figure(t.scores!.com
 <h2 id="self-h">Check it yourself</h2>
 <ul class="list">
 <li><strong>The engines are not ours.</strong> Alfa ${esc(shown.engines.alfa)} is Siteimprove’s and axe-core ${esc(shown.engines.axe)} is Deque’s. Both are open source and used unmodified. Run either on any page here and compare. One scored test is ours, and it can only lower a score: an image described by nothing but its file name, which the W3C lists as a failure (<a href="https://www.w3.org/WAI/WCAG21/Techniques/failures/F30">technique F30</a>).</li>
-<li><strong>Ask a third checker.</strong> <a href="https://wave.webaim.org/">WAVE</a>, from WebAIM, and the <a href="https://www.ibm.com/able/toolkit/tools/">IBM Equal Access Accessibility Checker</a> are free, and each has an engine of its own.</li>
+<li><strong>A third engine already checks us.</strong> IBM’s <a href="https://www.ibm.com/able/toolkit/tools/">Equal Access Checker</a> tests every page after its score is settled. It never changes the score; where it differs is shown beside it. IBM gives it away as a browser extension, so you can run it on the same page.</li>
+<li><strong>Ask a fourth.</strong> <a href="https://wave.webaim.org/">WAVE</a>, from WebAIM, is free, has an engine of its own and has no part in a11yblick.</li>
 <li><strong>These figures cannot drift.</strong> Every release scans these pages again. If a fault is missed, or a figure here differs from the new run, the release’s tests fail.</li>
 <li><strong>We did not write every test.</strong> Both engines are also run on test pages published by the W3C, which writes WCAG. Those results, misses included, are on <a href="/trust/">Can I trust this?</a></li>
 </ul>
@@ -558,6 +561,19 @@ ${ENGINES}
 <li><strong>They give up at different points.</strong> Where one says “failed”, the other may say “I cannot tell”.</li>
 </ul>
 <p>Two honest tools disagreeing is information. It is where a page is unusual, and where a single tool would have been wrong without anyone knowing.</p>
+</div>
+</div>
+<div class="split" id="third">
+<div><h3>A third engine checks the other two</h3><p class="small muted">It never scores.</p></div>
+<div>
+<p>When a page’s score is settled, IBM’s <a href="https://github.com/IBMa/equal-access">Equal Access Checker</a> tests the same page. It is a different team’s work, with rules of its own, and it is used unmodified.</p>
+<ul class="list">
+<li><strong>It cannot change a score, up or down.</strong> A test compares a page scanned with it and without it: the score and every finding must be the same.</li>
+<li><strong>Its answer is shown beside the score,</strong> with how often the two agree and where they differ, whichever way that comes out.</li>
+<li><strong>What only it reports goes to a person,</strong> under Needs review. It is not dropped and it is not counted.</li>
+<li><strong>Why it does not count.</strong> Adding an engine to the score would move every score on the day it was added, with nothing on the websites having changed. Kept apart, it is a check on the score instead of a part of it.</li>
+</ul>
+<p class="small muted">Three engines agreeing is stronger evidence than two. It is not proof: no automated tool can test all of WCAG, and all three can miss the same thing.</p>
 </div>
 </div>
 <div class="split">
@@ -805,15 +821,16 @@ const technical = page(
 <h2 style="font-size:1.75rem">The engines</h2>
 <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen" style="margin-top:1.25rem">
 <table>
-<caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">The two rule engines run on every page</caption>
+<caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">The rule engines run on every page</caption>
 <thead><tr><th scope="col">Engine</th><th scope="col">By</th><th scope="col">Licence</th><th scope="col">Version</th><th scope="col">How it tests</th></tr></thead>
 <tbody>
 <tr><th scope="row"><a href="https://github.com/Siteimprove/alfa">Alfa</a></th><td>Siteimprove</td><td>MIT</td><td>${esc(proof.engines.alfa)}</td><td>Outside the page, on a copy of the rendered page with its styles and layout. Rules named SIA-R1, SIA-R2 and so on. Siteimprove: “It powers the Siteimprove Accessibility product” (<a href="https://alfa.siteimprove.com/code-checker/faq" rel="noopener noreferrer">source</a>).</td></tr>
 <tr><th scope="row"><a href="https://github.com/dequelabs/axe-core">axe-core</a></th><td>Deque</td><td>MPL 2.0</td><td>${esc(proof.engines.axe)}</td><td>Inside the live page, in the browser. The engine behind the accessibility audit in Google’s Lighthouse and Chrome’s developer tools.</td></tr>
+<tr><th scope="row"><a href="https://github.com/IBMa/equal-access">Equal Access Checker</a></th><td>IBM</td><td>Apache 2.0</td><td>${esc(proof.engines.ibm ?? "—")}</td><td>Inside the live page, after the score is settled. A cross-check only: it never scores.</td></tr>
 </tbody>
 </table>
 </div>
-<p style="margin-top:1rem">Both run on every page, unmodified, and their results are reconciled element by element before anything is counted. <a href="/trust/">Why they differ, and how they are reconciled</a></p>
+<p style="margin-top:1rem">All three run on every page, unmodified. The score is made by the first two, and their results are reconciled element by element before anything is counted. <a href="/trust/">Why they differ, and how they are reconciled</a></p>
 <p>A failure either engine finds counts, even when the other passes the element or cannot tell. The exception is a rule the W3C’s own ACT test cases have shown to be wrong. The threshold is one: a rule that reports a failure on even one case, of an approved ACT rule, whose published answer is “passed” no longer decides alone. What only such rules report goes to Needs review, until a later engine version gets the case right. A rule the W3C has no cases for is taken at its word. Where neither engine reports a failure and at least one cannot tell, the result also goes to Needs review. Nothing in Needs review is in the score.</p>
 <p>A large image with a lot of text that is not on the page is pointed out for a person and never scored. Its text is read by Tesseract (Apache 2.0), compiled to WebAssembly, on your server: the older engine, which compares letter shapes and has no neural network. The words are compared with the page and thrown away; only how many there were is kept.</p>
 </section>
@@ -874,7 +891,7 @@ const technical = page(
 <div><h2 style="font-size:1.75rem">How it is built</h2></div>
 <div>
 <ul class="list">
-<li><strong>Self-hosted.</strong> It runs on the organization’s own server, as containers. Nothing is sent to a11yblick’s authors or to either engine’s maker.</li>
+<li><strong>Self-hosted.</strong> It runs on the organization’s own server, as containers. Nothing is sent to a11yblick’s authors or to any engine’s maker.</li>
 <li><strong>The worker is treated as untrusted.</strong> It runs other people’s JavaScript, so it holds no keys, cannot open the accounts database, has a read-only file system and no capabilities, and reaches the internet only through a proxy. For every connection the proxy looks the name up itself, refuses it if any address it gives is not public, and connects to the address it checked, so a second lookup cannot answer differently. Refused are private networks (RFC 1918), loopback, link-local (which includes the cloud metadata address, 169.254.169.254), carrier-grade NAT and reserved ranges, their IPv6 counterparts, and every port but ${config.egressAllowedPorts.join(" and ")}. Only an exact host and port named by whoever runs the server is exempt.</li>
 <li><strong>The web app</strong> holds the accounts: passwords hashed with Argon2id, sessions as hashed tokens, roles by site, every change in an audit log.</li>
 <li><strong>Data</strong> is SQLite on the server’s disk, with forward-only migrations, backup and restore commands and a retention schedule.</li>

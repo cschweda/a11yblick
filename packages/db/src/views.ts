@@ -1942,6 +1942,7 @@ const WHY_UNCERTAIN: Record<string, string> = {
   "axe-failed-alfa-unsure": "axe-core failed it; Alfa could not tell",
   "low-trust-review": "A rule not trusted to decide alone",
   "own-review": "No engine can see this; a11yblick asks",
+  "ibm-only": "Only the third engine, which never scores, reports it",
 };
 const FOCUS_SEEN: Record<string, string> = { none: "No visible change", faint: "A faint change", clear: "A clear change" };
 

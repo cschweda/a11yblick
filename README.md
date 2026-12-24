@@ -6,7 +6,7 @@
 
 **a11yblick is an accessibility scanner for websites.** It scans a single web page or crawls a whole website, tests every page against WCAG 2.1 A and AA with two outside engines, Siteimprove’s Alfa and Deque’s axe-core, and reports one score, with every problem it found and how to fix it. It scans web pages and websites, not files: to check an individual file, use [audit.icjia.app](https://audit.icjia.app/).
 
-**Check any result with a third checker.** [IBM’s accessibility checker](https://www.ibm.com/able/toolkit/tools/) is free, uses neither of the engines used here, and has no part in the score. Run it on any page and compare.
+**Every score is checked again by a third engine.** [IBM’s accessibility checker](https://www.ibm.com/able/toolkit/tools/) tests each page after its score is settled. It never changes the score. How often it agrees, and where it does not, is shown beside the score, and what only it reports goes to a person. IBM also gives it away as a browser extension, so anyone can run it on the same page.
 
 **No AI is used.** Every check is a fixed, published rule: deterministic, rule-based testing by two open-source engines. The program that reads text in images compares letter shapes and has no neural network. No page, finding or address is sent to an AI service or used to train one. Findings are kept in your instance's own private database, behind a sign-in.
 
@@ -62,6 +62,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **Never a false "fixed."** An issue is fixed only when its pages were successfully rescanned and it's gone. Pages that time out, are blocked by a firewall, or weren't scanned prove nothing — and firewall challenge pages are never scored.
 - **Success-criterion view** of every WCAG 2.1 A/AA criterion: failing, passing, needs review, not applicable, or not testable automatically.
 - **Two engines, one answer**: every page is checked by both Alfa (Siteimprove's open-source engine) and axe-core (the industry standard). Their findings are reconciled into one score; every issue shows which engine found it and each engine's rule ID, and engine rules that fail the W3C's own test cases are trusted less.
+- **A third engine that checks the other two**: IBM's Equal Access Checker (Apache 2.0) tests every page after its score is settled. It never scores. Its own figure and how often it agrees stand beside the score, and what only it reports goes to Needs review ([design §5.14](docs/design.md)).
 - **One check of its own, which can only lower a score**: an image whose description is just its file name ("Mock Trial Flyer.jpg") passes both engines, because it has a description. The W3C lists it as a failure of 1.1.1 ([F30](https://www.w3.org/WAI/WCAG21/Techniques/failures/F30)), so a11yblick fails it, and credits neither engine.
 - **Images full of text, pointed out but never scored**: a flyer posted as a picture, whose details are not on the page. The words are read on your server only to compare them with the page, then thrown away. The signed-in screens count the pages, list them, and give a CSV to send to the people who can edit them.
 - **What a screen reader said, beside the results** (optional): given the address of a Voicecap site, each page shows the day NVDA read it, its first lines and a link to the rest. Always dated, and never in the score.
@@ -329,4 +330,4 @@ No critical or high finding. Two medium and seven low findings; all nine are fix
 
 ---
 
-a11yblick is an independent project. It is not affiliated with, sponsored by, or endorsed by Siteimprove A/S or Deque Systems, Inc. Siteimprove, axe, and axe-core are trademarks of their respective owners.
+a11yblick is an independent project. It is not affiliated with, sponsored by, or endorsed by Siteimprove A/S, Deque Systems, Inc. or IBM. Siteimprove, axe, and axe-core are trademarks of their respective owners.

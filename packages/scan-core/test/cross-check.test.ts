@@ -116,3 +116,21 @@ describe("a scan with the third engine", () => {
     }
   }, 60_000);
 });
+
+describe("a page it cannot finish", () => {
+  it("is let go at the limit, so the steps after it do not wait", async () => {
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      // A page whose own script never gives the engine an answer.
+      await page.setContent('<!doctype html><html lang="en"><title>x</title><p>text</p>');
+      await page.evaluate(() => void Object.defineProperty(document, "documentElement", { configurable: true, get() { const end = Date.now() + 15_000; while (Date.now() < end); return null; } }));
+      await expect(crossCheck(page, [], loadRuleMap(), 500)).rejects.toThrow("too long");
+      const from = Date.now();
+      expect(await page.evaluate(() => 1 + 1)).toBe(2);
+      expect(Date.now() - from).toBeLessThan(2_000);
+    } finally {
+      await context.close();
+    }
+  }, 40_000);
+});

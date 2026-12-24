@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Answer, SiteEvidence, SiteReadings } from "@a11yblick/db";
+import type { Answer, SiteEvidence, SiteReadings, CrossFigures } from "@a11yblick/db";
 
 // What an auditor asks about this site, answered on one page: to print, or
 // to read signed in, where each figure leads to what is behind it.
@@ -8,6 +8,7 @@ type Evidence = Pick<SiteEvidence, "site" | "score" | "engines" | "firstScanAt" 
   ledger: SiteEvidence["ledger"] & { head: { seq: number; hash: string; at: string } | null };
   answers: (Answer & { total: number })[];
   readings: SiteReadings | null;
+  cross: CrossFigures | null;
 };
 const id = Number(useRoute().params.id);
 const { data } = await usePageData<Evidence>(`/api/sites/${id}/evidence`);
@@ -41,6 +42,7 @@ const admin = computed(() => me.value?.user.role === "admin");
       </template>
     </section>
 
+    <CrossCheckPanel v-if="data.cross" :cross="data.cross" :site-id="data.site.id" />
     <ReadingsPanel v-if="data.readings" :readings="data.readings" :site-id="data.site.id" />
 
     <section class="section panel" aria-labelledby="ev-proof">

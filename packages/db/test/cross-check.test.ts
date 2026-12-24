@@ -16,7 +16,7 @@ function rig() {
       storePage(db, site, scanId, {
         url: `https://one.test${path}`, status: "scanned", statusReason: null, httpStatus: 200, title: "Page", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [], findings: [],
         score: { criteria: [{ criterion: "1.1.1", outcome: "passed" }, { criterion: "2.4.2", outcome: "passed" }], passed: 2, failed: 0, needsReview: 0, notApplicable: 0 },
-        ...(said === undefined ? {} : { crossCheck: said && { version: "4.0.36", criteria: said.criteria, failures: said.alone?.length ?? 0, unplaced: 0, alone: (said.alone ?? []).map((at) => ({ check: "ibm-img_alt_valid", title: "Images require alternative text", message: "The image has no alternative", nodePath: at, outcome: "needsReview", label: "ibm-only", foundBy: [], engines: { alfa: "none", axe: "none" }, rules: [], criteria: ["1.1.1"], level: "A", scored: true, snippet: "<img>", landmark: null, inContent: null, fingerprint: `x-${at}`, kind: null })) } }),
+        ...(said === undefined ? {} : { crossCheck: said && { version: "4.0.36", answers: [], criteria: said.criteria, failures: said.alone?.length ?? 0, unplaced: 0, alone: (said.alone ?? []).map((at) => ({ check: "ibm-img_alt_valid", title: "Images require alternative text", message: "The image has no alternative", nodePath: at, outcome: "needsReview", label: "ibm-only", foundBy: [], engines: { alfa: "none", axe: "none" }, rules: [], criteria: ["1.1.1"], level: "A", scored: true, snippet: "<img>", landmark: null, inContent: null, fingerprint: `x-${at}`, kind: null })) } }),
       } as never, { map: loadRuleMap(), versionsChanged: false });
     finishScan(db, scanId, "completed");
   };

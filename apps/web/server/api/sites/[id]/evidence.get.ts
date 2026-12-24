@@ -18,5 +18,5 @@ export default heavyHandler(async (event) => {
     const answer = lib.answerQuestion(db, siteId, id)!;
     return { ...answer, rows: answer.rows.slice(0, SHOWN), total: answer.rows.length };
   });
-  return { at: new Date().toISOString(), site, score, engines, firstScanAt, lastScanAt, scansCompleted, ledger: { ...ledger, head: lib.ledgerHeadFor(db, siteId) }, answers, readings: readingsOf(lib.siteReadings(db, siteId)) };
+  return { at: new Date().toISOString(), site, score, engines, firstScanAt, lastScanAt, scansCompleted, ledger: { ...ledger, head: lib.ledgerHeadFor(db, siteId) }, answers, cross: lib.crossFigures(db, siteId), readings: readingsOf(lib.siteReadings(db, siteId)) };
 });

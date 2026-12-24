@@ -4,6 +4,15 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.25] - 2026-12-24
+
+No score changes with this release.
+
+### Added
+
+- **A third engine checks the score.** IBM's Equal Access Checker tests each page after its score is settled. It never changes the score, up or down. A site's overview and its auditors' page show how often it agrees with the score, its own figure, and how many elements only it reports. Those elements wait in Needs review, with the reason "Only the third engine reports it", for a person to judge. The figures appear after a site's next scan.
+- The trust page shows how the third engine does on the W3C's test cases, misses and false alarms included, as it does for the other two. The technical details say how it is used and why it does not count.
+
 ## [1.0.24] - 2026-12-24
 
 ### Added

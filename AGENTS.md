@@ -8,7 +8,7 @@ If anything here conflicts with `docs/design.md`, the design document wins. It i
 
 ## What this project is
 
-a11yblick is a self-hosted website accessibility monitor. It crawls sites, runs two rule engines (Alfa and axe-core) on every rendered page, and reports **one score: the automated WCAG 2.1 A/AA score.**
+a11yblick is a self-hosted website accessibility monitor. It crawls sites, runs two rule engines (Alfa and axe-core) on every rendered page, checks the outcome with a third that never scores (IBM's), and reports **one score: the automated WCAG 2.1 A/AA score.**
 
 Status: Phases 0 to 4 are built (`scan-core`, `cli`, `db`, `module-api`, `net-policy`, the worker, the egress proxy, the demo site, the compose stack, the web app, retention, backup/restore/doctor, the operations documents, the corpora and their gates). v1.0.0 was tagged on December 21, 2026, on the maintainer's decision and without the success criteria of design §19 being met: design §16 lists, phase by phase, what has not yet been checked, and nothing may say those checks were passed until they are. `docs/phase-0-report.md` lists the design decisions still open.
 
@@ -19,7 +19,7 @@ Status: Phases 0 to 4 are built (`scan-core`, `cli`, `db`, `module-api`, `net-po
 3. **Never report a fix that didn't happen.** Only pages with status `scanned` count. An occurrence on a page that failed, was blocked, was unstable, or wasn't scanned stays open. Firewall challenge pages are never scored. (design §5.2, §8)
 4. **Uncertain results don't score.** Can't-tell / incomplete results go to Needs review. Reviewer verdicts never change the automated score; only reviewer-asserted false positives leave it, audited and counted.
 5. **Scores never change silently.** Versions are stamped on every scan; any change in scoring output needs a ledger re-bless with a written reason.
-6. **Both engines always run.** Alfa and axe-core run on every page and are reconciled per design §5.8 (union policy, agreement labels, ACT-based rule trust). Never drop or skip an engine to fix a problem. A site has one score, the combined one; what each engine reports alone is shown beside it (overview, record) for comparison, never in its place, and never averaged. The public summary shows them the same way, as how the score is made (decided December 24, 2026).
+6. **Both engines always run.** Alfa and axe-core run on every page and are reconciled per design §5.8 (union policy, agreement labels, ACT-based rule trust). Never drop or skip an engine to fix a problem. A site has one score, the combined one; what each engine reports alone is shown beside it (overview, record) for comparison, never in its place, and never averaged. The public summary shows them the same way, as how the score is made (decided December 24, 2026). A third engine, IBM's Equal Access Checker, runs after the score is settled and is a cross-check only (design §5.14): it never scores, never enters `findings`, the ledger or the engine versions, and what only it reports goes to Needs review.
 7. **Fingerprints never include WCAG criteria.** Rule-map changes must not churn issue identity.
 8. **No keys in the worker.** The worker runs untrusted page JavaScript; secrets live only in the web container. All worker traffic goes through the egress proxy.
 9. **Redact at capture.** Stored snippets never contain form values, emails, or phone numbers.

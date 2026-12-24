@@ -69,7 +69,7 @@ These are rules, not aspirations. Code review and the accuracy gates (§15) enfo
 - **Self-hosted:** your scan data stays on your server.
 
 **Required disclaimer** (README, landing page, app About page):
-> a11yblick is an independent project. It is not affiliated with, sponsored by, or endorsed by Siteimprove A/S or Deque Systems, Inc. Siteimprove, axe, and axe-core are trademarks of their respective owners.
+> a11yblick is an independent project. It is not affiliated with, sponsored by, or endorsed by Siteimprove A/S, Deque Systems, Inc. or IBM. Siteimprove, axe, and axe-core are trademarks of their respective owners.
 
 ---
 
@@ -332,6 +332,19 @@ Voicecap is a separate program that has NVDA, a screen reader, read a page and k
 - **Fetched by the web app, never by the worker** (`apps/web/server/utils/voicecap.ts`), because of the token. Only the https address in `A11YBLICK_VOICECAP_URL` is asked; no redirect is followed; an answer has a time and a size limit (`voicecap` in the config file). The list of reports is asked for every six hours and a report is fetched only when the list says it changed. What comes back is read field by field, kept as data and shown as text, with email addresses and phone numbers masked (§10.4).
 - **When it cannot be reached,** the last reading stays, with its date, and the log says why.
 - **Signed in only.** It is on no public page.
+
+### 5.14 A third engine as a cross-check (built in 1.0.25)
+
+IBM's Equal Access Checker (`accessibility-checker-engine`, Apache 2.0, pinned and unmodified) tests each page after its score is settled (`packages/scan-core/src/cross-check.ts`).
+
+- **Never in the score, up or down.** It runs after the results of Alfa and axe-core have been reconciled and scored, and what it says is kept apart from the page's findings. A test scans one page with it and without it and requires the same score, findings and results. It is not in the ledger and not among the versions that mark a step on the trend.
+- **Why it does not count.** Adding an engine would move every score on the day it was added with nothing on the websites having changed (rule 5), and a cross-check that is part of the score no longer checks it.
+- **What is compared.** Only its rules for WCAG 2.1 A and AA that report violations; its recommendations are left out. A check is one success criterion on one page, as in the score. Its own figure uses the score's formula, and beside it stand how many checks both settled the same way, how many it alone failed and how many the score alone failed. The figures cover the pages in the score.
+- **What only it reports goes to Needs review,** under the reason "Only the third engine reports it", with its own message. "Only it" means neither engine failed or questioned the same element for the same criterion. A verdict there never changes the score.
+- **What it says is not trusted.** It runs inside the page, where the page's own scripts could change its answers. They can at worst mislead the cross-check. The answer is read field by field, against the package's own list of rules, with limits on its size, and email addresses and phone numbers are masked (§10.4).
+- **When it cannot run,** or takes longer than `scanning.crossCheck.capMs`, the page keeps its score, the page is counted as not cross-checked, and what it reported earlier stays open.
+- **How often it is right** is measured on the W3C's test cases, as for the other two (§15), and shown with its misses and false alarms.
+- **Signed in only.** The public summary does not carry its figures. The trust and proof pages say how it is used.
 
 ## 6. Crawling and scanning a site
 
@@ -915,7 +928,6 @@ Each ships as its own release with its own checks. Suggested order, highest valu
 
 - **Check one page:** built; see §6.2.
 - **Voicecap beside the pages:** built; see §5.13.
-- **A third engine as a cross-check:** IBM's Equal Access engine (`accessibility-checker-engine`, Apache 2.0) run on the pages a site's score is made of, and its result shown beside the score. It never counts in the score, so the score stays comparable over time (rule 5) and the cross-check stays independent of it. What only it reports goes to Needs review. Before it is built: its time and memory per page measured on the server, and its rules run on the W3C's test cases as the other two are. The technical details, security page, README and AGENTS.md change in the release that has it, not before.
 
 Modules never change the accessibility score; each module's checks include "the WCAG score is identical with the module on or off." A module produces no score of its own, with one exception to be settled when item 13 is built: the Lighthouse module reports the scores Lighthouse itself computes, labelled as Lighthouse's.
 

@@ -268,6 +268,8 @@ export interface CrossCheck {
   version: string;
   /** its own outcome for each WCAG 2.1 A and AA criterion it had something to say about */
   criteria: Record<string, "passed" | "failed" | "unsure">;
+  /** what each rule that had something to say answered, and for which of its reasons; for the W3C's tests, not kept */
+  answers: { rule: string; reason: string; outcome: Outcome }[];
   /** elements it failed */
   failures: number;
   /** of those, the ones neither the score nor Needs review has */
