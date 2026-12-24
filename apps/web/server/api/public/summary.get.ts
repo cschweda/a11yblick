@@ -1,5 +1,6 @@
 import { core } from "../../utils/core";
 import { fail } from "../../utils/http";
+import { keptAnswer } from "../../utils/kept";
 
 // The one address that answers without a session (when an admin has turned
 // the public summary on): each chosen site's score (every site's, when the
@@ -11,17 +12,13 @@ import { fail } from "../../utils/http";
 // keep the database busy. The copy is kept under the settings it was made
 // from and the sites that existed: a change to either, or turning the summary
 // off, is seen at once.
-let kept: { at: number; settings: string; value: unknown } | null = null;
+const summary = keptAnswer<unknown>();
 
 export default defineEventHandler(async () => {
   const { db, lib, accounts, auth, shots } = await core();
   const settings = auth.publicSettings(accounts);
-  if (!settings.enabled) {
-    kept = null;
-    return fail(404, "Not found.");
-  }
+  if (!settings.enabled) return fail(404, "Not found.");
   const live = lib.liveSiteIds(db);
   const key = JSON.stringify([settings, live]);
-  if (!kept || kept.settings !== key || Date.now() - kept.at > 30_000) kept = { at: Date.now(), settings: key, value: lib.publicSummary(db, settings.allSites ? { ...settings, siteIds: live } : settings, (id) => lib.homePictureAt(shots, id)) };
-  return kept.value;
+  return summary(key, () => lib.publicSummary(db, settings.allSites ? { ...settings, siteIds: live } : settings, (id) => lib.homePictureAt(shots, id)));
 });

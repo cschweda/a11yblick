@@ -1,4 +1,5 @@
 import { core } from "../../utils/core";
+import { keptAnswer } from "../../utils/kept";
 
 // The trap pages and what each engine made of them (rule-map/traps.json),
 // written by the release gate; and the real pages a superadmin chose to show
@@ -7,7 +8,7 @@ import { core } from "../../utils/core";
 // The real pages are worked out at most once every thirty seconds, as the
 // summary is: anyone can ask for this, and it must not keep the database
 // busy. A changed choice or a deleted site is seen at once.
-let kept: { at: number; key: string; real: unknown } | null = null;
+const real = keptAnswer<unknown>();
 
 export default defineEventHandler(async () => {
   const { db, lib, accounts, auth } = await core();
@@ -15,7 +16,6 @@ export default defineEventHandler(async () => {
   const settings = auth.publicSettings(accounts);
   const chosen = settings.enabled ? settings.proofPages : [];
   const key = JSON.stringify([chosen, lib.liveSiteIds(db)]);
-  if (!kept || kept.key !== key || Date.now() - kept.at > 30_000) kept = { at: Date.now(), key, real: lib.proofPages(db, chosen) };
   const proof = lib.loadProof() as { act?: unknown } | null;
-  return { traps: lib.loadTraps(), act: proof?.act ?? null, real: kept.real };
+  return { traps: lib.loadTraps(), act: proof?.act ?? null, real: real(key, () => lib.proofPages(db, chosen)) };
 });

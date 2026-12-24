@@ -87,6 +87,7 @@ beforeAll(async () => {
   session = auth.createSession(accounts, admin.id, {}).token;
   auth.invite(accounts, { email: "new@example.org", role: "viewer", siteIds: [], createdBy: admin.id });
   expect(auth.sessionFor(accounts, session)).not.toBeNull();
+  auth.setPublicSettings(accounts, { enabled: true, contactName: "Ada", contactEmail: "ada@example.org" });
   accounts.close();
 }, 120_000);
 afterAll(async () => {
@@ -140,13 +141,16 @@ describe("backup and restore", () => {
     expect(picture(dbFile)).not.toBe(before);
     expect(withDb((db) => siteScore(db, 1).score)).not.toBe(scoreBefore);
 
-    // Someone is signed in and an invitation is open when the backup is put back.
+    // Someone is signed in and an invitation is open when the backup is put back; the summary was public then and is not now.
     const said = await restore({ db: dbFile, from: taken, accounts: accountsFile, force: true });
     expect(said.join("\n")).toMatch(/Everyone is signed out/);
     expect(picture(dbFile)).toBe(before);
     expect(withDb((db) => siteScore(db, 1).score)).toBe(scoreBefore);
     const restored = auth.openAuthDb(accountsFile);
     expect(auth.listUsers(restored).map((u) => u.email)).toEqual(["admin@example.org"]);
+    // Nor do the public pages: they are off until someone turns them on.
+    expect(auth.publicSettings(restored).enabled).toBe(false);
+    expect(said.join("\n")).toMatch(/public summary was on/);
     // A session and an invitation that were in the backup do not come back to life.
     expect(auth.sessionFor(restored, session)).toBeNull();
     expect(restored.prepare("select count(*) as n from invitations where accepted_at is null and revoked_at is null").get()).toEqual({ n: 0 });
@@ -209,10 +213,10 @@ describe("a data folder someone has tampered with", () => {
     await expect(backup({ db: link, to, accounts: accountsFile })).rejects.toThrow(/not a plain file/);
     expect(existsSync(to) ? readdirSync(to) : []).toEqual([]);
     // The same content without the link: swapped in after the look at the file.
-    await expect(backup({ db: accountsFile, to })).rejects.toThrow(/not a scan database/);
+    await expect(backup({ db: accountsFile, to })).rejects.toThrow(/did not make/);
     expect(readdirSync(to)).toEqual([]);
     const target = join(folder, "target.db");
-    await expect(restore({ db: target, from: accountsFile, force: true })).rejects.toThrow(/not a scan database/);
+    await expect(restore({ db: target, from: accountsFile, force: true })).rejects.toThrow(/did not make/);
     expect(existsSync(target)).toBe(false);
   });
 

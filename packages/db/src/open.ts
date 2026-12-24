@@ -108,7 +108,10 @@ let ours: Set<string> | null = null;
  * not asked of the database, which could say what it likes.
  */
 export function foreignSchema(db: Db): string[] {
-  const made = (from: Db) => from.prepare("select name, type || ' ' || name || ' ' || tbl_name || ' ' || sql as made from sqlite_master where sql is not null").all() as { name: string; made: string }[];
+  const made = (from: Db) =>
+    (from.prepare("select name, type || ' ' || name || ' ' || tbl_name as called, sql from sqlite_master where sql is not null").all() as { name: string; called: string; sql: string }[])
+      // SQLite puts a table's name in quotation marks once it has been renamed, and back.
+      .map((o) => ({ name: o.name, made: `${o.called} ${o.sql.replace(/^(CREATE TABLE )"(\w+)"/i, "$1$2")}` }));
   if (!ours) {
     ours = new Set();
     const fresh = new DatabaseSync(":memory:");

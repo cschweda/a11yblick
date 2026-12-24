@@ -1,4 +1,4 @@
-import { stored, storedComparison, storedMeasure, storedNotes, storedNumber, storedNumbers, storedPairs, storedRecord, storedTexts, storedVersions } from "./stored.ts";
+import { stored, storedComparison, storedCounts, storedMeasure, storedNotes, storedNumbers, storedPairs, storedRecord, storedTexts, storedVersions } from "./stored.ts";
 import config from "../../../a11yblick.config.ts";
 import { LEDGER_HEADER, ledgerCsvRow, ledgerEntries } from "./ledger.ts";
 import type { LedgerFilter } from "./ledger.ts";
@@ -1174,7 +1174,7 @@ function scanRows(db: Db, where: string, args: (string | number)[], limit: numbe
     finishedAt: r.finished_at,
     pagesFound: r.pages_found,
     pagesDone: r.pages_done,
-    byStatus: Object.fromEntries(Object.entries(storedRecord(r.status_counts)).map(([k, n]) => [k, storedNumber(n)])),
+    byStatus: storedCounts(r.status_counts),
     requestedBy: storedTexts(stored(r.requested_by)),
     engines: r.engine_versions,
     ruleMap: r.rule_map_version,

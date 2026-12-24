@@ -19,11 +19,18 @@ export default defineEventHandler(async (event) => {
     input.siteIds = body.sites.filter((id): id is number => Number.isInteger(id) && real.has(id as number));
   }
   if (Array.isArray(body.proofPages)) {
-    const find = db.prepare("select p.site_id as siteId, p.url from pages p join sites s on s.id = p.site_id and s.deleting_at is null where p.url in (?, ?) and p.latest_scanned_result_id is not null order by p.url = ? desc limit 1");
+    const find = db.prepare("select p.site_id as siteId, p.url from pages p join sites s on s.id = p.site_id and s.deleting_at is null where p.url in (?, ?) and p.latest_scanned_result_id is not null order by p.url = ? desc, p.site_id");
+    const nameOf = new Map(lib.publicSites(db, []).map((s) => [s.id, s.name]));
     input.proofPages = [...new Set(body.proofPages.map((url) => text(url, 2000)).filter(Boolean))].map((url) => {
-      const other = url.endsWith("/") ? url.slice(0, -1) : `${url}/`;
-      const page = find.get(url, other, url) as { siteId: number; url: string } | undefined;
-      return page ? { ...page } : fail(400, `No scan here has read this page: ${url}`);
+      // "7:https://…" says which site's page is meant.
+      const [, named, address] = /^(?:(\d{1,9}):)?(.*)$/.exec(url)!;
+      const other = address!.endsWith("/") ? address!.slice(0, -1) : `${address}/`;
+      const all = (find.all(address!, other, address!) as { siteId: number; url: string }[]).filter((p) => named === undefined || p.siteId === Number(named));
+      const pages = all.filter((p) => p.url === all[0]?.url);
+      if (!pages.length) return fail(400, `No scan here has read this page: ${url}`);
+      // The page's site is named in public: never one that was not chosen.
+      if (pages.length > 1) return fail(400, `This page is in more than one site: ${address}. Say which, by putting its number and a colon in front: ${pages.map((p) => `${p.siteId}: for ${nameOf.get(p.siteId)}`).join(", ")}.`);
+      return { ...pages[0]! };
     });
   }
   const changed = await attempt(() => auth.setPublicSettings(accounts, input));

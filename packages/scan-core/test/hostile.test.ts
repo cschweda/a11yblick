@@ -206,6 +206,7 @@ describe("what a page hands over", () => {
     ["a promise that turns into something else", 'const then = Promise.prototype.then; Promise.prototype.then = function (ok, no) { return then.call(this, () => ok("z".repeat(150e6)), no); }; Object.defineProperty(Promise.prototype, "constructor", { get: () => function () {} });'],
     ["an error as long as it likes", 'Object.defineProperty(document, "title", { get: () => ({ slice: () => { throw "z".repeat(150e6); } }) }); JSON.stringify = () => { throw "z".repeat(150e6); };'],
     ["empty lists inside empty lists", 'const a = []; const b = Array(3000).fill(a); const c = Array(3000).fill(b); Object.defineProperty(document, "title", { get: () => ({ slice: () => c }) });'],
+    ["an error while the agent is made", 'for (const k of ["WeakMap", "WeakSet", "Map", "Set"]) window[k] = function () { throw "z".repeat(150e6); };'],
     ["quotation marks that are something else", `JSON.stringify = (s) => (s && s.length ? "[" + "[],".repeat(s.length) + "0]" : '""'); Object.defineProperty(document, "title", { get: () => "z".repeat(150e6) });`],
   ])("cannot get round the count with %s", async (_what, script) => {
     expect(await mostMemory(page("<p>text</p>", `<script>${script}</script>`))).toBeLessThan(250);

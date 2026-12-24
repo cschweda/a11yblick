@@ -93,7 +93,7 @@ type Protocol = Pick<CDPSession, "send">;
 
 /** Run an expression that gives a record, and get a reference to it and none of what it holds. */
 export async function begin(session: Protocol, expression: string): Promise<string> {
-  const { result, exceptionDetails } = await session.send("Runtime.evaluate", { expression, returnByValue: false });
+  const { result, exceptionDetails } = await session.send("Runtime.evaluate", { expression: `(() => { try { return ${expression}; } catch { return null; } })()`, returnByValue: false });
   if (exceptionDetails || !result.objectId) throw new Error("the page would not let the scanner work in it");
   return result.objectId;
 }

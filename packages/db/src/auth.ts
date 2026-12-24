@@ -284,8 +284,9 @@ export function setPublicSettings(db: Db, input: Partial<PublicSettings>): strin
   const now = new Set(next.siteIds);
   for (const id of next.siteIds) if (!was.has(id)) changed.push(`site ${id} shown`);
   for (const id of before.siteIds) if (!now.has(id)) changed.push(`site ${id} hidden`);
-  const pagesBefore = new Set(before.proofPages.map((p) => p.url));
-  const pagesNow = new Set(next.proofPages.map((p) => p.url));
+  const named = (p: ProofChoice) => `${p.url} (site ${p.siteId})`;
+  const pagesBefore = new Set(before.proofPages.map(named));
+  const pagesNow = new Set(next.proofPages.map(named));
   for (const url of pagesNow) if (!pagesBefore.has(url)) changed.push(`page shown on Proof: ${url}`);
   for (const url of pagesBefore) if (!pagesNow.has(url)) changed.push(`page no longer on Proof: ${url}`);
   db.prepare("insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value").run(PUBLIC_KEY, JSON.stringify(next));

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 interface Form {
-  settings: { enabled: boolean; contactName: string; contactEmail: string; owner: string; allSites: boolean; proofPages: { url: string }[] };
+  settings: { enabled: boolean; contactName: string; contactEmail: string; owner: string; allSites: boolean; proofPages: { siteId: number; url: string; site: string }[] };
   sites: { id: number; name: string; baseUrl: string; shown: boolean }[];
 }
 const { data, refresh } = await usePageData<Form>("/api/admin/public");
-const form = reactive({ ...data.value.settings, sites: data.value.sites.filter((s) => s.shown).map((s) => s.id), proofPages: data.value.settings.proofPages.map((p) => p.url).join("\n") });
+const form = reactive({ ...data.value.settings, sites: data.value.sites.filter((s) => s.shown).map((s) => s.id), proofPages: data.value.settings.proofPages.map((p) => `${p.siteId}:${p.url}`).join("\n") });
 const saving = ref(false);
 const message = ref("");
 const error = ref("");
@@ -62,7 +62,8 @@ async function save() {
           <div>
             <label for="proofpages">Real pages on the Proof page</label>
             <textarea id="proofpages" v-model="form.proofPages" class="inp full mono" rows="6" spellcheck="false" aria-describedby="proofpages-h"></textarea>
-            <p id="proofpages-h" class="hint">One address on each line, 12 at most, of pages a scan here has read. The Proof page is public while the summary is. For each page it shows the address, the score, each engine’s own figure, the names of the requirements it fails and a link to cross-check it. It shows no element, code or issue. Include some that fail: a list of nothing but 100s convinces nobody.</p>
+            <p id="proofpages-h" class="hint">One address on each line, 12 at most, of pages a scan here has read. The Proof page is public while the summary is. For each page it shows the address, the score, each engine’s own figure, the names of the requirements it fails and a link to cross-check it. It shows no element, code or issue. The site’s name is shown too. If a page is in more than one site here, saving asks which; the number in front of a saved address is its site’s. Include some that fail: a list of nothing but 100s convinces nobody.</p>
+            <ul v-if="data.settings.proofPages.length" class="plainlist small"><li v-for="p in data.settings.proofPages" :key="`${p.siteId}:${p.url}`">Shown as <strong>{{ p.site }}</strong>: <span class="mono">{{ p.url }}</span></li></ul>
           </div>
           <div><UButton type="submit" :loading="saving">Save</UButton></div>
           <p v-if="message" class="notice" role="status">{{ message }}</p>

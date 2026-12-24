@@ -1,3 +1,4 @@
+import { stored } from "./stored.ts";
 import config from "../../../a11yblick.config.ts";
 import { isIP } from "node:net";
 import { inScope, isPrivateAddress, normalizeUrl } from "@a11yblick/scan-core";
@@ -34,7 +35,7 @@ interface Row {
   finished_at: string | null;
 }
 
-const shape = (row: Row): SpotCheck => ({ id: row.id, siteId: row.site_id, url: row.url, requestedBy: row.requested_by, state: row.state, result: row.result ? JSON.parse(row.result) : null, error: row.error, createdAt: row.created_at, finishedAt: row.finished_at });
+const shape = (row: Row): SpotCheck => ({ id: row.id, siteId: row.site_id, url: row.url, requestedBy: row.requested_by, state: row.state, result: stored(row.result), error: row.error, createdAt: row.created_at, finishedAt: row.finished_at });
 
 /** At most this many waiting or running for one person: a spot check is a quick look, not a second queue. */
 export const SPOT_CHECKS_AT_ONCE: number = config.crawl.spotChecksAtOnce;
@@ -108,7 +109,10 @@ export function recentSpotChecks(db: Db, siteId: number, limit = 10): SpotCheck[
 /** For the worker: take the oldest waiting check. Checks left `running` by a worker that died are taken again. */
 export function claimSpotCheck(db: Db, now: Date = new Date()): SpotCheck | null {
   db.prepare("delete from spot_checks where created_at < ?").run(iso(new Date(now.getTime() - config.retention.spotCheckDays * 86_400_000)));
-  db.prepare("update spot_checks set state = 'queued' where state = 'running' and created_at < ?").run(iso(new Date(now.getTime() - 5 * 60_000)));
+  // Left behind by a scanner that went down. Taken up again, but not for ever: this page may be why.
+  const left = iso(new Date(now.getTime() - 5 * 60_000));
+  db.prepare("update spot_checks set state = 'failed', error = 'The scanner stopped each time it opened this page.', finished_at = ? where state = 'running' and created_at < ? and lost >= ?").run(iso(now), left, config.crawl.lostAtMost - 1);
+  db.prepare("update spot_checks set state = 'queued', lost = lost + 1 where state = 'running' and created_at < ?").run(left);
   const row = db.prepare("update spot_checks set state = 'running' where id = (select id from spot_checks where state = 'queued' order by id limit 1) returning *").get() as Row | undefined;
   return row ? shape(row) : null;
 }

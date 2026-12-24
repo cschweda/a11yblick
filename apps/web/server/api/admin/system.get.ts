@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
     report = {};
   }
   return {
-    worker: worker ? { heartbeatAt: worker.heartbeat_at, startedAt: worker.started_at, info: JSON.parse(worker.info || "{}") as Record<string, unknown> } : null,
+    worker: worker ? { heartbeatAt: worker.heartbeat_at, startedAt: worker.started_at, info: lib.storedRecord(worker.info) } : null,
     alerts: lib.alerts(db).slice(0, 30),
     unmapped: lib.alerts(db).filter((a) => a.kind.includes("unmapped")).map((a) => a.message),
     autoNamed: report.autoNamedChecks ?? [],

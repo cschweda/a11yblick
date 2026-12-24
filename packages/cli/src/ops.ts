@@ -251,6 +251,10 @@ export async function restore(options: { db: string; from: string; accounts?: st
     try {
       restored.exec("delete from sessions");
       restored.prepare("update invitations set revoked_at = ? where accepted_at is null and revoked_at is null").run(new Date().toISOString());
+      if (auth.publicSettings(restored).enabled) {
+        auth.setPublicSettings(restored, { enabled: false });
+        done.push("The public summary was on when the backup was taken. It is off now, as it may have been turned off since: turn it on again under Admin → Public summary if it should be.");
+      }
     } finally {
       restored.close();
     }

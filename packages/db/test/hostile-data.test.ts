@@ -1,6 +1,6 @@
 import { loadRuleMap } from "@a11yblick/scan-core";
 import { describe, expect, it } from "vitest";
-import { frontierAdd, frontierClaim, frontierReleaseAll, answerQuestion, crossFigures, createSite, exportReadings, finishScan, foreignSchema, imagePages, imageRows, issueList, keepReading, loadMigrations, openDb, pageDetail, pageKey, parseReading, proofPages, publicSummary, reviewList, siteOverview, siteReadings, siteSummaries, startScan, storePage } from "../src/index.ts";
+import { claimSpotCheck, getSpotCheck, requestPageCheck, frontierAdd, frontierClaim, frontierReleaseAll, answerQuestion, crossFigures, createSite, exportReadings, finishScan, foreignSchema, imagePages, imageRows, issueList, keepReading, loadMigrations, openDb, pageDetail, pageKey, parseReading, proofPages, publicSummary, reviewList, siteOverview, siteReadings, siteSummaries, startScan, storePage } from "../src/index.ts";
 import type { Db } from "../src/index.ts";
 
 // The scan database can hold what a hostile page, or a scanner that was taken
@@ -138,5 +138,14 @@ describe("a page the scanner goes down on", () => {
     expect(frontierClaim(db, scanId)?.lost).toBe(0);
     frontierReleaseAll(db, scanId, true);
     expect(frontierClaim(db, scanId)?.lost).toBe(1);
+  });
+
+  it("gives up the check of one page as well, and says why", () => {
+    const db = openDb(":memory:");
+    const { id } = requestPageCheck(db, { url: "https://one.test/", by: "ada@example.org" });
+    let taken = 0;
+    for (let i = 1; i < 10; i++) if (claimSpotCheck(db, new Date(Date.now() + i * 10 * 60_000))) taken++;
+    expect(taken).toBe(3);
+    expect(getSpotCheck(db, id)).toMatchObject({ state: "failed", error: expect.stringContaining("stopped") });
   });
 });

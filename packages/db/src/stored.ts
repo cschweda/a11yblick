@@ -68,3 +68,6 @@ export function storedVersions(text: string | null | undefined): Record<string, 
   const v = stored(text);
   return isRecord(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string")) : null;
 }
+
+/** How many of each. */
+export const storedCounts = (text: string | null | undefined): Record<string, number> => Object.fromEntries(Object.entries(storedRecord(text)).map(([name, n]) => [name, storedNumber(n)]));
