@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import config from "../../../../a11yblick.config.ts";
-import { core } from "../utils/core";
+import { opened } from "../utils/core";
 import { COOKIE, fail, sameText } from "../utils/http";
 import { places, TooMany } from "../utils/turns";
 
@@ -65,7 +65,8 @@ export default defineEventHandler(async (event) => {
   if (declared > BODY_LIMIT) return fail(413, "That request is too large.");
   if (!["GET", "HEAD", "OPTIONS"].includes(method) && !getRequestHeader(event, "content-length") && getRequestHeader(event, "transfer-encoding")) return fail(411, "Send the length of the request.");
 
-  const { accounts, auth } = await core();
+  // Only the accounts are read here, whatever has become of the scan database.
+  const { accounts, auth } = await opened();
   const session = auth.sessionFor(accounts, getCookie(event, COOKIE));
   event.context.session = session;
   const api = path.startsWith("/api/");

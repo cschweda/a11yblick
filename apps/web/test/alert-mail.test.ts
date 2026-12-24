@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { alert, alertsAfter, newestAlert, openDb } from "@a11yblick/db";
 import config from "../../../a11yblick.config.ts";
-import { AlertMailer, SilenceWatch } from "../server/utils/alert-mail.ts";
+import { AlertMailer, ChangeWatch, SilenceWatch } from "../server/utils/alert-mail.ts";
 import type { Mail } from "../server/utils/mail.ts";
 
 const { retryMinutes, atMostADay } = config.mail.alerts;
@@ -157,5 +157,19 @@ describe("a scanner that has gone quiet", () => {
     expect(watch.look(longAgo, minutes(1))).toBeNull();
     expect(watch.look(null, minutes(1))).toBeNull();
     expect(watch.look(longAgo, minutes(quiet + 1))?.kind).toBe("worker-silent");
+  });
+});
+
+describe("a scan database that is no longer ours", () => {
+  it("is reported once, also when it cannot even be looked at, and again after it was well", () => {
+    const watch = new ChangeWatch();
+    const broken = () => {
+      throw new Error("database disk image is malformed");
+    };
+    expect(watch.look(() => [])).toBeNull();
+    expect(watch.look(broken)?.kind).toBe("database-changed");
+    expect(watch.look(() => ["alerts"])).toBeNull();
+    expect(watch.look(() => [])).toBeNull();
+    expect(watch.look(() => ["alerts"])?.kind).toBe("database-changed");
   });
 });

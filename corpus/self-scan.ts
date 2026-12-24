@@ -15,7 +15,7 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { auth, markIssue, requestScan, requestSpotCheck, shotRoot } from "@a11yblick/db";
+import { auth, markIssue, requestScan, requestSpotCheck, shotRoot, updateSite } from "@a11yblick/db";
 import { scanPage } from "@a11yblick/scan-core";
 import { rig } from "../apps/worker/test/helpers.ts";
 import { RESULTS_DIR } from "./lib/out.ts";
@@ -85,14 +85,18 @@ try {
   const s = `/sites/${r.siteId}`;
   const signedIn = ["/", s, `${s}/criteria`, `${s}/issues`, `${s}/issues?state=all&scored=all`, `${s}/pages`, `${s}/scans`, `${s}/review`, `${s}/review?verdict=all`, `${s}/settings`, `${s}/check`, `/issues/${issue.id}`, `/issues/${other.id}`, `/pages/${page.id}`, `/scans/${scan.id}`, "/admin", "/admin/audit", "/admin/system", "/technical", "/security", "/status", "/admin/evidence", `/admin/evidence?site=${r.siteId}`, "/trust", `${s}/issues?group=none`, `${s}/record`, "/admin/public", "/account"];
   const signedOut = ["/login", "/invite/not-a-real-invitation", "/summary", "/trust", "/technical", "/status"];
-  report.screens = signedIn.length + signedOut.length;
+  // The screens that change when a site is set to show what is outside WCAG 2.1 A and AA (design §7.7).
+  const beyond = r.db.prepare("select id from issues where scored = 0 order by id limit 1").get() as { id: number } | undefined;
+  const alsoShown = [`${s}/issues?state=all&scored=all`, `${s}/review`, `${s}/settings`, ...(beyond ? [`/issues/${beyond.id}`] : [])];
+  report.screens = signedIn.length + signedOut.length + alsoShown.length;
   browser = await chromium.launch();
   const cookies = [{ name: "a11yblick_session", value: session.token, url: origin }];
   for (const theme of ["dark", "light"] as const) {
     // The theme is the user's own setting, and the signed-out screens follow the system's.
     auth.updateUser(accounts, admin.id, { theme });
     // A page in both lists (the public ones) is scanned once signed in and once as a visitor.
-    for (const [path, visitor] of [...signedIn.map((p) => [p, false] as const), ...signedOut.map((p) => [p, true] as const)]) {
+    for (const [path, visitor, all] of [...signedIn.map((p) => [p, false, false] as const), ...signedOut.map((p) => [p, true, false] as const), ...alsoShown.map((p) => [p, false, true] as const)]) {
+      updateSite(r.db, r.siteId, { alsoShow: all ? ["aaa", "other"] : [] });
       const result = await scanPage(browser, `${origin}${path}`, visitor ? (theme === "light" ? { cookies: [{ name: "a11yblick-theme", value: "light", url: origin }] } : {}) : { cookies });
       report.scans++;
       if (result.status !== "scanned") report.failures.push({ theme, path, status: result.status, criterion: "", check: `not scanned: ${result.statusReason ?? ""}`, nodePath: null });

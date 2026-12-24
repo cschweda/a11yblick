@@ -516,6 +516,8 @@ export const crawl = {
   reviewPagesShown: 100,
   /** A rescan of at most this many pages goes ahead of a long scan's pages; a longer list takes turns with it. */
   rescanFirstPages: 25,
+  /** Lists of pages asked for while one waits become one, up to this size; past it the answer is to ask for a full scan. */
+  rescanList: { pages: 10_000, kilobytes: 2048 },
   /** Pages listed at most when such a list is opened in place; the rest are on the issue's own screen. */
   issuePagesListed: 500,
   /** "Check a page": at most this many waiting or running for one person. */

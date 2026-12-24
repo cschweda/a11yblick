@@ -1,4 +1,4 @@
-export { openDb, migrate, loadMigrations, backupDb, transaction, MIGRATIONS_DIR } from "./open.ts";
+export { openDb, migrate, loadMigrations, backupDb, foreignSchema, checkCopy, transaction, MIGRATIONS_DIR } from "./open.ts";
 export type { Db, Migration, OpenOptions } from "./open.ts";
 export { upsertSite, syncChecks, startScan, finishScan, setScanState, versionsChanged, engineNotes, storePage, markIssue, siteScore, engineVersions } from "./store.ts";
 export type { SiteInput, SiteRow, ScanRow, StartScan, StoredPage, StoreOptions, SiteScore, Pair, EngineNote } from "./store.ts";

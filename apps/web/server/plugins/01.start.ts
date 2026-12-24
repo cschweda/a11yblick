@@ -1,7 +1,7 @@
 import config from "../../../../a11yblick.config.ts";
-import { AlertMailer, SilenceWatch } from "../utils/alert-mail";
+import { AlertMailer, ChangeWatch, SilenceWatch } from "../utils/alert-mail";
 import { keepBackups } from "../utils/backups";
-import { core } from "../utils/core";
+import { opened } from "../utils/core";
 import { mailConfigured, sendMail } from "../utils/mail";
 import { watchMemory } from "../utils/memory";
 
@@ -9,10 +9,23 @@ import { watchMemory } from "../utils/memory";
 // has an account yet (design §10.3), and keep the small housekeeping going.
 
 export default defineNitroPlugin(async (nitro) => {
-  const { db, lib, accounts, auth, files } = await core();
+  const { db, lib, accounts, auth, files } = await opened();
   const say = (event: Record<string, unknown>) => process.stdout.write(JSON.stringify({ at: new Date().toISOString(), ...event }) + "\n");
 
-  const forgotten = auth.reconcileSites(accounts, lib.siteIds(db));
+  // Nothing reads the scan database while it holds something that is not ours (see core.ts).
+  const scanDb = () => {
+    const foreign = lib.foreignSchema(db);
+    if (foreign.length) throw new Error("the scan database holds something a11yblick did not make");
+    return db;
+  };
+  let ours = true;
+  try {
+    scanDb();
+  } catch {
+    ours = false;
+  }
+
+  const forgotten = !ours ? [] : auth.reconcileSites(accounts, lib.siteIds(db));
   if (forgotten.length) say({ event: "access-withdrawn", reason: "sites no longer exist", siteIds: forgotten });
 
   const base = (process.env.A11YBLICK_URL ?? (process.env.A11YBLICK_DOMAIN ? `https://${process.env.A11YBLICK_DOMAIN}` : `http://localhost:${process.env.NITRO_PORT ?? process.env.PORT ?? config.ports.web.dev}`)).replace(/\/$/, "");
@@ -27,7 +40,7 @@ export default defineNitroPlugin(async (nitro) => {
     try {
       auth.pruneSessions(accounts);
       // The ledger's newest hash, noted where the worker cannot reach (design §9.1).
-      auth.ledgerCheckpoint(accounts, lib.ledgerHead(db));
+      auth.ledgerCheckpoint(accounts, lib.ledgerHead(scanDb()));
       lib.purgeDeletedSites(db);
     } catch (error) {
       say({ event: "housekeeping-failed", reason: error instanceof Error ? error.message : String(error) });
@@ -37,7 +50,7 @@ export default defineNitroPlugin(async (nitro) => {
   const raise = (alert: { kind: string; message: string }) => {
     try {
       if (mailConfigured()) auth.setAlertsToMail(accounts, [...auth.alertsToMail(accounts), alert.kind]);
-      lib.alert(db, alert);
+      lib.alert(scanDb(), alert);
     } catch (error) {
       say({ event: "alert-not-kept", ...alert, reason: error instanceof Error ? error.message : String(error) });
     }
@@ -47,8 +60,8 @@ export default defineNitroPlugin(async (nitro) => {
   // A scanner gone quiet, and every new alert by email to the superadmins.
   const silence = new SilenceWatch();
   const mailer = new AlertMailer({
-    after: (id) => lib.alertsAfter(db, id),
-    newest: () => lib.newestAlert(db),
+    after: (id) => lib.alertsAfter(scanDb(), id),
+    newest: () => lib.newestAlert(scanDb()),
     through: () => auth.alertsMailedThrough(accounts),
     setThrough: (id) => auth.setAlertsMailedThrough(accounts, id),
     own: () => auth.alertsToMail(accounts),
@@ -58,10 +71,13 @@ export default defineNitroPlugin(async (nitro) => {
     link: `${base}/admin/system`,
     failed: (why) => say({ event: "alert-not-emailed", reason: why }),
   });
+  const changes = new ChangeWatch();
   const lookOut = async () => {
     let heard: string | null = null;
+    const change = changes.look(() => lib.foreignSchema(db));
+    if (change) raise(change);
     try {
-      heard = (db.prepare("select heartbeat_at from worker_state where id = 1").get() as { heartbeat_at: string } | undefined)?.heartbeat_at ?? null;
+      heard = (scanDb().prepare("select heartbeat_at from worker_state where id = 1").get() as { heartbeat_at: string } | undefined)?.heartbeat_at ?? null;
     } catch {
       // Not readable is not heard from.
     }

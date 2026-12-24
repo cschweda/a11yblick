@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
+import type { Browser } from "playwright";
 import { harPage, labelSet, loadRuleMap, recordPage, scanPages, scoreSet } from "@a11yblick/scan-core";
 import type { PageResult } from "@a11yblick/scan-core";
 import { nightlyFolder, openDb, takeNightly } from "@a11yblick/db";
@@ -85,7 +86,7 @@ async function scan(urls: string[], hars: string[], flags: Flags): Promise<numbe
   }
 
   const map = loadRuleMap();
-  const browser = await chromium.launch();
+  const browser = await launchBrowser();
   let pages: PageResult[];
   try {
     pages = await scanPages(browser, urls, {
@@ -121,7 +122,7 @@ async function record(urls: string[], flags: Flags): Promise<number> {
   }
   const out = resolve(flags.out ?? "recordings");
   mkdirSync(out, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await launchBrowser();
   let failed = 0;
   try {
     for (const url of urls) {
@@ -155,7 +156,7 @@ async function site(urls: string[], values: { sitemap?: string; base?: string; n
     return dummyModule;
   });
   const db = openDb(resolve(values.db ?? "a11yblick.db"));
-  const browser = await chromium.launch();
+  const browser = await launchBrowser();
   try {
     const result = await scanSite(db, browser, {
       baseUrl,
@@ -179,6 +180,21 @@ async function site(urls: string[], values: { sitemap?: string; base?: string; n
   return 0;
 }
 
+/**
+ * Chromium with its own sandbox around the pages it opens, where the machine
+ * allows it. Many hosted CI runners do not; there the runner is what is
+ * thrown away afterwards, and the log says so.
+ */
+async function launchBrowser(): Promise<Browser> {
+  try {
+    return await chromium.launch({ chromiumSandbox: true });
+  } catch {
+    const browser = await chromium.launch({ chromiumSandbox: false });
+    console.error("note: this machine does not allow Chromium's sandbox; the pages are opened without it.");
+    return browser;
+  }
+}
+
 const CI_EXIT = { clear: 0, "new-failures": 1, undecided: 3 } as const;
 
 async function compareSites(values: { preview?: string; live?: string; page?: string[]; sitemap?: string; max?: string; out?: string; quiet?: boolean; local?: boolean }, concurrency: number | undefined): Promise<number> {
@@ -186,7 +202,7 @@ async function compareSites(values: { preview?: string; live?: string; page?: st
   const max = values.max === undefined ? undefined : Number(values.max);
   if (max !== undefined && (!Number.isInteger(max) || max < 1)) throw new Error("--max must be a positive whole number");
   for (const path of values.page ?? []) if (!path.startsWith("/")) throw new Error(`--page takes a path that begins with "/", not "${path}"`);
-  const browser = await chromium.launch();
+  const browser = await launchBrowser();
   try {
     const result = await ci(browser, {
       preview: values.preview,

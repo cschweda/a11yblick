@@ -51,6 +51,18 @@ async function load(): Promise<Core> {
   return { lib, auth: lib.auth, db, accounts, shots: lib.shotRoot(dbPath), files: { library: whereIs("@a11yblick/db"), db: dbPath, accounts: accountsPath } };
 }
 
-export function core(): Promise<Core> {
+/** Both databases, whatever is in them: for the start of the app and its own watch. Requests use `core`. */
+export function opened(): Promise<Core> {
   return (loaded ??= load());
+}
+
+/**
+ * For a request. The worker can write the scan database; when that holds
+ * something no migration of ours made, nothing is read from it: a view that
+ * never ends would keep the app from answering anyone (`foreignSchema`).
+ */
+export async function core(): Promise<Core> {
+  const all = await opened();
+  if (all.lib.foreignSchema(all.db).length) throw createError({ statusCode: 503, statusMessage: "The scan database was changed by something other than a11yblick, and is not being read. An admin has to look: a11yblick doctor." });
+  return all;
 }

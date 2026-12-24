@@ -1,10 +1,10 @@
 import config from "../../../a11yblick.config.ts";
 import { randomBytes } from "node:crypto";
-import { chmodSync, createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, createReadStream, createWriteStream, existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { createGunzip } from "node:zlib";
-import { auth, backupDb, loadMigrations, nightlyFolder, nightlyReport, openDb, siteScore, siteStatus, workerRunning } from "@a11yblick/db";
+import { auth, backupDb, checkCopy, foreignSchema, loadMigrations, nightlyFolder, nightlyReport, openDb, siteScore, siteStatus, workerRunning } from "@a11yblick/db";
 
 // Operations commands: what the person who keeps an instance running uses.
 // In an installed instance they run inside the web container
@@ -19,11 +19,16 @@ export const defaultDb = () => process.env.A11YBLICK_DB ?? "a11yblick.db";
  */
 export async function backup(options: { db: string; to: string; keep?: number; accounts?: string | undefined }): Promise<string> {
   if (!existsSync(options.db)) throw new Error(`no database at ${options.db}`);
+  // The worker can write the folder this file is in. A link there could lead
+  // to the accounts, and their copy would go by a scan backup's name.
+  if (!lstatSync(options.db).isFile()) throw new Error(`${options.db} is not a plain file. Nothing was copied. Find out what put it there before anything else.`);
   const dir = resolve(options.to);
   // A folder made here, and every copy, is for this account of the server alone.
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
-  const copyOf = async (source: string, file: string) => {
+  // Under another name until it is checked: a run cut short leaves nothing that looks like a backup.
+  const copyOf = async (source: string, name: string, kind: "scan" | "accounts") => {
+    const file = `${name}.partial`;
     // Closed to others before anything is in it, not after.
     writeFileSync(file, "", { mode: 0o600, flag: "wx" });
     // Opened without migrating: a backup is of the database as it is.
@@ -33,23 +38,26 @@ export async function backup(options: { db: string; to: string; keep?: number; a
     } finally {
       db.close();
     }
-    // Checked before it is called a backup.
-    const copy = openDb(file, { migrate: false });
+    // Checked before it is called a backup, and checked to be what it is called.
     try {
-      const check = copy.prepare("pragma integrity_check").get() as { integrity_check: string };
-      if (check.integrity_check !== "ok") throw new Error(`the copy of ${source} failed its integrity check: ${check.integrity_check}`);
-    } finally {
-      copy.close();
+      checkCopy(file, kind);
+    } catch (error) {
+      throw new Error(`the copy of ${source} is no backup: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
   const file = join(dir, `a11yblick-${stamp}.db`);
-  await copyOf(options.db, file);
   // Accounts, sessions and the audit log are a second database (design
   // §10.1). Its copy sits beside the first, with the same time in its name,
   // and holds password hashes: the folder is the instance's own.
-  if (options.accounts && existsSync(options.accounts)) {
-    const accountsFile = join(dir, `a11yblick-accounts-${stamp}.db`);
-    await copyOf(options.accounts, accountsFile);
+  const accountsFile = options.accounts && existsSync(options.accounts) ? join(dir, `a11yblick-accounts-${stamp}.db`) : null;
+  try {
+    await copyOf(options.db, file, "scan");
+    if (accountsFile) await copyOf(options.accounts!, accountsFile, "accounts");
+    // The accounts first: a scan copy with its name is one that is whole.
+    if (accountsFile) renameSync(`${accountsFile}.partial`, accountsFile);
+    renameSync(`${file}.partial`, file);
+  } finally {
+    for (const name of [file, ...(accountsFile ? [accountsFile] : [])]) discard(`${name}.partial`);
   }
   if (options.keep && options.keep > 0) {
     for (const pattern of [/^a11yblick-\d{8}T\d{6}Z\.db$/, /^a11yblick-accounts-\d{8}T\d{6}Z\.db$/]) {
@@ -82,11 +90,20 @@ export async function createAdmin(options: { accounts: string; email: string; na
   }
 }
 
+/**
+ * One line for a terminal. Names, addresses and messages in the database can
+ * come from a scanned page, and control characters would let them move the
+ * cursor, recolour the screen or write a line of their own.
+ */
+const line = (value: string) => value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ");
+
 /** A plain-text account of every site: its score, its last and next scan, what is in progress. */
 export function status(options: { db: string }): string {
   if (!existsSync(options.db)) throw new Error(`no database at ${options.db}`);
   const db = openDb(options.db, { migrate: false });
   try {
+    const foreign = foreignSchema(db);
+    if (foreign.length) throw new Error(line(`${options.db} holds something a11yblick did not make (${foreign.join(", ")}), and was not read. Run a11yblick doctor.`));
     const lines: string[] = [];
     const worker = db.prepare("select heartbeat_at, info from worker_state where id = 1").get() as { heartbeat_at: string; info: string } | undefined;
     const age = worker ? Math.round((Date.now() - new Date(worker.heartbeat_at).getTime()) / 1000) : null;
@@ -105,7 +122,8 @@ export function status(options: { db: string }): string {
       if (s.current) {
         const c = s.current;
         const left = c.secondsLeft === null ? "" : `, about ${Math.max(1, Math.round(c.secondsLeft / 60))} min left`;
-        lines.push(`  in progress: ${c.type} scan ${c.scanId}, ${c.state}, ${c.pagesDone} of ${c.pagesFound} pages${c.pagesPerHour ? `, ${c.pagesPerHour} pages an hour` : ""}${left}${c.pauseReason ? `\n    ${c.pauseReason}` : ""}`);
+        lines.push(`  in progress: ${c.type} scan ${c.scanId}, ${c.state}, ${c.pagesDone} of ${c.pagesFound} pages${c.pagesPerHour ? `, ${c.pagesPerHour} pages an hour` : ""}${left}`);
+        if (c.pauseReason) lines.push(`    ${c.pauseReason}`);
       }
       if (s.queued) lines.push(`  next in line: ${s.queued.type} scan, asked for by ${s.queued.requestedBy.join(", ")}`);
       if (s.lastProblem) lines.push(`  the last scan to end badly: scan ${s.lastProblem.scanId}, ${s.lastProblem.state}`);
@@ -113,7 +131,7 @@ export function status(options: { db: string }): string {
     const unseen = db.prepare("select kind, message, created_at from alerts where seen_at is null order by id desc limit 10").all() as { kind: string; message: string; created_at: string }[];
     if (unseen.length) lines.push("", "Alerts:");
     for (const a of unseen) lines.push(`  ${when(a.created_at)}  ${a.kind}: ${a.message}`);
-    return lines.join("\n");
+    return lines.map(line).join("\n");
   } finally {
     db.close();
   }
@@ -136,6 +154,8 @@ export function listBackups(dir: string): { file: string; accounts: string | nul
       const at = new Date(`${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}T${s.slice(9, 11)}:${s.slice(11, 13)}:${s.slice(13, 15)}Z`);
       return { file, accounts: existsSync(accounts) ? accounts : null, at, size: statSync(file).size };
     })
+    // An empty one is what an older version left when it was cut short.
+    .filter((b) => b.size > 0)
     .sort((a, b) => b.at.getTime() - a.at.getTime());
 }
 
@@ -144,7 +164,7 @@ export function listBackups(dir: string): { file: string; accounts: string | nul
  * the same disk, so that putting it in place is a change of name; not in /tmp,
  * which in the container is memory.
  */
-async function ready(file: string, target: string): Promise<string> {
+async function ready(file: string, target: string, kind: "scan" | "accounts"): Promise<string> {
   if (!existsSync(file)) throw new Error(`no backup at ${file}`);
   mkdirSync(dirname(target), { recursive: true });
   const plain = `${target}.restoring`;
@@ -152,13 +172,7 @@ async function ready(file: string, target: string): Promise<string> {
   try {
     writeFileSync(plain, "", { mode: 0o600, flag: "wx" });
     await (file.endsWith(".gz") ? pipeline(createReadStream(file), createGunzip(), createWriteStream(plain)) : pipeline(createReadStream(file), createWriteStream(plain)));
-    const copy = openDb(plain, { migrate: false });
-    try {
-      const check = copy.prepare("pragma integrity_check").get() as { integrity_check: string };
-      if (check.integrity_check !== "ok") throw new Error(`it fails its integrity check (${check.integrity_check})`);
-    } finally {
-      copy.close();
-    }
+    checkCopy(plain, kind);
   } catch (error) {
     discard(plain);
     throw new Error(`${file} cannot be read; nothing was restored: ${error instanceof Error ? error.message : String(error)}`);
@@ -167,17 +181,21 @@ async function ready(file: string, target: string): Promise<string> {
 }
 
 function discard(plain: string): void {
-  for (const suffix of ["", "-wal", "-shm"]) rmSync(`${plain}${suffix}`, { force: true });
+  for (const suffix of ["", "-wal", "-shm", "-journal"]) rmSync(`${plain}${suffix}`, { force: true, recursive: true });
 }
 
 function putBack(plain: string, target: string, stamp: string): string | null {
   let aside: string | null = null;
-  if (existsSync(target)) {
+  // The journal belongs to the database that was there, not to the one coming
+  // back. It goes with it; and whatever else stands under those names (the
+  // worker can write here) is out of the way before anything is replaced.
+  const sides = ["-wal", "-shm", "-journal"];
+  if (lstatSync(target, { throwIfNoEntry: false })) {
     aside = `${target}.before-restore-${stamp}`;
-    renameSync(target, aside);
+    for (const suffix of sides) if (lstatSync(`${target}${suffix}`, { throwIfNoEntry: false })?.isFile()) renameSync(`${target}${suffix}`, `${aside}${suffix}`);
   }
-  // The journal belongs to the database that was there, not to the one coming back.
-  for (const suffix of ["-wal", "-shm"]) rmSync(`${target}${suffix}`, { force: true });
+  for (const suffix of sides) rmSync(`${target}${suffix}`, { force: true, recursive: true });
+  if (aside) renameSync(target, aside);
   renameSync(plain, target);
   discard(plain);
   return aside;
@@ -196,21 +214,22 @@ export async function restore(options: { db: string; from: string; accounts?: st
   const paired = m ? join(dirname(options.from), `a11yblick-accounts-${m[1]}.db${m[2] ?? ""}`) : null;
   const accountsFrom = options.accountsFrom ?? (paired && existsSync(paired) ? paired : null);
   if (existsSync(options.db) && !options.force) {
-    const live = openDb(options.db, { migrate: false });
+    let live: ReturnType<typeof openDb> | null = null;
     try {
+      live = openDb(options.db, { migrate: false });
       if (workerRunning(live, 60)) throw new Error("the worker was running less than a minute ago. Stop the app first (docker compose stop web worker), or pass --force if it is stopped.");
     } catch (error) {
       if (error instanceof Error && error.message.startsWith("the worker was running")) throw error;
       // A database too damaged to read is exactly what a restore is for.
     } finally {
-      live.close();
+      live?.close();
     }
   }
   // Both are unpacked and checked before either is touched.
-  const plain = await ready(options.from, options.db);
+  const plain = await ready(options.from, options.db, "scan");
   let plainAccounts: string | null = null;
   try {
-    if (accountsFrom && options.accounts) plainAccounts = await ready(accountsFrom, options.accounts);
+    if (accountsFrom && options.accounts) plainAccounts = await ready(accountsFrom, options.accounts, "accounts");
   } catch (error) {
     discard(plain);
     throw error;
@@ -269,6 +288,8 @@ export function doctor(options: { db: string; accounts?: string | undefined; bac
     try {
       const db = openDb(options.db, { migrate: false });
       try {
+        const foreign = foreignSchema(db);
+        if (foreign.length) throw new Error(`it holds something a11yblick did not make (${foreign.join(", ")}). Only the worker writes to it besides the web app: find out how it got there`);
         const integrity = (db.prepare("pragma integrity_check").get() as { integrity_check: string }).integrity_check;
         out.push(integrity === "ok" ? { ok: true, what: `database ${options.db}: intact, ${(statSync(options.db).size / 1048576).toFixed(1)} MB` } : { ok: false, what: `database fails its integrity check: ${integrity}`, fix: `Restore the newest backup:\n      ${restoreSteps}` });
         const known = loadMigrations().length;
@@ -364,8 +385,8 @@ export function doctor(options: { db: string; accounts?: string | undefined; bac
 export function doctorText(findings: Finding[]): string {
   const lines: string[] = [];
   for (const f of findings) {
-    lines.push(`${f.ok ? (f.fix ? "note   " : "ok     ") : "PROBLEM"}  ${f.what}`);
-    if (f.fix) lines.push(`      ${f.fix}`);
+    lines.push(`${f.ok ? (f.fix ? "note   " : "ok     ") : "PROBLEM"}  ${line(f.what)}`);
+    if (f.fix) lines.push(...`      ${f.fix}`.split("\n").map(line));
   }
   const problems = findings.filter((f) => !f.ok).length;
   lines.push("", problems ? `${problems} thing${problems === 1 ? "" : "s"} to deal with.` : "Nothing to deal with.");

@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync, statSync, truncateSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { auth, heartbeat, markIssue, nightlyFolder, noteNightlyFailure, openDb, siteScore, takeNightly, workerStarted, workerStopped } from "@a11yblick/db";
@@ -6,7 +6,7 @@ import type { Db } from "@a11yblick/db";
 import { chromium } from "playwright";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { backup, createAdmin, doctor, doctorText, listBackups, restore } from "../src/ops.ts";
+import { backup, createAdmin, doctor, doctorText, listBackups, restore, status } from "../src/ops.ts";
 import { scanSite } from "../src/scan-site.ts";
 import { testSite } from "./site.ts";
 import type { TestSite } from "./site.ts";
@@ -195,6 +195,61 @@ describe("backup and restore", () => {
     await expect(restore({ db: dbFile, from: join(nightly, made.file), accounts: accountsFile, force: true })).rejects.toThrow(/cannot be read; nothing was restored/);
     expect(picture(dbFile)).toBe(then);
     expect(readdirSync(join(dir, "data")).filter((name) => !/-(wal|shm)$/.test(name))).toEqual(files);
+  });
+});
+
+// What a worker that was taken over could leave in the folder it shares (audit 4).
+describe("a data folder someone has tampered with", () => {
+  it("does not take the accounts for a scan database, from a link or from a backup", async () => {
+    const folder = join(dir, "linked");
+    mkdirSync(folder);
+    const link = join(folder, "a11yblick.db");
+    symlinkSync(accountsFile, link);
+    const to = join(folder, "backups");
+    await expect(backup({ db: link, to, accounts: accountsFile })).rejects.toThrow(/not a plain file/);
+    expect(existsSync(to) ? readdirSync(to) : []).toEqual([]);
+    // The same content without the link: swapped in after the look at the file.
+    await expect(backup({ db: accountsFile, to })).rejects.toThrow(/not a scan database/);
+    expect(readdirSync(to)).toEqual([]);
+    const target = join(folder, "target.db");
+    await expect(restore({ db: target, from: accountsFile, force: true })).rejects.toThrow(/not a scan database/);
+    expect(existsSync(target)).toBe(false);
+  });
+
+  it("refuses an empty file as a backup, and does not call a copy a backup before it is one", async () => {
+    const folder = join(dir, "empty");
+    mkdirSync(folder);
+    const empty = join(folder, "a11yblick-20261224T000000Z.db");
+    writeFileSync(empty, "");
+    expect(listBackups(folder)).toEqual([]);
+    const then = picture(dbFile);
+    await expect(restore({ db: dbFile, from: empty, force: true })).rejects.toThrow(/nothing was restored/);
+    expect(picture(dbFile)).toBe(then);
+  });
+
+  it("restores over a folder planted where the journal goes, and over a file that is no database", async () => {
+    const from = await backup({ db: dbFile, to: join(dir, "good") });
+    const folder = join(dir, "planted");
+    mkdirSync(join(folder, "a11yblick.db-wal", "deep"), { recursive: true });
+    mkdirSync(join(folder, "a11yblick.db.restoring"), { recursive: true });
+    const target = join(folder, "a11yblick.db");
+    writeFileSync(target, "this is no database, and long enough for SQLite to say so");
+    await restore({ db: target, from });
+    expect(picture(target)).toBe(picture(dbFile));
+  });
+
+  it("prints no control characters from the database", async () => {
+    const file = await backup({ db: dbFile, to: join(dir, "loud") });
+    const db = openDb(file);
+    db.prepare("update sites set name = ?").run("Site\u001b[2J\u202e\nNothing to deal with.");
+    db.prepare("insert into alerts (kind, message, created_at) values ('stalled', ?, '2026-12-24')").run("\u001b]0;x\u0007\u009b31m");
+    db.prepare("update scans set state = ?").run("completed");
+    db.close();
+    const said = `${status({ db: file })}\n${doctorText([{ ok: false, what: "a\u001b[31m\nok      all well", fix: "one\n      two" }])}`;
+    expect(said).not.toMatch(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e]/);
+    expect(said).not.toMatch(/^Nothing to deal with/m);
+    expect(said).not.toMatch(/^ok      all well/m);
+    expect(said).toContain("one\n      two");
   });
 });
 

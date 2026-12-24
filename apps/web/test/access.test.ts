@@ -212,6 +212,21 @@ describe("one account asking for too much", () => {
   });
 });
 
+describe("a scan database that was tampered with", () => {
+  it("is not read: a view in it could keep the web app busy for ever", async () => {
+    db.exec("alter table worker_state rename to was; create view worker_state as with recursive c(x) as (select 1 union all select x + 1 from c) select x as id, x as heartbeat_at from c where x < 0");
+    try {
+      const said = (await (await call("/api/public/status", { as: who.admin })).json()) as { parts: Record<string, string> };
+      expect(said.parts).toEqual({ web: "working", database: "down", worker: "down" });
+      expect((await call("/api/sites", { as: who.admin })).status).toBe(503);
+      expect((await call("/health")).status).toBe(503);
+    } finally {
+      db.exec("drop view worker_state; alter table was rename to worker_state");
+    }
+    expect((await call("/api/sites", { as: who.admin })).status).toBe(200);
+  });
+});
+
 describe("signed out", () => {
   const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/public/status", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/status/stream", "/api/sites/1", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/issues/1/pages", "/api/issues/1/report.csv", "/api/pages/1", "/api/scans/1", "/api/checks/1", "/api/review/1/focus?view=after"];
   it.each(closed)("%s answers 401", async (path) => {
@@ -341,6 +356,9 @@ describe("roles", () => {
       expect(answer.status).toBe(404);
       expect(await answer.text()).toContain("not a failure of the standard");
     }
+    const screen = await call(`/issues/${issue}`, { as: who.viewer });
+    expect(screen.status).toBe(404);
+    expect(await screen.text()).toContain("Not part of WCAG 2.1 AA.");
     const put = (as: Who, alsoShow: string[]) => call(`/api/sites/${siteA}/settings`, { as, method: "PUT", body: { alsoShow } });
     expect((await put(who.viewer, ["aaa"])).status).toBe(403);
     expect((await put(who.editor, ["everything"])).status).toBe(400);

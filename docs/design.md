@@ -542,6 +542,7 @@ On first start, `web` prints a one-time setup link (60 minutes). Without the tok
 
 - Snippets are redacted at capture (§5.6).
 - Backups contain everything; the docs tell admins to store them encrypted and off-server.
+- The worker can write the scan database and its folder, so neither is taken on trust (audit of December 24, 2026). The web app reads nothing from that database while it holds a view, a trigger or a virtual table that no migration made (`foreignSchema`): it answers 503, the status page says the database is down, and the superadmins are told by email. A backup is taken only from a plain file, bears a backup's name only once it is whole and holds the tables it should, and is checked the same way before it is put back.
 - Nothing from any commercial product (screenshots, exports, text) is stored in the repo or the app. Personal comparison notes live in the git-ignored `reference/` folder.
 
 ### 10.5 The public summary

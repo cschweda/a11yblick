@@ -34,13 +34,14 @@ export interface MailerOptions {
 }
 
 /** The kinds the web app raises. In the shared table they are for the screen only. */
-export const OWN_KINDS: ReadonlySet<string> = new Set(["backup-failed", "worker-silent", "memory-low", "memory-very-low"]);
+export const OWN_KINDS: ReadonlySet<string> = new Set(["database-changed", "backup-failed", "worker-silent", "memory-low", "memory-very-low"]);
 
 const WORDS = new Map([
   ["scan-failed", "a scan failed"],
   ["stalled", "a scan has stalled"],
   ["paused-blocked", "a scan is paused: the site is blocking it"],
   ["unmapped-rules", "an engine used a rule the map does not know"],
+  ["database-changed", "the scan database was changed by something other than a11yblick, or cannot be read"],
   ["backup-failed", "the nightly backup failed"],
   ["worker-silent", "the scanner is not answering"],
   ["memory-low", "the server is low on memory"],
@@ -140,5 +141,22 @@ export class SilenceWatch {
     if (this.told) return null;
     this.told = true;
     return { kind: "worker-silent", message: `The scanner has not reported for over ${minutes} minutes. No scan runs until it is back.` };
+  }
+}
+
+/** Notices a scan database that holds something no migration made, or that cannot be looked at. It never throws: what comes after it has to run. */
+export class ChangeWatch {
+  private told = false;
+
+  look(foreign: () => string[]): { kind: string; message: string } | null {
+    let changed = true;
+    try {
+      changed = foreign().length > 0;
+    } catch {
+      // One that cannot be read is not in order either.
+    }
+    const tell = changed && !this.told;
+    this.told = changed;
+    return tell ? { kind: "database-changed", message: "The scan database was changed by something other than a11yblick, or cannot be read." } : null;
   }
 }
