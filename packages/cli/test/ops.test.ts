@@ -238,6 +238,21 @@ describe("a data folder someone has tampered with", () => {
     expect(picture(target)).toBe(picture(dbFile));
   });
 
+  it("restores over a database whose tables were replaced, and never reads them", async () => {
+    const from = await backup({ db: dbFile, to: join(dir, "good2") });
+    const folder = join(dir, "views");
+    mkdirSync(folder);
+    const target = join(folder, "a11yblick.db");
+    await restore({ db: target, from });
+    const db = openDb(target);
+    db.exec("drop table worker_state; create view worker_state as with recursive c(x) as (select 1 union all select x + 1 from c) select x as id, 'x' as heartbeat_at, '' as info from c where x < 0");
+    db.close();
+    await expect(backup({ db: target, to: folder })).rejects.toThrow(/did not make/);
+    await expect(takeNightly({ db: target, to: join(folder, "nightly") })).rejects.toThrow(/did not make/);
+    await restore({ db: target, from });
+    expect(picture(target)).toBe(picture(dbFile));
+  });
+
   it("prints no control characters from the database", async () => {
     const file = await backup({ db: dbFile, to: join(dir, "loud") });
     const db = openDb(file);

@@ -1,0 +1,148 @@
+import { createServer } from "node:http";
+import type { RequestListener, Server } from "node:http";
+import { connect, createServer as createTcp } from "node:net";
+import { chromium } from "playwright";
+import type { Browser } from "playwright";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import config from "../../../a11yblick.config.ts";
+import { checkBoxes, checkPageInfo, checkResolutions } from "../src/answers.ts";
+import { detectStatus, loadBlockMarkers } from "../src/status.ts";
+import { maskMessage, renderSnippet } from "../src/redact.ts";
+import { startRelay } from "../src/relay.ts";
+import { scanPage } from "../src/scan.ts";
+import { normalizeUrl, slashTwin } from "../src/sitemap.ts";
+
+// Pages that set out to harm the scanner, or to make it say what is not so
+// (audit of December 24, 2026, the scanner's half).
+
+let browser: Browser;
+const servers: Server[] = [];
+async function serve(answer: RequestListener): Promise<string> {
+  const server = createServer(answer);
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  servers.push(server);
+  return `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+}
+const page = (body: string, head = "") => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Page</title>${head}</head><body><main><h1>Heading</h1>${body}</main></body></html>`;
+const html = (text: string): RequestListener => (_req, res) => void res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(text);
+const ms = (work: () => unknown) => {
+  const at = performance.now();
+  work();
+  return performance.now() - at;
+};
+
+beforeAll(async () => {
+  browser = await chromium.launch();
+});
+afterAll(async () => {
+  await browser.close();
+  for (const server of servers) {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+describe("a page's own way out", () => {
+  /** A proxy that refuses what is asked for under /refused, as the egress proxy does when it is full. */
+  const proxy = () =>
+    serve((req, res) => {
+      const url = new URL(req.url!);
+      if (url.pathname === "/refused.js") return void res.writeHead(503, { "x-a11yblick-egress": "blocked" }).end("a11yblick egress proxy: too many connections\n");
+      if (url.pathname === "/own503.js") return void res.writeHead(503).end("busy");
+      res.writeHead(200, { "content-type": "text/html" }).end(url.pathname === "/victim" ? page(`<img src="data:,x">`, `<script src="/refused.js"></script>`) : page("<p>Words</p>", `<script src="/own503.js"></script>`));
+    });
+
+  it("a page that was refused a connection because the proxy was full is not scanned", async () => {
+    const out = await proxy();
+    const victim = await scanPage(browser, "http://site.test/victim", { proxy: out });
+    expect(victim.status).toBe("failed");
+    expect(victim.statusReason).toMatch(/^scanner connection:/);
+    expect(victim.score).toBeNull();
+    expect(victim.findings).toEqual([]);
+    // The site's own 503 for one of its files says nothing about the proxy.
+    expect((await scanPage(browser, "http://site.test/other", { proxy: out })).status).toBe("scanned");
+  }, 60_000);
+
+  it("a page is given so many connections and no more, and one that asks for more is not scanned", async () => {
+    const silent = createTcp((socket) => void socket.on("error", () => {}));
+    await new Promise<void>((done) => silent.listen(0, "127.0.0.1", done));
+    const port = (silent.address() as { port: number }).port;
+    const relay = await startRelay(`http://127.0.0.1:${port}`, 5);
+    const to = Number(new URL(relay.url).port);
+    const sockets = Array.from({ length: 9 }, () => connect(to, "127.0.0.1").on("error", () => {}));
+    await expect.poll(() => relay.turnedAway).toBe(4);
+    expect(relay.open()).toBe(5);
+    for (const socket of sockets) socket.destroy();
+    await expect.poll(() => relay.open()).toBe(0);
+    await relay.close();
+    silent.close();
+    // Pages and one spot check at once stay within what the proxy allows them together.
+    expect(4 * config.egressConnections.perPage).toBeLessThan(config.egressConnections.total);
+  });
+
+  it("a page whose proxy cannot be reached is not scanned", async () => {
+    const result = await scanPage(browser, "http://site.test/", { proxy: "http://127.0.0.1:9" });
+    expect(result).toMatchObject({ status: "failed", statusReason: expect.stringMatching(/^scanner connection:/) as string });
+  }, 60_000);
+});
+
+describe("text without end", () => {
+  it("does not hold the scanner", () => {
+    expect(ms(() => maskMessage(`aria-labelledby="${"a".repeat(1_000_000)}"`))).toBeLessThan(200);
+    expect(ms(() => normalizeUrl(`https://site.test/${"/".repeat(1_000_000)}x`))).toBeLessThan(200);
+    expect(normalizeUrl(`https://site.test/${"a".repeat(3000)}`)).toBeNull();
+    expect(ms(() => slashTwin(`https://site.test/a${"/".repeat(120_000)}x/`))).toBeLessThan(200);
+    expect(slashTwin("https://site.test/a//")).toBe("https://site.test/a");
+  });
+
+  it("a long message is cut where no address or number is cut in two", () => {
+    for (let pad = 1960; pad < 2010; pad++) {
+      expect(maskMessage(`${"x ".repeat(pad / 2)}dana.whitfield@example.org ${"y".repeat(500)}`)).not.toMatch(/dana|whitfield/);
+      expect(maskMessage(`${"x ".repeat(pad / 2)}(312) 555-0142 ${"y".repeat(500)}`)).not.toMatch(/312|555/);
+    }
+    expect(maskMessage("Element has insufficient contrast")).toBe("Element has insufficient contrast");
+  });
+});
+
+describe("what the page answers for the scanner", () => {
+  it("is held to the agent's own limits", () => {
+    const info = checkPageInfo({ title: "t".repeat(9000), elements: 3, frames: Array(5000).fill("f"), matched: ["x"], textLength: 1, html: "h", contentType: "text/html", links: [...Array(60_000).fill("https://a.test/"), "x".repeat(5000), 7], content: "c" });
+    expect(info.links.length).toBe(5000);
+    expect(info.title.length).toBe(1000);
+    expect(info.frames.length).toBe(1000);
+    expect(() => checkPageInfo({ elements: "many" })).toThrow(/answer/);
+    const snippet = { t: "img", a: [["alt", "v".repeat(100_000)], ...Array.from({ length: 400 }, (_, i) => [`a${i}`, ""])], c: [] };
+    const [one, none] = checkResolutions([{ path: "/html[1]", snippet, landmark: "main", inContent: null }], 2);
+    expect(one!.snippet!.a.length).toBe(100);
+    expect(one!.snippet!.a[0]![1].length).toBeLessThanOrEqual(201);
+    expect(none).toEqual({ path: null });
+    expect(() => checkResolutions(Array(200).fill({ path: "/a", snippet: { t: "a", a: Array(100).fill(["n", "v".repeat(200)]), c: Array(8).fill({ t: "b", a: Array(100).fill(["n", "v".repeat(200)]), c: [] }) } }), 200)).toThrow(/too much/);
+    expect(() => checkBoxes(Array(20_000).fill({ x: 0, y: 0, w: 1, h: 1 }))).toThrow(/answer/);
+    expect(() => checkBoxes([{ x: 0, y: 0, w: "9", h: 1 }])).toThrow(/answer/);
+  });
+
+  it("does not come from an agent the page put there first", async () => {
+    const origin = await serve(html(page(`<img src="data:,x">`, `<script>window.__a11yblick_agent__ = new Proxy({}, { get: () => () => { throw new Error("mine"); } });</script>`)));
+    const result = await scanPage(browser, `${origin}/`);
+    expect(result.status).toBe("scanned");
+    expect(result.findings.some((f) => f.check === "image-alt" || f.criteria.includes("1.1.1"))).toBe(true);
+  }, 60_000);
+});
+
+describe("personal data where it does not belong", () => {
+  it("is masked in the names of attributes and elements, and in paths; identity stays the same", async () => {
+    expect(renderSnippet({ t: "dana@example.org", a: [["312-555-0188", ""], ["ana@example.org", "x"]], c: [] })).not.toMatch(/dana|ana@|0188/);
+    const body = (who: string) => page(`<p>Write to <${who}></p><img src="data:,x" alt2=Call 312-555-0188 ${who}><p>end</p>`);
+    const origin = await serve((_req, res) => html(body("dana@example.org"))(_req, res));
+    const result = await scanPage(browser, `${origin}/a`);
+    expect(result.status).toBe("scanned");
+    expect(result.findings.some((f) => f.nodePath?.includes("[email]"))).toBe(true);
+    expect(JSON.stringify([result.results.map((r) => [r.nodePath, r.snippet, r.message]), result.findings.map((f) => [f.nodePath, f.snippet])])).not.toMatch(/dana|0188/);
+  }, 60_000);
+
+  it("a content type is stored as a type, and nothing else a header says", () => {
+    const reason = (contentType: string) => detectStatus({ requestedUrl: "https://a.test/", httpStatus: 200, contentType }, loadBlockMarkers()).reason;
+    expect(reason("application/pdf; name=dana@example.org")).toBe("content type application/pdf");
+    expect(reason(`call 312-555-0188 ${"x".repeat(5000)}`)).toBe("content type not recognised");
+  });
+});

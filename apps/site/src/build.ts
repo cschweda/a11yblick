@@ -69,6 +69,14 @@ interface Samples {
   ledger: { entries: number; ok: boolean; page: { seq: number; at: string; hash: string; prevHash: string; entry: unknown } | null; scan: { seq: number; at: string; hash: string; prevHash: string; entry: unknown } };
 }
 const sample = JSON.parse(readFileSync(at("./samples.json"), "utf8")) as Samples;
+// The front page's example: a real site's first score, not named, written from its database by scripts/site-example.mjs. Not typed.
+interface Example {
+  at: string;
+  score: { score: number; pages: number; passed: number; failed: number };
+  engines: Record<"alfa" | "axe", { score: number; passed: number; failed: number }>;
+}
+const example = JSON.parse(readFileSync(at("./example.json"), "utf8")) as Example;
+const exampleDay = new Date(example.at).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "America/Chicago" });
 // An issue that fails two criteria is listed under both: the rows then number more than the issues, and the page says so.
 const listedTwice = sample.findings.groups.reduce((n, g) => n + g.issues.length, 0) - sample.findings.total;
 const notAverage = `Not an average. Each figure is passed checks divided by checks settled. The two engines test different success criteria, so together they settle more checks (${int(sample.score.passed + sample.score.failed)}) than either alone (${int(sample.engines.alfa.passed + sample.engines.alfa.failed)} and ${int(sample.engines.axe.passed + sample.engines.axe.failed)})${sample.engines.alfa.failed === sample.score.failed && sample.engines.axe.failed === sample.score.failed ? `, and the same ${int(sample.score.failed)} failures weigh less among more checks` : ""}. Every failure either engine finds is counted.`;
@@ -259,23 +267,21 @@ const home = page(
 <p>It does the job that commercial accessibility platforms charge thousands of dollars a year for, on a schedule, with one of its two engines the engine behind Siteimprove’s own product. Free, open source, and on your own server.</p>
 <p><a href="/samples/"><strong>See sample reports</strong></a> · <a href="/trust/">Can I trust it?</a> · <a href="#install">How to install it</a></p>
 </div>
-<div class="outline" role="group" aria-label="An example, from the demonstration site that ships with a11yblick">
-<p class="label">Automated WCAG 2.1 AA score · demonstration site</p>
+<div class="outline" role="group" aria-label="An example: the first score of a real website">
+<p class="label">Automated WCAG 2.1 AA score · a real website’s first</p>
 <div>
-<p class="big" data-band="${band(sample.score.score)}">${one(sample.score.score)}</p>
-<p class="small muted">Of ${int(sample.score.passed + sample.score.failed)} checks of a success criterion on a page that both engines could settle, ${int(sample.score.passed)} passed and ${int(sample.score.failed)} failed.</p>
+<p class="big" data-band="${band(example.score.score)}">${one(example.score.score)}</p>
+<p class="small muted">A government website, on ${exampleDay}. Of ${int(example.score.passed + example.score.failed)} checks, each of one requirement on one web page, ${int(example.score.passed)} passed and ${int(example.score.failed)} failed.</p>
 </div>
 <div class="alone">
 <p class="label">How the two engines make it up</p>
-<p><span>Combined, the score<br><small>${int(sample.score.passed)} of ${int(sample.score.passed + sample.score.failed)} checks passed</small></span><strong>${one(sample.score.score)}</strong></p>
-<p><span>Alfa alone<br><small>${int(sample.engines.alfa.passed)} of ${int(sample.engines.alfa.passed + sample.engines.alfa.failed)} checks passed</small></span><strong>${one(sample.engines.alfa.score)}</strong></p>
-<p><span>axe-core alone<br><small>${int(sample.engines.axe.passed)} of ${int(sample.engines.axe.passed + sample.engines.axe.failed)} checks passed</small></span><strong>${one(sample.engines.axe.score)}</strong></p>
-<p class="small muted">${notAverage}</p>
+<p><span>Combined, the score<br><small>${int(example.score.passed)} of ${int(example.score.passed + example.score.failed)} checks passed</small></span><strong>${one(example.score.score)}</strong></p>
+<p><span>Alfa alone<br><small>${int(example.engines.alfa.passed)} of ${int(example.engines.alfa.passed + example.engines.alfa.failed)} checks passed</small></span><strong>${one(example.engines.alfa.score)}</strong></p>
+<p><span>axe-core alone<br><small>${int(example.engines.axe.passed)} of ${int(example.engines.axe.passed + example.engines.axe.failed)} checks passed</small></span><strong>${one(example.engines.axe.score)}</strong></p>
+<p class="small muted">Not an average. The two engines test different requirements, so together they settle more checks than either alone. A failure either one finds counts, except where only one reports it, by a rule that has been wrong on the W3C’s own test pages: a person looks at those, and they are not scored.</p>
 </div>
 <dl>
-<div><dt>pages</dt><dd>${int(sample.score.pages)}</dd></div>
-<div><dt>open issues</dt><dd>${int(sample.findings.total)}</dd></div>
-<div><dt>need review</dt><dd>${int(sample.score.needsReview)}</dd></div>
+<div><dt>web pages</dt><dd>${int(example.score.pages)}</dd></div>
 </dl>
 </div>
 </div>
@@ -798,7 +804,7 @@ ${audits
 <caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">Findings and mitigations, audit of ${day(a.date)}</caption>
 <thead><tr><th scope="col">#</th><th scope="col">Severity</th><th scope="col">Finding</th><th scope="col">Mitigation</th><th scope="col">Status</th></tr></thead>
 <tbody>
-${a.findings.map((f) => `<tr><td>${esc(f.id)}</td><td>${esc(f.severity)}</td><th scope="row"><strong>${esc(f.title)}.</strong> <span style="font-weight:400">${esc(f.finding)}</span><div class="small" style="font-weight:400;overflow-wrap:anywhere">${(f.where ?? "").split(",").map((w) => w.trim()).filter(Boolean).map((w) => (isFile(w) ? `<a href="${src(w, a.fixed ?? undefined)}"><code>${esc(w)}</code></a>` : `<code>${esc(w)}</code>`)).join(", ")}</div></th><td>${esc(f.mitigation)}</td><td><strong>${esc(f.status)}</strong></td></tr>`).join("\n")}
+${a.findings.map((f) => `<tr><td>${esc(f.id)}</td><td>${esc(f.severity)}</td><th scope="row"><strong>${esc(f.title)}.</strong> <span style="font-weight:400">${esc(f.finding)}</span><div class="small" style="font-weight:400;overflow-wrap:anywhere">${(f.where ?? "").split(",").map((w) => w.trim()).filter(Boolean).map((w) => (isFile(w) ? `<a href="${src(w, a.fixed ?? undefined)}"><code>${esc(w)}</code></a>` : `<code>${esc(w)}</code>`)).join(", ")}</div></th><td>${esc(f.mitigation)}</td><td class="finding-status" data-status="${esc(f.status)}">${esc(f.status)}</td></tr>`).join("\n")}
 </tbody>
 </table>
 </div>

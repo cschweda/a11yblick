@@ -1,4 +1,4 @@
-export { openDb, migrate, loadMigrations, backupDb, foreignSchema, checkCopy, transaction, MIGRATIONS_DIR } from "./open.ts";
+export { openDb, migrate, loadMigrations, backupDb, foreignSchema, refuseForeign, checkCopy, transaction, MIGRATIONS_DIR } from "./open.ts";
 export type { Db, Migration, OpenOptions } from "./open.ts";
 export { upsertSite, syncChecks, startScan, finishScan, setScanState, versionsChanged, engineNotes, storePage, markIssue, siteScore, engineVersions } from "./store.ts";
 export type { SiteInput, SiteRow, ScanRow, StartScan, StoredPage, StoreOptions, SiteScore, Pair, EngineNote } from "./store.ts";
@@ -14,7 +14,7 @@ export { frontierAdd, frontierClaim, frontierDone, frontierSkip, frontierRelease
 export type { FrontierRow, FrontierSource, FrontierCounts } from "./frontier.ts";
 export { notePage } from "./store.ts";
 export { recordScore, relabelOwners, setPageAside, PAGE_GONE, SET_ASIDE } from "./store.ts";
-export { loadProof } from "@a11yblick/scan-core";
+export { loadProof, loadTraps } from "@a11yblick/scan-core";
 export { alsoShown, issueShown, shownIn } from "./views.ts";
 export type { Beyond } from "./sites.ts";
 export { siteSummaries, siteOverview, scoreHistory, pointsGained, criteriaTable, understandingUrl, issueList, issueDetail, issueRescanPages, issuePages, pageList, pageDetail, scanList, scanDetail, reviewList, reviewGroups, setVerdict, measuredEnough, passMeasured, withdrawMeasured, exportIssues, exportOccurrences, exportPages, exportCriteria, exportReport, exportIssueReport, exportReportAll, exportReview, issueGroups, instanceCounts, engineFigures, engineDetail, publicSites, publicSummary, siteRecord } from "./views.ts";
@@ -30,9 +30,11 @@ export { pruneSite, pruneInstance, RETENTION } from "./retention.ts";
 export type { Pruned } from "./retention.ts";
 export { nightlyDue, nightlyFiles, nightlyFolder, nightlyReport, noteNightlyFailure, takeNightly } from "./nightly.ts";
 export type { NightlyBackup, NightlyReport } from "./nightly.ts";
-export { readFocus, readShot, saveFocus, saveShot, shotOf, shotRoot, tidyShots } from "./shots.ts";
+export { homePictureAt, isHome, readFocus, readHomePicture, saveHomePicture, readShot, saveFocus, saveShot, shotOf, shotRoot, tidyShots } from "./shots.ts";
 export type { ShotInfo } from "./shots.ts";
 export { ledgerEntries, ledgerHead, ledgerHeadFor, verifyLedger, pruneLedger, ledgerCsvRow, entryHash, LEDGER_HEADER, LEDGER_YEARS, GENESIS } from "./ledger.ts";
 export type { LedgerRow, LedgerFilter, LedgerCheck, LedgerKind, LedgerScore } from "./ledger.ts";
+export { QUESTIONS, answerQuestion, exportAnswer } from "./questions.ts";
+export type { Answer } from "./questions.ts";
 export { siteEvidence, exportLedger } from "./views.ts";
 export type { SiteEvidence } from "./views.ts";

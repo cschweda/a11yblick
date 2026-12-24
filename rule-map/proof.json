@@ -1,12 +1,12 @@
 {
-  "countedOn": "2026-12-21",
+  "countedOn": "2026-12-24",
   "engines": {
     "alfa": "0.121.0",
     "axe": "4.14.1"
   },
   "tests": {
-    "total": 432,
-    "passed": 432
+    "total": 604,
+    "passed": 604
   },
   "act": {
     "cases": 1213,
@@ -39,8 +39,8 @@
     "identical": 12
   },
   "selfScan": {
-    "screens": 34,
+    "screens": 43,
     "failures": 0,
-    "toReview": 218
+    "toReview": 212
   }
 }

@@ -1,8 +1,11 @@
 import { ruleKey } from "./engines/engine.ts";
-import { maskText, renderSnippet } from "./redact.ts";
+import { maskMessage, renderSnippet, shorten } from "./redact.ts";
 import { levelOf } from "./rule-map.ts";
 import type { RuleMap } from "./rule-map.ts";
 import type { EngineResult, NormalizedResult, SnippetNode } from "./types.ts";
+
+/** A stored snippet is for reading; the longest on record is under 4,000 characters. */
+const SNIPPET_MAX = 10_000;
 
 /** What the page agent returned for one engine target. */
 export interface Resolution {
@@ -29,11 +32,11 @@ export function normalize(result: EngineResult, resolution: Resolution | null, m
     level: levelOf(map, criteria),
     nodePath: resolution?.path ?? null,
     hasTarget: result.target !== null,
-    snippet: resolution?.snippet ? renderSnippet(resolution.snippet) : null,
+    snippet: resolution?.snippet ? shorten(renderSnippet(resolution.snippet), SNIPPET_MAX) : null,
     snippetTree: resolution?.snippet ?? null,
     landmark: resolution?.landmark ?? null,
     inContent: resolution?.inContent ?? null,
-    message: maskText(result.message),
+    message: maskMessage(result.message),
   };
   if (result.impact) out.impact = result.impact;
   if (frame) out.frame = frame;

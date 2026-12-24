@@ -287,6 +287,7 @@
   const ATTR_LIMIT = 200;
   const MAX_DEPTH = 3;
   const MAX_CHILDREN = 8;
+  const MAX_ATTRS = 100; // these limits are held to again in answers.ts
 
   function mask(text) {
     return text.replace(EMAIL, "[email]").replace(PHONE, "[phone]");
@@ -306,9 +307,10 @@
     const attrs = [];
     for (const attr of el.attributes) {
       if (attr.name === "value") continue;
-      attrs.push([attr.name, shorten(mask(attr.value), ATTR_LIMIT)]);
+      if (attrs.length >= MAX_ATTRS) break;
+      attrs.push([attr.name.slice(0, 200), shorten(mask(attr.value), ATTR_LIMIT)]);
     }
-    const node = { t: el.localName, a: attrs, c: [] };
+    const node = { t: el.localName.slice(0, 200), a: attrs, c: [] };
     // The outermost elements are copied without their contents: those are
     // the whole page, not a description of the element, and what a script
     // happens to have added to the head (a stylesheet for a part of the page
@@ -854,6 +856,14 @@
         // Only what is in the page's own document can be placed in its picture.
         if (el.ownerDocument !== document) return;
         if (each) each(el, box);
+        // What a style sheet writes before or after an element is in no text node.
+        for (const pseudo of ["::before", "::after"]) {
+          const content = getComputedStyle(el, pseudo).content;
+          if (content.length > 8 && content.length < 10000 && (content.search(EMAIL) >= 0 || content.search(PHONE) >= 0)) {
+            const r = el.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) hide.push(box(r));
+          }
+        }
         const field = isField(el);
         if (field || el.matches(EMBEDS)) {
           const r = el.getBoundingClientRect();
@@ -897,8 +907,9 @@
    * on top, and then no picture may be taken.
    * @param {string[]} wanted canonical paths, most important first
    * @param {number} maxMarks
+   * @param {{x: number, y: number, w: number, h: number}[]} closed parts the page's scripts cannot look into, covered whole
    */
-  function prepareShot(wanted, maxMarks) {
+  function prepareShot(wanted, maxMarks, closed) {
     clearShot();
     window.scrollTo(0, 0);
     const order = new Map(wanted.map((path, i) => [path, i]));
@@ -911,6 +922,7 @@
         if (r.width > 0 && r.height > 0) found.push({ path, ...box(r) });
       }
     });
+    hide.push(...closed);
     found.sort((a, b) => order.get(a.path) - order.get(b.path));
     const marks = found.slice(0, maxMarks).map((m, i) => ({ n: i + 1, ...m }));
 

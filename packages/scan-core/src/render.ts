@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { Browser, BrowserContext, Page, Request, Response } from "playwright";
+import type { Browser, BrowserContext, JSHandle, Page, Request, Response } from "playwright";
 import { instance, scanning } from "../../../a11yblick.config.ts";
 import { LIMITS } from "./status.ts";
 import type { Limits, PageFacts } from "./status.ts";
@@ -33,7 +33,8 @@ export const NETWORK_CAP_MS: number = scanning.networkCapMs;
 const LONG_LIVED = new Set(["websocket", "eventsource", "media", "ping"]);
 
 export const AGENT_SOURCE = readFileSync(new URL("./page-agent.js", import.meta.url), "utf8");
-const AGENT_KEY = "__a11yblick_agent__";
+/** Each page's agent. Held from here and under no name in the page, so a page can neither put its own in its place nor find it. */
+const agents = new WeakMap<Page, JSHandle>();
 
 export interface RenderOptions {
   /** replay this HAR instead of the network; anything not in it is aborted */
@@ -60,6 +61,8 @@ export interface RenderOptions {
    * sign-in that the operator owns: the app's own screens (the self-scan).
    */
   cookies?: { name: string; value: string; url: string }[];
+  /** the page's own way out (relay.ts), in place of the browser's */
+  proxy?: string;
 }
 
 /** The page's requests, as stabilization and the result need to see them. */
@@ -109,6 +112,8 @@ export async function render(browser: Browser, url: string, options: RenderOptio
     serviceWorkers: "block",
     acceptDownloads: false,
     permissions: [],
+    // `<-loopback>`: loopback addresses go there too, and are refused.
+    ...(options.proxy ? { proxy: { server: options.proxy, bypass: "<-loopback>" } } : {}),
     ...(options.recordHar ? { recordHar: { path: options.recordHar, mode: "full" as const, content: "embed" as const } } : {}),
   });
   if (options.cookies?.length) await context.addCookies(options.cookies);
@@ -294,23 +299,17 @@ async function replayBodies(context: BrowserContext, har: string, network: Netwo
 }
 
 /**
- * Install the page agent (idempotent). The source is sent as an expression
- * over the protocol, not through eval() in the page, so a Content Security
- * Policy without 'unsafe-eval' does not stop it.
+ * Install the page agent. The source is sent as an expression over the
+ * protocol, not through eval() in the page, so a Content Security Policy
+ * without 'unsafe-eval' does not stop it.
  */
 export async function installAgent(page: Page): Promise<void> {
-  await page.evaluate(
-    `(() => { if (!window[${JSON.stringify(AGENT_KEY)}]) Object.defineProperty(window, ${JSON.stringify(AGENT_KEY)}, ` +
-      `{ value: ${AGENT_SOURCE}, enumerable: false, configurable: true }); })()`,
-  );
+  agents.set(page, await page.evaluateHandle(`(${AGENT_SOURCE}\n)`));
 }
 
+/** Ask the agent. The answer is the page's word: check it (answers.ts) before using it. */
 export async function agent<T>(page: Page, method: string, ...args: unknown[]): Promise<T> {
-  return page.evaluate(
-    ({ key, method, args }) => {
-      const api = (window as unknown as Record<string, Record<string, (...a: unknown[]) => unknown>>)[key]!;
-      return api[method]!(...args) as T;
-    },
-    { key: AGENT_KEY, method, args },
-  );
+  const handle = agents.get(page);
+  if (!handle) throw new Error("the page agent is not installed");
+  return handle.evaluate((api, { method, args }) => (api as unknown as Record<string, (...a: unknown[]) => unknown>)[method]!(...args) as T, { method, args }) as Promise<T>;
 }

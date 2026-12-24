@@ -5,6 +5,7 @@ import type { Socket } from "node:net";
 import type { Duplex } from "node:stream";
 import { Refused, vet } from "@a11yblick/net-policy";
 import type { Policy } from "@a11yblick/net-policy";
+import config from "../../../a11yblick.config.ts";
 
 // The egress proxy (design §10.1). The worker runs other sites' JavaScript in
 // Chromium on your server; this is the worker's only way out, and it decides
@@ -63,7 +64,7 @@ export async function startProxy(options: ProxyOptions = {}): Promise<RunningPro
   const log = options.log ?? ((entry) => process.stdout.write(JSON.stringify(entry) + "\n"));
   const connectTimeoutMs = options.connectTimeoutMs ?? 10_000;
   const idleTimeoutMs = options.idleTimeoutMs ?? 120_000;
-  const maxConnections = options.maxConnections ?? 256;
+  const maxConnections = options.maxConnections ?? config.egressConnections.total;
   const policy: Policy = { ...(options.ports ? { ports: options.ports } : {}), ...(options.allow ? { allow: options.allow } : {}), ...(options.resolve ? { resolve: options.resolve } : {}) };
   const open = new Set<Duplex>();
   const entry = (decision: LogEntry["decision"], method: string, host: string, port: number, extra: Partial<LogEntry> = {}) => log({ at: new Date().toISOString(), decision, method, host, port, ...extra });

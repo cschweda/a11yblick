@@ -10,7 +10,7 @@ const open = new Map<number, number>();
 
 export default defineEventHandler(async (event) => {
   const session = sessionOf(event);
-  const { db, lib, accounts, auth } = await core();
+  const { lib, accounts, auth } = await core();
   const userId = session.user.id;
   if ((open.get(userId) ?? 0) >= config.instance.liveStreamsPerAccount) return fail(429, "Too many live status connections are open for this account. Close some tabs.");
   open.set(userId, (open.get(userId) ?? 0) + 1);
@@ -24,6 +24,8 @@ export default defineEventHandler(async (event) => {
     // role or sites may have changed, since the stream was opened.
     const user = auth.sessionAlive(accounts, session);
     if (!user) return void stream.close();
+    // And the database is looked at again: it may have been changed meanwhile (see core.ts).
+    const { db } = await core();
     const visible = auth.visibleSites(accounts, user);
     const ids = (db.prepare("select id from sites where deleting_at is null").all() as { id: number }[]).map((r) => r.id).filter((id) => visible === null || visible.includes(id));
     for (const id of ids) {

@@ -1,0 +1,117 @@
+import type { Box } from "./focus.ts";
+import type { Resolution } from "./normalize.ts";
+import type { ShotMark, SnippetNode } from "./types.ts";
+
+// What comes back from the page agent (page-agent.js) is checked here before
+// anything is done with it. The agent runs among the page's own scripts, and
+// a page can change the functions it is built on; so its limits are held to
+// again on this side, where a page cannot reach. For an ordinary page nothing
+// here changes anything.
+//
+// It does not make a page that forges a clean result honest: such a page
+// could as well show the scanner other content than its visitors.
+
+const bad = (what: string): never => {
+  throw new Error(`the page gave an answer that cannot be right (${what})`);
+};
+type Loose = Record<string, unknown>;
+const record = (value: unknown, what: string): Loose => (value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Loose) : bad(what));
+const text = (value: unknown, max: number): string => (typeof value === "string" ? value.slice(0, max) : "");
+const texts = (value: unknown, most: number, max: number): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string" && v.length <= max).slice(0, most) : []);
+export const checkNumber = (value: unknown, what = "a number"): number => (typeof value === "number" && Number.isFinite(value) ? value : bad(what));
+
+const ADDRESS_MAX = 2000;
+
+export interface PageInfo {
+  title: string;
+  elements: number;
+  frames: string[];
+  matched: string[];
+  textLength: number;
+  html: string;
+  contentType: string;
+  links: string[];
+  content: string;
+}
+
+export function checkPageInfo(value: unknown): PageInfo {
+  const v = record(value, "the page's facts");
+  return {
+    title: text(v.title, 1000),
+    elements: checkNumber(v.elements, "its elements"),
+    frames: texts(v.frames, 1000, 10_000),
+    matched: texts(v.matched, 1000, 1000),
+    textLength: checkNumber(v.textLength, "its text"),
+    html: text(v.html, 200_000),
+    contentType: text(v.contentType, 200),
+    links: texts(v.links, 5000, ADDRESS_MAX),
+    content: text(v.content, 2_000_000),
+  };
+}
+
+export function checkStabilized(value: unknown): { stable: boolean; waitedMs: number; mutations: number; arrived: boolean } {
+  const v = record(value, "how it settled");
+  return { stable: v.stable === true, waitedMs: checkNumber(v.waitedMs), mutations: checkNumber(v.mutations), arrived: v.arrived === true };
+}
+
+const LANDMARKS = new Set(["banner", "navigation", "main", "contentinfo", "complementary", "search", "form", "region", "none"]);
+/** As in page-agent.js: the same page must give the same copy on both sides. */
+const SNIPPET = { depth: 3, children: 8, attributes: 100, name: 200, value: 201, text: 81 };
+/** Characters of markup kept for one page's results. The most seen on a real page is far below it. */
+const MARKUP_MAX = 25_000_000;
+const PATH_MAX = 20_000;
+
+/** The agent's answers to `resolve`, one for each of the `wanted` questions. */
+export function checkResolutions(value: unknown, wanted: number): Resolution[] {
+  if (!Array.isArray(value)) return bad("its elements");
+  let markup = 0;
+  const some = (v: unknown, max: number) => {
+    const s = text(v, max);
+    markup += s.length;
+    return s;
+  };
+  const snippet = (value: unknown, depth: number): SnippetNode => {
+    const v = record(value, "an element");
+    const node: SnippetNode = { t: some(v.t, SNIPPET.name), a: [], c: [] };
+    if (Array.isArray(v.a)) for (const pair of v.a.slice(0, SNIPPET.attributes)) if (Array.isArray(pair)) node.a.push([some(pair[0], SNIPPET.name), some(pair[1], SNIPPET.value)]);
+    // Past the limit the page is given up, not cut: a cut copy would give its issues another identity.
+    if (markup > MARKUP_MAX) return bad("too much markup");
+    if (Array.isArray(v.c) && depth < SNIPPET.depth) for (const child of v.c.slice(0, SNIPPET.children)) node.c.push(typeof child === "string" ? some(child, SNIPPET.text) : snippet(child, depth + 1));
+    if (typeof v.more === "number" && Number.isFinite(v.more)) node.more = v.more;
+    return node;
+  };
+  return Array.from({ length: wanted }, (_, i): Resolution => {
+    const v = value[i] === undefined || value[i] === null ? {} : record(value[i], "an element");
+    const path = typeof v.path === "string" && v.path.length <= PATH_MAX ? v.path : null;
+    if (v.snippet === undefined) return { path };
+    return {
+      path,
+      snippet: snippet(v.snippet, 0),
+      landmark: typeof v.landmark === "string" && LANDMARKS.has(v.landmark) ? v.landmark : "none",
+      inContent: typeof v.inContent === "boolean" ? v.inContent : null,
+    };
+  });
+}
+
+const BOXES_MAX = 2000;
+export function checkBoxes(value: unknown): Box[] {
+  if (!Array.isArray(value) || value.length > BOXES_MAX) return bad("the places to cover");
+  return value.map((one) => {
+    const v = record(one, "a place");
+    return { x: checkNumber(v.x), y: checkNumber(v.y), w: checkNumber(v.w), h: checkNumber(v.h) };
+  });
+}
+
+export function checkShot(value: unknown, maxMarks: number): { ok: boolean; marks: ShotMark[]; width: number; height: number } {
+  const v = record(value, "its picture");
+  const marks = Array.isArray(v.marks) ? v.marks.slice(0, maxMarks) : [];
+  return {
+    ok: v.ok === true,
+    width: Math.max(1, checkNumber(v.width)),
+    height: Math.max(1, checkNumber(v.height)),
+    marks: marks.map((one) => {
+      const m = record(one, "a mark");
+      return { n: checkNumber(m.n), path: text(m.path, PATH_MAX), x: checkNumber(m.x), y: checkNumber(m.y), w: checkNumber(m.w), h: checkNumber(m.h) };
+    }),
+  };
+}

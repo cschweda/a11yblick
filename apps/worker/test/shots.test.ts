@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { deleteSite, readFocus, readShot, requestScan, shotOf, shotRoot, siteScore, tidyShots } from "@a11yblick/db";
+import { deleteSite, homePictureAt, isHome, readFocus, readHomePicture, readShot, requestScan, shotOf, shotRoot, siteScore, tidyShots } from "@a11yblick/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { rig } from "./helpers.ts";
 import type { Rig } from "./helpers.ts";
@@ -22,7 +22,7 @@ afterAll(async () => {
 
 const all = () => (existsSync(join(root, String(r.siteId))) ? readdirSync(join(root, String(r.siteId))) : []);
 // The pages' own pictures; those of keyboard focus (design §5.10) are PNGs beside them.
-const files = () => all().filter((name) => !name.endsWith(".png"));
+const files = () => all().filter((name) => !name.endsWith(".png") && name !== "home.jpg");
 
 describe("page pictures", () => {
   let score: number | null = null;
@@ -44,6 +44,10 @@ describe("page pictures", () => {
     expect(scanned.length).toBeGreaterThan(5);
     expect(files().sort()).toEqual(scanned.map((p) => `${p.id}.jpg`).sort());
     for (const page of others) expect(shotOf(r.db, root, page.id)).toBeNull();
+
+    // And one small one of the home page, for the site's card.
+    expect(homePictureAt(root, r.siteId)).toBeGreaterThan(0);
+    expect(readHomePicture(root, r.siteId)!.length).toBeLessThan(400_000);
 
     // Every outline is on an element that an open, failing occurrence on that page names.
     let marks = 0;
@@ -98,6 +102,33 @@ describe("page pictures", () => {
     expect(files().length).toBe(before);
     expect(files().every((name) => name.endsWith(".jpg"))).toBe(true);
   }, 240_000);
+
+  it("a home page with no picture yet is read again on a night when nothing changed, once", async () => {
+    const night = async () => {
+      requestScan(r.db, r.siteId, { type: "incremental", trigger: "schedule", by: "schedule" });
+      await r.worker({ shots: root }).drain();
+      return (r.db.prepare("select pages_done from scans order by id desc limit 1").get() as { pages_done: number }).pages_done;
+    };
+    rmSync(join(root, String(r.siteId), "home.jpg"));
+    const first = await night();
+    expect(homePictureAt(root, r.siteId)).not.toBeNull();
+    expect(await night()).toBe(first - 1);
+  }, 240_000);
+
+  it("the home page is where the site begins, however its address is written", () => {
+    expect(isHome("https://x.test/", "https://x.test")).toBe(true);
+    expect(isHome("https://x.test/docs/", "http://x.test/docs")).toBe(true);
+    expect(isHome("https://x.test/docs/a", "https://x.test/docs")).toBe(false);
+    expect(isHome("not an address", "https://x.test")).toBe(false);
+  });
+
+  it("a link in place of the home picture is not followed", () => {
+    const file = join(root, String(r.siteId), "home.jpg");
+    rmSync(file);
+    symlinkSync(shotOf(r.db, root, (r.db.prepare("select id from pages where shot is not null limit 1").get() as { id: number }).id)!.file, file);
+    expect(homePictureAt(root, r.siteId)).toBeNull();
+    expect(readHomePicture(root, r.siteId)).toBeNull();
+  });
 
   it("a deleted site's pictures go with it", () => {
     expect(tidyShots(r.db, root)).toBe(0);

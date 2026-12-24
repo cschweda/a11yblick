@@ -28,7 +28,7 @@ async function print() {
     <div class="printonly printhead">
       <p class="printhead-kind">Automated accessibility report · WCAG 2.1 A and AA</p>
       <p v-if="site"><strong>{{ site }}</strong>: {{ props.title }}</p>
-      <p>Printed {{ fmtDate(at, tz) }}<template v-if="me"> by {{ me.user.name }}</template>, from a11yblick<template v-if="version"> {{ version }}</template></p>
+      <p>Printed {{ fmtDate(at, tz) }}<template v-if="me"> by {{ me.user.name }}</template>, from {{ version ? `a11yblick ${version}` : "a11yblick" }}</p>
       <p class="mono">{{ address }}</p>
     </div>
   </div>

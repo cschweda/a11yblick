@@ -59,12 +59,19 @@ export function outOfScope(url: string, scope: Scope): string | null {
 
 /** Why this address is not visited, or null when it may be. */
 export function refusal(url: string, rules: CrawlRules): string | null {
-  if (url.length > 2000) return "address too long";
+  if (url.length > crawlConfig.addressMaxLength) return "address too long";
   if (!inScope(url, rules.baseUrl)) return "outside the site";
   const why = outOfScope(url, rules.scope);
   if (why) return why;
   if (!rules.robots.allowed(url)) return "disallowed by robots.txt";
   return null;
+}
+
+/** Notes as they are stored: they name addresses the site made up, so they have a size. */
+export function shortNotes(notes: string[]): string[] {
+  const { most, length } = crawlConfig.notes;
+  const kept = notes.slice(0, most).map((note) => (note.length > length ? `${note.slice(0, length)}…` : note));
+  return notes.length > most ? [...kept, `${notes.length - most} more like these`] : kept;
 }
 
 export interface Discovery {
@@ -91,7 +98,10 @@ export async function readRobots(site: Pick<SiteRow, "base_url" | "robots_overri
   const address = new URL("/robots.txt", site.base_url).toString();
   const file = await readSiteFile(address, options);
   let robots: Robots;
-  if (file.ok) robots = parseRobots(file.text);
+  if (file.ok) {
+    robots = parseRobots(file.text);
+    if (robots.leftOut) notes.push(`robots.txt has ${robots.leftOut} more rules than are read (${crawlConfig.robotsRules}, ${crawlConfig.robotsWildcards} of them with a *); those are not followed`);
+  }
   else if (file.status !== null && file.status >= 400 && file.status < 500) robots = ALLOW_ALL;
   else {
     // The standard: a robots.txt that cannot be read (a server error, no
@@ -221,7 +231,7 @@ export async function discover(db: Db, scan: { id: number; type: string; urls: s
   const notes: string[] = [];
   const { stop: _stop, ...net } = options;
   // What the scan is doing while it prepares, for whoever is watching (§6.4).
-  const step = (doing: string | null) => db.prepare("update scans set step = ? where id = ?").run(doing, scan.id);
+  const step = (doing: string | null) => db.prepare("update scans set step = ? where id = ?").run(doing?.slice(0, crawlConfig.notes.length) ?? null, scan.id);
   step("Reading robots.txt");
   const robots = await readRobots(site, { ...net, signal: AbortSignal.timeout(60_000) }, notes);
   const rules = rulesFor(site, robots);
@@ -301,6 +311,6 @@ export async function discover(db: Db, scan: { id: number; type: string; urls: s
   if (twins) notes.push(`${twins} address${twins === 1 ? " was" : "es were"} set aside as a second spelling of a page already listed (the same address with and without a trailing slash, or by http and https); each such page is scanned once`);
   step(null);
   syncPagesFound(db, scan.id);
-  db.prepare("update scans set note = ? where id = ?").run(JSON.stringify(notes), scan.id);
-  return { robots, notes };
+  db.prepare("update scans set note = ? where id = ?").run(JSON.stringify(shortNotes(notes)), scan.id);
+  return { robots, notes: shortNotes(notes) };
 }

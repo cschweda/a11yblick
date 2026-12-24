@@ -1,0 +1,50 @@
+<script setup lang="ts">
+import type { Answer, SiteEvidence } from "@a11yblick/db";
+
+// What an auditor asks about this site, answered on one page: to print, or
+// to read signed in, where each figure leads to what is behind it.
+type Evidence = Pick<SiteEvidence, "site" | "score" | "engines" | "firstScanAt" | "lastScanAt" | "scansCompleted"> & {
+  at: string;
+  ledger: SiteEvidence["ledger"] & { head: { seq: number; hash: string; at: string } | null };
+  answers: (Answer & { total: number })[];
+};
+const id = Number(useRoute().params.id);
+const { data } = await usePageData<Evidence>(`/api/sites/${id}/evidence`);
+const e = computed(() => data.value);
+const me = useMe();
+const admin = computed(() => me.value?.user.role === "admin");
+</script>
+
+<template>
+  <div class="evidence">
+    <SiteHead :site="{ id: e.site.id, name: e.site.name }" title="For auditors" />
+
+    <section class="section panel" aria-labelledby="ev-now">
+      <h2 id="ev-now">{{ e.site.name }}</h2>
+      <p class="mono" style="overflow-wrap: anywhere">{{ e.site.address }}</p>
+      <dl class="facts" style="margin-top: 1.25rem">
+        <div><dt>Automated WCAG 2.1 AA score</dt><dd class="figure" :data-band="scoreBand(e.score.score)">{{ fmtScore(e.score.score) }}</dd><dd class="small muted">{{ fmtInt(e.score.passed) }} passed, {{ fmtInt(e.score.failed) }} failed, on {{ plural(e.score.pagesIncluded, "page") }}</dd></div>
+        <div><dt>Last scanned</dt><dd style="font-weight: 700"><AppTime :at="e.lastScanAt" /></dd></div>
+        <div><dt>First scanned</dt><dd style="font-weight: 700"><AppTime :at="e.firstScanAt" /></dd></div>
+        <div><dt>Completed scans</dt><dd class="figure">{{ fmtInt(e.scansCompleted) }}</dd></div>
+      </dl>
+      <p style="margin-top: 1.25rem">The score is the share of automated checks that passed. Two independent engines, Alfa and axe-core, test every page. A machine can test only part of WCAG, so this is evidence of regular testing and of what it found, not a statement of conformance.</p>
+    </section>
+
+    <section v-for="a in e.answers" :key="a.id" class="section panel" :aria-labelledby="`q-${a.id}`">
+      <h2 :id="`q-${a.id}`" style="font-size: 1.375rem">{{ a.question }}</h2>
+      <p style="font-weight: 700; margin-top: 0.5rem">{{ a.answer }}</p>
+      <template v-if="a.total">
+        <AnswerTable :answer="a" :site-id="e.site.id" />
+        <p v-if="a.total > a.rows.length || admin" class="small muted" style="margin-top: 0.5rem"><template v-if="a.total > a.rows.length">The first {{ a.rows.length }} of {{ fmtInt(a.total) }} rows. </template><a v-if="admin" class="noprint" :href="`/api/admin/questions/${a.id}/export?site=${e.site.id}`">Download {{ a.total === 1 ? "the row" : `all ${fmtInt(a.total)} rows` }} (CSV)<span class="sr-only">: {{ a.question }}</span></a></p>
+      </template>
+    </section>
+
+    <section class="section panel" aria-labelledby="ev-proof">
+      <h2 id="ev-proof" style="font-size: 1.375rem">How can it be shown that a result was not changed later?</h2>
+      <p>Every page result is written to a ledger in which each entry carries a hash of itself and of the one before, so a change shows. This site has {{ plural(e.ledger.entries, "entry", "entries") }}<template v-if="e.ledger.first"> since <AppTime :at="e.ledger.first" format="date" /></template>.</p>
+      <p v-if="e.ledger.head" class="small">Newest entry: {{ e.ledger.head.seq }}, <AppTime :at="e.ledger.head.at" />. Its hash: <span class="mono" style="overflow-wrap: anywhere">{{ e.ledger.head.hash }}</span></p>
+      <p class="small muted">Read from the database <AppTime :at="e.at" />.</p>
+    </section>
+  </div>
+</template>

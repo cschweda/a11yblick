@@ -17,7 +17,11 @@ import type { Network } from "./render.ts";
 import { loadRuleMap, loadTrust } from "./rule-map.ts";
 import type { RuleMap, TrustTable } from "./rule-map.ts";
 import { FORMULA_VERSION, scorePage } from "./score.ts";
-import { scanning } from "../../../a11yblick.config.ts";
+import config, { scanning } from "../../../a11yblick.config.ts";
+import { checkBoxes, checkNumber, checkPageInfo, checkResolutions, checkShot, checkStabilized } from "./answers.ts";
+import { closedParts } from "./closed.ts";
+import { maskMessage, maskText } from "./redact.ts";
+import { startRelay } from "./relay.ts";
 import { LIMITS, detectStatus, loadBlockMarkers } from "./status.ts";
 import type { BlockMarkers, Limits } from "./status.ts";
 import type {
@@ -57,25 +61,17 @@ export interface ScanOptions {
   confine?: { hosts: string[]; rewrite?: Record<string, string> };
   /** paths on the page's host that are refused (see RenderOptions.refusePaths) */
   refusePaths?: string[];
+  /** the egress proxy: the page gets a way to it of its own (relay.ts) */
+  proxy?: string;
   ruleMap?: RuleMap;
   trust?: TrustTable;
   markers?: BlockMarkers;
   /** take the page's picture, failing elements outlined (design §5.6) */
   screenshot?: boolean;
+  /** also take a small picture of the top of the page, with no outlines; needs `screenshot` */
+  homePicture?: boolean;
   /** internal, for probePage: stop before the engines */
   probeOnly?: boolean;
-}
-
-interface PageInfo {
-  title: string;
-  elements: number;
-  frames: string[];
-  matched: string[];
-  textLength: number;
-  html: string;
-  contentType: string;
-  links: string[];
-  content: string;
 }
 
 interface Stabilized {
@@ -108,7 +104,7 @@ async function stabilize(page: Page, network: Network): Promise<Stabilized> {
       await network.drained(deadline);
       const waited = Math.round(performance.now() - before);
       if (scroll) passes++;
-      const dom = await agent<Stabilized>(page, scroll ? "stabilize" : "settle", QUIET_MS, STABILIZE_CAP_MS);
+      const dom = checkStabilized(await agent(page, scroll ? "stabilize" : "settle", QUIET_MS, STABILIZE_CAP_MS));
       total.stable = dom.stable;
       total.waitedMs += waited + dom.waitedMs;
       total.mutations += dom.mutations;
@@ -233,6 +229,47 @@ export function scanVersions(browser: Browser, map: RuleMap = loadRuleMap(), tru
  * paths, normalize, merge, reconcile, score.
  */
 export async function scanPage(browser: Browser, url: string, options: ScanOptions = {}): Promise<PageResult> {
+  const relay = options.proxy ? await startRelay(options.proxy, config.egressConnections.perPage) : null;
+  let result: PageResult;
+  try {
+    result = await scanThrough(browser, url, options, relay?.url);
+  } finally {
+    await relay?.close();
+  }
+  // The page did not get everything it asked for, and it cannot be known what
+  // was missing: nothing is concluded from it (AGENTS.md rule 3).
+  const why = relay?.lost ? `${SCANNER_CONNECTION} the scanner's own proxy was full or could not be reached while the page loaded` : relay?.turnedAway ? `the page opened more than ${config.egressConnections.perPage} connections at once` : null;
+  if (why) return { ...emptyResult(url, result.versions), httpStatus: result.httpStatus, finalUrl: result.finalUrl, timing: result.timing, network: result.network, status: "failed", statusReason: why };
+  return withoutPersonalData(result);
+}
+
+/** How the reason begins when the scanner's own connection failed: the page is not at fault, and is tried again. */
+export const SCANNER_CONNECTION = "scanner connection:";
+
+/**
+ * The last pass before a result leaves here (rule 9). Engines and the page
+ * are asked about elements by path, so paths are masked only now: an address
+ * in broken markup (`<dana@example.org>`) is an element, and in the path of
+ * everything inside it. The fingerprint has no path in it.
+ */
+function withoutPersonalData(result: PageResult): PageResult {
+  const known = new Map<string, string>();
+  const clean = <T extends string | null>(path: T): T => {
+    if (path === null) return path;
+    let masked = known.get(path);
+    if (masked === undefined) known.set(path, (masked = maskText(path)));
+    return masked as T;
+  };
+  for (const r of result.results) r.nodePath = clean(r.nodePath);
+  for (const f of result.findings) f.nodePath = clean(f.nodePath);
+  for (const c of result.contrast ?? []) c.nodePath = clean(c.nodePath);
+  for (const f of result.focus ?? []) f.nodePath = clean(f.nodePath);
+  for (const m of result.screenshot?.marks ?? []) m.path = clean(m.path);
+  if (result.statusReason) result.statusReason = maskMessage(result.statusReason);
+  return result;
+}
+
+async function scanThrough(browser: Browser, url: string, options: ScanOptions, proxy: string | undefined): Promise<PageResult> {
   const map = options.ruleMap ?? loadRuleMap();
   const trust = options.trust ?? loadTrust();
   const markers = options.markers ?? loadBlockMarkers();
@@ -250,6 +287,7 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
     ...(options.confine ? { confine: options.confine } : {}),
     ...(options.refusePaths ? { refusePaths: options.refusePaths } : {}),
     ...(options.cookies ? { cookies: options.cookies } : {}),
+    ...(proxy ? { proxy } : {}),
     limits,
   });
   const { context, page, facts, network } = rendered;
@@ -285,7 +323,7 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
       result.network = { pendingRequests: stabilized.pendingRequests ?? 0, replayUnmatched: [...new Set(network.unmatched)].sort(), replayApproximate: network.approximate, ...(network.refused.length ? { refused: [...new Set(network.refused)].sort() } : {}) };
       timing.stabilizeMs = stabilized.waitedMs;
       const selectors = markers.markers.filter((m) => m.where === "selector").map((m) => m.pattern);
-      const info = await agent<PageInfo>(page, "pageInfo", selectors, options.contentSelector ?? "");
+      const info = checkPageInfo(await agent(page, "pageInfo", selectors, options.contentSelector ?? ""));
       facts.title = info.title;
       facts.html = info.html;
       facts.frames = info.frames;
@@ -324,7 +362,7 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
       await agent<number>(page, "begin");
       const runs: EngineRun[] = [];
       for (const engine of engines) runs.push(await engine.run(page, over.signal));
-      const mutated = await agent<number>(page, "mutations");
+      const mutated = checkNumber(await agent(page, "mutations"), "its changes");
 
       const flat = runs.flatMap((run) => run.results);
       const resolveStarted = performance.now();
@@ -332,11 +370,14 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
         .map((r, index) => ({ r, index }))
         .filter(({ r }) => r.target !== null)
         .map(({ r, index }) => ({ index, ref: r.target, detail: r.outcome !== "passed" }));
-      const answers = await agent<Resolution[]>(
-        page,
-        "resolve",
-        requests.map(({ ref, detail }) => ({ ref, detail })),
-        options.contentSelector ?? "",
+      const answers = checkResolutions(
+        await agent(
+          page,
+          "resolve",
+          requests.map(({ ref, detail }) => ({ ref, detail })),
+          options.contentSelector ?? "",
+        ),
+        requests.length,
       );
       await agent<void>(page, "stopCounting");
       const resolutions: (Resolution | null)[] = flat.map(() => null);
@@ -402,6 +443,8 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
       // After everything that reads the page: the picture changes the page (outlines, blocked-out
       // fields), and only the phone measurement and the look at focus come after it, with what the picture added taken away. A page whose picture
       // cannot be taken is still a scanned page.
+      const top = options.homePicture ? await takeShot(page, [], scanning.picture.homeHeightPx).catch(() => null) : null;
+      if (top) result.homePicture = top.jpeg;
       const shot = await takeShot(page, result.findings).catch(() => null);
       if (shot) result.screenshot = shot;
     }
@@ -423,7 +466,15 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
             await page.setViewportSize({ ...scanning.viewport });
             await page.waitForTimeout(250);
           }
-          return seeFocus(page, paths, () => agent<Box[]>(page, "privateOnScreen"));
+          const closed = await closedParts(page);
+          const onScreen = async (): Promise<Box[]> => {
+            const boxes = checkBoxes(await agent(page, "privateOnScreen"));
+            const hidden = await closed.boxes();
+            if (!hidden.length) return boxes;
+            const [left, top] = await page.evaluate(() => [Math.round(window.scrollX), Math.round(window.scrollY)] as const);
+            return [...boxes, ...hidden.map((b) => ({ ...b, x: b.x - left, y: b.y - top }))];
+          };
+          return seeFocus(page, paths, onScreen).finally(() => closed.close());
         })().catch(() => []);
         if (seen.length) result.focus = seen;
       }
@@ -445,15 +496,18 @@ export async function scanPage(browser: Browser, url: string, options: ScanOptio
 export const SHOT_MAX_HEIGHT: number = scanning.picture.maxHeightPx;
 const SHOT_MAX_MARKS: number = scanning.picture.maxMarks;
 
-async function takeShot(page: Page, findings: Finding[]): Promise<PageShot> {
+async function takeShot(page: Page, findings: Finding[], maxHeight: number = SHOT_MAX_HEIGHT): Promise<PageShot> {
   // Scored failures first, then the others; each element once.
   const failed = findings.filter((f) => f.outcome === "failed" && f.nodePath);
   const wanted = [...new Set([...failed.filter((f) => f.scored), ...failed.filter((f) => !f.scored)].map((f) => f.nodePath!))];
-  const ready = await agent<{ ok: boolean; marks: ShotMark[]; width: number; height: number }>(page, "prepareShot", wanted, SHOT_MAX_MARKS);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const closed = await closedParts(page);
+  const covered = await closed.boxes().finally(() => closed.close());
+  const ready = checkShot(await agent(page, "prepareShot", wanted, SHOT_MAX_MARKS, covered), SHOT_MAX_MARKS);
   // If what was blocked out cannot be shown to be on top, there is no picture.
   if (!ready.ok) throw new Error("the blocked-out parts could not be put on top of the page");
   const width = Math.min(ready.width, 1920);
-  const height = Math.min(ready.height, SHOT_MAX_HEIGHT);
+  const height = Math.min(ready.height, maxHeight);
   const jpeg = await page.screenshot({ type: "jpeg", quality: 55, fullPage: true, clip: { x: 0, y: 0, width, height }, animations: "disabled", caret: "hide", timeout: 15_000 });
   const marks = ready.marks.filter((m) => m.y < height && m.x < width);
   return { jpeg, width, height, cut: ready.height > height, marks, unmarked: wanted.length - marks.length };
@@ -535,7 +589,7 @@ async function framesOf(page: Page, pass: Pick<Pass, "flat" | "resolutions">): P
       let host: string | null = null;
       try {
         const element = await page.$(outer);
-        host = new URL((await (await element?.contentFrame())?.url()) ?? "").host || null;
+        host = maskText(new URL((await (await element?.contentFrame())?.url()) ?? "").host.slice(0, 253)) || null;
       } catch {
         // The frame has gone, or has no address: nothing to say about it.
       }

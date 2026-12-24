@@ -35,6 +35,7 @@ import {
   scoreHistory,
   setPageAside,
   setVerdict,
+  siteEvidence,
   siteOverview,
   siteRecord,
   siteScore,
@@ -644,13 +645,29 @@ describe("the public summary", () => {
   it("carries scores and dates and nothing that names a finding, a page or a person", () => {
     const summary = publicSummary(r.db, choice());
     expect(Object.keys(summary).sort()).toEqual(["contact", "engines", "owner", "sites"]);
-    expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "first", "lastScanAt", "name", "pages", "pagesNotRead", "pagesSetAside", "provisional", "scans", "score", "trend"]);
+    expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "failed", "first", "lastScanAt", "name", "pages", "pagesNotRead", "pagesSetAside", "passed", "picture", "provisional", "scans", "score", "splits", "trend"]);
+    // How the score is made: each engine's own figure, as the overview shows it, and nothing more about either.
+    const { score, engines } = siteEvidence(r.db, r.siteId)!;
+    expect(summary.sites[0]).toMatchObject({ passed: score.passed, failed: score.failed });
+    expect(Object.keys(summary.sites[0]!.splits).sort()).toEqual(["alfa", "axe"]);
+    for (const engine of ["alfa", "axe"] as const) expect(summary.sites[0]!.splits[engine]).toEqual({ score: engines[engine].score, passed: engines[engine].passed, failed: engines[engine].failed });
     for (const point of summary.sites[0]!.trend) expect(Object.keys(point).sort()).toEqual(["at", "provisional", "score"]);
     const text = JSON.stringify(summary);
     const paths = (r.db.prepare("select url from pages where site_id = ?").all(r.siteId) as { url: string }[]).map((p) => new URL(p.url).pathname).filter((path) => path.length > 1);
     expect(paths.length).toBeGreaterThan(0);
     for (const path of paths) expect(text).not.toContain(path);
     for (const word of ["snippet", "issue", "check", "criteria", "requested", "accessible name"]) expect(text).not.toContain(word);
+  });
+
+  it("gives each engine's figure as it is now, when a page is set aside and put back", () => {
+    const split = () => publicSummary(r.db, choice()).sites[0]!.splits;
+    const now = () => siteEvidence(r.db, r.siteId)!.engines;
+    const before = split();
+    const page = r.db.prepare("select id from pages where site_id = ? and latest_scanned_result_id is not null order by id desc limit 1").get(r.siteId) as { id: number };
+    r.db.prepare("update pages set set_aside_at = '2026-12-24T00:00:00Z', set_aside_by = 'x', set_aside_reason = 'y' where id = ?").run(page.id);
+    expect(split().axe.passed).toBe(now().axe.passed);
+    r.db.prepare("update pages set set_aside_at = null, set_aside_by = null, set_aside_reason = null where id = ?").run(page.id);
+    expect(split()).toEqual(before);
   });
 
   it("counts every check that read a page or gave a score, and never fewer than the trend shows", async () => {

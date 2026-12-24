@@ -4,7 +4,7 @@ import { chmodSync, createReadStream, createWriteStream, existsSync, lstatSync, 
 import { basename, dirname, join, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { createGunzip } from "node:zlib";
-import { auth, backupDb, checkCopy, foreignSchema, loadMigrations, nightlyFolder, nightlyReport, openDb, siteScore, siteStatus, workerRunning } from "@a11yblick/db";
+import { auth, backupDb, checkCopy, loadMigrations, nightlyFolder, nightlyReport, openDb, siteScore, siteStatus, refuseForeign, workerRunning } from "@a11yblick/db";
 
 // Operations commands: what the person who keeps an instance running uses.
 // In an installed instance they run inside the web container
@@ -102,8 +102,11 @@ export function status(options: { db: string }): string {
   if (!existsSync(options.db)) throw new Error(`no database at ${options.db}`);
   const db = openDb(options.db, { migrate: false });
   try {
-    const foreign = foreignSchema(db);
-    if (foreign.length) throw new Error(line(`${options.db} holds something a11yblick did not make (${foreign.join(", ")}), and was not read. Run a11yblick doctor.`));
+    try {
+      refuseForeign(db);
+    } catch (error) {
+      throw new Error(line(`${options.db} was not read: ${error instanceof Error ? error.message : String(error)}. Run a11yblick doctor.`));
+    }
     const lines: string[] = [];
     const worker = db.prepare("select heartbeat_at, info from worker_state where id = 1").get() as { heartbeat_at: string; info: string } | undefined;
     const age = worker ? Math.round((Date.now() - new Date(worker.heartbeat_at).getTime()) / 1000) : null;
@@ -217,6 +220,7 @@ export async function restore(options: { db: string; from: string; accounts?: st
     let live: ReturnType<typeof openDb> | null = null;
     try {
       live = openDb(options.db, { migrate: false });
+      refuseForeign(live); // then its word about the worker is worth nothing, and it is as good as damaged
       if (workerRunning(live, 60)) throw new Error("the worker was running less than a minute ago. Stop the app first (docker compose stop web worker), or pass --force if it is stopped.");
     } catch (error) {
       if (error instanceof Error && error.message.startsWith("the worker was running")) throw error;
@@ -288,8 +292,7 @@ export function doctor(options: { db: string; accounts?: string | undefined; bac
     try {
       const db = openDb(options.db, { migrate: false });
       try {
-        const foreign = foreignSchema(db);
-        if (foreign.length) throw new Error(`it holds something a11yblick did not make (${foreign.join(", ")}). Only the worker writes to it besides the web app: find out how it got there`);
+        refuseForeign(db);
         const integrity = (db.prepare("pragma integrity_check").get() as { integrity_check: string }).integrity_check;
         out.push(integrity === "ok" ? { ok: true, what: `database ${options.db}: intact, ${(statSync(options.db).size / 1048576).toFixed(1)} MB` } : { ok: false, what: `database fails its integrity check: ${integrity}`, fix: `Restore the newest backup:\n      ${restoreSteps}` });
         const known = loadMigrations().length;

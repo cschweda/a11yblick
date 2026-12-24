@@ -7,7 +7,7 @@ interface Settings {
 }
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, refresh } = await usePageData<{ canEdit: boolean; isAdmin: boolean; settings: Settings; timeZone: string }>(`/api/sites/${id}/settings`);
+const { data, refresh } = await usePageData<{ canEdit: boolean; isAdmin: boolean; neverScanned: boolean; settings: Settings; timeZone: string }>(`/api/sites/${id}/settings`);
 const s = data.value.settings;
 const site = computed(() => ({ id, name: data.value.settings.name }));
 const off = !data.value.canEdit;
@@ -30,7 +30,9 @@ const form = reactive({
 });
 const sched = (x?: Sched) => reactive({ on: !!x, every: x?.every ?? "week", hour: x?.hour ?? 2, weekday: x?.weekday ?? 0, day: x?.day ?? 1 });
 const full = sched(s.schedules.full);
-const incremental = sched(s.schedules.incremental ?? undefined);
+// A site that has not been set up yet is offered a nightly look at what changed; saving keeps it.
+const unset = data.value.neverScanned && !s.schedules.full && !s.schedules.incremental;
+const incremental = sched(s.schedules.incremental ?? (unset ? { every: "day", hour: 3 } : undefined));
 const out = (x: ReturnType<typeof sched>): Sched | undefined => (x.on ? { every: x.every, hour: Number(x.hour), ...(x.every === "week" ? { weekday: Number(x.weekday) } : {}), ...(x.every === "month" ? { day: Number(x.day) } : {}) } : undefined);
 const split = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean);
 
@@ -65,6 +67,24 @@ async function save() {
   }
 }
 
+// The first scan: what is filled in is saved, then every page is scanned.
+const first = computed(() => data.value.neverScanned && !off);
+const settingsForm = ref<HTMLFormElement | null>(null);
+async function scanNow() {
+  if (busy.value || !settingsForm.value?.reportValidity()) return;
+  await save();
+  if (error.value) return;
+  busy.value = true;
+  try {
+    await api(`/api/sites/${id}/scan`, { method: "POST", body: { type: "full" } });
+    await navigateTo(`/sites/${id}`);
+  } catch (e) {
+    error.value = (e as Error).message;
+  } finally {
+    busy.value = false;
+  }
+}
+
 const confirm = ref("");
 const deleteError = ref("");
 async function remove() {
@@ -82,10 +102,17 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
 <template>
   <div>
     <SiteHead :site="site" title="Settings" />
-    <p v-if="route.query.new" class="notice" style="margin-top: 1.75rem">The site was added. Check the scope and the schedule below, then start its first scan from the <NuxtLink :to="`/sites/${id}`">overview</NuxtLink>.</p>
+    <section v-if="first" class="firstscan" aria-labelledby="first-h">
+      <div>
+        <h2 id="first-h">{{ route.query.new ? "The site was added. Scan it now?" : "This site has not been scanned yet" }}</h2>
+        <p>Fill in the details below first if you like. Scan now saves them, then starts a full scan of every page.</p>
+        <p v-if="error" class="error" role="alert">{{ error }}</p>
+      </div>
+      <UButton type="button" size="xl" :disabled="busy" @click="scanNow">Scan now</UButton>
+    </section>
     <p v-if="off" class="notice-quiet" style="margin-top: 1.75rem">You can read these settings. Changing them needs the editor role on this site.</p>
 
-    <form @submit.prevent="save">
+    <form ref="settingsForm" @submit.prevent="save">
       <section class="section panel grid12" aria-labelledby="s-site">
         <div class="col-4"><h2 id="s-site">The site</h2></div>
         <div class="col-8 form">
@@ -177,9 +204,12 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
       </section>
 
       <section v-if="!off" class="section">
-        <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <p v-if="error && !first" class="error" role="alert">{{ error }}</p>
         <p v-if="saved" class="notice-quiet" role="status">{{ saved }}</p>
-        <UButton type="submit" size="lg" :disabled="busy">Save settings</UButton>
+        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem">
+          <UButton v-if="first" type="button" size="lg" :disabled="busy" @click="scanNow">Save and scan now</UButton>
+          <UButton type="submit" size="lg" :disabled="busy" :color="first ? 'neutral' : 'primary'" :variant="first ? 'outline' : 'solid'">Save settings</UButton>
+        </div>
       </section>
     </form>
 

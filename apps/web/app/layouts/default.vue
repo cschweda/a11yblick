@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const me = useMe();
-// The name and mark lead to the project's home page, signed in or not.
+// The name and mark lead to this app's own front page; the project's site is linked in the footer.
 const homepage = useRuntimeConfig().public.homepage;
 const route = useRoute();
 const colorMode = useColorMode();
@@ -41,13 +41,14 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
   <div class="page">
     <a class="skip" href="#main">Skip to content</a>
     <header class="mast">
-      <a class="brand" :href="homepage"><svg class="brandmark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="1" y="1" width="6" height="22" fill="currentColor"/><rect x="10" y="10" width="13" height="13" class="brandmark-accent"/></svg>a11yblick</a>
+      <a class="brand" href="/"><svg class="brandmark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="1" y="1" width="6" height="22" fill="currentColor"/><rect x="10" y="10" width="13" height="13" class="brandmark-accent"/></svg>a11yblick</a>
       <nav aria-label="Main">
         <ul>
           <li v-if="me"><NuxtLink to="/" :aria-current="here('/') ? 'page' : undefined">Sites</NuxtLink></li>
           <li v-else><NuxtLink to="/summary" :aria-current="here('/summary') ? 'page' : undefined">Scores</NuxtLink></li>
           <li v-if="seesAll(me?.user.role)"><NuxtLink :to="me?.user.role === 'superadmin' ? '/admin' : '/admin/audit'" :aria-current="here('/admin') ? 'page' : undefined">Admin</NuxtLink></li>
           <li><NuxtLink to="/trust" :aria-current="here('/trust') ? 'page' : undefined">Can I trust this?</NuxtLink></li>
+          <li><NuxtLink to="/proof" :aria-current="here('/proof') ? 'page' : undefined">Proof</NuxtLink></li>
           <li><NuxtLink to="/technical" :aria-current="here('/technical') ? 'page' : undefined">Technical details</NuxtLink></li>
           <li v-if="me"><NuxtLink to="/security" :aria-current="here('/security') ? 'page' : undefined">Security</NuxtLink></li>
         </ul>
@@ -66,7 +67,7 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
       </div>
       <div v-if="me" class="who">
         <StatusDot />
-        <NuxtLink to="/account">{{ me.user.name }}</NuxtLink>
+        <NuxtLink to="/account">Your account</NuxtLink>
         <span>
           <label for="theme" class="sr-only">Theme</label>
           <select id="theme" class="sel" style="min-height: 1.75rem; padding: 0.1rem 0.4rem" :value="me.user.theme" @change="setTheme">
@@ -79,11 +80,11 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
       </div>
     </header>
     <main id="main" tabindex="-1" style="outline: none">
-      <WhatThisIs v-if="!me || route.path === '/trust' || route.path === '/technical'" />
+      <WhatThisIs v-if="!me || route.path === '/trust' || route.path === '/proof' || route.path === '/technical'" />
       <slot />
     </main>
     <footer class="foot">
-      <p><HealthMark /></p>
+      <p><HealthMark /> · <a :href="homepage">About a11yblick</a></p>
       <p>Automated checks find some accessibility problems, not all of them. The score counts what two rule engines can test on the pages that were scanned; it is not a statement about the whole site, and a person still has to check what a machine cannot.</p>
     </footer>
     <div class="sr-only" role="status" aria-live="polite">{{ announcement }}</div>

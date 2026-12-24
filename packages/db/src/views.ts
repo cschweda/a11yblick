@@ -344,7 +344,7 @@ function engineSplit(db: Db, siteId: number, pages: Latest[], fp: Set<number>): 
   return split;
 }
 
-const titleOf = (checkId: string, name: string | null | undefined) => checkHelp(checkId, name ?? map().checks[checkId]?.title ?? checkId).title;
+export const titleOf = (checkId: string, name: string | null | undefined) => checkHelp(checkId, name ?? map().checks[checkId]?.title ?? checkId).title;
 
 export function siteOverview(db: Db, siteId: number, now: Date = new Date()): SiteOverview {
   const m = map();
@@ -787,7 +787,7 @@ export function engineRules(rules: string[], axeVersion: string): Record<"alfa" 
 }
 
 /** When an issue was found to be fixed, and what shows it. */
-function fixedFacts(db: Db, issueId: number): IssueDetail["fixed"] {
+export function fixedFacts(db: Db, issueId: number): IssueDetail["fixed"] {
   const last = db
     .prepare(
       `select coalesce(a.created_at, s.finished_at) as at, o.fixed_scan as scan from occurrences o join scans s on s.id = o.fixed_scan
@@ -1171,7 +1171,7 @@ export function issueShown(db: Db, issueId: number): boolean {
 }
 
 let scoredIds = "";
-const isAA = (column: string): string => {
+export const isAA = (column: string): string => {
   scoredIds ||= scoredCriteria(map()).map((c) => `'${c.id}'`).join(", ");
   return `exists (select 1 from json_each(${column}) where value in (${scoredIds}))`;
 };
@@ -1517,8 +1517,9 @@ export function publicSites(db: Db, shown: number[]): { id: number; name: string
 /**
  * Everything a person who is not signed in may see, and no more: for each
  * site an admin has put on the summary, its name and address, its score, when
- * it was last scanned, how many pages the score covers, and the score each
- * time it was settled. No finding, no page address, no issue count, no name
+ * it was last scanned, how many pages the score covers, the tests passed and
+ * failed that make it, each engine's own figure, and the score each time it
+ * was settled. No finding, no page address, no issue count, no name
  * of anyone but the contact. Which sites, and whether there is a summary at
  * all, is decided in the accounts database; this only reads.
  */
@@ -1529,6 +1530,13 @@ export interface PublicSummary {
     name: string;
     address: string;
     score: number | null;
+    /** the tests behind the score: one success criterion on one page is one */
+    passed: number;
+    failed: number;
+    /** what each engine reports by itself, beside the score and never in its place (§5.8) */
+    splits: Record<"alfa" | "axe", { score: number | null; passed: number; failed: number }>;
+    /** where the picture of its home page is, when there is one */
+    picture: string | null;
     pages: number;
     /** the score covers only the pages that were read: `pagesNotRead` pages have no result (§7.3) */
     provisional: boolean;
@@ -1546,13 +1554,35 @@ export interface PublicSummary {
   engines: { alfa: string; axe: string } | null;
 }
 
-export function publicSummary(db: Db, choice: PublicChoice): PublicSummary {
+// Anyone may open the summary, and on a large site the engines' figures take
+// half a second to add up. They change only when a scan ends or a page is set
+// aside or put back, so they are kept until then.
+const figuresOf = new WeakMap<Db, Map<number, { key: string; figures: EngineFigures }>>();
+function keptFigures(db: Db, siteId: number): EngineFigures {
+  const key = JSON.stringify([
+    db.prepare("select max(id) as scan, max(finished_at) as at, count(*) as n from scans where site_id = ? and state = 'completed'").get(siteId),
+    db.prepare("select count(*) as pages, count(set_aside_at) as aside, max(set_aside_at) as at, max(latest_scanned_result_id) as result from pages where site_id = ?").get(siteId),
+  ]);
+  const all = figuresOf.get(db) ?? new Map<number, { key: string; figures: EngineFigures }>();
+  figuresOf.set(db, all);
+  const kept = all.get(siteId);
+  if (kept?.key === key) return kept.figures;
+  const figures = engineFigures(db, siteId);
+  all.set(siteId, { key, figures });
+  return figures;
+}
+
+/** `pictured`: when the picture of a site's home page was taken, or null when there is none. */
+export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: number) => number | null = () => null): PublicSummary {
   const chosen = new Set(choice.siteIds);
   const sites = (db.prepare("select id, name, base_url from sites where deleting_at is null order by name collate nocase, id").all() as { id: number; name: string; base_url: string }[]).filter((site) => chosen.has(site.id));
   let versions: { alfa?: string; axe?: string } | null = null;
   let newest = "";
+  const own = (f: { score: number | null; passed: number; failed: number }) => ({ score: f.score, passed: f.passed, failed: f.failed });
   const out = sites.map((site) => {
     const score = siteScore(db, site.id);
+    const figures = keptFigures(db, site.id);
+    const taken = pictured(site.id);
     const trend = scoreHistory(db, site.id)
       .filter((p): p is ScorePoint & { score: number } => p.cause === "scan" && p.score !== null)
       .map((p) => ({ at: p.at, score: p.score, provisional: p.provisional }));
@@ -1566,6 +1596,10 @@ export function publicSummary(db: Db, choice: PublicChoice): PublicSummary {
       name: site.name,
       address: site.base_url,
       score: score.score,
+      passed: score.passed,
+      failed: score.failed,
+      splits: { alfa: own(figures.alfa), axe: own(figures.axe) },
+      picture: taken === null ? null : `/api/public/picture/${site.id}?v=${taken}`,
       provisional: score.provisional,
       pages: score.pagesIncluded,
       pagesNotRead: score.pagesNotRead,
@@ -1712,7 +1746,7 @@ const slug = (name: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "") || "site";
 
-function csv(db: Db, siteId: number, name: string, header: string[], rows: Iterable<unknown[]>, now: Date): Csv {
+export function csv(db: Db, siteId: number, name: string, header: string[], rows: Iterable<unknown[]>, now: Date): Csv {
   const site = db.prepare("select name from sites where id = ?").get(siteId) as { name: string } | undefined;
   function* lines() {
     yield BOM + header.map(field).join(",") + "\r\n";

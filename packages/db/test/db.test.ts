@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { backupDb, foreignSchema, loadMigrations, migrate, openDb } from "../src/index.ts";
+import { backupDb, checkCopy, foreignSchema, loadMigrations, migrate, openDb } from "../src/index.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "a11yblick-db-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -85,5 +85,17 @@ describe("a schema that is not ours", () => {
     db.exec("drop trigger scan_ledger_is_kept; create virtual table f using fts5(x)");
     expect(foreignSchema(db)).toContain("f");
     db.close();
+  });
+
+  it("cannot pass for a table by calling itself one", () => {
+    const dir = mkdtempSync(join(tmpdir(), "a11yblick-foreign-"));
+    const file = join(dir, "a.db");
+    const db = openDb(file);
+    db.enableDefensive(false);
+    db.exec("create view alerts2 as select 1 as id; pragma writable_schema = on; update sqlite_master set type = 'table' where name = 'alerts2'");
+    expect(foreignSchema(db)).toEqual(["alerts2"]);
+    db.close();
+    expect(() => checkCopy(file, "scan")).toThrow();
+    rmSync(dir, { recursive: true, force: true });
   });
 });

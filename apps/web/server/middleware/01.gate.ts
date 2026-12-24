@@ -15,16 +15,16 @@ import { places, TooMany } from "../utils/turns";
 //    or 401 (the API).
 // 5. One exception an admin can turn on (design §10.5): the public pages.
 //    The summary carries each chosen site's score and its history and
-//    nothing else; "Can I trust this?" and "Technical details" carry what
+//    nothing else; "Can I trust this?", "Proof" and "Technical details" carry what
 //    the software is and how it was tested, and nothing of this instance's
 //    data. Off, none of them exists for a visitor.
 
 const OPEN_PAGES = [/^\/login\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/];
 const OPEN_API = [/^\/api\/auth\/(login|setup|invitation)$/];
-// The public pages: the summary, and the two that say how it is measured.
+// The public pages: the summary, the status, and those that say how it is measured.
 // The Security page is not among them.
-const PUBLIC_PAGE = /^\/(summary|trust|technical|status)\/?$/;
-const PUBLIC_API = /^\/api\/public\/(summary|trust|status)$/;
+const PUBLIC_PAGE = /^\/(summary|trust|proof|technical|status)\/?$/;
+const PUBLIC_API = /^\/api\/public\/(summary|trust|proof|status|picture\/\d+)$/;
 const screens = places(config.instance.screensPerAccount.atOnce, config.instance.screensPerAccount.waiting);
 const BODY_LIMIT: number = config.instance.requestBodyKb * 1024;
 // The app's own scripts, styles and fonts: the sign-in page needs them, and they hold no data.

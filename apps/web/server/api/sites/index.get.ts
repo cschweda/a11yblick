@@ -6,8 +6,8 @@ import { sessionOf } from "../../utils/http";
 // issues and its scan status in words (design §11.2).
 export default heavyHandler(async (event) => {
   const session = sessionOf(event);
-  const { db, lib, accounts, auth } = await core();
-  const sites = lib.siteSummaries(db, auth.visibleSites(accounts, session.user)).map((site) => ({ ...site, status: lib.siteStatus(db, site.id) }));
+  const { db, lib, accounts, auth, shots } = await core();
+  const sites = lib.siteSummaries(db, auth.visibleSites(accounts, session.user)).map((site) => ({ ...site, status: lib.siteStatus(db, site.id), pictured: lib.homePictureAt(shots, site.id) }));
   const worker = db.prepare("select heartbeat_at from worker_state where id = 1").get() as { heartbeat_at: string } | undefined;
   return { sites, canAdd: session.user.role === "admin" || session.user.role === "superadmin", workerHeartbeat: worker?.heartbeat_at ?? null };
 });

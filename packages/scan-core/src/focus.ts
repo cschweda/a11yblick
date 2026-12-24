@@ -61,9 +61,19 @@ export function compare(before: Raster, still: Raster, after: Raster, around: nu
   return { seen: pixels === 0 ? "none" : strong >= around ? "clear" : "faint", pixels, strong, hidden: pixels > 0 && open === 0 };
 }
 
-const within = (boxes: Box[]) => (x: number, y: number) => boxes.some((b) => x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h);
+/** Which pixels the boxes cover, painted once: the work does not grow with pixels times boxes. */
+function within(boxes: Box[], width: number, height: number): (x: number, y: number) => boolean {
+  const mask = new Uint8Array(width * height);
+  for (const b of boxes) {
+    const left = Math.min(width, Math.max(0, Math.ceil(b.x)));
+    const right = Math.min(width, Math.max(0, Math.ceil(b.x + b.w)));
+    if (right <= left) continue;
+    for (let y = Math.max(0, Math.ceil(b.y)); y < Math.min(height, b.y + b.h); y++) mask.fill(1, y * width + left, y * width + right);
+  }
+  return (x, y) => mask[y * width + x] === 1;
+}
 function keep(picture: Raster, boxes: Box[]): Buffer {
-  const covered = within(boxes);
+  const covered = within(boxes, picture.width, picture.height);
   const rgb = Uint8Array.from(picture.rgb);
   for (let y = 0, i = 0; y < picture.height; y++) for (let x = 0; x < picture.width; x++, i += 3) if (covered(x, y)) rgb.set(GREY, i);
   return encodePng(picture.width, picture.height, rgb);
@@ -140,7 +150,7 @@ async function seeOne(page: Page, element: ElementHandle<HTMLElement>, privateNo
   if (!after || to.left !== from.left || to.top !== from.top) return null;
 
   const around = 2 * (Math.min(from.r.width, clip.width) + Math.min(from.r.height, clip.height));
-  const isCovered = within([...before.boxes, ...after.boxes]);
+  const isCovered = within([...before.boxes, ...after.boxes], before.picture.width, before.picture.height);
   const { seen, pixels, strong, hidden } = compare(before.picture, still, after.picture, around, isCovered);
   return { seen, pixels, strong, hidden, cursor: focused.cursor, width: clip.width, height: clip.height, before: keep(before.picture, before.boxes), after: keep(after.picture, after.boxes) };
 }

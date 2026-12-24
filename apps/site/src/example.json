@@ -1,0 +1,22 @@
+{
+  "at": "2026-12-22T04:02:15.953Z",
+  "versions": "alfa 0.121.0 / axe 4.14.1",
+  "score": {
+    "score": 99.5,
+    "pages": 4004,
+    "passed": 51018,
+    "failed": 232
+  },
+  "engines": {
+    "alfa": {
+      "score": 98.9,
+      "passed": 30645,
+      "failed": 335
+    },
+    "axe": {
+      "score": 99.9,
+      "passed": 43972,
+      "failed": 6
+    }
+  }
+}

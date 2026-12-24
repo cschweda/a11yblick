@@ -168,6 +168,10 @@ footer p { max-width: 72ch; }
 }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 
+/* What became of a finding: green when fixed, red while open, yellow when reduced or accepted. The word says it too. */
+.finding-status { font-weight: 700; color: var(--caution); }
+.finding-status[data-status="Fixed"] { color: var(--pass); }
+.finding-status[data-status="Open"] { color: var(--fail); }
 /* Security audits: the newest open, older ones folded. */
 details.audit { border-top: 3px solid var(--fg); }
 details.audit:last-of-type { border-bottom: 1px solid var(--rule); }

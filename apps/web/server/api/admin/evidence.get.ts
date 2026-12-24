@@ -14,6 +14,7 @@ export default heavyHandler(async (event) => {
     at: new Date().toISOString(),
     sites: lib.publicSites(db, []).map((s) => ({ id: s.id, name: s.name, address: s.baseUrl })),
     ledger: { entries: first.n, since: first.at, head, years: lib.LEDGER_YEARS, checkpoints: auth.ledgerCheckpoints(accounts).length },
+    questions: lib.QUESTIONS,
     site: siteId !== undefined ? lib.siteEvidence(db, siteId) : null,
   };
 });

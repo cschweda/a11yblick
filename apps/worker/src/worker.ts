@@ -95,7 +95,7 @@ export class Worker {
         log: (event) => this.log(event),
         ...(this.options.modules ? { modules: this.options.modules } : {}),
         ...(this.options.net ? { net: this.options.net } : {}),
-        ...(this.options.scan ? { scan: this.options.scan } : {}),
+        scan: { ...this.options.scan, ...(this.options.browser.proxy ? { proxy: this.options.browser.proxy } : {}) },
         ...(this.options.keepScans ? { keepScans: this.options.keepScans } : {}),
         ...(this.options.proxyRetries !== undefined ? { proxyRetries: this.options.proxyRetries } : {}),
         ...(this.options.proxyRetryWaitMs !== undefined ? { proxyRetryWaitMs: this.options.proxyRetryWaitMs } : {}),
@@ -143,7 +143,7 @@ export class Worker {
     // A spot check does not wait for the queue or for a page slot: it is one
     // page, asked for by someone who is waiting to see it. One at a time.
     if (!this.spot) {
-      this.spot = runSpotCheck({ db, browsers: this.browsers, map: this.map, trust: this.trust, log: (event) => this.log(event), ...(this.options.scan ? { scan: this.options.scan } : {}), ...(this.options.net ? { net: this.options.net } : {}) })
+      this.spot = runSpotCheck({ db, browsers: this.browsers, map: this.map, trust: this.trust, log: (event) => this.log(event), scan: { ...this.options.scan, ...(this.options.browser.proxy ? { proxy: this.options.browser.proxy } : {}) }, ...(this.options.net ? { net: this.options.net } : {}) })
         .catch((error: unknown) => void this.log({ event: "spot-check-failed", reason: error instanceof Error ? error.message : String(error) }))
         .finally(() => (this.spot = null));
     }

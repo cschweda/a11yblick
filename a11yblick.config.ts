@@ -111,6 +111,15 @@ export const ports = {
  */
 export const egressAllowedPorts: readonly number[] = [80, 443];
 
+/**
+ * Connections the worker may have open through the egress proxy. `perPage`
+ * is one page's share: Chromium opens at most 32 for ordinary requests, and
+ * the rest is room for the page's WebSockets. A page that asks for more is
+ * recorded as failed. `total` has room for four pages at once (three and a
+ * spot check) and the scanner's own requests.
+ */
+export const egressConnections = { perPage: 64, total: 320 } as const;
+
 // ---------------------------------------------------------------------------
 // Containers
 // ---------------------------------------------------------------------------
@@ -218,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.18",
+  version: "1.0.19",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -440,6 +449,8 @@ export const scanning = {
     maxMarks: 60,
     /** The web app serves no picture file larger than this. */
     maxBytes: 12 * MB,
+    /** The small picture of a site's home page, on its card: this much of the top of the page. */
+    homeHeightPx: 800,
   },
 } as const;
 
@@ -502,6 +513,14 @@ export const crawl = {
    */
   proxyRetries: 12,
   proxyRetryWaitMs: 10_000,
+  /** Characters of an address past which it is not a page's: such a link or sitemap entry is left out. */
+  addressMaxLength: 2000,
+  /** Rules of a robots.txt that are kept; a longer file is noted on the scan. */
+  robotsRules: 5000,
+  /** Of those, rules with a `*`: each is looked for all through every address. */
+  robotsWildcards: 300,
+  /** What a scan notes about itself: at most this many notes, each at most this long. */
+  notes: { most: 100, length: 400 },
   /**
    * A site's results older than this still count toward the score but are
    * flagged (design §7.3). This is only what the app shows where a site has
@@ -795,5 +814,5 @@ export const settings: readonly Setting[] = [
  */
 export const otherVariables = "see the comment above" as const;
 
-const config = { ports, egressAllowedPorts, containers, paths, instance, scoring, scoreColours, scanning, crawl, accounts, retention, ci, modules, mail, settings } as const;
+const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, scanning, crawl, accounts, retention, ci, modules, mail, settings } as const;
 export default config;

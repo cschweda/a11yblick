@@ -46,7 +46,10 @@ async function load(): Promise<Core> {
   const dbPath = resolve(process.env.A11YBLICK_DB ?? config.paths.dev.db);
   const accountsPath = resolve(process.env.A11YBLICK_ACCOUNTS_DB ?? config.paths.dev.accounts);
   for (const path of [dbPath, accountsPath]) mkdirSync(dirname(path), { recursive: true });
-  const db = lib.openDb(dbPath);
+  // Looked at before it is brought up to date: that reads it too. One that
+  // holds something that is not ours is left as it is, and `core` refuses it.
+  const db = lib.openDb(dbPath, { migrate: false });
+  if (!lib.foreignSchema(db).length) lib.migrate(db);
   const accounts = lib.auth.openAuthDb(accountsPath);
   return { lib, auth: lib.auth, db, accounts, shots: lib.shotRoot(dbPath), files: { library: whereIs("@a11yblick/db"), db: dbPath, accounts: accountsPath } };
 }

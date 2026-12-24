@@ -3,29 +3,31 @@
 // (design §7.3): in words first, in colour second. Pages an admin set aside
 // are in neither: they are counted here, so the figure is never read as
 // covering them.
-const props = defineProps<{ score: number | null; provisional: boolean; pagesNotRead: number; pagesSetAside?: number; pagesIncluded: number; siteId?: number; link?: boolean }>();
+const props = defineProps<{ score: number | null; provisional: boolean; pagesNotRead: number; pagesSetAside?: number; pagesIncluded: number; siteId?: number; link?: boolean; /** what a page is called: "web page" where readers may think of files */ noun?: string }>();
+const page = computed(() => props.noun ?? "page");
+const pages = computed(() => `${page.value}s`);
 const all = computed(() => props.pagesIncluded + props.pagesNotRead);
 const aside = computed(() => props.pagesSetAside ?? 0);
-const asideWords = computed(() => `${fmtInt(aside.value)} ${aside.value === 1 ? "page was" : "pages were"} set aside by an admin`);
+const asideWords = computed(() => `${fmtInt(aside.value)} ${aside.value === 1 ? `${page.value} was` : `${pages.value} were`} set aside by an admin`);
 </script>
 
 <template>
   <div v-if="score !== null && provisional" class="standing" data-kind="provisional">
     <p class="standing-h"><span aria-hidden="true">◔ </span>Provisional score</p>
     <p>
-      <strong>{{ fmtInt(pagesNotRead) }} of {{ fmtInt(all) }} {{ all === 1 ? "page" : "pages" }} could not be read</strong>, so this figure covers only the {{ fmtInt(pagesIncluded) }} that {{ pagesIncluded === 1 ? "was" : "were" }}.
-      It is something to work from, not the site’s score: the pages that were not read may pass or fail, and nothing is assumed about them. It becomes final when every page has been read.
+      <strong>{{ fmtInt(pagesNotRead) }} of {{ fmtInt(all) }} {{ all === 1 ? page : pages }} could not be read</strong>, so this figure covers only the {{ fmtInt(pagesIncluded) }} that {{ pagesIncluded === 1 ? "was" : "were" }}.
+      It is something to work from, not the site’s score: the {{ pages }} that were not read may pass or fail, and nothing is assumed about them. It becomes final when every {{ page }} has been read.
     </p>
     <p v-if="siteId && link !== false"><NuxtLink :to="{ path: `/sites/${siteId}/pages`, query: { status: 'unread' } }">See {{ pagesNotRead === 1 ? "the page that was not read, and why" : `the ${fmtInt(pagesNotRead)} pages that were not read, and why each was not` }}</NuxtLink></p>
-    <p v-if="aside">{{ asideWords }} besides, and {{ aside === 1 ? "is" : "are" }} not counted among the site’s pages. <NuxtLink v-if="siteId && link !== false" :to="{ path: `/sites/${siteId}/pages`, query: { status: 'set-aside' } }">See {{ aside === 1 ? "it" : "them" }}</NuxtLink></p>
+    <p v-if="aside">{{ asideWords }} besides, and {{ aside === 1 ? "is" : "are" }} not counted among the site’s {{ pages }}. <NuxtLink v-if="siteId && link !== false" :to="{ path: `/sites/${siteId}/pages`, query: { status: 'set-aside' } }">See {{ aside === 1 ? "it" : "them" }}</NuxtLink></p>
   </div>
   <div v-else-if="score !== null && aside" class="standing" data-kind="aside">
-    <p class="standing-h"><span aria-hidden="true">– </span>{{ fmtInt(aside) }} {{ aside === 1 ? "page" : "pages" }} set aside</p>
+    <p class="standing-h"><span aria-hidden="true">– </span>{{ fmtInt(aside) }} {{ aside === 1 ? page : pages }} set aside</p>
     <p>
-      <strong>This score covers {{ fmtInt(pagesIncluded) }} {{ pagesIncluded === 1 ? "page" : "pages" }}. {{ asideWords }}.</strong>
-      No scan could read {{ aside === 1 ? "it" : "them" }}, so {{ aside === 1 ? "it is" : "they are" }} in no figure and nothing is assumed about {{ aside === 1 ? "it" : "them" }}. Every other page of the site was read.
+      <strong>This score covers {{ fmtInt(pagesIncluded) }} {{ pagesIncluded === 1 ? page : pages }}. {{ asideWords }}.</strong>
+      No scan could read {{ aside === 1 ? "it" : "them" }}, so {{ aside === 1 ? "it is" : "they are" }} in no figure and nothing is assumed about {{ aside === 1 ? "it" : "them" }}. Every other {{ page }} of the site was read.
     </p>
     <p v-if="siteId && link !== false"><NuxtLink :to="{ path: `/sites/${siteId}/pages`, query: { status: 'set-aside' } }">See {{ aside === 1 ? "the page that was set aside, and why" : `the ${fmtInt(aside)} pages that were set aside, and why each was` }}</NuxtLink></p>
   </div>
-  <p v-else-if="score !== null" class="standing" data-kind="complete"><span aria-hidden="true">✓ </span><strong>Every page read.</strong> All {{ fmtInt(pagesIncluded) }} {{ pagesIncluded === 1 ? "page is" : "pages are" }} in this score.</p>
+  <p v-else-if="score !== null" class="standing" data-kind="complete"><span aria-hidden="true">✓ </span><strong>Every {{ page }} read.</strong> All {{ fmtInt(pagesIncluded) }} {{ pagesIncluded === 1 ? `${page} is` : `${pages} are` }} in this score.</p>
 </template>

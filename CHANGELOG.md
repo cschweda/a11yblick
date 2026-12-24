@@ -6,6 +6,8 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.19] - 2026-12-24
+
 ### Added
 
 - **New alerts are emailed to every superadmin** when email is set up: a scan that failed, stalled or was blocked, a backup that failed, a server low on memory. The message gives the kind of alert and a link, never text the scanner wrote. One message for several at once; alerts from before the update are not sent.
@@ -16,13 +18,39 @@ Any release that changes scores says so under **Scoring**, with the reason.
 - **A CSV of Needs review,** following its filters, with why each element is uncertain and what was measured.
 - **The full CSV has a button on Issues,** and a column with what each engine said about the element, in its own words.
 
+- **Ten questions an auditor, counsel or a manager asks, answered for one site** under Admin, Answers for auditors: the score and how it changed, how often the site is tested, what fails, what was fixed and when, who decided what, and more. Each answer is read from the database as it is opened, and downloads as a CSV.
+- **A page for auditors on every site,** with the same ten answers in full view, made to be printed. Someone with an Auditor sign-in for the site can open it too, and follow each figure to what is behind it.
+
+- **The public scores page shows how each site's score is made:** the tests passed and failed and the score for Alfa alone, for axe-core alone and for the two combined, and how they are combined. No finding or page address is public, as before. The page also says "web pages", and that files such as PDFs are not among them.
+
+- **A small picture of each site's home page** on its card, on the Sites screen and on the public scores page, to tell one site from another. Emails, phone numbers and form contents are covered. Each appears once the site has been scanned by this version.
+
+- **"Scan now" for a new site,** large and at the top of its settings, where adding a site leads. It saves what is filled in and starts a full scan. A nightly incremental scan is ticked to begin with.
+
+- **"Don't believe a score?"** The public scores page links each site to its report in WAVE, a free checker that uses neither engine, and names two others.
+- **Proof: what does not score 100.** A page, public with the other public pages, that shows every trap page the release tests use: a picture, what is wrong, Alfa's score alone, axe-core's alone, the combined score and the repaired copy's, and all the broken pages scored together as one site. The release tests fail if a figure on it differs from a fresh run.
+
 ### Fixed
 
 - **The full CSV of open issues holds only what is still open.** It also listed elements already fixed, and those of pages no longer scanned, told apart only by a column.
 - **An issue names as many pages as it counts.** A page set aside as the second address of another, with and without a trailing slash, was still named under the issue.
 
+### Security
+
+The fourth red team and blue team audit: one high finding, six medium, four low and three informational, all fixed. They are listed on the Security page and in the README.
+
+- **A page could use up the scanner's connections, and a failure on another page was then recorded as fixed.** Each page now has a share of its own, and a page that was refused a connection for the scanner's own reasons is not read as scanned.
+- **Text on a page could freeze the scanner or fill its database.** Messages, addresses, names, notes and robots.txt rules now have limits, set far above anything a real page was seen to have.
+- **An email address or phone number could be stored** when broken markup made it part of a name, and could be seen in a page's picture when it came from a style sheet or a closed shadow root.
+- **Backups and restores check what they are given:** a link in place of the database, an empty copy and the wrong kind of copy are refused. The web app does not open a scan database whose tables were replaced.
+- **The list of pages waiting for a rescan has a limit,** so many requests for it no longer slow the app.
+
 ### Changed
 
+- **The name in the top bar opens this app's own front page,** not a11yblick.com, which is now linked at the foot of every page.
+- **a11yblick.com's front page shows a real site's first score** in place of the demonstration site's, whose faults are planted. The sample reports are as they were.
+- **The account link in the top bar says "Your account"** in place of the person's name. For an account named "admin" there were two links that read alike.
+- **The Security page counts every audit's findings,** and whether an open one is critical or high, from the record itself. Fixed is green, open is red, mitigated or accepted is yellow.
 - **The weekly self-check removes the demo site again** when it passes, so an invented site no longer stands among the real ones. After a failure it stays, to be looked at.
 - **A page's `http://` address is no longer a second page** on an `https://` site. The https page is scanned, and a stored http copy is retired at the end of the next full or incremental scan: neither open nor fixed. **This changes which pages a score covers.** On the first instance it affects one page, the ICJIA home page, which was counted twice.
 

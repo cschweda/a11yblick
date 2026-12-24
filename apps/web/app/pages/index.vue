@@ -3,7 +3,7 @@ const mayDownload = useMayDownload();
 import type { SiteStatus, SiteSummary } from "@a11yblick/db";
 
 useHead({ title: "Sites · a11yblick" });
-const { data, refresh } = await usePageData<{ sites: (SiteSummary & { status: SiteStatus })[]; canAdd: boolean; workerHeartbeat: string | null }>("/api/sites");
+const { data, refresh } = await usePageData<{ sites: (SiteSummary & { status: SiteStatus; pictured: number | null })[]; canAdd: boolean; workerHeartbeat: string | null }>("/api/sites");
 const { statuses } = useLive();
 const names = useState<Record<number, string>>("site-names", () => ({}));
 names.value = Object.fromEntries(data.value.sites.map((s) => [s.id, s.name]));
@@ -83,6 +83,7 @@ async function add() {
     <ScoreKey v-if="data.sites.length" style="margin-bottom: 1rem" />
     <ul v-if="data.sites.length" class="sitecards" aria-label="Sites, with each one's Automated WCAG 2.1 AA score, open issues and scan status">
       <li v-for="site in data.sites" :key="site.id" class="panel sitecard">
+        <img v-if="site.pictured" class="homepic sitecard-pic" :src="`/api/sites/${site.id}/picture?v=${site.pictured}`" :alt="`The home page of ${site.name}`" width="1280" height="800" loading="lazy" />
         <div class="sitecard-name">
           <h2><NuxtLink :to="`/sites/${site.id}`">{{ site.name }}</NuxtLink></h2>
           <p class="small muted">{{ site.baseUrl }}</p>

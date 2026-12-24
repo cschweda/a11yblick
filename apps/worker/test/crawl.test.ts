@@ -1,6 +1,6 @@
 import { openDb, setPageAside, startScan, upsertSite } from "@a11yblick/db";
 import { describe, expect, it } from "vitest";
-import { QUERY_VARIANTS, SAME_PAGE, SAME_PAGE_HTTP, SET_ASIDE_REASON, discover, offer, offerLinks, readRobots, refusal, rulesFor } from "../src/crawl.ts";
+import { QUERY_VARIANTS, SAME_PAGE, SAME_PAGE_HTTP, SET_ASIDE_REASON, discover, offer, offerLinks, readRobots, refusal, rulesFor, shortNotes } from "../src/crawl.ts";
 import type { CrawlRules } from "../src/crawl.ts";
 import { ALLOW_ALL, parseRobots } from "../src/robots.ts";
 
@@ -16,6 +16,13 @@ function fresh(site: Parameters<typeof upsertSite>[1] = { name: "Site", baseUrl:
 }
 
 describe("what a crawl visits", () => {
+  it("keeps notes to a size, whatever addresses a sitemap names", () => {
+    const long = shortNotes([...Array.from({ length: 300 }, (_, i) => `sitemap https://site.test/${i}${"x".repeat(100_000)}: HTTP 404`)]);
+    expect(JSON.stringify(long).length).toBeLessThan(60_000);
+    expect(long.at(-1)).toMatch(/200 more/);
+    expect(shortNotes(["one"])).toEqual(["one"]);
+  });
+
   it("keeps to the site, its scope and robots.txt", () => {
     expect(refusal("https://site.test/a", rules())).toBeNull();
     expect(refusal("https://www.site.test/a", rules())).toBeNull();

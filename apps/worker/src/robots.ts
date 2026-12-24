@@ -1,3 +1,5 @@
+import config from "../../../a11yblick.config.ts";
+
 // robots.txt (RFC 9309), as much of it as a scanner that visits pages needs:
 // which paths it may fetch, how long to wait between pages, and which
 // sitemaps the site names.
@@ -9,6 +11,8 @@ export interface Robots {
   crawlDelayMs: number | null;
   /** Sitemap: lines, as written */
   sitemaps: string[];
+  /** rules of that group past the number that is kept */
+  leftOut?: number;
   /** the group that applied: "a11yblick", "*", or null when none did */
   group: string | null;
 }
@@ -17,6 +21,9 @@ interface Rule {
   allow: boolean;
   pattern: string;
 }
+
+/** Rules kept: every address is held against each of them. */
+export const ROBOTS_RULES: number = config.crawl.robotsRules;
 
 export const ROBOTS_TOKEN = "a11yblick";
 
@@ -62,7 +69,7 @@ export function parseRobots(text: string, token: string = ROBOTS_TOKEN): Robots 
   let lastWasAgent = false;
   // A robots.txt is read up to 500 KiB, as the standard asks of crawlers.
   for (const raw of text.slice(0, 512_000).split(/\r\n|\r|\n/)) {
-    const line = raw.replace(/#.*$/, "").trim();
+    const line = (raw.includes("#") ? raw.slice(0, raw.indexOf("#")) : raw).trim();
     const colon = line.indexOf(":");
     if (colon < 1) continue;
     const field = line.slice(0, colon).trim().toLowerCase();
@@ -95,10 +102,18 @@ export function parseRobots(text: string, token: string = ROBOTS_TOKEN): Robots 
   // naming the same agent are read as one.
   const named = groups.filter((g) => g.agents.includes(token.toLowerCase()));
   const chosen = named.length ? named : groups.filter((g) => g.agents.includes("*"));
-  const rules = chosen.flatMap((g) => g.rules);
+  const all = chosen.flatMap((g) => g.rules);
+  // Longest first, and Allow before Disallow of the same length: the first that matches decides.
+  const once = [...new Map(all.map((r) => [`${r.allow} ${r.pattern}`, r])).values()];
+  let wildcards = 0;
+  const rules = once
+    .filter((r) => !r.pattern.includes("*") || ++wildcards <= config.crawl.robotsWildcards)
+    .slice(0, ROBOTS_RULES)
+    .sort((a, b) => b.pattern.length - a.pattern.length || Number(b.allow) - Number(a.allow));
   const delays = chosen.map((g) => g.delay).filter((d): d is number => d !== null);
 
   return {
+    leftOut: once.length - rules.length,
     sitemaps,
     group: chosen.length ? (named.length ? token : "*") : null,
     crawlDelayMs: delays.length ? Math.round(Math.max(...delays) * 1000) : null,
@@ -111,13 +126,7 @@ export function parseRobots(text: string, token: string = ROBOTS_TOKEN): Robots 
         return false;
       }
       if (path === "/robots.txt") return true;
-      // The longest matching rule decides; Allow wins a tie.
-      let best: Rule | null = null;
-      for (const rule of rules) {
-        if (!matches(rule.pattern, path)) continue;
-        if (!best || rule.pattern.length > best.pattern.length || (rule.pattern.length === best.pattern.length && rule.allow && !best.allow)) best = rule;
-      }
-      return best ? best.allow : true;
+      return rules.find((rule) => matches(rule.pattern, path))?.allow ?? true;
     },
   };
 }

@@ -21,6 +21,13 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
 <button type="submit" style="${at(40, 340, 100, 30)}">Send</button></form>
 <p style="${at(40, 7000, 300, 20)}">The end.</p></main></body></html>`;
 
+// Where the page's own scripts cannot look, and what a style sheet writes.
+const HIDDEN = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Card</title>
+<style>body{margin:0;font:16px/20px Arial,sans-serif;color:#000;background:#fff}#css::before{content:"dana@example.org"}</style></head>
+<body><main><h1 style="${at(700, 20, 300, 40)}">Card</h1><contact-card style="${at(40, 40, 600, 20)}"></contact-card>
+<p id="css" style="${at(40, 100, 600, 20)}background:#000;color:#fff"></p><p style="${at(40, 160, 600, 20)}background:#000;color:#fff">Open every day</p></main>
+<script>document.querySelector("contact-card").attachShadow({ mode: "closed" }).innerHTML = '<div style="background:#000;color:#fff;height:20px">dana@example.org</div><div style="position:absolute;top:200px;left:0;width:200px;height:20px;background:#000;color:#fff">312-555-0142</div>';</script></body></html>`;
+
 // The same contact details, but in a dialog the page has opened over itself,
 // the address split between elements, and a frame beside it.
 const DIALOG = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sign up</title>
@@ -65,7 +72,7 @@ let browser: Browser;
 beforeAll(async () => {
   server = createServer((request, response) => {
     response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    response.end(request.url === "/dialog" ? DIALOG : request.url === "/rows" ? ROWS : PAGE);
+    response.end(request.url === "/hidden" ? HIDDEN : request.url === "/dialog" ? DIALOG : request.url === "/rows" ? ROWS : PAGE);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
@@ -110,6 +117,25 @@ describe("the page's picture", () => {
     expect(withShot.screenshot).toBeDefined();
     const { screenshot: _shot, ...rest } = withShot;
     expect(stableView(rest)).toEqual(stableView(plain));
+  }, 60_000);
+
+  it("takes a small clean picture of the top of the page when asked: what is private is covered, and nothing is outlined", async () => {
+    const both = await scanPage(browser, `${origin}/`, { screenshot: true, homePicture: true });
+    expect(both.screenshot!.marks.length).toBeGreaterThan(0);
+    const [outline, field, address] = await colours(both.homePicture!, [[38, 140], [300, 295], [150, 230]]);
+    expect(near(outline!, [214, 0, 110], 60)).toBe(false);
+    expect(near(field!, [118, 118, 118])).toBe(true);
+    expect(near(address!, [118, 118, 118])).toBe(true);
+    expect((await scanPage(browser, `${origin}/`, { screenshot: true })).homePicture).toBeUndefined();
+  }, 60_000);
+
+  it("covers what is in a closed shadow root, and an address a style sheet writes", async () => {
+    const shot = (await scanPage(browser, `${origin}/hidden`, { screenshot: true })).screenshot!;
+    const [inside, outside, written, plain] = await colours(shot.jpeg, [[300, 50], [100, 250], [300, 110], [600, 170]]);
+    expect(near(inside!, [118, 118, 118])).toBe(true);
+    expect(near(outside!, [118, 118, 118])).toBe(true); // in the root, but drawn outside its host
+    expect(near(written!, [118, 118, 118])).toBe(true);
+    expect(near(plain!, [0, 0, 0])).toBe(true);
   }, 60_000);
 
   it("outlines the failing element, and blocks out the field, the address and the number", async () => {

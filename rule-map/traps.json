@@ -1,0 +1,1536 @@
+{
+ "countedOn": "2026-12-24",
+ "engines": {
+  "alfa": "0.121.0",
+  "axe": "4.14.1"
+ },
+ "traps": [
+  {
+   "trap": "01-missing-alt",
+   "page": "flawed",
+   "title": "A picture with no description",
+   "plain": "A screen reader has nothing to say about it.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    },
+    "axe": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "1.1.1",
+     "title": "Non-text Content",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<img src=\"…\" width=\"40\" height=\"40\">",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "02-decorative-alt",
+   "page": "flawed",
+   "title": "One picture marked as decoration, one just left bare",
+   "plain": "Only the bare one is a fault. The other is done properly and must not be reported.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    },
+    "axe": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 5,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "1.1.1",
+     "title": "Non-text Content",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<img src=\"…\" width=\"400\" height=\"4\">",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "03-missing-form-label",
+   "page": "flawed",
+   "title": "A form field with no label",
+   "plain": "Someone using a screen reader is not told what to type.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 87.5,
+     "passed": 7,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    },
+    "axe": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 8,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "4.1.2",
+     "title": "Name, Role, Value",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<input type=\"text\" name=\"q\">",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "04-contrast",
+   "page": "flawed",
+   "title": "Pale grey text on white",
+   "plain": "Too faint for many people to read: 2.3 to 1, where the standard asks for 4.5 to 1.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 75,
+     "passed": 3,
+     "failed": 1
+    },
+    "axe": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "1.4.3",
+     "title": "Contrast (Minimum)",
+     "level": "AA"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<p style=\"color:#aaaaaa;background:#ffffff\">We are open from nine to five.</p>",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "05-empty-page",
+   "page": "flawed",
+   "title": "An empty page",
+   "plain": "It has no title and does not say what language it is in. An empty page must not earn a clean score by having nothing to test.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 50,
+     "passed": 2,
+     "failed": 2
+    },
+    "alfa": {
+     "score": 0,
+     "passed": 0,
+     "failed": 2
+    },
+    "axe": {
+     "score": 50,
+     "passed": 2,
+     "failed": 2
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 2,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "2.4.2",
+     "title": "Page Titled",
+     "level": "A"
+    },
+    {
+     "id": "3.1.1",
+     "title": "Language of Page",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<html></html>",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    },
+    {
+     "snippet": "<html></html>",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "06-one-criterion",
+   "page": "flawed",
+   "title": "A page that does not say its language",
+   "plain": "A screen reader may read it with the wrong pronunciation.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 75,
+     "passed": 3,
+     "failed": 1
+    },
+    "axe": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "3.1.1",
+     "title": "Language of Page",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<html></html>",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "07-merge-two-checks",
+   "page": "flawed",
+   "title": "A link that is only a picture, with no description",
+   "plain": "Neither the link nor the picture has a name. That breaks three requirements, and all three are counted.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 70,
+     "passed": 7,
+     "failed": 3
+    },
+    "alfa": {
+     "score": 62.5,
+     "passed": 5,
+     "failed": 3
+    },
+    "axe": {
+     "score": 66.7,
+     "passed": 6,
+     "failed": 3
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 10,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 8,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 9,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "1.1.1",
+     "title": "Non-text Content",
+     "level": "A"
+    },
+    {
+     "id": "2.4.4",
+     "title": "Link Purpose (In Context)",
+     "level": "A"
+    },
+    {
+     "id": "4.1.2",
+     "title": "Name, Role, Value",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<img src=\"…\" width=\"40\" height=\"40\">",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    },
+    {
+     "snippet": "<a href=\"/\"><img src=\"…\" width=\"40\" height=\"40\"></a>",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "08-merge-two-elements",
+   "page": "flawed",
+   "title": "Two pictures with no description",
+   "plain": "Each is reported. The page fails one requirement, not two.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    },
+    "axe": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "1.1.1",
+     "title": "Non-text Content",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<img src=\"…\" width=\"40\" height=\"40\">",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    },
+    {
+     "snippet": "<img src=\"…\" width=\"40\" height=\"40\">",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "09-identity-shadow-dom",
+   "page": "flawed",
+   "title": "A nameless button inside a web component",
+   "plain": "The button is in a part of the page that ordinary page searches do not reach.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    },
+    "axe": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "4.1.2",
+     "title": "Name, Role, Value",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<button type=\"button\"></button>",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "10-identity-iframe",
+   "page": "flawed",
+   "title": "A picture with no description, inside an embedded page",
+   "plain": "The fault is in a page within the page.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 87.5,
+     "passed": 7,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    },
+    "axe": {
+     "score": 87.5,
+     "passed": 7,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 8,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 8,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "1.1.1",
+     "title": "Non-text Content",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<img src=\"…\" width=\"40\" height=\"40\">",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "11-identity-text-nodes",
+   "page": "flawed",
+   "title": "Faint text broken into pieces",
+   "plain": "The same fault as pale grey text, split up so that it is easy to miscount.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 75,
+     "passed": 3,
+     "failed": 1
+    },
+    "axe": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "1.4.3",
+     "title": "Contrast (Minimum)",
+     "level": "AA"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<p style=\"color:#aaaaaa;background:#ffffff\">The office is<span>closed</span>on Friday.</p>",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    },
+    {
+     "snippet": "<span>closed</span>",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "12-generated-ids",
+   "page": "flawed",
+   "title": "A form field with no label, on a page built by a program",
+   "plain": "Its internal name changes each time the page is made. The fault is still the same fault.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 87.5,
+     "passed": 7,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    },
+    "axe": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 9,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 8,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "4.1.2",
+     "title": "Name, Role, Value",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<input type=\"email\" name=\"email\" id=\"input-123\" class=\"field css-123a123\">",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "12-generated-ids",
+   "page": "flawed-b",
+   "title": "The same field, with a different internal name",
+   "plain": "It must be recognised as the same problem as the one before.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 87.5,
+     "passed": 7,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    },
+    "axe": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 9,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 8,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "4.1.2",
+     "title": "Name, Role, Value",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<input type=\"email\" name=\"email\" id=\"input-456\" class=\"field css-456a456\">",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "13-different-defects",
+   "page": "flawed",
+   "title": "Two undescribed pictures in different places",
+   "plain": "A logo and a portrait: two separate problems to fix.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 90,
+     "passed": 9,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 87.5,
+     "passed": 7,
+     "failed": 1
+    },
+    "axe": {
+     "score": 88.9,
+     "passed": 8,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 10,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 8,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 9,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "1.1.1",
+     "title": "Non-text Content",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<img src=\"/logo.gif\" width=\"40\" height=\"40\" class=\"logo\">",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    },
+    {
+     "snippet": "<img src=\"/photos/director.gif\" width=\"40\" height=\"40\">",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "14-block-challenge",
+   "page": "flawed",
+   "title": "A firewall's “are you a robot?” page",
+   "plain": "It was sent in place of the real page. Scoring it would be scoring the firewall.",
+   "status": "blocked",
+   "scores": null,
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    }
+   },
+   "fails": [],
+   "found": []
+  },
+  {
+   "trap": "15-block-403",
+   "page": "flawed",
+   "title": "An “access denied” page",
+   "plain": "The site refused the scanner. The refusal is a tidy page, and still must not be scored.",
+   "status": "blocked",
+   "scores": null,
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    }
+   },
+   "fails": [],
+   "found": []
+  },
+  {
+   "trap": "16-carousel",
+   "page": "flawed",
+   "title": "A page that never stops moving",
+   "plain": "Its slides change several times a second, so two looks at it would not agree.",
+   "status": "unstable",
+   "scores": null,
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 5,
+     "failed": 0
+    }
+   },
+   "fails": [],
+   "found": []
+  },
+  {
+   "trap": "17-css-animation",
+   "page": "flawed",
+   "title": "An endless animation beside an undescribed picture",
+   "plain": "The movement must not hide the fault.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    },
+    "axe": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "1.1.1",
+     "title": "Non-text Content",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<img src=\"…\" width=\"40\" height=\"40\">",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "18-aaa-not-scored",
+   "page": "flawed",
+   "title": "Text too faint for level AA",
+   "plain": "At 2.8 to 1, it is below the 4.5 to 1 that the standard asks for.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 75,
+     "passed": 3,
+     "failed": 1
+    },
+    "axe": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "1.4.3",
+     "title": "Contrast (Minimum)",
+     "level": "AA"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<p style=\"color:#999999;background:#ffffff\">The fee is ten dollars.</p>",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "18-aaa-not-scored",
+   "page": "aaa-only",
+   "title": "Text that meets level AA and not the stricter AAA",
+   "plain": "The law asks for level AA, so this page is right to score 100.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    }
+   },
+   "fails": [],
+   "found": []
+  },
+  {
+   "trap": "19-best-practice-not-scored",
+   "page": "flawed",
+   "title": "A page that does not say its language, with untidy headings",
+   "plain": "Only the missing language breaks the standard, and only that is counted.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 75,
+     "passed": 3,
+     "failed": 1
+    },
+    "axe": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "3.1.1",
+     "title": "Language of Page",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<html></html>",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "19-best-practice-not-scored",
+   "page": "best-practice-only",
+   "title": "Untidy headings, and nothing else",
+   "plain": "Good advice, but not a requirement of WCAG 2.1 A or AA, so it costs nothing.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    }
+   },
+   "fails": [],
+   "found": []
+  },
+  {
+   "trap": "20-redaction",
+   "page": "flawed",
+   "title": "Form fields with no labels, holding personal details",
+   "plain": "The faults are found. The email address and phone number are not kept.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 87.5,
+     "passed": 7,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    },
+    "axe": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 9,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 8,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "4.1.2",
+     "title": "Name, Role, Value",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<input type=\"text\" name=\"email\">",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    },
+    {
+     "snippet": "<input type=\"text\" name=\"phone\">",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    },
+    {
+     "snippet": "<textarea name=\"notes\"></textarea>",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "21-content-or-code",
+   "page": "flawed",
+   "title": "Undescribed pictures and a nameless menu button",
+   "plain": "Some of it is for the writer to fix and some for the developer.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 80,
+     "passed": 8,
+     "failed": 2
+    },
+    "alfa": {
+     "score": 75,
+     "passed": 6,
+     "failed": 2
+    },
+    "axe": {
+     "score": 77.8,
+     "passed": 7,
+     "failed": 2
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 10,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 8,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 9,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "1.1.1",
+     "title": "Non-text Content",
+     "level": "A"
+    },
+    {
+     "id": "4.1.2",
+     "title": "Name, Role, Value",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<button type=\"button\" class=\"menu-toggle\"></button>",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    },
+    {
+     "snippet": "<img src=\"/logo.gif\" width=\"40\" height=\"40\">",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    },
+    {
+     "snippet": "<img src=\"/photos/office.gif\" width=\"40\" height=\"40\">",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "22-needs-review",
+   "page": "flawed",
+   "title": "Text over a photograph",
+   "plain": "Neither engine can tell whether it can be read. It is not passed and not failed: it is put on a list for a person to check.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 100,
+     "passed": 5,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 2,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 5,
+     "failed": 0
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 3,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    }
+   },
+   "fails": [],
+   "found": []
+  },
+  {
+   "trap": "23-delayed-change",
+   "page": "flawed",
+   "title": "An undescribed picture that arrives late",
+   "plain": "It appears two seconds after the page has loaded. A hurried scanner would miss it.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    },
+    "axe": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "1.1.1",
+     "title": "Non-text Content",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<img src=\"…\" width=\"40\" height=\"40\">",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  },
+  {
+   "trap": "24-spa-hydration",
+   "page": "flawed",
+   "title": "An app that starts out blank",
+   "plain": "The page fills itself in after a second and a half. A hurried scanner would see an empty page.",
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    },
+    "alfa": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1
+    },
+    "axe": {
+     "score": 85.7,
+     "passed": 6,
+     "failed": 1
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "1.1.1",
+     "title": "Non-text Content",
+     "level": "A"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<img src=\"…\" width=\"40\" height=\"40\">",
+     "by": [
+      "alfa",
+      "axe"
+     ]
+    }
+   ]
+  }
+ ],
+ "composite": {
+  "pages": 21,
+  "broken": {
+   "combined": {
+    "score": 84,
+    "passed": 131,
+    "failed": 25
+   },
+   "alfa": {
+    "score": 78.8,
+    "passed": 93,
+    "failed": 25
+   },
+   "axe": {
+    "score": 83.1,
+    "passed": 123,
+    "failed": 25
+   }
+  },
+  "repaired": {
+   "combined": {
+    "score": 100,
+    "passed": 159,
+    "failed": 0
+   },
+   "alfa": {
+    "score": 100,
+    "passed": 120,
+    "failed": 0
+   },
+   "axe": {
+    "score": 100,
+    "passed": 151,
+    "failed": 0
+   }
+  }
+ }
+}

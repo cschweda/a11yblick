@@ -276,6 +276,8 @@ export interface PageResult {
   engineComparison: import("./engine-compare.ts").EngineComparison[];
   /** the page's picture, when one was asked for and the page was scanned */
   screenshot?: PageShot;
+  /** the top of the page as a visitor sees it, when asked for: private parts covered, nothing outlined */
+  homePicture?: Buffer;
   /** contrast measured for "can't tell" contrast results; absent when there were none */
   contrast?: ContrastMeasure[];
   /** elements seen with and without keyboard focus, when pictures are kept (design §5.10) */

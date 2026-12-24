@@ -5,7 +5,7 @@ import { Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
 import config from "../../../a11yblick.config.ts";
-import { backupDb } from "./open.ts";
+import { backupDb, refuseForeign } from "./open.ts";
 
 // The nightly backup (design §13.3), modelled on the one that has served the
 // ICJIA File Accessibility Audit. The web app starts it (nightly-main.ts);
@@ -76,6 +76,7 @@ const COUNTS = {
 function inspect<K extends keyof typeof COUNTS>(file: string, kind: K): Record<keyof (typeof COUNTS)[K], number> {
   const db = new DatabaseSync(file, { readOnly: true });
   try {
+    if (kind === "scans") refuseForeign(db);
     const { integrity_check: said } = db.prepare("pragma integrity_check").get() as { integrity_check: string };
     if (said !== "ok") throw new Error(`the copy failed its integrity check: ${said}`);
     return Object.fromEntries(Object.entries(COUNTS[kind]).map(([name, table]) => [name, (db.prepare(`select count(*) as n from ${table}`).get() as { n: number }).n])) as Record<keyof (typeof COUNTS)[K], number>;
