@@ -29,6 +29,12 @@ export function isFileName(name: string): boolean {
   return FILE_NAME.test(text) && !/^download\b/i.test(text);
 }
 
+/** A PDF used as an image, which most browsers show as a broken one, and described only by the PDF's name. */
+function isPdfName(name: string, src: string): boolean {
+  const text = name.trim();
+  return /[^\s.]\.pdf$/i.test(text) && !/^download\b/i.test(text) && /\.pdf$/i.test(src.trim().replace(/[?#].*$/s, ""));
+}
+
 /** Images an engine passed whose description is a file name: one finding each, however many engines saw it. */
 export function ownFindings(results: NormalizedResult[], map: RuleMap): Finding[] {
   const info = map.checks[FILE_NAME_CHECK];
@@ -42,7 +48,7 @@ export function ownFindings(results: NormalizedResult[], map: RuleMap): Finding[
     if (/^\s*(?:none|presentation)\b/i.test(attrs.get("role") ?? "")) continue; // decoration
     if (attrs.get("aria-labelledby")?.trim()) continue; // named by other text, which is not read here
     const name = attrs.get("aria-label")?.trim() || (attrs.get("alt") ?? "");
-    if (!isFileName(name)) continue;
+    if (!isFileName(name) && !isPdfName(name, attrs.get("src") ?? "")) continue;
     seen.add(r.nodePath);
     out.push({
       check: FILE_NAME_CHECK,

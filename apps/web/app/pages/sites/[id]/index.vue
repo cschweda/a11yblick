@@ -92,7 +92,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
             <div>
               <dt>Needs review</dt>
               <dd :class="o.needsReview > 0 ? 'tone-caution' : ''"><NuxtLink :to="`/sites/${id}/review`" class="figure plain">{{ fmtInt(o.needsReview) }}</NuxtLink></dd>
-              <dd class="small muted">WCAG 2.1 A and AA results neither engine could settle. They are not in the score.</dd>
+              <dd class="small muted">Single WCAG 2.1 A and AA results, not pages, that neither engine could settle. They count neither for nor against the score; the pages they are on are in it.</dd>
             </div>
             <div>
               <dt>Pages with an unreadable image</dt>
@@ -100,7 +100,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
               <template v-else>
                 <dd :class="o.images.pages > 0 ? 'tone-caution' : ''"><NuxtLink :to="`/sites/${id}/images`" class="figure plain">{{ fmtInt(o.images.pages) }}</NuxtLink></dd>
                 <dd v-if="o.images.pages === 0" class="small muted">No pages found with this problem.</dd>
-                <dd v-else class="small muted">Of {{ plural(o.images.of, "page") }}: an image a screen reader may not be able to read. This count is not part of the score<template v-if="o.images.fileName">; the {{ plural(o.images.fileName, "page") }} where an image is described only by its file name also {{ o.images.fileName === 1 ? "fails" : "fail" }} a check that is</template>. <NuxtLink :to="`/sites/${id}/images`">See the list</NuxtLink></dd>
+                <dd v-else class="small muted">Of {{ plural(o.images.of, "page") }}: an image a screen reader may not be able to read. <template v-if="o.images.fileName"><strong>{{ o.images.fileName === o.images.pages ? (o.images.pages === 1 ? "It lowers" : "All of them lower") : `${fmtInt(o.images.fileName)} of them ${o.images.fileName === 1 ? "lowers" : "lower"}` }} the score</strong>: the image’s only description is a file name, a failed check on each such page.</template><template v-if="o.images.pages > o.images.fileName"> {{ o.images.fileName ? "Not lowering it" : "Not in the score" }}: {{ plural(o.images.pages - o.images.fileName, "page") }} where an image is full of text, which is a question for a person.</template> <NuxtLink :to="`/sites/${id}/images`">See the list</NuxtLink></dd>
               </template>
             </div>
             <div>
