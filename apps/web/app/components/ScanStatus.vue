@@ -37,13 +37,13 @@ const problems = computed(() => Object.entries(current.value?.byStatus ?? {}).fi
           · <span v-for="([status, n], i) in problems" :key="status">{{ i ? ", " : "" }}<NuxtLink :to="{ path: `/sites/${props.status.siteId}/pages`, query: { status } }">{{ fmtInt(n) }} {{ stateOf(status).word.toLowerCase() }}</NuxtLink></span>
         </template>
       </p>
-      <p v-if="detailed && current.currentUrl" class="small muted mono" style="margin: 0.2rem 0 0; overflow-wrap: anywhere">{{ current.currentUrl }}</p>
+      <p v-if="detailed && current.currentUrl" class="small muted mono" style="margin: 0.2rem 0 0; overflow-wrap: anywhere"><OpenPage :url="current.currentUrl" whole /></p>
       <div v-if="detailed && current.notRead?.total" class="notread" role="group" aria-labelledby="notread-h">
         <p id="notread-h" class="notread-h"><span aria-hidden="true">✕ </span>{{ fmtInt(current.notRead.total) }} of the {{ fmtInt(current.pagesDone) }} pages tried so far could not be read</p>
         <p class="small">The scan carries on and each of these is tried again by the next scan. If most pages are failing, something is wrong between the scanner and the site: cancel the scan rather than let it run.</p>
         <ul>
           <li v-for="p in current.notRead.latest" :key="p.pageId">
-            <NuxtLink :to="`/pages/${p.pageId}`" class="mono">{{ p.url }}</NuxtLink>
+            <PageLink :id="p.pageId" :url="p.url" mono />
             <span class="small"> <StateWord :value="p.status" />: {{ whyNotRead(p.status, p.reason, p.httpStatus) }}</span>
           </li>
         </ul>

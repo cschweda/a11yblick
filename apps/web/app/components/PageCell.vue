@@ -50,7 +50,7 @@ const said = computed(() => {
       <svg :class="{ turning: busy || underway }" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" /></svg>
     </button>
     <div class="pagecell-what">
-      <NuxtLink :to="`/pages/${id}`" :class="{ mono }">{{ url }}</NuxtLink>
+      <PageLink :id="id" :url="url" :mono="mono" />
       <p class="small pagecell-said noprint" role="status">{{ said }}</p>
       <p v-if="error" class="small error noprint" role="alert">{{ error }}</p>
     </div>

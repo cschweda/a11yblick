@@ -119,7 +119,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
           <div class="field"><label for="name">Name</label><input id="name" v-model="form.name" class="inp full" required maxlength="200" :disabled="off" /></div>
           <div class="field">
             <span class="legend">Address</span>
-            <p class="mono" style="margin: 0">{{ s.baseUrl }}</p>
+            <p class="mono" style="margin: 0"><OpenPage :url="s.baseUrl" whole /></p>
             <p class="hint">The address cannot be changed: results belong to it. For a different address, add a new site.</p>
           </div>
         </div>

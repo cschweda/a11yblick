@@ -86,7 +86,7 @@ async function add() {
         <NuxtLink v-if="site.pictured" :to="`/sites/${site.id}`" class="sitecard-pic"><img class="homepic" :src="`/api/sites/${site.id}/picture?v=${site.pictured}`" :alt="`Open ${site.name}: a picture of its home page`" width="1280" height="800" loading="lazy" /></NuxtLink>
         <div class="sitecard-name">
           <h2><NuxtLink :to="`/sites/${site.id}`">{{ site.name }}</NuxtLink></h2>
-          <p class="small muted">{{ site.baseUrl }}</p>
+          <p class="small muted"><OpenPage :url="site.baseUrl" whole /></p>
         </div>
         <dl class="sitecard-figures">
           <div>

@@ -168,7 +168,7 @@ const kindWord = (kind: string) => ({ page: "Page result", scan: "Scan ended", r
                 <td><AppTime :at="row.at" /></td>
                 <td>{{ kindWord(row.kind) }}</td>
                 <td>{{ row.entry.site?.name }}</td>
-                <td class="wide" style="overflow-wrap: anywhere"><span v-if="row.url" class="mono">{{ row.url }}</span><span v-else-if="row.scanId">Scan {{ row.scanId }}</span></td>
+                <td class="wide" style="overflow-wrap: anywhere"><span v-if="row.url" class="mono"><OpenPage :url="row.url" whole /></span><span v-else-if="row.scanId">Scan {{ row.scanId }}</span></td>
                 <td>{{ row.entry.status ?? row.entry.state ?? "" }}<template v-if="row.entry.score && row.entry.score.score !== null"> · score {{ fmtScore(row.entry.score.score) }}</template></td>
                 <td class="r">{{ fmtInt(row.entry.result?.passed ?? row.entry.score?.passed) }}</td>
                 <td class="r">{{ fmtInt(row.entry.result?.failed ?? row.entry.score?.failed) }}</td>

@@ -259,3 +259,18 @@ export function whereOf(nodePath: string | null, notes: { frame?: string }[] = [
   const frame = notes.find((n) => n.frame)?.frame;
   return frame ? `Inside an embedded frame from ${frame}` : "The page as a whole";
 }
+
+/**
+ * A page's address, if it is one a link may go to. Addresses come from the
+ * scan database, which the worker writes: anything but a plain web address
+ * (a script, a file, one with a password in it) gets no link.
+ */
+export function webAddress(url: string | null | undefined): string | null {
+  if (!url || !/^https?:\/\//i.test(url)) return null;
+  try {
+    const u = new URL(url);
+    return u.username || u.password ? null : url;
+  } catch {
+    return null;
+  }
+}

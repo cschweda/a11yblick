@@ -106,7 +106,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
 
     <section class="section panel" aria-labelledby="pages-h">
       <h2 id="pages-h">Pages</h2>
-      <p class="muted">{{ plural(r.pages.length, "page") }}, each at its latest result. A page that could not be read is listed and not scored.<span v-if="r.canEdit" class="noprint"> Changed a page? The arrow beside it scans it again now.</span></p>
+      <p class="muted">{{ plural(r.pages.length, "page") }}, each at its latest result. A page that could not be read is listed and not scored.<span v-if="r.canEdit" class="noprint"> Changed a page? The round arrow before its address scans it again now. The icon after it opens the page itself.</span></p>
       <ScanNote class="noprint" :scanning="scanning" :done="rescanned" what="This record" />
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">

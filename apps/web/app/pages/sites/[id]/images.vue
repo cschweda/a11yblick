@@ -31,7 +31,7 @@ const history = computed(() => [...data.value.count.history].reverse().slice(0, 
         <thead><tr><th scope="col">Page</th><th scope="col">Problem</th><th scope="col">In the score</th><th scope="col">Results</th></tr></thead>
         <tbody>
           <tr v-for="(r, i) in data.rows" :key="i">
-            <th scope="row" class="wide"><a :href="r.url" rel="noreferrer" style="overflow-wrap: anywhere">{{ r.url }}</a><pre v-if="r.snippet" class="snippet" style="font-weight: 400">{{ r.snippet }}</pre></th>
+            <th scope="row" class="wide"><PageLink :id="r.pageId" :url="r.url" /><pre v-if="r.snippet" class="snippet" style="font-weight: 400">{{ r.snippet }}</pre></th>
             <td><template v-if="r.kind === 'file-name'">Described only by its file name</template><template v-else>A lot of text that is not on the page<div v-if="r.words !== null" class="small muted">{{ fmtInt(r.missing ?? 0) }} of the {{ fmtInt(r.words) }} different words read in it</div><div v-if="r.pdf" class="small">{{ data.pdfNote }}</div></template></td>
             <td>{{ r.kind === "file-name" ? "Yes" : "No" }}</td>
             <td><NuxtLink v-if="r.issueId" :to="`/issues/${r.issueId}`">The issue<span class="sr-only">: {{ r.url }}</span></NuxtLink><NuxtLink v-else :to="`/sites/${id}/review?why=own-review&onpage=${r.pageId}`">Judge it<span class="sr-only">: {{ r.url }}</span></NuxtLink></td>

@@ -179,7 +179,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
     <section v-if="data.example" class="section panel" aria-labelledby="see-h">
       <h2 id="see-h">What it looks like</h2>
       <p class="muted" style="max-width: 60rem">
-        Number {{ data.example.mark.n }}, outlined, on <NuxtLink :to="`/pages/${data.example.pageId}`">{{ data.example.url }}</NuxtLink> as it was scanned <AppTime :at="data.example.at" />. Form fields, email addresses and phone numbers are blocked out in grey.
+        Number {{ data.example.mark.n }}, outlined, on <PageLink :id="data.example.pageId" :url="data.example.url" /> as it was scanned <AppTime :at="data.example.at" />. Form fields, email addresses and phone numbers are blocked out in grey.
       </p>
       <ShotView :page-id="data.example.pageId" :width="data.example.width" :height="data.example.height" :version="data.example.at" :focus="data.example.mark" :alt="`Part of the page, with the element that has this issue outlined and numbered ${data.example.mark.n}. Its markup is in the table that follows.`" />
     </section>
