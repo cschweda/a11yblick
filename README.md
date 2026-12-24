@@ -6,6 +6,8 @@
 
 **a11yblick is an accessibility scanner for websites.** It scans a single web page or crawls a whole website, tests every page against WCAG 2.1 A and AA with two outside engines, Siteimprove’s Alfa and Deque’s axe-core, and reports one score, with every problem it found and how to fix it. It scans web pages and websites, not files: to check an individual file, use [audit.icjia.app](https://audit.icjia.app/).
 
+**Check any result with a third checker.** [IBM’s accessibility checker](https://www.ibm.com/able/toolkit/tools/) is free, uses neither of the engines used here, and has no part in the score. Run it on any page and compare.
+
 **No AI is used.** Every check is a fixed, published rule: deterministic, rule-based testing by two open-source engines. No page, finding or address is sent to an AI service or used to train one. Findings are kept in your instance's own private database, behind a sign-in.
 
 **Everything you expect from a commercial accessibility monitor — free, open source, on your own server.**

@@ -19,6 +19,7 @@ const { what, notFiles } = useRuntimeConfig().public;
       <li data-kind="yes"><span class="what-mark" aria-hidden="true">✓</span><span><strong>{{ what.scans }}</strong></span></li>
       <li data-kind="no"><span class="what-mark" aria-hidden="true">✕</span><span><strong>{{ what.doesNot }}.</strong> {{ what.instead }} <a :href="notFiles.url" rel="noopener noreferrer">{{ notFiles.name }}</a>.</span></li>
     </ul>
+    <p class="what-third"><span class="what-mark" aria-hidden="true">+</span><span><strong>{{ what.third.title }}.</strong> {{ what.third.text }} <a :href="what.third.url" rel="noopener noreferrer">{{ what.third.name }}</a></span></p>
     <p class="what-noai"><span class="what-mark" aria-hidden="true">⊘</span><span><strong>{{ what.noAi.title }}.</strong> {{ what.noAi.text }}</span></p>
   </aside>
 </template>

@@ -49,7 +49,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
             <p class="label">Automated WCAG 2.1 AA score</p>
             <p class="score" :data-band="scoreBand(site.score)">{{ fmtScore(site.score) }}</p>
             <p v-if="site.score !== null" class="muted" style="margin: 0.5rem 0 0">out of 100<span v-if="site.score === 100">: no automated failure found</span></p>
-            <ScoreStanding :score="site.score" :provisional="site.provisional" :pages-not-read="site.pagesNotRead" :pages-set-aside="site.pagesSetAside" :pages-included="site.pages" noun="web page" />
+            <ScoreStanding :score="site.score" :provisional="site.provisional" :pages-not-read="site.pagesNotRead" :pages-set-aside="site.pagesSetAside" :parts-left-out="site.partsLeftOut" :pages-included="site.pages" noun="web page" />
             <p v-if="site.score === null" class="muted"><template v-if="site.pagesNotRead">Not scored: {{ site.pagesNotRead }} of {{ site.pages + site.pagesNotRead }} web pages could not be read on the last check.</template><template v-else>No score yet: no web page of this site has been read.</template></p>
           </div>
           <div>
@@ -109,13 +109,14 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
 
       <section v-if="s.sites.length" class="section" aria-labelledby="own-h">
         <p class="label">Check it yourself</p>
-        <h2 id="own-h" class="pub-h">Don’t believe a score? Ask someone else.</h2>
+        <h2 id="own-h" class="pub-h">Don’t believe a score? Ask a third checker.</h2>
+        <p>Any page tested here can be tested again with the free <a href="https://www.ibm.com/able/toolkit/tools/" rel="noopener noreferrer">IBM Equal Access Accessibility Checker</a>, a browser extension. IBM’s engine is separate from both engines used here, and has no part in these scores.</p>
         <p>WAVE is a free checker from WebAIM, at Utah State University. It uses neither of the engines used here, so it is a separate opinion. Each link opens its report on that site’s home page.</p>
         <ul>
           <li v-for="site in s.sites" :key="site.address"><a :href="`https://wave.webaim.org/report#/${site.address}`" rel="noopener noreferrer">Check {{ site.name }} with WAVE</a></li>
         </ul>
-        <p>To check any other page, put its address into <a href="https://wave.webaim.org/" rel="noopener noreferrer">WAVE</a>, or use the free browser extension <a href="https://www.ibm.com/able/toolkit/tools/" rel="noopener noreferrer">IBM Equal Access Accessibility Checker</a>, which also has an engine of its own. Google’s <a href="https://pagespeed.web.dev/" rel="noopener noreferrer">PageSpeed Insights</a> runs some of axe-core’s rules, so it is not a separate opinion of that engine.</p>
-        <p>Another checker will not show the same number, because each counts in its own way. Compare what it calls an error or a violation. Alerts, and items marked for review, are for a person to judge. In WAVE, only “Errors” and “Contrast Errors” are failures: its “ARIA”, “Features” and “Structure” figures count what is on the page, right or wrong.</p>
+        <p>To check any other page, put its address into <a href="https://wave.webaim.org/" rel="noopener noreferrer">WAVE</a>. Google’s <a href="https://pagespeed.web.dev/" rel="noopener noreferrer">PageSpeed Insights</a> runs some of axe-core’s rules, so it is not a separate opinion of that engine.</p>
+        <p>Another checker will not show the same number, because each counts in its own way. Compare what it calls an error or a violation. Alerts, and items marked for review, are for a person to judge. In IBM’s checker, “Violations” are failures, and “Needs review” and “Recommendations” are not. In WAVE, only “Errors” and “Contrast Errors” are failures: its “ARIA”, “Features” and “Structure” figures count what is on the page, right or wrong.</p>
       </section>
 
       <section class="section" aria-labelledby="how-h">

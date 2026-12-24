@@ -108,6 +108,7 @@ ${W.steps.map((step, i) => `<li><span class="what-n" aria-hidden="true">${i + 1}
 <li data-kind="yes"><span class="what-mark" aria-hidden="true">✓</span><span><strong>${esc(W.scans)}</strong></span></li>
 <li data-kind="no"><span class="what-mark" aria-hidden="true">✕</span><span><strong>${esc(W.doesNot)}.</strong> ${esc(W.instead)} <a href="${NOT_FILES.url}" rel="noopener noreferrer">${esc(NOT_FILES.name)}</a>.</span></li>
 </ul>
+<p class="what-third"><span class="what-mark" aria-hidden="true">+</span><span><strong>${esc(W.third.title)}.</strong> ${esc(W.third.text)} <a href="${W.third.url}" rel="noopener noreferrer">${esc(W.third.name)}</a></span></p>
 <p class="what-noai"><span class="what-mark" aria-hidden="true">⊘</span><span><strong>${esc(W.noAi.title)}.</strong> ${esc(W.noAi.text)}</span></p>
 </aside>`;
 
@@ -264,7 +265,7 @@ const home = page(
 <h1>${esc(W.heading)}</h1>
 <p class="tagline">${esc(W.tagline)}</p>
 <p><strong>${esc(PITCH)}</strong></p>
-<p>It does the job that commercial accessibility platforms charge thousands of dollars a year for, on a schedule, with one of its two engines the engine behind Siteimprove’s own product. Free, open source, and on your own server.</p>
+<p>It runs the engine Siteimprove publishes, and a second one from Deque, on a schedule and on your own server. There is no license fee.</p>
 <p><a href="/samples/"><strong>See sample reports</strong></a> · <a href="/trust/">Can I trust it?</a> · <a href="#install">How to install it</a></p>
 </div>
 <div class="outline" role="group" aria-label="An example: the first score of a real website">

@@ -257,6 +257,16 @@ export const instance = {
     doesNot: "Does not scan files",
     instead: "To check an individual file, use",
     /**
+     * For the sceptic: a checker with no part in the score. a11yblick does not
+     * run it; the reader does (running it here is design §17's next step).
+     */
+    third: {
+      title: "Check any result with a third checker",
+      text: "IBM’s accessibility checker is free, and uses neither of the engines used here. Run it on any page and compare.",
+      name: "Get IBM’s checker",
+      url: "https://www.ibm.com/able/toolkit/tools/",
+    },
+    /**
      * For auditors and lawyers. True of the code: neither the scanner nor
      * the app calls an AI service (the engines are Alfa and axe-core, fixed
      * rules). If that ever changes, this sentence changes first.

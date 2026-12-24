@@ -197,6 +197,14 @@ function openByOwner(db: Db, siteId: number): { content: number; code: number; o
 }
 
 /** The sites this user may see (`null`: all of them), for the Sites screen. */
+/** Parts of the site's address that its settings leave out of every scan: no figure covers them, and each screen with a score says so. */
+export function partsLeftOut(db: Db, siteId: number): number {
+  const row = db.prepare("select scope from sites where id = ?").get(siteId) as { scope: string } | undefined;
+  return (JSON.parse(row?.scope || "{}") as { exclude?: string[] }).exclude?.length ?? 0;
+}
+export type CoveredScore = SiteScore & { partsLeftOut: number };
+const coveredScore = (db: Db, siteId: number): CoveredScore => ({ ...siteScore(db, siteId), partsLeftOut: partsLeftOut(db, siteId) });
+
 export function siteSummaries(db: Db, visible: number[] | null): SiteSummary[] {
   const rows = db.prepare("select id, name, base_url from sites where deleting_at is null order by name collate nocase").all() as { id: number; name: string; base_url: string }[];
   return rows
@@ -267,7 +275,7 @@ export interface FixFirst {
 }
 
 export interface SiteOverview {
-  score: Omit<SiteScore, "pagesExcluded"> & { pagesExcluded: number; excluded: { status: string; pages: number }[] };
+  score: Omit<CoveredScore, "pagesExcluded"> & { pagesExcluded: number; excluded: { status: string; pages: number }[] };
   /** results older than the stale limit still count, and are said to (§7.3) */
   stale: { days: number; results: number };
   /** passed checks that had something beside them neither engine could settle and nobody has judged (§7.1) */
@@ -348,7 +356,7 @@ export const titleOf = (checkId: string, name: string | null | undefined) => che
 
 export function siteOverview(db: Db, siteId: number, now: Date = new Date()): SiteOverview {
   const m = map();
-  const score = siteScore(db, siteId);
+  const score = coveredScore(db, siteId);
   const pages = latestPages(db, siteId);
   const fp = falsePositives(db, siteId);
   const site = db.prepare("select stale_days from sites where id = ?").get(siteId) as { stale_days: number } | undefined;
@@ -1544,6 +1552,8 @@ export interface PublicSummary {
     pagesNotRead: number;
     /** pages an admin set aside: a count, so that the figure is never read as covering them */
     pagesSetAside: number;
+    /** how many parts of the address its settings leave out of every scan: a count, never which */
+    partsLeftOut: number;
     lastScanAt: string | null;
     /** the first score on record and the change since, when there are two */
     first: { score: number; at: string } | null;
@@ -1604,6 +1614,7 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
       pages: score.pagesIncluded,
       pagesNotRead: score.pagesNotRead,
       pagesSetAside: score.pagesSetAside,
+      partsLeftOut: partsLeftOut(db, site.id),
       lastScanAt: last?.finished_at ?? null,
       first: first && trend.length > 1 ? { score: first.score, at: first.at } : null,
       change: first && trend.length > 1 && score.score !== null ? round1(score.score - first.score) : null,
@@ -1634,7 +1645,7 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
 export interface SiteRecord {
   site: { id: number; name: string; address: string };
   madeAt: string;
-  score: SiteScore;
+  score: CoveredScore;
   engines: EngineFigures;
   split: EngineSplit;
   needsReview: number;
@@ -1658,7 +1669,7 @@ export function siteRecord(db: Db, siteId: number, now: Date = new Date()): Site
   return {
     site: { id: site.id, name: site.name, address: site.base_url },
     madeAt: now.toISOString(),
-    score: siteScore(db, siteId),
+    score: coveredScore(db, siteId),
     engines: engineFigures(db, siteId),
     split: overview.engines,
     needsReview: overview.needsReview,
@@ -1683,7 +1694,7 @@ export function siteRecord(db: Db, siteId: number, now: Date = new Date()): Site
  */
 export interface SiteEvidence {
   site: { id: number; name: string; address: string; addedAt: string | null };
-  score: SiteScore;
+  score: CoveredScore;
   engines: EngineFigures;
   firstScanAt: string | null;
   lastScanAt: string | null;
@@ -1700,7 +1711,7 @@ export function siteEvidence(db: Db, siteId: number): SiteEvidence | null {
   const ledger = db.prepare("select count(*) as entries, sum(kind = 'page') as pages, min(at) as first, max(at) as last from scan_ledger where site_id = ?").get(siteId) as { entries: number; pages: number | null; first: string | null; last: string | null };
   return {
     site: { id: site.id, name: site.name, address: site.base_url, addedAt: site.created_at },
-    score: siteScore(db, siteId),
+    score: coveredScore(db, siteId),
     engines: engineFigures(db, siteId),
     firstScanAt: span.first,
     lastScanAt: span.last,
