@@ -95,6 +95,15 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
               <dd class="small muted">WCAG 2.1 A and AA results neither engine could settle. They are not in the score.</dd>
             </div>
             <div>
+              <dt>Pages with an unreadable image</dt>
+              <dd v-if="!o.images.looked" class="small muted">Not looked for yet. The next full scan will.</dd>
+              <template v-else>
+                <dd :class="o.images.pages > 0 ? 'tone-caution' : ''"><NuxtLink :to="`/sites/${id}/images`" class="figure plain">{{ fmtInt(o.images.pages) }}</NuxtLink></dd>
+                <dd v-if="o.images.pages === 0" class="small muted">No pages found with this problem.</dd>
+                <dd v-else class="small muted">Of {{ plural(o.images.of, "page") }}: an image a screen reader may not be able to read. This count is not part of the score<template v-if="o.images.fileName">; the {{ plural(o.images.fileName, "page") }} where an image is described only by its file name also {{ o.images.fileName === 1 ? "fails" : "fail" }} a check that is</template>. <NuxtLink :to="`/sites/${id}/images`">See the list</NuxtLink></dd>
+              </template>
+            </div>
+            <div>
               <dt>Pages in the score</dt>
               <dd><NuxtLink :to="`/sites/${id}/pages?status=scanned`" class="figure plain">{{ fmtInt(o.score.pagesIncluded) }}</NuxtLink></dd>
               <dd v-if="o.score.pagesExcluded" class="small muted">

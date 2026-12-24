@@ -1,0 +1,38 @@
+{
+  "id": "image-of-text",
+  "tests": "A flyer posted as an image, with a real description but none of its details on the page. No engine can see it. It must go to a person, once, and must not move the score. The repaired copy has the words on the page and must not be asked about.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "findings": [
+        {
+          "check": "image-of-text",
+          "outcome": "needsReview",
+          "count": 1,
+          "label": "own-review"
+        }
+      ],
+      "none": [
+        {
+          "check": "image-of-text",
+          "outcome": "failed"
+        },
+        {
+          "check": "image-alt-file-name",
+          "outcome": "failed"
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "none": [
+        {
+          "check": "image-of-text",
+          "outcome": "needsReview"
+        }
+      ]
+    }
+  }
+}

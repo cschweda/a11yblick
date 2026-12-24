@@ -83,7 +83,7 @@ async function add() {
     <ScoreKey v-if="data.sites.length" style="margin-bottom: 1rem" />
     <ul v-if="data.sites.length" class="sitecards" aria-label="Sites, with each one's Automated WCAG 2.1 AA score, open issues and scan status">
       <li v-for="site in data.sites" :key="site.id" class="panel sitecard">
-        <img v-if="site.pictured" class="homepic sitecard-pic" :src="`/api/sites/${site.id}/picture?v=${site.pictured}`" :alt="`The home page of ${site.name}`" width="1280" height="800" loading="lazy" />
+        <NuxtLink v-if="site.pictured" :to="`/sites/${site.id}`" class="sitecard-pic"><img class="homepic" :src="`/api/sites/${site.id}/picture?v=${site.pictured}`" :alt="`Open ${site.name}: a picture of its home page`" width="1280" height="800" loading="lazy" /></NuxtLink>
         <div class="sitecard-name">
           <h2><NuxtLink :to="`/sites/${site.id}`">{{ site.name }}</NuxtLink></h2>
           <p class="small muted">{{ site.baseUrl }}</p>

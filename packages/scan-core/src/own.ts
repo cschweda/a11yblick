@@ -1,8 +1,12 @@
 import { fingerprint } from "./fingerprint.ts";
 import { levelOf, scoredCriteria } from "./rule-map.ts";
+import type { Resolution } from "./normalize.ts";
+import { renderSnippet } from "./redact.ts";
 import type { RuleMap } from "./rule-map.ts";
 import type { Finding, NormalizedResult } from "./types.ts";
 
+// What a11yblick checks itself, beside the two engines.
+//
 // The one scored test that is a11yblick's own (design §5.11).
 //
 // Both engines ask whether an image has a description, not whether it says
@@ -59,4 +63,31 @@ export function ownFindings(results: NormalizedResult[], map: RuleMap): Finding[
     });
   }
   return out;
+}
+
+/** An image with a lot of text that is not on the page (image-text.ts, design §5.12). */
+export const IMAGE_TEXT_CHECK = "image-of-text";
+
+/** The question for a person about one image. It cannot pass or fail anything. */
+export function imageTextFinding(at: Resolution, map: RuleMap): Finding | null {
+  const info = map.checks[IMAGE_TEXT_CHECK];
+  if (!info || !at.path || !at.snippet) return null;
+  const scored = new Set(scoredCriteria(map).map((c) => c.id));
+  return {
+    check: IMAGE_TEXT_CHECK,
+    nodePath: at.path,
+    outcome: "needsReview",
+    label: "own-review",
+    foundBy: [],
+    engines: { alfa: "none", axe: "none" },
+    rules: [],
+    criteria: [...info.criteria],
+    level: levelOf(map, info.criteria),
+    scored: info.criteria.some((c) => scored.has(c)),
+    snippet: renderSnippet(at.snippet),
+    landmark: at.landmark ?? null,
+    inContent: at.inContent ?? null,
+    fingerprint: fingerprint(IMAGE_TEXT_CHECK, at.snippet, at.landmark ?? null),
+    kind: null,
+  };
 }

@@ -25,7 +25,9 @@ export default heavyHandler(async (event) => {
           ? lib.exportPages(db, siteId, pageFilter(event))
           : name === "success-criteria"
             ? lib.exportCriteria(db, siteId)
-            : null;
+            : name === "images-to-fix"
+              ? lib.exportImages(db, siteId)
+              : null;
   if (!file) return fail(404, "Not found.");
   await record(event, "export", `site:${siteId}`, { file: name });
   return sendCsv(event, file);

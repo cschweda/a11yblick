@@ -8,6 +8,13 @@
       "criteria": ["1.1.1"],
       "editorial": "always",
       "why": "W3C failure technique F30: a file name is not a text alternative. Both engines pass such an image, because it has a description. Decided December 24, 2026."
+    },
+    {
+      "id": "image-of-text",
+      "title": "Image with a lot of text that is not on the page",
+      "criteria": ["1.1.1"],
+      "editorial": "always",
+      "why": "A flyer posted as an image keeps its details from anyone who cannot see it, whatever its short description says. Whether the page gives enough is a judgment, so it only ever goes to Needs review. Decided December 24, 2026."
     }
   ],
   "checks": [

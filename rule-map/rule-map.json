@@ -2019,6 +2019,15 @@
       ],
       "editorial": "always",
       "rules": []
+    },
+    "image-of-text": {
+      "title": "Image with a lot of text that is not on the page",
+      "act": [],
+      "criteria": [
+        "1.1.1"
+      ],
+      "editorial": "always",
+      "rules": []
     }
   },
   "rules": {

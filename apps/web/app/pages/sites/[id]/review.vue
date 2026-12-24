@@ -3,7 +3,7 @@ import type { MeasuredEnough, ReviewGroup, ReviewRow } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; rows: (ReviewRow & Partial<ReviewGroup>)[]; pageSize: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
+const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; rows: (ReviewRow & Partial<ReviewGroup> & { shot: { at: string; width: number; height: number } | null })[]; pageSize: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
 const mayDownload = useMayDownload();
 const csv = computed(() => {
   const query = new URLSearchParams(Object.entries(route.query).flatMap(([k, v]) => (typeof v === "string" && k !== "page" ? [[k, v]] : [])));
@@ -66,7 +66,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
       <FilterSelect v-if="data.alsoShow.length" name="standard" label="Standard" fallback="aa" :options="[{ value: 'aa', label: 'WCAG 2.1 A and AA' }, { value: 'other', label: 'AAA, WCAG 2.2, best practices' }, { value: 'all', label: 'Everything' }]" />
       <FilterSelect name="list" label="List" all="Each element once" :options="[{ value: 'every', label: 'Every page separately' }]" />
       <FilterSelect name="verdict" label="Verdict" fallback="unreviewed" :options="[{ value: 'unreviewed', label: 'Not judged yet' }, { value: 'fail', label: 'Judged a failure' }, { value: 'pass', label: 'Judged a pass' }, { value: 'all', label: 'All' }]" />
-      <FilterSelect name="why" label="Why it is uncertain" all="Any reason" :options="[{ value: 'needs-review', label: 'Neither engine could tell' }, { value: 'alfa-failed-axe-unsure', label: 'Alfa failed it; axe-core could not tell' }, { value: 'axe-failed-alfa-unsure', label: 'axe-core failed it; Alfa could not tell' }, { value: 'low-trust-review', label: 'A rule not trusted to decide alone' }]" />
+      <FilterSelect name="why" label="Why it is uncertain" all="Any reason" :options="[{ value: 'needs-review', label: 'Neither engine could tell' }, { value: 'own-review', label: 'An image full of text' }, { value: 'alfa-failed-axe-unsure', label: 'Alfa failed it; axe-core could not tell' }, { value: 'axe-failed-alfa-unsure', label: 'axe-core failed it; Alfa could not tell' }, { value: 'low-trust-review', label: 'A rule not trusted to decide alone' }]" />
       <FilterSelect name="measured" label="Measured contrast" all="Any" :options="[{ value: 'fails', label: 'Measured: falls short' }, { value: 'meets', label: 'Measured: meets the ratio' }, { value: 'none', label: 'Not measured' }]" />
       <FilterSelect name="focus" label="Keyboard focus" all="Any" :options="[{ value: 'none', label: 'No visible change' }, { value: 'faint', label: 'A faint change' }, { value: 'clear', label: 'A clear change' }]" />
     </div>
@@ -108,8 +108,15 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
               <NuxtLink v-else :to="`/pages/${r.pageId}`" style="overflow-wrap: anywhere">{{ r.url }}</NuxtLink>
               <div class="mono muted" style="overflow-wrap: anywhere">{{ whereOf(r.nodePath, r.notes) }}</div>
               <pre v-if="r.snippet" class="snippet">{{ r.snippet }}</pre>
-              <p v-if="r.measured" class="measured">
-                <span class="swatch" :style="{ background: r.measured.background }" aria-hidden="true"><span :style="{ background: r.measured.text }"></span></span>
+              <div v-if="r.imageText" class="measured">
+                <p>
+                  <strong>This image has a lot of text, and most of it is not on the page.</strong> {{ fmtInt(r.imageText.missing) }} of the {{ fmtInt(r.imageText.words) }} different words read in it are not in the page's text. Type the details on the page as text, or delete the image.
+                  <template v-if="r.imageText.pdf"> This page links to a PDF. If it holds the same text and is accessible, this may be fine.</template>
+                  <span class="muted"> Read by a program that can misread, for your judgment; it is not a result.</span>
+                </p>
+              </div>
+              <div v-if="r.measured" class="measured">
+                <EnlargeView :measured="r.measured" :about="`${r.title}, ${r.nodePath ?? r.url}`" :page-id="r.pageId" :place="r.place" :shot="r.shot" />
                 <span>
                   <strong class="num">Measured {{ r.measured.ratio.toFixed(2) }}:1.</strong>
                   WCAG asks {{ r.measured.required }}:1 for {{ r.measured.large ? "large" : "this size of" }} text: <strong>{{ r.measured.meets ? "it meets that" : "it falls short" }}</strong>.
@@ -118,7 +125,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
                   <template v-if="r.measured.suggestion"> <span class="mono">{{ r.measured.suggestion }}</span> would meet it.</template>
                   <span class="muted"> A measurement from the page as drawn, for your judgment; it is not a result.</span>
                 </span>
-              </p>
+              </div>
               <div v-if="r.focus" class="focusseen">
                 <div class="focuspair">
                   <figure v-for="view in ['before', 'after'] as const" :key="view">

@@ -1,0 +1,86 @@
+import { loadRuleMap } from "@a11yblick/scan-core";
+import { describe, expect, it } from "vitest";
+import { exportImages, finishScan, imagePages, imageRows, markIssue, openDb, reviewList, setVerdict, siteScore, startScan, storePage, upsertSite } from "../src/index.ts";
+
+// Pages with an image a screen reader may not be able to read (design §5.12).
+const VERSIONS = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never;
+interface Found { file?: string; text?: { words: number; missing: number; pdf?: boolean }; at?: string }
+
+function rig() {
+  const db = openDb(":memory:");
+  const site = upsertSite(db, { name: "One", baseUrl: "https://one.test/" }).id;
+  const scan = (pages: Record<string, { images: Found[]; unread?: number } | "old">) => {
+    const scanId = startScan(db, site, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 1, state: "scanning" });
+    for (const [path, page] of Object.entries(pages)) {
+      const images = page === "old" ? [] : page.images;
+      const findings = images.map((image, i) => {
+        const nodePath = image.at ?? `/img[${i + 1}]`;
+        const common = { nodePath, criteria: ["1.1.1"], scored: true, kind: null, rules: [], foundBy: [], fingerprint: `${image.file ? "f" : "t"}-${nodePath}`, snippet: `<img alt="${image.file ?? "A flyer"}">` };
+        return image.file ? { ...common, check: "image-alt-file-name", outcome: "failed", label: "own-check" } : { ...common, check: "image-of-text", outcome: "needsReview", label: "own-review" };
+      });
+      const failed = findings.some((f) => f.outcome === "failed");
+      storePage(db, site, scanId, {
+        url: `https://one.test${path}`, status: "scanned", statusReason: null, httpStatus: 200, title: "Page", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [],
+        score: { criteria: [{ criterion: "1.1.1", outcome: failed ? "failed" : "passed" }], passed: failed ? 0 : 1, failed: failed ? 1 : 0, needsReview: 0, notApplicable: 0 },
+        findings,
+        ...(page === "old" ? {} : { imageText: { unread: page.unread ?? 0, asked: images.flatMap((image, i) => (image.text ? [{ nodePath: image.at ?? `/img[${i + 1}]`, pdf: false, ...image.text }] : [])) } }),
+      } as never, { map: loadRuleMap(), versionsChanged: false });
+    }
+    finishScan(db, scanId, "completed");
+  };
+  return { db, site, scan };
+}
+
+describe("pages with an image a screen reader may not be able to read", () => {
+  it("counts each page once, says which kind, and leaves the score to the certain kind", () => {
+    const { db, site, scan } = rig();
+    scan({ "/both": { images: [{ file: "Flyer.jpg" }, { text: { words: 60, missing: 50 } }] }, "/name": { images: [{ file: "a.png" }] }, "/text": { images: [{ text: { words: 40, missing: 30, pdf: true } }], unread: 2 }, "/fine": { images: [] } });
+    expect(imagePages(db, site)).toMatchObject({ looked: true, pages: 3, of: 4, fileName: 2, text: 2, unread: 2 });
+    expect(siteScore(db, site)).toMatchObject({ passed: 2, failed: 2 });
+    const rows = imageRows(db, site);
+    expect(rows.total).toBe(4);
+    expect(rows.rows.map((r) => [new URL(r.url).pathname, r.kind])).toEqual([["/both", "file-name"], ["/both", "text"], ["/name", "file-name"], ["/text", "text"]]);
+    expect(rows.rows[3]).toMatchObject({ words: 40, missing: 30, pdf: true, verdict: "unreviewed" });
+    expect(rows.rows[0]).toMatchObject({ words: null, pdf: false });
+  });
+
+  it("does not say zero when no scan has looked", () => {
+    const { db, site, scan } = rig();
+    scan({ "/": "old" });
+    expect(imagePages(db, site)).toMatchObject({ looked: false, pages: 0 });
+    scan({ "/": { images: [] } });
+    expect(imagePages(db, site)).toMatchObject({ looked: true, pages: 0, of: 1 });
+  });
+
+  it("lets go of one a person passed or marked false, and of one that is gone from the page", () => {
+    const { db, site, scan } = rig();
+    scan({ "/a": { images: [{ text: { words: 40, missing: 30 } }] }, "/b": { images: [{ file: "b.png" }] }, "/c": { images: [{ text: { words: 40, missing: 30 }, at: "/img[9]" }] } });
+    expect(imagePages(db, site).pages).toBe(3);
+    const items = reviewList(db, site).rows;
+    setVerdict(db, items.find((r) => r.url.endsWith("/a"))!.id, "pass", "ada@example.org");
+    setVerdict(db, items.find((r) => r.url.endsWith("/c"))!.id, "fail", "ada@example.org");
+    expect(imagePages(db, site).pages).toBe(2); // judged a failure: still a page to fix
+    markIssue(db, (db.prepare("select id from issues").get() as { id: number }).id, "false-positive", "The file is what it shows.", "ada@example.org");
+    expect(imagePages(db, site).pages).toBe(1);
+    scan({ "/a": { images: [] }, "/b": { images: [] }, "/c": { images: [] } });
+    expect(imagePages(db, site).pages).toBe(0);
+  });
+
+  it("keeps how the count changed", () => {
+    const { db, site, scan } = rig();
+    scan({ "/a": "old", "/b": "old" });
+    scan({ "/a": { images: [{ file: "a.png" }] }, "/b": { images: [{ file: "b.png" }] } });
+    scan({ "/a": { images: [{ file: "a.png" }] }, "/b": { images: [] } });
+    expect(imagePages(db, site).history.map((h) => h.pages)).toEqual([2, 1]);
+  });
+
+  it("downloads with what to do about each", () => {
+    const { db, site, scan } = rig();
+    scan({ "/a": { images: [{ file: "Flyer.jpg" }] }, "/t": { images: [{ text: { words: 40, missing: 30, pdf: true } }] } });
+    const text = [...exportImages(db, site, new Date("2026-12-24T12:00:00Z")).lines].join("");
+    expect(text.split("\r\n")).toHaveLength(4);
+    expect(text).toContain("https://one.test/a");
+    expect(text).toMatch(/type them on the page as text/i);
+    expect(text).toMatch(/links to a PDF/);
+  });
+});

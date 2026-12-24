@@ -50,7 +50,7 @@ export function reviewFilter(event: H3Event): { filter: ReviewFilter; grouped: b
   const q = getQuery(event);
   const page = pageNum(q.page);
   const verdict = oneOf(q.verdict, ["unreviewed", "pass", "fail", "all"] as const) ?? "unreviewed";
-  const agreement = oneOf(q.why, ["needs-review", "low-trust-review", "alfa-failed-axe-unsure", "axe-failed-alfa-unsure"] as const);
+  const agreement = oneOf(q.why, ["needs-review", "low-trust-review", "alfa-failed-axe-unsure", "axe-failed-alfa-unsure", "own-review"] as const);
   // WCAG 2.1 A and AA unless something else is asked for: that is the work the score waits on.
   const standard = oneOf(q.standard, ["aa", "other", "all"] as const) ?? "aa";
   const onPage = num(q.onpage) || null;

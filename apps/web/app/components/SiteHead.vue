@@ -11,6 +11,7 @@ const links = computed(() => [
   { to: `${base.value}/pages`, label: "Pages" },
   { to: `${base.value}/scans`, label: "Scans" },
   { to: `${base.value}/review`, label: "Needs review" },
+  { to: `${base.value}/images`, label: "Images of text" },
   { to: `${base.value}/record`, label: "Record" },
   { to: `${base.value}/evidence`, label: "For auditors" },
   { to: `${base.value}/check`, label: "Check a page" },

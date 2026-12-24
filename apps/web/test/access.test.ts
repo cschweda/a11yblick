@@ -246,7 +246,7 @@ describe("a scan database that was tampered with", () => {
 });
 
 describe("signed out", () => {
-  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/public/status", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/status/stream", "/api/sites/1", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/issues/1/pages", "/api/issues/1/report.csv", "/api/pages/1", "/api/scans/1", "/api/checks/1", "/api/review/1/focus?view=after"];
+  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/public/status", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/status/stream", "/api/sites/1", "/api/sites/1/images", "/api/sites/1/export/images-to-fix.csv", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/issues/1/pages", "/api/issues/1/report.csv", "/api/pages/1", "/api/scans/1", "/api/checks/1", "/api/review/1/focus?view=after"];
   it.each(closed)("%s answers 401", async (path) => {
     expect((await call(path)).status).toBe(401);
   });
@@ -341,7 +341,7 @@ describe("roles", () => {
       expect(hidden.status).toBe(404);
       expect(missing.status).toBe(404);
       expect(((await hidden.json()) as { message: string }).message).toBe(((await missing.json()) as { message: string }).message);
-      for (const path of ["settings", "issues", "pages", "scanning", "record", "scans", "review", "criteria", "export/issues.csv"]) expect((await call(`/api/sites/${siteB}/${path}`, { as: person })).status).toBe(404);
+      for (const path of ["settings", "issues", "pages", "scanning", "record", "scans", "review", "images", "criteria", "export/issues.csv", "export/images-to-fix.csv"]) expect((await call(`/api/sites/${siteB}/${path}`, { as: person })).status).toBe(404);
       expect((await call(`/api/sites/${siteB}/scan`, { as: person, method: "POST", body: { type: "full" } })).status).toBe(404);
       expect((await call(`/api/sites/${siteB}/review-measured`, { as: person, method: "POST", body: { verdict: "pass" } })).status).toBe(404);
     }
@@ -360,6 +360,9 @@ describe("roles", () => {
 
   it("a viewer reads; only an editor or admin changes", async () => {
     expect((await call(`/api/sites/${siteA}`, { as: who.viewer })).status).toBe(200);
+    expect(await (await call(`/api/sites/${siteA}/images`, { as: who.viewer })).json()).toMatchObject({ count: { pages: 0 }, total: 0, rows: [] });
+    expect((await call(`/api/sites/${siteA}/export/images-to-fix.csv`, { as: who.viewer })).status).toBe(403);
+    expect(await (await call(`/api/sites/${siteA}/export/images-to-fix.csv`, { as: who.editor })).text()).toContain("page URL");
     expect((await call(`/api/sites/${siteA}/scan`, { as: who.viewer, method: "POST", body: { type: "full" } })).status).toBe(403);
     expect((await call(`/api/sites/${siteA}/review-measured`, { as: who.viewer, method: "POST", body: { verdict: "pass" } })).status).toBe(403);
     expect((await call(`/api/sites/${siteA}/review-measured`, { as: who.editor, method: "POST", body: { verdict: "fail" } })).status).toBe(400);

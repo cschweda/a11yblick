@@ -26,5 +26,6 @@
   "22-needs-review/flawed": ["Text over a photograph", "Neither engine can tell whether it can be read. It is not passed and not failed: it is put on a list for a person to check."],
   "23-delayed-change/flawed": ["An undescribed picture that arrives late", "It appears two seconds after the page has loaded. A hurried scanner would miss it."],
   "24-spa-hydration/flawed": ["An app that starts out blank", "The page fills itself in after a second and a half. A hurried scanner would see an empty page."],
-  "25-file-name-alt/flawed": ["A flyer described only by its file name", "Someone who cannot see it hears “Mock Trial Flyer FY26.jpg” and none of the details. Neither engine fails this, because the image does have a description. a11yblick’s own check does."]
+  "25-file-name-alt/flawed": ["A flyer described only by its file name", "Someone who cannot see it hears “Mock Trial Flyer FY26.jpg” and none of the details. Neither engine fails this, because the image does have a description. a11yblick’s own check does."],
+  "26-image-of-text/flawed": ["A flyer full of text, described in five words", "The date, the place and how to register are only in the picture. Whether that is enough is for a person to judge, so it goes on the list for one, and the score does not move."]
 }

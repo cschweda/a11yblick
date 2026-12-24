@@ -10,6 +10,8 @@ const props = defineProps<{
   /** a change of this (the time it was taken) fetches the picture again */
   version: string;
   focus?: { x: number; y: number; w: number; h: number };
+  /** draw the outline here: the picture has none for this element */
+  outline?: boolean;
 }>();
 const src = computed(() => `/api/pages/${props.pageId}/shot?v=${encodeURIComponent(props.version)}`);
 // Around the element: some of the page above and below it, to place it by eye.
@@ -19,13 +21,16 @@ const view = computed(() => {
   const top = Math.max(0, Math.min(props.height - tall, props.focus.y - Math.round((tall - props.focus.h) / 2)));
   // The picture fills the frame's width; this says how far down it is shown from.
   const spare = props.height - tall;
-  return { tall, at: spare > 0 ? (top / spare) * 100 : 0 };
+  const f = props.focus;
+  const box = { left: `${(f.x / props.width) * 100}%`, top: `${((f.y - top) / tall) * 100}%`, width: `${(f.w / props.width) * 100}%`, height: `${(f.h / tall) * 100}%` };
+  return { tall, box, at: spare > 0 ? (top / spare) * 100 : 0 };
 });
 </script>
 
 <template>
   <div v-if="view" class="shot" :style="{ aspectRatio: `${width} / ${view.tall}` }">
     <img :src="src" :alt="alt" :width="width" :height="height" loading="lazy" decoding="async" :style="{ objectPosition: `0 ${view.at}%` }">
+    <span v-if="outline" class="shotmark" :style="view.box" aria-hidden="true"></span>
   </div>
   <div v-else class="shot whole">
     <img :src="src" :alt="alt" :width="width" :height="height" loading="lazy" decoding="async">

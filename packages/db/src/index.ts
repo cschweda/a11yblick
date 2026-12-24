@@ -38,3 +38,5 @@ export { QUESTIONS, answerQuestion, exportAnswer } from "./questions.ts";
 export type { Answer } from "./questions.ts";
 export { siteEvidence, exportLedger } from "./views.ts";
 export type { SiteEvidence } from "./views.ts";
+export { exportImages, imagePages, imageRows, PDF_NOTE } from "./images.ts";
+export type { ImageKind, ImagePages, ImageRow } from "./images.ts";

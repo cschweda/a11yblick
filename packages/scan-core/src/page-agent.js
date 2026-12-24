@@ -641,6 +641,39 @@
     };
   }
 
+  /**
+   * The page's large images, where they are, and what the page says in text:
+   * whether an image full of text says anything the page does not. An image
+   * no one can see now is left out. Text that is not shown counts as said, so
+   * that a closed section never makes an image look worse than it is.
+   */
+  function largeImages(minSide, minArea, most, contentSelector) {
+    const images = [];
+    const parts = [];
+    let length = 0;
+    const read = (root) => {
+      const texts = document.createTreeWalker(root, 4);
+      for (let n = texts.nextNode(); n && length < 1000000; n = texts.nextNode()) {
+        const holder = n.parentElement;
+        if (!holder || /^(script|style|noscript|template)$/.test(holder.localName)) continue;
+        parts.push(n.nodeValue);
+        length += n.nodeValue.length;
+      }
+    };
+    walk(document, (el) => {
+      if (el.localName !== "img" || el.ownerDocument !== document || images.length >= most) return;
+      const box = el.getBoundingClientRect();
+      if (box.width < minSide || box.height < minSide || box.width * box.height < minArea) return;
+      if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return;
+      if (box.left + window.scrollX < 0 || box.top + window.scrollY < 0) return;
+      const name = `${el.getAttribute("aria-label") || ""} ${el.getAttribute("alt") || ""} ${el.getAttribute("title") || ""}`;
+      images.push({ path: paths.get(el) || computePath(el), snippet: capture(el, 0), landmark: landmarkOf(el), inContent: inContentArea(el, contentSelector), name, x: box.left + window.scrollX, y: box.top + window.scrollY, w: box.width, h: box.height });
+    }, (root) => { if (root.ownerDocument === document || root === document) read(root); });
+    const area = document.querySelector("main, [role=main]") || document.body;
+    const pdf = !!area && [...area.querySelectorAll("a[href]")].some((a) => /\.pdf(?:$|[?#])/i.test(a.getAttribute("href") || ""));
+    return { images, text: parts.join(" ").slice(0, 1000000), pdf };
+  }
+
   // --------------------------------------------------------------- screenshot
 
   const SHOT_ID = "a11yblick-shot";
@@ -1006,6 +1039,21 @@
     return { ok, marks, hidden: hide.length, width: Math.max(root.scrollWidth, root.clientWidth), height: Math.max(root.scrollHeight, root.clientHeight, document.body ? document.body.scrollHeight : 0) };
   }
 
+  /** Where elements a person has to look at are in the picture: nothing is drawn for them. */
+  function placesOf(wanted) {
+    const left = new Set(wanted);
+    const out = [];
+    walk(document, (el) => {
+      if (left.size === 0 || el.ownerDocument !== document) return;
+      const path = paths.get(el);
+      if (!path || !left.delete(path)) return;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return;
+      out.push({ path, x: Math.round(r.left + window.scrollX), y: Math.round(r.top + window.scrollY), w: Math.round(r.width), h: Math.round(r.height) });
+    });
+    return out;
+  }
+
   /** Snapshot the paths and start counting in one step: no gap between. */
   function begin() {
     const count = snapshot();
@@ -1024,7 +1072,9 @@
     mutations,
     resolve,
     pageInfo,
+    largeImages,
     prepareShot,
+    placesOf,
     clearShot,
     privateOnScreen,
     capture: (el) => capture(el, 0),
