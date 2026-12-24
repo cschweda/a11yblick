@@ -4,6 +4,12 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [Unreleased]
+
+### Security
+
+- **A real page chosen for Proof is shown only while the public summary is on.** With it off, someone signed in could still read the address and score of a chosen page on a site they were not given. No page had been chosen on any instance we run.
+
 ## [1.0.20] - 2026-12-24
 
 ### Scoring

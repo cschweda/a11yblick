@@ -11,7 +11,9 @@ let kept: { at: number; key: string; real: unknown } | null = null;
 
 export default defineEventHandler(async () => {
   const { db, lib, accounts, auth } = await core();
-  const chosen = auth.publicSettings(accounts).proofPages;
+  // Public with the summary, or not at all: someone signed in may not be allowed to see the page's site.
+  const settings = auth.publicSettings(accounts);
+  const chosen = settings.enabled ? settings.proofPages : [];
   const key = JSON.stringify([chosen, lib.liveSiteIds(db)]);
   if (!kept || kept.key !== key || Date.now() - kept.at > 30_000) kept = { at: Date.now(), key, real: lib.proofPages(db, chosen) };
   const proof = lib.loadProof() as { act?: unknown } | null;

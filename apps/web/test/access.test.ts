@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { auth, createSite, deleteSite, openDb, saveHomePicture } from "@a11yblick/db";
+import { auth, createSite, deleteSite, finishScan, openDb, saveHomePicture, startScan, storePage } from "@a11yblick/db";
+import { loadRuleMap } from "@a11yblick/scan-core";
 import config from "../../../a11yblick.config.ts";
 import type { Db } from "@a11yblick/db";
 
@@ -144,7 +145,6 @@ describe("the public summary", () => {
     const proof = (await (await call("/api/public/proof")).json()) as Record<string, unknown>;
     expect(Object.keys(proof).sort()).toEqual(["act", "real", "traps"]);
     expect(proof.real).toEqual([]); // no page is shown until one is chosen
-    for (const as of [who.viewer, who.editor]) expect((await call("/api/admin/public", { as, method: "PUT", body: { proofPages: [] } })).status).toBe(403);
     const unknown = await call("/api/admin/public", { as: who.admin, method: "PUT", body: { proofPages: ["https://nowhere.example.org/"] } });
     expect(unknown.status).toBe(400);
     expect(JSON.stringify(proof)).not.toContain("Site A");
@@ -349,6 +349,22 @@ describe("roles", () => {
       expect((await call(`/api/sites/${siteB}/scan`, { as: person, method: "POST", body: { type: "full" } })).status).toBe(404);
       expect((await call(`/api/sites/${siteB}/review-measured`, { as: person, method: "POST", body: { verdict: "pass" } })).status).toBe(404);
     }
+  });
+
+  it("a real page is on Proof only while the summary is public, and only by a superadmin's choice", async () => {
+    const url = "https://b.example.org/chosen";
+    const scan = startScan(db, siteB, { type: "full", trigger: "user", versions: { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never, pagesFound: 1, state: "scanning" });
+    storePage(db, siteB, scan, { url, status: "scanned", statusReason: null, httpStatus: 200, title: "", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [], findings: [], score: { criteria: [{ criterion: "1.1.1", outcome: "passed" }], passed: 1, failed: 0, needsReview: 0, notApplicable: 0 } } as never, { map: loadRuleMap(), versionsChanged: false });
+    finishScan(db, scan, "completed");
+    const real = async (as?: Who) => ((await (await call("/api/public/proof", { as })).json()) as { real: { url: string }[] }).real.map((page) => page.url);
+    const set = async (as: Who, body: object) => (await call("/api/admin/public", { as, method: "PUT", body })).status;
+    for (const as of [who.viewer, who.editor]) expect(await set(as, { proofPages: [url] })).toBe(403);
+    expect(await set(who.admin, { enabled: true, contactName: "Ada", contactEmail: "ada@example.org", proofPages: [url] })).toBe(200);
+    expect(await real()).toEqual([url]);
+    expect(await set(who.admin, { enabled: false })).toBe(200);
+    expect((await call("/api/public/proof")).status).toBe(401);
+    expect(await real(who.viewer)).toEqual([]); // who may not see that site
+    expect(await set(who.admin, { proofPages: [] })).toBe(200);
   });
 
   it("a new site says it was never scanned, until its first scan is asked for", async () => {
