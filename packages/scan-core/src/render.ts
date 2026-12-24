@@ -307,9 +307,36 @@ export async function installAgent(page: Page): Promise<void> {
   agents.set(page, await page.evaluateHandle(`(${AGENT_SOURCE}\n)`));
 }
 
+/** Characters in one answer, and in one text in it. The longest text asked for is the content area, cut at two million. */
+const ANSWER_MAX = 80_000_000;
+const STRING_MAX = 2_000_000;
+
 /** Ask the agent. The answer is the page's word: check it (answers.ts) before using it. */
 export async function agent<T>(page: Page, method: string, ...args: unknown[]): Promise<T> {
   const handle = agents.get(page);
   if (!handle) throw new Error("the page agent is not installed");
-  return handle.evaluate((api, { method, args }) => (api as unknown as Record<string, (...a: unknown[]) => unknown>)[method]!(...args) as T, { method, args }) as Promise<T>;
+  return handle.evaluate(
+    async (api, { method, args, most, longest }) => {
+      const answer = await (api as unknown as Record<string, (...a: unknown[]) => unknown>)[method]!(...args);
+      // Counted here, before it leaves the page: what is refused on the other
+      // side has already filled the scanner's memory. In operators alone: a
+      // page can change every function and method, and none of these.
+      let size = 0;
+      const seen = (v: unknown, depth: number): void => {
+        if (typeof v === "string") {
+          if (v.length > longest) throw "the page gave an answer that cannot be right (its length)";
+          size += v.length;
+        } else if (typeof v === "object" && v !== null && depth < 40) {
+          for (const key in v) {
+            size += key.length + 1;
+            seen((v as Record<string, unknown>)[key], depth + 1);
+          }
+        }
+        if (size > most) throw "the page gave an answer that cannot be right (its size)";
+      };
+      seen(answer, 0);
+      return answer as T;
+    },
+    { method, args, most: ANSWER_MAX, longest: STRING_MAX },
+  ) as Promise<T>;
 }

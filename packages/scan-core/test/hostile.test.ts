@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import config from "../../../a11yblick.config.ts";
 import { checkBoxes, checkPageInfo, checkResolutions } from "../src/answers.ts";
 import { detectStatus, loadBlockMarkers } from "../src/status.ts";
-import { maskMessage, renderSnippet } from "../src/redact.ts";
+import { maskMessage, maskText, renderSnippet } from "../src/redact.ts";
 import { startRelay } from "../src/relay.ts";
 import { scanPage } from "../src/scan.ts";
 import { normalizeUrl, slashTwin } from "../src/sitemap.ts";
@@ -144,5 +144,47 @@ describe("personal data where it does not belong", () => {
     const reason = (contentType: string) => detectStatus({ requestedUrl: "https://a.test/", httpStatus: 200, contentType }, loadBlockMarkers()).reason;
     expect(reason("application/pdf; name=dana@example.org")).toBe("content type application/pdf");
     expect(reason(`call 312-555-0188 ${"x".repeat(5000)}`)).toBe("content type not recognised");
+  });
+});
+
+// The fifth audit, December 24, 2026.
+describe("masking what a page can make as long as it likes", () => {
+  it("takes time in proportion to the length, whatever the text", () => {
+    const long = 200_000;
+    for (const text of ["a".repeat(long), "a%2B".repeat(long / 4), `${"a".repeat(long)}@`, "a@".repeat(long / 2), "a%40".repeat(long / 4), `a@${"b.".repeat(long / 2)}`, `a@${"b".repeat(long)}`, "1".repeat(long), "1 ".repeat(long / 2)])
+      expect(ms(() => maskText(text)), text.slice(0, 12)).toBeLessThan(250);
+  });
+
+  it("does not hold the scanner when every element has a very long path", async () => {
+    const name = `x${"a".repeat(19_000)}`;
+    const url = await serve(html(page(`<${name}>${'<img src="data:," width="30" height="30">'.repeat(40)}</${name}>`)));
+    let worst = 0;
+    let last = performance.now();
+    const beat = setInterval(() => {
+      worst = Math.max(worst, performance.now() - last);
+      last = performance.now();
+    }, 20);
+    const result = await scanPage(browser, url);
+    clearInterval(beat);
+    worst = Math.max(worst, performance.now() - last);
+    expect(result.status).toBe("scanned");
+    expect(worst).toBeLessThan(3_000);
+  }, 90_000);
+});
+
+describe("what a page hands over", () => {
+  it("is cut in the page, before it reaches the scanner", async () => {
+    const before = process.memoryUsage().rss;
+    let most = 0;
+    const watch = setInterval(() => (most = Math.max(most, process.memoryUsage().rss - before)), 20);
+    const url = await serve(html(page("<p>text</p>", '<script>const big = "z".repeat(150e6); for (const k of ["title", "contentType"]) Object.defineProperty(document, k, { get: () => big }); String.prototype.slice = function () { return this; };</script>')));
+    await scanPage(browser, url).catch(() => null);
+    clearInterval(watch);
+    expect(most / 1e6).toBeLessThan(250);
+  }, 60_000);
+
+  it("is refused when there is too much of it", () => {
+    const path = "/html[1]/" + "b".repeat(19_000);
+    expect(() => checkResolutions(Array.from({ length: 5_000 }, () => ({ path })), 5_000)).toThrow("cannot be right");
   });
 });

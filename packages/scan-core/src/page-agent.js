@@ -629,13 +629,13 @@
     }
     const body = document.body;
     return {
-      title: document.title || "",
+      title: (document.title || "").slice(0, 1000),
       elements,
       frames,
       matched,
       textLength: body ? (body.innerText || "").trim().length : 0,
       html: document.documentElement ? document.documentElement.outerHTML.slice(0, 200000) : "",
-      contentType: document.contentType || "",
+      contentType: (document.contentType || "").slice(0, 200),
       links: [...links].slice(0, 5000),
       content,
     };

@@ -15,3 +15,21 @@ describe("redaction of what is stored", () => {
     expect(html).toBe('<p>to [email]<a href="mailto:[email]"></a></p>');
   });
 });
+
+describe("the masking of addresses, done in one pass", () => {
+  // What it did before, letter by letter: right, and slow on a long word.
+  const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+  const ENCODED = /(?:[A-Za-z0-9._+-]|%2B)+%40[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/gi;
+  const PHONE = /(?<![\w.])(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?![\w])/g;
+  const before = (text: string) => text.replace(EMAIL, "[email]").replace(ENCODED, "[email]").replace(PHONE, "[phone]");
+
+  it("masks exactly what it did", () => {
+    const parts = ["a", "b1", "@", "%40", "%2B", "%2b", "%", ".", "-", "_", "+", ".org", ".co", " ", "é", "/", "40", "2B", "a@b.org", "x%40y.net", "312-555-0142"];
+    let seed = 7;
+    const next = () => (seed = (seed * 48271) % 2147483647);
+    for (let i = 0; i < 60_000; i++) {
+      const text = Array.from({ length: 1 + (next() % 12) }, () => parts[next() % parts.length]).join("");
+      if (maskText(text) !== before(text)) expect(maskText(text), JSON.stringify(text)).toBe(before(text));
+    }
+  });
+});

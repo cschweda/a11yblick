@@ -60,11 +60,14 @@ const SNIPPET = { depth: 3, children: 8, attributes: 100, name: 200, value: 201,
 /** Characters of markup kept for one page's results. The most seen on a real page is far below it. */
 const MARKUP_MAX = 25_000_000;
 const PATH_MAX = 20_000;
+/** The same for the places of its elements: one long name is in the path of everything inside it. */
+const PATHS_MAX = 50_000_000;
 
 /** The agent's answers to `resolve`, one for each of the `wanted` questions. */
 export function checkResolutions(value: unknown, wanted: number): Resolution[] {
   if (!Array.isArray(value)) return bad("its elements");
   let markup = 0;
+  let paths = 0;
   const some = (v: unknown, max: number) => {
     const s = text(v, max);
     markup += s.length;
@@ -83,6 +86,7 @@ export function checkResolutions(value: unknown, wanted: number): Resolution[] {
   return Array.from({ length: wanted }, (_, i): Resolution => {
     const v = value[i] === undefined || value[i] === null ? {} : record(value[i], "an element");
     const path = typeof v.path === "string" && v.path.length <= PATH_MAX ? v.path : null;
+    if ((paths += path?.length ?? 0) > PATHS_MAX) bad("too much of it");
     if (v.snippet === undefined) return { path };
     return {
       path,

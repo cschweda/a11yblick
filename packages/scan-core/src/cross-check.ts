@@ -83,7 +83,11 @@ for (const r of report.results) {
   out.answers[r.ruleId + "|" + r.reasonId + "|" + (r.value[1] === "PASS" ? "passed" : r.value[1] === "FAIL" ? "failed" : "cantTell")] = 1;
   if (r.value[1] === "PASS") out.passed[r.ruleId] = (out.passed[r.ruleId] || 0) + 1;
   else if (r.value[1] !== "FAIL") out.unsure[r.ruleId] = (out.unsure[r.ruleId] || 0) + 1;
-  else if (out.failed.length < ${FAILED_MAX}) out.failed.push({ rule: r.ruleId, path: String(r.path && r.path.dom), message: String(r.message).slice(0, 2000) });
+  else if (out.failed.length < ${FAILED_MAX}) {
+    const path = "" + (r.path && r.path.dom), message = "" + r.message;
+    // Compared, not cut: a page can change what cutting does.
+    out.failed.push({ rule: r.ruleId, path: path.length > 4000 ? "" : path, message: message.length > 20000 ? "" : message });
+  }
   else out.more++;
 }
 return out;
