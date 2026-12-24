@@ -64,7 +64,15 @@ requestSpotCheck(r.db, { siteId: r.siteId, url: page.url, by: admin.email });
 await worker.drain();
 const fresh = createSite(r.db, { name: "A site just added", baseUrl: "https://new.example.org/" });
 // The public summary is off until an admin turns it on; here it is on, so that it is scanned too.
-auth.setPublicSettings(accounts, { enabled: true, owner: "Harbor County", contactName: "Self Scan", contactEmail: "self-scan@example.org", siteIds: [r.siteId] });
+auth.setPublicSettings(accounts, { enabled: true, owner: "Harbor County", contactName: "Self Scan", contactEmail: "self-scan@example.org", siteIds: [r.siteId], proofPages: [{ siteId: r.siteId, url: page.url }] });
+// An image full of text, as a scan stores one, so that its screens have something to show.
+r.db
+  .prepare(`insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, image_text, first_seen_scan, last_seen_scan) values (?, 'self-scan-flyer', ?, 'image-of-text', '/html[1]/body[1]/img[1]', '<img src="flyer.png" alt="Flyer">', 'own-review', '["1.1.1"]', '{"words":40,"missing":30,"pdf":true}', ?, ?)`)
+  .run(r.siteId, page.id, scan.id, scan.id);
+// And a measured contrast with its place in the page's picture, which can be enlarged.
+r.db
+  .prepare(`insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, measured, measured_meets, place, first_seen_scan, last_seen_scan) values (?, 'self-scan-contrast', ?, 'color-contrast', '/html[1]/body[1]/p[1]', '<p>Text</p>', 'needs-review', '["1.4.3"]', ?, 1, '{"x":40,"y":60,"w":300,"h":40}', ?, ?)`)
+  .run(r.siteId, page.id, JSON.stringify({ text: "#ffffff", background: "#562dde", ratio: 7.43, required: 4.5, large: false, meets: true, uniform: true, suggestion: null }), scan.id, scan.id);
 const session = auth.createSession(accounts, admin.id);
 
 const port = await freePort();

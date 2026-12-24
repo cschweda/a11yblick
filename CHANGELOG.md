@@ -25,7 +25,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 - **A trap page for the file name** (25), on the Proof page: both engines give it 100, and the combined score is 85.7.
 - **Ten more broken pages on Proof**, 36 in all, and each fault now says what to fix. The first is a flyer whose details are only in the picture.
 - **"Not convinced? Cross-check with WebAIM"** on Proof and on every page's own results: it opens the page in WAVE, a checker a11yblick has no part in. The example pages are now public on a11yblick.com so that WAVE, or anything else, can read them.
-- **Proof on a11yblick.com**, with one page's score worked out step by step. Its header is one row on a wide screen and folds behind a Menu button on a narrow one.
+- **Proof on a11yblick.com**, with one page's score worked out step by step. Its header is one row on a wide screen and folds behind a Menu button on a narrow one. Every release now checks that site too: both engines, dark and light, no A or AA failure, nothing wider than a 320-pixel screen, and a menu that works from the keyboard.
 - **Real pages with real scores on Proof.** A superadmin chooses them, one by one, under Admin, Public summary; none is shown until then. Each shows its address, its score, each engine's own figure and the requirements it fails.
 - **"a11yblick's own check"** as a choice under Found by on Issues, and as a row in the overview's table of who found what.
 

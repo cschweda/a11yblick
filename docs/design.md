@@ -755,6 +755,7 @@ Recorded pages make real-world tests reproducible: the same bytes every run, no 
 | **Grouping** | Same template defect across pages groups into one issue; different defects never merge | Yes |
 | **Determinism** | Each recorded page scanned five times (three concurrently) gives identical results | Yes |
 | **Self-scan** | The app's own UI, both themes, has zero automated A/AA failures | Yes |
+| **Public site** | Every page in a11yblick.com's menu, both themes: zero automated A/AA failures, nothing wider than a 320-pixel screen, a menu that works from the keyboard (`corpus/site-scan.ts`) | Yes |
 | **Production sentinels** | Weekly: a live instance scans the demo site and must return the known answers; TLS certificate has more than 14 days left | Scheduled |
 
 User-reported false positives and misses become trap or recorded pages.
