@@ -213,7 +213,7 @@ export function whyNotRead(status: string | null | undefined, reason: string | n
   if (status === "gone") return `The page is no longer there${httpStatus ? ` (HTTP ${httpStatus})` : ""}.`;
   if (status === "redirected-out") return "The address now leads to another site.";
   if (status === "not-html") return "The address is a file (a PDF, an image), not a web page.";
-  if (status === "skipped" && /^the same page/.test(said)) return "A second spelling of a page that is scanned under its other address (with or without a trailing slash). It is counted once, there.";
+  if (status === "skipped" && /^the same page/.test(said)) return "A second spelling of a page that is scanned under its other address (with or without a trailing slash, or https instead of http). It is counted once, there.";
   if (status === "skipped") return "Left alone this time: unchanged since its last scan.";
   if (status === "failed") return `The page could not be loaded${httpStatus ? ` (HTTP ${httpStatus})` : ""}.`;
   return "";
@@ -246,4 +246,11 @@ export function trendText(points: { at: string; score: number }[], timeZone: str
   if (low === high) return `${over} ${fmtScore(low)} every time, from ${day(first.at)} to ${day(last.at)}.`;
   const between = low < Math.min(first.score, last.score) || high > Math.max(first.score, last.score);
   return `${over} from ${fmtScore(first.score)} on ${day(first.at)} to ${fmtScore(last.score)} on ${day(last.at)}.${between ? ` Lowest ${fmtScore(low)}, highest ${fmtScore(high)}.` : ""}`;
+}
+
+/** Where a result is: its element's path; or whose embedded frame it is inside; or the whole page. */
+export function whereOf(nodePath: string | null, notes: { frame?: string }[] = []): string {
+  if (nodePath) return nodePath;
+  const frame = notes.find((n) => n.frame)?.frame;
+  return frame ? `Inside an embedded frame from ${frame}` : "The page as a whole";
 }

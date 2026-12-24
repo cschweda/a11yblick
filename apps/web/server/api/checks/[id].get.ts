@@ -10,7 +10,12 @@ export default defineEventHandler(async (event) => {
   // The worker records checks by id; people read their names.
   const titles = new Map((db.prepare("select id, name as title from checks").all() as { id: string; title: string }[]).map((c) => [c.id, c.title]));
   const named = <T extends { check: string }>(items: T[] | undefined): (T & { title: string })[] => (items ?? []).map((item) => ({ ...item, title: lib.checkHelp(item.check, titles.get(item.check) ?? item.check).title }));
-  const result = check.result as { findings?: { check: string; scored: boolean }[]; against?: null | Record<"gone" | "still" | "added", { check: string }[]> } | null;
+  const result = check.result as { findings?: { check: string; criteria: string[]; scored: boolean }[]; against?: null | Record<"gone" | "still" | "added", { check: string; scored: boolean }[]> } | null;
+  // The check found everything; the site's settings say what is shown (design §7.7).
+  const shown = lib.shownIn(db, check.siteId);
+  const criteriaOf = new Map((db.prepare("select id, criteria from checks").all() as { id: string; criteria: string }[]).map((c) => [c.id, JSON.parse(c.criteria) as string[]]));
+  if (result?.findings) result.findings = result.findings.filter((f) => shown(f.criteria ?? [], f.scored));
+  if (result?.against) for (const key of ["gone", "still", "added"] as const) result.against[key] = (result.against[key] ?? []).filter((f) => shown(criteriaOf.get(f.check) ?? [], f.scored));
   if (result?.findings) result.findings = named(result.findings).sort((a, b) => Number(b.scored) - Number(a.scored));
   if (result?.against) for (const key of ["gone", "still", "added"] as const) result.against[key] = named(result.against[key]);
   return { site: { id: site.id, name: site.name }, check };

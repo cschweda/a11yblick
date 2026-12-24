@@ -280,6 +280,36 @@ export function setPublicSettings(db: Db, input: Partial<PublicSettings>): strin
   return changed;
 }
 
+const MAILED_KEY = "alerts-mailed-through";
+
+/** The number of the last alert that was emailed; null: none was ever looked at. */
+export function alertsMailedThrough(db: Db): number | null {
+  const row = db.prepare("select value from settings where key = ?").get(MAILED_KEY) as { value: string } | undefined;
+  const id = Number(row?.value ?? Number.NaN);
+  return Number.isInteger(id) ? id : null;
+}
+
+export function setAlertsMailedThrough(db: Db, id: number): void {
+  db.prepare("insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value").run(MAILED_KEY, String(id));
+}
+
+const QUEUED_KEY = "alerts-to-mail";
+
+/** Kinds of the web app's own alerts still to be emailed, oldest first. Here, so that the worker cannot remove one. */
+export function alertsToMail(db: Db): string[] {
+  const row = db.prepare("select value from settings where key = ?").get(QUEUED_KEY) as { value: string } | undefined;
+  try {
+    const list = JSON.parse(row?.value ?? "[]") as unknown;
+    return Array.isArray(list) ? list.filter((kind): kind is string => typeof kind === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function setAlertsToMail(db: Db, kinds: string[]): void {
+  db.prepare("insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value").run(QUEUED_KEY, JSON.stringify(kinds.slice(-100)));
+}
+
 // -------------------------------------------------- the ledger's checkpoints
 
 /**

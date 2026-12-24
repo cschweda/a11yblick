@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import config from "../../../a11yblick.config.ts";
 import { activeScan, cancelRequest, cancelScan, enqueueDue, finishScan, markStalled, alerts, nextOccurrence, nextRequest, nextScheduled, openDb, queuedRequest, queuedRescan, activeRescan, frontierAdd, frontierClaim, frontierDone, storePage, requestScan, setSchedules, siteStatus, startRequest, startScan, upsertSite } from "../src/index.ts";
 import type { Db } from "../src/index.ts";
 
@@ -72,6 +73,24 @@ describe("queue rules (design §6.3)", () => {
     expect(requestScan(db, site, { type: "incremental", trigger: "user", by: "ana" }).request.type).toBe("full");
     expect(JSON.parse(queuedRequest(db, site)!.requested_by)).toEqual(["schedule", "dee", "ana"]);
     expect((db.prepare("select count(*) as n from scan_requests where site_id = ? and state = 'queued'").get(site) as { n: number }).n).toBe(2);
+  });
+
+  it("a waiting list of pages grows only so far; the first list is taken whatever its length", () => {
+    const { db, site } = fresh();
+    const some = (from: number, n: number) => Array.from({ length: n }, (_, i) => `https://one.test/p${from + i}`);
+    const { pages, kilobytes } = config.crawl.rescanList;
+    requestScan(db, site, { type: "urls", urls: some(0, pages - 10), trigger: "user", by: "ana" });
+    requestScan(db, site, { type: "urls", urls: some(pages - 10, 10), trigger: "user", by: "ana" });
+    expect(() => requestScan(db, site, { type: "urls", urls: some(pages, 1), trigger: "user", by: "ben" })).toThrow(/full scan/);
+    // Pages already on it are no more pages.
+    expect(requestScan(db, site, { type: "urls", urls: some(0, 5), trigger: "user", by: "ben" }).merged).toBe(true);
+    expect((JSON.parse(queuedRescan(db, site)!.urls) as string[]).length).toBe(pages);
+    cancelRequest(db, queuedRescan(db, site)!.id);
+    expect(requestScan(db, site, { type: "urls", urls: some(0, pages + 5), trigger: "user", by: "ana" }).merged).toBe(false);
+    cancelRequest(db, queuedRescan(db, site)!.id);
+    const long = (n: number) => `https://one.test/${n}?${"x".repeat(kilobytes * 600)}`;
+    requestScan(db, site, { type: "urls", urls: [long(1)], trigger: "user", by: "ana" });
+    expect(() => requestScan(db, site, { type: "urls", urls: [long(2)], trigger: "user", by: "ana" })).toThrow(/full scan/);
   });
 
   it("no page is read by a scan after a later scan has read it", () => {

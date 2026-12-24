@@ -14,7 +14,7 @@ import { fail } from "../../utils/http";
 let kept: { at: number; settings: string; value: unknown } | null = null;
 
 export default defineEventHandler(async () => {
-  const { db, lib, accounts, auth } = await core();
+  const { db, lib, accounts, auth, shots } = await core();
   const settings = auth.publicSettings(accounts);
   if (!settings.enabled) {
     kept = null;
@@ -22,6 +22,6 @@ export default defineEventHandler(async () => {
   }
   const live = lib.liveSiteIds(db);
   const key = JSON.stringify([settings, live]);
-  if (!kept || kept.settings !== key || Date.now() - kept.at > 30_000) kept = { at: Date.now(), settings: key, value: lib.publicSummary(db, settings.allSites ? { ...settings, siteIds: live } : settings) };
+  if (!kept || kept.settings !== key || Date.now() - kept.at > 30_000) kept = { at: Date.now(), settings: key, value: lib.publicSummary(db, settings.allSites ? { ...settings, siteIds: live } : settings, (id) => lib.homePictureAt(shots, id)) };
   return kept.value;
 });

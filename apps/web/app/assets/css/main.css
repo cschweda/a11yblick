@@ -288,8 +288,8 @@ a:hover { color: var(--accent); }
 .what-scope li { display: flex; align-items: flex-start; gap: 0.75rem; font-size: 1.125rem; line-height: 1.35; border-left: 6px solid; padding: 0.4rem 0 0.4rem 0.75rem; }
 .what-scope li[data-kind="yes"] { border-left-color: var(--pass); }
 .what-scope li[data-kind="no"] { border-left-color: var(--fail); }
-.what-noai { display: flex; align-items: flex-start; gap: 0.75rem; margin: 1.25rem 0 0; padding: 0.9rem 0 0; border-top: 3px solid var(--rule-strong); font-size: 1.0625rem; line-height: 1.45; max-width: none; }
-.what-noai strong { font-family: var(--font-display); font-weight: 400; font-size: 1.375rem; letter-spacing: -0.01em; text-transform: uppercase; margin-right: 0.35rem; }
+.what-third, .what-noai { display: flex; align-items: flex-start; gap: 0.75rem; margin: 1.25rem 0 0; padding: 0.9rem 0 0; border-top: 3px solid var(--rule-strong); font-size: 1.0625rem; line-height: 1.45; max-width: none; }
+.what-third strong, .what-noai strong { font-family: var(--font-display); font-weight: 400; font-size: 1.375rem; letter-spacing: -0.01em; text-transform: uppercase; margin-right: 0.35rem; }
 .what-mark { font-weight: 800; font-size: 1.5rem; line-height: 1; }
 .what-scope li[data-kind="yes"] .what-mark { color: var(--pass); }
 .what-scope li[data-kind="no"] .what-mark { color: var(--fail); }
@@ -563,6 +563,18 @@ footer.foot { margin-top: 5rem; padding: 1.25rem 0 3rem; border-top: 1px solid v
   @page { margin: 1.5cm; }
 }
 
+@media print {
+  .evidence .facts time { white-space: normal; }
+  .evidence .facts dd { overflow-wrap: anywhere; }
+  .evidence table.t { font-size: 8pt; }
+  .evidence table.t th, .evidence table.t td { padding: 0.2rem 0.4rem; line-height: 1.25; }
+  .evidence .section h2, .evidence .section h2 + p { break-after: avoid; }
+}
+
+/* What became of a finding: green when fixed, red while open, yellow when reduced or accepted. The word says it too. */
+.finding-status { font-weight: 700; color: var(--caution); }
+.finding-status[data-status="Fixed"] { color: var(--pass); }
+.finding-status[data-status="Open"] { color: var(--fail); }
 /* Security audits: newest open, older ones folded. */
 .audit { border-top: 3px solid var(--fg); }
 .audit:last-of-type { border-bottom: 1px solid var(--rule); }
@@ -766,6 +778,43 @@ table.t tr.break .muted { font-weight: 400; margin-left: 0.5rem; }
 .bar-outcomes .a { background: var(--pass); }
 .bar-outcomes .c { background: var(--fail); }
 .bar-outcomes .b { background: var(--caution); }
+/* The first scan of a new site: the one thing to do next. */
+.firstscan { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.25rem 2rem; margin-top: 1.75rem; padding: 1.5rem clamp(1rem, 2.5vw, 2rem); border: 3px solid var(--fg); }
+.firstscan h2 { margin: 0; }
+.firstscan p { margin: 0.5rem 0 0; max-width: 60ch; }
+/* A date in a row of figures wraps in its own column rather than running into the next. */
+.facts time { white-space: normal; }
+.standing-out { margin: 0.75rem 0 0; max-width: 60ch; }
+/* The proof page: each trap beside its picture and its scores. */
+.traps { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; gap: 1.25rem; }
+.trap { display: grid; grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); gap: 1.25rem 2rem; align-items: start; }
+.trap img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); background: #fff; }
+.trap h3 { margin: 0; }
+.trap p { margin: 0.5rem 0 0; }
+.trap code { overflow-wrap: anywhere; }
+.trap details { margin-top: 0.75rem; }
+.trap summary { cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
+.trap-scores { display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; margin: 1rem 0 0; }
+.trap-scores dt { font-size: 0.875rem; }
+.trap-scores dd { margin: 0; font-family: var(--font-display); font-size: 1.75rem; line-height: 1.1; }
+@media (max-width: 48rem) { .trap { grid-template-columns: minmax(0, 1fr); } }
+/* A site's home page, small: to tell one site from another at a glance. */
+.homepic { display: block; height: auto; aspect-ratio: 8 / 5; object-fit: cover; object-position: top; border: 1px solid var(--rule); background: var(--bg-2); }
+.pub-pic { float: right; width: min(20rem, 40%); margin: 0 0 1rem 2rem; }
+.pub-site .pub-grid { clear: both; }
+.sitecard:has(.sitecard-pic) { display: grid; grid-template-columns: 15rem minmax(0, 1fr); }
+.sitecard-pic { grid-row: 1 / span 3; width: calc(100% - 2.5rem); margin: 1.25rem; align-self: start; }
+@media (max-width: 48rem) {
+  .pub-pic { float: none; width: 100%; max-width: 24rem; margin: 0 0 1rem; }
+  .sitecard:has(.sitecard-pic) { grid-template-columns: minmax(0, 1fr); }
+  .sitecard-pic { grid-row: auto; width: calc(100% - 2.5rem); max-width: 24rem; }
+}
+.pub-made { border-top: 1px solid var(--rule); margin-top: 2rem; padding-top: 1.25rem; }
+.pub-made h3 { font-size: 1.25rem; font-weight: 700; }
+.pub-made p { max-width: 72ch; margin: 0.75rem 0; }
+.pub-made .pub-combined th, .pub-made .pub-combined td { border-top: 3px solid var(--fg); font-weight: 700; }
+.pub-steps { margin: 0; padding-left: 1.5rem; list-style: decimal; }
+.pub-steps li { margin: 0 0 0.75rem; max-width: 72ch; }
 .pub-site.panel { padding: 1.5rem clamp(1rem, 2.5vw, 2rem) 2rem; margin-bottom: 1.5rem; }
 
 /* On paper there are no panels: the rules and the space do the work. */

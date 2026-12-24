@@ -74,7 +74,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
           <p style="display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: baseline">
             <strong><StateWord :value="issue.state" /></strong>
             <span v-if="issue.label" class="tag tag-strong">{{ issue.label === "regressed" ? "Came back" : issue.label === "engine-update" ? "From an engine update" : "New" }}</span>
-            <span v-if="!issue.scored" class="tag">Not scored: reported only</span>
+            <span v-if="!issue.scored" class="tag">Not required for WCAG 2.1 AA</span>
             <span class="muted">{{ ownerWord(issue.owner) }}</span>
           </p>
           <div v-if="issue.fixed" class="fixedfact">
@@ -196,7 +196,8 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
             <tr v-for="o in issue.occurrenceRows" :key="o.id">
               <th scope="row" class="url"><PageCell :id="o.pageId" :url="o.url" :can-scan="mayRescan && firstOfPage.has(o.id)" :scanning="data.scanning" @asked="asked" /></th>
               <td class="wide">
-                <span class="mono" style="overflow-wrap: anywhere">{{ o.nodePath ?? "The page as a whole" }}</span>
+                <span class="mono" style="overflow-wrap: anywhere">{{ whereOf(o.nodePath, o.notes) }}</span>
+                <div v-if="!o.nodePath && o.notes.some((n) => n.frame)" class="small muted">This content is loaded from another address, so its markup cannot be shown or matched to an element here. It counts, because visitors to the page meet it. Ask whoever provides it to fix it, or replace it.</div>
                 <pre v-if="o.snippet" class="snippet">{{ o.snippet }}</pre>
               </td>
               <td><EngineWhy :agreement="o.agreement" :notes="o.notes" :about="`${agreementWord(o.agreement)}, on ${o.url}`" /></td>

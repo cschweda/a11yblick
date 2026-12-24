@@ -1,6 +1,6 @@
 import type { H3Event } from "h3";
-import type { IssueFilter, PageFilter } from "@a11yblick/db";
-import { oneOf, pageNum, text } from "./http";
+import type { IssueFilter, PageFilter, ReviewFilter } from "@a11yblick/db";
+import { num, oneOf, pageNum, text } from "./http";
 
 // A table's filter and sort, read from the address. The same reading serves
 // the table and its CSV download, so the file matches what is on screen.
@@ -44,4 +44,21 @@ export function pageFilter(event: H3Event): PageFilter {
   filter.limit = 50;
   filter.offset = (page - 1) * 50;
   return filter;
+}
+
+export function reviewFilter(event: H3Event): { filter: ReviewFilter; grouped: boolean; standard: "aa" | "other" | "all"; onPage: number | null } {
+  const q = getQuery(event);
+  const page = pageNum(q.page);
+  const verdict = oneOf(q.verdict, ["unreviewed", "pass", "fail", "all"] as const) ?? "unreviewed";
+  const agreement = oneOf(q.why, ["needs-review", "low-trust-review", "alfa-failed-axe-unsure", "axe-failed-alfa-unsure"] as const);
+  // WCAG 2.1 A and AA unless something else is asked for: that is the work the score waits on.
+  const standard = oneOf(q.standard, ["aa", "other", "all"] as const) ?? "aa";
+  const onPage = num(q.onpage) || null;
+  const measured = oneOf(q.measured, ["fails", "meets", "none"] as const);
+  const focus = oneOf(q.focus, ["none", "faint", "clear"] as const);
+  const criterion = /^\d+\.\d+\.\d+$/.test(text(q.criterion, 12)) ? text(q.criterion, 12) : undefined;
+  // Each element once, unless every page is asked for or the list is one page's.
+  const grouped = !onPage && q.list !== "every";
+  const filter: ReviewFilter = { verdict, ...(standard === "all" ? {} : { standard }), ...(agreement ? { agreement } : {}), ...(criterion ? { criterion } : {}), ...(measured ? { measured } : {}), ...(focus ? { focus } : {}), ...(onPage ? { pageId: Math.floor(onPage) } : {}), limit: 50, offset: (page - 1) * 50 };
+  return { filter, grouped, standard, onPage };
 }

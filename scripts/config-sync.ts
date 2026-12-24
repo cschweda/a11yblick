@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import config from "../a11yblick.config.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-const { ports, containers, paths, retention, settings } = config;
+const { ports, containers, paths, retention, crawl, settings } = config;
 
 interface Rule {
   /** what this place holds, for the error message */
@@ -83,6 +83,8 @@ const FILES: Record<string, Rule[]> = {
   ],
   "docs/runbook.md": [
     { what: "the health command", at: /(curl -s http:\/\/127\.0\.0\.1:)\d+(\/health)/, value: ports.web.host },
+    { what: "alert messages a day", at: /(its alerts send )\d+( messages a day)/, value: config.mail.alerts.atMostADay },
+    { what: "when a quiet worker is reported", at: /(has not reported for over )\d+( minutes)/, value: crawl.workerSilentMinutes },
     { what: "nights kept", at: /(limited in number: )\d+( nights)/, value: retention.nightly.kept },
     { what: "backups kept", at: /(nights, and )\d+( from before updates)/, value: retention.backupsKept },
     { what: "a backup's time limit", at: /(it took more than )\d+( minutes)/, value: retention.nightly.timeoutMinutes },

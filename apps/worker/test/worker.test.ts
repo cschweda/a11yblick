@@ -181,6 +181,21 @@ describe("a full scan of the demo site", { timeout: 180_000 }, () => {
     expect(JSON.parse((r.db.prepare("select note from scans where id = ?").get(scan.id) as { note: string }).note).join(" ")).toMatch(/1 address was set aside as a second spelling/);
   });
 
+  it("a stored http copy of an https page is retired once the page itself was read", async () => {
+    // The demo site is http only, so the copy and its note are put in place by hand.
+    const copy = `${r.demo.origin}/http-copy`;
+    r.db.prepare("insert into pages (site_id, url, first_seen, last_seen, latest_status) values (?, ?, '2026-01-01', '2026-01-01', 'failed')").run(r.siteId, copy);
+    const pageId = (r.db.prepare("select id from pages where url = ?").get(copy) as { id: number }).id;
+    // The scan's row is made when the worker takes the request up: noted then.
+    r.db.exec(`create trigger note_copy after insert on scans begin insert into frontier (scan_id, url, source, state, reason) values (new.id, '${copy}', 'known', 'skipped', 'the same page, by its http address, as ${r.demo.origin}/hours/'); end`);
+    requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" });
+    await r.worker().drain();
+    r.db.exec("drop trigger note_copy");
+    const { id, state } = lastScan(r);
+    expect(state).toBe("completed");
+    expect(r.db.prepare("select status, reason from page_attempts where scan_id = ? and page_id = ?").get(id, pageId)).toEqual({ status: "skipped", reason: `the same page, by its http address, as ${r.demo.origin}/hours/` });
+  });
+
   it("a page the settings leave out after it was read drops out of the score, and is not called fixed", async () => {
     const scope = (exclude: string[]) => r.db.prepare("update sites set scope = ? where id = ?").run(JSON.stringify({ include: [], exclude }), r.siteId);
     const scan = async (type: "full" | "incremental") => {

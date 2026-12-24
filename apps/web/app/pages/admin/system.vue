@@ -3,7 +3,7 @@ interface Sys {
   worker: { heartbeatAt: string; startedAt: string; info: Record<string, unknown> } | null;
   alerts: { id: number; site_id: number | null; kind: string; message: string; created_at: string }[];
   unmapped: unknown[]; autoNamed: unknown[]; conflicts: unknown[]; criteriaDisagreements: unknown[];
-  files: { scanData: number | null; accounts: number | null }; timeZone: string; node: string;
+  files: { scanData: number | null; accounts: number | null }; timeZone: string; node: string; emailed: boolean;
 }
 const { data } = await usePageData<Sys>("/api/admin/system");
 const alive = computed(() => !!data.value.worker && Date.now() - new Date(data.value.worker.heartbeatAt).getTime() < 90_000);
@@ -25,6 +25,7 @@ const line = (x: unknown) => (typeof x === "string" ? x : JSON.stringify(x));
     </section>
     <section class="section panel" aria-labelledby="al-h">
       <h2 id="al-h">Alerts</h2>
+      <p class="muted">{{ data.emailed ? "New alerts are also emailed to every superadmin." : "Email is not set up on this instance, so alerts are shown only here." }}</p>
       <p v-if="data.alerts.length === 0" class="muted">None.</p>
       <ul v-else style="list-style: none; padding: 0">
         <li v-for="a in data.alerts" :key="a.id" style="padding: 0.6rem 0; border-bottom: 1px solid var(--rule)">

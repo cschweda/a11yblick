@@ -20,6 +20,7 @@ const TRACKING = /^(utm_[a-z0-9_]+|gclid|gbraid|wbraid|dclid|fbclid|msclkid|mc_c
  * for anything that is not an http(s) address.
  */
 export function normalizeUrl(input: string, options: { hashRouting?: boolean; base?: string } = {}): string | null {
+  if (input.length > crawlConfig.addressMaxLength) return null;
   let url: URL;
   try {
     url = new URL(input.trim(), options.base);
@@ -51,7 +52,11 @@ export function slashTwin(url: string): string | null {
     return null;
   }
   if (u.pathname === "/" || u.pathname === "") return null;
-  if (u.pathname.endsWith("/")) u.pathname = u.pathname.replace(/\/+$/, "");
+  if (u.pathname.endsWith("/")) {
+    let end = u.pathname.length;
+    while (end > 0 && u.pathname[end - 1] === "/") end--;
+    u.pathname = u.pathname.slice(0, end);
+  }
   else if (/\.[a-z0-9]{1,8}$/i.test(u.pathname)) return null;
   else u.pathname = `${u.pathname}/`;
   return u.toString();

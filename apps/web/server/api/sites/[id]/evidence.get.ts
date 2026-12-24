@@ -1,0 +1,21 @@
+import { core } from "../../../utils/core";
+import { heavyHandler } from "../../../utils/heavy";
+import { fail, siteOf } from "../../../utils/http";
+
+const SHOWN = 10;
+
+// The auditor's questions about one site, all answered, to print or to read
+// on screen. For anyone who may see the site: an auditor given a sign-in
+// too. It downloads nothing; each figure leads to the screen behind it.
+export default heavyHandler(async (event) => {
+  const { siteId } = await siteOf(event);
+  const { db, lib } = await core();
+  const found = lib.siteEvidence(db, siteId);
+  if (!found) return fail(404, "Not found.");
+  const { site, score, engines, firstScanAt, lastScanAt, scansCompleted, ledger } = found;
+  const answers = lib.QUESTIONS.map(({ id }) => {
+    const answer = lib.answerQuestion(db, siteId, id)!;
+    return { ...answer, rows: answer.rows.slice(0, SHOWN), total: answer.rows.length };
+  });
+  return { at: new Date().toISOString(), site, score, engines, firstScanAt, lastScanAt, scansCompleted, ledger: { ...ledger, head: lib.ledgerHeadFor(db, siteId) }, answers };
+});

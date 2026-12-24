@@ -95,6 +95,51 @@ export async function backupDb(db: Db, to: string): Promise<void> {
   }
 }
 
+let ours: Set<string> | null = null;
+
+/**
+ * Names of views, triggers and virtual tables that no migration of ours made
+ * (design §10.4). The worker can write the scan database, and a worker that
+ * was taken over could put a view that never ends where a table was: whoever
+ * read it would never answer again. We have no views, and two triggers.
+ */
+export function foreignSchema(db: Db): string[] {
+  const made = (from: Db) =>
+    // By what the row would build, not by what it calls itself: everything
+    // that is not a plain table or an index. SQLite writes these words itself.
+    from.prepare("select name, type || ' ' || name || ' ' || tbl_name || ' ' || sql as made from sqlite_master where sql is not null and not (type = 'table' and sql like 'create table %') and not (type = 'index' and (sql like 'create index %' or sql like 'create unique index %'))").all() as { name: string; made: string }[];
+  if (!ours) {
+    const fresh = openDb(":memory:");
+    ours = new Set(made(fresh).map((o) => o.made));
+    fresh.close();
+  }
+  return made(db).filter((o) => !ours!.has(o.made)).map((o) => o.name);
+}
+
+/** Throws when the scan database holds something that is not ours. */
+export function refuseForeign(db: Db): void {
+  const foreign = foreignSchema(db);
+  if (foreign.length) throw new Error(`it holds something a11yblick did not make (${foreign.slice(0, 5).join(", ").slice(0, 200)})`);
+}
+
+/** What a copy must hold to be the database it is said to be. */
+const HOLDS = { scan: ["sites", "scans", "pages"], accounts: ["users", "sessions"] } as const;
+
+/** Throws unless the file is a sound database of the kind named. It is only read. */
+export function checkCopy(file: string, kind: keyof typeof HOLDS): void {
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    // Before anything in it is read: a view could keep the reader for ever.
+    if (kind === "scan") refuseForeign(db);
+    const { integrity_check: said } = db.prepare("pragma integrity_check").get() as { integrity_check: string };
+    if (said !== "ok") throw new Error(`it fails its integrity check: ${said}`);
+    const tables = new Set((db.prepare("select name from sqlite_master where type = 'table'").all() as { name: string }[]).map((t) => t.name));
+    if (!HOLDS[kind].every((name) => tables.has(name))) throw new Error(`it is not ${kind === "scan" ? "a scan" : "an accounts"} database of a11yblick`);
+  } finally {
+    db.close();
+  }
+}
+
 /** Run `work` in one transaction; anything thrown rolls all of it back. */
 export function transaction<T>(db: Db, work: () => T): T {
   // Inside another transaction this is part of it: it commits or rolls back

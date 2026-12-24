@@ -1,12 +1,12 @@
 import config from "../../../a11yblick.config.ts";
-import { alert, finishScan, pruneSite, saveFocus, saveShot, frontierClaim, frontierDone, frontierRelease, frontierReleaseAll, frontierSkip, notePage, setScanState, storeModuleRun, storePage, syncChecks, syncPagesFound, versionsChanged } from "@a11yblick/db";
+import { alert, finishScan, pruneSite, homePictureAt, isHome, saveFocus, saveHomePicture, saveShot, frontierClaim, frontierDone, frontierRelease, frontierReleaseAll, frontierSkip, notePage, setScanState, storeModuleRun, storePage, syncChecks, syncPagesFound, versionsChanged } from "@a11yblick/db";
 import type { Db, FrontierRow, SiteRow } from "@a11yblick/db";
 import { runModules } from "@a11yblick/module-api";
 import type { Module } from "@a11yblick/module-api";
-import { failedResult, labelSet, probePage, scanPage } from "@a11yblick/scan-core";
+import { SCANNER_CONNECTION, failedResult, labelSet, probePage, scanPage } from "@a11yblick/scan-core";
 import type { PageResult, RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
 import type { Browsers } from "./browsers.ts";
-import { SAME_PAGE, discover, offerLinks, outOfScope, rulesFor } from "./crawl.ts";
+import { SAME_PAGE, SAME_PAGE_HTTP, discover, offerLinks, outOfScope, rulesFor } from "./crawl.ts";
 import type { CrawlRules, DiscoverOptions, Scope } from "./crawl.ts";
 
 // One scan, from discovery to its end (design §6). Everything it knows is in
@@ -60,7 +60,7 @@ export interface RunOptions {
   /** how the worker's own requests are made (the egress proxy) */
   net?: DiscoverOptions;
   /** passed to every page scan */
-  scan?: Pick<ScanOptions, "limits" | "markers">;
+  scan?: Pick<ScanOptions, "limits" | "markers" | "proxy">;
   /** pages finished before the share of blocked pages is judged (§5.2) */
   blockedAfter?: number;
   /** share of blocked pages above which the scan pauses */
@@ -143,6 +143,8 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
       // its content changed.
       // Otherwise it is left alone, and so are its occurrences.
       let links: string[] | null = null;
+      const home = Boolean(options.shots) && isHome(row.url, site.base_url);
+      const noPicture = home && homePictureAt(options.shots!, site.id) === null;
       if (scan.type === "incremental") {
         const known = db
           .prepare(
@@ -151,7 +153,8 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
           .get(site.id, row.url) as { lastmod: string | null; content_hash: string | null; latest_status: string | null; scanned_at: string | null } | undefined;
         // A page the last attempt could not read is always tried in full: skipped as
         // "unchanged", it would go on being shown as not read when it can be.
-        const mustScan = !known?.scanned_at || known.latest_status !== "scanned" || !known.content_hash || known.scanned_at < staleBefore || (row.lastmod !== null && row.lastmod !== known.lastmod);
+        // The home page is read when there is no picture of it yet, for the site's card.
+        const mustScan = noPicture || !known?.scanned_at || known.latest_status !== "scanned" || !known.content_hash || known.scanned_at < staleBefore || (row.lastmod !== null && row.lastmod !== known.lastmod);
         if (!mustScan) {
           const probe = await options.browsers.use((browser) => probePage(browser, row.url, pageOptions));
           if (probe.status === "scanned" && probe.contentHash === known.content_hash) {
@@ -167,7 +170,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
 
       let page: PageResult;
       try {
-        page = await options.browsers.use((browser) => scanPage(browser, row.url, pageOptions));
+        page = await options.browsers.use((browser) => scanPage(browser, row.url, home ? { ...pageOptions, homePicture: true } : pageOptions));
       } catch (error) {
         // The scanner's own failure (a browser that died), not the page's.
         const tries = (failures.get(row.url) ?? 0) + 1;
@@ -182,7 +185,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
       }
       // The scanner's own proxy did not answer (an update is restarting it):
       // nothing was learned about the page, so it is not recorded as failed.
-      if (page.status === "failed" && /ERR_PROXY_CONNECTION_FAILED/.test(page.statusReason ?? "")) {
+      if (page.status === "failed" && (page.statusReason?.startsWith(SCANNER_CONNECTION) || /ERR_PROXY_CONNECTION_FAILED/.test(page.statusReason ?? ""))) {
         const tries = (proxyFailures.get(row.url) ?? 0) + 1;
         proxyFailures.set(row.url, tries);
         if (tries <= (options.proxyRetries ?? config.crawl.proxyRetries)) {
@@ -203,6 +206,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
         try {
           saveShot(db, options.shots, site.id, stored.pageId, scanId, page.screenshot);
           saveFocus(options.shots, site.id, stored.pageId, page.focus ?? []);
+          if (page.homePicture) saveHomePicture(options.shots, site.id, page.homePicture);
         } catch (error) {
           options.log?.({ event: "screenshot-not-kept", scanId, url: row.url, error: error instanceof Error ? error.message : String(error) });
         }
@@ -330,10 +334,10 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
     // fixed; the kept page carries them now.
     if (scan.type !== "urls") {
       const twins = db
-        .prepare("select f.url, f.reason from frontier f join pages p on p.site_id = ? and p.url = f.url where f.scan_id = ? and f.state = 'skipped' and f.reason like ? and (p.latest_status is null or p.latest_status not in ('gone', 'redirected-out', 'skipped', 'not-html')) and not exists (select 1 from page_attempts a where a.page_id = p.id and a.scan_id > f.scan_id)")
-        .all(site.id, scanId, `${SAME_PAGE}%`) as { url: string; reason: string }[];
+        .prepare("select f.url, f.reason from frontier f join pages p on p.site_id = ? and p.url = f.url where f.scan_id = ? and f.state = 'skipped' and (f.reason like ? or f.reason like ?) and (p.latest_status is null or p.latest_status not in ('gone', 'redirected-out', 'skipped', 'not-html')) and not exists (select 1 from page_attempts a where a.page_id = p.id and a.scan_id > f.scan_id)")
+        .all(site.id, scanId, `${SAME_PAGE}%`, `${SAME_PAGE_HTTP}%`) as { url: string; reason: string }[];
       for (const twin of twins) {
-        const kept = twin.reason.slice(SAME_PAGE.length + 1);
+        const kept = twin.reason.slice((twin.reason.startsWith(SAME_PAGE) ? SAME_PAGE : SAME_PAGE_HTTP).length + 1);
         // Only when the kept spelling was read: a page is never retired in favour of one that was not.
         const read = db.prepare("select 1 from page_attempts a join pages p on p.id = a.page_id where a.scan_id = ? and p.site_id = ? and p.url = ? and a.status = 'scanned'").get(scanId, site.id, kept) ?? db.prepare("select 1 from frontier where scan_id = ? and url = ? and reason = 'unchanged since its last scan'").get(scanId, kept);
         if (!read) continue;

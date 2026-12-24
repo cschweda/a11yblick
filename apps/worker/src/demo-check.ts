@@ -1,5 +1,5 @@
 import config from "../../../a11yblick.config.ts";
-import { openDb, requestScan, upsertSite } from "@a11yblick/db";
+import { deleteSite, openDb, requestScan, upsertSite } from "@a11yblick/db";
 import { planted } from "@a11yblick/demo-site";
 
 // Scan the demo site with the running worker and compare what it finds with
@@ -9,10 +9,16 @@ import { planted } from "@a11yblick/demo-site";
 //
 // It only asks for the scan and reads the result: the scanning is done by
 // the worker service, through the egress proxy, exactly as for any site.
+//
+// When all is well the site is taken away again, so that it does not stand
+// among the real ones; what the scan found stays in the ledger. When
+// something is wrong it is left, to be looked at in the app.
 
 const base = (process.env.DEMO_URL ?? `http://demo-site:${config.ports.demoSite.container}`).replace(/\/$/, "");
 const db = openDb(process.env.A11YBLICK_DB ?? config.paths.container.db);
-const site = upsertSite(db, { name: "Demo: Harbor County Library", baseUrl: `${base}/`, depthCap: 3 });
+const NAME = "Demo: Harbor County Library";
+const there = db.prepare("select name from sites where base_url = ?").get(`${base}/`) as { name: string } | undefined;
+const site = upsertSite(db, { name: NAME, baseUrl: `${base}/`, depthCap: 3 });
 const { request } = requestScan(db, site.id, { type: "full", trigger: "user", by: "demo-check" });
 console.log(`Asked for a full scan of ${base}/ (request ${request.id}). Waiting for the worker…`);
 
@@ -60,3 +66,5 @@ if (missing || extra.length) {
   process.exit(1);
 }
 console.log(`PASS: all ${total} planted issues found, nothing else reported.`);
+// Only the check's own site: one that somebody added under another name is theirs.
+if (!there || there.name === NAME) deleteSite(db, site.id);

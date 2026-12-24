@@ -1,10 +1,12 @@
-![a11yblick. Your site’s accessibility, at a glance. A commercial-grade accessibility scanner for websites. Scans a web page or a whole website against WCAG 2.1 A and AA. Free, open source, on your own server.](.github/assets/og-image.png)
+![a11yblick. Your site’s accessibility, at a glance. An accessibility scanner for websites. Scans a web page or a whole website against WCAG 2.1 A and AA. Free, open source, on your own server.](.github/assets/og-image.png)
 
 # a11yblick
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Status: version 1.0](https://img.shields.io/badge/status-version%201.0-green) ![Node 24](https://img.shields.io/badge/node-24-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blue)
 
-**a11yblick is a commercial-grade accessibility scanner for websites.** It scans a single web page or crawls a whole website, tests every page against WCAG 2.1 A and AA with two rule engines, and reports one score, with every problem it found and how to fix it. It scans web pages and websites, not files: to check an individual file, use [audit.icjia.app](https://audit.icjia.app/).
+**a11yblick is an accessibility scanner for websites.** It scans a single web page or crawls a whole website, tests every page against WCAG 2.1 A and AA with two outside engines, Siteimprove’s Alfa and Deque’s axe-core, and reports one score, with every problem it found and how to fix it. It scans web pages and websites, not files: to check an individual file, use [audit.icjia.app](https://audit.icjia.app/).
+
+**Check any result with a third checker.** [IBM’s accessibility checker](https://www.ibm.com/able/toolkit/tools/) is free, uses neither of the engines used here, and has no part in the score. Run it on any page and compare.
 
 **No AI is used.** Every check is a fixed, published rule: deterministic, rule-based testing by two open-source engines. No page, finding or address is sent to an AI service or used to train one. Findings are kept in your instance's own private database, behind a sign-in.
 
@@ -43,7 +45,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 | ![Admin, People: accounts with their roles, and the form that invites someone by email](.github/assets/screens/people.png) | ![The Security page: each red team and blue team audit with its findings and what was done](.github/assets/screens/security.png) |
 | **People.** Four roles: Superadmin, Admin, Editor, and Auditor (reads everything, starts nothing, downloads nothing). No public sign-up; people are invited, by email where the instance has it set up. | **Security.** Every red team and blue team audit, each finding and its fix, with the file it was in. |
 | ![The "Can I trust this?" page: counts read from the running instance](.github/assets/screens/trust.png) | ![The public summary: each chosen site's score, its change over time, pages tested and when, open without signing in when an admin turns it on](.github/assets/screens/summary.png) |
-| **Can I trust this?** Live counts from the instance, the two engines explained, and what the test suite measured. | **The public summary** (off until an admin turns it on). Scores and their change over time, for people without an account. Nothing else is public. |
+| **Can I trust this?** Live counts from the instance, the two engines explained, and what the test suite measured. | **The public summary** (off until an admin turns it on). Scores, how each is made and their change over time, for people without an account. Nothing else is public. |
 | ![The landing site at a11yblick.com](.github/assets/screens/landing.png) | ![The sample reports on a11yblick.com, with a guided tour](.github/assets/screens/samples.png) |
 | **[a11yblick.com](https://a11yblick.com)**, the public site (`apps/site`, on Netlify). | **[Sample reports](https://a11yblick.com/samples/)** from a real scan of an invented site, with a guided tour. Every row opens. |
 
@@ -70,7 +72,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **Pages that cannot be read can be set aside** by an admin, with a reason: they leave the page count and the score stops being provisional on their account, and they are put back when fixed. A page that has a result can never be set aside.
 - **Everything opens.** Every figure and every table row leads to what it counts: the checks, the pages, the elements, the scan, the rule.
 - **Each engine's figure beside the score**, never in its place and never averaged, with every check on which the two differ and why.
-- **Needs review is about WCAG 2.1 A and AA.** What neither engine could settle waits for a person, each element once however many pages it is on. AAA, WCAG 2.2 and best practices are kept behind a filter. A verdict is recorded with a name and a date, beside the score and never in it.
+- **Needs review is about WCAG 2.1 A and AA.** What neither engine could settle waits for a person, each element once however many pages it is on. AAA, WCAG 2.2 and best practices are recorded, and shown nowhere unless a site's settings ask for them. A verdict is recorded with a name and a date, beside the score and never in it.
 - **Contrast measured.** Where an engine cannot decide a contrast result, the colors are measured on the rendered page and shown to the reviewer as evidence. Those that measured well enough on a plain background can be passed in one step; one that measures worse in a later scan is open again.
 - **Keyboard focus, seen.** Where no engine can say whether focus shows, the reviewer gets the element's picture without focus and with it.
 - **A check on pull requests**: a GitHub Action compares a change's preview with the live site and reports only the failures that are new. It can be set to block them ([docs/ci.md](docs/ci.md)).
@@ -78,7 +80,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **A scan ledger that cannot be quietly changed**: every page result is appended to a hash-chained ledger, kept for seven years by default.
 - **Four roles** (Superadmin, Admin, Editor, Auditor), invitations by email, and an audit log of who did what.
 - **A status page** and a status dot on every screen: operational, degraded or outage.
-- **A public summary**, off by default: the chosen sites' scores and their history, and nothing else.
+- **A public summary**, off by default: the chosen sites' scores, how each is made (Alfa alone, axe-core alone, combined) and their history, and nothing else.
 - **Swiss-inspired interface**, dark mode by default with a light mode toggle, fully keyboard accessible.
 
 ### A note on scores
@@ -161,6 +163,46 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 <!-- audits:start (written by pnpm audits:sync from security/audits.json; do not edit by hand) -->
 
 <details open>
+<summary><strong>December 24, 2026: Fourth red team and blue team audit</strong> (0 critical, 1 high, 6 medium, 4 low, 3 informational; 0 open)</summary>
+
+One high finding: a hostile page could make the scanner record another page's failure as fixed. Six medium, four low and three informational findings. All fourteen are fixed. Held: requests from other sites, access between roles, the public pages, addresses of private networks, and formulas in CSV files. Not covered: the containers and the Linux sandbox, a page that forges its own clean result, frames that forge an engine's answers, a hung browser, and the timing of sign-in.
+
+- **Audited:** commit `e0ddd75`; fixes in `fce0a22`
+- **Scope:** The whole repository at version 1.0.18 with the changes made since: alert emails, the CSV of Needs review, and http addresses on https sites. Two halves, worked separately: the web app with its operations (accounts, downloads, backup, restore, the command line, the pull-request check), and the scanner with everything a scanned page can send it.
+- **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app and against small hostile pages. No request was sent to a running instance. Blue team: a test that fails on the old code for the findings that could be given one, then the fix, then the red team's own attempts repeated against the fixed code. An automated review of the first fixes found five gaps in them; those are closed, and what is written here is the result.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | High | **One page could use up the scanner's connections, and a failure elsewhere was recorded as fixed.** All pages being scanned shared the 256 connections of the scanner's proxy. One page could hold every one of them. A script of a page scanned beside it was then refused, the page was still recorded as scanned, and the failure that script would have shown was stored as fixed. Shown with two pages: the failure disappeared. | Each page has its own way to the proxy with 64 connections, and the proxy has room for four such pages and more. A page that asks for more than its share is recorded as failed. So is a page refused a connection because the proxy was full or not there, and it is tried again. A failed page closes no issue. In the same attack the page beside the hostile one now keeps its failure. | Fixed |
+| 02 | Medium | **A link in place of the scan database put the accounts into a backup.** The scanner can write to the folder of the scan database. A scanner that had been taken over could leave a link to the accounts database there, and the next backup would copy the accounts under the name of the scan backup. | A backup refuses anything that is not a plain file, and checks that what it copied is the database it was meant to be. A restore makes the same check. | Fixed |
+| 03 | Medium | **Requests for a rescan could pile up without limit.** Requests to rescan pages of one site are joined into one list, and the list had no limit. After 300 requests, adding to it took 29.5 seconds and 1.2 GB of memory. | A joined list holds at most 10,000 pages and 2 MB. A request past that is refused with a message. The same requests now take about 5 milliseconds each. | Fixed |
+| 04 | Medium | **Text on a page could stop the scanner.** Some patterns that look for addresses, numbers, slashes and comments take time that grows with the square of the text. A long message, link or line in robots.txt held the scanner, and nothing else ran meanwhile. | Engine messages are cut before they are masked, at a place where no address or number is cut in two. Addresses over 2,000 characters are left out. The two slow patterns are plain searches, and at most 5,000 rules of a robots.txt are kept, 300 of them with a wildcard; the scan notes how many were not. | Fixed |
+| 05 | Medium | **A page could fill the scan database.** Notes of a scan, stored HTML and the names of attributes had no limit on their size, and a site decides what is in them. | Notes, snippets, attributes and names have limits, checked in the page and again outside it. A page whose results would come to more than 25 MB of markup is recorded as failed. The limits are far above what the live instance holds: its longest snippet had 3,758 characters of the 10,000 allowed. | Fixed |
+| 06 | Medium | **The scanner believed whatever its helper in the page said.** The part of the scanner that runs inside the page stood under a known name, where the page could put its own in its place. Its answers were used unchecked: a forged one could hold hundreds of thousands of links or places to cover. | The helper has no name in the page and cannot be replaced there. Every answer is checked for its shape, its numbers and its size before it is used, and the work of covering a picture no longer grows with the number of places. | Fixed |
+| 07 | Medium | **An email address or phone number could be stored as part of a name.** Broken markup turns words into names: <dana@example.org> is an element, and an unquoted attribute can leave a phone number as the name of another. Values and text were masked; names and element paths were not. None was found in the live instance. | Names of elements and attributes, and element paths, are masked like other text. An issue keeps its identity, which never depended on them. | Fixed |
+| 08 | Low | **A bad copy could pass for a backup, or stop a restore.** An empty file was listed as a backup, and a folder planted under the name of one of the database's side files made a restore fail halfway. | A copy is written under another name and takes its own only when it is whole; empty ones are not listed. A restore clears what stands in its way before it changes anything. | Fixed |
+| 09 | Low | **A changed scan database could hold up the web app.** A scanner that had been taken over could replace a table with a view that never ends. The web app would wait on it, and with it every person and the alerts. | The web app looks at what the database is made of before it reads it, and does not open one that holds anything but plain tables and indexes. It answers that the database is not available, and superadmins are alerted. | Fixed |
+| 10 | Low | **Two kinds of text could be read in a page's picture.** The inside of a closed shadow root, which no script of the page can read, and text that a style sheet writes before or after an element, were not looked at when addresses and numbers were covered. | The browser itself says where closed shadow roots are, and they are covered whole. An element whose style sheet writes an address or a number is covered too. | Fixed |
+| 11 | Low | **A server's own words went into the permanent record.** For a page that is not HTML, the content type it was sent with was stored as it came, in the ledger that is never changed. | Only a type in the usual form is stored; anything else is written as not recognised. Every reason is masked and has a limit. | Fixed |
+| 12 | Informational | **Control characters could reach an administrator's terminal.** The status and doctor commands printed text from the database as it was, and such text can rewrite what a terminal shows. | Control and formatting characters are taken out before anything is printed. | Fixed |
+| 13 | Informational | **The pull-request check ran the browser without its sandbox.** The check opens a pull request's pages on the build machine, and did so with the browser's sandbox off. | The sandbox is used wherever the machine allows it, and the log says so where it does not. The instructions say to use GitHub's own runners and never pull_request_target. | Fixed |
+| 14 | Informational | **The host of an embedded frame was stored as it came.** The host name shown for a failure inside a frame was neither masked nor limited. | It is masked and has at most 253 characters, the longest a host name can be. | Fixed |
+
+**What was attacked and held:**
+
+- Requests from other sites: thirteen kinds were tried against a signed-in person, and all were refused.
+- Roles: an auditor could not download, rescan or decide; an admin who is not a superadmin could not do what is a superadmin's.
+- The public pages gave the fields they are meant to and no other.
+- Side files of the databases replaced by links: every attempt failed.
+- Sixty bulk verdicts at once, over 40,000 items: the longest anyone else waited was 80 milliseconds.
+- A formula in a CSV cell was made plain text, and hostile text in a pull-request report did nothing.
+- Private addresses: sixteen spellings, a name with a public and a private address, and port 22 were refused.
+- A page of 2,000 images with 400 attributes each, and one with 20,000 email addresses, were given up at their limits, and the scanner went on.
+- By reading only: database queries take their values apart from their text, alert emails are limited, the scanner's proxy connects to the address it checked, compressed sitemaps have a size limit, and measurements of contrast and focus never score.
+
+</details>
+
+<details>
 <summary><strong>December 22, 2026: Third red team and blue team audit</strong> (0 critical, 0 high, 2 medium, 3 low, 2 informational; 0 open)</summary>
 
 No critical or high finding. Two medium, three low and two informational findings, all fixed. Held: access between sites and roles, sign-out and role changes taking effect at once, invitations, the address a sign-in leads to, page text shown in the app and in CSV files, and the public pages. The containers were run in a local Docker VM (arm64) with the memory limits of the live server: the scanner found all 20 issues planted in the demo site, and the flood of finding 02 left the web app at 315 of its 512 MB.

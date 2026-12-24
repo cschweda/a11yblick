@@ -8,6 +8,8 @@ import { labelSet, loadRuleMap, scanPages, scoreSet } from "@a11yblick/scan-core
 import type { CriterionOutcome, Finding, PageResult, PageStatus, ReconciledOutcome } from "@a11yblick/scan-core";
 import { writeResult } from "../lib/out.ts";
 import { serve } from "../lib/server.ts";
+import { outOfStep, shown, takePictures, writeShown } from "./shown.ts";
+import type { Shown } from "./shown.ts";
 
 interface FindingTruth {
   check: string;
@@ -119,7 +121,7 @@ function checkPage(name: string, page: PageResult, truth: PageTruth): string[] {
   return failures;
 }
 
-export async function runTraps(): Promise<{ outcomes: TrapOutcome[]; pages: PageResult[] }> {
+export async function runTraps(pictures = false): Promise<{ outcomes: TrapOutcome[]; pages: PageResult[]; proof: Omit<Shown, "countedOn"> }> {
   const map = loadRuleMap();
   const dirs = readdirSync(PAGES_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
   const truths = dirs.map((dir) => ({ dir, truth: JSON.parse(readFileSync(`${PAGES_DIR}${dir}/truth.json`, "utf8")) as Truth }));
@@ -137,6 +139,7 @@ export async function runTraps(): Promise<{ outcomes: TrapOutcome[]; pages: Page
   const browser = await chromium.launch();
   const outcomes: TrapOutcome[] = [];
   const all: PageResult[] = [];
+  const named: { trap: string; page: string; result: PageResult }[] = [];
   try {
     for (const { dir, truth } of truths) {
       const names = Object.keys(truth.pages);
@@ -199,16 +202,19 @@ export async function runTraps(): Promise<{ outcomes: TrapOutcome[]; pages: Page
         failures,
       });
       for (const page of results) all.push(page);
+      names.forEach((page, i) => named.push({ trap: dir, page, result: results[i]! }));
     }
+    if (pictures) await takePictures(browser, server.origin, named);
   } finally {
     await browser.close();
     await server.close();
   }
-  return { outcomes, pages: all };
+  return { outcomes, pages: all, proof: shown(named, { alfa: map.engines.alfa, axe: map.engines.axe }) };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const { outcomes, pages } = await runTraps();
+  const write = process.argv.includes("--write");
+  const { outcomes, pages, proof } = await runTraps(write);
   let failed = 0;
   for (const outcome of outcomes) {
     const ok = outcome.failures.length === 0;
@@ -219,5 +225,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const file = writeResult("traps.json", { outcomes, pages: pages.map((p) => ({ url: p.url.replace(/^http:\/\/127\.0\.0\.1:\d+/, ""), status: p.status, score: p.score?.score ?? null, scoreDetail: p.score, identity: p.identity, timing: p.timing, rulesFired: p.rulesFired, findings: p.findings, engineComparison: p.engineComparison })) });
   console.log(`\n${outcomes.length - failed} of ${outcomes.length} traps hold their designed truth. Data: ${file}`);
-  process.exit(failed ? 1 : 0);
+  // The Proof page may show only what a run gives: a difference fails the gate.
+  if (write && !failed) writeShown(proof);
+  const stale = outOfStep(proof);
+  if (stale) console.log(stale);
+  process.exit(failed || stale ? 1 : 0);
 }

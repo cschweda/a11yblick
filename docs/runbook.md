@@ -10,7 +10,12 @@ dc exec web a11yblick doctor
 
 ## Alerts
 
-Alerts are listed under **Admin → System** and by `a11yblick status`.
+Alerts are listed under **Admin → System** and by `a11yblick status`. When email is set up (`A11YBLICK_RESEND_KEY`), each new one is also emailed to every superadmin within a minute or so. The email says only what kind of alert it is and links to the list: the scanner runs other people's pages, so no text it wrote is emailed, and its alerts send 12 messages a day at most; `dc logs web | grep alert-not-emailed` says if that failed. The web app sends them, so if the web app or the whole server is down nothing is sent: have something outside the server watch `/health`.
+
+### "The scanner has not reported for over 10 minutes" (`worker-silent`)
+
+**Means:** the worker has stopped or hangs. No scan runs until it is back; scores stay as they are.
+**Do:** `dc ps`, then `dc up -d worker` and `dc logs --tail 50 worker`.
 
 ### "Scan paused: the site is blocking the scanner" (`paused-blocked`)
 

@@ -1,6 +1,6 @@
 import config from "../../../a11yblick.config.ts";
 import { createHash } from "node:crypto";
-import { closeSync, constants, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import type { FocusEvidence, PageShot, ShotMark } from "@a11yblick/scan-core";
 import type { Db } from "./open.ts";
@@ -103,6 +103,41 @@ function readPicture(root: string, file: string, maxBytes: number, signature: st
   }
 }
 
+// The picture of a site's home page, for its card: the top of the page, with
+// nothing outlined on it. The only picture the public summary shows (§10.5).
+const homeFile = (root: string, siteId: number) => join(root, String(siteId), "home.jpg");
+
+export function saveHomePicture(root: string, siteId: number, jpeg: Buffer): void {
+  const file = homeFile(root, siteId);
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  const part = `${file}.part`;
+  rmSync(part, { force: true });
+  writeFileSync(part, jpeg, { mode: 0o600, flag: "wx" });
+  renameSync(part, file);
+}
+
+/** When the picture was taken, in milliseconds; null when there is none. */
+export function homePictureAt(root: string, siteId: number): number | null {
+  const stat = lstatSync(homeFile(root, siteId), { throwIfNoEntry: false });
+  return stat?.isFile() ? Math.floor(stat.mtimeMs) : null;
+}
+
+/** Read with the same care as a page's picture: the worker writes the folder. */
+export const readHomePicture = (root: string, siteId: number): Buffer | null => readPicture(root, homeFile(root, siteId), SHOT_MAX_BYTES, "ffd8ff");
+
+/** Whether this is the address a site begins at, with or without its last slash, on http or https. */
+export function isHome(url: string, baseUrl: string): boolean {
+  const plain = (address: string) => {
+    const u = new URL(address);
+    return `${u.host}${u.pathname.endsWith("/") ? u.pathname.slice(0, -1) : u.pathname}${u.search}`;
+  };
+  try {
+    return plain(url) === plain(baseUrl);
+  } catch {
+    return false;
+  }
+}
+
 // An element with and without the keyboard's focus (design §5.10): two PNG
 // files beside the page's picture, named after the page and the element.
 const focusFile = (root: string, siteId: number, pageId: number, nodePath: string, view: "before" | "after") =>
@@ -142,6 +177,7 @@ export function tidyShots(db: Db, root: string): number {
       continue;
     }
     for (const name of readdirSync(dir)) {
+      if (name === "home.jpg") continue; // the site is there, so its picture is wanted
       const m = /^(\d+)(?:\.jpg|-[0-9a-f]{16}-(?:before|after)\.png)$/.exec(name);
       if (m && keep.get(Number(m[1]), Number(site.name))) continue;
       rmSync(join(dir, name), { force: true });

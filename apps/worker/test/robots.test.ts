@@ -1,7 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { matches, parseRobots } from "../src/robots.ts";
+import { ROBOTS_RULES, matches, parseRobots } from "../src/robots.ts";
 
 describe("robots.txt", () => {
+  it("is read in time however it is written, and only so many of its rules are kept", () => {
+    const at = performance.now();
+    parseRobots(`${"#".repeat(400_000)}\u2028\nUser-agent: *\nDisallow: /a`);
+    expect(performance.now() - at).toBeLessThan(500);
+    const many = parseRobots(`User-agent: *\n${Array.from({ length: 9000 }, (_, i) => `Disallow: /p${i}/`).join("\n")}`);
+    expect(many.allowed("https://x.test/p10/")).toBe(false);
+    expect(many.leftOut).toBe(9000 - ROBOTS_RULES);
+    expect(parseRobots("User-agent: *\nDisallow: /a # not this\n").allowed("https://x.test/a")).toBe(false);
+  });
+
+  it("is asked in time, whatever its wildcards and however long the addresses", () => {
+    const same = parseRobots(`User-agent: *\n${"Disallow: *b*zq\n".repeat(33_000)}`);
+    expect(same.leftOut).toBe(0); // one rule, written often
+    const robots = parseRobots(`User-agent: *\nDisallow: /kept/\n${Array.from({ length: 4000 }, (_, i) => `Disallow: *b*z${i}q`).join("\n")}`);
+    expect(robots.leftOut).toBeGreaterThan(3000);
+    expect(robots.allowed("https://x.test/kept/a")).toBe(false);
+    const at = performance.now();
+    for (let i = 0; i < 1000; i++) robots.allowed(`https://x.test/${"b".repeat(1900)}${i}`);
+    expect(performance.now() - at).toBeLessThan(1500);
+  });
+
   it("allows everything when the file says nothing for this scanner", () => {
     const robots = parseRobots("User-agent: otherbot\nDisallow: /\n");
     expect(robots.allowed("https://x.test/anything")).toBe(true);

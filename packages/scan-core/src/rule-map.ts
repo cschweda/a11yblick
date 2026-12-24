@@ -75,6 +75,15 @@ export function loadProof(dir: string = RULE_MAP_DIR): Record<string, unknown> |
   }
 }
 
+/** What the last run of the trap pages gave (written by corpus/traps/run.ts --write). */
+export function loadTraps(dir: string = RULE_MAP_DIR): Record<string, unknown> | null {
+  try {
+    return JSON.parse(readFileSync(`${dir}/traps.json`, "utf8")) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
 /** WCAG 2.1 Level A and AA criteria that can move the score. */
 export function scoredCriteria(map: RuleMap): CriterionInfo[] {
   const excluded = new Set(map.excluded);

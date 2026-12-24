@@ -1,3 +1,4 @@
+import config from "../../../a11yblick.config.ts";
 import type { Db } from "./open.ts";
 import { transaction } from "./open.ts";
 
@@ -12,7 +13,8 @@ import { transaction } from "./open.ts";
 //      start while a rescan runs: it waits for it to end.
 //   3. Otherwise the request waits, and starts by itself.
 //   4. At most one request of each kind waits per site; new ones merge into
-//      it. A full scan absorbs an incremental one; URL lists combine.
+//      it. A full scan absorbs an incremental one; URL lists combine, up to
+//      a size (`crawl.rescanList`) past which more pages are refused.
 //      Everyone who asked is kept, to be told.
 //   5. Scheduled scans follow the same rules, and are never dropped.
 //   6. A waiting request can be cancelled; so can a running scan. A cancelled
@@ -79,7 +81,13 @@ export function requestScan(db: Db, siteId: number, input: RequestInput): Reques
     if (waiting) {
       // Rule 4: the wider scan wins; lists of pages combine.
       const type = RANK[input.type] > RANK[waiting.type] ? input.type : waiting.type;
-      const merged = type === "urls" ? unique([...(JSON.parse(waiting.urls) as string[]), ...urls]) : [];
+      const before = type === "urls" ? (JSON.parse(waiting.urls) as string[]) : [];
+      const merged = type === "urls" ? unique([...before, ...urls]) : [];
+      // Every request reads and writes the whole list: without an end to it,
+      // one account could keep the web app busy with nothing else.
+      const { pages: most, kilobytes } = config.crawl.rescanList;
+      if (merged.length > before.length && (merged.length > most || JSON.stringify(merged).length > kilobytes * 1024))
+        throw new Error("The list of pages waiting to be scanned again is as long as it may be. Wait for that scan to start, or ask for a full scan.");
       const by = unique([...(JSON.parse(waiting.requested_by) as string[]), input.by]);
       // The most urgent trigger among those merged decides its place in line.
       const trigger = PRIORITY[input.trigger] < PRIORITY[waiting.trigger] ? input.trigger : waiting.trigger;
@@ -169,6 +177,18 @@ export interface AlertRow {
 
 export function alert(db: Db, input: { siteId?: number | null; scanId?: number | null; kind: string; message: string }): void {
   db.prepare("insert into alerts (site_id, scan_id, kind, message, created_at) values (?, ?, ?, ?, ?)").run(input.siteId ?? null, input.scanId ?? null, input.kind, input.message, now());
+}
+
+/** Alerts newer than the one numbered `id`, oldest first: that they are there, and their kind. The worker writes this table and the web app reads it: a kind that is not a short word comes back empty, measured in bytes. */
+export function alertsAfter(db: Db, id: number): { id: number; kind: string }[] {
+  return db.prepare("select id, case when octet_length(kind) <= 40 then kind else '' end as kind from alerts where id > ? and id <= 9007199254740991 order by id limit 1000").all(id) as { id: number; kind: string }[];
+}
+
+export function newestAlert(db: Db): number {
+  // SQLite numbers rows from 1 up. One past what JavaScript can hold was put there on purpose.
+  const row = db.prepare("select coalesce(max(id), 0) > 9007199254740991 as beyond, min(coalesce(max(id), 0), 9007199254740991) as id from alerts").get() as { beyond: number; id: number };
+  if (row.beyond) throw new Error("the list of alerts has a number out of range");
+  return row.id;
 }
 
 export function alerts(db: Db, options: { unseenOnly?: boolean } = {}): AlertRow[] {

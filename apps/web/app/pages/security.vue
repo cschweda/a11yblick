@@ -16,6 +16,12 @@ const count = (a: Audit, severity: string) => a.findings.filter((f) => f.severit
 const open = (a: Audit) => a.findings.filter((f) => f.status === "Open").length;
 const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 const latest = computed(() => data.value.audits[0]);
+// Every figure is counted from the whole record; none is typed.
+const findings = computed(() => data.value.audits.flatMap((a) => a.findings));
+const stillOpen = computed(() => findings.value.filter((f) => f.status === "Open"));
+const fixed = computed(() => findings.value.filter((f) => f.status === "Fixed").length);
+const reduced = computed(() => findings.value.length - fixed.value - stillOpen.value.length);
+const openSerious = computed(() => stillOpen.value.filter((f) => f.severity === "Critical" || f.severity === "High").length);
 </script>
 
 <template>
@@ -34,7 +40,8 @@ const latest = computed(() => data.value.audits[0]);
         <dl v-if="latest" class="facts" style="margin-top: 1.5rem">
           <div><dt>Audits</dt><dd class="figure">{{ data.audits.length }}</dd></div>
           <div><dt>Latest</dt><dd style="font-weight: 700">{{ day(latest.date) }}</dd></div>
-          <div><dt>Open findings</dt><dd class="figure">{{ open(latest) }}</dd><dd class="small muted">none critical or high</dd></div>
+          <div><dt>Findings</dt><dd class="figure">{{ findings.length }}</dd><dd class="small muted">{{ fixed }} fixed<template v-if="reduced">, {{ reduced }} mitigated or accepted</template></dd></div>
+          <div><dt>Open findings</dt><dd class="figure">{{ stillOpen.length }}</dd><dd class="small muted">{{ openSerious || "none" }} critical or high</dd></div>
         </dl>
       </div>
     </section>
@@ -62,7 +69,7 @@ const latest = computed(() => data.value.audits[0]);
                 <td class="nowrap">{{ f.severity }}</td>
                 <th scope="row" class="wide"><span style="font-weight: 700">{{ f.title }}.</span> <span style="font-weight: 400">{{ f.finding }}</span><div class="small mono" style="font-weight: 400; overflow-wrap: anywhere"><template v-for="(file, n) in files(f.where)" :key="file">{{ n ? ", " : "" }}<a v-if="isPath(file)" :href="source(file, a.fixed ?? undefined)" rel="noreferrer">{{ file }}</a><template v-else>{{ file }}</template></template></div></th>
                 <td class="wide">{{ f.mitigation }}</td>
-                <td class="nowrap" style="font-weight: 700">{{ f.status }}</td>
+                <td class="nowrap finding-status" :data-status="f.status">{{ f.status }}</td>
               </tr>
             </tbody>
           </table>

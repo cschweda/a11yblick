@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { backupDb, loadMigrations, migrate, openDb } from "../src/index.ts";
+import { backupDb, checkCopy, foreignSchema, loadMigrations, migrate, openDb } from "../src/index.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "a11yblick-db-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -68,5 +68,34 @@ describe("the database file", () => {
     expect(migrate(copy)).toEqual([]);
     db.close();
     copy.close();
+  });
+});
+
+describe("a schema that is not ours", () => {
+  it("is noticed: a view, a trigger or a virtual table that no migration made", () => {
+    const db = openDb(":memory:");
+    expect(foreignSchema(db)).toEqual([]);
+    db.exec("alter table alerts rename to alerts_was; create view alerts as with recursive c(x) as (select 1 union all select x + 1 from c) select x as id from c");
+    expect(foreignSchema(db)).toEqual(["alerts"]);
+    db.exec("drop view alerts; create trigger slow after insert on alerts_was begin select 1; end");
+    expect(foreignSchema(db)).toEqual(["slow"]);
+    // One of our own names with another body.
+    db.exec("drop trigger slow; drop trigger scan_ledger_is_kept; create trigger scan_ledger_is_kept before delete on scan_ledger begin select 1; end");
+    expect(foreignSchema(db)).toEqual(["scan_ledger_is_kept"]);
+    db.exec("drop trigger scan_ledger_is_kept; create virtual table f using fts5(x)");
+    expect(foreignSchema(db)).toContain("f");
+    db.close();
+  });
+
+  it("cannot pass for a table by calling itself one", () => {
+    const dir = mkdtempSync(join(tmpdir(), "a11yblick-foreign-"));
+    const file = join(dir, "a.db");
+    const db = openDb(file);
+    db.enableDefensive(false);
+    db.exec("create view alerts2 as select 1 as id; pragma writable_schema = on; update sqlite_master set type = 'table' where name = 'alerts2'");
+    expect(foreignSchema(db)).toEqual(["alerts2"]);
+    db.close();
+    expect(() => checkCopy(file, "scan")).toThrow();
+    rmSync(dir, { recursive: true, force: true });
   });
 });

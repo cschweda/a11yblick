@@ -47,6 +47,8 @@ export interface SiteRow {
   crawl_delay_ms: number;
   hash_routing: number;
   stale_days: number;
+  /** JSON: the results outside WCAG 2.1 A and AA this site shows (design §7.7) */
+  also_show: string;
   concurrency: number | null;
   created_at: string;
 }
@@ -419,7 +421,7 @@ const NOTE_MAX = 400;
 export function engineNotes(finding: Pick<Finding, "rules">): EngineNote[] {
   const seen = new Set<string>();
   return finding.rules
-    .map((r): EngineNote => ({ engine: r.engine, rule: r.ruleId, outcome: r.outcome, message: r.outcome === "passed" ? "" : r.message.replace(/\s+/g, " ").trim().slice(0, NOTE_MAX) }))
+    .map((r): EngineNote => ({ engine: r.engine, rule: r.ruleId, outcome: r.outcome, message: r.outcome === "passed" ? "" : r.message.replace(/\s+/g, " ").trim().slice(0, NOTE_MAX), ...(r.frame ? { frame: r.frame } : {}) }))
     .filter((n) => !seen.has(json(n)) && seen.add(json(n)));
 }
 
@@ -444,6 +446,8 @@ export interface EngineNote {
   rule: string;
   outcome: string;
   message: string;
+  /** the host of the embedded frame the element is in */
+  frame?: string;
 }
 
 export interface Pair {

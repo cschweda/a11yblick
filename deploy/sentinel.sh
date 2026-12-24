@@ -9,9 +9,9 @@
 # scanner that has quietly stopped finding things is worse than one that is
 # down, and this is how it gets noticed.
 #
-# Exit status: 0 all good, 1 something to look at. It changes nothing except
-# the demo site's own results, which appear in the app as "Demo: Harbor
-# County Library".
+# Exit status: 0 all good, 1 something to look at. The demo site
+# is in the app, as "Demo: Harbor County Library", only while it is scanned,
+# and after a check that failed, so that it can be looked at.
 set -uo pipefail
 
 DEPLOY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

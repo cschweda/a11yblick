@@ -159,7 +159,7 @@ if docker image inspect a11yblick-web:previous >/dev/null 2>&1; then
   echo "taken a moment ago:"
   echo
   echo "  A11YBLICK_TAG=previous docker compose --project-directory $DEPLOY -f $DEPLOY/$A11YBLICK_COMPOSE stop web worker"
-  echo "  A11YBLICK_TAG=previous docker compose --project-directory $DEPLOY -f $DEPLOY/$A11YBLICK_COMPOSE run --rm --no-deps web sh -c 'rm -f /data/a11yblick.db-wal /data/a11yblick.db-shm && cp $BACKUP /data/a11yblick.db'"
+  echo "  A11YBLICK_TAG=previous docker compose --project-directory $DEPLOY -f $DEPLOY/$A11YBLICK_COMPOSE run --rm --no-deps web a11yblick restore --from $BACKUP"
   echo "  A11YBLICK_TAG=previous docker compose --project-directory $DEPLOY -f $DEPLOY/$A11YBLICK_COMPOSE up -d"
   echo
   echo "and return the checkout to what was running: git -C $HERE checkout $BEFORE"

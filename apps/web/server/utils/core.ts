@@ -46,11 +46,26 @@ async function load(): Promise<Core> {
   const dbPath = resolve(process.env.A11YBLICK_DB ?? config.paths.dev.db);
   const accountsPath = resolve(process.env.A11YBLICK_ACCOUNTS_DB ?? config.paths.dev.accounts);
   for (const path of [dbPath, accountsPath]) mkdirSync(dirname(path), { recursive: true });
-  const db = lib.openDb(dbPath);
+  // Looked at before it is brought up to date: that reads it too. One that
+  // holds something that is not ours is left as it is, and `core` refuses it.
+  const db = lib.openDb(dbPath, { migrate: false });
+  if (!lib.foreignSchema(db).length) lib.migrate(db);
   const accounts = lib.auth.openAuthDb(accountsPath);
   return { lib, auth: lib.auth, db, accounts, shots: lib.shotRoot(dbPath), files: { library: whereIs("@a11yblick/db"), db: dbPath, accounts: accountsPath } };
 }
 
-export function core(): Promise<Core> {
+/** Both databases, whatever is in them: for the start of the app and its own watch. Requests use `core`. */
+export function opened(): Promise<Core> {
   return (loaded ??= load());
+}
+
+/**
+ * For a request. The worker can write the scan database; when that holds
+ * something no migration of ours made, nothing is read from it: a view that
+ * never ends would keep the app from answering anyone (`foreignSchema`).
+ */
+export async function core(): Promise<Core> {
+  const all = await opened();
+  if (all.lib.foreignSchema(all.db).length) throw createError({ statusCode: 503, statusMessage: "The scan database was changed by something other than a11yblick, and is not being read. An admin has to look: a11yblick doctor." });
+  return all;
 }

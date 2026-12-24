@@ -218,6 +218,7 @@ Each result becomes:
 - Stored snippets are the element's outer HTML with: `value` attributes and form-field contents removed, email addresses and phone numbers masked, text content longer than 80 characters shortened. Structure is kept; personal data isn't stored.
 - One viewport screenshot per page, with the failing elements outlined, JPEG. Off by default for any site that uses a login (after v1).
 - *As built:* the picture is of the whole page, to 6,000 pixels down, not of the first screen only, because most failing elements are below it. Outlines are numbered, 60 at most, scored failures first. Form fields, editable regions, frames, email addresses and phone numbers are covered with grey blocks before it is taken, so it holds no more personal data than a snippet does. The blocks are in the browser's top layer, and if they cannot be shown to be on top, there is no picture. Email addresses and phone numbers are found by pattern, in text that is actually drawn, read both broken at every box and line break and with side-by-side boxes (flex and grid items, inline blocks) run together; whatever either reading finds is covered. A phone number may begin and end at the edge of a piece of text whatever lies beyond it, and its groups may be spaced any way. Pattern matching is best effort: an address or number deliberately written across separate table cells, or across a visible line break, is read as separate pieces and is not covered; a number in a format the pattern does not know is not covered. Known limit: text drawn inside an image, a canvas or a video is not read, so an address in a photograph stays in the picture, as it would on the public page. It is taken last, after both engines, and a page whose picture fails is still a scanned page. Elements inside frames, or not visible, have no outline; the screen says how many. Spot checks take no picture.
+- *Since the fourth audit (December 24, 2026):* the inside of a closed shadow root, which no script of the page can read, is covered whole, and so is an element whose style sheet writes an address or a number before or after it. Names of elements and attributes, and element paths, are masked like any other text, because broken markup turns words into names; an issue's identity does not depend on them. What the page agent answers is checked against its own limits outside the page (`packages/scan-core/src/answers.ts`), and the agent has no name in the page. A page that sets out to forge its own clean result is not covered: it could as well show the scanner other content than its visitors.
 
 ### 5.7 Content or code
 
@@ -232,7 +233,7 @@ The label drives filters, exports, and (after v1) fix packs for developers vs. t
 
 Both engines run on every page, always. Alfa is what makes a11yblick's findings recognizable to Siteimprove users (same open-source engine, same `sia-r…` rule IDs); axe-core is the engine the industry already trusts. a11yblick never averages two scores. It reconciles their findings into **one set of outcomes**, then scores that (§7).
 
-**Decided December 20, 2026: each engine's own figure is shown beside the score.** The first design showed no figure for a single engine, because the engines test different sets of rules and two such numbers invite a comparison they cannot bear. The owner asked for them twice, for a practical reason: auditors and counsel ask "what does Siteimprove's engine say on its own?", and the record handed to them has to answer. So a site's overview and its record (§11) show, for Alfa and for axe-core, the score's ratio over the checks that engine settled by itself, with the number of checks. They are labelled as the engine's own figure, sit beside the combined score and never replace it, are not averaged, do not apply reviewers' false positives (they are what the engine said), and are not on the public summary (§10.5). The combined score pools more checks than either engine settles, so it can be above or below either figure; the screens say so.
+**Decided December 20, 2026: each engine's own figure is shown beside the score.** The first design showed no figure for a single engine, because the engines test different sets of rules and two such numbers invite a comparison they cannot bear. The owner asked for them twice, for a practical reason: auditors and counsel ask "what does Siteimprove's engine say on its own?", and the record handed to them has to answer. So a site's overview and its record (§11) show, for Alfa and for axe-core, the score's ratio over the checks that engine settled by itself, with the number of checks. They are labelled as the engine's own figure, sit beside the combined score and never replace it, are not averaged, do not apply reviewers' false positives (they are what the engine said), and, since December 24, 2026, are on the public summary too, in a table that says how the score is made (§10.5). The combined score pools more checks than either engine settles, so it can be above or below either figure; the screens say so.
 
 **Per merged finding (same element, same check):**
 
@@ -266,6 +267,8 @@ The policy is **union**: a failure from either engine counts. Monitoring should 
 **If element-level matching falls short.** Reconciliation normally happens per element (node identity, §5.4). Where an engine's target can't be resolved to an element, its finding is reconciled at the **(page, check)** level instead: it still counts and is still labeled; it just can't be paired with the other engine's finding on the same element. The engine-agreement panel shows how many findings were reconciled this way. Dropping an engine is never the fallback.
 
 **Decided December 20, 2026: ARIA attribute checks stay as they are.** For `aria-valid-attr`, `aria-valid-attr-value` and `aria-allowed-attr`, Alfa's rules declare no WCAG criterion and axe's declare 4.1.2. A failure both engines report is scored under 4.1.2; a failure only Alfa reports is shown and not scored. Charging it to 4.1.2 would be this project guessing a criterion the rule's authors did not give it (§5.5), and only WCAG 2.1 A and AA failures may move the score (§2).
+
+**Inside someone else's frame** (added December 24, 2026). axe-core tests embedded charts, maps and videos too. When the frame is from another origin the page cannot reach into it, so such a failure has no element path or snippet. The scan notes the host the frame came from, and only the host, because the rest of an address can carry keys. It is kept with the engine's reason, takes no part in a fingerprint, and changes no result.
 
 ### 5.9 Measuring contrast the engines could not decide
 
@@ -306,7 +309,7 @@ Limits: `scanning.focus.maxPerPage` elements a page and `budgetMs` in all; eleme
 - Per-host concurrency and delay; frontier stored in SQLite so a restart resumes.
 - **SPA caveat:** if a site's links are click handlers rather than `<a href>`, the sitemap is the only reliable source. The site settings page warns when link discovery finds far fewer pages than the sitemap lists.
 
-**One page, two spellings** (decided December 21, 2026). An address with a trailing slash and the same address without one are one page: the first spelling offered to a scan is visited, the one already read when only one was; the other is recorded as set aside with the address it duplicates, and a stored copy of it is retired (status `skipped`, its occurrences neither open nor fixed) at the end of a full or incremental scan in which the kept page was read. A path ending in a file name has no second spelling. `crawl.slashTwinsAreOnePage` turns this off for an instance whose sites serve different pages at the two.
+**One page, two spellings** (decided December 21, 2026). An address with a trailing slash and the same address without one are one page: the first spelling offered to a scan is visited, the one already read when only one was; the other is recorded as set aside with the address it duplicates, and a stored copy of it is retired (status `skipped`, its occurrences neither open nor fixed) at the end of a full or incremental scan in which the kept page was read. A path ending in a file name has no second spelling. `crawl.slashTwinsAreOnePage` turns this off for an instance whose sites serve different pages at the two. The http address of a page on an https site is likewise that page (decided December 24, 2026): the https one is visited, and a stored http copy is retired in the same way. An address a person names for a check of its own is taken as named. `crawl.httpAddressIsHttpsPage` turns it off.
 
 ### 6.2 Scan types
 
@@ -359,6 +362,8 @@ The unit is a **(page, WCAG 2.1 A/AA success criterion)** pair, using only pages
 | **Needs review** | Only "can't tell" / "incomplete" results; excluded from the score |
 | **Not applicable** | No mapped check applied to the page |
 
+**Passed, with something undecided** (decided December 24, 2026). A pair passes when something passed and nothing failed, even if other elements on the page could not be settled. The score keeps that rule. The overview, the criteria list and the printed report now say how many passed pairs have such an element that nobody has judged, so the figure cannot be read as more than it is.
+
 Criteria that no automated check covers are listed as **not testable automatically**. 4.1.1 Parsing is excluded (the W3C errata treats it as always satisfied for HTML). WCAG 2.2-only and AAA criteria are out of scope.
 
 ### 7.2 Formulas
@@ -405,6 +410,16 @@ Each scan records the formula version, rule-map version, and engine versions. A 
 "Set aside" is not a page status (§5.2): no scan gives it, and the page keeps the status of its last attempt. It is called "set aside", not "blocked", because `blocked` is already the status of a page a firewall answered for.
 
 ---
+
+### 7.7 What is shown
+
+Decided December 24, 2026. The standard the law names is WCAG 2.1 A and AA. A list that also holds AAA advice, WCAG 2.2 or best practices, however it is labelled, is read by a manager or an auditor as a list of failures. So a site shows only results about A and AA criteria. Its settings can add **AAA**, and **WCAG 2.2 and best practices**, each by itself; both are off to begin with, for sites that already existed too.
+
+- It is about showing. Both engines still run in full, everything is stored, and ticking a box later shows what was there. It never moves a score.
+- One rule, in `packages/db/src/views.ts` (`isShown`, `shownIn`), stands under every list, count, record, report, spot check and CSV. A screen cannot forget it.
+- An issue that is not shown is not found by its address either: the answer says that it is outside the standard the site is checked against.
+- An item about both an A or AA criterion and an AAA one is A or AA work, and is shown.
+- Where such results are shown, each says "Not required for WCAG 2.1 AA".
 
 ## 8. Issues and their lifecycle
 
@@ -506,6 +521,7 @@ Every scanned page runs its own JavaScript in Chromium on your server. So:
 - **Chromium sandbox on.** Chromium runs as a non-root user with its sandbox enabled, in a container with every capability dropped, a read-only file system and `no-new-privileges`. The seccomp profile (`deploy/docker/seccomp-chromium.json`) is the one Playwright publishes for Docker, with two changes: `chroot` is allowed (Docker allows it only to a container that holds the chroot capability, the worker holds none, and Chromium's sandbox calls it inside its own user namespace), and `io_uring` is not. **The worker proves the sandbox is on before it takes any scan, and refuses to start otherwise.** The proof is what only a sandboxed renderer shows: a user namespace of its own and one seccomp filter more than the container's. ("Under a seccomp filter" proves nothing in a container, where every process is.) `A11YBLICK_ALLOW_NO_SANDBOX=1` switches the sandbox off for a developer's own machine; it is not set in any compose file.
 - **Accounts are out of the worker's reach.** The worker shares the main database with `web`, so a page that broke out of the browser could read scan results. Users, password hashes, sessions, invitations and the audit log are therefore in a second database (`accounts.db`) on a volume only `web` mounts. Session and invitation tokens are stored as hashes even there.
 - **Network enforcement, not just interception.** The worker container sits on an internal-only Docker network that is also isolated from the host (no host address on its bridge; Docker Engine 27.1 or later), so nothing listening on the server itself can be reached from it. Its only route out is the egress proxy (`apps/egress-proxy`, a small proxy of our own: every decision in it is this project's address policy, `packages/net-policy`, the same code that guards the sitemap reader), which resolves DNS itself, connects only to the IP it vetted (so DNS rebinding can't work), and refuses private, loopback, link-local, carrier-grade NAT, and cloud-metadata ranges on every connection, including redirects, subresources, and WebSockets. Service workers and WebRTC are disabled in the browser as well.
+- **Each page has its own way to the proxy** (`packages/scan-core/src/relay.ts`), with a share of its connections (`egressConnections`). A page that asks for more than its share is `failed`. So is one that was refused a connection because the proxy was full or not there, and it is tried again: a page that did not get everything it asked for may be missing the very part that fails, and its issues would be reported as fixed.
 - **Limits:** a memory and a process limit on every container that faces the network, and half the usual processor share for the worker, so the web app comes before a scan when the server is busy; per-page timeouts, which also end an engine's own work (Alfa's audit runs on a thread that can be stopped); browser recycling.
 
 ### 10.2 Web application
@@ -528,6 +544,7 @@ On first start, `web` prints a one-time setup link (60 minutes). Without the tok
 
 - Snippets are redacted at capture (§5.6).
 - Backups contain everything; the docs tell admins to store them encrypted and off-server.
+- The worker can write the scan database and its folder, so neither is taken on trust (audit of December 24, 2026). The web app reads nothing from that database while it holds a view, a trigger or a virtual table that no migration made (`foreignSchema`): it answers 503, the status page says the database is down, and the superadmins are told by email. A backup is taken only from a plain file, bears a backup's name only once it is whole and holds the tables it should, and is checked the same way before it is put back.
 - Nothing from any commercial product (screenshots, exports, text) is stored in the repo or the app. Personal comparison notes live in the git-ignored `reference/` folder.
 
 ### 10.5 The public summary
@@ -536,8 +553,10 @@ Decided December 20, 2026. The first design had nothing public. The owner needs 
 
 - **Off by default.** An admin turns it on (Admin → Public summary), chooses which sites are on it, and names the contact. Each change is in the audit log. Turned off, the page and its address answer as any other closed route does.
 - **What it shows:** for each chosen site its name and address, the Automated WCAG 2.1 AA score, the number of pages in that score, the date of the last completed scan, how many scans have completed, and the score each time a scan settled it. Then what the two engines are, with links to their makers' own pages, how to read a score, what a score does not show, and who to contact.
-- **What it never shows:** a finding, a page address, an issue or review count, a download, a per-engine figure, any person but the contact, or any site not chosen. `publicSummary()` in `packages/db` is the only source of the page's data, and tests list its fields exactly.
-- With it, two more pages are public: "Can I trust this?" and "Technical details" (`/trust`, `/technical`, `GET /api/public/trust`). They say what the software is and what its test suite measured; the instance's own counts on the trust page are shown only to people who are signed in. The Security page is never public in the app.
+- **How each score is made** (decided December 24, 2026, by the owner, who is asked it by people outside the team; until then no per-engine figure was public): the tests passed and failed and the score for Alfa alone, axe-core alone and the two combined, and in words how they are combined and that the result is not an average.
+- **A small picture of each home page** (decided December 24, 2026, by the owner), so that a reader sees that these are different sites: the top 800 pixels, taken by the scanner when it reads the home page, with form contents, email addresses and phone numbers covered as in §5.6 and nothing outlined. It is on the Sites cards too. `GET /api/public/picture/<site>` answers only for a site on the summary, while the summary is on. A page's own picture, which outlines failures, is never public.
+- **What it never shows:** a finding, a page address, an issue or review count, a download, any person but the contact, or any site not chosen. `publicSummary()` in `packages/db` is the only source of the page's data, and tests list its fields exactly.
+- With it, three more pages are public: "Can I trust this?", "Proof" and "Technical details" (`/trust`, `/proof`, `/technical`, `GET /api/public/trust`, `GET /api/public/proof`). They say what the software is and what its test suite measured; the instance's own counts on the trust page are shown only to people who are signed in. The Security page is never public in the app.
 - The switch, the contact and the chosen sites are kept in the accounts database, which the worker cannot open (security audit of December 20, 2026).
 - The summary is one page (`/summary`) and one read-only address (`GET /api/public/summary`), counted at most once every thirty seconds. With the summary on, a visitor to `/` who is not signed in is sent to it; it links to sign-in. It asks search engines not to index it.
 - **Status** (`/status`, `GET /api/public/status`) is public with the rest: whether the web app, its database and the scanner are working, up or down, whether a scan is running, the time and the version, and nothing else. The header of every page carries it as a dot and a word: green, yellow when only the scanner is silent, red when the database cannot be read. Signed in, the status page goes on to the queue, the last day of scans, what each part last reported, the ledger, the disk and, for an admin, the server's memory and swap, with a warning when little memory is available (`instance.memory`; an alert is kept when it lasts) (`GET /api/status`): counts and times, no site named. Every page's footer carries the same indicator as a mark and a word. What an admin needs beyond that stays on Admin → System.
@@ -579,7 +598,9 @@ A new design, deliberately unlike commercial dashboards, **inspired by Swiss (In
 | **Page** | Every finding on one page, its page-status history, score |
 | **Scans** | History with page-status counts; partial results of a running scan |
 | **Needs review** | Items to judge pass/fail |
-| **Site settings** | Sitemaps, scope, caps, schedules, content-area selector, robots override |
+| **For auditors** (`/sites/:id/evidence`) | One site's record, made to be printed: score, dates and the ten questions of Admin → Answers for auditors, with the first rows of each. Open to an Auditor login for its own sites; the downloads stay with admins |
+| **Proof** (`/proof`, decided December 24, 2026) | What does not score 100: every trap page with its picture, its fault, each engine's own score, the combined score and the repaired copy's; those with an A or AA fault pooled as one site; pages given no score, and imperfect pages that rightly keep 100. All of it from `rule-map/traps.json`, which `corpus/traps/run.ts --write` writes; the trap gate fails when a fresh run differs |
+| **Site settings** | Sitemaps, scope, caps, schedules, content-area selector, robots override. Until the first scan is asked for, a "Scan now" at the top saves the form and requests a full scan; a nightly incremental is ticked to begin with |
 | **Admin** | Users and invitations, roles and site access, audit log, unmapped rules, instance settings |
 | **About** | Version, engine versions, disclaimer, how the score works |
 | **Can I trust this?** | In the main navigation. This instance's own counts, read when the page is asked for and again every ten seconds (pages read, checks settled, results kept out of the score, failed checks by which engine found them); what Alfa and axe-core each are, why they disagree and how they are reconciled (§5.8); and what the accuracy gates last measured (`rule-map/proof.json`, written by `pnpm gates`, never by hand) |
@@ -595,10 +616,12 @@ A download button on every table; the file matches the current filters and sort.
 | Export | One row per | Columns |
 |---|---|---|
 | Issues | issue | id, owner (content/code, "likely"), check, criteria, level, rule ids, found by, engines agree, severity, state, label, pages affected, open occurrences, points gained alone (simulated), first seen, last seen, what's wrong, how to fix, CSS selector, example URL, example HTML (redacted, untruncated), help URL |
-| Report | element on a page | site, site address, page URL, WCAG success criteria, criterion names, level, counts toward the score, issue id, issue, check, what's wrong, how to fix, whose, severity, element path, HTML (redacted), found by, engines, state, label, first and last seen on the page, help URL. Offered per site (with the Issues filters) and for every site the user may see, in one file |
+| Report | element on a page | site, site address, page URL, WCAG success criteria, criterion names, level, counts toward the score, issue id, issue, check, what's wrong, how to fix, whose, severity, element path, HTML (redacted), found by, engines, state, label, first and last seen on the page, help URL, what the engines said. For open issues, open elements only. Offered per site (with the Issues filters) and for every site the user may see, in one file |
 | Occurrences | issue × page | issue id, page URL, node path, CSS selector, snippet, found by, state, first seen, last seen |
 | Pages | page | URL, latest status, last scanned, page score, failed criteria, open issues, needs review |
 | Success criteria | criterion | criterion, name, level, status, pages failing, issues |
+| Needs review | element, or element on a page, as listed | site, page URL, number of pages, other pages, criteria, check, issue, why it is uncertain, what's wrong if it fails, how to fix, element path, HTML (redacted), measured contrast, keyboard focus, what the engines said, verdict, reviewer, note, help URL |
+| An auditor's question | row of its answer | as on Admin → Answers for auditors: ten questions about one site (score, scans, criteria failed, what is open, worst pages, what was fixed, how long problems have been known, pages not read, people's decisions, what waits for a person). `packages/db/src/questions.ts`; admins only; A and AA only; each download is in the audit log |
 
 Rows are self-contained so they're useful to people and to AI coding assistants alike.
 
@@ -698,7 +721,7 @@ Recorded pages make real-world tests reproducible: the same bytes every run, no 
 | Gate | Guarantees | CI |
 |---|---|---|
 | **ACT conformance and rule trust** | For every ACT rule an engine claims to implement, its outcome on each test case matches the expected one, or the mismatch is recorded. Mismatches produce the rule-trust table (§5.8), which changes only with a written reason. Per-engine results are published. | Yes |
-| **Trap truths** | Every trap's designed verdicts hold; a flawed twin never outscores its correct twin | Yes |
+| **Trap truths** | Every trap's designed verdicts hold; a flawed twin never outscores its correct twin; the Proof page's figures are this run's | Yes |
 | **Recorded-page verdicts** | Results on recorded pages match the human-verified verdicts, or the difference is recorded as a known engine limitation | Yes |
 | **Score ledger** | Exact scores, verdicts, and groupings for all corpus pages are pinned; any change fails until re-blessed with a written reason, appended to a log | Yes |
 | **Legal basis** | Every point below 100 traces to a failing WCAG 2.1 A/AA criterion, and every failing criterion affects the score | Yes |
@@ -792,7 +815,7 @@ Each phase ends with checks that must pass before the next starts. **Phases 0–
   - Checks that only Alfa has (45 of them) are named in this project's own words (`packages/db/src/help.ts`), written from what each rule's open-source code tests; only the ~45 most common checks have their own "what is wrong / how to fix" text, the rest link to the W3C or the engine's public rule page.
   - Rules an engine reports that the map does not know are raised as an alert at the end of a scan and listed on Admin → System; until this phase they were only in each page's result.
   - The theme is kept in a cookie as well as on the account, so the first paint is already in the right theme.
-  - The issue list shows scored issues by default; "reported only" issues (AAA, best practice) are one filter away and can never move the score.
+  - The issue list shows scored issues; others (AAA, best practice) only where the site's settings ask for them (§7.7), and they can never move the score.
 
 ### Phase 4: History, operations, v1.0
 
@@ -839,6 +862,11 @@ Each ships as its own release with its own checks. Suggested order, highest valu
 11. **Documents module** via a File Accessibility Audit instance's fleet API; then Links, SEO, Readability, Spelling.
 12. MCP server, OIDC SSO, white-labeling, DigitalOcean 1-Click.
 13. **Lighthouse module** (asked for December 21, 2026; for a later phase, after the open items of the first releases are settled): Lighthouse's own category scores for a site (Performance, SEO, Best Practices, and whatever categories the Lighthouse version in use has by then; check its documentation, do not assume), each shown as Lighthouse's number under Lighthouse's name, beside the accessibility score and below it. Lighthouse's Agentic Browsing category was experimental on that date, needed Chrome 150 or later, and has no score from 0 to 100, only a count of checks passed out of those run (<https://developer.chrome.com/docs/lighthouse/agentic-browsing/scoring>): if it is shown, it is shown as that count, not as a score. They are never combined with each other or with the accessibility score, and there is no index over them (principle 1). Lighthouse's own Accessibility category is not shown: it would be a second accessibility figure.
+
+**Next, in this order** (decided December 24, 2026, by the owner; both come before the list above):
+
+- **Check one page:** a screen in the main menu, for signed-in people who can edit, that scans one public web address and shows its score and every finding. It is §6.2's spot check without the need for a site: same engines, same egress proxy and address policy, robots.txt honored, nothing written to any site.
+- **A third engine as a cross-check:** IBM's Equal Access engine (`accessibility-checker-engine`, Apache 2.0) run on the pages a site's score is made of, and its result shown beside the score. It never counts in the score, so the score stays comparable over time (rule 5) and the cross-check stays independent of it. What only it reports goes to Needs review. Before it is built: its time and memory per page measured on the server, and its rules run on the W3C's test cases as the other two are. The technical details, security page, README and AGENTS.md change in the release that has it, not before.
 
 Modules never change the accessibility score; each module's checks include "the WCAG score is identical with the module on or off." A module produces no score of its own, with one exception to be settled when item 13 is built: the Lighthouse module reports the scores Lighthouse itself computes, labelled as Lighthouse's.
 

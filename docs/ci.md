@@ -48,6 +48,14 @@ It only reports. When it has been right for a while, add `block: "true"`, and a 
 
 A pull request from a fork or from Dependabot may not be commented on; the report is then in the run's summary.
 
+### Keep it safe
+
+The check opens the pull request's pages, and runs their scripts, on the runner.
+
+- Use `pull_request`, never `pull_request_target`: that one gives a stranger's pull request a token that can write to the repository.
+- Use GitHub's own runners, which are thrown away after each run. On a self-hosted runner a page has a machine of yours to work on.
+- Chromium's sandbox is used where the runner allows it. Where it does not, the log says so.
+
 ## By hand
 
 From this repository, for any two addresses the machine can reach:

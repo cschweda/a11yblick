@@ -12,6 +12,10 @@ import {
   exportPages,
   exportReport,
   exportReportAll,
+  exportReview,
+  alsoShown,
+  issueShown,
+  issuePages,
   getSpotCheck,
   issueDetail,
   issueGroups,
@@ -31,6 +35,7 @@ import {
   scoreHistory,
   setPageAside,
   setVerdict,
+  siteEvidence,
   siteOverview,
   siteRecord,
   siteScore,
@@ -67,6 +72,26 @@ describe("the overview and the one score", () => {
     expect(overview.versions?.engines).toMatch(/^alfa .* \/ axe /);
     expect(overview.notTestable.length).toBeGreaterThan(5);
     expect(Object.values(overview.agreement).reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
+  });
+
+  it("counts the passes that had something nobody could decide, and never moves the score for them", () => {
+    const before = siteOverview(r.db, r.siteId);
+    // A page that passes 1.4.3, and that nothing is undecided about.
+    const page = r.db.prepare("select r.page_id, r.scan_id from page_results r where json_extract(r.pairs, '$.\"1.4.3\".outcome') = 'passed' and not exists (select 1 from review_items i where i.page_id = r.page_id and i.criteria like '%1.4.3%')").get() as { page_id: number; scan_id: number };
+    const add = () => Number(r.db.prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, agreement, criteria, first_seen_scan, last_seen_scan) values (?, 'fp-undecided', ?, 'color-contrast', '/html[1]', 'needs-review', '[\"1.4.3\"]', ?, ?)").run(r.siteId, page.page_id, page.scan_id, page.scan_id).lastInsertRowid);
+    const [one, two] = [add(), add()];
+    const after = siteOverview(r.db, r.siteId);
+    // Two undecided elements, one check: a check is a criterion on a page.
+    expect(after.undecidedPasses).toBe(before.undecidedPasses + 1);
+    expect(after.score).toEqual(before.score);
+    const row = (o = criteriaTable(r.db, r.siteId)) => o.find((c) => c.id === "1.4.3")!;
+    expect(criteriaTable(r.db, r.siteId).reduce((n, c) => n + c.pagesUndecided, 0)).toBe(after.undecidedPasses);
+    expect(row().pagesUndecided).toBeLessThanOrEqual(row().pagesPassing);
+    expect(siteRecord(r.db, r.siteId)!.undecidedPasses).toBe(after.undecidedPasses);
+    // Once a person has judged them, they are decided.
+    r.db.prepare(`update review_items set verdict = 'pass' where id in (${one}, ${two})`).run();
+    expect(siteOverview(r.db, r.siteId).undecidedPasses).toBe(before.undecidedPasses);
+    r.db.prepare(`delete from review_items where id in (${one}, ${two})`).run();
   });
 
   it("lists the site with its score, open issues by owner and a trend point", () => {
@@ -180,8 +205,13 @@ describe("tables", () => {
     expect(hours).toMatchObject({ status: "scanned", openIssues: 2 });
     const detail = pageDetail(r.db, hours.id)!;
     expect(detail.findings.filter((f) => f.scored).map((f) => f.check).sort()).toEqual(["color-contrast", "link-name"]);
-    // Findings that do not count toward the score are listed too, marked as such.
-    expect(detail.findings.some((f) => !f.scored)).toBe(true);
+    // Only what is about WCAG 2.1 A or AA is shown, unless the site asks for more; then it is marked as not counting.
+    expect(detail.findings.every((f) => f.scored)).toBe(true);
+    const levels = new Map(criteriaTable(r.db, r.siteId).map((c) => [c.id, c.level]));
+    expect((detail.comparison as { criterion: string }[]).filter((c) => !levels.has(c.criterion))).toEqual([]);
+    updateSite(r.db, r.siteId, { alsoShow: ["aaa", "other"] });
+    expect(pageDetail(r.db, hours.id)!.findings.some((f) => !f.scored)).toBe(true);
+    updateSite(r.db, r.siteId, { alsoShow: [] });
     expect(detail.history).toHaveLength(1);
     expect(detail.comparison.length).toBeGreaterThan(0);
     expect(detail.comparison[0]).toHaveProperty("alfa");
@@ -337,6 +367,7 @@ describe("tables", () => {
 
   it("only WCAG 2.1 A and AA is counted as waiting for review; the rest is kept, and listed apart", () => {
     const page = pageList(r.db, r.siteId).all[0]!;
+    r.db.prepare("update sites set also_show = '[\"aaa\",\"other\"]' where id = ?").run(r.siteId);
     const scan = scanList(r.db, r.siteId).rows[0]!.id;
     const count = () => ({ site: siteOverview(r.db, r.siteId).needsReview, reasons: Object.values(siteOverview(r.db, r.siteId).reviewByLabel).reduce((a, b) => a + b, 0), page: pageList(r.db, r.siteId).all.find((p) => p.id === page.id)!.needsReview, instance: instanceCounts(r.db, [r.siteId]).needsReview });
     const list = (standard?: "aa" | "other") => reviewList(r.db, r.siteId, standard ? { standard } : {}).total;
@@ -363,6 +394,7 @@ describe("tables", () => {
     setVerdict(r.db, both, "fail", "ada@example.org");
     expect(siteOverview(r.db, r.siteId).confirmedByReview).toBe(confirmed + 1);
     r.db.prepare(`delete from review_items where id in (${[...outside, both].join(", ")})`).run();
+    r.db.prepare("update sites set also_show = '[]' where id = ?").run(r.siteId);
   });
 });
 
@@ -434,12 +466,48 @@ describe("the report CSV", () => {
     const report = exportReport(r.db, r.siteId, {}, new Date("2026-12-18T12:00:00Z"));
     expect(report.filename).toBe("a11yblick-harbor-county-library-report-2026-12-18.csv");
     const lines = text(report.lines).trimEnd().split("\r\n");
-    expect(lines[0]).toBe("\uFEFFsite,site address,page URL,WCAG success criteria,criterion names,level,counts toward the score,issue id,issue,check,what's wrong,how to fix,whose,severity,element path,HTML (redacted),found by,engines,state,label,first seen on this page,last seen on this page,help URL");
-    const occurrences = issueList(r.db, r.siteId, { limit: 500 }).all.reduce((n, i) => n + i.occurrences, 0);
-    expect(lines.length).toBe(text(exportOccurrences(r.db, r.siteId).lines).trimEnd().split("\r\n").length);
-    expect(occurrences).toBeGreaterThan(0);
+    expect(lines[0]).toBe("\uFEFFsite,site address,page URL,WCAG success criteria,criterion names,level,counts toward the score,issue id,issue,check,what's wrong,how to fix,whose,severity,element path,HTML (redacted),found by,engines,state,label,first seen on this page,last seen on this page,help URL,what the engines said");
+    const open = issueList(r.db, r.siteId, { limit: 500 }).all.reduce((n, i) => n + i.openOccurrences, 0);
+    expect([...exportReport(r.db, r.siteId).lines]).toHaveLength(open + 1);
+    expect(open).toBeGreaterThan(0);
+    // Each row carries an engine's own words about its element.
+    expect([...exportReport(r.db, r.siteId).lines].slice(1).every((line) => /(Alfa|axe-core) [\w-]+: \S/.test(line))).toBe(true);
     expect(lines[1]).toMatch(/^Harbor County Library,http/);
     expect(lines.slice(1).every((line) => /,(A|AA),yes,\d+,/.test(line))).toBe(true);
+  });
+
+  it("leaves out what is no longer there, and the list of an issue's pages does too", () => {
+    const issue = issueList(r.db, r.siteId, { limit: 500 }).all.find((i) => i.pages > 1)!;
+    const [first, ...others] = issuePages(r.db, [issue.id], 500)[issue.id]!;
+    expect(others).toHaveLength(issue.pages - 1);
+    r.db.exec("begin");
+    try {
+      r.db.prepare("update occurrences set state = 'page-gone' where issue_id = ? and page_id = ?").run(issue.id, first!.id);
+      const now = issueList(r.db, r.siteId, { limit: 500 }).all.find((i) => i.id === issue.id)!;
+      expect(now.pages).toBe(others.length);
+      expect(issuePages(r.db, [issue.id], 500)[issue.id]).toEqual(others);
+      const rows = (filter: object) => [...exportReport(r.db, r.siteId, filter).lines].filter((line) => line.startsWith(`Harbor County Library,${r.demo.origin}/,${first!.url},`) && line.includes(`,${issue.id},`));
+      expect(rows({})).toHaveLength(0);
+      // Asked for every state, it is there and says so.
+      expect(rows({ state: "all" })[0]).toContain(",page-gone,");
+      // An issue that is open nowhere is still listed where it was.
+      r.db.prepare("update occurrences set state = 'fixed' where issue_id = ?").run(issue.id);
+      expect(issuePages(r.db, [issue.id], 500)[issue.id]).toHaveLength(issue.pages);
+    } finally {
+      r.db.exec("rollback");
+    }
+  });
+
+  it("says whose frame an element is in when it has no place on the page", () => {
+    r.db.exec("begin");
+    try {
+      const row = r.db.prepare("select o.id, o.issue_id, o.note_id from occurrences o join issues i on i.id = o.issue_id where o.state = 'open' and i.scored = 1 and o.note_id is not null limit 1").get() as { id: number; issue_id: number; note_id: number };
+      r.db.prepare("update engine_notes set body = json_set(body, '$[0].frame', 'charts.example') where id = ?").run(row.note_id);
+      r.db.prepare("update occurrences set node_path = null where id = ?").run(row.id);
+      expect([...exportIssueReport(r.db, row.issue_id)!.lines].join("")).toContain(",Inside an embedded frame from charts.example,");
+    } finally {
+      r.db.exec("rollback");
+    }
   });
 
   it("lists one issue's open elements, all of them and nothing else", () => {
@@ -461,6 +529,88 @@ describe("the report CSV", () => {
     expect(exportReportAll(r.db, null, new Date("2026-12-18T12:00:00Z")).filename).toBe("a11yblick-all-sites-report-2026-12-18.csv");
     expect(text(exportReportAll(r.db, []).lines).trimEnd().split("\r\n")).toHaveLength(1);
     expect(text(exportReportAll(r.db, [r.siteId + 999]).lines).trimEnd().split("\r\n")).toHaveLength(1);
+  });
+});
+
+describe("what is outside WCAG 2.1 A and AA", () => {
+  /** One issue made AAA (2.5.5) and one a best practice, for as long as `work` takes. */
+  function withOthers(work: (aaa: number, best: number, pageId: number) => void) {
+    r.db.exec("begin");
+    try {
+      const [aaa, best] = issueList(r.db, r.siteId, { limit: 500 }).all.map((i) => i.id) as [number, number];
+      r.db.prepare("update issues set scored = 0, criteria = '[\"2.5.5\"]', label = 'regressed' where id = ?").run(aaa);
+      r.db.prepare("update issues set scored = 0, criteria = '[]', label = 'regressed' where id = ?").run(best);
+      const scan = scanList(r.db, r.siteId).rows[0]!.id;
+      const pageId = issuePages(r.db, [aaa])[aaa]![0]!.id;
+      for (const criteria of ['["1.4.6"]', "[]"]) r.db.prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, first_seen_scan, last_seen_scan) values (?, 'fp-beyond', ?, 'color-contrast', '/html/body/p[2]', '<p>…</p>', 'needs-review', ?, ?, ?)").run(r.siteId, pageId, criteria, scan, scan);
+      work(aaa, best, pageId);
+    } finally {
+      r.db.exec("rollback");
+    }
+  }
+  const show = (what: string[]) => r.db.prepare("update sites set also_show = ? where id = ?").run(JSON.stringify(what), r.siteId);
+  const everywhere = (pageId: number) => {
+    const ids = {
+      list: issueList(r.db, r.siteId, { state: "all", scored: "all", limit: 500 }).all.map((i) => i.id),
+      groups: issueGroups(r.db, r.siteId, { scored: "all" }).groups.flatMap((g) => g.issues.map((i) => i.id)),
+      record: siteRecord(r.db, r.siteId)!.findings.flatMap((g) => g.issues.map((i) => i.id)),
+      page: pageDetail(r.db, pageId)!.findings.map((f) => f.issueId),
+      cameBack: siteOverview(r.db, r.siteId).regressed.map((i) => i.issueId),
+      // The issue's number is the eighth column; what comes before it holds no quoted comma in this site's rows but the text columns do, so it is looked for by its neighbours.
+      csv: [...exportReportAll(r.db, null).lines].slice(1).map((line) => Number(/,(?:yes|no),(\d+),/.exec(line)![1])),
+    };
+    return (id: number) => Object.entries(ids).filter(([, list]) => list.includes(id)).map(([name]) => name);
+  };
+  const ALL = ["list", "groups", "record", "page", "cameBack", "csv"];
+
+  it("is shown nowhere unless the site's settings ask for it", () => {
+    withOthers((aaa, best, pageId) => {
+      const seen = everywhere(pageId);
+      expect(seen(aaa)).toEqual([]);
+      expect(seen(best)).toEqual([]);
+      expect(issueShown(r.db, aaa)).toBe(false);
+      expect(reviewList(r.db, r.siteId, { standard: "other" }).total).toBe(0);
+      expect(reviewGroups(r.db, r.siteId, { standard: "other" }).total).toBe(0);
+      expect(pageDetail(r.db, pageId)!.reviewOther).toEqual([]);
+    });
+  });
+
+  it("is shown by kind when asked for, and never moves the score", () => {
+    withOthers((aaa, best, pageId) => {
+      const score = siteScore(r.db, r.siteId);
+      show(["aaa"]);
+      expect(everywhere(pageId)(aaa)).toEqual(ALL);
+      expect(everywhere(pageId)(best)).toEqual([]);
+      expect(issueShown(r.db, aaa)).toBe(true);
+      const waiting = reviewList(r.db, r.siteId, { standard: "other" }).rows;
+      expect(waiting.length).toBeGreaterThan(0);
+      expect(waiting.every((row) => row.criteria.length > 0)).toBe(true);
+      show(["other"]);
+      expect(everywhere(pageId)(aaa)).toEqual([]);
+      expect(everywhere(pageId)(best).filter((where) => where !== "page")).toEqual(ALL.filter((where) => where !== "page"));
+      expect(siteScore(r.db, r.siteId)).toEqual(score);
+    });
+  });
+
+  it("is a setting of the site, off to begin with, that takes only the kinds there are", () => {
+    expect(alsoShown(r.db, r.siteId)).toEqual([]);
+    expect(updateSite(r.db, r.siteId, { alsoShow: ["aaa"] }).changed).toEqual(["also_show"]);
+    expect(alsoShown(r.db, r.siteId)).toEqual(["aaa"]);
+    expect(() => updateSite(r.db, r.siteId, { alsoShow: ["everything"] as never })).toThrow();
+    updateSite(r.db, r.siteId, { alsoShow: [] });
+    expect(alsoShown(r.db, r.siteId)).toEqual([]);
+  });
+});
+
+describe("the needs review CSV", () => {
+  it("has a row for each element on the list, with why and what to look at", () => {
+    const filter = { verdict: "unreviewed", standard: "aa" } as const;
+    const once = [...exportReview(r.db, r.siteId, filter, true, new Date("2026-12-18T12:00:00Z")).lines];
+    expect(exportReview(r.db, r.siteId, filter, true, new Date("2026-12-18T12:00:00Z")).filename).toBe("a11yblick-harbor-county-library-needs-review-2026-12-18.csv");
+    expect(once[0]).toBe("\uFEFFsite,page URL,pages it is on,other pages (the first few),WCAG success criteria,check,issue,why it is uncertain,what's wrong if it fails,how to fix,element path,HTML (redacted),measured contrast,keyboard focus,what the engines said,verdict,reviewer,note,help URL\r\n");
+    expect(once).toHaveLength(reviewGroups(r.db, r.siteId, filter).total + 1);
+    expect([...exportReview(r.db, r.siteId, filter, false).lines]).toHaveLength(reviewList(r.db, r.siteId, filter).total + 1);
+    expect(once.length).toBeGreaterThan(1);
   });
 });
 
@@ -492,16 +642,43 @@ describe("the public summary", () => {
     expect(summary.contact).toEqual({ name: "Ada Admin", email: "ada@example.org" });
   });
 
+  it("says how many parts of the address the site's settings leave out, and never which", () => {
+    expect(publicSummary(r.db, choice()).sites[0]!.partsLeftOut).toBe(0);
+    const before = r.db.prepare("select scope from sites where id = ?").get(r.siteId) as { scope: string };
+    r.db.prepare("update sites set scope = ? where id = ?").run(JSON.stringify({ include: [], exclude: ["/private-part", "/other-part"] }), r.siteId);
+    const summary = publicSummary(r.db, choice());
+    expect(summary.sites[0]!.partsLeftOut).toBe(2);
+    expect(JSON.stringify(summary)).not.toContain("private-part");
+    expect(siteOverview(r.db, r.siteId).score.partsLeftOut).toBe(2);
+    r.db.prepare("update sites set scope = ? where id = ?").run(before.scope, r.siteId);
+  });
+
   it("carries scores and dates and nothing that names a finding, a page or a person", () => {
     const summary = publicSummary(r.db, choice());
     expect(Object.keys(summary).sort()).toEqual(["contact", "engines", "owner", "sites"]);
-    expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "first", "lastScanAt", "name", "pages", "pagesNotRead", "pagesSetAside", "provisional", "scans", "score", "trend"]);
+    expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "failed", "first", "lastScanAt", "name", "pages", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "scans", "score", "splits", "trend"]);
+    // How the score is made: each engine's own figure, as the overview shows it, and nothing more about either.
+    const { score, engines } = siteEvidence(r.db, r.siteId)!;
+    expect(summary.sites[0]).toMatchObject({ passed: score.passed, failed: score.failed });
+    expect(Object.keys(summary.sites[0]!.splits).sort()).toEqual(["alfa", "axe"]);
+    for (const engine of ["alfa", "axe"] as const) expect(summary.sites[0]!.splits[engine]).toEqual({ score: engines[engine].score, passed: engines[engine].passed, failed: engines[engine].failed });
     for (const point of summary.sites[0]!.trend) expect(Object.keys(point).sort()).toEqual(["at", "provisional", "score"]);
     const text = JSON.stringify(summary);
     const paths = (r.db.prepare("select url from pages where site_id = ?").all(r.siteId) as { url: string }[]).map((p) => new URL(p.url).pathname).filter((path) => path.length > 1);
     expect(paths.length).toBeGreaterThan(0);
     for (const path of paths) expect(text).not.toContain(path);
     for (const word of ["snippet", "issue", "check", "criteria", "requested", "accessible name"]) expect(text).not.toContain(word);
+  });
+
+  it("gives each engine's figure as it is now, when a page is set aside and put back", () => {
+    const split = () => publicSummary(r.db, choice()).sites[0]!.splits;
+    const now = () => siteEvidence(r.db, r.siteId)!.engines;
+    const before = split();
+    const page = r.db.prepare("select id from pages where site_id = ? and latest_scanned_result_id is not null order by id desc limit 1").get(r.siteId) as { id: number };
+    r.db.prepare("update pages set set_aside_at = '2026-12-24T00:00:00Z', set_aside_by = 'x', set_aside_reason = 'y' where id = ?").run(page.id);
+    expect(split().axe.passed).toBe(now().axe.passed);
+    r.db.prepare("update pages set set_aside_at = null, set_aside_by = null, set_aside_reason = null where id = ?").run(page.id);
+    expect(split()).toEqual(before);
   });
 
   it("counts every check that read a page or gave a score, and never fewer than the trend shows", async () => {

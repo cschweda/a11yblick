@@ -1,5 +1,5 @@
 export * from "./types.ts";
-export { scanPage, scanPages, scanVersions, recordPage, probePage, failedResult, stableView, harPage, SHOT_MAX_HEIGHT } from "./scan.ts";
+export { scanPage, scanPages, scanVersions, recordPage, probePage, failedResult, stableView, harPage, SHOT_MAX_HEIGHT, SCANNER_CONNECTION } from "./scan.ts";
 export type { ScanOptions, ScanManyOptions, PageProbe } from "./scan.ts";
 export { scorePage, scoreSet, ratio, FORMULA_VERSION } from "./score.ts";
 export { merge, reconcile } from "./merge.ts";
@@ -9,7 +9,7 @@ export { maskText, renderSnippet, shorten } from "./redact.ts";
 export { labelFinding, labelSet } from "./content-code.ts";
 export { detectStatus, matchBlockMarker, loadBlockMarkers, LIMITS } from "./status.ts";
 export type { PageFacts, BlockMarkers, BlockMarker, Limits } from "./status.ts";
-export { loadRuleMap, loadTrust, loadProof, scoredCriteria, notTestable, levelOf, RULE_MAP_DIR } from "./rule-map.ts";
+export { loadRuleMap, loadTrust, loadProof, loadTraps, scoredCriteria, notTestable, levelOf, RULE_MAP_DIR } from "./rule-map.ts";
 export type { RuleMap, TrustTable, TrustEntry, CheckInfo, RuleInfo, CriterionInfo } from "./rule-map.ts";
 export { buildRuleMap } from "./rule-map-build.ts";
 export { engines, alfaEngine, axeEngine, ruleKey } from "./engines/index.ts";

@@ -111,6 +111,15 @@ export const ports = {
  */
 export const egressAllowedPorts: readonly number[] = [80, 443];
 
+/**
+ * Connections the worker may have open through the egress proxy. `perPage`
+ * is one page's share: Chromium opens at most 32 for ordinary requests, and
+ * the rest is room for the page's WebSockets. A page that asks for more is
+ * recorded as failed. `total` has room for four pages at once (three and a
+ * spot check) and the scanner's own requests.
+ */
+export const egressConnections = { perPage: 64, total: 320 } as const;
+
 // ---------------------------------------------------------------------------
 // Containers
 // ---------------------------------------------------------------------------
@@ -218,14 +227,14 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.18",
+  version: "1.0.19",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
    * sign-in page and its public pages. (The README repeats it by hand.)
    */
   pitch:
-    "a11yblick is a commercial-grade accessibility scanner for websites. It scans a single web page or crawls a whole website, tests every page against WCAG 2.1 A and AA with two rule engines, and reports one score, with every problem it found and how to fix it.",
+    "a11yblick is an accessibility scanner for websites. It scans a single web page or crawls a whole website, tests every page against WCAG 2.1 A and AA with two outside engines, Siteimprove’s Alfa and Deque’s axe-core, and reports one score, with every problem it found and how to fix it.",
   /**
    * The same thing as a picture, for the top of every public page: a
    * heading, three steps, and what is scanned and what is not.
@@ -238,7 +247,7 @@ export const instance = {
      * (`.github/assets/og-image.html`).
      */
     tagline: "Your site’s accessibility, at a glance.",
-    heading: "A commercial-grade accessibility scanner for websites",
+    heading: "Two industry accessibility engines. Every page. One score.",
     steps: [
       { title: "Give it a web address", text: "One web page, or a whole website." },
       { title: "It tests every page", text: "Against WCAG 2.1 A and AA, with two rule engines." },
@@ -247,6 +256,16 @@ export const instance = {
     scans: "Scans web pages and whole websites",
     doesNot: "Does not scan files",
     instead: "To check an individual file, use",
+    /**
+     * For the sceptic: a checker with no part in the score. a11yblick does not
+     * run it; the reader does (running it here is design §17's next step).
+     */
+    third: {
+      title: "Check any result with a third checker",
+      text: "IBM’s accessibility checker is free, and uses neither of the engines used here. Run it on any page and compare.",
+      name: "Get IBM’s checker",
+      url: "https://www.ibm.com/able/toolkit/tools/",
+    },
     /**
      * For auditors and lawyers. True of the code: neither the scanner nor
      * the app calls an AI service (the engines are Alfa and axe-core, fixed
@@ -440,6 +459,8 @@ export const scanning = {
     maxMarks: 60,
     /** The web app serves no picture file larger than this. */
     maxBytes: 12 * MB,
+    /** The small picture of a site's home page, on its card: this much of the top of the page. */
+    homeHeightPx: 800,
   },
 } as const;
 
@@ -464,6 +485,13 @@ export const crawl = {
    */
   slashTwinsAreOnePage: true,
   /**
+   * On a site whose address is https, a page's http address is the same page:
+   * the https one is scanned and a stored copy under http is retired. Turn off
+   * only for a site that serves different pages at the two.
+   * A CHANGE HERE CHANGES WHICH PAGES A SCORE COVERS: rule 5 applies.
+   */
+  httpAddressIsHttpsPage: true,
+  /**
    * Once a scan's list holds this many addresses, a link that would only be
    * noted as skipped is no longer written down. What is visited does not
    * change: an address to visit is always listed (the page cap bounds those).
@@ -486,6 +514,8 @@ export const crawl = {
   blockedShareToPause: 0.1,
   /** A scan whose worker has said nothing for this long is marked `stalled`. */
   stallMinutes: 15,
+  /** The web app raises an alert when the worker has reported nothing for this long. */
+  workerSilentMinutes: 10,
   /**
    * When the scanner cannot reach its own egress proxy (it is restarting,
    * during an update), the page is not at fault: it is put back and tried
@@ -493,6 +523,14 @@ export const crawl = {
    */
   proxyRetries: 12,
   proxyRetryWaitMs: 10_000,
+  /** Characters of an address past which it is not a page's: such a link or sitemap entry is left out. */
+  addressMaxLength: 2000,
+  /** Rules of a robots.txt that are kept; a longer file is noted on the scan. */
+  robotsRules: 5000,
+  /** Of those, rules with a `*`: each is looked for all through every address. */
+  robotsWildcards: 300,
+  /** What a scan notes about itself: at most this many notes, each at most this long. */
+  notes: { most: 100, length: 400 },
   /**
    * A site's results older than this still count toward the score but are
    * flagged (design §7.3). This is only what the app shows where a site has
@@ -507,6 +545,8 @@ export const crawl = {
   reviewPagesShown: 100,
   /** A rescan of at most this many pages goes ahead of a long scan's pages; a longer list takes turns with it. */
   rescanFirstPages: 25,
+  /** Lists of pages asked for while one waits become one, up to this size; past it the answer is to ask for a full scan. */
+  rescanList: { pages: 10_000, kilobytes: 2048 },
   /** Pages listed at most when such a list is opened in place; the rest are on the issue's own screen. */
   issuePagesListed: 500,
   /** "Check a page": at most this many waiting or running for one person. */
@@ -662,6 +702,18 @@ export const mail = {
   apiUrl: "https://api.resend.com/emails",
   /** How long one send may take before it is given up; the link is still shown. */
   timeoutMs: 10_000,
+  /** New alerts, emailed to every superadmin when email is set up. */
+  alerts: {
+    /** The web app looks this often for new ones. */
+    lookEverySeconds: 60,
+    /** After a send that failed for everyone, the next try is this much later. */
+    retryMinutes: 15,
+    /**
+     * Messages a day about alerts the worker raised, to each superadmin. The
+     * web app's own alerts are not limited by it.
+     */
+    atMostADay: 12,
+  },
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -718,12 +770,12 @@ export const settings: readonly Setting[] = [
   {
     name: "A11YBLICK_RESEND_KEY",
     example: "",
-    about: ["Optional. A Resend API key (resend.com): invitations are then emailed as", "well as shown. Empty: no email is sent. Only the web container reads it."],
+    about: ["Optional. A Resend API key (resend.com): invitations, and alerts to the", "superadmins, are then emailed as well as shown. Empty: no email is sent. Only the web container reads it."],
   },
   {
     name: "A11YBLICK_MAIL_FROM",
     example: "",
-    about: ["The address invitations are sent from, on a domain verified with Resend.", "  A11YBLICK_MAIL_FROM=a11yblick <noreply@example.org>"],
+    about: ["The address email is sent from, on a domain verified with Resend.", "  A11YBLICK_MAIL_FROM=a11yblick <noreply@example.org>"],
   },
   {
     name: "A11YBLICK_COMPOSE",
@@ -772,5 +824,5 @@ export const settings: readonly Setting[] = [
  */
 export const otherVariables = "see the comment above" as const;
 
-const config = { ports, egressAllowedPorts, containers, paths, instance, scoring, scoreColours, scanning, crawl, accounts, retention, ci, modules, mail, settings } as const;
+const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, scanning, crawl, accounts, retention, ci, modules, mail, settings } as const;
 export default config;

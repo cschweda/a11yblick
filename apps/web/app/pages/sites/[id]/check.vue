@@ -113,13 +113,13 @@ onBeforeUnmount(() => clearTimeout(timer));
 
       <section v-if="result.status === 'scanned'" class="section panel" aria-labelledby="f-h">
         <h2 id="f-h">Failing now</h2>
-        <p v-if="failed.length === 0" class="muted">Neither engine found a failure it could settle.</p>
+        <p v-if="failed.length === 0" class="muted">Neither engine found a failure of WCAG 2.1 A or AA that it could settle.</p>
         <div v-else class="tablewrap">
           <table class="t">
             <thead><tr><th scope="col">Check</th><th scope="col">Element</th><th scope="col">Success criteria</th><th scope="col">Engines</th></tr></thead>
             <tbody>
               <tr v-for="(f, i) in failed" :key="i">
-                <th scope="row">{{ f.title }}<div v-if="!f.scored" class="small" style="font-weight: 400"><span class="tag">Not scored</span></div></th>
+                <th scope="row">{{ f.title }}<div v-if="!f.scored" class="small" style="font-weight: 400"><span class="tag">Not required for AA</span></div></th>
                 <td class="wide"><span class="mono" style="overflow-wrap: anywhere">{{ f.nodePath ?? "The page as a whole" }}</span><pre v-if="f.snippet" class="snippet">{{ f.snippet }}</pre></td>
                 <td class="num"><template v-if="f.criteria.length"><template v-for="(c, n) in f.criteria" :key="c">{{ n ? ", " : "" }}<NuxtLink :to="`/sites/${id}/criteria#sc-${c}`">{{ c }}</NuxtLink></template></template><template v-else>—</template></td>
                 <td><EngineWhy :agreement="f.label" :notes="f.notes" :about="`${agreementWord(f.label)}, for ${f.title}`" /></td>

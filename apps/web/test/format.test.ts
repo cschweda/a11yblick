@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { engineReasons, fmtDate, fmtScore, safeNext, scoreBand } from "../app/utils/format.ts";
+import { engineReasons, fmtDate, fmtScore, safeNext, scoreBand, whereOf } from "../app/utils/format.ts";
 
 // Where sign-in sends someone afterwards (security audit of December 20, 2026, finding 2).
 describe("after signing in", () => {
@@ -53,5 +53,13 @@ describe("why an engine failed something or could not tell", () => {
   it("tells an engine that said nothing from one that passed it", () => {
     expect(engineReasons("alfa-only", [note("alfa", "sia-r2", "failed", "x")])[1]!.answer).toBe("Did not report it.");
     expect(engineReasons("alfa-only", [note("alfa", "sia-r2", "failed", "x"), note("axe", "image-alt", "passed")])[1]!.answer).toBe("Passed.");
+  });
+});
+
+describe("where a result is", () => {
+  it("names the element, or the frame it is inside, or the page", () => {
+    expect(whereOf("/html[1]/body[1]", [{ frame: "x.example" }])).toBe("/html[1]/body[1]");
+    expect(whereOf(null, [{}, { frame: "public.tableau.com" }])).toBe("Inside an embedded frame from public.tableau.com");
+    expect(whereOf(null)).toBe("The page as a whole");
   });
 });

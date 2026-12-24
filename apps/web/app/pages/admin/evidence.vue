@@ -7,6 +7,7 @@ interface Evidence {
   at: string;
   sites: { id: number; name: string; address: string }[];
   ledger: { entries: number; since: string | null; head: { seq: number; hash: string; at: string } | null; years: number; checkpoints: number };
+  questions: { id: string; question: string }[];
   site: SiteEvidence | null;
 }
 interface Entry { seq: number; at: string; kind: string; siteId: number; scanId: number | null; url: string | null; hash: string; prevHash: string; entry: { site?: { name: string }; status?: string; state?: string; result?: { passed: number; failed: number; needsReview: number } | null; score?: { score: number | null; passed: number; failed: number } | null } }
@@ -78,7 +79,11 @@ const kindWord = (kind: string) => ({ page: "Page result", scan: "Scan ended", r
           <div><dt><span class="eng" data-engine="axe">axe-core alone</span></dt><dd class="figure"><NuxtLink :to="{ path: `/sites/${e.site.site.id}/engines`, query: { engine: 'axe', outcome: 'failed' } }">{{ fmtScore(e.site.engines.axe.score) }}</NuxtLink></dd></div>
           <div><dt>Ledger entries</dt><dd class="figure"><a href="#ev-ledger">{{ fmtInt(e.site.ledger.entries) }}</a></dd><dd class="small muted">{{ fmtInt(e.site.ledger.pages) }} page results<template v-if="e.site.ledger.first">, since <AppTime :at="e.site.ledger.first" format="date" /></template></dd></div>
         </dl>
-        <p style="margin-top: 1.25rem"><NuxtLink :to="`/sites/${e.site.site.id}/record`">The site’s record, to print</NuxtLink> · <a :href="`/api/sites/${e.site.site.id}/export/report.csv`">Every open finding (CSV)</a> · <a :href="`/api/admin/ledger/export?site=${e.site.site.id}`">Every ledger entry for this site (CSV)</a></p>
+        <p style="margin-top: 1.25rem"><NuxtLink :to="`/sites/${e.site.site.id}/evidence`">Print-friendly version</NuxtLink> · <NuxtLink :to="`/sites/${e.site.site.id}/record`">The site’s record, to print</NuxtLink> · <a :href="`/api/sites/${e.site.site.id}/export/report.csv`">Every open finding (CSV)</a> · <a :href="`/api/admin/ledger/export?site=${e.site.site.id}`">Every ledger entry for this site (CSV)</a></p>
+
+        <h3 style="margin-top: 2.5rem">Questions about this site</h3>
+        <p class="small muted">Open one for its answer, read from the database at that moment. Each downloads whole, for a spreadsheet; times in the file are UTC.</p>
+        <AuditQuestions :key="e.site.site.id" :site-id="e.site.site.id" :questions="e.questions" />
 
         <h3 style="margin-top: 2.5rem">Every score that was settled, newest first</h3>
         <div class="tablewrap" tabindex="0" role="group" aria-label="Score history table">

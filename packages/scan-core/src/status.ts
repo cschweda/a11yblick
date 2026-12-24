@@ -1,5 +1,6 @@
 import { scanning } from "../../../a11yblick.config.ts";
 import { readFileSync } from "node:fs";
+import { maskText } from "./redact.ts";
 import type { PageStatus } from "./types.ts";
 
 // Page status (design §5.2). Every page attempt gets exactly one status, and
@@ -87,6 +88,12 @@ export function matchBlockMarker(facts: PageFacts, markers: BlockMarkers): Block
   return null;
 }
 
+/** The type alone: the header is the site's own text, and this is stored for good. */
+function contentTypeReason(header: string | null | undefined): string {
+  const type = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,60}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,60}(?=\s*(;|$))/i.exec((header ?? "").trim().slice(0, 200))?.[0];
+  return type ? `content type ${maskText(type)}` : "content type not recognised";
+}
+
 function isHtml(contentType: string | null | undefined): boolean {
   if (!contentType) return true; // unknown: let the document decide
   return /^(text\/html|application\/xhtml\+xml)\b/i.test(contentType.trim());
@@ -111,7 +118,7 @@ export function detectStatus(facts: PageFacts, markers: BlockMarkers, limits: Li
   if (code !== null && markers.blockingStatus.includes(code)) return { status: "blocked", reason: `HTTP ${code}` };
   if (code !== null && code >= 400) return { status: "failed", reason: `HTTP ${code}` };
 
-  if (!isHtml(facts.contentType)) return { status: "not-html", reason: `content type ${facts.contentType}` };
+  if (!isHtml(facts.contentType)) return { status: "not-html", reason: contentTypeReason(facts.contentType) };
 
   if (facts.finalUrl) {
     let finalHost: string;
