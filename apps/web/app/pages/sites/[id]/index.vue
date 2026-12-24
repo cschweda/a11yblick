@@ -8,15 +8,17 @@ const { statuses } = useLive();
 const status = computed(() => statuses.value[id] ?? data.value.status);
 const o = computed(() => data.value.overview);
 
+const message = ref("");
 // When the scan ends the numbers are settled: read them again.
 watch(
   () => status.value.current?.scanId ?? null,
   (now, before) => {
+    // What was said when the scan was asked for is out of date once it starts, and again when it ends.
+    if (now !== before) message.value = now === null ? "The scan has ended. The figures here are the latest." : "";
     if (before !== null && now !== before) void refresh();
   },
 );
 
-const message = ref("");
 const error = ref("");
 const busy = ref("");
 async function act(what: string, path: string, body: Record<string, unknown>, said: string) {
@@ -71,7 +73,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
           <ScoreStanding :score="o.score.score" :provisional="o.score.provisional" :pages-not-read="o.score.pagesNotRead" :pages-set-aside="o.score.pagesSetAside" :parts-left-out="o.score.partsLeftOut" :pages-included="o.score.pagesIncluded" :site-id="id" />
           <p v-if="o.score.score === null" class="lede" style="margin-top: 1.25rem">{{ o.score.why ?? "There is no score yet." }}</p>
           <p v-else class="muted" style="margin-top: 1.25rem">
-            Out of 100. Of <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(total) }} checks</NuxtLink> of a success criterion on a page that both engines could settle, <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(o.score.passed) }} passed</NuxtLink> and <NuxtLink :to="`/sites/${id}/issues`" class="num">{{ fmtInt(o.score.failed) }} failed</NuxtLink>, across <NuxtLink :to="`/sites/${id}/pages?status=scanned`">{{ plural(o.score.pagesIncluded, "scanned page") }}</NuxtLink>.
+            Out of 100. Of <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(total) }} checks</NuxtLink> of a success criterion on a page that at least one engine could settle, <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(o.score.passed) }} passed</NuxtLink> and <NuxtLink :to="`/sites/${id}/issues`" class="num">{{ fmtInt(o.score.failed) }} failed</NuxtLink>, across <NuxtLink :to="`/sites/${id}/pages?status=scanned`">{{ plural(o.score.pagesIncluded, "scanned page") }}</NuxtLink>.
           </p>
           <p v-if="o.undecidedPasses" class="muted">{{ fmtInt(o.undecidedPasses) }} of the passed checks also had something on the page neither engine could settle, and nobody has judged it yet. <NuxtLink :to="`/sites/${id}/review`">Review it</NuxtLink></p>
           <p v-if="o.score.score !== null && o.engineFigures.alfa.score !== o.engineFigures.axe.score" class="differ"><strong>The engines differ.</strong> axe-core alone: {{ fmtScore(o.engineFigures.axe.score) }}. Alfa alone: {{ fmtScore(o.engineFigures.alfa.score) }}. <NuxtLink :to="{ path: `/sites/${id}/engines`, query: { engine: o.engineFigures.alfa.failed >= o.engineFigures.axe.failed ? 'alfa' : 'axe', outcome: 'failed' } }">See each check, what the other engine said, and what the score counts it as</NuxtLink>.</p>
@@ -202,7 +204,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
       </div>
       <section class="panel" aria-labelledby="engines-h">
           <h2 id="engines-h">Two engines, one score</h2>
-          <p class="muted">Every page is tested by Alfa and by axe-core, and their results are combined into the one score, with one check of a11yblick’s own for images described only by a file name. This is where they differed on the {{ fmtInt(engineRows.failed) }} failed checks in it.</p>
+          <p class="muted">Every page is tested by Alfa and by axe-core, and their results are combined into the one score, with one check of a11yblick’s own for images described only by a file name. <template v-if="engineRows.failed">This is who found the {{ plural(engineRows.failed, "failed check") }} in it.</template><template v-else>No failed check is in it now.</template></p>
           <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
             <table class="t">
               <caption class="sr-only">Failed checks in the score, by which engine found the failure</caption>

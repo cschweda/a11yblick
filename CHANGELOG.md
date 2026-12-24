@@ -10,6 +10,11 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 - **An image described only by its file name now fails 1.1.1.** Agency flyers were posted as images with descriptions such as "Mock Trial Flyer.jpg", and sites holding them scored 100: both engines pass an image that has any description. The W3C lists a file name as a failure (technique F30). This is the one scored test that is a11yblick's own. It can only lower a score, is labelled as its own, and is credited to neither engine. A site with such images scores lower from its next full scan, and each one fixed or deleted raises it again.
 
+### Fixed
+
+- **A site's overview said "both engines could settle" the checks in its score.** The score counts every check at least one of them settled, which is more than either settles alone. The figures were right; the words were not.
+- **"A full scan has been requested" stayed on the overview after the scan had finished.** It now goes when the scan starts, and says so when it ends.
+
 ### Added
 
 - **A trap page for it** on the Proof page: both engines give it 100, and the combined score is 85.7.
