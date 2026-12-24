@@ -89,6 +89,7 @@ const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en
 const NAV: [string, string][] = [
   ["/", "Home"],
   ["/samples/", "Sample reports"],
+  ["/proof/", "Proof"],
   ["/trust/", "Can I trust this?"],
   ["/technical/", "Technical details"],
   ["/security/", "Security"],
@@ -113,7 +114,8 @@ ${W.steps.map((step, i) => `<li><span class="what-n" aria-hidden="true">${i + 1}
 </aside>`;
 
 function page(path: string, title: string, description: string, body: string, under: string = path): string {
-  const nav = NAV.map(([href, label]) => `<li><a href="${href}"${href === under ? (under === path ? ' aria-current="page"' : ' aria-current="true"') : ""}>${label}</a></li>`).join("");
+  // The name at the left is the way home, so the row leaves "Home" to the folded menu.
+  const nav = NAV.map(([href, label]) => `<li${href === "/" ? ' class="home"' : ""}><a href="${href}"${href === under ? (under === path ? ' aria-current="page"' : ' aria-current="true"') : ""}>${label}</a></li>`).join("");
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -138,7 +140,8 @@ function page(path: string, title: string, description: string, body: string, un
 <div class="page">
 <header class="mast">
 <a class="brand" href="/"><svg class="brandmark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="1" y="1" width="6" height="22" fill="currentColor"/><rect x="10" y="10" width="13" height="13" class="brandmark-accent"/></svg>a11yblick</a>
-<nav aria-label="Main"><ul>${nav}<li><a href="${REPO}">Source on GitHub</a></li><li><button type="button" class="themeswitch" id="theme" hidden>Light mode</button></li></ul></nav>
+<button type="button" id="menu" class="menubutton" aria-expanded="false" aria-controls="links"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 5h18v3H3zm0 6h18v3H3zm0 6h18v3H3z" fill="currentColor"/></svg>Menu</button>
+<nav id="links" aria-label="Main"><ul>${nav}<li><a href="${REPO}">GitHub</a></li><li><button type="button" class="themeswitch" id="theme" hidden>Light mode</button></li></ul></nav>
 </header>
 <main id="main">
 ${path === "/" ? "" : what(true)}
@@ -350,7 +353,7 @@ ${ENGINES}
 <div class="split" style="margin-top:3rem">
 <div><h3>One score, not two</h3></div>
 <div>
-<p>a11yblick reconciles the two engines’ results element by element and scores the result once. A failure from either engine counts, and every issue says which engine found it. What each engine reports alone is shown beside the score, never in its place: they test different sets of rules, so the higher figure would only mean that engine looked at less.</p>
+<p>a11yblick reconciles the two engines’ results element by element and scores the result once. A failure from either engine counts, and every issue says which engine found it. One more test is a11yblick’s own: an image whose description is only its file name fails 1.1.1, as the W3C’s technique F30 says it should. What each engine reports alone is shown beside the score, never in its place: they test different sets of rules, so the higher figure would only mean that engine looked at less.</p>
 <p><a href="/trust/#engines">Why they disagree, and exactly how they are reconciled</a></p>
 </div>
 </div>
@@ -401,6 +404,119 @@ cp deploy/.env.example deploy/.env    # set your address
 `,
 );
 
+// What does not score 100: the app's Proof page, from the same file.
+interface Tally { score: number | null; passed: number; failed: number }
+type Trio = Record<"combined" | "alfa" | "axe", Tally>;
+interface Trap { trap: string; page: string; title: string; plain: string; fix: string | null; live: boolean; status: string; scores: Trio | null; repaired: Trio; fails: { id: string; title: string; level: string }[]; found: { snippet: string; by: string[] }[] }
+const shown = JSON.parse(readFileSync(`${ROOT}rule-map/traps.json`, "utf8")) as { countedOn: string; engines: { alfa: string; axe: string }; traps: Trap[]; composite: { pages: number; broken: Trio; repaired: Trio } };
+const WHO = [["alfa", "Alfa", "Siteimprove"], ["axe", "axe-core", "Deque"]] as const;
+const FLYER = "27-flyer-no-description"; // the commonest real one, so it comes first
+const faulty = shown.traps.filter((t) => t.fails.length).sort((a, b) => Number(b.trap === FLYER) - Number(a.trap === FLYER));
+const unscored = shown.traps.filter((t) => !t.scores);
+const spotless = shown.traps.filter((t) => t.scores && !t.fails.length);
+const flyer = faulty[0]!;
+const figure = (n: number | null) => `<span class="fig" data-band="${band(n)}">${one(n)}</span>`;
+const failsOf = (t: Trap) => t.fails.map((c) => `${c.id} ${esc(c.title)} (level ${c.level})`).join("; ");
+const live = (t: Trap, name = t.page) => `/examples/${t.trap}/${name}.html`;
+const named = (t: Trap) => `<span class="sr-only">: ${esc(t.title)}</span>`;
+const wave = (t: Trap) => (t.live ? `<p><a class="button ghost" href="https://wave.webaim.org/report#/${SITE}${live(t)}" rel="noopener noreferrer">Not convinced? Cross-check with WebAIM${named(t)}</a></p>` : "");
+const reportedBy = (by: string[]) => (by.length === 0 ? "a11yblick’s own check; neither engine" : by.length === 2 ? "both engines" : by[0] === "alfa" ? "Alfa only" : "axe-core only");
+const card = (t: Trap, rest: string) => `<li class="trap"><img src="/trap-pages/${t.trap}-${t.page}.png" width="560" height="300" alt="" loading="lazy">
+<div><h3>${esc(t.title)}</h3><p>${esc(t.plain)}</p>${t.fix ? `<p><strong>What to fix:</strong> ${esc(t.fix)}</p>` : ""}${rest}</div></li>`;
+const pooled = (name: string, who: keyof Trio, last = false) => {
+  const { broken, repaired } = shown.composite;
+  const cells = (t: Tally) => `<td>${t.failed} of ${t.passed + t.failed}</td><td>${figure(t.score)}</td>`;
+  return `<tr${last ? ' class="total"' : ""}><th scope="row">${name}</th>${cells(broken[who])}${cells(repaired[who])}</tr>`;
+};
+const proofPage = page(
+  "/proof/",
+  "Proof: what does not score 100 · a11yblick",
+  "Pages broken on purpose, what each checker made of them, what to fix, and a way to cross-check every one with a checker a11yblick has no part in.",
+  `
+<div style="padding:3rem 0 1rem">
+<p class="label">a11yblick · Proof</p>
+<h1 class="display">A 100 is earned.<br><span class="accent">Here is what doesn’t earn it.</span></h1>
+<p class="lede" style="margin-top:1.5rem">If every site scored 100, you would be right to ask whether the scanner can find anything. So here are pages we broke on purpose, what it made of each, and a way to check them without us.</p>
+</div>
+
+<section aria-labelledby="how-h">
+<div class="split">
+<div><p class="label">One page, worked out</p><h2 id="how-h">How a page is scored</h2></div>
+<div>
+<p>Take the first page below, ${esc(flyer.title.charAt(0).toLowerCase() + flyer.title.slice(1))}. ${flyer.scores!.combined.passed + flyer.scores!.combined.failed} WCAG 2.1 A and AA requirements could be tested on it. It passed ${flyer.scores!.combined.passed} and failed ${flyer.scores!.combined.failed}.</p>
+<p class="sum"><span class="sr-only">The sum: </span>${flyer.scores!.combined.passed} ÷ ${flyer.scores!.combined.passed + flyer.scores!.combined.failed} = ${figure(flyer.scores!.combined.score)}</p>
+<p>That is the whole formula. A site’s score is the same sum over all its pages: every test passed, divided by every test settled. Nothing is weighted, and nobody can adjust it by hand.</p>
+<p>These are very small pages, so one fault costs a lot and the score still looks high. What matters here is that no page with a planted A or AA fault reaches 100.</p>
+</div>
+</div>
+</section>
+
+<section aria-labelledby="all-h">
+<p class="label">All together</p>
+<h2 id="all-h">${shown.composite.pages} broken pages, scored as one site</h2>
+<p>Each has at least one fault that breaks WCAG 2.1 level A or AA. Each also has a repaired copy: the same page with the fault put right.</p>
+<div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen"><table>
+<caption class="sr-only">The broken pages and their repaired copies, by checker</caption>
+<thead><tr><th scope="col">Tested by</th><th scope="col">Tests failed, broken</th><th scope="col">Score, broken</th><th scope="col">Tests failed, repaired</th><th scope="col">Score, repaired</th></tr></thead>
+<tbody>
+${WHO.map(([who, name, maker]) => pooled(`${name} alone <span class="muted">by ${maker}</span>`, who)).join("\n")}
+${pooled("Combined: the score", "combined", true)}
+</tbody></table></div>
+</section>
+
+<section aria-labelledby="each-h">
+<p class="label">Page by page</p>
+<h2 id="each-h">What is wrong, and what to fix</h2>
+<p>The red outline is added to the picture to show where the fault is. The pages are plain because they are made for testing.</p>
+<p><strong>Not convinced?</strong> The button under most of them opens the same page in WAVE, a free checker by WebAIM, which we have no part in. WAVE has a score of its own, out of 10 and worked out differently, so compare the faults and not the numbers. No checker tests everything: WAVE can miss a fault that is here, or raise a point we do not count. Then try the repaired copy.</p>
+<ul class="traps">
+${faulty
+  .map((t) =>
+    card(
+      t,
+      `<p class="small"><strong>Fails:</strong> ${failsOf(t)}</p>
+<dl class="trap-scores">${WHO.map(([who, name]) => `<div><dt>${name}</dt><dd>${figure(t.scores![who].score)}</dd></div>`).join("")}<div><dt>Combined</dt><dd>${figure(t.scores!.combined.score)}</dd></div><div><dt>Repaired copy</dt><dd>${figure(t.repaired.combined.score)}</dd></div></dl>
+${wave(t)}
+<details class="small"><summary>The code at fault${named(t)}</summary>${t.found.map((f) => `<p><code>${esc(f.snippet)}</code><br>Reported by ${reportedBy(f.by)}</p>`).join("")}</details>
+<p class="small">${t.live ? `<a href="${live(t)}">Open the broken page${named(t)}</a> · <a href="${live(t, "twin")}">Open the repaired copy${named(t)}</a> · ` : ""}<a href="${src(`corpus/traps/pages/${t.trap}/${t.page}.html`)}">Its code${named(t)}</a></p>`,
+    ),
+  )
+  .join("\n")}
+</ul>
+</section>
+
+<section aria-labelledby="none-h">
+<p class="label">Not read, not scored</p>
+<h2 id="none-h">Pages that get no score at all</h2>
+<p>A page that could not be read properly is never given a number, good or bad.</p>
+<ul class="traps">
+${unscored.map((t) => card(t, `<p><strong>No score.</strong> ${t.status === "blocked" ? "Blocked: the real page was never seen." : "Unstable: the page never settled."}</p><p class="small"><a href="${src(`corpus/traps/pages/${t.trap}/${t.page}.html`)}">Its code${named(t)}</a></p>`)).join("\n")}
+</ul>
+</section>
+
+<section aria-labelledby="ok-h">
+<p class="label">The limits</p>
+<h2 id="ok-h">Not perfect, and still 100</h2>
+<p>The score counts failures of WCAG 2.1 A and AA that a machine can settle, and nothing else. So 100 does not mean a page is perfect.</p>
+<ul class="traps">
+${spotless.map((t) => card(t, `<p><strong>Score:</strong> ${figure(t.scores!.combined.score)}</p>${wave(t)}<p class="small"><a href="${src(`corpus/traps/pages/${t.trap}/${t.page}.html`)}">Its code${named(t)}</a></p>`)).join("\n")}
+</ul>
+</section>
+
+<section aria-labelledby="self-h">
+<p class="label">Without us</p>
+<h2 id="self-h">Check it yourself</h2>
+<ul class="list">
+<li><strong>The engines are not ours.</strong> Alfa ${esc(shown.engines.alfa)} is Siteimprove’s and axe-core ${esc(shown.engines.axe)} is Deque’s. Both are open source and used unmodified. Run either on any page here and compare. One scored test is ours, and it can only lower a score: an image described by nothing but its file name, which the W3C lists as a failure (<a href="https://www.w3.org/WAI/WCAG21/Techniques/failures/F30">technique F30</a>).</li>
+<li><strong>Ask a third checker.</strong> <a href="https://wave.webaim.org/">WAVE</a>, from WebAIM, and the <a href="https://www.ibm.com/able/toolkit/tools/">IBM Equal Access Accessibility Checker</a> are free, and each has an engine of its own.</li>
+<li><strong>These figures cannot drift.</strong> Every release scans these pages again. If a fault is missed, or a figure here differs from the new run, the release’s tests fail.</li>
+<li><strong>We did not write every test.</strong> Both engines are also run on test pages published by the W3C, which writes WCAG. Those results, misses included, are on <a href="/trust/">Can I trust this?</a></li>
+</ul>
+<p class="small muted">Last changed ${day(shown.countedOn)}. These pages show that the scanner finds the faults planted in them. They do not show that it finds every fault a page can have: no automated tool does.</p>
+</section>
+`,
+);
+
 const trust = page(
   "/trust/",
   "Can I trust this? · a11yblick",
@@ -409,7 +525,7 @@ const trust = page(
 <div style="padding:3rem 0 1rem">
 <p class="label">a11yblick · Automated WCAG 2.1 AA score</p>
 <h1 class="display">Don’t take the score on trust.<br><span class="accent">Check it.</span></h1>
-<p class="lede" style="margin-top:1.5rem">Every number on this page is written by the test suite when it runs. The method is published, the code is open, and the two engines doing the testing are not ours.</p>
+<p class="lede" style="margin-top:1.5rem">Every number on this page is written by the test suite when it runs. The method is published, the code is open, and the two engines doing the testing are not ours. One extra test is, and it can only lower a score: an image described by nothing but its file name.</p>
 </div>
 
 <div class="counted"><p class="label" style="margin:0">Every number below was counted on</p><p class="when">${day(proof.countedOn)}</p></div>
@@ -699,6 +815,7 @@ const technical = page(
 </div>
 <p style="margin-top:1rem">Both run on every page, unmodified, and their results are reconciled element by element before anything is counted. <a href="/trust/">Why they differ, and how they are reconciled</a></p>
 <p>A failure either engine finds counts, even when the other passes the element or cannot tell. The exception is a rule the W3C’s own ACT test cases have shown to be wrong. The threshold is one: a rule that reports a failure on even one case, of an approved ACT rule, whose published answer is “passed” no longer decides alone. What only such rules report goes to Needs review, until a later engine version gets the case right. A rule the W3C has no cases for is taken at its word. Where neither engine reports a failure and at least one cannot tell, the result also goes to Needs review. Nothing in Needs review is in the score.</p>
+<p>A large image with a lot of text that is not on the page is pointed out for a person and never scored. Its text is read by Tesseract (Apache 2.0), compiled to WebAssembly, on your server: the older engine, which compares letter shapes and has no neural network. The words are compared with the page and thrown away; only how many there were is kept.</p>
 </section>
 <section class="plain">
 <div class="split">
@@ -843,6 +960,16 @@ mkdirSync(OUT, { recursive: true });
 cpSync(at("../static/"), OUT, { recursive: true });
 writeFileSync(`${OUT}style.css`, readFileSync(at("./style.css")));
 cpSync(`${ROOT}.github/assets/og-image.png`, `${OUT}og-image.png`);
+// The Proof page's examples, for anyone to open or to give to another checker:
+// the very files the scanner was run on (rule-map/traps.json says which stand alone).
+cpSync(`${ROOT}apps/web/public/trap-pages/`, `${OUT}trap-pages/`, { recursive: true });
+for (const trap of new Set(shown.traps.filter((t) => t.live).map((t) => t.trap)))
+  cpSync(`${ROOT}corpus/traps/pages/${trap}/`, `${OUT}examples/${trap}/`, { recursive: true, filter: (from) => !from.endsWith("truth.json") });
+// Two of them ask for pictures at the top of their site; what is in the picture does not matter.
+for (const file of ["logo.gif", "photos/office.gif", "photos/director.gif"]) {
+  mkdirSync(`${OUT}${file}`.replace(/[^/]+$/, ""), { recursive: true });
+  writeFileSync(`${OUT}${file}`, Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64"));
+}
 const screens = `${ROOT}.github/assets/screens/`;
 if (existsSync(screens)) cpSync(screens, `${OUT}screens/`, { recursive: true });
 // What each row of the sample reports opens onto: one page for each finding,
@@ -966,6 +1093,7 @@ ${d.rows.map((row) => `<tr class="go"><th scope="row" style="font-weight:400;ove
 const pages: [string, string][] = [
   ...detailPages,
   ["index.html", home],
+  ["proof/index.html", proofPage],
   ["trust/index.html", trust],
   ["samples/index.html", samples],
   ["technical/index.html", technical],

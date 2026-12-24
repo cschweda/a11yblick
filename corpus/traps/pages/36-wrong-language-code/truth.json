@@ -1,0 +1,30 @@
+{
+  "id": "wrong-language-code",
+  "tests": "A page whose language is misspelled in its code.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "3.1.1"
+      ],
+      "findings": [
+        {
+          "check": "html-lang-valid",
+          "outcome": "failed",
+          "min": 1
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100,
+      "none": [
+        {
+          "check": "html-lang-valid",
+          "outcome": "failed"
+        }
+      ]
+    }
+  }
+}

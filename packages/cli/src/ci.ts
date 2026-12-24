@@ -133,7 +133,7 @@ const n = (count: number, one: string, many = `${one}s`) => `${count} ${count ==
 function describe({ path, finding }: NewFailure, map: RuleMap): string {
   const help = checkHelp(finding.check, map.checks[finding.check]?.title ?? finding.check);
   const where = finding.snippet ?? finding.nodePath;
-  return [`#### ${plain(help.title)}`, `On ${plain(path)}, WCAG ${finding.criteria.join(", ")}. Found by ${finding.foundBy.map((e) => (e === "axe" ? "axe-core" : "Alfa")).join(" and ")}.`, ...(where ? [fenced(where.slice(0, 1200), finding.snippet ? "html" : "")] : []), `**How to fix it:** ${help.fix}`].join("\n\n");
+  return [`#### ${plain(help.title)}`, `On ${plain(path)}, WCAG ${finding.criteria.join(", ")}. Found by ${finding.label === "own-check" ? "a11yblick's own check" : finding.foundBy.map((e) => (e === "axe" ? "axe-core" : "Alfa")).join(" and ")}.`, ...(where ? [fenced(where.slice(0, 1200), finding.snippet ? "html" : "")] : []), `**How to fix it:** ${help.fix}`].join("\n\n");
 }
 
 export function markdown(result: CiResult, map: RuleMap): string {

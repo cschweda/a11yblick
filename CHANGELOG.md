@@ -4,7 +4,30 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
-## [Unreleased]
+## [1.0.20] - 2026-12-24
+
+### Scoring
+
+- **An image described only by its file name now fails 1.1.1.** Agency flyers were posted as images with descriptions such as "Mock Trial Flyer.jpg", and sites holding them scored 100: both engines pass an image that has any description. The W3C lists a file name as a failure (technique F30). This is the one scored test that is a11yblick's own. It can only lower a score, is labelled as its own, and is credited to neither engine. A site with such images scores lower from its next full scan, and each one fixed or deleted raises it again.
+
+### Fixed
+
+- **A site's overview said "both engines could settle" the checks in its score.** The score counts every check at least one of them settled, which is more than either settles alone. The figures were right; the words were not.
+- **"A full scan has been requested" stayed on the overview after the scan had finished.** It now goes when the scan starts, and says so when it ends.
+
+### Added
+
+- **Images full of text are pointed out, and never scored.** A large image with a lot of text that is not on the page goes to Needs review, with what to do: type the details on the page, or delete the image. It says when the page links to a PDF. The words are read on the server, compared and thrown away; only how many there were is kept. The reader has no neural network.
+- **"Pages with an unreadable image", beside the score.** Each page counted once, with a list that says which kind each image is, how the count has changed, and a CSV to send to the people who can edit the pages. Signed-in screens only.
+- **The color sample in Needs review enlarges**, and shows the element outlined on the page's own picture. The outline appears after the site's next scan.
+- **A site's picture on the first screen opens that site.**
+- **A trap page for the image full of text** (26): it scores 100 and must be asked about.
+- **A trap page for the file name** (25), on the Proof page: both engines give it 100, and the combined score is 85.7.
+- **Ten more broken pages on Proof**, 36 in all, and each fault now says what to fix. The first is a flyer whose details are only in the picture.
+- **"Not convinced? Cross-check with WebAIM"** on Proof and on every page's own results: it opens the page in WAVE, a checker a11yblick has no part in. The example pages are now public on a11yblick.com so that WAVE, or anything else, can read them.
+- **Proof on a11yblick.com**, with one page's score worked out step by step. Its header is one row on a wide screen and folds behind a Menu button on a narrow one. Every release now checks that site too: both engines, dark and light, no A or AA failure, nothing wider than a 320-pixel screen, and a menu that works from the keyboard.
+- **Real pages with real scores on Proof.** A superadmin chooses them, one by one, under Admin, Public summary; none is shown until then. Each shows its address, its score, each engine's own figure and the requirements it fails.
+- **"a11yblick's own check"** as a choice under Found by on Issues, and as a row in the overview's table of who found what.
 
 ## [1.0.19] - 2026-12-24
 

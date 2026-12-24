@@ -5,8 +5,8 @@
     "axe": "4.14.1"
   },
   "tests": {
-    "total": 604,
-    "passed": 604
+    "total": 630,
+    "passed": 630
   },
   "act": {
     "cases": 1213,
@@ -30,8 +30,8 @@
     "lowTrustRules": 3
   },
   "traps": {
-    "total": 24,
-    "held": 24
+    "total": 36,
+    "held": 36
   },
   "recorded": {
     "pages": 12,
@@ -39,8 +39,8 @@
     "identical": 12
   },
   "selfScan": {
-    "screens": 43,
+    "screens": 44,
     "failures": 0,
-    "toReview": 212
+    "toReview": 214
   }
 }

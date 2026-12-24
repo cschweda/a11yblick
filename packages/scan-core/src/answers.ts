@@ -1,6 +1,6 @@
 import type { Box } from "./focus.ts";
 import type { Resolution } from "./normalize.ts";
-import type { ShotMark, SnippetNode } from "./types.ts";
+import type { ShotMark, ShotPlace, SnippetNode } from "./types.ts";
 
 // What comes back from the page agent (page-agent.js) is checked here before
 // anything is done with it. The agent runs among the page's own scripts, and
@@ -100,6 +100,32 @@ export function checkBoxes(value: unknown): Box[] {
     const v = record(one, "a place");
     return { x: checkNumber(v.x), y: checkNumber(v.y), w: checkNumber(v.w), h: checkNumber(v.h) };
   });
+}
+
+/** Where elements are on the page. An answer about an element nobody asked for is dropped. */
+export function checkPlaces(value: unknown, wanted: string[]): ShotPlace[] {
+  if (!Array.isArray(value)) return bad("where its elements are");
+  const asked = new Set(wanted);
+  return value.slice(0, wanted.length).flatMap((one) => {
+    const v = record(one, "a place");
+    const path = text(v.path, PATH_MAX);
+    return asked.has(path) ? [{ path, x: checkNumber(v.x), y: checkNumber(v.y), w: checkNumber(v.w), h: checkNumber(v.h) }] : [];
+  });
+}
+
+/** The large images a page says it has, and its text. The places are checked as elements are. */
+export function checkImages(value: unknown, most: number): { images: { at: Resolution; name: string; x: number; y: number; w: number; h: number }[]; text: string; pdf: boolean } {
+  const v = record(value, "its images");
+  const list = Array.isArray(v.images) ? v.images.slice(0, most) : [];
+  const at = checkResolutions(list, list.length);
+  return {
+    images: list.map((one, i) => {
+      const m = record(one, "an image");
+      return { at: at[i]!, name: text(m.name, 5_000), x: Math.max(0, checkNumber(m.x)), y: Math.max(0, checkNumber(m.y)), w: Math.max(1, checkNumber(m.w)), h: Math.max(1, checkNumber(m.h)) };
+    }),
+    text: text(v.text, 1_000_000),
+    pdf: v.pdf === true,
+  };
 }
 
 export function checkShot(value: unknown, maxMarks: number): { ok: boolean; marks: ShotMark[]; width: number; height: number } {

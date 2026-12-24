@@ -70,13 +70,13 @@ function forClipboard() {
       howToFix: g.first.help.fix,
       readMore: g.first.help.url,
       wcag: g.first.criteria.map(criterion),
-      foundBy: g.first.foundBy,
+      foundBy: g.first.foundBy.length ? g.first.foundBy : ["a11yblick"],
       enginesAgreement: agreementWord(g.first.agreement),
       alfaRules: g.first.engineRules.alfa,
       axeCoreRules: g.first.engineRules.axe,
       likelyOwner: g.first.owner,
       firstSeen: g.first.firstSeen,
-      elements: g.all.map((f) => ({ path: f.nodePath ?? "the page as a whole", html: f.snippet, foundBy: f.foundBy })),
+      elements: g.all.map((f) => ({ path: f.nodePath ?? "the page as a whole", html: f.snippet, foundBy: f.foundBy.length ? f.foundBy : ["a11yblick"] })),
     })),
     needsReview: page.value.review.map((item) => ({ check: item.title, element: item.nodePath ?? "the page as a whole", why: agreementWord(item.agreement), verdict: item.verdict })),
     passed: passing.value.map((c) => ({ id: c.id, title: c.title, level: c.level })),
@@ -235,6 +235,7 @@ const titleOf = (url: string) => {
 
     <section v-if="wasRead" class="section panel" aria-labelledby="found-h">
       <h2 id="found-h">What to fix on this page</h2>
+      <p class="noprint"><WaveLink :url="page.url" :about="page.url" /> <span class="small muted">Opens WAVE, a free checker by WebAIM. It tells WebAIM this address, and it can only see a page that is public.</span></p>
       <p v-if="open.length === 0" class="muted">Nothing is open on this page.</p>
       <div v-if="open.length" class="rescan" style="margin: 0 0 1.25rem">
         <UButton color="neutral" variant="outline" @click="copyFindings">Copy this page’s findings</UButton>

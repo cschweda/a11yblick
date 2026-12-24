@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.19",
+  version: "1.0.20",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -391,6 +391,21 @@ export const scanning = {
    * after from which a changed pixel counts as clear.
    */
   focus: { capture: true, maxPerPage: 40, budgetMs: 30_000, settleMs: 100, marginPx: 16, maxWidthPx: 1000, maxHeightPx: 600, difference: 6, clearRatio: 3, maxBytes: 2 * MB },
+  /**
+   * Images full of text (design §5.12). An image at least `minSidePx` each way
+   * and `minAreaPx` in all is read, enlarged by `scale`; a person is asked
+   * about it when `missingWords` or more of its different words, of
+   * `minLetters` or more, are nowhere on the page, and they are at least
+   * `missingShare` of them: a page that has most of a long text is left alone. Only words the reader is at
+   * least `minConfidence` (of 100) sure of count. On December 24, 2026 the
+   * images surveyed on seven sites were flyers and newsletters with 11 missing
+   * words or more, and photos and software screenshots with 9 or fewer, but for
+   * one screenshot of a web page (22).
+   * `maxPerPage`, `imageMs` and `budgetMs` bound the time one page takes;
+   * `remembered` is how many images' words are kept in memory, so that a
+   * banner on every page is read once.
+   */
+  imageText: { read: true, minSidePx: 200, minAreaPx: 90_000, scale: 2, maxWidthPx: 2_600, maxHeightPx: 3_000, minLetters: 4, minConfidence: 70, missingWords: 15, missingShare: 1 / 3, maxListed: 200, maxPerPage: 6, imageMs: 15_000, budgetMs: 30_000, remembered: 300 },
   /**
    * The time zone pages are rendered in, the same on every instance so that
    * a page showing a date gives the same result everywhere. Not `TZ`.

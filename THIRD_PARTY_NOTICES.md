@@ -8,6 +8,8 @@ a11yblick itself is licensed under the MIT License (see `LICENSE`). It depends o
 | axe-core | Accessibility rule engine | Mozilla Public License 2.0 | https://github.com/dequelabs/axe-core |
 | Playwright | Browser automation | Apache License 2.0 | https://github.com/microsoft/playwright |
 | Chromium | Rendering pages for scans (downloaded by Playwright) | BSD-3-Clause and others | https://www.chromium.org |
+| Tesseract, as `tesseract.js-core` | Reading text in images, to compare it with the page | Apache License 2.0 | https://github.com/naptha/tesseract.js-core |
+| `@tesseract.js-data/eng` | The letter shapes the text reader compares with | MIT (package) | https://github.com/naptha/tessdata |
 | Nuxt | Web framework | MIT | https://github.com/nuxt/nuxt |
 | Nuxt UI | UI components | MIT | https://github.com/nuxt/ui |
 | Inter | Typeface (self-hosted) | SIL Open Font License 1.1 | https://github.com/rsms/inter |

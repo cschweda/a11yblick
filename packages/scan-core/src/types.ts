@@ -82,7 +82,11 @@ export type AgreementLabel =
   | "alfa-failed-axe-unsure"
   | "axe-failed-alfa-unsure"
   | "needs-review"
-  | "low-trust-review";
+  | "low-trust-review"
+  /** a11yblick's own check, not an engine's (design §5.11) */
+  | "own-check"
+  /** a11yblick's own question for a person (design §5.12) */
+  | "own-review";
 
 export type EngineView = Outcome | "none";
 
@@ -233,6 +237,20 @@ export interface FocusEvidence {
   after: Buffer;
 }
 
+/**
+ * An image with a lot of text the page does not have (design §5.12). Evidence
+ * for a reviewer; never a result, and never part of the score. Counts only.
+ */
+export interface ImageTextEvidence {
+  nodePath: string;
+  /** different words read in the image */
+  words: number;
+  /** of those, found nowhere on the page */
+  missing: number;
+  /** the page links to a PDF, which may hold the same text */
+  pdf: boolean;
+}
+
 export interface PageResult {
   url: string;
   finalUrl: string | null;
@@ -242,6 +260,8 @@ export interface PageResult {
   title: string | null;
   versions: Versions;
   timing: Timing;
+  /** absent when the scan did not look; images a person is asked about, and how many large ones could not be read */
+  imageText?: { asked: ImageTextEvidence[]; unread: number };
   /** engine passes run: 1, or 2 after a re-stabilize */
   attempts: number;
   stable: boolean;
@@ -306,6 +326,9 @@ export interface ShotMark {
   h: number;
 }
 
+/** Where an element is in the page's picture. */
+export type ShotPlace = Omit<ShotMark, "n">;
+
 /**
  * A picture of the page as it was scanned (design §5.6): failing elements
  * outlined and numbered; form fields, email addresses and phone numbers
@@ -318,6 +341,8 @@ export interface PageShot {
   /** the page is taller than the picture */
   cut: boolean;
   marks: ShotMark[];
+  /** where the elements a person has to judge are; nothing is drawn for them */
+  places: ShotPlace[];
   /** failing elements with no outline: not visible, inside a frame, or past the limit */
   unmarked: number;
 }

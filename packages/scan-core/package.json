@@ -1,6 +1,6 @@
 {
   "name": "@a11yblick/scan-core",
-  "version": "1.0.19",
+  "version": "1.0.20",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -16,7 +16,9 @@
     "@siteimprove/alfa-playwright": "0.84.5",
     "@siteimprove/alfa-rules": "0.121.0",
     "@siteimprove/alfa-wcag": "0.121.0",
+    "@tesseract.js-data/eng": "1.0.0",
     "axe-core": "4.14.1",
-    "playwright": "1.66.1"
+    "playwright": "1.66.1",
+    "tesseract.js-core": "7.0.0"
   }
 }

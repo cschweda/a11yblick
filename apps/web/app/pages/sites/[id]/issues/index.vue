@@ -33,7 +33,7 @@ const csv = (name: string) => {
       <FilterSelect name="owner" label="Whose" all="Anyone's" :options="[{ value: 'content', label: 'Likely content' }, { value: 'code', label: 'Likely code' }, { value: 'other', label: 'Not sorted' }]" />
       <FilterSelect name="level" label="Level" all="Any" :options="[{ value: 'A', label: 'A' }, { value: 'AA', label: 'AA' }, ...(data.alsoShow.length ? [{ value: 'other', label: 'Not A or AA' }] : [])]" />
       <FilterSelect name="criterion" label="Success criterion" all="Any" :options="data.criteria.map((c) => ({ value: c.id, label: `${c.id} ${c.title}` }))" />
-      <FilterSelect name="engine" label="Found by" all="Either engine" :options="[{ value: 'both', label: 'Alfa and axe-core' }, { value: 'alfa', label: 'Alfa only' }, { value: 'axe', label: 'axe-core only' }]" />
+      <FilterSelect name="engine" label="Found by" all="Either engine" :options="[{ value: 'both', label: 'Alfa and axe-core' }, { value: 'alfa', label: 'Alfa only' }, { value: 'axe', label: 'axe-core only' }, { value: 'own', label: 'a11yblick’s own check' }]" />
       <FilterSelect name="label" label="Label" all="Any" :options="[{ value: 'new', label: 'New' }, { value: 'regressed', label: 'Came back' }, { value: 'engine-update', label: 'From an engine update' }]" />
       <FilterSearch label="Search issues" />
     </div>

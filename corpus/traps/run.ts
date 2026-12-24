@@ -121,9 +121,10 @@ function checkPage(name: string, page: PageResult, truth: PageTruth): string[] {
   return failures;
 }
 
-export async function runTraps(pictures = false): Promise<{ outcomes: TrapOutcome[]; pages: PageResult[]; proof: Omit<Shown, "countedOn"> }> {
+/** `only`: the traps whose names start with one of these, for work on them; the gate runs them all. */
+export async function runTraps(pictures = false, only: string[] = []): Promise<{ outcomes: TrapOutcome[]; pages: PageResult[]; proof: Omit<Shown, "countedOn"> }> {
   const map = loadRuleMap();
-  const dirs = readdirSync(PAGES_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+  const dirs = readdirSync(PAGES_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).filter((name) => !only.length || only.some((o) => name.startsWith(o))).sort();
   const truths = dirs.map((dir) => ({ dir, truth: JSON.parse(readFileSync(`${PAGES_DIR}${dir}/truth.json`, "utf8")) as Truth }));
 
   const status: Record<string, number> = {};
@@ -214,7 +215,9 @@ export async function runTraps(pictures = false): Promise<{ outcomes: TrapOutcom
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const write = process.argv.includes("--write");
-  const { outcomes, pages, proof } = await runTraps(write);
+  const only = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+  if (write && only.length) throw new Error("--write needs every trap: leave out the names");
+  const { outcomes, pages, proof } = await runTraps(write, only);
   let failed = 0;
   for (const outcome of outcomes) {
     const ok = outcome.failures.length === 0;
@@ -227,7 +230,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   console.log(`\n${outcomes.length - failed} of ${outcomes.length} traps hold their designed truth. Data: ${file}`);
   // The Proof page may show only what a run gives: a difference fails the gate.
   if (write && !failed) writeShown(proof);
-  const stale = outOfStep(proof);
+  const stale = only.length ? null : outOfStep(proof);
   if (stale) console.log(stale);
   process.exit(failed || stale ? 1 : 0);
 }

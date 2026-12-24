@@ -48,7 +48,7 @@ onBeforeUnmount(() => {
   document.removeEventListener("visibilitychange", recount);
 });
 
-const blank: InstanceCounts = { sites: 0, scans: 0, pagesRead: 0, pagesNotCounted: 0, checks: { passed: 0, failed: 0 }, needsReview: 0, falsePositives: 0, engines: { failed: 0, both: 0, separately: 0, alfaOnly: 0, axeOnly: 0 }, lastScanAt: null } as unknown as InstanceCounts;
+const blank: InstanceCounts = { sites: 0, scans: 0, pagesRead: 0, pagesNotCounted: 0, checks: { passed: 0, failed: 0 }, needsReview: 0, falsePositives: 0, engines: { failed: 0, both: 0, separately: 0, alfaOnly: 0, axeOnly: 0, own: 0 }, lastScanAt: null } as unknown as InstanceCounts;
 const c = computed(() => data.value.counts ?? blank);
 const p = computed(() => data.value.proof);
 const settled = computed(() => c.value.checks.passed + c.value.checks.failed);
@@ -91,7 +91,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
         <div>
           <dt>failed checks both engines found</dt>
           <dd class="tile-n"><NuxtLink :to="behind">{{ fmtInt(agreed) }} <span class="tile-of">of {{ fmtInt(c.engines.failed) }}</span></NuxtLink></dd>
-          <dd class="tile-t">{{ share(agreed, c.engines.failed) }} were found by Alfa and axe-core on the same element. {{ fmtInt(c.engines.alfaOnly) }} only Alfa found; {{ fmtInt(c.engines.axeOnly) }} only axe-core found<span v-if="c.engines.separately">; {{ fmtInt(c.engines.separately) }} each found on different elements</span>.</dd>
+          <dd class="tile-t">{{ share(agreed, c.engines.failed) }} were found by Alfa and axe-core on the same element. {{ fmtInt(c.engines.alfaOnly) }} only Alfa found; {{ fmtInt(c.engines.axeOnly) }} only axe-core found<span v-if="c.engines.separately">; {{ fmtInt(c.engines.separately) }} each found on different elements</span><span v-if="c.engines.own">; {{ fmtInt(c.engines.own) }} only a11yblick's own check found</span>.</dd>
         </div>
         <div>
           <dt>pages not counted</dt>
@@ -172,6 +172,8 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
             </table>
           </div>
           <p style="margin-top: 1.25rem">The rule is: <strong>a failure from either engine counts.</strong> A monitor should lean toward finding problems, and every failure only one engine found says so on the issue, with each engine’s own rule name.</p>
+          <p><strong>One test is ours, and it can only lower a score.</strong> Both engines ask whether an image has a description, not whether it says anything. So a flyer described as “Mock Trial Flyer.jpg” passes both. The W3C lists a file name as a failure of 1.1.1 (<a href="https://www.w3.org/WAI/WCAG21/Techniques/failures/F30" rel="noopener noreferrer">technique F30</a>), so a11yblick fails it. Those failures are labelled “a11yblick’s own check” and are credited to neither engine.</p>
+          <p><strong>An image full of text is pointed out, and never scored.</strong> When a flyer is posted as a picture and its details are not on the page, a11yblick asks a person to look. A program reads the words on this server, compares them with the page and throws them away. It can misread, and the page may say the same in other words, so it does not decide.</p>
           <p><strong>One safeguard keeps that honest.</strong> Every engine rule is first run against the W3C’s own test cases, which say what the right answer is. A rule that reports a failure where the W3C says “passed” is marked low-trust, and from then on a failure it alone reports goes to Needs review instead of the score<span v-if="p">. Right now {{ plural(p.act.lowTrustRules, "rule is", "rules are") }} held back this way</span>.</p>
           <p><strong>A site has one score: the combined one.</strong> What each engine reports by itself is shown beside it, on a site’s overview and its record, and so is how many of the failed checks each engine found. Read those figures with care: the engines test different sets of rules, so “Alfa 81, axe-core 88” would not mean axe-core thinks better of the site; it would mean it looked at less. The combined score counts every failure either engine finds, over every check either could settle, so it can sit above or below either engine’s own figure.</p>
         </div>

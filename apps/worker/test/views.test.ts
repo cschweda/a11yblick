@@ -456,8 +456,29 @@ describe("the engines behind the score", () => {
     const e = overview.engines;
     expect(e.failed).toBe(overview.score.failed);
     expect(e.failed).toBeGreaterThan(0);
-    expect(e.both + e.separately + e.alfaOnly + e.axeOnly).toBe(e.failed);
-    expect(Object.keys(e).sort()).toEqual(["alfaOnly", "axeOnly", "both", "failed", "separately"]);
+    expect(e.both + e.separately + e.alfaOnly + e.axeOnly + e.own).toBe(e.failed);
+    expect(Object.keys(e).sort()).toEqual(["alfaOnly", "axeOnly", "both", "failed", "own", "separately"]);
+    expect(e.own).toBe(0);
+  });
+
+  it("never credits a11yblick's own check to an engine", () => {
+    const { all } = issueList(r.db, r.siteId, { limit: 500 });
+    const issue = all.find((i) => i.scored && i.openOccurrences > 0)!;
+    r.db.exec("begin");
+    try {
+      r.db.prepare("update occurrences set agreement = 'own-check', found_by = '[]' where issue_id = ?").run(issue.id);
+      const row = issueList(r.db, r.siteId, { limit: 500 }).all.find((i) => i.id === issue.id)!;
+      expect(row.foundBy).toBe("own");
+      expect(row.enginesAgree).toBe(false);
+      expect(issueList(r.db, r.siteId, { limit: 500, engine: "own" }).all.map((i) => i.id)).toEqual([issue.id]);
+      for (const engine of ["alfa", "axe", "both"] as const) expect(issueList(r.db, r.siteId, { limit: 500, engine }).all.map((i) => i.id)).not.toContain(issue.id);
+      const e = siteOverview(r.db, r.siteId).engines;
+      expect(e.both + e.separately + e.alfaOnly + e.axeOnly + e.own).toBe(e.failed);
+      const line = text(exportReport(r.db, r.siteId, {}, new Date("2026-12-18T12:00:00Z")).lines).split("\n").find((l) => l.includes("own-check"))!;
+      expect(line).toContain("a11yblick");
+    } finally {
+      r.db.exec("rollback");
+    }
   });
 });
 

@@ -4,6 +4,8 @@ import type { LedgerFilter } from "./ledger.ts";
 import { levelOf, loadRuleMap, notTestable, ratio, scoredCriteria } from "@a11yblick/scan-core";
 import type { RuleMap } from "@a11yblick/scan-core";
 import { checkHelp, registerAct } from "./help.ts";
+import { imagePages } from "./images.ts";
+import type { ImagePages } from "./images.ts";
 import type { Db } from "./open.ts";
 import { PAGE_GONE, SET_ASIDE, siteScore } from "./store.ts";
 import type { EngineNote, Pair, SiteScore } from "./store.ts";
@@ -60,7 +62,7 @@ export interface SetAside {
 }
 
 /** Each page with the result the score uses for it (§7.3): the same pages, the same rule, as siteScore(). */
-function latestPages(db: Db, siteId: number, onlyPageId?: number): Latest[] {
+export function latestPages(db: Db, siteId: number, onlyPageId?: number): Latest[] {
   const rows = db
     .prepare(
       `select p.id, p.url, p.set_aside_at, p.set_aside_by, p.set_aside_reason,
@@ -289,6 +291,8 @@ export interface SiteOverview {
   engineFigures: EngineFigures;
   /** items waiting for a person, by why they are uncertain */
   reviewByLabel: Record<string, number>;
+  /** pages with an image a screen reader may not be able to read (§5.12) */
+  images: ImagePages;
   openIssues: { content: number; code: number; other: number };
   needsReview: number;
   falsePositiveIssues: number;
@@ -319,24 +323,33 @@ export interface EngineSplit {
   alfaOnly: number;
   /** only axe-core failed it */
   axeOnly: number;
+  /** neither engine failed it: a11yblick's own check did (design §5.11) */
+  own: number;
 }
 
+type Source = "both" | "alfa" | "axe" | "own";
+/** Who a finding with this agreement label is credited to. */
+const sourceOf = (label: string): Source => (label.startsWith("own-") ? "own" : label.startsWith("alfa") ? "alfa" : label.startsWith("axe") ? "axe" : "both");
+const sourceWord = (engine: string) => (engine === "axe" ? "axe-core" : "Alfa");
+/** The sources of one element, for a file: its engines, or a11yblick's own check. */
+const sourcesOf = (o: { foundBy: string[]; agreement: string }) => (o.agreement === "own-check" ? ["a11yblick"] : o.foundBy.map(sourceWord));
+
 function engineSplit(db: Db, siteId: number, pages: Latest[], fp: Set<number>): EngineSplit {
-  const kinds = new Map<string, Set<"both" | "alfa" | "axe">>();
+  const kinds = new Map<string, Set<Source>>();
   const rows = db
     .prepare("select o.page_id, o.issue_id, o.agreement, o.criteria from occurrences o join issues i on i.id = o.issue_id where i.site_id = ? and i.scored = 1 and o.state = 'open'")
     .all(siteId) as { page_id: number; issue_id: number; agreement: string; criteria: string }[];
   for (const row of rows) {
     if (fp.has(row.issue_id)) continue;
-    const kind = row.agreement === "both-agree" ? "both" : row.agreement.startsWith("alfa") ? "alfa" : row.agreement.startsWith("axe") ? "axe" : "both";
+    const kind = sourceOf(row.agreement);
     for (const criterion of parse<string[]>(row.criteria, [])) {
       const key = `${row.page_id}|${criterion}`;
-      const set = kinds.get(key) ?? new Set();
+      const set = kinds.get(key) ?? new Set<Source>();
       set.add(kind);
       kinds.set(key, set);
     }
   }
-  const split: EngineSplit = { failed: 0, both: 0, separately: 0, alfaOnly: 0, axeOnly: 0 };
+  const split: EngineSplit = { failed: 0, both: 0, separately: 0, alfaOnly: 0, axeOnly: 0, own: 0 };
   for (const page of pages) {
     if (!page.included) continue;
     for (const [criterion, pair] of Object.entries(page.pairs!)) {
@@ -346,7 +359,8 @@ function engineSplit(db: Db, siteId: number, pages: Latest[], fp: Set<number>): 
       if (!found || found.has("both")) split.both++;
       else if (found.has("alfa") && found.has("axe")) split.separately++;
       else if (found.has("alfa")) split.alfaOnly++;
-      else split.axeOnly++;
+      else if (found.has("axe")) split.axeOnly++;
+      else split.own++;
     }
   }
   return split;
@@ -444,6 +458,7 @@ export function siteOverview(db: Db, siteId: number, now: Date = new Date()): Si
     engines: engineSplit(db, siteId, pages, fp),
     engineFigures: engineFigures(db, siteId),
     reviewByLabel: tally("select agreement as label, count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed' and " + isAA("criteria") + " group by agreement"),
+    images: imagePages(db, siteId),
     openIssues: openByOwner(db, siteId),
     needsReview: count(`select count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed' and ${isAA("criteria")}`),
     falsePositiveIssues: count(`select count(*) as n from issues i where i.site_id = ? and i.state = 'false-positive' and ${shown}`),
@@ -531,7 +546,7 @@ export interface IssueFilter {
   criterion?: string;
   level?: "A" | "AA" | "other";
   label?: string;
-  engine?: "both" | "alfa" | "axe";
+  engine?: Source;
   /** scored issues only (the default), unscored only, or all */
   scored?: "yes" | "no" | "all";
   q?: string;
@@ -559,17 +574,17 @@ export interface IssueRow {
   openOccurrences: number;
   occurrences: number;
   /** which engine reported it, across its open occurrences */
-  foundBy: "both" | "alfa" | "axe" | "mixed";
+  foundBy: Source | "mixed";
   enginesAgree: boolean;
   firstSeen: string;
   lastSeen: string;
   pointsAlone: number;
 }
 
-const ENGINE_LABELS: Record<NonNullable<IssueFilter["engine"]>, string[]> = { both: ["both-agree"], alfa: ["alfa-only", "alfa-failed-axe-unsure"], axe: ["axe-only", "axe-failed-alfa-unsure"] };
+const ENGINE_LABELS: Record<NonNullable<IssueFilter["engine"]>, string[]> = { both: ["both-agree"], alfa: ["alfa-only", "alfa-failed-axe-unsure"], axe: ["axe-only", "axe-failed-alfa-unsure"], own: ["own-check"] };
 
 function foundBy(agreements: string[]): IssueRow["foundBy"] {
-  const kinds = new Set(agreements.map((label) => (label === "both-agree" ? "both" : label.startsWith("alfa") ? "alfa" : label.startsWith("axe") ? "axe" : "both")));
+  const kinds = new Set(agreements.map(sourceOf));
   if (kinds.size === 1) return [...kinds][0] as IssueRow["foundBy"];
   return kinds.size === 0 ? "both" : "mixed";
 }
@@ -1199,6 +1214,11 @@ export interface ReviewRow {
   measured: import("@a11yblick/scan-core").ContrastMeasure | null;
   /** the element seen with and without keyboard focus (§5.10): evidence, never a result */
   focus: Omit<import("@a11yblick/scan-core").FocusEvidence, "nodePath" | "before" | "after"> | null;
+  /** an image full of text: how many words were read in it, and how many the page does not have */
+  imageText: { words: number; missing: number; pdf: boolean } | null;
+  /** where the element is in the page's picture */
+  place: { x: number; y: number; w: number; h: number } | null;
+  lastSeenScan: number;
   verdict: "unreviewed" | "pass" | "fail";
   reviewer: string | null;
   note: string | null;
@@ -1240,11 +1260,11 @@ function reviewRows(db: Db, where: string, args: (string | number)[], tail = "")
   return (
     db
       .prepare(
-        `select r.id, r.page_id, p.url, r.check_id, c.name, r.node_path, r.snippet, r.agreement, r.criteria, r.measured, r.focus, r.verdict, r.reviewer, r.note, r.reviewed_at, r.basis, n.body as notes
+        `select r.id, r.page_id, p.url, r.check_id, c.name, r.node_path, r.snippet, r.agreement, r.criteria, r.measured, r.focus, r.image_text, r.place, r.last_seen_scan, r.verdict, r.reviewer, r.note, r.reviewed_at, r.basis, n.body as notes
          from review_items r join pages p on p.id = r.page_id left join engine_notes n on n.id = r.note_id left join checks c on c.id = r.check_id where ${where} order by r.check_id, p.url, r.id ${tail}`,
       )
-      .all(...args) as { id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; measured: string | null; focus: string | null; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null; basis: ReviewRow["basis"]; notes: string | null }[]
-  ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: parse<string[]>(r.criteria, []), measured: parse<ReviewRow["measured"]>(r.measured, null), focus: parse<ReviewRow["focus"]>(r.focus, null), verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at, basis: r.basis, notes: parse<EngineNote[]>(r.notes, []) }));
+      .all(...args) as { id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; measured: string | null; focus: string | null; image_text: string | null; place: string | null; last_seen_scan: number; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null; basis: ReviewRow["basis"]; notes: string | null }[]
+  ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: parse<string[]>(r.criteria, []), measured: parse<ReviewRow["measured"]>(r.measured, null), focus: parse<ReviewRow["focus"]>(r.focus, null), imageText: parse<ReviewRow["imageText"]>(r.image_text, null), place: parse<ReviewRow["place"]>(r.place, null), lastSeenScan: r.last_seen_scan, verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at, basis: r.basis, notes: parse<EngineNote[]>(r.notes, []) }));
 }
 
 export function reviewList(db: Db, siteId: number, filter: ReviewFilter = {}): { total: number; rows: ReviewRow[] } {
@@ -1257,8 +1277,8 @@ export function reviewList(db: Db, siteId: number, filter: ReviewFilter = {}): {
 // the same HTML, uncertain for the same reason, with the same contrast
 // measured and the same seen of its focus. If any of these differs it is another question: the same menu
 // link over another background must be judged by itself.
-const SAME = ["check_id", "node_path", "snippet", "agreement", "measured", "focus_seen", "verdict", "reviewer", "basis"];
-const sameAs = "r.site_id = g.site_id and r.present = 1 and r.check_id = g.check_id and r.node_path is g.node_path and r.snippet is g.snippet and r.agreement = g.agreement and r.measured is g.measured and r.focus_seen is g.focus_seen and r.verdict = g.verdict and r.reviewer is g.reviewer and r.basis is g.basis";
+const SAME = ["check_id", "node_path", "snippet", "agreement", "measured", "focus_seen", "image_text", "verdict", "reviewer", "basis"];
+const sameAs = "r.site_id = g.site_id and r.present = 1 and r.check_id = g.check_id and r.node_path is g.node_path and r.snippet is g.snippet and r.agreement = g.agreement and r.measured is g.measured and r.focus_seen is g.focus_seen and r.image_text is g.image_text and r.verdict = g.verdict and r.reviewer is g.reviewer and r.basis is g.basis";
 
 export interface ReviewGroup extends ReviewRow {
   /** how many items one judgment covers */
@@ -1359,7 +1379,7 @@ export interface InstanceCounts {
 /** `siteIds` null: every site. Otherwise only those (a person sees counts for the sites they may see). */
 export function instanceCounts(db: Db, siteIds: number[] | null): InstanceCounts {
   const ids = (db.prepare("select id from sites where deleting_at is null").all() as { id: number }[]).map((r) => r.id).filter((id) => siteIds === null || siteIds.includes(id));
-  const out: InstanceCounts = { sites: ids.length, scans: 0, pagesRead: 0, checks: { passed: 0, failed: 0 }, engines: { failed: 0, both: 0, separately: 0, alfaOnly: 0, axeOnly: 0 }, needsReview: 0, falsePositives: 0, pagesNotCounted: 0, lastScanAt: null, versions: null };
+  const out: InstanceCounts = { sites: ids.length, scans: 0, pagesRead: 0, checks: { passed: 0, failed: 0 }, engines: { failed: 0, both: 0, separately: 0, alfaOnly: 0, axeOnly: 0, own: 0 }, needsReview: 0, falsePositives: 0, pagesNotCounted: 0, lastScanAt: null, versions: null };
   let lastId = 0;
   for (const id of ids) {
     const scans = db.prepare("select count(*) as n, coalesce(sum(pages_done), 0) as pages, max(id) as last from scans where site_id = ? and state = 'completed'").get(id) as { n: number; pages: number; last: number | null };
@@ -1371,7 +1391,7 @@ export function instanceCounts(db: Db, siteIds: number[] | null): InstanceCounts
     out.checks.failed += score.failed;
     out.pagesNotCounted += score.pagesExcluded.length;
     const split = engineSplit(db, id, latestPages(db, id), falsePositives(db, id));
-    for (const key of ["failed", "both", "separately", "alfaOnly", "axeOnly"] as const) out.engines[key] += split[key];
+    for (const key of ["failed", "both", "separately", "alfaOnly", "axeOnly", "own"] as const) out.engines[key] += split[key];
     out.needsReview += (db.prepare(`select count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed' and ${isAA("criteria")}`).get(id) as { n: number }).n;
     out.falsePositives += (db.prepare("select count(*) as n from issues where site_id = ? and state = 'false-positive'").get(id) as { n: number }).n;
   }
@@ -1767,7 +1787,7 @@ export function csv(db: Db, siteId: number, name: string, header: string[], rows
 }
 
 const ownerWord = (owner: string | null) => owner ?? "";
-const foundByWord = (found: IssueRow["foundBy"]) => ({ both: "Alfa and axe-core", alfa: "Alfa", axe: "axe-core", mixed: "Alfa on some elements, axe-core on others" })[found];
+const foundByWord = (found: IssueRow["foundBy"]) => ({ both: "Alfa and axe-core", alfa: "Alfa", axe: "axe-core", own: "a11yblick's own check", mixed: "Alfa on some elements, axe-core on others" })[found];
 
 /** The four exports of design §12.1. Each takes the filter of the table it is downloaded from. */
 export function exportIssues(db: Db, siteId: number, filter: IssueFilter = {}, now: Date = new Date()): Csv {
@@ -1790,7 +1810,7 @@ export function exportOccurrences(db: Db, siteId: number, filter: IssueFilter = 
     for (const issue of all) {
       for (let offset = 0; ; offset += 500) {
         const batch = occurrenceRows(db, "o.issue_id = ?", [issue.id], 500, offset);
-        for (const o of batch) yield [issue.id, issue.title, o.url, o.nodePath ?? "", o.snippet ?? "", o.foundBy.map((e) => (e === "axe" ? "axe-core" : "Alfa")), o.agreement, o.state, o.firstSeen, o.lastSeen];
+        for (const o of batch) yield [issue.id, issue.title, o.url, o.nodePath ?? "", o.snippet ?? "", sourcesOf(o), o.agreement, o.state, o.firstSeen, o.lastSeen];
         if (batch.length < 500) break;
       }
     }
@@ -1823,7 +1843,7 @@ function* reportRows(db: Db, siteId: number, filter: IssueFilter, only?: number)
     for (let offset = 0; ; offset += 500) {
       const batch = occurrenceRows(db, where, [issue.id], 500, offset);
       for (const o of batch) {
-        yield [site.name, site.base_url, o.url, issue.criteria, criteria, issue.level ?? "", issue.scored ? "yes" : "no", issue.id, issue.title, issue.check, help.wrong, help.fix, ownerWord(issue.owner), issue.severity ?? "", placeOf(o.nodePath, o.notes), o.snippet ?? "", o.foundBy.map((e) => (e === "axe" ? "axe-core" : "Alfa")), o.agreement, o.state, issue.label ?? "", o.firstSeen, o.lastSeen, help.url, saidOf(o.notes)];
+        yield [site.name, site.base_url, o.url, issue.criteria, criteria, issue.level ?? "", issue.scored ? "yes" : "no", issue.id, issue.title, issue.check, help.wrong, help.fix, ownerWord(issue.owner), issue.severity ?? "", placeOf(o.nodePath, o.notes), o.snippet ?? "", sourcesOf(o), o.agreement, o.state, issue.label ?? "", o.firstSeen, o.lastSeen, help.url, saidOf(o.notes)];
       }
       if (batch.length < 500) break;
     }
@@ -1861,6 +1881,7 @@ const WHY_UNCERTAIN: Record<string, string> = {
   "alfa-failed-axe-unsure": "Alfa failed it; axe-core could not tell",
   "axe-failed-alfa-unsure": "axe-core failed it; Alfa could not tell",
   "low-trust-review": "A rule not trusted to decide alone",
+  "own-review": "No engine can see this; a11yblick asks",
 };
 const FOCUS_SEEN: Record<string, string> = { none: "No visible change", faint: "A faint change", clear: "A clear change" };
 

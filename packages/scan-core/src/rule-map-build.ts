@@ -7,6 +7,8 @@ import type { EngineId } from "./types.ts";
 export interface ChecksFile {
   version: string;
   checks: { id: string; title: string; act: string[]; editorial?: "always" | "in-main" }[];
+  /** a11yblick's own checks (own.ts), each with its written reason */
+  own?: { id: string; title: string; criteria: string[]; editorial?: "always" | "in-main"; why: string }[];
 }
 
 /** rule-map/overrides.json: mappings metadata cannot give. Each has a reason. */
@@ -150,6 +152,12 @@ export function buildRuleMap(input: BuildInput): { map: RuleMap; report: BuildRe
   const used: Record<string, CheckInfo> = {};
   for (const id of Object.keys(checks).sort()) {
     if (checks[id]!.rules.length > 0) used[id] = checks[id]!;
+  }
+
+  // a11yblick's own checks (own.ts) have no engine rule: they come from checks.json as written.
+  for (const own of input.checks.own ?? []) {
+    if (used[own.id]) throw new Error(`checks.json own: "${own.id}" is already an engine check`);
+    used[own.id] = { title: own.title, act: [], criteria: sortCriteria(own.criteria), editorial: own.editorial ?? null, rules: [] };
   }
 
   const map: RuleMap = {

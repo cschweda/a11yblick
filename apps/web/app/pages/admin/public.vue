@@ -1,10 +1,10 @@
 <script setup lang="ts">
 interface Form {
-  settings: { enabled: boolean; contactName: string; contactEmail: string; owner: string; allSites: boolean };
+  settings: { enabled: boolean; contactName: string; contactEmail: string; owner: string; allSites: boolean; proofPages: { url: string }[] };
   sites: { id: number; name: string; baseUrl: string; shown: boolean }[];
 }
 const { data, refresh } = await usePageData<Form>("/api/admin/public");
-const form = reactive({ ...data.value.settings, sites: data.value.sites.filter((s) => s.shown).map((s) => s.id) });
+const form = reactive({ ...data.value.settings, sites: data.value.sites.filter((s) => s.shown).map((s) => s.id), proofPages: data.value.settings.proofPages.map((p) => p.url).join("\n") });
 const saving = ref(false);
 const message = ref("");
 const error = ref("");
@@ -14,7 +14,7 @@ async function save() {
   message.value = "";
   error.value = "";
   try {
-    await api("/api/admin/public", { method: "PUT", body: { ...form } });
+    await api("/api/admin/public", { method: "PUT", body: { ...form, proofPages: form.proofPages.split(/\s+/).filter(Boolean) } });
     await refresh();
     message.value = form.enabled ? "Saved. The summary is public." : "Saved. The summary is off: people who are not signed in see only the sign-in page.";
   } catch (e) {
@@ -32,7 +32,7 @@ async function save() {
       <div class="col-4">
         <h2>What it is</h2>
         <p class="muted">One page that anyone can open without signing in. For each site you choose it shows the Automated WCAG 2.1 AA score, when the site was last checked, how many pages were tested, and the score over time.</p>
-        <p class="muted">It never shows a finding, a page address, an issue count or a download. Everything else in this app still needs a sign-in.</p>
+        <p class="muted">The summary never shows a finding, a page address, an issue count or a download. Everything else in this app still needs a sign-in.</p>
         <p v-if="data.settings.enabled"><NuxtLink to="/summary">Open the public summary</NuxtLink></p>
       </div>
       <div class="col-8">
@@ -59,6 +59,11 @@ async function save() {
             <p v-if="data.sites.length === 0" class="muted">There are no sites yet.</p>
             <label v-for="site in data.sites" v-show="!form.allSites" :key="site.id" class="check"><input v-model="form.sites" type="checkbox" :value="site.id" /> <span>{{ site.name }} <span class="muted small">{{ site.baseUrl }}</span></span></label>
           </fieldset>
+          <div>
+            <label for="proofpages">Real pages on the Proof page</label>
+            <textarea id="proofpages" v-model="form.proofPages" class="inp full mono" rows="6" spellcheck="false" aria-describedby="proofpages-h"></textarea>
+            <p id="proofpages-h" class="hint">One address on each line, 12 at most, of pages a scan here has read. The Proof page is public while the summary is. For each page it shows the address, the score, each engine’s own figure, the names of the requirements it fails and a link to cross-check it. It shows no element, code or issue. Include some that fail: a list of nothing but 100s convinces nobody.</p>
+          </div>
           <div><UButton type="submit" :loading="saving">Save</UButton></div>
           <p v-if="message" class="notice" role="status">{{ message }}</p>
           <p v-if="error" class="error" role="alert">{{ error }}</p>

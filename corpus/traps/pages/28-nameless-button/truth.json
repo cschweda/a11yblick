@@ -1,0 +1,30 @@
+{
+  "id": "nameless-button",
+  "tests": "A button whose only content is a symbol drawn as a picture without a name.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "4.1.2"
+      ],
+      "findings": [
+        {
+          "check": "button-name",
+          "outcome": "failed",
+          "min": 1
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100,
+      "none": [
+        {
+          "check": "button-name",
+          "outcome": "failed"
+        }
+      ]
+    }
+  }
+}

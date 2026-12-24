@@ -8,6 +8,8 @@ const LABELS: Record<Finding["label"], string> = {
   "axe-failed-alfa-unsure": "axe failed, Alfa unsure",
   "needs-review": "needs review",
   "low-trust-review": "moved to review by rule trust",
+  "own-check": "a11yblick's own check",
+  "own-review": "a person has to look",
 };
 
 export function showScore(score: number | null): string {

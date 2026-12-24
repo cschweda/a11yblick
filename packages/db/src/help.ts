@@ -16,6 +16,14 @@ const HELP: Record<string, { wrong: string; fix: string }> = {
     wrong: "An image has no text alternative, so a screen reader announces nothing useful for it, or reads out its file name.",
     fix: "Give the image an alt attribute that says what the image tells a sighted reader. If the image is only decoration, give it an empty one: alt=\"\".",
   },
+  "image-alt-file-name": {
+    wrong: "The image's description is only a file name, such as \"Mock Trial Flyer.jpg\". Someone who cannot see the image hears the file name and nothing of what the image says.",
+    fix: "If the image shows a date, a place or other details, type them on the page as text beside it, and give the image a short description of what it is. If it is no longer needed, such as a flyer for a past event, delete it.",
+  },
+  "image-of-text": {
+    wrong: "This image has a lot of text in it, and most of that text is not on the page. Someone who cannot see the image gets only its short description, or nothing.",
+    fix: "Type the details on the page as text beside the image: the date, the time, the place, how to register and who to contact. Or delete the image, or the whole item if the event is over. If the page already gives everything that matters in other words, pass it.",
+  },
   "input-image-alt": {
     wrong: "An image used as a button has no text alternative, so the button has no name.",
     fix: "Add an alt attribute to the image button that says what the button does, such as \"Search\".",

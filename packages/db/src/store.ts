@@ -1,4 +1,5 @@
 import { levelOf, ratio, scoredCriteria } from "@a11yblick/scan-core";
+import { imagePages } from "./images.ts";
 import { ledgerPage, ledgerReview, ledgerScan } from "./ledger.ts";
 import type { LedgerScore } from "./ledger.ts";
 import type { CriterionOutcome, Finding, PageResult, PageStatus, RuleMap, Versions } from "@a11yblick/scan-core";
@@ -208,11 +209,12 @@ export function recordScore(db: Db, siteId: number, entry: { cause: "scan" | "re
   const score = siteScore(db, siteId);
   // A score moved by a person's decision is in the ledger too, as that.
   if (entry.cause === "review") ledgerReview(db, siteId, entry.note ?? null, ledgerScore(score), now());
+  const images = imagePages(db, siteId);
   // The versions are those of the last completed scan: what the number was computed with.
   const versions = db.prepare("select engine_versions, rule_map_version, formula_version from scans where site_id = ? and state = 'completed' order by id desc limit 1").get(siteId) as { engine_versions: string; rule_map_version: string; formula_version: string } | undefined;
   db.prepare(
-    "insert into score_history (site_id, scan_id, cause, note, at, score, passed, failed, needs_review, pages_included, pages_excluded, false_positives, provisional, pages_not_read, engine_versions, rule_map_version, formula_version) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-  ).run(siteId, entry.scanId ?? null, entry.cause, entry.note ?? null, now(), score.score, score.passed, score.failed, score.needsReview, score.pagesIncluded, score.pagesExcluded.length, score.falsePositives, score.provisional ? 1 : 0, score.pagesNotRead, versions?.engine_versions ?? null, versions?.rule_map_version ?? null, versions?.formula_version ?? null);
+    "insert into score_history (site_id, scan_id, cause, note, at, score, passed, failed, needs_review, pages_included, pages_excluded, false_positives, provisional, pages_not_read, engine_versions, rule_map_version, formula_version, image_pages) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  ).run(siteId, entry.scanId ?? null, entry.cause, entry.note ?? null, now(), score.score, score.passed, score.failed, score.needsReview, score.pagesIncluded, score.pagesExcluded.length, score.falsePositives, score.provisional ? 1 : 0, score.pagesNotRead, versions?.engine_versions ?? null, versions?.rule_map_version ?? null, versions?.formula_version ?? null, images.looked ? images.pages : null);
 }
 
 /** Move a scan between the states it passes through while it runs (§6.4). */
@@ -464,9 +466,9 @@ function storeResult(db: Db, scanId: number, pageId: number, page: PageResult, i
     pairs[row.criterion] = { outcome: row.outcome, issues: row.outcome === "failed" ? [...(issueIdsByCriterion.get(row.criterion) ?? [])].sort((a, b) => a - b) : [] };
   }
   db.prepare(
-    "insert into page_results (page_id, scan_id, pairs, passed, failed, needs_review, not_applicable, comparison, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?) " +
-      "on conflict(scan_id, page_id) do update set pairs = excluded.pairs, passed = excluded.passed, failed = excluded.failed, needs_review = excluded.needs_review, not_applicable = excluded.not_applicable, comparison = excluded.comparison",
-  ).run(pageId, scanId, json(pairs), score.passed, score.failed, score.needsReview, score.notApplicable, json(page.engineComparison), at);
+    "insert into page_results (page_id, scan_id, pairs, passed, failed, needs_review, not_applicable, comparison, images_unread, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+      "on conflict(scan_id, page_id) do update set pairs = excluded.pairs, passed = excluded.passed, failed = excluded.failed, needs_review = excluded.needs_review, not_applicable = excluded.not_applicable, comparison = excluded.comparison, images_unread = excluded.images_unread",
+  ).run(pageId, scanId, json(pairs), score.passed, score.failed, score.needsReview, score.notApplicable, json(page.engineComparison), page.imageText?.unread ?? null, at);
   const id = (db.prepare("select id from page_results where scan_id = ? and page_id = ?").get(scanId, pageId) as { id: number }).id;
   // A page that was read is a page of the site again, whoever set it aside.
   db.prepare("update pages set latest_scanned_result_id = ?, content_hash = coalesce(?, content_hash), set_aside_at = null, set_aside_by = null, set_aside_reason = null where id = ?").run(id, page.contentHash ?? null, pageId);
@@ -479,6 +481,8 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
   // Contrast measured for the element, when the scan measured it (§5.9). Only
   // for the AA check: the measurement is against WCAG 1.4.3's ratios.
   const measures = new Map((page.contrast ?? []).map((m) => [m.nodePath, m]));
+  // Where each is in the page's picture, to be shown there.
+  const places = new Map((page.screenshot?.places ?? []).map((p) => [p.path, p]));
   // One item per fingerprint and element on the page.
   for (const finding of review) {
     const measure = finding.check === "color-contrast" && finding.nodePath ? (measures.get(finding.nodePath) ?? null) : null;
@@ -486,6 +490,10 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
     const meets = measure ? (measure.meets ? 1 : 0) : null;
     const look = finding.check === "focus-visible" && finding.nodePath ? page.focus?.find((f) => f.nodePath === finding.nodePath) : undefined;
     const focus = look ? json({ seen: look.seen, pixels: look.pixels, strong: look.strong, hidden: look.hidden, cursor: look.cursor, width: look.width, height: look.height }) : null;
+    const read = finding.check === "image-of-text" ? page.imageText?.asked.find((i) => i.nodePath === finding.nodePath) : undefined;
+    const imageText = read ? json({ words: read.words, missing: read.missing, pdf: read.pdf }) : null;
+    const at = finding.nodePath ? places.get(finding.nodePath) : undefined;
+    const place = at ? json({ x: at.x, y: at.y, w: at.w, h: at.h }) : null;
     const existing = db
       .prepare("select id, basis from review_items where page_id = ? and fingerprint = ? and node_path is ?")
       .get(pageId, finding.fingerprint!, finding.nodePath) as { id: number; basis: string | null } | undefined;
@@ -495,12 +503,12 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
       if (existing.basis === "measured" && !(measure?.meets && measure.uniform && finding.label === "needs-review")) {
         db.prepare("update review_items set verdict = 'unreviewed', reviewer = null, note = null, reviewed_at = null, basis = null where id = ?").run(existing.id);
       }
-      db.prepare("update review_items set present = 1, snippet = ?, agreement = ?, criteria = ?, measured = ?, measured_meets = ?, focus = ?, focus_seen = ?, note_id = ?, last_seen_scan = ? where id = ?").run(finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, noteId(db, finding), scanId, existing.id);
+      db.prepare("update review_items set present = 1, snippet = ?, agreement = ?, criteria = ?, measured = ?, measured_meets = ?, focus = ?, focus_seen = ?, image_text = ?, place = ?, note_id = ?, last_seen_scan = ? where id = ?").run(finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, imageText, place, noteId(db, finding), scanId, existing.id);
       present.add(existing.id);
     } else {
       const result = db
-        .prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, measured, measured_meets, focus, focus_seen, note_id, first_seen_scan, last_seen_scan) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .run(siteId, finding.fingerprint!, pageId, finding.check, finding.nodePath, finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, noteId(db, finding), scanId, scanId);
+        .prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, measured, measured_meets, focus, focus_seen, image_text, place, note_id, first_seen_scan, last_seen_scan) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(siteId, finding.fingerprint!, pageId, finding.check, finding.nodePath, finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, imageText, place, noteId(db, finding), scanId, scanId);
       present.add(Number(result.lastInsertRowid));
     }
   }

@@ -8,15 +8,17 @@ const { statuses } = useLive();
 const status = computed(() => statuses.value[id] ?? data.value.status);
 const o = computed(() => data.value.overview);
 
+const message = ref("");
 // When the scan ends the numbers are settled: read them again.
 watch(
   () => status.value.current?.scanId ?? null,
   (now, before) => {
+    // What was said when the scan was asked for is out of date once it starts, and again when it ends.
+    if (now !== before) message.value = now === null ? "The scan has ended. The figures here are the latest." : "";
     if (before !== null && now !== before) void refresh();
   },
 );
 
-const message = ref("");
 const error = ref("");
 const busy = ref("");
 async function act(what: string, path: string, body: Record<string, unknown>, said: string) {
@@ -52,7 +54,8 @@ const engineRows = computed(() => {
       { label: "Alfa and axe-core, on different elements", note: "Each found a failure the other did not.", engine: "", n: e.separately, share: share(e.separately) },
       { label: "Alfa only", note: "axe-core passed it, could not tell, or has no rule for it.", engine: "alfa", n: e.alfaOnly, share: share(e.alfaOnly) },
       { label: "axe-core only", note: "Alfa passed it, could not tell, or has no rule for it.", engine: "axe", n: e.axeOnly, share: share(e.axeOnly) },
-    ].filter((row) => row.n > 0 || row.engine !== ""),
+      { label: "a11yblick's own check", note: "An image described only by its file name. Both engines passed it.", engine: "own", n: e.own, share: share(e.own) },
+    ].filter((row) => row.n > 0 || (row.engine !== "" && row.engine !== "own")),
   };
 });
 const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter(([, n]) => n > 0));
@@ -70,7 +73,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
           <ScoreStanding :score="o.score.score" :provisional="o.score.provisional" :pages-not-read="o.score.pagesNotRead" :pages-set-aside="o.score.pagesSetAside" :parts-left-out="o.score.partsLeftOut" :pages-included="o.score.pagesIncluded" :site-id="id" />
           <p v-if="o.score.score === null" class="lede" style="margin-top: 1.25rem">{{ o.score.why ?? "There is no score yet." }}</p>
           <p v-else class="muted" style="margin-top: 1.25rem">
-            Out of 100. Of <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(total) }} checks</NuxtLink> of a success criterion on a page that both engines could settle, <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(o.score.passed) }} passed</NuxtLink> and <NuxtLink :to="`/sites/${id}/issues`" class="num">{{ fmtInt(o.score.failed) }} failed</NuxtLink>, across <NuxtLink :to="`/sites/${id}/pages?status=scanned`">{{ plural(o.score.pagesIncluded, "scanned page") }}</NuxtLink>.
+            Out of 100. Of <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(total) }} checks</NuxtLink> of a success criterion on a page that at least one engine could settle, <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(o.score.passed) }} passed</NuxtLink> and <NuxtLink :to="`/sites/${id}/issues`" class="num">{{ fmtInt(o.score.failed) }} failed</NuxtLink>, across <NuxtLink :to="`/sites/${id}/pages?status=scanned`">{{ plural(o.score.pagesIncluded, "scanned page") }}</NuxtLink>.
           </p>
           <p v-if="o.undecidedPasses" class="muted">{{ fmtInt(o.undecidedPasses) }} of the passed checks also had something on the page neither engine could settle, and nobody has judged it yet. <NuxtLink :to="`/sites/${id}/review`">Review it</NuxtLink></p>
           <p v-if="o.score.score !== null && o.engineFigures.alfa.score !== o.engineFigures.axe.score" class="differ"><strong>The engines differ.</strong> axe-core alone: {{ fmtScore(o.engineFigures.axe.score) }}. Alfa alone: {{ fmtScore(o.engineFigures.alfa.score) }}. <NuxtLink :to="{ path: `/sites/${id}/engines`, query: { engine: o.engineFigures.alfa.failed >= o.engineFigures.axe.failed ? 'alfa' : 'axe', outcome: 'failed' } }">See each check, what the other engine said, and what the score counts it as</NuxtLink>.</p>
@@ -90,6 +93,15 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
               <dt>Needs review</dt>
               <dd :class="o.needsReview > 0 ? 'tone-caution' : ''"><NuxtLink :to="`/sites/${id}/review`" class="figure plain">{{ fmtInt(o.needsReview) }}</NuxtLink></dd>
               <dd class="small muted">WCAG 2.1 A and AA results neither engine could settle. They are not in the score.</dd>
+            </div>
+            <div>
+              <dt>Pages with an unreadable image</dt>
+              <dd v-if="!o.images.looked" class="small muted">Not looked for yet. The next full scan will.</dd>
+              <template v-else>
+                <dd :class="o.images.pages > 0 ? 'tone-caution' : ''"><NuxtLink :to="`/sites/${id}/images`" class="figure plain">{{ fmtInt(o.images.pages) }}</NuxtLink></dd>
+                <dd v-if="o.images.pages === 0" class="small muted">No pages found with this problem.</dd>
+                <dd v-else class="small muted">Of {{ plural(o.images.of, "page") }}: an image a screen reader may not be able to read. This count is not part of the score<template v-if="o.images.fileName">; the {{ plural(o.images.fileName, "page") }} where an image is described only by its file name also {{ o.images.fileName === 1 ? "fails" : "fail" }} a check that is</template>. <NuxtLink :to="`/sites/${id}/images`">See the list</NuxtLink></dd>
+              </template>
             </div>
             <div>
               <dt>Pages in the score</dt>
@@ -201,7 +213,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
       </div>
       <section class="panel" aria-labelledby="engines-h">
           <h2 id="engines-h">Two engines, one score</h2>
-          <p class="muted">Every page is tested by Alfa and by axe-core, and their results are combined into the one score. This is where they differed on the {{ fmtInt(engineRows.failed) }} failed checks in it.</p>
+          <p class="muted">Every page is tested by Alfa and by axe-core, and their results are combined into the one score, with one check of a11yblick’s own for images described only by a file name. <template v-if="engineRows.failed">This is who found the {{ plural(engineRows.failed, "failed check") }} in it.</template><template v-else>No failed check is in it now.</template></p>
           <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
             <table class="t">
               <caption class="sr-only">Failed checks in the score, by which engine found the failure</caption>

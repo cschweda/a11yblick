@@ -79,6 +79,9 @@ else gate("Determinism", recordedPages.every((p) => p.determinism.identical) ? "
 const selfOk = run("Self-scan", process.execPath, [here("./self-scan.ts")]);
 const self = read<{ screens: number; failures: unknown[]; needsReview: number }>("self-scan.json");
 gate("Self-scan", selfOk && self && self.failures.length === 0 && self.screens > 0 ? "pass" : "FAIL", self ? `${self.failures.length} automated A/AA failures on ${self.screens} screens, in both themes; ${self.needsReview} results to review by hand` : "no report");
+const siteOk = run("a11yblick.com", process.execPath, [here("./site-scan.ts")]);
+const site = read<{ pages: number; failures: unknown[] }>("site-scan.json");
+gate("Public site", siteOk && site && site.failures.length === 0 && site.pages > 0 ? "pass" : "FAIL", site ? `${site.failures.length} failures on ${site.pages} pages of a11yblick.com, in both themes, at 320 pixels and by keyboard` : "no report");
 gate("Tests", testsOk ? "pass" : "FAIL", vitest ? `${vitest.numTotalTests - vitest.numFailedTests} of ${vitest.numTotalTests}` : "no report");
 
 console.log("\n== Gates");

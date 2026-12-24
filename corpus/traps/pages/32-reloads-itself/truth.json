@@ -1,0 +1,30 @@
+{
+  "id": "reloads-itself",
+  "tests": "A page that reloads itself every minute.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "2.2.1"
+      ],
+      "findings": [
+        {
+          "check": "meta-refresh",
+          "outcome": "failed",
+          "min": 1
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100,
+      "none": [
+        {
+          "check": "meta-refresh",
+          "outcome": "failed"
+        }
+      ]
+    }
+  }
+}

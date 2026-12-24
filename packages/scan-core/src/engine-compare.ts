@@ -26,6 +26,8 @@ export type DifferenceKind =
   | "unsure"
   | "low-trust"
   | "criteria-differ"
+  /** neither engine failed it: a11yblick's own check did */
+  | "own-check"
   | "coverage";
 
 export interface Difference {
@@ -207,6 +209,21 @@ export function compareEngines(results: NormalizedResult[], findings: Finding[],
 
     const groups = new Map<string, Difference>();
     for (const finding of findings) {
+      if (finding.label === "own-check") {
+        if (!finding.criteria.includes(criterion)) continue;
+        const group = groups.get(finding.check);
+        if (group) group.count++;
+        else
+          groups.set(finding.check, {
+            kind: "own-check",
+            check: finding.check,
+            count: 1,
+            rules: [],
+            explanation: "Neither engine failed these: a11yblick's own check did. The image's description is a file name, a failure the W3C documents (technique F30). The engines ask only whether there is a description.",
+            suggestion: "Nothing to reconcile: it is one failure in the score, and is charged to neither engine.",
+          });
+        continue;
+      }
       const touches = finding.rules.some((r) => (map.rules[`${r.engine}:${r.ruleId}`]?.criteria ?? []).includes(criterion));
       if (!touches) continue;
       const why = classify(finding, criterion, map);

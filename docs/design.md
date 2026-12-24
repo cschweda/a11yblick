@@ -248,6 +248,8 @@ Both engines run on every page, always. Alfa is what makes a11yblick's findings 
 | pass / not applicable / can't tell | can't tell | **Needs review** | — |
 | pass | pass | **Pass** | Both engines agree |
 
+One scored failure comes from neither engine: §5.11.
+
 The policy is **union**: a failure from either engine counts. Monitoring should err toward finding problems, and every single-engine finding is labeled so people can see it.
 
 **Keeping union honest, with evidence instead of opinion:**
@@ -295,6 +297,29 @@ The two are compared pixel by pixel. A second picture from before the focus show
 Limits: `scanning.focus.maxPerPage` elements a page and `budgetMs` in all; elements inside a frame or a shadow tree are left out; a text field's blinking cursor, which WCAG accepts as a sign of focus, is not in the pictures, and the screen says so.
 
 ---
+
+### 5.11 a11yblick's own check: a file name as a description
+
+Both engines ask whether an image has a text alternative, not whether it says anything, so `alt="Mock Trial Flyer.jpg"` passes both. The W3C documents it as a failure of 1.1.1 (technique F30). On December 24, 2026, 30 images on 28 of 109 pages of one site that scored 100 were found to be flyers described this way. **Decided the same day: it counts,** through the normal formula and not as a flat deduction, which nobody could explain and which fixing most of the pages would not move.
+
+- **Only the certain kind.** An `<img>` that an engine passed under `image-alt`, whose whole name (`aria-label`, else `alt`) ends as an image file does (`packages/scan-core/src/own.ts`). An image marked as decoration, one named by other text (`aria-labelledby`), and a name that starts with "Download" are left alone. A long name cut off at capture is not guessed at.
+- **It can only add a failure**, never a pass, and is stated wherever the score is explained. The label is `own-check`; `foundBy` is empty; each engine's own figure stays what that engine reported.
+- **It is in the rule map** under `own` in `rule-map/checks.json`, with its reason. A further check of our own needs the same: a failure the W3C documents, no judgment in it, and a decision recorded here.
+- Trap page 25 holds it.
+
+### 5.12 Images full of text
+
+Agencies post flyers and newsletters as pictures. When the details in the picture are not on the page, someone who cannot see it does not get them, and no engine can tell. Decided December 24, 2026: **a11yblick points these out and never scores them.** Whether the page says the same in other words is a judgment.
+
+- **What is asked about.** A large image in which a text reader finds many words, enough of which are not in the page's text (its description included). The limits are `scanning.imageText` in the config, set from a survey of 188 large images on six sites and 30 news items of a seventh: every flyer had 11 or more missing words and nearly all photos and software screenshots had 9 or fewer. An image the file-name check (§5.11) already failed is not asked about again.
+- **Where it goes.** Needs review, under `image-of-text` (1.1.1), label `own-review`. It counts in no engine's figure. When the page links to a PDF, the item says so: a PDF with the same text may be enough.
+- **The words are not kept.** They are read on the server, compared, and dropped. How many were read and how many are missing is all that is stored, and no word goes into a log or a snippet (rule 9).
+- **The reader** is Tesseract compiled to WebAssembly, using its older engine, which compares letter shapes and has no neural network: "No AI is used" stays true. It runs in the worker, in a thread of its own that is stopped when an image takes too long; it has no network and opens no file. It forgets each image before the next, so that one image always reads the same. An image it cannot read in time is counted as unread and said to be, never as fine.
+- **It misreads.** Small or decorated lettering is missed, and a screenshot of a web page can be asked about. That is why it is a question.
+- **Counted by page, beside the score, when signed in** (`packages/db/src/images.ts`): pages with either kind, the file-name kind or this one, each page once, with a list, a CSV for the people who can edit the pages, and the count at each settled score. Before a scan has looked, the screen says so and shows no zero. A person's pass, or a false positive, takes the image off. The count is on no public page.
+- Trap page 26 holds it.
+
+**Seeing it.** A reviewer can enlarge a measured colour pair and see the element outlined in the page's own picture. Its place is stored with the item and used only with the picture of the same scan.
 
 ## 6. Crawling and scanning a site
 
@@ -557,6 +582,7 @@ Decided December 20, 2026. The first design had nothing public. The owner needs 
 - **A small picture of each home page** (decided December 24, 2026, by the owner), so that a reader sees that these are different sites: the top 800 pixels, taken by the scanner when it reads the home page, with form contents, email addresses and phone numbers covered as in §5.6 and nothing outlined. It is on the Sites cards too. `GET /api/public/picture/<site>` answers only for a site on the summary, while the summary is on. A page's own picture, which outlines failures, is never public.
 - **What it never shows:** a finding, a page address, an issue or review count, a download, any person but the contact, or any site not chosen. `publicSummary()` in `packages/db` is the only source of the page's data, and tests list its fields exactly.
 - With it, three more pages are public: "Can I trust this?", "Proof" and "Technical details" (`/trust`, `/proof`, `/technical`, `GET /api/public/trust`, `GET /api/public/proof`). They say what the software is and what its test suite measured; the instance's own counts on the trust page are shown only to people who are signed in. The Security page is never public in the app.
+- **Real pages on Proof** (decided December 24, 2026): a superadmin may choose up to 12 pages, one by one, to show there with their real scores. None is shown until then. Each shows its address, site name, scan time, its score, each engine's own figure, how many results wait for a person or were set aside, and the names of the requirements it fails; never an element, its code or an issue (`packages/db/src/proof-pages.ts`; the tests list the fields). The choice is kept in the accounts database and written to the audit log. A link opens the page in WebAIM's WAVE; a11yblick itself sends WebAIM nothing.
 - The switch, the contact and the chosen sites are kept in the accounts database, which the worker cannot open (security audit of December 20, 2026).
 - The summary is one page (`/summary`) and one read-only address (`GET /api/public/summary`), counted at most once every thirty seconds. With the summary on, a visitor to `/` who is not signed in is sent to it; it links to sign-in. It asks search engines not to index it.
 - **Status** (`/status`, `GET /api/public/status`) is public with the rest: whether the web app, its database and the scanner are working, up or down, whether a scan is running, the time and the version, and nothing else. The header of every page carries it as a dot and a word: green, yellow when only the scanner is silent, red when the database cannot be read. Signed in, the status page goes on to the queue, the last day of scans, what each part last reported, the ledger, the disk and, for an admin, the server's memory and swap, with a warning when little memory is available (`instance.memory`; an alert is kept when it lasts) (`GET /api/status`): counts and times, no site named. Every page's footer carries the same indicator as a mark and a word. What an admin needs beyond that stays on Admin → System.
@@ -729,6 +755,7 @@ Recorded pages make real-world tests reproducible: the same bytes every run, no 
 | **Grouping** | Same template defect across pages groups into one issue; different defects never merge | Yes |
 | **Determinism** | Each recorded page scanned five times (three concurrently) gives identical results | Yes |
 | **Self-scan** | The app's own UI, both themes, has zero automated A/AA failures | Yes |
+| **Public site** | Every page in a11yblick.com's menu, both themes: zero automated A/AA failures, nothing wider than a 320-pixel screen, a menu that works from the keyboard (`corpus/site-scan.ts`) | Yes |
 | **Production sentinels** | Weekly: a live instance scans the demo site and must return the known answers; TLS certificate has more than 14 days left | Scheduled |
 
 User-reported false positives and misses become trap or recorded pages.

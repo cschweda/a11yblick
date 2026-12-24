@@ -1,0 +1,30 @@
+{
+  "id": "no-zoom",
+  "tests": "A page that forbids zooming.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "1.4.4"
+      ],
+      "findings": [
+        {
+          "check": "meta-viewport",
+          "outcome": "failed",
+          "min": 1
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100,
+      "none": [
+        {
+          "check": "meta-viewport",
+          "outcome": "failed"
+        }
+      ]
+    }
+  }
+}

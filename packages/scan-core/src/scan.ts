@@ -10,6 +10,8 @@ import { measureContrast, measureOnPhone } from "./contrast.ts";
 import type { ContrastTarget } from "./contrast.ts";
 import { engines, ruleKey } from "./engines/index.ts";
 import { merge } from "./merge.ts";
+import { readImages } from "./image-text.ts";
+import { FILE_NAME_CHECK, IMAGE_CHECK, imageTextFinding, ownFindings } from "./own.ts";
 import { normalize } from "./normalize.ts";
 import type { Resolution } from "./normalize.ts";
 import { NETWORK_CAP_MS, QUIET_MS, SCAN_CORE_VERSION, STABILIZE_CAP_MS, TIMER_HORIZON_MS, agent, installAgent, render } from "./render.ts";
@@ -18,7 +20,7 @@ import { loadRuleMap, loadTrust } from "./rule-map.ts";
 import type { RuleMap, TrustTable } from "./rule-map.ts";
 import { FORMULA_VERSION, scorePage } from "./score.ts";
 import config, { scanning } from "../../../a11yblick.config.ts";
-import { checkBoxes, checkNumber, checkPageInfo, checkResolutions, checkShot, checkStabilized } from "./answers.ts";
+import { checkBoxes, checkNumber, checkPageInfo, checkResolutions, checkPlaces, checkShot, checkStabilized } from "./answers.ts";
 import { closedParts } from "./closed.ts";
 import { maskMessage, maskText } from "./redact.ts";
 import { startRelay } from "./relay.ts";
@@ -31,6 +33,7 @@ import type {
   Finding,
   IdentityStats,
   NormalizedResult,
+  ShotPlace,
   PageResult,
   PageShot,
   PageStatus,
@@ -122,6 +125,8 @@ async function stabilize(page: Page, network: Network): Promise<Stabilized> {
 }
 
 interface Pass {
+  /** the images the engines passed, with their attributes, for own.ts */
+  images: NormalizedResult[];
   runs: EngineRun[];
   mutated: number;
   resolutions: (Resolution | null)[];
@@ -264,7 +269,8 @@ function withoutPersonalData(result: PageResult): PageResult {
   for (const f of result.findings) f.nodePath = clean(f.nodePath);
   for (const c of result.contrast ?? []) c.nodePath = clean(c.nodePath);
   for (const f of result.focus ?? []) f.nodePath = clean(f.nodePath);
-  for (const m of result.screenshot?.marks ?? []) m.path = clean(m.path);
+  for (const i of result.imageText?.asked ?? []) i.nodePath = clean(i.nodePath);
+  for (const m of [...(result.screenshot?.marks ?? []), ...(result.screenshot?.places ?? [])]) m.path = clean(m.path);
   if (result.statusReason) result.statusReason = maskMessage(result.statusReason);
   return result;
 }
@@ -370,19 +376,18 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
         .map((r, index) => ({ r, index }))
         .filter(({ r }) => r.target !== null)
         .map(({ r, index }) => ({ index, ref: r.target, detail: r.outcome !== "passed" }));
-      const answers = checkResolutions(
-        await agent(
-          page,
-          "resolve",
-          requests.map(({ ref, detail }) => ({ ref, detail })),
-          options.contentSelector ?? "",
-        ),
-        requests.length,
-      );
+      // The images the engines passed are asked for again with their attributes,
+      // for a11yblick's own check (own.ts). Kept apart, so a stored engine
+      // result stays exactly what it was.
+      const images = flat.filter((r) => r.target !== null && r.outcome === "passed" && map.rules[ruleKey(r.engine, r.ruleId)]?.check === IMAGE_CHECK);
+      const refs = [...requests.map(({ ref, detail }) => ({ ref, detail })), ...images.map((r) => ({ ref: r.target, detail: true }))];
+      const all = checkResolutions(await agent(page, "resolve", refs, options.contentSelector ?? ""), refs.length);
+      const answers = all.slice(0, requests.length);
+      const seenImages = images.map((r, i) => normalize(r, all[requests.length + i] ?? null, map));
       await agent<void>(page, "stopCounting");
       const resolutions: (Resolution | null)[] = flat.map(() => null);
       requests.forEach(({ index }, i) => (resolutions[index] = answers[i] ?? null));
-      pass = { runs, mutated, resolutions, flat, resolveMs: Math.round(performance.now() - resolveStarted) };
+      pass = { runs, mutated, resolutions, flat, images: seenImages, resolveMs: Math.round(performance.now() - resolveStarted) };
       if (mutated === 0) break;
     }
     if (!pass) throw new Error("no engine pass ran");
@@ -406,7 +411,7 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
     result.rulesFired = rulesFired(result.results, map);
     result.unmappedRules = result.rulesFired.filter((r) => r.mappedBy === "unmapped").map((r) => ruleKey(r.engine, r.ruleId));
     const merged = merge(result.results, map, trust);
-    result.findings = merged.findings;
+    result.findings = [...merged.findings, ...ownFindings(pass.images, map)];
     result.pageLevelFindings = merged.pageLevel;
     // An unstable page keeps its results, marked; it is never scored (§5.2).
     result.score = result.status === "scanned" ? scorePage(result.findings, map) : null;
@@ -447,6 +452,22 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
       if (top) result.homePicture = top.jpeg;
       const shot = await takeShot(page, result.findings).catch(() => null);
       if (shot) result.screenshot = shot;
+    }
+    if (scanning.imageText.read && result.status === "scanned") {
+      // Reads the page as drawn, so what the picture added is taken away first (design §5.12).
+      const failing = new Set(result.findings.filter((f) => f.check === FILE_NAME_CHECK && f.nodePath).map((f) => f.nodePath!));
+      const images = await agent<void>(page, "clearShot").then(() => readImages(page, options.contentSelector ?? "", failing)).catch(() => null);
+      if (images) {
+        result.imageText = { asked: images.asked.map((i) => i.evidence), unread: images.unread };
+        const asked = images.asked.map((i) => imageTextFinding(i.at, map)).filter((f) => f !== null);
+        if (asked.length) {
+          result.findings = [...result.findings, ...asked];
+          const shot = result.screenshot;
+          if (shot) shot.places.push(...images.asked.map((i) => i.place).filter((p) => inPicture(p, shot.width, shot.height)));
+          result.score = scorePage(result.findings, map);
+          labelSet([result], map);
+        }
+      }
     }
     const known = new Set((result.contrast ?? []).map((m) => m.nodePath));
     const missed = unsure.filter((t) => !known.has(t.nodePath));
@@ -495,6 +516,8 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
 /** The picture is no taller than this; a longer page is cut off, and says so. */
 export const SHOT_MAX_HEIGHT: number = scanning.picture.maxHeightPx;
 const SHOT_MAX_MARKS: number = scanning.picture.maxMarks;
+const SHOT_MAX_PLACES = 2_000;
+const inPicture = (p: ShotPlace, width: number, height: number) => p.x >= 0 && p.y >= 0 && p.x < width && p.y < height;
 
 async function takeShot(page: Page, findings: Finding[], maxHeight: number = SHOT_MAX_HEIGHT): Promise<PageShot> {
   // Scored failures first, then the others; each element once.
@@ -510,7 +533,9 @@ async function takeShot(page: Page, findings: Finding[], maxHeight: number = SHO
   const height = Math.min(ready.height, maxHeight);
   const jpeg = await page.screenshot({ type: "jpeg", quality: 55, fullPage: true, clip: { x: 0, y: 0, width, height }, animations: "disabled", caret: "hide", timeout: 15_000 });
   const marks = ready.marks.filter((m) => m.y < height && m.x < width);
-  return { jpeg, width, height, cut: ready.height > height, marks, unmarked: wanted.length - marks.length };
+  const review = [...new Set(findings.filter((f) => f.outcome === "needsReview" && f.nodePath).map((f) => f.nodePath!))].slice(0, SHOT_MAX_PLACES);
+  const places = checkPlaces(await agent(page, "placesOf", review), review).filter((p) => inPicture(p, width, height));
+  return { jpeg, width, height, cut: ready.height > height, places, marks, unmarked: wanted.length - marks.length };
 }
 
 export interface ScanManyOptions extends ScanOptions {

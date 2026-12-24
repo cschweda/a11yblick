@@ -5,8 +5,14 @@ import { siteOf } from "../../../utils/http";
 
 export default heavyHandler(async (event) => {
   const { site, siteId, canEdit } = await siteOf(event);
-  const { db, lib } = await core();
+  const { db, lib, shots } = await core();
   const { filter, grouped, standard, onPage } = reviewFilter(event);
   const found = grouped ? lib.reviewGroups(db, siteId, filter) : lib.reviewList(db, siteId, filter);
-  return { site: { id: site.id, name: site.name }, canEdit, alsoShow: lib.alsoShown(db, siteId), grouped, items: found.total, ...found, standard, elsewhere: standard === "aa" ? lib.reviewList(db, siteId, { ...filter, standard: "other", limit: 1, offset: 0 }).total : 0, enough: canEdit && !onPage ? lib.measuredEnough(db, siteId) : null, pageSize: 50 };
+  // The page's picture, when it is of the scan that found the item: another scan's would show another place.
+  const rows = found.rows.map((row) => {
+    const shot = row.place ? lib.shotOf(db, shots, row.pageId) : null;
+    const same = shot && shot.scanId === row.lastSeenScan;
+    return { ...row, shot: same ? { at: shot.at, width: shot.width, height: shot.height } : null };
+  });
+  return { site: { id: site.id, name: site.name }, canEdit, alsoShow: lib.alsoShown(db, siteId), grouped, items: found.total, ...found, rows, standard, elsewhere: standard === "aa" ? lib.reviewList(db, siteId, { ...filter, standard: "other", limit: 1, offset: 0 }).total : 0, enough: canEdit && !onPage ? lib.measuredEnough(db, siteId) : null, pageSize: 50 };
 });

@@ -116,6 +116,8 @@ const AGREEMENT: Record<string, string> = {
   "axe-failed-alfa-unsure": "axe-core failed it; Alfa could not tell",
   "needs-review": "Neither engine could tell",
   "low-trust-review": "Reported by a rule that is not trusted to decide alone",
+  "own-check": "a11yblick's own check; both engines passed the image",
+  "own-review": "An image full of text, which no engine reads",
 };
 export const agreementWord = (label: string) => AGREEMENT[label] ?? label;
 const ANSWER: Record<string, string> = { failed: "Failed.", cantTell: "Could not tell.", passed: "Passed.", none: "Did not report it." };
@@ -125,6 +127,9 @@ const ANSWER: Record<string, string> = { failed: "Failed.", cantTell: "Could not
  * from before that, what the agreement label alone can say.
  */
 export function engineReasons(agreement: string, notes: { engine: string; rule: string; outcome: string; message: string }[]): { engine: string; answer: string; why: string }[] {
+  if (agreement === "own-review") return [{ engine: "Why it is not counted", answer: "", why: "Neither engine reads the text in an image. a11yblick found a lot of it that is not on the page, but whether the page says the same in other words is for a person to judge." }];
+  if (agreement === "own-check")
+    return [{ engine: "a11yblick", answer: ANSWER.failed!, why: "The description is a file name, which the W3C lists as a failure of 1.1.1 (technique F30). Both engines passed the image, because they ask only whether it has a description." }];
   const weight: Record<string, number> = { failed: 3, cantTell: 2, passed: 1 };
   const known: Record<string, [string, string]> = {
     "both-agree": ["failed", "failed"],
@@ -162,7 +167,7 @@ export function plainReason(message: string): string {
   if (!text) return "";
   return `${text[0]!.toUpperCase()}${text.slice(1)}${/[.!?…]$/.test(text) ? "" : "."}`;
 }
-export const foundByWord = (found: string) => ({ both: "Alfa and axe-core", alfa: "Alfa", axe: "axe-core", mixed: "Alfa or axe-core, by element" })[found] ?? found;
+export const foundByWord = (found: string) => ({ both: "Alfa and axe-core", alfa: "Alfa", axe: "axe-core", own: "a11yblick's own check", mixed: "Alfa or axe-core, by element" })[found] ?? found;
 export const ownerWord = (owner: string | null) => (owner === "likely content" ? "Likely content" : owner === "likely code" ? "Likely code" : "—");
 export const engineWord = (engine: string) => (engine === "axe" ? "axe-core" : engine === "alfa" ? "Alfa" : engine);
 export const outcomeWord = (outcome: string) => ({ failed: "Failed", passed: "Passed", needsReview: "Could not tell", notApplicable: "Not applicable", cantTell: "Could not tell" })[outcome] ?? outcome;
