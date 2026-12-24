@@ -55,7 +55,7 @@ const link = (engine: string, outcome: string) => ({ path: `/sites/${id}/engines
           <tbody>
             <tr v-for="r in data.rows" :key="`${r.pageId}-${r.criterion}`">
               <th scope="row"><span class="num">{{ r.criterion }}</span> {{ r.title }}</th>
-              <td class="url"><NuxtLink :to="`/pages/${r.pageId}`" style="overflow-wrap: anywhere">{{ r.url }}</NuxtLink><div class="small"><NuxtLink :to="{ path: `/sites/${id}/review`, query: { criterion: r.criterion, verdict: 'all' } }">Items to review for {{ r.criterion }}</NuxtLink></div></td>
+              <td class="url"><PageLink :id="r.pageId" :url="r.url" /><div class="small"><NuxtLink :to="{ path: `/sites/${id}/review`, query: { criterion: r.criterion, verdict: 'all' } }">Items to review for {{ r.criterion }}</NuxtLink></div></td>
               <td>{{ view(r.alfa) }}</td>
               <td>{{ view(r.axe) }}</td>
               <td><StateWord :value="r.reconciled === 'failed' ? 'failing' : r.reconciled" /></td>

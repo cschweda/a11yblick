@@ -80,6 +80,7 @@ onBeforeUnmount(() => clearTimeout(timer));
     <template v-if="result">
       <section class="section panel">
         <h2 ref="heading" tabindex="-1">Result: {{ result.title ?? result.url }}</h2>
+        <p class="mono" style="overflow-wrap: anywhere"><OpenPage :url="result.url" whole /></p>
         <p v-if="result.status !== 'scanned'" class="notice">
           This page's status is “{{ stateOf(result.status).word }}”{{ result.statusReason ? `: ${result.statusReason}` : "" }}. A page that is not “Scanned” gives no result to trust, so nothing is concluded from it.
         </p>
@@ -140,7 +141,7 @@ onBeforeUnmount(() => clearTimeout(timer));
       <h2 id="recent-h">Recent checks</h2>
       <ul style="list-style: none; padding: 0">
         <li v-for="c in data.spotChecks" :key="c.id" class="small" style="padding: 0.5rem 0; border-bottom: 1px solid var(--rule)">
-          <span class="mono" style="overflow-wrap: anywhere">{{ c.url }}</span> · <StateWord :value="c.state" /> · <AppTime :at="c.createdAt" format="short" /> · {{ c.requestedBy }}
+          <span class="mono" style="overflow-wrap: anywhere"><OpenPage :url="c.url" whole /></span> · <StateWord :value="c.state" /> · <AppTime :at="c.createdAt" format="short" /> · {{ c.requestedBy }}
         </li>
       </ul>
     </section>

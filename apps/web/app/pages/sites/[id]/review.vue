@@ -101,11 +101,11 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
               <details v-if="(r.pagesTotal ?? 1) > 1">
                 <summary>On {{ fmtInt(r.pagesTotal!) }} pages<span class="sr-only">: {{ r.title }}, {{ r.nodePath }}</span></summary>
                 <ul class="plainlist small" style="margin: 0.4rem 0 0.6rem">
-                  <li v-for="p in r.pages" :key="p.id"><NuxtLink :to="`/pages/${p.id}`" style="overflow-wrap: anywhere">{{ p.url }}</NuxtLink></li>
+                  <li v-for="p in r.pages" :key="p.id"><PageLink :id="p.id" :url="p.url" /></li>
                   <li v-if="r.pagesTotal! > r.pages!.length" class="muted">and {{ plural(r.pagesTotal! - r.pages!.length, "more page") }}</li>
                 </ul>
               </details>
-              <NuxtLink v-else :to="`/pages/${r.pageId}`" style="overflow-wrap: anywhere">{{ r.url }}</NuxtLink>
+              <PageLink v-else :id="r.pageId" :url="r.url" />
               <div class="mono muted" style="overflow-wrap: anywhere">{{ whereOf(r.nodePath, r.notes) }}</div>
               <pre v-if="r.snippet" class="snippet">{{ r.snippet }}</pre>
               <div v-if="r.imageText" class="measured">

@@ -27,7 +27,7 @@ const score = (column: string) => column.startsWith("score");
       <tbody>
         <tr v-for="(row, i) in answer.rows" :key="i">
           <td v-for="c in columns" :key="c.name" style="overflow-wrap: anywhere">
-            <NuxtLink v-if="to(c.name, row[c.at]!)" :to="to(c.name, row[c.at]!)!">{{ c.name === "issue" || c.name.endsWith("scan") ? row[c.at] : words(row[c.at]!) }}</NuxtLink>
+            <NuxtLink v-if="to(c.name, row[c.at]!)" :to="to(c.name, row[c.at]!)!">{{ c.name === "issue" || c.name.endsWith("scan") ? row[c.at] : words(row[c.at]!) }}</NuxtLink><template v-if="c.name === 'page'"> <OpenPage :url="String(row[c.at])" /></template>
             <AppTime v-else-if="isTime(row[c.at]!)" :at="(row[c.at] as string)" />
             <template v-else-if="score(c.name)">{{ fmtScore(row[c.at] as number | null) }}</template>
             <template v-else>{{ words(row[c.at]!) }}</template>

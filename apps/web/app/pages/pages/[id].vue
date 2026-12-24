@@ -155,7 +155,7 @@ const titleOf = (url: string) => {
   <div>
     <SiteHead :site="data.site" :title="titleOf(page.url)" />
     <section class="section panel" aria-labelledby="res-h">
-      <p class="mono" style="overflow-wrap: anywhere"><a v-if="/^https?:\/\//i.test(page.url)" :href="page.url" rel="noreferrer">{{ page.url }}</a><template v-else>{{ page.url }}</template></p>
+      <p class="mono" style="overflow-wrap: anywhere"><OpenPage :url="page.url" whole /></p>
       <h2 id="res-h" class="label" style="font-size: 0.8125rem; margin-top: 1.5rem">This page, against WCAG 2.1 A and AA</h2>
 
       <div v-if="!wasRead && setAside" class="standing" data-kind="aside">

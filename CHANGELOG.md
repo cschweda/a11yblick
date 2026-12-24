@@ -4,6 +4,12 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [Unreleased]
+
+### Added
+
+- **Beside every page address, an icon that opens the page itself in a new tab.** The address still leads to its results here, so the two can be looked at side by side: in Pages, Issues, Needs review, Images of text, Record, Scans, the report and the auditors' answers. Where an address has no results of its own to lead to, such as a site's card, the address itself opens the page.
+
 ## [1.0.21] - 2026-12-24
 
 ### Scoring

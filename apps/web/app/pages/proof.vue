@@ -49,7 +49,7 @@ const why = (x: Trap) => (x.status === "blocked" ? "Blocked: the real page was n
       <ul class="traps">
         <li v-for="p in data.real" :key="p.url" class="panel realpage">
           <h3>{{ p.site }}</h3>
-          <p><a :href="p.url" rel="noopener noreferrer" class="mono" style="overflow-wrap: anywhere">{{ p.url }}</a></p>
+          <p><span class="mono" style="overflow-wrap: anywhere"><OpenPage :url="p.url" whole /></span></p>
           <dl class="trap-scores">
             <div><dt>Score</dt><dd :data-band="scoreBand(p.scores.combined.score)">{{ fmtScore(p.scores.combined.score) }}</dd></div>
             <div v-for="e in rows" :key="e.id"><dt><span class="eng" :data-engine="e.id">{{ e.name }}</span> alone</dt><dd>{{ fmtScore(p.scores[e.id].score) }}</dd></div>

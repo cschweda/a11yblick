@@ -32,7 +32,7 @@ const statuses = computed(() => Object.entries(scan.value.byStatus).filter(([, n
         <thead><tr><th scope="col">Page</th><th scope="col">Status</th><th scope="col">Why</th><th scope="col" class="r">Criteria failing</th><th scope="col" class="r">Needs review</th><th scope="col">At</th></tr></thead>
         <tbody>
           <tr v-for="p in data.pages" :key="p.pageId">
-            <th scope="row" class="url"><NuxtLink :to="`/pages/${p.pageId}`">{{ p.url }}</NuxtLink></th>
+            <th scope="row" class="url"><PageLink :id="p.pageId" :url="p.url" /></th>
             <td><StateWord :value="p.status" /></td>
             <td><template v-if="p.status !== 'scanned'">{{ whyNotRead(p.status, p.reason, p.httpStatus) }}<span v-if="p.reason" class="small muted mono" style="display: block; overflow-wrap: anywhere">{{ p.reason }}</span></template><span v-if="p.httpStatus && p.status !== 'scanned'" class="muted"> HTTP {{ p.httpStatus }}</span></td>
             <td class="r" :class="countTone(p.failed, 'bad')"><NuxtLink :to="`/pages/${p.pageId}`">{{ fmtInt(p.failed) }}<span class="sr-only"> criteria failing: {{ p.url }}</span></NuxtLink></td>

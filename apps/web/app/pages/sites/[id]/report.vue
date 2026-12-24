@@ -110,7 +110,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
           <thead><tr><th scope="col" class="wide">Address</th><th scope="col">Result</th><th scope="col">Last read</th><th scope="col" class="r">Criteria passing</th><th scope="col" class="r">Criteria failing</th><th scope="col" class="r">Open issues</th><th scope="col" class="r">To review</th></tr></thead>
           <tbody>
             <tr v-for="p in r.pages" :key="p.id">
-              <th scope="row" class="mono" style="font-weight: 400; overflow-wrap: anywhere"><NuxtLink :to="`/pages/${p.id}`">{{ p.url }}</NuxtLink></th>
+              <th scope="row" class="mono" style="font-weight: 400; overflow-wrap: anywhere"><PageLink :id="p.id" :url="p.url" /></th>
               <td>{{ p.status ?? "not scanned" }}<div v-if="p.status !== 'scanned'" class="small">{{ whyNotRead(p.status, p.reason, p.httpStatus) }}</div></td>
               <td><AppTime :at="p.lastScanned" format="date" /></td>
               <td class="r">{{ p.pageScore === null ? "—" : `${p.pageScore.toFixed(0)}%` }}</td>

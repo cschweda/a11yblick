@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { engineReasons, fmtDate, fmtScore, safeNext, scoreBand, whereOf } from "../app/utils/format.ts";
+import { engineReasons, fmtDate, fmtScore, safeNext, scoreBand, webAddress, whereOf } from "../app/utils/format.ts";
 
 // Where sign-in sends someone afterwards (security audit of December 20, 2026, finding 2).
 describe("after signing in", () => {
@@ -61,5 +61,13 @@ describe("where a result is", () => {
     expect(whereOf("/html[1]/body[1]", [{ frame: "x.example" }])).toBe("/html[1]/body[1]");
     expect(whereOf(null, [{}, { frame: "public.tableau.com" }])).toBe("Inside an embedded frame from public.tableau.com");
     expect(whereOf(null)).toBe("The page as a whole");
+  });
+});
+
+describe("the link to the page itself", () => {
+  it("is given for a web address only: addresses come from the scan database", () => {
+    expect(webAddress("https://icjia.example.gov/a?b=1#c")).toBe("https://icjia.example.gov/a?b=1#c");
+    expect(webAddress("http://localhost:8080/")).toBe("http://localhost:8080/");
+    for (const url of ["javascript:alert(1)", " JaVaScRiPt:alert(1)", "java\nscript:alert(1)", "data:text/html,x", "file:///etc/passwd", "//example.org/", "/pages/1", "https://user:secret@example.org/", "", null, undefined]) expect(webAddress(url), String(url)).toBeNull();
   });
 });
