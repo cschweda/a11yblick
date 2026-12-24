@@ -4,6 +4,11 @@ import type { MeasuredEnough, ReviewGroup, ReviewRow } from "@a11yblick/db";
 const id = Number(useRoute().params.id);
 const route = useRoute();
 const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; rows: (ReviewRow & Partial<ReviewGroup>)[]; pageSize: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
+const mayDownload = useMayDownload();
+const csv = computed(() => {
+  const query = new URLSearchParams(Object.entries(route.query).flatMap(([k, v]) => (typeof v === "string" && k !== "page" ? [[k, v]] : [])));
+  return `/api/sites/${id}/export/needs-review.csv${query.size ? `?${query}` : ""}`;
+});
 const error = ref("");
 const said = ref("");
 const busy = ref(0);
@@ -80,6 +85,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
       </template>
       <p v-if="data.enough.passed.items" class="small muted">Passed this way so far: {{ plural(data.enough.passed.elements, "element") }}, {{ plural(data.enough.passed.items, "item") }}. <UButton size="xs" type="button" color="neutral" variant="outline" :disabled="bulk" @click="judgeMeasured('unreviewed')">Take them all back</UButton></p>
     </section>
+    <p v-if="mayDownload && data.total" style="margin: 0 0 0.75rem"><UButton :to="csv" external download color="neutral" variant="outline">Download this list (CSV)</UButton></p>
     <p class="small muted" style="padding-bottom: 0.75rem"><span role="status"><template v-if="data.total === 0">Nothing here.</template><template v-else-if="data.grouped">{{ plural(data.total, "element") }} to look at, standing for {{ plural(data.items, "item") }}.</template><template v-else>{{ plural(data.total, "item") }}.</template> {{ said }}</span>
       <template v-if="data.elsewhere"> Not listed: {{ plural(data.elsewhere, "item") }} outside WCAG 2.1 A and AA. <NuxtLink :to="{ query: { ...route.query, standard: 'other', page: undefined } }">Show those instead</NuxtLink></template>
     </p>

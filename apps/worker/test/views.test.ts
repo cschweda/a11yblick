@@ -12,6 +12,8 @@ import {
   exportPages,
   exportReport,
   exportReportAll,
+  exportReview,
+  issuePages,
   getSpotCheck,
   issueDetail,
   issueGroups,
@@ -454,12 +456,48 @@ describe("the report CSV", () => {
     const report = exportReport(r.db, r.siteId, {}, new Date("2026-12-18T12:00:00Z"));
     expect(report.filename).toBe("a11yblick-harbor-county-library-report-2026-12-18.csv");
     const lines = text(report.lines).trimEnd().split("\r\n");
-    expect(lines[0]).toBe("\uFEFFsite,site address,page URL,WCAG success criteria,criterion names,level,counts toward the score,issue id,issue,check,what's wrong,how to fix,whose,severity,element path,HTML (redacted),found by,engines,state,label,first seen on this page,last seen on this page,help URL");
-    const occurrences = issueList(r.db, r.siteId, { limit: 500 }).all.reduce((n, i) => n + i.occurrences, 0);
-    expect(lines.length).toBe(text(exportOccurrences(r.db, r.siteId).lines).trimEnd().split("\r\n").length);
-    expect(occurrences).toBeGreaterThan(0);
+    expect(lines[0]).toBe("\uFEFFsite,site address,page URL,WCAG success criteria,criterion names,level,counts toward the score,issue id,issue,check,what's wrong,how to fix,whose,severity,element path,HTML (redacted),found by,engines,state,label,first seen on this page,last seen on this page,help URL,what the engines said");
+    const open = issueList(r.db, r.siteId, { limit: 500 }).all.reduce((n, i) => n + i.openOccurrences, 0);
+    expect([...exportReport(r.db, r.siteId).lines]).toHaveLength(open + 1);
+    expect(open).toBeGreaterThan(0);
+    // Each row carries an engine's own words about its element.
+    expect([...exportReport(r.db, r.siteId).lines].slice(1).every((line) => /(Alfa|axe-core) [\w-]+: \S/.test(line))).toBe(true);
     expect(lines[1]).toMatch(/^Harbor County Library,http/);
     expect(lines.slice(1).every((line) => /,(A|AA),yes,\d+,/.test(line))).toBe(true);
+  });
+
+  it("leaves out what is no longer there, and the list of an issue's pages does too", () => {
+    const issue = issueList(r.db, r.siteId, { limit: 500 }).all.find((i) => i.pages > 1)!;
+    const [first, ...others] = issuePages(r.db, [issue.id], 500)[issue.id]!;
+    expect(others).toHaveLength(issue.pages - 1);
+    r.db.exec("begin");
+    try {
+      r.db.prepare("update occurrences set state = 'page-gone' where issue_id = ? and page_id = ?").run(issue.id, first!.id);
+      const now = issueList(r.db, r.siteId, { limit: 500 }).all.find((i) => i.id === issue.id)!;
+      expect(now.pages).toBe(others.length);
+      expect(issuePages(r.db, [issue.id], 500)[issue.id]).toEqual(others);
+      const rows = (filter: object) => [...exportReport(r.db, r.siteId, filter).lines].filter((line) => line.startsWith(`Harbor County Library,${r.demo.origin}/,${first!.url},`) && line.includes(`,${issue.id},`));
+      expect(rows({})).toHaveLength(0);
+      // Asked for every state, it is there and says so.
+      expect(rows({ state: "all" })[0]).toContain(",page-gone,");
+      // An issue that is open nowhere is still listed where it was.
+      r.db.prepare("update occurrences set state = 'fixed' where issue_id = ?").run(issue.id);
+      expect(issuePages(r.db, [issue.id], 500)[issue.id]).toHaveLength(issue.pages);
+    } finally {
+      r.db.exec("rollback");
+    }
+  });
+
+  it("says whose frame an element is in when it has no place on the page", () => {
+    r.db.exec("begin");
+    try {
+      const row = r.db.prepare("select o.id, o.issue_id, o.note_id from occurrences o join issues i on i.id = o.issue_id where o.state = 'open' and i.scored = 1 and o.note_id is not null limit 1").get() as { id: number; issue_id: number; note_id: number };
+      r.db.prepare("update engine_notes set body = json_set(body, '$[0].frame', 'charts.example') where id = ?").run(row.note_id);
+      r.db.prepare("update occurrences set node_path = null where id = ?").run(row.id);
+      expect([...exportIssueReport(r.db, row.issue_id)!.lines].join("")).toContain(",Inside an embedded frame from charts.example,");
+    } finally {
+      r.db.exec("rollback");
+    }
   });
 
   it("lists one issue's open elements, all of them and nothing else", () => {
@@ -481,6 +519,18 @@ describe("the report CSV", () => {
     expect(exportReportAll(r.db, null, new Date("2026-12-18T12:00:00Z")).filename).toBe("a11yblick-all-sites-report-2026-12-18.csv");
     expect(text(exportReportAll(r.db, []).lines).trimEnd().split("\r\n")).toHaveLength(1);
     expect(text(exportReportAll(r.db, [r.siteId + 999]).lines).trimEnd().split("\r\n")).toHaveLength(1);
+  });
+});
+
+describe("the needs review CSV", () => {
+  it("has a row for each element on the list, with why and what to look at", () => {
+    const filter = { verdict: "unreviewed", standard: "aa" } as const;
+    const once = [...exportReview(r.db, r.siteId, filter, true, new Date("2026-12-18T12:00:00Z")).lines];
+    expect(exportReview(r.db, r.siteId, filter, true, new Date("2026-12-18T12:00:00Z")).filename).toBe("a11yblick-harbor-county-library-needs-review-2026-12-18.csv");
+    expect(once[0]).toBe("\uFEFFsite,page URL,pages it is on,other pages (the first few),WCAG success criteria,check,issue,why it is uncertain,what's wrong if it fails,how to fix,element path,HTML (redacted),measured contrast,keyboard focus,what the engines said,verdict,reviewer,note,help URL\r\n");
+    expect(once).toHaveLength(reviewGroups(r.db, r.siteId, filter).total + 1);
+    expect([...exportReview(r.db, r.siteId, filter, false).lines]).toHaveLength(reviewList(r.db, r.siteId, filter).total + 1);
+    expect(once.length).toBeGreaterThan(1);
   });
 });
 

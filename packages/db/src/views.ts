@@ -828,13 +828,14 @@ export function issueDetail(db: Db, issueId: number, options: { limit?: number; 
 
 /**
  * Where each of these issues is: the addresses of the first few pages it is
- * on, those it is still open on first, so a list of issues can say exactly
- * where to look.
+ * still open on, so a list of issues can say exactly where to look and names
+ * as many as it counts. An issue open nowhere is listed where it was.
  */
 export function issuePages(db: Db, issueIds: number[], limit: number = config.crawl.issuePagesShown): Record<number, { id: number; url: string }[]> {
   const find = db.prepare(
     `select p.id, p.url from occurrences o join pages p on p.id = o.page_id where o.issue_id = ?
-     group by p.id order by min(case o.state when 'open' then 0 else 1 end), p.url limit ?`,
+       and (o.state = 'open' or not exists (select 1 from occurrences x where x.issue_id = o.issue_id and x.state = 'open'))
+     group by p.id order by p.url limit ?`,
   );
   return Object.fromEntries(issueIds.map((id) => [id, find.all(id, limit) as { id: number; url: string }[]]));
 }
@@ -1717,7 +1718,14 @@ export function exportOccurrences(db: Db, siteId: number, filter: IssueFilter = 
   return csv(db, siteId, "occurrences", ["issue id", "check", "page URL", "element path", "HTML (redacted)", "found by", "engines", "state", "first seen", "last seen"], rows(), now);
 }
 
-const REPORT_HEADER = ["site", "site address", "page URL", "WCAG success criteria", "criterion names", "level", "counts toward the score", "issue id", "issue", "check", "what's wrong", "how to fix", "whose", "severity", "element path", "HTML (redacted)", "found by", "engines", "state", "label", "first seen on this page", "last seen on this page", "help URL"];
+const REPORT_HEADER = ["site", "site address", "page URL", "WCAG success criteria", "criterion names", "level", "counts toward the score", "issue id", "issue", "check", "what's wrong", "how to fix", "whose", "severity", "element path", "HTML (redacted)", "found by", "engines", "state", "label", "first seen on this page", "last seen on this page", "help URL", "what the engines said"];
+
+/** Where an element is: its path, or whose embedded frame it is inside; empty for the page as a whole. */
+const placeOf = (nodePath: string | null, notes: EngineNote[]) => {
+  const frame = notes.find((n) => n.frame)?.frame;
+  return nodePath ?? (frame ? `Inside an embedded frame from ${frame}` : "");
+};
+const saidOf = (notes: EngineNote[]) => notes.filter((n) => n.message).map((n) => `${n.engine === "axe" ? "axe-core" : "Alfa"} ${n.rule}: ${n.message}`).join(" | ");
 
 /** The report's rows for one site: one per element on a page, each carrying everything needed to act on it. */
 function* reportRows(db: Db, siteId: number, filter: IssueFilter, only?: number): Generator<unknown[]> {
@@ -1725,8 +1733,9 @@ function* reportRows(db: Db, siteId: number, filter: IssueFilter, only?: number)
   const site = db.prepare("select name, base_url from sites where id = ?").get(siteId) as { name: string; base_url: string } | undefined;
   if (!site) return;
   const names = new Map(scoredCriteria(m).map((c) => [c.id, c.title]));
-  // One issue alone is a list of what is still to fix: its open elements.
-  const where = only === undefined ? "o.issue_id = ?" : "o.issue_id = ? and o.state = 'open'";
+  // One issue alone, or a list of open issues, is a list of what is still to
+  // fix: open elements only, not those fixed or on a page that has gone.
+  const where = only === undefined && (filter.state ?? "open") !== "open" ? "o.issue_id = ?" : "o.issue_id = ? and o.state = 'open'";
   for (const issue of issueList(db, siteId, filter).all) {
     if (only !== undefined && issue.id !== only) continue;
     const help = checkHelp(issue.check, m.checks[issue.check]?.title ?? issue.title);
@@ -1734,7 +1743,7 @@ function* reportRows(db: Db, siteId: number, filter: IssueFilter, only?: number)
     for (let offset = 0; ; offset += 500) {
       const batch = occurrenceRows(db, where, [issue.id], 500, offset);
       for (const o of batch) {
-        yield [site.name, site.base_url, o.url, issue.criteria, criteria, issue.level ?? "", issue.scored ? "yes" : "no", issue.id, issue.title, issue.check, help.wrong, help.fix, ownerWord(issue.owner), issue.severity ?? "", o.nodePath ?? "", o.snippet ?? "", o.foundBy.map((e) => (e === "axe" ? "axe-core" : "Alfa")), o.agreement, o.state, issue.label ?? "", o.firstSeen, o.lastSeen, help.url];
+        yield [site.name, site.base_url, o.url, issue.criteria, criteria, issue.level ?? "", issue.scored ? "yes" : "no", issue.id, issue.title, issue.check, help.wrong, help.fix, ownerWord(issue.owner), issue.severity ?? "", placeOf(o.nodePath, o.notes), o.snippet ?? "", o.foundBy.map((e) => (e === "axe" ? "axe-core" : "Alfa")), o.agreement, o.state, issue.label ?? "", o.firstSeen, o.lastSeen, help.url, saidOf(o.notes)];
       }
       if (batch.length < 500) break;
     }
@@ -1765,6 +1774,32 @@ export function exportReportAll(db: Db, siteIds: number[] | null, now: Date = ne
     for (const id of ids) for (const row of reportRows(db, id, { state: "open", scored: "all" })) yield row.map(field).join(",") + "\r\n";
   }
   return { filename: `a11yblick-all-sites-report-${now.toISOString().slice(0, 10)}.csv`, lines: lines() };
+}
+
+const WHY_UNCERTAIN: Record<string, string> = {
+  "needs-review": "Neither engine could tell",
+  "alfa-failed-axe-unsure": "Alfa failed it; axe-core could not tell",
+  "axe-failed-alfa-unsure": "axe-core failed it; Alfa could not tell",
+  "low-trust-review": "A rule not trusted to decide alone",
+};
+const FOCUS_SEEN: Record<string, string> = { none: "No visible change", faint: "A faint change", clear: "A clear change" };
+
+/** What waits for a person, as the screen lists it: each element once, or (`once` false) every page separately. */
+export function exportReview(db: Db, siteId: number, filter: ReviewFilter = {}, once = true, now: Date = new Date()): Csv {
+  const m = map();
+  const site = db.prepare("select name from sites where id = ?").get(siteId) as { name: string } | undefined;
+  function* rows() {
+    for (let offset = 0; ; offset += 500) {
+      const part = { ...filter, limit: 500, offset };
+      const batch: (ReviewRow & Partial<ReviewGroup>)[] = (once ? reviewGroups(db, siteId, part) : reviewList(db, siteId, part)).rows;
+      for (const r of batch) {
+        const help = checkHelp(r.check, m.checks[r.check]?.title ?? r.title);
+        yield [site?.name ?? "", r.url, r.pagesTotal ?? 1, (r.pages ?? []).map((p) => p.url).filter((url) => url !== r.url), r.criteria, r.check, r.title, WHY_UNCERTAIN[r.agreement] ?? r.agreement, help.wrong, help.fix, placeOf(r.nodePath, r.notes), r.snippet ?? "", r.measured ? `${r.measured.ratio}:1, ${r.measured.required}:1 needed` : "", r.focus ? (FOCUS_SEEN[r.focus.seen] ?? "") : "", saidOf(r.notes), r.verdict === "unreviewed" ? "not judged" : r.verdict, r.reviewer ?? "", r.note ?? "", help.url];
+      }
+      if (batch.length < 500) break;
+    }
+  }
+  return csv(db, siteId, "needs-review", ["site", "page URL", "pages it is on", "other pages (the first few)", "WCAG success criteria", "check", "issue", "why it is uncertain", "what's wrong if it fails", "how to fix", "element path", "HTML (redacted)", "measured contrast", "keyboard focus", "what the engines said", "verdict", "reviewer", "note", "help URL"], rows(), now);
 }
 
 export function exportPages(db: Db, siteId: number, filter: PageFilter = {}, now: Date = new Date()): Csv {

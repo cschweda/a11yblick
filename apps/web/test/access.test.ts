@@ -381,7 +381,7 @@ describe("roles", () => {
   it("four roles: an auditor downloads nothing, and an admin does everything but people, the public summary and deleting a site", async () => {
     // An auditor (the viewer role) reads on screen and takes nothing away; an editor may download.
     expect((await call(`/api/sites/${siteA}/issues`, { as: who.viewer })).status).toBe(200);
-    for (const file of ["report", "issues", "pages", "success-criteria"]) {
+    for (const file of ["report", "issues", "pages", "success-criteria", "needs-review"]) {
       expect((await call(`/api/sites/${siteA}/export/${file}.csv`, { as: who.viewer })).status).toBe(403);
       expect((await call(`/api/sites/${siteA}/export/${file}.csv`, { as: who.editor })).status).toBe(200);
     }

@@ -37,10 +37,11 @@ const csv = (name: string) => {
       <FilterSelect name="label" label="Label" all="Any" :options="[{ value: 'new', label: 'New' }, { value: 'regressed', label: 'Came back' }, { value: 'engine-update', label: 'From an engine update' }]" />
       <FilterSearch label="Search issues" />
     </div>
-    <div style="display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; justify-content: space-between; padding-bottom: 0.75rem" class="small">
+    <div style="display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; justify-content: space-between; align-items: center; padding-bottom: 0.75rem" class="small">
       <span class="muted" role="status">{{ plural(data.total, "issue") }} match.</span>
-      <span v-if="mayDownload">Download CSV: <a :href="csv('report')">full report</a> (every page and element, with the success criterion and the fix), <a :href="csv('issues')">issues only</a></span>
+      <span v-if="mayDownload" style="display: flex; flex-wrap: wrap; gap: 0.5rem"><UButton :to="csv('report')" external download color="neutral" variant="outline">Download the full CSV</UButton><UButton :to="csv('issues')" external download color="neutral" variant="outline">One row per issue (CSV)</UButton></span>
     </div>
+    <p v-if="mayDownload" class="small muted" style="max-width: 70ch; margin: 0 0 0.75rem">The full CSV has a row for every element: its page, its HTML, the success criterion, what is wrong, what the engines said and how to fix it. Each row makes sense by itself, so the file can be given to a developer or an AI assistant as it is. Both files follow the filters above.</p>
 
     <p v-if="data.canEdit" class="small muted" style="max-width: 70ch; margin: 0 0 0.75rem">Fixed something? <strong>Scan again</strong> beside an issue reads the pages it is on now, without waiting for the schedule. What is fixed is marked fixed, and the score moves with it and is kept in the site’s record. Ask for several and they run as one scan.</p>
     <ScanNote :scanning="data.scanning" :done="rescanned" what="This list" />

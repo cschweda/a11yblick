@@ -12,9 +12,17 @@ Any release that changes scores says so under **Scoring**, with the reason.
 - **An alert when the scanner stops reporting** for ten minutes. Until now only the status page showed it.
 - **A failure inside an embedded chart, map or video says whose it is:** "Inside an embedded frame from" and the host, in place of "The page as a whole". It appears once the page is next scanned. The failure counts as before.
 - **How many passed checks had something undecided beside them,** on the overview, for each success criterion and on the printed report. The score is unchanged.
+- **A CSV of Needs review,** following its filters, with why each element is uncertain and what was measured.
+- **The full CSV has a button on Issues,** and a column with what each engine said about the element, in its own words.
+
+### Fixed
+
+- **The full CSV of open issues holds only what is still open.** It also listed elements already fixed, and those of pages no longer scanned, told apart only by a column.
+- **An issue names as many pages as it counts.** A page set aside as the second address of another, with and without a trailing slash, was still named under the issue.
 
 ### Changed
 
+- **The weekly self-check removes the demo site again** when it passes, so an invented site no longer stands among the real ones. After a failure it stays, to be looked at.
 - **A page's `http://` address is no longer a second page** on an `https://` site. The https page is scanned, and a stored http copy is retired at the end of the next full or incremental scan: neither open nor fixed. **This changes which pages a score covers.** On the first instance it affects one page, the ICJIA home page, which was counted twice.
 
 ## [1.0.18] - 2026-12-24

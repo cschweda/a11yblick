@@ -95,7 +95,7 @@ Then press **Resume** on the site's page: the pages that were blocked are tried 
 1. Add `EGRESS_ALLOW=demo-site:8080` to `deploy/.env` and run `./rebuild.sh --no-pull`.
 2. Add it to the crontab (the line is at the top of the script), with whatever tells you when a command fails.
 
-The demo site appears in the app as "Demo: Harbor County Library". Leave it there.
+The demo site is in the app, as "Demo: Harbor County Library", only while it is being scanned. If a check fails it stays, so that you can see what was found; the next check that passes removes it.
 
 ## 7. What is kept, and for how long
 

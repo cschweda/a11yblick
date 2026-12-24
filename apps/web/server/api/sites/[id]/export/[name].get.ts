@@ -1,6 +1,6 @@
 import { core } from "../../../../utils/core";
 import { sendCsv } from "../../../../utils/csv";
-import { issueFilter, pageFilter } from "../../../../utils/filters";
+import { issueFilter, pageFilter, reviewFilter } from "../../../../utils/filters";
 import { heavyHandler } from "../../../../utils/heavy";
 import { fail, record, siteOf } from "../../../../utils/http";
 
@@ -11,7 +11,10 @@ export default heavyHandler(async (event) => {
   const { siteId } = await siteOf(event, "edit");
   const { db, lib } = await core();
   const name = (getRouterParam(event, "name") ?? "").replace(/\.csv$/, "");
-  const file =
+  const review = name === "needs-review" ? reviewFilter(event) : null;
+  const file = review
+    ? lib.exportReview(db, siteId, review.filter, review.grouped)
+    :
     name === "report"
       ? lib.exportReport(db, siteId, issueFilter(event))
       : name === "issues"

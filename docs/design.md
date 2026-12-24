@@ -599,10 +599,11 @@ A download button on every table; the file matches the current filters and sort.
 | Export | One row per | Columns |
 |---|---|---|
 | Issues | issue | id, owner (content/code, "likely"), check, criteria, level, rule ids, found by, engines agree, severity, state, label, pages affected, open occurrences, points gained alone (simulated), first seen, last seen, what's wrong, how to fix, CSS selector, example URL, example HTML (redacted, untruncated), help URL |
-| Report | element on a page | site, site address, page URL, WCAG success criteria, criterion names, level, counts toward the score, issue id, issue, check, what's wrong, how to fix, whose, severity, element path, HTML (redacted), found by, engines, state, label, first and last seen on the page, help URL. Offered per site (with the Issues filters) and for every site the user may see, in one file |
+| Report | element on a page | site, site address, page URL, WCAG success criteria, criterion names, level, counts toward the score, issue id, issue, check, what's wrong, how to fix, whose, severity, element path, HTML (redacted), found by, engines, state, label, first and last seen on the page, help URL, what the engines said. For open issues, open elements only. Offered per site (with the Issues filters) and for every site the user may see, in one file |
 | Occurrences | issue × page | issue id, page URL, node path, CSS selector, snippet, found by, state, first seen, last seen |
 | Pages | page | URL, latest status, last scanned, page score, failed criteria, open issues, needs review |
 | Success criteria | criterion | criterion, name, level, status, pages failing, issues |
+| Needs review | element, or element on a page, as listed | site, page URL, number of pages, other pages, criteria, check, issue, why it is uncertain, what's wrong if it fails, how to fix, element path, HTML (redacted), measured contrast, keyboard focus, what the engines said, verdict, reviewer, note, help URL |
 
 Rows are self-contained so they're useful to people and to AI coding assistants alike.
 
