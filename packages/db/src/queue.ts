@@ -171,13 +171,13 @@ export function alert(db: Db, input: { siteId?: number | null; scanId?: number |
   db.prepare("insert into alerts (site_id, scan_id, kind, message, created_at) values (?, ?, ?, ?, ?)").run(input.siteId ?? null, input.scanId ?? null, input.kind, input.message, now());
 }
 
-/** Alerts newer than the one numbered `id`, oldest first: that they are there, and their kind. */
+/** Alerts newer than the one numbered `id`, oldest first: that they are there, and their kind. The worker writes this table and the web app reads it: a kind that is not a short word comes back empty, and a number past what JavaScript can hold is not looked at. */
 export function alertsAfter(db: Db, id: number): { id: number; kind: string }[] {
-  return db.prepare("select id, kind from alerts where id > ? order by id limit 1000").all(id) as { id: number; kind: string }[];
+  return db.prepare("select id, case when length(kind) <= 40 then kind else '' end as kind from alerts where id > ? and id <= 9007199254740991 order by id limit 1000").all(id) as { id: number; kind: string }[];
 }
 
 export function newestAlert(db: Db): number {
-  return (db.prepare("select coalesce(max(id), 0) as id from alerts").get() as { id: number }).id;
+  return (db.prepare("select coalesce(max(id), 0) as id from alerts where id <= 9007199254740991").get() as { id: number }).id;
 }
 
 export function alerts(db: Db, options: { unseenOnly?: boolean } = {}): AlertRow[] {

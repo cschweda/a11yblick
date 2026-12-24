@@ -45,6 +45,7 @@ const WORDS = new Map([
   ["worker-silent", "the scanner is not answering"],
   ["memory-low", "the server is low on memory"],
   ["memory-very-low", "the server is very low on memory"],
+  ["alerts-unreadable", "the list of alerts cannot be read"],
   ["alerts-reset", "the list of alerts went backwards. That is expected after restoring a backup; otherwise find out why"],
 ]);
 const wordsFor = (kind: string) => WORDS.get(kind) ?? "another kind of alert";
@@ -54,6 +55,7 @@ export class AlertMailer {
   private notBefore = 0;
   /** when messages about the worker's alerts went out, within the last day */
   private recent: number[] = [];
+  private toldUnreadable = false;
   private readonly options: MailerOptions;
 
   constructor(options: MailerOptions) {
@@ -66,22 +68,30 @@ export class AlertMailer {
     if (this.busy || time < this.notBefore) return;
     this.busy = true;
     try {
-      const last = through();
-      const top = newest();
-      if (last === null) setThrough(top); // the first time: begin from here
+      // Our own first, and nothing the shared table does may stop them.
       const mine = [...own()];
+      const last = through();
       this.recent = this.recent.filter((at) => time - at < DAY);
       let theirs: string[] = [];
-      let upTo = last ?? top;
-      if (last !== null && this.recent.length < atMostADay) {
-        if (last > top) theirs = ["alerts-reset"];
-        else theirs = after(last).map((a) => a.kind).filter((kind) => !OWN_KINDS.has(kind));
-        upTo = top;
+      let upTo = last;
+      let unreadable = false;
+      try {
+        const top = newest();
+        if (last === null) setThrough(top); // the first time: begin from here
+        else if (this.recent.length < atMostADay) {
+          theirs = last > top ? ["alerts-reset"] : after(last).map((a) => a.kind).filter((kind) => !OWN_KINDS.has(kind));
+          upTo = top;
+        }
+        this.toldUnreadable = false;
+      } catch {
+        unreadable = true;
+        upTo = last;
+        theirs = this.toldUnreadable || this.recent.length >= atMostADay ? [] : ["alerts-unreadable"];
       }
       const people = recipients();
       const count = mine.length + theirs.length;
       if (!count) {
-        if (last !== null && upTo !== last) setThrough(upTo);
+        if (upTo !== null && upTo !== last) setThrough(upTo);
         return;
       }
       if (!people.length) return;
@@ -99,7 +109,8 @@ export class AlertMailer {
       if (outcomes.some((o) => o.sent)) {
         clearOwn(mine.length);
         if (theirs.length) this.recent.push(time);
-        if (last !== null && upTo !== last) setThrough(upTo);
+        if (unreadable) this.toldUnreadable = true;
+        if (upTo !== null && upTo !== last) setThrough(upTo);
       } else this.notBefore = time + retryMinutes * 60_000;
       const refused = outcomes.find((o) => !o.sent);
       if (refused) failed?.(refused.why);

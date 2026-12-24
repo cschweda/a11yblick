@@ -59,8 +59,13 @@ export default defineNitroPlugin(async (nitro) => {
     failed: (why) => say({ event: "alert-not-emailed", reason: why }),
   });
   const lookOut = async () => {
-    const heard = db.prepare("select heartbeat_at from worker_state where id = 1").get() as { heartbeat_at: string } | undefined;
-    const quiet = silence.look(heard?.heartbeat_at ?? null);
+    let heard: string | null = null;
+    try {
+      heard = (db.prepare("select heartbeat_at from worker_state where id = 1").get() as { heartbeat_at: string } | undefined)?.heartbeat_at ?? null;
+    } catch {
+      // Not readable is not heard from.
+    }
+    const quiet = silence.look(heard);
     if (quiet) raise(quiet);
     if (mailConfigured()) await mailer.look();
   };
