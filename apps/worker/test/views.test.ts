@@ -13,6 +13,8 @@ import {
   exportReport,
   exportReportAll,
   exportReview,
+  alsoShown,
+  issueShown,
   issuePages,
   getSpotCheck,
   issueDetail,
@@ -202,8 +204,13 @@ describe("tables", () => {
     expect(hours).toMatchObject({ status: "scanned", openIssues: 2 });
     const detail = pageDetail(r.db, hours.id)!;
     expect(detail.findings.filter((f) => f.scored).map((f) => f.check).sort()).toEqual(["color-contrast", "link-name"]);
-    // Findings that do not count toward the score are listed too, marked as such.
-    expect(detail.findings.some((f) => !f.scored)).toBe(true);
+    // Only what is about WCAG 2.1 A or AA is shown, unless the site asks for more; then it is marked as not counting.
+    expect(detail.findings.every((f) => f.scored)).toBe(true);
+    const levels = new Map(criteriaTable(r.db, r.siteId).map((c) => [c.id, c.level]));
+    expect((detail.comparison as { criterion: string }[]).filter((c) => !levels.has(c.criterion))).toEqual([]);
+    updateSite(r.db, r.siteId, { alsoShow: ["aaa", "other"] });
+    expect(pageDetail(r.db, hours.id)!.findings.some((f) => !f.scored)).toBe(true);
+    updateSite(r.db, r.siteId, { alsoShow: [] });
     expect(detail.history).toHaveLength(1);
     expect(detail.comparison.length).toBeGreaterThan(0);
     expect(detail.comparison[0]).toHaveProperty("alfa");
@@ -359,6 +366,7 @@ describe("tables", () => {
 
   it("only WCAG 2.1 A and AA is counted as waiting for review; the rest is kept, and listed apart", () => {
     const page = pageList(r.db, r.siteId).all[0]!;
+    r.db.prepare("update sites set also_show = '[\"aaa\",\"other\"]' where id = ?").run(r.siteId);
     const scan = scanList(r.db, r.siteId).rows[0]!.id;
     const count = () => ({ site: siteOverview(r.db, r.siteId).needsReview, reasons: Object.values(siteOverview(r.db, r.siteId).reviewByLabel).reduce((a, b) => a + b, 0), page: pageList(r.db, r.siteId).all.find((p) => p.id === page.id)!.needsReview, instance: instanceCounts(r.db, [r.siteId]).needsReview });
     const list = (standard?: "aa" | "other") => reviewList(r.db, r.siteId, standard ? { standard } : {}).total;
@@ -385,6 +393,7 @@ describe("tables", () => {
     setVerdict(r.db, both, "fail", "ada@example.org");
     expect(siteOverview(r.db, r.siteId).confirmedByReview).toBe(confirmed + 1);
     r.db.prepare(`delete from review_items where id in (${[...outside, both].join(", ")})`).run();
+    r.db.prepare("update sites set also_show = '[]' where id = ?").run(r.siteId);
   });
 });
 
@@ -519,6 +528,76 @@ describe("the report CSV", () => {
     expect(exportReportAll(r.db, null, new Date("2026-12-18T12:00:00Z")).filename).toBe("a11yblick-all-sites-report-2026-12-18.csv");
     expect(text(exportReportAll(r.db, []).lines).trimEnd().split("\r\n")).toHaveLength(1);
     expect(text(exportReportAll(r.db, [r.siteId + 999]).lines).trimEnd().split("\r\n")).toHaveLength(1);
+  });
+});
+
+describe("what is outside WCAG 2.1 A and AA", () => {
+  /** One issue made AAA (2.5.5) and one a best practice, for as long as `work` takes. */
+  function withOthers(work: (aaa: number, best: number, pageId: number) => void) {
+    r.db.exec("begin");
+    try {
+      const [aaa, best] = issueList(r.db, r.siteId, { limit: 500 }).all.map((i) => i.id) as [number, number];
+      r.db.prepare("update issues set scored = 0, criteria = '[\"2.5.5\"]', label = 'regressed' where id = ?").run(aaa);
+      r.db.prepare("update issues set scored = 0, criteria = '[]', label = 'regressed' where id = ?").run(best);
+      const scan = scanList(r.db, r.siteId).rows[0]!.id;
+      const pageId = issuePages(r.db, [aaa])[aaa]![0]!.id;
+      for (const criteria of ['["1.4.6"]', "[]"]) r.db.prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, first_seen_scan, last_seen_scan) values (?, 'fp-beyond', ?, 'color-contrast', '/html/body/p[2]', '<p>…</p>', 'needs-review', ?, ?, ?)").run(r.siteId, pageId, criteria, scan, scan);
+      work(aaa, best, pageId);
+    } finally {
+      r.db.exec("rollback");
+    }
+  }
+  const show = (what: string[]) => r.db.prepare("update sites set also_show = ? where id = ?").run(JSON.stringify(what), r.siteId);
+  const everywhere = (pageId: number) => {
+    const ids = {
+      list: issueList(r.db, r.siteId, { state: "all", scored: "all", limit: 500 }).all.map((i) => i.id),
+      groups: issueGroups(r.db, r.siteId, { scored: "all" }).groups.flatMap((g) => g.issues.map((i) => i.id)),
+      record: siteRecord(r.db, r.siteId)!.findings.flatMap((g) => g.issues.map((i) => i.id)),
+      page: pageDetail(r.db, pageId)!.findings.map((f) => f.issueId),
+      cameBack: siteOverview(r.db, r.siteId).regressed.map((i) => i.issueId),
+      // The issue's number is the eighth column; what comes before it holds no quoted comma in this site's rows but the text columns do, so it is looked for by its neighbours.
+      csv: [...exportReportAll(r.db, null).lines].slice(1).map((line) => Number(/,(?:yes|no),(\d+),/.exec(line)![1])),
+    };
+    return (id: number) => Object.entries(ids).filter(([, list]) => list.includes(id)).map(([name]) => name);
+  };
+  const ALL = ["list", "groups", "record", "page", "cameBack", "csv"];
+
+  it("is shown nowhere unless the site's settings ask for it", () => {
+    withOthers((aaa, best, pageId) => {
+      const seen = everywhere(pageId);
+      expect(seen(aaa)).toEqual([]);
+      expect(seen(best)).toEqual([]);
+      expect(issueShown(r.db, aaa)).toBe(false);
+      expect(reviewList(r.db, r.siteId, { standard: "other" }).total).toBe(0);
+      expect(reviewGroups(r.db, r.siteId, { standard: "other" }).total).toBe(0);
+      expect(pageDetail(r.db, pageId)!.reviewOther).toEqual([]);
+    });
+  });
+
+  it("is shown by kind when asked for, and never moves the score", () => {
+    withOthers((aaa, best, pageId) => {
+      const score = siteScore(r.db, r.siteId);
+      show(["aaa"]);
+      expect(everywhere(pageId)(aaa)).toEqual(ALL);
+      expect(everywhere(pageId)(best)).toEqual([]);
+      expect(issueShown(r.db, aaa)).toBe(true);
+      const waiting = reviewList(r.db, r.siteId, { standard: "other" }).rows;
+      expect(waiting.length).toBeGreaterThan(0);
+      expect(waiting.every((row) => row.criteria.length > 0)).toBe(true);
+      show(["other"]);
+      expect(everywhere(pageId)(aaa)).toEqual([]);
+      expect(everywhere(pageId)(best).filter((where) => where !== "page")).toEqual(ALL.filter((where) => where !== "page"));
+      expect(siteScore(r.db, r.siteId)).toEqual(score);
+    });
+  });
+
+  it("is a setting of the site, off to begin with, that takes only the kinds there are", () => {
+    expect(alsoShown(r.db, r.siteId)).toEqual([]);
+    expect(updateSite(r.db, r.siteId, { alsoShow: ["aaa"] }).changed).toEqual(["also_show"]);
+    expect(alsoShown(r.db, r.siteId)).toEqual(["aaa"]);
+    expect(() => updateSite(r.db, r.siteId, { alsoShow: ["everything"] as never })).toThrow();
+    updateSite(r.db, r.siteId, { alsoShow: [] });
+    expect(alsoShown(r.db, r.siteId)).toEqual([]);
   });
 });
 

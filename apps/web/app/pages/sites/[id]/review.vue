@@ -3,7 +3,7 @@ import type { MeasuredEnough, ReviewGroup, ReviewRow } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; rows: (ReviewRow & Partial<ReviewGroup>)[]; pageSize: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
+const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; rows: (ReviewRow & Partial<ReviewGroup>)[]; pageSize: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
 const mayDownload = useMayDownload();
 const csv = computed(() => {
   const query = new URLSearchParams(Object.entries(route.query).flatMap(([k, v]) => (typeof v === "string" && k !== "page" ? [[k, v]] : [])));
@@ -63,7 +63,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
     <p class="lede" style="padding-top: 1.75rem">What the engines could not settle. A person can. Your verdicts are recorded and counted beside the score; they never change the automated score.</p>
     <p v-if="data.grouped" class="muted" style="max-width: 60rem">An element that is the same on several pages is listed once, and one verdict covers every page it is on. It is the same only if its place, its HTML and what was measured of it are.</p>
     <div class="filters">
-      <FilterSelect name="standard" label="Standard" fallback="aa" :options="[{ value: 'aa', label: 'WCAG 2.1 A and AA' }, { value: 'other', label: 'AAA, WCAG 2.2, best practices' }, { value: 'all', label: 'Everything' }]" />
+      <FilterSelect v-if="data.alsoShow.length" name="standard" label="Standard" fallback="aa" :options="[{ value: 'aa', label: 'WCAG 2.1 A and AA' }, { value: 'other', label: 'AAA, WCAG 2.2, best practices' }, { value: 'all', label: 'Everything' }]" />
       <FilterSelect name="list" label="List" all="Each element once" :options="[{ value: 'every', label: 'Every page separately' }]" />
       <FilterSelect name="verdict" label="Verdict" fallback="unreviewed" :options="[{ value: 'unreviewed', label: 'Not judged yet' }, { value: 'fail', label: 'Judged a failure' }, { value: 'pass', label: 'Judged a pass' }, { value: 'all', label: 'All' }]" />
       <FilterSelect name="why" label="Why it is uncertain" all="Any reason" :options="[{ value: 'needs-review', label: 'Neither engine could tell' }, { value: 'alfa-failed-axe-unsure', label: 'Alfa failed it; axe-core could not tell' }, { value: 'axe-failed-alfa-unsure', label: 'axe-core failed it; Alfa could not tell' }, { value: 'low-trust-review', label: 'A rule not trusted to decide alone' }]" />

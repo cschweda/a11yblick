@@ -331,6 +331,28 @@ describe("roles", () => {
     expect(db.prepare("select name from sites where id = ?").get(siteA)).toEqual({ name: "Site A, renamed" });
   });
 
+  it("an AAA issue is not to be had, even by its address, until the site's settings ask for it", async () => {
+    const scan = Number(db.prepare("insert into scans (site_id, type, trigger, state, versions, engine_versions, rule_map_version, formula_version, started_at, finished_at) values (?, 'full', 'user', 'completed', '{}', 'alfa 1 / axe 1', '1', '1', '2026-12-01', '2026-12-01')").run(siteA).lastInsertRowid);
+    const issue = Number(db.prepare("insert into issues (site_id, fingerprint, check_id, criteria, scored, state, first_seen_scan, last_seen_scan) values (?, 'aaa-1', 'target-size-enhanced', '[\"2.5.5\"]', 0, 'open', ?, ?)").run(siteA, scan, scan).lastInsertRowid);
+    const list = async () => ((await (await call(`/api/sites/${siteA}/issues?group=none&scored=all`, { as: who.viewer })).json()) as { rows: { id: number }[] }).rows.map((r) => r.id);
+    expect(await list()).not.toContain(issue);
+    for (const path of ["", "/pages", "/report.csv"]) {
+      const answer = await call(`/api/issues/${issue}${path}`, { as: who.editor });
+      expect(answer.status).toBe(404);
+      expect(await answer.text()).toContain("not a failure of the standard");
+    }
+    const put = (as: Who, alsoShow: string[]) => call(`/api/sites/${siteA}/settings`, { as, method: "PUT", body: { alsoShow } });
+    expect((await put(who.viewer, ["aaa"])).status).toBe(403);
+    expect((await put(who.editor, ["everything"])).status).toBe(400);
+    expect((await put(who.editor, ["aaa"])).status).toBe(200);
+    expect(await list()).toContain(issue);
+    expect((await call(`/api/issues/${issue}`, { as: who.viewer })).status).toBe(200);
+    expect((await put(who.editor, [])).status).toBe(200);
+    expect(await list()).not.toContain(issue);
+    db.prepare("delete from issues where id = ?").run(issue);
+    db.prepare("delete from scans where id = ?").run(scan);
+  });
+
   it("only an admin adds or deletes sites, sets robots.txt aside, or sees admin screens", async () => {
     for (const person of [who.editor, who.viewer]) {
       expect((await call("/api/sites", { as: person, method: "POST", body: { name: "New", baseUrl: "https://new.example.org/" } })).status).toBe(403);

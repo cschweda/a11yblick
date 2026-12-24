@@ -414,7 +414,7 @@ ${TILES}
 <div><p class="label">What it measures</p><h2 id="one-h">One number, and what it is made of</h2></div>
 <div>
 <p class="lede">The Automated WCAG 2.1 AA score is the share of checks that passed, out of 100.</p>
-<p>A check is one WCAG 2.1 level A or AA success criterion on one scanned page. It passes or it fails. Best practices, AAA criteria and criteria new in WCAG 2.2 are reported and labelled “not scored”; they cannot move the number. 100 is shown only when nothing failed: with a single failure left, the most a site can show is 99.9.</p>
+<p>A check is one WCAG 2.1 level A or AA success criterion on one scanned page. It passes or it fails. Best practices, AAA criteria and criteria new in WCAG 2.2 are recorded, and shown only for a site whose settings ask for them; they cannot move the number. 100 is shown only when nothing failed: with a single failure left, the most a site can show is 99.9.</p>
 <p>It is not a statement that a site conforms to WCAG. A machine can settle only part of the standard. Whether alternative text is meaningful, whether the page works by keyboard, whether captions are accurate: a person has to check those, and every site’s overview lists the criteria no automated check covers.</p>
 </div>
 </div>
@@ -673,7 +673,7 @@ const technical = page(
 <div><h2 style="font-size:1.75rem">The score</h2></div>
 <div>
 <p>One score for a site: the Automated WCAG 2.1 AA score. Each scanned page is tested against each WCAG 2.1 level A and AA success criterion that a machine can test. A page either passes a criterion or fails it. The score is the share of those checks that passed, out of 100, pooled over every scanned page.</p>
-<p>100 means no automated failure was found. While even one remains, the score shows 99.9 at most. Only WCAG 2.1 A and AA failures can move it: best practices, AAA criteria and criteria new in WCAG 2.2 are reported, labelled “not scored”, and left out.</p>
+<p>100 means no automated failure was found. While even one remains, the score shows 99.9 at most. Only WCAG 2.1 A and AA failures can move it: best practices, AAA criteria and criteria new in WCAG 2.2 are recorded, shown only for a site whose settings ask for them, and left out.</p>
 <p>It is not a statement that a site conforms to WCAG. A machine can settle only part of the standard.</p>
 </div>
 </div>

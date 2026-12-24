@@ -63,7 +63,7 @@ Two different scanning engines test every page. Mostly they agree. When one is u
 |---|---|
 | Success criterion | One numbered requirement of WCAG, such as 1.1.1 "Non-text Content" |
 | Level A, AA | How basic a requirement is. A and AA are what the law generally asks for; both count toward the score |
-| Not scored | A real finding about something outside WCAG 2.1 A and AA (a best practice, or a stricter AAA requirement). Shown, never counted |
+| Not required for AA | A finding about something outside WCAG 2.1 A and AA (AAA, WCAG 2.2 or a best practice). It never counts, and is seen only if the site's settings ask for it (Settings, Which guidelines to show) |
 | Open / Fixed / Page gone | Still there at the last scan / no longer found by a completed scan / the page itself no longer exists |
 | Alfa, axe-core | The two engines. An issue page says which found it; when both did, it is very likely real |
 | Full scan / incremental scan | Every page / only changed pages and pages with open issues |

@@ -66,7 +66,13 @@ export interface SiteSettings {
   staleDays?: number;
   robotsOverride?: { reason: string } | null;
   schedules?: Schedules;
+  /** results outside WCAG 2.1 A and AA to show; they are recorded either way and never scored */
+  alsoShow?: Beyond[];
 }
+
+/** What lies outside WCAG 2.1 A and AA: AAA criteria, and the rest (WCAG 2.2, best practices). */
+export type Beyond = "aaa" | "other";
+export const BEYOND: readonly Beyond[] = ["aaa", "other"];
 
 const lines = (values: string[] | undefined, what: string, max = 50): string[] | undefined => {
   if (values === undefined) return undefined;
@@ -101,6 +107,8 @@ export function updateSite(db: Db, siteId: number, settings: SiteSettings): { si
     if (settings.contentSelector && settings.contentSelector.length > 300) throw new Error("The content-area selector is too long.");
     if (settings.schedules) for (const [kind, schedule] of Object.entries(settings.schedules)) if (schedule && !validSchedule(schedule)) throw new Error(`The ${kind} schedule is not valid.`);
 
+    if (settings.alsoShow?.some((kind) => !BEYOND.includes(kind))) throw new Error("There is no such kind of result to show.");
+
     if (settings.name !== undefined) {
       const name = settings.name.trim();
       if (!name) throw new Error("The site needs a name.");
@@ -121,6 +129,7 @@ export function updateSite(db: Db, siteId: number, settings: SiteSettings): { si
     });
     if (stale !== undefined && stale !== null) db.prepare("update sites set stale_days = ? where id = ?").run(stale, siteId);
     if (settings.schedules) setSchedules(db, siteId, settings.schedules);
+    if (settings.alsoShow) db.prepare("update sites set also_show = ? where id = ?").run(JSON.stringify(BEYOND.filter((kind) => settings.alsoShow!.includes(kind))), siteId);
     const site = getSite(db, siteId)!;
     const changed = (Object.keys(site) as (keyof SiteRow)[]).filter((key) => key !== "created_at" && JSON.stringify(site[key]) !== JSON.stringify(before[key]) && (key as string) !== "scheduled_through");
     return { site, changed };

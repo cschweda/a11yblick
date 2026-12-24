@@ -96,11 +96,14 @@ export async function siteOf(event: H3Event, need: "see" | "edit" = "see", id?: 
  */
 export async function siteOfRow(event: H3Event, table: "issues" | "pages" | "scans", need: "see" | "edit" = "see") {
   sessionOf(event);
-  const { db } = await core();
+  const { db, lib } = await core();
   const id = idParam(event);
   const row = db.prepare(`select site_id from ${table} where id = ?`).get(id) as { site_id: number } | undefined;
   if (!row) return fail(404, "Not found.");
-  return { id, ...(await siteOf(event, need, row.site_id)) };
+  const found = { id, ...(await siteOf(event, need, row.site_id)) };
+  // Outside WCAG 2.1 A and AA, and the site is not set to show such results: not even by its address (design §7.7).
+  if (table === "issues" && !lib.issueShown(db, id)) return fail(404, "This is outside WCAG 2.1 A and AA. It is not a failure of the standard this site is checked against, so it is not shown here.");
+  return found;
 }
 
 export async function record(event: H3Event, action: string, target: string | null, detail: Record<string, unknown> = {}): Promise<void> {

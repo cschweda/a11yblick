@@ -2,7 +2,7 @@
 interface Sched { every: "day" | "week" | "month"; hour: number; weekday?: number; day?: number }
 interface Settings {
   name: string; baseUrl: string; sitemapUrls: string[]; include: string[]; exclude: string[]; pageCap: number | null; depthCap: number | null;
-  contentSelector: string | null; crawlDelayMs: number; hashRouting: boolean; staleDays: number; robotsOverride: boolean; robotsReason: string;
+  contentSelector: string | null; crawlDelayMs: number; hashRouting: boolean; staleDays: number; robotsOverride: boolean; robotsReason: string; alsoShow: string[];
   schedules: { full?: Sched; incremental?: Sched };
 }
 const id = Number(useRoute().params.id);
@@ -25,6 +25,8 @@ const form = reactive({
   hashRouting: s.hashRouting,
   robotsOverride: s.robotsOverride,
   robotsReason: s.robotsReason,
+  showAaa: s.alsoShow.includes("aaa"),
+  showOther: s.alsoShow.includes("other"),
 });
 const sched = (x?: Sched) => reactive({ on: !!x, every: x?.every ?? "week", hour: x?.hour ?? 2, weekday: x?.weekday ?? 0, day: x?.day ?? 1 });
 const full = sched(s.schedules.full);
@@ -50,11 +52,11 @@ async function save() {
       body: {
         name: form.name, sitemapUrls: split(form.sitemapUrls), include: split(form.include), exclude: split(form.exclude),
         pageCap: form.pageCap === "" ? null : Number(form.pageCap), depthCap: form.depthCap === "" ? null : Number(form.depthCap),
-        contentSelector: form.contentSelector, crawlDelayMs: Number(form.crawlDelayMs), staleDays: Number(form.staleDays), hashRouting: form.hashRouting, schedules,
+        contentSelector: form.contentSelector, crawlDelayMs: Number(form.crawlDelayMs), staleDays: Number(form.staleDays), hashRouting: form.hashRouting, schedules, alsoShow: [...(form.showAaa ? ["aaa"] : []), ...(form.showOther ? ["other"] : [])],
         ...(data.value.isAdmin ? { robotsOverride: form.robotsOverride, robotsReason: form.robotsReason } : {}),
       },
     });
-    saved.value = changed.length ? "Saved. Changes apply from the next scan." : "Nothing was changed.";
+    saved.value = !changed.length ? "Nothing was changed." : changed.every((c) => c === "also_show") ? "Saved. It applies now, on every screen of this site." : "Saved. Changes to scanning apply from the next scan.";
     await refresh();
   } catch (e) {
     error.value = (e as Error).message;
@@ -93,6 +95,26 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
             <p class="mono" style="margin: 0">{{ s.baseUrl }}</p>
             <p class="hint">The address cannot be changed: results belong to it. For a different address, add a new site.</p>
           </div>
+        </div>
+      </section>
+
+      <section class="section panel grid12" aria-labelledby="s-show">
+        <div class="col-4">
+          <h2 id="s-show">Which guidelines to show</h2>
+          <p class="muted small">For everyone who can see this site, on every screen, report and download.</p>
+        </div>
+        <div class="col-8 form">
+          <fieldset class="stack" aria-describedby="show-h">
+            <legend class="h3">WCAG 2.1</legend>
+            <label class="check"><input type="checkbox" checked disabled /> <span><strong>Level A</strong>: always shown, and counts toward the score</span></label>
+            <label class="check"><input type="checkbox" checked disabled /> <span><strong>Level AA</strong>: always shown, and counts toward the score</span></label>
+            <label class="check"><input v-model="form.showAaa" type="checkbox" :disabled="off" /> <span><strong>Level AAA</strong>: stricter advice, not required for level AA</span></label>
+          </fieldset>
+          <fieldset class="stack" aria-describedby="show-h">
+            <legend class="h3">Beyond WCAG 2.1</legend>
+            <label class="check"><input v-model="form.showOther" type="checkbox" :disabled="off" /> <span><strong>WCAG 2.2 and best practices</strong>: not required for WCAG 2.1 level AA</span></label>
+          </fieldset>
+          <p id="show-h" class="hint">Levels A and AA are the standard the score is about. The rest is recorded at every scan and never counts, so ticking a box later shows what is already there. Nothing here changes the score.</p>
         </div>
       </section>
 

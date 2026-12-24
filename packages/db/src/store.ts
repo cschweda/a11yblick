@@ -47,6 +47,8 @@ export interface SiteRow {
   crawl_delay_ms: number;
   hash_routing: number;
   stale_days: number;
+  /** JSON: the results outside WCAG 2.1 A and AA this site shows (design §7.7) */
+  also_show: string;
   concurrency: number | null;
   created_at: string;
 }

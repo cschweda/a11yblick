@@ -12,6 +12,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 - **An alert when the scanner stops reporting** for ten minutes. Until now only the status page showed it.
 - **A failure inside an embedded chart, map or video says whose it is:** "Inside an embedded frame from" and the host, in place of "The page as a whole". It appears once the page is next scanned. The failure counts as before.
 - **How many passed checks had something undecided beside them,** on the overview, for each success criterion and on the printed report. The score is unchanged.
+- **Each site's settings say which guidelines to show.** WCAG 2.1 A and AA always; AAA, and WCAG 2.2 with best practices, only if ticked, and neither is to begin with. Left off, they are on no screen, report or download of the site, and an old link to such an issue says it is not a failure of the standard the site is checked against. They are still recorded at every scan, and never counted: no score changes.
 - **A CSV of Needs review,** following its filters, with why each element is uncertain and what was measured.
 - **The full CSV has a button on Issues,** and a column with what each engine said about the element, in its own words.
 

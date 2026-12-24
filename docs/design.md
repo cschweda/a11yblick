@@ -410,6 +410,16 @@ Each scan records the formula version, rule-map version, and engine versions. A 
 
 ---
 
+### 7.7 What is shown
+
+Decided December 24, 2026. The standard the law names is WCAG 2.1 A and AA. A list that also holds AAA advice, WCAG 2.2 or best practices, however it is labelled, is read by a manager or an auditor as a list of failures. So a site shows only results about A and AA criteria. Its settings can add **AAA**, and **WCAG 2.2 and best practices**, each by itself; both are off to begin with, for sites that already existed too.
+
+- It is about showing. Both engines still run in full, everything is stored, and ticking a box later shows what was there. It never moves a score.
+- One rule, in `packages/db/src/views.ts` (`isShown`, `shownIn`), stands under every list, count, record, report, spot check and CSV. A screen cannot forget it.
+- An issue that is not shown is not found by its address either: the answer says that it is outside the standard the site is checked against.
+- An item about both an A or AA criterion and an AAA one is A or AA work, and is shown.
+- Where such results are shown, each says "Not required for WCAG 2.1 AA".
+
 ## 8. Issues and their lifecycle
 
 ### 8.1 Identity
@@ -797,7 +807,7 @@ Each phase ends with checks that must pass before the next starts. **Phases 0–
   - Checks that only Alfa has (45 of them) are named in this project's own words (`packages/db/src/help.ts`), written from what each rule's open-source code tests; only the ~45 most common checks have their own "what is wrong / how to fix" text, the rest link to the W3C or the engine's public rule page.
   - Rules an engine reports that the map does not know are raised as an alert at the end of a scan and listed on Admin → System; until this phase they were only in each page's result.
   - The theme is kept in a cookie as well as on the account, so the first paint is already in the right theme.
-  - The issue list shows scored issues by default; "reported only" issues (AAA, best practice) are one filter away and can never move the score.
+  - The issue list shows scored issues; others (AAA, best practice) only where the site's settings ask for them (§7.7), and they can never move the score.
 
 ### Phase 4: History, operations, v1.0
 

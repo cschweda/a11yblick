@@ -7,6 +7,8 @@ import { checkHelp, registerAct } from "./help.ts";
 import type { Db } from "./open.ts";
 import { PAGE_GONE, SET_ASIDE, siteScore } from "./store.ts";
 import type { EngineNote, Pair, SiteScore } from "./store.ts";
+import { BEYOND } from "./sites.ts";
+import type { Beyond } from "./sites.ts";
 
 // What the web app's screens read (design §11.2). Everything here is a
 // read; nothing here can move a score. The one number, the Automated WCAG
@@ -399,12 +401,13 @@ export function siteOverview(db: Db, siteId: number, now: Date = new Date()): Si
     .sort((a, b) => b.alone - a.alone || (b.together?.points ?? 0) - (a.together?.points ?? 0) || b.pages - a.pages || a.issueId - b.issueId)
     .slice(0, 10);
 
+  const shown = isShown("i.criteria", alsoShown(db, siteId), "i.scored = 1");
   const recentlyFixed = (
     db
       .prepare(
         `select i.id, i.check_id, c.name, max(s.finished_at) as fixed_at, count(distinct o.page_id) as pages
          from issues i left join checks c on c.id = i.check_id join occurrences o on o.issue_id = i.id and o.state = 'fixed' join scans s on s.id = o.fixed_scan
-         where i.site_id = ? and i.state = 'fixed' group by i.id order by fixed_at desc, i.id desc limit 10`,
+         where i.site_id = ? and i.state = 'fixed' and ${shown} group by i.id order by fixed_at desc, i.id desc limit 10`,
       )
       .all(siteId) as { id: number; check_id: string; name: string | null; fixed_at: string; pages: number }[]
   ).map((row) => ({ issueId: row.id, check: row.check_id, title: titleOf(row.check_id, row.name), fixedAt: row.fixed_at, pages: row.pages }));
@@ -413,7 +416,7 @@ export function siteOverview(db: Db, siteId: number, now: Date = new Date()): Si
     db
       .prepare(
         `select i.id, i.check_id, c.name, (select count(distinct o.page_id) from occurrences o where o.issue_id = i.id and o.state = 'open') as pages
-         from issues i left join checks c on c.id = i.check_id where i.site_id = ? and i.state = 'open' and i.label = 'regressed' order by i.last_seen_scan desc, i.id limit 10`,
+         from issues i left join checks c on c.id = i.check_id where i.site_id = ? and i.state = 'open' and i.label = 'regressed' and ${shown} order by i.last_seen_scan desc, i.id limit 10`,
       )
       .all(siteId) as { id: number; check_id: string; name: string | null; pages: number }[]
   ).map((row) => ({ issueId: row.id, check: row.check_id, title: titleOf(row.check_id, row.name), pages: row.pages }));
@@ -435,8 +438,8 @@ export function siteOverview(db: Db, siteId: number, now: Date = new Date()): Si
     reviewByLabel: tally("select agreement as label, count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed' and " + isAA("criteria") + " group by agreement"),
     openIssues: openByOwner(db, siteId),
     needsReview: count(`select count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed' and ${isAA("criteria")}`),
-    falsePositiveIssues: count("select count(*) as n from issues where site_id = ? and state = 'false-positive'"),
-    acknowledgedIssues: count("select count(*) as n from issues where site_id = ? and state = 'acknowledged'"),
+    falsePositiveIssues: count(`select count(*) as n from issues i where i.site_id = ? and i.state = 'false-positive' and ${shown}`),
+    acknowledgedIssues: count(`select count(*) as n from issues i where i.site_id = ? and i.state = 'acknowledged' and ${shown}`),
     confirmedByReview: count(`select count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'fail' and ${isAA("criteria")}`),
     notTestable: scoredCriteria(m).filter((c) => untestable.has(c.id)),
     fixFirst,
@@ -528,6 +531,8 @@ export interface IssueFilter {
   dir?: "asc" | "desc";
   limit?: number;
   offset?: number;
+  /** also what the site's settings do not show; for the program's own use, never set from a request */
+  hiddenToo?: boolean;
 }
 
 export interface IssueRow {
@@ -585,6 +590,7 @@ export function issueList(db: Db, siteId: number, filter: IssueFilter = {}): { t
   if (filter.label) (where.push("i.label = ?"), args.push(filter.label));
   const scored = filter.scored ?? "yes";
   if (scored !== "all") where.push(scored === "yes" ? "i.scored = 1" : "i.scored = 0");
+  if (!filter.hiddenToo) where.push(isShown("i.criteria", alsoShown(db, siteId), "i.scored = 1"));
   if (filter.engine) where.push(`exists (select 1 from occurrences o where o.issue_id = i.id and o.agreement in (${ENGINE_LABELS[filter.engine].map((l) => `'${l}'`).join(", ")}))`);
 
   const gains = pointsGained(db, siteId);
@@ -798,7 +804,7 @@ export function issueDetail(db: Db, issueId: number, options: { limit?: number; 
   const base = db.prepare("select site_id, decided_by, decided_at from issues where id = ?").get(issueId) as { site_id: number; decided_by: string | null; decided_at: string | null } | undefined;
   if (!base) return null;
   const m = map();
-  const row = issueList(db, base.site_id, { state: "all", scored: "all", limit: 500 }).all.find((r) => r.id === issueId);
+  const row = issueList(db, base.site_id, { state: "all", scored: "all", limit: 500, hiddenToo: true }).all.find((r) => r.id === issueId);
   if (!row) return null;
   const gains = pointsGained(db, base.site_id);
   const check = m.checks[row.check];
@@ -1009,13 +1015,14 @@ export function pageDetail(db: Db, pageId: number): PageDetail | null {
       return { id, title: info?.title ?? "", level: info?.level ?? "", outcome: outcome === "other" ? pair.outcome : outcome === "passed" && pair.outcome === "failed" ? "passed (false positive set aside)" : outcome, issues: pair.issues };
     })
     .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+  const visible = shownIn(db, page.site_id);
   const info = new Map((db.prepare("select i.id, i.check_id, c.name, i.state, i.owner, i.scored from issues i left join checks c on c.id = i.check_id where i.id in (select issue_id from occurrences where page_id = ?)").all(pageId) as { id: number; check_id: string; name: string | null; state: string; owner: string | null; scored: number }[]).map((r) => [r.id, r]));
   const issueOf = new Map((db.prepare("select id, issue_id from occurrences where page_id = ?").all(pageId) as { id: number; issue_id: number }[]).map((r) => [r.id, r.issue_id]));
   const findings = occurrenceRows(db, "o.page_id = ? and o.state != 'page-gone'", [pageId], 500).map((occurrence): PageFinding => {
     const issue = info.get(issueOf.get(occurrence.id)!)!;
     const title = titleOf(issue.check_id, issue.name);
     return { ...occurrence, issueId: issue.id, check: issue.check_id, title, help: checkHelp(issue.check_id, title), engineRules: engineRules(m.checks[issue.check_id]?.rules ?? [], m.engines.axe), issueState: issue.state, owner: issue.owner, scored: issue.scored === 1 };
-  });
+  }).filter((f) => visible(f.criteria, f.scored));
   const history = (
     db
       .prepare("select a.scan_id, a.created_at, s.type, s.state, a.status, a.reason, a.http_status from page_attempts a join scans s on s.id = a.scan_id where a.page_id = ? order by a.scan_id desc limit 50")
@@ -1135,6 +1142,34 @@ export function scanDetail(db: Db, scanId: number, options: { status?: string; l
  * 2.2, best practices) is kept, and is never in a count a reader takes for
  * the A/AA work left to do (§8.5). The ids come from the rule map.
  */
+/** What this site shows of the results outside WCAG 2.1 A and AA. Nothing, unless its settings say so (§7.7). */
+export function alsoShown(db: Db, siteId: number): Beyond[] {
+  const row = db.prepare("select also_show from sites where id = ?").get(siteId) as { also_show: string } | undefined;
+  const listed = parse<unknown>(row?.also_show, []);
+  return Array.isArray(listed) ? BEYOND.filter((kind) => listed.includes(kind)) : [];
+}
+
+const aaaIds = () => map().criteria.filter((c) => c.level === "AAA").map((c) => c.id);
+
+/** The same rule in SQL. `scored` is a condition that already means A or AA, where the row has one. */
+const isShown = (column: string, also: Beyond[], scored: string = isAA(column)): string => {
+  const isAAA = `exists (select 1 from json_each(${column}) where value in (${aaaIds().map((id) => `'${id}'`).join(", ")}))`;
+  return `(${[scored, ...(also.includes("aaa") ? [isAAA] : []), ...(also.includes("other") ? [`not ${isAAA}`] : [])].join(" or ")})`;
+};
+
+/** Whether a result of this site is shown, by its criteria and whether it counts toward the score. */
+export function shownIn(db: Db, siteId: number): (criteria: string[], scored: boolean) => boolean {
+  const also = alsoShown(db, siteId);
+  const aaa = new Set(aaaIds());
+  return (criteria, scored) => scored || also.includes(criteria.some((id) => aaa.has(id)) ? "aaa" : "other");
+}
+
+/** False for an issue its site's settings keep out of sight, however it was come by. */
+export function issueShown(db: Db, issueId: number): boolean {
+  const issue = db.prepare("select site_id, criteria, scored from issues where id = ?").get(issueId) as { site_id: number; criteria: string; scored: number } | undefined;
+  return issue ? shownIn(db, issue.site_id)(parse<string[]>(issue.criteria, []), issue.scored === 1) : false;
+}
+
 let scoredIds = "";
 const isAA = (column: string): string => {
   scoredIds ||= scoredCriteria(map()).map((c) => `'${c.id}'`).join(", ");
@@ -1179,8 +1214,8 @@ export interface ReviewFilter {
   offset?: number;
 }
 
-function reviewWhere(siteId: number, filter: ReviewFilter): { where: string; args: (string | number)[] } {
-  const where = ["r.site_id = ?", "r.present = 1"];
+function reviewWhere(db: Db, siteId: number, filter: ReviewFilter): { where: string; args: (string | number)[] } {
+  const where = ["r.site_id = ?", "r.present = 1", isShown("r.criteria", alsoShown(db, siteId))];
   const args: (string | number)[] = [siteId];
   const verdict = filter.verdict ?? "unreviewed";
   if (verdict !== "all") (where.push("r.verdict = ?"), args.push(verdict));
@@ -1205,7 +1240,7 @@ function reviewRows(db: Db, where: string, args: (string | number)[], tail = "")
 }
 
 export function reviewList(db: Db, siteId: number, filter: ReviewFilter = {}): { total: number; rows: ReviewRow[] } {
-  const { where, args } = reviewWhere(siteId, filter);
+  const { where, args } = reviewWhere(db, siteId, filter);
   const total = (db.prepare(`select count(*) as n from review_items r where ${where}`).get(...args) as { n: number }).n;
   return { total, rows: reviewRows(db, where, [...args, Math.min(filter.limit ?? 50, 500), filter.offset ?? 0], "limit ? offset ?") };
 }
@@ -1227,7 +1262,7 @@ export interface ReviewGroup extends ReviewRow {
 
 /** Needs review with each element once, those on the most pages first. */
 export function reviewGroups(db: Db, siteId: number, filter: ReviewFilter = {}): { total: number; items: number; rows: ReviewGroup[] } {
-  const { where, args } = reviewWhere(siteId, filter);
+  const { where, args } = reviewWhere(db, siteId, filter);
   const by = SAME.map((column) => `r.${column}`).join(", ");
   const counted = db.prepare(`select count(*) as total, coalesce(sum(n), 0) as items from (select count(*) as n from review_items r where ${where} group by ${by})`).get(...args) as { total: number; items: number };
   const groups = db
@@ -1763,7 +1798,7 @@ export function exportReport(db: Db, siteId: number, filter: IssueFilter = {}, n
 export function exportIssueReport(db: Db, issueId: number, now: Date = new Date()): Csv | null {
   const issue = db.prepare("select site_id from issues where id = ?").get(issueId) as { site_id: number } | undefined;
   if (!issue) return null;
-  return csv(db, issue.site_id, `issue-${issueId}`, REPORT_HEADER, reportRows(db, issue.site_id, { state: "all", scored: "all" }, issueId), now);
+  return csv(db, issue.site_id, `issue-${issueId}`, REPORT_HEADER, reportRows(db, issue.site_id, { state: "all", scored: "all", hiddenToo: true }, issueId), now);
 }
 
 /** The same report for several sites in one file (`null`: every site). Open issues, scored or not. */

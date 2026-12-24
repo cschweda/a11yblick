@@ -112,7 +112,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
       <div class="col-4"><p class="label">What it measures</p><h2 id="one-h">One number, and what it is made of</h2></div>
       <div class="col-8">
         <p class="lede">The Automated WCAG 2.1 AA score is the share of checks that passed, out of 100.</p>
-        <p>A check is one WCAG 2.1 level A or AA success criterion on one scanned page. It passes or it fails. Best practices, AAA criteria and criteria new in WCAG 2.2 are reported and labelled “not scored”; they cannot move the number. 100 is shown only when nothing failed: with a single failure left, the most a site can show is 99.9.</p>
+        <p>A check is one WCAG 2.1 level A or AA success criterion on one scanned page. It passes or it fails. Best practices, AAA criteria and criteria new in WCAG 2.2 are recorded, and shown only for a site whose settings ask for them; they cannot move the number. 100 is shown only when nothing failed: with a single failure left, the most a site can show is 99.9.</p>
         <p>It is not a statement that a site conforms to WCAG. A machine can settle only part of the standard. Whether alternative text is meaningful, whether the page works by keyboard, whether captions are accurate: a person has to check those, and every site’s overview lists the criteria no automated check covers.</p>
       </div>
     </section>

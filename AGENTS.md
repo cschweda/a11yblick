@@ -14,7 +14,7 @@ Status: Phases 0 to 4 are built (`scan-core`, `cli`, `db`, `module-api`, `net-po
 
 ## Rules that are not negotiable
 
-1. **Only WCAG 2.1 A/AA can move the score.** Best practices, ARIA Authoring Practices, AAA, WCAG 2.2-only criteria, and every module are reported but never scored. No composite index.
+1. **Only WCAG 2.1 A/AA can move the score.** Best practices, ARIA Authoring Practices, AAA, WCAG 2.2-only criteria, and every module are recorded but never scored, and are shown only for a site whose settings ask for them (off by default, design §7.7). No composite index.
 2. **Never say "compliant."** The UI says "Automated WCAG 2.1 AA score."
 3. **Never report a fix that didn't happen.** Only pages with status `scanned` count. An occurrence on a page that failed, was blocked, was unstable, or wasn't scanned stays open. Firewall challenge pages are never scored. (design §5.2, §8)
 4. **Uncertain results don't score.** Can't-tell / incomplete results go to Needs review. Reviewer verdicts never change the automated score; only reviewer-asserted false positives leave it, audited and counted.

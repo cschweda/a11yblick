@@ -29,7 +29,7 @@ const groups = computed(() => {
 const parts = computed(() =>
   [
     { name: "Counts toward the score", groups: groups.value.filter((g) => g.first.scored) },
-    { name: "Reported, not scored", groups: groups.value.filter((g) => !g.first.scored) },
+    { name: "Not required for WCAG 2.1 AA, and not scored", groups: groups.value.filter((g) => !g.first.scored) },
   ].filter((part) => part.groups.length),
 );
 // The page's results, sorted by what came of each success criterion.
@@ -249,7 +249,7 @@ const titleOf = (url: string) => {
           <tbody v-for="part in parts" :key="part.name">
             <tr class="break"><th scope="rowgroup" colspan="5">{{ part.name }} <span class="muted">{{ plural(part.groups.length, "issue") }}</span></th></tr>
             <tr v-for="g in part.groups" :key="g.first.issueId">
-              <th scope="row"><NuxtLink :to="`/issues/${g.first.issueId}`">{{ g.first.title }}</NuxtLink><div v-if="!g.first.scored" class="small" style="font-weight: 400"><span class="tag">Not scored</span></div></th>
+              <th scope="row"><NuxtLink :to="`/issues/${g.first.issueId}`">{{ g.first.title }}</NuxtLink><div v-if="!g.first.scored" class="small" style="font-weight: 400"><span class="tag">Not required for AA</span></div></th>
               <td class="wide">
                 <span class="mono" style="overflow-wrap: anywhere">{{ whereOf(g.first.nodePath, g.first.notes) }}</span> <span v-if="numberOf(g.first.nodePath)" class="tag">Number {{ numberOf(g.first.nodePath) }} in the picture</span><pre v-if="g.first.snippet" class="snippet">{{ g.first.snippet }}</pre>
                 <details v-if="g.all.length > 1" style="margin-top: 0.5rem">

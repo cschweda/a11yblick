@@ -74,7 +74,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
           <p style="display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: baseline">
             <strong><StateWord :value="issue.state" /></strong>
             <span v-if="issue.label" class="tag tag-strong">{{ issue.label === "regressed" ? "Came back" : issue.label === "engine-update" ? "From an engine update" : "New" }}</span>
-            <span v-if="!issue.scored" class="tag">Not scored: reported only</span>
+            <span v-if="!issue.scored" class="tag">Not required for WCAG 2.1 AA</span>
             <span class="muted">{{ ownerWord(issue.owner) }}</span>
           </p>
           <div v-if="issue.fixed" class="fixedfact">
