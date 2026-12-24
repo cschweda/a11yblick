@@ -27,6 +27,9 @@ services:
       # the worker is never given a key.
       A11YBLICK_RESEND_KEY: ${A11YBLICK_RESEND_KEY:-}
       A11YBLICK_MAIL_FROM: ${A11YBLICK_MAIL_FROM:-}
+      # Optional: what a screen reader said on the pages, from Voicecap.
+      A11YBLICK_VOICECAP_URL: ${A11YBLICK_VOICECAP_URL:-}
+      A11YBLICK_VOICECAP_TOKEN: ${A11YBLICK_VOICECAP_TOKEN:-}
       TZ: ${TZ:-America/Chicago}
     volumes:
       - data:/data

@@ -15,7 +15,7 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { auth, createSite, markIssue, requestScan, getSpotCheck, requestPageCheck, requestSpotCheck, shotRoot, updateSite } from "@a11yblick/db";
+import { auth, createSite, keepReading, markIssue, parseReading, requestScan, getSpotCheck, requestPageCheck, requestSpotCheck, shotRoot, updateSite } from "@a11yblick/db";
 import { scanPage } from "@a11yblick/scan-core";
 import { rig } from "../apps/worker/test/helpers.ts";
 import { RESULTS_DIR } from "./lib/out.ts";
@@ -62,6 +62,9 @@ const page = r.db.prepare("select id, url from pages where site_id = ? order by 
 const scan = r.db.prepare("select id from scans where site_id = ? order by id desc limit 1").get(r.siteId) as { id: number };
 requestSpotCheck(r.db, { siteId: r.siteId, url: page.url, by: admin.email });
 // And a page checked as one that belongs to no site, whose result has a screen of its own.
+// What a screen reader said on it, as a Voicecap report gives it.
+const reading = parseReading({ schemaVersion: 1, kind: "voicecap-report", siteAddress: page.url, screenReader: "NVDA", generated: { at: "2026-11-11" }, pages: [{ path: new URL(page.url).pathname, status: "transcribed", captured: { read: 36, headings: 4, tab: 29 }, firstLines: ["same page, link, Skip to navigation"], flags: [], transcriptsFrom: { run: "2026-11-04_0654" } }] });
+keepReading(r.db, reading!, { url: "https://voicecap.example.org/report.html", shared: "one" });
 const single = requestPageCheck(r.db, { url: page.url, by: admin.email }, { privateHosts: true });
 // One at a time: the worker takes one such check each time round.
 for (let i = 0; i < 5 && getSpotCheck(r.db, single.id)!.state !== "done"; i++) await worker.drain();

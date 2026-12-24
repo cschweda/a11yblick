@@ -4,6 +4,12 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.24] - 2026-12-24
+
+### Added
+
+- **What NVDA said on a page, beside its results.** An instance can be given the address of a Voicecap site (`A11YBLICK_VOICECAP_URL`). The web app fetches its reports every six hours, matches them to pages by address, and shows on each page the day NVDA, a screen reader, read it, how much it spoke, its first lines, and a link to everything it said. A site's overview and its auditors' page say how many of its pages have been read, and the list downloads as a CSV. It never changes a score, and it is never said that a person listened. If Voicecap cannot be reached, the last reading stays, with its date. A token is sent only if one is set, and only the web container has it.
+
 ## [1.0.23] - 2026-12-24
 
 ### Added

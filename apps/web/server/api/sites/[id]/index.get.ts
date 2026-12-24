@@ -12,5 +12,6 @@ export default heavyHandler(async (event) => {
     overview: lib.siteOverview(db, siteId),
     status: lib.siteStatus(db, siteId),
     spotChecks: lib.recentSpotChecks(db, siteId, 5),
+    readings: lib.siteReadings(db, siteId),
   };
 });

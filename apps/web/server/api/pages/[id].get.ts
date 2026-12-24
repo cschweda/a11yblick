@@ -13,5 +13,5 @@ export default heavyHandler(async (event) => {
   const shot = found ? { at: found.at, scanId: found.scanId, width: found.width, height: found.height, cut: found.cut, marks: found.marks, unmarked: found.unmarked } : null;
   // A scan waiting or under way for this site: the page says so, and reloads itself when it ends.
   const scanning = scanningOf(db, lib, page.siteId);
-  return { site: { id: site.id, name: site.name }, canEdit, isAdmin, page, shot, scanning };
+  return { site: { id: site.id, name: site.name }, canEdit, isAdmin, page, shot, scanning, reading: lib.pageReading(db, page.id) };
 });

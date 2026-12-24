@@ -12,6 +12,9 @@ export const fmtScore = (n: number | null | undefined) => (n === null || n === u
 export const fmtPoints = (n: number) => (n > 0 ? `+${n.toFixed(1)}` : n.toFixed(1));
 export const plural = (n: number, one: string, many = `${one}s`) => `${fmtInt(n)} ${n === 1 ? one : many}`;
 
+/** A day with no time to it ("2026-11-04"), the same in every time zone. */
+export const fmtDay = (day: string | null | undefined) => (day ? fmtDate(`${day}T00:00:00Z`, "UTC", "date") : "a day the report does not give");
+
 export function fmtDate(iso: string | null | undefined, timeZone: string, style: "full" | "date" | "short" = "full"): string {
   if (!iso) return "—";
   const date = new Date(iso);

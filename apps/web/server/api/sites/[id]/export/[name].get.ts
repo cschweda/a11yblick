@@ -27,7 +27,9 @@ export default heavyHandler(async (event) => {
             ? lib.exportCriteria(db, siteId)
             : name === "images-to-fix"
               ? lib.exportImages(db, siteId)
-              : null;
+              : name === "screen-reader"
+                ? lib.exportReadings(db, siteId)
+                : null;
   if (!file) return fail(404, "Not found.");
   await record(event, "export", `site:${siteId}`, { file: name });
   return sendCsv(event, file);

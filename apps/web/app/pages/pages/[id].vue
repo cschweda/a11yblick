@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PageDetail } from "@a11yblick/db";
+import type { PageDetail, PageReading } from "@a11yblick/db";
 import type { Scanning } from "../../composables/scan";
 
 const id = Number(useRoute().params.id);
@@ -12,7 +12,7 @@ interface Shot {
   unmarked: number;
   marks: { n: number; path: string }[];
 }
-const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; isAdmin: boolean; page: PageDetail; shot: Shot | null; scanning: Scanning | null }>(`/api/pages/${id}`);
+const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; isAdmin: boolean; page: PageDetail; shot: Shot | null; scanning: Scanning | null; reading: PageReading | null }>(`/api/pages/${id}`);
 const numberOf = (path: string | null) => (path ? (data.value.shot?.marks.find((m) => m.path === path)?.n ?? null) : null);
 const page = computed(() => data.value.page);
 const open = computed(() => page.value.findings.filter((f) => f.state === "open"));
@@ -287,6 +287,20 @@ const titleOf = (url: string) => {
         Form fields, email addresses and phone numbers were blocked out in grey before the picture was taken.
       </p>
       <ShotView :page-id="page.id" :width="data.shot.width" :height="data.shot.height" :version="data.shot.at" :alt="`The page as it was scanned${data.shot.marks.length ? `, with ${data.shot.marks.length === 1 ? 'one failing element' : `${data.shot.marks.length} failing elements`} outlined and numbered` : ''}. Each element is described in the table above.`" />
+    </section>
+
+    <section v-if="data.reading" class="section panel" aria-labelledby="said-h">
+      <h2 id="said-h">What {{ data.reading.screenReader }} said</h2>
+      <p v-if="data.reading.complete">{{ data.reading.screenReader }}, a screen reader blind people use, read this page on <strong>{{ fmtDay(data.reading.readOn) }}</strong>. It spoke {{ plural(data.reading.lines.read, "line") }} reading the page through, {{ fmtInt(data.reading.lines.headings) }} moving by heading and {{ fmtInt(data.reading.lines.tab) }} moving with the Tab key. {{ data.reading.problems ? `${plural(data.reading.problems, "problem")} ${data.reading.problems === 1 ? "was" : "were"} flagged in what it said.` : "No problem was flagged in what it said." }}</p>
+      <p v-else>{{ data.reading.screenReader }}, a screen reader blind people use, did not read this page to the end on <strong>{{ fmtDay(data.reading.readOn) }}</strong>.<template v-if="data.reading.result"> {{ data.reading.result }}</template></p>
+      <template v-if="data.reading.firstLines.length">
+        <h3>The first lines it spoke</h3>
+        <ul class="small">
+          <li v-for="(line, i) in data.reading.firstLines" :key="i">“{{ line }}”</li>
+        </ul>
+      </template>
+      <p><a :href="data.reading.reportUrl" target="_blank" rel="noopener noreferrer">Everything it said, in the Voicecap report<span class="sr-only"> (opens in a new tab)</span></a></p>
+      <p class="small muted">A program, Voicecap, had {{ data.reading.screenReader }} read the page and kept every word. That is not a person having listened to it, and it is not in the score. The page may have changed since that day.<template v-if="data.reading.copyNote"> {{ data.reading.copyNote }}</template></p>
     </section>
 
     <section class="section panel" aria-labelledby="cmp-h">

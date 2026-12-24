@@ -4,6 +4,7 @@ import { keepBackups } from "../utils/backups";
 import { opened } from "../utils/core";
 import { mailConfigured, sendMail } from "../utils/mail";
 import { watchMemory } from "../utils/memory";
+import { fetchReadings, voicecapOn } from "../utils/voicecap";
 
 // On start: open both databases, print the one-time setup link if nobody
 // has an account yet (design §10.3), and keep the small housekeeping going.
@@ -87,7 +88,20 @@ export default defineNitroPlugin(async (nitro) => {
   };
   const watchAlerts = setInterval(() => void lookOut().catch((error: unknown) => say({ event: "alerts-not-looked-at", reason: error instanceof Error ? error.message : String(error) })), config.mail.alerts.lookEverySeconds * 1000);
   watchAlerts.unref();
+  // What a screen reader said on these pages, when the instance has a Voicecap address.
+  const listen = async () => {
+    try {
+      const got = await fetchReadings({ db: scanDb(), lib });
+      if (got.kept || got.failed.length) say({ event: "voicecap-read", ...got });
+    } catch (error) {
+      say({ event: "voicecap-not-read", reason: error instanceof Error ? error.message : String(error) });
+    }
+  };
+  const watchReadings = voicecapOn() ? setInterval(() => void listen(), config.voicecap.everyHours * 3_600_000) : undefined;
+  watchReadings?.unref();
+  if (watchReadings) void listen();
   nitro.hooks.hook("close", () => {
+    clearInterval(watchReadings);
     clearInterval(tidy);
     clearInterval(watchAlerts);
     endBackups();

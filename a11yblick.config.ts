@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.23",
+  version: "1.0.24",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -748,6 +748,20 @@ export interface Setting {
 }
 
 /**
+ * What a screen reader said on the pages, from the reports Voicecap
+ * publishes. Shown beside a page's results, never in the score. Off until
+ * `A11YBLICK_VOICECAP_URL` is set.
+ */
+export const voicecap = {
+  /** How often the list of reports is asked for. A report is fetched only when the list says it changed. */
+  everyHours: 6,
+  timeoutMs: 30_000,
+  /** The largest report so far is 8 MB. */
+  maxBytes: 32 * MB,
+  maxSites: 200,
+} as const;
+
+/**
  * Every setting a person running an instance may put in `deploy/.env`, in
  * the order `deploy/.env.example` lists them. That file is written from this
  * list by `pnpm config:sync`; do not edit it by hand.
@@ -793,6 +807,16 @@ export const settings: readonly Setting[] = [
     name: "A11YBLICK_MAIL_FROM",
     example: "",
     about: ["The address email is sent from, on a domain verified with Resend.", "  A11YBLICK_MAIL_FROM=a11yblick <noreply@example.org>"],
+  },
+  {
+    name: "A11YBLICK_VOICECAP_URL",
+    example: "",
+    about: ["Optional. The https address of a Voicecap site: what NVDA said on each page", "is then shown beside its results, with the date. It never changes a score."],
+  },
+  {
+    name: "A11YBLICK_VOICECAP_TOKEN",
+    example: "",
+    about: ["Only if that site asks for one. Only the web container reads it."],
   },
   {
     name: "A11YBLICK_COMPOSE",
@@ -841,5 +865,5 @@ export const settings: readonly Setting[] = [
  */
 export const otherVariables = "see the comment above" as const;
 
-const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, scanning, crawl, accounts, retention, ci, modules, mail, settings } as const;
+const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, scanning, crawl, accounts, retention, ci, modules, mail, voicecap, settings } as const;
 export default config;

@@ -322,6 +322,17 @@ Agencies post flyers and newsletters as pictures. When the details in the pictur
 
 **Seeing it.** A reviewer can enlarge a measured colour pair and see the element outlined in the page's own picture. Its place is stored with the item and used only with the picture of the same scan.
 
+### 5.13 What a screen reader said (built in 1.0.24)
+
+Voicecap is a separate program that has NVDA, a screen reader, read a page and keeps every word it speaks. An instance given the address of a Voicecap site shows, beside a page's results, what was said there.
+
+- **Never in the score,** and not a finding: it opens no issue and adds nothing to Needs review. A problem Voicecap flagged is counted beside the reading and explained in its own report.
+- **Said as what happened.** "NVDA read this page on" a day. Not that a person listened: no one is said to have. Every reading carries its date, and the words that the page may have changed since. A reading that stopped early is shown as one that did, and is not counted among the pages read. When the runs read a copy of the site at another address, that is said too.
+- **Matched by address:** host, path and query, without the last slash. A page no report has shows nothing. The count for a site is out of the pages in its score.
+- **Fetched by the web app, never by the worker** (`apps/web/server/utils/voicecap.ts`), because of the token. Only the https address in `A11YBLICK_VOICECAP_URL` is asked; no redirect is followed; an answer has a time and a size limit (`voicecap` in the config file). The list of reports is asked for every six hours and a report is fetched only when the list says it changed. What comes back is read field by field, kept as data and shown as text, with email addresses and phone numbers masked (§10.4).
+- **When it cannot be reached,** the last reading stays, with its date, and the log says why.
+- **Signed in only.** It is on no public page.
+
 ## 6. Crawling and scanning a site
 
 ### 6.1 Crawler
@@ -903,7 +914,7 @@ Each ships as its own release with its own checks. Suggested order, highest valu
 **Next, in this order** (decided December 24, 2026, by the owner; they come before the list above):
 
 - **Check one page:** built; see §6.2.
-- **Voicecap beside the pages** (asked for December 24, 2026): what NVDA said on a page, from the reports Voicecap publishes, shown with its date beside that page's results, and how many of a site's pages NVDA has read. Never in the score. Said as "NVDA read this page", which is what happened, and not as a person having listened. Fetched by the web app, never by the worker.
+- **Voicecap beside the pages:** built; see §5.13.
 - **A third engine as a cross-check:** IBM's Equal Access engine (`accessibility-checker-engine`, Apache 2.0) run on the pages a site's score is made of, and its result shown beside the score. It never counts in the score, so the score stays comparable over time (rule 5) and the cross-check stays independent of it. What only it reports goes to Needs review. Before it is built: its time and memory per page measured on the server, and its rules run on the W3C's test cases as the other two are. The technical details, security page, README and AGENTS.md change in the release that has it, not before.
 
 Modules never change the accessibility score; each module's checks include "the WCAG score is identical with the module on or off." A module produces no score of its own, with one exception to be settled when item 13 is built: the Lighthouse module reports the scores Lighthouse itself computes, labelled as Lighthouse's.
