@@ -1,8 +1,8 @@
 import type { Db } from "./open.ts";
 import { loadRuleMap } from "@a11yblick/scan-core";
-import { checkHelp } from "./help.ts";
+import { faultHelp } from "./help.ts";
 import { siteScore } from "./store.ts";
-import { criteriaTable, csv, fixedFacts, isAA, issueList, pageList, scanList, scoreHistory, titleOf } from "./views.ts";
+import { criteriaTable, csv, failureOf, fixedFacts, isAA, issueList, pageList, scanList, scoreHistory, titleOf } from "./views.ts";
 import type { Csv } from "./views.ts";
 
 // Ten questions an auditor, counsel or a manager asks about one site
@@ -95,7 +95,7 @@ const asked: Record<string, Asked> = {
         brief: ["issue", "what is wrong", "how to fix it", "criteria", "pages", "places"],
         header: ["issue", "what is wrong", "how to fix it", "criteria", "level", "severity", "whose", "pages", "places", "first seen (UTC)", "last seen (UTC)"],
         rows: all.map((i) => {
-          const help = checkHelp(i.check, i.title);
+          const help = faultHelp(i.check, i.title);
           return [i.id, help.wrong || i.title, help.fix, aa(i.criteria), i.level, i.severity, i.owner, i.pages, i.openOccurrences, i.firstSeen, i.lastSeen];
         }),
       };
@@ -164,7 +164,7 @@ const asked: Record<string, Asked> = {
         .all(siteId) as { check_id: string; name: string | null; url: string; node_path: string | null; verdict: string; reviewer: string | null; reviewed_at: string | null; note: string | null; basis: string | null }[];
       const aside = pageList(db, siteId).all.filter((p) => p.setAside);
       const rows: Cell[][] = [
-        ...issues.map((i): Cell[] => [i.decided_at, i.decided_by, "marked a false positive", titleOf(i.check_id, i.name), `issue ${i.id}`, i.reason, "yes"]),
+        ...issues.map((i): Cell[] => [i.decided_at, i.decided_by, "marked a false positive", failureOf(i.check_id, i.name), `issue ${i.id}`, i.reason, "yes"]),
         ...aside.map((p): Cell[] => [p.setAside!.at, p.setAside!.by, "page set aside", "", p.url, p.setAside!.reason, "yes"]),
         ...verdicts.map((v): Cell[] => [v.reviewed_at, v.reviewer, v.verdict === "fail" ? "judged a failure" : "judged a pass", titleOf(v.check_id, v.name), v.node_path ? `${v.url} ${v.node_path}` : v.url, v.note ?? (v.basis === "measured" ? "its measured contrast meets the ratio" : null), "no"]),
       ];

@@ -4,6 +4,19 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.23] - 2026-12-24
+
+### Added
+
+- **Check one page**, in the main menu for editors and admins: type any public web address and see its score, every failure with its code, what a person should look at, and what each engine said. The page need not belong to a site. Nothing is written to any site, only whoever asked sees the result, and it is deleted after a week. The other server's robots.txt is obeyed, private addresses are refused, and each person has an hourly limit.
+
+### Changed
+
+- **The first screen leads with the pages that have failures, not the number of issues.** One problem on 27 pages, in 29 images, was shown as "3", because an issue is one way of writing the code. It now says 27 pages, and 29 elements to fix in 3 groups. The overview explains each of these in plain words, and the issue list leads with pages and elements too.
+- **What has been fixed is said beside what is left:** elements fixed, pages cleared and groups finished, for each site and each issue. Something counts as fixed only when a scan has read its page again and no longer found it, and not when the same problem is still there written differently.
+- **Failures are named by what is wrong.** They carried the rule's name, which says what should be so: a page without a title was listed as "Page has a title". Now it is "Page has no title", and so for every check that can count in the score, on the screens, in the reports and in the CSV files. What nobody has settled, under Needs review, keeps the rule's name.
+- The main menu is set a little tighter, so that it stays on one line with the new item.
+
 ## [1.0.22] - 2026-12-24
 
 ### Added

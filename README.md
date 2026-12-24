@@ -56,6 +56,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **Monitors many sites** from their sitemaps, with link-following fallback, scope rules, and page caps — from 10-page sites to 2,000+. An address with and without its last slash is one page.
 - **A site inside another site's folder is its own site**: `https://www.example.gov/parks/` gets its own pages, score and history, and can be left out of the larger site's. A page left out of a site's scope leaves its score at the next scan, and is never called fixed.
 - **Full and incremental scans**: weekly full scans, nightly checks of new and changed pages, rescans of specific URLs, and instant single-page spot checks.
+- **Check one page**: any public web address, scored at once with every finding, without adding a site.
 - **Live scan status**: progress, pages per hour, estimated finish, and a fair queue. A rescan of a few pages runs beside a long scan instead of waiting for it.
 - **One honest score**, pooled across pages by WCAG success criterion, with a published formula. Shown with how many pages it covers, what automation can't test, and any items a reviewer removed as false positives.
 - **Never a false "fixed."** An issue is fixed only when its pages were successfully rescanned and it's gone. Pages that time out, are blocked by a firewall, or weren't scanned prove nothing — and firewall challenge pages are never scored.

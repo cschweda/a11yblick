@@ -1,5 +1,6 @@
 import config from "../../../a11yblick.config.ts";
-import { inScope, normalizeUrl } from "@a11yblick/scan-core";
+import { isIP } from "node:net";
+import { inScope, isPrivateAddress, normalizeUrl } from "@a11yblick/scan-core";
 import type { Db } from "./open.ts";
 
 // Spot checks (design §6.2): one address, checked at once, outside the
@@ -46,10 +47,53 @@ export function requestSpotCheck(db: Db, input: { siteId: number; url: string; b
   if (!url || !inScope(url, site.base_url)) throw new Error(`That address is not part of this site (${site.base_url}).`);
   input = { ...input, url };
   if (url.length > 2000) throw new Error("That address is too long.");
-  const waiting = (db.prepare("select count(*) as n from spot_checks where requested_by = ? and state in ('queued', 'running')").get(input.by) as { n: number }).n;
-  if (waiting >= SPOT_CHECKS_AT_ONCE) throw new Error(`You already have ${waiting} spot checks in progress. Wait for one to finish.`);
+  notTooMany(db, input.by);
   const id = Number(db.prepare("insert into spot_checks (site_id, url, requested_by, state, created_at) values (?, ?, ?, 'queued', ?)").run(input.siteId, input.url, input.by, iso()).lastInsertRowid);
   return getSpotCheck(db, id)!;
+}
+
+function notTooMany(db: Db, by: string): void {
+  const waiting = (db.prepare("select count(*) as n from spot_checks where requested_by = ? and state in ('queued', 'running')").get(by) as { n: number }).n;
+  if (waiting >= SPOT_CHECKS_AT_ONCE) throw new Error(`You already have ${waiting} spot checks in progress. Wait for one to finish.`);
+}
+
+/** Checks of pages that belong to no site: at most this many an hour for one person. */
+export const PAGE_CHECKS_PER_HOUR: number = config.crawl.pageChecksPerHour;
+
+/** Names that are never a public website: this machine, and names only a private network knows. */
+const privateName = (host: string) => !host.includes(".") || /\.(?:localhost|local|internal|lan|home\.arpa)$/.test(host);
+
+/**
+ * Check one page that belongs to no site (design §6.2): any public web
+ * address. What may be reached is decided by the egress proxy, on every
+ * connection the page makes; what is refused here is refused sooner, and in
+ * words. `privateHosts` is for tests, whose pages are on this machine.
+ */
+export function requestPageCheck(db: Db, input: { url: string; by: string }, options: { privateHosts?: boolean } = {}): SpotCheck {
+  const typed = input.url.trim();
+  const url = normalizeUrl(typed);
+  if (!url) throw new Error("That is not a web address. It starts with https:// or http://.");
+  if (url.length > 2000) throw new Error("That address is too long.");
+  const given = new URL(typed);
+  if (given.username || given.password) throw new Error("That address has a name or password in it. Give it without.");
+  const at = new URL(url);
+  if (!options.privateHosts) {
+    const host = at.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase();
+    if (isIP(host) ? isPrivateAddress(host) : privateName(host)) throw new Error("Only a page on the public web can be checked. That address is on a private network or this server.");
+    const port = Number(at.port || (at.protocol === "https:" ? 443 : 80));
+    if (!config.egressAllowedPorts.includes(port)) throw new Error(`Only pages on the usual web ports can be checked, not port ${port}.`);
+  }
+  notTooMany(db, input.by);
+  const hourAgo = iso(new Date(Date.now() - 3_600_000));
+  const lately = (db.prepare("select count(*) as n from spot_checks where requested_by = ? and site_id is null and created_at > ?").get(input.by, hourAgo) as { n: number }).n;
+  if (lately >= PAGE_CHECKS_PER_HOUR) throw new Error(`You have checked ${lately} pages in the last hour, which is the most allowed. Try again later, or add the site and scan it.`);
+  const id = Number(db.prepare("insert into spot_checks (site_id, url, requested_by, state, created_at) values (null, ?, ?, 'queued', ?)").run(url, input.by, iso()).lastInsertRowid);
+  return getSpotCheck(db, id)!;
+}
+
+/** One person's own checks of pages that belong to no site, newest first. */
+export function recentPageChecks(db: Db, by: string, limit = 10): SpotCheck[] {
+  return (db.prepare("select id, site_id, url, requested_by, state, null as result, error, created_at, finished_at from spot_checks where site_id is null and requested_by = ? order by id desc limit ?").all(by, limit) as unknown as Row[]).map(shape);
 }
 
 export function getSpotCheck(db: Db, id: number): SpotCheck | null {

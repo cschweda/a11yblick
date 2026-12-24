@@ -2,15 +2,17 @@ import { core } from "../../utils/core";
 import { fail, idParam, sessionOf, siteOf } from "../../utils/http";
 
 export default defineEventHandler(async (event) => {
-  sessionOf(event);
+  const session = sessionOf(event);
   const { db, lib } = await core();
   const check = lib.getSpotCheck(db, idParam(event));
-  if (!check || check.siteId === null) return fail(404, "Not found.");
-  const { site } = await siteOf(event, "see", check.siteId);
+  if (!check) return fail(404, "Not found.");
+  // One that belongs to no site is seen by whoever asked for it, and answers anyone else as if it were not there.
+  if (check.siteId === null && check.requestedBy !== session.user.email) return fail(404, "Not found.");
+  const site = check.siteId === null ? null : (await siteOf(event, "see", check.siteId)).site;
   // The worker records checks by id; people read their names.
   const titles = new Map((db.prepare("select id, name as title from checks").all() as { id: string; title: string }[]).map((c) => [c.id, c.title]));
-  const named = <T extends { check: string }>(items: T[] | undefined): (T & { title: string })[] => (items ?? []).map((item) => ({ ...item, title: lib.checkHelp(item.check, titles.get(item.check) ?? item.check).title }));
-  const result = check.result as { findings?: { check: string; criteria: string[]; scored: boolean }[]; against?: null | Record<"gone" | "still" | "added", { check: string; scored: boolean }[]> } | null;
+  const named = <T extends { check: string; outcome?: string }>(items: T[] | undefined): (T & { title: string })[] => (items ?? []).map((item) => ({ ...item, title: (item.outcome === undefined || item.outcome === "failed" ? lib.faultHelp : lib.checkHelp)(item.check, titles.get(item.check) ?? item.check).title }));
+  const result = check.result as { findings?: { check: string; outcome: string; criteria: string[]; scored: boolean }[]; against?: null | Record<"gone" | "still" | "added", { check: string; scored: boolean }[]> } | null;
   // The check found everything; the site's settings say what is shown (design §7.7).
   const shown = lib.shownIn(db, check.siteId);
   const criteriaOf = new Map((db.prepare("select id, criteria from checks").all() as { id: string; criteria: string }[]).map((c) => [c.id, JSON.parse(c.criteria) as string[]]));
@@ -18,5 +20,5 @@ export default defineEventHandler(async (event) => {
   if (result?.against) for (const key of ["gone", "still", "added"] as const) result.against[key] = (result.against[key] ?? []).filter((f) => shown(criteriaOf.get(f.check) ?? [], f.scored));
   if (result?.findings) result.findings = named(result.findings).sort((a, b) => Number(b.scored) - Number(a.scored));
   if (result?.against) for (const key of ["gone", "still", "added"] as const) result.against[key] = named(result.against[key]);
-  return { site: { id: site.id, name: site.name }, check };
+  return { site: site ? { id: site.id, name: site.name } : null, check };
 });

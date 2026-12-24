@@ -100,6 +100,11 @@ export interface SpotOptions {
   log: (event: Record<string, unknown>) => void;
 }
 
+type Rules = Pick<SiteRow, "base_url" | "scope" | "page_cap" | "depth_cap" | "hash_routing" | "robots_override" | "robots_reason" | "content_selector">;
+
+/** A page that belongs to no site is checked as its server's only page: robots.txt is obeyed, and there is nobody to set it aside. */
+const noSite = (url: string): Rules => ({ base_url: new URL("/", url).toString(), scope: "{}", page_cap: null, depth_cap: null, hash_routing: 0, robots_override: 0, robots_reason: null, content_selector: null });
+
 /** Take the oldest waiting spot check, if there is one, and run it. Resolves when it is done. */
 export async function runSpotCheck(options: SpotOptions): Promise<SpotCheck | null> {
   const { db } = options;
@@ -107,7 +112,7 @@ export async function runSpotCheck(options: SpotOptions): Promise<SpotCheck | nu
   if (!check) return null;
   options.log({ event: "spot-check", id: check.id, url: check.url });
   try {
-    const site = check.siteId === null ? undefined : (db.prepare("select * from sites where id = ? and deleting_at is null").get(check.siteId) as SiteRow | undefined);
+    const site = check.siteId === null ? noSite(check.url) : (db.prepare("select * from sites where id = ? and deleting_at is null").get(check.siteId) as SiteRow | undefined);
     if (!site) throw new Error("the site no longer exists");
     // The same gate as a scan (§6.1): the site's scope and its robots.txt
     // decide what may be fetched, whoever asks and however.

@@ -345,6 +345,15 @@ Agencies post flyers and newsletters as pictures. When the details in the pictur
 | Incremental | New pages, pages whose sitemap `lastmod` changed, pages whose rendered main-content hash changed on a cheap pre-check, and pages whose last good result is older than the stale limit | Nightly; "I've made changes" |
 | URL list | Pasted URLs | "I fixed these pages" |
 | Spot check | One URL, immediately, outside the queue | "Did my fix work?" Does not change the site's score, history, or issue statuses |
+| Page check | One public URL that belongs to no site, immediately, outside the queue | "What about this page?" Writes nothing to any site |
+
+**Check one page** (built December 24, 2026; asked for by the owner). For editors and admins, not Auditor logins. It is a spot check with no site: the same engines, rules and formula, through the same egress proxy.
+
+- **What may be asked for** is a public web address on ports 80 and 443, without a name or password in it. Private, local and reserved addresses, however they are written, and names only a private network knows are refused when they are typed (`requestPageCheck`). That is a courtesy: the egress proxy decides on every connection, after the name is resolved, and is what stops a public name that leads to a private address, or a page that redirects to one.
+- **robots.txt of that server is obeyed,** and nobody can set it aside: there is no site whose admin could.
+- **It cannot be used to press on someone's server:** `crawl.spotChecksAtOnce` waiting or running and `crawl.pageChecksPerHour` an hour for one person, and each request is in the audit log with who made it.
+- **The result is its asker's alone.** Anyone else, an admin included, gets the answer for one that does not exist. It is not compared with a site's record, even when the page is on one, because whoever asks may not be allowed to see that site. It is deleted after `retention.spotCheckDays`.
+- **The score shown is the page's,** by the same formula (§7), and is said to be that.
 
 ### 6.3 Queue rules
 
@@ -891,9 +900,10 @@ Each ships as its own release with its own checks. Suggested order, highest valu
 12. MCP server, OIDC SSO, white-labeling, DigitalOcean 1-Click.
 13. **Lighthouse module** (asked for December 21, 2026; for a later phase, after the open items of the first releases are settled): Lighthouse's own category scores for a site (Performance, SEO, Best Practices, and whatever categories the Lighthouse version in use has by then; check its documentation, do not assume), each shown as Lighthouse's number under Lighthouse's name, beside the accessibility score and below it. Lighthouse's Agentic Browsing category was experimental on that date, needed Chrome 150 or later, and has no score from 0 to 100, only a count of checks passed out of those run (<https://developer.chrome.com/docs/lighthouse/agentic-browsing/scoring>): if it is shown, it is shown as that count, not as a score. They are never combined with each other or with the accessibility score, and there is no index over them (principle 1). Lighthouse's own Accessibility category is not shown: it would be a second accessibility figure.
 
-**Next, in this order** (decided December 24, 2026, by the owner; both come before the list above):
+**Next, in this order** (decided December 24, 2026, by the owner; they come before the list above):
 
-- **Check one page:** a screen in the main menu, for signed-in people who can edit, that scans one public web address and shows its score and every finding. It is §6.2's spot check without the need for a site: same engines, same egress proxy and address policy, robots.txt honored, nothing written to any site.
+- **Check one page:** built; see §6.2.
+- **Voicecap beside the pages** (asked for December 24, 2026): what NVDA said on a page, from the reports Voicecap publishes, shown with its date beside that page's results, and how many of a site's pages NVDA has read. Never in the score. Said as "NVDA read this page", which is what happened, and not as a person having listened. Fetched by the web app, never by the worker.
 - **A third engine as a cross-check:** IBM's Equal Access engine (`accessibility-checker-engine`, Apache 2.0) run on the pages a site's score is made of, and its result shown beside the score. It never counts in the score, so the score stays comparable over time (rule 5) and the cross-check stays independent of it. What only it reports goes to Needs review. Before it is built: its time and memory per page measured on the server, and its rules run on the W3C's test cases as the other two are. The technical details, security page, README and AGENTS.md change in the release that has it, not before.
 
 Modules never change the accessibility score; each module's checks include "the WCAG score is identical with the module on or off." A module produces no score of its own, with one exception to be settled when item 13 is built: the Lighthouse module reports the scores Lighthouse itself computes, labelled as Lighthouse's.
