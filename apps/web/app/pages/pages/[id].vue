@@ -12,7 +12,7 @@ interface Shot {
   unmarked: number;
   marks: { n: number; path: string }[];
 }
-const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; isAdmin: boolean; page: PageDetail; shot: Shot | null; scanning: Scanning | null; reading: PageReading | null }>(`/api/pages/${id}`);
+const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; isAdmin: boolean; page: PageDetail; shot: Shot | null; scanning: Scanning | null; reading: (Omit<PageReading, "reportUrl"> & { reportUrl: string | null }) | null }>(`/api/pages/${id}`);
 const numberOf = (path: string | null) => (path ? (data.value.shot?.marks.find((m) => m.path === path)?.n ?? null) : null);
 const page = computed(() => data.value.page);
 const open = computed(() => page.value.findings.filter((f) => f.state === "open"));
@@ -299,7 +299,7 @@ const titleOf = (url: string) => {
           <li v-for="(line, i) in data.reading.firstLines" :key="i">“{{ line }}”</li>
         </ul>
       </template>
-      <p><a :href="data.reading.reportUrl" target="_blank" rel="noopener noreferrer">Everything it said, in the Voicecap report<span class="sr-only"> (opens in a new tab)</span></a></p>
+      <p v-if="webAddress(data.reading.reportUrl)"><a :href="webAddress(data.reading.reportUrl)!" target="_blank" rel="noopener noreferrer">Everything it said, in the Voicecap report<span class="sr-only"> (opens in a new tab)</span></a></p>
       <p class="small muted">A program, Voicecap, had {{ data.reading.screenReader }} read the page and kept every word. That is not a person having listened to it, and it is not in the score. The page may have changed since that day.<template v-if="data.reading.copyNote"> {{ data.reading.copyNote }}</template></p>
     </section>
 

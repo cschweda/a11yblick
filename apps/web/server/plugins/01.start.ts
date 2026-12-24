@@ -91,7 +91,7 @@ export default defineNitroPlugin(async (nitro) => {
   // What a screen reader said on these pages, when the instance has a Voicecap address.
   const listen = async () => {
     try {
-      const got = await fetchReadings({ db: scanDb(), lib });
+      const got = await fetchReadings({ db: scanDb, lib });
       if (got.kept || got.failed.length) say({ event: "voicecap-read", ...got });
     } catch (error) {
       say({ event: "voicecap-not-read", reason: error instanceof Error ? error.message : String(error) });

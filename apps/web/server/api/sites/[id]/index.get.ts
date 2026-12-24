@@ -1,6 +1,7 @@
 import { core } from "../../../utils/core";
 import { heavyHandler } from "../../../utils/heavy";
 import { siteOf } from "../../../utils/http";
+import { readingsOf } from "../../../utils/voicecap";
 
 export default heavyHandler(async (event) => {
   const { site, siteId, canEdit, isAdmin } = await siteOf(event);
@@ -12,6 +13,6 @@ export default heavyHandler(async (event) => {
     overview: lib.siteOverview(db, siteId),
     status: lib.siteStatus(db, siteId),
     spotChecks: lib.recentSpotChecks(db, siteId, 5),
-    readings: lib.siteReadings(db, siteId),
+    readings: readingsOf(lib.siteReadings(db, siteId)),
   };
 });
