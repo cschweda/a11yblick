@@ -1,6 +1,7 @@
 import { statfsSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 import config from "../../../../a11yblick.config.ts";
+import { backupReport } from "../utils/backups";
 import { core } from "../utils/core";
 import { sessionOf } from "../utils/http";
 import { memoryReport } from "../utils/memory";
@@ -8,7 +9,7 @@ import { memoryReport } from "../utils/memory";
 // The full status, for anyone signed in: the queue and the last day's scans,
 // counted over the sites that account may see and no others, and, for an
 // admin only, what each part of the server last reported (memory, versions,
-// the disk, the ledger), and the scans behind the counts, so that each
+// the disk, the ledger, the nightly backup), and the scans behind the counts, so that each
 // figure opens onto what it counts. Only sites the account may see are named.
 export default defineEventHandler(async (event) => {
   const session = sessionOf(event);
@@ -24,6 +25,7 @@ export default defineEventHandler(async (event) => {
   let day = { completed: 0, failed: 0, cancelled: 0, pages: 0 };
   let last: { finishedAt: string | null; state: string } | null = null;
   let ledger: { entries: number; newestAt: string | null; checkpointAt: string | null; checkpointsBehind: number } = { entries: 0, newestAt: null, checkpointAt: null, checkpointsBehind: 0 };
+  let backup: ReturnType<typeof backupReport> = null;
   let sites = 0;
   let scans: { id: number; siteId: number; site: string; state: string; type: string; pagesDone: number; startedAt: string | null; finishedAt: string | null }[] = [];
   try {
@@ -35,6 +37,7 @@ export default defineEventHandler(async (event) => {
     const n = (sql: string, ...args: (string | number)[]) => (db.prepare(sql).get(...args) as { n: number }).n;
     sites = ids.length;
     database.state = "working";
+    if (admin) backup = backupReport(lib);
     const file = process.env.A11YBLICK_DB;
     if (file) {
       try {
@@ -88,5 +91,5 @@ export default defineEventHandler(async (event) => {
   const level = database.state !== "working" ? "down" : worker.state !== "working" || queue.stalled > 0 ? "degraded" : "ok";
   const shared = { level, at: at.toISOString(), admin, sites, queue, day, last, waiting, scans };
   if (!admin) return shared;
-  return { ...shared, version: config.instance.version, web, database, worker, ledger, memory: memoryReport() };
+  return { ...shared, version: config.instance.version, web, database, worker, ledger, memory: memoryReport(), backup };
 });

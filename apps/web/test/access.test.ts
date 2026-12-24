@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -67,7 +67,7 @@ beforeAll(async () => {
   origin = `http://localhost:${port}`;
   server = spawn(process.execPath, [join(web, ".output/server/index.mjs")], {
     cwd: web,
-    env: { PATH: process.env.PATH ?? "", A11YBLICK_APP_DIR: web, A11YBLICK_DB: join(dir, "a11yblick.db"), A11YBLICK_ACCOUNTS_DB: join(dir, "accounts.db"), NITRO_HOST: "localhost", NITRO_PORT: String(port), A11YBLICK_URL: origin },
+    env: { PATH: process.env.PATH ?? "", A11YBLICK_APP_DIR: web, A11YBLICK_DB: join(dir, "a11yblick.db"), A11YBLICK_ACCOUNTS_DB: join(dir, "accounts.db"), A11YBLICK_BACKUPS: join(dir, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(port), A11YBLICK_URL: origin },
     stdio: ["ignore", "pipe", "pipe"],
   });
   server.stdout!.on("data", (chunk: Buffer) => log.push(chunk.toString()));
@@ -344,7 +344,7 @@ describe("roles", () => {
     expect((await call("/api/admin/evidence", { as: who.admin })).status).toBe(200);
     // The full status: an admin sees the server's own details; anyone else sees counts for their own sites and nothing of the server.
     const forAdmin = (await (await call("/api/status", { as: who.admin })).json()) as Record<string, unknown>;
-    expect(Object.keys(forAdmin).sort()).toEqual(["admin", "at", "database", "day", "last", "ledger", "level", "memory", "queue", "scans", "sites", "version", "waiting", "web", "worker"]);
+    expect(Object.keys(forAdmin).sort()).toEqual(["admin", "at", "backup", "database", "day", "last", "ledger", "level", "memory", "queue", "scans", "sites", "version", "waiting", "web", "worker"]);
     for (const person of [who.editor, who.viewer]) {
       const said = (await (await call("/api/status", { as: person })).json()) as Record<string, unknown>;
       expect(Object.keys(said).sort()).toEqual(["admin", "at", "day", "last", "level", "queue", "scans", "sites", "waiting"]);
@@ -362,6 +362,20 @@ describe("roles", () => {
     expect(auth.auditLog(accounts, { limit: 20 }).map((row) => row.action)).toContain("ledger.verified");
     expect((await call(`/api/sites/${siteA}/settings`, { as: who.editor, method: "PUT", body: { robotsOverride: true, robotsReason: "ours" } })).status).toBe(403);
     expect((await call(`/api/sites/${siteA}/cancel`, { as: who.editor, method: "POST", body: { what: "running" } })).status).toBe(403);
+  });
+
+  it("takes a backup by itself when it has none, and tells an admin how that stands", async () => {
+    // It began when the app started, in a process of its own; an account that is not an admin's is told nothing of it (above).
+    interface Backup { state: string; last: { file: string; holds: { sites: number } } | null; kept: number }
+    let backup: Backup | null = null;
+    for (let i = 0; i < 100; i++) {
+      backup = ((await (await call("/api/status", { as: who.admin })).json()) as { backup: Backup }).backup;
+      if (backup.state !== "none") break;
+      await new Promise((done) => setTimeout(done, 100));
+    }
+    expect(backup).toMatchObject({ state: "ok", kept: 1, last: { holds: { sites: 2 } } });
+    expect(readdirSync(join(dir, "backups", "nightly"))).toContain(backup!.last!.file);
+    expect(JSON.stringify(backup)).not.toContain(dir);
   });
 
   it("four roles: an auditor downloads nothing, and an admin does everything but people, the public summary and deleting a site", async () => {

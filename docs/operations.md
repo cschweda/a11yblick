@@ -29,24 +29,29 @@ Updates never happen by themselves. A push to GitHub does not touch your server.
 
 ## 2. Backups
 
-`rebuild.sh` takes one before every update and keeps the newest 14. To take one at any time, while everything runs:
+**Every night at 1:30, in the instance's time zone, the web app takes a backup by itself.** Nothing has to be set up on the server. It copies both databases while everything runs, checks each copy, compresses it, reads it back from the disk, checks it again, and only then gives it a backup's name. The newest 14 sound ones are kept. A copy that no longer opens is named and not counted, and a night that fails removes nothing. A night that was missed because the server was off is made up when the app starts; one that failed is tried again every hour.
+
+How it stands is on the **Status** page, for admins: when the last one was taken, its size, what is in it, how many are kept and when the next one is due. The page says so when the newest is more than 30 hours old or the last try failed, and a failure raises an alert under **Admin → System**. On the server:
+
+```bash
+dc exec web a11yblick doctor | grep backup     # how it stands
+dc exec web a11yblick backup --nightly         # take one now
+```
+
+`rebuild.sh` also takes one before every update and keeps the newest 14 of those, apart from the nightly ones, so a day with many updates cannot push out last week's. That one is not compressed. The same by hand:
 
 ```bash
 dc exec web a11yblick backup --to /backups --keep 14
 ```
 
-A backup is two files with the same time in their names: `a11yblick-<time>.db` (sites, scans, issues, history) and `a11yblick-accounts-<time>.db` (accounts, sessions, the audit log; it holds password hashes). They are in the `backups` volume. Page pictures are not backed up: the next scan takes them again. **Copy them off the server**, or a lost server loses them too:
+A backup is two files with the same time (UTC) in their names: `a11yblick-<time>.db` (sites, scans, issues, history) and `a11yblick-accounts-<time>.db` (accounts, sessions, the audit log; it holds password hashes). The nightly ones end in `.db.gz` and are in the folder `nightly`. All are in the `backups` volume, which only the web app can open. Page pictures are not backed up: the next scan takes them again.
+
+**These backups are on the server they protect.** They undo a mistake, a bad update or a damaged file. If the server itself is lost they are lost with it, so it needs one of these as well: your provider's backups of the whole server, or a copy somewhere else:
 
 ```bash
-docker run --rm -v deploy_backups:/b:ro -v "$HOME/a11yblick-offsite":/out alpine sh -c 'cp -n /b/*.db /out/'
-# then rsync, rclone or your provider's snapshot of ~/a11yblick-offsite
+docker run --rm -v deploy_backups:/b:ro -v "$HOME/a11yblick-offsite":/out alpine sh -c 'cp -n /b/nightly/*.db.gz /out/'
+# then rsync or rclone ~/a11yblick-offsite to another machine
 # (docker volume ls shows the volume's name if yours differs)
-```
-
-For a backup every night, add to the server's crontab:
-
-```
-30 1 * * *  cd $HOME/a11yblick && docker compose --project-directory deploy -f deploy/docker-compose.nginx.yml exec -T web a11yblick backup --to /backups --keep 14
 ```
 
 ## 3. Restoring
@@ -56,9 +61,11 @@ The app must be stopped, or it would write over what you put back.
 ```bash
 dc exec web a11yblick doctor            # names the newest backup
 dc stop web worker
-dc run --rm --no-deps web a11yblick restore --from /backups/a11yblick-<time>.db
+dc run --rm --no-deps web a11yblick restore --from /backups/nightly/a11yblick-<time>.db.gz
 dc up -d
 ```
+
+A backup taken before an update is restored the same way, from `/backups/a11yblick-<time>.db`.
 
 `restore` checks the file before using it, restores the accounts copy taken with it, signs everyone out, withdraws open invitations, and keeps what was there beside it as `…before-restore-<time>` (remove those once you are sure). Everything that happened after the backup is gone: scans since then will run again on schedule, and anyone disabled, demoted or taken off a site since then has that undone. Look at **Admin → People** before telling people it is back.
 
@@ -98,7 +105,8 @@ The demo site appears in the app as "Demo: Harbor County Library". Leave it ther
 | Issues and every element they were found on, with first seen, last seen and fixed dates | Finished "check a page" results, after 7 days |
 | Reviewers' decisions and verdicts | Alerts, 90 days after someone saw them |
 | Every scan's date, counts and score | Sessions, when they end |
-| The audit log | A page's picture: replaced each time the page is scanned; removed with the page or the site |
+| The audit log | Backups: the newest 14 nights, and the newest 14 taken before updates |
+| | A page's picture: replaced each time the page is scanned; removed with the page or the site |
 
 A page's newest result is never pruned, however old: the score is made of those. With this, the working tables stop growing once each site has been scanned ten times.
 

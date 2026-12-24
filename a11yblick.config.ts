@@ -218,7 +218,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.17",
+  version: "1.0.18",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -592,10 +592,32 @@ export const retention = {
   spotCheckDays: 7,
   /** Alerts are deleted this many days after someone has seen them. */
   seenAlertDays: 90,
-  /** `rebuild.sh` keeps this many backups; older ones are deleted. */
+  /**
+   * `rebuild.sh` takes a backup before every update and keeps this many;
+   * older ones are deleted. They are apart from the nightly ones, so a day
+   * with many updates cannot push out last week's.
+   */
   backupsKept: 14,
-  /** `doctor` reports a problem when the newest backup is older than this. */
-  backupStaleDays: 8,
+  /**
+   * The nightly backup (design §13.3). The web app takes it by itself, into
+   * the folder `nightly` inside `paths.container.backups`; nothing has to be
+   * set up on the server.
+   */
+  nightly: {
+    /** When, in the instance's time zone: before the night's scans, which usually start at 2. */
+    hour: 1,
+    minute: 30,
+    /** The newest this many are kept, and only sound ones are counted. */
+    kept: 14,
+    /** The status page and `doctor` say a backup is late when the newest is older than this. */
+    staleHours: 30,
+    /** After a failure it is tried again this much later. */
+    retryMinutes: 60,
+    /** The web app looks this often whether one is due. */
+    lookEverySeconds: 60,
+    /** One that takes longer than this is stopped, and counts as failed. */
+    timeoutMinutes: 30,
+  },
 } as const;
 
 // ---------------------------------------------------------------------------

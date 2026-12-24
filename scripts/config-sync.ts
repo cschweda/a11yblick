@@ -81,12 +81,24 @@ const FILES: Record<string, Rule[]> = {
     { what: "the port named in the install guide", at: /(on the server uses )\d+(, set)/, value: ports.web.host },
     { what: "the demo site in the install guide", at: /(EGRESS_ALLOW=demo-site:)\d+()/, value: ports.demoSite.container },
   ],
-  "docs/runbook.md": [{ what: "the health command", at: /(curl -s http:\/\/127\.0\.0\.1:)\d+(\/health)/, value: ports.web.host }],
+  "docs/runbook.md": [
+    { what: "the health command", at: /(curl -s http:\/\/127\.0\.0\.1:)\d+(\/health)/, value: ports.web.host },
+    { what: "nights kept", at: /(limited in number: )\d+( nights)/, value: retention.nightly.kept },
+    { what: "backups kept", at: /(nights, and )\d+( from before updates)/, value: retention.backupsKept },
+    { what: "a backup's time limit", at: /(it took more than )\d+( minutes)/, value: retention.nightly.timeoutMinutes },
+  ],
   "docs/if-the-maintainer-is-unavailable.md": [
     { what: "the health command", at: /(curl -s http:\/\/127\.0\.0\.1:)\d+(\/health)/, value: ports.web.host },
-    { what: "backups kept", at: /(backup --to \/backups --keep )\d+()/, value: retention.backupsKept },
   ],
-  "docs/operations.md": [{ what: "backups kept", at: /(backup --to \/backups --keep )\d+()/, value: retention.backupsKept, times: 2 }],
+  "docs/operations.md": [
+    { what: "backups kept", at: /(backup --to \/backups --keep )\d+()/, value: retention.backupsKept },
+    { what: "backups kept", at: /(before every update and keeps the newest )\d+( of those)/, value: retention.backupsKept },
+    { what: "backups kept", at: /(nights, and the newest )\d+( taken before updates)/, value: retention.backupsKept },
+    { what: "the nightly backup's hour", at: /(Every night at )\d+:\d\d(, in the instance's time zone)/, value: `${retention.nightly.hour}:${String(retention.nightly.minute).padStart(2, "0")}` },
+    { what: "nights kept", at: /(The newest )\d+( sound ones are kept)/, value: retention.nightly.kept },
+    { what: "nights kept", at: /(Backups: the newest )\d+( nights)/, value: retention.nightly.kept },
+    { what: "when a backup is late", at: /(the newest is more than )\d+( hours old)/, value: retention.nightly.staleHours },
+  ],
   "apps/web/dev/seed.ts": [{ what: "the demo site's port in the instructions", at: /(DEMO_PORT=)\d+()/, value: ports.demoSite.dev }],
 };
 

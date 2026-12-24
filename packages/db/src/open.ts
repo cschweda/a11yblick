@@ -75,9 +75,24 @@ export function openDb(path: string, options: OpenOptions = {}): Db {
   return db;
 }
 
-/** A consistent copy of a live database, by SQLite's backup API (§13.3). */
+/**
+ * A consistent copy of a live database, by SQLite's backup API (§13.3).
+ *
+ * The copy is made a few pages at a time, and SQLite starts it again from the
+ * first page whenever another connection has written in between. The worker
+ * writes every two seconds, so a database that takes longer than that to copy
+ * would never be finished. Reading inside one transaction holds the database
+ * still for this connection, and for no other: everyone goes on writing.
+ */
 export async function backupDb(db: Db, to: string): Promise<void> {
-  await backup(db, to);
+  const mine = !db.isTransaction;
+  if (mine) db.exec("begin");
+  try {
+    db.prepare("select count(*) from sqlite_master").get(); // the transaction begins with its first read
+    await backup(db, to);
+  } finally {
+    if (mine) db.exec("commit");
+  }
 }
 
 /** Run `work` in one transaction; anything thrown rolls all of it back. */

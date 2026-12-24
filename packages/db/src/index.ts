@@ -26,6 +26,8 @@ export type { SpotCheck } from "./spot.ts";
 export * as auth from "./auth.ts";
 export { pruneSite, pruneInstance, RETENTION } from "./retention.ts";
 export type { Pruned } from "./retention.ts";
+export { nightlyDue, nightlyFiles, nightlyFolder, nightlyReport, noteNightlyFailure, takeNightly } from "./nightly.ts";
+export type { NightlyBackup, NightlyReport } from "./nightly.ts";
 export { readFocus, readShot, saveFocus, saveShot, shotOf, shotRoot, tidyShots } from "./shots.ts";
 export type { ShotInfo } from "./shots.ts";
 export { ledgerEntries, ledgerHead, ledgerHeadFor, verifyLedger, pruneLedger, ledgerCsvRow, entryHash, LEDGER_HEADER, LEDGER_YEARS, GENESIS } from "./ledger.ts";

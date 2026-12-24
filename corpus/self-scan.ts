@@ -70,7 +70,7 @@ const port = await freePort();
 const origin = `http://localhost:${port}`;
 const server = spawn(process.execPath, [join(web, ".output/server/index.mjs")], {
   cwd: web,
-  env: { PATH: process.env.PATH ?? "", A11YBLICK_APP_DIR: web, A11YBLICK_DB: r.dbPath, A11YBLICK_ACCOUNTS_DB: join(r.dir, "accounts.db"), NITRO_HOST: "localhost", NITRO_PORT: String(port), TZ: "America/Chicago" },
+  env: { PATH: process.env.PATH ?? "", A11YBLICK_APP_DIR: web, A11YBLICK_DB: r.dbPath, A11YBLICK_ACCOUNTS_DB: join(r.dir, "accounts.db"), A11YBLICK_BACKUPS: join(r.dir, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(port), TZ: "America/Chicago" },
   stdio: ["ignore", "ignore", "inherit"],
 });
 const report: SelfScanReport = { screens: 0, scans: 0, failures: [], needsReview: 0, review: {} };

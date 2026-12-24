@@ -66,7 +66,17 @@ It is marked fixed only when a completed scan read that page and no longer found
 
 ### The disk is filling
 
-`docker system df`. Old images are the usual cause: `docker image prune -f`. The database itself stops growing once each site has ten scans ([operations.md](operations.md), section 7). Old backups: `--keep` sets how many stay.
+`docker system df`. Old images are the usual cause: `docker image prune -f`. The database itself stops growing once each site has ten scans ([operations.md](operations.md), section 7). Backups are limited in number: 14 nights, and 14 from before updates ([operations.md](operations.md), section 2).
+
+### The nightly backup is late or failed
+
+The Status page says so to admins, and there is an alert under **Admin → System**. Scans and scores are not affected. `dc exec web a11yblick doctor | grep backup` gives the reason, and `dc logs web | grep backup` the history.
+
+- **No space left on device:** see "The disk is filling" above. A backup needs free space for one uncompressed copy of the scan data as well as itself.
+- **Failed its integrity check:** the live database is damaged. Do not delete any backup. Restore the newest good one ([operations.md](operations.md), section 3).
+- **It was stopped before it was done:** the web app restarted, or it took more than 30 minutes. It is tried again every hour.
+
+Once the cause is gone, `dc exec web a11yblick backup --nightly` takes one at once.
 
 ### The sentinel failed
 

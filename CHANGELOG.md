@@ -6,6 +6,18 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.18] - 2026-12-24
+
+### Added
+
+- **A backup every night, by itself.** At 1:30 AM, before the night's scans, the web app copies both databases while everything runs. Each copy is checked, compressed, read back from the disk and checked again before it counts as a backup. The newest 14 sound ones are kept, apart from the copies made before updates. A night that was missed is made up, one that failed is tried again every hour and raises an alert, and nothing has to be set up on the server. `a11yblick backup --nightly` takes one at once, `restore` reads the compressed files, and `doctor` says how it stands. The backups are on the same server: they do not replace a copy kept elsewhere.
+- **The status page shows the nightly backup to admins:** when the last one was taken, its size, what is in it, how many are kept, when the next one is due, and a notice when it is late or failed. The public status page is unchanged.
+
+### Fixed
+
+- **A backup can no longer start over without end.** SQLite begins a copy again whenever something is written to the database meanwhile, and the scanner writes every two seconds. The copy on a small server already took nearly that long, so as the database grew, backups, and with them updates, would have stopped finishing.
+- On a phone, a date on the status page no longer runs over the figure beside it.
+
 ## [1.0.17] - 2026-12-23
 
 ### Fixed

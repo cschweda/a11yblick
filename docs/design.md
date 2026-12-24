@@ -648,6 +648,10 @@ docker compose logs web | grep setup    # one-time setup link
 
 `a11yblick backup` uses SQLite's backup API for a consistent snapshot into a folder to sync off-server. (As built: the accounts database is copied with it; page pictures are not, since the next scan takes them again.) `restore` reverses it. A round-trip test is part of Phase 4.
 
+**Every night** (added in 1.0.18, modelled on the File Accessibility Audit's), the web app takes one by itself at the hour in `retention.nightly`, in a process of its own, into the folder `nightly` of the backups volume. It is the web app's work because the worker may not read accounts (§10) and because it then runs on every install with nothing to set up. A copy is checked, compressed, read back and checked again before it has a backup's name; only sound copies count towards the number kept; a failed night removes nothing, is tried again after `retryMinutes`, and raises one alert. How it stands is shown to admins on the status page and by `doctor`; the public status page does not mention it (§10.5). These copies are on the same server, so they do not replace off-server ones.
+
+The copy is made inside one read transaction. SQLite starts a backup again from the first page whenever another connection writes in between, and the worker writes every two seconds: without the transaction, a database that takes longer than that to copy would never be finished.
+
 ### 13.4 Operations docs (v1)
 
 - Install guide (both compose variants), firewall guide (22 restricted, 80, 443), WAF allowlisting guide, backup/restore, update/rollback.
