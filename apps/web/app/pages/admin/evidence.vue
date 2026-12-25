@@ -10,7 +10,7 @@ interface Evidence {
   questions: { id: string; question: string }[];
   site: SiteEvidence | null;
 }
-interface Entry { seq: number; at: string; kind: string; siteId: number; scanId: number | null; url: string | null; hash: string; prevHash: string; entry: { site?: { name: string }; status?: string; state?: string; result?: { passed: number; failed: number; needsReview: number } | null; score?: { score: number | null; passed: number; failed: number } | null } }
+interface Entry { seq: number; at: string; kind: string; siteId: number; scanId: number | null; url: string | null; hash: string; prevHash: string; entry: { unreadable?: string; site?: { name: string }; status?: string; state?: string; result?: { passed: number; failed: number; needsReview: number } | null; score?: { score: number | null; passed: number; failed: number } | null } }
 
 const route = useRoute();
 const router = useRouter();
@@ -169,7 +169,7 @@ const kindWord = (kind: string) => ({ page: "Page result", scan: "Scan ended", r
                 <td>{{ kindWord(row.kind) }}</td>
                 <td>{{ row.entry.site?.name }}</td>
                 <td class="wide" style="overflow-wrap: anywhere"><span v-if="row.url" class="mono"><OpenPage :url="row.url" whole /></span><span v-else-if="row.scanId">Scan {{ row.scanId }}</span></td>
-                <td>{{ row.entry.status ?? row.entry.state ?? "" }}<template v-if="row.entry.score && row.entry.score.score !== null"> · score {{ fmtScore(row.entry.score.score) }}</template></td>
+                <td>{{ row.entry.unreadable !== undefined ? "Unreadable entry" : row.entry.status ?? row.entry.state ?? "" }}<template v-if="row.entry.score && row.entry.score.score !== null"> · score {{ fmtScore(row.entry.score.score) }}</template></td>
                 <td class="r">{{ fmtInt(row.entry.result?.passed ?? row.entry.score?.passed) }}</td>
                 <td class="r">{{ fmtInt(row.entry.result?.failed ?? row.entry.score?.failed) }}</td>
                 <td class="mono small" :title="row.hash">{{ short(row.hash) }}</td>

@@ -3,6 +3,7 @@ import type { Server } from "node:http";
 import { chromium } from "playwright";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { closedParts } from "../src/closed.ts";
 import { stopReader } from "../src/image-text.ts";
 import { scanPage } from "../src/scan.ts";
 
@@ -33,6 +34,50 @@ afterAll(async () => {
   server?.close();
 });
 const scan = (path: string) => scanPage(browser, origin + path, { screenshot: true, homePicture: true, cleanPicture: true });
+
+describe("while a page is described", () => {
+  it.each([
+    ["empty pieces of text", 'for(let i=0;i<170000;i++)document.body.append(document.createTextNode(""))'],
+    ["comments", 'const v="x".repeat(10000);for(let i=0;i<3300;i++)document.body.append(document.createComment(v))'],
+    ["an element with a very long name", 'document.body.append(document.createElement("x".repeat(2e7)))'],
+  ])("%s count too", async (_what, script) => {
+    const page = await browser.newPage();
+    await page.setContent(`<p>x</p><script>${script}</script>`);
+    await expect(closedParts(page)).rejects.toThrow("too large for a picture");
+    // Whatever was refused, its scripts run again.
+    expect(await page.evaluate("new Promise((done) => setTimeout(() => done(1), 1))")).toBe(1);
+    await page.close();
+  });
+
+  it("its scripts stand still, and run again afterwards", async () => {
+    const page = await browser.newPage();
+    await page.setContent("<p>x</p><script>window.n=0;setInterval(()=>window.n++,1)</script>");
+    const session = await page.context().newCDPSession(page);
+    const seen: number[] = [];
+    const make = page.context().newCDPSession.bind(page.context());
+    // The count and the description, with a wait between them that a page would use.
+    page.context().newCDPSession = (async (p: never) => {
+      const s = await make(p);
+      const send = s.send.bind(s) as (m: string, a?: unknown) => Promise<unknown>;
+      s.send = (async (m: string, a?: unknown) => {
+        if (m === "DOM.describeNode") {
+          const n = async () => (await session.send("Runtime.evaluate", { expression: "window.n", returnByValue: true })).result.value as number;
+          seen.push(await n());
+          await new Promise((done) => setTimeout(done, 100));
+          seen.push(await n());
+        }
+        return send(m, a);
+      }) as never;
+      return s;
+    }) as never;
+    await (await closedParts(page)).close();
+    expect(seen).toHaveLength(2);
+    expect(seen[1]).toBe(seen[0]);
+    await page.waitForTimeout(100);
+    expect(await page.evaluate("window.n")).toBeGreaterThan(seen[1]!);
+    await page.close();
+  });
+});
 
 describe("a page that fights its picture", () => {
   it.each(["/closed", "/numbers"])("%s is scanned, and too large to be covered safely has no picture", async (path) => {

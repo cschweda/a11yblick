@@ -10,6 +10,8 @@ export const take = turns(config.instance.heavyRequestsPerAccount);
 export const heavyHandler = <T>(handler: (event: H3Event) => Promise<T>) =>
   defineEventHandler(async (event) => {
     const session = sessionOf(event);
+    // What was sent is read before the turn is taken: one who sends it slowly keeps nobody waiting. Reading it again gives the same.
+    if (event.method === "POST") await readBody(event);
     try {
       return await take(session.user.id, () => handler(event));
     } catch (error) {

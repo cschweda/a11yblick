@@ -742,4 +742,18 @@ describe("decisions by a script", () => {
     expect(statuses.at(-1)).toBe(429);
     expect(entries() - before).toBeLessThanOrEqual(config.instance.decisionsPerMinute);
   });
+
+  it("sent slowly keep nobody else waiting", async () => {
+    const admin = await signIn("admin@example.org", PASSWORD.admin);
+    const { request } = await import("node:http");
+    const issue = (db.prepare("select min(id) as id from issues").get() as { id: number }).id;
+    expect(issue).toEqual(expect.any(Number));
+    const slow = request(`${origin}/api/issues/${issue}/mark`, { method: "POST", headers: { cookie: admin.cookie, "x-csrf-token": admin.csrf, origin, "content-type": "application/json", "content-length": "500" } });
+    slow.on("error", () => {});
+    slow.write("{");
+    await new Promise((done) => setTimeout(done, 300));
+    const answer = await Promise.race([call("/api/admin/ledger", { as: admin }).then((r) => r.status), new Promise((done) => setTimeout(() => done("still waiting"), 3000))]);
+    slow.destroy();
+    expect(answer).toBe(200);
+  });
 });

@@ -18,17 +18,21 @@ interface DomNode {
 const ELEMENTS_MAX = 2000;
 
 /**
- * How much text the attributes under a node hold; the browser sends all of it
- * with a description. An answer too long for Node to turn into text ends the
- * whole scanner, past any catch, so it is counted first (sixth audit). Run in
- * a world of our own, where the page's scripts have changed nothing.
+ * How long the browser's description of everything under a node would be, at
+ * least. An answer too long for Node to turn into text ends the whole
+ * scanner, past any catch, so it is counted first (sixth audit): every node
+ * of any kind, its names, its attributes and its text, of which the browser
+ * sends the first 10,000 characters. Run in a world of our own, where the
+ * page's scripts have changed nothing.
  */
-const ATTRIBUTES = `function (limit) {
+const LENGTH = `function (limit) {
   let n = 0;
-  for (const el of this.querySelectorAll("*")) {
-    n += 200;
-    for (const name of el.getAttributeNames()) n += name.length + el.getAttribute(name).length;
-    if (n > limit) return n;
+  const walk = document.createTreeWalker(this, NodeFilter.SHOW_ALL);
+  for (let node = this; node && n <= limit; node = walk.nextNode()) {
+    n += 200 + 2 * node.nodeName.length;
+    if (node.nodeType === 1) for (const name of node.getAttributeNames()) n += name.length + node.getAttribute(name).length;
+    else if (node.nodeType === 10) n += node.publicId.length + node.systemId.length;
+    else n += Math.min((node.nodeValue || "").length, 10000);
   }
   return n;
 }`;
@@ -64,16 +68,22 @@ export async function closedParts(page: Page): Promise<ClosedParts> {
     const { root } = (await session.send("DOM.getDocument", { depth: 0 })) as { root: DomNode };
     // One tree at a time: the document, then each shadow root in it. A frame is covered whole, so none is looked into.
     const trees: { id: number; closed: boolean }[] = [{ id: root.backendNodeId, closed: false }];
+    let left = config.scanning.picture.maxMarkupChars;
+    // The page's scripts stand still between the count and the description, so that nothing can grow in between.
+    await session.send("Emulation.setScriptExecutionDisabled", { value: true });
     while (trees.length) {
       const { id, closed } = trees.pop()!;
       const { object } = await session.send("DOM.resolveNode", { backendNodeId: id, executionContextId });
-      const { result } = await session.send("Runtime.callFunctionOn", { objectId: object.objectId!, functionDeclaration: ATTRIBUTES, arguments: [{ value: config.scanning.picture.maxMarkupChars }], returnByValue: true });
-      if (!(typeof result.value === "number" && result.value <= config.scanning.picture.maxMarkupChars)) throw new Error("the page is too large for a picture");
+      const { result } = await session.send("Runtime.callFunctionOn", { objectId: object.objectId!, functionDeclaration: LENGTH, arguments: [{ value: left }], returnByValue: true });
+      if (!(typeof result.value === "number" && result.value <= left)) throw new Error("the page is too large for a picture");
+      left -= result.value;
       const { node } = (await session.send("DOM.describeNode", { backendNodeId: id, depth: -1 })) as { node: DomNode };
       visit(node, closed, trees);
       if (ids.length > ELEMENTS_MAX || trees.length > ELEMENTS_MAX) throw new Error("too much of the page is closed to be covered");
     }
+    await session.send("Emulation.setScriptExecutionDisabled", { value: false });
   } catch (error) {
+    await session.send("Emulation.setScriptExecutionDisabled", { value: false }).catch(() => {});
     await session.detach().catch(() => {});
     throw error;
   }

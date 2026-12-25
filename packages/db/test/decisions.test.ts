@@ -61,8 +61,10 @@ describe("decisions and the record of a site", () => {
   });
 
   it("an entry that cannot be read is shown as that, and does not stop the download", () => {
-    const row = { seq: 1, at: "2027-01-01T00:00:00.000Z", kind: "page", siteId: 1, scanId: 1, url: URL_, entry: "not json", hash: "h", prevHash: "p" };
+    for (const entry of ["not json", "[]", "null", '{"result":{}}', '{"result":{"failures":{}}}', '{"result":{"failures":[{"check":"a"}]}}', '{"site":"x"}', '{"score":[]}']) {
+    const row = { seq: 1, at: "2027-01-01T00:00:00.000Z", kind: "page", siteId: 1, scanId: 1, url: URL_, entry, hash: "h", prevHash: "p" };
     expect(ledgerCsvRow(row as never)).toContain("unreadable entry");
+    }
   });
 
   it("whether a page is on Proof is answered from that page alone", () => {
