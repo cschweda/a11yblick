@@ -7,9 +7,9 @@
       "number": 6,
       "title": "Sixth red team and blue team audit",
       "audited": "48471b8",
-      "fixed": "db4cf80",
+      "fixed": "08d8eb1",
       "scope": "Everything added since the fifth audit, chiefly the rule that 100 means nothing is left to do, the W3C's exceptions, pages that change while they are tested, failures no longer reported, and the public pictures of real pages; and the scanner and the web app around them. Two halves, worked separately.",
-      "method": "Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app and small hostile pages. No request was sent to a running instance. Blue team: a fix for each finding that is not marked accepted or open. Most of the fixes have a new test of their own, and all of the project's tests were run again. Two of the attack pages were run again against the fixed code.",
+      "method": "Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app and small hostile pages. No request was sent to a running instance. Blue team: a fix for each finding that is not marked accepted or open. Most of the fixes have a new test of their own, and all of the project's tests were run again. Two of the attack pages were run again against the fixed code. An automated review of the fixes then found three gaps in them, in findings 01, 11 and 12. Those are closed, each with a test.",
       "result": "Two high, eight medium, six low and three informational findings. Fourteen are fixed, one is mitigated, three are accepted, and one, low, is open. One of the two high findings was in a version that had not been released. Nobody got past a sign-in, a role or the list of what is public. Not covered: the live server, the containers and the web server in front of them, a real restore, email, the readings from Voicecap, the reading of sitemaps, and timing on the server's own system.",
       "findings": [
         {
@@ -17,7 +17,7 @@
           "severity": "High",
           "title": "A small page could end the scanner's process",
           "finding": "The scanner asked the browser to describe a whole page in one answer. An answer longer than about 512 million characters cannot be handled by the scanner's own runtime and ends the process. A page of a few lines could cause that, by building large hidden parts or by holding thousands of phone numbers that each had to be covered in its picture. Pages being read beside it were lost with it, and after three such stops could be given up as if they were at fault.",
-          "mitigation": "The size of a page's markup is counted first, and it is described one part at a time. A page over the limit is still scanned and scored, but has no picture. A page the scanner once stopped on is tried again last, with nothing beside it. Two of the attack pages were run again: both were scanned and the scanner kept running.",
+          "mitigation": "Everything on a page is counted first, and the page is described one part at a time. Its scripts stand still meanwhile, so that it cannot grow in between. A page over the limit is still scanned and scored, but has no picture. A page the scanner once stopped on is tried again last, with nothing beside it. Two of the attack pages were run again: both were scanned and the scanner kept running.",
           "status": "Fixed",
           "where": "packages/scan-core/src/closed.ts, packages/scan-core/src/scan.ts, packages/db/src/frontier.ts"
         },
@@ -106,10 +106,10 @@
           "id": "11",
           "severity": "Low",
           "title": "Many verdicts at once could slow the app",
-          "finding": "Verdicts did not wait their turn as other heavy requests do.",
-          "mitigation": "They do now.",
+          "finding": "Verdicts did not wait their turn as other heavy requests do. In the first fix, someone signed in who sent a request very slowly kept everybody else's waiting.",
+          "mitigation": "They wait their turn now, and a request is read in full before its turn is taken.",
           "status": "Fixed",
-          "where": "apps/web/server/api/review/[id].post.ts, apps/web/server/api/issues/[id]/mark.post.ts"
+          "where": "apps/web/server/utils/heavy.ts, apps/web/server/api/review/[id].post.ts, apps/web/server/api/issues/[id]/mark.post.ts"
         },
         {
           "id": "12",
