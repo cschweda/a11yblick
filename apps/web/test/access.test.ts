@@ -375,6 +375,12 @@ describe("roles", () => {
     const unclear = await call("/api/admin/public", { as: who.admin, method: "PUT", body: { enabled: true, proofPages: [url] } });
     expect(unclear.status).toBe(400);
     expect(await unclear.text()).toContain("more than one site");
+    // A site that has stopped scanning the page (its settings leave it out) is not asked about, and cannot be chosen.
+    db.prepare("update pages set latest_status = 'skipped' where site_id = ? and url = ?").run(twin, url);
+    expect(await set(who.admin, { enabled: true, proofPages: [url] })).toBe(200);
+    expect(await real()).toEqual([url]);
+    expect(await set(who.admin, { proofPages: [`${twin}:${url}`] })).toBe(400);
+    db.prepare("update pages set latest_status = 'scanned' where site_id = ? and url = ?").run(twin, url);
     expect(await set(who.admin, { enabled: true, proofPages: [`${siteB}:${url}`] })).toBe(200);
     expect(JSON.stringify(await (await call("/api/public/proof")).json())).not.toContain("Not for the public");
     expect(await set(who.admin, { enabled: false, proofPages: [] })).toBe(200);

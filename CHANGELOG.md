@@ -4,6 +4,19 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.30] - 2026-12-25
+
+No score changes with this release.
+
+### Changed
+
+- **Cards stand out from the page, everywhere in the app.** In the dark theme they are clearly lighter than the page behind them; in the light theme the page is a step darker than the cards. Edges are stronger in both. Where several sites are on one page, each card has the site's name in a bar across its top and more space around it, so it is plain which figures are whose.
+
+### Fixed
+
+- Choosing a real page for the Proof page no longer asks which site it belongs to when only one site scans it. A site whose settings leave the page out keeps an old copy, and that copy was counted.
+- A space after the site’s number ("11: https://…") no longer stops the choice from being saved.
+
 ## [1.0.29] - 2026-12-25
 
 No score changes with this release.

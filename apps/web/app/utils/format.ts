@@ -303,3 +303,6 @@ export function webAddress(url: string | null | undefined): string | null {
     return null;
   }
 }
+
+/** The addresses typed into a box, one to a line. "11: https://…" is "11:https://…": the number says which site's page is meant. */
+export const chosenPages = (typed: string): string[] => typed.replace(/(^|\s)(\d{1,9})[ \t]*:[ \t]*(?=https?:)/g, "$1$2:").split(/\s+/).filter(Boolean);
