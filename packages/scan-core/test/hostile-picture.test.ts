@@ -40,6 +40,9 @@ describe("while a page is described", () => {
     ["empty pieces of text", 'for(let i=0;i<170000;i++)document.body.append(document.createTextNode(""))'],
     ["comments", 'const v="x".repeat(10000);for(let i=0;i<3300;i++)document.body.append(document.createComment(v))'],
     ["an element with a very long name", 'document.body.append(document.createElement("x".repeat(2e7)))'],
+    ["the attributes of a form that hides what it is", 'const v="x".repeat(1e6);for(let i=0;i<40;i++){const f=document.createElement("form");for(const n of ["nodeType","nodeName","nodeValue","attributes","getAttributeNames","getAttribute"]){const e=document.createElement("input");e.name=n;f.append(e)}f.setAttribute("data-x",v);document.body.append(f)}'],
+    ["attributes with capitals in their names", 'const v="x".repeat(1e6);for(let i=0;i<40;i++){const e=document.createElement("i");e.setAttributeNS(null,"DATA",v);document.body.append(e)}'],
+    ["two attributes of one name", 'const v="x".repeat(1e6);for(let i=0;i<40;i++){const e=document.createElement("i");e.setAttributeNS("a","x","");e.setAttributeNS("b","x",v);document.body.append(e)}'],
   ])("%s count too", async (_what, script) => {
     const page = await browser.newPage();
     await page.setContent(`<p>x</p><script>${script}</script>`);

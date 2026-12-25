@@ -26,13 +26,19 @@ const ELEMENTS_MAX = 2000;
  * page's scripts have changed nothing.
  */
 const LENGTH = `function (limit) {
+  // Asked of the browser's own prototypes: a form answers with its fields' names for its own properties.
+  const get = (of, key) => Object.getOwnPropertyDescriptor(of.prototype, key).get;
+  const typeOf = get(Node, "nodeType"), nameOf = get(Node, "nodeName"), valueOf = get(Node, "nodeValue"), attributesOf = get(Element, "attributes");
   let n = 0;
-  const walk = document.createTreeWalker(this, NodeFilter.SHOW_ALL);
+  const walk = Document.prototype.createTreeWalker.call(document, this, NodeFilter.SHOW_ALL);
   for (let node = this; node && n <= limit; node = walk.nextNode()) {
-    n += 200 + 2 * node.nodeName.length;
-    if (node.nodeType === 1) for (const name of node.getAttributeNames()) n += name.length + node.getAttribute(name).length;
-    else if (node.nodeType === 10) n += node.publicId.length + node.systemId.length;
-    else n += Math.min((node.nodeValue || "").length, 10000);
+    const type = typeOf.call(node);
+    n += 200 + 2 * nameOf.call(node).length;
+    if (type === 1) {
+      const list = attributesOf.call(node);
+      for (let i = 0; i < list.length; i++) n += list.item(i).name.length + list.item(i).value.length;
+    } else if (type === 10) n += node.publicId.length + node.systemId.length;
+    else n += Math.min((valueOf.call(node) || "").length, 10000);
   }
   return n;
 }`;
