@@ -1,5 +1,7 @@
 import { ratio } from "@a11yblick/scan-core";
+import { transaction } from "./open.ts";
 import type { Db } from "./open.ts";
+import { hasProofPicture, shotOf } from "./shots.ts";
 import { storedComparison } from "./stored.ts";
 import { pageDetail } from "./views.ts";
 
@@ -19,12 +21,23 @@ export interface ProofPage {
   /** requirements that pass only because a reviewer called every failure of them false */
   setAside: number;
   fails: { id: string; title: string; level: string }[];
+  /** the page as it was scanned, with nothing outlined; null until a scan has taken it */
+  picture: { src: string; width: number; height: number } | null;
+}
+
+/** Tell the scanner which pages are chosen, so that it takes a clean picture of each (migration 25). */
+export function markProofPages(db: Db, chosen: { siteId: number; url: string }[]): void {
+  transaction(db, () => {
+    db.prepare("update pages set proof_picture = 0 where proof_picture = 1").run();
+    const mark = db.prepare("update pages set proof_picture = 1 where site_id = ? and url = ?");
+    for (const { siteId, url } of chosen) mark.run(siteId, url);
+  });
 }
 
 const tally = (passed: number, failed: number): Tally => ({ score: ratio(passed, failed), passed, failed });
 
 /** The chosen pages that still have a result; one that was removed, blocked or never read is left out. */
-export function proofPages(db: Db, chosen: { siteId: number; url: string }[]): ProofPage[] {
+export function proofPages(db: Db, chosen: { siteId: number; url: string }[], shots: string | null = null): ProofPage[] {
   return chosen.flatMap(({ siteId, url }) => {
     const row = db
       .prepare(
@@ -41,6 +54,8 @@ export function proofPages(db: Db, chosen: { siteId: number; url: string }[]): P
     };
     const fails = page.criteria.filter((c) => c.outcome === "failed");
     const passed = page.criteria.filter((c) => c.outcome.startsWith("passed"));
+    // Taken in the same moment as the page's own picture, so of the same size.
+    const shot = shots && hasProofPicture(shots, siteId, row.id) ? shotOf(db, shots, row.id) : null;
     return [{
       site: row.name,
       url,
@@ -49,6 +64,7 @@ export function proofPages(db: Db, chosen: { siteId: number; url: string }[]): P
       needsReview: page.review.filter((r) => r.verdict === "unreviewed").length,
       setAside: passed.filter((c) => c.outcome !== "passed").length,
       fails: fails.map((c) => ({ id: c.id, title: c.title, level: c.level })),
+      picture: shot && { src: `/api/public/picture/proof/${row.id}?v=${Date.parse(shot.at)}`, width: shot.width, height: shot.height },
     }];
   });
 }

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { auth, createSite, deleteSite, finishScan, openDb, saveHomePicture, startScan, storePage } from "@a11yblick/db";
+import { auth, createSite, deleteSite, finishScan, openDb, saveHomePicture, saveProofPicture, startScan, storePage } from "@a11yblick/db";
 import { loadRuleMap } from "@a11yblick/scan-core";
 import config from "../../../a11yblick.config.ts";
 import type { Db } from "@a11yblick/db";
@@ -362,7 +362,22 @@ describe("roles", () => {
     for (const as of [who.viewer, who.editor]) expect(await set(as, { proofPages: [url] })).toBe(403);
     expect(await set(who.admin, { enabled: true, contactName: "Ada", contactEmail: "ada@example.org", proofPages: [url] })).toBe(200);
     expect(await real()).toEqual([url]);
+    // Its picture: of a page that was chosen, and of no other, though both have one.
+    const idOf = (address: string) => (db.prepare("select id from pages where site_id = ? and url = ?").get(siteB, address) as { id: number }).id;
+    const other = `${url}-not`;
+    storePage(db, siteB, scan, { url: other, status: "scanned", statusReason: null, httpStatus: 200, title: "", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [], findings: [], score: { criteria: [], passed: 0, failed: 0, needsReview: 0, notApplicable: 0 } } as never, { map: loadRuleMap(), versionsChanged: false });
+    const jpeg = Buffer.from("ffd8ffe000104a464946", "hex");
+    for (const address of [url, other]) saveProofPicture(join(dir, "screenshots"), siteB, idOf(address), jpeg);
+    // Marked as the scanner's database could be changed to say: the choice kept with the accounts decides.
+    db.prepare("update pages set proof_picture = 1 where id = ?").run(idOf(other));
+    const picture = (address: string) => call(`/api/public/picture/proof/${idOf(address)}`);
+    const shown = await picture(url);
+    expect(shown.status).toBe(200);
+    expect(shown.headers.get("content-type")).toBe("image/jpeg");
+    expect(Buffer.from(await shown.arrayBuffer()).equals(jpeg)).toBe(true);
+    expect((await picture(other)).status).toBe(404);
     expect(await set(who.admin, { enabled: false })).toBe(200);
+    expect((await picture(url)).status).toBe(401);
     expect((await call("/api/public/proof")).status).toBe(401);
     expect(await real(who.viewer)).toEqual([]); // who may not see that site
     expect(await set(who.admin, { proofPages: [] })).toBe(200);

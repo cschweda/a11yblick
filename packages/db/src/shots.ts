@@ -107,8 +107,10 @@ function readPicture(root: string, file: string, maxBytes: number, signature: st
 // nothing outlined on it. The only picture the public summary shows (§10.5).
 const homeFile = (root: string, siteId: number) => join(root, String(siteId), "home.jpg");
 
-export function saveHomePicture(root: string, siteId: number, jpeg: Buffer): void {
-  const file = homeFile(root, siteId);
+export const saveHomePicture = (root: string, siteId: number, jpeg: Buffer): void => putPicture(homeFile(root, siteId), jpeg);
+
+/** Written beside and moved into place: nobody is ever served half a file. */
+function putPicture(file: string, jpeg: Buffer): void {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   const part = `${file}.part`;
   rmSync(part, { force: true });
@@ -124,6 +126,20 @@ export function homePictureAt(root: string, siteId: number): number | null {
 
 /** Read with the same care as a page's picture: the worker writes the folder. */
 export const readHomePicture = (root: string, siteId: number): Buffer | null => readPicture(root, homeFile(root, siteId), SHOT_MAX_BYTES, "ffd8ff");
+
+// The clean picture of a page chosen for the public Proof page (§10.5): the
+// whole page, with nothing outlined on it.
+const proofFile = (root: string, siteId: number, pageId: number) => join(root, String(siteId), `${pageId}-proof.jpg`);
+
+export const saveProofPicture = (root: string, siteId: number, pageId: number, jpeg: Buffer): void => putPicture(proofFile(root, siteId, pageId), jpeg);
+
+/** Its bytes, for a page that is marked; read with the same care as a page's picture. */
+export function readProofPicture(db: Db, root: string, pageId: number): Buffer | null {
+  const page = db.prepare("select site_id from pages where id = ? and proof_picture = 1").get(pageId) as { site_id: number } | undefined;
+  return page ? readPicture(root, proofFile(root, page.site_id, pageId), SHOT_MAX_BYTES, "ffd8ff") : null;
+}
+
+export const hasProofPicture = (root: string, siteId: number, pageId: number): boolean => lstatSync(proofFile(root, siteId, pageId), { throwIfNoEntry: false })?.isFile() === true;
 
 /** Whether this is the address a site begins at, with or without its last slash, on http or https. */
 export function isHome(url: string, baseUrl: string): boolean {
@@ -168,6 +184,7 @@ export function tidyShots(db: Db, root: string): number {
   let removed = 0;
   const sites = new Set((db.prepare("select id from sites").all() as { id: number }[]).map((r) => String(r.id)));
   const keep = db.prepare("select 1 from pages where id = ? and site_id = ? and shot is not null and coalesce(latest_status, '') != 'gone'");
+  const chosen = db.prepare("select 1 from pages where id = ? and site_id = ? and proof_picture = 1 and coalesce(latest_status, '') != 'gone'");
   for (const site of readdirSync(root, { withFileTypes: true })) {
     if (!site.isDirectory()) continue;
     const dir = join(root, site.name);
@@ -178,6 +195,8 @@ export function tidyShots(db: Db, root: string): number {
     }
     for (const name of readdirSync(dir)) {
       if (name === "home.jpg") continue; // the site is there, so its picture is wanted
+      const proof = /^(\d+)-proof\.jpg$/.exec(name);
+      if (proof && chosen.get(Number(proof[1]), Number(site.name))) continue;
       const m = /^(\d+)(?:\.jpg|-[0-9a-f]{16}-(?:before|after)\.png)$/.exec(name);
       if (m && keep.get(Number(m[1]), Number(site.name))) continue;
       rmSync(join(dir, name), { force: true });

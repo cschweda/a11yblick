@@ -129,6 +129,15 @@ describe("the page's picture", () => {
     expect((await scanPage(browser, `${origin}/`, { screenshot: true })).homePicture).toBeUndefined();
   }, 60_000);
 
+  it("takes a clean picture of the whole page when asked, the size of the outlined one", async () => {
+    const both = await scanPage(browser, `${origin}/`, { screenshot: true, cleanPicture: true });
+    const [outline, field, address] = await colours(both.cleanPicture!, [[38, 140], [300, 295], [150, 230]]);
+    expect(near(outline!, [214, 0, 110], 60)).toBe(false);
+    expect(near(field!, [118, 118, 118])).toBe(true);
+    expect(near(address!, [118, 118, 118])).toBe(true);
+    expect((await scanPage(browser, `${origin}/`, { screenshot: true })).cleanPicture).toBeUndefined();
+  }, 60_000);
+
   it("covers what is in a closed shadow root, and an address a style sheet writes", async () => {
     const shot = (await scanPage(browser, `${origin}/hidden`, { screenshot: true })).screenshot!;
     const [inside, outside, written, plain] = await colours(shot.jpeg, [[300, 50], [100, 250], [300, 110], [600, 170]]);

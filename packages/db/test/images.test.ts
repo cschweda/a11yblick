@@ -93,7 +93,7 @@ describe("real pages on the Proof page", () => {
     expect(shown.map((p) => p.url)).toEqual(["https://one.test/bad", "https://one.test/good"]);
     expect(shown[0]).toMatchObject({ site: "One", scores: { combined: { score: 0, passed: 0, failed: 1 }, alfa: { score: null }, axe: { score: null } }, fails: [{ id: "1.1.1", title: expect.any(String), level: "A" }] });
     expect(shown[1]).toMatchObject({ scores: { combined: { score: 100 } }, fails: [] });
-    expect(Object.keys(shown[0]!).sort()).toEqual(["fails", "needsReview", "scannedAt", "scores", "setAside", "site", "url"]);
+    expect(Object.keys(shown[0]!).sort()).toEqual(["fails", "needsReview", "picture", "scannedAt", "scores", "setAside", "site", "url"]);
     expect(JSON.stringify(shown)).not.toContain("Flyer.jpg");
   });
 });

@@ -331,6 +331,8 @@ export interface PageResult {
   screenshot?: PageShot;
   /** the top of the page as a visitor sees it, when asked for: private parts covered, nothing outlined */
   homePicture?: Buffer;
+  /** the whole page as a visitor sees it, when asked for: private parts covered, nothing outlined; the size of `screenshot` */
+  cleanPicture?: Buffer;
   /** contrast measured for "can't tell" contrast results; absent when there were none */
   contrast?: ContrastMeasure[];
   /** a third engine beside the score; null when it could not be run here, absent when it was not asked */

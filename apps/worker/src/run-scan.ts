@@ -1,5 +1,5 @@
 import config from "../../../a11yblick.config.ts";
-import { alert, finishScan, pruneSite, homePictureAt, isHome, saveFocus, saveHomePicture, saveShot, frontierClaim, frontierDone, frontierRelease, frontierReleaseAll, frontierSkip, notePage, setScanState, storeModuleRun, storePage, syncChecks, syncPagesFound, versionsChanged } from "@a11yblick/db";
+import { alert, finishScan, pruneSite, hasProofPicture, homePictureAt, isHome, saveFocus, saveHomePicture, saveProofPicture, saveShot, frontierClaim, frontierDone, frontierRelease, frontierReleaseAll, frontierSkip, notePage, setScanState, storeModuleRun, storePage, syncChecks, syncPagesFound, versionsChanged } from "@a11yblick/db";
 import type { Db, FrontierRow, SiteRow } from "@a11yblick/db";
 import { runModules } from "@a11yblick/module-api";
 import type { Module } from "@a11yblick/module-api";
@@ -144,7 +144,9 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
       // Otherwise it is left alone, and so are its occurrences.
       let links: string[] | null = null;
       const home = Boolean(options.shots) && isHome(row.url, site.base_url);
-      const noPicture = home && homePictureAt(options.shots!, site.id) === null;
+      // A page chosen for the public Proof page: a clean picture of it is wanted too.
+      const chosen = options.shots ? (db.prepare("select id from pages where site_id = ? and url = ? and proof_picture = 1").get(site.id, row.url) as { id: number } | undefined) : undefined;
+      const noPicture = (home && homePictureAt(options.shots!, site.id) === null) || (chosen !== undefined && !hasProofPicture(options.shots!, site.id, chosen.id));
       const givenUp = row.lost >= config.crawl.lostAtMost;
       if (scan.type === "incremental" && !givenUp) {
         const known = db
@@ -154,7 +156,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
           .get(site.id, row.url) as { lastmod: string | null; content_hash: string | null; latest_status: string | null; scanned_at: string | null } | undefined;
         // A page the last attempt could not read is always tried in full: skipped as
         // "unchanged", it would go on being shown as not read when it can be.
-        // The home page is read when there is no picture of it yet, for the site's card.
+        // The home page is read when there is no picture of it yet, for the site's card; so is a page chosen for Proof.
         const mustScan = noPicture || !known?.scanned_at || known.latest_status !== "scanned" || !known.content_hash || known.scanned_at < staleBefore || (row.lastmod !== null && row.lastmod !== known.lastmod);
         if (!mustScan) {
           const probe = await options.browsers.use((browser) => probePage(browser, row.url, pageOptions));
@@ -173,7 +175,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
       try {
         // The count is kept in the database: the scanner that would have remembered is the one that went down.
         if (givenUp) page = await options.browsers.use(async (browser) => failedResult(browser, row.url, `the scanner stopped ${row.lost} times while it was on this page`, options.map, options.trust));
-        else page = await options.browsers.use((browser) => scanPage(browser, row.url, home ? { ...pageOptions, homePicture: true } : pageOptions));
+        else page = await options.browsers.use((browser) => scanPage(browser, row.url, { ...pageOptions, homePicture: home, cleanPicture: chosen !== undefined }));
       } catch (error) {
         // The scanner's own failure (a browser that died), not the page's.
         const tries = (failures.get(row.url) ?? 0) + 1;
@@ -210,6 +212,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
           saveShot(db, options.shots, site.id, stored.pageId, scanId, page.screenshot);
           saveFocus(options.shots, site.id, stored.pageId, page.focus ?? []);
           if (page.homePicture) saveHomePicture(options.shots, site.id, page.homePicture);
+          if (page.cleanPicture) saveProofPicture(options.shots, site.id, stored.pageId, page.cleanPicture);
         } catch (error) {
           options.log?.({ event: "screenshot-not-kept", scanId, url: row.url, error: error instanceof Error ? error.message : String(error) });
         }

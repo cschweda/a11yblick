@@ -75,6 +75,8 @@ export interface ScanOptions {
   screenshot?: boolean;
   /** also take a small picture of the top of the page, with no outlines; needs `screenshot` */
   homePicture?: boolean;
+  /** also take a picture of the whole page with no outlines; needs `screenshot` */
+  cleanPicture?: boolean;
   /** internal, for probePage: stop before the engines */
   probeOnly?: boolean;
 }
@@ -453,6 +455,8 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
       // cannot be taken is still a scanned page.
       const top = options.homePicture ? await takeShot(page, [], scanning.picture.homeHeightPx).catch(() => null) : null;
       if (top) result.homePicture = top.jpeg;
+      const clean = options.cleanPicture ? await takeShot(page, []).catch(() => null) : null;
+      if (clean) result.cleanPicture = clean.jpeg;
       const shot = await takeShot(page, result.findings).catch(() => null);
       if (shot) result.screenshot = shot;
     }

@@ -36,6 +36,7 @@ export default defineEventHandler(async (event) => {
     });
   }
   const changed = await attempt(() => auth.setPublicSettings(accounts, input));
+  if (input.proofPages) lib.markProofPages(db, input.proofPages);
   if (changed.length) await record(event, "public-summary.changed", null, { changed, enabled: auth.publicSettings(accounts).enabled });
   return { ok: true, changed };
 });
