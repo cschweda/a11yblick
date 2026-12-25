@@ -53,10 +53,13 @@ describe("scorePage", () => {
     expect(s.score).toBe(66.7);
   });
 
-  it("can't-tell results never move the score", () => {
+  it("can't-tell results are neither passed nor failed, and keep the page from 100 (formula 3)", () => {
     const base = score([result("axe", "image-alt", "passed")]);
     const more = score([result("axe", "image-alt", "passed"), result("axe", "color-contrast", "cantTell", "/html[1]/body[1]/p[1]")]);
-    expect(more.score).toBe(base.score);
+    expect(base.score).toBe(100);
+    expect(more).toMatchObject({ score: 99.9, passed: base.passed, failed: 0 });
+    // Below 100 they change nothing.
+    expect(ratio(2, 1, true)).toBe(ratio(2, 1));
   });
 
   it("AAA criteria never move the score", () => {
@@ -98,7 +101,8 @@ describe("scoreSet", () => {
     const set = scoreSet([page([result("axe", "image-alt", "passed")]), page([], "blocked"), page([], "unstable"), page([], "failed")], map);
     expect(set.pagesIncluded).toBe(1);
     expect(set.pagesExcluded.map((p) => p.status)).toEqual(["blocked", "unstable", "failed"]);
-    expect(set.score).toBe(100);
+    // Pages that were not read are work left to do: never 100 (formula 3).
+    expect(set).toMatchObject({ score: 99.9, passed: 1, failed: 0 });
   });
 
   it("pages with nothing applicable do not count; a set of them has no score", () => {

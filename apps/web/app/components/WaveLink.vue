@@ -7,5 +7,5 @@ const to = computed(() => `https://wave.webaim.org/report#/${props.url}`);
 </script>
 
 <template>
-  <UButton :to="to" external target="_blank" rel="noopener noreferrer" color="neutral" variant="outline">Not convinced? Cross-check with WebAIM<span class="sr-only">: {{ about }} (opens a new tab)</span></UButton>
+  <UButton :to="to" external target="_blank" rel="noopener noreferrer" color="neutral" variant="outline">Cross-check with WebAIM’s WAVE<span class="sr-only">: {{ about }} (opens a new tab)</span></UButton>
 </template>

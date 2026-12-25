@@ -20,6 +20,18 @@ export interface Finding {
   status: "Fixed" | "Mitigated" | "Accepted" | "Open";
   where: string;
 }
+/** What the audit says of the app as a whole, for a manager or an auditor (every audit from the sixth on). */
+export interface Assessment {
+  /** shown first, above any finding: what the app is built to do that a doubtful reader would want, and the file that shows it */
+  purpose: { lead: string; points: { title: string; what: string; where: string }[]; limit: string };
+  summary: string;
+  /** what is especially good or unusual, why it matters, and the file that shows it */
+  strengths: { title: string; what: string; where: string }[];
+  /** the worries a reader brings, answered plainly */
+  concerns: { concern: string; answer: string }[];
+  /** safe today, and to be looked into */
+  watch: { title: string; now: string; next: string }[];
+}
 export interface Audit {
   id: string;
   date: string;
@@ -33,6 +45,7 @@ export interface Audit {
   result: string;
   findings: Finding[];
   held: string[];
+  assessment?: Assessment;
 }
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -51,6 +64,45 @@ export const tally = (audit: Audit) => {
 
 const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\n/g, " ");
 
+/** A path as a link to the file; anything else as it is. */
+const sources = (where: string) => where.split(",").map((part) => part.trim()).filter(Boolean).map((file) => (/^[\w@.\-\[\]/]+$/.test(file) ? `[\`${file}\`](${file.replace(/\[/g, "%5B").replace(/\]/g, "%5D")})` : file)).join(", ");
+
+function purposeSection({ purpose: p }: Assessment): string {
+  return `**Purpose, evidence and limits of the score**
+
+${p.lead}
+
+${p.points.map((s) => `- **${s.title}.** ${s.what} (${sources(s.where)})`).join("\n")}
+
+${p.limit}
+
+**What this audit found**
+
+`;
+}
+
+function assessmentSection(a: Assessment): string {
+  return `**Overall security assessment, for managers and auditors**
+
+${a.summary}
+
+*What is especially strong or unusual*
+
+${a.strengths.map((s) => `- **${s.title}.** ${s.what} (${sources(s.where)})`).join("\n")}
+
+*Questions a careful reader asks*
+
+${a.concerns.map((c) => `- **${c.concern}** ${c.answer}`).join("\n")}
+
+*Safe today, and worth looking into*
+
+| What | How it stands | What would make it better |
+|---|---|---|
+${a.watch.map((w) => `| **${cell(w.title)}** | ${cell(w.now)} | ${cell(w.next)} |`).join("\n")}
+
+`;
+}
+
 export function readmeSection(audits: Audit[]): string {
   const blocks = audits.map((audit, i) => {
     const t = tally(audit);
@@ -58,9 +110,9 @@ export function readmeSection(audits: Audit[]): string {
     return `<details${i === 0 ? " open" : ""}>
 <summary><strong>${day(audit.date)}: ${audit.title}</strong> (${t.critical} critical, ${t.high} high, ${t.medium} medium, ${t.low} low, ${t.informational} informational; ${t.open} open)</summary>
 
-${audit.result}
+${audit.assessment ? purposeSection(audit.assessment) : ""}${audit.result}
 
-- **Audited:** commit \`${audit.audited}\`${audit.fixed ? `; fixes in \`${audit.fixed}\`` : ""}
+${audit.assessment ? assessmentSection(audit.assessment) : ""}- **Audited:** commit \`${audit.audited}\`${audit.fixed ? `; fixes in \`${audit.fixed}\`` : ""}
 - **Scope:** ${audit.scope}
 - **Method:** ${audit.method}
 

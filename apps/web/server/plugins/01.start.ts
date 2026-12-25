@@ -3,6 +3,7 @@ import { AlertMailer, ChangeWatch, SilenceWatch } from "../utils/alert-mail";
 import { keepBackups } from "../utils/backups";
 import { opened } from "../utils/core";
 import { mailConfigured, sendMail } from "../utils/mail";
+import { start } from "../utils/start";
 import { watchMemory } from "../utils/memory";
 import { fetchReadings, readElsewhere, voicecapOn } from "../utils/voicecap";
 
@@ -10,6 +11,19 @@ import { fetchReadings, readElsewhere, voicecapOn } from "../utils/voicecap";
 // has an account yet (design §10.3), and keep the small housekeeping going.
 
 export default defineNitroPlugin(async (nitro) => {
+  // The page's own inline scripts carry the nonce the policy names.
+  nitro.hooks.hook("render:html", (html, { event }) => {
+    const nonce = event.context.cspNonce as string | undefined;
+    if (!nonce) return;
+    const stamp = (parts: string[]) => {
+      for (let i = 0; i < parts.length; i++) parts[i] = parts[i]!.replace(/<script(?![^>]*\snonce=)/g, `<script nonce="${nonce}"`);
+    };
+    stamp(html.head);
+    stamp(html.bodyPrepend);
+    stamp(html.body);
+    stamp(html.bodyAppend);
+  });
+
   const { db, lib, accounts, auth, files } = await opened();
   const say = (event: Record<string, unknown>) => process.stdout.write(JSON.stringify({ at: new Date().toISOString(), ...event }) + "\n");
 
@@ -26,8 +40,34 @@ export default defineNitroPlugin(async (nitro) => {
     ours = false;
   }
 
-  const forgotten = !ours ? [] : auth.reconcileSites(accounts, lib.siteIds(db));
-  if (forgotten.length) say({ event: "access-withdrawn", reason: "sites no longer exist", siteIds: forgotten });
+  // Small jobs of the start. One that fails (the database busy, or damaged)
+  // must not take the rest of the start with it, backups and the ledger's
+  // checkpoints first of all: it is said, and tried again with the housekeeping.
+  const jobs = new Map<string, () => void>([
+    ["sites that no longer exist", () => {
+      const forgotten = auth.reconcileSites(accounts, lib.siteIds(scanDb()));
+      if (forgotten.length) say({ event: "access-withdrawn", reason: "sites no longer exist", siteIds: forgotten });
+    }],
+    ["scores under a new rule", () => lib.recordFormula(scanDb())],
+    // Chosen before the scanner took pictures of them, or in a restored backup.
+    ["pages chosen for Proof", () => lib.markProofPages(scanDb(), auth.publicSettings(accounts).proofPages)],
+  ]);
+  const said = new Map<string, string>();
+  const doJobs = () => {
+    for (const [name, job] of jobs) {
+      try {
+        job();
+        jobs.delete(name);
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        if (said.get(name) !== reason) say({ event: "start-job-failed", job: name, reason });
+        said.set(name, reason);
+        // Busy now is likely busy for the next one too, and each wait holds the app up.
+        if (/locked|busy/i.test(reason)) return;
+      }
+    }
+  };
+  if (ours) doJobs();
 
   const base = (process.env.A11YBLICK_URL ?? (process.env.A11YBLICK_DOMAIN ? `https://${process.env.A11YBLICK_DOMAIN}` : `http://localhost:${process.env.NITRO_PORT ?? process.env.PORT ?? config.ports.web.dev}`)).replace(/\/$/, "");
   const token = auth.beginSetup(accounts);
@@ -38,6 +78,7 @@ export default defineNitroPlugin(async (nitro) => {
   } else say({ event: "web-started", users: auth.userCount(accounts) });
 
   const tidy = setInterval(() => {
+    if (jobs.size) doJobs();
     try {
       auth.pruneSessions(accounts);
       // The ledger's newest hash, noted where the worker cannot reach (design §9.1).
@@ -110,16 +151,6 @@ export default defineNitroPlugin(async (nitro) => {
     endBackups();
   });
 
-  // The page's own inline scripts carry the nonce the policy names.
-  nitro.hooks.hook("render:html", (html, { event }) => {
-    const nonce = event.context.cspNonce as string | undefined;
-    if (!nonce) return;
-    const stamp = (parts: string[]) => {
-      for (let i = 0; i < parts.length; i++) parts[i] = parts[i]!.replace(/<script(?![^>]*\snonce=)/g, `<script nonce="${nonce}"`);
-    };
-    stamp(html.head);
-    stamp(html.bodyPrepend);
-    stamp(html.body);
-    stamp(html.bodyAppend);
-  });
+  // Everything above is in place: from here on /health may say so.
+  start.done = true;
 });

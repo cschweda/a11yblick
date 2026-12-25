@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { deleteSite, homePictureAt, isHome, readFocus, readHomePicture, readShot, requestScan, shotOf, shotRoot, siteScore, tidyShots } from "@a11yblick/db";
+import { deleteSite, homePictureAt, markProofPages, readProofPicture, isHome, readFocus, readHomePicture, readShot, requestScan, shotOf, shotRoot, siteScore, tidyShots } from "@a11yblick/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { rig } from "./helpers.ts";
 import type { Rig } from "./helpers.ts";
@@ -113,6 +113,26 @@ describe("page pictures", () => {
     const first = await night();
     expect(homePictureAt(root, r.siteId)).not.toBeNull();
     expect(await night()).toBe(first - 1);
+  }, 240_000);
+
+  it("a page chosen for Proof is read again on a night when nothing changed, once, for a clean picture of it", async () => {
+    const night = async () => {
+      requestScan(r.db, r.siteId, { type: "incremental", trigger: "schedule", by: "schedule" });
+      await r.worker({ shots: root }).drain();
+      return (r.db.prepare("select pages_done from scans order by id desc limit 1").get() as { pages_done: number }).pages_done;
+    };
+    const before = await night();
+    const page = r.db.prepare("select p.id, p.url from pages p join sites s on s.id = p.site_id where p.site_id = ? and p.latest_status = 'scanned' and p.content_hash is not null and p.url != s.base_url order by p.id limit 1").get(r.siteId) as { id: number; url: string };
+    expect(readProofPicture(r.db, root, page.id)).toBeNull();
+    markProofPages(r.db, [{ siteId: r.siteId, url: page.url }]);
+    expect(await night()).toBe(before + 1);
+    expect(readProofPicture(r.db, root, page.id)!.length).toBeGreaterThan(2000);
+    expect(await night()).toBe(before);
+    expect(tidyShots(r.db, root)).toBe(0);
+    // No longer chosen: not read any more, and cleared away.
+    markProofPages(r.db, []);
+    expect(readProofPicture(r.db, root, page.id)).toBeNull();
+    expect(tidyShots(r.db, root)).toBe(1);
   }, 240_000);
 
   it("the home page is where the site begins, however its address is written", () => {

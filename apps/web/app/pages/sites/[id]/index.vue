@@ -70,7 +70,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
           <h2 id="score-h" class="label" style="font-size: 0.8125rem">Automated WCAG 2.1 AA score</h2>
           <p class="score" :data-band="scoreBand(o.score.score)">{{ fmtScore(o.score.score) }}</p>
           <ScoreKey v-if="o.score.score !== null" style="margin-top: 1rem" />
-          <ScoreStanding :score="o.score.score" :provisional="o.score.provisional" :pages-not-read="o.score.pagesNotRead" :pages-set-aside="o.score.pagesSetAside" :parts-left-out="o.score.partsLeftOut" :pages-included="o.score.pagesIncluded" :site-id="id" />
+          <ScoreStanding :held="o.score.held" :score="o.score.score" :provisional="o.score.provisional" :pages-not-read="o.score.pagesNotRead" :pages-set-aside="o.score.pagesSetAside" :parts-left-out="o.score.partsLeftOut" :pages-included="o.score.pagesIncluded" :site-id="id" />
           <p v-if="o.score.score === null" class="lede" style="margin-top: 1.25rem">{{ o.score.why ?? "There is no score yet." }}</p>
           <p v-else class="muted" style="margin-top: 1.25rem">
             Out of 100. Of <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(total) }} checks</NuxtLink> of a success criterion on a page that at least one engine could settle, <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(o.score.passed) }} passed</NuxtLink> and <NuxtLink :to="`/sites/${id}/issues`" class="num">{{ fmtInt(o.score.failed) }} failed</NuxtLink>, across <NuxtLink :to="`/sites/${id}/pages?status=scanned`">{{ plural(o.score.pagesIncluded, "scanned page") }}</NuxtLink>.
@@ -143,6 +143,8 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
         </section>
       </div>
     </div>
+
+    <HumanReview brief to="#human" />
 
     <section class="panel" aria-labelledby="fix-h">
       <h2 id="fix-h">What is left to fix</h2>
@@ -268,17 +270,9 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
     <CrossCheckPanel v-if="data.cross" :cross="data.cross" :site-id="id" />
     <ReadingsPanel v-if="data.readings" :readings="data.readings" :site-id="id" />
 
+    <HumanReview />
+
     <div class="panels">
-      <section class="panel" aria-labelledby="limits-h">
-          <h2 id="limits-h">What this score does not cover</h2>
-          <p>{{ plural(o.notTestable.length, "WCAG 2.1 A and AA success criterion", "WCAG 2.1 A and AA success criteria") }} cannot be tested by either engine at all, and most others only in part. They need a person: keyboard use, captions, reading order, meaningful alternative text.</p>
-          <details>
-            <summary>The criteria no automated check covers</summary>
-            <ul class="small" style="columns: 2; padding-left: 1.1rem; margin-top: 0.75rem">
-              <li v-for="c in o.notTestable" :key="c.id"><span class="num">{{ c.id }}</span> {{ c.title }} ({{ c.level }})</li>
-            </ul>
-          </details>
-      </section>
       <section class="panel" aria-labelledby="made-h">
           <h2 id="made-h">What produced it</h2>
           <p v-if="o.versions" class="small">

@@ -1,8 +1,10 @@
 import { core } from "../../utils/core";
+import { mayDecide } from "../../utils/decisions";
+import { heavyHandler } from "../../utils/heavy";
 import { attempt, fail, idParam, oneOf, record, sessionOf, siteOf, text } from "../../utils/http";
 
 // A person's judgment of an uncertain item. Recorded and counted beside the score; it never changes the automated score.
-export default defineEventHandler(async (event) => {
+export default heavyHandler(async (event) => {
   const session = sessionOf(event);
   const { db, lib } = await core();
   const itemId = idParam(event);
@@ -14,6 +16,7 @@ export default defineEventHandler(async (event) => {
   if (!verdict) return fail(400, "Choose pass or fail.");
   // `everywhere`: the same element on every page of the site it is on, in one judgment.
   const everywhere = body.everywhere === true;
+  mayDecide(event);
   const { items } = await attempt(() => lib.setVerdict(db, itemId, verdict, session.user.email, text(body.note, 1000), { everywhere }));
   await record(event, "review.verdict", `review:${itemId}`, { site: row.site_id, verdict, ...(everywhere ? { items } : {}) });
   return { ok: true, items };

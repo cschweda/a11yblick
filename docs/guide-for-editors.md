@@ -55,7 +55,7 @@ Both can be withdrawn.
 
 ## 6. Needs review
 
-Two different scanning engines test every page. Mostly they agree. When one is unsure, or they cannot tell at all (text over a photograph, for instance, where contrast depends on the picture), the result is not counted as a failure and not as a pass. It goes to **Needs review** for a person to look at and judge **Pass** or **Fail**. Your verdicts are recorded and counted beside the score; they never change the automated number.
+Two different scanning engines test every page. Mostly they agree. When one is unsure, or they cannot tell at all (text over a photograph, for instance, where contrast depends on the picture), the result is not counted as a failure and not as a pass. It goes to **Needs review** for a person to look at and judge **Pass** or **Fail**. Your verdicts are recorded and counted beside the score. They never turn a failed test into a passed one. But a page or site with anything left in Needs review about WCAG 2.1 A or AA, or anything a person judged a **Fail**, shows 99.9 at most: 100 means nothing is left to do. The moment the last one is judged a **Pass**, the score is 100, with no new scan.
 
 ## 7. Words used in the app
 
@@ -66,6 +66,6 @@ Two different scanning engines test every page. Mostly they agree. When one is u
 | Not required for AA | A finding about something outside WCAG 2.1 A and AA (AAA, WCAG 2.2 or a best practice). It never counts, and is seen only if the site's settings ask for it (Settings, Which guidelines to show) |
 | Open / Fixed / Page gone | Still there at the last scan / no longer found by a completed scan / the page itself no longer exists |
 | Alfa, axe-core | The two engines. An issue page says which found it; when both did, it is very likely real |
-| Third engine, IBM Equal Access | A checker that tests each page again after the score is settled. It never changes the score. What only it reports waits in Needs review for a person to look at |
+| Third engine, IBM Equal Access | A checker that tests each page again after the other two. It never makes a test passed or failed. What only it reports waits in Needs review, and the page cannot score 100 until a person has looked at it |
 | Full scan / incremental scan | Every page / only changed pages and pages with open issues |
 | Scanned, Failed, Blocked, Unstable | What happened to a page: read properly / did not load / a firewall refused the scanner / the page never stopped changing. Only "Scanned" pages are scored |

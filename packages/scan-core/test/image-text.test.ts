@@ -65,9 +65,9 @@ describe("what comes of it", () => {
     expect(finding).toMatchObject({ check: IMAGE_TEXT_CHECK, outcome: "needsReview", label: "own-review", foundBy: [], rules: [], criteria: ["1.1.1"] });
     expect(finding.fingerprint).toBeTruthy();
   });
-  it("never moves the score", () => {
+  it("is neither passed nor failed, and keeps the page from 100", () => {
     const passed = { ...finding, check: "image-alt", outcome: "passed" as const, label: "both-agree" as const };
-    expect(scorePage([passed, finding], map)).toMatchObject({ score: 100, passed: 1, failed: 0 });
+    expect(scorePage([passed, finding], map)).toMatchObject({ score: 99.9, passed: 1, failed: 0 });
     expect(scorePage([finding], map)).toMatchObject({ score: null, passed: 0, failed: 0, needsReview: 1 });
   });
 });
@@ -81,7 +81,8 @@ describe("a flyer on a page", () => {
       expect(flawed!.imageText).toMatchObject({ unread: 0, asked: [{ words: expect.any(Number), missing: expect.any(Number), pdf: false }] });
       const finding = flawed!.findings.find((f) => f.check === IMAGE_TEXT_CHECK)!;
       expect(flawed!.screenshot!.places.find((p) => p.path === finding.nodePath)).toMatchObject({ w: 480, h: 600 });
-      expect(flawed!.score!.score).toBe(100);
+      expect(flawed!.score!).toMatchObject({ score: 99.9, failed: 0 });
+      expect(twin!.score!.score).toBe(100);
       expect(JSON.stringify([flawed!.imageText, flawed!.findings])).not.toMatch(/interpreters|riverside/i);
       expect(twin!.imageText).toEqual({ asked: [], unread: 0 });
       expect(twin!.findings.some((f) => f.check === IMAGE_TEXT_CHECK)).toBe(false);

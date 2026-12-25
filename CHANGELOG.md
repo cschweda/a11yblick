@@ -4,6 +4,76 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.33] - 2026-12-25
+
+No score changes in this release.
+
+### Added
+
+- **A notice that automated tests are only part of a review,** wherever a score is shown: the public scores page, every site's overview, record and printed report, each page's results, a single-page check, the explanation pages and a11yblick.com. It says that review by a person is still necessary, also at a score of 100.
+- **Review with a screen reader is named as part of it.** The notice says that a person must listen to the pages with NVDA, JAWS or another screen reader. It names Voicecap, ICJIA's program that records what NVDA announces, and says that a person must still listen to its results.
+- **It states how much is not tested.** The number of WCAG 2.1 A and AA requirements that no scored automated test addresses is counted from the software's own rule map, and each of them is listed. Statements by the W3C, the UK Government Digital Service and Deque are quoted or cited with links.
+
+### Changed
+
+- A score of 100 no longer says "nothing left to check". It says that no counted test failed and that no reported question is unresolved.
+
+## [1.0.32] - 2026-12-25
+
+No score changes in this release.
+
+### Changed
+
+- **The pages that explain the score are rewritten for auditors, managers and lawyers.** Can I trust this?, Proof, Technical details, Security, the public scores page and every page of a11yblick.com now use plain, exact statements that can be quoted, and each gives its limits. Slogans are gone, and one term is used for one thing throughout.
+- **Questions and answers** replaces "Hard questions" on a11yblick.com. It adds the ways a person can affect what is counted, and says that a scan by the organization itself is not an independent assessment.
+- The public scores page links to the federal rule and the Illinois standards that use WCAG 2.1 A and AA, and says that each has its own scope, dates and exceptions. It is not legal advice.
+
+### Fixed
+
+- **Statements that were wrong or went too far are corrected.** The pages said that nobody can adjust a score by hand, that a failure from either engine always counts, that IBM's engine has no effect on a score, that `robots.txt` is always obeyed and that nothing is ever sent out. The exceptions are now stated: a reviewer can mark a failure as incorrect with a written reason, two published exceptions apply to failures, what only IBM's engine reports holds a score at 99.9 until a person decides, an administrator can set `robots.txt` aside with a reason, and email, if turned on, goes through an outside mail service.
+- Claims about how widely an engine is used, with no source given, are removed.
+
+## [1.0.31] - 2026-12-25
+
+**Many sites that showed 100 show 99.9 after this release.** Nothing about them got worse, and no test result changed: the rule for 100 did.
+
+### Scoring
+
+- **100 now means finished (formula 3).** A page or a site shows 100 only when no test failed, every page was read, and nothing about WCAG 2.1 A or AA is left for a person to check. Until now it needed only the first. With anything left, the score is 99.9 at most, and the reason is written beside it. What is left is never counted as a failure, so a score below 100 does not change. That covers results neither engine could settle, results only the third engine reports, results a person judged a failure, and pages that could not be read, set aside or not.
+- **Settling the last open result gives the 100 at once,** with no new scan. A verdict that changes the score is written to the site's history and to the ledger.
+- **A check that did not finish holds a score at 99.9 too:** a large image nobody read, or a third engine that gave no answer. The next scan tries again. Up to 40 large images are now read on a page, not 6.
+- **A scan that is running, or was cancelled, no longer moves a score.** What was left to check is read from the last completed scan.
+- Each site whose number changes with this update gets one entry in its history and the ledger that says the rule changed, not the site.
+
+### Added
+
+- **A picture of each real page on Proof.** It shows the page as it was scanned, with nothing outlined, and opens to the whole page. Form contents, email addresses and phone numbers are covered. The scanner takes it the next time it scans that site; a nightly scan reads the page for it even when the page has not changed.
+
+### Changed
+
+- **Every page stands in the middle of a wide screen,** and is a little wider. Lines of text are no longer than before.
+- **The public scores page is much shorter.** A site's card is about a third of its old height, with every figure still on it: the name, the page counts, the last check and the picture are in one bar, and the score, its change over time and the tests behind it stand side by side. What was repeated on every card is said once, above them.
+- **Cards stand out more, on every page of the app and on a11yblick.com.** In the light theme a card is now clearly darker than the page. In the dark theme, where the page is already near black, it is lighter than before. Edges are stronger in both, and small text was adjusted to stay readable on the new shades.
+- The Proof page no longer has "Not perfect, and still 100". In its place are the pages where nothing failed and something waits for a person, which now stop at 99.9.
+
+### Fixed
+
+- The Pages list and the printed report rounded each page's score to a whole number, so a page at 99.9 was shown as 100%.
+- A change to how the score is added up no longer makes the next scan call real fixes "No longer reported": only a change to the tests does.
+- A broken list that was emptied is now counted as fixed. It was dropped without a trace.
+- A line of text that changes in more than its numbers while a page is tested is noticed even when the browser reports only the change.
+
+### Security
+
+The sixth audit's findings (`security/audits.json`), which now carries an assessment of the whole app for managers and auditors. It opens with what the app is built to do and how that can be checked.
+
+- A small hostile page could end the scanner's process while its picture was prepared. What the browser would send is counted first, and too large a page gets no picture. If a page stops the scanner all the same, it is tried again last and alone, and then given up.
+- A picture whose grey covers were removed or moved while it was taken is thrown away.
+- An update that starts while the database is busy tries its start-up work again, and `/health` says it is not ready until that is done.
+- A script signed in as an editor can no longer push a site's first scores out of its public history, or fill the ledger: repeating a decision writes nothing, and there is a limit a minute.
+- A picture of a real page on Proof is served only while the page is still on Proof, and asking for one costs almost nothing.
+- One ledger entry that cannot be read no longer keeps an admin from the others.
+
 ## [1.0.30] - 2026-12-25
 
 No score changes with this release.

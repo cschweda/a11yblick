@@ -24,7 +24,7 @@ const OPEN_API = [/^\/api\/auth\/(login|setup|invitation)$/];
 // The public pages: the summary, the status, and those that say how it is measured.
 // The Security page is not among them.
 const PUBLIC_PAGE = /^\/(summary|trust|proof|technical|status)\/?$/;
-const PUBLIC_API = /^\/api\/public\/(summary|trust|proof|status|picture\/\d+)$/;
+const PUBLIC_API = /^\/api\/public\/(summary|trust|proof|status|picture\/(proof\/)?\d+)$/;
 const screens = places(config.instance.screensPerAccount.atOnce, config.instance.screensPerAccount.waiting);
 const BODY_LIMIT: number = config.instance.requestBodyKb * 1024;
 // The app's own scripts, styles and fonts: the sign-in page needs them, and they hold no data.

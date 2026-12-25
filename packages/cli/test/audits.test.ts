@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { inStep, loadAudits, readmeSection, tally } from "../../../scripts/audits-sync.ts";
 
@@ -31,6 +32,30 @@ describe("the security audits", () => {
         for (const text of [f.title, f.finding, f.mitigation, f.where]) expect(text.length, f.id).toBeGreaterThan(0);
       }
     }
+  });
+
+  it("each end with an assessment of the whole app for managers and auditors, from the sixth on", () => {
+    for (const { id, number, assessment: a } of audits.filter((x) => x.number >= 6)) {
+      expect(a, id).toBeDefined();
+      expect(a!.summary.length, id).toBeGreaterThan(200);
+      expect(a!.purpose.lead.length, id).toBeGreaterThan(150);
+      expect(a!.purpose.points.length, id).toBeGreaterThanOrEqual(5);
+      // Persuasive only as long as it also says what a score does not show.
+      expect(a!.purpose.limit.length, id).toBeGreaterThan(80);
+      const readme = readmeSection(audits);
+      expect(readme.indexOf(a!.purpose.lead), id).toBeLessThan(readme.indexOf(audits.find((x) => x.id === id)!.result));
+      expect(a!.strengths.length, id).toBeGreaterThanOrEqual(5);
+      expect(a!.concerns.length, id).toBeGreaterThanOrEqual(3);
+      // An assessment with nothing left to look into is not one.
+      expect(a!.watch.length, id).toBeGreaterThanOrEqual(3);
+      for (const file of [...a!.strengths, ...a!.purpose.points].flatMap((s) => s.where.split(",").map((part) => part.trim()))) if (number === audits[0]!.number) expect(existsSync(new URL(`../../../${file}`, import.meta.url)), file).toBe(true);
+      expect(JSON.stringify(a)).not.toMatch(/\bcompliant\b|siteimprove|commercial-grade|unhackable|100% secure/i);
+    }
+  });
+
+  it("each have an assessment written for them, not the last one again", () => {
+    const own = audits.flatMap((x) => (x.assessment ? [x.assessment] : []));
+    for (const text of [own.map((a) => a.purpose.lead), own.map((a) => a.summary)]) expect(new Set(text).size).toBe(own.length);
   });
 
   it("leave no critical or high finding open", () => {

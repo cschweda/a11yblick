@@ -8,7 +8,8 @@ import { checkHelp, faultHelp, faultOf, registerAct } from "./help.ts";
 import { imagePages } from "./images.ts";
 import type { ImagePages } from "./images.ts";
 import type { Db } from "./open.ts";
-import { PAGE_GONE, SET_ASIDE, siteScore } from "./store.ts";
+import { isAA, leftByPage, listed } from "./standard.ts";
+import { judged, PAGE_GONE, SET_ASIDE, siteScore } from "./store.ts";
 import type { EngineNote, Pair, SiteScore } from "./store.ts";
 import { BEYOND } from "./sites.ts";
 import type { Beyond } from "./sites.ts";
@@ -27,8 +28,6 @@ const map = (): RuleMap => {
   }
   return cachedMap;
 };
-/** A column holding a list, as SQL that does not fail when it holds something else. */
-const listed = (column: string) => `case when json_valid(${column}) then ${column} else '[]' end`;
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 // ---------------------------------------------------------------- the pages
@@ -173,6 +172,8 @@ export interface SiteSummary {
   score: number | null;
   /** the score covers only the pages that were read (§7.3) */
   provisional: boolean;
+  /** no test failed and it is still not 100: why (§7.2) */
+  held: SiteScore["held"];
   pagesNotRead: number;
   /** pages an admin set aside: in no figure, and not waited for (§7.3) */
   pagesSetAside: number;
@@ -265,7 +266,7 @@ export function siteSummaries(db: Db, visible: number[] | null): SiteSummary[] {
     .map((row) => {
       const score = siteScore(db, row.id);
       const trend = (db.prepare("select at, score from (select id, at, score from score_history where site_id = ? order by id desc limit 20) order by id").all(row.id) as { at: string; score: number | null }[]).map((r) => ({ at: r.at, score: r.score }));
-      return { id: row.id, name: row.name, baseUrl: row.base_url, score: score.score, provisional: score.provisional, pagesNotRead: score.pagesNotRead, pagesSetAside: score.pagesSetAside, why: score.why, pagesIncluded: score.pagesIncluded, openIssues: openByOwner(db, row.id), failing: failing(db, row.id), trend };
+      return { id: row.id, name: row.name, baseUrl: row.base_url, score: score.score, provisional: score.provisional, pagesNotRead: score.pagesNotRead, pagesSetAside: score.pagesSetAside, why: score.why, held: score.held, pagesIncluded: score.pagesIncluded, openIssues: openByOwner(db, row.id), failing: failing(db, row.id), trend };
     });
 }
 
@@ -283,8 +284,14 @@ export interface ScorePoint {
   versionChange: string | null;
 }
 
+/**
+ * The newest points of a site's score, oldest first. Scans and people's
+ * decisions are limited apart from each other: however many decisions there
+ * are, they never push the scans out of view.
+ */
 export function scoreHistory(db: Db, siteId: number, limit = 200): ScorePoint[] {
-  const rows = db.prepare("select * from (select * from score_history where site_id = ? order by id desc limit ?) order by id").all(siteId, limit) as unknown as {
+  const newest = (cause: string) => `select id from (select id from score_history where site_id = ? and cause = '${cause}' order by id desc limit ?)`;
+  const rows = db.prepare(`select * from score_history where id in (${newest("scan")}) or id in (${newest("review")}) order by id`).all(siteId, limit, siteId, limit) as unknown as {
     at: string;
     score: number | null;
     cause: "scan" | "review";
@@ -996,7 +1003,7 @@ const PAGE_SORTS: Record<string, (a: PageRow, b: PageRow) => number> = {
 };
 
 /** One page's row. `issues` and `review` are its open scored issues and its unjudged review items. */
-function pageRow(page: Latest, fp: Set<number>, issues: number, review: number): PageRow {
+function pageRow(page: Latest, fp: Set<number>, issues: number, review: number, left: boolean): PageRow {
   let passed = 0;
   let failed = 0;
   for (const pair of Object.values(page.pairs ?? {})) {
@@ -1009,7 +1016,7 @@ function pageRow(page: Latest, fp: Set<number>, issues: number, review: number):
     url: page.url,
     status: page.status,
     lastScanned: page.scannedAt,
-    pageScore: page.pairs ? ratio(passed, failed) : null,
+    pageScore: page.pairs ? ratio(passed, failed, left) : null,
     passedCriteria: passed,
     failedCriteria: failed,
     openIssues: issues,
@@ -1025,20 +1032,23 @@ function pageRow(page: Latest, fp: Set<number>, issues: number, review: number):
 const OPEN_ISSUES_BY_PAGE = "select o.page_id, count(distinct o.issue_id) as n from occurrences o join issues i on i.id = o.issue_id where i.site_id = ? and i.state = 'open' and i.scored = 1 and o.state = 'open'";
 const reviewByPage = () => `select page_id, count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed' and ${isAA("criteria")}`;
 
+/** Pages with something about A or AA left for a person: none of them shows 100 (§7.2). */
+
 /** One page's row, read for that page alone: the cost does not grow with the site. */
 function onePageRow(db: Db, siteId: number, pageId: number): PageRow | null {
   const page = latestPages(db, siteId, pageId)[0];
   if (!page) return null;
   const issues = (db.prepare(`${OPEN_ISSUES_BY_PAGE} and o.page_id = ?`).get(siteId, pageId) as { n: number }).n;
   const review = (db.prepare(`${reviewByPage()} and page_id = ?`).get(siteId, pageId) as { n: number }).n;
-  return pageRow(page, falsePositives(db, siteId), issues, review);
+  return pageRow(page, falsePositives(db, siteId), issues, review, db.prepare(`${leftByPage()} and page_id = ?`).get(siteId, pageId) !== undefined);
 }
 
 export function pageList(db: Db, siteId: number, filter: PageFilter = {}): { total: number; rows: PageRow[]; all: PageRow[] } {
   const fp = falsePositives(db, siteId);
   const issues = new Map((db.prepare(`${OPEN_ISSUES_BY_PAGE} group by o.page_id`).all(siteId) as { page_id: number; n: number }[]).map((r) => [r.page_id, r.n]));
   const review = new Map((db.prepare(`${reviewByPage()} group by page_id`).all(siteId) as { page_id: number; n: number }[]).map((r) => [r.page_id, r.n]));
-  let rows = latestPages(db, siteId).map((page) => pageRow(page, fp, issues.get(page.pageId) ?? 0, review.get(page.pageId) ?? 0));
+  const left = new Set((db.prepare(leftByPage()).all(siteId) as { page_id: number }[]).map((r) => r.page_id));
+  let rows = latestPages(db, siteId).map((page) => pageRow(page, fp, issues.get(page.pageId) ?? 0, review.get(page.pageId) ?? 0, left.has(page.pageId)));
   // "unread": pages of the site with no result to score from, the ones that make a score provisional (§7.3).
   // A page an admin set aside is not among them: it is listed under "set-aside".
   if (filter.status === "unread") rows = rows.filter((row) => row.status !== null && !row.included && !row.setAside && !PAGE_GONE.has(row.status as never));
@@ -1224,12 +1234,6 @@ export function scanDetail(db: Db, scanId: number, options: { status?: string; l
 
 // -------------------------------------------------------------- needs review
 
-/**
- * SQL: whether a review item's criteria include one that can score, a WCAG
- * 2.1 A or AA criterion. Everything else an engine is unsure of (AAA, WCAG
- * 2.2, best practices) is kept, and is never in a count a reader takes for
- * the A/AA work left to do (§8.5). The ids come from the rule map.
- */
 /** What this site shows of the results outside WCAG 2.1 A and AA. Nothing, unless its settings say so (§7.7). */
 export function alsoShown(db: Db, siteId: number): Beyond[] {
   const row = db.prepare("select also_show from sites where id = ?").get(siteId) as { also_show: string } | undefined;
@@ -1259,11 +1263,7 @@ export function issueShown(db: Db, issueId: number): boolean {
   return issue ? shownIn(db, issue.site_id)(storedTexts(stored(issue.criteria)), issue.scored === 1) : false;
 }
 
-let scoredIds = "";
-export const isAA = (column: string): string => {
-  scoredIds ||= scoredCriteria(map()).map((c) => `'${c.id}'`).join(", ");
-  return `exists (select 1 from json_each(${listed(column)}) where value in (${scoredIds}))`;
-};
+export { isAA };
 
 export interface ReviewRow {
   id: number;
@@ -1309,7 +1309,9 @@ export interface ReviewFilter {
 }
 
 function reviewWhere(db: Db, siteId: number, filter: ReviewFilter): { where: string; args: (string | number)[] } {
-  const where = ["r.site_id = ?", "r.present = 1", isShown("r.criteria", alsoShown(db, siteId))];
+  // With a page named, its own index is the short way: without the plus sign
+  // SQLite takes the site's and reads every item of the site (sixth audit).
+  const where = [filter.pageId ? "+r.site_id = ?" : "r.site_id = ?", "r.present = 1", isShown("r.criteria", alsoShown(db, siteId))];
   const args: (string | number)[] = [siteId];
   const verdict = filter.verdict ?? "unreviewed";
   if (verdict !== "all") (where.push("r.verdict = ?"), args.push(verdict));
@@ -1370,8 +1372,8 @@ export function reviewGroups(db: Db, siteId: number, filter: ReviewFilter = {}):
 
 /**
  * A person's judgment of an uncertain item. It is recorded and counted
- * beside the score ("confirmed by review"); it never changes the automated
- * score (§7.4, §8.3).
+ * beside the score ("confirmed by review"). It never makes a test passed or
+ * failed (§7.4, §8.3); 100 waits until every one is judged a pass (§7.2).
  */
 export function setVerdict(db: Db, itemId: number, verdict: "unreviewed" | "pass" | "fail", reviewer: string, note: string | null = null, options: { everywhere?: boolean } = {}): { siteId: number; items: number } {
   const item = db.prepare("select site_id, verdict from review_items where id = ?").get(itemId) as { site_id: number; verdict: string } | undefined;
@@ -1379,10 +1381,11 @@ export function setVerdict(db: Db, itemId: number, verdict: "unreviewed" | "pass
   // One judgment for the same element on every page never writes over another person's.
   if (options.everywhere && verdict !== "unreviewed" && item.verdict !== "unreviewed") throw new Error("Someone has judged this already. Load the page again to see their verdict.");
   const which = options.everywhere ? `id in (select r.id from review_items g join review_items r on ${sameAs} where g.id = ?)` : "id = ?";
-  const done =
+  const done = judged(db, item.site_id, verdict === "unreviewed" ? `a verdict in Needs review was taken back` : `a result in Needs review was judged a ${verdict}`, () =>
     verdict === "unreviewed"
       ? db.prepare(`update review_items set verdict = 'unreviewed', reviewer = null, note = null, reviewed_at = null, basis = null where ${which}`).run(itemId)
-      : db.prepare(`update review_items set verdict = ?, reviewer = ?, note = ?, reviewed_at = ?, basis = null where ${which}`).run(verdict, reviewer, note?.trim() || null, new Date().toISOString(), itemId);
+      : db.prepare(`update review_items set verdict = ?, reviewer = ?, note = ?, reviewed_at = ?, basis = null where ${which}`).run(verdict, reviewer, note?.trim() || null, new Date().toISOString(), itemId),
+  );
   return { siteId: item.site_id, items: Number(done.changes) };
 }
 
@@ -1408,15 +1411,15 @@ export function measuredEnough(db: Db, siteId: number): MeasuredEnough {
  * One person's pass for every item not judged yet whose measured contrast is
  * enough. Each item keeps who and when, and that it rests on the measurement:
  * a later scan that no longer measures it so opens it again. Never writes
- * over a verdict, and never touches the score.
+ * over a verdict.
  */
 export function passMeasured(db: Db, siteId: number, reviewer: string): number {
-  return Number(db.prepare(`update review_items as r set verdict = 'pass', reviewer = ?, note = null, reviewed_at = ?, basis = 'measured' where ${ENOUGH} and r.verdict = 'unreviewed'`).run(reviewer, new Date().toISOString(), siteId).changes);
+  return judged(db, siteId, "every result measured well enough was passed", () => Number(db.prepare(`update review_items as r set verdict = 'pass', reviewer = ?, note = null, reviewed_at = ?, basis = 'measured' where ${ENOUGH} and r.verdict = 'unreviewed'`).run(reviewer, new Date().toISOString(), siteId).changes));
 }
 
 /** Take back every pass given that way. Verdicts given one at a time stay. */
 export function withdrawMeasured(db: Db, siteId: number): number {
-  return Number(db.prepare("update review_items set verdict = 'unreviewed', reviewer = null, note = null, reviewed_at = null, basis = null where site_id = ? and basis = 'measured'").run(siteId).changes);
+  return judged(db, siteId, "the passes given on the measured contrast were taken back", () => Number(db.prepare("update review_items set verdict = 'unreviewed', reviewer = null, note = null, reviewed_at = null, basis = null where site_id = ? and basis = 'measured'").run(siteId).changes));
 }
 
 // ------------------------------------------------------------------- trust
@@ -1640,6 +1643,8 @@ export interface PublicSummary {
     pagesSetAside: number;
     /** how many parts of the address its settings leave out of every scan: a count, never which */
     partsLeftOut: number;
+    /** no test failed and it is still not 100: why, in one word (§7.2). Never how much is left, or what */
+    held: SiteScore["held"];
     lastScanAt: string | null;
     /** the first score on record and the change since, when there are two */
     first: { score: number; at: string } | null;
@@ -1679,9 +1684,11 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
     const score = siteScore(db, site.id);
     const figures = keptFigures(db, site.id);
     const taken = pictured(site.id);
-    const trend = scoreHistory(db, site.id)
-      .filter((p): p is ScorePoint & { score: number } => p.cause === "scan" && p.score !== null)
-      .map((p) => ({ at: p.at, score: p.score, provisional: p.provisional }));
+    // The newest scores that scans gave, and the first there ever was: it is what the change is counted from.
+    const given = (order: "asc" | "desc", n: number) =>
+      (db.prepare(`select id, at, score, provisional from score_history where site_id = ? and cause = 'scan' and score is not null order by id ${order} limit ?`).all(site.id, n) as { id: number; at: string; score: number; provisional: number }[]);
+    const recent = given("desc", 199).reverse();
+    const trend = [...given("asc", 1).filter((p) => p.id !== recent[0]?.id), ...recent].map((p) => ({ at: p.at, score: p.score, provisional: p.provisional === 1 }));
     const last = db.prepare("select finished_at, versions from scans where site_id = ? and state = 'completed' order by id desc limit 1").get(site.id) as { finished_at: string; versions: string } | undefined;
     if (last && last.finished_at > newest) {
       newest = last.finished_at;
@@ -1701,6 +1708,7 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
       pagesNotRead: score.pagesNotRead,
       pagesSetAside: score.pagesSetAside,
       partsLeftOut: partsLeftOut(db, site.id),
+      held: score.held,
       lastScanAt: last?.finished_at ?? null,
       first: first && trend.length > 1 ? { score: first.score, at: first.at } : null,
       change: first && trend.length > 1 && score.score !== null ? round1(score.score - first.score) : null,

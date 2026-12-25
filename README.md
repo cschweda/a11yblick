@@ -6,7 +6,7 @@
 
 **a11yblick is an accessibility scanner for websites.** It scans a single web page or crawls a whole website, tests every page against WCAG 2.1 A and AA with two outside engines, Siteimprove’s Alfa and Deque’s axe-core, and reports one score, with every problem it found and how to fix it. It scans web pages and websites, not files: to check an individual file, use [audit.icjia.app](https://audit.icjia.app/).
 
-**Every score is checked again by a third engine.** [IBM’s accessibility checker](https://www.ibm.com/able/toolkit/tools/) tests each page after its score is settled. It never changes the score. How often it agrees, and where it does not, is shown beside the score, and what only it reports goes to a person. IBM also gives it away as a browser extension, so anyone can run it on the same page.
+**Every score is checked again by a third engine.** [IBM’s accessibility checker](https://www.ibm.com/able/toolkit/tools/) tests each page after the other two. It never makes a test passed or failed. What only it reports holds a page below 100 until a person settles it. How often it agrees, and where it does not, is shown beside the score, and what only it reports goes to a person. IBM also gives it away as a browser extension, so anyone can run it on the same page.
 
 **No AI is used.** Every check is a fixed, published rule: deterministic, rule-based testing by two open-source engines. The program that reads text in images compares letter shapes and has no neural network. No page, finding or address is sent to an AI service or used to train one. Findings are kept in your instance's own private database, behind a sign-in.
 
@@ -20,7 +20,7 @@ a11yblick crawls your websites on a schedule, checks every page with open-source
 - **Open source.** MIT licensed.
 - **Self-hosted.** Run your own private instance with Docker Compose; your data stays on your server.
 - **Private by default.** Every instance requires login. No public sign-up.
-- **Honest.** One score, a published formula, and accuracy tested against the W3C's own ACT test cases.
+- **Honest.** One score, a published formula, no 100 while anything is left to do, and accuracy tested against the W3C's own ACT test cases.
 
 > **Status: version 1.0, released December 21, 2026.** Everything planned for v1 is built and passes its tests and accuracy gates, and a first instance has been monitoring real sites on a real server since December 2026. It was released on the maintainer's decision, after that use, and not because the four tests first set for it were met: it has not yet run unattended for two weeks (the test first asked for four), its findings have not yet been checked against pages judged by a person, and nobody but the maintainer has installed it. It is maintained by one person. Releases are in the [changelog](CHANGELOG.md). The plan is in [docs/design.md](docs/design.md); what has and has not been checked, phase by phase, is in its section 16.
 
@@ -45,7 +45,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 | ![Admin, People: accounts with their roles, and the form that invites someone by email](.github/assets/screens/people.png) | ![The Security page: each red team and blue team audit with its findings and what was done](.github/assets/screens/security.png) |
 | **People.** Four roles: Superadmin, Admin, Editor, and Auditor (reads everything, starts nothing, downloads nothing). No public sign-up; people are invited, by email where the instance has it set up. | **Security.** Every red team and blue team audit, each finding and its fix, with the file it was in. |
 | ![The "Can I trust this?" page: counts read from the running instance](.github/assets/screens/trust.png) | ![The public summary: each chosen site's score, its change over time, pages tested and when, open without signing in when an admin turns it on](.github/assets/screens/summary.png) |
-| **Can I trust this?** Live counts from the instance, the two engines explained, and what the test suite measured. | **The public summary** (off until an admin turns it on). Scores, how each is made and their change over time, for people without an account. Nothing else is public. |
+| **Can I trust this?** Live counts from the instance, the two engines explained, and what the test suite measured. | **The public summary** (off until an admin turns it on). Scores, how each is made and their change over time, for people without an account. No finding, page address or issue count is on it. |
 | ![The landing site at a11yblick.com](.github/assets/screens/landing.png) | ![The sample reports on a11yblick.com, with a guided tour](.github/assets/screens/samples.png) |
 | **[a11yblick.com](https://a11yblick.com)**, the public site (`apps/site`, on Netlify). | **[Sample reports](https://a11yblick.com/samples/)** from a real scan of an invented site, with a guided tour. Every row opens. |
 
@@ -59,6 +59,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **Check one page**: any public web address, scored at once with every finding, without adding a site.
 - **Live scan status**: progress, pages per hour, estimated finish, and a fair queue. A rescan of a few pages runs beside a long scan instead of waiting for it.
 - **One honest score**, pooled across pages by WCAG success criterion, with a published formula. Shown with how many pages it covers, what automation can't test, and any items a reviewer removed as false positives.
+- **100 means finished.** A page or a site shows 100 only when no test failed, every page was read, and nothing about WCAG 2.1 A or AA is waiting for a person, the third engine's reports included. Anything left holds it at 99.9, and the reason stands beside the score. What is waiting is never counted as a failure.
 - **Never a false "fixed."** An issue is fixed only when its pages were successfully rescanned and it's gone. If a11yblick's own tests changed in between, that may be the reason, so it is called "no longer reported", not fixed. Pages that time out, are blocked by a firewall, or weren't scanned prove nothing — and firewall challenge pages are never scored.
 - **Success-criterion view** of every WCAG 2.1 A/AA criterion: failing, passing, needs review, not applicable, or not testable automatically.
 - **Two engines, one answer**: every page is checked by both Alfa (Siteimprove's open-source engine) and axe-core (the industry standard). Their findings are reconciled into one score; every issue shows which engine found it and each engine's rule ID, and engine rules that fail the W3C's own test cases are trusted less.
@@ -82,15 +83,17 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **Keyboard focus, seen.** Where no engine can say whether focus shows, the reviewer gets the element's picture without focus and with it.
 - **A check on pull requests**: a GitHub Action compares a change's preview with the live site and reports only the failures that are new. It can be set to block them ([docs/ci.md](docs/ci.md)).
 - **A record for auditors**: a per-site record, a print-and-sign audit report, and an admin screen that answers an auditor's questions from the database.
-- **A scan ledger that cannot be quietly changed**: every page result is appended to a hash-chained ledger, kept for seven years by default.
+- **A tamper-evident scan ledger**: every page result is appended to a hash-chained ledger, kept for seven years by default.
 - **Four roles** (Superadmin, Admin, Editor, Auditor), invitations by email, and an audit log of who did what.
 - **A status page** and a status dot on every screen: operational, degraded or outage.
 - **A public summary**, off by default: the chosen sites' scores, how each is made (Alfa alone, axe-core alone, combined) and their history, and nothing else.
+- **A Proof page**: pages broken on purpose beside their repaired twins, what each engine made of them, and real pages that a superadmin picks one by one, each with its figures and a picture of the page as it was scanned. Form contents, email addresses and phone numbers are covered in the picture, and nothing is outlined on it.
+- **One card for each site**, with the site's name in a bar across the top, so that on a page about several sites it is plain which figures belong to which.
 - **Swiss-inspired interface**, dark mode by default with a light mode toggle, fully keyboard accessible.
 
 ### A note on scores
 
-Automated testing finds a portion of accessibility barriers, not all of them. A score of 100 means no automated failures were found. It does not mean a site conforms to WCAG, and a11yblick never claims it does.
+Automated testing finds a portion of accessibility barriers, not all of them. A score of 100 means that every page was read, no automated test failed, and no question the tests reported is unresolved; until then the most a site can show is 99.9. Review by a person, including with a screen reader such as NVDA or JAWS, is still necessary at any score. It does not mean a site conforms to WCAG, and a11yblick never claims it does.
 
 ## After v1
 
@@ -163,11 +166,106 @@ Three tests were first set for v1: ICJIA's sites monitored for four straight wee
 
 ## Security audits
 
-a11yblick is audited by a red team (attack it) and a blue team (fix what was found) each week in which its code has changed; `pnpm audits:due` says whether one is owed. Every audit is listed here, newest first, with each finding and what was done about it. The same record is on the Security page of a running instance and at [a11yblick.com/security](https://a11yblick.com/security/). To report a problem, see [SECURITY.md](SECURITY.md).
+a11yblick is audited by a red team (attack it) and a blue team (fix what was found) each week in which its code has changed; `pnpm audits:due` says whether one is owed. Every audit is listed here, newest first, with each finding and what was done about it. From the sixth on, each also carries an assessment of the whole app for managers and auditors: what is strong, what a careful reader asks, and what is safe today but worth looking into. The same record is on the Security page of a running instance and at [a11yblick.com/security](https://a11yblick.com/security/). To report a problem, see [SECURITY.md](SECURITY.md).
 
 <!-- audits:start (written by pnpm audits:sync from security/audits.json; do not edit by hand) -->
 
 <details open>
+<summary><strong>December 25, 2026: Sixth red team and blue team audit</strong> (0 critical, 2 high, 8 medium, 6 low, 3 informational; 1 open)</summary>
+
+**Purpose, evidence and limits of the score**
+
+a11yblick measures how far the pages of a website pass automated tests for the Web Content Accessibility Guidelines (WCAG) 2.1, Levels A and AA, and reports the result as one score. It is designed so that the score can be examined by someone who does not rely on the statements of its developer. The source code, the testing rules, the results of the software's own accuracy tests and the findings of its security audits are public. The records behind each score are kept by the organization that runs it.
+
+- **Two independent methods of testing.** Two testing engines, published by separate organizations, examine every page. A failure reported by either engine is counted, subject to exceptions that are listed in the public source with the reason for each. A third engine is used as a cross-check. It cannot change a test to passed or failed, and anything that it alone reports about Level A or AA is referred to a person. ([`packages/scan-core/src/merge.ts`](packages/scan-core/src/merge.ts), [`rule-map/exceptions.json`](rule-map/exceptions.json), [`rule-map/trust.json`](rule-map/trust.json), [`packages/scan-core/src/cross-check.ts`](packages/scan-core/src/cross-check.ts))
+- **Accuracy measured against known answers.** Before release, each version is tested on the test cases published by the World Wide Web Consortium (W3C) and on pages containing known defects. Results that the engines missed or reported in error are published with those they reported correctly. A change in the recorded results of these tests must be explained in writing before the release checks will pass. ([`corpus/gates.ts`](corpus/gates.ts), [`corpus/ledger/log.md`](corpus/ledger/log.md), [`rule-map/proof.json`](rule-map/proof.json))
+- **A record that can be examined later.** For each page scanned, the result, the date and the versions of the testing engines are entered in a ledger. By default, entries are kept for seven years. Each entry is cryptographically linked to the entry before it, so that an alteration can be detected on verification. An administrator can export the ledger for independent review. A person with full control of the server could replace both the ledger and its checkpoints; a copy held elsewhere would reveal this. ([`packages/db/src/ledger.ts`](packages/db/src/ledger.ts), [`a11yblick.config.ts`](a11yblick.config.ts))
+- **Results are not overstated.** A page that could not be read is recorded as not read, and no result is inferred for it. If an earlier scan read the page, the earlier result remains in the score until the page is read again. A failure is recorded as fixed only when a later scan has read the page, using the same tests, and the failure is no longer present. A score of 100 is shown only when no counted test failed, every page in scope has been read by a completed scan, and no reported Level A or AA question remains unresolved. ([`packages/db/src/store.ts`](packages/db/src/store.ts), [`packages/db/src/standard.ts`](packages/db/src/standard.ts))
+- **Human decisions are attributed.** A result that the engines cannot determine is counted neither as passed nor as failed, and is referred to a person. The decision is recorded with the reviewer's identity and the date. A reviewer may reject a reported failure as incorrect only by giving a written reason. If every failure behind a test is rejected, that test is counted as passed, and the number of such decisions is shown with the score to signed-in users. ([`packages/db/src/store.ts`](packages/db/src/store.ts), [`packages/db/src/views.ts`](packages/db/src/views.ts))
+- **Custody of the records.** The software and its records are held on a server chosen by the organization that runs it. The software sends no usage data to its developer and no findings to an artificial intelligence service. If email is turned on, messages such as alerts pass through an outside mail service. The software is provided under an open-source license, without a subscription, so access to the records does not depend on a contract with a supplier. ([`deploy/compose.base.yml`](deploy/compose.base.yml), [`apps/web/server/utils/mail.ts`](apps/web/server/utils/mail.ts), [`docs/if-the-maintainer-is-unavailable.md`](docs/if-the-maintainer-is-unavailable.md))
+
+Limits of the score. Automated tests can evaluate only part of WCAG 2.1 Levels A and AA. a11yblick identifies the requirements that must be evaluated by a person. A score is evidence of the results of specified tests, on specified pages, on a specified date. It is not a determination that a website conforms to WCAG or satisfies any law, and it is not legal advice.
+
+**What this audit found**
+
+Two high, eight medium, six low and three informational findings. Thirteen are fixed, two are mitigated, three are accepted, and one, low, is open. One of the two high findings was in a version that had not been released. Nobody got past a sign-in, a role or the list of what is public. Not covered: the live server, the containers and the web server in front of them, a real restore, email, the readings from Voicecap, the reading of sitemaps, and timing on the server's own system.
+
+**Overall security assessment, for managers and auditors**
+
+a11yblick is safe to run for its purpose: a private monitor of public websites, on one server, with a small number of known users. It holds no visitors' data and no personal records beyond its users' names, email addresses and activity. The part that opens other people's websites is treated as hostile and holds no keys, and what the public can see is a short list that is tested field by field. Its main gaps are in who can sign in and in how it is looked after, not in its design: there is no second step at sign-in, and one person maintains it.
+
+*What is especially strong or unusual*
+
+- **The part that opens websites holds no secrets.** Pages from other websites run in a separate container, without passwords, keys or the accounts database. Someone who took it over could not sign in or read who the users are. ([`deploy/compose.base.yml`](deploy/compose.base.yml), [`packages/db/src/auth.ts`](packages/db/src/auth.ts))
+- **One guarded way out.** The scanner has no direct connection to the internet. Everything goes through a small proxy that refuses private and internal addresses. The proxy uses no outside packages, so there is no supplier to trust for it. ([`apps/egress-proxy/src/proxy.ts`](apps/egress-proxy/src/proxy.ts), [`packages/net-policy/src/index.ts`](packages/net-policy/src/index.ts))
+- **A score history that shows tampering.** Every score goes into a ledger where each entry is sealed with the one before it. Checkpoints are kept in a second database the scanner cannot open. A changed or missing entry shows when the ledger is verified. ([`packages/db/src/ledger.ts`](packages/db/src/ledger.ts), [`packages/db/migrations/0008_ledger.sql`](packages/db/migrations/0008_ledger.sql))
+- **A database from elsewhere is not trusted.** The app compares the structure of its database with its own before it uses it, and refuses one with parts it did not make. ([`packages/db/src/open.ts`](packages/db/src/open.ts))
+- **Personal data is removed before anything is stored.** Form contents, email addresses and phone numbers are masked in stored code and covered in pictures. Recognising them is by pattern, so a rare form can be missed. ([`packages/scan-core/src/redact.ts`](packages/scan-core/src/redact.ts), [`packages/scan-core/src/page-agent.js`](packages/scan-core/src/page-agent.js))
+- **A page's answers are checked outside the page.** What comes back from a scanned page is held to limits of size and shape before it is used, so a page cannot flood or confuse the scanner that way. ([`packages/scan-core/src/answers.ts`](packages/scan-core/src/answers.ts), [`packages/scan-core/src/hand-over.ts`](packages/scan-core/src/hand-over.ts))
+- **Backups are read back.** A backup is opened and checked after it is written. A restore signs everyone out and turns the public pages off until an admin turns them on. ([`packages/cli/src/ops.ts`](packages/cli/src/ops.ts))
+- **Its own faults are published.** Every audit, with every finding and what was done, is on a public page and in the source. An automatic test refuses a release that leaves a critical or high finding open. ([`security/audits.json`](security/audits.json), [`packages/cli/test/audits.test.ts`](packages/cli/test/audits.test.ts))
+
+*Questions a careful reader asks*
+
+- **One person built this. What if they leave?** The source is open, under a licence that lets anyone run and change it. It uses one server and ordinary parts. A one-page guide says how to keep it running without reading code, and it keeps scanning by itself. Nobody else is yet named to take over, which is a real gap.
+- **Nobody independent has tested its security.** That is so. These audits are the project's own work, by a red team and a blue team on the same side. They are published in full so that others can check them, but they do not replace an outside penetration test.
+- **Could someone quietly improve a score?** Not through the app without a trace: a score comes from a scan, and a person's decision that changes it is recorded. Someone with full control of the server could rewrite both the ledger and its checkpoints. Only a copy kept elsewhere would show that.
+- **What would a break-in expose?** Results about public websites, and the names, email addresses and activity of its users. Passwords are kept only as slow, salted hashes. The server's own files hold the settings, among them any email password.
+
+*Safe today, and worth looking into*
+
+| What | How it stands | What would make it better |
+|---|---|---|
+| **A second step at sign-in** | Sign-in is by email and password, with a lock after wrong tries. There are no public accounts. | Add two-step sign-in or the organization's single sign-on. This is the largest gap. |
+| **A second person** | One maintainer, with written guides for a stand-in. | Name a stand-in who can sign in to the server, and have them carry out a restore once. |
+| **Backups on the same server** | A backup is made every night, on the server itself. Copying it elsewhere is done by hand. | Send a copy to another place automatically. The copy would also protect the ledger's evidence. |
+| **Nothing outside watches it** | It has a status page and its own checks, which cannot report that the whole server is down. | Point an outside monitor at the health address. |
+| **Data is not encrypted by the app** | The databases, pictures and backups are ordinary files on the server. | Use an encrypted disk, and encrypt backups before they leave the server. |
+| **Signed releases and a list of parts** | Updates are started by hand and trust the code host. | Sign each release, check it before installing, and publish a list of the packages it contains. |
+| **One process reads many pages** | Pages scanned at the same time share a process, so a page that stops it interrupts its neighbours. They are tried again. | Give each page a process of its own. |
+| **Parts of a page no engine can see** | Finding 14: a closed part of a page is not tested, and the score does not say so. | List it for a person to check, so that such a page stops at 99.9. |
+| **An outside test** | Six audits by the project itself. | Commission an independent penetration test before the app is relied on more widely. |
+
+- **Audited:** commit `48471b8`; fixes in `587dabc`
+- **Scope:** Everything added since the fifth audit, chiefly the rule that 100 means nothing is left to do, the W3C's exceptions, pages that change while they are tested, failures no longer reported, and the public pictures of real pages; and the scanner and the web app around them. Two halves, worked separately.
+- **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app and small hostile pages. No request was sent to a running instance. Blue team: a fix for each finding that is not marked accepted or open. Most of the fixes have a new test of their own, and all of the project's tests were run again. Two of the attack pages were run again against the fixed code. Automated reviews of the fixes then found gaps in those for findings 01, 11 and 12. Those that can be closed are closed, each with a test; finding 01 says what is left.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | High | **A small page could end the scanner's process.** The scanner asked the browser to describe a whole page in one answer. An answer longer than about 512 million characters cannot be handled by the scanner's own runtime and ends the process. A page of a few lines could cause that, by building large hidden parts or by holding thousands of phone numbers that each had to be covered in its picture. Pages being read beside it were lost with it, and after three such stops could be given up as if they were at fault. | Before the browser is asked, the scanner counts what the answer would hold: every node, its attributes and text, the addresses of frames, and style sheets. The page's scripts stand still meanwhile. A page over the limit is still scanned and scored, but has no picture. One part cannot be counted from outside, the style sheets of a closed part of a page, so a page made for the purpose may still stop the scanner. The scanner then starts again by itself, and the page is tried last, with nothing beside it, so no other page is lost or blamed. After three stops it is given up and shown as not read. | Mitigated |
+| 02 | High | **An update could start without its protections.** At the start, the app does some work on its database before it switches on the rule that tells browsers which scripts may run. If the database was busy at that moment, the start-up work stopped there: the app ran, but its pages did not work, and some start-up jobs were never done. This was in a version that had not been released. | The protection is switched on first. Each start-up job stands alone and is tried again until it is done. Until then the health address says the app is not ready. | Fixed |
+| 03 | Medium | **An unfinished check could still give 100.** Reading the text in large images, and the third engine's check, could break off, for example because a page changed itself while its picture was taken. The page then showed 100 although a check had not finished. | The images are read before any picture is taken. If images are left unread or the third engine gives no answer, the page and its site show 99.9 at most, with the reason, and the next scan tries again. | Fixed |
+| 04 | Medium | **A person's verdict on an image could disappear.** When the images on a page were not all read, an image a person had already judged a failure was treated as gone. | A question about an image is closed only by a scan that read every large image on the page. | Fixed |
+| 05 | Medium | **A scan that never finished could move a score.** What is left for a person to check was read from the live list, which a running scan changes. A scan that was cancelled halfway could leave a site at 100, or take it away from 100. | Each page's result now keeps its own list of what was open. The score reads the last completed scan. | Fixed |
+| 06 | Medium | **A page could uncover its picture.** Email addresses, phone numbers and form contents are covered in grey before a page's picture is taken. The covers were checked before the picture, not after. A page could remove them, or move what was under them, in between. | The covers and everything under them are checked again after the picture is taken. If anything differs, the picture is thrown away. | Fixed |
+| 07 | Medium | **Pictures on the public Proof page cost too much to ask for.** Anyone could ask for the picture of a real page on Proof, and each request made the app work out the whole Proof page. This was in a version that had not been released. | The app now asks one small question of the database for each request. | Fixed |
+| 08 | Medium | **A page taken off Proof kept its public picture.** The picture of a page that was no longer scanned could still be asked for by its number. Found and fixed before the two halves of this audit began, in a version that had not been released. | A picture is served only while its page is on Proof. | Fixed |
+| 09 | Medium | **An editor could push a site's past out of its public history.** The public history shows the newest 200 scores. Each verdict that changes a score adds one, so a script signed in as an editor could go back and forth until the real past was off the list. | The first score ever given always stays on the chart, scans and verdicts are counted apart, and there is a limit of 120 decisions a minute. | Fixed |
+| 10 | Medium | **An editor could make the score ledger grow without limit.** Entries in the ledger are never deleted, and repeating the same decision wrote a new one each time. | Repeating a decision writes nothing. The limit of 120 a minute covers the rest. | Fixed |
+| 11 | Low | **Many verdicts at once could slow the app.** Verdicts did not wait their turn as other heavy requests do. In the first fix, someone signed in who sent a request very slowly kept everybody else's waiting. | They wait their turn now, and a request is read in full before its turn is taken. | Fixed |
+| 12 | Low | **One damaged ledger entry hid the others.** If one entry could not be read, the ledger screen and its download failed. | That entry is shown as unreadable, and the others as they are. The verification still reports it. | Fixed |
+| 13 | Low | **An emptied list left no trace.** A failure on a broken list that was later emptied was deleted, not recorded as fixed. | It is deleted only when the list is the same as it was. Otherwise it is recorded as fixed. | Fixed |
+| 14 | Low | **A page can hide a fault where neither engine looks.** The inside of a closed shadow root, a part of a page that its own scripts cannot reach, is tested by neither engine. Such a page can show 100 and nothing says that a part was not tested. | None yet. Its picture covers such a part in grey. Saying so beside the score is planned. | Open |
+| 15 | Low | **Some changes a page makes to itself are not noticed.** A page that changes while it is tested is left out of the score. A change made only through a style sheet's script interface, or by attaching a shadow root, is not noticed. | The browser does not report such changes. The text left after a small change is now compared with the text before it, which closes one related gap. | Accepted |
+| 16 | Low | **An update trusts the code host alone.** The update command installs what the project's page on GitHub offers. It does not check a signature, or that the tests passed. | None yet. An update is started by hand, by the maintainer, after the tests have passed. Signed releases are on the list below. | Accepted |
+| 17 | Informational | **Reviewers' email addresses in the ledger.** Notes in the ledger named the person who gave a verdict, and an entry cannot be changed later. | Notes on new verdicts name nobody. Notes on false positives and on pages set aside still do, on purpose, so that a change to the score has a name to it. Only a signed-in admin can read them. | Mitigated |
+| 18 | Informational | **The project's own rules did not list two public counts.** The public summary shows how many pages could not be read or were set aside. The rule that lists what is public did not name those counts. | The rule names them. | Fixed |
+| 19 | Informational | **A picture can be replaced while it is being sent.** If a scan replaces a picture at the moment someone asks for it, that one request can fail. | None. Asking again gives the new picture. | Accepted |
+
+**What was attacked and held:**
+
+- Nobody got past the sign-in, its lock after wrong passwords, or a role.
+- Requests made from another website on behalf of someone signed in were refused.
+- No finding, page address or issue count could be read from the public pages, beyond the real pages a superadmin chose for Proof.
+- A picture's file could not be swapped for a link to another file, a folder or a pipe.
+- A site's text could not turn into a formula in a downloaded spreadsheet.
+- The W3C's exceptions could not be used to hide a failure that is still on the page.
+- An entry in the ledger could not be changed without the verification reporting it.
+- No package in use had a known security advisory.
+
+</details>
+
+<details>
 <summary><strong>December 24, 2026: Fifth red team and blue team audit</strong> (0 critical, 1 high, 5 medium, 3 low, 3 informational; 0 open)</summary>
 
 One high finding: a small hostile page could stop the scanner for more than a minute at a time. Five medium, three low and three informational findings. Eleven are fixed; one, informational, is accepted. Nobody got past a sign-in, a role or the list of what is public, and the third engine could not be made to change a score. Not covered: the containers and the web server in front of them, the update script, and the live status and the ledger download under load.

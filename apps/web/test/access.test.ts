@@ -1,12 +1,12 @@
 import { spawn, spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { auth, createSite, deleteSite, finishScan, openDb, saveHomePicture, startScan, storePage } from "@a11yblick/db";
+import { auth, createSite, deleteSite, finishScan, openDb, saveHomePicture, saveProofPicture, startScan, storePage } from "@a11yblick/db";
 import { loadRuleMap } from "@a11yblick/scan-core";
 import config from "../../../a11yblick.config.ts";
 import type { Db } from "@a11yblick/db";
@@ -134,7 +134,7 @@ describe("the public summary", () => {
     expect(open.status).toBe(200);
     const body = (await open.json()) as { sites: Record<string, unknown>[]; contact: unknown };
     expect(body.sites.map((s) => s.name)).toEqual(["Site A"]);
-    expect(Object.keys(body.sites[0]!).sort()).toEqual(["address", "change", "failed", "first", "lastScanAt", "name", "pages", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "scans", "score", "splits", "trend"]);
+    expect(Object.keys(body.sites[0]!).sort()).toEqual(["address", "change", "failed", "first", "held", "lastScanAt", "name", "pages", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "scans", "score", "splits", "trend"]);
     expect((await call("/summary")).status).toBe(200);
     const front = await call("/");
     expect(front.status).toBe(302);
@@ -233,6 +233,43 @@ describe("one account asking for too much", () => {
   it("gets an empty list for a page number without end, not an error", async () => {
     for (const path of [`/api/sites/${siteA}/issues?page=1e300`, `/api/sites/${siteA}/pages?page=1e300`, `/api/sites/${siteA}/scans?page=1e300`, "/api/admin/ledger?offset=1e300&limit=2.5"]) expect((await call(path, { as: who.admin })).status, path).toBe(200);
   });
+});
+
+describe("a start that finds the database busy", () => {
+  it("still puts the page's nonce, the backups and the checkpoints in place", async () => {
+    const other = mkdtempSync(join(tmpdir(), "a11yblick-busy-"));
+    const scan = openDb(join(other, "a11yblick.db"));
+    auth.openAuthDb(join(other, "accounts.db")).close();
+    // Whoever has the scan database (the worker's container, a long write) keeps it.
+    scan.exec("begin immediate");
+    const said: string[] = [];
+    const at = Number(new URL(origin).port) + 1;
+    const second = spawn(process.execPath, [join(web, ".output/server/index.mjs")], {
+      cwd: web,
+      env: { PATH: process.env.PATH ?? "", A11YBLICK_APP_DIR: web, A11YBLICK_DB: join(other, "a11yblick.db"), A11YBLICK_ACCOUNTS_DB: join(other, "accounts.db"), A11YBLICK_BACKUPS: join(other, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(at) },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    second.stdout!.on("data", (chunk: Buffer) => said.push(chunk.toString()));
+    try {
+      let up = false;
+      for (let i = 0; i < 200 && !up; i++) {
+        up = await fetch(`http://localhost:${at}/health`).then((r) => r.ok, () => false);
+        if (!up) await new Promise((done) => setTimeout(done, 100));
+      }
+      expect(up).toBe(true);
+      expect(said.join("")).toContain("start-job-failed");
+      expect(said.join("")).toContain("/setup?token=");
+      const html = await (await fetch(`http://localhost:${at}/setup`)).text();
+      const scripts = html.match(/<script[^>]*>/g) ?? [];
+      expect(scripts.length).toBeGreaterThan(0);
+      for (const script of scripts) expect(script).toContain("nonce=");
+    } finally {
+      second.kill();
+      scan.exec("rollback");
+      scan.close();
+      rmSync(other, { recursive: true, force: true });
+    }
+  }, 40_000);
 });
 
 describe("a scan database that was tampered with", () => {
@@ -362,7 +399,31 @@ describe("roles", () => {
     for (const as of [who.viewer, who.editor]) expect(await set(as, { proofPages: [url] })).toBe(403);
     expect(await set(who.admin, { enabled: true, contactName: "Ada", contactEmail: "ada@example.org", proofPages: [url] })).toBe(200);
     expect(await real()).toEqual([url]);
+    // Its picture: of a page that was chosen, and of no other, though both have one.
+    const idOf = (address: string) => (db.prepare("select id from pages where site_id = ? and url = ?").get(siteB, address) as { id: number }).id;
+    const other = `${url}-not`;
+    storePage(db, siteB, scan, { url: other, status: "scanned", statusReason: null, httpStatus: 200, title: "", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [], findings: [], score: { criteria: [], passed: 0, failed: 0, needsReview: 0, notApplicable: 0 } } as never, { map: loadRuleMap(), versionsChanged: false });
+    const jpeg = Buffer.from("ffd8ffe000104a464946", "hex");
+    for (const address of [url, other]) saveProofPicture(join(dir, "screenshots"), siteB, idOf(address), jpeg);
+    // Marked as the scanner's database could be changed to say: the choice kept with the accounts decides.
+    db.prepare("update pages set proof_picture = 1 where id = ?").run(idOf(other));
+    // The page's own picture, taken in the same moment, says when and how large.
+    for (const address of [url, other]) db.prepare("update pages set shot = ? where id = ?").run(JSON.stringify({ at: "2026-12-25T12:00:00.000Z", scanId: scan, width: 1280, height: 900, cut: false, marks: [], unmarked: 0 }), idOf(address));
+    for (const address of [url, other]) writeFileSync(join(dir, "screenshots", String(siteB), `${idOf(address)}.jpg`), jpeg);
+    const picture = (address: string) => call(`/api/public/picture/proof/${idOf(address)}`);
+    const shown = await picture(url);
+    expect(shown.status).toBe(200);
+    expect(shown.headers.get("content-type")).toBe("image/jpeg");
+    expect(Buffer.from(await shown.arrayBuffer()).equals(jpeg)).toBe(true);
+    expect((await picture(other)).status).toBe(404);
+    // A page its site has stopped scanning is off Proof, and so is its picture.
+    const lastSeen = db.prepare("update page_attempts set status = ? where page_id = ?");
+    lastSeen.run("skipped", idOf(url));
+    expect((await picture(url)).status).toBe(404);
+    lastSeen.run("scanned", idOf(url));
+    expect((await picture(url)).status).toBe(200);
     expect(await set(who.admin, { enabled: false })).toBe(200);
+    expect((await picture(url)).status).toBe(401);
     expect((await call("/api/public/proof")).status).toBe(401);
     expect(await real(who.viewer)).toEqual([]); // who may not see that site
     expect(await set(who.admin, { proofPages: [] })).toBe(200);
@@ -662,5 +723,37 @@ describe("sessions", () => {
     // The right password is no use either until the tries have run out with time.
     const again = await signIn("admin@example.org", PASSWORD.admin);
     expect((await call("/api/auth/account", { as: again, method: "POST", body: { currentPassword: PASSWORD.admin, newPassword: "walnut trolley 93 glacier moth" } })).status).toBe(401);
+  });
+});
+
+describe("decisions by a script", () => {
+  it("are refused past the limit, and nothing more is written to the ledger", async () => {
+    const site = createSite(db, { name: "Marked", baseUrl: "https://marked.example.org/" }).id;
+    const scan = startScan(db, site, { type: "full", trigger: "user", versions: { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "3" } as never, pagesFound: 1, state: "scanning" });
+    storePage(db, site, scan, { url: "https://marked.example.org/", status: "scanned", statusReason: null, httpStatus: 200, title: "", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [], findings: [{ check: "image-alt", criteria: ["1.1.1"], scored: true, kind: null, rules: [], foundBy: ["axe"], fingerprint: "f", nodePath: "/img[1]", snippet: "<img>", outcome: "failed", label: "axe-only" }], score: { criteria: [{ criterion: "1.1.1", outcome: "failed" }], passed: 0, failed: 1, needsReview: 0, notApplicable: 0 } } as never, { map: loadRuleMap(), versionsChanged: false });
+    finishScan(db, scan, "completed");
+    const issue = (db.prepare("select id from issues where site_id = ?").get(site) as { id: number }).id;
+    const entries = () => (db.prepare("select count(*) as n from scan_ledger where site_id = ?").get(site) as { n: number }).n;
+    const before = entries();
+    const admin = await signIn("admin@example.org", PASSWORD.admin);
+    const statuses: number[] = [];
+    for (let i = 0; i < config.instance.decisionsPerMinute + 10; i++) statuses.push((await call(`/api/issues/${issue}/mark`, { as: admin, method: "POST", body: i % 2 ? { state: "open" } : { state: "false-positive", reason: "The picture is decoration." } })).status);
+    expect(statuses[0]).toBe(200);
+    expect(statuses.at(-1)).toBe(429);
+    expect(entries() - before).toBeLessThanOrEqual(config.instance.decisionsPerMinute);
+  });
+
+  it("sent slowly keep nobody else waiting", async () => {
+    const admin = await signIn("admin@example.org", PASSWORD.admin);
+    const { request } = await import("node:http");
+    const issue = (db.prepare("select min(id) as id from issues").get() as { id: number }).id;
+    expect(issue).toEqual(expect.any(Number));
+    const slow = request(`${origin}/api/issues/${issue}/mark`, { method: "POST", headers: { cookie: admin.cookie, "x-csrf-token": admin.csrf, origin, "content-type": "application/json", "content-length": "500" } });
+    slow.on("error", () => {});
+    slow.write("{");
+    await new Promise((done) => setTimeout(done, 300));
+    const answer = await Promise.race([call("/api/admin/ledger", { as: admin }).then((r) => r.status), new Promise((done) => setTimeout(() => done("still waiting"), 3000))]);
+    slow.destroy();
+    expect(answer).toBe(200);
   });
 });

@@ -83,7 +83,7 @@ Ask whoever runs the firewall to allow the scanner. Give them:
 
 - **The address it comes from:** your server's public IP (`curl -4 ifconfig.co` on the server). All scanning leaves from there.
 - **Its user agent:** begins `a11yblick/` and ends `(+https://a11yblick.com/scanner)`.
-- **What it does:** loads each page once, as a browser would, and reads it. It obeys `robots.txt`, waits between pages (Settings → "Pause between pages"), and makes no changes.
+- **What it does:** loads each page once, as a browser would, and reads it. It follows `robots.txt` unless an administrator has set it aside for the site, with a written reason, waits between pages (Settings → "Pause between pages"), and makes no changes.
 - **When:** the site's schedule, from its Settings page.
 
 Then press **Resume** on the site's page: the pages that were blocked are tried again. If a site cannot be allowed, lower its speed first (a longer pause between pages, `WORKER_CONCURRENCY=1`).

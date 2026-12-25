@@ -81,7 +81,7 @@ const example = JSON.parse(readFileSync(at("./example.json"), "utf8")) as Exampl
 const exampleDay = new Date(example.at).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "America/Chicago" });
 // An issue that fails two criteria is listed under both: the rows then number more than the issues, and the page says so.
 const listedTwice = sample.findings.groups.reduce((n, g) => n + g.issues.length, 0) - sample.findings.total;
-const notAverage = `Not an average. Each figure is passed checks divided by checks settled. The two engines test different success criteria, so together they settle more checks (${int(sample.score.passed + sample.score.failed)}) than either alone (${int(sample.engines.alfa.passed + sample.engines.alfa.failed)} and ${int(sample.engines.axe.passed + sample.engines.axe.failed)})${sample.engines.alfa.failed === sample.score.failed && sample.engines.axe.failed === sample.score.failed ? `, and the same ${int(sample.score.failed)} failures weigh less among more checks` : ""}. Every failure either engine finds is counted.`;
+const notAverage = `Not an average. Each figure is passed checks divided by checks settled. The two engines test different success criteria, so together they settle more checks (${int(sample.score.passed + sample.score.failed)}) than either alone (${int(sample.engines.alfa.passed + sample.engines.alfa.failed)} and ${int(sample.engines.axe.passed + sample.engines.axe.failed)})${sample.engines.alfa.failed === sample.score.failed && sample.engines.axe.failed === sample.score.failed ? `, and the same ${int(sample.score.failed)} failures are a smaller share of the larger total` : ""}.`;
 const one = (n: number | null) => (n === null ? "—" : n.toFixed(1));
 /** The colour a score is shown in, by the app's own rule (`scoreColours` in a11yblick.config.ts), judged on the figure as shown. */
 const band = (n: number | null) => (n === null ? "none" : Number(one(n)) >= config.scoreColours.good ? "good" : Number(one(n)) >= config.scoreColours.caution ? "caution" : "bad");
@@ -94,7 +94,7 @@ const NAV: [string, string][] = [
   ["/samples/", "Sample reports"],
   ["/proof/", "Proof"],
   ["/trust/", "Can I trust this?"],
-  ["/questions/", "Hard questions"],
+  ["/questions/", "Questions"],
   ["/technical/", "Technical details"],
   ["/security/", "Security"],
   ["/whats-new/", "What’s new"],
@@ -152,8 +152,8 @@ ${path === "/" ? "" : what(true)}
 ${body}
 </main>
 <footer>
-<p>Automated checks find some accessibility problems, not all of them. The score counts what two rule engines can test on the pages that were scanned; it is not a statement that a site conforms to WCAG, and a person still has to check what a machine cannot.</p>
-<p>a11yblick is open source under the MIT licence. Alfa is by Siteimprove (MIT); axe-core is by Deque (MPL 2.0); the Equal Access Checker is by IBM (Apache 2.0). a11yblick is not affiliated with any of them. This site sets no cookies and loads nothing from anyone else.</p>
+<p>Automated tests detect some accessibility faults, not all of them. The score reports the results of automated tests on the pages that were scanned. It is not a determination that a site conforms to WCAG or complies with any law. A person must evaluate what automated tests cannot.</p>
+<p>a11yblick is open source under the MIT license. Alfa is by Siteimprove (MIT); axe-core is by Deque (MPL 2.0); the Equal Access Checker is by IBM (Apache 2.0). a11yblick is not affiliated with any of them. This site sets no cookies and loads nothing from anyone else.</p>
 </footer>
 </div>
 </body>
@@ -163,19 +163,41 @@ ${body}
 
 // ------------------------------------------------------------------- pieces
 
+// Automated testing is only part of a review: the app's own notice (HumanReview.vue), from the same words and the same counts.
+const coverage = JSON.parse(readFileSync(`${ROOT}rule-map/coverage.json`, "utf8")) as { criteria: number; tested: number; untested: { id: string; title: string; level: string }[] };
+const H = W.human;
+const HUMAN_BRIEF = `<p class="human-brief"><span class="human-mark" aria-hidden="true">⚠</span><span><strong>${esc(H.heading)}</strong> Of ${coverage.criteria} WCAG 2.1 A and AA requirements, ${coverage.untested.length} are not addressed by the automated tests behind this score, and most of the others are tested only in part. Review by a person includes listening to the pages with a screen reader, such as NVDA or JAWS. <a href="/trust/#human">What a person must review</a></span></p>`;
+const HUMAN = `<section id="human" class="human" aria-labelledby="human-h">
+<h2 id="human-h" class="human-h"><span class="human-mark" aria-hidden="true">⚠</span><span>${esc(H.heading)}</span></h2>
+<div class="human-body">
+<p>${esc(H.text)}</p>
+<div class="human-bar" aria-hidden="true"><span style="flex-grow:${coverage.tested}"></span><span style="flex-grow:${coverage.untested.length}"></span></div>
+<div class="human-parts">
+<div data-kind="tested"><p class="human-n">${coverage.tested} of ${coverage.criteria} requirements</p><p><strong>${esc(H.testedTitle)}</strong></p><p>${esc(H.tested)}</p></div>
+<div data-kind="untested"><p class="human-n">${coverage.untested.length} of ${coverage.criteria} requirements</p><p><strong>${esc(H.untestedTitle)}</strong></p><p>${esc(H.untested)}</p></div>
+</div>
+<p>${esc(H.judgment)}</p>
+<div class="human-reader"><p><strong>${esc(H.reader.title)}</strong></p><p>${esc(H.reader.text)}</p><p>${esc(H.reader.voicecap)} <a href="${H.reader.url}" rel="noopener noreferrer">${esc(H.reader.name)}</a></p></div>
+<details><summary>The ${coverage.untested.length} requirements that a person must evaluate in full</summary>
+<ul class="human-list small">${coverage.untested.map((c) => `<li>${c.id} ${esc(c.title)} (${c.level})</li>`).join("")}</ul></details>
+<p class="small">A requirement is one WCAG 2.1 Level A or AA success criterion. 4.1.1 Parsing is not counted: the W3C now considers it always satisfied for HTML.</p>
+<ul class="human-src small">${H.sources.map((s) => `<li>${esc(s.text)} <a href="${s.url}" rel="noopener noreferrer">${esc(s.name)}</a></li>`).join("")}</ul>
+</div>
+</section>`;
+
 const ENGINES = `
 <div class="cols">
 <div>
 <h3>Alfa</h3>
-<p class="label">by Siteimprove · MIT licence · version ${esc(proof.engines.alfa)}</p>
-<p>Siteimprove’s own engine, published as open source. Siteimprove says of it: “It powers the Siteimprove Accessibility product” (<a href="https://alfa.siteimprove.com/code-checker/faq" rel="noopener noreferrer">Siteimprove’s page on Alfa</a>; <a href="https://github.com/Siteimprove/alfa" rel="noopener noreferrer">source</a>). a11yblick uses it unmodified. Its rules are named SIA-R1, SIA-R2 and so on, so its findings are recognizable to anyone who has used that product.</p>
-<p>It does not run inside the page. It takes a copy of the finished page (the elements, their computed styles, their layout) and reasons about that copy. Its rules follow the W3C’s ACT rules closely. It is strict and broad, and when it cannot decide it says so.</p>
+<p class="label">by Siteimprove · MIT license · version ${esc(proof.engines.alfa)}</p>
+<p>Siteimprove’s own engine, published as open source. Siteimprove says of it: “It powers the Siteimprove Accessibility product” (<a href="https://alfa.siteimprove.com/code-checker/faq" rel="noopener noreferrer">Siteimprove’s page on Alfa</a>; <a href="https://github.com/Siteimprove/alfa" rel="noopener noreferrer">source</a>). a11yblick uses it unmodified. Its rules are named SIA-R1, SIA-R2 and so on, and those names are shown with its findings.</p>
+<p>Alfa does not run inside the page. It tests a copy of the rendered page: its elements, computed styles and layout. Its rules are written in the W3C’s ACT Rules Format. It has rules that axe-core does not have. Where it cannot decide, it reports that it cannot tell.</p>
 </div>
 <div>
 <h3>axe-core</h3>
-<p class="label">by Deque · MPL 2.0 licence · version ${esc(proof.engines.axe)}</p>
-<p>The most widely used accessibility engine there is. It is what runs when a developer opens the accessibility audit in Chrome’s Lighthouse, and it is built into many testing tools.</p>
-<p>It runs inside the live page and asks the browser itself what is rendered. Its makers aim for no false alarms, so where it is unsure it reports “incomplete” and leaves the matter to a person.</p>
+<p class="label">by Deque · MPL 2.0 license · version ${esc(proof.engines.axe)}</p>
+<p>axe-core is the engine that Deque develops and publishes as open source. Google’s Lighthouse uses it for its accessibility audit (<a href="https://developer.chrome.com/docs/lighthouse/accessibility/scoring" rel="noopener noreferrer">Google’s documentation</a>).</p>
+<p>It runs inside the page, in the browser, and uses the browser’s own information about what is rendered. It has rules that Alfa does not have. Where it cannot decide, it reports the result as “incomplete”, for a person to review.</p>
 </div>
 </div>`;
 
@@ -186,41 +208,41 @@ const RECONCILE = `
 <thead><tr><th scope="col">Alfa says</th><th scope="col">axe-core says</th><th scope="col">Result</th><th scope="col">The test that holds it</th></tr></thead>
 <tbody>
 <tr><td>Failed</td><td>Failed</td><td><strong>Failed.</strong> Both engines agree.</td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">fail + fail = fail, both engines agree<span class="sr-only"> (row 1)</span></a></td></tr>
-<tr><td>Failed</td><td>Passed, or has no rule</td><td><strong>Failed.</strong> Labelled “Alfa only”.</td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">a failure outweighs the other engine’s pass (union policy)<span class="sr-only"> (row 2)</span></a></td></tr>
-<tr><td>Passed, or has no rule</td><td>Failed</td><td><strong>Failed.</strong> Labelled “axe-core only”.</td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">a failure outweighs the other engine’s pass (union policy)<span class="sr-only"> (row 3)</span></a></td></tr>
-<tr><td>Failed</td><td>Cannot tell</td><td><strong>Failed.</strong> Labelled “Alfa failed, axe-core unsure”.</td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">fail + can’t tell = fail, the other engine unsure<span class="sr-only"> (row 4)</span></a></td></tr>
-<tr><td>Cannot tell</td><td>Failed</td><td><strong>Failed.</strong> Labelled “axe-core failed, Alfa unsure”.</td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">fail + can’t tell = fail, the other engine unsure<span class="sr-only"> (row 5)</span></a></td></tr>
-<tr><td>Cannot tell</td><td>Anything but failed</td><td><strong>Needs review.</strong> Not in the score.</td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">Alfa can’t tell + axe … = needs review<span class="sr-only"> (row 6)</span></a></td></tr>
-<tr><td>Passed</td><td>Cannot tell</td><td><strong>Needs review.</strong> Not in the score.</td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">Alfa … + axe can’t tell = needs review<span class="sr-only"> (row 7)</span></a></td></tr>
+<tr><td>Failed</td><td>Passed, or has no rule</td><td><strong>Failed.</strong> Labeled “Alfa only”.</td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">a failure outweighs the other engine’s pass (union policy)<span class="sr-only"> (row 2)</span></a></td></tr>
+<tr><td>Passed, or has no rule</td><td>Failed</td><td><strong>Failed.</strong> Labeled “axe-core only”.</td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">a failure outweighs the other engine’s pass (union policy)<span class="sr-only"> (row 3)</span></a></td></tr>
+<tr><td>Failed</td><td>Cannot tell</td><td><strong>Failed.</strong> Labeled “Alfa failed, axe-core unsure”.</td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">fail + can’t tell = fail, the other engine unsure<span class="sr-only"> (row 4)</span></a></td></tr>
+<tr><td>Cannot tell</td><td>Failed</td><td><strong>Failed.</strong> Labeled “axe-core failed, Alfa unsure”.</td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">fail + can’t tell = fail, the other engine unsure<span class="sr-only"> (row 5)</span></a></td></tr>
+<tr><td>Cannot tell</td><td>Anything but failed</td><td><strong>Needs review.</strong> Counted neither as passed nor as failed.</td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">Alfa can’t tell + axe … = needs review<span class="sr-only"> (row 6)</span></a></td></tr>
+<tr><td>Passed</td><td>Cannot tell</td><td><strong>Needs review.</strong> Counted neither as passed nor as failed.</td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">Alfa … + axe can’t tell = needs review<span class="sr-only"> (row 7)</span></a></td></tr>
 <tr><td>Passed</td><td>Passed</td><td><strong>Passed.</strong></td><td class="small"><a href="${src("packages/scan-core/test/merge.test.ts")}">pass + pass = pass, both engines agree<span class="sr-only"> (row 8)</span></a></td></tr>
 </tbody>
 </table>
 </div>`;
 
 const engineTile = (name: string, e: EngineProof) => `
-<div><dt>${name}, the engine, graded on the W3C’s test pages</dt><dd class="n">${int(e.correct)} <span>of ${int(e.cases)}</span></dd>
-<dd class="t">This grades the engine, not a website. ${name} gave the W3C’s answer on ${pct(e.correct, e.cases)} of the test pages for the ${e.rules} rules it covers. On the rest it was unsure (${e.couldNotTell}), missed a real problem (${e.missed}) or flagged a sound page (${e.falsePositives}). Those are its maker’s to fix; they are why a second engine checks every page.</dd></div>`;
+<div><dt>${name}, the engine, measured on the W3C’s test pages</dt><dd class="n">${int(e.correct)} <span>of ${int(e.cases)}</span></dd>
+<dd class="t">This measures the engine, not a website. ${name} gave the W3C’s expected result on ${pct(e.correct, e.cases)} of the test pages for the ${e.rules} rules it covers. On the rest it could not tell (${e.couldNotTell}), missed an expected failure (${e.missed}) or reported a failure where none was expected (${e.falsePositives}). These limits are one reason that a second engine tests every page.</dd></div>`;
 
 const TILES = `
 <dl class="tiles">
-<div><dt>W3C test cases</dt><dd class="n">${int(proof.act.run)}</dd><dd class="t">Small test pages published by the W3C, each with the right answer. Both engines are run on them for every release, to see how often each engine is right.</dd></div>
+<div><dt>W3C test cases</dt><dd class="n">${int(proof.act.run)}</dd><dd class="t">Test pages published by the W3C, each with an expected result. The engines are run on them before each release, to measure how often each gives the expected result.</dd></div>
 ${engineTile("Alfa", proof.act.alfa)}
 ${engineTile("axe-core", proof.act.axe)}
-${proof.act.ibm ? engineTile("IBM Equal Access", proof.act.ibm).replace("Those are its maker’s to fix; they are why a second engine checks every page.", "It is the cross-check: it never changes a score.") : ""}
-<div><dt>trap pages</dt><dd class="n">${proof.traps.held} <span>of ${proof.traps.total}</span></dd><dd class="t">Pages built to fool a scanner: a firewall’s challenge page, a page that never stops loading, one defect repeated by a template. Each has a written truth the scanner must reach.</dd></div>
+${proof.act.ibm ? engineTile("IBM Equal Access", proof.act.ibm).replace("These limits are one reason that a second engine tests every page.", "It is the cross-check: it settles no check as passed or failed.") : ""}
+<div><dt>pages with a known condition</dt><dd class="n">${proof.traps.held} <span>of ${proof.traps.total}</span></dd><dd class="t">Test pages built with a known condition, such as a firewall’s challenge page, a page that never finishes loading, or one defect repeated by a template. The expected result of each is written down, and the scanner must produce it.</dd></div>
 <div><dt>real pages, scanned ${proof.recorded.runsEach} times each</dt><dd class="n">${proof.recorded.identical} <span>of ${proof.recorded.pages}</span></dd><dd class="t">Recorded pages from real government sites, replayed. This many gave exactly the same result every time.</dd></div>
-<div><dt>automated tests</dt><dd class="n">${int(proof.tests.passed)} <span>of ${int(proof.tests.total)}</span></dd><dd class="t">Including the ones that prove an issue is never reported fixed when its page could not be read.</dd></div>
-<div><dt>a11yblick, scanned by itself</dt><dd class="n">${proof.selfScan.failures}</dd><dd class="t">Automated A or AA failures on its own ${proof.selfScan.screens} screens, in both themes. ${proof.selfScan.toReview} results on them need a person’s eye, as on any site.</dd></div>
+<div><dt>automated tests</dt><dd class="n">${int(proof.tests.passed)} <span>of ${int(proof.tests.total)}</span></dd><dd class="t">They include tests that an issue is not recorded as fixed when its page could not be read.</dd></div>
+<div><dt>a11yblick, scanned by itself</dt><dd class="n">${proof.selfScan.failures}</dd><dd class="t">Automated A or AA failures on its own ${proof.selfScan.screens} screens, in both themes. ${proof.selfScan.toReview} results on them need a person’s decision.</dd></div>
 </dl>`;
 
 const WONT = `
 <ul class="list">
-<li><strong>Report a fix that did not happen.</strong> An issue is fixed only when a completed scan read its page and no longer found it. If a11yblick’s own tests changed between the two scans, that may be why it is gone, so it is called “no longer reported”, not fixed. If the page failed to load, was blocked or would not settle, the issue stays open.</li>
-<li><strong>Score a firewall’s challenge page as the site.</strong></li>
-<li><strong>Let a result be quietly changed.</strong> What every scan found on every page is written once to a ledger in which each entry carries a hash of the one before it; the database refuses to alter an entry, and it is kept for seven years. <a href="/technical/#ledger">How the ledger works</a></li>
-<li><strong>Change a score silently.</strong> Engine, rule-map and formula versions are recorded on every scan, and a step in the trend caused by them is marked as such.</li>
-<li><strong>Call a site compliant.</strong> It reports an automated score. Conformance is a claim only people can make.</li>
-<li><strong>Send your pages anywhere.</strong> It runs on your server. Nothing is sent to its authors or to any engine’s maker.</li>
+<li><strong>Record a fix without confirming it.</strong> An issue is recorded as fixed only when a completed scan has read its page and no longer finds it. If the tests themselves changed between the two scans, it is recorded as “no longer reported” instead. If the page failed to load, was blocked or kept changing, the issue stays open.</li>
+<li><strong>Score a page that it recognizes as a firewall’s challenge page.</strong></li>
+<li><strong>Alter a recorded result.</strong> What each scan found on each page is entered in a ledger in which each entry carries a hash of the one before it. The database refuses to alter an entry, and entries are kept for seven years by default. A person with full control of the server could replace the ledger; a hash kept elsewhere would reveal it. <a href="/technical/#ledger">How the ledger works</a></li>
+<li><strong>Change a score without recording the cause.</strong> Engine, rule-map and formula versions are recorded on every scan, and a step in the trend caused by them is marked as such.</li>
+<li><strong>State that a site conforms to WCAG or complies with a law.</strong> It reports an automated score. A determination of conformance requires evaluation by a person.</li>
+<li><strong>Send findings to its developer.</strong> It runs on the server of the organization that uses it. Findings are not sent to its developer, to the engines’ publishers or to an AI service. If email is turned on, messages such as alerts pass through an outside mail service.</li>
 </ul>`;
 
 const shot = (file: string, alt: string, caption: string) => (existsSync(`${ROOT}.github/assets/screens/${file}`) ? `<figure><img src="/screens/${file}" alt="${esc(alt)}" loading="lazy" width="1280" height="800"><figcaption>${caption}</figcaption></figure>` : "");
@@ -273,8 +295,8 @@ const home = page(
 <h1>${esc(W.heading)}</h1>
 <p class="tagline">${esc(W.tagline)}</p>
 <p><strong>${esc(PITCH)}</strong></p>
-<p>It runs the engine Siteimprove publishes, and a second one from Deque, on a schedule and on your own server. There is no license fee.</p>
-<p><a href="/samples/"><strong>See sample reports</strong></a> · <a href="/trust/">Can I trust it?</a> · <a href="#install">How to install it</a></p>
+<p>It runs two open-source engines, Alfa by Siteimprove and axe-core by Deque, on a schedule and on the organization’s own server. There is no license fee.</p>
+<p><a href="/samples/"><strong>See sample reports</strong></a> · <a href="/trust/">How the score is made</a> · <a href="#install">How to install it</a></p>
 </div>
 <div class="outline" role="group" aria-label="An example: the first score of a real website">
 <p class="label">Automated WCAG 2.1 AA score · a real website’s first</p>
@@ -283,11 +305,11 @@ const home = page(
 <p class="small muted">A government website, on ${exampleDay}. Of ${int(example.score.passed + example.score.failed)} checks, each of one requirement on one web page, ${int(example.score.passed)} passed and ${int(example.score.failed)} failed.</p>
 </div>
 <div class="alone">
-<p class="label">How the two engines make it up</p>
+<p class="label">The combined score, and each engine alone</p>
 <p><span>Combined, the score<br><small>${int(example.score.passed)} of ${int(example.score.passed + example.score.failed)} checks passed</small></span><strong>${one(example.score.score)}</strong></p>
 <p><span>Alfa alone<br><small>${int(example.engines.alfa.passed)} of ${int(example.engines.alfa.passed + example.engines.alfa.failed)} checks passed</small></span><strong>${one(example.engines.alfa.score)}</strong></p>
 <p><span>axe-core alone<br><small>${int(example.engines.axe.passed)} of ${int(example.engines.axe.passed + example.engines.axe.failed)} checks passed</small></span><strong>${one(example.engines.axe.score)}</strong></p>
-<p class="small muted">Not an average. The two engines test different requirements, so together they settle more checks than either alone. A failure either one finds counts, except where only one reports it, by a rule that has been wrong on the W3C’s own test pages: a person looks at those, and they are not scored.</p>
+<p class="small muted">Not an average. The two engines test different requirements, so together they settle more checks than either alone. A failure reported by either engine is counted, subject to two published exceptions.</p>
 </div>
 <dl>
 <div><dt>web pages</dt><dd>${int(example.score.pages)}</dd></div>
@@ -297,7 +319,9 @@ const home = page(
 
 ${what(false)}
 
-<div class="note"><span class="tag">Version ${esc(config.instance.version)}</span><p>The current release, running on a first server and monitoring real sites. Version 1.0 was released in December 2026 after that use; it has not yet run unattended for two weeks or been checked against pages judged by a person. <a href="/whats-new/">What’s new</a></p></div>
+${HUMAN}
+
+<div class="note"><span class="tag">Version ${esc(config.instance.version)}</span><p>The current release, in use on one server to monitor live websites. Version 1.0 was released in December 2026. The software has not yet completed two weeks of unattended operation, and its results have not yet been compared with a full evaluation of real pages by a person. <a href="/whats-new/">What’s new</a></p></div>
 
 <section class="plain" aria-labelledby="new-h">
 <div class="split">
@@ -312,55 +336,55 @@ ${news.items.map((item) => `<li>${inline(item)}</li>`).join("\n")}
 </section>
 
 <section class="plain" aria-labelledby="ent-h">
-<p class="label">Built for scrutiny</p>
-<h2 id="ent-h">What a commercial platform sells by the year, on a server you own.</h2>
+<p class="label">Functions</p>
+<h2 id="ent-h">What the software provides</h2>
 <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
 <table>
-<caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">What you get with a11yblick</caption>
-<thead><tr><th scope="col">What an organization needs</th><th scope="col">In a11yblick</th></tr></thead>
+<caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">Requirements, and how a11yblick addresses each</caption>
+<thead><tr><th scope="col">Requirement</th><th scope="col">In a11yblick</th></tr></thead>
 <tbody>
-<tr><th scope="row">Whole-site monitoring</th><td>Scheduled crawls of every page, from ten pages to thousands, with quick scans of pages that changed.</td></tr>
-<tr><th scope="row">Rule engines</th><td>Two on every page: Alfa, the open-source engine that powers the Siteimprove Accessibility product, and axe-core, the engine inside Google’s Lighthouse.</td></tr>
-<tr><th scope="row">A score that means one thing</th><td>WCAG 2.1 A and AA only. No blended index, no best-practice padding.</td></tr>
+<tr><th scope="row">Whole-site monitoring</th><td>Scheduled scans of the pages found from a site’s sitemap or links, with quick scans of pages that changed.</td></tr>
+<tr><th scope="row">Rule engines</th><td>Two on every page: Alfa, the open-source engine that powers the Siteimprove Accessibility product, and axe-core, the engine that Google’s Lighthouse uses for its accessibility audit.</td></tr>
+<tr><th scope="row">A defined score</th><td>WCAG 2.1 Levels A and AA only. Best practices and other advice are not counted.</td></tr>
 <tr><th scope="row">Progress over time</th><td>Every score is kept, with the date and the cause of each change.</td></tr>
 <tr><th scope="row">Work lists</th><td>Findings grouped by success criterion, marked content or code, with the fix, and a CSV of every page and element.</td></tr>
-<tr><th scope="row">Evidence for auditors and counsel</th><td>A hash-chained ledger of every page result, kept seven years, verifiable on demand; a printable record for each site.</td></tr>
-<tr><th scope="row">Accounts and oversight</th><td>Invited users, roles, sign-in limits, and an audit log of every change.</td></tr>
-<tr><th scope="row">Security</th><td>Red-team and blue-team audits, published with every finding and what was done about it.</td></tr>
-<tr><th scope="row">Your data</th><td>On your server. Nothing is sent to a vendor.</td></tr>
-<tr><th scope="row">Price</th><td>Free. MIT-licensed source. The cost is a small server.</td></tr>
+<tr><th scope="row">Evidence for auditors and counsel</th><td>A hash-chained ledger of page results, kept for seven years by default, which can be verified on demand; a printable record for each site.</td></tr>
+<tr><th scope="row">Accounts and oversight</th><td>Accounts by invitation, roles, sign-in limits, and an audit log of changes.</td></tr>
+<tr><th scope="row">Security</th><td>The project’s own security audits, published with every finding and the action taken. No outside firm has audited it.</td></tr>
+<tr><th scope="row">Custody of data</th><td>Findings are kept on the organization’s own server and are not sent to the developer or to the engines’ publishers.</td></tr>
+<tr><th scope="row">Price</th><td>No license fee; the source is under the MIT license. The organization provides the server and the staff time.</td></tr>
 </tbody>
 </table>
 </div>
-<p style="margin-top:1rem">What it leaves out, on purpose: the SEO, spelling and marketing modules that commercial suites bundle, and a support contract. It measures accessibility against WCAG 2.1 A and AA, and nothing else. No automated tool, at any price, tests all of WCAG; what a machine cannot settle is listed for a person to review.</p>
+<p style="margin-top:1rem">a11yblick does not include search-engine, spelling or marketing tools, or a support contract. No automated tool tests all of WCAG. Questions that the engines raise and cannot settle are listed for a person to review.</p>
 </section>
 
 <section class="plain" aria-labelledby="what-h">
 <p class="label">What it does</p>
-<h2 id="what-h">One job: find what is broken, on which page, and say how to fix it.</h2>
+<h2 id="what-h">It identifies faults, the pages they are on, and how to correct them</h2>
 <div class="cols">
-<div><h3>Scans whole sites</h3><p>From the sitemap, or by following links. Full scans on a schedule, quick ones for pages that changed, and a single page on demand. Ten pages or two thousand.</p></div>
-<div><h3>Checks a fix at once</h3><p>Beside every issue and every page is a Scan again button. It reads just those pages; what is fixed is marked fixed, and the score moves with it and is kept in the site’s record.</p></div>
-<div><h3>Groups what it finds</h3><p>One defect in a template is one issue, not four hundred. Issues are listed under the WCAG success criterion they fail, each with the exact address of the pages it is on; click through to every element.</p></div>
-<div><h3>Says whose it is</h3><p>Each issue is marked likely content (an editor can fix it) or likely code (a developer must), with what is wrong and how to fix it in plain words.</p></div>
+<div><h3>Scans whole sites</h3><p>From the sitemap, or by following links. Full scans on a schedule, quick ones for pages that changed, and a single page on demand. </p></div>
+<div><h3>Verifies a correction</h3><p>Beside every issue and every page is a Scan again button. It reads just those pages; an issue no longer found is recorded as fixed, the score is updated, and the change is kept in the site’s record.</p></div>
+<div><h3>Groups what it finds</h3><p>One defect repeated by a template is recorded as one issue. Issues are listed under the WCAG success criterion they fail, each with the exact address of the pages it is on; each affected element is listed.</p></div>
+<div><h3>Indicates who can correct it</h3><p>Each issue is marked likely content (an editor can fix it) or likely code (a developer must), with what is wrong and how to fix it in plain words.</p></div>
 <div><h3>Downloads as CSV</h3><p>One file for a site or for all of them: the success criterion, the page address, the element, the fix. Rows stand on their own, for people and for coding assistants.</p></div>
-<div><h3>Keeps people in charge</h3><p>What neither engine can settle waits under Needs review. A reviewer’s verdict is recorded with a name and a reason, and never passes as a measurement.</p></div>
-<div><h3>Stays private</h3><p>Your own server, sign-in required, accounts by invitation. No public sign-up, no tracking, and the scanner’s only way out is a proxy that refuses private addresses.</p></div>
+<div><h3>Separates tests from judgment</h3><p>What the engines raise and cannot settle is listed under Needs review. A reviewer’s decision is recorded with that person’s identity and the date, and is not presented as a test result.</p></div>
+<div><h3>Restricts access</h3><p>Detailed findings require a sign-in, and accounts are by invitation. There is no public sign-up. The scanner reaches the internet only through a proxy that refuses private addresses.</p></div>
 </div>
 ${shot("overview.png", "A site’s overview in a11yblick: a large score of 79.3 in amber, the score over time, counts of results needing review and pages in the score, and the scan controls.", "A site’s overview. The score is a number, set large, with what it is made of written underneath.")}
 </section>
 
 <section aria-labelledby="engines-h">
 <p class="label">Two engines</p>
-<h2 id="engines-h">Every page is tested twice, by checkers built by different teams.</h2>
-<p class="lede">Neither is a11yblick’s own. Both are open source, and anyone can read exactly what each rule does.</p>
+<h2 id="engines-h">Each page is tested by two engines from separate organizations</h2>
+<p class="lede">Neither was written by a11yblick’s developer. Both are open source, and their rules are public.</p>
 ${ENGINES}
 <div class="split" style="margin-top:3rem">
 <div><h3>One score, not two</h3></div>
 <div>
-<p>a11yblick reconciles the two engines’ results element by element and scores the result once. A failure from either engine counts, and every issue says which engine found it. One more test is a11yblick’s own: an image whose description is only its file name fails 1.1.1, as the W3C’s technique F30 says it should. What each engine reports alone is shown beside the score, never in its place: they test different sets of rules, so the higher figure would only mean that engine looked at less.</p>
-<p><strong>Then a third engine checks the other two.</strong> IBM’s Equal Access Checker tests the same page after the score is settled. It cannot change the score. Its own figure, and how often it agrees, are shown beside it, and what only it reports goes to a person.</p>
-<p><a href="/trust/#engines">Why they disagree, and exactly how they are reconciled</a></p>
+<p>a11yblick combines the two engines’ results element by element and calculates one score. A failure reported by either engine is counted, subject to two published exceptions, and each issue states which engine found it. One additional test was written for a11yblick: an image whose description is only its file name fails 1.1.1, as the W3C’s technique F30 says it should. What each engine reports alone is shown beside the score, never in its place. The two engines test different sets of rules, so their figures are not comparable with each other.</p>
+<p><strong>A third engine is used as a cross-check.</strong> IBM’s Equal Access Checker tests the same page after the checks are settled, and cannot change a check to passed or failed. What it alone reports about Level A or AA is referred to a person, and limits the score to 99.9 until that person has decided.</p>
+<p><a href="/trust/#engines">Why the engines’ results can differ, and how they are combined</a></p>
 </div>
 </div>
 ${shot("issues.png", "The Issues screen: issues grouped under WCAG success criteria such as 1.1.1 Non-text Content, each with the address of the page it is on, its pages, elements, which engine found it and a Scan again button.", "Issues, grouped under the success criterion they fail, each with the page it is on, which engine found it, and a button to scan it again once it is fixed.")}
@@ -368,23 +392,23 @@ ${shot("issues.png", "The Issues screen: issues grouped under WCAG success crite
 
 <section aria-labelledby="proof-h">
 <p class="label">Can I trust this?</p>
-<h2 id="proof-h">Built to be checked.</h2>
-<p class="lede">These numbers are written by the test suite when it runs, not typed into this page.</p>
-<div class="counted"><p class="label" style="margin:0">Every number below was counted on</p><p class="when">${day(proof.countedOn)}</p></div>
+<h2 id="proof-h">Measured results of the software’s own tests</h2>
+<p class="lede">These figures are written by the software’s tests when they run; none is entered by hand.</p>
+<div class="counted"><p class="label" style="margin:0">The figures below were recorded on</p><p class="when">${day(proof.countedOn)}</p></div>
 ${TILES}
-<div class="actions"><a class="button" href="/trust/">The whole case</a><a class="button ghost" href="/samples/?tour=start">Take the guided tour of a sample report</a></div>
+<div class="actions"><a class="button" href="/trust/">How the score is made</a><a class="button ghost" href="/samples/?tour=start">Take the guided tour of a sample report</a></div>
 </section>
 
 <section aria-labelledby="wont-h">
 <div class="split">
-<div><p class="label">Promises</p><h2 id="wont-h">What it will not do</h2></div>
+<div><p class="label">Design constraints</p><h2 id="wont-h">What the software is designed not to do</h2></div>
 <div>${WONT}</div>
 </div>
 </section>
 
 <section id="install" aria-labelledby="run-h">
 <div class="split">
-<div><p class="label">Run it</p><h2 id="run-h">Your server, one command to update.</h2></div>
+<div><p class="label">Run it</p><h2 id="run-h">Installation</h2></div>
 <div>
 <p>a11yblick runs with Docker Compose on any Linux server with Docker Engine 27.1 or later. A machine with 4 GB of memory and 2 CPUs is enough for about ten sites.</p>
 <pre tabindex="0">git clone ${REPO}.git
@@ -419,13 +443,14 @@ const WHO = [["alfa", "Alfa", "Siteimprove"], ["axe", "axe-core", "Deque"]] as c
 const FLYER = "27-flyer-no-description"; // the commonest real one, so it comes first
 const faulty = shown.traps.filter((t) => t.fails.length).sort((a, b) => Number(b.trap === FLYER) - Number(a.trap === FLYER));
 const unscored = shown.traps.filter((t) => !t.scores);
-const spotless = shown.traps.filter((t) => t.scores && !t.fails.length);
+// No test failed, and something waits for a person: never 100.
+const waiting = shown.traps.filter((t) => t.scores && !t.fails.length && t.scores.combined.score! < 100);
 const flyer = faulty[0]!;
 const figure = (n: number | null) => `<span class="fig" data-band="${band(n)}">${one(n)}</span>`;
 const failsOf = (t: Trap) => t.fails.map((c) => `${c.id} ${esc(c.title)} (level ${c.level})`).join("; ");
 const live = (t: Trap, name = t.page) => `/examples/${t.trap}/${name}.html`;
 const named = (t: Trap) => `<span class="sr-only">: ${esc(t.title)}</span>`;
-const wave = (t: Trap) => (t.live ? `<p><a class="button ghost" href="https://wave.webaim.org/report#/${SITE}${live(t)}" rel="noopener noreferrer">Not convinced? Cross-check with WebAIM${named(t)}</a></p>` : "");
+const wave = (t: Trap) => (t.live ? `<p><a class="button ghost" href="https://wave.webaim.org/report#/${SITE}${live(t)}" rel="noopener noreferrer">Cross-check with WebAIM’s WAVE${named(t)}</a></p>` : "");
 const reportedBy = (by: string[]) => (by.length === 0 ? "a11yblick’s own check; neither engine" : by.length === 2 ? "both engines" : by[0] === "alfa" ? "Alfa only" : "axe-core only");
 const card = (t: Trap, rest: string) => `<li class="trap"><img src="/trap-pages/${t.trap}-${t.page}.png" width="560" height="300" alt="" loading="lazy">
 <div><h3>${esc(t.title)}</h3><p>${esc(t.plain)}</p>${t.fix ? `<p><strong>What to fix:</strong> ${esc(t.fix)}</p>` : ""}${rest}</div></li>`;
@@ -436,14 +461,16 @@ const pooled = (name: string, who: keyof Trio, last = false) => {
 };
 const proofPage = page(
   "/proof/",
-  "Proof: what does not score 100 · a11yblick",
-  "Pages broken on purpose, what each checker made of them, what to fix, and a way to cross-check every one with a checker a11yblick has no part in.",
+  "Proof: results on pages with known faults · a11yblick",
+  "Test pages with deliberate accessibility faults, the result from each engine, the correction, and a way to verify each result with an unrelated checker.",
   `
 <div style="padding:3rem 0 1rem">
 <p class="label">a11yblick · Proof</p>
-<h1 class="display">A 100 is earned.<br><span class="accent">Here is what doesn’t earn it.</span></h1>
-<p class="lede" style="margin-top:1.5rem">If every site scored 100, you would be right to ask whether the scanner can find anything. So here are pages we broke on purpose, what it made of each, and a way to check them without us.</p>
+<h1 class="display">Results on pages<br><span class="accent">with known faults</span></h1>
+<p class="lede" style="margin-top:1.5rem">This page shows how the scanner performs on faults that are known to be present. Each test page contains a deliberate fault. The result from each engine is given with it, and so is a way to verify it independently.</p>
 </div>
+
+${HUMAN_BRIEF}
 
 <section aria-labelledby="how-h">
 <div class="split">
@@ -451,19 +478,19 @@ const proofPage = page(
 <div>
 <p>Take the first page below, ${esc(flyer.title.charAt(0).toLowerCase() + flyer.title.slice(1))}. ${flyer.scores!.combined.passed + flyer.scores!.combined.failed} WCAG 2.1 A and AA requirements could be tested on it. It passed ${flyer.scores!.combined.passed} and failed ${flyer.scores!.combined.failed}.</p>
 <p class="sum"><span class="sr-only">The sum: </span>${flyer.scores!.combined.passed} ÷ ${flyer.scores!.combined.passed + flyer.scores!.combined.failed} = ${figure(flyer.scores!.combined.score)}</p>
-<p>That is the whole formula. A site’s score is the same sum over all its pages: every test passed, divided by every test settled. Nothing is weighted, and nobody can adjust it by hand.</p>
-<p>These are very small pages, so one fault costs a lot and the score still looks high. What matters here is that no page with a planted A or AA fault reaches 100.</p>
+<p>A site’s score is calculated in the same way over all its pages: the tests passed, divided by the tests settled. No test is weighted. The score is limited to 99.9 while a failure or an unresolved question remains. A person cannot enter a score. A reviewer can mark a reported failure as incorrect, with a written reason, and a test counts as passed when every failure behind it has been marked in this way.</p>
+<p>These pages are small, and most contain one fault, so a page with a fault can still have a high score. No page with a deliberate Level A or AA fault received a combined score of 100.</p>
 </div>
 </div>
 </section>
 
 <section aria-labelledby="all-h">
 <p class="label">All together</p>
-<h2 id="all-h">${shown.composite.pages} broken pages, scored as one site</h2>
-<p>Each has at least one fault that breaks WCAG 2.1 level A or AA. Each also has a repaired copy: the same page with the fault put right.</p>
+<h2 id="all-h">${shown.composite.pages} test pages, scored together as one site</h2>
+<p>Each page contains at least one deliberate failure of WCAG 2.1 Level A or AA. Each also has a repaired copy, in which that fault has been corrected.</p>
 <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen"><table>
-<caption class="sr-only">The broken pages and their repaired copies, by checker</caption>
-<thead><tr><th scope="col">Tested by</th><th scope="col">Tests failed, broken</th><th scope="col">Score, broken</th><th scope="col">Tests failed, repaired</th><th scope="col">Score, repaired</th></tr></thead>
+<caption class="sr-only">The pages with faults and their repaired copies, by checker</caption>
+<thead><tr><th scope="col">Tested by</th><th scope="col">Tests failed, with fault</th><th scope="col">Score, with fault</th><th scope="col">Tests failed, repaired</th><th scope="col">Score, repaired</th></tr></thead>
 <tbody>
 ${WHO.map(([who, name, maker]) => pooled(`${name} alone <span class="muted">by ${maker}</span>`, who)).join("\n")}
 ${pooled("Combined: the score", "combined", true)}
@@ -473,8 +500,8 @@ ${pooled("Combined: the score", "combined", true)}
 <section aria-labelledby="each-h">
 <p class="label">Page by page</p>
 <h2 id="each-h">What is wrong, and what to fix</h2>
-<p>The red outline is added to the picture to show where the fault is. The pages are plain because they are made for testing.</p>
-<p><strong>Not convinced?</strong> The button under most of them opens the same page in WAVE, a free checker by WebAIM, which we have no part in. WAVE has a score of its own, out of 10 and worked out differently, so compare the faults and not the numbers. No checker tests everything: WAVE can miss a fault that is here, or raise a point we do not count. Then try the repaired copy.</p>
+<p>The red outline is added to the picture to show where the fault is. The pages were made for testing and have no other content.</p>
+<p><strong>Independent verification.</strong> Most entries have a button that opens the same page in WAVE, a free checker from WebAIM that is not connected with a11yblick. WAVE has its own score, out of 10 and calculated differently, so the faults should be compared and not the scores. No checker tests everything: WAVE may miss a fault shown here, or report a point that is not counted here. The repaired copy can be tested in the same way.</p>
 <ul class="traps">
 ${faulty
   .map((t) =>
@@ -484,7 +511,7 @@ ${faulty
 <dl class="trap-scores">${WHO.map(([who, name]) => `<div><dt>${name}</dt><dd>${figure(t.scores![who].score)}</dd></div>`).join("")}<div><dt>Combined</dt><dd>${figure(t.scores!.combined.score)}</dd></div><div><dt>Repaired copy</dt><dd>${figure(t.repaired.combined.score)}</dd></div></dl>
 ${wave(t)}
 <details class="small"><summary>The code at fault${named(t)}</summary>${t.found.map((f) => `<p><code>${esc(f.snippet)}</code><br>Reported by ${reportedBy(f.by)}</p>`).join("")}</details>
-<p class="small">${t.live ? `<a href="${live(t)}">Open the broken page${named(t)}</a> · <a href="${live(t, "twin")}">Open the repaired copy${named(t)}</a> · ` : ""}<a href="${src(`corpus/traps/pages/${t.trap}/${t.page}.html`)}">Its code${named(t)}</a></p>`,
+<p class="small">${t.live ? `<a href="${live(t)}">Open the page with the fault${named(t)}</a> · <a href="${live(t, "twin")}">Open the repaired copy${named(t)}</a> · ` : ""}<a href="${src(`corpus/traps/pages/${t.trap}/${t.page}.html`)}">Its code${named(t)}</a></p>`,
     ),
   )
   .join("\n")}
@@ -493,8 +520,8 @@ ${wave(t)}
 
 <section aria-labelledby="none-h">
 <p class="label">Not read, not scored</p>
-<h2 id="none-h">Pages that get no score at all</h2>
-<p>A page that could not be read properly is never given a number, good or bad.</p>
+<h2 id="none-h">Pages that receive no score</h2>
+<p>No score is calculated for a page that could not be read.</p>
 <ul class="traps">
 ${unscored.map((t) => card(t, `<p><strong>No score.</strong> ${t.status === "blocked" ? "Blocked: the real page was never seen." : "Unstable: the page never settled."}</p><p class="small"><a href="${src(`corpus/traps/pages/${t.trap}/${t.page}.html`)}">Its code${named(t)}</a></p>`)).join("\n")}
 </ul>
@@ -502,24 +529,24 @@ ${unscored.map((t) => card(t, `<p><strong>No score.</strong> ${t.status === "blo
 
 <section aria-labelledby="ok-h">
 <p class="label">The limits</p>
-<h2 id="ok-h">Not perfect, and still 100</h2>
-<p>The score counts failures of WCAG 2.1 A and AA that a machine can settle, and nothing else. So 100 does not mean a page is perfect.</p>
+<h2 id="ok-h">No failure, but a question unresolved</h2>
+<p>Some questions cannot be settled by automated tests and are referred to a person. They are counted neither as passed nor as failed. Until a person has resolved all of them, the page’s score is limited to 99.9. A score of 100 is not a determination that a page conforms to WCAG, because much of the standard can be evaluated only by a person.</p>
 <ul class="traps">
-${spotless.map((t) => card(t, `<p><strong>Score:</strong> ${figure(t.scores!.combined.score)}</p>${wave(t)}<p class="small"><a href="${src(`corpus/traps/pages/${t.trap}/${t.page}.html`)}">Its code${named(t)}</a></p>`)).join("\n")}
+${waiting.map((t) => card(t, `<p><strong>Score:</strong> ${figure(t.scores!.combined.score)}</p>${wave(t)}<p class="small"><a href="${src(`corpus/traps/pages/${t.trap}/${t.page}.html`)}">Its code${named(t)}</a></p>`)).join("\n")}
 </ul>
 </section>
 
 <section aria-labelledby="self-h">
-<p class="label">Without us</p>
-<h2 id="self-h">Check it yourself</h2>
+<p class="label">Independent verification</p>
+<h2 id="self-h">How to verify these results</h2>
 <ul class="list">
-<li><strong>The engines are not ours.</strong> Alfa ${esc(shown.engines.alfa)} is Siteimprove’s and axe-core ${esc(shown.engines.axe)} is Deque’s. Both are open source and used unmodified. Run either on any page here and compare. One scored test is ours, and it can only lower a score: an image described by nothing but its file name, which the W3C lists as a failure (<a href="https://www.w3.org/WAI/WCAG21/Techniques/failures/F30">technique F30</a>).</li>
-<li><strong>A third engine already checks us.</strong> IBM’s <a href="https://www.ibm.com/able/toolkit/tools/">Equal Access Checker</a> tests every page after its score is settled. It never changes the score; where it differs is shown beside it. IBM gives it away as a browser extension, so you can run it on the same page.</li>
-<li><strong>Ask a fourth.</strong> <a href="https://wave.webaim.org/">WAVE</a>, from WebAIM, is free, has an engine of its own and has no part in a11yblick.</li>
-<li><strong>These figures cannot drift.</strong> Every release scans these pages again. If a fault is missed, or a figure here differs from the new run, the release’s tests fail.</li>
-<li><strong>We did not write every test.</strong> Both engines are also run on test pages published by the W3C, which writes WCAG. Those results, misses included, are on <a href="/trust/">Can I trust this?</a></li>
+<li><strong>The engines were developed by other organizations.</strong> Alfa ${esc(shown.engines.alfa)} is Siteimprove’s and axe-core ${esc(shown.engines.axe)} is Deque’s. Both are open source and used unmodified. Either can be run on the same page, and the results compared. One scored test was written for a11yblick, and it can only add a failure: an image whose only description is its file name, which the W3C lists as a failure (<a href="https://www.w3.org/WAI/WCAG21/Techniques/failures/F30">technique F30</a>).</li>
+<li><strong>A third engine is used as a cross-check.</strong> IBM’s <a href="https://www.ibm.com/able/toolkit/tools/">Equal Access Checker</a> tests every page after the other two. It cannot change a test to passed or failed. What it alone reports about Level A or AA is referred to a person, and the page cannot score 100 until that person has decided. IBM also offers it as a free browser extension.</li>
+<li><strong>An unrelated checker is available.</strong> <a href="https://wave.webaim.org/">WAVE</a>, from WebAIM, is free, has an engine of its own and has no part in a11yblick.</li>
+<li><strong>The figures are verified before each release.</strong> The test pages are scanned again. If a fault is missed, or a figure on this page differs from the new run, the release checks fail.</li>
+<li><strong>The W3C’s test cases are also used.</strong> Both engines are also run on test pages published by the W3C, which publishes WCAG. Those results, including the errors, are on <a href="/trust/">Can I trust this?</a></li>
 </ul>
-<p class="small muted">Last changed ${day(shown.countedOn)}. These pages show that the scanner finds the faults planted in them. They do not show that it finds every fault a page can have: no automated tool does.</p>
+<p class="small muted">Last changed ${day(shown.countedOn)}. These pages show that the scanner detects the faults placed in them. They do not show that it detects every fault that a page can have. No automated tool does.</p>
 </section>
 `,
 );
@@ -527,67 +554,69 @@ ${spotless.map((t) => card(t, `<p><strong>Score:</strong> ${figure(t.scores!.com
 const trust = page(
   "/trust/",
   "Can I trust this? · a11yblick",
-  "How a11yblick's score is made, what Alfa and axe-core each are, why they disagree, how they are reconciled, and what the test suite measured.",
+  "How a11yblick's score is made, what Alfa and axe-core each are, why their results can differ, how they are combined, and what the software’s tests measured.",
   `
 <div style="padding:3rem 0 1rem">
 <p class="label">a11yblick · Automated WCAG 2.1 AA score</p>
-<h1 class="display">Don’t take the score on trust.<br><span class="accent">Check it.</span></h1>
-<p class="lede" style="margin-top:1.5rem">Every number on this page is written by the test suite when it runs. The method is published, the code is open, and the two engines doing the testing are not ours. One extra test is, and it can only lower a score: an image described by nothing but its file name.</p>
+<h1 class="display">How the score is made,<br><span class="accent">and how to verify it.</span></h1>
+<p class="lede" style="margin-top:1.5rem">The figures on this page are written by the software’s own tests when they run; none is entered by hand. The method and the source code are public. The two engines that produce the score were developed by other organizations. One additional test was written for a11yblick, and it can only add a failure: an image whose only description is its file name.</p>
 </div>
 
-<div class="counted"><p class="label" style="margin:0">Every number below was counted on</p><p class="when">${day(proof.countedOn)}</p></div>
+<div class="counted"><p class="label" style="margin:0">The figures below were recorded on</p><p class="when">${day(proof.countedOn)}</p></div>
 ${TILES}
-<p class="small muted" style="margin-top:1.5rem">The two engines’ rows are why both are used: each is right most of the time, each misses things, and they miss different things. Inside a running instance, this page also shows that instance’s own counts, read as you look at them.</p>
+<p class="small muted" style="margin-top:1.5rem">Each engine gave the expected result in most cases, and none did so in every case. In an installed copy, this page also shows that installation’s own counts.</p>
+
+${HUMAN}
 
 <section aria-labelledby="one-h">
 <div class="split">
-<div><p class="label">What it measures</p><h2 id="one-h">One number, and what it is made of</h2></div>
+<div><p class="label">What it measures</p><h2 id="one-h">Definition of the score</h2></div>
 <div>
-<p class="lede">The Automated WCAG 2.1 AA score is the share of checks that passed, out of 100.</p>
-<p>A check is one WCAG 2.1 level A or AA success criterion on one scanned page. It passes or it fails. Best practices, AAA criteria and criteria new in WCAG 2.2 are recorded, and shown only for a site whose settings ask for them; they cannot move the number. 100 is shown only when nothing failed: with a single failure left, the most a site can show is 99.9.</p>
-<p>It is not a statement that a site conforms to WCAG. A machine can settle only part of the standard. Whether alternative text is meaningful, whether the page works by keyboard, whether captions are accurate: a person has to check those, and every site’s overview lists the criteria no automated check covers.</p>
+<p class="lede">The Automated WCAG 2.1 AA score is the percentage of settled checks that passed.</p>
+<p>A check is one WCAG 2.1 level A or AA success criterion on one scanned page. Each check is settled as passed or failed, or is left for a person to decide. Best practices, AAA criteria and criteria new in WCAG 2.2 are recorded, and shown only for a site whose settings ask for them; they do not affect the score. A score of 100 is shown only when every page in scope has been read, no counted check failed, and no reported Level A or AA question remains unresolved. Otherwise the score is limited to 99.9.</p>
+<p>The score is not a determination that a site conforms to WCAG. Automated tests can evaluate only part of the standard. A person must evaluate, for example, whether alternative text is meaningful, whether the page can be operated by keyboard, and whether captions are accurate. Each site’s overview lists the criteria that no automated check covers.</p>
 </div>
 </div>
 </section>
 
 <section id="engines" aria-labelledby="engines-h">
 <p class="label">The two engines</p>
-<h2 id="engines-h">Two checkers, built by different teams</h2>
-<p class="lede">Every page is tested twice, by Alfa and by axe-core. Both are open source, and anyone can read exactly what each rule does.</p>
+<h2 id="engines-h">Two testing engines from separate organizations</h2>
+<p class="lede">Every page is tested by Alfa and by axe-core. Neither was written by a11yblick’s developer. Both are open source, and their rules are public.</p>
 ${ENGINES}
 <div class="split" style="margin-top:3rem">
-<div><h3>Why they give different opinions</h3></div>
+<div><h3>Why their results can differ</h3></div>
 <div>
 <ul class="list">
-<li><strong>They do not test the same things.</strong> Each has rules the other lacks. A failure only one of them has a rule for is found by one engine, and that is not a disagreement.</li>
-<li><strong>They look at different things.</strong> Alfa reasons from a copy of the page; axe-core asks the live browser. Text over a background image, or an element hidden in an unusual way, can look different to each.</li>
-<li><strong>They draw lines in different places.</strong> Which elements a rule applies to, and which criterion a failure belongs to, are decisions each team made separately.</li>
-<li><strong>They give up at different points.</strong> Where one says “failed”, the other may say “I cannot tell”.</li>
+<li><strong>They have different rules.</strong> A failure that only one engine has a rule for is reported by that engine alone.</li>
+<li><strong>They examine the page differently.</strong> Alfa tests a copy of the page; axe-core tests the page in the browser. Text over a background image, for example, may be evaluated differently.</li>
+<li><strong>They interpret the requirements separately.</strong> Each organization decides which elements a rule applies to, and which criterion a failure is assigned to.</li>
+<li><strong>They differ in when they decline to decide.</strong> One may report a failure where the other reports that it cannot tell.</li>
 </ul>
-<p>Two honest tools disagreeing is information. It is where a page is unusual, and where a single tool would have been wrong without anyone knowing.</p>
+<p>Where the engines differ, the difference is recorded with the result, so that a reviewer can examine it.</p>
 </div>
 </div>
 <div class="split" id="third">
-<div><h3>A third engine checks the other two</h3><p class="small muted">It never scores.</p></div>
+<div><h3>A third engine, used as a cross-check</h3><p class="small muted">It settles no check as passed or failed.</p></div>
 <div>
-<p>When a page’s score is settled, IBM’s <a href="https://github.com/IBMa/equal-access">Equal Access Checker</a> tests the same page. It is a different team’s work, with rules of its own, and it is used unmodified. One of its rules is switched off: it looks for a visible outline on whatever the keyboard has reached, it can only pass a page or ask a person to look, never fail it, and it is very slow on large style sheets.</p>
+<p>When a page’s score is settled, IBM’s <a href="https://github.com/IBMa/equal-access">Equal Access Checker</a> tests the same page. IBM develops it separately, with its own rules, and it is used unmodified. One of its rules, which looks for a visible keyboard focus outline, is switched off. That rule cannot report a failure, and it is very slow on large style sheets.</p>
 <ul class="list">
-<li><strong>It cannot change a score, up or down.</strong> A test compares a page scanned with it and without it: the score and every finding must be the same.</li>
-<li><strong>Its answer is shown beside the score,</strong> with how often the two agree and where they differ, whichever way that comes out.</li>
-<li><strong>What only it reports goes to a person,</strong> under Needs review. It is not dropped and it is not counted.</li>
-<li><strong>Why it does not count.</strong> Adding an engine to the score would move every score on the day it was added, with nothing on the websites having changed. Kept apart, it is a check on the score instead of a part of it.</li>
+<li><strong>It cannot change a check to passed or failed.</strong> It runs after the checks are settled. What it alone reports about Level A or AA limits the score to 99.9 until a person has decided it. An automated test compares a page scanned with it and without it: the checks passed and failed must be the same.</li>
+<li><strong>Its results are shown beside the score</strong> to signed-in users, with how often they agree with the score and where they differ.</li>
+<li><strong>What it alone reports is referred to a person,</strong> under Needs review. It is counted neither as passed nor as failed.</li>
+<li><strong>Why it is kept separate.</strong> Adding an engine to the score would change scores although nothing on the websites had changed. Kept separate, it serves as a check on the score.</li>
 </ul>
-<p class="small muted">Three engines agreeing is stronger evidence than two. It is not proof: no automated tool can test all of WCAG, and all three can miss the same thing.</p>
+<p class="small muted">Agreement between the engines does not prove that a page has no faults. No automated tool can test all of WCAG, and all three engines can miss the same fault.</p>
 </div>
 </div>
 <div class="split">
-<div><h3>How a11yblick reconciles them</h3><p class="small muted">Element by element, before anything is counted.</p></div>
+<div><h3>How the results are combined</h3><p class="small muted">Element by element, before anything is counted.</p></div>
 <div>
 ${RECONCILE}
-<p style="margin-top:1.25rem">The rule is: <strong>a failure from either engine counts.</strong> A monitor should lean toward finding problems, and every failure only one engine found says so on the issue, with each engine’s own rule name.</p>
-<p><strong>One safeguard keeps that honest.</strong> Every engine rule is first run against the W3C’s own test cases, which say what the right answer is. A rule that reports a failure where the W3C says “passed” is marked low-trust, and from then on a failure it alone reports goes to Needs review instead of the score. Right now ${proof.act.lowTrustRules} ${proof.act.lowTrustRules === 1 ? "rule is" : "rules are"} held back this way.</p>
-<p><strong>Where the W3C passes what an engine fails, the W3C decides.</strong> It is a short list, and <a href="/technical/#exceptions">every case is published with its reason</a>. It never applies when the other engine fails the element too.</p>
-<p><strong>A site has one score: the combined one.</strong> What each engine reports by itself is shown beside it, and so is how many of the failed checks each engine found. Read those figures with care: the engines test different sets of rules, so “Alfa 81, axe-core 88” would not mean axe-core thinks better of the site; it would mean it looked at less. The combined score counts every failure either engine finds, over every check either could settle, so it can sit above or below either engine’s own figure.</p>
+<p style="margin-top:1.25rem"><strong>A failure reported by either engine is counted,</strong> subject to the two exceptions below. Where only one engine reported a failure, the issue says so and gives the engine’s own rule name.</p>
+<p><strong>First exception: rules shown to be unreliable.</strong> Engine rules are run against the W3C’s published test cases, where cases exist for them. A rule that reports a failure where the W3C’s published answer is “passed” is marked low-trust. A failure that only such rules report is referred to a person instead of being counted. At present ${proof.act.lowTrustRules} ${proof.act.lowTrustRules === 1 ? "rule is" : "rules are"} treated in this way.</p>
+<p><strong>Second exception: the W3C’s own rule passes the element.</strong> The list is public, and <a href="/technical/#exceptions">every case is published with its reason</a>. It does not apply when the other engine also fails the element.</p>
+<p><strong>A site has one score: the combined one.</strong> What each engine reports by itself is shown beside it, and so is how many of the failed checks each engine found. The two engines’ figures are not comparable with each other, because the engines test different sets of rules. The combined score is calculated over every check that either engine could settle, so it can be higher or lower than either engine’s own figure.</p>
 </div>
 </div>
 ${shot("trust.png", "The “Can I trust this?” page inside a11yblick, with counts read from the running instance.", "Inside an instance, the same page counts that instance’s own pages, checks and disagreements while you look at it.")}
@@ -595,9 +624,9 @@ ${shot("trust.png", "The “Can I trust this?” page inside a11yblick, with cou
 
 <section aria-labelledby="wont-h">
 <div class="split">
-<div><p class="label">Promises</p><h2 id="wont-h">What it will not do</h2></div>
+<div><p class="label">Design constraints</p><h2 id="wont-h">What the software is designed not to do</h2></div>
 <div>${WONT}
-<p>Each of these is held by a test that fails if the promise is broken. <a href="${src("docs/design.md")}">The design document</a> says how; <a href="${REPO}/tree/${config.instance.sourceBranch}/corpus">the test pages and their expected results</a> are in the repository.</p></div>
+<p><a href="${src("docs/design.md")}">The design document</a> describes how each is implemented; <a href="${REPO}/tree/${config.instance.sourceBranch}/corpus">the test pages and their expected results</a> are in the repository.</p></div>
 </div>
 </section>
 `,
@@ -610,7 +639,7 @@ const scanner = page(
   `
 <div style="padding:3rem 0 1rem">
 <p class="label">For site owners</p>
-<h1 class="display">You found a11yblick in your logs.</h1>
+<h1 class="display">Why a11yblick visited your website</h1>
 <p class="lede" style="margin-top:1.5rem">a11yblick is open-source software that checks web pages for accessibility problems. Someone who runs their own copy asked it to check your site, most often the people who maintain the site.</p>
 </div>
 <section class="plain">
@@ -620,8 +649,8 @@ const scanner = page(
 <ul class="list">
 <li>It loads pages in a real browser, one site at a time and a few pages at once, the way a visitor would, and reads them. It submits no forms and signs in nowhere.</li>
 <li>It identifies itself: its user agent names a11yblick and links to this page.</li>
-<li>It reads <code>robots.txt</code> first and obeys it, including <code>Crawl-delay</code>. If <code>robots.txt</code> cannot be read, it does not crawl.</li>
-<li>It comes from the server of whoever runs that copy. There is no central a11yblick service, and its authors do not see what any copy scans.</li>
+<li>By default it reads <code>robots.txt</code> first and follows it, including <code>Crawl-delay</code>. If <code>robots.txt</code> cannot be read, it does not crawl. The administrator of a copy can set <code>robots.txt</code> aside for a site, and must record a written reason.</li>
+<li>It comes from the server of whoever runs that copy. There is no central a11yblick service, and its developer does not receive what any copy scans.</li>
 </ul>
 </div>
 </div>
@@ -635,7 +664,7 @@ Crawl-delay: 5
 # or, to keep it out entirely
 User-agent: a11yblick
 Disallow: /</pre>
-<p>If a copy ignores this, that is a bug: please <a href="${REPO}/issues">report it</a>. To find who is scanning, look at the address the requests come from; that server belongs to them.</p>
+<p>If a copy does not follow this, its administrator has set <code>robots.txt</code> aside, or the software is at fault. A fault can be <a href="${REPO}/issues">reported</a>. The address that the requests come from identifies the server on which that copy runs.</p>
 </div>
 </div>
 </section>
@@ -689,29 +718,31 @@ const samples = page(
 <div style="padding:3rem 0 1rem">
 <p class="label">What you get</p>
 <h1 class="display">Sample reports</h1>
-<p class="lede" style="margin-top:1.5rem">Everything below came out of a11yblick, from one scan of <strong>${esc(sample.site.name)}</strong>: an invented site of ${sample.score.pages} pages with accessibility faults planted in it, used to test the scanner. Nothing here is mocked up or typed. Made on ${day(sample.madeOn)}.</p>
+<p class="lede" style="margin-top:1.5rem">The reports below were produced by a11yblick from one scan of <strong>${esc(sample.site.name)}</strong>: an invented site of ${sample.score.pages} pages with accessibility faults planted in it, used to test the scanner. The figures and findings are the scan’s own output. Produced on ${day(sample.madeOn)}.</p>
 <p>This site does not scan pages for you. a11yblick runs on your own server; <a href="/#install">installing it</a> takes about fifteen minutes.</p>
 <div class="actions"><button type="button" class="button" id="tour-start" hidden>Show me around</button></div>
 </div>
 
 <section class="plain" aria-labelledby="guide-h">
-<p class="label">New to this? Read these six lines first</p>
-<h2 id="guide-h" style="font-size:1.75rem">What you are looking at</h2>
+<p class="label">Guide to the report</p>
+<h2 id="guide-h" style="font-size:1.75rem">The six parts of the report</h2>
 <ol id="tour-stops" class="list">
-<li data-stop="score"><strong>Start with the score.</strong> <span>One number out of 100: the share of automated WCAG 2.1 A and AA checks that passed. Higher is better. 100 means no automated check failed; it does not mean a person has reviewed the site.</span></li>
-<li data-stop="engines"><strong>Two engines, one score.</strong> <span>Every page is tested twice, by Alfa (the engine behind Siteimprove’s product) and by axe-core (the engine inside Google’s Lighthouse). The top row is the site’s score. The other two rows show what each engine would say alone, so anyone can compare.</span></li>
-<li data-stop="findings"><strong>What is wrong, and where it comes from.</strong> <span>Each heading is a rule in WCAG. Each row under it is one problem, how many pages it is on, and whether an editor or a developer has to fix it. One mistake in a shared template counts as one problem, not hundreds.</span></li>
-<li data-stop="pages"><strong>Every page, by address.</strong> <span>The full list of pages that were scanned, and what was found on each. A page that could not be read is listed with the reason and is never counted as passing.</span></li>
-<li data-stop="csv"><strong>The work list.</strong> <span>The same findings as a spreadsheet, one row for each element on each page, with how to fix it. This is the file to hand to whoever does the fixing.</span></li>
-<li data-stop="ledger"><strong>The record that cannot be quietly changed.</strong> <span>Every result is written to a ledger the moment it is produced. Each entry carries a fingerprint of itself and of the entry before it, so altering or removing one breaks the chain and a check shows it. This is what an auditor or a lawyer can rely on.</span></li>
+<li data-stop="score"><strong>Start with the score.</strong> <span>The percentage of settled WCAG 2.1 Level A and AA checks that passed. A score of 100 is shown only when every page in scope has been read, no counted check failed, and no reported question remains unresolved. It does not mean that a person has evaluated the whole site.</span></li>
+<li data-stop="engines"><strong>Two engines, one score.</strong> <span>Each page is tested by Alfa, published by Siteimprove, and by axe-core, published by Deque. The top row is the site’s score. The other two rows show what each engine reports alone.</span></li>
+<li data-stop="findings"><strong>What is wrong, and where it comes from.</strong> <span>Each heading is a rule in WCAG. Each row under it is one problem, how many pages it is on, and whether an editor or a developer has to fix it. A fault repeated by a shared template is listed as one problem.</span></li>
+<li data-stop="pages"><strong>Every page, by address.</strong> <span>The full list of pages that were scanned, and what was found on each. A page that could not be read is listed with the reason and is not counted as passing.</span></li>
+<li data-stop="csv"><strong>The work list.</strong> <span>The same findings as a spreadsheet, one row for each element on each page, with how to fix it. It is intended for the people who make the corrections.</span></li>
+<li data-stop="ledger"><strong>The scan ledger.</strong> <span>Each page’s result is entered in a ledger when it is produced. Each entry carries a hash of its own contents and of the entry before it, so that a verification can detect an entry that was altered or removed. A person with full control of the server could replace the whole ledger; a hash kept elsewhere would reveal that.</span></li>
 </ol>
 </section>
 
+${HUMAN_BRIEF}
+
 <section class="plain" aria-labelledby="s-score">
 <div class="split">
-<div><p class="label">1 · The score</p><h2 id="s-score" style="font-size:1.75rem">One number, and what it is made of</h2></div>
+<div><p class="label">1 · The score</p><h2 id="s-score" style="font-size:1.75rem">Definition of the score</h2></div>
 <div>
-<div class="outline" data-tour="score" style="padding:1.5rem"><p class="label">Automated WCAG 2.1 AA score</p><p class="big" data-band="${band(sample.score.score)}">${one(sample.score.score)}</p><p>${int(sample.score.passed + sample.score.failed)} checks of a success criterion on a page: ${int(sample.score.passed)} passed, ${int(sample.score.failed)} failed, on ${sample.score.pages} pages. ${int(sample.score.needsReview)} more could not be settled by a machine and wait for a person.</p></div>
+<div class="outline" data-tour="score" style="padding:1.5rem"><p class="label">Automated WCAG 2.1 AA score</p><p class="big" data-band="${band(sample.score.score)}">${one(sample.score.score)}</p><p>${int(sample.score.passed + sample.score.failed)} checks of a success criterion on a page: ${int(sample.score.passed)} passed, ${int(sample.score.failed)} failed, on ${sample.score.pages} pages. ${int(sample.score.needsReview)} more could not be settled by automated testing and are referred to a person.</p></div>
 </div>
 </div>
 <div ${TW} data-tour="engines" style="margin-top:1.5rem">
@@ -805,20 +836,22 @@ ${[sample.ledger.page, sample.ledger.scan]
 const technical = page(
   "/technical/",
   "Technical details · a11yblick",
-  "What the a11yblick score is, how a page is scanned, how the software is built and the gates every release must pass.",
+  "What the a11yblick score is, how a page is scanned, how the software is built and which checks are run before each release.",
   `
 <div style="padding:3rem 0 1rem">
 <p class="label">How it works</p>
 <h1 class="display">Technical details</h1>
-<p class="lede" style="margin-top:1.5rem">What the score is, how a page is scanned, how the software is built, and what every release has to pass before it ships.</p>
+<p class="lede" style="margin-top:1.5rem">What the score is, how a page is scanned, how the software is built, and which checks are run before each release.</p>
 </div>
+${HUMAN_BRIEF}
+
 <section class="plain">
 <div class="split">
 <div><h2 style="font-size:1.75rem">The score</h2></div>
 <div>
 <p>One score for a site: the Automated WCAG 2.1 AA score. Each scanned page is tested against each WCAG 2.1 level A and AA success criterion that a machine can test. A page either passes a criterion or fails it. The score is the share of those checks that passed, out of 100, pooled over every scanned page.</p>
-<p>100 means no automated failure was found. While even one remains, the score shows 99.9 at most. Only WCAG 2.1 A and AA failures can move it: best practices, AAA criteria and criteria new in WCAG 2.2 are recorded, shown only for a site whose settings ask for them, and left out.</p>
-<p>It is not a statement that a site conforms to WCAG. A machine can settle only part of the standard.</p>
+<p>A score of 100 is shown only when every page in scope has been read, no counted test failed, and no reported Level A or AA question remains unresolved. Otherwise the score is limited to 99.9. Only WCAG 2.1 A and AA failures can move it: best practices, AAA criteria and criteria new in WCAG 2.2 are recorded, shown only for a site whose settings ask for them, and left out.</p>
+<p>The score is not a determination that a site conforms to WCAG. Automated tests can evaluate only part of the standard.</p>
 </div>
 </div>
 </section>
@@ -827,21 +860,21 @@ const technical = page(
 <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen" style="margin-top:1.25rem">
 <table>
 <caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">The rule engines run on every page</caption>
-<thead><tr><th scope="col">Engine</th><th scope="col">By</th><th scope="col">Licence</th><th scope="col">Version</th><th scope="col">How it tests</th></tr></thead>
+<thead><tr><th scope="col">Engine</th><th scope="col">By</th><th scope="col">License</th><th scope="col">Version</th><th scope="col">How it tests</th></tr></thead>
 <tbody>
 <tr><th scope="row"><a href="https://github.com/Siteimprove/alfa">Alfa</a></th><td>Siteimprove</td><td>MIT</td><td>${esc(proof.engines.alfa)}</td><td>Outside the page, on a copy of the rendered page with its styles and layout. Rules named SIA-R1, SIA-R2 and so on. Siteimprove: “It powers the Siteimprove Accessibility product” (<a href="https://alfa.siteimprove.com/code-checker/faq" rel="noopener noreferrer">source</a>).</td></tr>
 <tr><th scope="row"><a href="https://github.com/dequelabs/axe-core">axe-core</a></th><td>Deque</td><td>MPL 2.0</td><td>${esc(proof.engines.axe)}</td><td>Inside the live page, in the browser. The engine behind the accessibility audit in Google’s Lighthouse and Chrome’s developer tools.</td></tr>
-<tr><th scope="row"><a href="https://github.com/IBMa/equal-access">Equal Access Checker</a></th><td>IBM</td><td>Apache 2.0</td><td>${esc(proof.engines.ibm ?? "—")}</td><td>Inside the live page, after the score is settled. A cross-check only: it never scores.</td></tr>
+<tr><th scope="row"><a href="https://github.com/IBMa/equal-access">Equal Access Checker</a></th><td>IBM</td><td>Apache 2.0</td><td>${esc(proof.engines.ibm ?? "—")}</td><td>Inside the live page, after the score is settled. A cross-check only: it settles no test as passed or failed.</td></tr>
 </tbody>
 </table>
 </div>
 <p style="margin-top:1rem">All three run on every page, unmodified; one of IBM’s rules, which can never fail a page and is very slow on large style sheets, is switched off. The score is made by the first two, and their results are reconciled element by element before anything is counted. <a href="/trust/">Why they differ, and how they are reconciled</a></p>
-<p>A failure either engine finds counts, even when the other passes the element or cannot tell. There are two exceptions. The first is a short list of cases where the W3C’s own rule passes what an engine fails; <a href="#exceptions">every one is listed below</a>. The second is a rule the W3C’s own ACT test cases have shown to be wrong. The threshold is one: a rule that reports a failure on even one case, of an approved ACT rule, whose published answer is “passed” no longer decides alone. What only such rules report goes to Needs review, until a later engine version gets the case right. A rule the W3C has no cases for is taken at its word. Where neither engine reports a failure and at least one cannot tell, the result also goes to Needs review. Nothing in Needs review is in the score.</p>
-<p>A large image with a lot of text that is not on the page is pointed out for a person and never scored. Its text is read by Tesseract (Apache 2.0), compiled to WebAssembly, on your server: the older engine, which compares letter shapes and has no neural network. The words are compared with the page and thrown away; only how many there were is kept.</p>
+<p>A failure either engine finds counts, even when the other passes the element or cannot tell. There are two exceptions. The first is a short list of cases where the W3C’s own rule passes what an engine fails; <a href="#exceptions">every one is listed below</a>. The second is a rule that the W3C’s own ACT test cases have shown to be unreliable. The threshold is one case: a rule that reports a failure on even one case, of an approved ACT rule, whose published answer is “passed” is no longer sufficient alone. What only such rules report goes to Needs review, until a later engine version gets the case right. A rule for which the W3C has no cases is not affected. Where neither engine reports a failure and at least one cannot tell, the result also goes to Needs review. Results in Needs review are counted neither as passed nor as failed. While any about Level A or AA remains unresolved, the score is limited to 99.9.</p>
+<p>A large image containing a lot of text that is not on the page is referred to a person. Its text is read by Tesseract (Apache 2.0), compiled to WebAssembly, on your server: the older engine, which compares letter shapes and has no neural network. The words are compared with the page and discarded; only the number of words is kept.</p>
 </section>
 <section class="plain" id="exceptions">
 <div class="split">
-<div><h2 style="font-size:1.75rem">Where the W3C overrules an engine</h2><p class="small muted">The whole list, read from the file the scanner uses.</p></div>
+<div><h2 style="font-size:1.75rem">Where the W3C’s rule is applied instead of an engine’s</h2><p class="small muted">The whole list, read from the file the scanner uses.</p></div>
 <div>
 <p>Sometimes an engine is stricter than the W3C, which writes the standard and publishes rules for testing it. In the cases below the W3C’s rule decides, unless the other engine fails the element too. The engine itself is not changed, and its own figure still counts the failure.</p>
 ${exceptions.map((e) => `<h3>${esc(e.title)}</h3>
@@ -856,30 +889,30 @@ ${exceptions.map((e) => `<h3>${esc(e.title)}</h3>
 <div><h2 style="font-size:1.75rem">How a page is scanned</h2></div>
 <div>
 <ol class="list" style="padding-left:1.2rem">
-<li><strong>Found.</strong> From the site’s sitemap and by following its links, within the limits its owner set. robots.txt is obeyed.</li>
+<li><strong>Found.</strong> From the site’s sitemap and by following its links, within the limits its owner set. robots.txt is followed unless an administrator sets it aside for a site, with a written reason.</li>
 <li><strong>Loaded in a real browser.</strong> Chromium, at a fixed size, time zone and locale, with scripts running. A page that never settles is recorded as unstable and not scored. A number counting up in a line of text, such as a clock, is not such a change.</li>
 <li><strong>Classified.</strong> A page that failed to load, was blocked, or is a firewall’s challenge page is recorded as such and never scored.</li>
 <li><strong>Tested twice.</strong> Alfa and axe-core each run their rules; every result is tied to the element it concerns.</li>
-<li><strong>Reconciled and mapped.</strong> The results are merged, and each rule is mapped to its WCAG success criteria by a written rule map. A rule the map does not know is flagged, never guessed.</li>
-<li><strong>Recorded.</strong> An issue is fixed only when a later completed scan reads its page and no longer finds it. If a11yblick’s own tests changed between the two scans, that may be why it is gone, so it is called “no longer reported”, not fixed. Snippets are redacted when captured.</li>
+<li><strong>Reconciled and mapped.</strong> The results are merged, and each rule is mapped to its WCAG success criteria by a written rule map. A rule that is not in the map is reported to an administrator and is not scored.</li>
+<li><strong>Recorded.</strong> An issue is recorded as fixed only when a later completed scan has read its page and no longer finds it. If the tests themselves changed between the two scans, it is recorded as “no longer reported” instead. Snippets are redacted when captured.</li>
 <li><strong>Scored.</strong> With the engine, rule-map and formula versions stamped on the scan.</li>
 </ol>
 </div>
 </div>
 </section>
 <section class="plain">
-<h2 style="font-size:1.75rem">The gates every release must pass</h2>
-<p class="lede" style="margin-top:0.75rem">Run on a developer’s machine and in the build pipeline. A failed gate stops the release. Results below were counted on ${day(proof.countedOn)}.</p>
+<h2 style="font-size:1.75rem">Checks before each release</h2>
+<p class="lede" style="margin-top:0.75rem">These checks are run before each release, on a developer’s machine and in the build pipeline. Under the project’s rules, a version that fails a check is not released. The results below were counted on ${day(proof.countedOn)}.</p>
 <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen" style="margin-top:1.25rem">
 <table>
 <caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">Release gates and their latest results</caption>
-<thead><tr><th scope="col">Gate</th><th scope="col">What it proves</th><th scope="col">Latest result</th></tr></thead>
+<thead><tr><th scope="col">Check</th><th scope="col">What it tests</th><th scope="col">Latest result</th></tr></thead>
 <tbody>
 <tr><th scope="row"><a href="${src("corpus/act/run.ts")}">W3C ACT test cases</a></th><td>Each engine’s answer on the W3C’s published test cases is unchanged, and no rule’s trust has moved.</td><td>${int(proof.act.run)} cases run</td></tr>
-<tr><th scope="row"><a href="${src("corpus/traps/run.ts")}">Trap pages</a></th><td>Pages with a known right answer: a firewall challenge, a page that never settles, a template defect repeated on many pages, a late-loading app. The scanner must reach each written truth.</td><td>${proof.traps.held} of ${proof.traps.total}</td></tr>
+<tr><th scope="row"><a href="${src("corpus/traps/run.ts")}">Trap pages</a></th><td>Pages with a known expected result: a firewall challenge, a page that keeps changing, a template defect repeated on many pages, a late-loading app. The scanner must produce each expected result.</td><td>${proof.traps.held} of ${proof.traps.total}</td></tr>
 <tr><th scope="row"><a href="${src("corpus/ledger.ts")}">Score ledger</a></th><td>Pinned results on the test corpus. Any change in a score needs a recorded reason.</td><td>0 differ</td></tr>
 <tr><th scope="row"><a href="${src("corpus/recorded/run.ts")}">Determinism</a></th><td>Recorded real pages, replayed ${proof.recorded.runsEach} times each, give the same result every time.</td><td>${proof.recorded.identical} of ${proof.recorded.pages}</td></tr>
-<tr><th scope="row"><a href="${src("packages/cli/test/lifecycle.test.ts")}">Lifecycle and grouping</a></th><td>An issue is never reported fixed when its page could not be read; one defect in a template is one issue.</td><td>pass</td></tr>
+<tr><th scope="row"><a href="${src("packages/cli/test/lifecycle.test.ts")}">Lifecycle and grouping</a></th><td>An issue is not recorded as fixed when its page could not be read; one defect in a template is one issue.</td><td>pass</td></tr>
 <tr><th scope="row"><a href="${src("corpus/legal-basis.ts")}">Legal basis</a></th><td>Every scored result maps to a WCAG 2.1 A or AA success criterion.</td><td>pass</td></tr>
 <tr><th scope="row"><a href="${src("corpus/self-scan.ts")}">Self-scan</a></th><td>a11yblick’s own ${proof.selfScan.screens} screens, scanned by itself in both themes.</td><td>${proof.selfScan.failures} failures</td></tr>
 <tr><th scope="row"><a href="${src("apps/web/test/access.test.ts")}">Automated tests</a></th><td>Units, the access rules for every kind of visitor, the egress policy, and each security fix.</td><td>${int(proof.tests.passed)} of ${int(proof.tests.total)}</td></tr>
@@ -889,16 +922,16 @@ ${exceptions.map((e) => `<h3>${esc(e.title)}</h3>
 </section>
 <section class="plain" id="ledger">
 <div class="split">
-<div><h2 style="font-size:1.75rem">The record cannot be quietly changed</h2></div>
+<div><h2 style="font-size:1.75rem">The scan ledger</h2></div>
 <div>
-<p class="lede">Every page of every scan is written to a ledger when it is scanned, and never changed.</p>
+<p class="lede">The result of every page of every scan is entered in a ledger when it is produced. The software has no function that changes an entry.</p>
 <ul class="list">
 <li><strong>What is written.</strong> The page’s address and status, what each success criterion came to, what each engine said, which checks failed and on how many elements, and the engine versions. A scan’s end is written too, with the score it settled.</li>
 <li><strong>Chained by hash.</strong> Each entry carries a SHA-256 hash of its whole row and of the entry before it. Change, remove or insert an entry and every hash after it stops matching.</li>
 <li><strong>Refused by the database.</strong> Triggers reject any change to an entry, and any deletion before the retention period is up.</li>
 <li><strong>Checked against a second copy.</strong> As scans finish, the newest hash is copied into a second database the scanner cannot open. A verification recomputes every hash and compares the chain with those checkpoints.</li>
 <li><strong>Kept for seven years</strong> by default, whatever happens to the site, page or scan it describes.</li>
-<li><strong>What it is not.</strong> Tamper-evident, not tamper-proof: someone in control of the whole server could rewrite both. A hash kept elsewhere, such as the one on a printed record, exposes that.</li>
+<li><strong>Its limit.</strong> The ledger is tamper-evident, not tamper-proof: someone in control of the whole server could rewrite both. A hash kept elsewhere, such as the one on a printed record, would reveal that.</li>
 </ul>
 </div>
 </div>
@@ -908,12 +941,12 @@ ${exceptions.map((e) => `<h3>${esc(e.title)}</h3>
 <div><h2 style="font-size:1.75rem">How it is built</h2></div>
 <div>
 <ul class="list">
-<li><strong>Self-hosted.</strong> It runs on the organization’s own server, as containers. Nothing is sent to a11yblick’s authors or to any engine’s maker.</li>
+<li><strong>Self-hosted.</strong> It runs on the organization’s own server, as containers. Findings are not sent to a11yblick’s developer or to the engines’ publishers.</li>
 <li><strong>The worker is treated as untrusted.</strong> It runs other people’s JavaScript, so it holds no keys, cannot open the accounts database, has a read-only file system and no capabilities, and reaches the internet only through a proxy. For every connection the proxy looks the name up itself, refuses it if any address it gives is not public, and connects to the address it checked, so a second lookup cannot answer differently. Refused are private networks (RFC 1918), loopback, link-local (which includes the cloud metadata address, 169.254.169.254), carrier-grade NAT and reserved ranges, their IPv6 counterparts, and every port but ${config.egressAllowedPorts.join(" and ")}. Only an exact host and port named by whoever runs the server is exempt.</li>
 <li><strong>The web app</strong> holds the accounts: passwords hashed with Argon2id, sessions as hashed tokens, roles by site, every change in an audit log.</li>
 <li><strong>Data</strong> is SQLite on the server’s disk, with forward-only migrations, backup and restore commands and a retention schedule.</li>
 <li><strong>Stack:</strong> TypeScript on Node 24; Nuxt 4; Playwright and Chromium; Alfa and axe-core.</li>
-<li><strong>Open source</strong>, MIT licence: <a href="${REPO}">the source</a>, <a href="${src("docs/design.md")}">the design document</a>, <a href="/whats-new/">every change</a>, <a href="/security/">every security audit</a>.</li>
+<li><strong>Open source</strong>, MIT license: <a href="${REPO}">the source</a>, <a href="${src("docs/design.md")}">the design document</a>, <a href="/whats-new/">every change</a>, <a href="/security/">every security audit</a>.</li>
 </ul>
 </div>
 </div>
@@ -924,10 +957,42 @@ ${exceptions.map((e) => `<h3>${esc(e.title)}</h3>
 // -------------------------------------------------------------------- security
 
 interface Finding { id: string; severity: string; title: string; finding: string; mitigation: string; status: string; where: string }
-interface Audit { id: string; date: string; number: number; title: string; audited: string; fixed: string | null; scope: string; method: string; result: string; findings: Finding[]; held: string[] }
+interface Assessment { purpose: { lead: string; points: { title: string; what: string; where: string }[]; limit: string }; summary: string; strengths: { title: string; what: string; where: string }[]; concerns: { concern: string; answer: string }[]; watch: { title: string; now: string; next: string }[] }
+interface Audit { id: string; date: string; number: number; title: string; audited: string; fixed: string | null; scope: string; method: string; result: string; findings: Finding[]; held: string[]; assessment?: Assessment }
 const audits = [...(JSON.parse(readFileSync(`${ROOT}security/audits.json`, "utf8")) as { audits: Audit[] }).audits].sort((a, b) => b.date.localeCompare(a.date) || b.number - a.number);
 const countOf = (a: Audit, severity: string) => a.findings.filter((f) => f.severity === severity).length;
 const openOf = (a: Audit) => a.findings.filter((f) => f.status === "Open").length;
+
+/** The files behind a finding or a strength, as links to the source it was fixed in. */
+const filesOf = (where: string, a: Audit) => where.split(",").map((w) => w.trim()).filter(Boolean).map((w) => (isFile(w) ? `<a href="${src(w, a.fixed ?? undefined)}"><code>${esc(w)}</code></a>` : `<code>${esc(w)}</code>`)).join(", ");
+/** What the app is built to do, for a reader who doubts it: above anything the audit found. */
+const purposeOf = ({ purpose: p }: Assessment, a: Audit) => `<h2 style="margin-top:1.5rem;font-size:1.5rem">Purpose, evidence and limits of the score</h2>
+<p>${esc(p.lead)}</p>
+<ul class="list">
+${p.points.map((s) => `<li><strong>${esc(s.title)}.</strong> ${esc(s.what)} <span class="small" style="overflow-wrap:anywhere">${filesOf(s.where, a)}</span></li>`).join("\n")}
+</ul>
+<p>${esc(p.limit)}</p>
+<h2 style="margin-top:2rem;font-size:1.5rem">What this audit found</h2>`;
+/** The audit's assessment of the whole app, for managers and auditors. */
+const assessed = (x: Assessment, a: Audit) => `<h2 style="margin-top:2rem;font-size:1.5rem">Overall security assessment, for managers and auditors</h2>
+<p>${esc(x.summary)}</p>
+<h3>What is especially strong or unusual</h3>
+<ul class="list">
+${x.strengths.map((s) => `<li><strong>${esc(s.title)}.</strong> ${esc(s.what)} <span class="small" style="overflow-wrap:anywhere">${filesOf(s.where, a)}</span></li>`).join("\n")}
+</ul>
+<h3>Questions a careful reader asks</h3>
+<ul class="list">
+${x.concerns.map((c) => `<li><strong>${esc(c.concern)}</strong> ${esc(c.answer)}</li>`).join("\n")}
+</ul>
+<div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+<table>
+<caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">Safe today, and worth looking into, ${day(a.date)}</caption>
+<thead><tr><th scope="col">What</th><th scope="col">How it stands</th><th scope="col">What would make it better</th></tr></thead>
+<tbody>
+${x.watch.map((w) => `<tr><th scope="row">${esc(w.title)}</th><td>${esc(w.now)}</td><td>${esc(w.next)}</td></tr>`).join("\n")}
+</tbody>
+</table>
+</div>`;
 
 const security = page(
   "/security/",
@@ -937,20 +1002,22 @@ const security = page(
 <div style="padding:3rem 0 1rem">
 <p class="label">Red team and blue team</p>
 <h1 class="display">Security audits</h1>
-<p class="lede" style="margin-top:1.5rem">Each week in which the code has changed, a11yblick is attacked and then repaired, and the result is written down here: every finding, how severe it was, and what was done about it. Nothing critical or high may be left open in a release.</p>
-<p>The red team reads the code as an adversary would and reports what it can break. The blue team fixes each finding, and adds a test that fails on the old code wherever one can be written. To report a problem yourself, see <a href="${src("SECURITY.md")}">SECURITY.md</a>.</p>
+<p class="lede" style="margin-top:1.5rem">Each week in which the code has changed, the project audits the security of a11yblick, and the results are published here: each finding, its severity and the action taken. These are the project’s own audits; no outside firm has audited the software. Under the project’s rules, no version is released with a critical or high finding open.</p>
+<p>In the first part of an audit (the “red team”), the code is examined as an attacker would examine it, and each weakness is recorded. In the second (the “blue team”), each finding is corrected, mitigated or accepted with a reason, and where practicable a test is added that fails on the earlier code. To report a vulnerability, see <a href="${src("SECURITY.md")}">SECURITY.md</a>.</p>
 </div>
 ${audits
   .map(
     (a, i) => `<details class="audit"${i === 0 ? " open" : ""}>
 <summary><span class="label">${day(a.date)}</span><span class="audit-title">${esc(a.title)}</span><span class="audit-tally">${countOf(a, "Critical")} critical · ${countOf(a, "High")} high · ${countOf(a, "Medium")} medium · ${countOf(a, "Low")} low · ${countOf(a, "Informational")} informational · ${openOf(a)} open</span></summary>
 <div class="audit-body">
+${a.assessment ? purposeOf(a.assessment, a) : ""}
 <p class="lede">${esc(a.result)}</p>
 <ul class="list">
 <li><strong>Audited:</strong> commit <a href="${REPO}/commit/${esc(a.audited)}"><code>${esc(a.audited)}</code></a>${a.fixed ? `; fixes in <a href="${REPO}/commit/${esc(a.fixed)}"><code>${esc(a.fixed)}</code></a>` : ""}</li>
 <li><strong>Scope:</strong> ${esc(a.scope)}</li>
 <li><strong>Method:</strong> ${esc(a.method)}</li>
 </ul>
+${a.assessment ? assessed(a.assessment, a) : ""}
 <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
 <table>
 <caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">Findings and mitigations, audit of ${day(a.date)}</caption>
@@ -960,7 +1027,7 @@ ${a.findings.map((f) => `<tr><td>${esc(f.id)}</td><td>${esc(f.severity)}</td><th
 </tbody>
 </table>
 </div>
-<h2 style="margin-top:2rem;font-size:1.5rem">What was attacked and held</h2>
+<h2 style="margin-top:2rem;font-size:1.5rem">Attacks that did not succeed</h2>
 <ul class="list">
 ${a.held.map((line) => `<li>${esc(line)}</li>`).join("\n")}
 </ul>
@@ -981,94 +1048,102 @@ const auditTally = (severity: string) => audits.reduce((n, a) => n + countOf(a, 
 const ASKED: { id: string; q: string; a: string; check: string }[] = [
   {
     id: "home-made",
-    q: "You built this yourselves. Why should anyone believe it?",
-    a: `<p>Don’t believe us. Most of the testing is not ours. Two published engines do it: Alfa, by Siteimprove, and axe-core, by Deque. Both are used unmodified. We wrote what is around them: the part that visits the pages, combines the two answers, counts, and keeps the record. One scored test is ours, and it can only lower a score.</p>`,
-    check: `Run either engine yourself on any page we scored, and compare. All of <a href="${REPO}">our code</a> can be read too.`,
+    q: "Who wrote the tests that produce the score?",
+    a: `<p>Most of them were written by two other organizations. Alfa is published by Siteimprove, and axe-core by Deque. Both engines are used unmodified. The software written for a11yblick visits the pages, combines the two engines’ results, calculates the score and keeps the record. One scored test was also written for a11yblick. It can only add a failure: an image whose only description is its file name.</p>`,
+    check: `Either engine can be run on a page that a11yblick has scored, and the results compared. <a href="${REPO}">The source code of a11yblick</a> is public.`,
   },
   {
     id: "own-homework",
-    q: "Isn’t this marking your own homework?",
-    a: `<p>Yes, whenever an organization scans its own websites. That is a fair objection, and nothing we say about ourselves can answer it. What answers it is that somebody else can repeat the test. The pages are public, the engines are free, and the rules are published.</p>
-<p>A third engine, by IBM, also tests every page after its score is settled. It cannot change the score. Where it disagrees, the disagreement is shown beside the score to the people who work on the site.</p>`,
-    check: `Test the same page with <a href="https://wave.webaim.org/">WAVE</a> or with <a href="https://www.ibm.com/able/toolkit/tools/">IBM’s checker</a>. Neither takes anything from us.`,
+    q: "Is the result independent when an organization tests its own websites?",
+    a: `<p>No. An organization that scans its own websites is not an independent assessor, and a11yblick does not make it one. The results can, however, be repeated by others: the pages of a public website are open to anyone, the engines are free, and their rules are published.</p>
+<p>A third engine, by IBM, also tests the pages after the checks have been settled. It cannot change a check to passed or failed. Its results, including any disagreement, are shown beside the score to the people who work on the site. What it alone reports about Level A or AA limits the score to 99.9 until a person has decided it.</p>`,
+    check: `The same page can be tested with <a href="https://wave.webaim.org/">WAVE</a> or with <a href="https://www.ibm.com/able/toolkit/tools/">IBM’s checker</a>. Neither receives anything from a11yblick.`,
   },
   {
     id: "high-scores",
-    q: "Why are the scores so high?",
-    a: `<p>Because of what is counted. Each page is tested against each WCAG 2.1 A and AA requirement a machine can settle, and each of those is one pass or one fail. An ordinary page passes most of them even when it has a real problem. So 95 is not “nearly perfect”: it can mean a failure on many pages. Read the number of failed checks, not only the score.</p>
-<p>A score of 100 is shown only when nothing failed. With one failure left, the most a site can show is 99.9.</p>`,
-    check: `<a href="/proof/">Proof</a> has pages we broke on purpose, with the low scores they got.`,
+    q: "Why are scores often high?",
+    a: `<p>Because of what is counted. Each page is tested against each WCAG 2.1 Level A and AA criterion that an automated test can settle, and each of those is one check. A typical page passes most of them even when it contains a serious fault. A score of 95 therefore does not mean that a site has almost no faults. It can represent a failure on many pages. The number of failed checks should be read together with the score.</p>
+<p>A score of 100 is shown only when every page in scope has been read, no counted check failed, and no reported Level A or AA question remains unresolved. Otherwise the score is limited to 99.9.</p>`,
+    check: `<a href="/proof/">Proof</a> shows test pages with deliberate faults, and the score each received.`,
   },
   {
     id: "legal",
-    q: "Does 100 mean the site is accessible, or meets the law?",
-    a: `<p>No. It means the automated tests found no failure on the pages that were read. A machine cannot tell whether a description of a picture is true, whether captions are right, or whether a form makes sense when it is read aloud. People have to check those. a11yblick never says that a site conforms to WCAG, and nobody should quote it as saying so.</p>`,
-    check: `<a href="/trust/">Can I trust this?</a> says what is measured and what is not.`,
+    q: "Does a score of 100 mean that a site is accessible, or complies with the law?",
+    a: `<p>No. It means that the automated tests found no counted failure on the pages that were read, and that no reported question remained unresolved. Automated tests cannot determine whether the description of a picture is accurate, whether captions are correct, or whether a form can be understood when it is read aloud. A person must evaluate those.</p>
+<p>a11yblick does not determine that a site conforms to WCAG or complies with any law, and a score should not be cited as such a determination.</p>`,
+    check: `<a href="/trust/">Can I trust this?</a> states what is measured and what is not.`,
   },
   {
     id: "misses",
-    q: "How often is it wrong?",
-    a: `<p>Every engine is wrong sometimes, and we publish how often. The W3C, which writes WCAG, also publishes small test pages with the right answer for each. On the ones each engine has a rule for:</p>
+    q: "How often are the engines wrong?",
+    a: `<p>Each engine is sometimes wrong, and the measured results are published here. The W3C, which publishes WCAG, also publishes test cases with an expected result for each. On the cases for which each engine has a rule, the results were:</p>
 <ul class="list">
 <li><strong>Alfa:</strong> ${wrongOn(proof.act.alfa)}.</li>
 <li><strong>axe-core:</strong> ${wrongOn(proof.act.axe)}.</li>
-${proof.act.ibm ? `<li><strong>IBM’s, which does not score:</strong> ${wrongOn(proof.act.ibm)}.</li>\n` : ""}</ul>
-<p>That is why two engines score every page: they miss different things. All of them can still miss the same thing. These figures are for test pages, and do not say how often a result on a real website is wrong.</p>`,
-    check: `The <a href="https://www.w3.org/WAI/standards-guidelines/act/rules/">W3C’s rules and test cases</a> are public. So is <a href="${src("corpus/act/run.ts")}">the program that runs them here</a>.`,
+${proof.act.ibm ? `<li><strong>IBM’s engine, the cross-check:</strong> ${wrongOn(proof.act.ibm)}.</li>\n` : ""}</ul>
+<p>These figures concern the W3C’s test cases. They are not an error rate for real websites. All of the engines can miss the same fault.</p>`,
+    check: `The <a href="https://www.w3.org/WAI/standards-guidelines/act/rules/">W3C’s rules and test cases</a> are public, as is <a href="${src("corpus/act/run.ts")}">the program that runs them here</a>.`,
   },
   {
     id: "other-tool",
-    q: "Another tool gives a different score. Which one is right?",
-    a: `<p>Possibly both. There is no standard way to turn accessibility into one number. One tool may count elements, another pages, another may give some problems more weight or add advice that WCAG does not require. Comparing two scores tells you little. Comparing what each tool found on the same page tells you a lot.</p>`,
-    check: `Pick one page and one failure from the other tool, and look for it in the list here. If it is a WCAG 2.1 A or AA failure and we do not have it, <a href="${REPO}/issues">tell us</a>.`,
+    q: "Another tool gives a different score. Which one is correct?",
+    a: `<p>Each may be correct by its own method. WCAG does not define a numerical score. One tool may count elements and another pages. Some give certain faults more weight, or include advice that WCAG does not require. Two scores from different tools are therefore not directly comparable. The faults that each tool reports on the same page are.</p>`,
+    check: `Choose one page and one failure reported by the other tool, and look for it in a11yblick’s list. If it is a WCAG 2.1 Level A or AA failure that a11yblick does not list, please <a href="${REPO}/issues">report it</a>.`,
   },
   {
     id: "hide",
-    q: "Could somebody hide a bad result?",
-    a: `<p>A person can take something out of the score in three ways, and each leaves a trace. A failure can be marked a false positive: the name, the reason and the date are kept. A single page can be set aside. A part of a website can be left out of the scan. The public summary says how many pages were set aside and how many parts were left out.</p>
-<p>What each scan found is also written to a ledger in which every entry is tied to the one before. Changing an old entry breaks the chain, and a check shows it. There is a limit to this: somebody in control of the whole server could rewrite all of it. A copy of the last entry’s code kept elsewhere, such as on a printed record, would show that.</p>`,
-    check: `<a href="/technical/">Technical details</a> explains the ledger and how to verify it.`,
+    q: "Can a person remove an unfavorable result?",
+    a: `<p>A person can affect what is counted in the following ways, and each is recorded:</p>
+<ul class="list">
+<li><strong>Marking a reported failure as incorrect</strong> (a “false positive”). The reviewer’s identity, the written reason and the date are kept.</li>
+<li><strong>Deciding a question</strong> that automated testing could not settle. This never changes a check to passed or failed, but it can decide whether a site with no failed check shows 100.</li>
+<li><strong>Setting aside a page</strong> that could not be read. The public summary states how many were set aside.</li>
+<li><strong>Excluding part of a website</strong> from its scans. The public summary states how many parts were excluded.</li>
+</ul>
+<p>What each scan found is also entered in a ledger in which each entry carries a hash of the one before it, so that a change to an earlier entry can be detected. A person with full control of the server could rewrite the whole ledger. A hash kept elsewhere, such as on a printed record, would reveal that.</p>`,
+    check: `<a href="/technical/#ledger">Technical details</a> describes the ledger and how it is verified.`,
   },
   {
     id: "fixed",
-    q: "How do you know that something was really fixed?",
-    a: `<p>A problem counts as fixed only when a later scan has read the same page and no longer finds it. If a11yblick’s own tests changed between the two scans, that may be why it is gone, so it is called “no longer reported”, not fixed. If the page would not load, was blocked, or never settled, the problem stays open. A firewall’s “are you human?” page is never scored as the website.</p>`,
-    check: `Two of our <a href="/proof/">test pages</a> are of this kind, and get no score.`,
+    q: "How is it established that an issue was fixed?",
+    a: `<p>An issue is recorded as fixed only when a later completed scan has read the same page and no longer finds it. If the tests themselves changed between the two scans, it is recorded as “no longer reported” instead. If the page did not load, was blocked or kept changing, the issue stays open. A page that is recognized as a firewall’s challenge page is not scored.</p>`,
+    check: `Two of the <a href="/proof/">test pages</a> are of this kind, and receive no score.`,
   },
   {
     id: "ai",
-    q: "Does AI decide any of this?",
-    a: `<p>No. Every scored result comes from a fixed, published rule, so the same page should give the same answer each time. We test that: ${proof.recorded.identical} of ${proof.recorded.pages} recorded real pages gave exactly the same result in ${proof.recorded.runsEach} scans each. One program, which runs on the same server, reads the words in pictures, to point out images full of text. It can misread, so it only asks a person to look. It never changes a score.</p>`,
-    check: `<a href="${src("corpus/recorded/run.ts")}">The test that scans the same pages again and again</a> is in the source.`,
+    q: "Is artificial intelligence used to decide results?",
+    a: `<p>No AI system is used. Each scored result comes from a fixed, published rule. In the latest test of repeatability, ${proof.recorded.identical} of ${proof.recorded.pages} recorded real pages gave exactly the same result in ${proof.recorded.runsEach} scans each.</p>
+<p>One supporting program looks for text in pictures. It is the older engine of Tesseract, which compares letter shapes and has no neural network, and it runs on the same server. It can misread, so it only refers a picture to a person. Until that person has decided, the page’s score is limited to 99.9. No page or finding is sent to an AI service.</p>`,
+    check: `<a href="${src("corpus/recorded/run.ts")}">The repeatability test</a> is in the source code.`,
   },
   {
     id: "security",
-    q: "Is it secure, and who says so?",
-    a: `<p>We attack it ourselves, and publish what we find. ${audits.length} audits so far have found ${plural(auditTally("Critical"), "critical problem")}, ${plural(auditTally("High"), "high")} and ${plural(auditTally("Medium"), "medium")}; ${audits.reduce((n, a) => n + openOf(a), 0) === 0 ? "none is open" : `${audits.reduce((n, a) => n + openOf(a), 0)} are still open`}. These are the project’s own audits. No outside firm has tested it.</p>`,
-    check: `<a href="/security/">Every finding</a> is listed, with what was done about it.`,
+    q: "Has its security been tested, and by whom?",
+    a: `<p>It has been tested by the project itself, not by an outside firm. The ${audits.length} audits to date recorded ${plural(auditTally("Critical"), "critical finding")}, ${plural(auditTally("High"), "high")} and ${plural(auditTally("Medium"), "medium")}, as well as lesser ones. ${audits.reduce((n, a) => n + openOf(a), 0) === 0 ? "No finding is open" : `Findings still open: ${audits.reduce((n, a) => n + openOf(a), 0)}`}.</p>`,
+    check: `<a href="/security/">Every finding</a> is published, with the action taken.`,
   },
   {
     id: "not-shown",
-    q: "What have you not shown yet?",
+    q: "What has not yet been demonstrated?",
     a: `<ul class="list">
 <li>No outside organization has reviewed a11yblick, its method or its security.</li>
-<li>Nobody but its maker is known to have installed it from the instructions alone.</li>
-<li>It has not yet finished its first test of two weeks without anyone stepping in.</li>
-<li>No person has yet gone through a set of real pages by hand to compare every result with their own judgement.</li>
+<li>No one other than its developer is known to have installed it from the instructions alone.</li>
+<li>It has not yet completed its first test of two weeks of operation without intervention.</li>
+<li>No person has yet evaluated a set of real pages by hand and compared every result with a11yblick’s.</li>
 </ul>
-<p>These were goals for version 1.0, and it was released without them. Until they are met, we will not say they are.</p>`,
-    check: `They are written down in <a href="${design}">the design document</a>, section 19.`,
+<p>These were criteria for version 1.0, which was released before they were met.</p>`,
+    check: `The criteria are listed in section 19 of <a href="${design}">the design document</a>.`,
   },
 ];
 const questions = page(
   "/questions/",
-  "Hard questions · a11yblick",
-  "What a sceptical manager, auditor or lawyer asks about a home-made accessibility checker, answered plainly, each with a way to check the answer.",
+  "Questions and answers · a11yblick",
+  "Questions that auditors, managers and lawyers ask about a11yblick and its score, each with an answer and a way to verify it.",
   `
 <div style="padding:3rem 0 1rem">
-<p class="label">a11yblick · For the sceptic</p>
-<h1 class="display">You have doubts.<br><span class="accent">Good. Start here.</span></h1>
-<p class="lede" style="margin-top:1.5rem">These are the questions we would ask about a checker somebody else had built. Each answer is short, and each ends with a way to check it without taking our word.</p>
+<p class="label">a11yblick · For auditors, managers and counsel</p>
+<h1 class="display">Questions<br><span class="accent">and answers</span></h1>
+<p class="lede" style="margin-top:1.5rem">This page answers questions that an auditor, a manager or a lawyer may ask about a11yblick and its score. Each answer states its limits and ends with a way to verify it independently.</p>
 </div>
 
 <nav aria-labelledby="asked-h">
@@ -1083,7 +1158,7 @@ ${ASKED.map((x) => `<section aria-labelledby="${x.id}">
 <h2 id="${x.id}">${esc(x.q)}</h2>
 <div>
 ${x.a}
-<p class="check"><strong>Check it:</strong> ${x.check}</p>
+<p class="check"><strong>To verify:</strong> ${x.check}</p>
 </div>
 </div>
 </section>`).join("\n\n")}

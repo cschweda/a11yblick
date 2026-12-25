@@ -1,5 +1,6 @@
 import { storedPairs } from "./stored.ts";
-import { levelOf, ratio, scoredCriteria } from "@a11yblick/scan-core";
+import { FORMULA_VERSION, levelOf, ratio, scoredCriteria } from "@a11yblick/scan-core";
+import { isAA, leftByPage } from "./standard.ts";
 import { imagePages } from "./images.ts";
 import { ledgerPage, ledgerReview, ledgerScan } from "./ledger.ts";
 import type { LedgerScore } from "./ledger.ts";
@@ -211,11 +212,41 @@ export function recordScore(db: Db, siteId: number, entry: { cause: "scan" | "re
   // A score moved by a person's decision is in the ledger too, as that.
   if (entry.cause === "review") ledgerReview(db, siteId, entry.note ?? null, ledgerScore(score), now());
   const images = imagePages(db, siteId);
-  // The versions are those of the last completed scan: what the number was computed with.
-  const versions = db.prepare("select engine_versions, rule_map_version, formula_version from scans where site_id = ? and state = 'completed' order by id desc limit 1").get(siteId) as { engine_versions: string; rule_map_version: string; formula_version: string } | undefined;
+  // The tests are those of the last completed scan; the formula is this version's, which has just worked the number out.
+  const versions = db.prepare("select engine_versions, rule_map_version from scans where site_id = ? and state = 'completed' order by id desc limit 1").get(siteId) as { engine_versions: string; rule_map_version: string } | undefined;
   db.prepare(
     "insert into score_history (site_id, scan_id, cause, note, at, score, passed, failed, needs_review, pages_included, pages_excluded, false_positives, provisional, pages_not_read, engine_versions, rule_map_version, formula_version, image_pages) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-  ).run(siteId, entry.scanId ?? null, entry.cause, entry.note ?? null, now(), score.score, score.passed, score.failed, score.needsReview, score.pagesIncluded, score.pagesExcluded.length, score.falsePositives, score.provisional ? 1 : 0, score.pagesNotRead, versions?.engine_versions ?? null, versions?.rule_map_version ?? null, versions?.formula_version ?? null, images.looked ? images.pages : null);
+  ).run(siteId, entry.scanId ?? null, entry.cause, entry.note ?? null, now(), score.score, score.passed, score.failed, score.needsReview, score.pagesIncluded, score.pagesExcluded.length, score.falsePositives, score.provisional ? 1 : 0, score.pagesNotRead, versions?.engine_versions ?? null, versions?.rule_map_version ?? null, FORMULA_VERSION, images.looked ? images.pages : null);
+}
+
+/**
+ * A person's judgment of uncertain results. It never turns one into a passed
+ * or a failed test, but the last one settled lets a score reach 100, and one
+ * taken back keeps it from it (§7.2). When the site's score changes, that
+ * goes into its history and the ledger.
+ */
+export function judged<T>(db: Db, siteId: number, note: string, work: () => T): T {
+  return transaction(db, () => {
+    const before = siteScore(db, siteId).score;
+    const done = work();
+    if (siteScore(db, siteId).score !== before) recordScore(db, siteId, { cause: "review", note });
+    return done;
+  });
+}
+
+/**
+ * After an update that changed how the score is worked out: each site whose
+ * score is now another number gets one entry in its history and the ledger
+ * that says why, so that no score changes silently.
+ */
+export function recordFormula(db: Db): void {
+  for (const { id } of db.prepare("select id from sites where deleting_at is null").all() as { id: number }[]) {
+    // While a scan runs the numbers are its business; the next start asks again.
+    if (db.prepare("select 1 from scans where site_id = ? and state not in ('completed', 'failed', 'cancelled') limit 1").get(id)) continue;
+    const last = db.prepare("select score, formula_version from score_history where site_id = ? order by id desc limit 1").get(id) as { score: number | null; formula_version: string | null } | undefined;
+    if (!last || last.formula_version === FORMULA_VERSION || last.score === siteScore(db, id).score) continue;
+    transaction(db, () => recordScore(db, id, { cause: "review", note: "The rule for 100 changed, not the site: 100 now also requires that every page was read and that no reported question is unresolved." }));
+  }
 }
 
 /** Move a scan between the states it passes through while it runs (§6.4). */
@@ -413,14 +444,15 @@ function storeFindings(db: Db, siteId: number, scanId: number, pageId: number, p
 
   // The page was scanned successfully and these are not on it any more: fixed,
   // if the tests are the ones that last found them. If they changed in between,
-  // that may be why, and nobody can say it was fixed.
-  const open = db.prepare("select o.id, o.issue_id, o.node_path, i.check_id, i.state, seen.engine_versions is not gone.engine_versions or seen.rule_map_version is not gone.rule_map_version or seen.formula_version is not gone.formula_version as by_update from occurrences o join issues i on i.id = o.issue_id join scans seen on seen.id = o.last_seen_scan join scans gone on gone.id = ? where o.page_id = ? and o.state = 'open'").all(scanId, pageId) as { id: number; issue_id: number; node_path: string | null; check_id: string; state: string; by_update: number }[];
+  // that may be why, and nobody can say it was fixed. (The formula only adds up: it takes no finding away.)
+  const open = db.prepare("select o.id, o.issue_id, o.node_path, o.snippet, i.check_id, i.state, seen.engine_versions is not gone.engine_versions or seen.rule_map_version is not gone.rule_map_version as by_update from occurrences o join issues i on i.id = o.issue_id join scans seen on seen.id = o.last_seen_scan join scans gone on gone.id = ? where o.page_id = ? and o.state = 'open'").all(scanId, pageId) as { id: number; issue_id: number; node_path: string | null; snippet: string | null; check_id: string; state: string; by_update: number }[];
   // Still on the page as it was, and passed by the W3C's rule where an engine fails it: it was never
   // a failure, so nobody fixed it. It is taken back, not counted as a fix; the ledger keeps what earlier scans said.
-  const excepted = new Set(page.findings.filter((f) => f.exception && f.nodePath).map((f) => `${f.check}\u0000${f.nodePath}`));
+  // "As it was" is its HTML too: a broken list that was emptied is another list, and that is a fix.
+  const excepted = new Set(page.findings.filter((f) => f.exception && f.nodePath).map((f) => `${f.check}\u0000${f.nodePath}\u0000${f.snippet}`));
   for (const row of open) {
     if (seen.has(row.id)) continue;
-    if (excepted.has(`${row.check_id}\u0000${row.node_path}`)) {
+    if (excepted.has(`${row.check_id}\u0000${row.node_path}\u0000${row.snippet}`)) {
       db.prepare("delete from occurrences where id = ?").run(row.id);
       const left = db.prepare("select count(*) as n from occurrences where issue_id = ?").get(row.issue_id) as { n: number };
       if (left.n === 0 && row.state === "open") {
@@ -545,14 +577,19 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
   }
   // Gone from the page: an item nobody judged is dropped; a judged one is
   // kept, marked absent, in case the same thing comes back.
-  const rows = db.prepare("select id, verdict, agreement from review_items where page_id = ? and present = 1").all(pageId) as { id: number; verdict: string; agreement: string }[];
+  const rows = db.prepare("select id, verdict, agreement, check_id from review_items where page_id = ? and present = 1").all(pageId) as { id: number; verdict: string; agreement: string; check_id: string }[];
   for (const row of rows) {
     if (present.has(row.id)) continue;
     // The third engine was not run this time: nothing is known to have gone.
     if (row.agreement === "ibm-only" && !page.crossCheck) continue;
+    // Not every image was read: the one it is about may be among them.
+    if (row.agreement !== "ibm-only" && row.check_id === "image-of-text" && (!page.imageText || page.imageText.unread > 0)) continue;
     if (row.verdict === "unreviewed") db.prepare("delete from review_items where id = ?").run(row.id);
     else db.prepare("update review_items set present = 0 where id = ?").run(row.id);
   }
+  // What was open on the page in this scan. The score reads it from the last completed scan, not from the items
+  // themselves, which a scan under way is already changing (§7.3).
+  db.prepare(`update page_results set left_open = (select json_group_array(id) from review_items where page_id = ? and present = 1 and ${isAA("criteria")}) where scan_id = ? and page_id = ?`).run(pageId, scanId, pageId);
 }
 
 /**
@@ -586,6 +623,8 @@ export function markIssue(db: Db, issueId: number, state: "false-positive" | "ac
   transaction(db, () => {
     const issue = db.prepare("select site_id, state from issues where id = ?").get(issueId) as { site_id: number; state: string } | undefined;
     if (!issue) throw new Error("no such issue");
+    // The same decision again may change its reason. It moves nothing, so it is no new step in the history or the ledger.
+    const again = issue.state === state;
     db.prepare("update issues set state = ?, reason = ?, decided_by = ?, decided_at = ? where id = ?").run(state, state === "open" ? null : reason.trim(), state === "open" ? null : by, state === "open" ? null : now(), issueId);
     if (state === "open") {
       // Back under the lifecycle's control.
@@ -594,7 +633,7 @@ export function markIssue(db: Db, issueId: number, state: "false-positive" | "ac
     }
     // A false positive is the one decision that moves the score (§8.3), in
     // either direction. It never moves silently: the step is in the history.
-    if (state === "false-positive" || issue.state === "false-positive") {
+    if (!again && (state === "false-positive" || issue.state === "false-positive")) {
       recordScore(db, issue.site_id, { cause: "review", note: state === "false-positive" ? `issue ${issueId} marked a false positive${by ? ` by ${by}` : ""}` : `issue ${issueId} no longer marked a false positive${by ? ` (${by})` : ""}` });
     }
   });
@@ -648,6 +687,12 @@ export interface SiteScore {
   provisional: boolean;
   /** why there is no score, or why the score is provisional */
   why: string | null;
+  /**
+   * No test failed, and the score is still not 100, because something is left
+   * (§7.2): pages not read, pages set aside unread, or results that wait for
+   * a person or that a person confirmed as failures.
+   */
+  held: "unread" | "aside" | "review" | "tests" | null;
 }
 
 /**
@@ -664,14 +709,15 @@ export function siteScore(db: Db, siteId: number): SiteScore {
   // last scanned result from a completed scan.
   const pages = db
     .prepare(
-      `select p.url, p.set_aside_at,
+      `select p.id, p.url, p.set_aside_at,
         (select a.status from page_attempts a join scans s on s.id = a.scan_id where a.page_id = p.id and s.state = 'completed' order by a.scan_id desc limit 1) as latest_status,
         (select r.pairs from page_results r join scans s on s.id = r.scan_id where r.page_id = p.id and s.state = 'completed' order by r.scan_id desc limit 1) as pairs
        from pages p where p.site_id = ? order by p.url`,
     )
-    .all(siteId) as { url: string; set_aside_at: string | null; latest_status: string | null; pairs: string | null }[];
+    .all(siteId) as { id: number; url: string; set_aside_at: string | null; latest_status: string | null; pairs: string | null }[];
   const falsePositive = new Set((db.prepare("select id from issues where site_id = ? and state = 'false-positive'").all(siteId) as { id: number }[]).map((r) => r.id));
-  const out: SiteScore = { score: null, passed: 0, failed: 0, needsReview: 0, pagesIncluded: 0, pagesExcluded: [], pagesNotRead: 0, pagesSetAside: 0, falsePositives: 0, provisional: false, why: null };
+  const out: SiteScore = { score: null, passed: 0, failed: 0, needsReview: 0, pagesIncluded: 0, pagesExcluded: [], pagesNotRead: 0, pagesSetAside: 0, falsePositives: 0, provisional: false, why: null, held: null };
+  const included = new Set<number>();
   for (const page of pages) {
     if (page.latest_status === null) continue; // seen only by a scan that has not completed
     if (!page.pairs || PAGE_GONE.has(page.latest_status as PageStatus)) {
@@ -685,6 +731,7 @@ export function siteScore(db: Db, siteId: number): SiteScore {
       continue;
     }
     out.pagesIncluded++;
+    included.add(page.id);
     for (const pair of Object.values(storedPairs(page.pairs) ?? {})) {
       if (pair.outcome === "passed") out.passed++;
       else if (pair.outcome === "needsReview") out.needsReview++;
@@ -706,7 +753,14 @@ export function siteScore(db: Db, siteId: number): SiteScore {
   if (partial && config.scoring.whenPagesUnread === "none") {
     out.why = `Not scored: ${unread}. A score is given only when every page was read.`;
   } else if (total > 0) {
-    out.score = ratio(out.passed, out.failed);
+    if (out.failed === 0) {
+      const left = () => {
+        const pages = (db.prepare(leftByPage()).all(siteId) as { page_id: number; review: number; tests: number }[]).filter((r) => included.has(r.page_id));
+        return pages.some((r) => r.review) ? "review" : pages.length ? "tests" : null;
+      };
+      out.held = out.pagesNotRead > 0 ? "unread" : out.pagesSetAside > 0 ? "aside" : left();
+    }
+    out.score = ratio(out.passed, out.failed, out.held !== null);
     if (!partial && out.pagesSetAside > 0) out.why = `${out.pagesSetAside} ${out.pagesSetAside === 1 ? "page was" : "pages were"} set aside by an admin and ${out.pagesSetAside === 1 ? "is" : "are"} not in this figure.`;
     if (partial) {
       out.provisional = true;

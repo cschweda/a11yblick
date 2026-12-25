@@ -278,9 +278,26 @@ export function pruneLedger(db: Db, now: Date = new Date()): number {
 
 export const LEDGER_HEADER = ["Entry", "Written (UTC)", "Kind", "Site", "Site address", "Scan", "Page address", "Page status", "Passed", "Failed", "Needs review", "Score", "Failing checks", "Engines", "Hash", "Hash of the entry before"];
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** What an entry says; null when its text is not what a11yblick writes. */
+export function ledgerEntryOf(r: LedgerRow): Record<string, unknown> | null {
+  try {
+    const read: unknown = JSON.parse(r.entry);
+    if (!isRecord(read)) return null;
+    // The parts a screen or the download looks inside, where there are any.
+    for (const part of [read.site, read.result, read.score, read.versions]) if (part !== undefined && part !== null && !isRecord(part)) return null;
+    if (isRecord(read.result) && !(Array.isArray(read.result.failures) && read.result.failures.every((f) => isRecord(f) && Array.isArray(f.criteria)))) return null;
+    return read;
+  } catch {
+    return null;
+  }
+}
+
 /** One row of the ledger as a spreadsheet shows it. The entry itself is the JSON in the database. */
 export function ledgerCsvRow(r: LedgerRow): (string | number | null)[] {
-  const e = JSON.parse(r.entry) as { site?: { name: string; address: string }; status?: string; state?: string; result?: { passed: number; failed: number; needsReview: number; failures: { check: string; criteria: string[]; elements: number }[] } | null; score?: LedgerScore | null; versions?: { engines?: unknown; alfa?: string; axe?: string } };
+  // One that does not read is shown as that, so that it cannot hold up the rest: the check of the chain names it.
+  const e = (ledgerEntryOf(r) ?? { state: "unreadable entry" }) as { site?: { name: string; address: string }; status?: string; state?: string; result?: { passed: number; failed: number; needsReview: number; failures: { check: string; criteria: string[]; elements: number }[] } | null; score?: LedgerScore | null; versions?: { engines?: unknown; alfa?: string; axe?: string } };
   const engines = e.versions ? (typeof e.versions.engines === "string" ? e.versions.engines : [e.versions.alfa && `alfa ${e.versions.alfa}`, e.versions.axe && `axe ${e.versions.axe}`].filter(Boolean).join(" / ")) : "";
   return [
     r.seq,

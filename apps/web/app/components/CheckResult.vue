@@ -38,6 +38,7 @@ const score = computed(() => {
         </dl>
         <template v-if="!siteId && result.status === 'scanned'">
           <p v-if="score !== null" class="muted" style="margin-top: 1rem">{{ fmtInt(result.score!.passed) }} of the {{ fmtInt(result.score!.passed + result.score!.failed) }} success criteria the engines could settle on this page passed. The score is of this page alone, as it was just now. A machine cannot test everything the standard asks, so a high score is not a finding that the page meets it.</p>
+          <HumanReview brief />
           <p><WaveLink :url="result.finalUrl ?? result.url" :about="result.url" /></p>
         </template>
       </section>

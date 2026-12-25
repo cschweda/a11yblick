@@ -123,7 +123,7 @@ const asked: Record<string, Asked> = {
         .sort((a, b) => (b.fact?.at ?? "").localeCompare(a.fact?.at ?? "") || b.issue.id - a.issue.id);
       const unsure = issueList(db, siteId, { state: "not-reported" }).total;
       return {
-        answer: `${rows.length ? `${n(rows.length, "issue")} fixed.` : "No issue has been recorded as fixed yet."} An issue counts as fixed only when a later scan reads its pages again and no longer finds it.${unsure ? ` ${unsure} more ${unsure === 1 ? "issue is" : "issues are"} no longer reported, but a11yblick’s own tests changed between the two scans, which may be why. Nobody can say those were fixed, so they are not listed here.` : ""}`,
+        answer: `${rows.length ? `${n(rows.length, "issue")} fixed.` : "No issue has been recorded as fixed yet."} An issue counts as fixed only when a later scan reads its pages again and no longer finds it.${unsure ? ` ${unsure} more ${unsure === 1 ? "issue is" : "issues are"} no longer reported, but a11yblick’s own tests changed between the two scans, which may be why. Those are not recorded as fixed and are not listed here.` : ""}`,
         brief: ["issue", "what was wrong", "criteria", "first seen (UTC)", "found fixed (UTC)", "pages", "shown by scan"],
         header: ["issue", "what was wrong", "criteria", "level", "first seen (UTC)", "found fixed (UTC)", "pages", "places", "shown by scan", "ledger entry", "hash of that entry"],
         rows: rows.map(({ issue, fact }) => [issue.id, issue.title, aa(issue.criteria), issue.level, issue.firstSeen, fact?.at ?? null, fact?.pages ?? null, fact?.elements ?? null, fact?.scanId ?? null, fact?.ledger?.seq ?? null, fact?.ledger?.hash ?? null]),
@@ -171,7 +171,7 @@ const asked: Record<string, Asked> = {
         ...verdicts.map((v): Cell[] => [v.reviewed_at, v.reviewer, v.verdict === "fail" ? "judged a failure" : "judged a pass", titleOf(v.check_id, v.name), v.node_path ? `${v.url} ${v.node_path}` : v.url, v.note ?? (v.basis === "measured" ? "its measured contrast meets the ratio" : null), "no"]),
       ];
       return {
-        answer: rows.length ? `${n(issues.length, "issue")} marked a false positive, ${n(aside.length, "page")} set aside, and ${n(verdicts.length, "uncertain result")} judged. Only the first two can change the score.` : "None. Every result is as the engines gave it.",
+        answer: rows.length ? `${n(issues.length, "issue")} marked a false positive, ${n(aside.length, "page")} set aside, and ${n(verdicts.length, "uncertain result")} judged. Marking a false positive can raise the score. Judging an uncertain result can decide whether a site with no failed test shows 100. A page set aside is in no figure, and the score says so.` : "None. Every result is as the engines gave it.",
         brief: ["when (UTC)", "who", "decision", "what is checked", "where", "reason"],
         header: ["when (UTC)", "who", "decision", "what is checked", "where", "reason", "can change the score"],
         rows: rows.sort((a, b) => String(b[0] ?? "").localeCompare(String(a[0] ?? ""))),
@@ -186,7 +186,7 @@ const asked: Record<string, Asked> = {
         .all(siteId) as { check_id: string; name: string | null; criteria: string; items: number; pages: number }[];
       const items = rows.reduce((sum, r) => sum + r.items, 0);
       return {
-        answer: items ? `${n(items, "result")} the engines could not decide ${items === 1 ? "is" : "are"} waiting for a person. They are not failures and are not in the score.` : "Nothing the engines could not decide is waiting. Criteria a machine cannot test still need a person.",
+        answer: items ? `${n(items, "result")} the engines could not decide ${items === 1 ? "is" : "are"} waiting for a person. They are not counted as failed or as passed, and while there is one the site cannot score 100.` : "Nothing the engines could not decide is waiting. Criteria a machine cannot test still need a person.",
         brief: ["what is checked", "criteria", "places", "pages"],
         header: ["what is checked", "criteria", "places", "pages"],
         rows: rows.map((r) => [titleOf(r.check_id, r.name), aa(storedTexts(stored(r.criteria))), r.items, r.pages]),

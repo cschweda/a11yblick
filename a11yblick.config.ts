@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.30",
+  version: "1.0.33",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -261,10 +261,37 @@ export const instance = {
      * run it; the reader does (running it here is design §17's next step).
      */
     third: {
-      title: "Check any result with a third checker",
-      text: "IBM’s accessibility checker is free, and uses neither of the engines used here. Run it on any page and compare.",
+      title: "Verify any result with a separate checker",
+      text: "IBM’s accessibility checker is free, and is separate from the two engines that produce the score. It can be run on any page and the results compared.",
       name: "Get IBM’s checker",
       url: "https://www.ibm.com/able/toolkit/tools/",
+    },
+    /**
+     * The notice that automated testing is only part of a review. It stands
+     * wherever a score does. The counts of requirements beside it come from
+     * the rule map (`rule-map/coverage.json`); the outside figures were read
+     * at their sources on December 25, 2026.
+     */
+    human: {
+      heading: "Automated tests are only part of an accessibility review. Review by a person is still necessary.",
+      text: "Automated tests detect many accessibility faults, but not all of them. This is true of a11yblick and of every other automated tool. A score, including a score of 100, reports the results of automated tests only. It does not show that a person with a disability can use the site.",
+      testedTitle: "Addressed by automated tests",
+      tested: "Examples: whether an image has a text alternative, whether a form field has a label, whether text has enough contrast. Most of these requirements are tested only in part.",
+      untestedTitle: "Not addressed by automated tests",
+      untested: "Examples: whether the reading order makes sense, whether keyboard focus moves in a logical order, whether an error message explains the error.",
+      judgment: "A person must also evaluate what automated tests cover only in part: for example, whether a text alternative describes the image, whether captions are accurate, and whether every function works with a keyboard and a screen reader.",
+      reader: {
+        title: "Review with a screen reader",
+        text: "Review by a person includes using the site with a screen reader, such as NVDA or JAWS. The reviewer listens to what the screen reader announces, and judges whether it is accurate, complete and in a sensible order, and whether each function can be operated.",
+        voicecap: "Voicecap, an open-source program by the Illinois Criminal Justice Information Authority, has NVDA read each page and records what NVDA announces. It supports this review and does not replace it: a person must still listen to Voicecap’s results and decide whether the page can be understood and used.",
+        name: "About Voicecap",
+        url: "https://github.com/ICJIA/voicecap",
+      },
+      sources: [
+        { text: "W3C: “Knowledgeable human evaluation is required to determine if a site is accessible.”", name: "Evaluating Web Accessibility", url: "https://www.w3.org/WAI/test-evaluate/" },
+        { text: "UK Government Digital Service: of 142 deliberate barriers on one test page, the best of 13 automated tools found 40% and the lowest 13% (2018).", name: "Accessibility tool audit", url: "https://alphagov.github.io/accessibility-tool-audit/" },
+        { text: "Deque, which publishes axe-core: automated tests found 57% of the issues, counted by volume, in its study of first-time audits.", name: "Automated coverage report", url: "https://www.deque.com/automated-accessibility-coverage-report/" },
+      ],
     },
     /**
      * For auditors and lawyers. True of the code: neither the scanner nor
@@ -273,7 +300,7 @@ export const instance = {
      */
     noAi: {
       title: "No AI is used",
-      text: "Every check is a fixed, published rule: deterministic, rule-based testing by two open-source engines. No page, finding or address is sent to an AI service or used to train one. Findings are kept in the instance's own private database, behind a sign-in.",
+      text: "Every scored test is a fixed, published rule. The program that looks for text in pictures runs on the same server, compares letter shapes and has no neural network; it only refers a picture to a person. No page, finding or address is sent to an AI service. Detailed findings are kept in the organization’s own database, behind a sign-in.",
     },
   },
   /** What it does not do, and where to go instead. The sentence ends with the link. */
@@ -326,6 +353,12 @@ export const instance = {
    * this many is refused (security audit of December 22, 2026, finding 2).
    */
   heavyRequestsPerAccount: 12,
+  /**
+   * Decisions (verdicts, false positives, pages set aside) one account may make
+   * in a minute. One that moves a score is written to the ledger for years, so
+   * a script must not be able to fill it (security audit of December 25, 2026).
+   */
+  decisionsPerMinute: 120,
   /** CSV downloads one account may have running at once. */
   downloadsPerAccount: 3,
   /** Screens being put together at once for one account; the next ones wait, and `waiting` is how many may. */
@@ -412,7 +445,7 @@ export const scanning = {
    * `remembered` is how many images' words are kept in memory, so that a
    * banner on every page is read once.
    */
-  imageText: { read: true, minSidePx: 200, minAreaPx: 90_000, scale: 2, maxWidthPx: 2_600, maxHeightPx: 3_000, minLetters: 4, minConfidence: 70, missingWords: 15, missingShare: 1 / 3, maxListed: 200, maxPerPage: 6, imageMs: 15_000, budgetMs: 30_000, remembered: 300 },
+  imageText: { read: true, minSidePx: 200, minAreaPx: 90_000, scale: 2, maxWidthPx: 2_600, maxHeightPx: 3_000, minLetters: 4, minConfidence: 70, missingWords: 15, missingShare: 1 / 3, maxListed: 200, maxPerPage: 40, imageMs: 15_000, budgetMs: 60_000, remembered: 300 },
   /**
    * A third engine, IBM's Equal Access Checker, beside the score and never in
    * it (design §5.14). `capMs`: the longest it may take on a page. It needs
@@ -496,6 +529,12 @@ export const scanning = {
     maxHeightPx: 6_000,
     /** Failing elements outlined and numbered in one picture, at most. */
     maxMarks: 60,
+    /** Places covered in grey in one picture, at most; a page with more gets no picture. */
+    maxCovered: 3_000,
+    /** A page with more frames than this gets no picture. */
+    maxFrames: 200,
+    /** Characters of markup the scanner will ask the browser to describe at once, when it looks for the parts of a page its scripts cannot reach. */
+    maxMarkupChars: 32_000_000,
     /** The web app serves no picture file larger than this. */
     maxBytes: 12 * MB,
     /** The small picture of a site's home page, on its card: this much of the top of the page. */

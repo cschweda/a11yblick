@@ -48,7 +48,7 @@ function trio(page: PageResult): Trio {
     const n = (outcome: string) => page.engineComparison.filter((c) => c[engine].outcome === outcome).length;
     return tally(n("passed"), n("failed"));
   };
-  return { combined: tally(page.score!.passed, page.score!.failed), alfa: own("alfa"), axe: own("axe") };
+  return { combined: { ...tally(page.score!.passed, page.score!.failed), score: page.score!.score }, alfa: own("alfa"), axe: own("axe") };
 }
 const pool = (all: Trio[]): Trio => {
   const sum = (who: keyof Trio) => tally(all.reduce((n, t) => n + t[who].passed, 0), all.reduce((n, t) => n + t[who].failed, 0));

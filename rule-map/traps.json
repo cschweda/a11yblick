@@ -185,7 +185,7 @@
   {
    "trap": "04-contrast",
    "page": "flawed",
-   "title": "Pale grey text on white",
+   "title": "Pale gray text on white",
    "plain": "Too faint for many people to read: 2.3 to 1, where the standard asks for 4.5 to 1.",
    "fix": "Make the text darker, to at least 4.5 to 1.",
    "live": true,
@@ -635,7 +635,7 @@
    "trap": "11-identity-text-nodes",
    "page": "flawed",
    "title": "Faint text broken into pieces",
-   "plain": "The same fault as pale grey text, split up so that it is easy to miscount.",
+   "plain": "The same fault as pale gray text, split up so that it is easy to miscount.",
    "fix": "Make the text darker, to at least 4.5 to 1.",
    "live": true,
    "status": "scanned",
@@ -760,7 +760,7 @@
    "trap": "12-generated-ids",
    "page": "flawed-b",
    "title": "The same field, with a different internal name",
-   "plain": "It must be recognised as the same problem as the one before.",
+   "plain": "It must be recognized as the same problem as the one before.",
    "fix": "Add a visible label tied to the field.",
    "live": true,
    "status": "scanned",
@@ -1389,14 +1389,14 @@
   {
    "trap": "22-needs-review",
    "page": "flawed",
-   "title": "Text over a photograph",
+   "title": "Text over a picture",
    "plain": "Neither engine can tell whether it can be read. It is not passed and not failed: it is put on a list for a person to check.",
    "fix": null,
    "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
-     "score": 100,
+     "score": 99.9,
      "passed": 5,
      "failed": 0
     },
@@ -1609,13 +1609,13 @@
    "trap": "26-image-of-text",
    "page": "flawed",
    "title": "A flyer full of text, described in five words",
-   "plain": "The date, the place and how to register are only in the picture. Whether that is enough is for a person to judge, so it goes on the list for one, and the score does not move.",
+   "plain": "The date, the place and how to register are only in the picture. Whether that is enough is for a person to judge, so it goes on the list for one. Until someone has looked, the page cannot score 100.",
    "fix": "Type the date, the place and how to register on the page as text. Or delete the picture.",
    "live": true,
    "status": "scanned",
    "scores": {
     "combined": {
-     "score": 100,
+     "score": 99.9,
      "passed": 7,
      "failed": 0
     },

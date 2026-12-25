@@ -40,6 +40,11 @@ describe("what the Proof page shows", () => {
     }
   });
 
+  it("a page is at 100 only when nothing failed and nothing waits for a person", () => {
+    const at = (trap: string) => data.traps.find((t) => t.trap === trap)!.scores!.combined;
+    for (const trap of ["22-needs-review", "26-image-of-text"]) expect(at(trap), trap).toMatchObject({ score: 99.9, failed: 0 });
+  });
+
   it("a page that could not be read has no score", () => {
     for (const t of data.traps) expect(t.scores === null, t.trap).toBe(t.status !== "scanned");
   });
