@@ -20,6 +20,8 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Changed
 
+- **The public scores page is much shorter.** A site's card is about a third of its old height, with every figure still on it: the name, the page counts, the last check and the picture are in one bar, and the score, its change over time and the tests behind it stand side by side. What was repeated on every card is said once, above them.
+- **Cards stand out more, on every page of the app and on a11yblick.com.** In the light theme a card is now clearly darker than the page. In the dark theme, where the page is already near black, it is lighter than before. Edges are stronger in both, and small text was adjusted to stay readable on the new shades.
 - The Proof page no longer has "Not perfect, and still 100". In its place are the pages where nothing failed and something waits for a person, which now stop at 99.9.
 
 ### Fixed

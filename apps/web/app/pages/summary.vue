@@ -30,18 +30,29 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
       <dl class="tiles">
         <div><dt>{{ s.sites.length === 1 ? "website" : "websites" }} checked</dt><dd class="tile-n">{{ fmtInt(s.sites.length) }}</dd></div>
         <div><dt>web pages tested in the latest scores</dt><dd class="tile-n">{{ fmtInt(pages) }}</dd></div>
-        <div><dt>most recent check</dt><dd class="tile-n" style="font-size: 1.75rem; line-height: 1.6"><AppTime :at="latest" format="date" /></dd></div>
+        <div><dt>most recent check</dt><dd class="tile-n"><AppTime :at="latest" format="date" /></dd></div>
       </dl>
         </div>
       </div>
 
       <p v-if="s.sites.length === 0" class="lede">No site has been published here yet.</p>
 
-      <ScoreKey v-if="s.sites.length" style="margin-bottom: 1rem" />
+      <!-- Said once for every card below, so that no card has to repeat it. -->
+      <div v-if="s.sites.length" class="pub-read">
+        <p>Every web page is tested twice: by <span class="eng" data-engine="alfa">Alfa</span>, Siteimprove’s engine, and by <span class="eng" data-engine="axe">axe-core</span>, Deque’s. One WCAG 2.1 A or AA requirement on one web page is one test. Each score is the share of tests that passed. The combined score is not an average of the two. It brings both engines’ results together, test by test, so it can be higher or lower than either one. <a href="#made-h">How the two are combined</a></p>
+        <p>In each chart, one dot is one check that gave a score, oldest to newest.</p>
+        <ScoreKey />
+      </div>
       <section v-for="site in s.sites" :key="site.address" class="pub-site panel" :aria-label="site.name">
         <div class="pub-name">
           <h2>{{ site.name }}</h2>
-          <p class="mono muted" style="overflow-wrap: anywhere">{{ site.address }}</p>
+          <p class="mono muted">{{ site.address }}</p>
+          <dl class="pub-facts">
+            <div><dt>Web pages tested</dt><dd>{{ fmtInt(site.pages) }}</dd></div>
+            <div><dt>Times checked</dt><dd>{{ fmtInt(site.scans) }}</dd></div>
+            <div><dt>Last checked</dt><dd><AppTime v-if="site.lastScanAt" :at="site.lastScanAt" /><span v-else>Not yet</span></dd></div>
+          </dl>
+          <img v-if="site.picture" class="homepic pub-pic" :src="site.picture" :alt="`The home page of ${site.name}`" width="1280" height="800" loading="lazy" />
         </div>
         <div class="pub-grid">
           <div>
@@ -56,8 +67,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
             <template v-if="site.first && moved(site.change)">
               <p class="pub-change"><span v-if="moved(site.change)!.mark" aria-hidden="true">{{ moved(site.change)!.mark }}&nbsp;</span>{{ moved(site.change)!.word }}</p>
               <p class="muted">from {{ site.first.score.toFixed(1) }} on <AppTime :at="site.first.at" format="date" /> to {{ fmtScore(site.score) }} now.</p>
-              <TrendLine :points="site.trend" :height="96" figures :label="`${site.name}: score`" />
-              <p class="small muted">One dot for each check that gave a score, oldest to newest.</p>
+              <TrendLine :points="site.trend" :height="56" figures :label="`${site.name}: score`" />
             </template>
             <template v-else-if="site.trend.length === 1">
               <p class="pub-change">First score</p>
@@ -72,18 +82,8 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
               <p class="muted">The site has no score at the moment, so there is nothing to compare its earlier scores with.</p>
             </template>
           </div>
-          <div>
-            <img v-if="site.picture" class="homepic pub-pic" :src="site.picture" :alt="`The home page of ${site.name}`" width="1280" height="800" loading="lazy" />
-            <dl class="facts">
-              <div><dt>Web pages tested</dt><dd class="figure">{{ fmtInt(site.pages) }}</dd></div>
-              <div><dt>Times checked</dt><dd class="figure">{{ fmtInt(site.scans) }}</dd></div>
-              <div><dt>Last checked</dt><dd style="font-weight: 700"><AppTime v-if="site.lastScanAt" :at="site.lastScanAt" /><span v-else>Not yet</span></dd></div>
-            </dl>
-          </div>
-        </div>
-        <div v-if="site.score !== null" class="pub-made">
-          <h3>How the score of {{ site.name }} is made</h3>
-          <p>Every web page is tested twice: by <span class="eng" data-engine="alfa">Alfa</span>, Siteimprove’s engine, and by <span class="eng" data-engine="axe">axe-core</span>, Deque’s. One WCAG 2.1 A or AA requirement on one web page is one test. Each score is the share of tests that passed.</p>
+          <div v-if="site.score !== null" class="pub-made">
+          <h3 class="label">How the score is made<span class="sr-only">: {{ site.name }}</span></h3>
           <div class="tablewrap" tabindex="0" role="group" :aria-label="`Table: how the score of ${site.name} is made`">
             <table class="t">
               <caption class="sr-only">{{ site.name }}: what each engine reports alone, and the combined score</caption>
@@ -104,8 +104,9 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
               </tbody>
             </table>
           </div>
-          <p>{{ fmtInt(site.passed) }} of {{ fmtInt(site.passed + site.failed) }} tests passed<template v-if="site.held">. No test failed, but something is still left to check, so the score stops at {{ fmtScore(site.score) }}</template><template v-else>, which gives {{ fmtScore(site.score) }}</template>. The combined score is not an average of the two. It brings both engines’ results together, test by test, so it can be higher or lower than either one. <a href="#made-h">How the two are combined</a></p>
+          <p>{{ fmtInt(site.passed) }} of {{ fmtInt(site.passed + site.failed) }} tests passed<template v-if="site.held">. No test failed, but something is still left to check, so the score stops at {{ fmtScore(site.score) }}</template><template v-else>, which gives {{ fmtScore(site.score) }}</template>.</p>
           <p v-for="e in engines.filter((e) => site.splits[e.id].failed > site.failed)" :key="e.id"><strong>Why {{ e.name }} alone shows more failed tests:</strong> some of what it reported does not count in the combined score. Either the other engine did not confirm it and the rule behind it has been wrong on the W3C’s own test pages, so it waits for a person, or a person has checked it and recorded that it is a mistake.</p>
+          </div>
         </div>
       </section>
 
