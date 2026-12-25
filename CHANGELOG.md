@@ -4,6 +4,15 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.30] - 2026-12-25
+
+No score changes with this release.
+
+### Fixed
+
+- Choosing a real page for the Proof page no longer asks which site it belongs to when only one site scans it. A site whose settings leave the page out keeps an old copy, and that copy was counted.
+- A space after the site’s number ("11: https://…") no longer stops the choice from being saved.
+
 ## [1.0.29] - 2026-12-25
 
 No score changes with this release.

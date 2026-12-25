@@ -14,7 +14,7 @@ async function save() {
   message.value = "";
   error.value = "";
   try {
-    await api("/api/admin/public", { method: "PUT", body: { ...form, proofPages: form.proofPages.split(/\s+/).filter(Boolean) } });
+    await api("/api/admin/public", { method: "PUT", body: { ...form, proofPages: chosenPages(form.proofPages) } });
     await refresh();
     message.value = form.enabled ? "Saved. The summary is public." : "Saved. The summary is off: people who are not signed in see only the sign-in page.";
   } catch (e) {

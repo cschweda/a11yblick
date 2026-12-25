@@ -6,8 +6,8 @@
     "ibm": "4.0.36"
   },
   "tests": {
-    "total": 739,
-    "passed": 739
+    "total": 744,
+    "passed": 744
   },
   "act": {
     "cases": 1213,

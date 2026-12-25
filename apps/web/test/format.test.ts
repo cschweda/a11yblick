@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { engineReasons, fmtDate, fmtScore, safeNext, scoreBand, webAddress, whereOf, scanReach } from "../app/utils/format.ts";
+import { chosenPages, engineReasons, fmtDate, fmtScore, safeNext, scoreBand, webAddress, whereOf, scanReach } from "../app/utils/format.ts";
 
 // Where sign-in sends someone afterwards (security audit of December 20, 2026, finding 2).
 describe("after signing in", () => {
@@ -82,5 +82,15 @@ describe("what a scan reached, in words", () => {
     expect(scanReach({ scanned: 14, "not-html": 1 }, 15)).toBe("15 addresses: 14 pages tested, 1 not a web page");
     expect(scanReach({ scanned: 7, unstable: 5 }, 12)).toBe("12 addresses: 7 pages tested, 5 kept changing while being tested");
     expect(scanReach({ scanned: 103, "redirected-out": 1, failed: 2, gone: 0 }, 106)).toBe("106 addresses: 103 pages tested, 1 leading to another site, 2 that could not be opened");
+  });
+});
+
+describe("the pages typed for the Proof page", () => {
+  it("are one to a line, with the site's number in front as people write it", () => {
+    const a = "https://one.test/a/";
+    for (const typed of [`11:${a}`, `11: ${a}`, `  11 : ${a}  `]) expect(chosenPages(typed), typed).toEqual([`11:${a}`]);
+    expect(chosenPages(`11: ${a}\n\n https://two.test/b \r\n7:${a}`)).toEqual([`11:${a}`, "https://two.test/b", `7:${a}`]);
+    expect(chosenPages(`${a} https://two.test/b`)).toEqual([a, "https://two.test/b"]);
+    expect(chosenPages(" \n")).toEqual([]);
   });
 });
