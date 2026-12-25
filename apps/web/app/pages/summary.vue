@@ -47,8 +47,8 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
           <div>
             <p class="label">Automated WCAG 2.1 AA score</p>
             <p class="score" :data-band="scoreBand(site.score)">{{ fmtScore(site.score) }}</p>
-            <p v-if="site.score !== null" class="muted" style="margin: 0.5rem 0 0">out of 100<span v-if="site.score === 100">: no automated failure found</span></p>
-            <ScoreStanding :score="site.score" :provisional="site.provisional" :pages-not-read="site.pagesNotRead" :pages-set-aside="site.pagesSetAside" :parts-left-out="site.partsLeftOut" :pages-included="site.pages" noun="web page" />
+            <p v-if="site.score !== null" class="muted" style="margin: 0.5rem 0 0">out of 100<span v-if="site.score === 100">: nothing failed, nothing left to check</span></p>
+            <ScoreStanding :held="site.held" :score="site.score" :provisional="site.provisional" :pages-not-read="site.pagesNotRead" :pages-set-aside="site.pagesSetAside" :parts-left-out="site.partsLeftOut" :pages-included="site.pages" noun="web page" />
             <p v-if="site.score === null" class="muted"><template v-if="site.pagesNotRead">Not scored: {{ site.pagesNotRead }} of {{ site.pages + site.pagesNotRead }} web pages could not be read on the last check.</template><template v-else>No score yet: no web page of this site has been read.</template></p>
           </div>
           <div>
@@ -104,7 +104,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
               </tbody>
             </table>
           </div>
-          <p>{{ fmtInt(site.passed) }} of {{ fmtInt(site.passed + site.failed) }} tests passed, which gives {{ fmtScore(site.score) }}. The combined score is not an average of the two. It brings both engines’ results together, test by test, so it can be higher or lower than either one. <a href="#made-h">How the two are combined</a></p>
+          <p>{{ fmtInt(site.passed) }} of {{ fmtInt(site.passed + site.failed) }} tests passed<template v-if="site.held">. No test failed, but something is still left to check, so the score stops at {{ fmtScore(site.score) }}</template><template v-else>, which gives {{ fmtScore(site.score) }}</template>. The combined score is not an average of the two. It brings both engines’ results together, test by test, so it can be higher or lower than either one. <a href="#made-h">How the two are combined</a></p>
           <p v-for="e in engines.filter((e) => site.splits[e.id].failed > site.failed)" :key="e.id"><strong>Why {{ e.name }} alone shows more failed tests:</strong> some of what it reported does not count in the combined score. Either the other engine did not confirm it and the rule behind it has been wrong on the W3C’s own test pages, so it waits for a person, or a person has checked it and recorded that it is a mistake.</p>
         </div>
       </section>
@@ -151,7 +151,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
               <li><strong>Both engines test every web page.</strong> Each has its own rules, and each can settle some requirements that the other cannot.</li>
               <li><strong>Their results are laid side by side.</strong> For each web page and each requirement, what Alfa found is matched with what axe-core found.</li>
               <li><strong>A failure found by either engine counts.</strong> There is one exception: a rule that has been wrong on the W3C’s own test pages. What such a rule reports, and the other engine does not confirm, goes to a person and is not scored.</li>
-              <li><strong>What neither engine can decide is not scored.</strong> It is kept for a person to check.</li>
+              <li><strong>What neither engine can decide goes to a person.</strong> It is not counted as passed or as failed. While anything is waiting, the score cannot be 100.</li>
               <li><strong>The score is the tests that passed, as a share of those that passed or failed.</strong></li>
             </ol>
             <p>An engine’s own figure is exactly what that engine reported. If a person has found a reported failure to be a mistake, and recorded why, only the combined score takes that into account.</p>
@@ -161,7 +161,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
           <div class="col-4"><h3>How to read a score</h3></div>
           <div class="col-8">
             <p>A web page is one address on the site, such as its home page or a news article. Files offered for download, such as PDF or Word documents, are not web pages: they are not tested here and are in no figure.</p>
-            <p>Each web page is tested by both engines against each WCAG 2.1 level A and AA requirement a machine can test. A page either passes a requirement or fails it, and a failure found by either engine counts. The score is the share of those tests that passed. 100 means no automated failure was found. While even one test fails, the score shows 99.9 at most, so on a large site 99.9 can mean only a few failed tests among many thousands.</p>
+            <p>Each web page is tested by both engines against each WCAG 2.1 level A and AA requirement a machine can test. A page either passes a requirement or fails it, and a failure found by either engine counts. The score is the share of those tests that passed. 100 means nothing is left to do: every page was read, no test failed, and nothing waits for a person to check. Until then the score shows 99.9 at most.</p>
             <p>Each web page’s result is written, when it is scanned, to a ledger that cannot be changed afterwards without it showing, and is kept for seven years. <NuxtLink to="/technical#t-ledger">How that works</NuxtLink></p>
             <p>Automated testing can settle only part of the standard. Whether a description of an image is meaningful, or whether a page can be used with a keyboard alone, takes a person. A score is evidence that the machine-testable part is in good order on the pages tested; it is not, on its own, a statement that a site conforms to WCAG.</p>
           </div>

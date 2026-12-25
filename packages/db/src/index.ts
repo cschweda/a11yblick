@@ -13,7 +13,7 @@ export type { SiteStatus, ScanProgress } from "./status.ts";
 export { frontierAdd, frontierClaim, frontierDone, frontierSkip, frontierRelease, frontierReleaseAll, frontierCounts, syncPagesFound, resumeScan, heartbeat, workerStarted, workerStopped, workerRunning } from "./frontier.ts";
 export type { FrontierRow, FrontierSource, FrontierCounts } from "./frontier.ts";
 export { notePage } from "./store.ts";
-export { recordScore, relabelOwners, setPageAside, PAGE_GONE, SET_ASIDE } from "./store.ts";
+export { recordFormula, recordScore, relabelOwners, setPageAside, PAGE_GONE, SET_ASIDE } from "./store.ts";
 export { loadExceptions, loadProof, loadTraps } from "@a11yblick/scan-core";
 export { alsoShown, issueShown, shownIn } from "./views.ts";
 export type { Beyond } from "./sites.ts";

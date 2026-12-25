@@ -1,9 +1,10 @@
 {
   "id": "needs-review",
-  "tests": "Text over a photograph: neither engine can compute the contrast. It must go to Needs review, and must not pass or fail 1.4.3.",
+  "tests": "Text over a photograph: neither engine can compute the contrast. It must go to Needs review, must not pass or fail 1.4.3, and must keep the page from 100.",
   "pages": {
     "flawed": {
       "status": "scanned",
+      "score": 99.9,
       "criteria": {
         "1.4.3": "needsReview"
       },

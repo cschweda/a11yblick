@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { crossFigures, finishScan, openDb, reviewList, setVerdict, siteOverview, siteScore, startScan, storePage, upsertSite } from "../src/index.ts";
 
 // The third engine beside the score (design §5.14): counted by itself, asked
-// about in Needs review, and in no score.
+// about in Needs review, and in no test's result.
 const VERSIONS = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never;
 type Said = { criteria: Record<string, string>; alone?: string[] } | null | undefined;
 
@@ -28,7 +28,7 @@ describe("the third engine's figures", () => {
     const { db, site, scan } = rig();
     scan({ "/a": { criteria: { "1.1.1": "failed", "2.4.2": "passed", "1.4.3": "unsure" }, alone: ["/img[1]", "/img[2]"] }, "/b": { criteria: { "1.1.1": "passed", "2.4.2": "passed" } } });
     expect(crossFigures(db, site)).toMatchObject({ version: "4.0.36", score: 75, passed: 3, failed: 1, checks: 4, couldNotTell: 1, pages: 2, of: 2, notRun: 0, same: 3, onlyIt: 1, onlyScore: 0, toReview: 2, reviewPages: 1 });
-    expect(siteScore(db, site)).toMatchObject({ score: 100, passed: 4, failed: 0, needsReview: 0 });
+    expect(siteScore(db, site)).toMatchObject({ score: 99.9, passed: 4, failed: 0, needsReview: 0, held: "review" });
     expect(siteOverview(db, site).failing.elements).toBe(0);
   });
 
@@ -52,7 +52,10 @@ describe("the third engine's figures", () => {
     const [item] = reviewList(db, site).rows;
     expect(item).toMatchObject({ agreement: "ibm-only", title: "Images require alternative text", notes: [{ engine: "ibm", rule: "img_alt_valid", outcome: "failed", message: "The image has no alternative" }] });
     setVerdict(db, item!.id, "fail", "ada@example.org");
-    expect(siteScore(db, site).score).toBe(100);
+    // Neither passed nor failed by it, and not finished until a person says there is nothing in it.
+    expect(siteScore(db, site)).toMatchObject({ score: 99.9, passed: 2, failed: 0 });
+    setVerdict(db, item!.id, "pass", "ada@example.org");
+    expect(siteScore(db, site)).toMatchObject({ score: 100, passed: 2, failed: 0 });
   });
 
   it("does not drop a question because the engine could not be run this time", () => {

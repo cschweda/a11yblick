@@ -9,7 +9,7 @@ const share = computed(() => (shared.value ? Math.floor((props.cross.same / shar
 <template>
   <section class="section panel" aria-labelledby="cross-h">
     <h2 id="cross-h">Checked again by a third engine</h2>
-    <p style="max-width: 70ch">The score comes from Alfa and axe-core. To test it, each page is then checked by a third engine that has no part in it: IBM’s Equal Access Checker, version {{ cross.version }}. <strong>Its answers never change the score, up or down.</strong></p>
+    <p style="max-width: 70ch">The score comes from Alfa and axe-core. To test it, each page is then checked by a third engine that has no part in it: IBM’s Equal Access Checker, version {{ cross.version }}. <strong>It can never turn a failed test into a passed one, or a passed one into a failed one.</strong> What only it reports goes to a person, and until that is settled the score cannot be 100.</p>
     <dl class="facts">
       <div>
         <dt>Same answer as the score</dt>

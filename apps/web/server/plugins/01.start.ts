@@ -30,6 +30,7 @@ export default defineNitroPlugin(async (nitro) => {
   if (forgotten.length) say({ event: "access-withdrawn", reason: "sites no longer exist", siteIds: forgotten });
 
   // Pages chosen for Proof before the scanner took pictures of them, or in a restored backup.
+  if (ours) lib.recordFormula(db);
   if (ours) lib.markProofPages(db, auth.publicSettings(accounts).proofPages);
 
   const base = (process.env.A11YBLICK_URL ?? (process.env.A11YBLICK_DOMAIN ? `https://${process.env.A11YBLICK_DOMAIN}` : `http://localhost:${process.env.NITRO_PORT ?? process.env.PORT ?? config.ports.web.dev}`)).replace(/\/$/, "");

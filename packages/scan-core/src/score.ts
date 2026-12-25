@@ -3,18 +3,19 @@ import type { RuleMap } from "./rule-map.ts";
 import type { CriterionOutcome, CriterionResult, Finding, PageResult, PageScore, SetScore } from "./types.ts";
 
 /** Bump when the formula below changes; recorded on every scan (design §7.6). */
-export const FORMULA_VERSION = "2";
+export const FORMULA_VERSION = "3";
 
 /**
  * passed / (passed + failed) × 100, one decimal. null when nothing counted.
- * 100 means no failure was found (design §2), so a score with any failure in
- * it shows at most 99.9, however small the failed share is.
+ * 100 means finished (design §7.2): nothing failed, and nothing is left for a
+ * person to check. With either, the score is at most 99.9, however small the
+ * share. `unfinished`: something is left. It is never counted as a failure.
  */
-export function ratio(passed: number, failed: number): number | null {
+export function ratio(passed: number, failed: number, unfinished = false): number | null {
   const total = passed + failed;
   if (total === 0) return null;
   const score = Math.round((passed / total) * 1000) / 10;
-  return failed > 0 && score >= 100 ? 99.9 : score;
+  return (failed > 0 || unfinished) && score >= 100 ? 99.9 : score;
 }
 
 /**
@@ -22,7 +23,7 @@ export function ratio(passed: number, failed: number): number | null {
  * criterion) pair:
  *   failed          at least one finding charged to the criterion failed
  *   passed          at least one was applicable, none failed
- *   needs review    only "can't tell" results; not in the score
+ *   needs review    only "can't tell" results; neither passed nor failed
  *   not applicable  nothing applied
  */
 export function scorePage(findings: Finding[], map: RuleMap): PageScore {
@@ -62,7 +63,9 @@ export function scorePage(findings: Finding[], map: RuleMap): PageScore {
     else notApplicable++;
   }
 
-  return { score: ratio(passed, failed), passed, failed, needsReview, notApplicable, criteria, notTestable: notTestable(map) };
+  // Any undecided result, also on a criterion that passed elsewhere on the page.
+  const unfinished = criteria.some((row) => row.needsReview > 0);
+  return { score: ratio(passed, failed, unfinished), passed, failed, needsReview, notApplicable, criteria, notTestable: notTestable(map) };
 }
 
 /**
@@ -74,19 +77,22 @@ export function scoreSet(pages: PageResult[], map: RuleMap): SetScore {
   let failed = 0;
   let needsReview = 0;
   let included = 0;
+  let unfinished = false;
   const excluded: SetScore["pagesExcluded"] = [];
   for (const page of pages) {
     if (page.status !== "scanned" || !page.score) {
       excluded.push({ url: page.url, status: page.status, reason: page.statusReason });
+      unfinished = true;
       continue;
     }
     included++;
     passed += page.score.passed;
     failed += page.score.failed;
     needsReview += page.score.needsReview;
+    unfinished ||= page.score.criteria.some((row) => row.needsReview > 0);
   }
   return {
-    score: ratio(passed, failed),
+    score: ratio(passed, failed, unfinished),
     passed,
     failed,
     pagesIncluded: included,

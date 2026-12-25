@@ -186,7 +186,7 @@ const asked: Record<string, Asked> = {
         .all(siteId) as { check_id: string; name: string | null; criteria: string; items: number; pages: number }[];
       const items = rows.reduce((sum, r) => sum + r.items, 0);
       return {
-        answer: items ? `${n(items, "result")} the engines could not decide ${items === 1 ? "is" : "are"} waiting for a person. They are not failures and are not in the score.` : "Nothing the engines could not decide is waiting. Criteria a machine cannot test still need a person.",
+        answer: items ? `${n(items, "result")} the engines could not decide ${items === 1 ? "is" : "are"} waiting for a person. They are not counted as failed or as passed, and while there is one the site cannot score 100.` : "Nothing the engines could not decide is waiting. Criteria a machine cannot test still need a person.",
         brief: ["what is checked", "criteria", "places", "pages"],
         header: ["what is checked", "criteria", "places", "pages"],
         rows: rows.map((r) => [titleOf(r.check_id, r.name), aa(storedTexts(stored(r.criteria))), r.items, r.pages]),

@@ -54,7 +54,8 @@ export function checkLegalBasis(): { pages: number; problems: string[] } {
     const failed = detail.criteria.filter((c) => c.outcome === "failed").map((c) => c.criterion);
     check(name, page.score, failed, page.findings.filter((f) => f.outcome === "failed"));
     // The score is exactly the ratio of its pairs, nothing else mixed in.
-    if (page.score !== ratio(detail.passed, detail.failed)) problems.push(`${name}: score ${page.score} is not passed/(passed+failed) = ${ratio(detail.passed, detail.failed)}`);
+    const due = ratio(detail.passed, detail.failed, detail.criteria.some((c) => c.needsReview > 0));
+    if (page.score !== due) problems.push(`${name}: score ${page.score} is not passed/(passed+failed), 99.9 at most while something waits for a person = ${due}`);
     if (detail.failed !== failed.length) problems.push(`${name}: ${detail.failed} failed pairs counted, ${failed.length} failing criteria listed`);
   }
   for (const file of ["recorded.json", "provisional.json"]) {

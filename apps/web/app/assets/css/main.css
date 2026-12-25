@@ -817,6 +817,13 @@ table.t tr.break .muted { font-weight: 400; margin-left: 0.5rem; }
 .trap code { overflow-wrap: anywhere; }
 .trap details { margin-top: 0.75rem; }
 .trap summary { cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
+/* A real page's picture on Proof: its top on the card, all of it when opened. */
+.pagepic { display: block; width: 100%; padding: 0; border: 1px solid var(--panel-rule); background: none; color: var(--fg); text-align: left; cursor: pointer; }
+.pagepic img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 6; object-fit: cover; object-position: top; background: #fff; }
+.pagepic span { display: block; padding: 0.5rem 0.75rem; font-size: 0.875rem; text-decoration: underline; text-underline-offset: 0.2em; }
+.pagepic .sr-only { padding: 0; }
+.pagepic:hover { border-color: var(--fg); }
+.pagepic-whole { display: block; width: 100%; height: auto; border: 1px solid var(--panel-rule); }
 .realpage { padding: 1.25rem; }
 .realpage h3, .realpage p { margin: 0 0 0.6rem; }
 .realpage .trap-scores { margin: 0.75rem 0; }

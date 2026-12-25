@@ -3,7 +3,7 @@
 // (design §7.3): in words first, in colour second. Pages an admin set aside
 // are in neither: they are counted here, so the figure is never read as
 // covering them.
-const props = defineProps<{ score: number | null; provisional: boolean; pagesNotRead: number; pagesSetAside?: number; /** parts of the address the settings leave out */ partsLeftOut?: number; pagesIncluded: number; siteId?: number; link?: boolean; /** what a page is called: "web page" where readers may think of files */ noun?: string }>();
+const props = defineProps<{ score: number | null; provisional: boolean; pagesNotRead: number; pagesSetAside?: number; /** parts of the address the settings leave out */ partsLeftOut?: number; pagesIncluded: number; siteId?: number; link?: boolean; /** no test failed and it is not 100: why */ held?: "unread" | "aside" | "review" | null; /** what a page is called: "web page" where readers may think of files */ noun?: string }>();
 const page = computed(() => props.noun ?? "page");
 const pages = computed(() => `${page.value}s`);
 const all = computed(() => props.pagesIncluded + props.pagesNotRead);
@@ -31,5 +31,6 @@ const asideWords = computed(() => `${fmtInt(aside.value)} ${aside.value === 1 ? 
     <p v-if="siteId && link !== false"><NuxtLink :to="{ path: `/sites/${siteId}/pages`, query: { status: 'set-aside' } }">See {{ aside === 1 ? "the page that was set aside, and why" : `the ${fmtInt(aside)} pages that were set aside, and why each was` }}</NuxtLink></p>
   </div>
   <p v-else-if="score !== null" class="standing" data-kind="complete"><span aria-hidden="true">✓ </span><strong>Every {{ page }} in scope was read.</strong> All {{ fmtInt(pagesIncluded) }} {{ pagesIncluded === 1 ? `${page} is` : `${pages} are` }} in this score.</p>
+  <WhyNot100 v-if="score !== null" :held="held ?? null" :site-id="siteId" :link="link" />
   <p v-if="score !== null && out" class="standing-out"><strong>Left out: {{ fmtInt(out) }} {{ out === 1 ? "part" : "parts" }} of this address.</strong> The site’s settings exclude {{ out === 1 ? "it" : "them" }} from every scan, so no figure here covers {{ out === 1 ? "it" : "them" }}.<template v-if="siteId && link !== false"> <NuxtLink :to="`/sites/${siteId}/settings`">See which</NuxtLink></template></p>
 </template>

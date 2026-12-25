@@ -206,7 +206,7 @@ const TILES = `
 <div><dt>W3C test cases</dt><dd class="n">${int(proof.act.run)}</dd><dd class="t">Small test pages published by the W3C, each with the right answer. Both engines are run on them for every release, to see how often each engine is right.</dd></div>
 ${engineTile("Alfa", proof.act.alfa)}
 ${engineTile("axe-core", proof.act.axe)}
-${proof.act.ibm ? engineTile("IBM Equal Access", proof.act.ibm).replace("Those are its maker’s to fix; they are why a second engine checks every page.", "It is the cross-check: it never changes a score.") : ""}
+${proof.act.ibm ? engineTile("IBM Equal Access", proof.act.ibm).replace("Those are its maker’s to fix; they are why a second engine checks every page.", "It is the cross-check: it never makes a test passed or failed.") : ""}
 <div><dt>trap pages</dt><dd class="n">${proof.traps.held} <span>of ${proof.traps.total}</span></dd><dd class="t">Pages built to fool a scanner: a firewall’s challenge page, a page that never stops loading, one defect repeated by a template. Each has a written truth the scanner must reach.</dd></div>
 <div><dt>real pages, scanned ${proof.recorded.runsEach} times each</dt><dd class="n">${proof.recorded.identical} <span>of ${proof.recorded.pages}</span></dd><dd class="t">Recorded pages from real government sites, replayed. This many gave exactly the same result every time.</dd></div>
 <div><dt>automated tests</dt><dd class="n">${int(proof.tests.passed)} <span>of ${int(proof.tests.total)}</span></dd><dd class="t">Including the ones that prove an issue is never reported fixed when its page could not be read.</dd></div>
@@ -419,7 +419,8 @@ const WHO = [["alfa", "Alfa", "Siteimprove"], ["axe", "axe-core", "Deque"]] as c
 const FLYER = "27-flyer-no-description"; // the commonest real one, so it comes first
 const faulty = shown.traps.filter((t) => t.fails.length).sort((a, b) => Number(b.trap === FLYER) - Number(a.trap === FLYER));
 const unscored = shown.traps.filter((t) => !t.scores);
-const spotless = shown.traps.filter((t) => t.scores && !t.fails.length);
+// No test failed, and something waits for a person: never 100.
+const waiting = shown.traps.filter((t) => t.scores && !t.fails.length && t.scores.combined.score! < 100);
 const flyer = faulty[0]!;
 const figure = (n: number | null) => `<span class="fig" data-band="${band(n)}">${one(n)}</span>`;
 const failsOf = (t: Trap) => t.fails.map((c) => `${c.id} ${esc(c.title)} (level ${c.level})`).join("; ");
@@ -502,10 +503,10 @@ ${unscored.map((t) => card(t, `<p><strong>No score.</strong> ${t.status === "blo
 
 <section aria-labelledby="ok-h">
 <p class="label">The limits</p>
-<h2 id="ok-h">Not perfect, and still 100</h2>
-<p>The score counts failures of WCAG 2.1 A and AA that a machine can settle, and nothing else. So 100 does not mean a page is perfect.</p>
+<h2 id="ok-h">Nothing failed, and still not 100</h2>
+<p>100 is kept for a page with nothing left to do. Some things no machine can settle, so they are put on a list for a person. They are not counted as passed or as failed. Until a person has settled every one, the page stops at 99.9. Even a 100 is not a statement that a page conforms to WCAG: much of the standard can only be tested by a person using the page.</p>
 <ul class="traps">
-${spotless.map((t) => card(t, `<p><strong>Score:</strong> ${figure(t.scores!.combined.score)}</p>${wave(t)}<p class="small"><a href="${src(`corpus/traps/pages/${t.trap}/${t.page}.html`)}">Its code${named(t)}</a></p>`)).join("\n")}
+${waiting.map((t) => card(t, `<p><strong>Score:</strong> ${figure(t.scores!.combined.score)}</p>${wave(t)}<p class="small"><a href="${src(`corpus/traps/pages/${t.trap}/${t.page}.html`)}">Its code${named(t)}</a></p>`)).join("\n")}
 </ul>
 </section>
 
@@ -514,7 +515,7 @@ ${spotless.map((t) => card(t, `<p><strong>Score:</strong> ${figure(t.scores!.com
 <h2 id="self-h">Check it yourself</h2>
 <ul class="list">
 <li><strong>The engines are not ours.</strong> Alfa ${esc(shown.engines.alfa)} is Siteimprove’s and axe-core ${esc(shown.engines.axe)} is Deque’s. Both are open source and used unmodified. Run either on any page here and compare. One scored test is ours, and it can only lower a score: an image described by nothing but its file name, which the W3C lists as a failure (<a href="https://www.w3.org/WAI/WCAG21/Techniques/failures/F30">technique F30</a>).</li>
-<li><strong>A third engine already checks us.</strong> IBM’s <a href="https://www.ibm.com/able/toolkit/tools/">Equal Access Checker</a> tests every page after its score is settled. It never changes the score; where it differs is shown beside it. IBM gives it away as a browser extension, so you can run it on the same page.</li>
+<li><strong>A third engine already checks us.</strong> IBM’s <a href="https://www.ibm.com/able/toolkit/tools/">Equal Access Checker</a> tests every page after the other two. It cannot turn a failed test into a passed one. What only it reports goes to a person, and holds the page below 100 until that is settled. IBM gives it away as a browser extension, so you can run it on the same page.</li>
 <li><strong>Ask a fourth.</strong> <a href="https://wave.webaim.org/">WAVE</a>, from WebAIM, is free, has an engine of its own and has no part in a11yblick.</li>
 <li><strong>These figures cannot drift.</strong> Every release scans these pages again. If a fault is missed, or a figure here differs from the new run, the release’s tests fail.</li>
 <li><strong>We did not write every test.</strong> Both engines are also run on test pages published by the W3C, which writes WCAG. Those results, misses included, are on <a href="/trust/">Can I trust this?</a></li>
@@ -544,7 +545,7 @@ ${TILES}
 <div><p class="label">What it measures</p><h2 id="one-h">One number, and what it is made of</h2></div>
 <div>
 <p class="lede">The Automated WCAG 2.1 AA score is the share of checks that passed, out of 100.</p>
-<p>A check is one WCAG 2.1 level A or AA success criterion on one scanned page. It passes or it fails. Best practices, AAA criteria and criteria new in WCAG 2.2 are recorded, and shown only for a site whose settings ask for them; they cannot move the number. 100 is shown only when nothing failed: with a single failure left, the most a site can show is 99.9.</p>
+<p>A check is one WCAG 2.1 level A or AA success criterion on one scanned page. It passes or it fails. Best practices, AAA criteria and criteria new in WCAG 2.2 are recorded, and shown only for a site whose settings ask for them; they cannot move the number. 100 is shown only when nothing is left to do: every page was read, no test failed, and nothing waits for a person to check. Until then, the most a site can show is 99.9.</p>
 <p>It is not a statement that a site conforms to WCAG. A machine can settle only part of the standard. Whether alternative text is meaningful, whether the page works by keyboard, whether captions are accurate: a person has to check those, and every site’s overview lists the criteria no automated check covers.</p>
 </div>
 </div>
@@ -698,7 +699,7 @@ const samples = page(
 <p class="label">New to this? Read these six lines first</p>
 <h2 id="guide-h" style="font-size:1.75rem">What you are looking at</h2>
 <ol id="tour-stops" class="list">
-<li data-stop="score"><strong>Start with the score.</strong> <span>One number out of 100: the share of automated WCAG 2.1 A and AA checks that passed. Higher is better. 100 means no automated check failed; it does not mean a person has reviewed the site.</span></li>
+<li data-stop="score"><strong>Start with the score.</strong> <span>One number out of 100: the share of automated WCAG 2.1 A and AA checks that passed. Higher is better. 100 means every page was read, no check failed, and nothing is left waiting for a person. It does not mean that a person has tested the whole site.</span></li>
 <li data-stop="engines"><strong>Two engines, one score.</strong> <span>Every page is tested twice, by Alfa (the engine behind Siteimprove’s product) and by axe-core (the engine inside Google’s Lighthouse). The top row is the site’s score. The other two rows show what each engine would say alone, so anyone can compare.</span></li>
 <li data-stop="findings"><strong>What is wrong, and where it comes from.</strong> <span>Each heading is a rule in WCAG. Each row under it is one problem, how many pages it is on, and whether an editor or a developer has to fix it. One mistake in a shared template counts as one problem, not hundreds.</span></li>
 <li data-stop="pages"><strong>Every page, by address.</strong> <span>The full list of pages that were scanned, and what was found on each. A page that could not be read is listed with the reason and is never counted as passing.</span></li>
@@ -817,7 +818,7 @@ const technical = page(
 <div><h2 style="font-size:1.75rem">The score</h2></div>
 <div>
 <p>One score for a site: the Automated WCAG 2.1 AA score. Each scanned page is tested against each WCAG 2.1 level A and AA success criterion that a machine can test. A page either passes a criterion or fails it. The score is the share of those checks that passed, out of 100, pooled over every scanned page.</p>
-<p>100 means no automated failure was found. While even one remains, the score shows 99.9 at most. Only WCAG 2.1 A and AA failures can move it: best practices, AAA criteria and criteria new in WCAG 2.2 are recorded, shown only for a site whose settings ask for them, and left out.</p>
+<p>100 means nothing is left to do: every page was read, no test failed, and nothing waits for a person to check. While even one of those remains, the score shows 99.9 at most. Only WCAG 2.1 A and AA failures can move it: best practices, AAA criteria and criteria new in WCAG 2.2 are recorded, shown only for a site whose settings ask for them, and left out.</p>
 <p>It is not a statement that a site conforms to WCAG. A machine can settle only part of the standard.</p>
 </div>
 </div>
@@ -996,7 +997,7 @@ const ASKED: { id: string; q: string; a: string; check: string }[] = [
     id: "high-scores",
     q: "Why are the scores so high?",
     a: `<p>Because of what is counted. Each page is tested against each WCAG 2.1 A and AA requirement a machine can settle, and each of those is one pass or one fail. An ordinary page passes most of them even when it has a real problem. So 95 is not “nearly perfect”: it can mean a failure on many pages. Read the number of failed checks, not only the score.</p>
-<p>A score of 100 is shown only when nothing failed. With one failure left, the most a site can show is 99.9.</p>`,
+<p>A score of 100 is shown only when every page was read, nothing failed, and nothing is left for a person to check. Until then, the most a site can show is 99.9.</p>`,
     check: `<a href="/proof/">Proof</a> has pages we broke on purpose, with the low scores they got.`,
   },
   {
@@ -1038,7 +1039,7 @@ ${proof.act.ibm ? `<li><strong>IBM’s, which does not score:</strong> ${wrongOn
   {
     id: "ai",
     q: "Does AI decide any of this?",
-    a: `<p>No. Every scored result comes from a fixed, published rule, so the same page should give the same answer each time. We test that: ${proof.recorded.identical} of ${proof.recorded.pages} recorded real pages gave exactly the same result in ${proof.recorded.runsEach} scans each. One program, which runs on the same server, reads the words in pictures, to point out images full of text. It can misread, so it only asks a person to look. It never changes a score.</p>`,
+    a: `<p>No. Every scored result comes from a fixed, published rule, so the same page should give the same answer each time. We test that: ${proof.recorded.identical} of ${proof.recorded.pages} recorded real pages gave exactly the same result in ${proof.recorded.runsEach} scans each. One program, which runs on the same server, reads the words in pictures, to point out images full of text. It can misread, so it only asks a person to look. Until someone has, the page cannot score 100.</p>`,
     check: `<a href="${src("corpus/recorded/run.ts")}">The test that scans the same pages again and again</a> is in the source.`,
   },
   {

@@ -718,7 +718,7 @@ describe("the public summary", () => {
   it("carries scores and dates and nothing that names a finding, a page or a person", () => {
     const summary = publicSummary(r.db, choice());
     expect(Object.keys(summary).sort()).toEqual(["contact", "engines", "owner", "sites"]);
-    expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "failed", "first", "lastScanAt", "name", "pages", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "scans", "score", "splits", "trend"]);
+    expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "failed", "first", "held", "lastScanAt", "name", "pages", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "scans", "score", "splits", "trend"]);
     // How the score is made: each engine's own figure, as the overview shows it, and nothing more about either.
     const { score, engines } = siteEvidence(r.db, r.siteId)!;
     expect(summary.sites[0]).toMatchObject({ passed: score.passed, failed: score.failed });

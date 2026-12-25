@@ -8,7 +8,7 @@ interface Tally { score: number | null; passed: number; failed: number }
 type Trio = Record<"combined" | "alfa" | "axe", Tally>;
 interface Trap { trap: string; page: string; title: string; plain: string; fix: string | null; live: boolean; status: string; scores: Trio | null; repaired: Trio; fails: { id: string; title: string; level: string }[]; found: { snippet: string; by: string[] }[] }
 interface Shown { countedOn: string; engines: { alfa: string; axe: string }; traps: Trap[]; composite: { pages: number; broken: Trio; repaired: Trio } }
-interface Real { site: string; url: string; scannedAt: string; scores: Trio; needsReview: number; setAside: number; fails: { id: string; title: string; level: string }[] }
+interface Real { site: string; url: string; scannedAt: string; scores: Trio; needsReview: number; setAside: number; fails: { id: string; title: string; level: string }[]; picture: { src: string; width: number; height: number } | null }
 interface Act { cases: number; run: number }
 const { data } = await usePageData<{ traps: Shown | null; act: Act | null; real: Real[] }>("/api/public/proof");
 const source = useSource();
@@ -18,7 +18,8 @@ const FIRST = "27-flyer-no-description";
 const faulty = computed(() => (t.value?.traps.filter((x) => x.fails.length) ?? []).sort((a, b) => Number(b.trap === FIRST) - Number(a.trap === FIRST)));
 const live = (x: Trap, page = x.page) => `${useRuntimeConfig().public.homepage}examples/${x.trap}/${page}.html`;
 const unread = computed(() => t.value?.traps.filter((x) => !x.scores) ?? []);
-const clean = computed(() => t.value?.traps.filter((x) => x.scores && !x.fails.length) ?? []);
+// No test failed, and something waits for a person: never 100.
+const waiting = computed(() => t.value?.traps.filter((x) => x.scores && !x.fails.length && x.scores.combined.score! < 100) ?? []);
 const rows = [{ id: "alfa", name: "Alfa", maker: "Siteimprove" }, { id: "axe", name: "axe-core", maker: "Deque" }] as const;
 const file = (x: Trap) => source(`corpus/traps/pages/${x.trap}/${x.page}.html`);
 const twin = (x: Trap) => source(`corpus/traps/pages/${x.trap}/twin.html`);
@@ -38,7 +39,7 @@ const why = (x: Trap) => (x.status === "blocked" ? "Blocked: the real page was n
       <ul>
         <li v-if="data.real.length"><a href="#real-h">Real pages, real scores</a></li>
         <li><a href="#each-h">Pages broken on purpose</a></li>
-        <li><a href="#ok-h">What 100 does not mean</a></li>
+        <li><a href="#ok-h">Nothing failed, and still not 100</a></li>
         <li><a href="#self-h">Check it without us</a></li>
       </ul>
     </nav>
@@ -47,17 +48,20 @@ const why = (x: Trap) => (x.status === "blocked" ? "Blocked: the real page was n
       <h2 id="real-h">Real pages, real scores</h2>
       <p>These are pages from the sites checked here, with the figures from the latest scan of each. Open the page and look for yourself. Then ask WAVE, a free checker by WebAIM with an engine of its own.</p>
       <ul class="traps">
-        <li v-for="p in data.real" :key="p.url" class="panel realpage">
-          <h3>{{ p.site }}</h3>
-          <p><span class="mono" style="overflow-wrap: anywhere"><OpenPage :url="p.url" whole /></span></p>
-          <dl class="trap-scores">
-            <div><dt>Score</dt><dd :data-band="scoreBand(p.scores.combined.score)">{{ fmtScore(p.scores.combined.score) }}</dd></div>
-            <div v-for="e in rows" :key="e.id"><dt><span class="eng" :data-engine="e.id">{{ e.name }}</span> alone</dt><dd>{{ fmtScore(p.scores[e.id].score) }}</dd></div>
-          </dl>
-          <p>{{ p.scores.combined.passed }} of {{ plural(p.scores.combined.passed + p.scores.combined.failed, "test") }} passed. <template v-if="p.fails.length"><strong>Fails:</strong> <template v-for="(c, i) in p.fails" :key="c.id">{{ i ? "; " : "" }}{{ c.id }} {{ c.title }} (level {{ c.level }})</template>.</template><template v-else>No automated failure found.</template></p>
-          <p v-if="p.needsReview || p.setAside" class="small muted"><template v-if="p.needsReview">{{ plural(p.needsReview, "result") }} on this page could not be settled by a machine and {{ p.needsReview === 1 ? "waits" : "wait" }} for a person. </template><template v-if="p.setAside">A reviewer judged {{ plural(p.setAside, "failed test") }} to be a false alarm, and {{ p.setAside === 1 ? "it counts" : "they count" }} as passed.</template></p>
-          <p class="small muted">Scanned <AppTime :at="p.scannedAt" />. If the page has changed since, a check today can differ.</p>
-          <WaveLink :url="p.url" :about="p.url" />
+        <li v-for="p in data.real" :key="p.url" :class="['panel', 'realpage', { trap: p.picture }]">
+          <PagePicture v-if="p.picture" :picture="p.picture" :about="p.url" />
+          <div>
+            <h3>{{ p.site }}</h3>
+            <p><span class="mono" style="overflow-wrap: anywhere"><OpenPage :url="p.url" whole /></span></p>
+            <dl class="trap-scores">
+              <div><dt>Score</dt><dd :data-band="scoreBand(p.scores.combined.score)">{{ fmtScore(p.scores.combined.score) }}</dd></div>
+              <div v-for="e in rows" :key="e.id"><dt><span class="eng" :data-engine="e.id">{{ e.name }}</span> alone</dt><dd>{{ fmtScore(p.scores[e.id].score) }}</dd></div>
+            </dl>
+            <p>{{ p.scores.combined.passed }} of {{ plural(p.scores.combined.passed + p.scores.combined.failed, "test") }} passed. <template v-if="p.fails.length"><strong>Fails:</strong> <template v-for="(c, i) in p.fails" :key="c.id">{{ i ? "; " : "" }}{{ c.id }} {{ c.title }} (level {{ c.level }})</template>.</template><template v-else>No automated failure found.</template></p>
+            <p v-if="p.needsReview || p.setAside" class="small muted"><template v-if="p.needsReview">{{ plural(p.needsReview, "result") }} on this page could not be settled by a machine and {{ p.needsReview === 1 ? "waits" : "wait" }} for a person. While anything waits, a page cannot score 100. </template><template v-if="p.setAside">A reviewer judged {{ plural(p.setAside, "failed test") }} to be a false alarm, and {{ p.setAside === 1 ? "it counts" : "they count" }} as passed.</template></p>
+            <p class="small muted">Scanned <AppTime :at="p.scannedAt" />. If the page has changed since, a check today can differ.</p>
+            <WaveLink :url="p.url" :about="p.url" />
+          </div>
         </li>
       </ul>
     </section>
@@ -132,21 +136,22 @@ const why = (x: Trap) => (x.status === "blocked" ? "Blocked: the real page was n
       </section>
 
       <section class="section" aria-labelledby="ok-h">
-        <h2 id="ok-h">Not perfect, and still 100</h2>
-        <p>The score counts failures of WCAG 2.1 A and AA that a machine can settle, and nothing else. So 100 does not mean a page is perfect.</p>
+        <h2 id="ok-h">Nothing failed, and still not 100</h2>
+        <p>100 is kept for a page with nothing left to do. Some things no machine can settle, so they are put on a list for a person. They are not counted as passed or as failed. Until a person has settled every one, the page stops at 99.9.</p>
         <ul class="traps">
-          <li v-for="x in clean" :key="x.trap + x.page" class="panel trap">
+          <li v-for="x in waiting" :key="x.trap + x.page" class="panel trap">
             <img :src="picture(x)" width="560" height="300" alt="" loading="lazy" />
             <div><h3>{{ x.title }}</h3><p>{{ x.plain }}</p><p v-if="x.fix"><strong>What to fix:</strong> {{ x.fix }}</p><p><strong>Score: <span :data-band="scoreBand(x.scores!.combined.score)">{{ fmtScore(x.scores!.combined.score) }}</span></strong></p><p v-if="x.live"><WaveLink :url="live(x)" :about="x.title" /></p><p class="small"><a :href="file(x)" rel="noopener noreferrer">The page’s code<span class="sr-only">: {{ x.title }}</span></a></p></div>
           </li>
         </ul>
+        <p style="margin-top: 1.25rem">The score is about WCAG 2.1 level A and AA, the standard the law names. Even a 100 is not a statement that a page conforms to it: much of the standard can only be tested by a person using the page.</p>
       </section>
 
       <section class="section" aria-labelledby="self-h">
         <h2 id="self-h">Check it without us</h2>
         <ul>
           <li><strong>The engines are not ours.</strong> Alfa {{ t.engines.alfa }} is Siteimprove’s and axe-core {{ t.engines.axe }} is Deque’s. Both are open source and used here unmodified. Run either on any page and compare. One scored test is ours, and it can only lower a score: an image described by nothing but its file name, which the W3C lists as a failure (<a href="https://www.w3.org/WAI/WCAG21/Techniques/failures/F30" rel="noopener noreferrer">technique F30</a>).</li>
-          <li><strong>A third engine already checks us.</strong> IBM’s <a href="https://www.ibm.com/able/toolkit/tools/" rel="noopener noreferrer">Equal Access Checker</a> tests every page after its score is settled. It never changes the score; where it differs is shown beside it. IBM gives it away as a browser extension, so you can run it on the same page.</li>
+          <li><strong>A third engine already checks us.</strong> IBM’s <a href="https://www.ibm.com/able/toolkit/tools/" rel="noopener noreferrer">Equal Access Checker</a> tests every page after the other two. It cannot turn a failed test into a passed one. What only it reports goes to a person, and holds the page below 100 until that is settled. IBM gives it away as a browser extension, so you can run it on the same page.</li>
           <li><strong>Ask a fourth.</strong> <a href="https://wave.webaim.org/" rel="noopener noreferrer">WAVE</a>, from WebAIM, is free, has an engine of its own and has no part in a11yblick.</li>
           <li><strong>The pages are public.</strong> Open any of them above, or run them all: <code>pnpm corpus:traps</code> in <a :href="source('corpus/traps/run.ts')" rel="noopener noreferrer">the source</a>.</li>
           <li><strong>These figures cannot drift.</strong> Every release scans the trap pages again. If one is missed, or a figure on this page differs from the new run, the release’s tests fail.</li>

@@ -4,6 +4,29 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.31] - 2026-12-25
+
+**Many sites that showed 100 show 99.9 after this release.** Nothing about them got worse, and no test result changed: the rule for 100 did.
+
+### Scoring
+
+- **100 now means finished (formula 3).** A page or a site shows 100 only when no test failed, every page was read, and nothing about WCAG 2.1 A or AA is left for a person to check. Until now it needed only the first. With anything left, the score is 99.9 at most, and the reason is written beside it. What is left is never counted as a failure, so a score below 100 does not change. That covers results neither engine could settle, results only the third engine reports, results a person judged a failure, and pages that could not be read, set aside or not.
+- **Settling the last open result gives the 100 at once,** with no new scan. A verdict that changes the score is written to the site's history and to the ledger.
+- Each site whose number changes with this update gets one entry in its history and the ledger that says the rule changed, not the site.
+
+### Added
+
+- **A picture of each real page on Proof.** It shows the page as it was scanned, with nothing outlined, and opens to the whole page. Form contents, email addresses and phone numbers are covered. The scanner takes it the next time it scans that site; a nightly scan reads the page for it even when the page has not changed.
+
+### Changed
+
+- The Proof page no longer has "Not perfect, and still 100". In its place are the pages where nothing failed and something waits for a person, which now stop at 99.9.
+
+### Fixed
+
+- The Pages list and the printed report rounded each page's score to a whole number, so a page at 99.9 was shown as 100%.
+- A change to how the score is added up no longer makes the next scan call real fixes "No longer reported": only a change to the tests does.
+
 ## [1.0.30] - 2026-12-25
 
 No score changes with this release.

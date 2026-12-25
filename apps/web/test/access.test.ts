@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -134,7 +134,7 @@ describe("the public summary", () => {
     expect(open.status).toBe(200);
     const body = (await open.json()) as { sites: Record<string, unknown>[]; contact: unknown };
     expect(body.sites.map((s) => s.name)).toEqual(["Site A"]);
-    expect(Object.keys(body.sites[0]!).sort()).toEqual(["address", "change", "failed", "first", "lastScanAt", "name", "pages", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "scans", "score", "splits", "trend"]);
+    expect(Object.keys(body.sites[0]!).sort()).toEqual(["address", "change", "failed", "first", "held", "lastScanAt", "name", "pages", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "scans", "score", "splits", "trend"]);
     expect((await call("/summary")).status).toBe(200);
     const front = await call("/");
     expect(front.status).toBe(302);
@@ -370,12 +370,21 @@ describe("roles", () => {
     for (const address of [url, other]) saveProofPicture(join(dir, "screenshots"), siteB, idOf(address), jpeg);
     // Marked as the scanner's database could be changed to say: the choice kept with the accounts decides.
     db.prepare("update pages set proof_picture = 1 where id = ?").run(idOf(other));
+    // The page's own picture, taken in the same moment, says when and how large.
+    for (const address of [url, other]) db.prepare("update pages set shot = ? where id = ?").run(JSON.stringify({ at: "2026-12-25T12:00:00.000Z", scanId: scan, width: 1280, height: 900, cut: false, marks: [], unmarked: 0 }), idOf(address));
+    for (const address of [url, other]) writeFileSync(join(dir, "screenshots", String(siteB), `${idOf(address)}.jpg`), jpeg);
     const picture = (address: string) => call(`/api/public/picture/proof/${idOf(address)}`);
     const shown = await picture(url);
     expect(shown.status).toBe(200);
     expect(shown.headers.get("content-type")).toBe("image/jpeg");
     expect(Buffer.from(await shown.arrayBuffer()).equals(jpeg)).toBe(true);
     expect((await picture(other)).status).toBe(404);
+    // A page its site has stopped scanning is off Proof, and so is its picture.
+    const lastSeen = db.prepare("update page_attempts set status = ? where page_id = ?");
+    lastSeen.run("skipped", idOf(url));
+    expect((await picture(url)).status).toBe(404);
+    lastSeen.run("scanned", idOf(url));
+    expect((await picture(url)).status).toBe(200);
     expect(await set(who.admin, { enabled: false })).toBe(200);
     expect((await picture(url)).status).toBe(401);
     expect((await call("/api/public/proof")).status).toBe(401);

@@ -53,7 +53,7 @@ const STATUSES = ["scanned", "unstable", "failed", "blocked", "gone", "redirecte
             <td class="r" :class="countTone(p.failedCriteria, 'bad')"><NuxtLink :to="`/pages/${p.id}`">{{ fmtInt(p.failedCriteria) }}<span class="sr-only"> criteria failing: {{ p.url }}</span></NuxtLink></td>
             <td class="r" :class="countTone(p.openIssues, 'bad')"><NuxtLink :to="`/pages/${p.id}`">{{ fmtInt(p.openIssues) }}<span class="sr-only"> open issues: {{ p.url }}</span></NuxtLink></td>
             <td class="r" :class="countTone(p.needsReview, 'caution')"><NuxtLink :to="{ path: `/sites/${id}/review`, query: { onpage: p.id } }">{{ fmtInt(p.needsReview) }}<span class="sr-only"> to review: {{ p.url }}</span></NuxtLink></td>
-            <td class="r">{{ p.pageScore === null ? "—" : `${p.pageScore.toFixed(0)}%` }}</td>
+            <td class="r">{{ fmtScore(p.pageScore) }}</td>
             <td><AppTime :at="p.lastScanned" format="short" /></td>
           </tr>
           <tr v-if="data.rows.length === 0"><td colspan="7">No page matches.</td></tr>

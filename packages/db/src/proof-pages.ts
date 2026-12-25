@@ -16,7 +16,7 @@ export interface ProofPage {
   url: string;
   scannedAt: string;
   scores: { combined: Tally; alfa: Tally; axe: Tally };
-  /** results waiting for a person: not in the score */
+  /** results waiting for a person: neither passed nor failed, and while there is one the page is not at 100 */
   needsReview: number;
   /** requirements that pass only because a reviewer called every failure of them false */
   setAside: number;
@@ -60,7 +60,7 @@ export function proofPages(db: Db, chosen: { siteId: number; url: string }[], sh
       site: row.name,
       url,
       scannedAt: row.created_at,
-      scores: { combined: tally(page.row.passedCriteria, page.row.failedCriteria), alfa: alone("alfa"), axe: alone("axe") },
+      scores: { combined: { ...tally(page.row.passedCriteria, page.row.failedCriteria), score: page.row.pageScore }, alfa: alone("alfa"), axe: alone("axe") },
       needsReview: page.review.filter((r) => r.verdict === "unreviewed").length,
       setAside: passed.filter((c) => c.outcome !== "passed").length,
       fails: fails.map((c) => ({ id: c.id, title: c.title, level: c.level })),

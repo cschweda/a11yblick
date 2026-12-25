@@ -4,6 +4,7 @@ import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, open
 import { dirname, join, resolve, sep } from "node:path";
 import type { FocusEvidence, PageShot, ShotMark } from "@a11yblick/scan-core";
 import type { Db } from "./open.ts";
+import { PAGE_GONE } from "./store.ts";
 
 // Page pictures (design §5.6). One JPEG for each page, in a folder beside
 // the database: <root>/<site id>/<page id>.jpg. The worker writes them; the
@@ -184,7 +185,7 @@ export function tidyShots(db: Db, root: string): number {
   let removed = 0;
   const sites = new Set((db.prepare("select id from sites").all() as { id: number }[]).map((r) => String(r.id)));
   const keep = db.prepare("select 1 from pages where id = ? and site_id = ? and shot is not null and coalesce(latest_status, '') != 'gone'");
-  const chosen = db.prepare("select 1 from pages where id = ? and site_id = ? and proof_picture = 1 and coalesce(latest_status, '') != 'gone'");
+  const chosen = db.prepare(`select 1 from pages where id = ? and site_id = ? and proof_picture = 1 and coalesce(latest_status, '') not in (${[...PAGE_GONE].map((s) => `'${s}'`).join(", ")})`);
   for (const site of readdirSync(root, { withFileTypes: true })) {
     if (!site.isDirectory()) continue;
     const dir = join(root, site.name);
