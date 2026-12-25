@@ -22,6 +22,8 @@ export interface Finding {
 }
 /** What the audit says of the app as a whole, for a manager or an auditor (every audit from the sixth on). */
 export interface Assessment {
+  /** shown first, above any finding: what the app is built to do that a doubtful reader would want, and the file that shows it */
+  purpose: { lead: string; points: { title: string; what: string; where: string }[]; limit: string };
   summary: string;
   /** what is especially good or unusual, why it matters, and the file that shows it */
   strengths: { title: string; what: string; where: string }[];
@@ -65,6 +67,20 @@ const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\n/g, " ");
 /** A path as a link to the file; anything else as it is. */
 const sources = (where: string) => where.split(",").map((part) => part.trim()).filter(Boolean).map((file) => (/^[\w@.\-\[\]/]+$/.test(file) ? `[\`${file}\`](${file.replace(/\[/g, "%5B").replace(/\]/g, "%5D")})` : file)).join(", ");
 
+function purposeSection({ purpose: p }: Assessment): string {
+  return `**What a11yblick is built to do, and why it can be checked**
+
+${p.lead}
+
+${p.points.map((s) => `- **${s.title}.** ${s.what} (${sources(s.where)})`).join("\n")}
+
+${p.limit}
+
+**What this audit found**
+
+`;
+}
+
 function assessmentSection(a: Assessment): string {
   return `**Overall security assessment, for managers and auditors**
 
@@ -94,7 +110,7 @@ export function readmeSection(audits: Audit[]): string {
     return `<details${i === 0 ? " open" : ""}>
 <summary><strong>${day(audit.date)}: ${audit.title}</strong> (${t.critical} critical, ${t.high} high, ${t.medium} medium, ${t.low} low, ${t.informational} informational; ${t.open} open)</summary>
 
-${audit.result}
+${audit.assessment ? purposeSection(audit.assessment) : ""}${audit.result}
 
 ${audit.assessment ? assessmentSection(audit.assessment) : ""}- **Audited:** commit \`${audit.audited}\`${audit.fixed ? `; fixes in \`${audit.fixed}\`` : ""}
 - **Scope:** ${audit.scope}

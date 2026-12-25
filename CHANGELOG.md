@@ -36,7 +36,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Security
 
-The sixth audit's findings (`security/audits.json`), which now ends with an assessment of the whole app for managers and auditors.
+The sixth audit's findings (`security/audits.json`), which now carries an assessment of the whole app for managers and auditors. It opens with what the app is built to do and how that can be checked.
 
 - A small hostile page could end the scanner's process while its picture was prepared. What the browser would send is counted first, and too large a page gets no picture. If a page stops the scanner all the same, it is tried again last and alone, and then given up.
 - A picture whose grey covers were removed or moved while it was taken is thrown away.

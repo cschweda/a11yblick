@@ -925,7 +925,7 @@ ${exceptions.map((e) => `<h3>${esc(e.title)}</h3>
 // -------------------------------------------------------------------- security
 
 interface Finding { id: string; severity: string; title: string; finding: string; mitigation: string; status: string; where: string }
-interface Assessment { summary: string; strengths: { title: string; what: string; where: string }[]; concerns: { concern: string; answer: string }[]; watch: { title: string; now: string; next: string }[] }
+interface Assessment { purpose: { lead: string; points: { title: string; what: string; where: string }[]; limit: string }; summary: string; strengths: { title: string; what: string; where: string }[]; concerns: { concern: string; answer: string }[]; watch: { title: string; now: string; next: string }[] }
 interface Audit { id: string; date: string; number: number; title: string; audited: string; fixed: string | null; scope: string; method: string; result: string; findings: Finding[]; held: string[]; assessment?: Assessment }
 const audits = [...(JSON.parse(readFileSync(`${ROOT}security/audits.json`, "utf8")) as { audits: Audit[] }).audits].sort((a, b) => b.date.localeCompare(a.date) || b.number - a.number);
 const countOf = (a: Audit, severity: string) => a.findings.filter((f) => f.severity === severity).length;
@@ -933,6 +933,14 @@ const openOf = (a: Audit) => a.findings.filter((f) => f.status === "Open").lengt
 
 /** The files behind a finding or a strength, as links to the source it was fixed in. */
 const filesOf = (where: string, a: Audit) => where.split(",").map((w) => w.trim()).filter(Boolean).map((w) => (isFile(w) ? `<a href="${src(w, a.fixed ?? undefined)}"><code>${esc(w)}</code></a>` : `<code>${esc(w)}</code>`)).join(", ");
+/** What the app is built to do, for a reader who doubts it: above anything the audit found. */
+const purposeOf = ({ purpose: p }: Assessment, a: Audit) => `<h2 style="margin-top:1.5rem;font-size:1.5rem">What a11yblick is built to do, and why it can be checked</h2>
+<p>${esc(p.lead)}</p>
+<ul class="list">
+${p.points.map((s) => `<li><strong>${esc(s.title)}.</strong> ${esc(s.what)} <span class="small" style="overflow-wrap:anywhere">${filesOf(s.where, a)}</span></li>`).join("\n")}
+</ul>
+<p>${esc(p.limit)}</p>
+<h2 style="margin-top:2rem;font-size:1.5rem">What this audit found</h2>`;
 /** The audit's assessment of the whole app, for managers and auditors. */
 const assessed = (x: Assessment, a: Audit) => `<h2 style="margin-top:2rem;font-size:1.5rem">Overall security assessment, for managers and auditors</h2>
 <p>${esc(x.summary)}</p>
@@ -970,6 +978,7 @@ ${audits
     (a, i) => `<details class="audit"${i === 0 ? " open" : ""}>
 <summary><span class="label">${day(a.date)}</span><span class="audit-title">${esc(a.title)}</span><span class="audit-tally">${countOf(a, "Critical")} critical · ${countOf(a, "High")} high · ${countOf(a, "Medium")} medium · ${countOf(a, "Low")} low · ${countOf(a, "Informational")} informational · ${openOf(a)} open</span></summary>
 <div class="audit-body">
+${a.assessment ? purposeOf(a.assessment, a) : ""}
 <p class="lede">${esc(a.result)}</p>
 <ul class="list">
 <li><strong>Audited:</strong> commit <a href="${REPO}/commit/${esc(a.audited)}"><code>${esc(a.audited)}</code></a>${a.fixed ? `; fixes in <a href="${REPO}/commit/${esc(a.fixed)}"><code>${esc(a.fixed)}</code></a>` : ""}</li>

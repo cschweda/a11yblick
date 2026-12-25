@@ -10,7 +10,7 @@ const isPath = (file: string) => /^[\w@.\-\[\]/]+(\.[a-z]+|\/(Caddyfile|Dockerfi
 // Written from security/audits.json, as the README's section is.
 useHead({ title: "Security · a11yblick" });
 interface Finding { id: string; severity: string; title: string; finding: string; mitigation: string; status: string; where: string }
-interface Assessment { summary: string; strengths: { title: string; what: string; where: string }[]; concerns: { concern: string; answer: string }[]; watch: { title: string; now: string; next: string }[] }
+interface Assessment { purpose: { lead: string; points: { title: string; what: string; where: string }[]; limit: string }; summary: string; strengths: { title: string; what: string; where: string }[]; concerns: { concern: string; answer: string }[]; watch: { title: string; now: string; next: string }[] }
 interface Audit { id: string; date: string; number: number; title: string; audited: string; fixed: string | null; scope: string; method: string; result: string; findings: Finding[]; held: string[]; assessment?: Assessment }
 const { data } = await usePageData<{ audits: Audit[] }>("/api/security");
 const count = (a: Audit, severity: string) => a.findings.filter((f) => f.severity === severity).length;
@@ -54,6 +54,19 @@ const openSerious = computed(() => stillOpen.value.filter((f) => f.severity === 
         <span class="small muted">{{ count(a, "Critical") }} critical · {{ count(a, "High") }} high · {{ count(a, "Medium") }} medium · {{ count(a, "Low") }} low · {{ count(a, "Informational") }} informational · {{ open(a) }} open</span>
       </summary>
       <div class="audit-body">
+        <template v-if="a.assessment">
+          <h3>What a11yblick is built to do, and why it can be checked</h3>
+          <p class="lede">{{ a.assessment.purpose.lead }}</p>
+          <ul class="traps assess">
+            <li v-for="s in a.assessment.purpose.points" :key="s.title" class="panel">
+              <h4>{{ s.title }}</h4>
+              <p>{{ s.what }}</p>
+              <p class="small mono" style="overflow-wrap: anywhere"><template v-for="(file, n) in files(s.where)" :key="file">{{ n ? ", " : "" }}<a v-if="isPath(file)" :href="source(file, a.fixed ?? undefined)" rel="noreferrer">{{ file }}</a><template v-else>{{ file }}</template></template></p>
+            </li>
+          </ul>
+          <p style="margin-top: 1.25rem">{{ a.assessment.purpose.limit }}</p>
+          <h3 style="margin-top: 2rem">What this audit found</h3>
+        </template>
         <p class="lede">{{ a.result }}</p>
         <template v-if="a.assessment">
           <h3>Overall security assessment, for managers and auditors</h3>
@@ -76,7 +89,7 @@ const openSerious = computed(() => stillOpen.value.filter((f) => f.severity === 
               <tbody><tr v-for="w in a.assessment.watch" :key="w.title"><th scope="row" class="wide">{{ w.title }}</th><td class="wide">{{ w.now }}</td><td class="wide">{{ w.next }}</td></tr></tbody>
             </table>
           </div>
-          <h3 style="margin-top: 2rem">What was found</h3>
+          <h3 style="margin-top: 2rem">Every finding</h3>
         </template>
         <dl class="plainfacts">
           <div><dt>Audited</dt><dd>commit <a :href="commit(a.audited)" rel="noreferrer" class="mono">{{ a.audited }}</a><template v-if="a.fixed">; fixes in <a :href="commit(a.fixed)" rel="noreferrer" class="mono">{{ a.fixed }}</a></template></dd></div>

@@ -173,6 +173,21 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 <details open>
 <summary><strong>December 25, 2026: Sixth red team and blue team audit</strong> (0 critical, 2 high, 8 medium, 6 low, 3 informational; 1 open)</summary>
 
+**What a11yblick is built to do, and why it can be checked**
+
+a11yblick is built for a reader who doubts it. It gives each website one accessibility score, and it keeps what is needed to question that score: which tests ran, in which versions, on which page, and when. Nobody has to take its maker's word. The code, the rules, its results on test pages and the faults found in it are all public.
+
+- **One engine cannot hide what another finds.** Two independent, openly published testing engines read every page. If either one reports a failure, it counts, with a few exceptions that are published with their reasons. A third engine checks the result and never adds to the score. What only the third reports goes to a person. ([`packages/scan-core/src/merge.ts`](packages/scan-core/src/merge.ts), [`packages/scan-core/src/exceptions.ts`](packages/scan-core/src/exceptions.ts), [`packages/scan-core/src/cross-check.ts`](packages/scan-core/src/cross-check.ts))
+- **It is tested on pages where the right answer is known.** Each version is run against the W3C's own test cases and against pages broken on purpose. What the engines missed is published beside what they caught. If a change to the software would alter a result, its checks fail until someone writes down why. ([`corpus/gates.ts`](corpus/gates.ts), [`corpus/ledger/log.md`](corpus/ledger/log.md), [`rule-map/proof.json`](rule-map/proof.json))
+- **Every score leaves a trail.** Each page's result is written to a ledger with the versions of the tests that gave it. Every entry is sealed to the one before, so a later change shows when the ledger is verified. An admin can download it and hand it to an auditor. ([`packages/db/src/ledger.ts`](packages/db/src/ledger.ts))
+- **It does not flatter.** A page that could not be read is never counted as passed. A failure is called fixed only when a later scan reads the page again and no longer finds it. A site shows 100 only when no test failed and nothing that was found is still waiting for a check. ([`packages/db/src/store.ts`](packages/db/src/store.ts), [`packages/db/src/standard.ts`](packages/db/src/standard.ts))
+- **Doubt goes to a person, and the decision is on record.** A result the engines are unsure of is never counted as passed or failed. A person decides, and the decision is kept with a name and a date. Rejecting a failure as wrong needs a written reason, and the number rejected is shown beside the score to everyone who is signed in. ([`packages/db/src/store.ts`](packages/db/src/store.ts), [`packages/db/src/views.ts`](packages/db/src/views.ts))
+- **The records stay with their owner.** It runs on its owner's own server, with no tracking. No finding goes to its maker or to an AI service. There is no license to renew, so the records do not depend on a supplier staying in business. ([`LICENSE`](LICENSE), [`deploy/compose.base.yml`](deploy/compose.base.yml))
+
+What a score does not show: automated tests cover only part of WCAG 2.1 A and AA. a11yblick lists the requirements that need a person, and never says that a website meets the law. A score is evidence of what was tested, not a legal opinion.
+
+**What this audit found**
+
 Two high, eight medium, six low and three informational findings. Thirteen are fixed, two are mitigated, three are accepted, and one, low, is open. One of the two high findings was in a version that had not been released. Nobody got past a sign-in, a role or the list of what is public. Not covered: the live server, the containers and the web server in front of them, a real restore, email, the readings from Voicecap, the reading of sitemaps, and timing on the server's own system.
 
 **Overall security assessment, for managers and auditors**
