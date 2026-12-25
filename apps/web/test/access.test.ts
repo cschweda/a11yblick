@@ -151,7 +151,7 @@ describe("the public summary", () => {
     expect((await call("/technical")).status).toBe(200);
     const about = await call("/api/public/trust");
     expect(about.status).toBe(200);
-    expect(Object.keys((await about.json()) as object).sort()).toEqual(["proof", "version"]);
+    expect(Object.keys((await about.json()) as object).sort()).toEqual(["exceptions", "proof", "version"]);
     // Status says up or down and nothing else.
     const status = await call("/api/public/status");
     expect(status.status).toBe(200);

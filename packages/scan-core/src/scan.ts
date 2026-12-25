@@ -17,6 +17,7 @@ import { normalize } from "./normalize.ts";
 import type { Resolution } from "./normalize.ts";
 import { NETWORK_CAP_MS, QUIET_MS, SCAN_CORE_VERSION, STABILIZE_CAP_MS, TIMER_HORIZON_MS, agent, installAgent, render } from "./render.ts";
 import type { Network } from "./render.ts";
+import { applyExceptions, loadExceptions } from "./exceptions.ts";
 import { loadRuleMap, loadTrust } from "./rule-map.ts";
 import type { RuleMap, TrustTable } from "./rule-map.ts";
 import { FORMULA_VERSION, scorePage } from "./score.ts";
@@ -221,7 +222,7 @@ export function scanVersions(browser: Browser, map: RuleMap = loadRuleMap(), tru
     scanCore: SCAN_CORE_VERSION,
     formula: FORMULA_VERSION,
     ruleMap: map.version,
-    trust: trust.version,
+    trust: `${trust.version} / exceptions ${loadExceptions().version}`,
     axe: engines.find((e) => e.id === "axe")!.version,
     alfa: engines.find((e) => e.id === "alfa")!.version,
     playwright: PLAYWRIGHT_VERSION,
@@ -412,7 +413,7 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
     result.results = pass.flat.map((r, i) => normalize(r, pass!.resolutions[i] ?? null, map, frames[i])).sort(byIdentity);
     result.rulesFired = rulesFired(result.results, map);
     result.unmappedRules = result.rulesFired.filter((r) => r.mappedBy === "unmapped").map((r) => ruleKey(r.engine, r.ruleId));
-    const merged = merge(result.results, map, trust);
+    const merged = merge(applyExceptions(result.results), map, trust);
     result.findings = [...merged.findings, ...ownFindings(pass.images, map)];
     result.pageLevelFindings = merged.pageLevel;
     // An unstable page keeps its results, marked; it is never scored (§5.2).

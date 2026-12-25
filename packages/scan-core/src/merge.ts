@@ -116,6 +116,8 @@ function build(group: Group, map: RuleMap, trust: TrustTable, scored: Set<string
     kind: null,
   };
   if (lowTrust) finding.lowTrust = lowTrust;
+  const excepted = outcome === "failed" ? undefined : group.results.find((r) => r.exception);
+  if (excepted) finding.exception = excepted.exception!;
   return finding;
 }
 

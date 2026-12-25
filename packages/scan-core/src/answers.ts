@@ -93,6 +93,7 @@ export function checkResolutions(value: unknown, wanted: number): Resolution[] {
       snippet: snippet(v.snippet, 0),
       landmark: typeof v.landmark === "string" && LANDMARKS.has(v.landmark) ? v.landmark : "none",
       inContent: typeof v.inContent === "boolean" ? v.inContent : null,
+      ...(v.empty === true ? { empty: true } : {}),
     };
   });
 }

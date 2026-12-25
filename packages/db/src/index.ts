@@ -14,7 +14,7 @@ export { frontierAdd, frontierClaim, frontierDone, frontierSkip, frontierRelease
 export type { FrontierRow, FrontierSource, FrontierCounts } from "./frontier.ts";
 export { notePage } from "./store.ts";
 export { recordScore, relabelOwners, setPageAside, PAGE_GONE, SET_ASIDE } from "./store.ts";
-export { loadProof, loadTraps } from "@a11yblick/scan-core";
+export { loadExceptions, loadProof, loadTraps } from "@a11yblick/scan-core";
 export { alsoShown, issueShown, shownIn } from "./views.ts";
 export type { Beyond } from "./sites.ts";
 export { siteSummaries, siteOverview, scoreHistory, pointsGained, criteriaTable, understandingUrl, issueList, issueDetail, issueRescanPages, issuePages, pageList, pageDetail, scanList, scanDetail, reviewList, reviewGroups, setVerdict, measuredEnough, passMeasured, withdrawMeasured, exportIssues, exportOccurrences, exportPages, exportCriteria, exportReport, exportIssueReport, exportReportAll, exportReview, issueGroups, instanceCounts, engineFigures, engineDetail, publicSites, publicSummary, siteRecord } from "./views.ts";

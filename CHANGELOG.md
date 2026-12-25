@@ -4,6 +4,13 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.28] - 2026-12-24
+
+### Scoring
+
+- **Where the W3C's own rule passes what an engine fails, the W3C's rule now decides.** There is one such case so far: a list with nothing in it, such as the place where a site will later show a notification. Alfa fails it; the W3C's rule passes it. It never applies when axe-core fails the element too. Every case is listed with its reason on the technical details page, here and on a11yblick.com. Issues that were only this are taken back, not counted as fixed. The scan ledger keeps what earlier scans said.
+- **A page with a clock on it can be scored.** A page is left out of the score if it changes while it is tested. A line of text in which only the numbers change ("Up 6h 36m 7s") no longer counts as a change. Any change of wording, or to the page's code, still does.
+
 ## [1.0.27] - 2026-12-24
 
 Scores can change with this release, and more results can appear under Needs review.

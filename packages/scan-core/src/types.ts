@@ -70,6 +70,10 @@ export interface NormalizedResult {
   /** the host of the embedded frame the element is in, when it could not be reached inside it */
   frame?: string;
   impact?: string;
+  /** a failed element that holds nothing at all; see exceptions.ts */
+  empty?: true;
+  /** the W3C rule that passes what the engine failed; see exceptions.ts */
+  exception?: string;
 }
 
 export type ReconciledOutcome = "failed" | "passed" | "needsReview";
@@ -125,6 +129,8 @@ export interface Finding {
   kind: FixKind | null;
   /** set when a single-engine failure was moved to review by rule trust */
   lowTrust?: { rules: string[]; reason: string };
+  /** set when an engine failed it and the W3C's own rule, named here, passes it (exceptions.ts) */
+  exception?: string;
 }
 
 export type CriterionOutcome = "failed" | "passed" | "needsReview" | "notApplicable";
