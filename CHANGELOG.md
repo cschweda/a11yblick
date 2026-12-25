@@ -11,7 +11,12 @@ No score changes in this release.
 ### Added
 
 - **A notice that automated tests are only part of a review,** wherever a score is shown: the public scores page, every site's overview, record and printed report, each page's results, a single-page check, the explanation pages and a11yblick.com. It says that review by a person is still necessary, also at a score of 100.
+- **Review with a screen reader is named as part of it.** The notice says that a person must listen to the pages with NVDA, JAWS or another screen reader. It names Voicecap, ICJIA's program that records what NVDA announces, and says that a person must still listen to its results.
 - **It states how much is not tested.** The number of WCAG 2.1 A and AA requirements that no scored automated test addresses is counted from the software's own rule map, and each of them is listed. Statements by the W3C, the UK Government Digital Service and Deque are quoted or cited with links.
+
+### Changed
+
+- A score of 100 no longer says "nothing left to check". It says that no counted test failed and that no reported question is unresolved.
 
 ## [1.0.32] - 2026-12-25
 

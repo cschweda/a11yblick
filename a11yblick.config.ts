@@ -280,6 +280,13 @@ export const instance = {
       untestedTitle: "Not addressed by automated tests",
       untested: "Examples: whether the reading order makes sense, whether keyboard focus moves in a logical order, whether an error message explains the error.",
       judgment: "A person must also evaluate what automated tests cover only in part: for example, whether a text alternative describes the image, whether captions are accurate, and whether every function works with a keyboard and a screen reader.",
+      reader: {
+        title: "Review with a screen reader",
+        text: "Review by a person includes using the site with a screen reader, such as NVDA or JAWS. The reviewer listens to what the screen reader announces, and judges whether it is accurate, complete and in a sensible order, and whether each function can be operated.",
+        voicecap: "Voicecap, an open-source program by the Illinois Criminal Justice Information Authority, has NVDA read each page and records what NVDA announces. It supports this review and does not replace it: a person must still listen to Voicecap’s results and decide whether the page can be understood and used.",
+        name: "About Voicecap",
+        url: "https://github.com/ICJIA/voicecap",
+      },
       sources: [
         { text: "W3C: “Knowledgeable human evaluation is required to determine if a site is accessible.”", name: "Evaluating Web Accessibility", url: "https://www.w3.org/WAI/test-evaluate/" },
         { text: "UK Government Digital Service: of 142 deliberate barriers on one test page, the best of 13 automated tools found 40% and the lowest 13% (2018).", name: "Accessibility tool audit", url: "https://alphagov.github.io/accessibility-tool-audit/" },

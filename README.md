@@ -93,7 +93,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 
 ### A note on scores
 
-Automated testing finds a portion of accessibility barriers, not all of them. A score of 100 means that every page was read, no automated test failed, and nothing is left waiting for a person to check; until then the most a site can show is 99.9. It does not mean a site conforms to WCAG, and a11yblick never claims it does.
+Automated testing finds a portion of accessibility barriers, not all of them. A score of 100 means that every page was read, no automated test failed, and no question the tests reported is unresolved; until then the most a site can show is 99.9. Review by a person, including with a screen reader such as NVDA or JAWS, is still necessary at any score. It does not mean a site conforms to WCAG, and a11yblick never claims it does.
 
 ## After v1
 

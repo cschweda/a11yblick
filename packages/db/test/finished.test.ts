@@ -86,7 +86,7 @@ describe("100 means finished", () => {
     db.prepare("update score_history set score = 100, formula_version = '2'").run();
     recordFormula(db);
     expect(scoreHistory(db, site).at(-1)).toMatchObject({ cause: "review", score: 99.9 });
-    expect((db.prepare("select note, formula_version as v from score_history order by id desc limit 1").get() as { note: string; v: string })).toMatchObject({ v: FORMULA_VERSION, note: expect.stringContaining("nothing left to check") });
+    expect((db.prepare("select note, formula_version as v from score_history order by id desc limit 1").get() as { note: string; v: string })).toMatchObject({ v: FORMULA_VERSION, note: expect.stringContaining("no reported question is unresolved") });
     recordFormula(db);
     expect(scoreHistory(db, site)).toHaveLength(2);
   });

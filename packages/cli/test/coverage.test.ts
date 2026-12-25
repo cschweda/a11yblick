@@ -13,6 +13,8 @@ it("the notice says a person is still needed, and every outside figure has its s
   const { human } = config.instance.what;
   expect(human.heading).toMatch(/person/);
   expect(human.text).toMatch(/including a score of 100/);
+  expect(human.reader.text).toMatch(/NVDA or JAWS/);
+  expect(human.reader.voicecap).toMatch(/a person must still listen/);
   expect(human.sources.length).toBeGreaterThanOrEqual(3);
   for (const s of human.sources) expect(s.url).toMatch(/^https:\/\//);
 });

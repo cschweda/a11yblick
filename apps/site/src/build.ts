@@ -166,7 +166,7 @@ ${body}
 // Automated testing is only part of a review: the app's own notice (HumanReview.vue), from the same words and the same counts.
 const coverage = JSON.parse(readFileSync(`${ROOT}rule-map/coverage.json`, "utf8")) as { criteria: number; tested: number; untested: { id: string; title: string; level: string }[] };
 const H = W.human;
-const HUMAN_BRIEF = `<p class="human-brief"><span class="human-mark" aria-hidden="true">⚠</span><span><strong>${esc(H.heading)}</strong> Of ${coverage.criteria} WCAG 2.1 A and AA requirements, ${coverage.untested.length} are not addressed by the automated tests behind this score, and most of the others are tested only in part. <a href="/trust/#human">What a person must review</a></span></p>`;
+const HUMAN_BRIEF = `<p class="human-brief"><span class="human-mark" aria-hidden="true">⚠</span><span><strong>${esc(H.heading)}</strong> Of ${coverage.criteria} WCAG 2.1 A and AA requirements, ${coverage.untested.length} are not addressed by the automated tests behind this score, and most of the others are tested only in part. Review by a person includes listening to the pages with a screen reader, such as NVDA or JAWS. <a href="/trust/#human">What a person must review</a></span></p>`;
 const HUMAN = `<section id="human" class="human" aria-labelledby="human-h">
 <h2 id="human-h" class="human-h"><span class="human-mark" aria-hidden="true">⚠</span><span>${esc(H.heading)}</span></h2>
 <div class="human-body">
@@ -177,6 +177,7 @@ const HUMAN = `<section id="human" class="human" aria-labelledby="human-h">
 <div data-kind="untested"><p class="human-n">${coverage.untested.length} of ${coverage.criteria} requirements</p><p><strong>${esc(H.untestedTitle)}</strong></p><p>${esc(H.untested)}</p></div>
 </div>
 <p>${esc(H.judgment)}</p>
+<div class="human-reader"><p><strong>${esc(H.reader.title)}</strong></p><p>${esc(H.reader.text)}</p><p>${esc(H.reader.voicecap)} <a href="${H.reader.url}" rel="noopener noreferrer">${esc(H.reader.name)}</a></p></div>
 <details><summary>The ${coverage.untested.length} requirements that a person must evaluate in full</summary>
 <ul class="human-list small">${coverage.untested.map((c) => `<li>${c.id} ${esc(c.title)} (${c.level})</li>`).join("")}</ul></details>
 <p class="small">A requirement is one WCAG 2.1 Level A or AA success criterion. 4.1.1 Parsing is not counted: the W3C now considers it always satisfied for HTML.</p>

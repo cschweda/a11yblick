@@ -11,7 +11,7 @@ const none = coverage.untested.length;
 </script>
 
 <template>
-  <p v-if="brief" class="human-brief"><span class="human-mark" aria-hidden="true">⚠</span><span><strong>{{ h.heading }}</strong> Of {{ coverage.criteria }} WCAG 2.1 A and AA requirements, {{ none }} are not addressed by the automated tests behind this score, and most of the others are tested only in part.<template v-if="to">{{ " " }}<NuxtLink :to="to">What a person must review</NuxtLink></template></span></p>
+  <p v-if="brief" class="human-brief"><span class="human-mark" aria-hidden="true">⚠</span><span><strong>{{ h.heading }}</strong> Of {{ coverage.criteria }} WCAG 2.1 A and AA requirements, {{ none }} are not addressed by the automated tests behind this score, and most of the others are tested only in part. Review by a person includes listening to the pages with a screen reader, such as NVDA or JAWS.<template v-if="to">{{ " " }}<NuxtLink :to="to">What a person must review</NuxtLink></template></span></p>
   <section v-else id="human" class="human" aria-labelledby="human-h">
     <h2 id="human-h" class="human-h"><span class="human-mark" aria-hidden="true">⚠</span><span>{{ h.heading }}</span></h2>
     <div class="human-body">
@@ -30,6 +30,11 @@ const none = coverage.untested.length;
         </div>
       </div>
       <p>{{ h.judgment }}</p>
+      <div class="human-reader">
+        <p><strong>{{ h.reader.title }}</strong></p>
+        <p>{{ h.reader.text }}</p>
+        <p>{{ h.reader.voicecap }} <a :href="h.reader.url" rel="noopener noreferrer">{{ h.reader.name }}</a></p>
+      </div>
       <details>
         <summary>The {{ none }} requirements that a person must evaluate in full</summary>
         <ul class="human-list small"><li v-for="c in coverage.untested" :key="c.id"><span class="num">{{ c.id }}</span> {{ c.title }} ({{ c.level }})</li></ul>

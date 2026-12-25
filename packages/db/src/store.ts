@@ -245,7 +245,7 @@ export function recordFormula(db: Db): void {
     if (db.prepare("select 1 from scans where site_id = ? and state not in ('completed', 'failed', 'cancelled') limit 1").get(id)) continue;
     const last = db.prepare("select score, formula_version from score_history where site_id = ? order by id desc limit 1").get(id) as { score: number | null; formula_version: string | null } | undefined;
     if (!last || last.formula_version === FORMULA_VERSION || last.score === siteScore(db, id).score) continue;
-    transaction(db, () => recordScore(db, id, { cause: "review", note: "The rule for 100 changed, not the site: 100 now also means there is nothing left to check." }));
+    transaction(db, () => recordScore(db, id, { cause: "review", note: "The rule for 100 changed, not the site: 100 now also requires that every page was read and that no reported question is unresolved." }));
   }
 }
 
