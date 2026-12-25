@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { engineReasons, fmtDate, fmtScore, safeNext, scoreBand, webAddress, whereOf } from "../app/utils/format.ts";
+import { engineReasons, fmtDate, fmtScore, safeNext, scoreBand, webAddress, whereOf, scanReach } from "../app/utils/format.ts";
 
 // Where sign-in sends someone afterwards (security audit of December 20, 2026, finding 2).
 describe("after signing in", () => {
@@ -69,5 +69,18 @@ describe("the link to the page itself", () => {
     expect(webAddress("https://icjia.example.gov/a?b=1#c")).toBe("https://icjia.example.gov/a?b=1#c");
     expect(webAddress("http://localhost:8080/")).toBe("http://localhost:8080/");
     for (const url of ["javascript:alert(1)", " JaVaScRiPt:alert(1)", "java\nscript:alert(1)", "data:text/html,x", "file:///etc/passwd", "//example.org/", "/pages/1", "https://user:secret@example.org/", "", null, undefined]) expect(webAddress(url), String(url)).toBeNull();
+  });
+});
+
+describe("what a scan reached, in words", () => {
+  it("is the number of pages when every address was a page that could be tested", () => {
+    expect(scanReach({ scanned: 14 }, 14)).toBe("14 pages");
+    expect(scanReach({ scanned: 1 }, 1)).toBe("1 page");
+    expect(scanReach({}, 3)).toBe("3 pages");
+  });
+  it("says what became of the rest, so that it adds up beside the pages in the score", () => {
+    expect(scanReach({ scanned: 14, "not-html": 1 }, 15)).toBe("15 addresses: 14 pages tested, 1 not a web page");
+    expect(scanReach({ scanned: 7, unstable: 5 }, 12)).toBe("12 addresses: 7 pages tested, 5 kept changing while being tested");
+    expect(scanReach({ scanned: 103, "redirected-out": 1, failed: 2, gone: 0 }, 106)).toBe("106 addresses: 103 pages tested, 1 leading to another site, 2 that could not be opened");
   });
 });

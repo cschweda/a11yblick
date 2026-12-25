@@ -47,7 +47,7 @@ function notReadSoFar(db: Db, scanId: number): ScanProgress["notRead"] {
 export interface SiteStatus {
   siteId: number;
   /** the last scan that completed */
-  lastScan: { scanId: number; type: string; finishedAt: string; pages: number } | null;
+  lastScan: { scanId: number; type: string; finishedAt: string; pages: number; byStatus: Record<string, number> } | null;
   /** the last scan that ended any other way, if it is more recent */
   lastProblem: { scanId: number; state: string; finishedAt: string | null } | null;
   nextScheduled: NextScheduled | null;
@@ -131,7 +131,7 @@ export function siteStatus(db: Db, siteId: number, at: Date = new Date()): SiteS
 
   return {
     siteId,
-    lastScan: last?.finished_at ? { scanId: last.id, type: last.type, finishedAt: last.finished_at, pages: last.pages_done } : null,
+    lastScan: last?.finished_at ? { scanId: last.id, type: last.type, finishedAt: last.finished_at, pages: last.pages_done, byStatus: storedCounts(last.status_counts) } : null,
     lastProblem: problem && (!last || (problem.finished_at ?? "") > (last.finished_at ?? "")) ? { scanId: problem.id, state: problem.state, finishedAt: problem.finished_at } : null,
     nextScheduled: nextScheduled(db, siteId),
     current,

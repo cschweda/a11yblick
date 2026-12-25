@@ -237,14 +237,14 @@ describe("site status (design §6.4)", () => {
 
     const first = startScan(db, site, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 100 });
     const began = new Date(Date.now() - 2 * 3_600_000);
-    db.prepare("update scans set started_at = ?, scanning_started_at = ?, pages_done = 100 where id = ?").run(began.toISOString(), began.toISOString(), first);
+    db.prepare("update scans set started_at = ?, scanning_started_at = ?, pages_done = 100, status_counts = ? where id = ?").run(began.toISOString(), began.toISOString(), JSON.stringify({ scanned: 99, "not-html": 1 }), first);
     finishScan(db, first, "completed");
 
     requestScan(db, site, { type: "full", trigger: "user", by: "ana" });
     const scanId = start(db)!;
     requestScan(db, site, { type: "incremental", trigger: "user", by: "ben" });
     let status = siteStatus(db, site);
-    expect(status.lastScan).toMatchObject({ scanId: first, type: "full", pages: 100 });
+    expect(status.lastScan).toMatchObject({ scanId: first, type: "full", pages: 100, byStatus: { scanned: 99, "not-html": 1 } });
     expect(status.nextScheduled!.type).toBe("full");
     expect(status.current).toMatchObject({ scanId, state: "discovering", secondsLeft: null });
     expect(status.queued).toMatchObject({ type: "incremental", requestedBy: ["ben"] });

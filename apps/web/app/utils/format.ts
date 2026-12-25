@@ -111,6 +111,23 @@ export const stateOf = (value: string | null | undefined): { mark: string; word:
   return { mark, word };
 };
 
+/** What became of the addresses a scan could not test. */
+const NOT_TESTED: Record<string, string> = {
+  "not-html": "not a web page",
+  unstable: "kept changing while being tested",
+  "redirected-out": "leading to another site",
+  failed: "that could not be opened",
+  blocked: "that refused the scanner",
+  gone: "no longer there",
+  skipped: "skipped",
+};
+/** How many addresses a scan went to and what they were, so that it adds up beside "Pages in the score". */
+export function scanReach(byStatus: Record<string, number>, pages: number): string {
+  const rest = Object.entries(byStatus).filter(([status, n]) => status !== "scanned" && n > 0);
+  if (rest.length === 0) return plural(pages, "page");
+  return `${plural(pages, "address", "addresses")}: ${plural(byStatus.scanned ?? 0, "page")} tested, ${rest.map(([status, n]) => `${fmtInt(n)} ${NOT_TESTED[status] ?? status}`).join(", ")}`;
+}
+
 const AGREEMENT: Record<string, string> = {
   "both-agree": "Alfa and axe-core agree",
   "alfa-only": "Alfa only",

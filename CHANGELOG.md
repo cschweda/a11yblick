@@ -4,6 +4,15 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.27] - 2026-12-24
+
+Scores can change with this release, and more results can appear under Needs review.
+
+### Fixed
+
+- **Alfa now sees each site's whole design.** On meeting one kind of style rule it does not know, Alfa dropped the entire style sheet without saying so. On 8 of the 9 sites then monitored it had tested pages without their main style sheet. axe-core was not affected and tested every page in full, so what the two engines both test was still tested once. On the home pages of those sites no new failure was found; one false alarm is gone (a hidden message for screen readers, taken for visible text). Alfa now also asks whether the keyboard focus can be seen where a style sheet changes it, so Needs review grows on some sites.
+- "Last scanned" says what became of every address, so that it adds up beside "Pages in the score": "15 addresses: 14 pages tested, 1 not a web page".
+
 ## [1.0.26] - 2026-12-24
 
 No score changes with this release.

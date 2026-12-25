@@ -194,6 +194,7 @@ The user agent is honest: `a11yblick/<version> (+https://a11yblick.com/scanner)`
 ### 5.3 Run the engines
 
 - Both engines run on the same stabilized page. A mutation counter runs across both engine passes; if the DOM changed, the page is re-stabilized and both engines re-run once; if it changes again, the page is `unstable`.
+- **Alfa is shown every style rule it can read** (since 1.0.27, `packages/scan-core/src/engines/alfa.ts`). Its code for copying a page gives up a whole style sheet, silently, on meeting one kind of rule it does not know, such as the `@property` that Tailwind 4 writes into every sheet; it then judges the page as if it had no design. On 8 of the first 9 sites monitored it had missed the main style sheet. While it copies the page, the sheets it is shown leave out the kinds it does not know; the package is not changed, and the page is as it was afterwards. What stands inside such a rule (`@container`) is still not seen by Alfa; axe-core reads the finished page and is not affected.
 - Stored results are sorted (engine, rule, element), since the engines do not promise an order.
 - Engine versions are recorded with every result.
 
