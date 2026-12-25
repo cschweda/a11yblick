@@ -1,8 +1,9 @@
+import { storedPairs } from "./stored.ts";
 import { levelOf, ratio, scoredCriteria } from "@a11yblick/scan-core";
 import { imagePages } from "./images.ts";
 import { ledgerPage, ledgerReview, ledgerScan } from "./ledger.ts";
 import type { LedgerScore } from "./ledger.ts";
-import type { CriterionOutcome, Finding, PageResult, PageStatus, RuleMap, Versions } from "@a11yblick/scan-core";
+import type { CriterionOutcome, CrossFinding, Finding, PageResult, PageStatus, RuleMap, Versions } from "@a11yblick/scan-core";
 import config from "../../../a11yblick.config.ts";
 import { transaction } from "./open.ts";
 import type { Db } from "./open.ts";
@@ -429,8 +430,9 @@ export function engineNotes(finding: Pick<Finding, "rules">): EngineNote[] {
 
 /** The notes' row: one for all the elements the engines said the same of. */
 function noteId(db: Db, finding: Finding): number | null {
-  if (finding.rules.length === 0) return null;
-  const body = json(engineNotes(finding));
+  const cross = finding.label === "ibm-only" ? (finding as CrossFinding) : null;
+  if (finding.rules.length === 0 && !cross) return null;
+  const body = json(cross ? [{ engine: "ibm", rule: cross.check.replace(/^ibm-/, ""), outcome: "failed", message: cross.message.slice(0, NOTE_MAX) } satisfies EngineNote] : engineNotes(finding));
   db.prepare("insert into engine_notes (body) values (?) on conflict(body) do nothing").run(body);
   return (db.prepare("select id from engine_notes where body = ?").get(body) as { id: number }).id;
 }
@@ -466,18 +468,29 @@ function storeResult(db: Db, scanId: number, pageId: number, page: PageResult, i
     pairs[row.criterion] = { outcome: row.outcome, issues: row.outcome === "failed" ? [...(issueIdsByCriterion.get(row.criterion) ?? [])].sort((a, b) => a - b) : [] };
   }
   db.prepare(
-    "insert into page_results (page_id, scan_id, pairs, passed, failed, needs_review, not_applicable, comparison, images_unread, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
-      "on conflict(scan_id, page_id) do update set pairs = excluded.pairs, passed = excluded.passed, failed = excluded.failed, needs_review = excluded.needs_review, not_applicable = excluded.not_applicable, comparison = excluded.comparison, images_unread = excluded.images_unread",
-  ).run(pageId, scanId, json(pairs), score.passed, score.failed, score.needsReview, score.notApplicable, json(page.engineComparison), page.imageText?.unread ?? null, at);
+    "insert into page_results (page_id, scan_id, pairs, passed, failed, needs_review, not_applicable, comparison, images_unread, cross_check, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+      "on conflict(scan_id, page_id) do update set pairs = excluded.pairs, passed = excluded.passed, failed = excluded.failed, needs_review = excluded.needs_review, not_applicable = excluded.not_applicable, comparison = excluded.comparison, images_unread = excluded.images_unread, cross_check = excluded.cross_check",
+  ).run(pageId, scanId, json(pairs), score.passed, score.failed, score.needsReview, score.notApplicable, json(page.engineComparison), page.imageText?.unread ?? null, crossOf(page), at);
   const id = (db.prepare("select id from page_results where scan_id = ? and page_id = ?").get(scanId, pageId) as { id: number }).id;
   // A page that was read is a page of the site again, whoever set it aside.
   db.prepare("update pages set latest_scanned_result_id = ?, content_hash = coalesce(?, content_hash), set_aside_at = null, set_aside_by = null, set_aside_reason = null where id = ?").run(id, page.contentHash ?? null, pageId);
   return id;
 }
 
+/** What is kept of the third engine for the page: its answers, not its elements, which are in Needs review. */
+function crossOf(page: PageResult): string | null {
+  if (page.crossCheck === undefined) return null;
+  if (page.crossCheck === null) return json({ ran: false });
+  const { version, criteria, failures, alone, unplaced } = page.crossCheck;
+  return json({ version, criteria, failures, alone: alone.length, unplaced });
+}
+
 function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number, page: PageResult): void {
   const present = new Set<number>();
-  const review = page.findings.filter((f) => f.outcome === "needsReview" && f.fingerprint);
+  const review: Finding[] = [...page.findings.filter((f) => f.outcome === "needsReview" && f.fingerprint), ...(page.crossCheck?.alone ?? [])];
+  // The third engine's rules are not in the rule map: their names are kept as they come up.
+  const named = db.prepare("insert into checks (id, name, criteria, owner, act) values (?, ?, ?, 'code', '[]') on conflict(id) do update set name = excluded.name, criteria = excluded.criteria");
+  for (const f of page.crossCheck?.alone ?? []) named.run(f.check, f.title, json(f.criteria));
   // Contrast measured for the element, when the scan measured it (§5.9). Only
   // for the AA check: the measurement is against WCAG 1.4.3's ratios.
   const measures = new Map((page.contrast ?? []).map((m) => [m.nodePath, m]));
@@ -514,9 +527,11 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
   }
   // Gone from the page: an item nobody judged is dropped; a judged one is
   // kept, marked absent, in case the same thing comes back.
-  const rows = db.prepare("select id, verdict from review_items where page_id = ? and present = 1").all(pageId) as { id: number; verdict: string }[];
+  const rows = db.prepare("select id, verdict, agreement from review_items where page_id = ? and present = 1").all(pageId) as { id: number; verdict: string; agreement: string }[];
   for (const row of rows) {
     if (present.has(row.id)) continue;
+    // The third engine was not run this time: nothing is known to have gone.
+    if (row.agreement === "ibm-only" && !page.crossCheck) continue;
     if (row.verdict === "unreviewed") db.prepare("delete from review_items where id = ?").run(row.id);
     else db.prepare("update review_items set present = 0 where id = ?").run(row.id);
   }
@@ -650,7 +665,7 @@ export function siteScore(db: Db, siteId: number): SiteScore {
       continue;
     }
     out.pagesIncluded++;
-    for (const pair of Object.values(JSON.parse(page.pairs) as Record<string, Pair>)) {
+    for (const pair of Object.values(storedPairs(page.pairs) ?? {})) {
       if (pair.outcome === "passed") out.passed++;
       else if (pair.outcome === "needsReview") out.needsReview++;
       else if (pair.outcome === "failed") {

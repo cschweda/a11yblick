@@ -178,6 +178,7 @@
     walk(document, (el) => void passed.add(el));
     await scrollThrough();
     await imagesLoaded(Math.min(2000, capMs));
+    await measuredAgain(Math.min(2000, capMs));
     return settle(quietMs, capMs);
   }
 
@@ -197,6 +198,20 @@
       found = box.width > 0 && box.height > 0 && (box.bottom > window.innerHeight || el.ownerDocument !== document);
     });
     return found;
+  }
+
+  /**
+   * Some scripts measure text to place things (a menu that slides to its
+   * current item) and do it before or after the web fonts arrive, as it
+   * happens, so the same page lands in one of several places. Once the fonts
+   * are there the page is told what a change of window size tells it, and
+   * measures again.
+   */
+  async function measuredAgain(capMs) {
+    const fonts = document.fonts;
+    if (!fonts || fonts.size === 0) return;
+    await Promise.race([fonts.ready, new Promise((resolve) => setTimeout(resolve, capMs))]);
+    window.dispatchEvent(new Event("resize"));
   }
 
   /** Wait (briefly) for images that have started loading to finish. */
@@ -629,13 +644,13 @@
     }
     const body = document.body;
     return {
-      title: document.title || "",
+      title: (document.title || "").slice(0, 1000),
       elements,
       frames,
       matched,
       textLength: body ? (body.innerText || "").trim().length : 0,
       html: document.documentElement ? document.documentElement.outerHTML.slice(0, 200000) : "",
-      contentType: document.contentType || "",
+      contentType: (document.contentType || "").slice(0, 200),
       links: [...links].slice(0, 5000),
       content,
     };

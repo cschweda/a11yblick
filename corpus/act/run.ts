@@ -6,7 +6,7 @@
 // test cases and their expected outcomes, not this project.
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
-import { RULE_MAP_DIR, loadRuleMap, scanPages } from "@a11yblick/scan-core";
+import { CROSS_CHECK_VERSION, RULE_MAP_DIR, crossOutcome, crossRules, loadRuleMap, scanPages } from "@a11yblick/scan-core";
 import type { EngineId, Outcome, PageResult, TrustTable } from "@a11yblick/scan-core";
 import { writeResult } from "../lib/out.ts";
 import { serve } from "../lib/server.ts";
@@ -49,6 +49,8 @@ export interface ActReport {
   rules: RuleReport[];
   /** per engine, per ACT rule: all of the engine's rules for it taken together */
   combined: { engine: EngineId; actRule: string; actName: string; approved: boolean; rules: string[]; cases: number; verdicts: Record<Verdict, number> }[];
+  /** the third engine, which never scores (design §5.14), judged in the same way: one line per rule and ACT rule */
+  cross: { version: string; notRun: number; rules: { rule: string; actRule: string; approved: boolean; cases: number; verdicts: Record<Verdict, number> }[] };
   /** ACT rules neither engine has a rule for */
   notImplemented: Record<EngineId, { actRule: string; actName: string; approved: boolean }[]>;
   durationMs: number;
@@ -120,6 +122,8 @@ export async function runAct(options: { concurrency?: number; only?: string } = 
   const rules = new Map<string, RuleReport>();
   const combined = new Map<string, ActReport["combined"][number]>();
   const notRun: ActReport["cases"]["notRun"] = [];
+  const cross = new Map<string, ActReport["cross"]["rules"][number]>();
+  let crossNotRun = 0;
   const actRules = new Map<string, { name: string; approved: boolean }>();
 
   cases.forEach((testcase, i) => {
@@ -138,6 +142,17 @@ export async function runAct(options: { concurrency?: number; only?: string } = 
       notRun.push({ testcase: testcase.testcaseId, actRule: testcase.ruleId, status: "needs-internet", reason: `needs ${hosts}` });
       return;
     }
+    if (!page.crossCheck) crossNotRun++;
+    else
+      for (const rule of crossRules().keys()) {
+        const outcome = crossOutcome(rule, testcase.ruleId, page.crossCheck.answers);
+        if (outcome === null) continue;
+        const key = `${rule}\u0000${testcase.ruleId}`;
+        const line = cross.get(key) ?? { rule, actRule: testcase.ruleId, approved: testcase.approved, cases: 0, verdicts: emptyVerdicts() };
+        line.cases++;
+        line.verdicts[judge(testcase.expected, outcome)]++;
+        cross.set(key, line);
+      }
     const impl = implementers.get(testcase.ruleId);
     if (!impl) return;
     for (const engine of ["alfa", "axe"] as const) {
@@ -176,6 +191,7 @@ export async function runAct(options: { concurrency?: number; only?: string } = 
     cases: { total: cases.length, run: cases.length - notRun.length, notRun },
     rules: [...rules.values()].sort((a, b) => a.rule.localeCompare(b.rule) || a.actRule.localeCompare(b.actRule)),
     combined: [...combined.values()].sort((a, b) => a.actRule.localeCompare(b.actRule) || a.engine.localeCompare(b.engine)),
+    cross: { version: CROSS_CHECK_VERSION, notRun: crossNotRun, rules: [...cross.values()].sort((a, b) => a.rule.localeCompare(b.rule) || a.actRule.localeCompare(b.actRule)) },
     notImplemented,
     durationMs: Math.round(performance.now() - started),
   };

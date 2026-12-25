@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import type { Browser, Page } from "playwright";
 import { labelSet } from "./content-code.ts";
 import { compareEngines } from "./engine-compare.ts";
+import { crossCheck } from "./cross-check.ts";
 import { seeFocus } from "./focus.ts";
 import type { Box } from "./focus.ts";
 import { measureContrast, measureOnPhone } from "./contrast.ts";
@@ -266,7 +267,7 @@ function withoutPersonalData(result: PageResult): PageResult {
     return masked as T;
   };
   for (const r of result.results) r.nodePath = clean(r.nodePath);
-  for (const f of result.findings) f.nodePath = clean(f.nodePath);
+  for (const f of [...result.findings, ...(result.crossCheck?.alone ?? [])]) f.nodePath = clean(f.nodePath);
   for (const c of result.contrast ?? []) c.nodePath = clean(c.nodePath);
   for (const f of result.focus ?? []) f.nodePath = clean(f.nodePath);
   for (const i of result.imageText?.asked ?? []) i.nodePath = clean(i.nodePath);
@@ -344,7 +345,8 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
       // Hash-like tokens a framework generates on every build or request
       // (data-v-7ba5bd90, a nonce) are not a change to the page.
       result.contentHash = createHash("sha256")
-        .update(info.content.replace(/\b(?=[0-9a-f]*\d)[0-9a-f]{6,}\b/gi, "").replace(/\s+/g, " "))
+        // An empty class says what no class says; scripts that take a class off leave one or the other.
+        .update(info.content.replace(/ class=""/g, "").replace(/\b(?=[0-9a-f]*\d)[0-9a-f]{6,}\b/gi, "").replace(/\s+/g, " "))
         .digest("hex")
         .slice(0, 32);
     }
@@ -468,6 +470,16 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
           labelSet([result], map);
         }
       }
+    }
+    if (scanning.crossCheck.run && result.status === "scanned") {
+      // The score is settled and the pictures are taken: a third engine can change neither (design §5.14).
+      const from = performance.now();
+      result.crossCheck = await agent<void>(page, "clearShot")
+        .then(() => crossCheck(page, result.findings, map))
+        // Asked once more: the agent answers only while the page that was scored is still there.
+        .then((cross) => agent<void>(page, "clearShot").then(() => cross))
+        .catch(() => null);
+      timing.crossMs = Math.round(performance.now() - from);
     }
     const known = new Set((result.contrast ?? []).map((m) => m.nodePath));
     const missed = unsure.filter((t) => !known.has(t.nodePath));

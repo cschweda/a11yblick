@@ -67,7 +67,7 @@ dc up -d
 
 A backup taken before an update is restored the same way, from `/backups/a11yblick-<time>.db`.
 
-`restore` checks the file before using it, restores the accounts copy taken with it, signs everyone out, withdraws open invitations, and keeps what was there beside it as `…before-restore-<time>` (remove those once you are sure). Everything that happened after the backup is gone: scans since then will run again on schedule, and anyone disabled, demoted or taken off a site since then has that undone. Look at **Admin → People** before telling people it is back.
+`restore` checks the file before using it, restores the accounts copy taken with it, signs everyone out, withdraws open invitations, turns the public pages off if they were on (turn them on again under Admin → Public summary), and keeps what was there beside it as `…before-restore-<time>` (remove those once you are sure). Everything that happened after the backup is gone: scans since then will run again on schedule, and anyone disabled, demoted or taken off a site since then has that undone. Look at **Admin → People** before telling people it is back.
 
 ## 4. When an update goes wrong
 

@@ -33,9 +33,9 @@ interface EngineProof {
 }
 export interface Proof {
   countedOn: string;
-  engines: { alfa: string; axe: string };
+  engines: { alfa: string; axe: string; ibm: string };
   tests: { total: number; passed: number };
-  act: { cases: number; run: number; alfa: EngineProof; axe: EngineProof; lowTrustRules: number };
+  act: { cases: number; run: number; alfa: EngineProof; axe: EngineProof; ibm: EngineProof; lowTrustRules: number };
   traps: { total: number; held: number };
   recorded: { pages: number; runsEach: number; identical: number };
   selfScan: { screens: number; failures: number; toReview: number };
@@ -43,21 +43,21 @@ export interface Proof {
 
 export function measure(): Omit<Proof, "countedOn"> | null {
   const vitest = read<{ numTotalTests: number; numFailedTests: number }>("vitest.json");
-  const act = read<{ engines: { alfa: string; axe: string }; cases: { total: number; run: number }; rules: { engine: "alfa" | "axe"; cases: number; verdicts: Verdicts }[] }>("act.json");
+  const act = read<{ engines: { alfa: string; axe: string }; cases: { total: number; run: number }; rules: { engine: "alfa" | "axe"; cases: number; verdicts: Verdicts }[]; cross?: { version: string; rules: { cases: number; verdicts: Verdicts }[] } }>("act.json");
   const traps = read<{ outcomes: { failures: string[] }[] }>("traps.json");
   const recorded = read<{ pages: { determinism: { identical: boolean; runs?: number } }[] }>("recorded.json");
   const self = read<{ screens: number; failures: unknown[] | number; needsReview: number }>("self-scan.json");
-  if (!vitest || !act || !traps || !recorded || !self) return null;
-  const engine = (name: "alfa" | "axe"): EngineProof => {
-    const rules = act.rules.filter((r) => r.engine === name);
+  if (!vitest || !act?.cross || !traps || !recorded || !self) return null;
+  const engine = (name: "alfa" | "axe" | "ibm"): EngineProof => {
+    const rules = name === "ibm" ? act.cross!.rules : act.rules.filter((r) => r.engine === name);
     const sum = (pick: (v: Verdicts) => number) => rules.reduce((n, r) => n + pick(r.verdicts), 0);
     return { rules: rules.length, cases: rules.reduce((n, r) => n + r.cases, 0), correct: sum((v) => v.correct), couldNotTell: sum((v) => v.cantTell), missed: sum((v) => v.missed), falsePositives: sum((v) => v["false-positive-passed"] + v["false-positive-inapplicable"]) };
   };
   const trust = JSON.parse(readFileSync(fileURLToPath(new URL("../rule-map/trust.json", import.meta.url)), "utf8")) as { rules: Record<string, { trust: string }> };
   return {
-    engines: act.engines,
+    engines: { ...act.engines, ibm: act.cross.version },
     tests: { total: vitest.numTotalTests, passed: vitest.numTotalTests - vitest.numFailedTests },
-    act: { cases: act.cases.total, run: act.cases.run, alfa: engine("alfa"), axe: engine("axe"), lowTrustRules: Object.values(trust.rules).filter((r) => r.trust === "low").length },
+    act: { cases: act.cases.total, run: act.cases.run, alfa: engine("alfa"), axe: engine("axe"), ibm: engine("ibm"), lowTrustRules: Object.values(trust.rules).filter((r) => r.trust === "low").length },
     traps: { total: traps.outcomes.length, held: traps.outcomes.filter((o) => o.failures.length === 0).length },
     recorded: { pages: recorded.pages.length, runsEach: 5, identical: recorded.pages.filter((p) => p.determinism.identical).length },
     selfScan: { screens: self.screens, failures: Array.isArray(self.failures) ? self.failures.length : self.failures, toReview: self.needsReview },

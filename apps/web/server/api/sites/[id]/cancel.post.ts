@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
   if (body.what === "queued") {
     const queued = lib.queuedRequest(db, siteId);
     if (!queued) return fail(400, "Nothing is waiting.");
-    const requesters = JSON.parse(queued.requested_by || "[]") as string[];
+    const requesters = lib.storedTexts(lib.stored(queued.requested_by));
     if (!isAdmin && !requesters.includes(session.user.email)) return fail(403, "Only the person who asked for it, or an admin, can cancel a waiting scan.");
     lib.cancelRequest(db, queued.id);
     await record(event, "scan.request-cancelled", `site:${siteId}`, { request: queued.id });

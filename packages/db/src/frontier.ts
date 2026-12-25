@@ -15,6 +15,8 @@ export interface FrontierRow {
   lastmod: string | null;
   state: "pending" | "claimed" | "done" | "skipped";
   reason: string | null;
+  /** times the scanner stopped while on it */
+  lost: number;
 }
 
 /** Add an address. False when the scan already knew it. */
@@ -77,9 +79,9 @@ export function frontierRelease(db: Db, scanId: number, url: string): void {
   db.prepare("update frontier set state = 'pending' where scan_id = ? and url = ? and state = 'claimed'").run(scanId, url);
 }
 
-/** After a restart: whatever was being visited is visited again. */
-export function frontierReleaseAll(db: Db, scanId: number): number {
-  return Number(db.prepare("update frontier set state = 'pending' where scan_id = ? and state = 'claimed'").run(scanId).changes);
+/** After a restart, or a pause: whatever was being visited is visited again. `lost`: the scanner stopped without a word, and one of these pages may be why. */
+export function frontierReleaseAll(db: Db, scanId: number, lost = false): number {
+  return Number(db.prepare(`update frontier set state = 'pending'${lost ? ", lost = lost + 1" : ""} where scan_id = ? and state = 'claimed'`).run(scanId).changes);
 }
 
 export interface FrontierCounts {
@@ -148,7 +150,7 @@ export function workerStopped(db: Db): void {
 
 /** Is a worker at work on this database? One that stopped in good order is not, however lately it was heard from. */
 export function workerRunning(db: Db, withinSeconds: number, now: Date = new Date()): boolean {
-  const row = db.prepare("select heartbeat_at, json_extract(info, '$.stoppedAt') as stopped_at from worker_state where id = 1").get() as { heartbeat_at: string; stopped_at: string | null } | undefined;
+  const row = db.prepare("select heartbeat_at, json_extract(case when json_valid(info) then info end, '$.stoppedAt') as stopped_at from worker_state where id = 1").get() as { heartbeat_at: string; stopped_at: string | null } | undefined;
   if (!row) return false;
   if (row.stopped_at && row.stopped_at >= row.heartbeat_at) return false;
   return now.getTime() - new Date(row.heartbeat_at).getTime() < withinSeconds * 1000;

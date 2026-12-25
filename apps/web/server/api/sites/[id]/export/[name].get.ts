@@ -1,3 +1,4 @@
+import { ownReport } from "../../../../utils/voicecap";
 import { core } from "../../../../utils/core";
 import { sendCsv } from "../../../../utils/csv";
 import { issueFilter, pageFilter, reviewFilter } from "../../../../utils/filters";
@@ -28,7 +29,7 @@ export default heavyHandler(async (event) => {
             : name === "images-to-fix"
               ? lib.exportImages(db, siteId)
               : name === "screen-reader"
-                ? lib.exportReadings(db, siteId)
+                ? lib.exportReadings(db, siteId, new Date(), (address) => ownReport(address))
                 : null;
   if (!file) return fail(404, "Not found.");
   await record(event, "export", `site:${siteId}`, { file: name });

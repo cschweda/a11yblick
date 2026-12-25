@@ -106,7 +106,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
     // Discovery. Done again after an interruption: it only adds.
     syncChecks(db, options.map);
     if (scan.state !== "discovering") setScanState(db, scanId, "discovering");
-    const released = frontierReleaseAll(db, scanId);
+    const released = frontierReleaseAll(db, scanId, true);
     if (released) log({ event: "resumed", scanId, pagesRetried: released });
     const { robots, notes } = await discover(db, scan, site, { ...options.net, stop: () => Boolean(options.stopping?.()) || read().cancel_requested === 1 });
     const rules = rulesFor(site, robots);
@@ -145,7 +145,8 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
       let links: string[] | null = null;
       const home = Boolean(options.shots) && isHome(row.url, site.base_url);
       const noPicture = home && homePictureAt(options.shots!, site.id) === null;
-      if (scan.type === "incremental") {
+      const givenUp = row.lost >= config.crawl.lostAtMost;
+      if (scan.type === "incremental" && !givenUp) {
         const known = db
           .prepare(
             "select p.lastmod, p.content_hash, p.latest_status, (select r.created_at from page_results r where r.id = p.latest_scanned_result_id) as scanned_at from pages p where p.site_id = ? and p.url = ?",
@@ -170,7 +171,9 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
 
       let page: PageResult;
       try {
-        page = await options.browsers.use((browser) => scanPage(browser, row.url, home ? { ...pageOptions, homePicture: true } : pageOptions));
+        // The count is kept in the database: the scanner that would have remembered is the one that went down.
+        if (givenUp) page = await options.browsers.use(async (browser) => failedResult(browser, row.url, `the scanner stopped ${row.lost} times while it was on this page`, options.map, options.trust));
+        else page = await options.browsers.use((browser) => scanPage(browser, row.url, home ? { ...pageOptions, homePicture: true } : pageOptions));
       } catch (error) {
         // The scanner's own failure (a browser that died), not the page's.
         const tries = (failures.get(row.url) ?? 0) + 1;

@@ -1,6 +1,12 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:https";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import * as lib from "@a11yblick/db";
-import { fetchReadings, ownReport, voicecapOn } from "../server/utils/voicecap.ts";
+import { fetchReadings as fetchAll, ownReport, readElsewhere, voicecapOn } from "../server/utils/voicecap.ts";
 
 const base = "https://voicecap.example.org/";
 const report = { schemaVersion: 1, kind: "voicecap-report", siteAddress: "https://dvfr.example.org/", screenReader: "NVDA", generated: { at: "2026-11-11" }, pages: [{ path: "/", status: "transcribed", captured: { read: 3 }, firstLines: ["link"], flags: [], transcriptsFrom: { run: "2026-11-04_0654" } }] };
@@ -16,6 +22,10 @@ function server(answers: Record<string, unknown>) {
   return { asked, fetcher };
 }
 const env = { A11YBLICK_VOICECAP_URL: base } as NodeJS.ProcessEnv;
+
+/** As the app does it, but in this process and with these answers. */
+const fetchReadings = (o: { db: () => lib.Db; lib: typeof lib; env: NodeJS.ProcessEnv; fetch: typeof fetch; maxBytes?: number }) =>
+  fetchAll({ db: o.db, lib: o.lib, read: (held) => lib.voicecapReports({ env: o.env, held, fetch: o.fetch, ...(o.maxBytes === undefined ? {} : { maxBytes: o.maxBytes }) }) });
 
 describe("the Voicecap reports", () => {
   it("is off until an address is set, and that address must be https", () => {
@@ -73,4 +83,31 @@ describe("the Voicecap reports", () => {
     const s = server({ [`${base}sites.json`]: "x".repeat(2000) });
     await expect(fetchReadings({ db: () => lib.openDb(":memory:"), lib, env, fetch: s.fetcher, maxBytes: 1000 })).rejects.toThrow(/too large/);
   });
+});
+
+describe("the process that reads them", () => {
+  it("keeps what it can, and running out of memory costs the app nothing but the reading", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "a11yblick-voicecap-"));
+    execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost", "-keyout", join(dir, "key.pem"), "-out", join(dir, "cert.pem")], { stdio: "ignore" });
+    // Within the limit on size, and many times as large once it is read.
+    const bomb = `{"schemaVersion":1,"kind":"voicecap-report","siteAddress":"https://dvfr.example.org/","pages":[${"{},".repeat(5_000_000)}{}]}`;
+    let big = false;
+    const web = createServer({ key: readFileSync(join(dir, "key.pem")), cert: readFileSync(join(dir, "cert.pem")) }, (req, res) => void res.end(req.url === "/sites.json" ? JSON.stringify(list("dvfr/r.html", big ? "two" : "one")) : big ? bomb : JSON.stringify(report)));
+    await new Promise<void>((done) => web.listen(0, "127.0.0.1", done));
+    const here = { PATH: process.env.PATH, NODE_EXTRA_CA_CERTS: join(dir, "cert.pem"), A11YBLICK_VOICECAP_URL: `https://localhost:${(web.address() as { port: number }).port}/` } as NodeJS.ProcessEnv;
+    const library = createRequire(import.meta.url).resolve("@a11yblick/db");
+    const db = lib.openDb(":memory:");
+    const read = () => fetchAll({ db: () => db, lib, read: (held) => readElsewhere(library, held, here) });
+    try {
+      expect(await read()).toEqual({ kept: 1, unchanged: 0, failed: [] });
+      expect(await read()).toEqual({ kept: 0, unchanged: 1, failed: [] });
+      big = true;
+      await expect(read()).rejects.toThrow(/reading/);
+      expect(lib.readingsKept(db)).toEqual([{ address: "https://dvfr.example.org/", shared: "one" }]);
+    } finally {
+      web.closeAllConnections();
+      web.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

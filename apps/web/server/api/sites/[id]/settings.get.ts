@@ -3,8 +3,9 @@ import { siteOf } from "../../../utils/http";
 
 export default defineEventHandler(async (event) => {
   const { site, siteId, canEdit, isAdmin } = await siteOf(event);
-  const { db } = await core();
-  const scope = JSON.parse(site.scope || "{}") as { include?: string[]; exclude?: string[] };
+  const { db, lib } = await core();
+  const scope = lib.storedRecord(site.scope);
+  const texts = (text: string | null) => lib.storedTexts(lib.stored(text));
   return {
     canEdit,
     isAdmin,
@@ -13,19 +14,19 @@ export default defineEventHandler(async (event) => {
     settings: {
       name: site.name,
       baseUrl: site.base_url,
-      sitemapUrls: JSON.parse(site.sitemap_urls || "[]") as string[],
-      include: scope.include ?? [],
-      exclude: scope.exclude ?? [],
+      sitemapUrls: texts(site.sitemap_urls),
+      include: lib.storedTexts(scope.include),
+      exclude: lib.storedTexts(scope.exclude),
       pageCap: site.page_cap,
       depthCap: site.depth_cap,
       contentSelector: site.content_selector,
       crawlDelayMs: site.crawl_delay_ms,
       hashRouting: site.hash_routing === 1,
       staleDays: site.stale_days,
-      alsoShow: JSON.parse(site.also_show || "[]") as string[],
+      alsoShow: texts(site.also_show),
       robotsOverride: site.robots_override === 1,
       robotsReason: site.robots_reason ?? "",
-      schedules: JSON.parse(site.schedules || "{}") as Record<string, unknown>,
+      schedules: lib.storedRecord(site.schedules),
     },
     timeZone: process.env.TZ ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
   };

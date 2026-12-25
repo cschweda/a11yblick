@@ -1,3 +1,4 @@
+import { stored, storedCounts, storedTexts } from "./stored.ts";
 import config from "../../../a11yblick.config.ts";
 import type { Db } from "./open.ts";
 import { ACTIVE_STATES, queuedRequest } from "./queue.ts";
@@ -115,7 +116,7 @@ export function siteStatus(db: Db, siteId: number, at: Date = new Date()): SiteS
       startedAt: running.started_at,
       pagesFound: running.pages_found,
       pagesDone: running.pages_done,
-      byStatus: JSON.parse(running.status_counts) as Record<string, number>,
+      byStatus: storedCounts(running.status_counts),
       currentUrl: running.current_url,
       step: running.step,
       notRead: notReadSoFar(db, running.id),
@@ -134,6 +135,6 @@ export function siteStatus(db: Db, siteId: number, at: Date = new Date()): SiteS
     lastProblem: problem && (!last || (problem.finished_at ?? "") > (last.finished_at ?? "")) ? { scanId: problem.id, state: problem.state, finishedAt: problem.finished_at } : null,
     nextScheduled: nextScheduled(db, siteId),
     current,
-    queued: waiting ? { requestId: waiting.id, type: waiting.type, trigger: waiting.trigger, requestedBy: JSON.parse(waiting.requested_by) as string[], merged: waiting.merged, since: waiting.created_at } : null,
+    queued: waiting ? { requestId: waiting.id, type: waiting.type, trigger: waiting.trigger, requestedBy: storedTexts(stored(waiting.requested_by)), merged: waiting.merged, since: waiting.created_at } : null,
   };
 }

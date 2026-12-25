@@ -1,9 +1,9 @@
 <script setup lang="ts">
 const mayDownload = useMayDownload();
-import type { SiteOverview, SiteStatus, SpotCheck, SiteReadings } from "@a11yblick/db";
+import type { SiteOverview, SiteStatus, SpotCheck, SiteReadings, CrossFigures } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
-const { data, refresh } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; canEdit: boolean; isAdmin: boolean; overview: SiteOverview; status: SiteStatus; spotChecks: SpotCheck[]; readings: SiteReadings | null }>(`/api/sites/${id}`);
+const { data, refresh } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; canEdit: boolean; isAdmin: boolean; overview: SiteOverview; status: SiteStatus; spotChecks: SpotCheck[]; readings: SiteReadings | null; cross: CrossFigures | null }>(`/api/sites/${id}`);
 const { statuses } = useLive();
 const status = computed(() => statuses.value[id] ?? data.value.status);
 const o = computed(() => data.value.overview);
@@ -265,6 +265,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
       </section>
     </div>
 
+    <CrossCheckPanel v-if="data.cross" :cross="data.cross" :site-id="id" />
     <ReadingsPanel v-if="data.readings" :readings="data.readings" :site-id="id" />
 
     <div class="panels">

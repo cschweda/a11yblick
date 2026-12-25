@@ -14,7 +14,7 @@ export interface Rescan {
 
 /** A scan waiting or under way for this site: a page that shows it looks again until it ends. */
 export function scanningOf(db: Core["db"], lib: Core["lib"], siteId: number): { state: "running" | "waiting"; scanId: number | null; rescan: Rescan | null } | null {
-  const list = (urls: string) => (JSON.parse(urls) as string[]).slice(0, config.crawl.issuePagesListed);
+  const list = (urls: string) => lib.storedTexts(lib.stored(urls)).slice(0, config.crawl.issuePagesListed);
   const reading = lib.activeRescan(db, siteId);
   const next = lib.queuedRescan(db, siteId);
   const rescan = reading || next ? { scanId: reading?.id ?? null, running: reading ? list(reading.urls) : [], waiting: next ? list(next.urls) : [] } : null;

@@ -365,6 +365,19 @@ describe("roles", () => {
     expect((await call("/api/public/proof")).status).toBe(401);
     expect(await real(who.viewer)).toEqual([]); // who may not see that site
     expect(await set(who.admin, { proofPages: [] })).toBe(200);
+
+    // The same page in a second site: the site is named in public, so which one is asked and never guessed.
+    const twin = createSite(db, { name: "Not for the public", baseUrl: "https://twin.example.org/" }).id;
+    const again = startScan(db, twin, { type: "full", trigger: "user", versions: { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never, pagesFound: 1, state: "scanning" });
+    storePage(db, twin, again, { url, status: "scanned", statusReason: null, httpStatus: 200, title: "", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [], findings: [], score: { criteria: [{ criterion: "1.1.1", outcome: "passed" }], passed: 1, failed: 0, needsReview: 0, notApplicable: 0 } } as never, { map: loadRuleMap(), versionsChanged: false });
+    finishScan(db, again, "completed");
+    const unclear = await call("/api/admin/public", { as: who.admin, method: "PUT", body: { enabled: true, proofPages: [url] } });
+    expect(unclear.status).toBe(400);
+    expect(await unclear.text()).toContain("more than one site");
+    expect(await set(who.admin, { enabled: true, proofPages: [`${siteB}:${url}`] })).toBe(200);
+    expect(JSON.stringify(await (await call("/api/public/proof")).json())).not.toContain("Not for the public");
+    expect(await set(who.admin, { enabled: false, proofPages: [] })).toBe(200);
+    deleteSite(db, twin);
   });
 
   it("one page of no site is checked by editors and admins, and its result is its asker's alone", async () => {

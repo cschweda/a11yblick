@@ -4,6 +4,37 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.25] - 2026-12-24
+
+No score changes with this release.
+
+### Added
+
+- **A third engine checks the score.** IBM's Equal Access Checker tests each page after its score is settled. It never changes the score, up or down. A site's overview and its auditors' page show how often it agrees with the score, its own figure, and how many elements only it reports. Those elements wait in Needs review, with the reason "Only the third engine reports it", for a person to judge. The figures appear after a site's next scan.
+- The trust page shows how the third engine does on the W3C's test cases, misses and false alarms included, as it does for the other two. The technical details say how it is used and why it does not count.
+- **a11yblick.com has a page of hard questions:** what a sceptical manager, auditor or lawyer asks about a home-made checker, each answered in a few sentences with a way to check the answer. It says what has not been shown yet, too. The trust page links to it.
+
+### Security
+
+The fifth red team and blue team audit. One high, five medium, three low and three informational findings; eleven are fixed and one, informational, is accepted. The Security page describes each.
+
+- **A page can no longer hold up the scanner or fill its memory** with very long element names, titles or answers. What a page hands over is counted before it is sent and again when it arrives.
+- **A page that brings the scanner down is given up after three times.** It is recorded as failed, which closes no issue, and the rest of the site is scanned. The same goes for "Check one page".
+- **No scanned site can hold up the app for everyone** by swapping thousands of failures for others, or with addresses full of slashes.
+- **Voicecap's reports are read by a process of its own,** with a limit on its memory. A bad report costs only that reading.
+- **The app refuses a scan database whose tables are not as a11yblick makes them,** and one bad value in it no longer breaks a screen or the public pages.
+
+### Fixed
+
+- **The same page is now laid out the same way each time.** A script that places a menu by measuring its text could do so before or after the web fonts arrived, so one link at the edge was tested in some scans and not in others. No score or failure was seen to change by it. The page is now told to measure again once its fonts are there.
+- A page is no longer taken for changed when a script leaves an empty class on an element. Pages with such an element are read once more in full at their next scan.
+- The trust page said that marking a false positive was the only way to take something out of the score by hand. A page can also be set aside, and part of a site left out. It says so now.
+
+### Changed
+
+- **A restore leaves the public pages off** and says so, if they were on when the backup was taken. Turn them on again under Admin → Public summary.
+- **Choosing a page for Proof that is in more than one site asks which site is meant.** The form shows the site's name, because the name is public.
+
 ## [1.0.24] - 2026-12-24
 
 ### Added

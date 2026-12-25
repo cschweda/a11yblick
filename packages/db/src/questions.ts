@@ -1,3 +1,4 @@
+import { stored, storedTexts } from "./stored.ts";
 import type { Db } from "./open.ts";
 import { loadRuleMap } from "@a11yblick/scan-core";
 import { faultHelp } from "./help.ts";
@@ -187,7 +188,7 @@ const asked: Record<string, Asked> = {
         answer: items ? `${n(items, "result")} the engines could not decide ${items === 1 ? "is" : "are"} waiting for a person. They are not failures and are not in the score.` : "Nothing the engines could not decide is waiting. Criteria a machine cannot test still need a person.",
         brief: ["what is checked", "criteria", "places", "pages"],
         header: ["what is checked", "criteria", "places", "pages"],
-        rows: rows.map((r) => [titleOf(r.check_id, r.name), aa(JSON.parse(r.criteria) as string[]), r.items, r.pages]),
+        rows: rows.map((r) => [titleOf(r.check_id, r.name), aa(storedTexts(stored(r.criteria))), r.items, r.pages]),
       };
     },
   },

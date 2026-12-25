@@ -645,6 +645,13 @@ export function checkHelp(checkId: string, title: string, act: string[] = ACT[ch
   // documentation is the engine's own.
   const alfa = /^alfa-(sia-r\d+)$/.exec(checkId)?.[1];
   const axe = /^axe-(.+)$/.exec(checkId)?.[1];
+  if (checkId.startsWith("ibm-"))
+    return {
+      title,
+      wrong: `A third engine, IBM's Equal Access Checker, reports this: “${title}”. The two engines behind the score do not, so it is not counted.`,
+      fix: "Look at the element. If the engine is right, repair it and judge it a failure here; if the page is fine, judge it a pass.",
+      url: "https://www.ibm.com/able/requirements/checker-rule-sets",
+    };
   const shown = alfa ? (ALFA_TITLES[alfa] ?? `Alfa rule ${alfa.toUpperCase()}`) : title;
   const url = act[0] ? `https://www.w3.org/WAI/standards-guidelines/act/rules/${act[0]}/` : alfa ? `https://alfa.siteimprove.com/rules/${alfa}` : axe ? `https://github.com/dequelabs/axe-core/blob/develop/doc/rule-descriptions.md` : "";
   return {

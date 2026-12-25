@@ -2,11 +2,12 @@
   "countedOn": "2026-12-24",
   "engines": {
     "alfa": "0.121.0",
-    "axe": "4.14.1"
+    "axe": "4.14.1",
+    "ibm": "4.0.36"
   },
   "tests": {
-    "total": 630,
-    "passed": 630
+    "total": 715,
+    "passed": 715
   },
   "act": {
     "cases": 1213,
@@ -27,6 +28,14 @@
       "missed": 115,
       "falsePositives": 2
     },
+    "ibm": {
+      "rules": 36,
+      "cases": 578,
+      "correct": 519,
+      "couldNotTell": 16,
+      "missed": 33,
+      "falsePositives": 10
+    },
     "lowTrustRules": 3
   },
   "traps": {
@@ -39,7 +48,7 @@
     "identical": 12
   },
   "selfScan": {
-    "screens": 44,
+    "screens": 46,
     "failures": 0,
     "toReview": 214
   }

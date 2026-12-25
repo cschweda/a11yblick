@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.24",
+  version: "1.0.25",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -407,6 +407,12 @@ export const scanning = {
    */
   imageText: { read: true, minSidePx: 200, minAreaPx: 90_000, scale: 2, maxWidthPx: 2_600, maxHeightPx: 3_000, minLetters: 4, minConfidence: 70, missingWords: 15, missingShare: 1 / 3, maxListed: 200, maxPerPage: 6, imageMs: 15_000, budgetMs: 30_000, remembered: 300 },
   /**
+   * A third engine, IBM's Equal Access Checker, beside the score and never in
+   * it (design §5.14). `capMs`: the longest it may take on a page. It needs
+   * about 50 ms on most.
+   */
+  crossCheck: { run: true, capMs: 10_000 },
+  /**
    * The time zone pages are rendered in, the same on every instance so that
    * a page showing a date gives the same result everywhere. Not `TZ`.
    */
@@ -531,6 +537,8 @@ export const crawl = {
   stallMinutes: 15,
   /** The web app raises an alert when the worker has reported nothing for this long. */
   workerSilentMinutes: 10,
+  /** A page the scanner went down on this many times is recorded as failed, and not tried again in that scan. */
+  lostAtMost: 3,
   /**
    * When the scanner cannot reach its own egress proxy (it is restarting,
    * during an update), the page is not at fault: it is put back and tried
@@ -755,10 +763,18 @@ export interface Setting {
 export const voicecap = {
   /** How often the list of reports is asked for. A report is fetched only when the list says it changed. */
   everyHours: 6,
+  firstAfterSeconds: 20,
   timeoutMs: 30_000,
   /** The largest report so far is 8 MB. */
-  maxBytes: 32 * MB,
+  maxBytes: 16 * MB,
+  /** The list of reports is a few KB. */
+  maxListBytes: 1 * MB,
   maxSites: 200,
+  /** Pages kept of one report; the largest so far has about 300. */
+  maxPages: 5_000,
+  /** What reads the reports is a process of its own, held to this much memory and time. */
+  childMemoryMb: 160,
+  childMinutes: 10,
 } as const;
 
 /**

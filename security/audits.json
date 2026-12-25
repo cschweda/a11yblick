@@ -2,6 +2,137 @@
   "note": "Security audits of a11yblick, newest first. The README, the app's Security page and a11yblick.com/security/ are all written from this file (pnpm audits:sync). Add an audit at the top; never edit an old one except to record a later fix.",
   "audits": [
     {
+      "id": "2026-12-24-2",
+      "date": "2026-12-24",
+      "number": 5,
+      "title": "Fifth red team and blue team audit",
+      "audited": "b644bb1",
+      "fixed": "308db4f",
+      "scope": "Everything added since the fourth audit: Check one page, the readings from Voicecap, the third engine, the counts of what has been fixed, images full of text, and the real pages on Proof; and the whole of the scanner, the web app and its operations around them. Two halves, worked separately.",
+      "method": "Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app, a hostile Voicecap server and small hostile pages. No request was sent to a running instance. Blue team: a fix for each finding but the one accepted, with a test for most of them, then the red team's own attempts on the web app repeated against the fixed code; that repeat found one more value that broke a screen, which is fixed too. Automated reviews of the fixes found further gaps in them, chiefly in how an answer leaves a page and in giving up a page that brings the scanner down. Those are closed. The W3C's test cases then caught a fault in one of the fixes before it was released: a page that sent the browser on to another address could have been given that page's results. The browser is now asked which document it shows, and only the one that was opened is read.",
+      "result": "One high finding: a small hostile page could stop the scanner for more than a minute at a time. Five medium, three low and three informational findings. Eleven are fixed; one, informational, is accepted. Nobody got past a sign-in, a role or the list of what is public, and the third engine could not be made to change a score. Not covered: the containers and the web server in front of them, the update script, and the live status and the ledger download under load.",
+      "findings": [
+        {
+          "id": "01",
+          "severity": "High",
+          "title": "A small page could stop the scanner for more than a minute",
+          "finding": "Email addresses and phone numbers are masked in all that is kept from a page. The time that took grew with the square of the length of a word. A 45 KB page with a very long element name stopped the scanner for 49 seconds, and a page with more such elements would have for 98. Nothing else was scanned meanwhile, and the time limit for a page could not act.",
+          "mitigation": "Masking takes one pass, whatever the text. The work that took 98 seconds now takes a fraction of a second. On 60,000 random texts the new masking gave the same result as the old.",
+          "status": "Fixed",
+          "where": "packages/scan-core/src/redact.ts, packages/scan-core/src/answers.ts"
+        },
+        {
+          "id": "02",
+          "severity": "Medium",
+          "title": "A page could fill the scanner's memory with its title",
+          "finding": "A page's title was cut to length only after it had reached the scanner. A page that gave a title of 200 million characters took the scanner to 1.2 GB. Two at once could have stopped it, and after a restart it would have opened the same page again.",
+          "mitigation": "Everything a page hands over is counted in the page before it is sent, and again on arrival, and is refused when it is too much. It comes by the browser's own protocol, not by functions the page can replace. A page that the scanner goes down on three times is recorded as failed and not opened again in that scan. A failed page closes no issue.",
+          "status": "Fixed",
+          "where": "packages/scan-core/src/hand-over.ts, packages/scan-core/src/render.ts, packages/scan-core/src/page-agent.js, packages/db/src/frontier.ts, packages/db/src/spot.ts, apps/worker/src/run-scan.ts"
+        },
+        {
+          "id": "03",
+          "severity": "Medium",
+          "title": "A scanned site could hold up the app through the counts of what was fixed",
+          "finding": "The owner of a scanned site could swap thousands of failures for as many different ones. Counting what had been fixed then compared each with each. With 50 pages of 5,000 failures, opening the Sites screen took 73 seconds, and the app answered nobody else in that time.",
+          "mitigation": "The failures that are left are gathered once and compared against. The same request now takes about 0.1 seconds.",
+          "status": "Fixed",
+          "where": "packages/db/src/views.ts"
+        },
+        {
+          "id": "04",
+          "severity": "Medium",
+          "title": "Addresses full of slashes could hold up the app",
+          "finding": "The time to compare a page's address with Voicecap's grew with the square of the number of slashes in it. 5,000 such pages on a scanned site made its overview take 9 seconds. One address in a Voicecap report stopped the app for 53.",
+          "mitigation": "Slashes are taken off one by one, addresses over 2,000 characters are refused, and nothing is compared when no report is held. The overview now takes 0.3 seconds, and with the same report nobody waited longer than 5 milliseconds.",
+          "status": "Fixed",
+          "where": "packages/db/src/voicecap.ts"
+        },
+        {
+          "id": "05",
+          "severity": "Medium",
+          "title": "The check for a tampered scan database could be got round",
+          "finding": "The fourth audit's check refused views and triggers that a11yblick had not made, but took any table. A scanner that had been taken over could give a table a column that takes hours to work out. The app, the backup and the command line then stopped answering, and no alert was sent.",
+          "mitigation": "The definition of every table, index, view and trigger must be one that our own migrations make. Anything else is refused at once, by the app, by a backup and by a restore, and the superadmins are told.",
+          "status": "Fixed",
+          "where": "packages/db/src/open.ts"
+        },
+        {
+          "id": "06",
+          "severity": "Medium",
+          "title": "A bad Voicecap report could stop the app each time it started",
+          "finding": "A report within the limit on size could take many times that much memory once it was read. With the memory the app was assumed to have on a server, it stopped, and would have again at each start.",
+          "mitigation": "Reports are fetched and read by a process of its own with a limit on its memory, twenty seconds after a start. The limits on size are lower, and a report has at most 5,000 pages. If the process fails, the app goes on and the last readings stay.",
+          "status": "Fixed",
+          "where": "packages/db/src/voicecap-fetch.ts, packages/db/src/voicecap-main.ts, apps/web/server/utils/voicecap.ts, a11yblick.config.ts"
+        },
+        {
+          "id": "07",
+          "severity": "Low",
+          "title": "One bad value in the scan database broke screens and the public pages",
+          "finding": "A scanner that had been taken over could store a value that is not what it should be. One was enough to break the Sites screen for everyone who may see that site, and the public summary with it. A failed public answer was also worked out again for each visitor.",
+          "mitigation": "Each stored list and record is read with care, and what is not what it should be is left out. An answer for the public that fails is kept for thirty seconds, as a good one is.",
+          "status": "Fixed",
+          "where": "packages/db/src/stored.ts, packages/db/src/views.ts, apps/web/server/utils/kept.ts"
+        },
+        {
+          "id": "08",
+          "severity": "Low",
+          "title": "The result of a one-page check had no limit on how often it was asked for",
+          "finding": "Other heavy requests are taken in turn for each account. This one was not. Sixty requests at once for a 20 MB result made others wait 1.9 seconds.",
+          "mitigation": "It is taken in turn like the others. In the same attempt the longest wait is now 0.13 seconds.",
+          "status": "Fixed",
+          "where": "apps/web/server/api/checks/[id].get.ts"
+        },
+        {
+          "id": "09",
+          "severity": "Low",
+          "title": "Proof could show the name of a site nobody chose",
+          "finding": "A superadmin chooses real pages for the public Proof page by address. When two sites held the same page, the app took one of them and showed its name, without saying which.",
+          "mitigation": "The superadmin is asked which site is meant. The form and the audit log name the site. No page had been chosen on any instance we run.",
+          "status": "Fixed",
+          "where": "apps/web/server/api/admin/public.put.ts, apps/web/app/pages/admin/public.vue, packages/db/src/auth.ts"
+        },
+        {
+          "id": "10",
+          "severity": "Informational",
+          "title": "A link in the screen reader CSV was not checked",
+          "finding": "The screen shows a link to a report only when it leads to the Voicecap site that was set. The CSV gave the address as it was stored, so a scanner that had been taken over could put another one there.",
+          "mitigation": "The CSV makes the same check as the screen.",
+          "status": "Fixed",
+          "where": "apps/web/server/api/sites/[id]/export/[name].get.ts, packages/db/src/voicecap.ts"
+        },
+        {
+          "id": "11",
+          "severity": "Informational",
+          "title": "A restore could turn the public pages back on",
+          "finding": "If the public pages were on when a backup was taken and had been turned off since, a restore turned them on again and did not say so.",
+          "mitigation": "A restore leaves them off and says so.",
+          "status": "Fixed",
+          "where": "packages/cli/src/ops.ts"
+        },
+        {
+          "id": "12",
+          "severity": "Informational",
+          "title": "Who may see a one-page check is written where the scanner can change it",
+          "finding": "A check that belongs to no site is shown only to the person who asked for it. Their email address is kept in the scan database, so a scanner that had been taken over could show a check to someone else. Found by reading only.",
+          "mitigation": "Accepted. A scanner that has been taken over can already write false results, and it cannot read accounts or sign-ins. Checks are deleted after a week.",
+          "status": "Accepted",
+          "where": "packages/db/src/spot.ts"
+        }
+      ],
+      "held": [
+        "The third engine could not change a score, a finding or the ledger, or cause anything to be recorded as fixed, whatever a page did to it.",
+        "The fourth audit's high finding was tried again: a page scanned beside a hostile one kept its score and its issues.",
+        "Names that lead to private addresses, and slow name servers, got a page nowhere.",
+        "Check one page: twenty hostile addresses were refused; of forty requests at once three were taken, and of 190 in an hour thirty. Another person's check was not to be seen, by an admin either.",
+        "Voicecap: a redirect was not followed, the token went only to the address that was set, and HTML in what was read did nothing.",
+        "The public summary and Proof gave the fields they are meant to and no other. Thirteen ways round to private pages were refused.",
+        "Accounts: a setup link and an invitation each used eight times at once worked once. Many wrong passwords at once were stopped.",
+        "By reading only: the ledger cannot be shortened or rewritten without its check saying so, and the pull-request check gives its browser no token."
+      ]
+    },
+    {
       "id": "2026-12-24",
       "date": "2026-12-24",
       "number": 4,

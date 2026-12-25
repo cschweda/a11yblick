@@ -1,3 +1,4 @@
+import { storedRecord } from "./stored.ts";
 import type { Db } from "./open.ts";
 import { transaction } from "./open.ts";
 import { requestScan } from "./queue.ts";
@@ -55,11 +56,11 @@ interface SiteScheduleRow {
 }
 
 function parse(row: SiteScheduleRow): { schedules: Schedules; through: Partial<Record<"full" | "incremental", string>> } {
-  const raw = JSON.parse(row.schedules || "{}") as Record<string, unknown>;
+  const raw = storedRecord(row.schedules);
   const schedules: Schedules = {};
   if (validSchedule(raw.full)) schedules.full = raw.full;
   if (validSchedule(raw.incremental)) schedules.incremental = raw.incremental;
-  return { schedules, through: JSON.parse(row.scheduled_through || "{}") as Partial<Record<"full" | "incremental", string>> };
+  return { schedules, through: Object.fromEntries(Object.entries(storedRecord(row.scheduled_through)).filter((e) => typeof e[1] === "string")) as Partial<Record<"full" | "incremental", string>> };
 }
 
 export interface NextScheduled {

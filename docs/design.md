@@ -69,7 +69,7 @@ These are rules, not aspirations. Code review and the accuracy gates (§15) enfo
 - **Self-hosted:** your scan data stays on your server.
 
 **Required disclaimer** (README, landing page, app About page):
-> a11yblick is an independent project. It is not affiliated with, sponsored by, or endorsed by Siteimprove A/S or Deque Systems, Inc. Siteimprove, axe, and axe-core are trademarks of their respective owners.
+> a11yblick is an independent project. It is not affiliated with, sponsored by, or endorsed by Siteimprove A/S, Deque Systems, Inc. or IBM. Siteimprove, axe, and axe-core are trademarks of their respective owners.
 
 ---
 
@@ -168,6 +168,7 @@ Implemented in `packages/scan-core`, shared by the worker, the CLI, and (later) 
 - **Fixed emulation** so results are comparable: viewport 1280×1024, `colorScheme: light`, `reducedMotion: reduce`, locale `en-US`, fixed time zone. Service workers blocked. Downloads, pop-ups, permissions (camera, mic, geolocation, notifications) denied. WebRTC disabled.
 - All requests go through the egress proxy (§10).
 - Wait for `load`, then **stabilize**: wait for the page's own requests to finish (cap 10 s; WebSockets, event streams and media never hold a scan up), because a single-page app is an empty shell at `load` and gets its content from an API afterwards, with the DOM perfectly still in between; inject a stylesheet that disables CSS animations and transitions, scroll through the page once so lazy content loads, then wait until the DOM has had no mutations for 500 ms (hard cap 5 s). Then move the page's clock forward 5 s, once, so timers the page set for later fire now (a script that patches attributes two seconds after load would otherwise land during the engine run on one scan and after it on the next), and wait for requests and the quiet window again. Each result records how many requests were still open when the engines ran. Optional per-site "wait for selector."
+- **The page is told to measure itself again once its web fonts are there** (a `resize` event). Some scripts place things by measuring text, before or after the fonts arrive as it happens, so one real page's menu landed in one of three places, and one link was tested or not. Now it lands in one.
 - **Content that arrives late is scrolled to as well.** The page is scrolled through once so that what loads on coming into view does. If anything below the first screen arrives after that, it is scrolled through again, at most `scanning.scrollPasses` times (added in 1.0.14; before it, such content kept its placeholders, and whether that happened depended on how fast the machine was).
 - Hard limits: 30 s page load, 15 MB total transfer, 50,000 elements, and 5 minutes for everything done with one page (`scanning.limits`).
 
@@ -329,9 +330,22 @@ Voicecap is a separate program that has NVDA, a screen reader, read a page and k
 - **Never in the score,** and not a finding: it opens no issue and adds nothing to Needs review. A problem Voicecap flagged is counted beside the reading and explained in its own report.
 - **Said as what happened.** "NVDA read this page on" a day. Not that a person listened: no one is said to have. Every reading carries its date, and the words that the page may have changed since. A reading that stopped early is shown as one that did, and is not counted among the pages read. When the runs read a copy of the site at another address, that is said too.
 - **Matched by address:** host, path and query, without the last slash. A page no report has shows nothing. The count for a site is out of the pages in its score.
-- **Fetched by the web app, never by the worker** (`apps/web/server/utils/voicecap.ts`), because of the token. Only the https address in `A11YBLICK_VOICECAP_URL` is asked; no redirect is followed; an answer has a time and a size limit (`voicecap` in the config file). The list of reports is asked for every six hours and a report is fetched only when the list says it changed. What comes back is read field by field, kept as data and shown as text, with email addresses and phone numbers masked (§10.4).
+- **Fetched by the web app, never by the worker** (`apps/web/server/utils/voicecap.ts`), because of the token. Only the https address in `A11YBLICK_VOICECAP_URL` is asked; no redirect is followed; an answer has a time and a size limit (`voicecap` in the config file). The list of reports is asked for every six hours and a report is fetched only when the list says it changed. The fetching and reading are done by a process of its own, with a limit on its memory (`voicecap.childMemoryMb`), which hands back one small line for each report: a report that is too much for it costs that reading and not the app. What comes back is read field by field, kept as data and shown as text, with email addresses and phone numbers masked (§10.4).
 - **When it cannot be reached,** the last reading stays, with its date, and the log says why.
 - **Signed in only.** It is on no public page.
+
+### 5.14 A third engine as a cross-check (built in 1.0.25)
+
+IBM's Equal Access Checker (`accessibility-checker-engine`, Apache 2.0, pinned and unmodified) tests each page after its score is settled (`packages/scan-core/src/cross-check.ts`).
+
+- **Never in the score, up or down.** It runs after the results of Alfa and axe-core have been reconciled and scored, and what it says is kept apart from the page's findings. A test scans one page with it and without it and requires the same score, findings and results. It is not in the ledger and not among the versions that mark a step on the trend.
+- **Why it does not count.** Adding an engine would move every score on the day it was added with nothing on the websites having changed (rule 5), and a cross-check that is part of the score no longer checks it.
+- **What is compared.** Only its rules for WCAG 2.1 A and AA that report violations; its recommendations are left out. A check is one success criterion on one page, as in the score. Its own figure uses the score's formula, and beside it stand how many checks both settled the same way, how many it alone failed and how many the score alone failed. The figures cover the pages in the score.
+- **What only it reports goes to Needs review,** under the reason "Only the third engine reports it", with its own message. "Only it" means neither engine failed or questioned the same element for the same criterion. A verdict there never changes the score.
+- **What it says is not trusted.** It runs inside the page, where the page's own scripts could change its answers. They can at worst mislead the cross-check. The answer is read field by field, against the package's own list of rules, with limits on its size, and email addresses and phone numbers are masked (§10.4).
+- **When it cannot run,** or takes longer than `scanning.crossCheck.capMs`, the page keeps its score, the page is counted as not cross-checked, and what it reported earlier stays open.
+- **How often it is right** is measured on the W3C's test cases, as for the other two (§15), and shown with its misses and false alarms.
+- **Signed in only.** The public summary does not carry its figures. The trust and proof pages say how it is used.
 
 ## 6. Crawling and scanning a site
 
@@ -388,6 +402,8 @@ Every site shows a live status card (server-sent events), on the Sites list and 
 The "main-content hash" of the incremental pre-check is a hash of the content area's markup, not its text, so a fix that changes only an attribute (an `alt`, a label) is noticed. A fix made outside the content area (a shared header or footer) is not noticed by the pre-check; the next full scan, or the stale limit, picks it up.
 
 While a scan prepares (state `discovering`) it says what it is doing: reading robots.txt, reading each sitemap, adding the pages on record and setting duplicate addresses aside (`scans.step`). While it runs, the pages it tried and could not read are listed as they happen, newest first, each with its address and reason, in red, beside the control that cancels the scan (`crawl.notReadShownLive`).
+
+**A page that brings the scanner down is given up.** How often the scanner stopped while it was on a page is kept in the database (`frontier.lost`), because the scanner that would have remembered is the one that went down. After `crawl.lostAtMost` times the page is recorded as `failed` without being opened, which closes no issue, and the scan goes on. A check of one page is given up in the same way.
 
 ### 6.5 Large sites
 
@@ -590,7 +606,7 @@ On first start, `web` prints a one-time setup link (60 minutes). Without the tok
 
 - Snippets are redacted at capture (§5.6).
 - Backups contain everything; the docs tell admins to store them encrypted and off-server.
-- The worker can write the scan database and its folder, so neither is taken on trust (audit of December 24, 2026). The web app reads nothing from that database while it holds a view, a trigger or a virtual table that no migration made (`foreignSchema`): it answers 503, the status page says the database is down, and the superadmins are told by email. A backup is taken only from a plain file, bears a backup's name only once it is whole and holds the tables it should, and is checked the same way before it is put back.
+- The worker can write the scan database and its folder, so neither is taken on trust (audit of December 24, 2026). The web app reads nothing from that database while it holds anything whose definition is not, word for word, one that our migrations make: a table, an index, a view, a trigger or a virtual table (`foreignSchema`; the fifth audit got past the first form of this check with a computed column). Values are not trusted either: each stored list or record is read by `packages/db/src/stored.ts`, which leaves out what is not what it should be: it answers 503, the status page says the database is down, and the superadmins are told by email. A backup is taken only from a plain file, bears a backup's name only once it is whole and holds the tables it should, and is checked the same way before it is put back.
 - Nothing from any commercial product (screenshots, exports, text) is stored in the repo or the app. Personal comparison notes live in the git-ignored `reference/` folder.
 
 ### 10.5 The public summary
@@ -603,8 +619,8 @@ Decided December 20, 2026. The first design had nothing public. The owner needs 
 - **A small picture of each home page** (decided December 24, 2026, by the owner), so that a reader sees that these are different sites: the top 800 pixels, taken by the scanner when it reads the home page, with form contents, email addresses and phone numbers covered as in §5.6 and nothing outlined. It is on the Sites cards too. `GET /api/public/picture/<site>` answers only for a site on the summary, while the summary is on. A page's own picture, which outlines failures, is never public.
 - **What it never shows:** a finding, a page address, an issue or review count, a download, any person but the contact, or any site not chosen. `publicSummary()` in `packages/db` is the only source of the page's data, and tests list its fields exactly.
 - With it, three more pages are public: "Can I trust this?", "Proof" and "Technical details" (`/trust`, `/proof`, `/technical`, `GET /api/public/trust`, `GET /api/public/proof`). They say what the software is and what its test suite measured; the instance's own counts on the trust page are shown only to people who are signed in. The Security page is never public in the app.
-- **Real pages on Proof** (decided December 24, 2026): a superadmin may choose up to 12 pages, one by one, to show there with their real scores. None is shown until then. Each shows its address, site name, scan time, its score, each engine's own figure, how many results wait for a person or were set aside, and the names of the requirements it fails; never an element, its code or an issue (`packages/db/src/proof-pages.ts`; the tests list the fields). The choice is kept in the accounts database and written to the audit log. A link opens the page in WebAIM's WAVE; a11yblick itself sends WebAIM nothing.
-- The switch, the contact and the chosen sites are kept in the accounts database, which the worker cannot open (security audit of December 20, 2026).
+- **Real pages on Proof** (decided December 24, 2026): a superadmin may choose up to 12 pages, one by one, to show there with their real scores. None is shown until then. Each shows its address, site name, scan time, its score, each engine's own figure, how many results wait for a person or were set aside, and the names of the requirements it fails; never an element, its code or an issue (`packages/db/src/proof-pages.ts`; the tests list the fields). A page that is in more than one site is not guessed: the superadmin is asked which, because the site's name is shown. The choice is kept in the accounts database and written to the audit log. A link opens the page in WebAIM's WAVE; a11yblick itself sends WebAIM nothing.
+- The switch, the contact and the chosen sites are kept in the accounts database, which the worker cannot open (security audit of December 20, 2026). A restore turns the switch off, as it may have been turned off since the backup.
 - The summary is one page (`/summary`) and one read-only address (`GET /api/public/summary`), counted at most once every thirty seconds. With the summary on, a visitor to `/` who is not signed in is sent to it; it links to sign-in. It asks search engines not to index it.
 - **Status** (`/status`, `GET /api/public/status`) is public with the rest: whether the web app, its database and the scanner are working, up or down, whether a scan is running, the time and the version, and nothing else. The header of every page carries it as a dot and a word: green, yellow when only the scanner is silent, red when the database cannot be read. Signed in, the status page goes on to the queue, the last day of scans, what each part last reported, the ledger, the disk and, for an admin, the server's memory and swap, with a warning when little memory is available (`instance.memory`; an alert is kept when it lasts) (`GET /api/status`): counts and times, no site named. Every page's footer carries the same indicator as a mark and a word. What an admin needs beyond that stays on Admin → System.
 - It never says "compliant" or "conforms": it says what was measured, and that a person still has to check what a machine cannot.
@@ -915,7 +931,6 @@ Each ships as its own release with its own checks. Suggested order, highest valu
 
 - **Check one page:** built; see §6.2.
 - **Voicecap beside the pages:** built; see §5.13.
-- **A third engine as a cross-check:** IBM's Equal Access engine (`accessibility-checker-engine`, Apache 2.0) run on the pages a site's score is made of, and its result shown beside the score. It never counts in the score, so the score stays comparable over time (rule 5) and the cross-check stays independent of it. What only it reports goes to Needs review. Before it is built: its time and memory per page measured on the server, and its rules run on the W3C's test cases as the other two are. The technical details, security page, README and AGENTS.md change in the release that has it, not before.
 
 Modules never change the accessibility score; each module's checks include "the WCAG score is identical with the module on or off." A module produces no score of its own, with one exception to be settled when item 13 is built: the Lighthouse module reports the scores Lighthouse itself computes, labelled as Lighthouse's.
 

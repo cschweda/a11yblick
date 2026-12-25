@@ -15,9 +15,9 @@ interface EngineProof {
 }
 interface Proof {
   countedOn: string;
-  engines: { alfa: string; axe: string };
+  engines: { alfa: string; axe: string; ibm?: string };
   tests: { total: number; passed: number };
-  act: { cases: number; run: number; alfa: EngineProof; axe: EngineProof; lowTrustRules: number };
+  act: { cases: number; run: number; alfa: EngineProof; axe: EngineProof; ibm?: EngineProof; lowTrustRules: number };
   traps: { total: number; held: number };
   recorded: { pages: number; runsEach: number; identical: number };
   selfScan: { screens: number; failures: number; toReview: number };
@@ -101,7 +101,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
         <div>
           <dt>taken out by a reviewer</dt>
           <dd class="tile-n"><NuxtLink :to="behind">{{ fmtInt(c.falsePositives) }}</NuxtLink></dd>
-          <dd class="tile-t">Issues a named person marked false positive, each with a reason, in the audit log. The only way anything leaves the score by hand.</dd>
+          <dd class="tile-t">Issues a named person marked false positive, each with a reason, in the audit log. The only other way to take something out of the score by hand is to set a page aside or leave part of a site out; both are counted beside the score.</dd>
         </div>
       </dl>
       <p v-if="c.lastScanAt" class="small muted">Last completed scan: <AppTime :at="c.lastScanAt" />. These figures cover the sites you have access to and are counted again every ten seconds while this page is open.</p>
@@ -150,6 +150,19 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
             <li><strong>They give up at different points.</strong> Where one says “failed”, the other may say “I cannot tell”.</li>
           </ul>
           <p>Two honest tools disagreeing is information. It is where a page is unusual, and where a single tool would have been wrong without anyone knowing.</p>
+        </div>
+      </div>
+      <div id="third" class="grid12" style="margin-top: 2.5rem">
+        <div class="col-4"><h3>A third engine checks the other two</h3><p class="small muted">It never scores.</p></div>
+        <div class="col-8">
+          <p>When a page’s score is settled, IBM’s <a href="https://github.com/IBMa/equal-access" rel="noopener noreferrer">Equal Access Checker</a> (Apache 2.0 licence<span v-if="p?.engines.ibm">, version {{ p.engines.ibm }}</span>) tests the same page. It is a different team’s work, with rules of its own, and it is used here unmodified.</p>
+          <ul class="plainlist">
+            <li><strong>It cannot change a score, up or down.</strong> It runs after the score is worked out. A test compares a page scanned with it and without it: the score and every finding must be the same.</li>
+            <li><strong>Its answer is shown beside the score,</strong> with how often the two agree and where they differ, whichever way that comes out.</li>
+            <li><strong>What only it reports goes to a person,</strong> under Needs review, until somebody looks. It is not dropped and it is not counted.</li>
+            <li><strong>Why it does not count.</strong> Adding an engine to the score would move every score on the day it was added, with nothing on the websites having changed. Kept apart, it is a check on the score instead of a part of it.</li>
+          </ul>
+          <p class="small muted">Three engines agreeing is stronger evidence than two. It is not proof: no automated tool can test all of WCAG, and all three can miss the same thing.</p>
         </div>
       </div>
       <div class="grid12" style="margin-top: 2.5rem">
@@ -201,6 +214,11 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
           <dd class="tile-n"><NuxtLink to="/technical#t-tests">{{ fmtInt(p.act.axe.correct) }} <span class="tile-of">of {{ fmtInt(p.act.axe.cases) }}</span></NuxtLink></dd>
           <dd class="tile-t">This grades the engine, not a website. axe-core gave the W3C’s answer on {{ share(p.act.axe.correct, p.act.axe.cases) }} of the test pages for the {{ p.act.axe.rules }} rules it covers. On the rest it was unsure ({{ p.act.axe.couldNotTell }}), missed a real problem ({{ p.act.axe.missed }}) or flagged a sound page ({{ p.act.axe.falsePositives }}). Those are its maker’s to fix; they are why a second engine checks every page.</dd>
         </div>
+        <div v-if="p.act.ibm">
+          <dt>IBM Equal Access, the cross-check, graded on the W3C’s test pages</dt>
+          <dd class="tile-n"><NuxtLink to="/technical#t-tests">{{ fmtInt(p.act.ibm.correct) }} <span class="tile-of">of {{ fmtInt(p.act.ibm.cases) }}</span></NuxtLink></dd>
+          <dd class="tile-t">This grades the engine, not a website. IBM’s gave the W3C’s answer on {{ share(p.act.ibm.correct, p.act.ibm.cases) }} of the test pages for the {{ p.act.ibm.rules }} rules it covers. On the rest it was unsure ({{ p.act.ibm.couldNotTell }}), missed a real problem ({{ p.act.ibm.missed }}) or flagged a sound page ({{ p.act.ibm.falsePositives }}). It never changes a score.</dd>
+        </div>
         <div>
           <dt>trap pages</dt>
           <dd class="tile-n"><NuxtLink to="/technical#t-tests">{{ p.traps.held }} <span class="tile-of">of {{ p.traps.total }}</span></NuxtLink></dd>
@@ -234,9 +252,9 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
           <li><strong>Let a result be quietly changed.</strong> What every scan found on every page is written once to a ledger in which each entry carries a hash of the one before it; the database refuses to alter an entry, and it is kept for seven years. <NuxtLink to="/technical#t-ledger">How the ledger works</NuxtLink></li>
           <li><strong>Change a score silently.</strong> Engine, rule-map and formula versions are recorded on every scan, and a step in the trend caused by them is marked as such.</li>
           <li><strong>Call a site compliant.</strong> It reports an automated score. Conformance is a claim only people can make.</li>
-          <li><strong>Send your pages anywhere.</strong> It runs on your server. Nothing is sent to a11yblick’s authors or to either engine’s maker.</li>
+          <li><strong>Send your pages anywhere.</strong> It runs on your server. Nothing is sent to a11yblick’s authors or to any engine’s maker.</li>
         </ul>
-        <p class="small muted">a11yblick is open source (MIT) and is not affiliated with Siteimprove or Deque. <NuxtLink to="/technical">Technical details</NuxtLink></p>
+        <p class="small muted">a11yblick is open source (MIT) and is not affiliated with Siteimprove, Deque or IBM. <NuxtLink to="/technical">Technical details</NuxtLink> · <a :href="`${useRuntimeConfig().public.homepage}questions/`">Hard questions, answered</a></p>
       </div>
     </section>
   </div>
