@@ -80,27 +80,32 @@ export async function closedParts(page: Page): Promise<ClosedParts> {
   try {
     let left = config.scanning.picture.maxMarkupChars;
     const tooLarge = () => new Error("the page is too large for a picture");
-    // Playwright already knows the frames, one by one. Only a list this short is asked for in one answer.
-    const frames = page.frames();
-    left -= frames.reduce((n, f) => n + f.url().length, 0);
-    if (frames.length > config.scanning.picture.maxFrames || left < 0) throw tooLarge();
-    // The page's scripts stand still between the count and the description, so that nothing can grow in between.
+    // The page's scripts stand still from here to the last description, so that nothing can grow in between.
     await session.send("Emulation.setScriptExecutionDisabled", { value: true });
     const count = async (objectId: string, deep: boolean) => {
       const { result } = await session.send("Runtime.callFunctionOn", { objectId, functionDeclaration: LENGTH, arguments: [{ value: left }, { value: deep }], returnByValue: true });
       if (!(typeof result.value === "number" && result.value <= left)) throw tooLarge();
       left -= result.value;
     };
-    const { frameTree } = await session.send("Page.getFrameTree");
+    // Every frame is told of in a message of its own. The list of them all (`Page.getFrameTree`) carries their
+    // names and addresses, which a page can make as long as it likes.
+    const frames = new Set<string>();
+    session.on("Runtime.executionContextCreated", ({ context }) => {
+      const id = (context.auxData as { frameId?: unknown } | undefined)?.frameId;
+      if (typeof id === "string") frames.add(id);
+    });
+    await session.send("Runtime.enable");
+    await session.send("Runtime.disable");
+    if (frames.size > config.scanning.picture.maxFrames) throw tooLarge();
+    // A page's own frame goes by the page's id.
+    const { targetInfo } = await session.send("Target.getTargetInfo");
+    frames.add(targetInfo.targetId);
     let world = 0;
     let top = "";
-    type Tree = Omit<typeof frameTree, "childFrames"> & { childFrames?: Tree[] };
-    for (const waiting: Tree[] = [frameTree]; waiting.length; ) {
-      const { frame, childFrames } = waiting.pop()!;
-      waiting.push(...(childFrames ?? []));
-      const { executionContextId } = await session.send("Page.createIsolatedWorld", { frameId: frame.id });
+    for (const frameId of frames) {
+      const { executionContextId } = await session.send("Page.createIsolatedWorld", { frameId });
       const { result } = await session.send("Runtime.evaluate", { contextId: executionContextId, expression: "document" });
-      if (frame.id === frameTree.frame.id) [world, top] = [executionContextId, result.objectId!];
+      if (frameId === targetInfo.targetId) [world, top] = [executionContextId, result.objectId!];
       // A frame's own two addresses and sheets come with the element that holds it; what is in it does not.
       else await count(result.objectId!, false);
     }

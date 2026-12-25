@@ -46,6 +46,7 @@ describe("while a page is described", () => {
     ["the base address of the page", 'const e=document.createElement("base");e.href="http://x.test/"+"y".repeat(17e6);document.head.append(e)'],
     ["the base addresses of its frames", 'for(let i=0;i<4;i++){const f=document.createElement("iframe");document.body.append(f);const e=f.contentDocument.createElement("base");e.href="http://x.test/"+"y".repeat(9e6);f.contentDocument.head.append(e)}'],
     ["the addresses of its frames", 'for(let i=0;i<20;i++){const f=document.createElement("iframe");document.body.append(f);f.contentWindow.location.hash="y".repeat(1.9e6)}'],
+    ["the base addresses of frames that run no scripts", 'const b="http://x.test/"+"y".repeat(9e6);for(let i=0;i<4;i++){const f=document.createElement("iframe");f.sandbox="";f.srcdoc="<base href="+b+"><p>x</p>";document.body.append(f)}'],
     ["the style sheets it has adopted", 'document.adoptedStyleSheets=Array(1.5e6).fill(new CSSStyleSheet())'],
     ["those of an open shadow root", 'document.body.attachShadow({mode:"open"}).adoptedStyleSheets=Array(1.5e6).fill(new CSSStyleSheet())'],
   ])("%s count too", async (_what, script) => {
@@ -83,6 +84,26 @@ describe("while a page is described", () => {
     expect(seen[1]).toBe(seen[0]);
     await page.waitForTimeout(100);
     expect(await page.evaluate("window.n")).toBeGreaterThan(seen[1]!);
+    await page.close();
+  });
+});
+
+describe("the list of a page's frames", () => {
+  it("is never asked for in one answer: a page can give each frame a name of any length", async () => {
+    const page = await browser.newPage();
+    await page.setContent("<p>x</p><iframe srcdoc='<p>y</p>'></iframe>");
+    const asked: string[] = [];
+    const make = page.context().newCDPSession.bind(page.context());
+    page.context().newCDPSession = (async (p: never) => {
+      const s = await make(p);
+      const send = s.send.bind(s) as (m: string, a?: unknown) => Promise<unknown>;
+      s.send = (async (m: string, a?: unknown) => (asked.push(m), send(m, a))) as never;
+      return s;
+    }) as never;
+    await (await closedParts(page)).close();
+    expect(asked).not.toContain("Page.getFrameTree");
+    // And nothing is counted before the page stands still.
+    expect(asked[0]).toBe("Emulation.setScriptExecutionDisabled");
     await page.close();
   });
 });
