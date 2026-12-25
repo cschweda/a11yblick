@@ -6,10 +6,21 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [1.0.35] - 2026-12-25
 
-Every number opens onto the exact pages, says how to fix each failure, and shows who set one aside, when and why. No scoring rule changed.
+Every number opens onto the exact pages, says how to fix each failure, and shows who set one aside, when and why. A check with an open question no longer counts as passed.
+
+### Changed
+
+- **A check with a question open counts neither as passed nor as failed (formula 5).** Until now a check counted as passed when something on the page passed it and nothing failed it, even while a question about the same criterion there was waiting for a person. It now counts as passed only when a person has judged every question about it a pass. The third engine's questions are included: it still cannot make a check pass or fail. On December 25, 2026 this concerned 3,549 of the 55,893 passed checks of the largest site, whose score goes from 99.6 (99.61) to 99.6 (99.59). The first start of this version writes any change of a site's score into its history, as a change of the rule.
+- One place in the code works out what a check counts as, for the score and for every screen, so two screens cannot disagree.
+- The checks not counted are a list of their own, with each page, the question, and how to settle it.
+- The definition of the score says so wherever it is given: the checks that passed, as a share of those that passed or failed.
 
 ### Fixed
 
+- **A check that neither Alfa nor axe-core tested was counted, and was missing from the list behind the number.** That happens when only the third engine, or the check of images, asks about a criterion. The list and the page now show it, with where the question comes from.
+- **The Proof page left out what the third engine asks.** A trap page's figure now counts it, as a site's does. Two trap pages, one shown as having untidy headings "and nothing else" and one the repaired copy of an empty page, had no main landmark, about which the third engine asks a question (2.4.1). They now have one.
+- "Pages not counted" for a criterion opens the exact checks, those a person judged a failure included.
+- While a scan runs, the number of open questions beside a check stays that of the result being shown, as the score already did.
 - **An engine's own failures now say what became of them.** The page behind "Alfa alone: 4 failed" was written when the site was scanned and never again. It told a reader to review what a person had already judged, and called a check simply "Passed" while a question about it was open. It now reads the verdicts as they stand: how many of the failures the score counts, and for each check whether a question is open, or who judged it, when, and the reason.
 - A failure marked a false positive was shown there as failing, although the score counted that check as passed.
 - **Sentences that were not true in every case.** "Neither engine could tell" was also said when one engine had passed the element. "Both engines tested these and neither found a failure" stood above checks one engine had failed. "Nothing is open on this page" was said with questions open. "Neither engine could settle" was said of failures reported by a rule that is not trusted to decide alone.

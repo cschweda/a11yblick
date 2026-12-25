@@ -53,6 +53,15 @@ describe("scorePage", () => {
     expect(s.score).toBe(66.7);
   });
 
+  it("a criterion with a question open is not passed, whatever else passes under it (formula 5)", () => {
+    const s = score([result("axe", "image-alt", "passed"), result("axe", "color-contrast", "passed", "/html[1]/body[1]/p[1]"), result("axe", "color-contrast", "cantTell", "/html[1]/body[1]/p[2]")]);
+    expect(s.criteria.find((c) => c.criterion === "1.4.3")).toMatchObject({ outcome: "needsReview", passed: 1, needsReview: 1 });
+    expect(s).toMatchObject({ score: 99.9, passed: 1, failed: 0, needsReview: 1 });
+    // A failure is a failure, question or not.
+    const failed = score([result("axe", "color-contrast", "failed", "/html[1]/body[1]/p[1]"), result("axe", "color-contrast", "cantTell", "/html[1]/body[1]/p[2]")]);
+    expect(failed).toMatchObject({ score: 0, failed: 1, needsReview: 0 });
+  });
+
   it("can't-tell results are neither passed nor failed, and keep the page from 100 (formula 3)", () => {
     const base = score([result("axe", "image-alt", "passed")]);
     const more = score([result("axe", "image-alt", "passed"), result("axe", "color-contrast", "cantTell", "/html[1]/body[1]/p[1]")]);

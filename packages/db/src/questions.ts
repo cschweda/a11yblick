@@ -82,7 +82,7 @@ const asked: Record<string, Asked> = {
       return {
         answer: `Of the ${table.length} level A and AA success criteria, automated tests found failures of ${count("failing")}. ${n(count("not testable automatically"), "criterion", "criteria")} cannot be tested by a machine at all, and a person must check ${count("not testable automatically") === 1 ? "it" : "them"}.`,
         brief: ["criterion", "name", "level", "result", "pages failing", "open issues"],
-        header: ["criterion", "name", "level", "result", "pages failing", "pages passing", "pages needing review", "open issues", "W3C explanation"],
+        header: ["criterion", "name", "level", "result", "pages failing", "pages passing", "pages not counted", "open issues", "W3C explanation"],
         rows: [...table].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || b.pagesFailing - a.pagesFailing).map((c) => [c.id, c.title, c.level, c.status, c.pagesFailing, c.pagesPassing, c.pagesReview, c.issues, c.understanding]),
       };
     },
@@ -168,10 +168,10 @@ const asked: Record<string, Asked> = {
       const rows: Cell[][] = [
         ...issues.map((i): Cell[] => [i.decided_at, i.decided_by, "marked a false positive", failureOf(i.check_id, i.name), `issue ${i.id}`, i.reason, "yes"]),
         ...aside.map((p): Cell[] => [p.setAside!.at, p.setAside!.by, "page set aside", "", p.url, p.setAside!.reason, "yes"]),
-        ...verdicts.map((v): Cell[] => [v.reviewed_at, v.reviewer, v.verdict === "fail" ? "judged a failure" : "judged a pass", titleOf(v.check_id, v.name), v.node_path ? `${v.url} ${v.node_path}` : v.url, v.note ?? (v.basis === "measured" ? "its measured contrast meets the ratio" : null), "no"]),
+        ...verdicts.map((v): Cell[] => [v.reviewed_at, v.reviewer, v.verdict === "fail" ? "judged a failure" : "judged a pass", titleOf(v.check_id, v.name), v.node_path ? `${v.url} ${v.node_path}` : v.url, v.note ?? (v.basis === "measured" ? "its measured contrast meets the ratio" : null), "yes"]),
       ];
       return {
-        answer: rows.length ? `${n(issues.length, "issue")} marked a false positive, ${n(aside.length, "page")} set aside, and ${n(verdicts.length, "uncertain result")} judged. Marking a false positive can raise the score. Judging an uncertain result can decide whether a site with no failed test shows 100. A page set aside is in no figure, and the score says so.` : "None. Every result is as the engines gave it.",
+        answer: rows.length ? `${n(issues.length, "issue")} marked a false positive, ${n(aside.length, "page")} set aside, and ${n(verdicts.length, "uncertain result")} judged. Marking a false positive can raise the score. Judging an uncertain result never makes a check fail. A check counts as passed only when every question about it is judged a pass. A page set aside is in no figure, and the score says so.` : "None. Every result is as the engines gave it.",
         brief: ["when (UTC)", "who", "decision", "what is checked", "where", "reason"],
         header: ["when (UTC)", "who", "decision", "what is checked", "where", "reason", "can change the score"],
         rows: rows.sort((a, b) => String(b[0] ?? "").localeCompare(String(a[0] ?? ""))),
@@ -186,7 +186,7 @@ const asked: Record<string, Asked> = {
         .all(siteId) as { check_id: string; name: string | null; criteria: string; items: number; pages: number }[];
       const items = rows.reduce((sum, r) => sum + r.items, 0);
       return {
-        answer: items ? `${n(items, "result")} the engines could not decide ${items === 1 ? "is" : "are"} waiting for a person. They are not counted as failed or as passed, and while there is one the site cannot score 100.` : "Nothing the engines could not decide is waiting. Criteria a machine cannot test still need a person.",
+        answer: items ? `${n(items, "result")} ${items === 1 ? "is" : "are"} waiting for a person. None is counted as a failure. The checks concerned are counted neither as passed nor as failed, unless another result makes them fail, and while one waits the site cannot score 100.` : "No question is waiting for a person. Criteria a machine cannot test still need a person.",
         brief: ["what is checked", "criteria", "places", "pages"],
         header: ["what is checked", "criteria", "places", "pages"],
         rows: rows.map((r) => [titleOf(r.check_id, r.name), aa(storedTexts(stored(r.criteria))), r.items, r.pages]),

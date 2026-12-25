@@ -1,4 +1,5 @@
-import { storedPairs, storedPopUp } from "./stored.ts";
+import { counting } from "./count.ts";
+import { stored, storedPairs, storedPopUp, storedTexts } from "./stored.ts";
 import { FORMULA_VERSION, levelOf, ratio, scoredCriteria } from "@a11yblick/scan-core";
 import { isAA, leftByPage } from "./standard.ts";
 import { imagePages } from "./images.ts";
@@ -253,7 +254,7 @@ export function recordFormula(db: Db): void {
     if (db.prepare("select 1 from scans where site_id = ? and state not in ('completed', 'failed', 'cancelled') limit 1").get(id)) continue;
     const last = db.prepare("select score, formula_version from score_history where site_id = ? order by id desc limit 1").get(id) as { score: number | null; formula_version: string | null } | undefined;
     if (!last || last.formula_version === FORMULA_VERSION || last.score === siteScore(db, id).score) continue;
-    transaction(db, () => recordScore(db, id, { cause: "review", note: "The rule for 100 changed, not the site: 100 now also requires that every page was read and that no reported question is unresolved, and that nothing on a page was left untested behind a box." }));
+    transaction(db, () => recordScore(db, id, { cause: "review", note: "The rule changed, not the site. A check with a question that no person has judged a pass now counts neither as passed nor as failed. 100 requires that every page was read, that no reported question is unresolved, and that nothing on a page was left untested behind a box." }));
   }
 }
 
@@ -519,6 +520,8 @@ export interface Pair {
   outcome: CriterionOutcome;
   /** issues that fail this criterion on this page */
   issues: number[];
+  /** the questions put to a person about it (review items); none in a result from before formula 5 */
+  asks?: number[];
 }
 
 function storeResult(db: Db, scanId: number, pageId: number, page: PageResult, issueIdsByCriterion: Map<string, Set<number>>, at: string): number {
@@ -526,7 +529,8 @@ function storeResult(db: Db, scanId: number, pageId: number, page: PageResult, i
   const pairs: Record<string, Pair> = {};
   for (const row of score.criteria) {
     if (row.outcome === "notApplicable") continue;
-    pairs[row.criterion] = { outcome: row.outcome, issues: row.outcome === "failed" ? [...(issueIdsByCriterion.get(row.criterion) ?? [])].sort((a, b) => a - b) : [] };
+    // Kept as what the tests alone say: a question beside a pass is in `asks`, and is counted with its verdict (count.ts).
+    pairs[row.criterion] = { outcome: row.outcome === "needsReview" && row.passed > 0 ? "passed" : row.outcome, issues: row.outcome === "failed" ? [...(issueIdsByCriterion.get(row.criterion) ?? [])].sort((a, b) => a - b) : [] };
   }
   db.prepare(
     "insert into page_results (page_id, scan_id, pairs, passed, failed, needs_review, not_applicable, comparison, images_unread, cross_check, pop_up, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
@@ -601,6 +605,12 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
   // What was open on the page in this scan. The score reads it from the last completed scan, not from the items
   // themselves, which a scan under way is already changing (§7.3).
   db.prepare(`update page_results set left_open = (select json_group_array(id) from review_items where page_id = ? and present = 1 and ${isAA("criteria")}) where scan_id = ? and page_id = ?`).run(pageId, scanId, pageId);
+  // Each check keeps which questions are about it: a later scan that is still running may drop one, and must move nothing.
+  const kept = db.prepare("select pairs from page_results where scan_id = ? and page_id = ?").get(scanId, pageId) as { pairs: string };
+  const pairs = storedPairs(kept.pairs) ?? {};
+  for (const pair of Object.values(pairs)) pair.asks = [];
+  for (const item of db.prepare("select id, criteria from review_items where page_id = ? and present = 1 order by id").all(pageId) as { id: number; criteria: string }[]) for (const criterion of new Set(storedTexts(stored(item.criteria)))) pairs[criterion]?.asks!.push(item.id);
+  db.prepare("update page_results set pairs = ? where scan_id = ? and page_id = ?").run(json(pairs), scanId, pageId);
 }
 
 /**
@@ -713,7 +723,8 @@ export interface SiteScore {
  * page's latest `scanned` result. Pages now gone or redirected out drop out;
  * pages that failed, were blocked or were unstable keep their last scanned
  * result. A failed pair whose every issue a reviewer marked false positive
- * counts as passed, and is counted in `falsePositives`.
+ * no longer counts as failed, and is counted in `falsePositives`. What each
+ * pair counts as is worked out in count.ts.
  */
 export function siteScore(db: Db, siteId: number): SiteScore {
   // Only completed scans count (§6.3, §6.4): the score does not move while a
@@ -729,7 +740,7 @@ export function siteScore(db: Db, siteId: number): SiteScore {
        from pages p where p.site_id = ? order by p.url`,
     )
     .all(siteId) as { id: number; url: string; set_aside_at: string | null; latest_status: string | null; pairs: string | null; pop_up: string | null }[];
-  const falsePositive = new Set((db.prepare("select id from issues where site_id = ? and state = 'false-positive'").all(siteId) as { id: number }[]).map((r) => r.id));
+  const counts = counting(db, siteId);
   const out: SiteScore = { score: null, passed: 0, failed: 0, needsReview: 0, pagesIncluded: 0, pagesExcluded: [], pagesNotRead: 0, pagesSetAside: 0, falsePositives: 0, provisional: false, why: null, held: null, pagesCovered: 0 };
   const included = new Set<number>();
   for (const page of pages) {
@@ -747,15 +758,11 @@ export function siteScore(db: Db, siteId: number): SiteScore {
     out.pagesIncluded++;
     included.add(page.id);
     if (storedPopUp(page.pop_up)?.behind) out.pagesCovered++;
-    for (const pair of Object.values(storedPairs(page.pairs) ?? {})) {
-      if (pair.outcome === "passed") out.passed++;
-      else if (pair.outcome === "needsReview") out.needsReview++;
-      else if (pair.outcome === "failed") {
-        if (pair.issues.length > 0 && pair.issues.every((id) => falsePositive.has(id))) {
-          out.passed++;
-          out.falsePositives++;
-        } else out.failed++;
-      }
+    for (const [criterion, pair] of Object.entries(storedPairs(page.pairs) ?? {})) {
+      const outcome = counts.of(page.id, criterion, pair);
+      if (outcome === "other") continue;
+      out[outcome]++;
+      if (pair.outcome === "failed" && outcome !== "failed") out.falsePositives++;
     }
   }
   const total = out.passed + out.failed;
@@ -783,7 +790,7 @@ export function siteScore(db: Db, siteId: number): SiteScore {
       out.why = `Provisional: ${unread}, so this figure covers only the ${out.pagesIncluded} that ${out.pagesIncluded === 1 ? "was" : "were"}. It becomes the site's score when every page has been read.`;
     }
   }
-  else out.why = pages.every((p) => p.latest_status === null) ? "nothing scanned yet" : out.pagesIncluded === 0 ? "no page could be scanned" : "nothing applicable on the scanned pages";
+  else out.why = pages.every((p) => p.latest_status === null) ? "nothing scanned yet" : out.pagesIncluded === 0 ? "no page could be scanned" : out.needsReview > 0 ? "every check has a question that no person has judged a pass" : "nothing applicable on the scanned pages";
   return out;
 }
 

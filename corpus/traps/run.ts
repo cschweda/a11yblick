@@ -226,7 +226,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(`${ok ? "ok  " : "FAIL"} ${outcome.trap}  (${scores})`);
     for (const failure of outcome.failures) console.log(`       ${failure}`);
   }
-  const file = writeResult("traps.json", { outcomes, pages: pages.map((p) => ({ url: p.url.replace(/^http:\/\/127\.0\.0\.1:\d+/, ""), status: p.status, score: p.score?.score ?? null, scoreDetail: p.score, identity: p.identity, timing: p.timing, rulesFired: p.rulesFired, findings: p.findings, engineComparison: p.engineComparison })) });
+  const file = writeResult("traps.json", { outcomes, pages: pages.map((p) => ({ url: p.url.replace(/^http:\/\/127\.0\.0\.1:\d+/, ""), status: p.status, score: p.score?.score ?? null, scoreDetail: p.score, unfinished: p.crossCheck === null || (p.imageText?.unread ?? 0) > 0 || (p.popUp?.behind ?? 0) > 0, identity: p.identity, timing: p.timing, rulesFired: p.rulesFired, findings: p.findings, engineComparison: p.engineComparison })) });
   console.log(`\n${outcomes.length - failed} of ${outcomes.length} traps hold their designed truth. Data: ${file}`);
   // The Proof page may show only what a run gives: a difference fails the gate.
   if (write && !failed) writeShown(proof);

@@ -130,7 +130,14 @@ describe("a scan with the third engine", () => {
       const without = await scanPage(browser, url);
       expect(withIt.crossCheck?.criteria["1.1.1"]).toBe("failed");
       expect(without.crossCheck).toBeUndefined();
-      for (const part of ["score", "findings", "results", "engineComparison", "status"] as const) expect(withIt[part], part).toEqual(without[part]);
+      for (const part of ["findings", "results", "status"] as const) expect(withIt[part], part).toEqual(without[part]);
+      // It fails nothing. A check leaves the passed ones only while a question of its own about it is open.
+      const asked = new Set(withIt.crossCheck!.alone.flatMap((f) => f.criteria));
+      expect(withIt.score!.failed).toBe(without.score!.failed);
+      withIt.score!.criteria.forEach((c, i) => {
+        const was = without.score!.criteria[i]!;
+        expect(c.outcome, c.criterion).toBe(was.outcome === "passed" && asked.has(c.criterion) ? "needsReview" : was.outcome);
+      });
     } finally {
       config.crossCheck.run = true;
       server.close();

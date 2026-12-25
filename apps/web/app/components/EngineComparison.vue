@@ -10,6 +10,10 @@ const props = defineProps<{ rows: unknown[]; siteId?: number; pageId?: number }>
 const rows = computed(() => props.rows as Row[]);
 const onlyDifferent = ref(true);
 const different = computed(() => rows.value.filter((r) => !r.identical));
+// A criterion neither engine tested here is listed, since it counts, and is in neither engine's tally.
+const compared = (list: Row[]) => list.filter((r) => ![r.alfa, r.axe].every((v) => v.outcome === "notApplicable" || v.outcome === "noRule"));
+const tested = computed(() => compared(rows.value).length);
+const differ = computed(() => compared(different.value).length);
 const shown = computed(() => (onlyDifferent.value ? different.value : rows.value));
 const view = (v: View) => {
   if (v.outcome === "noRule") return "Has no rule for this";
@@ -24,7 +28,7 @@ const view = (v: View) => {
     <p v-if="rows.length === 0" class="muted">No comparison is on record for this page yet.</p>
     <template v-else>
       <p>
-        The two engines gave the same answer on <strong>{{ rows.length - different.length }}</strong> of <strong>{{ rows.length }}</strong> success criteria they looked at<template v-if="different.length">, and differed on <strong>{{ different.length }}</strong></template>.
+        The two engines gave the same answer on <strong>{{ tested - differ }}</strong> of <strong>{{ tested }}</strong> success criteria that at least one of them tested<template v-if="differ">, and differed on <strong>{{ differ }}</strong></template>.<template v-if="rows.length > tested"> {{ plural(rows.length - tested, "more criterion", "more criteria") }} that neither of them tested {{ rows.length - tested === 1 ? "is" : "are" }} listed, because a question about {{ rows.length - tested === 1 ? "it" : "them" }} was put to a person.</template>
       </p>
       <label class="check small" style="margin-bottom: 0.75rem"><input v-model="onlyDifferent" type="checkbox" /> Show only the criteria where they differ</label>
       <p v-if="shown.length === 0" class="notice-quiet">Alfa and axe-core agree on every criterion on this page.</p>

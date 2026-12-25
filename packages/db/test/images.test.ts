@@ -32,11 +32,11 @@ function rig() {
 }
 
 describe("pages with an image a screen reader may not be able to read", () => {
-  it("counts each page once, says which kind, and leaves the score to the certain kind", () => {
+  it("counts each page once, says which kind, fails only the certain kind, and does not count the other as passed", () => {
     const { db, site, scan } = rig();
     scan({ "/both": { images: [{ file: "Flyer.jpg" }, { text: { words: 60, missing: 50 } }] }, "/name": { images: [{ file: "a.png" }] }, "/text": { images: [{ text: { words: 40, missing: 30, pdf: true } }], unread: 2 }, "/fine": { images: [] } });
     expect(imagePages(db, site)).toMatchObject({ looked: true, pages: 3, of: 4, fileName: 2, text: 2, unread: 2 });
-    expect(siteScore(db, site)).toMatchObject({ passed: 2, failed: 2 });
+    expect(siteScore(db, site)).toMatchObject({ passed: 1, failed: 2, needsReview: 1 });
     const rows = imageRows(db, site);
     expect(rows.total).toBe(4);
     expect(rows.rows.map((r) => [new URL(r.url).pathname, r.kind])).toEqual([["/both", "file-name"], ["/both", "text"], ["/name", "file-name"], ["/text", "text"]]);

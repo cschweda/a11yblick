@@ -7,7 +7,7 @@ const id = Number(useRoute().params.id);
 const route = useRoute();
 const { data } = await usePageData<{ site: { id: number; name: string }; engine: "alfa" | "axe" | "score"; outcome: "failed" | "passed" | "cantTell"; criterion: string | null; total: number; rows: EngineDetailRow[]; countedAs: Record<string, number>; standing: Standing; figures: EngineFigures; pageSize: number }>(`/api/sites/${id}/engines`, () => ({ ...route.query }));
 const NAME = { alfa: "Alfa", axe: "axe-core", score: "the score" } as const;
-const COUNTS = { failed: "failed", passed: "passed", cantTell: "waiting for a person" } as const;
+const COUNTS = { failed: "failed", passed: "passed", cantTell: "neither passed nor failed" } as const;
 const WORD = { failed: "reported as failed", passed: "reported as passed", cantTell: "could not decide" } as const;
 type View = EngineDetailRow["alfa"];
 const view = (v: View) => {
@@ -63,7 +63,7 @@ const link = (engine: string, outcome: string) => ({ path: `/sites/${id}/engines
               <td class="url"><PageLink :id="r.pageId" :url="r.url" /></td>
               <td>{{ view(r.alfa) }}</td>
               <td>{{ view(r.axe) }}</td>
-              <td><CountedAs :value="r.reconciled" :questions="r.questions" :false-positive="r.reconciled === 'passed' && r.issues.some((i) => i.state === 'false-positive')" /></td>
+              <td><CountedAs :value="r.reconciled" :questions="r.questions" :false-positive="r.reconciled !== 'failed' && r.issues.some((i) => i.state === 'false-positive')" /></td>
               <td class="wide"><CheckStory :site-id="id" :page-id="r.pageId" :criterion="r.criterion" :differences="r.differences" :questions="r.questions" :issues="r.issues" /></td>
             </tr>
             <tr v-if="data.rows.length === 0"><td colspan="6">None.</td></tr>

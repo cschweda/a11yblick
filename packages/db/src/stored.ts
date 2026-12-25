@@ -40,7 +40,7 @@ export function storedPairs(text: string | null | undefined): Record<string, Pai
   const out: Record<string, Pair> = {};
   for (const [criterion, pair] of Object.entries(v)) {
     if (!/^\d\.\d{1,2}\.\d{1,2}$/.test(criterion) || !isRecord(pair) || !OUTCOMES.has(pair.outcome as string)) continue;
-    out[criterion] = { outcome: pair.outcome as Pair["outcome"], issues: Array.isArray(pair.issues) ? pair.issues.filter((id) => Number.isInteger(id)) : [] };
+    out[criterion] = { outcome: pair.outcome as Pair["outcome"], issues: Array.isArray(pair.issues) ? pair.issues.filter((id) => Number.isInteger(id)) : [], ...(Array.isArray(pair.asks) ? { asks: pair.asks.filter((id) => Number.isInteger(id)) } : {}) };
   }
   return out;
 }

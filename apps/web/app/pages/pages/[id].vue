@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PageDetail, PageReading } from "@a11yblick/db";
+import type { EngineDetailRow, PageDetail, PageReading } from "@a11yblick/db";
 import type { Scanning } from "../../composables/scan";
 
 const id = Number(useRoute().params.id);
@@ -35,7 +35,7 @@ const parts = computed(() =>
 // The page's results, sorted by what came of each success criterion.
 const failing = computed(() => page.value.criteria.filter((c) => c.outcome === "failed"));
 const passing = computed(() => page.value.criteria.filter((c) => c.outcome.startsWith("passed")));
-const waitingOn = (criterion: string) => page.value.review.filter((r) => r.verdict === "unreviewed" && r.criteria.includes(criterion)).length;
+const questionsOn = (criterion: string) => page.value.comparison.map((c) => c as unknown as EngineDetailRow).find((c) => c.criterion === criterion)?.questions;
 const unsure = computed(() => page.value.criteria.filter((c) => c.outcome === "needsReview"));
 const settled = computed(() => failing.value.length + passing.value.length);
 const share = computed(() => (settled.value ? (passing.value.length / settled.value) * 100 : 0));
@@ -186,7 +186,7 @@ const titleOf = (url: string) => {
         </div>
         <CoveredNote :pop-up="page.popUp" :site-id="data.canEdit ? data.site.id : null" />
         <HumanReview brief />
-        <p v-if="settled" class="small muted" style="margin-top: 0.5rem">{{ fmtInt(passing.length) }} of the {{ fmtInt(settled) }} success criteria the engines could settle on this page passed. This is the page’s part of the site’s score, not a score of its own.</p>
+        <p v-if="settled" class="small muted" style="margin-top: 0.5rem">{{ fmtInt(passing.length) }} of the {{ fmtInt(settled) }} success criteria that passed or failed on this page passed. This is the page’s part of the site’s score, not a score of its own.</p>
         <p v-if="page.row.status !== 'scanned'" class="standing" data-kind="provisional" style="margin-top: 1rem"><strong>The latest scan could not read this page.</strong> {{ whyNotRead(page.row.status, page.row.reason, page.row.httpStatus) }} What is shown is its last good result.</p>
         <p v-if="page.unfinished.images || page.unfinished.crossCheck" class="standing" data-kind="held" style="margin-top: 1rem"><strong>A test did not finish on this page.</strong> <template v-if="page.unfinished.images">{{ plural(page.unfinished.images, "large image was", "large images were") }} not read for text, because the page has too many or the reading took too long. </template><template v-if="page.unfinished.crossCheck">The third engine, a cross-check that is never in the score, gave no answer. </template>The page and its site stay below 100 until a scan completes every test.</p>
       </template>
@@ -277,7 +277,7 @@ const titleOf = (url: string) => {
       <template v-else>
         <p class="muted" style="max-width: 60rem">At least one engine tested these on this page, and no failure is counted in the score. A pass here is a pass of what a machine can test, not of everything the criterion asks.</p>
         <ul class="passlist">
-          <li v-for="c in passing" :key="c.id"><span aria-hidden="true">✓ </span><NuxtLink :to="`/sites/${data.site.id}/criteria#sc-${c.id}`"><span class="num">{{ c.id }}</span> {{ c.title }}</NuxtLink> <span class="muted small">{{ c.level }}</span><span v-if="c.outcome !== 'passed'" class="small muted"> · a reported failure was set aside as a false positive</span><strong v-if="waitingOn(c.id)" class="small tone-caution"> · {{ plural(waitingOn(c.id), "question") }} not answered yet</strong></li>
+          <li v-for="c in passing" :key="c.id"><span aria-hidden="true">✓ </span><NuxtLink :to="`/sites/${data.site.id}/criteria#sc-${c.id}`"><span class="num">{{ c.id }}</span> {{ c.title }}</NuxtLink> <span class="muted small">{{ c.level }}</span><span v-if="c.outcome !== 'passed'" class="small muted"> · a reported failure was set aside as a false positive</span></li>
         </ul>
       </template>
     </section>
@@ -333,8 +333,8 @@ const titleOf = (url: string) => {
     <p v-if="page.reviewOther.length" class="small muted">Also uncertain on this page, and outside WCAG 2.1 A and AA: {{ plural(page.reviewOther.length, "item") }} about AAA, WCAG 2.2 or best practices. <NuxtLink :to="{ path: `/sites/${data.site.id}/review`, query: { onpage: page.id, standard: 'other' } }">See them</NuxtLink></p>
 
     <section v-if="unsure.length" class="section panel" aria-labelledby="crit-h">
-      <h2 id="crit-h">Not settled</h2>
-      <p class="muted">No engine passed or failed these on this page. They are counted neither as passed nor as failed.</p>
+      <h2 id="crit-h">Not counted yet <span class="num">({{ fmtInt(unsure.length) }})</span></h2>
+      <p class="muted">These are counted neither as passed nor as failed. A question about each is not answered yet, or a person judged it a failure, or no engine could pass or fail it. How to settle each is under Needs review, above.</p>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <thead><tr><th scope="col">Criterion</th><th scope="col">Level</th><th scope="col">Outcome</th></tr></thead>
@@ -342,7 +342,7 @@ const titleOf = (url: string) => {
             <tr v-for="c in unsure" :key="c.id">
               <th scope="row"><NuxtLink :to="`/sites/${data.site.id}/criteria#sc-${c.id}`"><span class="num">{{ c.id }}</span> {{ c.title }}</NuxtLink></th>
               <td>{{ c.level }}</td>
-              <td><StateWord :value="c.outcome" /></td>
+              <td><CountedAs :value="c.outcome" :questions="questionsOn(c.id)" /></td>
             </tr>
           </tbody>
         </table>

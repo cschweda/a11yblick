@@ -79,26 +79,6 @@ describe("the overview and the one score", () => {
     expect(Object.values(overview.agreement).reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
   });
 
-  it("counts the passes that had something nobody could decide, and never moves the score for them", () => {
-    const before = siteOverview(r.db, r.siteId);
-    // A page that passes 1.4.3, and that nothing is undecided about.
-    const page = r.db.prepare("select r.page_id, r.scan_id from page_results r where json_extract(r.pairs, '$.\"1.4.3\".outcome') = 'passed' and not exists (select 1 from review_items i where i.page_id = r.page_id and i.criteria like '%1.4.3%')").get() as { page_id: number; scan_id: number };
-    const add = () => Number(r.db.prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, agreement, criteria, first_seen_scan, last_seen_scan) values (?, 'fp-undecided', ?, 'color-contrast', '/html[1]', 'needs-review', '[\"1.4.3\"]', ?, ?)").run(r.siteId, page.page_id, page.scan_id, page.scan_id).lastInsertRowid);
-    const [one, two] = [add(), add()];
-    const after = siteOverview(r.db, r.siteId);
-    // Two undecided elements, one check: a check is a criterion on a page.
-    expect(after.undecidedPasses).toBe(before.undecidedPasses + 1);
-    expect(after.score).toEqual(before.score);
-    const row = (o = criteriaTable(r.db, r.siteId)) => o.find((c) => c.id === "1.4.3")!;
-    expect(criteriaTable(r.db, r.siteId).reduce((n, c) => n + c.pagesUndecided, 0)).toBe(after.undecidedPasses);
-    expect(row().pagesUndecided).toBeLessThanOrEqual(row().pagesPassing);
-    expect(siteRecord(r.db, r.siteId)!.undecidedPasses).toBe(after.undecidedPasses);
-    // Once a person has judged them, they are decided.
-    r.db.prepare(`update review_items set verdict = 'pass' where id in (${one}, ${two})`).run();
-    expect(siteOverview(r.db, r.siteId).undecidedPasses).toBe(before.undecidedPasses);
-    r.db.prepare(`delete from review_items where id in (${one}, ${two})`).run();
-  });
-
   it("lists the site with its score, open issues by owner and a trend point", () => {
     const [site] = siteSummaries(r.db, null);
     expect(site).toMatchObject({ name: "Harbor County Library", score: siteScore(r.db, r.siteId).score, pagesIncluded: 14 });
@@ -368,12 +348,19 @@ describe("tables", () => {
     const scan = scanList(r.db, r.siteId).rows[0]!.id;
     const add = r.db.prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, first_seen_scan, last_seen_scan) values (?, ?, ?, 'color-contrast', ?, '<p>…</p>', 'low-trust-review', ?, ?, ?)");
     for (const n of [1, 2]) add.run(r.siteId, `fp-engine-${n}`, row.pageId, `/html/body/p[${n}]`, JSON.stringify([row.criterion]), scan, scan);
+    // A scan keeps with each check which questions are about it.
+    const result = r.db.prepare("select r.scan_id, r.pairs from page_results r join scans s on s.id = r.scan_id where r.page_id = ? and s.state = 'completed' order by r.scan_id desc limit 1").get(row.pageId) as { scan_id: number; pairs: string };
+    const pairs = JSON.parse(result.pairs) as Record<string, { asks: number[] }>;
+    pairs[row.criterion]!.asks.push(...(r.db.prepare("select id from review_items where fingerprint like 'fp-engine-%'").all() as { id: number }[]).map((x) => x.id));
+    const keep = r.db.prepare("update page_results set pairs = ? where scan_id = ? and page_id = ?");
+    keep.run(JSON.stringify(pairs), result.scan_id, row.pageId);
     const now = () => engineDetail(r.db, r.siteId, { engine: "axe", outcome: "passed", criterion: row.criterion, limit: 500 });
     const mine = () => now().rows.find((x) => x.pageId === row.pageId)!;
     const [a, b] = reviewList(r.db, r.siteId, { pageId: row.pageId, criterion: row.criterion }).rows.filter((x) => x.agreement === "low-trust-review");
     // Open: the check is not simply "passed", and the page can be told so.
     expect(mine().questions).toMatchObject({ waiting: 2, pass: 0, fail: 0, last: null });
     expect(now().standing.waiting).toBeGreaterThanOrEqual(1);
+    expect(mine().reconciled).toBe("needsReview");
     expect(mine().questions.help[0]).toMatchObject({ wrong: expect.any(String), fix: expect.any(String) });
     // A failure an engine reported is set aside only with a reason.
     expect(() => setVerdict(r.db, a!.id, "pass", "ada@example.org")).toThrow(/reason/);
@@ -385,6 +372,7 @@ describe("tables", () => {
     for (const engine of ["alfa", "axe"] as const) expect(siteRecord(r.db, r.siteId)!.engineFailures[engine].counted).toBe(engineDetail(r.db, r.siteId, { engine, outcome: "failed", limit: 500 }).rows.filter((x) => x.reconciled === "failed").length);
     expect(mine().questions).toMatchObject({ waiting: 0, pass: 1, fail: 1 });
     r.db.prepare("delete from review_items where fingerprint like 'fp-engine-%'").run();
+    keep.run(result.pairs, result.scan_id, row.pageId);
   });
 
   it("a check whose failure was marked a false positive counts as passed on an engine's own list, with who, when and why", () => {

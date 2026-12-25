@@ -228,7 +228,7 @@ const TILES = `
 <div><dt>W3C test cases</dt><dd class="n">${int(proof.act.run)}</dd><dd class="t">Test pages published by the W3C, each with an expected result. The engines are run on them before each release, to measure how often each gives the expected result.</dd></div>
 ${engineTile("Alfa", proof.act.alfa)}
 ${engineTile("axe-core", proof.act.axe)}
-${proof.act.ibm ? engineTile("IBM Equal Access", proof.act.ibm).replace("These limits are one reason that a second engine tests every page.", "It is the cross-check: it settles no check as passed or failed.") : ""}
+${proof.act.ibm ? engineTile("IBM Equal Access", proof.act.ibm).replace("These limits are one reason that a second engine tests every page.", "It is the cross-check: it makes no check pass or fail.") : ""}
 <div><dt>pages with a known condition</dt><dd class="n">${proof.traps.held} <span>of ${proof.traps.total}</span></dd><dd class="t">Test pages built with a known condition, such as a firewall’s challenge page, a page that never finishes loading, or one defect repeated by a template. The expected result of each is written down, and the scanner must produce it.</dd></div>
 <div><dt>real pages, scanned ${proof.recorded.runsEach} times each</dt><dd class="n">${proof.recorded.identical} <span>of ${proof.recorded.pages}</span></dd><dd class="t">Recorded pages from real government sites, replayed. This many gave exactly the same result every time.</dd></div>
 <div><dt>automated tests</dt><dd class="n">${int(proof.tests.passed)} <span>of ${int(proof.tests.total)}</span></dd><dd class="t">They include tests that an issue is not recorded as fixed when its page could not be read.</dd></div>
@@ -383,7 +383,7 @@ ${ENGINES}
 <div><h3>One score, not two</h3></div>
 <div>
 <p>a11yblick combines the two engines’ results element by element and calculates one score. A failure reported by either engine is counted, subject to two published exceptions, and each issue states which engine found it. One additional test was written for a11yblick: an image whose description is only its file name fails 1.1.1, as the W3C’s technique F30 says it should. What each engine reports alone is shown beside the score, never in its place. The two engines test different sets of rules, so their figures are not comparable with each other.</p>
-<p><strong>A third engine is used as a cross-check.</strong> IBM’s Equal Access Checker tests the same page after the checks are settled, and cannot change a check to passed or failed. What it alone reports about Level A or AA is referred to a person, and limits the score to 99.9 until that person has decided.</p>
+<p><strong>A third engine is used as a cross-check.</strong> IBM’s Equal Access Checker tests the same page after the results of Alfa and axe-core have been combined, and cannot make a check pass or fail. What it alone reports about Level A or AA is referred to a person. Until that person has decided, the check concerned is counted neither as passed nor as failed, and the score is limited to 99.9.</p>
 <p><a href="/trust/#engines">Why the engines’ results can differ, and how they are combined</a></p>
 </div>
 </div>
@@ -478,7 +478,7 @@ ${HUMAN_BRIEF}
 <div>
 <p>Take the first page below, ${esc(flyer.title.charAt(0).toLowerCase() + flyer.title.slice(1))}. ${flyer.scores!.combined.passed + flyer.scores!.combined.failed} WCAG 2.1 A and AA requirements could be tested on it. It passed ${flyer.scores!.combined.passed} and failed ${flyer.scores!.combined.failed}.</p>
 <p class="sum"><span class="sr-only">The sum: </span>${flyer.scores!.combined.passed} ÷ ${flyer.scores!.combined.passed + flyer.scores!.combined.failed} = ${figure(flyer.scores!.combined.score)}</p>
-<p>A site’s score is calculated in the same way over all its pages: the tests passed, divided by the tests settled. No test is weighted. The score is limited to 99.9 while a failure or an unresolved question remains. A person cannot enter a score. A reviewer can mark a reported failure as incorrect, with a written reason, and a test counts as passed when every failure behind it has been marked in this way.</p>
+<p>A site’s score is calculated in the same way over all its pages: the tests passed, divided by the tests passed and failed. No test is weighted. The score is limited to 99.9 while a failure or an unresolved question remains. A person cannot enter a score. A reviewer can mark a reported failure as incorrect, with a written reason, and a test counts as passed when every failure behind it has been marked in this way and no question about it is open.</p>
 <p>These pages are small, and most contain one fault, so a page with a fault can still have a high score. No page with a deliberate Level A or AA fault received a combined score of 100.</p>
 </div>
 </div>
@@ -541,7 +541,7 @@ ${waiting.map((t) => card(t, `<p><strong>Score:</strong> ${figure(t.scores!.comb
 <h2 id="self-h">How to verify these results</h2>
 <ul class="list">
 <li><strong>The engines were developed by other organizations.</strong> Alfa ${esc(shown.engines.alfa)} is Siteimprove’s and axe-core ${esc(shown.engines.axe)} is Deque’s. Both are open source and used unmodified. Either can be run on the same page, and the results compared. One scored test was written for a11yblick, and it can only add a failure: an image whose only description is its file name, which the W3C lists as a failure (<a href="https://www.w3.org/WAI/WCAG21/Techniques/failures/F30">technique F30</a>).</li>
-<li><strong>A third engine is used as a cross-check.</strong> IBM’s <a href="https://www.ibm.com/able/toolkit/tools/">Equal Access Checker</a> tests every page after the other two. It cannot change a test to passed or failed. What it alone reports about Level A or AA is referred to a person, and the page cannot score 100 until that person has decided. IBM also offers it as a free browser extension.</li>
+<li><strong>A third engine is used as a cross-check.</strong> IBM’s <a href="https://www.ibm.com/able/toolkit/tools/">Equal Access Checker</a> tests every page after the other two. It cannot make a test pass or fail. What it alone reports about Level A or AA is referred to a person. Until that person has decided, the check concerned is counted neither as passed nor as failed, and the page cannot score 100. IBM also offers it as a free browser extension.</li>
 <li><strong>An unrelated checker is available.</strong> <a href="https://wave.webaim.org/">WAVE</a>, from WebAIM, is free, has an engine of its own and has no part in a11yblick.</li>
 <li><strong>The figures are verified before each release.</strong> The test pages are scanned again. If a fault is missed, or a figure on this page differs from the new run, the release checks fail.</li>
 <li><strong>The W3C’s test cases are also used.</strong> Both engines are also run on test pages published by the W3C, which publishes WCAG. Those results, including the errors, are on <a href="/trust/">Can I trust this?</a></li>
@@ -573,7 +573,7 @@ ${HUMAN}
 <div><p class="label">What it measures</p><h2 id="one-h">Definition of the score</h2></div>
 <div>
 <p class="lede">The Automated WCAG 2.1 AA score is the percentage of settled checks that passed.</p>
-<p>A check is one WCAG 2.1 level A or AA success criterion on one scanned page. Each check is settled as passed or failed, or is left for a person to decide. Best practices, AAA criteria and criteria new in WCAG 2.2 are recorded, and shown only for a site whose settings ask for them; they do not affect the score. A score of 100 is shown only when every page in scope has been read, no page opened with a dialog box that left the rest of it partly untested, no counted check failed, and no reported Level A or AA question remains unresolved. Otherwise the score is limited to 99.9.</p>
+<p>A check is one WCAG 2.1 level A or AA success criterion on one scanned page. Each check is settled as passed or as failed, or is not counted while a question about it is open. Best practices, AAA criteria and criteria new in WCAG 2.2 are recorded, and shown only for a site whose settings ask for them; they do not affect the score. A score of 100 is shown only when every page in scope has been read, no page opened with a dialog box that left the rest of it partly untested, no counted check failed, and no reported Level A or AA question remains unresolved. Otherwise the score is limited to 99.9.</p>
 <p>The score is not a determination that a site conforms to WCAG. Automated tests can evaluate only part of the standard. A person must evaluate, for example, whether alternative text is meaningful, whether the page can be operated by keyboard, and whether captions are accurate. Each site’s overview lists the criteria that no automated check covers.</p>
 </div>
 </div>
@@ -597,11 +597,11 @@ ${ENGINES}
 </div>
 </div>
 <div class="split" id="third">
-<div><h3>A third engine, used as a cross-check</h3><p class="small muted">It settles no check as passed or failed.</p></div>
+<div><h3>A third engine, used as a cross-check</h3><p class="small muted">It makes no check pass or fail.</p></div>
 <div>
-<p>When a page’s score is settled, IBM’s <a href="https://github.com/IBMa/equal-access">Equal Access Checker</a> tests the same page. IBM develops it separately, with its own rules, and it is used unmodified. One of its rules, which looks for a visible keyboard focus outline, is switched off. That rule cannot report a failure, and it is very slow on large style sheets.</p>
+<p>After Alfa and axe-core have tested a page, IBM’s <a href="https://github.com/IBMa/equal-access">Equal Access Checker</a> tests the same page. IBM develops it separately, with its own rules, and it is used unmodified. One of its rules, which looks for a visible keyboard focus outline, is switched off. That rule cannot report a failure, and it is very slow on large style sheets.</p>
 <ul class="list">
-<li><strong>It cannot change a check to passed or failed.</strong> It runs after the checks are settled. What it alone reports about Level A or AA limits the score to 99.9 until a person has decided it. An automated test compares a page scanned with it and without it: the checks passed and failed must be the same.</li>
+<li><strong>It cannot make a check pass or fail.</strong> It runs after the results of Alfa and axe-core have been combined. While a problem about Level A or AA that it alone reports is undecided, the check concerned is counted neither as passed nor as failed, and the score is limited to 99.9. An automated test compares a page scanned with it and without it: the failed checks must be the same, and a check may leave the passed ones only while a question about it is open.</li>
 <li><strong>Its results are shown beside the score</strong> to signed-in users, with how often they agree with the score and where they differ.</li>
 <li><strong>What it alone reports is referred to a person,</strong> under Needs review. It is counted neither as passed nor as failed.</li>
 <li><strong>Why it is kept separate.</strong> Adding an engine to the score would change scores although nothing on the websites had changed. Kept separate, it serves as a check on the score.</li>
@@ -616,7 +616,7 @@ ${RECONCILE}
 <p style="margin-top:1.25rem"><strong>A failure reported by either engine is counted,</strong> subject to the two exceptions below. Where only one engine reported a failure, the issue says so and gives the engine’s own rule name.</p>
 <p><strong>First exception: rules shown to be unreliable.</strong> Engine rules are run against the W3C’s published test cases, where cases exist for them. A rule that reports a failure where the W3C’s published answer is “passed” is marked low-trust. A failure that only such rules report is referred to a person instead of being counted. At present ${proof.act.lowTrustRules} ${proof.act.lowTrustRules === 1 ? "rule is" : "rules are"} treated in this way.</p>
 <p><strong>Second exception: the W3C’s own rule passes the element.</strong> The list is public, and <a href="/technical/#exceptions">every case is published with its reason</a>. It does not apply when the other engine also fails the element.</p>
-<p><strong>A site has one score: the combined one.</strong> What each engine reports by itself is shown beside it, and so is how many of the failed checks each engine found. The two engines’ figures are not comparable with each other, because the engines test different sets of rules. The combined score is calculated over every check that either engine could settle, so it can be higher or lower than either engine’s own figure.</p>
+<p><strong>A site has one score: the combined one.</strong> What each engine reports by itself is shown beside it, and so is how many of the failed checks each engine found. The two engines’ figures are not comparable with each other, because the engines test different sets of rules. The combined score is calculated over every check counted as passed or as failed once the two engines’ results are combined, so it can be higher or lower than either engine’s own figure.</p>
 </div>
 </div>
 ${shot("trust.png", "The “Can I trust this?” page inside a11yblick, with counts read from the running instance.", "Inside an instance, the same page counts that instance’s own pages, checks and disagreements while you look at it.")}
@@ -849,7 +849,7 @@ ${HUMAN_BRIEF}
 <div class="split">
 <div><h2 style="font-size:1.75rem">The score</h2></div>
 <div>
-<p>One score for a site: the Automated WCAG 2.1 AA score. Each scanned page is tested against each WCAG 2.1 level A and AA success criterion that a machine can test. A page either passes a criterion or fails it. The score is the share of those checks that passed, out of 100, pooled over every scanned page.</p>
+<p>One score for a site: the Automated WCAG 2.1 AA score. Each scanned page is tested against each WCAG 2.1 level A and AA success criterion that a machine can test. Each such check is counted as passed or as failed. A check with a question that no person has judged a pass is counted as neither, unless another result makes it fail. The score is the checks passed, divided by the checks passed and failed, out of 100, pooled over every scanned page.</p>
 <p>A score of 100 is shown only when every page in scope has been read, no page opened with a dialog box that left the rest of it partly untested, no counted test failed, and no reported Level A or AA question remains unresolved. Otherwise the score is limited to 99.9. Only WCAG 2.1 A and AA failures can move it: best practices, AAA criteria and criteria new in WCAG 2.2 are recorded, shown only for a site whose settings ask for them, and left out.</p>
 <p>The score is not a determination that a site conforms to WCAG. Automated tests can evaluate only part of the standard.</p>
 </div>
@@ -864,12 +864,12 @@ ${HUMAN_BRIEF}
 <tbody>
 <tr><th scope="row"><a href="https://github.com/Siteimprove/alfa">Alfa</a></th><td>Siteimprove</td><td>MIT</td><td>${esc(proof.engines.alfa)}</td><td>Outside the page, on a copy of the rendered page with its styles and layout. Rules named SIA-R1, SIA-R2 and so on. Siteimprove: “It powers the Siteimprove Accessibility product” (<a href="https://alfa.siteimprove.com/code-checker/faq" rel="noopener noreferrer">source</a>).</td></tr>
 <tr><th scope="row"><a href="https://github.com/dequelabs/axe-core">axe-core</a></th><td>Deque</td><td>MPL 2.0</td><td>${esc(proof.engines.axe)}</td><td>Inside the live page, in the browser. The engine behind the accessibility audit in Google’s Lighthouse and Chrome’s developer tools.</td></tr>
-<tr><th scope="row"><a href="https://github.com/IBMa/equal-access">Equal Access Checker</a></th><td>IBM</td><td>Apache 2.0</td><td>${esc(proof.engines.ibm ?? "—")}</td><td>Inside the live page, after the score is settled. A cross-check only: it settles no test as passed or failed.</td></tr>
+<tr><th scope="row"><a href="https://github.com/IBMa/equal-access">Equal Access Checker</a></th><td>IBM</td><td>Apache 2.0</td><td>${esc(proof.engines.ibm ?? "—")}</td><td>Inside the live page, after the other two. A cross-check only: it makes no test pass or fail.</td></tr>
 </tbody>
 </table>
 </div>
 <p style="margin-top:1rem">All three run on every page, unmodified; one of IBM’s rules, which can never fail a page and is very slow on large style sheets, is switched off. The score is made by the first two, and their results are reconciled element by element before anything is counted. <a href="/trust/">Why they differ, and how they are reconciled</a></p>
-<p>A failure either engine finds counts, even when the other passes the element or cannot tell. There are two exceptions. The first is a short list of cases where the W3C’s own rule passes what an engine fails; <a href="#exceptions">every one is listed below</a>. The second is a rule that the W3C’s own ACT test cases have shown to be unreliable. The threshold is one case: a rule that reports a failure on even one case, of an approved ACT rule, whose published answer is “passed” is no longer sufficient alone. What only such rules report goes to Needs review, until a later engine version gets the case right. A rule for which the W3C has no cases is not affected. Where neither engine reports a failure and at least one cannot tell, the result also goes to Needs review. Results in Needs review are counted neither as passed nor as failed. While any about Level A or AA remains unresolved, the score is limited to 99.9.</p>
+<p>A failure either engine finds counts, even when the other passes the element or cannot tell. There are two exceptions. The first is a short list of cases where the W3C’s own rule passes what an engine fails; <a href="#exceptions">every one is listed below</a>. The second is a rule that the W3C’s own ACT test cases have shown to be unreliable. The threshold is one case: a rule that reports a failure on even one case, of an approved ACT rule, whose published answer is “passed” is no longer sufficient alone. What only such rules report goes to Needs review, until a later engine version gets the case right. A rule for which the W3C has no cases is not affected. Where neither engine reports a failure and at least one cannot tell, the result also goes to Needs review. A check with a result in Needs review that no person has judged a pass is counted neither as passed nor as failed, unless another result makes it fail. While any about Level A or AA remains unresolved, the score is limited to 99.9.</p>
 <p>A large image containing a lot of text that is not on the page is referred to a person. Its text is read by Tesseract (Apache 2.0), compiled to WebAssembly, on your server: the older engine, which compares letter shapes and has no neural network. The words are compared with the page and discarded; only the number of words is kept.</p>
 </section>
 <section class="plain" id="exceptions">
@@ -1056,13 +1056,13 @@ const ASKED: { id: string; q: string; a: string; check: string }[] = [
     id: "own-homework",
     q: "Is the result independent when an organization tests its own websites?",
     a: `<p>No. An organization that scans its own websites is not an independent assessor, and a11yblick does not make it one. The results can, however, be repeated by others: the pages of a public website are open to anyone, the engines are free, and their rules are published.</p>
-<p>A third engine, by IBM, also tests the pages after the checks have been settled. It cannot change a check to passed or failed. Its results, including any disagreement, are shown beside the score to the people who work on the site. What it alone reports about Level A or AA limits the score to 99.9 until a person has decided it.</p>`,
+<p>A third engine, by IBM, also tests the pages after the results of the first two have been combined. It cannot make a check pass or fail. Its results, including any disagreement, are shown beside the score to the people who work on the site. While a problem about Level A or AA that it alone reports is undecided, the check concerned is counted neither as passed nor as failed, and the score is limited to 99.9.</p>`,
     check: `The same page can be tested with <a href="https://wave.webaim.org/">WAVE</a> or with <a href="https://www.ibm.com/able/toolkit/tools/">IBM’s checker</a>. Neither receives anything from a11yblick.`,
   },
   {
     id: "high-scores",
     q: "Why are scores often high?",
-    a: `<p>Because of what is counted. Each page is tested against each WCAG 2.1 Level A and AA criterion that an automated test can settle, and each of those is one check. A typical page passes most of them even when it contains a serious fault. A score of 95 therefore does not mean that a site has almost no faults. It can represent a failure on many pages. The number of failed checks should be read together with the score.</p>
+    a: `<p>Because of what is counted. Each page is tested against each WCAG 2.1 Level A and AA criterion that an automated test covers, and each of those is one check. A typical page passes most of them even when it contains a serious fault. A score of 95 therefore does not mean that a site has almost no faults. It can represent a failure on many pages. The number of failed checks should be read together with the score.</p>
 <p>A score of 100 is shown only when every page in scope has been read, no page opened with a dialog box that left the rest of it partly untested, no counted check failed, and no reported Level A or AA question remains unresolved. Otherwise the score is limited to 99.9.</p>`,
     check: `<a href="/proof/">Proof</a> shows test pages with deliberate faults, and the score each received.`,
   },
@@ -1096,7 +1096,7 @@ ${proof.act.ibm ? `<li><strong>IBM’s engine, the cross-check:</strong> ${wrong
     a: `<p>A person can affect what is counted in the following ways, and each is recorded:</p>
 <ul class="list">
 <li><strong>Marking a reported failure as incorrect</strong> (a “false positive”). The reviewer’s identity, the written reason and the date are kept.</li>
-<li><strong>Deciding a question</strong> that automated testing could not settle. This never changes a check to passed or failed, but it can decide whether a site with no failed check shows 100.</li>
+<li><strong>Deciding a question</strong> that automated testing could not settle. This never makes a check fail and never turns a failed check into a passed one. While a question about a check is open, the check is counted neither as passed nor as failed. When every question about a check that an engine passed has been judged a pass, the check is counted as passed.</li>
 <li><strong>Setting aside a page</strong> that could not be read. The public summary states how many were set aside.</li>
 <li><strong>Excluding part of a website</strong> from its scans. The public summary states how many parts were excluded.</li>
 </ul>

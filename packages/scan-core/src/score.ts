@@ -3,7 +3,7 @@ import type { RuleMap } from "./rule-map.ts";
 import type { CriterionOutcome, CriterionResult, Finding, PageResult, PageScore, SetScore } from "./types.ts";
 
 /** Bump when the formula below changes; recorded on every scan (design §7.6). */
-export const FORMULA_VERSION = "4";
+export const FORMULA_VERSION = "5";
 
 /**
  * passed / (passed + failed) × 100, one decimal. null when nothing counted.
@@ -22,8 +22,8 @@ export function ratio(passed: number, failed: number, unfinished = false): numbe
  * Score one page (design §7.1–7.2). The unit is a (page, WCAG 2.1 A/AA
  * criterion) pair:
  *   failed          at least one finding charged to the criterion failed
- *   passed          at least one was applicable, none failed
- *   needs review    only "can't tell" results; neither passed nor failed
+ *   needs review    none failed, and at least one waits for a person; neither passed nor failed
+ *   passed          at least one was applicable, none failed, and none waits
  *   not applicable  nothing applied
  */
 export function scorePage(findings: Finding[], map: RuleMap): PageScore {
@@ -54,8 +54,8 @@ export function scorePage(findings: Finding[], map: RuleMap): PageScore {
   let notApplicable = 0;
   for (const row of criteria) {
     if (row.failed > 0) row.outcome = "failed";
-    else if (row.passed > 0) row.outcome = "passed";
     else if (row.needsReview > 0) row.outcome = "needsReview";
+    else if (row.passed > 0) row.outcome = "passed";
     else row.outcome = "notApplicable";
     if (row.outcome === "failed") failed++;
     else if (row.outcome === "passed") passed++;
@@ -63,7 +63,7 @@ export function scorePage(findings: Finding[], map: RuleMap): PageScore {
     else notApplicable++;
   }
 
-  // Any undecided result, also on a criterion that passed elsewhere on the page.
+  // Any undecided result, also on a criterion that failed elsewhere on the page.
   const unfinished = criteria.some((row) => row.needsReview > 0);
   return { score: ratio(passed, failed, unfinished), passed, failed, needsReview, notApplicable, criteria, notTestable: notTestable(map) };
 }

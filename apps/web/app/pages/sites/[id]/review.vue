@@ -71,7 +71,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
 <template>
   <div>
     <SiteHead :site="data.site" title="Needs review" />
-    <p class="lede" style="padding-top: 1.75rem">What the automated tests leave to a person: an engine could not tell, or a failure was reported only by a rule or engine that is not trusted to decide alone. Your verdicts are recorded under your name. They never turn a failed test into a passed one. But while anything about WCAG 2.1 A or AA waits here, or was judged a failure, the site cannot score 100.</p>
+    <p class="lede" style="padding-top: 1.75rem">What the automated tests leave to a person: an engine could not tell, or a failure was reported only by a rule or engine that is not trusted to decide alone. Your verdicts are recorded under your name. They never turn a failed check into a passed one. While a question about WCAG 2.1 A or AA waits here, or was judged a failure, its check is counted neither as passed nor as failed, and the site cannot score 100. When every question about a check that an engine passed is judged a pass, the check is counted as passed.</p>
     <p v-if="data.grouped" class="muted" style="max-width: 60rem">An element that is the same on several pages is listed once, and one verdict covers every page it is on. It is the same only if its place, its HTML and what was measured of it are.</p>
     <div class="filters">
       <FilterSelect v-if="data.alsoShow.length" name="standard" label="Standard" fallback="aa" :options="[{ value: 'aa', label: 'WCAG 2.1 A and AA' }, { value: 'other', label: 'AAA, WCAG 2.2, best practices' }, { value: 'all', label: 'Everything' }]" />
@@ -87,7 +87,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
         <p>{{ plural(data.enough.waiting.elements, "element") }}, standing for {{ plural(data.enough.waiting.items, "item") }}: the engines could not tell, the text is on one plain color, and the measured ratio meets WCAG 1.4.3. <NuxtLink :to="{ query: { measured: 'meets' } }">Look through the measurements</NuxtLink></p>
         <UButton v-if="!asking" id="ask-measured" type="button" color="neutral" variant="outline" @click="setAsking(true)">Pass all {{ plural(data.enough.waiting.elements, "element") }}</UButton>
         <div v-else>
-          <p><strong>Record a pass for all of them, under your name?</strong> No test result changes. If these are the last things waiting, and nothing failed, the site reaches 100. If a later scan no longer measures one as enough, it comes back here. You can take them all back.</p>
+          <p><strong>Record a pass for all of them, under your name?</strong> No engine’s result changes. A check that an engine passed is counted as passed once every question about it is judged a pass. If these are the last things waiting, and nothing failed, the site reaches 100. If a later scan no longer measures one as enough, it comes back here. You can take them all back.</p>
           <div style="display: flex; flex-wrap: wrap; gap: 0.6rem">
             <UButton id="yes-measured" type="button" :disabled="bulk" @click="judgeMeasured('pass')">Yes, record the pass</UButton>
             <UButton type="button" color="neutral" variant="outline" :disabled="bulk" @click="setAsking(false)">Cancel</UButton>

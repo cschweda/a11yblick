@@ -4,7 +4,7 @@ import { heavyHandler } from "../../../utils/heavy";
 import { attempt, fail, oneOf, record, sessionOf, siteOf } from "../../../utils/http";
 
 // One person's pass for every contrast item that measured well enough
-// (design §5.9), or all of those taken back. Beside the score, never in it.
+// (design §5.9), or all of those taken back. Each check counts as passed once every question about it is judged a pass (design §7.1).
 export default heavyHandler(async (event) => {
   const session = sessionOf(event);
   const { siteId } = await siteOf(event, "edit");

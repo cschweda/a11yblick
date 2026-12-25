@@ -154,7 +154,7 @@ export function engineReasons(agreement: string, notes: { engine: string; rule: 
     const said = plainReason(notes.find((n) => n.engine === "ibm")?.message ?? "");
     return [
       { engine: "IBM Equal Access", answer: ANSWER.failed!, why: `${said} Rule: ${notes[0]?.rule ?? "not kept"}.`.trim() },
-      { engine: "Why it is not counted", answer: "", why: "Alfa and axe-core, whose results make the score, do not report this. IBM’s engine is a cross-check and never scores, so a person has to look." },
+      { engine: "Why it is not counted", answer: "", why: "Alfa and axe-core, whose results make the score, do not report this. IBM’s engine is a cross-check and cannot make a check fail, so a person has to look. Until then the check is counted neither as passed nor as failed." },
     ];
   }
   if (agreement === "own-check")

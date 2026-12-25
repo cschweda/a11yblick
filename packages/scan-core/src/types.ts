@@ -91,7 +91,7 @@ export type AgreementLabel =
   | "own-check"
   /** a11yblick's own question for a person (design §5.12) */
   | "own-review"
-  /** only the third engine, which never scores, reports it (design §5.14) */
+  /** only the third engine, which makes no check fail, reports it (design §5.14) */
   | "ibm-only";
 
 export type EngineView = Outcome | "none";
