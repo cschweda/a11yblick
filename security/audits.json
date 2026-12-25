@@ -214,7 +214,7 @@
               "where": "packages/db/src/ledger.ts"
             },
             {
-              "title": "It does not flatter",
+              "title": "Results are not overstated",
               "what": "A page that could not be read is never counted as passed. A failure is called fixed only when a later scan reads the page again and no longer finds it. A site shows 100 only when no test failed and nothing that was found is still waiting for a check.",
               "where": "packages/db/src/store.ts, packages/db/src/standard.ts"
             },
