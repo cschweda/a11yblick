@@ -38,7 +38,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 The sixth audit's findings (`security/audits.json`), which now ends with an assessment of the whole app for managers and auditors.
 
-- A small hostile page could end the scanner's process while its picture was prepared. The size of a page's markup is counted first, and a page the scanner once stopped on is tried again last and alone.
+- A small hostile page could end the scanner's process while its picture was prepared. What the browser would send is counted first, and too large a page gets no picture. If a page stops the scanner all the same, it is tried again last and alone, and then given up.
 - A picture whose grey covers were removed or moved while it was taken is thrown away.
 - An update that starts while the database is busy tries its start-up work again, and `/health` says it is not ready until that is done.
 - A script signed in as an editor can no longer push a site's first scores out of its public history, or fill the ledger: repeating a decision writes nothing, and there is a limit a minute.
