@@ -54,6 +54,7 @@ const STATES: Record<string, [string, string]> = {
   // issues
   open: ["●", "Open"],
   fixed: ["✓", "Fixed"],
+  "not-reported": ["–", "No longer reported"],
   "page-gone": ["–", "Page gone"],
   "false-positive": ["⊘", "False positive"],
   acknowledged: ["◐", "Acknowledged"],

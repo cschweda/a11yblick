@@ -246,6 +246,7 @@ interface OccurrenceRow {
   issue_id: number;
   node_path: string | null;
   state: "open" | "fixed" | "page-gone";
+  by_update: number;
 }
 
 interface IssueRow {
@@ -262,6 +263,8 @@ export interface StoredPage {
   opened: number;
   stillOpen: number;
   fixed: number;
+  /** gone, but first read since the tests changed: perhaps because of that, so not called fixed (§8.3) */
+  notReported: number;
   regressed: number;
   pageGone: number;
 }
@@ -298,7 +301,7 @@ export function storePage(db: Db, siteId: number, scanId: number, page: PageResu
       db.prepare("update scans set pages_done = pages_done + 1, status_counts = ?, current_url = ?, last_progress_at = ? where id = ?").run(json(counts), page.url, at, scanId);
     }
 
-    const stored: StoredPage = { pageId, status: page.status, resultId: null, opened: 0, stillOpen: 0, fixed: 0, regressed: 0, pageGone: 0 };
+    const stored: StoredPage = { pageId, status: page.status, resultId: null, opened: 0, stillOpen: 0, fixed: 0, notReported: 0, regressed: 0, pageGone: 0 };
     const touched = new Set<number>();
 
     if (PAGE_GONE.has(page.status)) {
@@ -367,7 +370,7 @@ function storeFindings(db: Db, siteId: number, scanId: number, pageId: number, p
     // sides is paired in order, because an element that moved (a paragraph
     // was added above it) is still the same occurrence, not a fix plus a new
     // defect.
-    const known = db.prepare("select id, issue_id, node_path, state from occurrences where issue_id = ? and page_id = ? and state != 'page-gone' order by state = 'open' desc, id").all(issue.id, pageId) as unknown as OccurrenceRow[];
+    const known = db.prepare("select id, issue_id, node_path, state, by_update from occurrences where issue_id = ? and page_id = ? and state != 'page-gone' order by state = 'open' desc, id").all(issue.id, pageId) as unknown as OccurrenceRow[];
     const free = new Map(known.map((o) => [o.id, o]));
     const pending: Finding[] = [];
     const matched: [Finding, OccurrenceRow][] = [];
@@ -392,9 +395,9 @@ function storeFindings(db: Db, siteId: number, scanId: number, pageId: number, p
       }
     }
     for (const [finding, occurrence] of matched) {
-      if (occurrence.state === "fixed") stored.regressed++;
+      if (occurrence.state === "fixed" && !occurrence.by_update) stored.regressed++;
       else stored.stillOpen++;
-      db.prepare("update occurrences set node_path = ?, snippet = ?, found_by = ?, agreement = ?, criteria = ?, note_id = ?, state = 'open', last_seen_scan = ?, fixed_scan = null where id = ?").run(
+      db.prepare("update occurrences set node_path = ?, snippet = ?, found_by = ?, agreement = ?, criteria = ?, note_id = ?, state = 'open', last_seen_scan = ?, fixed_scan = null, by_update = 0 where id = ?").run(
         finding.nodePath,
         finding.snippet,
         json(finding.foundBy),
@@ -408,8 +411,10 @@ function storeFindings(db: Db, siteId: number, scanId: number, pageId: number, p
     }
   }
 
-  // The page was scanned successfully and these are not on it any more: fixed.
-  const open = db.prepare("select o.id, o.issue_id, o.node_path, i.check_id, i.state from occurrences o join issues i on i.id = o.issue_id where o.page_id = ? and o.state = 'open'").all(pageId) as { id: number; issue_id: number; node_path: string | null; check_id: string; state: string }[];
+  // The page was scanned successfully and these are not on it any more: fixed,
+  // if the tests are the ones that last found them. If they changed in between,
+  // that may be why, and nobody can say it was fixed.
+  const open = db.prepare("select o.id, o.issue_id, o.node_path, i.check_id, i.state, seen.engine_versions is not gone.engine_versions or seen.rule_map_version is not gone.rule_map_version or seen.formula_version is not gone.formula_version as by_update from occurrences o join issues i on i.id = o.issue_id join scans seen on seen.id = o.last_seen_scan join scans gone on gone.id = ? where o.page_id = ? and o.state = 'open'").all(scanId, pageId) as { id: number; issue_id: number; node_path: string | null; check_id: string; state: string; by_update: number }[];
   // Still on the page as it was, and passed by the W3C's rule where an engine fails it: it was never
   // a failure, so nobody fixed it. It is taken back, not counted as a fix; the ledger keeps what earlier scans said.
   const excepted = new Set(page.findings.filter((f) => f.exception && f.nodePath).map((f) => `${f.check}\u0000${f.nodePath}`));
@@ -424,9 +429,10 @@ function storeFindings(db: Db, siteId: number, scanId: number, pageId: number, p
       } else touched.add(row.issue_id);
       continue;
     }
-    db.prepare("update occurrences set state = 'fixed', fixed_scan = ? where id = ?").run(scanId, row.id);
+    db.prepare("update occurrences set state = 'fixed', fixed_scan = ?, by_update = ? where id = ?").run(scanId, row.by_update, row.id);
     touched.add(row.issue_id);
-    stored.fixed++;
+    if (row.by_update) stored.notReported++;
+    else stored.fixed++;
   }
   return issueIdsByCriterion;
 }
@@ -554,7 +560,7 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
  * `false-positive` or `acknowledged` is never overwritten here.
  */
 function refreshIssue(db: Db, issueId: number, scanId: number): void {
-  const issue = db.prepare("select id, state, label from issues where id = ?").get(issueId) as unknown as IssueRow;
+  const issue = db.prepare("select id, state, label, by_update from issues where id = ?").get(issueId) as unknown as IssueRow & { by_update: number };
   const counts = Object.fromEntries((db.prepare("select state, count(*) as n from occurrences where issue_id = ? group by state").all(issueId) as { state: string; n: number }[]).map((r) => [r.state, r.n]));
   const open = counts.open ?? 0;
   const fixed = counts.fixed ?? 0;
@@ -563,8 +569,10 @@ function refreshIssue(db: Db, issueId: number, scanId: number): void {
   // but page-gone occurrences.
   const next = open > 0 ? "open" : fixed > 0 ? "fixed" : "page-gone";
   if (issue.state === "false-positive" || issue.state === "acknowledged") return;
+  // One element in doubt, and the issue as a whole is not called fixed.
+  db.prepare("update issues set by_update = ? = 'fixed' and exists (select 1 from occurrences where issue_id = issues.id and state = 'fixed' and by_update = 1) where id = ?").run(next, issueId);
   if (next === issue.state) return;
-  if (next === "open" && issue.state === "fixed") {
+  if (next === "open" && issue.state === "fixed" && !issue.by_update) {
     // It was fixed and it is back.
     db.prepare("update issues set state = 'open', label = 'regressed', last_seen_scan = ? where id = ?").run(scanId, issueId);
   } else {

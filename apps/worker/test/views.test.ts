@@ -105,7 +105,7 @@ describe("the overview and the one score", () => {
     expect(site!.openIssues.content + site!.openIssues.code + site!.openIssues.other).toBe(issueList(r.db, r.siteId).total);
     // What is affected, not how many groups it was sorted into: pages and elements, each once.
     const rows = r.db.prepare("select o.page_id, i.check_id, i.owner from occurrences o join issues i on i.id = o.issue_id where i.site_id = ? and i.scored = 1 and i.state = 'open' and o.state = 'open'").all(r.siteId) as { page_id: number; check_id: string; owner: string }[];
-    expect(site!.failing).toEqual({ pages: new Set(rows.map((o) => o.page_id)).size, elements: rows.length, groups: issueList(r.db, r.siteId).total, problems: new Set(rows.map((o) => o.check_id)).size, content: rows.filter((o) => o.owner === "likely content").length, code: rows.filter((o) => o.owner === "likely code").length, other: rows.filter((o) => !["likely content", "likely code"].includes(o.owner)).length, fixed: { pages: 0, elements: 0, groups: 0 } });
+    expect(site!.failing).toEqual({ pages: new Set(rows.map((o) => o.page_id)).size, elements: rows.length, groups: issueList(r.db, r.siteId).total, problems: new Set(rows.map((o) => o.check_id)).size, content: rows.filter((o) => o.owner === "likely content").length, code: rows.filter((o) => o.owner === "likely code").length, other: rows.filter((o) => !["likely content", "likely code"].includes(o.owner)).length, fixed: { pages: 0, elements: 0, groups: 0, notReported: 0 } });
     expect(siteOverview(r.db, r.siteId).failing).toEqual(site!.failing);
     expect(site!.failing.pages).toBe(14); // the footer's defect alone is on every page
     expect(site!.failing.elements).toBeGreaterThan(issueList(r.db, r.siteId).total);
@@ -130,7 +130,7 @@ describe("the overview and the one score", () => {
     // Rewritten and still wrong: the same problem is open on that page under another issue, so it is not said to be fixed.
     const copy = Number(r.db.prepare("insert into issues (site_id, fingerprint, check_id, criteria, scored, state, first_seen_scan, last_seen_scan) select site_id, 'rewritten', check_id, criteria, scored, 'open', first_seen_scan, last_seen_scan from issues where id = ?").run(issue.id).lastInsertRowid);
     r.db.prepare("insert into occurrences (issue_id, page_id, node_path, found_by, agreement, criteria, state, first_seen_scan, last_seen_scan) select ?, page_id, node_path, found_by, agreement, criteria, 'open', first_seen_scan, last_seen_scan from occurrences where id = ?").run(copy, spots[0]!.id);
-    expect(siteOverview(r.db, r.siteId).failing.fixed).toEqual({ pages: 0, elements: 0, groups: 0 });
+    expect(siteOverview(r.db, r.siteId).failing.fixed).toEqual({ pages: 0, elements: 0, groups: 0, notReported: 0 });
     r.db.prepare("delete from occurrences where issue_id = ?").run(copy);
     r.db.prepare("delete from issues where id = ?").run(copy);
     // Every element of it fixed: one group finished.

@@ -8,7 +8,7 @@ import { num, oneOf, pageNum, text } from "./http";
 export function issueFilter(event: H3Event): IssueFilter {
   const q = getQuery(event);
   const filter: IssueFilter = {};
-  const state = oneOf(q.state, ["open", "fixed", "page-gone", "false-positive", "acknowledged", "all"] as const);
+  const state = oneOf(q.state, ["open", "fixed", "not-reported", "page-gone", "false-positive", "acknowledged", "all"] as const);
   if (state) filter.state = state;
   const owner = oneOf(q.owner, ["content", "code", "other"] as const);
   if (owner) filter.owner = owner;

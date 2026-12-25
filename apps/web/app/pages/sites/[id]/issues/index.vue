@@ -28,7 +28,7 @@ const csv = (name: string) => {
     <SiteHead :site="data.site" title="Issues" />
     <div class="filters">
       <FilterSelect name="group" label="Show" fallback="criterion" :options="[{ value: 'criterion', label: 'Grouped by success criterion' }, { value: 'none', label: 'One sortable table' }]" />
-      <FilterSelect name="state" label="State" fallback="open" :options="[{ value: 'open', label: 'Open' }, { value: 'fixed', label: 'Fixed' }, { value: 'acknowledged', label: 'Acknowledged' }, { value: 'false-positive', label: 'False positive' }, { value: 'page-gone', label: 'Page gone' }, { value: 'all', label: 'All' }]" />
+      <FilterSelect name="state" label="State" fallback="open" :options="[{ value: 'open', label: 'Open' }, { value: 'fixed', label: 'Fixed' }, { value: 'not-reported', label: 'No longer reported' }, { value: 'acknowledged', label: 'Acknowledged' }, { value: 'false-positive', label: 'False positive' }, { value: 'page-gone', label: 'Page gone' }, { value: 'all', label: 'All' }]" />
       <FilterSelect v-if="data.alsoShow.length" name="scored" label="Counts toward the score" fallback="yes" :options="[{ value: 'yes', label: 'Yes: WCAG 2.1 A or AA' }, { value: 'no', label: 'No: reported only' }, { value: 'all', label: 'Either' }]" />
       <FilterSelect name="owner" label="Whose" all="Anyone's" :options="[{ value: 'content', label: 'Likely content' }, { value: 'code', label: 'Likely code' }, { value: 'other', label: 'Not sorted' }]" />
       <FilterSelect name="level" label="Level" all="Any" :options="[{ value: 'A', label: 'A' }, { value: 'AA', label: 'AA' }, ...(data.alsoShow.length ? [{ value: 'other', label: 'Not A or AA' }] : [])]" />

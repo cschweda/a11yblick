@@ -3,10 +3,11 @@
 import type { SiteSummary } from "@a11yblick/db";
 const props = defineProps<{ fixed: SiteSummary["failing"]["fixed"] }>();
 const words = computed(() => {
-  const { elements, pages, groups } = props.fixed;
-  if (!elements) return "Nothing fixed yet.";
+  const { elements, pages, groups, notReported } = props.fixed;
+  const updated = notReported ? ` ${plural(notReported, "element")} no longer reported since a11yblick’s tests changed.` : "";
+  if (!elements) return `Nothing fixed yet.${updated}`;
   const more = [pages ? `${plural(pages, "page")} cleared` : "", groups ? `${plural(groups, "group")} finished` : ""].filter(Boolean);
-  return `Fixed so far: ${plural(elements, "element")}${more.length ? `; ${more.join(", ")}` : ""}.`;
+  return `Fixed so far: ${plural(elements, "element")}${more.length ? `; ${more.join(", ")}` : ""}.${updated}`;
 });
 </script>
 

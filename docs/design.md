@@ -54,7 +54,7 @@ These are rules, not aspirations. Code review and the accuracy gates (§15) enfo
 
 1. **One score.** Only automated WCAG 2.1 Level A and AA results affect it. Nothing else (best practices, ARIA Authoring Practices, AAA, WCAG 2.2-only criteria, SEO, readability, spelling, content freshness) ever raises or lowers it. There is no composite index and no adjustable "site target."
 2. **Never claim conformance.** The score is called "Automated WCAG 2.1 AA score." 100 means no automated failures were found. Every score is shown with how many criteria automation can't test.
-3. **Never report a fix that didn't happen.** An issue is fixed only when the pages it was on were successfully rescanned and it's gone. A page that failed, was blocked, or wasn't scanned proves nothing.
+3. **Never report a fix that didn't happen.** An issue is fixed only when the pages it was on were successfully rescanned and it's gone, by the same tests that found it (§8.3). A page that failed, was blocked, or wasn't scanned proves nothing.
 4. **Uncertain results don't score.** Engine "can't tell" / "incomplete" results go to Needs review.
 5. **Scores never change silently.** Engine, rule-map, and formula versions are recorded on every scan; changes to scoring behavior require a written reason in the score ledger (§15).
 6. **Private by default.** No public sign-up, no anonymous access.
@@ -515,10 +515,13 @@ An occurrence whose page wasn't scanned, failed, was blocked, or was unstable **
 | `open` | At least one open occurrence | Counts |
 | `fixed` | Every occurrence is `fixed` (none merely unscanned) | — |
 | `page-gone` | Every remaining occurrence is `page-gone` | — |
+| `not-reported` | Like `fixed`, but at least one occurrence was gone the first time its page was read after the tests changed | — |
 | `false-positive` | A reviewer asserts the engine is wrong, with a reason; audited | Removed, and counted next to the score |
 | `acknowledged` | Real, accepted for now (e.g. third-party widget), with a reason | **Still counts** |
 
 An issue that reappears after being `fixed` reopens as **regressed**.
+
+**No longer reported is not fixed** (decided December 25, 2026). An occurrence that is gone is `fixed` only if the scan that last found it and the scan that did not carry the same engine, rule-map (with trust and exceptions) and formula versions. If they differ, the change of tests may be why it is gone: it is marked `by_update`, shown as "No longer reported", left out of every count of fixes, and does not come back as regressed. A fix made between those two scans is worded the same cautious way. It is judged page by page, because an incremental scan reads only some pages. `scanning.revision` in the config file is raised when a change to the scanner itself can do this and no other version moves. An occurrence the W3C exceptions take back (§5.8) is removed, because there the reason is known.
 
 ### 8.4 Labels on new issues
 

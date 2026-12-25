@@ -112,7 +112,7 @@ async function add() {
               <dd v-if="site.failing.elements" class="small muted">
                 <NuxtLink :to="`/sites/${site.id}/issues?owner=content`">{{ fmtInt(site.failing.content) }} in content<span class="sr-only">, {{ site.name }}</span></NuxtLink> · <NuxtLink :to="`/sites/${site.id}/issues?owner=code`">{{ fmtInt(site.failing.code) }} in code<span class="sr-only">, {{ site.name }}</span></NuxtLink><template v-if="site.failing.other"> · <NuxtLink :to="`/sites/${site.id}/issues?owner=other`">{{ fmtInt(site.failing.other) }} not sorted<span class="sr-only"> into content or code, {{ site.name }}</span></NuxtLink></template>
               </dd>
-              <dd v-if="site.failing.elements || site.failing.fixed.elements" class="small muted"><FixedSoFar :fixed="site.failing.fixed" /></dd>
+              <dd v-if="site.failing.elements || site.failing.fixed.elements || site.failing.fixed.notReported" class="small muted"><FixedSoFar :fixed="site.failing.fixed" /></dd>
             </template>
             <dd v-else class="small muted">Not known until a scan completes</dd>
           </div>
