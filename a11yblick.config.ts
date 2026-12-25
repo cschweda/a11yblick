@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.32",
+  version: "1.0.33",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -265,6 +265,26 @@ export const instance = {
       text: "IBM’s accessibility checker is free, and is separate from the two engines that produce the score. It can be run on any page and the results compared.",
       name: "Get IBM’s checker",
       url: "https://www.ibm.com/able/toolkit/tools/",
+    },
+    /**
+     * The notice that automated testing is only part of a review. It stands
+     * wherever a score does. The counts of requirements beside it come from
+     * the rule map (`rule-map/coverage.json`); the outside figures were read
+     * at their sources on December 25, 2026.
+     */
+    human: {
+      heading: "Automated tests are only part of an accessibility review. Review by a person is still necessary.",
+      text: "Automated tests detect many accessibility faults, but not all of them. This is true of a11yblick and of every other automated tool. A score, including a score of 100, reports the results of automated tests only. It does not show that a person with a disability can use the site.",
+      testedTitle: "Addressed by automated tests",
+      tested: "Examples: whether an image has a text alternative, whether a form field has a label, whether text has enough contrast. Most of these requirements are tested only in part.",
+      untestedTitle: "Not addressed by automated tests",
+      untested: "Examples: whether the reading order makes sense, whether keyboard focus moves in a logical order, whether an error message explains the error.",
+      judgment: "A person must also evaluate what automated tests cover only in part: for example, whether a text alternative describes the image, whether captions are accurate, and whether every function works with a keyboard and a screen reader.",
+      sources: [
+        { text: "W3C: “Knowledgeable human evaluation is required to determine if a site is accessible.”", name: "Evaluating Web Accessibility", url: "https://www.w3.org/WAI/test-evaluate/" },
+        { text: "UK Government Digital Service: of 142 deliberate barriers on one test page, the best of 13 automated tools found 40% and the lowest 13% (2018).", name: "Accessibility tool audit", url: "https://alphagov.github.io/accessibility-tool-audit/" },
+        { text: "Deque, which publishes axe-core: automated tests found 57% of the issues, counted by volume, in its study of first-time audits.", name: "Automated coverage report", url: "https://www.deque.com/automated-accessibility-coverage-report/" },
+      ],
     },
     /**
      * For auditors and lawyers. True of the code: neither the scanner nor

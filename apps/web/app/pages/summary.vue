@@ -45,6 +45,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
           <p style="margin-top: 0.6rem">In each chart, one dot is one check that gave a score, oldest to newest.</p>
         </div>
       </div>
+      <HumanReview v-if="s.sites.length" brief to="#human" />
       <section v-for="site in s.sites" :key="site.address" class="pub-site panel" :aria-label="site.name">
         <div class="pub-name">
           <h2>{{ site.name }}</h2>
@@ -111,6 +112,8 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
           </div>
         </div>
       </section>
+
+      <HumanReview v-if="s.sites.length" />
 
       <section v-if="s.sites.length" class="section" aria-labelledby="own-h">
         <p class="label">Independent verification</p>

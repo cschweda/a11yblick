@@ -163,6 +163,27 @@ ${body}
 
 // ------------------------------------------------------------------- pieces
 
+// Automated testing is only part of a review: the app's own notice (HumanReview.vue), from the same words and the same counts.
+const coverage = JSON.parse(readFileSync(`${ROOT}rule-map/coverage.json`, "utf8")) as { criteria: number; tested: number; untested: { id: string; title: string; level: string }[] };
+const H = W.human;
+const HUMAN_BRIEF = `<p class="human-brief"><span class="human-mark" aria-hidden="true">⚠</span><span><strong>${esc(H.heading)}</strong> Of ${coverage.criteria} WCAG 2.1 A and AA requirements, ${coverage.untested.length} are not addressed by the automated tests behind this score, and most of the others are tested only in part. <a href="/trust/#human">What a person must review</a></span></p>`;
+const HUMAN = `<section id="human" class="human" aria-labelledby="human-h">
+<h2 id="human-h" class="human-h"><span class="human-mark" aria-hidden="true">⚠</span><span>${esc(H.heading)}</span></h2>
+<div class="human-body">
+<p>${esc(H.text)}</p>
+<div class="human-bar" aria-hidden="true"><span style="flex-grow:${coverage.tested}"></span><span style="flex-grow:${coverage.untested.length}"></span></div>
+<div class="human-parts">
+<div data-kind="tested"><p class="human-n">${coverage.tested} of ${coverage.criteria} requirements</p><p><strong>${esc(H.testedTitle)}</strong></p><p>${esc(H.tested)}</p></div>
+<div data-kind="untested"><p class="human-n">${coverage.untested.length} of ${coverage.criteria} requirements</p><p><strong>${esc(H.untestedTitle)}</strong></p><p>${esc(H.untested)}</p></div>
+</div>
+<p>${esc(H.judgment)}</p>
+<details><summary>The ${coverage.untested.length} requirements that a person must evaluate in full</summary>
+<ul class="human-list small">${coverage.untested.map((c) => `<li>${c.id} ${esc(c.title)} (${c.level})</li>`).join("")}</ul></details>
+<p class="small">A requirement is one WCAG 2.1 Level A or AA success criterion. 4.1.1 Parsing is not counted: the W3C now considers it always satisfied for HTML.</p>
+<ul class="human-src small">${H.sources.map((s) => `<li>${esc(s.text)} <a href="${s.url}" rel="noopener noreferrer">${esc(s.name)}</a></li>`).join("")}</ul>
+</div>
+</section>`;
+
 const ENGINES = `
 <div class="cols">
 <div>
@@ -296,6 +317,8 @@ const home = page(
 </div>
 
 ${what(false)}
+
+${HUMAN}
 
 <div class="note"><span class="tag">Version ${esc(config.instance.version)}</span><p>The current release, in use on one server to monitor live websites. Version 1.0 was released in December 2026. The software has not yet completed two weeks of unattended operation, and its results have not yet been compared with a full evaluation of real pages by a person. <a href="/whats-new/">What’s new</a></p></div>
 
@@ -446,6 +469,8 @@ const proofPage = page(
 <p class="lede" style="margin-top:1.5rem">This page shows how the scanner performs on faults that are known to be present. Each test page contains a deliberate fault. The result from each engine is given with it, and so is a way to verify it independently.</p>
 </div>
 
+${HUMAN_BRIEF}
+
 <section aria-labelledby="how-h">
 <div class="split">
 <div><p class="label">One page, worked out</p><h2 id="how-h">How a page is scored</h2></div>
@@ -539,6 +564,8 @@ const trust = page(
 <div class="counted"><p class="label" style="margin:0">The figures below were recorded on</p><p class="when">${day(proof.countedOn)}</p></div>
 ${TILES}
 <p class="small muted" style="margin-top:1.5rem">Each engine gave the expected result in most cases, and none did so in every case. In an installed copy, this page also shows that installation’s own counts.</p>
+
+${HUMAN}
 
 <section aria-labelledby="one-h">
 <div class="split">
@@ -708,6 +735,8 @@ const samples = page(
 </ol>
 </section>
 
+${HUMAN_BRIEF}
+
 <section class="plain" aria-labelledby="s-score">
 <div class="split">
 <div><p class="label">1 · The score</p><h2 id="s-score" style="font-size:1.75rem">Definition of the score</h2></div>
@@ -813,6 +842,8 @@ const technical = page(
 <h1 class="display">Technical details</h1>
 <p class="lede" style="margin-top:1.5rem">What the score is, how a page is scanned, how the software is built, and which checks are run before each release.</p>
 </div>
+${HUMAN_BRIEF}
+
 <section class="plain">
 <div class="split">
 <div><h2 style="font-size:1.75rem">The score</h2></div>

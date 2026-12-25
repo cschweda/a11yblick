@@ -144,6 +144,8 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
       </div>
     </div>
 
+    <HumanReview brief to="#human" />
+
     <section class="panel" aria-labelledby="fix-h">
       <h2 id="fix-h">What is left to fix</h2>
       <template v-if="o.failing.elements || o.failing.fixed.elements || o.failing.fixed.notReported">
@@ -268,17 +270,9 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
     <CrossCheckPanel v-if="data.cross" :cross="data.cross" :site-id="id" />
     <ReadingsPanel v-if="data.readings" :readings="data.readings" :site-id="id" />
 
+    <HumanReview />
+
     <div class="panels">
-      <section class="panel" aria-labelledby="limits-h">
-          <h2 id="limits-h">What this score does not cover</h2>
-          <p>{{ plural(o.notTestable.length, "WCAG 2.1 A and AA success criterion", "WCAG 2.1 A and AA success criteria") }} cannot be tested by either engine at all, and most others only in part. They need a person: keyboard use, captions, reading order, meaningful alternative text.</p>
-          <details>
-            <summary>The criteria no automated check covers</summary>
-            <ul class="small" style="columns: 2; padding-left: 1.1rem; margin-top: 0.75rem">
-              <li v-for="c in o.notTestable" :key="c.id"><span class="num">{{ c.id }}</span> {{ c.title }} ({{ c.level }})</li>
-            </ul>
-          </details>
-      </section>
       <section class="panel" aria-labelledby="made-h">
           <h2 id="made-h">What produced it</h2>
           <p v-if="o.versions" class="small">

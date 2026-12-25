@@ -108,6 +108,8 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
       <p v-else class="small muted">No scan has completed yet, so the figures above are zero. They are updated as scans finish.</p>
     </section>
 
+    <HumanReview />
+
     <section class="section grid12" aria-labelledby="one-h">
       <div class="col-4"><p class="label">What it measures</p><h2 id="one-h">Definition of the score</h2></div>
       <div class="col-8">

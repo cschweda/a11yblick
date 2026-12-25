@@ -42,10 +42,11 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
       <p v-if="r.score.score === null"><strong>{{ r.score.why ?? "There is no score yet." }}</strong></p>
       <p v-else>Out of 100. {{ fmtInt(r.score.passed + r.score.failed) }} checks of a success criterion on a page: {{ fmtInt(r.score.passed) }} passed, {{ fmtInt(r.score.failed) }} failed, on {{ plural(r.score.pagesIncluded, "page") }}. {{ plural(r.needsReview, "result is", "results are") }} waiting for a person and in neither count.<template v-if="r.undecidedPasses"> {{ fmtInt(r.undecidedPasses) }} of the passed checks had such a result beside them: what the engines could settle passed.</template></p>
 
+      <HumanReview brief :to="null" />
       <h3 style="margin-top: 1.75rem">What this report is</h3>
       <p>The results of automated tests, run by two open-source rule engines (Alfa and axe-core) on every page listed, against the WCAG 2.1 level A and AA success criteria that software can test. It lists every criterion, every page and every open finding as they stood when the report was made.</p>
       <h3>What it is not</h3>
-      <p>It is not a manual audit and not a statement of conformance. Automated tests cover part of WCAG: {{ fmtInt(untestable.length) }} of the {{ fmtInt(r.criteria.length) }} level A and AA criteria cannot be tested by software at all (section 3), and the rest only in part. A page that passes every automated test can still have barriers that only a person would find.</p>
+      <p>It is not a manual audit and not a statement of conformance. Automated tests cover part of WCAG: {{ fmtInt(untestable.length) }} of the {{ fmtInt(r.criteria.length) }} level A and AA criteria are not addressed by any automated test here (section 3), and most of the rest only in part. A page that passes every automated test can still have barriers that only a person would find.</p>
 
       <div class="sign">
         <div><p class="label">Prepared by</p><p class="line">{{ r.preparedBy.name }}</p><p class="small">Name</p></div>

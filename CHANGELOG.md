@@ -4,6 +4,15 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.33] - 2026-12-25
+
+No score changes in this release.
+
+### Added
+
+- **A notice that automated tests are only part of a review,** wherever a score is shown: the public scores page, every site's overview, record and printed report, each page's results, a single-page check, the explanation pages and a11yblick.com. It says that review by a person is still necessary, also at a score of 100.
+- **It states how much is not tested.** The number of WCAG 2.1 A and AA requirements that no scored automated test addresses is counted from the software's own rule map, and each of them is listed. Statements by the W3C, the UK Government Digital Service and Deque are quoted or cited with links.
+
 ## [1.0.32] - 2026-12-25
 
 No score changes in this release.

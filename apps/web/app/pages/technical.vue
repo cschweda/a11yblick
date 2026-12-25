@@ -42,6 +42,8 @@ const me = useMe();
       </div>
     </section>
 
+    <HumanReview brief />
+
     <section class="section grid12" aria-labelledby="t-engines">
       <div class="col-4"><h2 id="t-engines">The engines</h2></div>
       <div class="col-8">

@@ -44,6 +44,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
       <span class="small muted">A record of this site’s automated accessibility checks, for auditors, counsel and managers. It lists findings: share it deliberately.</span>
     </div>
 
+    <HumanReview brief />
     <section class="section panel" aria-labelledby="rec-h">
       <p class="label">Record of automated accessibility checks</p>
       <h2 id="rec-h" class="rec-title">{{ r.site.name }}</h2>
@@ -162,7 +163,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
       <div class="col-8">
         <p>Each page was loaded in a real browser and tested by two open-source engines: <strong>Alfa</strong>, the engine Siteimprove built and publishes, which in Siteimprove’s words “powers the Siteimprove Accessibility product” (alfa.siteimprove.com/code-checker/faq), and <strong>axe-core</strong>, by Deque, a separate product and the engine behind the accessibility audit in Google’s Lighthouse (github.com/dequelabs/axe-core). Both were used unmodified<span v-if="r.versions"> ({{ r.versions.engines }}; rule map {{ r.versions.ruleMap }}; score formula {{ r.versions.formula }})</span>.</p>
         <p>A check is one WCAG 2.1 level A or AA success criterion on one page. The score is the share of checks that passed. Only WCAG 2.1 A and AA failures can move it.</p>
-        <p><strong>What this record does not show.</strong> It is not a statement that the site conforms to WCAG. {{ r.notTestable.length }} of the A and AA success criteria cannot be tested by a machine at all, and most others only in part: keyboard use, captions, reading order and whether alternative text is meaningful need a person.</p>
+        <p><strong>What this record does not show.</strong> It is not a statement that the site conforms to WCAG. {{ r.notTestable.length }} of the A and AA success criteria are not addressed by any automated test here, and most others only in part: keyboard use, captions, reading order and whether alternative text is meaningful need a person.</p>
         <p class="small muted">An issue is recorded as fixed only when a completed scan read its page and no longer found it.</p>
       </div>
     </section>

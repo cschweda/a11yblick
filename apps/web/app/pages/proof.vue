@@ -35,6 +35,8 @@ const why = (x: Trap) => (x.status === "blocked" ? "Blocked: the real page was n
       <p class="lede">This page shows how the scanner performs on faults that are known to be present. Each test page contains a deliberate fault, and the result from each engine is given with it.</p>
     </header>
 
+    <HumanReview brief />
+
     <nav class="proofnav" aria-label="On this page">
       <ul>
         <li v-if="data.real.length"><a href="#real-h">Results on live pages</a></li>
