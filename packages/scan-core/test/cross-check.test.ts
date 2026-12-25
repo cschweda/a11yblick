@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { chromium } from "playwright";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CROSS_CHECK_VERSION, crossCheck, readCrossCheck } from "../src/cross-check.ts";
+import { CROSS_CHECK_VERSION, crossCheck, crossRules, readCrossCheck } from "../src/cross-check.ts";
 import { agent, installAgent } from "../src/render.ts";
 import { loadRuleMap } from "../src/rule-map.ts";
 import type { Finding } from "../src/types.ts";
@@ -80,6 +82,25 @@ describe("the cross-check by a third engine", () => {
     expect(await page.evaluate("typeof ace")).toBe("undefined");
     await page.close();
   });
+
+  it("leaves out the one rule that takes the time and can never fail a page, and runs every other", async () => {
+    // As the sites it is for have: IBM's rule for a visible focus compared each element with each style rule, and took
+    // the whole time limit on the server. It can only pass or ask, never fail (config: scanning.crossCheck.leaveOut).
+    const styles = Array.from({ length: 10_000 }, (_, i) => `.a${i} > .b${i}:hover, .c${i} .d${i}:focus { color: #${String(i).padStart(6, "0")} }`).join("\n");
+    const body = `<img src="data:," width="50" height="50"><button></button>${"<p>Words <a href='/x'>about parks</a></p>".repeat(150)}`;
+    const { got } = await check(body, [], { head: `<style>${styles}</style>` });
+    expect(got.answers.some((a) => a.rule === "style_focus_visible")).toBe(false);
+    expect(crossRules().has("style_focus_visible")).toBe(false);
+    expect(got.criteria).toMatchObject({ "1.1.1": "failed", "4.1.2": "failed", "3.1.1": "passed" });
+    // Beside the package as it comes, on the same page.
+    const page = await browser.newPage();
+    await page.setContent(`<!doctype html><html lang="en"><head><title>A page</title><style>${styles}</style></head><body><main><h1>Heading</h1>${body}</main></body></html>`);
+    const source = readFileSync(createRequire(import.meta.url).resolve("accessibility-checker-engine/ace.js"), "utf8");
+    const all = (await page.evaluate(`(async () => { ${source}\n; const r = await new ace.Checker().check(document, ["WCAG_2_1"]); return r.results.filter((x) => x.value[0] === "VIOLATION").map((x) => x.ruleId); })()`)) as string[];
+    await page.close();
+    expect(all).toContain("style_focus_visible");
+    expect([...new Set(got.answers.map((a) => a.rule))].sort()).toEqual([...new Set(all)].filter((id) => id !== "style_focus_visible").sort());
+  }, 60_000);
 
   it("gives up in time, and says so by throwing", async () => {
     await expect(check(`${"<p><a href='#'>x</a></p>".repeat(3000)}`, [], { capMs: 1 })).rejects.toThrow(/too long/);

@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.25",
+  version: "1.0.26",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -409,9 +409,18 @@ export const scanning = {
   /**
    * A third engine, IBM's Equal Access Checker, beside the score and never in
    * it (design §5.14). `capMs`: the longest it may take on a page. It needs
-   * about 50 ms on most.
+   * a third to half a second on a page with 10,000 style rules on a Mac, and several times that on a small server.
    */
-  crossCheck: { run: true, capMs: 10_000 },
+  crossCheck: {
+    run: true,
+    capMs: 10_000,
+    /**
+     * IBM's rules that are not run. `style_focus_visible` compares each element with each style rule: on a site with
+     * 10,000 style rules it took three quarters of the time, and on the server the whole limit, so that the engine
+     * gave no answer at all. It can only pass or ask a person, never fail.
+     */
+    leaveOut: ["style_focus_visible"],
+  },
   /**
    * The time zone pages are rendered in, the same on every instance so that
    * a page showing a date gives the same result everywhere. Not `TZ`.
