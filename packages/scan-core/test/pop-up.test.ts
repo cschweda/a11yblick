@@ -35,6 +35,12 @@ const PAGES: Record<string, string> = {
   "/field": page(`<main inert><h1>Editor</h1>${FIELD}</main>${BOX()}`, CLOSE),
   "/field-tall": page(`<main inert><h1>Editor</h1>${FIELD}<p style="position:absolute;top:5000px;margin:0">The end.</p></main>${BOX("", "background:#123;left:50%;top:50%;transform:translate(-50%,-50%)")}`, CLOSE),
   "/field-round": page(`<main inert><h1>Editor</h1>${FIELD}</main>${BOX("", "background:linear-gradient(90deg,#123,#124);border-radius:60px")}`, CLOSE),
+  // Pages that would lay themselves out anew if the window grew to the size of the picture. The browser takes
+  // a picture larger than the window in the window's own layout; these fail if an update of it changes that.
+  "/grows-media": page(`<main inert><h1>Editor</h1>${FIELD}<p style="position:absolute;top:5000px;margin:0">The end.</p></main>${BOX()}`, CLOSE, `@media (min-height:1100px){#box{left:900px !important;top:900px !important}}`),
+  "/grows-vh": page(`<main inert><h1>Editor</h1>${FIELD}<p style="position:absolute;top:5000px;margin:0">The end.</p></main>${BOX("", "background:#123;top:20vh")}`, CLOSE),
+  "/grows-script": page(`<main inert><h1>Editor</h1>${FIELD}<p style="position:absolute;top:5000px;margin:0">The end.</p></main>${BOX()}`, CLOSE + `addEventListener("resize", () => { document.title = "resized"; document.getElementById("box").style.left = "900px"; });`),
+  "/grows-wide": page(`<main inert><h1>Editor</h1>${FIELD}<p style="position:absolute;top:5000px;left:1700px;width:200px;margin:0">The end.</p></main>${BOX("", "background:#123;left:50%;top:50%;transform:translate(-50%,-50%)")}`, CLOSE),
   // The box is a frame one can see through, and the card in it is solid.
   "/field-card": page(`<main inert><h1>Editor</h1>${FIELD}</main><div id="box" role="dialog" aria-modal="true" aria-label="Welcome" style="position:fixed;left:200px;top:200px;width:400px"><div style="overflow:hidden;border-radius:8px;height:300px;color:#fff;background:linear-gradient(#123,#124)"><h2>Welcome</h2><button type="button" id="no">Close</button></div></div>`, CLOSE),
   "/text": page(`<main inert><h1>Editor</h1><p style="position:absolute;left:210px;top:440px;width:380px;margin:0;background:#f00;color:#f00">Write to dana.whitfield@example.org or 312-555-0142</p></main>${BOX()}`, CLOSE),
@@ -173,6 +179,11 @@ describe("the picture of a page with a box in front", () => {
     const seen = await look(r.cleanPicture!, [x, y]);
     expect(seen.red).toBe(0);
     expect(seen.middle[0]).toBeLessThan(60);
+  }, 60_000);
+
+  it.each(["/grows-media", "/grows-vh", "/grows-script", "/grows-wide", "/field-tall"])("%s: nothing behind the box is seen in any picture, however the page would fit a larger window", async (path) => {
+    const r = await scanPage(browser, origin + path, { screenshot: true, cleanPicture: true, homePicture: true });
+    for (const jpeg of [r.cleanPicture, r.homePicture]) if (jpeg) expect((await look(jpeg, [1, 1])).red).toBe(0);
   }, 60_000);
 
   it.each([["/field-between", 400, 450], ["/field-unseen", 400, 450], ["/field-clear", 400, 450], ["/field-faded", 400, 450], ["/field-above", 400, 450]] as [string, number, number][])("%s: a field that could be seen through the box, or is over it, stays covered whole", async (path, x, y) => {
