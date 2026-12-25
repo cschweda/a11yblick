@@ -37,5 +37,6 @@
   "33-link-by-color/flawed": ["A link shown only by its color", "Someone who cannot tell the two colors apart does not know there is a link in the sentence.", "Underline the link."],
   "34-nameless-frame/flawed": ["An embedded map with no name", "A screen reader says there is a frame, and not what is in it.", "Name the frame: title=\"Map of the office\"."],
   "35-checkbox-no-state/flawed": ["A home-made checkbox that does not say if it is ticked", "The tick is only a drawing. A screen reader cannot tell whether the box is on or off.", "Use a real checkbox, which says so by itself."],
-  "36-wrong-language-code/flawed": ["A page with its language misspelled in the code", "It says “english” where the code is “en”, so a screen reader may use the wrong voice.", "Write lang=\"en\"."]
+  "36-wrong-language-code/flawed": ["A page with its language misspelled in the code", "It says “english” where the code is “en”, so a screen reader may use the wrong voice.", "Write lang=\"en\"."],
+  "37-box-in-front/flawed": ["A welcome box over a page with a fault behind it", "While the box is open, the rest of the page is switched off and the tests cannot read it. The picture behind it has no description, and nothing reports that. So the page is said not to be fully tested, and it cannot score 100.", "Close the box, test the page again, and describe the picture."]
 }

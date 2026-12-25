@@ -1,0 +1,13 @@
+{
+  "id": "box-in-front",
+  "tests": "A page that opens with a welcome box, the rest switched off behind it. The picture behind has no description, and no engine reports it, because the engines pass over what is switched off. The page must not reach 100. The repaired copy has no box and a described picture.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "score": 99.9,
+      "failedCriteria": [],
+      "none": [{ "check": "image-alt", "outcome": "failed" }]
+    },
+    "twin": { "status": "scanned", "score": 100, "failedCriteria": [] }
+  }
+}

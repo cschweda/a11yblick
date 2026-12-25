@@ -3,7 +3,7 @@ import type { RuleMap } from "./rule-map.ts";
 import type { CriterionOutcome, CriterionResult, Finding, PageResult, PageScore, SetScore } from "./types.ts";
 
 /** Bump when the formula below changes; recorded on every scan (design §7.6). */
-export const FORMULA_VERSION = "3";
+export const FORMULA_VERSION = "4";
 
 /**
  * passed / (passed + failed) × 100, one decimal. null when nothing counted.

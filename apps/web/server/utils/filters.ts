@@ -34,7 +34,7 @@ export function issueFilter(event: H3Event): IssueFilter {
 export function pageFilter(event: H3Event): PageFilter {
   const q = getQuery(event);
   const filter: PageFilter = {};
-  const status = oneOf(q.status, ["unread", "set-aside", "scanned", "unstable", "failed", "blocked", "gone", "redirected-out", "not-html", "skipped", "not-scanned"] as const);
+  const status = oneOf(q.status, ["unread", "covered", "set-aside", "scanned", "unstable", "failed", "blocked", "gone", "redirected-out", "not-html", "skipped", "not-scanned"] as const);
   if (status) filter.status = status;
   if (text(q.q, 200)) filter.q = text(q.q, 200);
   if (text(q.sort, 20)) filter.sort = text(q.sort, 20);

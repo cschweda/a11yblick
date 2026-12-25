@@ -4,6 +4,28 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.34] - 2026-12-25
+
+### Scoring
+
+- **A page that opens with a box in front of it, the rest switched off, shows 99.9 at most** (formula version 4). While the box is open, the engines pass over some or all of what is behind it, so nothing can be said to be finished. No test becomes passed or failed by this. It takes effect when a page is next scanned.
+
+### Added
+
+- **Pages that were not fully tested are named.** The number of pages that opened with a box in front stands beside the site's score, also when tests failed, with a list of them. Each such page says how much was behind the box and what its buttons are called.
+- **A button to press first.** A site's settings can name the button that closes such a box. a11yblick presses that one button, only in such a box, and then tests the page. Saving it has the next scan read every page of the site again.
+- A trap page with a fault behind a welcome box, on the Proof page.
+
+### Changed
+
+- A problem that disappears because a box covered or uncovered the page is "no longer reported", not fixed.
+
+### Fixed
+
+- The gray cover over a text field no longer hides a box that stands in front of the field in a page's picture. Where the box could let the field show through, the cover stays whole.
+- The links beside a site's score, to what is waiting for a person, to the pages that were not read or were set aside, and to what the settings leave out, were missing. They are back.
+- A check of one page showed 100 while questions on it were still open. It now shows 99.9 at most, as a scan does.
+
 ## [1.0.33] - 2026-12-25
 
 No score changes in this release.

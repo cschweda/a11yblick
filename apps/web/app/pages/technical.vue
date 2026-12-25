@@ -34,7 +34,7 @@ const me = useMe();
       <div class="col-8">
         <p class="lede">One score for a site: the Automated WCAG 2.1 AA score.</p>
         <p>Each scanned page is tested against each WCAG 2.1 level A and AA success criterion that a machine can test. A page either passes a criterion or fails it. The score is the share of those page-and-criterion checks that passed, out of 100, pooled over every scanned page.</p>
-        <p>A score of 100 is shown only when every page in scope has been read, no counted test failed, and no reported Level A or AA question remains unresolved. Otherwise the score is limited to 99.9.</p>
+        <p>A score of 100 is shown only when every page in scope has been read, no page opened with a dialog box that left the rest of it partly untested, no counted test failed, and no reported Level A or AA question remains unresolved. Otherwise the score is limited to 99.9.</p>
         <p>The color of a score indicates only its range. It does not indicate conformance.</p>
         <ScoreKey style="margin-bottom: 1rem" />
         <p>Only failures of WCAG 2.1 A and AA criteria can move it. Best practices, AAA criteria and criteria new in WCAG 2.2 are recorded and left out of the number, and shown only for a site whose settings ask for them.</p>
@@ -87,7 +87,7 @@ const me = useMe();
           <li><strong>Classified.</strong> A page that failed to load, was blocked, or is a firewall’s challenge page is recorded as such and never scored. Only pages with the status “scanned” count.</li>
           <li><strong>Tested twice.</strong> Alfa and axe-core each run their rules. Every result is tied to the element it concerns.</li>
           <li><strong>Reconciled and mapped.</strong> The two sets of results are merged, and each rule is mapped to its WCAG success criteria by a written rule map. A rule that is not in the map is reported to an administrator and is not scored.</li>
-          <li><strong>Recorded.</strong> Each finding becomes an occurrence of an issue. An issue is recorded as fixed only when a later completed scan has read its page and no longer finds it. If the tests themselves changed between the two scans, it is recorded as “no longer reported” instead. Snippets are redacted when captured: no form values, email addresses or phone numbers are stored.</li>
+          <li><strong>Recorded.</strong> Each finding becomes an occurrence of an issue. An issue is recorded as fixed only when a later completed scan has read its page and no longer finds it. If the tests themselves changed between the two scans, or if a dialog box had covered or uncovered the page, it is recorded as “no longer reported” instead. Snippets are redacted when captured: no form values, email addresses or phone numbers are stored.</li>
           <li><strong>Scored.</strong> With the engine versions, rule-map version and formula version stamped on the scan, so a change in any of them is visible on the trend.</li>
           <li><strong>Checked again.</strong> IBM’s engine tests the same page. Its answers are kept apart from the results above and change none of them.</li>
         </ol>

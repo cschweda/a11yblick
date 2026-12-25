@@ -1,9 +1,9 @@
-import { stored, storedComparison, storedCounts, storedMeasure, storedNotes, storedNumbers, storedPairs, storedRecord, storedTexts, storedVersions } from "./stored.ts";
+import { stored, storedComparison, storedCounts, storedMeasure, storedNotes, storedNumbers, storedPairs, storedPopUp, storedRecord, storedTexts, storedVersions } from "./stored.ts";
 import config from "../../../a11yblick.config.ts";
 import { LEDGER_HEADER, ledgerCsvRow, ledgerEntries } from "./ledger.ts";
 import type { LedgerFilter } from "./ledger.ts";
 import { levelOf, loadRuleMap, notTestable, ratio, scoredCriteria } from "@a11yblick/scan-core";
-import type { RuleMap } from "@a11yblick/scan-core";
+import type { PopUp, RuleMap } from "@a11yblick/scan-core";
 import { checkHelp, faultHelp, faultOf, registerAct } from "./help.ts";
 import { imagePages } from "./images.ts";
 import type { ImagePages } from "./images.ts";
@@ -174,6 +174,8 @@ export interface SiteSummary {
   provisional: boolean;
   /** no test failed and it is still not 100: why (§7.2) */
   held: SiteScore["held"];
+  /** pages with a part behind a box that was not fully tested (§5.15) */
+  pagesCovered: number;
   pagesNotRead: number;
   /** pages an admin set aside: in no figure, and not waited for (§7.3) */
   pagesSetAside: number;
@@ -266,7 +268,7 @@ export function siteSummaries(db: Db, visible: number[] | null): SiteSummary[] {
     .map((row) => {
       const score = siteScore(db, row.id);
       const trend = (db.prepare("select at, score from (select id, at, score from score_history where site_id = ? order by id desc limit 20) order by id").all(row.id) as { at: string; score: number | null }[]).map((r) => ({ at: r.at, score: r.score }));
-      return { id: row.id, name: row.name, baseUrl: row.base_url, score: score.score, provisional: score.provisional, pagesNotRead: score.pagesNotRead, pagesSetAside: score.pagesSetAside, why: score.why, held: score.held, pagesIncluded: score.pagesIncluded, openIssues: openByOwner(db, row.id), failing: failing(db, row.id), trend };
+      return { id: row.id, name: row.name, baseUrl: row.base_url, score: score.score, provisional: score.provisional, pagesNotRead: score.pagesNotRead, pagesSetAside: score.pagesSetAside, why: score.why, held: score.held, pagesCovered: score.pagesCovered, pagesIncluded: score.pagesIncluded, openIssues: openByOwner(db, row.id), failing: failing(db, row.id), trend };
     });
 }
 
@@ -1047,12 +1049,17 @@ export function pageList(db: Db, siteId: number, filter: PageFilter = {}): { tot
   const fp = falsePositives(db, siteId);
   const issues = new Map((db.prepare(`${OPEN_ISSUES_BY_PAGE} group by o.page_id`).all(siteId) as { page_id: number; n: number }[]).map((r) => [r.page_id, r.n]));
   const review = new Map((db.prepare(`${reviewByPage()} group by page_id`).all(siteId) as { page_id: number; n: number }[]).map((r) => [r.page_id, r.n]));
-  const left = new Set((db.prepare(leftByPage()).all(siteId) as { page_id: number }[]).map((r) => r.page_id));
+  const unfinished = db.prepare(leftByPage()).all(siteId) as { page_id: number; covered: number }[];
+  const left = new Set(unfinished.map((r) => r.page_id));
   let rows = latestPages(db, siteId).map((page) => pageRow(page, fp, issues.get(page.pageId) ?? 0, review.get(page.pageId) ?? 0, left.has(page.pageId)));
   // "unread": pages of the site with no result to score from, the ones that make a score provisional (§7.3).
   // A page an admin set aside is not among them: it is listed under "set-aside".
   if (filter.status === "unread") rows = rows.filter((row) => row.status !== null && !row.included && !row.setAside && !PAGE_GONE.has(row.status as never));
-  else if (filter.status === SET_ASIDE) rows = rows.filter((row) => row.setAside !== null);
+  else if (filter.status === "covered") {
+    // Pages that opened with a box in front (§5.15): read, and not fully.
+    const covered = new Set(unfinished.filter((r) => r.covered).map((r) => r.page_id));
+    rows = rows.filter((row) => row.included && covered.has(row.id));
+  } else if (filter.status === SET_ASIDE) rows = rows.filter((row) => row.setAside !== null);
   else if (filter.status) rows = rows.filter((row) => (filter.status === "not-scanned" ? row.status === null : row.status === filter.status));
   if (filter.q?.trim()) {
     const q = filter.q.trim().toLowerCase();
@@ -1094,6 +1101,8 @@ export interface PageDetail {
   reviewOther: ReviewRow[];
   /** Alfa and axe-core side by side, criterion by criterion, with every difference explained (§5.8) */
   comparison: unknown[];
+  /** a box that stood in front of the page when it was last read (§5.15) */
+  popUp: PopUp | null;
   history: { scanId: number; at: string; scanType: string; scanState: string; status: string; reason: string | null; httpStatus: number | null }[];
 }
 
@@ -1103,7 +1112,7 @@ export function pageDetail(db: Db, pageId: number): PageDetail | null {
   const m = map();
   const row = onePageRow(db, page.site_id, pageId);
   if (!row) return null;
-  const latest = db.prepare("select r.pairs, r.comparison, r.not_applicable from page_results r join scans s on s.id = r.scan_id where r.page_id = ? and s.state = 'completed' order by r.scan_id desc limit 1").get(pageId) as { pairs: string; comparison: string; not_applicable: number } | undefined;
+  const latest = db.prepare("select r.pairs, r.comparison, r.not_applicable, r.pop_up from page_results r join scans s on s.id = r.scan_id where r.page_id = ? and s.state = 'completed' order by r.scan_id desc limit 1").get(pageId) as { pairs: string; comparison: string; not_applicable: number; pop_up: string | null } | undefined;
   const fp = falsePositives(db, page.site_id);
   const pairs = storedPairs(latest?.pairs) ?? {};
   const criteria = Object.entries(pairs)
@@ -1126,7 +1135,7 @@ export function pageDetail(db: Db, pageId: number): PageDetail | null {
       .prepare("select a.scan_id, a.created_at, s.type, s.state, a.status, a.reason, a.http_status from page_attempts a join scans s on s.id = a.scan_id where a.page_id = ? order by a.scan_id desc limit 50")
       .all(pageId) as { scan_id: number; created_at: string; type: string; state: string; status: string; reason: string | null; http_status: number | null }[]
   ).map((r) => ({ scanId: r.scan_id, at: r.created_at, scanType: r.type, scanState: r.state, status: r.status, reason: r.reason, httpStatus: r.http_status }));
-  return { id: page.id, siteId: page.site_id, url: page.url, row, criteria, notApplicable: latest?.not_applicable ?? 0, findings, review: reviewList(db, page.site_id, { pageId, verdict: "all", standard: "aa", limit: 500 }).rows, reviewOther: reviewList(db, page.site_id, { pageId, verdict: "all", standard: "other", limit: 500 }).rows, comparison: storedComparison<Compared>(latest?.comparison), history };
+  return { id: page.id, siteId: page.site_id, url: page.url, row, criteria, notApplicable: latest?.not_applicable ?? 0, findings, review: reviewList(db, page.site_id, { pageId, verdict: "all", standard: "aa", limit: 500 }).rows, reviewOther: reviewList(db, page.site_id, { pageId, verdict: "all", standard: "other", limit: 500 }).rows, comparison: storedComparison<Compared>(latest?.comparison), popUp: storedPopUp(latest?.pop_up), history };
 }
 
 // -------------------------------------------------------------------- scans

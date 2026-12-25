@@ -123,7 +123,7 @@ const asked: Record<string, Asked> = {
         .sort((a, b) => (b.fact?.at ?? "").localeCompare(a.fact?.at ?? "") || b.issue.id - a.issue.id);
       const unsure = issueList(db, siteId, { state: "not-reported" }).total;
       return {
-        answer: `${rows.length ? `${n(rows.length, "issue")} fixed.` : "No issue has been recorded as fixed yet."} An issue counts as fixed only when a later scan reads its pages again and no longer finds it.${unsure ? ` ${unsure} more ${unsure === 1 ? "issue is" : "issues are"} no longer reported, but a11yblick’s own tests changed between the two scans, which may be why. Those are not recorded as fixed and are not listed here.` : ""}`,
+        answer: `${rows.length ? `${n(rows.length, "issue")} fixed.` : "No issue has been recorded as fixed yet."} An issue counts as fixed only when a later scan reads its pages again and no longer finds it.${unsure ? ` ${unsure} more ${unsure === 1 ? "issue is" : "issues are"} no longer reported, but between the two scans a11yblick’s own tests changed, or a dialog box in front of the page covered or uncovered it, which may be why. Those are not recorded as fixed and are not listed here.` : ""}`,
         brief: ["issue", "what was wrong", "criteria", "first seen (UTC)", "found fixed (UTC)", "pages", "shown by scan"],
         header: ["issue", "what was wrong", "criteria", "level", "first seen (UTC)", "found fixed (UTC)", "pages", "places", "shown by scan", "ledger entry", "hash of that entry"],
         rows: rows.map(({ issue, fact }) => [issue.id, issue.title, aa(issue.criteria), issue.level, issue.firstSeen, fact?.at ?? null, fact?.pages ?? null, fact?.elements ?? null, fact?.scanId ?? null, fact?.ledger?.seq ?? null, fact?.ledger?.hash ?? null]),

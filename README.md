@@ -59,8 +59,9 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **Check one page**: any public web address, scored at once with every finding, without adding a site.
 - **Live scan status**: progress, pages per hour, estimated finish, and a fair queue. A rescan of a few pages runs beside a long scan instead of waiting for it.
 - **One honest score**, pooled across pages by WCAG success criterion, with a published formula. Shown with how many pages it covers, what automation can't test, and any items a reviewer removed as false positives.
-- **100 means finished.** A page or a site shows 100 only when no test failed, every page was read, and nothing about WCAG 2.1 A or AA is waiting for a person, the third engine's reports included. Anything left holds it at 99.9, and the reason stands beside the score. What is waiting is never counted as a failure.
-- **Never a false "fixed."** An issue is fixed only when its pages were successfully rescanned and it's gone. If a11yblick's own tests changed in between, that may be the reason, so it is called "no longer reported", not fixed. Pages that time out, are blocked by a firewall, or weren't scanned prove nothing — and firewall challenge pages are never scored.
+- **100 means finished.** A page or a site shows 100 only when no test failed, every page was read, and nothing about WCAG 2.1 A or AA is waiting for a person, the third engine's reports included. Anything left holds it at 99.9, and the reason stands beside the score. So does a page that opened with a box in front that kept the rest from being fully tested. What is waiting is never counted as a failure.
+- **Never a false "fixed."** An issue is fixed only when its pages were successfully rescanned and it's gone. If a11yblick's own tests changed in between, or a box in front of the page covered or uncovered it, that may be the reason, so it is called "no longer reported", not fixed. Pages that time out, are blocked by a firewall, or weren't scanned prove nothing — and firewall challenge pages are never scored.
+- **Pages that open with a welcome box**: while such a box is open the rest of the page is switched off and cannot be fully tested. a11yblick says so beside the score, and a site's settings can name the button to press first, so that the page itself is tested ([design §5.15](docs/design.md)).
 - **Success-criterion view** of every WCAG 2.1 A/AA criterion: failing, passing, needs review, not applicable, or not testable automatically.
 - **Two engines, one answer**: every page is checked by both Alfa (Siteimprove's open-source engine) and axe-core (the industry standard). Their findings are reconciled into one score; every issue shows which engine found it and each engine's rule ID, and engine rules that fail the W3C's own test cases are trusted less.
 - **A third engine that checks the other two**: IBM's Equal Access Checker (Apache 2.0) tests every page after its score is settled. It never scores. Its own figure and how often it agrees stand beside the score, and what only it reports goes to Needs review ([design §5.14](docs/design.md)).
@@ -93,7 +94,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 
 ### A note on scores
 
-Automated testing finds a portion of accessibility barriers, not all of them. A score of 100 means that every page was read, no automated test failed, and no question the tests reported is unresolved; until then the most a site can show is 99.9. Review by a person, including with a screen reader such as NVDA or JAWS, is still necessary at any score. It does not mean a site conforms to WCAG, and a11yblick never claims it does.
+Automated testing finds a portion of accessibility barriers, not all of them. A score of 100 means that every page was read, none was left partly untested behind an open box, no automated test failed, and no question the tests reported is unresolved; until then the most a site can show is 99.9. Review by a person, including with a screen reader such as NVDA or JAWS, is still necessary at any score. It does not mean a site conforms to WCAG, and a11yblick never claims it does.
 
 ## After v1
 

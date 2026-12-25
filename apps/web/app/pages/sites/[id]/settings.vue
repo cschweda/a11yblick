@@ -2,7 +2,7 @@
 interface Sched { every: "day" | "week" | "month"; hour: number; weekday?: number; day?: number }
 interface Settings {
   name: string; baseUrl: string; sitemapUrls: string[]; include: string[]; exclude: string[]; pageCap: number | null; depthCap: number | null;
-  contentSelector: string | null; crawlDelayMs: number; hashRouting: boolean; staleDays: number; robotsOverride: boolean; robotsReason: string; alsoShow: string[];
+  contentSelector: string | null; pressFirst: string | null; crawlDelayMs: number; hashRouting: boolean; staleDays: number; robotsOverride: boolean; robotsReason: string; alsoShow: string[];
   schedules: { full?: Sched; incremental?: Sched };
 }
 const id = Number(useRoute().params.id);
@@ -20,6 +20,7 @@ const form = reactive({
   pageCap: s.pageCap === null ? "" : String(s.pageCap),
   depthCap: s.depthCap === null ? "" : String(s.depthCap),
   contentSelector: s.contentSelector ?? "",
+  pressFirst: s.pressFirst ?? "",
   crawlDelayMs: String(s.crawlDelayMs),
   staleDays: String(s.staleDays),
   hashRouting: s.hashRouting,
@@ -54,7 +55,7 @@ async function save() {
       body: {
         name: form.name, sitemapUrls: split(form.sitemapUrls), include: split(form.include), exclude: split(form.exclude),
         pageCap: form.pageCap === "" ? null : Number(form.pageCap), depthCap: form.depthCap === "" ? null : Number(form.depthCap),
-        contentSelector: form.contentSelector, crawlDelayMs: Number(form.crawlDelayMs), staleDays: Number(form.staleDays), hashRouting: form.hashRouting, schedules, alsoShow: [...(form.showAaa ? ["aaa"] : []), ...(form.showOther ? ["other"] : [])],
+        contentSelector: form.contentSelector, pressFirst: form.pressFirst, crawlDelayMs: Number(form.crawlDelayMs), staleDays: Number(form.staleDays), hashRouting: form.hashRouting, schedules, alsoShow: [...(form.showAaa ? ["aaa"] : []), ...(form.showOther ? ["other"] : [])],
         ...(data.value.isAdmin ? { robotsOverride: form.robotsOverride, robotsReason: form.robotsReason } : {}),
       },
     });
@@ -190,6 +191,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
         <div class="col-4"><h2 id="s-how">How it is read</h2></div>
         <div class="col-8 form">
           <div class="field"><label for="selector">Where the content is</label><input id="selector" v-model="form.contentSelector" class="inp full mono" :disabled="off" placeholder="main" aria-describedby="selector-h" /><p id="selector-h" class="hint">A CSS selector for the part of each page that editors write. Issues inside it are labelled “likely content”; issues outside it, or on most pages, “likely code”. Empty: the page's <span class="mono">main</span> landmark.</p></div>
+          <div class="field"><label for="press">Button to press first</label><input id="press" v-model="form.pressFirst" class="inp full" maxlength="200" :disabled="off" aria-describedby="press-h" /><p id="press-h" class="hint">Only for a site whose pages open with a box in front, such as a welcome message, that has to be closed before the page can be used. Type the words on the button that closes it, exactly as they are, such as <span class="mono">No thanks</span>. a11yblick presses that button and then tests the page. It presses no other button, and only in such a box. Empty: nothing is pressed.</p></div>
           <div style="display: flex; flex-wrap: wrap; gap: 1rem">
             <div class="field"><label for="delay">Pause between pages, in milliseconds</label><input id="delay" v-model="form.crawlDelayMs" class="inp" inputmode="numeric" style="width: 8rem" :disabled="off" /></div>
             <div class="field"><label for="stale">Call a result old after, in days</label><input id="stale" v-model="form.staleDays" class="inp" inputmode="numeric" style="width: 8rem" :disabled="off" /></div>

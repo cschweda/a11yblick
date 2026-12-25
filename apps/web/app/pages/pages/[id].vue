@@ -183,6 +183,7 @@ const titleOf = (url: string) => {
         <div v-if="settled" class="passbar" role="img" :aria-label="`${passing.length} of ${settled} success criteria passed, ${failing.length} failed`">
           <span class="passbar-pass" :style="{ width: `${share}%` }"></span><span class="passbar-fail" :style="{ width: `${100 - share}%` }"></span>
         </div>
+        <CoveredNote :pop-up="page.popUp" :site-id="data.canEdit ? data.site.id : null" />
         <HumanReview brief />
         <p v-if="settled" class="small muted" style="margin-top: 0.5rem">{{ fmtInt(passing.length) }} of the {{ fmtInt(settled) }} success criteria the engines could settle on this page passed. This is the page’s part of the site’s score, not a score of its own.</p>
         <p v-if="page.row.status !== 'scanned'" class="standing" data-kind="provisional" style="margin-top: 1rem"><strong>The latest scan could not read this page.</strong> {{ whyNotRead(page.row.status, page.row.reason, page.row.httpStatus) }} What is shown is its last good result.</p>

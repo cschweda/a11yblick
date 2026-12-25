@@ -237,7 +237,7 @@ ${proof.act.ibm ? engineTile("IBM Equal Access", proof.act.ibm).replace("These l
 
 const WONT = `
 <ul class="list">
-<li><strong>Record a fix without confirming it.</strong> An issue is recorded as fixed only when a completed scan has read its page and no longer finds it. If the tests themselves changed between the two scans, it is recorded as “no longer reported” instead. If the page failed to load, was blocked or kept changing, the issue stays open.</li>
+<li><strong>Record a fix without confirming it.</strong> An issue is recorded as fixed only when a completed scan has read its page and no longer finds it. If the tests themselves changed between the two scans, or if a dialog box had covered or uncovered the page, it is recorded as “no longer reported” instead. If the page failed to load, was blocked or kept changing, the issue stays open.</li>
 <li><strong>Score a page that it recognizes as a firewall’s challenge page.</strong></li>
 <li><strong>Alter a recorded result.</strong> What each scan found on each page is entered in a ledger in which each entry carries a hash of the one before it. The database refuses to alter an entry, and entries are kept for seven years by default. A person with full control of the server could replace the ledger; a hash kept elsewhere would reveal it. <a href="/technical/#ledger">How the ledger works</a></li>
 <li><strong>Change a score without recording the cause.</strong> Engine, rule-map and formula versions are recorded on every scan, and a step in the trend caused by them is marked as such.</li>
@@ -573,7 +573,7 @@ ${HUMAN}
 <div><p class="label">What it measures</p><h2 id="one-h">Definition of the score</h2></div>
 <div>
 <p class="lede">The Automated WCAG 2.1 AA score is the percentage of settled checks that passed.</p>
-<p>A check is one WCAG 2.1 level A or AA success criterion on one scanned page. Each check is settled as passed or failed, or is left for a person to decide. Best practices, AAA criteria and criteria new in WCAG 2.2 are recorded, and shown only for a site whose settings ask for them; they do not affect the score. A score of 100 is shown only when every page in scope has been read, no counted check failed, and no reported Level A or AA question remains unresolved. Otherwise the score is limited to 99.9.</p>
+<p>A check is one WCAG 2.1 level A or AA success criterion on one scanned page. Each check is settled as passed or failed, or is left for a person to decide. Best practices, AAA criteria and criteria new in WCAG 2.2 are recorded, and shown only for a site whose settings ask for them; they do not affect the score. A score of 100 is shown only when every page in scope has been read, no page opened with a dialog box that left the rest of it partly untested, no counted check failed, and no reported Level A or AA question remains unresolved. Otherwise the score is limited to 99.9.</p>
 <p>The score is not a determination that a site conforms to WCAG. Automated tests can evaluate only part of the standard. A person must evaluate, for example, whether alternative text is meaningful, whether the page can be operated by keyboard, and whether captions are accurate. Each site’s overview lists the criteria that no automated check covers.</p>
 </div>
 </div>
@@ -727,7 +727,7 @@ const samples = page(
 <p class="label">Guide to the report</p>
 <h2 id="guide-h" style="font-size:1.75rem">The six parts of the report</h2>
 <ol id="tour-stops" class="list">
-<li data-stop="score"><strong>Start with the score.</strong> <span>The percentage of settled WCAG 2.1 Level A and AA checks that passed. A score of 100 is shown only when every page in scope has been read, no counted check failed, and no reported question remains unresolved. It does not mean that a person has evaluated the whole site.</span></li>
+<li data-stop="score"><strong>Start with the score.</strong> <span>The percentage of settled WCAG 2.1 Level A and AA checks that passed. A score of 100 is shown only when every page in scope has been read, no page opened with a dialog box that left the rest of it partly untested, no counted check failed, and no reported question remains unresolved. It does not mean that a person has evaluated the whole site.</span></li>
 <li data-stop="engines"><strong>Two engines, one score.</strong> <span>Each page is tested by Alfa, published by Siteimprove, and by axe-core, published by Deque. The top row is the site’s score. The other two rows show what each engine reports alone.</span></li>
 <li data-stop="findings"><strong>What is wrong, and where it comes from.</strong> <span>Each heading is a rule in WCAG. Each row under it is one problem, how many pages it is on, and whether an editor or a developer has to fix it. A fault repeated by a shared template is listed as one problem.</span></li>
 <li data-stop="pages"><strong>Every page, by address.</strong> <span>The full list of pages that were scanned, and what was found on each. A page that could not be read is listed with the reason and is not counted as passing.</span></li>
@@ -850,7 +850,7 @@ ${HUMAN_BRIEF}
 <div><h2 style="font-size:1.75rem">The score</h2></div>
 <div>
 <p>One score for a site: the Automated WCAG 2.1 AA score. Each scanned page is tested against each WCAG 2.1 level A and AA success criterion that a machine can test. A page either passes a criterion or fails it. The score is the share of those checks that passed, out of 100, pooled over every scanned page.</p>
-<p>A score of 100 is shown only when every page in scope has been read, no counted test failed, and no reported Level A or AA question remains unresolved. Otherwise the score is limited to 99.9. Only WCAG 2.1 A and AA failures can move it: best practices, AAA criteria and criteria new in WCAG 2.2 are recorded, shown only for a site whose settings ask for them, and left out.</p>
+<p>A score of 100 is shown only when every page in scope has been read, no page opened with a dialog box that left the rest of it partly untested, no counted test failed, and no reported Level A or AA question remains unresolved. Otherwise the score is limited to 99.9. Only WCAG 2.1 A and AA failures can move it: best practices, AAA criteria and criteria new in WCAG 2.2 are recorded, shown only for a site whose settings ask for them, and left out.</p>
 <p>The score is not a determination that a site conforms to WCAG. Automated tests can evaluate only part of the standard.</p>
 </div>
 </div>
@@ -894,7 +894,7 @@ ${exceptions.map((e) => `<h3>${esc(e.title)}</h3>
 <li><strong>Classified.</strong> A page that failed to load, was blocked, or is a firewall’s challenge page is recorded as such and never scored.</li>
 <li><strong>Tested twice.</strong> Alfa and axe-core each run their rules; every result is tied to the element it concerns.</li>
 <li><strong>Reconciled and mapped.</strong> The results are merged, and each rule is mapped to its WCAG success criteria by a written rule map. A rule that is not in the map is reported to an administrator and is not scored.</li>
-<li><strong>Recorded.</strong> An issue is recorded as fixed only when a later completed scan has read its page and no longer finds it. If the tests themselves changed between the two scans, it is recorded as “no longer reported” instead. Snippets are redacted when captured.</li>
+<li><strong>Recorded.</strong> An issue is recorded as fixed only when a later completed scan has read its page and no longer finds it. If the tests themselves changed between the two scans, or if a dialog box had covered or uncovered the page, it is recorded as “no longer reported” instead. Snippets are redacted when captured.</li>
 <li><strong>Scored.</strong> With the engine, rule-map and formula versions stamped on the scan.</li>
 </ol>
 </div>
@@ -1063,7 +1063,7 @@ const ASKED: { id: string; q: string; a: string; check: string }[] = [
     id: "high-scores",
     q: "Why are scores often high?",
     a: `<p>Because of what is counted. Each page is tested against each WCAG 2.1 Level A and AA criterion that an automated test can settle, and each of those is one check. A typical page passes most of them even when it contains a serious fault. A score of 95 therefore does not mean that a site has almost no faults. It can represent a failure on many pages. The number of failed checks should be read together with the score.</p>
-<p>A score of 100 is shown only when every page in scope has been read, no counted check failed, and no reported Level A or AA question remains unresolved. Otherwise the score is limited to 99.9.</p>`,
+<p>A score of 100 is shown only when every page in scope has been read, no page opened with a dialog box that left the rest of it partly untested, no counted check failed, and no reported Level A or AA question remains unresolved. Otherwise the score is limited to 99.9.</p>`,
     check: `<a href="/proof/">Proof</a> shows test pages with deliberate faults, and the score each received.`,
   },
   {
@@ -1106,7 +1106,7 @@ ${proof.act.ibm ? `<li><strong>IBM’s engine, the cross-check:</strong> ${wrong
   {
     id: "fixed",
     q: "How is it established that an issue was fixed?",
-    a: `<p>An issue is recorded as fixed only when a later completed scan has read the same page and no longer finds it. If the tests themselves changed between the two scans, it is recorded as “no longer reported” instead. If the page did not load, was blocked or kept changing, the issue stays open. A page that is recognized as a firewall’s challenge page is not scored.</p>`,
+    a: `<p>An issue is recorded as fixed only when a later completed scan has read the same page and no longer finds it. If the tests themselves changed between the two scans, or if a dialog box had covered or uncovered the page, it is recorded as “no longer reported” instead. If the page did not load, was blocked or kept changing, the issue stays open. A page that is recognized as a firewall’s challenge page is not scored.</p>`,
     check: `Two of the <a href="/proof/">test pages</a> are of this kind, and receive no score.`,
   },
   {

@@ -717,6 +717,186 @@
   // Another document inside this one: what it shows cannot be looked through here, so none of it is kept.
   const EMBEDS = "iframe, frame, object, embed";
 
+  /** What a page offers its reader: its heading, its links, its controls. */
+  const OFFERS = "h1, main, a[href], button, input, select, textarea, summary";
+
+  /**
+   * A box the page has opened in front of itself (design §5.15), while the
+   * rest is switched off: nobody can reach what is behind it, and the
+   * engines pass over some or all of it. `behind` is how many elements are, `buttons` the names of
+   * the box's own. A box that switches nothing off is no obstacle, and a
+   * part that is switched off with no box in front (the next slide of a
+   * carousel) is not behind one: both count for nothing.
+   */
+  function popUp() {
+    const drawn = (el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && el.checkVisibility({ visibilityProperty: true });
+    };
+    const modal = (el) => el.localName === "dialog" && el.matches(":modal");
+    const boxes = new Set();
+    let topmost = false;
+    walk(document, (el) => {
+      if (el.ownerDocument !== document) return;
+      if (modal(el) || (el.getAttribute("aria-modal") === "true" && drawn(el))) {
+        boxes.add(el);
+        topmost = topmost || modal(el);
+      }
+    });
+    if (!boxes.size) return { behind: 0, buttons: [] };
+    /** @type {WeakMap<Element, {box: boolean, off: Element | null}>} */
+    const known = new WeakMap();
+    /** @type {Map<Element, {n: number, offers: boolean}>} */
+    const parts = new Map();
+    const buttons = [];
+    walk(document, (el) => {
+      if (el.ownerDocument !== document) return;
+      const up = known.get(parentOf(el)) || { box: false, off: null };
+      const box = up.box || boxes.has(el);
+      const off = up.off || (el.inert || el.getAttribute("aria-hidden") === "true" ? el : null);
+      known.set(el, { box, off });
+      if (box) {
+        if (buttons.length < 10 && el.matches('button, [role="button"]') && drawn(el)) {
+          const name = (el.getAttribute("aria-label") || el.textContent || "").replace(/\s+/g, " ").trim();
+          if (name) buttons.push(name.slice(0, 200));
+        }
+        return;
+      }
+      // A dialog opened as modal switches everything else off by itself.
+      const part = off || (topmost ? document.documentElement : null);
+      if (!part || el === document.documentElement || el === document.body || !drawn(el)) return;
+      const at = parts.get(part) || { n: 0, offers: false };
+      at.n++;
+      at.offers = at.offers || el.matches(OFFERS);
+      parts.set(part, at);
+    });
+    // An icon hidden from screen readers is not something switched off.
+    let behind = 0;
+    for (const { n, offers } of parts.values()) if (offers) behind += n;
+    return { behind, buttons };
+  }
+
+  /**
+   * The parts of the window that a box in front fills with solid colour, so
+   * that nothing behind shows through (design §5.6). Only what is certain:
+   * drawn in full, unfaded and unshaped, and what a pointer lands on all
+   * over it, with the parts behind it switched on for that moment.
+   */
+  function solidBoxes() {
+    const out = [];
+    const modals = [];
+    walk(document, (el) => {
+      if (el.ownerDocument === document && ((el.localName === "dialog" && el.matches(":modal")) || el.getAttribute("aria-modal") === "true")) modals.push(el);
+    });
+    if (!modals.length) return out;
+    const solid = (c) => /^rgb\(\d+, \d+, \d+\)$/.test(c);
+    const gradient = (image) => /^(linear|radial|conic)-gradient\(/.test(image) && !/url\(|var\(|transparent|rgba\(|color\(|color-mix|lab\(|lch\(|hsl|hwb/.test(image) && (image.match(/-gradient\(/g) || []).length === 1;
+    // The box itself, or a card inside it: a box is often a clear frame around one.
+    for (const [el, of] of modals.flatMap((m) => [m, ...[...m.querySelectorAll("*")].slice(0, 60)].map((e) => [e, m]))) {
+      if (out.some((b) => b.of === of)) continue;
+      const c = getComputedStyle(el);
+      const plain = c.backgroundClip === "border-box" && (solid(c.backgroundColor) || (gradient(c.backgroundImage) && c.backgroundRepeat === "repeat"));
+      if (!plain || c.visibility !== "visible" || c.contentVisibility !== "visible") continue;
+      let whole = true;
+      for (let at = el; at && whole; at = parentOf(at)) {
+        const s = getComputedStyle(at);
+        // Only the box itself may be moved into place; what is around it could cut it off.
+        whole = s.opacity === "1" && s.filter === "none" && s.clipPath === "none" && s.maskImage === "none" && s.mixBlendMode === "normal" && (at === el || at === document.body || at === document.documentElement || (s.overflowX === "visible" && s.overflowY === "visible" && s.transform === "none"));
+      }
+      // Turned, skewed or scaled: its corners are not where its rectangle says.
+      const moved = c.transform === "none" || /^matrix\(1, 0, 0, 1, /.test(c.transform);
+      if (!whole || !moved || c.rotate !== "none" || c.scale !== "none") continue;
+      const r = el.getBoundingClientRect();
+      if (Math.abs(r.width - el.offsetWidth) > 1 || Math.abs(r.height - el.offsetHeight) > 1) continue;
+      // Inside its rounded corners.
+      const corner = Math.max(0, ...["TopLeft", "TopRight", "BottomLeft", "BottomRight"].flatMap((k) => c[`border${k}Radius`].split(" ").map((v) => (v.endsWith("%") ? (parseFloat(v) / 100) * Math.max(r.width, r.height) : parseFloat(v) || 0))));
+      const inset = Math.ceil(Math.min(corner, Math.max(r.width, r.height) / 2) * 0.3) + 2;
+      const box = { el, of, left: Math.ceil(r.left) + inset, top: Math.ceil(r.top) + inset, right: Math.floor(r.right) - inset, bottom: Math.floor(r.bottom) - inset };
+      if (box.left < 0 || box.top < 0 || box.right > window.innerWidth || box.bottom > window.innerHeight || box.right - box.left < 20 || box.bottom - box.top < 20) continue;
+      out.push(box);
+    }
+    return out;
+  }
+
+  /** Whether the box is what is seen wherever it and `el`, drawn at `r`, meet. Asked inside `answering`. */
+  function isOver(box, el, r) {
+    if (box.of.contains(el)) return false;
+    for (let at = el; at; at = parentOf(at)) if (at.matches(":modal, :popover-open, :fullscreen")) return false;
+    // A pixel in from its edges: they are rounded, and just outside them is something else.
+    const left = Math.max(box.left, r.left + 1);
+    const right = Math.min(box.right, r.right - 1);
+    const top = Math.max(box.top, r.top + 1);
+    const bottom = Math.min(box.bottom, r.bottom - 1);
+    if (right <= left || bottom <= top) return false;
+    // In the browser's top layer: above everything that is not.
+    if (box.of.matches(":modal")) return true;
+    // One that a pointer still passes over could be drawn above, and nothing would say so.
+    if ([el, ...el.querySelectorAll("*")].some((e) => getComputedStyle(e).pointerEvents === "none")) return false;
+    let under = false;
+    for (let i = 0; i <= 8; i++) {
+      for (let j = 0; j <= 8; j++) {
+        const x = left + ((right - left - 1) * i) / 8;
+        const y = top + ((bottom - top - 1) * j) / 8;
+        const seen = document.elementsFromPoint(x, y);
+        // The solid part itself, not something in it that was raised above the rest.
+        const mine = seen.indexOf(box.el);
+        const its = seen.findIndex((e) => e === el || el.contains(e));
+        if (mine < 0 || (its >= 0 && its < mine)) return false;
+        // Not at this point: a line that wraps is not everywhere in its rectangle.
+        if (its >= 0) under = true;
+      }
+    }
+    return under;
+  }
+
+  /**
+   * Ask with every part of the page answering to a pointer: a part that is
+   * switched off, or that lets a pointer through, is otherwise passed over
+   * when the browser is asked what lies at a point. All in one step, and put
+   * back before the page's scripts run again.
+   */
+  function answering(ask) {
+    const off = [];
+    walk(document, (el) => {
+      if (el.ownerDocument === document && el.inert) off.push(el);
+    });
+    const sheets = [...document.adoptedStyleSheets];
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync("*, *::before, *::after { pointer-events: auto !important }");
+    try {
+      document.adoptedStyleSheets = [...sheets, sheet];
+      for (const el of off) el.inert = false;
+      return ask();
+    } finally {
+      for (const el of off) el.inert = true;
+      document.adoptedStyleSheets = sheets;
+    }
+  }
+
+  /** What has to be covered, without the part of a field that a box in front already hides. */
+  function uncovered(hide) {
+    const boxes = solidBoxes();
+    if (!boxes.length) return hide;
+    const sx = Math.round(window.scrollX);
+    const sy = Math.round(window.scrollY);
+    return answering(() => hide.flatMap((r) => {
+      if (!r.el) return [r];
+      const at = { left: r.x - sx, top: r.y - sy, right: r.x - sx + r.w, bottom: r.y - sy + r.h };
+      const box = boxes.find((b) => isOver(b, r.el, at));
+      if (!box) return [r];
+      const [left, top, right, bottom] = [box.left + sx, box.top + sy, box.right + sx, box.bottom + sy];
+      const [x2, y2] = [r.x + r.w, r.y + r.h];
+      const midTop = Math.max(r.y, top);
+      const midBottom = Math.min(y2, bottom);
+      return [
+        { x: r.x, y: r.y, w: r.w, h: top - r.y },
+        { x: r.x, y: bottom, w: r.w, h: y2 - bottom },
+        { x: r.x, y: midTop, w: left - r.x, h: midBottom - midTop },
+        { x: right, y: midTop, w: x2 - right, h: midBottom - midTop },
+      ].filter((p) => p.w > 0 && p.h > 0);
+    }));
+  }
+
   function isField(el) {
     return el.matches(FIELDS) || el.isContentEditable === true;
   }
@@ -844,7 +1024,7 @@
             const range = document.createRange();
             range.setStart(node, m.index);
             range.setEnd(node, m.index + m[0].length);
-            for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) hide.push(box(r));
+            for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) hide.push({ ...box(r), el: range.startContainer.parentElement || undefined });
           }
         }
       }
@@ -871,7 +1051,7 @@
             const range = document.createRange();
             range.setStart(from.node, from.offset);
             range.setEnd(to.node, to.offset + 1);
-            for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) hide.push(box(r));
+            for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) hide.push({ ...box(r), el: range.startContainer.parentElement || undefined });
           }
         }
       }
@@ -911,7 +1091,7 @@
           const range = document.createRange();
           range.setStart(from.node, from.offset);
           range.setEnd(to.node, to.offset + 1);
-          for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) hide.push(box(r));
+          for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) hide.push({ ...box(r), el: range.startContainer.parentElement || undefined });
           p = end - 1;
           break;
         }
@@ -940,7 +1120,7 @@
             // scaled, zoomed or turned is covered whole.
             const asLaidOut = Math.abs(r.width - el.offsetWidth) <= 1 && Math.abs(r.height - el.offsetHeight) <= 1;
             const inside = field && asLaidOut && el.clientWidth > 0 && el.clientHeight > 0 ? { x: Math.floor(r.left + window.scrollX + el.clientLeft), y: Math.floor(r.top + window.scrollY + el.clientTop), w: Math.ceil(el.clientWidth) + 1, h: Math.ceil(el.clientHeight) + 1 } : null;
-            hide.push(inside ? { ...box(r), inside } : box(r));
+            hide.push({ ...box(r), el, ...(inside ? { inside } : {}) });
           }
         }
       },
@@ -983,14 +1163,14 @@
     const order = new Map(wanted.map((path, i) => [path, i]));
     /** @type {{path: string, x: number, y: number, w: number, h: number}[]} */
     const found = [];
-    const hide = privateBoxes((el, box) => {
+    const all = privateBoxes((el, box) => {
       const path = paths.get(el);
       if (path && order.has(path)) {
         const r = el.getBoundingClientRect();
         if (r.width > 0 && r.height > 0) found.push({ path, ...box(r) });
       }
     });
-    hide.push(...closed);
+    const hide = [...uncovered(all), ...closed];
     if (hide.length > maxCovered) return { ok: false, marks: [], hidden: hide.length, width: 1, height: 1 };
     found.sort((a, b) => order.get(a.path) - order.get(b.path));
     const marks = found.slice(0, maxMarks).map((m, i) => ({ n: i + 1, ...m }));
@@ -1077,7 +1257,7 @@
       if (!ok || !layer.isConnected || !proven()) return false;
       const under = (r) => blocks.some(({ at }) => r.x >= at.x && r.y >= at.y && r.x + r.w <= at.x + at.w && r.y + r.h <= at.y + at.h);
       const spots = new Set(hide.map((r) => `${r.x} ${r.y} ${r.w} ${r.h}`));
-      return [...privateBoxes(null), ...closedNow].every((r) => spots.has(`${r.x} ${r.y} ${r.w} ${r.h}`) || under(r));
+      return [...uncovered(privateBoxes(null)), ...closedNow].every((r) => spots.has(`${r.x} ${r.y} ${r.w} ${r.h}`) || under(r));
     };
     const root = document.documentElement;
     return { ok, marks, hidden: hide.length, width: Math.max(root.scrollWidth, root.clientWidth), height: Math.max(root.scrollHeight, root.clientHeight, document.body ? document.body.scrollHeight : 0) };
@@ -1122,6 +1302,7 @@
     largeImages,
     prepareShot,
     shotStands: (closedNow) => shotStands(closedNow),
+    popUp,
     placesOf,
     clearShot,
     privateOnScreen,

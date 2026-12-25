@@ -22,9 +22,9 @@ import { loadRuleMap, loadTrust } from "./rule-map.ts";
 import type { RuleMap, TrustTable } from "./rule-map.ts";
 import { FORMULA_VERSION, ratio, scorePage } from "./score.ts";
 import config, { scanning } from "../../../a11yblick.config.ts";
-import { checkBoxes, checkNumber, checkPageInfo, checkResolutions, checkPlaces, checkShot, checkStabilized } from "./answers.ts";
+import { checkBoxes, checkNumber, checkPageInfo, checkResolutions, checkPlaces, checkPopUp, checkShot, checkStabilized } from "./answers.ts";
 import { closedParts } from "./closed.ts";
-import { maskMessage, maskText } from "./redact.ts";
+import { maskMessage, maskText, shorten } from "./redact.ts";
 import { startRelay } from "./relay.ts";
 import { LIMITS, detectStatus, loadBlockMarkers } from "./status.ts";
 import type { BlockMarkers, Limits } from "./status.ts";
@@ -59,6 +59,8 @@ export interface ScanOptions {
   recordHar?: string;
   /** CSS selector of the editorial content area (design §5.7) */
   contentSelector?: string;
+  /** the button to press first when the page opens with a box in front of it (design §5.15): its whole name */
+  pressFirst?: string;
   /** hosts a redirect may land on; default: the requested host */
   scopeHosts?: string[];
   limits?: Limits;
@@ -126,6 +128,36 @@ async function stabilize(page: Page, network: Network): Promise<Stabilized> {
   await quiesce(false);
   total.pendingRequests = network.pending();
   return total;
+}
+
+/** A button's whole name, however the person typing it wrote its apostrophes, quotation marks, capitals and spaces. */
+const typedName = (name: string): RegExp =>
+  new RegExp(`^\\s*${name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/['’‘]/g, "['’‘]").replace(/["“”]/g, "[\"“”]").replace(/\s+/g, "\\s+")}\\s*$`, "i");
+
+/**
+ * Press the button a site's settings name, when the page has opened with a
+ * box in front of it. Only a button inside such a box, only by its whole
+ * name, and once: the scanner presses nothing else, anywhere. A button that
+ * leads away from the page leaves nothing to say about it.
+ */
+async function pressInBox(page: Page, name: string): Promise<string | null> {
+  if (checkPopUp(await agent(page, "popUp")).behind === 0) return null;
+  const button = page.getByRole("dialog").or(page.getByRole("alertdialog")).getByRole("button", { name: typedName(name) }).first();
+  if ((await button.count()) === 0) return null;
+  const address = () => page.url().split("#")[0];
+  const before = address();
+  try {
+    await button.click({ timeout: scanning.popUp.pressMs, noWaitAfter: true });
+    // The pointer is not left where the button was: what is there now would show itself hovered.
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(scanning.popUp.settleMs);
+  } catch (error) {
+    // It was there, and could not be pressed (covered, or moving): the page is read as it is, and the box is reported.
+    if (address() === before && error instanceof Error && error.name === "TimeoutError") return null;
+    if (address() === before) throw error;
+  }
+  if (address() !== before) throw new Error(`pressing “${name}” led to another page`);
+  return name;
 }
 
 interface Pass {
@@ -320,6 +352,7 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
     if (options.scopeHosts) facts.scopeHosts = options.scopeHosts;
 
     let stabilized: Stabilized = { stable: false, waitedMs: 0, mutations: 0 };
+    let pressed: string | null = null;
     if (!facts.error) {
       // A non-HTML response (a PDF, an image) has no document to stabilize.
       const early = detectStatus(facts, markers, limits);
@@ -330,6 +363,8 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
       }
       await installAgent(page);
       stabilized = await stabilize(page, network);
+      if (options.pressFirst) pressed = await pressInBox(page, options.pressFirst);
+      if (pressed) stabilized = await stabilize(page, network);
       result.network = { pendingRequests: stabilized.pendingRequests ?? 0, replayUnmatched: [...new Set(network.unmatched)].sort(), replayApproximate: network.approximate, ...(network.refused.length ? { refused: [...new Set(network.refused)].sort() } : {}) };
       timing.stabilizeMs = stabilized.waitedMs;
       const selectors = markers.markers.filter((m) => m.where === "selector").map((m) => m.pattern);
@@ -407,6 +442,10 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
       if (run.engine === "axe") timing.axeMs = run.durationMs;
       else timing.alfaMs = run.durationMs;
     }
+
+    // Asked last, on the page the engines read: a box may have opened late.
+    const front = checkPopUp(await agent(page, "popUp"));
+    if (front.behind || pressed) result.popUp = { behind: front.behind, buttons: front.behind ? front.buttons.map((name) => shorten(maskText(name), 80)) : [], pressed };
 
     result.identity = identityStats(pass.flat, pass.resolutions);
     const frames = await framesOf(page, pass);
@@ -520,8 +559,8 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
         if (seen.length) result.focus = seen;
       }
     }
-    // Images nobody read, or a third engine that did not finish, are work left to do: no 100 (design §7.2).
-    if (result.score && (result.crossCheck === null || (result.imageText?.unread ?? 0) > 0)) result.score = { ...result.score, score: ratio(result.score.passed, result.score.failed, true) };
+    // Images nobody read, a third engine that did not finish, or a part of the page behind a box, are work left to do: no 100 (design §7.2).
+    if (result.score && (result.crossCheck === null || (result.imageText?.unread ?? 0) > 0 || (result.popUp?.behind ?? 0) > 0)) result.score = { ...result.score, score: ratio(result.score.passed, result.score.failed, true) };
     return result;
   } catch (error) {
     result.status = "failed";

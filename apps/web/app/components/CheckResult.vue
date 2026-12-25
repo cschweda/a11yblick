@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // What checking one page just now found: of a site's own page, against what
 // its last scan left open, or of a page that belongs to no site.
-import type { EngineNote } from "@a11yblick/db";
+import type { EngineNote, PageDetail } from "@a11yblick/db";
 
 interface Finding { check: string; title: string; nodePath: string | null; snippet: string | null; outcome: string; label: string; foundBy: string[]; criteria: string[]; scored: boolean; owner: string | null; notes?: EngineNote[] }
 interface Ref3 { issueId?: number; check: string; title: string; nodePath: string | null; scored: boolean }
 interface Result {
   url: string; finalUrl: string | null; status: string; statusReason: string | null; title: string | null;
-  score: { passed: number; failed: number; needsReview: number } | null; findings: Finding[]; comparison: unknown[];
+  score: { passed: number; failed: number; needsReview: number; value?: number | null } | null; popUp?: PageDetail["popUp"]; findings: Finding[]; comparison: unknown[];
   against: null | { lastScanned: string | null; gone: Ref3[]; still: Ref3[]; added: Ref3[] };
 }
 const props = defineProps<{ result: Result; siteId: number | null }>();
@@ -17,6 +17,8 @@ const failed = computed(() => props.result.findings.filter((f) => f.outcome === 
 const unsure = computed(() => props.result.findings.filter((f) => f.outcome !== "failed"));
 const score = computed(() => {
   const s = props.result.score;
+  // The page's own figure, held below 100 while something is left; a check kept from before has none.
+  if (s && s.value !== undefined) return s.value;
   return s && s.passed + s.failed > 0 ? (100 * s.passed) / (s.passed + s.failed) : null;
 });
 </script>
@@ -36,6 +38,7 @@ const score = computed(() => {
           <div><dt>Needs review</dt><dd class="figure" :class="countTone(result.score?.needsReview, 'caution')">{{ fmtInt(result.score?.needsReview ?? 0) }}</dd></div>
           <div><dt>Elements failing</dt><dd class="figure" :class="countTone(failed.length, 'bad')">{{ fmtInt(failed.length) }}</dd></div>
         </dl>
+        <CoveredNote v-if="result.status === 'scanned'" :pop-up="result.popUp" :site-id="siteId" />
         <template v-if="!siteId && result.status === 'scanned'">
           <p v-if="score !== null" class="muted" style="margin-top: 1rem">{{ fmtInt(result.score!.passed) }} of the {{ fmtInt(result.score!.passed + result.score!.failed) }} success criteria the engines could settle on this page passed. The score is of this page alone, as it was just now. A machine cannot test everything the standard asks, so a high score is not a finding that the page meets it.</p>
           <HumanReview brief />
@@ -49,7 +52,7 @@ const score = computed(() => {
         <div class="grid12">
           <div class="col-4">
             <h3><span class="figure">{{ result.against.gone.length }}</span> no longer found</h3>
-            <p class="small muted">They will be marked fixed when the next scan completes, not before.</p>
+            <p class="small muted">{{ result.popUp?.behind ? "They may still be there, behind the box: a scan would call them “No longer reported”, not fixed." : "They will be marked fixed when the next scan completes, not before." }}</p>
             <ul class="small" style="padding-left: 1.1rem"><li v-for="(g, i) in result.against.gone" :key="i"><NuxtLink v-if="g.issueId" :to="`/issues/${g.issueId}`">{{ g.title }}</NuxtLink><template v-else>{{ g.title }}</template> <span class="mono muted">{{ g.nodePath }}</span></li></ul>
           </div>
           <div class="col-4">

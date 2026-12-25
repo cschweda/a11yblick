@@ -2254,6 +2254,51 @@
      ]
     }
    ]
+  },
+  {
+   "trap": "37-box-in-front",
+   "page": "flawed",
+   "title": "A welcome box over a page with a fault behind it",
+   "plain": "While the box is open, the rest of the page is switched off and the tests cannot read it. The picture behind it has no description, and nothing reports that. So the page is said not to be fully tested, and it cannot score 100.",
+   "fix": "Close the box, test the page again, and describe the picture.",
+   "live": true,
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 99.9,
+     "passed": 6,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 5,
+     "failed": 0
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    }
+   },
+   "fails": [],
+   "found": []
   }
  ],
  "composite": {

@@ -98,6 +98,12 @@ export function checkResolutions(value: unknown, wanted: number): Resolution[] {
   });
 }
 
+/** A box in front of the page (design §5.15). The buttons' names are the page's words: personal data is taken out where they are kept. */
+export function checkPopUp(value: unknown): { behind: number; buttons: string[] } {
+  const v = record(value, "what is in front of it");
+  return { behind: Math.max(0, Math.round(checkNumber(v.behind, "what is behind"))), buttons: texts(v.buttons, 10, 200) };
+}
+
 const BOXES_MAX = 2000;
 export function checkBoxes(value: unknown): Box[] {
   if (!Array.isArray(value) || value.length > BOXES_MAX) return bad("the places to cover");

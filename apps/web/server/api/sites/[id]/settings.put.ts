@@ -15,6 +15,7 @@ export default defineEventHandler(async (event) => {
   if ("pageCap" in body) settings.pageCap = whole(body.pageCap);
   if ("depthCap" in body) settings.depthCap = whole(body.depthCap);
   if ("contentSelector" in body) settings.contentSelector = text(body.contentSelector, 400) || null;
+  if ("pressFirst" in body) settings.pressFirst = text(body.pressFirst, 400) || null;
   if ("crawlDelayMs" in body) settings.crawlDelayMs = num(body.crawlDelayMs) ?? Number.NaN;
   if ("staleDays" in body) settings.staleDays = num(body.staleDays) ?? Number.NaN;
   if (Array.isArray(body.alsoShow)) settings.alsoShow = list(body.alsoShow) as NonNullable<SiteSettings["alsoShow"]>;

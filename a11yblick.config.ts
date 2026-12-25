@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.33",
+  version: "1.0.34",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -408,6 +408,8 @@ export const scanning = {
    * that such a change takes away is not called fixed (design §8.3).
    */
   revision: 1,
+  /** The button a site's settings name, in a box in front of a page (design §5.15): how long to try to press it, and how long the page then gets to answer. */
+  popUp: { pressMs: 5_000, settleMs: 500 },
   /** Every page is rendered at this size. Contrast, reflow and what is visible depend on it. */
   viewport: { width: 1280, height: 1024 },
   /**
