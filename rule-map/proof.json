@@ -1,13 +1,13 @@
 {
-  "countedOn": "2026-12-24",
+  "countedOn": "2026-12-25",
   "engines": {
     "alfa": "0.121.0",
     "axe": "4.14.1",
     "ibm": "4.0.36"
   },
   "tests": {
-    "total": 715,
-    "passed": 715
+    "total": 739,
+    "passed": 739
   },
   "act": {
     "cases": 1213,
@@ -50,6 +50,6 @@
   "selfScan": {
     "screens": 46,
     "failures": 0,
-    "toReview": 214
+    "toReview": 202
   }
 }
