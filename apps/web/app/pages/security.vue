@@ -55,7 +55,7 @@ const openSerious = computed(() => stillOpen.value.filter((f) => f.severity === 
       </summary>
       <div class="audit-body">
         <template v-if="a.assessment">
-          <h3>What a11yblick is built to do, and why it can be checked</h3>
+          <h3>Purpose, evidence and limits of the score</h3>
           <p class="lede">{{ a.assessment.purpose.lead }}</p>
           <ul class="traps assess">
             <li v-for="s in a.assessment.purpose.points" :key="s.title" class="panel">

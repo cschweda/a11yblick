@@ -68,7 +68,7 @@ const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\n/g, " ");
 const sources = (where: string) => where.split(",").map((part) => part.trim()).filter(Boolean).map((file) => (/^[\w@.\-\[\]/]+$/.test(file) ? `[\`${file}\`](${file.replace(/\[/g, "%5B").replace(/\]/g, "%5D")})` : file)).join(", ");
 
 function purposeSection({ purpose: p }: Assessment): string {
-  return `**What a11yblick is built to do, and why it can be checked**
+  return `**Purpose, evidence and limits of the score**
 
 ${p.lead}
 

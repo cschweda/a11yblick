@@ -934,7 +934,7 @@ const openOf = (a: Audit) => a.findings.filter((f) => f.status === "Open").lengt
 /** The files behind a finding or a strength, as links to the source it was fixed in. */
 const filesOf = (where: string, a: Audit) => where.split(",").map((w) => w.trim()).filter(Boolean).map((w) => (isFile(w) ? `<a href="${src(w, a.fixed ?? undefined)}"><code>${esc(w)}</code></a>` : `<code>${esc(w)}</code>`)).join(", ");
 /** What the app is built to do, for a reader who doubts it: above anything the audit found. */
-const purposeOf = ({ purpose: p }: Assessment, a: Audit) => `<h2 style="margin-top:1.5rem;font-size:1.5rem">What a11yblick is built to do, and why it can be checked</h2>
+const purposeOf = ({ purpose: p }: Assessment, a: Audit) => `<h2 style="margin-top:1.5rem;font-size:1.5rem">Purpose, evidence and limits of the score</h2>
 <p>${esc(p.lead)}</p>
 <ul class="list">
 ${p.points.map((s) => `<li><strong>${esc(s.title)}.</strong> ${esc(s.what)} <span class="small" style="overflow-wrap:anywhere">${filesOf(s.where, a)}</span></li>`).join("\n")}
