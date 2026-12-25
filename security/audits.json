@@ -226,7 +226,7 @@
             {
               "title": "The records stay with their owner",
               "what": "It runs on its owner's own server, with no tracking. No finding goes to its maker or to an AI service. There is no license to renew, so the records do not depend on a supplier staying in business.",
-              "where": "LICENSE, deploy/compose.base.yml"
+              "where": "deploy/compose.base.yml, docs/if-the-maintainer-is-unavailable.md"
             }
           ],
           "limit": "What a score does not show: automated tests cover only part of WCAG 2.1 A and AA. a11yblick lists the requirements that need a person, and never says that a website meets the law. A score is evidence of what was tested, not a legal opinion."

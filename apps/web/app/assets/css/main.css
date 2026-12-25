@@ -837,7 +837,7 @@ table.t tr.break .muted { font-weight: 400; margin-left: 0.5rem; }
 /* An audit's assessment of the whole app: strengths side by side, then questions. */
 .assess { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
 .assess > .panel { margin: 0; }
-.assess h4, .assess h5 { font-size: 1.125rem; font-weight: 700; margin: 0 0 0.5rem; }
+.audit-body .assess h4, .audit-body .assess h5 { font-size: 1.125rem; font-weight: 700; margin: 0 0 0.5rem; }
 .audit-body h4 { font-size: 1.125rem; margin: 2rem 0 0.75rem; }
 .asked > div { padding: 1rem 0; border-top: 1px solid var(--rule); max-width: 72ch; }
 .asked dt { font-weight: 700; }
