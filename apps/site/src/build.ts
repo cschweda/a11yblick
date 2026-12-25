@@ -568,7 +568,7 @@ ${ENGINES}
 <div class="split" id="third">
 <div><h3>A third engine checks the other two</h3><p class="small muted">It never scores.</p></div>
 <div>
-<p>When a page’s score is settled, IBM’s <a href="https://github.com/IBMa/equal-access">Equal Access Checker</a> tests the same page. It is a different team’s work, with rules of its own, and it is used unmodified.</p>
+<p>When a page’s score is settled, IBM’s <a href="https://github.com/IBMa/equal-access">Equal Access Checker</a> tests the same page. It is a different team’s work, with rules of its own, and it is used unmodified. One of its rules is switched off: it looks for a visible outline on whatever the keyboard has reached, it can only pass a page or ask a person to look, never fail it, and it is very slow on large style sheets.</p>
 <ul class="list">
 <li><strong>It cannot change a score, up or down.</strong> A test compares a page scanned with it and without it: the score and every finding must be the same.</li>
 <li><strong>Its answer is shown beside the score,</strong> with how often the two agree and where they differ, whichever way that comes out.</li>
@@ -832,7 +832,7 @@ const technical = page(
 </tbody>
 </table>
 </div>
-<p style="margin-top:1rem">All three run on every page, unmodified. The score is made by the first two, and their results are reconciled element by element before anything is counted. <a href="/trust/">Why they differ, and how they are reconciled</a></p>
+<p style="margin-top:1rem">All three run on every page, unmodified; one of IBM’s rules, which can never fail a page and is very slow on large style sheets, is switched off. The score is made by the first two, and their results are reconciled element by element before anything is counted. <a href="/trust/">Why they differ, and how they are reconciled</a></p>
 <p>A failure either engine finds counts, even when the other passes the element or cannot tell. The exception is a rule the W3C’s own ACT test cases have shown to be wrong. The threshold is one: a rule that reports a failure on even one case, of an approved ACT rule, whose published answer is “passed” no longer decides alone. What only such rules report goes to Needs review, until a later engine version gets the case right. A rule the W3C has no cases for is taken at its word. Where neither engine reports a failure and at least one cannot tell, the result also goes to Needs review. Nothing in Needs review is in the score.</p>
 <p>A large image with a lot of text that is not on the page is pointed out for a person and never scored. Its text is read by Tesseract (Apache 2.0), compiled to WebAssembly, on your server: the older engine, which compares letter shapes and has no neural network. The words are compared with the page and thrown away; only how many there were is kept.</p>
 </section>

@@ -21,6 +21,7 @@ const PACKAGE = "accessibility-checker-engine";
 export const CROSS_CHECK_VERSION = (JSON.parse(readFileSync(require.resolve(`${PACKAGE}/package.json`), "utf8")) as { version: string }).version;
 
 const RULESET = "WCAG_2_1";
+const LEFT_OUT: readonly string[] = scanning.crossCheck.leaveOut;
 export interface CrossRule {
   title: string;
   /** WCAG 2.1 criteria the rule says a page breaks by failing it */
@@ -64,6 +65,7 @@ export function crossRules(): ReadonlyMap<string, CrossRule> {
   const { Checker } = require(`${PACKAGE}/ace-node.js`) as { Checker: new () => { engine: { ruleMap: Record<string, IbmRule> } } };
   const rules = new Map<string, CrossRule>();
   for (const rule of Object.values(new Checker().engine.ruleMap)) {
+    if (LEFT_OUT.includes(rule.id)) continue;
     const criteria = rule.rulesets.filter((s) => list(s.id).includes(RULESET) && s.level === "VIOLATION").flatMap((s) => list(s.num)).filter((n) => /^\d\.\d\.\d+$/.test(n));
     if (criteria.length) rules.set(rule.id, { title: rule.messages?.["en-US"]?.group ?? rule.id, criteria: [...new Set(criteria)], act: list(rule.act as CrossRule["act"][number] | CrossRule["act"]) });
   }
@@ -79,7 +81,16 @@ const ANSWER_MAX = 5_000_000;
 /** Runs in the page, in a function of its own, so nothing of it is left there. */
 const inPage = `${HAND_OVER}(async () => {
 ${SOURCE}
-;const report = await new ace.Checker().check(document, [${JSON.stringify(RULESET)}]);
+;const checker = new ace.Checker(), leftOut = { __proto__: null, ${LEFT_OUT.map((id) => `${JSON.stringify(id)}: 1`).join(", ")} };
+// By the setting each rule has in the package's own list. (Its \`disableRule\` turns off every rule, whichever is named.)
+const lists = checker.getGuidelines();
+for (let i = 0; i < lists.length; i++) if (lists[i].id === ${JSON.stringify(RULESET)}) {
+  const own = lists[i];
+  for (let j = 0; j < own.checkpoints.length; j++) for (let k = 0, rules = own.checkpoints[j].rules || []; k < rules.length; k++) if (rules[k].id in leftOut) rules[k].enabled = false;
+  checker.addGuideline(own);
+  break;
+}
+const report = await checker.check(document, [${JSON.stringify(RULESET)}]);
 const out = { passed: {}, unsure: {}, failed: [], more: 0, answers: {} };
 for (const r of report.results) {
   if (r.value[0] !== "VIOLATION") continue;

@@ -38,7 +38,7 @@ export interface RecordedPageReport {
   network: PageResult["network"];
   identity: PageResult["identity"];
   pageLevelFindings: number;
-  timing: { alfaMs: number; axeMs: number; totalMs: number };
+  timing: { alfaMs: number; axeMs: number; crossMs: number; totalMs: number };
   determinism: { identical: boolean; runs: number; differences: string[] };
   criteria: { criterion: string; outcome: string; both: number; alfaOnly: number; axeOnly: number; disagreement: number; needsReview: number }[];
   rulesFired: PageResult["rulesFired"];
@@ -66,7 +66,13 @@ function differences(a: PageResult, b: PageResult, run: number): string[] {
   const other = new Set(b.findings.map(findingKey));
   for (const key of other) if (!first.has(key)) out.push(`run ${run}: extra finding ${key}`);
   for (const key of first) if (!other.has(key)) out.push(`run ${run}: missing finding ${key}`);
-  if (out.length === 0) out.push(`run ${run}: differs in detail only (snippets, messages, or counts)`);
+  if (out.length === 0) {
+    // Which part of the result it is, so that a difference seen once on CI can be traced.
+    const [one, two] = [stableView(a), stableView(b)] as Record<string, unknown>[];
+    const parts = [...new Set([...Object.keys(one!), ...Object.keys(two!)])].filter((k) => JSON.stringify(one![k]) !== JSON.stringify(two![k]));
+    const said = (value: unknown) => (value === null || value === undefined ? " (missing from one)" : "");
+    out.push(`run ${run}: differs in detail only: ${parts.map((k) => `${k}${said(one![k]) || said(two![k])}`).join(", ") || "the order of its parts"}`);
+  }
   return out.slice(0, 12);
 }
 
@@ -119,7 +125,7 @@ function report(page: RecordedPage, runs: PageResult[], verdictFile: string): Re
     network: base.network,
     identity: base.identity,
     pageLevelFindings: base.pageLevelFindings,
-    timing: { alfaMs: median(runs.map((r) => r.timing.alfaMs)), axeMs: median(runs.map((r) => r.timing.axeMs)), totalMs: median(runs.map((r) => r.timing.totalMs)) },
+    timing: { alfaMs: median(runs.map((r) => r.timing.alfaMs)), axeMs: median(runs.map((r) => r.timing.axeMs)), crossMs: Math.max(...runs.map((r) => r.timing.crossMs ?? 0)), totalMs: median(runs.map((r) => r.timing.totalMs)) },
     determinism: { identical: diffs.length === 0, runs: runs.length, differences: diffs },
     criteria,
     rulesFired: base.rulesFired,

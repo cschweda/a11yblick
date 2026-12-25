@@ -155,7 +155,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
       <div id="third" class="grid12" style="margin-top: 2.5rem">
         <div class="col-4"><h3>A third engine checks the other two</h3><p class="small muted">It never scores.</p></div>
         <div class="col-8">
-          <p>When a page’s score is settled, IBM’s <a href="https://github.com/IBMa/equal-access" rel="noopener noreferrer">Equal Access Checker</a> (Apache 2.0 licence<span v-if="p?.engines.ibm">, version {{ p.engines.ibm }}</span>) tests the same page. It is a different team’s work, with rules of its own, and it is used here unmodified.</p>
+          <p>When a page’s score is settled, IBM’s <a href="https://github.com/IBMa/equal-access" rel="noopener noreferrer">Equal Access Checker</a> (Apache 2.0 licence<span v-if="p?.engines.ibm">, version {{ p.engines.ibm }}</span>) tests the same page. It is a different team’s work, with rules of its own, and it is used here unmodified. One of its rules is switched off: it looks for a visible outline on whatever the keyboard has reached, it can only pass a page or ask a person to look, never fail it, and it is very slow on large style sheets.</p>
           <ul class="plainlist">
             <li><strong>It cannot change a score, up or down.</strong> It runs after the score is worked out. A test compares a page scanned with it and without it: the score and every finding must be the same.</li>
             <li><strong>Its answer is shown beside the score,</strong> with how often the two agree and where they differ, whichever way that comes out.</li>

@@ -4,6 +4,19 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.26] - 2026-12-24
+
+No score changes with this release.
+
+### Fixed
+
+- **The third engine now finishes on the server.** On sites with very large style sheets it ran out of time on every page, so it gave no answer and made scans slower. One of its rules took three quarters of the time, comparing every element with every style rule. That rule can only pass a page or ask a person to look, never fail it, so it is left out. Every other rule of IBM's still runs.
+- **The third engine may take up to a minute on a page, not ten seconds.** With the short limit, whether a very large page was checked by it depended on how busy the machine was. On the server the largest page tried needed 30 seconds with two pages being scanned at once; most need a few.
+
+### Changed
+
+- When two scans of the same recorded page differ, the determinism check names the part of the result that differs.
+
 ## [1.0.25] - 2026-12-24
 
 No score changes with this release.
