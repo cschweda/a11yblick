@@ -39,7 +39,6 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
 
       <ScoreKey v-if="s.sites.length" style="margin-bottom: 1rem" />
       <section v-for="site in s.sites" :key="site.address" class="pub-site panel" :aria-label="site.name">
-        <img v-if="site.picture" class="homepic pub-pic" :src="site.picture" :alt="`The home page of ${site.name}`" width="1280" height="800" loading="lazy" />
         <div class="pub-name">
           <h2>{{ site.name }}</h2>
           <p class="mono muted" style="overflow-wrap: anywhere">{{ site.address }}</p>
@@ -73,14 +72,17 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
               <p class="muted">The site has no score at the moment, so there is nothing to compare its earlier scores with.</p>
             </template>
           </div>
-          <dl class="facts">
-            <div><dt>Web pages tested</dt><dd class="figure">{{ fmtInt(site.pages) }}</dd></div>
-            <div><dt>Times checked</dt><dd class="figure">{{ fmtInt(site.scans) }}</dd></div>
-            <div><dt>Last checked</dt><dd style="font-weight: 700"><AppTime v-if="site.lastScanAt" :at="site.lastScanAt" /><span v-else>Not yet</span></dd></div>
-          </dl>
+          <div>
+            <img v-if="site.picture" class="homepic pub-pic" :src="site.picture" :alt="`The home page of ${site.name}`" width="1280" height="800" loading="lazy" />
+            <dl class="facts">
+              <div><dt>Web pages tested</dt><dd class="figure">{{ fmtInt(site.pages) }}</dd></div>
+              <div><dt>Times checked</dt><dd class="figure">{{ fmtInt(site.scans) }}</dd></div>
+              <div><dt>Last checked</dt><dd style="font-weight: 700"><AppTime v-if="site.lastScanAt" :at="site.lastScanAt" /><span v-else>Not yet</span></dd></div>
+            </dl>
+          </div>
         </div>
         <div v-if="site.score !== null" class="pub-made">
-          <h3>How this score is made</h3>
+          <h3>How the score of {{ site.name }} is made</h3>
           <p>Every web page is tested twice: by <span class="eng" data-engine="alfa">Alfa</span>, Siteimprove’s engine, and by <span class="eng" data-engine="axe">axe-core</span>, Deque’s. One WCAG 2.1 A or AA requirement on one web page is one test. Each score is the share of tests that passed.</p>
           <div class="tablewrap" tabindex="0" role="group" :aria-label="`Table: how the score of ${site.name} is made`">
             <table class="t">
