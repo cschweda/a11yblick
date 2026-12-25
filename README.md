@@ -171,6 +171,86 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 <!-- audits:start (written by pnpm audits:sync from security/audits.json; do not edit by hand) -->
 
 <details open>
+<summary><strong>December 25, 2026: Sixth red team and blue team audit</strong> (0 critical, 2 high, 8 medium, 6 low, 3 informational; 1 open)</summary>
+
+Two high, eight medium, six low and three informational findings. Fourteen are fixed, one is mitigated, three are accepted, and one, low, is open. One of the two high findings was in a version that had not been released. Nobody got past a sign-in, a role or the list of what is public. Not covered: the live server, the containers and the web server in front of them, a real restore, email, the readings from Voicecap, the reading of sitemaps, and timing on the server's own system.
+
+**Overall security assessment, for managers and auditors**
+
+a11yblick is safe to run for its purpose: a private monitor of public websites, on one server, with a small number of known users. It holds no visitors' data and no personal records beyond its users' names, email addresses and activity. The part that opens other people's websites is treated as hostile and holds no keys, and what the public can see is a short list that is tested field by field. Its main gaps are in who can sign in and in how it is looked after, not in its design: there is no second step at sign-in, and one person maintains it.
+
+*What is especially strong or unusual*
+
+- **The part that opens websites holds no secrets.** Pages from other websites run in a separate container, without passwords, keys or the accounts database. Someone who took it over could not sign in or read who the users are. ([`deploy/compose.base.yml`](deploy/compose.base.yml), [`packages/db/src/auth.ts`](packages/db/src/auth.ts))
+- **One guarded way out.** The scanner has no direct connection to the internet. Everything goes through a small proxy that refuses private and internal addresses. The proxy uses no outside packages, so there is no supplier to trust for it. ([`apps/egress-proxy/src/proxy.ts`](apps/egress-proxy/src/proxy.ts), [`packages/net-policy/src/index.ts`](packages/net-policy/src/index.ts))
+- **A score history that shows tampering.** Every score goes into a ledger where each entry is sealed with the one before it. Checkpoints are kept in a second database the scanner cannot open. A changed or missing entry shows when the ledger is verified. ([`packages/db/src/ledger.ts`](packages/db/src/ledger.ts), [`packages/db/migrations/0008_ledger.sql`](packages/db/migrations/0008_ledger.sql))
+- **A database from elsewhere is not trusted.** The app compares the structure of its database with its own before it uses it, and refuses one with parts it did not make. ([`packages/db/src/open.ts`](packages/db/src/open.ts))
+- **Personal data is removed before anything is stored.** Form contents, email addresses and phone numbers are masked in stored code and covered in pictures. Recognising them is by pattern, so a rare form can be missed. ([`packages/scan-core/src/redact.ts`](packages/scan-core/src/redact.ts), [`packages/scan-core/src/page-agent.js`](packages/scan-core/src/page-agent.js))
+- **A page's answers are checked outside the page.** What comes back from a scanned page is held to limits of size and shape before it is used, so a page cannot flood or confuse the scanner that way. ([`packages/scan-core/src/answers.ts`](packages/scan-core/src/answers.ts), [`packages/scan-core/src/hand-over.ts`](packages/scan-core/src/hand-over.ts))
+- **Backups are read back.** A backup is opened and checked after it is written. A restore signs everyone out and turns the public pages off until an admin turns them on. ([`packages/cli/src/ops.ts`](packages/cli/src/ops.ts))
+- **Its own faults are published.** Every audit, with every finding and what was done, is on a public page and in the source. An automatic test refuses a release that leaves a critical or high finding open. ([`security/audits.json`](security/audits.json), [`packages/cli/test/audits.test.ts`](packages/cli/test/audits.test.ts))
+
+*Questions a careful reader asks*
+
+- **One person built this. What if they leave?** The source is open, under a licence that lets anyone run and change it. It uses one server and ordinary parts. A one-page guide says how to keep it running without reading code, and it keeps scanning by itself. Nobody else is yet named to take over, which is a real gap.
+- **Nobody independent has tested its security.** That is so. These audits are the project's own work, by a red team and a blue team on the same side. They are published in full so that others can check them, but they do not replace an outside penetration test.
+- **Could someone quietly improve a score?** Not through the app without a trace: a score comes from a scan, and a person's decision that changes it is recorded. Someone with full control of the server could rewrite both the ledger and its checkpoints. Only a copy kept elsewhere would show that.
+- **What would a break-in expose?** Results about public websites, and the names, email addresses and activity of its users. Passwords are kept only as slow, salted hashes. The server's own files hold the settings, among them any email password.
+
+*Safe today, and worth looking into*
+
+| What | How it stands | What would make it better |
+|---|---|---|
+| **A second step at sign-in** | Sign-in is by email and password, with a lock after wrong tries. There are no public accounts. | Add two-step sign-in or the organization's single sign-on. This is the largest gap. |
+| **A second person** | One maintainer, with written guides for a stand-in. | Name a stand-in who can sign in to the server, and have them carry out a restore once. |
+| **Backups on the same server** | A backup is made every night, on the server itself. Copying it elsewhere is done by hand. | Send a copy to another place automatically. The copy would also protect the ledger's evidence. |
+| **Nothing outside watches it** | It has a status page and its own checks, which cannot report that the whole server is down. | Point an outside monitor at the health address. |
+| **Data is not encrypted by the app** | The databases, pictures and backups are ordinary files on the server. | Use an encrypted disk, and encrypt backups before they leave the server. |
+| **Signed releases and a list of parts** | Updates are started by hand and trust the code host. | Sign each release, check it before installing, and publish a list of the packages it contains. |
+| **One process reads many pages** | Pages scanned at the same time share a process, so a page that stops it interrupts its neighbours. They are tried again. | Give each page a process of its own. |
+| **Parts of a page no engine can see** | Finding 14: a closed part of a page is not tested, and the score does not say so. | List it for a person to check, so that such a page stops at 99.9. |
+| **An outside test** | Six audits by the project itself. | Commission an independent penetration test before the app is relied on more widely. |
+
+- **Audited:** commit `48471b8`; fixes in `db4cf80`
+- **Scope:** Everything added since the fifth audit, chiefly the rule that 100 means nothing is left to do, the W3C's exceptions, pages that change while they are tested, failures no longer reported, and the public pictures of real pages; and the scanner and the web app around them. Two halves, worked separately.
+- **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app and small hostile pages. No request was sent to a running instance. Blue team: a fix for each finding that is not marked accepted or open. Most of the fixes have a new test of their own, and all of the project's tests were run again. Two of the attack pages were run again against the fixed code.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | High | **A small page could end the scanner's process.** The scanner asked the browser to describe a whole page in one answer. An answer longer than about 512 million characters cannot be handled by the scanner's own runtime and ends the process. A page of a few lines could cause that, by building large hidden parts or by holding thousands of phone numbers that each had to be covered in its picture. Pages being read beside it were lost with it, and after three such stops could be given up as if they were at fault. | The size of a page's markup is counted first, and it is described one part at a time. A page over the limit is still scanned and scored, but has no picture. A page the scanner once stopped on is tried again last, with nothing beside it. Two of the attack pages were run again: both were scanned and the scanner kept running. | Fixed |
+| 02 | High | **An update could start without its protections.** At the start, the app does some work on its database before it switches on the rule that tells browsers which scripts may run. If the database was busy at that moment, the start-up work stopped there: the app ran, but its pages did not work, and some start-up jobs were never done. This was in a version that had not been released. | The protection is switched on first. Each start-up job stands alone and is tried again until it is done. Until then the health address says the app is not ready. | Fixed |
+| 03 | Medium | **An unfinished check could still give 100.** Reading the text in large images, and the third engine's check, could break off, for example because a page changed itself while its picture was taken. The page then showed 100 although a check had not finished. | The images are read before any picture is taken. If images are left unread or the third engine gives no answer, the page and its site show 99.9 at most, with the reason, and the next scan tries again. | Fixed |
+| 04 | Medium | **A person's verdict on an image could disappear.** When the images on a page were not all read, an image a person had already judged a failure was treated as gone. | A question about an image is closed only by a scan that read every large image on the page. | Fixed |
+| 05 | Medium | **A scan that never finished could move a score.** What is left for a person to check was read from the live list, which a running scan changes. A scan that was cancelled halfway could leave a site at 100, or take it away from 100. | Each page's result now keeps its own list of what was open. The score reads the last completed scan. | Fixed |
+| 06 | Medium | **A page could uncover its picture.** Email addresses, phone numbers and form contents are covered in grey before a page's picture is taken. The covers were checked before the picture, not after. A page could remove them, or move what was under them, in between. | The covers and everything under them are checked again after the picture is taken. If anything differs, the picture is thrown away. | Fixed |
+| 07 | Medium | **Pictures on the public Proof page cost too much to ask for.** Anyone could ask for the picture of a real page on Proof, and each request made the app work out the whole Proof page. This was in a version that had not been released. | The app now asks one small question of the database for each request. | Fixed |
+| 08 | Medium | **A page taken off Proof kept its public picture.** The picture of a page that was no longer scanned could still be asked for by its number. Found and fixed before the two halves of this audit began, in a version that had not been released. | A picture is served only while its page is on Proof. | Fixed |
+| 09 | Medium | **An editor could push a site's past out of its public history.** The public history shows the newest 200 scores. Each verdict that changes a score adds one, so a script signed in as an editor could go back and forth until the real past was off the list. | The first score ever given always stays on the chart, scans and verdicts are counted apart, and there is a limit of 120 decisions a minute. | Fixed |
+| 10 | Medium | **An editor could make the score ledger grow without limit.** Entries in the ledger are never deleted, and repeating the same decision wrote a new one each time. | Repeating a decision writes nothing. The limit of 120 a minute covers the rest. | Fixed |
+| 11 | Low | **Many verdicts at once could slow the app.** Verdicts did not wait their turn as other heavy requests do. | They do now. | Fixed |
+| 12 | Low | **One damaged ledger entry hid the others.** If one entry could not be read, the ledger screen and its download failed. | That entry is shown as unreadable, and the others as they are. The verification still reports it. | Fixed |
+| 13 | Low | **An emptied list left no trace.** A failure on a broken list that was later emptied was deleted, not recorded as fixed. | It is deleted only when the list is the same as it was. Otherwise it is recorded as fixed. | Fixed |
+| 14 | Low | **A page can hide a fault where neither engine looks.** The inside of a closed shadow root, a part of a page that its own scripts cannot reach, is tested by neither engine. Such a page can show 100 and nothing says that a part was not tested. | None yet. Its picture covers such a part in grey. Saying so beside the score is planned. | Open |
+| 15 | Low | **Some changes a page makes to itself are not noticed.** A page that changes while it is tested is left out of the score. A change made only through a style sheet's script interface, or by attaching a shadow root, is not noticed. | The browser does not report such changes. The text left after a small change is now compared with the text before it, which closes one related gap. | Accepted |
+| 16 | Low | **An update trusts the code host alone.** The update command installs what the project's page on GitHub offers. It does not check a signature, or that the tests passed. | None yet. An update is started by hand, by the maintainer, after the tests have passed. Signed releases are on the list below. | Accepted |
+| 17 | Informational | **Reviewers' email addresses in the ledger.** Notes in the ledger named the person who gave a verdict, and an entry cannot be changed later. | Notes on new verdicts name nobody. Notes on false positives and on pages set aside still do, on purpose, so that a change to the score has a name to it. Only a signed-in admin can read them. | Mitigated |
+| 18 | Informational | **The project's own rules did not list two public counts.** The public summary shows how many pages could not be read or were set aside. The rule that lists what is public did not name those counts. | The rule names them. | Fixed |
+| 19 | Informational | **A picture can be replaced while it is being sent.** If a scan replaces a picture at the moment someone asks for it, that one request can fail. | None. Asking again gives the new picture. | Accepted |
+
+**What was attacked and held:**
+
+- Nobody got past the sign-in, its lock after wrong passwords, or a role.
+- Requests made from another website on behalf of someone signed in were refused.
+- No finding, page address or issue count could be read from the public pages, beyond the real pages a superadmin chose for Proof.
+- A picture's file could not be swapped for a link to another file, a folder or a pipe.
+- A site's text could not turn into a formula in a downloaded spreadsheet.
+- The W3C's exceptions could not be used to hide a failure that is still on the page.
+- An entry in the ledger could not be changed without the verification reporting it.
+- No package in use had a known security advisory.
+
+</details>
+
+<details>
 <summary><strong>December 24, 2026: Fifth red team and blue team audit</strong> (0 critical, 1 high, 5 medium, 3 low, 3 informational; 0 open)</summary>
 
 One high finding: a small hostile page could stop the scanner for more than a minute at a time. Five medium, three low and three informational findings. Eleven are fixed; one, informational, is accepted. Nobody got past a sign-in, a role or the list of what is public, and the third engine could not be made to change a score. Not covered: the containers and the web server in front of them, the update script, and the live status and the ledger download under load.
