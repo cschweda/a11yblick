@@ -91,7 +91,7 @@ export type AgreementLabel =
   | "own-check"
   /** a11yblick's own question for a person (design §5.12) */
   | "own-review"
-  /** only the third engine, which never scores, reports it (design §5.14) */
+  /** only the third engine, which makes no check fail, reports it (design §5.14) */
   | "ibm-only";
 
 export type EngineView = Outcome | "none";
@@ -284,6 +284,12 @@ export interface CrossCheck {
   unplaced: number;
 }
 
+export interface PopUp {
+  behind: number;
+  buttons: string[];
+  pressed: string | null;
+}
+
 export interface PageResult {
   url: string;
   finalUrl: string | null;
@@ -335,6 +341,13 @@ export interface PageResult {
   cleanPicture?: Buffer;
   /** contrast measured for "can't tell" contrast results; absent when there were none */
   contrast?: ContrastMeasure[];
+  /**
+   * A box the page opened in front of itself, with the rest switched off
+   * (design §5.15): how many elements behind it were not fully tested (axe-core passes over them), the names of
+   * its buttons, and the one the site's settings had pressed. Absent when
+   * there was none.
+   */
+  popUp?: PopUp;
   /** a third engine beside the score; null when it could not be run here, absent when it was not asked */
   crossCheck?: CrossCheck | null;
   /** elements seen with and without keyboard focus, when pictures are kept (design §5.10) */

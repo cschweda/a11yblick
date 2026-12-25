@@ -108,7 +108,7 @@ export async function scanSite(db: Db, browser: Browser, options: ScanSiteOption
         ruleMap: map,
         trust,
         scopeHosts: [new URL(baseUrl).hostname, `www.${new URL(baseUrl).hostname.replace(/^www\./, "")}`, new URL(baseUrl).hostname.replace(/^www\./, "")],
-        ...(contentSelector ? { contentSelector } : {}),
+        ...(contentSelector ? { contentSelector } : {}), ...(site.press_first ? { pressFirst: site.press_first } : {}),
         ...(har ? { har } : {}),
         ...(options.shots ? { screenshot: true } : {}),
       });

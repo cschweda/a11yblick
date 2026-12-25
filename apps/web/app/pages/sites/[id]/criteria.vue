@@ -56,7 +56,7 @@ const set = (key: string, event: Event) => navigateTo({ query: { ...route.query,
             <th scope="col">Status</th>
             <th scope="col" class="r">Pages failing</th>
             <th scope="col" class="r">Pages passing</th>
-            <th scope="col" class="r">Pages to review</th>
+            <th scope="col" class="r">Pages not counted</th>
             <th scope="col" class="r">Open issues</th>
           </tr>
         </thead>
@@ -70,9 +70,9 @@ const set = (key: string, event: Event) => navigateTo({ query: { ...route.query,
             <td>{{ c.level }}</td>
             <td><StateWord :value="c.status" /></td>
             <td class="r" :class="c.pagesFailing > 0 ? 'tone-bad' : ''"><NuxtLink v-if="c.pagesFailing" :to="`/sites/${id}/issues?criterion=${c.id}`">{{ fmtInt(c.pagesFailing) }}<span class="sr-only"> pages failing {{ c.id }}: the issues</span></NuxtLink><span v-else class="muted">0</span></td>
-            <td class="r"><NuxtLink v-if="c.pagesPassing" :to="{ path: `/sites/${id}/engines`, query: { engine: 'score', outcome: 'passed', criterion: c.id } }">{{ fmtInt(c.pagesPassing) }}<span class="sr-only"> pages passing {{ c.id }}: the checks</span></NuxtLink><span v-else class="muted">0</span><div v-if="c.pagesUndecided" class="small tone-caution">{{ fmtInt(c.pagesUndecided) }} with something undecided</div></td>
+            <td class="r"><NuxtLink v-if="c.pagesPassing" :to="{ path: `/sites/${id}/engines`, query: { engine: 'score', outcome: 'passed', criterion: c.id } }">{{ fmtInt(c.pagesPassing) }}<span class="sr-only"> pages passing {{ c.id }}: the checks</span></NuxtLink><span v-else class="muted">0</span></td>
             <td class="r" :class="countTone(c.pagesReview, 'caution')">
-              <NuxtLink v-if="c.pagesReview" :to="`/sites/${id}/review?criterion=${c.id}`">{{ fmtInt(c.pagesReview) }}</NuxtLink><span v-else class="muted">0</span>
+              <NuxtLink v-if="c.pagesReview" :to="{ path: `/sites/${id}/engines`, query: { engine: 'score', outcome: 'cantTell', criterion: c.id } }">{{ fmtInt(c.pagesReview) }}<span class="sr-only"> pages not counted for {{ c.id }}</span></NuxtLink><span v-else class="muted">0</span>
             </td>
             <td class="r">
               <NuxtLink v-if="c.issues" :to="`/sites/${id}/issues?criterion=${c.id}`">{{ fmtInt(c.issues) }}</NuxtLink><span v-else class="muted">0</span>

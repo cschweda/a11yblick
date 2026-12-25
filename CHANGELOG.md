@@ -4,6 +4,58 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.35] - 2026-12-25
+
+Every number opens onto the exact pages, says how to fix each failure, and shows who set one aside, when and why. A check with an open question no longer counts as passed.
+
+### Changed
+
+- **A check with a question open counts neither as passed nor as failed (formula 5).** Until now a check counted as passed when something on the page passed it and nothing failed it, even while a question about the same criterion there was waiting for a person. It now counts as passed only when a person has judged every question about it a pass. The third engine's questions are included: it still cannot make a check pass or fail. On December 25, 2026 this concerned 3,549 of the 55,893 passed checks of the largest site, whose score goes from 99.6 (99.61) to 99.6 (99.59). The first start of this version writes any change of a site's score into its history, as a change of the rule.
+- One place in the code works out what a check counts as, for the score and for every screen, so two screens cannot disagree.
+- The checks not counted are a list of their own, with each page, the question, and how to settle it.
+- The definition of the score says so wherever it is given: the checks that passed, as a share of those that passed or failed.
+
+### Fixed
+
+- **A check that neither Alfa nor axe-core tested was counted, and was missing from the list behind the number.** That happens when only the third engine, or the check of images, asks about a criterion. The list and the page now show it, with where the question comes from.
+- **The Proof page left out what the third engine asks.** A trap page's figure now counts it, as a site's does. Two trap pages, one shown as having untidy headings "and nothing else" and one the repaired copy of an empty page, had no main landmark, about which the third engine asks a question (2.4.1). They now have one.
+- "Pages not counted" for a criterion opens the exact checks, those a person judged a failure included.
+- While a scan runs, the number of open questions beside a check stays that of the result being shown, as the score already did.
+- **An engine's own failures now say what became of them.** The page behind "Alfa alone: 4 failed" was written when the site was scanned and never again. It told a reader to review what a person had already judged, and called a check simply "Passed" while a question about it was open. It now reads the verdicts as they stand: how many of the failures the score counts, and for each check whether a question is open, or who judged it, when, and the reason.
+- A failure marked a false positive was shown there as failing, although the score counted that check as passed.
+- **Sentences that were not true in every case.** "Neither engine could tell" was also said when one engine had passed the element. "Both engines tested these and neither found a failure" stood above checks one engine had failed. "Nothing is open on this page" was said with questions open. "Neither engine could settle" was said of failures reported by a rule that is not trusted to decide alone.
+- **Large images are read on a slow server.** The time allowed for one image was 15 seconds and is now 60. On the server the cover image of one site ran out of time in every scan, which kept a finished site at 99.9.
+
+### Added
+
+- **A reason for every false positive in Needs review.** What an engine behind the score reported as a failure is set aside only with a written reason, kept with the name, the date and the time.
+- How to fix it, beside every failure on an engine's list and a page's list, and beside every item in Needs review.
+- The list of pages on which a test did not finish, linked from "Why this is not 100", and which test it was on each page.
+- The evidence page says how many of the failures each engine reports by itself the score counts, and how many passed checks have a question open.
+- Decisions and verdicts show the time as well as the date.
+
+## [1.0.34] - 2026-12-25
+
+### Scoring
+
+- **A page that opens with a box in front of it, the rest switched off, shows 99.9 at most** (formula version 4). While the box is open, the engines pass over some or all of what is behind it, so nothing can be said to be finished. No test becomes passed or failed by this. It takes effect when a page is next scanned.
+
+### Added
+
+- **Pages that were not fully tested are named.** The number of pages that opened with a box in front stands beside the site's score, also when tests failed, with a list of them. Each such page says how much was behind the box and what its buttons are called.
+- **A button to press first.** A site's settings can name the button that closes such a box. a11yblick presses that one button, only in such a box, and then tests the page. Saving it has the next scan read every page of the site again.
+- A trap page with a fault behind a welcome box, on the Proof page.
+
+### Changed
+
+- A problem that disappears because a box covered or uncovered the page is "no longer reported", not fixed.
+
+### Fixed
+
+- The gray cover over a text field no longer hides a box that stands in front of the field in a page's picture. Where the box could let the field show through, the cover stays whole.
+- The links beside a site's score, to what is waiting for a person, to the pages that were not read or were set aside, and to what the settings leave out, were missing. They are back.
+- A check of one page showed 100 while questions on it were still open. It now shows 99.9 at most, as a scan does.
+
 ## [1.0.33] - 2026-12-25
 
 No score changes in this release.

@@ -1,4 +1,4 @@
-import type { ContrastMeasure } from "@a11yblick/scan-core";
+import type { ContrastMeasure, PopUp } from "@a11yblick/scan-core";
 import type { EngineNote, Pair } from "./store.ts";
 
 // Reading what is kept as JSON in the scan database. The worker writes it and
@@ -40,7 +40,7 @@ export function storedPairs(text: string | null | undefined): Record<string, Pai
   const out: Record<string, Pair> = {};
   for (const [criterion, pair] of Object.entries(v)) {
     if (!/^\d\.\d{1,2}\.\d{1,2}$/.test(criterion) || !isRecord(pair) || !OUTCOMES.has(pair.outcome as string)) continue;
-    out[criterion] = { outcome: pair.outcome as Pair["outcome"], issues: Array.isArray(pair.issues) ? pair.issues.filter((id) => Number.isInteger(id)) : [] };
+    out[criterion] = { outcome: pair.outcome as Pair["outcome"], issues: Array.isArray(pair.issues) ? pair.issues.filter((id) => Number.isInteger(id)) : [], ...(Array.isArray(pair.asks) ? { asks: pair.asks.filter((id) => Number.isInteger(id)) } : {}) };
   }
   return out;
 }
@@ -76,3 +76,10 @@ export function storedVersions(text: string | null | undefined): Record<string, 
 
 /** How many of each. */
 export const storedCounts = (text: string | null | undefined): Record<string, number> => Object.fromEntries(Object.entries(storedRecord(text)).map(([name, n]) => [name, storedNumber(n)]));
+
+/** A box that stood in front of a page (design §5.15); null when there was none, or it cannot be read. */
+export function storedPopUp(text: string | null | undefined): PopUp | null {
+  const v = stored(text);
+  if (!isRecord(v)) return null;
+  return { behind: Math.max(0, storedNumber(v.behind)), buttons: storedTexts(v.buttons).slice(0, 10), pressed: typeof v.pressed === "string" ? v.pressed : null };
+}

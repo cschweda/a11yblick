@@ -1,9 +1,11 @@
-import { stored, storedComparison, storedCounts, storedMeasure, storedNotes, storedNumbers, storedPairs, storedRecord, storedTexts, storedVersions } from "./stored.ts";
+import { stored, storedComparison, storedCounts, storedMeasure, storedNotes, storedNumbers, storedPairs, storedPopUp, storedRecord, storedTexts, storedVersions } from "./stored.ts";
 import config from "../../../a11yblick.config.ts";
 import { LEDGER_HEADER, ledgerCsvRow, ledgerEntries } from "./ledger.ts";
 import type { LedgerFilter } from "./ledger.ts";
-import { levelOf, loadRuleMap, notTestable, ratio, scoredCriteria } from "@a11yblick/scan-core";
-import type { RuleMap } from "@a11yblick/scan-core";
+import { levelOf, loadRuleMap, lowTrustWhy, notTestable, ratio, scoredCriteria } from "@a11yblick/scan-core";
+import type { PopUp, RuleMap } from "@a11yblick/scan-core";
+import { counting } from "./count.ts";
+import type { Counting } from "./count.ts";
 import { checkHelp, faultHelp, faultOf, registerAct } from "./help.ts";
 import { imagePages } from "./images.ts";
 import type { ImagePages } from "./images.ts";
@@ -79,24 +81,6 @@ function falsePositives(db: Db, siteId: number): Set<number> {
   return new Set((db.prepare("select id from issues where site_id = ? and state = 'false-positive'").all(siteId) as { id: number }[]).map((r) => r.id));
 }
 
-/** A failed pair with every one of its issues marked a false positive counts as passed (§8.3). */
-const effective = (pair: Pair, fp: Set<number>): "passed" | "failed" | "needsReview" | "other" => {
-  if (pair.outcome === "passed") return "passed";
-  if (pair.outcome === "needsReview") return "needsReview";
-  if (pair.outcome === "failed") return pair.issues.length > 0 && pair.issues.every((id) => fp.has(id)) ? "passed" : "failed";
-  return "other";
-};
-
-/**
- * Pairs that have something on the page neither engine could settle and no
- * person has judged yet, as "page:criterion". A pair that passed with such a
- * thing beside it still passed (§7.1); the screens say how many there are.
- */
-function undecided(db: Db, siteId: number): Set<string> {
-  const rows = db.prepare("select distinct page_id, criteria from review_items where site_id = ? and present = 1 and verdict = 'unreviewed'").all(siteId) as { page_id: number; criteria: string }[];
-  return new Set(rows.flatMap((row) => storedTexts(stored(row.criteria)).map((criterion) => `${row.page_id}:${criterion}`)));
-}
-
 // ------------------------------------------------------------ points gained
 
 export interface Gain {
@@ -129,23 +113,32 @@ export interface Gains {
  */
 export function pointsGained(db: Db, siteId: number): Gains {
   const fp = falsePositives(db, siteId);
+  const counts = counting(db, siteId);
   let passed = 0;
   let failed = 0;
-  const alone = new Map<number, number>();
-  const byCriterion = new Map<string, { pairs: number; issues: Set<number> }>();
+  // Pairs that would pass, and those that would only stop failing: a question is open there too.
+  type Freed = { pass: number; wait: number };
+  const none = (): Freed => ({ pass: 0, wait: 0 });
+  const alone = new Map<number, Freed>();
+  const byCriterion = new Map<string, { pairs: Freed; issues: Set<number> }>();
   for (const page of latestPages(db, siteId)) {
     if (!page.included) continue;
     for (const [criterion, pair] of Object.entries(page.pairs!)) {
-      const outcome = effective(pair, fp);
+      const outcome = counts.of(page.pageId, criterion, pair);
       if (outcome === "passed") passed++;
       if (outcome !== "failed") continue;
+      const then = counts.open(page.pageId, criterion, pair) ? "wait" : "pass";
       failed++;
       const live = pair.issues.filter((id) => !fp.has(id));
       // The only issue failing this criterion on this page: fixing it turns the pair.
-      if (live.length === 1) alone.set(live[0]!, (alone.get(live[0]!) ?? 0) + 1);
-      const entry = byCriterion.get(criterion) ?? { pairs: 0, issues: new Set<number>() };
+      if (live.length === 1) {
+        const mine = alone.get(live[0]!) ?? none();
+        mine[then]++;
+        alone.set(live[0]!, mine);
+      }
+      const entry = byCriterion.get(criterion) ?? { pairs: none(), issues: new Set<number>() };
       // A failed pair with no issue behind it cannot be fixed by fixing issues.
-      if (live.length > 0) entry.pairs++;
+      if (live.length > 0) entry.pairs[then]++;
       for (const id of live) entry.issues.add(id);
       byCriterion.set(criterion, entry);
     }
@@ -153,9 +146,9 @@ export function pointsGained(db: Db, siteId: number): Gains {
   const total = passed + failed;
   // The one formula, from scan-core: what "points if fixed" promises is what the score then does.
   const score = ratio(passed, failed);
-  const gain = (pairs: number) => (total > 0 && score !== null ? round1((ratio(passed + pairs, failed - pairs) ?? score) - score) : 0);
+  const gain = (freed: Freed) => (total > 0 && score !== null ? round1((ratio(passed + freed.pass, failed - freed.pass - freed.wait) ?? score) - score) : 0);
   const issues = new Map<number, Gain>();
-  for (const entry of byCriterion.values()) for (const id of entry.issues) if (!issues.has(id)) issues.set(id, { alone: gain(alone.get(id) ?? 0), pairsAlone: alone.get(id) ?? 0 });
+  for (const entry of byCriterion.values()) for (const id of entry.issues) if (!issues.has(id)) issues.set(id, { alone: gain(alone.get(id) ?? none()), pairsAlone: alone.get(id)?.pass ?? 0 });
   return {
     score,
     byIssue: issues,
@@ -174,6 +167,8 @@ export interface SiteSummary {
   provisional: boolean;
   /** no test failed and it is still not 100: why (§7.2) */
   held: SiteScore["held"];
+  /** pages with a part behind a box that was not fully tested (§5.15) */
+  pagesCovered: number;
   pagesNotRead: number;
   /** pages an admin set aside: in no figure, and not waited for (§7.3) */
   pagesSetAside: number;
@@ -266,7 +261,7 @@ export function siteSummaries(db: Db, visible: number[] | null): SiteSummary[] {
     .map((row) => {
       const score = siteScore(db, row.id);
       const trend = (db.prepare("select at, score from (select id, at, score from score_history where site_id = ? order by id desc limit 20) order by id").all(row.id) as { at: string; score: number | null }[]).map((r) => ({ at: r.at, score: r.score }));
-      return { id: row.id, name: row.name, baseUrl: row.base_url, score: score.score, provisional: score.provisional, pagesNotRead: score.pagesNotRead, pagesSetAside: score.pagesSetAside, why: score.why, held: score.held, pagesIncluded: score.pagesIncluded, openIssues: openByOwner(db, row.id), failing: failing(db, row.id), trend };
+      return { id: row.id, name: row.name, baseUrl: row.base_url, score: score.score, provisional: score.provisional, pagesNotRead: score.pagesNotRead, pagesSetAside: score.pagesSetAside, why: score.why, held: score.held, pagesCovered: score.pagesCovered, pagesIncluded: score.pagesIncluded, openIssues: openByOwner(db, row.id), failing: failing(db, row.id), trend };
     });
 }
 
@@ -338,8 +333,6 @@ export interface SiteOverview {
   score: Omit<CoveredScore, "pagesExcluded"> & { pagesExcluded: number; excluded: { status: string; pages: number }[] };
   /** results older than the stale limit still count, and are said to (§7.3) */
   stale: { days: number; results: number };
-  /** passed checks that had something beside them neither engine could settle and nobody has judged (§7.1) */
-  undecidedPasses: number;
   levels: { A: LevelCount; AA: LevelCount };
   /** open findings behind the score, by how the two engines stand on them (§5.8) */
   agreement: Record<string, number>;
@@ -393,7 +386,8 @@ const sourceWord = (engine: string) => (engine === "axe" ? "axe-core" : "Alfa");
 /** The sources of one element, for a file: its engines, or a11yblick's own check. */
 const sourcesOf = (o: { foundBy: string[]; agreement: string }) => (o.agreement === "own-check" ? ["a11yblick"] : o.foundBy.map(sourceWord));
 
-function engineSplit(db: Db, siteId: number, pages: Latest[], fp: Set<number>): EngineSplit {
+function engineSplit(db: Db, siteId: number, pages: Latest[], counts: Counting): EngineSplit {
+  const fp = falsePositives(db, siteId);
   const kinds = new Map<string, Set<Source>>();
   const rows = db
     .prepare("select o.page_id, o.issue_id, o.agreement, o.criteria from occurrences o join issues i on i.id = o.issue_id where i.site_id = ? and i.scored = 1 and o.state = 'open'")
@@ -412,7 +406,7 @@ function engineSplit(db: Db, siteId: number, pages: Latest[], fp: Set<number>): 
   for (const page of pages) {
     if (!page.included) continue;
     for (const [criterion, pair] of Object.entries(page.pairs!)) {
-      if (effective(pair, fp) !== "failed") continue;
+      if (counts.of(page.pageId, criterion, pair) !== "failed") continue;
       split.failed++;
       const found = kinds.get(`${page.pageId}|${criterion}`);
       if (!found || found.has("both")) split.both++;
@@ -433,15 +427,13 @@ export function siteOverview(db: Db, siteId: number, now: Date = new Date()): Si
   const m = map();
   const score = coveredScore(db, siteId);
   const pages = latestPages(db, siteId);
-  const fp = falsePositives(db, siteId);
+  const counts = counting(db, siteId);
   const site = db.prepare("select stale_days from sites where id = ?").get(siteId) as { stale_days: number } | undefined;
   const staleDays = site?.stale_days ?? config.crawl.defaultStaleDays;
   const staleBefore = new Date(now.getTime() - staleDays * 86_400_000).toISOString();
 
   const levels = { A: { passed: 0, failed: 0, needsReview: 0 }, AA: { passed: 0, failed: 0, needsReview: 0 } };
   const levelByCriterion = new Map(scoredCriteria(m).map((c) => [c.id, c.level as "A" | "AA"]));
-  const unsettled = undecided(db, siteId);
-  let undecidedPasses = 0;
   let stale = 0;
   const excluded = new Map<string, number>();
   for (const page of pages) {
@@ -454,9 +446,8 @@ export function siteOverview(db: Db, siteId: number, now: Date = new Date()): Si
     if (page.scannedAt && page.scannedAt < staleBefore) stale++;
     for (const [criterion, pair] of Object.entries(page.pairs!)) {
       const level = levelByCriterion.get(criterion);
-      const outcome = effective(pair, fp);
+      const outcome = counts.of(page.pageId, criterion, pair);
       if (level && outcome !== "other") levels[level][outcome]++;
-      if (level && outcome === "passed" && unsettled.has(`${page.pageId}:${criterion}`)) undecidedPasses++;
     }
   }
 
@@ -513,10 +504,9 @@ export function siteOverview(db: Db, siteId: number, now: Date = new Date()): Si
   return {
     score: { ...rest, pagesExcluded: pagesExcluded.length, excluded: [...excluded].map(([status, n]) => ({ status, pages: n })).sort((a, b) => b.pages - a.pages) },
     stale: { days: staleDays, results: stale },
-    undecidedPasses,
     levels,
     agreement: tally("select o.agreement as label, count(*) as n from occurrences o join issues i on i.id = o.issue_id where i.site_id = ? and i.state = 'open' and i.scored = 1 and o.state = 'open' group by o.agreement"),
-    engines: engineSplit(db, siteId, pages, fp),
+    engines: engineSplit(db, siteId, pages, counts),
     engineFigures: engineFigures(db, siteId),
     reviewByLabel: tally("select agreement as label, count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed' and " + isAA("criteria") + " group by agreement"),
     images: imagePages(db, siteId),
@@ -546,8 +536,6 @@ export interface CriterionRow {
   pagesFailing: number;
   pagesPassing: number;
   pagesReview: number;
-  /** of the pages passing, those with something on them nobody could settle yet */
-  pagesUndecided: number;
   issues: number;
   understanding: string;
 }
@@ -564,20 +552,17 @@ export function criteriaTable(db: Db, siteId: number): CriterionRow[] {
   const m = map();
   const fp = falsePositives(db, siteId);
   const untestable = new Set(notTestable(m));
-  const tally = new Map<string, { failing: number; passing: number; review: number; undecided: number; issues: Set<number> }>();
-  const unsettled = undecided(db, siteId);
+  const tally = new Map<string, { failing: number; passing: number; review: number; issues: Set<number> }>();
+  const counts = counting(db, siteId);
   for (const page of latestPages(db, siteId)) {
     if (!page.included) continue;
     for (const [criterion, pair] of Object.entries(page.pairs!)) {
-      const entry = tally.get(criterion) ?? { failing: 0, passing: 0, review: 0, undecided: 0, issues: new Set<number>() };
-      const outcome = effective(pair, fp);
+      const entry = tally.get(criterion) ?? { failing: 0, passing: 0, review: 0, issues: new Set<number>() };
+      const outcome = counts.of(page.pageId, criterion, pair);
       if (outcome === "failed") {
         entry.failing++;
         for (const id of pair.issues) if (!fp.has(id)) entry.issues.add(id);
-      } else if (outcome === "passed") {
-        entry.passing++;
-        if (unsettled.has(`${page.pageId}:${criterion}`)) entry.undecided++;
-      }
+      } else if (outcome === "passed") entry.passing++;
       else if (outcome === "needsReview") entry.review++;
       tally.set(criterion, entry);
     }
@@ -593,7 +578,6 @@ export function criteriaTable(db: Db, siteId: number): CriterionRow[] {
       pagesFailing: entry?.failing ?? 0,
       pagesPassing: entry?.passing ?? 0,
       pagesReview: entry?.review ?? 0,
-      pagesUndecided: entry?.undecided ?? 0,
       issues: entry?.issues.size ?? 0,
       understanding: understandingUrl(criterion.title),
     };
@@ -1003,11 +987,11 @@ const PAGE_SORTS: Record<string, (a: PageRow, b: PageRow) => number> = {
 };
 
 /** One page's row. `issues` and `review` are its open scored issues and its unjudged review items. */
-function pageRow(page: Latest, fp: Set<number>, issues: number, review: number, left: boolean): PageRow {
+function pageRow(page: Latest, counts: Counting, issues: number, review: number, left: boolean): PageRow {
   let passed = 0;
   let failed = 0;
-  for (const pair of Object.values(page.pairs ?? {})) {
-    const outcome = effective(pair, fp);
+  for (const [criterion, pair] of Object.entries(page.pairs ?? {})) {
+    const outcome = counts.of(page.pageId, criterion, pair);
     if (outcome === "passed") passed++;
     else if (outcome === "failed") failed++;
   }
@@ -1040,19 +1024,28 @@ function onePageRow(db: Db, siteId: number, pageId: number): PageRow | null {
   if (!page) return null;
   const issues = (db.prepare(`${OPEN_ISSUES_BY_PAGE} and o.page_id = ?`).get(siteId, pageId) as { n: number }).n;
   const review = (db.prepare(`${reviewByPage()} and page_id = ?`).get(siteId, pageId) as { n: number }).n;
-  return pageRow(page, falsePositives(db, siteId), issues, review, db.prepare(`${leftByPage()} and page_id = ?`).get(siteId, pageId) !== undefined);
+  return pageRow(page, counting(db, siteId), issues, review, db.prepare(`${leftByPage()} and page_id = ?`).get(siteId, pageId) !== undefined);
 }
 
 export function pageList(db: Db, siteId: number, filter: PageFilter = {}): { total: number; rows: PageRow[]; all: PageRow[] } {
-  const fp = falsePositives(db, siteId);
+  const counts = counting(db, siteId);
   const issues = new Map((db.prepare(`${OPEN_ISSUES_BY_PAGE} group by o.page_id`).all(siteId) as { page_id: number; n: number }[]).map((r) => [r.page_id, r.n]));
   const review = new Map((db.prepare(`${reviewByPage()} group by page_id`).all(siteId) as { page_id: number; n: number }[]).map((r) => [r.page_id, r.n]));
-  const left = new Set((db.prepare(leftByPage()).all(siteId) as { page_id: number }[]).map((r) => r.page_id));
-  let rows = latestPages(db, siteId).map((page) => pageRow(page, fp, issues.get(page.pageId) ?? 0, review.get(page.pageId) ?? 0, left.has(page.pageId)));
+  const unfinished = db.prepare(leftByPage()).all(siteId) as { page_id: number; covered: number; tests: number }[];
+  const left = new Set(unfinished.map((r) => r.page_id));
+  let rows = latestPages(db, siteId).map((page) => pageRow(page, counts, issues.get(page.pageId) ?? 0, review.get(page.pageId) ?? 0, left.has(page.pageId)));
   // "unread": pages of the site with no result to score from, the ones that make a score provisional (§7.3).
   // A page an admin set aside is not among them: it is listed under "set-aside".
   if (filter.status === "unread") rows = rows.filter((row) => row.status !== null && !row.included && !row.setAside && !PAGE_GONE.has(row.status as never));
-  else if (filter.status === SET_ASIDE) rows = rows.filter((row) => row.setAside !== null);
+  else if (filter.status === "unfinished") {
+    // Pages on which a test did not finish: an image not read, or no answer from the third engine (§7.2).
+    const unfinishedTests = new Set(unfinished.filter((r) => r.tests).map((r) => r.page_id));
+    rows = rows.filter((row) => row.included && unfinishedTests.has(row.id));
+  } else if (filter.status === "covered") {
+    // Pages that opened with a box in front (§5.15): read, and not fully.
+    const covered = new Set(unfinished.filter((r) => r.covered).map((r) => r.page_id));
+    rows = rows.filter((row) => row.included && covered.has(row.id));
+  } else if (filter.status === SET_ASIDE) rows = rows.filter((row) => row.setAside !== null);
   else if (filter.status) rows = rows.filter((row) => (filter.status === "not-scanned" ? row.status === null : row.status === filter.status));
   if (filter.q?.trim()) {
     const q = filter.q.trim().toLowerCase();
@@ -1094,6 +1087,10 @@ export interface PageDetail {
   reviewOther: ReviewRow[];
   /** Alfa and axe-core side by side, criterion by criterion, with every difference explained (§5.8) */
   comparison: unknown[];
+  /** a box that stood in front of the page when it was last read (§5.15) */
+  popUp: PopUp | null;
+  /** tests that did not finish when the page was last read: images not read, and the third engine */
+  unfinished: { images: number; crossCheck: boolean };
   history: { scanId: number; at: string; scanType: string; scanState: string; status: string; reason: string | null; httpStatus: number | null }[];
 }
 
@@ -1103,13 +1100,13 @@ export function pageDetail(db: Db, pageId: number): PageDetail | null {
   const m = map();
   const row = onePageRow(db, page.site_id, pageId);
   if (!row) return null;
-  const latest = db.prepare("select r.pairs, r.comparison, r.not_applicable from page_results r join scans s on s.id = r.scan_id where r.page_id = ? and s.state = 'completed' order by r.scan_id desc limit 1").get(pageId) as { pairs: string; comparison: string; not_applicable: number } | undefined;
-  const fp = falsePositives(db, page.site_id);
+  const latest = db.prepare("select r.pairs, r.comparison, r.not_applicable, r.pop_up, r.images_unread, case when json_valid(r.cross_check) then json_extract(r.cross_check, '$.ran') end as crossed from page_results r join scans s on s.id = r.scan_id where r.page_id = ? and s.state = 'completed' order by r.scan_id desc limit 1").get(pageId) as { pairs: string; comparison: string; not_applicable: number; pop_up: string | null; images_unread: number | null; crossed: number | null } | undefined;
+  const counts = counting(db, page.site_id);
   const pairs = storedPairs(latest?.pairs) ?? {};
   const criteria = Object.entries(pairs)
     .map(([id, pair]) => {
       const info = m.criteria.find((c) => c.id === id);
-      const outcome = effective(pair, fp);
+      const outcome = counts.of(page.id, id, pair);
       return { id, title: info?.title ?? "", level: info?.level ?? "", outcome: outcome === "other" ? pair.outcome : outcome === "passed" && pair.outcome === "failed" ? "passed (false positive set aside)" : outcome, issues: pair.issues };
     })
     .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
@@ -1126,7 +1123,7 @@ export function pageDetail(db: Db, pageId: number): PageDetail | null {
       .prepare("select a.scan_id, a.created_at, s.type, s.state, a.status, a.reason, a.http_status from page_attempts a join scans s on s.id = a.scan_id where a.page_id = ? order by a.scan_id desc limit 50")
       .all(pageId) as { scan_id: number; created_at: string; type: string; state: string; status: string; reason: string | null; http_status: number | null }[]
   ).map((r) => ({ scanId: r.scan_id, at: r.created_at, scanType: r.type, scanState: r.state, status: r.status, reason: r.reason, httpStatus: r.http_status }));
-  return { id: page.id, siteId: page.site_id, url: page.url, row, criteria, notApplicable: latest?.not_applicable ?? 0, findings, review: reviewList(db, page.site_id, { pageId, verdict: "all", standard: "aa", limit: 500 }).rows, reviewOther: reviewList(db, page.site_id, { pageId, verdict: "all", standard: "other", limit: 500 }).rows, comparison: storedComparison<Compared>(latest?.comparison), history };
+  return { id: page.id, siteId: page.site_id, url: page.url, row, criteria, notApplicable: latest?.not_applicable ?? 0, findings, review: reviewList(db, page.site_id, { pageId, verdict: "all", standard: "aa", limit: 500 }).rows, reviewOther: reviewList(db, page.site_id, { pageId, verdict: "all", standard: "other", limit: 500 }).rows, comparison: withUntested(storedComparison<Kept>(latest?.comparison), pairs).map((c) => { const now = pairs[c.criterion] ? counts.of(page.id, c.criterion, pairs[c.criterion]!) : "other"; return { ...c, reconciled: now === "other" ? c.reconciled : now, differences: told(c.differences), questions: questionsOf(db, page.id, c.criterion, pairs[c.criterion]) }; }), popUp: storedPopUp(latest?.pop_up), unfinished: { images: latest?.images_unread ?? 0, crossCheck: latest?.crossed === 0 }, history };
 }
 
 // -------------------------------------------------------------------- scans
@@ -1273,6 +1270,8 @@ export interface ReviewRow {
   title: string;
   nodePath: string | null;
   snippet: string | null;
+  /** what is wrong if it is a failure, and how to fix it */
+  help: { wrong: string; fix: string };
   /** why it is uncertain: the engines could not tell, or the rule is not trusted to decide (§5.8) */
   agreement: string;
   criteria: string[];
@@ -1332,7 +1331,7 @@ function reviewRows(db: Db, where: string, args: (string | number)[], tail = "")
          from review_items r join pages p on p.id = r.page_id left join engine_notes n on n.id = r.note_id left join checks c on c.id = r.check_id where ${where} order by r.check_id, p.url, r.id ${tail}`,
       )
       .all(...args) as { id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; measured: string | null; focus: string | null; image_text: string | null; place: string | null; last_seen_scan: number; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null; basis: ReviewRow["basis"]; notes: string | null }[]
-  ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: storedTexts(stored(r.criteria)), measured: storedMeasure(r.measured), focus: storedNumbers<NonNullable<ReviewRow["focus"]>>(r.focus, "pixels", "strong", "width", "height"), imageText: storedNumbers<NonNullable<ReviewRow["imageText"]>>(r.image_text, "words", "missing"), place: storedNumbers<NonNullable<ReviewRow["place"]>>(r.place, "x", "y", "w", "h"), lastSeenScan: r.last_seen_scan, verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at, basis: r.basis, notes: storedNotes(r.notes) }));
+  ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), help: (({ wrong, fix }) => ({ wrong, fix }))(checkHelp(r.check_id, titleOf(r.check_id, r.name))), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: storedTexts(stored(r.criteria)), measured: storedMeasure(r.measured), focus: storedNumbers<NonNullable<ReviewRow["focus"]>>(r.focus, "pixels", "strong", "width", "height"), imageText: storedNumbers<NonNullable<ReviewRow["imageText"]>>(r.image_text, "words", "missing"), place: storedNumbers<NonNullable<ReviewRow["place"]>>(r.place, "x", "y", "w", "h"), lastSeenScan: r.last_seen_scan, verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at, basis: r.basis, notes: storedNotes(r.notes) }));
 }
 
 export function reviewList(db: Db, siteId: number, filter: ReviewFilter = {}): { total: number; rows: ReviewRow[] } {
@@ -1370,14 +1369,19 @@ export function reviewGroups(db: Db, siteId: number, filter: ReviewFilter = {}):
   return { ...counted, rows: groups.map((g) => ({ ...rows.get(g.id)!, items: g.items, pagesTotal: g.pages, pages: pages.all(g.id, config.crawl.reviewPagesShown) as { id: number; url: string }[] })) };
 }
 
+/** Whether an engine behind the score reported the item as a failure, and did not only ask. */
+export const reportedFailure = (agreement: string): boolean => agreement === "low-trust-review" || /-failed-/.test(agreement);
+
 /**
  * A person's judgment of an uncertain item. It is recorded and counted
  * beside the score ("confirmed by review"). It never makes a test passed or
  * failed (§7.4, §8.3); 100 waits until every one is judged a pass (§7.2).
  */
 export function setVerdict(db: Db, itemId: number, verdict: "unreviewed" | "pass" | "fail", reviewer: string, note: string | null = null, options: { everywhere?: boolean } = {}): { siteId: number; items: number } {
-  const item = db.prepare("select site_id, verdict from review_items where id = ?").get(itemId) as { site_id: number; verdict: string } | undefined;
+  const item = db.prepare("select site_id, verdict, agreement from review_items where id = ?").get(itemId) as { site_id: number; verdict: string; agreement: string } | undefined;
   if (!item) throw new Error("no such item");
+  // An engine reported a failure, and this says that it is wrong: a false positive, which always carries its reason (§8.3).
+  if (verdict === "pass" && reportedFailure(item.agreement) && !note?.trim()) throw new Error("A reason is required: an engine reported this as a failure.");
   // One judgment for the same element on every page never writes over another person's.
   if (options.everywhere && verdict !== "unreviewed" && item.verdict !== "unreviewed") throw new Error("Someone has judged this already. Load the page again to see their verdict.");
   const which = options.everywhere ? `id in (select r.id from review_items g join review_items r on ${sameAs} where g.id = ?)` : "id = ?";
@@ -1459,7 +1463,7 @@ export function instanceCounts(db: Db, siteIds: number[] | null): InstanceCounts
     out.checks.passed += score.passed;
     out.checks.failed += score.failed;
     out.pagesNotCounted += score.pagesExcluded.length;
-    const split = engineSplit(db, id, latestPages(db, id), falsePositives(db, id));
+    const split = engineSplit(db, id, latestPages(db, id), counting(db, id));
     for (const key of ["failed", "both", "separately", "alfaOnly", "axeOnly", "own"] as const) out.engines[key] += split[key];
     out.needsReview += (db.prepare(`select count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed' and ${isAA("criteria")}`).get(id) as { n: number }).n;
     out.falsePositives += (db.prepare("select count(*) as n from issues where site_id = ? and state = 'false-positive'").get(id) as { n: number }).n;
@@ -1553,9 +1557,75 @@ export interface EngineDetailRow {
   title: string;
   alfa: { outcome: string; failed: number; cantTell: number; passed: number };
   axe: { outcome: string; failed: number; cantTell: number; passed: number };
-  /** what the score counts this check as, after the two are reconciled */
+  /** what the score counts this check as now: the two reconciled, and a reviewer's false positives applied */
   reconciled: string;
-  differences: { kind: string; check: string | null; count: number; rules: string[]; explanation: string; suggestion: string }[];
+  differences: Told[];
+  /** what was put to a person about this check on this page, and what became of it */
+  questions: Questions;
+  /** the issues behind a failure, each with how to fix it, and who marked it a false positive, when and why */
+  issues: { id: number; title: string; state: string; wrong: string; fix: string; by: string | null; at: string | null; reason: string | null }[];
+}
+
+type Told = { kind: string; check: string | null; count: number; rules: string[]; explanation: string; suggestion: string };
+
+export interface Questions {
+  waiting: number;
+  pass: number;
+  fail: number;
+  /** the latest verdict */
+  last: { by: string; at: string; note: string | null } | null;
+  /** what is wrong if it is a failure, and how to fix it: one for each check asked about */
+  help: { title: string; wrong: string; fix: string }[];
+}
+
+type Kept = Omit<EngineDetailRow, "pageId" | "url" | "questions" | "issues">;
+
+/**
+ * The stored comparison, and every check of the page it leaves out because
+ * neither engine tested for it: such a check counts too, so the list behind
+ * its number has to show it.
+ */
+function withUntested(kept: Kept[], pairs: Record<string, Pair>): Kept[] {
+  const there = new Set(kept.map((c) => c.criterion));
+  const none = { outcome: "notApplicable", failed: 0, cantTell: 0, passed: 0 };
+  const why: Told = { kind: "not-tested", check: null, count: 0, rules: [], explanation: "Neither Alfa nor axe-core found anything to test for this criterion on this page. The question comes from the third engine, IBM’s, or from a11yblick’s own check of images.", suggestion: "" };
+  return [...kept, ...Object.entries(pairs).filter(([id, pair]) => !there.has(id) && pair.outcome !== "notApplicable").map(([id, pair]): Kept => ({ criterion: id, title: map().criteria.find((c) => c.id === id)?.title ?? "", alfa: none, axe: none, reconciled: pair.outcome, differences: [why] }))];
+}
+
+/** What was put to a person about one criterion on one page: as the settled result has it (`asks`), with the verdicts as they stand now. */
+function questionsOf(db: Db, pageId: number, criterion: string, pair?: Pair): Questions {
+  const rows = db
+    .prepare(`select r.check_id, c.name, r.verdict, r.reviewer, r.reviewed_at, r.note from review_items r left join checks c on c.id = r.check_id where r.page_id = ? and exists (select 1 from json_each(${listed("r.criteria")}) where value = ?) and ${pair?.asks ? "r.id in (select value from json_each(?))" : "r.present = 1"} order by r.reviewed_at, r.id`)
+    .all(pageId, criterion, ...(pair?.asks ? [JSON.stringify(pair.asks)] : [])) as { check_id: string; name: string | null; verdict: "unreviewed" | "pass" | "fail"; reviewer: string | null; reviewed_at: string | null; note: string | null }[];
+  const n = (verdict: string) => rows.filter((r) => r.verdict === verdict).length;
+  const last = rows.filter((r) => r.reviewer && r.reviewed_at).at(-1);
+  const help = [...new Map(rows.map((r) => [r.check_id, r.name])).entries()].map(([id, name]) => {
+    const h = checkHelp(id, titleOf(id, name));
+    return { title: h.title, wrong: h.wrong, fix: h.fix };
+  });
+  // One a scan under way has dropped was never answered: until that scan is complete, it waits.
+  const dropped = pair?.asks ? pair.asks.length - rows.length : 0;
+  return { waiting: n("unreviewed") + dropped, pass: n("pass"), fail: n("fail"), last: last ? { by: last.reviewer!, at: last.reviewed_at!, note: last.note } : null, help };
+}
+
+/**
+ * Why the engines differ, as kept when the page was scanned. What it said
+ * about a person's part is left out: that changes afterwards, and is told
+ * from the verdicts (`Questions`).
+ */
+const told = (differences: Told[] | undefined): Told[] =>
+  (differences ?? []).map((d) => (d.kind === "low-trust" ? { ...d, explanation: lowTrustWhy(d.rules.some((r) => r.startsWith("axe:")) || d.explanation.startsWith("Only axe-core") ? "axe-core" : "Alfa"), suggestion: "" } : d.kind === "unsure" ? { ...d, suggestion: "" } : d));
+
+/** How the checks listed stand with a person, so that a check that passed with a question open is never called simply passed. */
+export interface Standing {
+  /** checks with a question nobody has answered */
+  waiting: number;
+  /** checks where every question was judged a pass */
+  judgedPass: number;
+  /** checks where a person judged something a failure, and nothing is waiting */
+  judgedFail: number;
+  /** of the rest, checks that count as passed because a reviewer marked every failure behind them a false positive */
+  falsePositive: number;
 }
 
 /**
@@ -1563,15 +1633,15 @@ export interface EngineDetailRow {
  * reviewer's false positives applied), whichever engine settled them: the
  * list behind a figure of the success criteria table.
  */
-export function engineDetail(db: Db, siteId: number, filter: { engine: "alfa" | "axe" | "score"; outcome: "failed" | "passed" | "cantTell"; criterion?: string; limit?: number; offset?: number }): { total: number; rows: EngineDetailRow[]; countedAs: Record<string, number> } {
+export function engineDetail(db: Db, siteId: number, filter: { engine: "alfa" | "axe" | "score"; outcome: "failed" | "passed" | "cantTell"; criterion?: string; limit?: number; offset?: number }): { total: number; rows: EngineDetailRow[]; countedAs: Record<string, number>; standing: Standing } {
   const scored = new Set(scoredCriteria(map()).map((c) => c.id));
   const included = new Map(latestPages(db, siteId).filter((p) => p.included).map((p) => [p.pageId, p.pairs!]));
-  const fp = falsePositives(db, siteId);
+  const counts = counting(db, siteId);
   const inScore = { failed: "failed", passed: "passed", cantTell: "needsReview" }[filter.outcome];
-  const outcomeIs = (pageId: number, entry: Omit<EngineDetailRow, "pageId" | "url">): boolean => {
+  const outcomeIs = (pageId: number, entry: Kept): boolean => {
     if (filter.engine !== "score") return entry[filter.engine]?.outcome === filter.outcome;
     const pair = included.get(pageId)?.[entry.criterion];
-    return pair !== undefined && effective(pair, fp) === inScore;
+    return pair !== undefined && counts.of(pageId, entry.criterion, pair) === inScore;
   };
   const pages = (
     db
@@ -1581,18 +1651,45 @@ export function engineDetail(db: Db, siteId: number, filter: { engine: "alfa" | 
       )
       .all(siteId) as { id: number; url: string; comparison: string | null }[]
   ).filter((row) => included.has(row.id) && row.comparison !== null);
-  const all: EngineDetailRow[] = [];
+  const all: Omit<EngineDetailRow, "questions" | "issues">[] = [];
   const countedAs: Record<string, number> = {};
+  // The questions the settled result asked: a scan under way changes which are present, and must change nothing here.
+  const verdicts = new Map<number, string>();
+  const byCheck = new Map<string, number[]>();
+  for (const r of db.prepare(`select id, page_id, criteria, verdict, present from review_items where site_id = ? and ${isAA("criteria")}`).all(siteId) as { id: number; page_id: number; criteria: string; verdict: string; present: number }[]) {
+    verdicts.set(r.id, r.verdict);
+    if (r.present) for (const criterion of storedTexts(stored(r.criteria))) byCheck.set(`${r.page_id}:${criterion}`, [...(byCheck.get(`${r.page_id}:${criterion}`) ?? []), r.id]);
+  }
+  const standing: Standing = { waiting: 0, judgedPass: 0, judgedFail: 0, falsePositive: 0 };
   for (const page of pages) {
-    for (const entry of storedComparison<Omit<EngineDetailRow, "pageId" | "url">>(page.comparison)) {
+    for (const entry of withUntested(storedComparison<Kept>(page.comparison), included.get(page.id) ?? {})) {
       if (!scored.has(entry.criterion) || !outcomeIs(page.id, entry) || (filter.criterion && entry.criterion !== filter.criterion)) continue;
-      countedAs[entry.reconciled] = (countedAs[entry.reconciled] ?? 0) + 1;
-      all.push({ pageId: page.id, url: page.url, criterion: entry.criterion, title: entry.title, alfa: entry.alfa, axe: entry.axe, reconciled: entry.reconciled, differences: entry.differences ?? [] });
+      const pair = included.get(page.id)?.[entry.criterion];
+      const now = pair ? counts.of(page.id, entry.criterion, pair) : "other";
+      const counted = now === "other" ? entry.reconciled : now;
+      countedAs[counted] = (countedAs[counted] ?? 0) + 1;
+      const said = (pair?.asks ?? byCheck.get(`${page.id}:${entry.criterion}`) ?? []).map((id) => verdicts.get(id) ?? "unreviewed"); // dropped by a scan under way: only an unanswered one ever is
+      if (said.includes("unreviewed")) standing.waiting++;
+      else if (said.includes("fail")) standing.judgedFail++;
+      else if (pair?.outcome === "failed" && counted === "passed") standing.falsePositive++;
+      else if (said.includes("pass")) standing.judgedPass++;
+      all.push({ pageId: page.id, url: page.url, criterion: entry.criterion, title: entry.title, alfa: entry.alfa, axe: entry.axe, reconciled: counted, differences: told(entry.differences) });
     }
   }
   all.sort((a, b) => a.criterion.localeCompare(b.criterion, "en", { numeric: true }) || a.url.localeCompare(b.url));
   const offset = filter.offset ?? 0;
-  return { total: all.length, rows: all.slice(offset, offset + Math.min(filter.limit ?? 50, 500)), countedAs };
+  const issue = db.prepare("select i.id, i.check_id, c.name, i.state, i.decided_by, i.decided_at, i.reason from issues i left join checks c on c.id = i.check_id where i.id = ?");
+  const rows = all.slice(offset, offset + Math.min(filter.limit ?? 50, 500)).map((row): EngineDetailRow => {
+    const issues = (included.get(row.pageId)?.[row.criterion]?.issues ?? []).flatMap((id) => {
+      const i = issue.get(id) as { id: number; check_id: string; name: string | null; state: string; decided_by: string | null; decided_at: string | null; reason: string | null } | undefined;
+      if (!i) return [];
+      const title = failureOf(i.check_id, i.name);
+      const help = faultHelp(i.check_id, title);
+      return [{ id: i.id, title, state: i.state, wrong: help.wrong, fix: help.fix, by: i.decided_by, at: i.decided_at, reason: i.reason }];
+    });
+    return { ...row, questions: questionsOf(db, row.pageId, row.criterion, included.get(row.pageId)?.[row.criterion]), issues };
+  });
+  return { total: all.length, rows, countedAs, standing };
 }
 
 // ------------------------------------------------------- the public summary
@@ -1741,9 +1838,10 @@ export interface SiteRecord {
   madeAt: string;
   score: CoveredScore;
   engines: EngineFigures;
+  /** of the checks each engine failed by itself, how many the score counts as failed, and how many have a question waiting */
+  engineFailures: Record<"alfa" | "axe", { counted: number; waiting: number }>;
   split: EngineSplit;
   needsReview: number;
-  undecidedPasses: number;
   falsePositives: number;
   versions: { engines: string; ruleMap: string; formula: string; at: string } | null;
   pages: PageRow[];
@@ -1752,6 +1850,11 @@ export interface SiteRecord {
   scans: ScanListRow[];
   scansTotal: number;
   notTestable: { id: string; title: string; level: string }[];
+}
+
+function engineFailures(db: Db, siteId: number, engine: "alfa" | "axe"): { counted: number; waiting: number } {
+  const { countedAs, standing } = engineDetail(db, siteId, { engine, outcome: "failed", limit: 0 });
+  return { counted: countedAs.failed ?? 0, waiting: standing.waiting };
 }
 
 export function siteRecord(db: Db, siteId: number, now: Date = new Date()): SiteRecord | null {
@@ -1765,9 +1868,9 @@ export function siteRecord(db: Db, siteId: number, now: Date = new Date()): Site
     madeAt: now.toISOString(),
     score: coveredScore(db, siteId),
     engines: engineFigures(db, siteId),
+    engineFailures: { alfa: engineFailures(db, siteId, "alfa"), axe: engineFailures(db, siteId, "axe") },
     split: overview.engines,
     needsReview: overview.needsReview,
-    undecidedPasses: overview.undecidedPasses,
     falsePositives: overview.falsePositiveIssues,
     versions: overview.versions,
     pages: pageList(db, siteId, { limit: 500 }).all,
@@ -1951,12 +2054,12 @@ export function exportReportAll(db: Db, siteIds: number[] | null, now: Date = ne
 }
 
 const WHY_UNCERTAIN: Record<string, string> = {
-  "needs-review": "Neither engine could tell",
+  "needs-review": "An engine could not tell; none reported a failure",
   "alfa-failed-axe-unsure": "Alfa failed it; axe-core could not tell",
   "axe-failed-alfa-unsure": "axe-core failed it; Alfa could not tell",
   "low-trust-review": "A rule not trusted to decide alone",
   "own-review": "No engine can see this; a11yblick asks",
-  "ibm-only": "Only the third engine, which never scores, reports it",
+  "ibm-only": "Only the third engine, a cross-check, reports it",
 };
 const FOCUS_SEEN: Record<string, string> = { none: "No visible change", faint: "A faint change", clear: "A clear change" };
 
@@ -1991,5 +2094,5 @@ export function exportCriteria(db: Db, siteId: number, now: Date = new Date()): 
   function* rows() {
     for (const row of table) yield [row.id, row.title, row.level, row.status, row.pagesFailing, row.issues, row.pagesPassing, row.pagesReview, row.understanding];
   }
-  return csv(db, siteId, "success-criteria", ["criterion", "name", "level", "status", "pages failing", "issues", "pages passing", "pages needing review", "W3C explanation"], rows(), now);
+  return csv(db, siteId, "success-criteria", ["criterion", "name", "level", "status", "pages failing", "issues", "pages passing", "pages not counted", "W3C explanation"], rows(), now);
 }

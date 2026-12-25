@@ -20,6 +20,7 @@ export default defineEventHandler(async (event) => {
       pageCap: site.page_cap,
       depthCap: site.depth_cap,
       contentSelector: site.content_selector,
+      pressFirst: site.press_first,
       crawlDelayMs: site.crawl_delay_ms,
       hashRouting: site.hash_routing === 1,
       staleDays: site.stale_days,

@@ -38,9 +38,9 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
       </dl>
       <p class="label" style="margin-top: 2rem">Automated WCAG 2.1 AA score</p>
       <p class="score" :data-band="scoreBand(r.score.score)">{{ fmtScore(r.score.score) }}</p>
-      <ScoreStanding :held="r.score.held" :score="r.score.score" :provisional="r.score.provisional" :pages-not-read="r.score.pagesNotRead" :pages-set-aside="r.score.pagesSetAside" :parts-left-out="r.score.partsLeftOut" :pages-included="r.score.pagesIncluded" :site-id="r.site.id" :link="false" />
+      <ScoreStanding :held="r.score.held" :score="r.score.score" :provisional="r.score.provisional" :pages-not-read="r.score.pagesNotRead" :pages-set-aside="r.score.pagesSetAside" :parts-left-out="r.score.partsLeftOut" :pages-covered="r.score.pagesCovered" :pages-included="r.score.pagesIncluded" :site-id="r.site.id" :link="false" />
       <p v-if="r.score.score === null"><strong>{{ r.score.why ?? "There is no score yet." }}</strong></p>
-      <p v-else>Out of 100. {{ fmtInt(r.score.passed + r.score.failed) }} checks of a success criterion on a page: {{ fmtInt(r.score.passed) }} passed, {{ fmtInt(r.score.failed) }} failed, on {{ plural(r.score.pagesIncluded, "page") }}. {{ plural(r.needsReview, "result is", "results are") }} waiting for a person and in neither count.<template v-if="r.undecidedPasses"> {{ fmtInt(r.undecidedPasses) }} of the passed checks had such a result beside them: what the engines could settle passed.</template></p>
+      <p v-else>Out of 100. {{ fmtInt(r.score.passed + r.score.failed) }} checks of a success criterion on a page: {{ fmtInt(r.score.passed) }} passed, {{ fmtInt(r.score.failed) }} failed, on {{ plural(r.score.pagesIncluded, "page") }}. {{ plural(r.needsReview, "result is", "results are") }} waiting for a person, and none is counted as a failure.<template v-if="r.score.needsReview">{{ " " }}{{ plural(r.score.needsReview, "more check") }} {{ r.score.needsReview === 1 ? "is" : "are" }} counted neither as passed nor as failed, because no person has judged every question about {{ r.score.needsReview === 1 ? "it" : "them" }} a pass, or because no engine could pass or fail {{ r.score.needsReview === 1 ? "it" : "them" }}.</template></p>
 
       <HumanReview brief :to="null" />
       <h3 style="margin-top: 1.75rem">What this report is</h3>
@@ -85,7 +85,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <caption class="sr-only">Each success criterion that is tested, with the site’s result</caption>
-          <thead><tr><th scope="col" class="wide">Success criterion</th><th scope="col">Level</th><th scope="col">Result</th><th scope="col" class="r">Pages failing</th><th scope="col" class="r">Pages passing</th><th scope="col" class="r">Pages to review</th><th scope="col" class="r">Open issues</th></tr></thead>
+          <thead><tr><th scope="col" class="wide">Success criterion</th><th scope="col">Level</th><th scope="col">Result</th><th scope="col" class="r">Pages failing</th><th scope="col" class="r">Pages passing</th><th scope="col" class="r">Pages not counted</th><th scope="col" class="r">Open issues</th></tr></thead>
           <tbody>
             <tr v-for="c in tested" :key="c.id">
               <th scope="row"><NuxtLink :to="`/sites/${r.site.id}/criteria#sc-${c.id}`"><span class="num">{{ c.id }}</span> {{ c.title }}</NuxtLink></th><td>{{ c.level }}</td><td>{{ c.status }}</td>
@@ -104,7 +104,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
 
     <section class="section" aria-labelledby="r4-h">
       <h2 id="r4-h">4. Every page</h2>
-      <p class="small">{{ plural(r.pages.length, "page") }}, each at its latest result. “Criteria passing” is the share of the criteria tested on that page that passed; it is given to compare pages and is not a second score. A page that was not read is listed with the reason and is in no figure.</p>
+      <p class="small">{{ plural(r.pages.length, "page") }}, each at its latest result. “Criteria passing” is the criteria that passed on that page, as a share of those that passed or failed there; it is given to compare pages and is not a second score. A page that was not read is listed with the reason and is in no figure.</p>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <caption class="sr-only">Every page with its result</caption>

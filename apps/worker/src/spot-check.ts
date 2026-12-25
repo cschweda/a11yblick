@@ -1,7 +1,7 @@
 import { claimSpotCheck, engineNotes, finishSpotCheck } from "@a11yblick/db";
 import type { Db, EngineNote, SiteRow, SpotCheck } from "@a11yblick/db";
 import { labelSet, scanPage } from "@a11yblick/scan-core";
-import type { PageResult, RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
+import type { PageResult, PopUp, RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
 import type { Browsers } from "./browsers.ts";
 import { readRobots, refusal, rulesFor } from "./crawl.ts";
 import type { DiscoverOptions } from "./crawl.ts";
@@ -34,7 +34,9 @@ export interface SpotResult {
   status: string;
   statusReason: string | null;
   title: string | null;
-  score: { passed: number; failed: number; needsReview: number } | null;
+  score: { passed: number; failed: number; needsReview: number; /** the page's figure: 99.9 at most while something is left to do (§7.2) */ value?: number | null } | null;
+  /** a box that stood in front of the page (§5.15) */
+  popUp?: PopUp;
   criteria: { criterion: string; outcome: string }[];
   findings: SpotFinding[];
   comparison: unknown[];
@@ -80,7 +82,8 @@ export function summarize(db: Db, siteId: number | null, page: PageResult): Spot
     status: page.status,
     statusReason: page.statusReason,
     title: page.title,
-    score: page.score ? { passed: page.score.passed, failed: page.score.failed, needsReview: page.score.needsReview } : null,
+    score: page.score ? { passed: page.score.passed, failed: page.score.failed, needsReview: page.score.needsReview, value: page.score.score } : null,
+    ...(page.popUp ? { popUp: page.popUp } : {}),
     criteria: (page.score?.criteria ?? []).filter((c) => c.outcome !== "notApplicable").map((c) => ({ criterion: c.criterion, outcome: c.outcome })),
     findings,
     comparison: page.engineComparison ?? [],
@@ -100,10 +103,10 @@ export interface SpotOptions {
   log: (event: Record<string, unknown>) => void;
 }
 
-type Rules = Pick<SiteRow, "base_url" | "scope" | "page_cap" | "depth_cap" | "hash_routing" | "robots_override" | "robots_reason" | "content_selector">;
+type Rules = Pick<SiteRow, "base_url" | "scope" | "page_cap" | "depth_cap" | "hash_routing" | "robots_override" | "robots_reason" | "content_selector" | "press_first">;
 
 /** A page that belongs to no site is checked as its server's only page: robots.txt is obeyed, and there is nobody to set it aside. */
-const noSite = (url: string): Rules => ({ base_url: new URL("/", url).toString(), scope: "{}", page_cap: null, depth_cap: null, hash_routing: 0, robots_override: 0, robots_reason: null, content_selector: null });
+const noSite = (url: string): Rules => ({ base_url: new URL("/", url).toString(), scope: "{}", page_cap: null, depth_cap: null, hash_routing: 0, robots_override: 0, robots_reason: null, content_selector: null, press_first: null });
 
 /** Take the oldest waiting spot check, if there is one, and run it. Resolves when it is done. */
 export async function runSpotCheck(options: SpotOptions): Promise<SpotCheck | null> {
@@ -120,7 +123,7 @@ export async function runSpotCheck(options: SpotOptions): Promise<SpotCheck | nu
     const refused = refusal(check.url, rulesFor(site, robots));
     if (refused) throw new Error(`not checked: ${refused}`);
     const contentSelector = site.content_selector ?? undefined;
-    const pageOptions: ScanOptions = { ...options.scan, ruleMap: options.map, trust: options.trust, scopeHosts: hostsOf(site.base_url), ...(contentSelector ? { contentSelector } : {}) };
+    const pageOptions: ScanOptions = { ...options.scan, ruleMap: options.map, trust: options.trust, scopeHosts: hostsOf(site.base_url), ...(contentSelector ? { contentSelector } : {}), ...(site.press_first ? { pressFirst: site.press_first } : {}) };
     const page = await options.browsers.use((browser) => scanPage(browser, check.url, pageOptions));
     labelSet([page], options.map);
     finishSpotCheck(db, check, { result: summarize(db, check.siteId, page) });

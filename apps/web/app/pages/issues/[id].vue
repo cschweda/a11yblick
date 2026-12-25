@@ -80,7 +80,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
           <div v-if="issue.fixed" class="fixedfact" :class="{ 'fixedfact-unsure': issue.state === 'not-reported' }">
             <template v-if="issue.state === 'not-reported'">
               <p><strong>No longer reported since <AppTime :at="issue.fixed.at" /></strong></p>
-              <p class="small"><NuxtLink :to="`/scans/${issue.fixed.scanId}`">Scan {{ issue.fixed.scanId }}</NuxtLink> did not find it, but a11yblick’s own tests had changed since it was last found. That may be why, so it is not called fixed. Someone may also have fixed it.</p>
+              <p class="small"><NuxtLink :to="`/scans/${issue.fixed.scanId}`">Scan {{ issue.fixed.scanId }}</NuxtLink> did not find it, but since it was last found, a11yblick’s own tests had changed, or a box in front of the page had covered or uncovered it. That may be why, so it is not called fixed. Someone may also have fixed it.</p>
             </template>
             <template v-else>
               <p><strong>Found fixed <AppTime :at="issue.fixed.at" /></strong></p>
@@ -104,7 +104,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
           </div>
           <ScanNote :scanning="data.scanning" :done="rescanned" what="This page" />
           <p v-if="(issue.state === 'false-positive' || issue.state === 'acknowledged') && issue.reason" class="notice">
-            Marked {{ stateOf(issue.state).word.toLowerCase() }}<template v-if="issue.decidedBy"> by {{ issue.decidedBy }}</template><template v-if="issue.decidedAt"> on <AppTime :at="issue.decidedAt" format="date" /></template>: “{{ issue.reason }}”
+            Marked {{ stateOf(issue.state).word.toLowerCase() }}<template v-if="issue.decidedBy"> by {{ issue.decidedBy }}</template><template v-if="issue.decidedAt"> on <AppTime :at="issue.decidedAt" /></template>: “{{ issue.reason }}”
           </p>
       </section>
       <div class="panelstack">

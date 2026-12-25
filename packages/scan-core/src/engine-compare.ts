@@ -90,6 +90,13 @@ function checkRules(map: RuleMap, check: string, engine: EngineId): string[] {
   return (map.checks[check]?.rules ?? []).filter((r) => r.startsWith(`${engine}:`)).map((r) => r.slice(engine.length + 1));
 }
 
+/** For a result no verdict is known of yet; where verdicts are kept, they are told in its place. */
+const TO_A_PERSON = "It goes to Needs review, for a person to judge, and is not counted as a failure.";
+
+/** Why a failure only an unproven rule reports is not in the score. What became of it is told beside this, from the verdicts. */
+export const lowTrustWhy = (engine: string): string =>
+  `Only ${engine} reports a failure on these elements. The rule behind it has reported failures on W3C test pages whose published answer is “passed”, so its report alone is not counted as a failure. It is put to a person to decide.`;
+
 interface Classified {
   kind: DifferenceKind;
   rules: string[];
@@ -115,8 +122,8 @@ function classify(finding: Finding, criterion: string, map: RuleMap): Classified
     return {
       kind: "low-trust",
       rules: finding.lowTrust.rules,
-      explanation: `Only ${NAME[engine]} fails these elements, and its rule failed W3C ACT test cases that are expected to pass. The findings went to Needs review and are not scored.`,
-      suggestion: `Review them by hand. If ${NAME[engine]} turns out to be right on this kind of content, record an override that restores trust in the rule, with the reason.`,
+      explanation: lowTrustWhy(NAME[engine]),
+      suggestion: TO_A_PERSON,
     };
   }
 
@@ -200,7 +207,7 @@ function classify(finding: Finding, criterion: string, map: RuleMap): Classified
     explanation:
       `${NAME[unsure]} could not decide about these elements; ${NAME[quiet]} ` +
       (theirs === "passed" ? "passed them." : checkRules(map, finding.check, quiet).length ? "did not treat them as in its scope." : "has no rule for this check."),
-    suggestion: "They are in Needs review and do not score. Judge them by hand; a reviewer's verdict is recorded beside the score, never inside it.",
+    suggestion: TO_A_PERSON,
   };
 }
 

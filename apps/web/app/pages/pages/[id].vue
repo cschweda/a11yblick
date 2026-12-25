@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PageDetail, PageReading } from "@a11yblick/db";
+import type { EngineDetailRow, PageDetail, PageReading } from "@a11yblick/db";
 import type { Scanning } from "../../composables/scan";
 
 const id = Number(useRoute().params.id);
@@ -35,6 +35,7 @@ const parts = computed(() =>
 // The page's results, sorted by what came of each success criterion.
 const failing = computed(() => page.value.criteria.filter((c) => c.outcome === "failed"));
 const passing = computed(() => page.value.criteria.filter((c) => c.outcome.startsWith("passed")));
+const questionsOn = (criterion: string) => page.value.comparison.map((c) => c as unknown as EngineDetailRow).find((c) => c.criterion === criterion)?.questions;
 const unsure = computed(() => page.value.criteria.filter((c) => c.outcome === "needsReview"));
 const settled = computed(() => failing.value.length + passing.value.length);
 const share = computed(() => (settled.value ? (passing.value.length / settled.value) * 100 : 0));
@@ -183,9 +184,11 @@ const titleOf = (url: string) => {
         <div v-if="settled" class="passbar" role="img" :aria-label="`${passing.length} of ${settled} success criteria passed, ${failing.length} failed`">
           <span class="passbar-pass" :style="{ width: `${share}%` }"></span><span class="passbar-fail" :style="{ width: `${100 - share}%` }"></span>
         </div>
+        <CoveredNote :pop-up="page.popUp" :site-id="data.canEdit ? data.site.id : null" />
         <HumanReview brief />
-        <p v-if="settled" class="small muted" style="margin-top: 0.5rem">{{ fmtInt(passing.length) }} of the {{ fmtInt(settled) }} success criteria the engines could settle on this page passed. This is the page’s part of the site’s score, not a score of its own.</p>
+        <p v-if="settled" class="small muted" style="margin-top: 0.5rem">{{ fmtInt(passing.length) }} of the {{ fmtInt(settled) }} success criteria that passed or failed on this page passed. This is the page’s part of the site’s score, not a score of its own.</p>
         <p v-if="page.row.status !== 'scanned'" class="standing" data-kind="provisional" style="margin-top: 1rem"><strong>The latest scan could not read this page.</strong> {{ whyNotRead(page.row.status, page.row.reason, page.row.httpStatus) }} What is shown is its last good result.</p>
+        <p v-if="page.unfinished.images || page.unfinished.crossCheck" class="standing" data-kind="held" style="margin-top: 1rem"><strong>A test did not finish on this page.</strong> <template v-if="page.unfinished.images">{{ plural(page.unfinished.images, "large image was", "large images were") }} not read for text, because the page has too many or the reading took too long. </template><template v-if="page.unfinished.crossCheck">The third engine, a cross-check that is never in the score, gave no answer. </template>The page and its site stay below 100 until a scan completes every test.</p>
       </template>
 
       <div v-if="data.isAdmin && setAside" class="rescan">
@@ -237,7 +240,7 @@ const titleOf = (url: string) => {
     <section v-if="wasRead" class="section panel" aria-labelledby="found-h">
       <h2 id="found-h">What to fix on this page</h2>
       <p class="noprint"><WaveLink :url="page.url" :about="page.url" /> <span class="small muted">Opens WAVE, a free checker by WebAIM. It tells WebAIM this address, and it can only see a page that is public.</span></p>
-      <p v-if="open.length === 0" class="muted">Nothing is open on this page.</p>
+      <p v-if="open.length === 0" class="muted">No failure is open on this page.<template v-if="page.row.needsReview">{{ " " }}{{ plural(page.row.needsReview, "question") }} about A or AA {{ page.row.needsReview === 1 ? "waits" : "wait" }} for a person: see Needs review, below.</template></p>
       <div v-if="open.length" class="rescan" style="margin: 0 0 1.25rem">
         <UButton color="neutral" variant="outline" @click="copyFindings">Copy this page’s findings</UButton>
         <p class="small muted">Puts everything below on the clipboard as JSON, ready to paste into an AI assistant or a ticket: the address and when it was scanned, each failure with its elements, what Alfa and axe-core each reported and by which rule, and the WCAG success criteria.</p>
@@ -251,7 +254,7 @@ const titleOf = (url: string) => {
           <tbody v-for="part in parts" :key="part.name">
             <tr class="break"><th scope="rowgroup" colspan="5">{{ part.name }} <span class="muted">{{ plural(part.groups.length, "issue") }}</span></th></tr>
             <tr v-for="g in part.groups" :key="g.first.issueId">
-              <th scope="row"><NuxtLink :to="`/issues/${g.first.issueId}`">{{ g.first.title }}</NuxtLink><div v-if="!g.first.scored" class="small" style="font-weight: 400"><span class="tag">Not required for AA</span></div></th>
+              <th scope="row"><NuxtLink :to="`/issues/${g.first.issueId}`">{{ g.first.title }}</NuxtLink><div v-if="!g.first.scored" class="small" style="font-weight: 400"><span class="tag">Not required for AA</span></div><details class="small" style="font-weight: 400; margin-top: 0.4rem"><summary>How to fix it<span class="sr-only">: {{ g.first.title }}</span></summary><p style="margin: 0.3rem 0 0">{{ g.first.help.fix }}</p></details></th>
               <td class="wide">
                 <span class="mono" style="overflow-wrap: anywhere">{{ whereOf(g.first.nodePath, g.first.notes) }}</span> <span v-if="numberOf(g.first.nodePath)" class="tag">Number {{ numberOf(g.first.nodePath) }} in the picture</span><pre v-if="g.first.snippet" class="snippet">{{ g.first.snippet }}</pre>
                 <details v-if="g.all.length > 1" style="margin-top: 0.5rem">
@@ -272,7 +275,7 @@ const titleOf = (url: string) => {
       <h2 id="passed-h"><span aria-hidden="true">✓ </span>Passed <span class="num">({{ fmtInt(passing.length) }})</span></h2>
       <p v-if="passing.length === 0" class="muted">No success criterion was settled as passed on this page.</p>
       <template v-else>
-        <p class="muted" style="max-width: 60rem">Both engines tested these on this page and neither found a failure. A pass here is a pass of what a machine can test, not of everything the criterion asks.</p>
+        <p class="muted" style="max-width: 60rem">At least one engine tested these on this page, and no failure is counted in the score. A pass here is a pass of what a machine can test, not of everything the criterion asks.</p>
         <ul class="passlist">
           <li v-for="c in passing" :key="c.id"><span aria-hidden="true">✓ </span><NuxtLink :to="`/sites/${data.site.id}/criteria#sc-${c.id}`"><span class="num">{{ c.id }}</span> {{ c.title }}</NuxtLink> <span class="muted small">{{ c.level }}</span><span v-if="c.outcome !== 'passed'" class="small muted"> · a reported failure was set aside as a false positive</span></li>
         </ul>
@@ -306,12 +309,12 @@ const titleOf = (url: string) => {
 
     <section class="section panel" aria-labelledby="cmp-h">
       <h2 id="cmp-h">Alfa and axe-core, side by side</h2>
-      <EngineComparison :rows="page.comparison" :site-id="data.site.id" />
+      <EngineComparison :rows="page.comparison" :site-id="data.site.id" :page-id="page.id" />
     </section>
 
     <section v-if="page.review.length" class="section panel" aria-labelledby="rev-h">
       <h2 id="rev-h">Needs review</h2>
-      <p class="muted">What neither engine could settle about WCAG 2.1 A and AA on this page. <NuxtLink :to="`/sites/${data.site.id}/review`">Judge these</NuxtLink></p>
+      <p class="muted">Results about WCAG 2.1 A and AA on this page that are left to a person. An engine could not tell, or a failure was reported only by a rule or engine that is not trusted to decide alone. <NuxtLink :to="{ path: `/sites/${data.site.id}/review`, query: { onpage: page.id, verdict: 'all' } }">Judge them, or see how to fix each</NuxtLink></p>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <thead><tr><th scope="col">Check</th><th scope="col">Element</th><th scope="col">Why it is uncertain</th><th scope="col">Verdict</th></tr></thead>
@@ -320,7 +323,7 @@ const titleOf = (url: string) => {
               <th scope="row"><NuxtLink :to="{ path: `/sites/${data.site.id}/review`, query: { onpage: page.id } }">{{ r.title }}</NuxtLink></th>
               <td class="wide"><span class="mono" style="overflow-wrap: anywhere">{{ whereOf(r.nodePath, r.notes) }}</span></td>
               <td><EngineWhy :agreement="r.agreement" :notes="r.notes" :about="`${agreementWord(r.agreement)}, for ${r.title}`" /></td>
-              <td><StateWord :value="r.verdict" /></td>
+              <td><StateWord :value="r.verdict" /><div v-if="r.reviewer" class="small muted">{{ r.reviewer }}, <AppTime :at="r.reviewedAt" /><template v-if="r.note">. Reason: “{{ r.note }}”</template></div></td>
             </tr>
           </tbody>
         </table>
@@ -330,8 +333,8 @@ const titleOf = (url: string) => {
     <p v-if="page.reviewOther.length" class="small muted">Also uncertain on this page, and outside WCAG 2.1 A and AA: {{ plural(page.reviewOther.length, "item") }} about AAA, WCAG 2.2 or best practices. <NuxtLink :to="{ path: `/sites/${data.site.id}/review`, query: { onpage: page.id, standard: 'other' } }">See them</NuxtLink></p>
 
     <section v-if="unsure.length" class="section panel" aria-labelledby="crit-h">
-      <h2 id="crit-h">Not settled</h2>
-      <p class="muted">Neither engine could decide these on this page. They are in neither count: they do not raise or lower the score.</p>
+      <h2 id="crit-h">Not counted yet <span class="num">({{ fmtInt(unsure.length) }})</span></h2>
+      <p class="muted">These are counted neither as passed nor as failed. A question about each is not answered yet, or a person judged it a failure, or no engine could pass or fail it. How to settle each is under Needs review, above.</p>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <thead><tr><th scope="col">Criterion</th><th scope="col">Level</th><th scope="col">Outcome</th></tr></thead>
@@ -339,7 +342,7 @@ const titleOf = (url: string) => {
             <tr v-for="c in unsure" :key="c.id">
               <th scope="row"><NuxtLink :to="`/sites/${data.site.id}/criteria#sc-${c.id}`"><span class="num">{{ c.id }}</span> {{ c.title }}</NuxtLink></th>
               <td>{{ c.level }}</td>
-              <td><StateWord :value="c.outcome" /></td>
+              <td><CountedAs :value="c.outcome" :questions="questionsOn(c.id)" /></td>
             </tr>
           </tbody>
         </table>

@@ -67,7 +67,9 @@ describe("what comes of it", () => {
   });
   it("is neither passed nor failed, and keeps the page from 100", () => {
     const passed = { ...finding, check: "image-alt", outcome: "passed" as const, label: "both-agree" as const };
-    expect(scorePage([passed, finding], map)).toMatchObject({ score: 99.9, passed: 1, failed: 0 });
+    // Another check of the page passed; under 1.1.1 itself, an image that passed does not make the criterion passed while this waits.
+    const title = { ...passed, check: "document-title", criteria: ["2.4.2"] };
+    expect(scorePage([title, passed, finding], map)).toMatchObject({ score: 99.9, passed: 1, failed: 0, needsReview: 1 });
     expect(scorePage([finding], map)).toMatchObject({ score: null, passed: 0, failed: 0, needsReview: 1 });
   });
 });

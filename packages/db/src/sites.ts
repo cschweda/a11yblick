@@ -61,6 +61,8 @@ export interface SiteSettings {
   pageCap?: number | null;
   depthCap?: number | null;
   contentSelector?: string | null;
+  /** the name of the button to press first in a box in front of a page (design §5.15) */
+  pressFirst?: string | null;
   crawlDelayMs?: number;
   hashRouting?: boolean;
   staleDays?: number;
@@ -105,6 +107,8 @@ export function updateSite(db: Db, siteId: number, settings: SiteSettings): { si
     const delay = whole(settings.crawlDelayMs, "The delay between pages", 0, 60_000);
     const stale = whole(settings.staleDays, "The stale limit", 1, 365);
     if (settings.contentSelector && settings.contentSelector.length > 300) throw new Error("The content-area selector is too long.");
+    const press = settings.pressFirst === undefined ? undefined : settings.pressFirst?.replace(/\s+/g, " ").trim() || null;
+    if (press && press.length > 200) throw new Error("The button's name is too long (200 characters at most).");
     if (settings.schedules) for (const [kind, schedule] of Object.entries(settings.schedules)) if (schedule && !validSchedule(schedule)) throw new Error(`The ${kind} schedule is not valid.`);
 
     if (settings.alsoShow?.some((kind) => !BEYOND.includes(kind))) throw new Error("There is no such kind of result to show.");
@@ -123,6 +127,7 @@ export function updateSite(db: Db, siteId: number, settings: SiteSettings): { si
       ...(pageCap !== undefined ? { pageCap } : {}),
       ...(depthCap !== undefined ? { depthCap } : {}),
       ...(settings.contentSelector !== undefined ? { contentSelector: settings.contentSelector?.trim() || null } : {}),
+      ...(press !== undefined ? { pressFirst: press } : {}),
       ...(delay !== undefined && delay !== null ? { crawlDelayMs: delay } : {}),
       ...(settings.hashRouting !== undefined ? { hashRouting: settings.hashRouting } : {}),
       ...(settings.robotsOverride !== undefined ? { robotsOverride: settings.robotsOverride } : {}),

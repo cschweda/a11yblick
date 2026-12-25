@@ -16,7 +16,7 @@ For people who write and maintain pages, not code. It takes about ten minutes to
 
 Each site has one number: the **Automated WCAG 2.1 AA score**, out of 100.
 
-Every page that was scanned is tested against each accessibility requirement a machine can test (WCAG 2.1, levels A and AA). A page either passes a requirement or fails it. The score is the share of those tests that passed, over all the scanned pages. If a site has 100 pages and 30 testable requirements, that is up to 3,000 tests; 2,700 passing is a score of 90.
+Every page that was scanned is tested against each accessibility requirement a machine can test (WCAG 2.1, levels A and AA). Each test is counted as passed or failed. A test with an open question for a person is counted as neither until the question is answered. The score is the tests that passed, out of those that passed or failed, over all the scanned pages. If a site has 100 pages and 30 testable requirements, that is up to 3,000 tests; if 2,700 pass and 300 fail, the score is 90.
 
 So one missing image description on one page costs very little, and a mistake in the site's template that appears on every page costs a lot. That is why fixing what is in the template matters most, and why the list on the site's first screen is called **Fix first**.
 
@@ -55,7 +55,7 @@ Both can be withdrawn.
 
 ## 6. Needs review
 
-Two different scanning engines test every page. Mostly they agree. When one is unsure, or they cannot tell at all (text over a photograph, for instance, where contrast depends on the picture), the result is not counted as a failure and not as a pass. It goes to **Needs review** for a person to look at and judge **Pass** or **Fail**. Your verdicts are recorded and counted beside the score. They never turn a failed test into a passed one. But a page or site with anything left in Needs review about WCAG 2.1 A or AA, or anything a person judged a **Fail**, shows 99.9 at most: 100 means nothing is left to do. The moment the last one is judged a **Pass**, the score is 100, with no new scan.
+Two different scanning engines test every page. Mostly they agree. When one is unsure, or they cannot tell at all (text over a photograph, for instance, where contrast depends on the picture), the result is not counted as a failure and not as a pass. It goes to **Needs review** for a person to look at and judge **Pass** or **Fail**. Your verdicts are recorded with your name, the date and the time. Until every question about a check is judged a pass, that check counts neither as passed nor as failed. They never turn a failed test into a passed one. But a page or site with anything left in Needs review about WCAG 2.1 A or AA, or anything a person judged a **Fail**, shows 99.9 at most: 100 means nothing is left to do. The moment the last one is judged a **Pass**, the score is 100, with no new scan.
 
 ## 7. Words used in the app
 
@@ -66,6 +66,6 @@ Two different scanning engines test every page. Mostly they agree. When one is u
 | Not required for AA | A finding about something outside WCAG 2.1 A and AA (AAA, WCAG 2.2 or a best practice). It never counts, and is seen only if the site's settings ask for it (Settings, Which guidelines to show) |
 | Open / Fixed / Page gone | Still there at the last scan / no longer found by a completed scan / the page itself no longer exists |
 | Alfa, axe-core | The two engines. An issue page says which found it; when both did, it is very likely real |
-| Third engine, IBM Equal Access | A checker that tests each page again after the other two. It never makes a test passed or failed. What only it reports waits in Needs review, and the page cannot score 100 until a person has looked at it |
+| Third engine, IBM Equal Access | A checker that tests each page again after the other two. It never makes a test pass or fail. What only it reports waits in Needs review, and the page cannot score 100 until a person has looked at it |
 | Full scan / incremental scan | Every page / only changed pages and pages with open issues |
 | Scanned, Failed, Blocked, Unstable | What happened to a page: read properly / did not load / a firewall refused the scanner / the page never stopped changing. Only "Scanned" pages are scored |

@@ -117,7 +117,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
     const contentSelector = site.content_selector ?? undefined;
     const delayMs = Math.min(Math.max(site.crawl_delay_ms, robots.crawlDelayMs ?? 0), 30_000);
     const staleBefore = new Date(Date.now() - site.stale_days * 86_400_000).toISOString();
-    const pageOptions: ScanOptions = { ...options.scan, ruleMap: options.map, trust: options.trust, scopeHosts: hostsOf(site.base_url), ...(contentSelector ? { contentSelector } : {}), ...(options.shots ? { screenshot: true } : {}) };
+    const pageOptions: ScanOptions = { ...options.scan, ruleMap: options.map, trust: options.trust, scopeHosts: hostsOf(site.base_url), ...(contentSelector ? { contentSelector } : {}), ...(site.press_first ? { pressFirst: site.press_first } : {}), ...(options.shots ? { screenshot: true } : {}) };
 
     let end: ScanEnd | null = null;
     const lanes = Math.max(1, Math.min(site.concurrency ?? options.slots.size, options.slots.size));

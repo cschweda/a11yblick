@@ -576,6 +576,27 @@ describe("roles", () => {
     expect((await call(`/api/sites/${siteA}/cancel`, { as: who.editor, method: "POST", body: { what: "running" } })).status).toBe(403);
   });
 
+  it("beside a score stand the links to what is left to do", async () => {
+    const site = createSite(db, { name: "Boxed", baseUrl: "https://boxed.example.org/" }).id;
+    const scan = startScan(db, site, { type: "full", trigger: "user", versions: { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "4" } as never, pagesFound: 1, state: "scanning" });
+    storePage(db, site, scan, { url: "https://boxed.example.org/", status: "scanned", statusReason: null, httpStatus: 200, title: "", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [], findings: [], popUp: { behind: 9, buttons: ["Close"], pressed: null }, score: { criteria: [{ criterion: "1.1.1", outcome: "passed" }], passed: 1, failed: 0, needsReview: 0, notApplicable: 0 } } as never, { map: loadRuleMap(), versionsChanged: false });
+    finishScan(db, scan, "completed");
+    const html = await (await call(`/sites/${site}`, { as: who.admin, headers: { accept: "text/html" } })).text();
+    expect(html).toContain(`/sites/${site}/settings#press`);
+    expect(html).toContain(`/sites/${site}/pages?status=covered`);
+    db.prepare("update sites set deleting_at = '2026-01-01' where id = ?").run(site);
+  });
+
+  it("an editor names the button to press first, a viewer cannot, and it is in the audit log", async () => {
+    const at = `/api/sites/${siteA}/settings`;
+    expect((await call(at, { as: who.viewer, method: "PUT", body: { pressFirst: "Close" } })).status).toBe(403);
+    expect(await (await call(at, { as: who.editor, method: "PUT", body: { pressFirst: " No  thanks " } })).json()).toMatchObject({ changed: ["press_first"] });
+    expect(((await (await call(at, { as: who.viewer })).json()) as { settings: { pressFirst: string } }).settings.pressFirst).toBe("No thanks");
+    expect(auth.auditLog(accounts, { limit: 5 }).some((row) => row.action === "site.settings-changed" && JSON.stringify(row).includes("press_first"))).toBe(true);
+    expect((await call(`/api/sites/${siteA}/pages?status=covered`, { as: who.viewer })).status).toBe(200);
+    await call(at, { as: who.editor, method: "PUT", body: { pressFirst: "" } });
+  });
+
   it("takes a backup by itself when it has none, and tells an admin how that stands", async () => {
     // It began when the app started, in a process of its own; an account that is not an admin's is told nothing of it (above).
     interface Backup { state: string; last: { file: string; holds: { sites: number } } | null; kept: number }

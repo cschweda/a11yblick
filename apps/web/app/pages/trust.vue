@@ -86,7 +86,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
         <div>
           <dt>kept out of the score</dt>
           <dd class="tile-n"><NuxtLink :to="behind">{{ fmtInt(c.needsReview) }}</NuxtLink></dd>
-          <dd class="tile-t">WCAG 2.1 A and AA results that automated testing could not settle. They are listed under Needs review for a person to decide, and are counted neither as passed nor as failed.</dd>
+          <dd class="tile-t">WCAG 2.1 A and AA results left to a person, listed under Needs review. An engine could not tell, or a failure was reported only by a rule or engine that is not trusted to decide alone. None is counted as a failure. A site with one is shown at 99.9 at most.</dd>
         </div>
         <div>
           <dt>failed checks both engines found</dt>
@@ -101,7 +101,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
         <div>
           <dt>taken out by a reviewer</dt>
           <dd class="tile-n"><NuxtLink :to="behind">{{ fmtInt(c.falsePositives) }}</NuxtLink></dd>
-          <dd class="tile-t">Reported issues that an identified reviewer marked as incorrect (“false positive”), each with a written reason. A test counts as passed when every failure behind it has been marked in this way. A person can also set aside a page that could not be read, or exclude part of a site. Both are counted beside the score.</dd>
+          <dd class="tile-t">Reported issues that an identified reviewer marked as incorrect (“false positive”), each with a written reason. A test counts as passed when every failure behind it has been marked in this way and no question about it is open. A person can also set aside a page that could not be read, or exclude part of a site. Both are counted beside the score.</dd>
         </div>
       </dl>
       <p v-if="c.lastScanAt" class="small muted">Last completed scan: <AppTime :at="c.lastScanAt" />. These figures cover the sites you have access to and are counted again every ten seconds while this page is open.</p>
@@ -114,7 +114,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
       <div class="col-4"><p class="label">What it measures</p><h2 id="one-h">Definition of the score</h2></div>
       <div class="col-8">
         <p class="lede">The Automated WCAG 2.1 AA score is the percentage of settled checks that passed.</p>
-        <p>A check is one WCAG 2.1 level A or AA success criterion on one scanned page. Each check is settled as passed or failed, or is left for a person to decide. Best practices, AAA criteria and criteria new in WCAG 2.2 are recorded, and shown only for a site whose settings ask for them; they do not affect the score. A score of 100 is shown only when every page in scope has been read, no counted check failed, and no reported Level A or AA question remains unresolved. Otherwise the score is limited to 99.9.</p>
+        <p>A check is one WCAG 2.1 level A or AA success criterion on one scanned page. Each check is settled as passed or as failed, or is not counted while a question about it is open. Best practices, AAA criteria and criteria new in WCAG 2.2 are recorded, and shown only for a site whose settings ask for them; they do not affect the score. A score of 100 is shown only when every page in scope has been read, no page opened with a dialog box that left the rest of it partly untested, no counted check failed, and no reported Level A or AA question remains unresolved. Otherwise the score is limited to 99.9.</p>
         <p>The score is not a determination that a site conforms to WCAG. Automated tests can evaluate only part of the standard. A person must evaluate, for example, whether alternative text is meaningful, whether the page can be operated by keyboard, and whether captions are accurate. Each site’s overview lists the criteria that no automated check covers.</p>
       </div>
     </section>
@@ -155,11 +155,11 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
         </div>
       </div>
       <div id="third" class="grid12" style="margin-top: 2.5rem">
-        <div class="col-4"><h3>A third engine, used as a cross-check</h3><p class="small muted">It settles no check as passed or failed.</p></div>
+        <div class="col-4"><h3>A third engine, used as a cross-check</h3><p class="small muted">It makes no check pass or fail.</p></div>
         <div class="col-8">
-          <p>When a page’s score is settled, IBM’s <a href="https://github.com/IBMa/equal-access" rel="noopener noreferrer">Equal Access Checker</a> (Apache 2.0 license<span v-if="p?.engines.ibm">, version {{ p.engines.ibm }}</span>) tests the same page. IBM develops it separately, with its own rules, and it is used here unmodified. One of its rules, which looks for a visible keyboard focus outline, is switched off. That rule cannot report a failure, and it is very slow on large style sheets.</p>
+          <p>After Alfa and axe-core have tested a page, IBM’s <a href="https://github.com/IBMa/equal-access" rel="noopener noreferrer">Equal Access Checker</a> (Apache 2.0 license<span v-if="p?.engines.ibm">, version {{ p.engines.ibm }}</span>) tests the same page. IBM develops it separately, with its own rules, and it is used here unmodified. One of its rules, which looks for a visible keyboard focus outline, is switched off. That rule cannot report a failure, and it is very slow on large style sheets.</p>
           <ul class="plainlist">
-            <li><strong>It cannot change a check to passed or failed.</strong> It runs after the checks are settled. What it alone reports about Level A or AA limits the score to 99.9 until a person has decided it. An automated test compares a page scanned with it and without it: the checks passed and failed must be the same.</li>
+            <li><strong>It cannot make a check pass or fail.</strong> It runs after the results of Alfa and axe-core have been combined. While a problem about Level A or AA that it alone reports is undecided, the check concerned is counted neither as passed nor as failed, and the score is limited to 99.9. An automated test compares a page scanned with it and without it: the failed checks must be the same, and a check may leave the passed ones only while a question about it is open.</li>
             <li><strong>Its results are shown beside the score</strong> to signed-in users, with how often they agree with the score and where they differ.</li>
             <li><strong>What it alone reports is referred to a person,</strong> under Needs review. It is counted neither as passed nor as failed.</li>
             <li><strong>Why it is kept separate.</strong> Adding an engine to the score would change scores although nothing on the websites had changed. Kept separate, it serves as a check on the score.</li>
@@ -191,7 +191,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
           <p><strong>An image that contains a lot of text is referred to a person.</strong> A text-recognition program on this server reads the words, compares them with the text of the page and discards them. Because it can misread, and because the page may give the same information in other words, it does not decide the result. Until a person decides, the score is limited to 99.9.</p>
           <p><strong>First exception: rules shown to be unreliable.</strong> Engine rules are run against the W3C’s published test cases, where cases exist for them. A rule that reports a failure where the W3C’s published answer is “passed” is marked low-trust. A failure that only such rules report is referred to a person instead of being counted<span v-if="p">. At present {{ plural(p.act.lowTrustRules, "rule is", "rules are") }} treated in this way</span>.</p>
           <p><strong>Second exception: the W3C’s own rule passes the element.</strong> The list is public, and <NuxtLink to="/technical#exceptions">every case is published with its reason</NuxtLink>. It does not apply when the other engine also fails the element.</p>
-          <p><strong>A site has one score: the combined one.</strong> What each engine reports by itself is shown beside it, on a site’s overview and its record, and so is how many of the failed checks each engine found. The two engines’ figures are not comparable with each other, because the engines test different sets of rules. The combined score is calculated over every check that either engine could settle, so it can be higher or lower than either engine’s own figure.</p>
+          <p><strong>A site has one score: the combined one.</strong> What each engine reports by itself is shown beside it, on a site’s overview and its record, and so is how many of the failed checks each engine found. The two engines’ figures are not comparable with each other, because the engines test different sets of rules. The combined score is calculated over every check counted as passed or as failed once the two engines’ results are combined, so it can be higher or lower than either engine’s own figure.</p>
         </div>
       </div>
     </section>
@@ -220,7 +220,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
         <div v-if="p.act.ibm">
           <dt>IBM Equal Access, the cross-check, measured on the W3C’s test pages</dt>
           <dd class="tile-n"><NuxtLink to="/technical#t-tests">{{ fmtInt(p.act.ibm.correct) }} <span class="tile-of">of {{ fmtInt(p.act.ibm.cases) }}</span></NuxtLink></dd>
-          <dd class="tile-t">This measures the engine, not a website. IBM’s gave the W3C’s expected result on {{ share(p.act.ibm.correct, p.act.ibm.cases) }} of the test pages for the {{ p.act.ibm.rules }} rules it covers. On the rest it could not tell ({{ p.act.ibm.couldNotTell }}), missed an expected failure ({{ p.act.ibm.missed }}) or reported a failure where none was expected ({{ p.act.ibm.falsePositives }}). It is the cross-check: it settles no check as passed or failed.</dd>
+          <dd class="tile-t">This measures the engine, not a website. IBM’s gave the W3C’s expected result on {{ share(p.act.ibm.correct, p.act.ibm.cases) }} of the test pages for the {{ p.act.ibm.rules }} rules it covers. On the rest it could not tell ({{ p.act.ibm.couldNotTell }}), missed an expected failure ({{ p.act.ibm.missed }}) or reported a failure where none was expected ({{ p.act.ibm.falsePositives }}). It is the cross-check: it makes no check pass or fail.</dd>
         </div>
         <div>
           <dt>pages with a known condition</dt>
@@ -250,7 +250,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
       <div class="col-4"><p class="label">Design constraints</p><h2 id="never-h">What the software is designed not to do</h2></div>
       <div class="col-8">
         <ul class="plainlist">
-          <li><strong>Record a fix without confirming it.</strong> An issue is recorded as fixed only when a completed scan has read its page and no longer finds it. If the tests themselves changed between the two scans, it is recorded as “no longer reported” instead. If the page failed to load, was blocked or kept changing, the issue stays open.</li>
+          <li><strong>Record a fix without confirming it.</strong> An issue is recorded as fixed only when a completed scan has read its page and no longer finds it. If the tests themselves changed between the two scans, or if a dialog box had covered or uncovered the page, it is recorded as “no longer reported” instead. If the page failed to load, was blocked or kept changing, the issue stays open.</li>
           <li><strong>Score a page that it recognizes as a firewall’s challenge page.</strong></li>
           <li><strong>Alter a recorded result.</strong> What each scan found on each page is entered in a ledger in which each entry carries a hash of the one before it. The database refuses to alter an entry, and entries are kept for seven years by default. A person with full control of the server could replace the ledger; a hash kept elsewhere would reveal it. <NuxtLink to="/technical#t-ledger">How the ledger works</NuxtLink></li>
           <li><strong>Change a score without recording the cause.</strong> Engine, rule-map and formula versions are recorded on every scan, and a step in the trend caused by them is marked as such.</li>

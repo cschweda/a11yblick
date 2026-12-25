@@ -70,12 +70,12 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
           <h2 id="score-h" class="label" style="font-size: 0.8125rem">Automated WCAG 2.1 AA score</h2>
           <p class="score" :data-band="scoreBand(o.score.score)">{{ fmtScore(o.score.score) }}</p>
           <ScoreKey v-if="o.score.score !== null" style="margin-top: 1rem" />
-          <ScoreStanding :held="o.score.held" :score="o.score.score" :provisional="o.score.provisional" :pages-not-read="o.score.pagesNotRead" :pages-set-aside="o.score.pagesSetAside" :parts-left-out="o.score.partsLeftOut" :pages-included="o.score.pagesIncluded" :site-id="id" />
+          <ScoreStanding :held="o.score.held" :score="o.score.score" :provisional="o.score.provisional" :pages-not-read="o.score.pagesNotRead" :pages-set-aside="o.score.pagesSetAside" :parts-left-out="o.score.partsLeftOut" :pages-covered="o.score.pagesCovered" :pages-included="o.score.pagesIncluded" :site-id="id" />
           <p v-if="o.score.score === null" class="lede" style="margin-top: 1.25rem">{{ o.score.why ?? "There is no score yet." }}</p>
           <p v-else class="muted" style="margin-top: 1.25rem">
-            Out of 100. Of <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(total) }} checks</NuxtLink> of a success criterion on a page that at least one engine could settle, <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(o.score.passed) }} passed</NuxtLink> and <NuxtLink :to="`/sites/${id}/issues`" class="num">{{ fmtInt(o.score.failed) }} failed</NuxtLink>, across <NuxtLink :to="`/sites/${id}/pages?status=scanned`">{{ plural(o.score.pagesIncluded, "scanned page") }}</NuxtLink>.
+            Out of 100. Of <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(total) }} checks</NuxtLink> counted, each of one success criterion on one page, <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(o.score.passed) }} passed</NuxtLink> and <NuxtLink :to="`/sites/${id}/issues`" class="num">{{ fmtInt(o.score.failed) }} failed</NuxtLink>, across <NuxtLink :to="`/sites/${id}/pages?status=scanned`">{{ plural(o.score.pagesIncluded, "scanned page") }}</NuxtLink>.
           </p>
-          <p v-if="o.undecidedPasses" class="muted">{{ fmtInt(o.undecidedPasses) }} of the passed checks also had something on the page neither engine could settle, and nobody has judged it yet. <NuxtLink :to="`/sites/${id}/review`">Review it</NuxtLink></p>
+          <p v-if="o.score.needsReview" class="muted"><NuxtLink :to="{ path: `/sites/${id}/engines`, query: { engine: 'score', outcome: 'cantTell' } }">{{ plural(o.score.needsReview, "more check") }}</NuxtLink> {{ o.score.needsReview === 1 ? "is" : "are" }} counted neither as passed nor as failed, because no person has judged every question about {{ o.score.needsReview === 1 ? "it" : "them" }} a pass, or because no engine could pass or fail {{ o.score.needsReview === 1 ? "it" : "them" }}.</p>
           <p v-if="o.score.score !== null && o.engineFigures.alfa.score !== o.engineFigures.axe.score" class="differ"><strong>The engines differ.</strong> axe-core alone: {{ fmtScore(o.engineFigures.axe.score) }}. Alfa alone: {{ fmtScore(o.engineFigures.alfa.score) }}. <NuxtLink :to="{ path: `/sites/${id}/engines`, query: { engine: o.engineFigures.alfa.failed >= o.engineFigures.axe.failed ? 'alfa' : 'axe', outcome: 'failed' } }">See each check, what the other engine said, and what the score counts it as</NuxtLink>.</p>
           <div style="margin-top: 1.75rem; max-width: 40rem">
             <h3 class="label">The score over time</h3>
@@ -92,7 +92,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
             <div>
               <dt>Needs review</dt>
               <dd :class="o.needsReview > 0 ? 'tone-caution' : ''"><NuxtLink :to="`/sites/${id}/review`" class="figure plain">{{ fmtInt(o.needsReview) }}</NuxtLink></dd>
-              <dd class="small muted">Single WCAG 2.1 A and AA results, not pages, that neither engine could settle. They count neither for nor against the score; the pages they are on are in it.</dd>
+              <dd class="small muted">Single WCAG 2.1 A and AA results, not pages, that no person has judged yet. An engine could not tell, or a failure was reported only by a rule or engine that is not trusted to decide alone. None is counted as a failure; while one waits, the site stays below 100.</dd>
             </div>
             <div>
               <dt>Pages with an unreadable image</dt>
@@ -119,7 +119,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
             <div>
               <dt>Confirmed by a person</dt>
               <dd :class="o.confirmedByReview > 0 ? 'tone-bad' : ''"><NuxtLink :to="`/sites/${id}/review?verdict=fail`" class="figure plain">{{ fmtInt(o.confirmedByReview) }}</NuxtLink></dd>
-              <dd class="small muted">Uncertain results a reviewer judged to be failures. Counted here; never in the automated score.</dd>
+              <dd class="small muted">Uncertain results a reviewer judged to be failures. None makes a check fail in the automated score. The check it is about is not counted as passed.</dd>
             </div>
           </dl>
           <p v-if="o.stale.results" class="notice small" style="margin-top: 1.5rem">{{ plural(o.stale.results, "page's result", "pages' results") }} in the score {{ o.stale.results === 1 ? "is" : "are" }} more than {{ o.stale.days }} days old.</p>

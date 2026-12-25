@@ -3,7 +3,7 @@ import { mayDecide } from "../../utils/decisions";
 import { heavyHandler } from "../../utils/heavy";
 import { attempt, fail, idParam, oneOf, record, sessionOf, siteOf, text } from "../../utils/http";
 
-// A person's judgment of an uncertain item. Recorded and counted beside the score; it never changes the automated score.
+// A person's judgment of an uncertain item. It makes no check fail; a check counts as passed when every question about it is judged a pass (design §7.1).
 export default heavyHandler(async (event) => {
   const session = sessionOf(event);
   const { db, lib } = await core();
