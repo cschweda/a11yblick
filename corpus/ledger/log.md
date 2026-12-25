@@ -118,3 +118,51 @@ Engines: Alfa 0.121.0, axe-core 4.14.1. Rule map 0.1.0.
 - recorded › icjia-publication-a › score: 100 → 99.9
 - recorded › icjia-publication-b › score: 100 → 99.9
 
+## 2026-12-25
+
+**Reason:** Formula 5, decided by the owner on December 25, 2026: a check with a question that no person has judged a pass counts neither as passed nor as failed, the third engine's questions included. On the recorded pages 24 checks go from passed to needs review and nothing else changes: no failure appears or disappears. Three scores fall (icjia-article 92.9 to 91.7, ada-web-rule 85.7 to 83.3, section508-laws 93.3 to 92.3). Trap 26's flyer page changes in the same way. Traps 05 (repaired copy) and 19 gain a main landmark, which the third engine asked about. Trap 37, a page behind a box, is new.
+
+Engines: Alfa 0.121.0, axe-core 4.14.1. Rule map 0.1.0.
+
+- traps › 05-empty-page/flawed › criteria › 2.4.1: (absent) → "needsReview"
+- traps › 05-empty-page/twin › issues: no longer "axe-landmark-one-main 291dc1a3ad955699 ×1 unscored"
+- traps › 19-best-practice-not-scored/best-practice-only › issues: no longer "alfa-sia-r53 3922ba5dc2cbc2be ×1 unscored"
+- traps › 19-best-practice-not-scored/best-practice-only › issues: no longer "axe-heading-order ceceb0f22fd83e58 ×1 unscored"
+- traps › 19-best-practice-not-scored/best-practice-only › issues: no longer "axe-landmark-one-main 291dc1a3ad955699 ×1 unscored"
+- traps › 19-best-practice-not-scored/best-practice-only › issues: no longer "axe-region 534dcfeceb281ef0 ×1 unscored"
+- traps › 19-best-practice-not-scored/best-practice-only › issues: no longer "axe-region b67f490cc4f5ff8a ×1 unscored"
+- traps › 19-best-practice-not-scored/best-practice-only › issues: now "alfa-sia-r53 963a50386602bc6b ×1 unscored"
+- traps › 19-best-practice-not-scored/best-practice-only › issues: now "alfa-sia-r57 cf596775fb7b5aa5 ×1 unscored"
+- traps › 19-best-practice-not-scored/best-practice-only › issues: now "axe-heading-order 37562142684a7b59 ×1 unscored"
+- traps › 19-best-practice-not-scored/flawed › issues: no longer "alfa-sia-r53 3922ba5dc2cbc2be ×1 unscored"
+- traps › 19-best-practice-not-scored/flawed › issues: no longer "axe-heading-order ceceb0f22fd83e58 ×1 unscored"
+- traps › 19-best-practice-not-scored/flawed › issues: no longer "axe-landmark-one-main ec96575bf378e606 ×1 unscored"
+- traps › 19-best-practice-not-scored/flawed › issues: no longer "axe-region 534dcfeceb281ef0 ×1 unscored"
+- traps › 19-best-practice-not-scored/flawed › issues: no longer "axe-region b67f490cc4f5ff8a ×1 unscored"
+- traps › 19-best-practice-not-scored/flawed › issues: now "alfa-sia-r53 963a50386602bc6b ×1 unscored"
+- traps › 19-best-practice-not-scored/flawed › issues: now "alfa-sia-r57 cf596775fb7b5aa5 ×1 unscored"
+- traps › 19-best-practice-not-scored/flawed › issues: now "axe-heading-order 37562142684a7b59 ×1 unscored"
+- traps › 26-image-of-text/flawed › criteria › 1.1.1: "passed" → "needsReview"
+- traps › 37-box-in-front/flawed: (absent) → {"status":"scanned","score":99.9,"criteria":{"1.1.1":"needsReview","1.3.1":"passed","1.4.3":"passed","2.4.2":"passed","2.4.7":"passed","3.1.1":"passed","4.1.2":"passed"},"issues":["alfa-sia-r61 4de8dca06376ba04 ×1 unscored","alfa-sia-r87 68442587274c8666 ×1 unscored"],"needsReview":0}
+- traps › 37-box-in-front/twin: (absent) → {"status":"scanned","score":100,"criteria":{"1.1.1":"passed","1.3.1":"passed","1.4.3":"passed","2.4.2":"passed","3.1.1":"passed","4.1.2":"passed"},"issues":["alfa-sia-r87 68442587274c8666 ×1 unscored"],"needsReview":0}
+- recorded › ada-web-rule › criteria › 1.1.1: "passed" → "needsReview"
+- recorded › ada-web-rule › criteria › 1.4.3: "passed" → "needsReview"
+- recorded › ada-web-rule › score: 85.7 → 83.3
+- recorded › icjia-article › criteria › 1.4.3: "passed" → "needsReview"
+- recorded › icjia-article › criteria › 2.4.4: "passed" → "needsReview"
+- recorded › icjia-article › score: 92.9 → 91.7
+- recorded › icjia-funding › criteria › 2.4.4: "passed" → "needsReview"
+- recorded › icjia-grant-status › criteria › 1.4.3: "passed" → "needsReview"
+- recorded › icjia-grant-status › criteria › 2.4.4: "passed" → "needsReview"
+- recorded › icjia-grant-status › criteria › 2.4.7: "passed" → "needsReview"
+- recorded › icjia-grant-status › criteria › 4.1.2: "passed" → "needsReview"
+- recorded › icjia-home › criteria › 1.4.3: "passed" → "needsReview"
+- recorded › icjia-home › criteria › 2.4.4: "passed" → "needsReview"
+- recorded › icjia-hub-home › criteria › 1.4.3: "passed" → "needsReview"
+- recorded › icjia-hub-home › criteria › 2.4.4: "passed" → "needsReview"
+- recorded › icjia-meeting › criteria › 1.4.3: "passed" → "needsReview"
+- recorded › icjia-meeting › criteria › 2.4.4: "passed" → "needsReview"
+- recorded › icjia-news › criteria › 2.4.4: "passed" → "needsReview"
+- recorded › icjia-programs › criteria › 1.4.3: "passed" → "needsReview"
+- …and 8 more
+
