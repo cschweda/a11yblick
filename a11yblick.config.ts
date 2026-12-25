@@ -409,11 +409,13 @@ export const scanning = {
   /**
    * A third engine, IBM's Equal Access Checker, beside the score and never in
    * it (design §5.14). `capMs`: the longest it may take on a page. It needs
-   * a third to half a second on a page with 10,000 style rules on a Mac, and several times that on a small server.
+   * a third to half a second on most pages of the corpus on a Mac and 2.7 on the largest (3,709 elements); a small server is
+   * six to ten times slower. Generous on purpose: with a tight limit, whether a page is cross-checked depends on how busy
+   * the machine is, so the same page would not give the same result.
    */
   crossCheck: {
     run: true,
-    capMs: 10_000,
+    capMs: 60_000,
     /**
      * IBM's rules that are not run. `style_focus_visible` compares each element with each style rule: on a site with
      * 10,000 style rules it took three quarters of the time, and on the server the whole limit, so that the engine
