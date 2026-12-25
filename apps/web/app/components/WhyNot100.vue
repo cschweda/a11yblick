@@ -7,10 +7,10 @@ defineProps<{ held: "unread" | "aside" | "review" | "tests" | null; siteId?: num
 <template>
   <p v-if="held" class="standing" data-kind="held">
     <strong>Why this is not 100:</strong> no test failed, but
-    <template v-if="held === 'review'">something is still waiting for a person to check, or a person checked it and found a problem.</template>
-    <template v-else-if="held === 'tests'">one of the checks did not finish on every page. The next scan tries again.</template>
+    <template v-if="held === 'review'">at least one question about Level A or AA is waiting for a person to decide, or a person decided that it is a failure.</template>
+    <template v-else-if="held === 'tests'">at least one test did not finish on every page. The next scan will repeat it.</template>
     <template v-else>not every page could be read.</template>
-    100 is given only when nothing is left to do.
+    A score of 100 is shown only when nothing remains unresolved.
     <NuxtLink v-if="held === 'review' && siteId && link !== false" :to="`/sites/${siteId}/review`">See what is waiting</NuxtLink>
   </p>
 </template>

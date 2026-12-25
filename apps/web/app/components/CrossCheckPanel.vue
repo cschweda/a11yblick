@@ -9,7 +9,7 @@ const share = computed(() => (shared.value ? Math.floor((props.cross.same / shar
 <template>
   <section class="section panel" aria-labelledby="cross-h">
     <h2 id="cross-h">Checked again by a third engine</h2>
-    <p style="max-width: 70ch">The score comes from Alfa and axe-core. To test it, each page is then checked by a third engine that has no part in it: IBM’s Equal Access Checker, version {{ cross.version }}. <strong>It can never turn a failed test into a passed one, or a passed one into a failed one.</strong> What only it reports goes to a person, and until that is settled the score cannot be 100.</p>
+    <p style="max-width: 70ch">The score comes from Alfa and axe-core. As a cross-check, each page is then tested by a third engine: IBM’s Equal Access Checker, version {{ cross.version }}. <strong>It can never turn a failed test into a passed one, or a passed one into a failed one.</strong> What it alone reports about Level A or AA is referred to a person, and until that person has decided, the score cannot be 100.</p>
     <dl class="facts">
       <div>
         <dt>Same answer as the score</dt>
@@ -27,6 +27,6 @@ const share = computed(() => (shared.value ? Math.floor((props.cross.same / shar
         <dd class="small muted">{{ cross.toReview ? `${cross.toReview === 1 ? "Element" : "Elements"}, on ${plural(cross.reviewPages, "page")}, waiting in Needs review for a person to judge.` : "Nothing is waiting for a person because of it." }}</dd>
       </div>
     </dl>
-    <p class="small muted" style="margin-top: 1rem; max-width: 70ch">Where they differ: IBM failed {{ plural(cross.onlyIt, "check") }} the score passes, and passed {{ plural(cross.onlyScore, "check") }} the score fails.<template v-if="cross.unshared.passed + cross.unshared.failed"> It also settled {{ plural(cross.unshared.passed + cross.unshared.failed, "check") }} the score has no answer for, because Alfa and axe-core found nothing to test or could not decide: {{ fmtInt(cross.unshared.passed) }} passed and {{ fmtInt(cross.unshared.failed) }} failed.</template> The three engines test different rules, so some difference is expected, and agreement does not prove a page has no faults.<template v-if="cross.notRun"> It could not be run on {{ plural(cross.notRun, "page") }}.</template> <NuxtLink to="/trust#third">How it is used, and how often it is right</NuxtLink></p>
+    <p class="small muted" style="margin-top: 1rem; max-width: 70ch">Where they differ: IBM failed {{ plural(cross.onlyIt, "check") }} the score passes, and passed {{ plural(cross.onlyScore, "check") }} the score fails.<template v-if="cross.unshared.passed + cross.unshared.failed"> It also settled {{ plural(cross.unshared.passed + cross.unshared.failed, "check") }} the score has no answer for, because Alfa and axe-core found nothing to test or could not decide: {{ fmtInt(cross.unshared.passed) }} passed and {{ fmtInt(cross.unshared.failed) }} failed.</template> The three engines test different rules, so some difference is expected, and agreement does not prove a page has no faults.<template v-if="cross.notRun"> It could not be run on {{ plural(cross.notRun, "page") }}.</template> <NuxtLink to="/trust#third">How it is used, and its measured accuracy</NuxtLink></p>
   </section>
 </template>

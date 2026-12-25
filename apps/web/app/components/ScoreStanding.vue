@@ -17,7 +17,7 @@ const asideWords = computed(() => `${fmtInt(aside.value)} ${aside.value === 1 ? 
     <p class="standing-h"><span aria-hidden="true">◔ </span>Provisional score</p>
     <p>
       <strong>{{ fmtInt(pagesNotRead) }} of {{ fmtInt(all) }} {{ all === 1 ? page : pages }} could not be read</strong>, so this figure covers only the {{ fmtInt(pagesIncluded) }} that {{ pagesIncluded === 1 ? "was" : "were" }}.
-      It is something to work from, not the site’s score: the {{ pages }} that were not read may pass or fail, and nothing is assumed about them. It becomes final when every {{ page }} has been read.
+      It is not the score of the whole site: the {{ pages }} that were not read may pass or fail, and nothing is assumed about them. It becomes final when every {{ page }} has been read.
     </p>
     <p v-if="siteId && link !== false"><NuxtLink :to="{ path: `/sites/${siteId}/pages`, query: { status: 'unread' } }">See {{ pagesNotRead === 1 ? "the page that was not read, and why" : `the ${fmtInt(pagesNotRead)} pages that were not read, and why each was not` }}</NuxtLink></p>
     <p v-if="aside">{{ asideWords }} besides, and {{ aside === 1 ? "is" : "are" }} not counted among the site’s {{ pages }}. <NuxtLink v-if="siteId && link !== false" :to="{ path: `/sites/${siteId}/pages`, query: { status: 'set-aside' } }">See {{ aside === 1 ? "it" : "them" }}</NuxtLink></p>

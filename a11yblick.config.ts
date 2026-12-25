@@ -261,8 +261,8 @@ export const instance = {
      * run it; the reader does (running it here is design §17's next step).
      */
     third: {
-      title: "Check any result with a third checker",
-      text: "IBM’s accessibility checker is free, and uses neither of the engines used here. Run it on any page and compare.",
+      title: "Verify any result with a separate checker",
+      text: "IBM’s accessibility checker is free, and is separate from the two engines that produce the score. It can be run on any page and the results compared.",
       name: "Get IBM’s checker",
       url: "https://www.ibm.com/able/toolkit/tools/",
     },
@@ -272,8 +272,8 @@ export const instance = {
      * rules). If that ever changes, this sentence changes first.
      */
     noAi: {
-      title: "No AI is used",
-      text: "Every check is a fixed, published rule: deterministic, rule-based testing by two open-source engines. No page, finding or address is sent to an AI service or used to train one. Findings are kept in the instance's own private database, behind a sign-in.",
+      title: "No AI system decides a result",
+      text: "Every scored test is a fixed, published rule. A text-recognition model on the same server estimates how much text a picture contains, and only refers pictures to a person. No page, finding or address is sent to an AI service. Detailed findings are kept in the organization’s own database, behind a sign-in.",
     },
   },
   /** What it does not do, and where to go instead. The sentence ends with the link. */

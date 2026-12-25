@@ -36,8 +36,8 @@ const openSerious = computed(() => stillOpen.value.filter((f) => f.severity === 
         <h2>How it is audited</h2>
       </div>
       <div class="col-8">
-        <p class="lede">Each week in which the code has changed, a11yblick is attacked and then repaired, and the result is written down here.</p>
-        <p>The red team reads the code as an adversary would and reports what it can break, with the request that breaks it. The blue team fixes each finding and adds a test that fails on the old code. Nothing critical or high may be left open in a release. Every audit stays on this page, newest first.</p>
+        <p class="lede">Each week in which the code has changed, the project audits the security of a11yblick, and the results are published here.</p>
+        <p>In the first part of an audit (the “red team”), the code is examined as an attacker would examine it, and each weakness is recorded. In the second (the “blue team”), each finding is corrected, mitigated or accepted with a reason, and where practicable a test is added that fails on the earlier code. These are the project’s own audits; no outside firm has audited the software. Under the project’s rules, no version is released with a critical or high finding open. Every audit stays on this page, newest first.</p>
         <dl v-if="latest" class="facts" style="margin-top: 1.5rem">
           <div><dt>Audits</dt><dd class="figure">{{ data.audits.length }}</dd></div>
           <div><dt>Latest</dt><dd style="font-weight: 700">{{ day(latest.date) }}</dd></div>
@@ -111,7 +111,7 @@ const openSerious = computed(() => stillOpen.value.filter((f) => f.severity === 
             </tbody>
           </table>
         </div>
-        <h3 style="margin-top: 2rem">What was attacked and held</h3>
+        <h3 style="margin-top: 2rem">Attacks that did not succeed</h3>
         <ul class="plainlist"><li v-for="line in a.held" :key="line">{{ line }}</li></ul>
       </div>
     </details>

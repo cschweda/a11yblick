@@ -24,7 +24,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
         <div class="pub-block">
           <p class="label"><template v-if="s.owner">{{ s.owner }} · </template>Website accessibility, at a glance</p>
           <h1 class="display">How accessible are our websites?</h1>
-          <p class="lede">Every web page of each site below is tested, again and again, against WCAG 2.1 level AA: the accessibility standard the law requires of public websites. Each site gets one score out of 100. Higher is better. This page updates itself as sites are checked.</p>
+          <p class="lede">The web pages of each site below are tested, at intervals, against WCAG 2.1, Levels A and AA. Each site receives one score out of 100. A higher score means that a larger share of the tests passed. This page is updated as sites are checked.</p>
         </div>
         <div class="pub-outline">
       <dl class="tiles">
@@ -113,10 +113,10 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
       </section>
 
       <section v-if="s.sites.length" class="section" aria-labelledby="own-h">
-        <p class="label">Check it yourself</p>
-        <h2 id="own-h" class="pub-h">Don’t believe a score? Ask a third checker.</h2>
-        <p>Any page tested here can be tested again with the free <a href="https://www.ibm.com/able/toolkit/tools/" rel="noopener noreferrer">IBM Equal Access Accessibility Checker</a>, a browser extension. IBM’s engine is separate from both engines used here, and has no part in these scores.</p>
-        <p>WAVE is a free checker from WebAIM, at Utah State University. It uses neither of the engines used here, so it is a separate opinion. Each link opens its report on that site’s home page.</p>
+        <p class="label">Independent verification</p>
+        <h2 id="own-h" class="pub-h">How to verify a score independently</h2>
+        <p>Any page tested here can be tested again with the free <a href="https://www.ibm.com/able/toolkit/tools/" rel="noopener noreferrer">IBM Equal Access Accessibility Checker</a>, a browser extension. IBM’s engine is separate from the two engines that produce these scores. a11yblick also runs it as a cross-check: it cannot change a test to passed or failed, but what it alone reports about Level A or AA is referred to a person, and the site cannot score 100 until that person has decided.</p>
+        <p>WAVE is a free checker from WebAIM, at Utah State University. It uses its own engine and has no part in a11yblick. Each link opens its report on that site’s home page.</p>
         <ul>
           <li v-for="site in s.sites" :key="site.address"><a :href="`https://wave.webaim.org/report#/${site.address}`" rel="noopener noreferrer">Check {{ site.name }} with WAVE</a></li>
         </ul>
@@ -126,24 +126,24 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
 
       <section class="section" aria-labelledby="how-h">
         <p class="label">How these sites are checked</p>
-        <h2 id="how-h" class="pub-h">The legal standard, tested by two engines: Siteimprove’s and the industry’s.</h2>
+        <h2 id="how-h" class="pub-h">The standard, and the two engines that test against it</h2>
         <div class="pair">
           <div>
             <h3>WCAG 2.1 AA</h3>
-            <p class="label">The standard the law names</p>
-            <p>The Web Content Accessibility Guidelines, version 2.1, level AA, are what the federal ADA Title II rule and the Illinois Information Technology Accessibility Act require of public websites. The scores here measure that standard and nothing else: no extra ratings, no vendor’s own index.</p>
+            <p class="label">The standard used</p>
+            <p>The Web Content Accessibility Guidelines (WCAG) 2.1, Levels A and AA, are the technical standard in the U.S. Department of Justice’s rule on the web content of state and local governments (<a href="https://www.ecfr.gov/current/title-28/chapter-I/part-35/subpart-H" rel="noopener noreferrer">28 CFR Part 35, Subpart H</a>) and in the <a href="https://doit.illinois.gov/initiatives/accessibility/iitaa/iitaa-2-1-standards.html" rel="noopener noreferrer">Illinois IITAA 2.1 Standards</a>. Each has its own scope, dates and exceptions. The scores here concern those two levels only.</p>
             <p class="small"><a href="https://www.w3.org/TR/WCAG21/" rel="noopener noreferrer">W3C: WCAG 2.1</a></p>
           </div>
           <div>
             <h3><span class="eng" data-engine="alfa">Alfa</span></h3>
             <p class="label">Siteimprove’s engine, open source<span v-if="s.engines"> · version {{ s.engines.alfa }}</span></p>
-            <p>Alfa is the accessibility engine that Siteimprove built and publishes as open source. In Siteimprove’s own words, “It powers the Siteimprove Accessibility product.” These sites are tested with that engine, unmodified, so this is not a different opinion from Siteimprove’s: it is Siteimprove’s engine reading the same pages.</p>
+            <p>Alfa is the accessibility engine that Siteimprove built and publishes as open source. In Siteimprove’s own words, “It powers the Siteimprove Accessibility product.” That engine is used here unmodified. Siteimprove’s commercial product may use other rules, settings and scoring, so its figures can differ from these.</p>
             <p class="small"><a href="https://alfa.siteimprove.com/code-checker/faq" rel="noopener noreferrer">Siteimprove: what Alfa is and what it powers</a><br /><a href="https://alfa.siteimprove.com/code-checker" rel="noopener noreferrer">Siteimprove: the Alfa code checker</a><br /><a href="https://github.com/Siteimprove/alfa" rel="noopener noreferrer">Alfa’s source code</a></p>
           </div>
           <div>
             <h3><span class="eng" data-engine="axe">axe-core</span></h3>
-            <p class="label">The industry standard, open source<span v-if="s.engines"> · version {{ s.engines.axe }}</span></p>
-            <p>axe-core, by Deque, is the most widely used accessibility engine in the world. It is the engine behind the accessibility audit in Google’s Lighthouse, in every copy of Chrome, and inside Microsoft’s Accessibility Insights. Its makers design it to raise no false alarms. It is a separate product by a separate company, so it works as a second, independent check on the first.</p>
+            <p class="label">Deque’s engine, open source<span v-if="s.engines"> · version {{ s.engines.axe }}</span></p>
+            <p>axe-core is the accessibility engine that Deque develops and publishes as open source. Google’s Lighthouse uses it for its accessibility audit. Deque and Siteimprove are separate companies, and the two engines are developed separately. It is used here unmodified.</p>
             <p class="small"><a href="https://github.com/dequelabs/axe-core" rel="noopener noreferrer">axe-core’s source code</a><br /><a href="https://developer.chrome.com/docs/lighthouse/accessibility/scoring" rel="noopener noreferrer">Google: Lighthouse’s accessibility audit runs on axe-core</a></p>
           </div>
         </div>
@@ -153,20 +153,20 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
             <ol class="pub-steps">
               <li><strong>Both engines test every web page.</strong> Each has its own rules, and each can settle some requirements that the other cannot.</li>
               <li><strong>Their results are laid side by side.</strong> For each web page and each requirement, what Alfa found is matched with what axe-core found.</li>
-              <li><strong>A failure found by either engine counts.</strong> There is one exception: a rule that has been wrong on the W3C’s own test pages. What such a rule reports, and the other engine does not confirm, goes to a person and is not scored.</li>
-              <li><strong>What neither engine can decide goes to a person.</strong> It is not counted as passed or as failed. While anything is waiting, the score cannot be 100.</li>
+              <li><strong>A failure found by either engine counts.</strong> There are two exceptions. The first is a rule that gave a wrong result on the W3C’s own test pages: what such a rule reports, and the other engine does not confirm, is referred to a person and is not counted. The second is a <NuxtLink to="/technical#exceptions">published list</NuxtLink> of cases that the W3C’s own rule passes.</li>
+              <li><strong>What the engines cannot decide is referred to a person.</strong> It is counted neither as passed nor as failed. While such a question is unresolved, the score cannot be 100.</li>
               <li><strong>The score is the tests that passed, as a share of those that passed or failed.</strong></li>
             </ol>
-            <p>An engine’s own figure is exactly what that engine reported. If a person has found a reported failure to be a mistake, and recorded why, only the combined score takes that into account.</p>
+            <p>An engine’s own figure is exactly what that engine reported. If a person has marked a reported failure as incorrect, with a written reason, only the combined score takes that into account.</p>
           </div>
         </div>
         <div class="grid12" style="margin-top: 2.5rem">
           <div class="col-4"><h3>How to read a score</h3></div>
           <div class="col-8">
             <p>A web page is one address on the site, such as its home page or a news article. Files offered for download, such as PDF or Word documents, are not web pages: they are not tested here and are in no figure.</p>
-            <p>Each web page is tested by both engines against each WCAG 2.1 level A and AA requirement a machine can test. A page either passes a requirement or fails it, and a failure found by either engine counts. The score is the share of those tests that passed. 100 means nothing is left to do: every page was read, no test failed, and nothing waits for a person to check. Until then the score shows 99.9 at most.</p>
-            <p>Each web page’s result is written, when it is scanned, to a ledger that cannot be changed afterwards without it showing, and is kept for seven years. <NuxtLink to="/technical#t-ledger">How that works</NuxtLink></p>
-            <p>Automated testing can settle only part of the standard. Whether a description of an image is meaningful, or whether a page can be used with a keyboard alone, takes a person. A score is evidence that the machine-testable part is in good order on the pages tested; it is not, on its own, a statement that a site conforms to WCAG.</p>
+            <p>Each web page is tested by both engines against each WCAG 2.1 level A and AA requirement a machine can test. A page either passes a requirement or fails it, and a failure found by either engine counts, subject to the exceptions above. The score is the share of those tests that passed. A score of 100 is shown only when every page in scope has been read, no counted test failed, and no reported Level A or AA question remains unresolved. Otherwise the score is limited to 99.9.</p>
+            <p>Each web page’s result is written, when it is scanned, to a ledger designed so that a later change can be detected, and is kept for seven years by default. <NuxtLink to="/technical#t-ledger">How that works</NuxtLink></p>
+            <p>Automated testing can evaluate only part of the standard. A person must evaluate, for example, whether the description of an image is meaningful, or whether a page can be used with a keyboard alone. A score is evidence of the results of the automated tests on the pages read. It is not a determination that a site conforms to WCAG or complies with a law.</p>
           </div>
         </div>
       </section>
@@ -174,7 +174,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
       <section v-if="s.contact.name || s.contact.email" class="section" aria-labelledby="more-h">
         <div class="counted" style="margin-bottom: 0">
           <h2 id="more-h" class="label">Want more, or the detailed findings?</h2>
-          <p style="margin: 0; max-width: 46ch">To see pages that do not score 100, and why, open <NuxtLink to="/proof">Proof</NuxtLink>. How this is measured is on <NuxtLink to="/trust">Can I trust this?</NuxtLink> and <NuxtLink to="/technical">Technical details</NuxtLink>. For anything else, please contact <strong>{{ s.contact.name }}</strong><template v-if="s.contact.email"><span v-if="s.contact.name">, </span><a :href="`mailto:${s.contact.email}`">{{ s.contact.email }}</a></template>.</p>
+          <p style="margin: 0; max-width: 46ch">Results on pages with known faults are on <NuxtLink to="/proof">Proof</NuxtLink>. How this is measured is on <NuxtLink to="/trust">Can I trust this?</NuxtLink> and <NuxtLink to="/technical">Technical details</NuxtLink>. For anything else, please contact <strong>{{ s.contact.name }}</strong><template v-if="s.contact.email"><span v-if="s.contact.name">, </span><a :href="`mailto:${s.contact.email}`">{{ s.contact.email }}</a></template>.</p>
         </div>
       </section>
       <p class="small muted" style="padding-bottom: 2rem">Measured with a11yblick, open-source software that is not affiliated with Siteimprove or Deque. Alfa is by Siteimprove (MIT license); axe-core is by Deque (MPL 2.0 license).</p>
