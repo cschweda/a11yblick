@@ -345,7 +345,8 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
       // Hash-like tokens a framework generates on every build or request
       // (data-v-7ba5bd90, a nonce) are not a change to the page.
       result.contentHash = createHash("sha256")
-        .update(info.content.replace(/\b(?=[0-9a-f]*\d)[0-9a-f]{6,}\b/gi, "").replace(/\s+/g, " "))
+        // An empty class says what no class says; scripts that take a class off leave one or the other.
+        .update(info.content.replace(/ class=""/g, "").replace(/\b(?=[0-9a-f]*\d)[0-9a-f]{6,}\b/gi, "").replace(/\s+/g, " "))
         .digest("hex")
         .slice(0, 32);
     }

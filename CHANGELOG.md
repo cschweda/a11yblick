@@ -26,6 +26,8 @@ The fifth red team and blue team audit. One high, five medium, three low and thr
 
 ### Fixed
 
+- **The same page is now laid out the same way each time.** A script that places a menu by measuring its text could do so before or after the web fonts arrived, so one link at the edge was tested in some scans and not in others. No score or failure was seen to change by it. The page is now told to measure again once its fonts are there.
+- A page is no longer taken for changed when a script leaves an empty class on an element. Pages with such an element are read once more in full at their next scan.
 - The trust page said that marking a false positive was the only way to take something out of the score by hand. A page can also be set aside, and part of a site left out. It says so now.
 
 ### Changed
