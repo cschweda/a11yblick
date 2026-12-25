@@ -1,0 +1,16 @@
+{
+  "//": "Where an engine fails an element that the W3C's own rule for the same check passes. Each entry says when, cites the rule and gives the reason in words anyone can read; the list is shown on the public pages as it stands here (design §5.8). It never applies to an element any other engine fails. Keep it short, and raise the version with every change: it is stamped on each scan.",
+  "version": "1",
+  "exceptions": [
+    {
+      "rule": "alfa:sia-r68",
+      "when": "empty",
+      "act": "bc4a75",
+      "title": "A list with nothing in it",
+      "engineSays": "Alfa fails a list that has no items.",
+      "w3cSays": "The W3C’s rule fails a list that contains something other than its items. An empty list contains nothing, so it passes.",
+      "example": "The place where a website will later show a notification, while there is none.",
+      "link": "https://www.w3.org/WAI/standards-guidelines/act/rules/bc4a75/"
+    }
+  ]
+}

@@ -151,7 +151,7 @@ describe("the public summary", () => {
     expect((await call("/technical")).status).toBe(200);
     const about = await call("/api/public/trust");
     expect(about.status).toBe(200);
-    expect(Object.keys((await about.json()) as object).sort()).toEqual(["proof", "version"]);
+    expect(Object.keys((await about.json()) as object).sort()).toEqual(["exceptions", "proof", "version"]);
     // Status says up or down and nothing else.
     const status = await call("/api/public/status");
     expect(status.status).toBe(200);
@@ -208,25 +208,26 @@ describe("the public summary", () => {
 describe("one account asking for too much", () => {
   it("may hold only so many live status streams open", async () => {
     const most = config.instance.liveStreamsPerAccount;
-    const held: AbortController[] = [];
+    // The response is held too: one that nothing holds may be cleaned up at any moment, which closes its stream.
+    const held: { stop: AbortController; res: Response }[] = [];
     const open = async () => {
       const stop = new AbortController();
       const res = await fetch(`${origin}/api/status/stream`, { headers: { cookie: who.admin.cookie }, signal: stop.signal });
-      if (res.status === 200) held.push(stop);
+      if (res.status === 200) held.push({ stop, res });
       else await res.body?.cancel();
       return res.status;
     };
     for (let i = 0; i < most; i++) expect(await open()).toBe(200);
     expect(await open()).toBe(429);
     // Closing one makes room for one.
-    held.pop()!.abort();
+    held.pop()!.stop.abort();
     let again = 429;
     for (let i = 0; i < 40 && again !== 200; i++) {
       await new Promise((done) => setTimeout(done, 100));
       again = await open();
     }
     expect(again).toBe(200);
-    for (const stop of held) stop.abort();
+    for (const { stop } of held) stop.abort();
   });
 
   it("gets an empty list for a page number without end, not an error", async () => {

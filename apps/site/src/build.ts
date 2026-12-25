@@ -39,6 +39,8 @@ interface Proof {
   recorded: { pages: number; runsEach: number; identical: number };
   selfScan: { screens: number; failures: number; toReview: number };
 }
+interface W3cException { rule: string; act: string; title: string; engineSays: string; w3cSays: string; example: string; link: string }
+const { exceptions } = JSON.parse(readFileSync(`${ROOT}rule-map/exceptions.json`, "utf8")) as { exceptions: W3cException[] };
 const proof = JSON.parse(readFileSync(`${ROOT}rule-map/proof.json`, "utf8")) as Proof;
 
 const esc = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -584,6 +586,7 @@ ${ENGINES}
 ${RECONCILE}
 <p style="margin-top:1.25rem">The rule is: <strong>a failure from either engine counts.</strong> A monitor should lean toward finding problems, and every failure only one engine found says so on the issue, with each engine’s own rule name.</p>
 <p><strong>One safeguard keeps that honest.</strong> Every engine rule is first run against the W3C’s own test cases, which say what the right answer is. A rule that reports a failure where the W3C says “passed” is marked low-trust, and from then on a failure it alone reports goes to Needs review instead of the score. Right now ${proof.act.lowTrustRules} ${proof.act.lowTrustRules === 1 ? "rule is" : "rules are"} held back this way.</p>
+<p><strong>Where the W3C passes what an engine fails, the W3C decides.</strong> It is a short list, and <a href="/technical/#exceptions">every case is published with its reason</a>. It never applies when the other engine fails the element too.</p>
 <p><strong>A site has one score: the combined one.</strong> What each engine reports by itself is shown beside it, and so is how many of the failed checks each engine found. Read those figures with care: the engines test different sets of rules, so “Alfa 81, axe-core 88” would not mean axe-core thinks better of the site; it would mean it looked at less. The combined score counts every failure either engine finds, over every check either could settle, so it can sit above or below either engine’s own figure.</p>
 </div>
 </div>
@@ -833,8 +836,20 @@ const technical = page(
 </table>
 </div>
 <p style="margin-top:1rem">All three run on every page, unmodified; one of IBM’s rules, which can never fail a page and is very slow on large style sheets, is switched off. The score is made by the first two, and their results are reconciled element by element before anything is counted. <a href="/trust/">Why they differ, and how they are reconciled</a></p>
-<p>A failure either engine finds counts, even when the other passes the element or cannot tell. The exception is a rule the W3C’s own ACT test cases have shown to be wrong. The threshold is one: a rule that reports a failure on even one case, of an approved ACT rule, whose published answer is “passed” no longer decides alone. What only such rules report goes to Needs review, until a later engine version gets the case right. A rule the W3C has no cases for is taken at its word. Where neither engine reports a failure and at least one cannot tell, the result also goes to Needs review. Nothing in Needs review is in the score.</p>
+<p>A failure either engine finds counts, even when the other passes the element or cannot tell. There are two exceptions. The first is a short list of cases where the W3C’s own rule passes what an engine fails; <a href="#exceptions">every one is listed below</a>. The second is a rule the W3C’s own ACT test cases have shown to be wrong. The threshold is one: a rule that reports a failure on even one case, of an approved ACT rule, whose published answer is “passed” no longer decides alone. What only such rules report goes to Needs review, until a later engine version gets the case right. A rule the W3C has no cases for is taken at its word. Where neither engine reports a failure and at least one cannot tell, the result also goes to Needs review. Nothing in Needs review is in the score.</p>
 <p>A large image with a lot of text that is not on the page is pointed out for a person and never scored. Its text is read by Tesseract (Apache 2.0), compiled to WebAssembly, on your server: the older engine, which compares letter shapes and has no neural network. The words are compared with the page and thrown away; only how many there were is kept.</p>
+</section>
+<section class="plain" id="exceptions">
+<div class="split">
+<div><h2 style="font-size:1.75rem">Where the W3C overrules an engine</h2><p class="small muted">The whole list, read from the file the scanner uses.</p></div>
+<div>
+<p>Sometimes an engine is stricter than the W3C, which writes the standard and publishes rules for testing it. In the cases below the W3C’s rule decides, unless the other engine fails the element too. The engine itself is not changed, and its own figure still counts the failure.</p>
+${exceptions.map((e) => `<h3>${esc(e.title)}</h3>
+<p>${esc(e.engineSays)} ${esc(e.w3cSays)}</p>
+<p>For example: ${esc(e.example)}</p>
+<p class="small muted">Engine rule ${esc(e.rule)} · <a href="${esc(e.link)}" rel="noopener noreferrer">W3C rule ${esc(e.act)}</a></p>`).join("\n")}
+</div>
+</div>
 </section>
 <section class="plain">
 <div class="split">
@@ -842,7 +857,7 @@ const technical = page(
 <div>
 <ol class="list" style="padding-left:1.2rem">
 <li><strong>Found.</strong> From the site’s sitemap and by following its links, within the limits its owner set. robots.txt is obeyed.</li>
-<li><strong>Loaded in a real browser.</strong> Chromium, at a fixed size, time zone and locale, with scripts running. A page that never settles is recorded as unstable and not scored.</li>
+<li><strong>Loaded in a real browser.</strong> Chromium, at a fixed size, time zone and locale, with scripts running. A page that never settles is recorded as unstable and not scored. A number counting up in a line of text, such as a clock, is not such a change.</li>
 <li><strong>Classified.</strong> A page that failed to load, was blocked, or is a firewall’s challenge page is recorded as such and never scored.</li>
 <li><strong>Tested twice.</strong> Alfa and axe-core each run their rules; every result is tied to the element it concerns.</li>
 <li><strong>Reconciled and mapped.</strong> The results are merged, and each rule is mapped to its WCAG success criteria by a written rule map. A rule the map does not know is flagged, never guessed.</li>

@@ -28,6 +28,8 @@ export type DifferenceKind =
   | "criteria-differ"
   /** neither engine failed it: a11yblick's own check did */
   | "own-check"
+  /** an engine failed it, and the W3C's own rule passes it (exceptions.ts) */
+  | "w3c-exception"
   | "coverage";
 
 export interface Difference {
@@ -98,6 +100,14 @@ interface Classified {
 /** Why the two engines differ on one finding, under one criterion. */
 function classify(finding: Finding, criterion: string, map: RuleMap): Classified | null {
   const { alfa, axe } = finding.engines;
+  if (finding.exception) {
+    return {
+      kind: "w3c-exception",
+      rules: [],
+      explanation: `One engine fails these elements, and the W3C's own rule for the same check (${finding.exception}) passes them. They are not in the score as failures.`,
+      suggestion: "Nothing to reconcile: the W3C's rule decides. Every such exception is listed, with its reason, on the public technical page.",
+    };
+  }
   if (finding.outcome === "passed") return null;
 
   if (finding.label === "low-trust-review" && finding.lowTrust) {

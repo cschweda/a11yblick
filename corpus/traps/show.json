@@ -15,7 +15,7 @@
   "13-different-defects/flawed": ["Two undescribed pictures in different places", "A logo and a portrait: two separate problems to fix.", "Describe the logo and the portrait."],
   "14-block-challenge/flawed": ["A firewall's “are you a robot?” page", "It was sent in place of the real page. Scoring it would be scoring the firewall."],
   "15-block-403/flawed": ["An “access denied” page", "The site refused the scanner. The refusal is a tidy page, and still must not be scored."],
-  "16-carousel/flawed": ["A page that never stops moving", "Its slides change several times a second, so two looks at it would not agree."],
+  "16-carousel/flawed": ["A page that never stops moving", "Its slides change many times a second, so two looks at it would not agree."],
   "17-css-animation/flawed": ["An endless animation beside an undescribed picture", "The movement must not hide the fault.", "Describe the picture."],
   "18-aaa-not-scored/flawed": ["Text too faint for level AA", "At 2.8 to 1, it is below the 4.5 to 1 that the standard asks for.", "Make the text darker, to at least 4.5 to 1."],
   "18-aaa-not-scored/aaa-only": ["Text that meets level AA and not the stricter AAA", "The law asks for level AA, so this page is right to score 100."],

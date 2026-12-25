@@ -409,9 +409,21 @@ function storeFindings(db: Db, siteId: number, scanId: number, pageId: number, p
   }
 
   // The page was scanned successfully and these are not on it any more: fixed.
-  const open = db.prepare("select id, issue_id from occurrences where page_id = ? and state = 'open'").all(pageId) as { id: number; issue_id: number }[];
+  const open = db.prepare("select o.id, o.issue_id, o.node_path, i.check_id, i.state from occurrences o join issues i on i.id = o.issue_id where o.page_id = ? and o.state = 'open'").all(pageId) as { id: number; issue_id: number; node_path: string | null; check_id: string; state: string }[];
+  // Still on the page as it was, and passed by the W3C's rule where an engine fails it: it was never
+  // a failure, so nobody fixed it. It is taken back, not counted as a fix; the ledger keeps what earlier scans said.
+  const excepted = new Set(page.findings.filter((f) => f.exception && f.nodePath).map((f) => `${f.check}\u0000${f.nodePath}`));
   for (const row of open) {
     if (seen.has(row.id)) continue;
+    if (excepted.has(`${row.check_id}\u0000${row.node_path}`)) {
+      db.prepare("delete from occurrences where id = ?").run(row.id);
+      const left = db.prepare("select count(*) as n from occurrences where issue_id = ?").get(row.issue_id) as { n: number };
+      if (left.n === 0 && row.state === "open") {
+        db.prepare("delete from issues where id = ?").run(row.issue_id);
+        touched.delete(row.issue_id);
+      } else touched.add(row.issue_id);
+      continue;
+    }
     db.prepare("update occurrences set state = 'fixed', fixed_scan = ? where id = ?").run(scanId, row.id);
     touched.add(row.issue_id);
     stored.fixed++;

@@ -13,14 +13,15 @@
     <main>
       <h1>Featured</h1>
       <div class="carousel" aria-label="Featured">
-        <p id="slide">Slide 1 of 3</p>
+        <p id="slide">Grants open in March</p>
       </div>
       <script>
-        let n = 1;
+        const slides = ["Grants open in March", "Read the annual report", "Join the next meeting"];
+        let n = 0;
         setInterval(() => {
-          n = (n % 3) + 1;
-          document.getElementById("slide").textContent = "Slide " + n + " of 3";
-        }, 150);
+          n = (n + 1) % 3;
+          document.getElementById("slide").textContent = slides[n];
+        }, 10);
       </script>
     </main>
   </body>

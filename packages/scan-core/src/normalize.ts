@@ -13,6 +13,8 @@ export interface Resolution {
   snippet?: SnippetNode;
   landmark?: string;
   inContent?: boolean | null;
+  /** nothing at all is in the element */
+  empty?: boolean;
 }
 
 /**
@@ -40,5 +42,6 @@ export function normalize(result: EngineResult, resolution: Resolution | null, m
   };
   if (result.impact) out.impact = result.impact;
   if (frame) out.frame = frame;
+  if (resolution?.empty && result.outcome === "failed") out.empty = true;
   return out;
 }

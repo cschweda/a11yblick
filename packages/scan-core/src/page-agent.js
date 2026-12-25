@@ -108,11 +108,29 @@
     return node && node.nodeType === 1 && /** @type {Element} */ (node).id === QUIET_STYLE_ID;
   }
 
+  /** Words with their numbers left out: "Up 6h 36m 7s" and "Up 12h 0m 7s" are the same. */
+  const wordsOf = (text) => (text || "").replace(/\d+(?:[.,:]\d+)*/g, "0");
+
+  /**
+   * Whether all that happened is that the numbers in a line of text counted
+   * on (a clock, a time since). No check reads a number's value, so what the
+   * engines found still holds. A style sheet's or a script's text is not a line of text.
+   * @param {MutationRecord} r
+   */
+  function onlyCounted(r) {
+    const holder = r.type === "characterData" ? r.target.parentNode : r.target;
+    if (!holder || /^(style|script|title|textarea)$/i.test(holder.nodeName)) return false;
+    if (r.type === "characterData") return r.target.nodeType === 3 && wordsOf(r.oldValue) === wordsOf(r.target.data);
+    if (r.type !== "childList" || r.addedNodes.length !== 1 || r.removedNodes.length !== 1) return false;
+    const [now, before] = [r.addedNodes[0], r.removedNodes[0]];
+    return now.nodeType === 3 && before.nodeType === 3 && wordsOf(now.data) === wordsOf(before.data);
+  }
+
   /** @param {MutationRecord[]} records */
   function countRecords(records) {
     let n = 0;
     for (const r of records) {
-      if (isOwnNode(r.target)) continue;
+      if (isOwnNode(r.target) || onlyCounted(r)) continue;
       if (r.type === "childList") {
         const touched = [...r.addedNodes, ...r.removedNodes];
         if (touched.length && touched.every(isOwnNode)) continue;
@@ -140,7 +158,7 @@
         const o = new MutationObserver((records) => {
           mutationCount += countRecords(records);
         });
-        o.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
+        o.observe(root, { subtree: true, childList: true, attributes: true, characterData: true, characterDataOldValue: true });
         observers.push(o);
       },
     );
@@ -549,6 +567,7 @@
       snippet: capture(el, 0),
       landmark: landmarkOf(el),
       inContent: inContentArea(el, options.contentSelector),
+      empty: !el.firstElementChild && !el.shadowRoot && !(el.textContent || "").trim() && !el.hasAttribute("aria-owns"),
     };
   }
 
