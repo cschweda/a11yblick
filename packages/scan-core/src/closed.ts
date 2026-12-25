@@ -22,19 +22,28 @@ const ELEMENTS_MAX = 2000;
  * least. An answer too long for Node to turn into text ends the whole
  * scanner, past any catch, so it is counted first (sixth audit): every node
  * of any kind, its names, its attributes and its text, of which the browser
- * sends the first 10,000 characters. Run in a world of our own, where the
+ * sends the first 10,000 characters; and a document's two addresses and the
+ * style sheets it has adopted. Those of a closed shadow root cannot be seen
+ * from here: a page that stops the scanner all the same is read again last
+ * and alone, and then given up (`frontierClaim`). Run in a world of our own, where the
  * page's scripts have changed nothing.
  */
-const LENGTH = `function (limit) {
+const LENGTH = `function (limit, deep) {
   // Asked of the browser's own prototypes: a form answers with its fields' names for its own properties.
+  const sheets = (root) => 30 * Object.getOwnPropertyDescriptor(Object.getPrototypeOf(root) === ShadowRoot.prototype ? ShadowRoot.prototype : Document.prototype, "adoptedStyleSheets").get.call(root).length;
   const get = (of, key) => Object.getOwnPropertyDescriptor(of.prototype, key).get;
-  const typeOf = get(Node, "nodeType"), nameOf = get(Node, "nodeName"), valueOf = get(Node, "nodeValue"), attributesOf = get(Element, "attributes");
+  const typeOf = get(Node, "nodeType"), nameOf = get(Node, "nodeName"), valueOf = get(Node, "nodeValue"), attributesOf = get(Element, "attributes"), shadowOf = get(Element, "shadowRoot"), baseOf = get(Node, "baseURI"), addressOf = get(Document, "URL");
   let n = 0;
   const walk = Document.prototype.createTreeWalker.call(document, this, NodeFilter.SHOW_ALL);
+  if (typeOf.call(this) === 9) n += addressOf.call(this).length + baseOf.call(this).length + sheets(this);
+  else if (typeOf.call(this) === 11) n += sheets(this);
+  if (!deep) return n;
   for (let node = this; node && n <= limit; node = walk.nextNode()) {
     const type = typeOf.call(node);
     n += 200 + 2 * nameOf.call(node).length;
     if (type === 1) {
+      const shadow = shadowOf.call(node);
+      if (shadow) n += sheets(shadow);
       const list = attributesOf.call(node);
       for (let i = 0; i < list.length; i++) n += list.item(i).name.length + list.item(i).value.length;
     } else if (type === 10) n += node.publicId.length + node.systemId.length;
@@ -53,7 +62,7 @@ export interface ClosedParts {
 export async function closedParts(page: Page): Promise<ClosedParts> {
   const session: CDPSession = await page.context().newCDPSession(page);
   const ids: number[] = [];
-  const visit = (top: DomNode, closed: boolean, trees: { id: number; closed: boolean }[]) => {
+  const visit = (top: DomNode, closed: boolean, trees: { id: number | null; closed: boolean }[]) => {
     const stack: DomNode[] = [top];
     while (stack.length) {
       const node = stack.pop()!;
@@ -69,21 +78,39 @@ export async function closedParts(page: Page): Promise<ClosedParts> {
     }
   };
   try {
-    const { frameTree } = await session.send("Page.getFrameTree");
-    const { executionContextId } = await session.send("Page.createIsolatedWorld", { frameId: frameTree.frame.id });
-    const { root } = (await session.send("DOM.getDocument", { depth: 0 })) as { root: DomNode };
-    // One tree at a time: the document, then each shadow root in it. A frame is covered whole, so none is looked into.
-    const trees: { id: number; closed: boolean }[] = [{ id: root.backendNodeId, closed: false }];
     let left = config.scanning.picture.maxMarkupChars;
+    const tooLarge = () => new Error("the page is too large for a picture");
+    // Playwright already knows the frames, one by one. Only a list this short is asked for in one answer.
+    const frames = page.frames();
+    left -= frames.reduce((n, f) => n + f.url().length, 0);
+    if (frames.length > config.scanning.picture.maxFrames || left < 0) throw tooLarge();
     // The page's scripts stand still between the count and the description, so that nothing can grow in between.
     await session.send("Emulation.setScriptExecutionDisabled", { value: true });
+    const count = async (objectId: string, deep: boolean) => {
+      const { result } = await session.send("Runtime.callFunctionOn", { objectId, functionDeclaration: LENGTH, arguments: [{ value: left }, { value: deep }], returnByValue: true });
+      if (!(typeof result.value === "number" && result.value <= left)) throw tooLarge();
+      left -= result.value;
+    };
+    const { frameTree } = await session.send("Page.getFrameTree");
+    let world = 0;
+    let top = "";
+    type Tree = Omit<typeof frameTree, "childFrames"> & { childFrames?: Tree[] };
+    for (const waiting: Tree[] = [frameTree]; waiting.length; ) {
+      const { frame, childFrames } = waiting.pop()!;
+      waiting.push(...(childFrames ?? []));
+      const { executionContextId } = await session.send("Page.createIsolatedWorld", { frameId: frame.id });
+      const { result } = await session.send("Runtime.evaluate", { contextId: executionContextId, expression: "document" });
+      if (frame.id === frameTree.frame.id) [world, top] = [executionContextId, result.objectId!];
+      // A frame's own two addresses and sheets come with the element that holds it; what is in it does not.
+      else await count(result.objectId!, false);
+    }
+    // One tree at a time: the document, then each shadow root in it. A frame is covered whole, so none is looked into.
+    const trees: { id: number | null; closed: boolean }[] = [{ id: null, closed: false }];
     while (trees.length) {
       const { id, closed } = trees.pop()!;
-      const { object } = await session.send("DOM.resolveNode", { backendNodeId: id, executionContextId });
-      const { result } = await session.send("Runtime.callFunctionOn", { objectId: object.objectId!, functionDeclaration: LENGTH, arguments: [{ value: left }], returnByValue: true });
-      if (!(typeof result.value === "number" && result.value <= left)) throw new Error("the page is too large for a picture");
-      left -= result.value;
-      const { node } = (await session.send("DOM.describeNode", { backendNodeId: id, depth: -1 })) as { node: DomNode };
+      const objectId = id === null ? top : (await session.send("DOM.resolveNode", { backendNodeId: id, executionContextId: world })).object.objectId!;
+      await count(objectId, true);
+      const { node } = (await session.send("DOM.describeNode", { objectId, depth: -1 })) as { node: DomNode };
       visit(node, closed, trees);
       if (ids.length > ELEMENTS_MAX || trees.length > ELEMENTS_MAX) throw new Error("too much of the page is closed to be covered");
     }

@@ -43,6 +43,11 @@ describe("while a page is described", () => {
     ["the attributes of a form that hides what it is", 'const v="x".repeat(1e6);for(let i=0;i<40;i++){const f=document.createElement("form");for(const n of ["nodeType","nodeName","nodeValue","attributes","getAttributeNames","getAttribute"]){const e=document.createElement("input");e.name=n;f.append(e)}f.setAttribute("data-x",v);document.body.append(f)}'],
     ["attributes with capitals in their names", 'const v="x".repeat(1e6);for(let i=0;i<40;i++){const e=document.createElement("i");e.setAttributeNS(null,"DATA",v);document.body.append(e)}'],
     ["two attributes of one name", 'const v="x".repeat(1e6);for(let i=0;i<40;i++){const e=document.createElement("i");e.setAttributeNS("a","x","");e.setAttributeNS("b","x",v);document.body.append(e)}'],
+    ["the base address of the page", 'const e=document.createElement("base");e.href="http://x.test/"+"y".repeat(17e6);document.head.append(e)'],
+    ["the base addresses of its frames", 'for(let i=0;i<4;i++){const f=document.createElement("iframe");document.body.append(f);const e=f.contentDocument.createElement("base");e.href="http://x.test/"+"y".repeat(9e6);f.contentDocument.head.append(e)}'],
+    ["the addresses of its frames", 'for(let i=0;i<20;i++){const f=document.createElement("iframe");document.body.append(f);f.contentWindow.location.hash="y".repeat(1.9e6)}'],
+    ["the style sheets it has adopted", 'document.adoptedStyleSheets=Array(1.5e6).fill(new CSSStyleSheet())'],
+    ["those of an open shadow root", 'document.body.attachShadow({mode:"open"}).adoptedStyleSheets=Array(1.5e6).fill(new CSSStyleSheet())'],
   ])("%s count too", async (_what, script) => {
     const page = await browser.newPage();
     await page.setContent(`<p>x</p><script>${script}</script>`);

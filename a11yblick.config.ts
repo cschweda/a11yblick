@@ -504,6 +504,8 @@ export const scanning = {
     maxMarks: 60,
     /** Places covered in grey in one picture, at most; a page with more gets no picture. */
     maxCovered: 3_000,
+    /** A page with more frames than this gets no picture. */
+    maxFrames: 200,
     /** Characters of markup the scanner will ask the browser to describe at once, when it looks for the parts of a page its scripts cannot reach. */
     maxMarkupChars: 32_000_000,
     /** The web app serves no picture file larger than this. */
