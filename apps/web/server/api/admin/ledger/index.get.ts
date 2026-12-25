@@ -9,5 +9,5 @@ export default heavyHandler(async (event) => {
   const { db, lib } = await core();
   const q = getQuery(event);
   const { total, rows } = lib.ledgerEntries(db, { ...ledgerFilter(event), limit: Math.floor(Math.min(num(q.limit) ?? 50, 200)), offset: Math.floor(Math.min(num(q.offset) ?? 0, Number.MAX_SAFE_INTEGER)) });
-  return { total, rows: rows.map((r) => ({ ...r, entry: JSON.parse(r.entry) as unknown })) };
+  return { total, rows: rows.map((r) => ({ ...r, entry: lib.ledgerEntryOf(r) ?? { unreadable: r.entry.slice(0, 2000) } })) };
 });

@@ -20,7 +20,7 @@ import type { Network } from "./render.ts";
 import { applyExceptions, loadExceptions } from "./exceptions.ts";
 import { loadRuleMap, loadTrust } from "./rule-map.ts";
 import type { RuleMap, TrustTable } from "./rule-map.ts";
-import { FORMULA_VERSION, scorePage } from "./score.ts";
+import { FORMULA_VERSION, ratio, scorePage } from "./score.ts";
 import config, { scanning } from "../../../a11yblick.config.ts";
 import { checkBoxes, checkNumber, checkPageInfo, checkResolutions, checkPlaces, checkShot, checkStabilized } from "./answers.ts";
 import { closedParts } from "./closed.ts";
@@ -449,6 +449,21 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
         if (measured.length) result.contrast = measured;
       }
     }
+    let asked: ShotPlace[] = [];
+    if (scanning.imageText.read && result.status === "scanned") {
+      // Before the pictures, so that the page has seen nothing of them yet (design §5.12).
+      const failing = new Set(result.findings.filter((f) => f.check === FILE_NAME_CHECK && f.nodePath).map((f) => f.nodePath!));
+      // When it breaks off, at least one was not read, and nobody knows of which.
+      const images = await readImages(page, options.contentSelector ?? "", failing).catch(() => ({ asked: [], unread: 1 }));
+      result.imageText = { asked: images.asked.map((i) => i.evidence), unread: images.unread };
+      asked = images.asked.map((i) => i.place);
+      const findings = images.asked.map((i) => imageTextFinding(i.at, map)).filter((f) => f !== null);
+      if (findings.length) {
+        result.findings = [...result.findings, ...findings];
+        result.score = scorePage(result.findings, map);
+        labelSet([result], map);
+      }
+    }
     if (options.screenshot && result.status === "scanned") {
       // After everything that reads the page: the picture changes the page (outlines, blocked-out
       // fields), and only the phone measurement and the look at focus come after it, with what the picture added taken away. A page whose picture
@@ -458,22 +473,10 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
       const clean = options.cleanPicture ? await takeShot(page, []).catch(() => null) : null;
       if (clean) result.cleanPicture = clean.jpeg;
       const shot = await takeShot(page, result.findings).catch(() => null);
-      if (shot) result.screenshot = shot;
-    }
-    if (scanning.imageText.read && result.status === "scanned") {
-      // Reads the page as drawn, so what the picture added is taken away first (design §5.12).
-      const failing = new Set(result.findings.filter((f) => f.check === FILE_NAME_CHECK && f.nodePath).map((f) => f.nodePath!));
-      const images = await agent<void>(page, "clearShot").then(() => readImages(page, options.contentSelector ?? "", failing)).catch(() => null);
-      if (images) {
-        result.imageText = { asked: images.asked.map((i) => i.evidence), unread: images.unread };
-        const asked = images.asked.map((i) => imageTextFinding(i.at, map)).filter((f) => f !== null);
-        if (asked.length) {
-          result.findings = [...result.findings, ...asked];
-          const shot = result.screenshot;
-          if (shot) shot.places.push(...images.asked.map((i) => i.place).filter((p) => inPicture(p, shot.width, shot.height)));
-          result.score = scorePage(result.findings, map);
-          labelSet([result], map);
-        }
+      if (shot) {
+        const listed = new Set(shot.places.map((p) => p.path));
+        shot.places.push(...asked.filter((p) => !listed.has(p.path) && inPicture(p, shot.width, shot.height)));
+        result.screenshot = shot;
       }
     }
     if (scanning.crossCheck.run && result.status === "scanned") {
@@ -517,6 +520,8 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
         if (seen.length) result.focus = seen;
       }
     }
+    // Images nobody read, or a third engine that did not finish, are work left to do: no 100 (design §7.2).
+    if (result.score && (result.crossCheck === null || (result.imageText?.unread ?? 0) > 0)) result.score = { ...result.score, score: ratio(result.score.passed, result.score.failed, true) };
     return result;
   } catch (error) {
     result.status = "failed";
@@ -541,14 +546,20 @@ async function takeShot(page: Page, findings: Finding[], maxHeight: number = SHO
   const failed = findings.filter((f) => f.outcome === "failed" && f.nodePath);
   const wanted = [...new Set([...failed.filter((f) => f.scored), ...failed.filter((f) => !f.scored)].map((f) => f.nodePath!))];
   await page.evaluate(() => window.scrollTo(0, 0));
+  // What an earlier picture added goes first: thousands of blocks, each with its styles, are not to be described too.
+  await agent<void>(page, "clearShot");
   const closed = await closedParts(page);
   const covered = await closed.boxes().finally(() => closed.close());
-  const ready = checkShot(await agent(page, "prepareShot", wanted, SHOT_MAX_MARKS, covered), SHOT_MAX_MARKS);
+  const ready = checkShot(await agent(page, "prepareShot", wanted, SHOT_MAX_MARKS, covered, scanning.picture.maxCovered), SHOT_MAX_MARKS);
   // If what was blocked out cannot be shown to be on top, there is no picture.
   if (!ready.ok) throw new Error("the blocked-out parts could not be put on top of the page");
   const width = Math.min(ready.width, 1920);
   const height = Math.min(ready.height, maxHeight);
   const jpeg = await page.screenshot({ type: "jpeg", quality: 55, fullPage: true, clip: { x: 0, y: 0, width, height }, animations: "disabled", caret: "hide", timeout: 15_000 });
+  // The page's scripts ran while the picture was taken: one that took the blocks away, or moved what is under them, has no picture.
+  const after = await closedParts(page);
+  const still = await after.boxes().finally(() => after.close());
+  if ((await agent<boolean>(page, "shotStands", still)) !== true) throw new Error("the page changed while its picture was taken");
   const marks = ready.marks.filter((m) => m.y < height && m.x < width);
   const review = [...new Set(findings.filter((f) => f.outcome === "needsReview" && f.nodePath).map((f) => f.nodePath!))].slice(0, SHOT_MAX_PLACES);
   const places = checkPlaces(await agent(page, "placesOf", review), review).filter((p) => inPicture(p, width, height));

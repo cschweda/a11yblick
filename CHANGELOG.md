@@ -12,6 +12,8 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 - **100 now means finished (formula 3).** A page or a site shows 100 only when no test failed, every page was read, and nothing about WCAG 2.1 A or AA is left for a person to check. Until now it needed only the first. With anything left, the score is 99.9 at most, and the reason is written beside it. What is left is never counted as a failure, so a score below 100 does not change. That covers results neither engine could settle, results only the third engine reports, results a person judged a failure, and pages that could not be read, set aside or not.
 - **Settling the last open result gives the 100 at once,** with no new scan. A verdict that changes the score is written to the site's history and to the ledger.
+- **A check that did not finish holds a score at 99.9 too:** a large image nobody read, or a third engine that gave no answer. The next scan tries again. Up to 40 large images are now read on a page, not 6.
+- **A scan that is running, or was cancelled, no longer moves a score.** What was left to check is read from the last completed scan.
 - Each site whose number changes with this update gets one entry in its history and the ledger that says the rule changed, not the site.
 
 ### Added
@@ -20,6 +22,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Changed
 
+- **Every page stands in the middle of a wide screen,** and is a little wider. Lines of text are no longer than before.
 - **The public scores page is much shorter.** A site's card is about a third of its old height, with every figure still on it: the name, the page counts, the last check and the picture are in one bar, and the score, its change over time and the tests behind it stand side by side. What was repeated on every card is said once, above them.
 - **Cards stand out more, on every page of the app and on a11yblick.com.** In the light theme a card is now clearly darker than the page. In the dark theme, where the page is already near black, it is lighter than before. Edges are stronger in both, and small text was adjusted to stay readable on the new shades.
 - The Proof page no longer has "Not perfect, and still 100". In its place are the pages where nothing failed and something waits for a person, which now stop at 99.9.
@@ -28,6 +31,19 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 - The Pages list and the printed report rounded each page's score to a whole number, so a page at 99.9 was shown as 100%.
 - A change to how the score is added up no longer makes the next scan call real fixes "No longer reported": only a change to the tests does.
+- A broken list that was emptied is now counted as fixed. It was dropped without a trace.
+- A line of text that changes in more than its numbers while a page is tested is noticed even when the browser reports only the change.
+
+### Security
+
+The sixth audit's findings (`security/audits.json`), which now ends with an assessment of the whole app for managers and auditors.
+
+- A small hostile page could end the scanner's process while its picture was prepared. The size of a page's markup is counted first, and a page the scanner once stopped on is tried again last and alone.
+- A picture whose grey covers were removed or moved while it was taken is thrown away.
+- An update that starts while the database is busy tries its start-up work again, and `/health` says it is not ready until that is done.
+- A script signed in as an editor can no longer push a site's first scores out of its public history, or fill the ledger: repeating a decision writes nothing, and there is a limit a minute.
+- A picture of a real page on Proof is served only while the page is still on Proof, and asking for one costs almost nothing.
+- One ledger entry that cannot be read no longer keeps an admin from the others.
 
 ## [1.0.30] - 2026-12-25
 

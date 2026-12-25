@@ -56,9 +56,20 @@ export function frontierClaim(db: Db, scanId: number, onHeld?: () => void): Fron
       } else held.push(`select url from frontier where scan_id = ${other.id} and state ${other.id > scanId ? "<> 'skipped'" : "= 'claimed'"}`);
     }
     const free = held.map((query) => `and url not in (${query})`).join(" ");
-    const row = db.prepare(`select * from frontier where scan_id = ? and state = 'pending' ${free} order by (depth is not null), depth, url limit 1`).get(scanId) as FrontierRow | undefined;
+    // A page the scanner stopped on is read last, and with nothing beside it in any scan: if it is
+    // the one that stops it, it takes no other page down with it (sixth audit).
+    const running = "from frontier f join scans s on s.id = f.scan_id and s.state in ('discovering', 'scanning', 'finalizing', 'stalled') where f.state = 'claimed'";
+    if (db.prepare(`select 1 ${running} and f.lost > 0 limit 1`).get()) {
+      onHeld?.();
+      return null;
+    }
+    const row = db.prepare(`select * from frontier where scan_id = ? and state = 'pending' ${free} order by lost, (depth is not null), depth, url limit 1`).get(scanId) as FrontierRow | undefined;
     if (!row) {
       if (held.length && db.prepare("select 1 from frontier where scan_id = ? and state = 'pending' limit 1").get(scanId)) onHeld?.();
+      return null;
+    }
+    if (row.lost > 0 && db.prepare(`select 1 ${running} limit 1`).get()) {
+      onHeld?.();
       return null;
     }
     db.prepare("update frontier set state = 'claimed' where scan_id = ? and url = ?").run(scanId, row.url);

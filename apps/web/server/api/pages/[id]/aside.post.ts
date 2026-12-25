@@ -1,4 +1,6 @@
 import { core } from "../../../utils/core";
+import { mayDecide } from "../../../utils/decisions";
+import { heavyHandler } from "../../../utils/heavy";
 import { attempt, fail, idParam, record, sessionOf, siteOf, text } from "../../../utils/http";
 
 // Set a page aside, or put it back (design §7.3). A page no scan has managed
@@ -6,7 +8,7 @@ import { attempt, fail, idParam, record, sessionOf, siteOf, text } from "../../.
 // an admin; scans leave it alone until it is put back. The score says how
 // many pages are set aside wherever it appears, and the step is in its
 // history and in the audit log.
-export default defineEventHandler(async (event) => {
+export default heavyHandler(async (event) => {
   const session = sessionOf(event);
   const { db, lib } = await core();
   const pageId = idParam(event);
@@ -19,6 +21,7 @@ export default defineEventHandler(async (event) => {
   const reason = text(body.reason, 1000).trim();
   if (body.aside && reason.length < 10) return fail(400, "Give a reason, in a sentence, that someone reading the audit log later will understand.");
   const aside = body.aside;
+  mayDecide(event);
   await attempt(() => lib.setPageAside(db, pageId, aside, reason, session.user.email));
   await record(event, aside ? "page.set-aside" : "page.put-back", `page:${pageId}`, { site: page.site_id, url: page.url, reason: reason || undefined });
   return { ok: true };

@@ -131,10 +131,10 @@ body {
   min-height: 100vh;
 }
 
-/* The page: one left edge, generous margins, twelve columns. */
+/* The page: in the middle of a wide screen, generous margins, twelve columns. Text inside it stays flush left. */
 .page {
-  max-width: 88rem;
-  margin: 0;
+  max-width: 96rem;
+  margin: 0 auto;
   padding: 0 clamp(1rem, 4vw, 4.5rem);
 }
 .grid12 {
@@ -647,7 +647,10 @@ select.sel, input.inp, textarea.inp { max-width: 100%; }
    figures and its picture in the bar; score, change and the tests behind the
    score side by side under it. */
 .pub-read { margin: 0 0 1.25rem; }
-.pub-read p { margin: 0 0 0.6rem; max-width: 95ch; }
+/* On a wide screen, side by side: a line of text stays short enough to read, and no half of the page is empty. */
+.pub-read { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0.5rem 2.5rem; align-items: start; }
+.pub-read p { margin: 0; max-width: 80ch; }
+@media (max-width: 62rem) { .pub-read { grid-template-columns: minmax(0, 1fr); } }
 .pub-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.25rem; }
 .pub-name h2 { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.375rem, 2.4vw, 1.75rem); letter-spacing: -0.02em; line-height: 1.1; margin: 0; overflow-wrap: anywhere; }
 .pub-name p { overflow-wrap: anywhere; font-size: 0.875rem; }

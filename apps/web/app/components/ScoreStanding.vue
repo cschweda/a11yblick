@@ -3,7 +3,7 @@
 // (design §7.3): in words first, in colour second. Pages an admin set aside
 // are in neither: they are counted here, so the figure is never read as
 // covering them.
-const props = defineProps<{ score: number | null; provisional: boolean; pagesNotRead: number; pagesSetAside?: number; /** parts of the address the settings leave out */ partsLeftOut?: number; pagesIncluded: number; siteId?: number; link?: boolean; /** no test failed and it is not 100: why */ held?: "unread" | "aside" | "review" | null; /** what a page is called: "web page" where readers may think of files */ noun?: string }>();
+const props = defineProps<{ score: number | null; provisional: boolean; pagesNotRead: number; pagesSetAside?: number; /** parts of the address the settings leave out */ partsLeftOut?: number; pagesIncluded: number; siteId?: number; link?: boolean; /** no test failed and it is not 100: why */ held?: "unread" | "aside" | "review" | "tests" | null; /** what a page is called: "web page" where readers may think of files */ noun?: string }>();
 const page = computed(() => props.noun ?? "page");
 const pages = computed(() => `${page.value}s`);
 const all = computed(() => props.pagesIncluded + props.pagesNotRead);

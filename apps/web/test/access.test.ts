@@ -235,6 +235,43 @@ describe("one account asking for too much", () => {
   });
 });
 
+describe("a start that finds the database busy", () => {
+  it("still puts the page's nonce, the backups and the checkpoints in place", async () => {
+    const other = mkdtempSync(join(tmpdir(), "a11yblick-busy-"));
+    const scan = openDb(join(other, "a11yblick.db"));
+    auth.openAuthDb(join(other, "accounts.db")).close();
+    // Whoever has the scan database (the worker's container, a long write) keeps it.
+    scan.exec("begin immediate");
+    const said: string[] = [];
+    const at = Number(new URL(origin).port) + 1;
+    const second = spawn(process.execPath, [join(web, ".output/server/index.mjs")], {
+      cwd: web,
+      env: { PATH: process.env.PATH ?? "", A11YBLICK_APP_DIR: web, A11YBLICK_DB: join(other, "a11yblick.db"), A11YBLICK_ACCOUNTS_DB: join(other, "accounts.db"), A11YBLICK_BACKUPS: join(other, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(at) },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    second.stdout!.on("data", (chunk: Buffer) => said.push(chunk.toString()));
+    try {
+      let up = false;
+      for (let i = 0; i < 200 && !up; i++) {
+        up = await fetch(`http://localhost:${at}/health`).then((r) => r.ok, () => false);
+        if (!up) await new Promise((done) => setTimeout(done, 100));
+      }
+      expect(up).toBe(true);
+      expect(said.join("")).toContain("start-job-failed");
+      expect(said.join("")).toContain("/setup?token=");
+      const html = await (await fetch(`http://localhost:${at}/setup`)).text();
+      const scripts = html.match(/<script[^>]*>/g) ?? [];
+      expect(scripts.length).toBeGreaterThan(0);
+      for (const script of scripts) expect(script).toContain("nonce=");
+    } finally {
+      second.kill();
+      scan.exec("rollback");
+      scan.close();
+      rmSync(other, { recursive: true, force: true });
+    }
+  }, 40_000);
+});
+
 describe("a scan database that was tampered with", () => {
   it("is not read: a view in it could keep the web app busy for ever", async () => {
     db.exec("alter table worker_state rename to was; create view worker_state as with recursive c(x) as (select 1 union all select x + 1 from c) select x as id, x as heartbeat_at from c where x < 0");
@@ -686,5 +723,23 @@ describe("sessions", () => {
     // The right password is no use either until the tries have run out with time.
     const again = await signIn("admin@example.org", PASSWORD.admin);
     expect((await call("/api/auth/account", { as: again, method: "POST", body: { currentPassword: PASSWORD.admin, newPassword: "walnut trolley 93 glacier moth" } })).status).toBe(401);
+  });
+});
+
+describe("decisions by a script", () => {
+  it("are refused past the limit, and nothing more is written to the ledger", async () => {
+    const site = createSite(db, { name: "Marked", baseUrl: "https://marked.example.org/" }).id;
+    const scan = startScan(db, site, { type: "full", trigger: "user", versions: { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "3" } as never, pagesFound: 1, state: "scanning" });
+    storePage(db, site, scan, { url: "https://marked.example.org/", status: "scanned", statusReason: null, httpStatus: 200, title: "", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [], findings: [{ check: "image-alt", criteria: ["1.1.1"], scored: true, kind: null, rules: [], foundBy: ["axe"], fingerprint: "f", nodePath: "/img[1]", snippet: "<img>", outcome: "failed", label: "axe-only" }], score: { criteria: [{ criterion: "1.1.1", outcome: "failed" }], passed: 0, failed: 1, needsReview: 0, notApplicable: 0 } } as never, { map: loadRuleMap(), versionsChanged: false });
+    finishScan(db, scan, "completed");
+    const issue = (db.prepare("select id from issues where site_id = ?").get(site) as { id: number }).id;
+    const entries = () => (db.prepare("select count(*) as n from scan_ledger where site_id = ?").get(site) as { n: number }).n;
+    const before = entries();
+    const admin = await signIn("admin@example.org", PASSWORD.admin);
+    const statuses: number[] = [];
+    for (let i = 0; i < config.instance.decisionsPerMinute + 10; i++) statuses.push((await call(`/api/issues/${issue}/mark`, { as: admin, method: "POST", body: i % 2 ? { state: "open" } : { state: "false-positive", reason: "The picture is decoration." } })).status);
+    expect(statuses[0]).toBe(200);
+    expect(statuses.at(-1)).toBe(429);
+    expect(entries() - before).toBeLessThanOrEqual(config.instance.decisionsPerMinute);
   });
 });

@@ -326,6 +326,12 @@ export const instance = {
    * this many is refused (security audit of December 22, 2026, finding 2).
    */
   heavyRequestsPerAccount: 12,
+  /**
+   * Decisions (verdicts, false positives, pages set aside) one account may make
+   * in a minute. One that moves a score is written to the ledger for years, so
+   * a script must not be able to fill it (security audit of December 25, 2026).
+   */
+  decisionsPerMinute: 120,
   /** CSV downloads one account may have running at once. */
   downloadsPerAccount: 3,
   /** Screens being put together at once for one account; the next ones wait, and `waiting` is how many may. */
@@ -412,7 +418,7 @@ export const scanning = {
    * `remembered` is how many images' words are kept in memory, so that a
    * banner on every page is read once.
    */
-  imageText: { read: true, minSidePx: 200, minAreaPx: 90_000, scale: 2, maxWidthPx: 2_600, maxHeightPx: 3_000, minLetters: 4, minConfidence: 70, missingWords: 15, missingShare: 1 / 3, maxListed: 200, maxPerPage: 6, imageMs: 15_000, budgetMs: 30_000, remembered: 300 },
+  imageText: { read: true, minSidePx: 200, minAreaPx: 90_000, scale: 2, maxWidthPx: 2_600, maxHeightPx: 3_000, minLetters: 4, minConfidence: 70, missingWords: 15, missingShare: 1 / 3, maxListed: 200, maxPerPage: 40, imageMs: 15_000, budgetMs: 60_000, remembered: 300 },
   /**
    * A third engine, IBM's Equal Access Checker, beside the score and never in
    * it (design §5.14). `capMs`: the longest it may take on a page. It needs
@@ -496,6 +502,10 @@ export const scanning = {
     maxHeightPx: 6_000,
     /** Failing elements outlined and numbered in one picture, at most. */
     maxMarks: 60,
+    /** Places covered in grey in one picture, at most; a page with more gets no picture. */
+    maxCovered: 3_000,
+    /** Characters of markup the scanner will ask the browser to describe at once, when it looks for the parts of a page its scripts cannot reach. */
+    maxMarkupChars: 32_000_000,
     /** The web app serves no picture file larger than this. */
     maxBytes: 12 * MB,
     /** The small picture of a site's home page, on its card: this much of the top of the page. */

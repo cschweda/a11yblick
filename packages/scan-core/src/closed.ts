@@ -1,4 +1,5 @@
 import type { CDPSession, Page } from "playwright";
+import config from "../../../a11yblick.config.ts";
 import type { Box } from "./focus.ts";
 
 // Closed shadow roots (design §5.6): parts of a page that its own scripts,
@@ -16,6 +17,22 @@ interface DomNode {
 
 const ELEMENTS_MAX = 2000;
 
+/**
+ * How much text the attributes under a node hold; the browser sends all of it
+ * with a description. An answer too long for Node to turn into text ends the
+ * whole scanner, past any catch, so it is counted first (sixth audit). Run in
+ * a world of our own, where the page's scripts have changed nothing.
+ */
+const ATTRIBUTES = `function (limit) {
+  let n = 0;
+  for (const el of this.querySelectorAll("*")) {
+    n += 200;
+    for (const name of el.getAttributeNames()) n += name.length + el.getAttribute(name).length;
+    if (n > limit) return n;
+  }
+  return n;
+}`;
+
 export interface ClosedParts {
   /** where they are, in the page's coordinates */
   boxes(): Promise<Box[]>;
@@ -26,26 +43,39 @@ export interface ClosedParts {
 export async function closedParts(page: Page): Promise<ClosedParts> {
   const session: CDPSession = await page.context().newCDPSession(page);
   const ids: number[] = [];
-  const visit = (top: DomNode) => {
-    const stack: { node: DomNode; closed: boolean }[] = [{ node: top, closed: false }];
+  const visit = (top: DomNode, closed: boolean, trees: { id: number; closed: boolean }[]) => {
+    const stack: DomNode[] = [top];
     while (stack.length) {
-      const { node, closed } = stack.pop()!;
+      const node = stack.pop()!;
       if (closed && node.nodeType === 1) ids.push(node.backendNodeId);
-      for (const child of node.children ?? []) stack.push({ node: child, closed });
+      for (const child of node.children ?? []) stack.push(child);
       for (const root of node.shadowRoots ?? []) {
         // The browser's own controls are fields, and those are covered already.
         if (root.shadowRootType === "user-agent" && !closed) continue;
         const inside = closed || root.shadowRootType === "closed";
         if (inside && !closed) ids.push(node.backendNodeId);
-        stack.push({ node: root, closed: inside });
+        trees.push({ id: root.backendNodeId, closed: inside });
       }
     }
   };
-  const { root } = (await session.send("DOM.getDocument", { depth: -1, pierce: true })) as { root: DomNode };
-  visit(root);
-  if (ids.length > ELEMENTS_MAX) {
+  try {
+    const { frameTree } = await session.send("Page.getFrameTree");
+    const { executionContextId } = await session.send("Page.createIsolatedWorld", { frameId: frameTree.frame.id });
+    const { root } = (await session.send("DOM.getDocument", { depth: 0 })) as { root: DomNode };
+    // One tree at a time: the document, then each shadow root in it. A frame is covered whole, so none is looked into.
+    const trees: { id: number; closed: boolean }[] = [{ id: root.backendNodeId, closed: false }];
+    while (trees.length) {
+      const { id, closed } = trees.pop()!;
+      const { object } = await session.send("DOM.resolveNode", { backendNodeId: id, executionContextId });
+      const { result } = await session.send("Runtime.callFunctionOn", { objectId: object.objectId!, functionDeclaration: ATTRIBUTES, arguments: [{ value: config.scanning.picture.maxMarkupChars }], returnByValue: true });
+      if (!(typeof result.value === "number" && result.value <= config.scanning.picture.maxMarkupChars)) throw new Error("the page is too large for a picture");
+      const { node } = (await session.send("DOM.describeNode", { backendNodeId: id, depth: -1 })) as { node: DomNode };
+      visit(node, closed, trees);
+      if (ids.length > ELEMENTS_MAX || trees.length > ELEMENTS_MAX) throw new Error("too much of the page is closed to be covered");
+    }
+  } catch (error) {
     await session.detach().catch(() => {});
-    throw new Error("too much of the page is closed to be covered");
+    throw error;
   }
   return {
     async boxes() {

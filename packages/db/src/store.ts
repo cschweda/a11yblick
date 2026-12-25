@@ -1,6 +1,6 @@
 import { storedPairs } from "./stored.ts";
 import { FORMULA_VERSION, levelOf, ratio, scoredCriteria } from "@a11yblick/scan-core";
-import { isLeftToDo } from "./standard.ts";
+import { isAA, leftByPage } from "./standard.ts";
 import { imagePages } from "./images.ts";
 import { ledgerPage, ledgerReview, ledgerScan } from "./ledger.ts";
 import type { LedgerScore } from "./ledger.ts";
@@ -241,6 +241,8 @@ export function judged<T>(db: Db, siteId: number, note: string, work: () => T): 
  */
 export function recordFormula(db: Db): void {
   for (const { id } of db.prepare("select id from sites where deleting_at is null").all() as { id: number }[]) {
+    // While a scan runs the numbers are its business; the next start asks again.
+    if (db.prepare("select 1 from scans where site_id = ? and state not in ('completed', 'failed', 'cancelled') limit 1").get(id)) continue;
     const last = db.prepare("select score, formula_version from score_history where site_id = ? order by id desc limit 1").get(id) as { score: number | null; formula_version: string | null } | undefined;
     if (!last || last.formula_version === FORMULA_VERSION || last.score === siteScore(db, id).score) continue;
     transaction(db, () => recordScore(db, id, { cause: "review", note: "The rule for 100 changed, not the site: 100 now also means there is nothing left to check." }));
@@ -443,13 +445,14 @@ function storeFindings(db: Db, siteId: number, scanId: number, pageId: number, p
   // The page was scanned successfully and these are not on it any more: fixed,
   // if the tests are the ones that last found them. If they changed in between,
   // that may be why, and nobody can say it was fixed. (The formula only adds up: it takes no finding away.)
-  const open = db.prepare("select o.id, o.issue_id, o.node_path, i.check_id, i.state, seen.engine_versions is not gone.engine_versions or seen.rule_map_version is not gone.rule_map_version as by_update from occurrences o join issues i on i.id = o.issue_id join scans seen on seen.id = o.last_seen_scan join scans gone on gone.id = ? where o.page_id = ? and o.state = 'open'").all(scanId, pageId) as { id: number; issue_id: number; node_path: string | null; check_id: string; state: string; by_update: number }[];
+  const open = db.prepare("select o.id, o.issue_id, o.node_path, o.snippet, i.check_id, i.state, seen.engine_versions is not gone.engine_versions or seen.rule_map_version is not gone.rule_map_version as by_update from occurrences o join issues i on i.id = o.issue_id join scans seen on seen.id = o.last_seen_scan join scans gone on gone.id = ? where o.page_id = ? and o.state = 'open'").all(scanId, pageId) as { id: number; issue_id: number; node_path: string | null; snippet: string | null; check_id: string; state: string; by_update: number }[];
   // Still on the page as it was, and passed by the W3C's rule where an engine fails it: it was never
   // a failure, so nobody fixed it. It is taken back, not counted as a fix; the ledger keeps what earlier scans said.
-  const excepted = new Set(page.findings.filter((f) => f.exception && f.nodePath).map((f) => `${f.check}\u0000${f.nodePath}`));
+  // "As it was" is its HTML too: a broken list that was emptied is another list, and that is a fix.
+  const excepted = new Set(page.findings.filter((f) => f.exception && f.nodePath).map((f) => `${f.check}\u0000${f.nodePath}\u0000${f.snippet}`));
   for (const row of open) {
     if (seen.has(row.id)) continue;
-    if (excepted.has(`${row.check_id}\u0000${row.node_path}`)) {
+    if (excepted.has(`${row.check_id}\u0000${row.node_path}\u0000${row.snippet}`)) {
       db.prepare("delete from occurrences where id = ?").run(row.id);
       const left = db.prepare("select count(*) as n from occurrences where issue_id = ?").get(row.issue_id) as { n: number };
       if (left.n === 0 && row.state === "open") {
@@ -574,14 +577,19 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
   }
   // Gone from the page: an item nobody judged is dropped; a judged one is
   // kept, marked absent, in case the same thing comes back.
-  const rows = db.prepare("select id, verdict, agreement from review_items where page_id = ? and present = 1").all(pageId) as { id: number; verdict: string; agreement: string }[];
+  const rows = db.prepare("select id, verdict, agreement, check_id from review_items where page_id = ? and present = 1").all(pageId) as { id: number; verdict: string; agreement: string; check_id: string }[];
   for (const row of rows) {
     if (present.has(row.id)) continue;
     // The third engine was not run this time: nothing is known to have gone.
     if (row.agreement === "ibm-only" && !page.crossCheck) continue;
+    // Not every image was read: the one it is about may be among them.
+    if (row.agreement !== "ibm-only" && row.check_id === "image-of-text" && (!page.imageText || page.imageText.unread > 0)) continue;
     if (row.verdict === "unreviewed") db.prepare("delete from review_items where id = ?").run(row.id);
     else db.prepare("update review_items set present = 0 where id = ?").run(row.id);
   }
+  // What was open on the page in this scan. The score reads it from the last completed scan, not from the items
+  // themselves, which a scan under way is already changing (§7.3).
+  db.prepare(`update page_results set left_open = (select json_group_array(id) from review_items where page_id = ? and present = 1 and ${isAA("criteria")}) where scan_id = ? and page_id = ?`).run(pageId, scanId, pageId);
 }
 
 /**
@@ -615,6 +623,8 @@ export function markIssue(db: Db, issueId: number, state: "false-positive" | "ac
   transaction(db, () => {
     const issue = db.prepare("select site_id, state from issues where id = ?").get(issueId) as { site_id: number; state: string } | undefined;
     if (!issue) throw new Error("no such issue");
+    // The same decision again may change its reason. It moves nothing, so it is no new step in the history or the ledger.
+    const again = issue.state === state;
     db.prepare("update issues set state = ?, reason = ?, decided_by = ?, decided_at = ? where id = ?").run(state, state === "open" ? null : reason.trim(), state === "open" ? null : by, state === "open" ? null : now(), issueId);
     if (state === "open") {
       // Back under the lifecycle's control.
@@ -623,7 +633,7 @@ export function markIssue(db: Db, issueId: number, state: "false-positive" | "ac
     }
     // A false positive is the one decision that moves the score (§8.3), in
     // either direction. It never moves silently: the step is in the history.
-    if (state === "false-positive" || issue.state === "false-positive") {
+    if (!again && (state === "false-positive" || issue.state === "false-positive")) {
       recordScore(db, issue.site_id, { cause: "review", note: state === "false-positive" ? `issue ${issueId} marked a false positive${by ? ` by ${by}` : ""}` : `issue ${issueId} no longer marked a false positive${by ? ` (${by})` : ""}` });
     }
   });
@@ -682,7 +692,7 @@ export interface SiteScore {
    * (§7.2): pages not read, pages set aside unread, or results that wait for
    * a person or that a person confirmed as failures.
    */
-  held: "unread" | "aside" | "review" | null;
+  held: "unread" | "aside" | "review" | "tests" | null;
 }
 
 /**
@@ -744,8 +754,11 @@ export function siteScore(db: Db, siteId: number): SiteScore {
     out.why = `Not scored: ${unread}. A score is given only when every page was read.`;
   } else if (total > 0) {
     if (out.failed === 0) {
-      const left = () => (db.prepare(`select distinct page_id as id from review_items where site_id = ? and ${isLeftToDo()}`).all(siteId) as { id: number }[]).some((r) => included.has(r.id));
-      out.held = out.pagesNotRead > 0 ? "unread" : out.pagesSetAside > 0 ? "aside" : left() ? "review" : null;
+      const left = () => {
+        const pages = (db.prepare(leftByPage()).all(siteId) as { page_id: number; review: number; tests: number }[]).filter((r) => included.has(r.page_id));
+        return pages.some((r) => r.review) ? "review" : pages.length ? "tests" : null;
+      };
+      out.held = out.pagesNotRead > 0 ? "unread" : out.pagesSetAside > 0 ? "aside" : left();
     }
     out.score = ratio(out.passed, out.failed, out.held !== null);
     if (!partial && out.pagesSetAside > 0) out.why = `${out.pagesSetAside} ${out.pagesSetAside === 1 ? "page was" : "pages were"} set aside by an admin and ${out.pagesSetAside === 1 ? "is" : "are"} not in this figure.`;

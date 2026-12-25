@@ -39,7 +39,7 @@ export { nightlyDue, nightlyFiles, nightlyFolder, nightlyReport, noteNightlyFail
 export type { NightlyBackup, NightlyReport } from "./nightly.ts";
 export { homePictureAt, isHome, readFocus, readHomePicture, saveHomePicture, hasProofPicture, readProofPicture, saveProofPicture, readShot, saveFocus, saveShot, shotOf, shotRoot, tidyShots } from "./shots.ts";
 export type { ShotInfo } from "./shots.ts";
-export { ledgerEntries, ledgerHead, ledgerHeadFor, verifyLedger, pruneLedger, ledgerCsvRow, entryHash, LEDGER_HEADER, LEDGER_YEARS, GENESIS } from "./ledger.ts";
+export { ledgerEntries, ledgerHead, ledgerHeadFor, verifyLedger, pruneLedger, ledgerCsvRow, ledgerEntryOf, entryHash, LEDGER_HEADER, LEDGER_YEARS, GENESIS } from "./ledger.ts";
 export type { LedgerRow, LedgerFilter, LedgerCheck, LedgerKind, LedgerScore } from "./ledger.ts";
 export { QUESTIONS, answerQuestion, exportAnswer } from "./questions.ts";
 export type { Answer } from "./questions.ts";
@@ -47,5 +47,5 @@ export { siteEvidence, exportLedger } from "./views.ts";
 export type { SiteEvidence } from "./views.ts";
 export { exportImages, imagePages, imageRows, PDF_NOTE } from "./images.ts";
 export type { ImageKind, ImagePages, ImageRow } from "./images.ts";
-export { markProofPages, proofPages } from "./proof-pages.ts";
+export { markProofPages, onProof, proofPages } from "./proof-pages.ts";
 export type { ProofPage } from "./proof-pages.ts";

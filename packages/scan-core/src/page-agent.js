@@ -301,7 +301,7 @@
             seen += n;
             arm();
           });
-          o.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
+          o.observe(root, { subtree: true, childList: true, attributes: true, characterData: true, characterDataOldValue: true });
           local.push(o);
         },
       );
@@ -976,8 +976,9 @@
    * @param {number} maxMarks
    * @param {{x: number, y: number, w: number, h: number}[]} closed parts the page's scripts cannot look into, covered whole
    */
-  function prepareShot(wanted, maxMarks, closed) {
+  function prepareShot(wanted, maxMarks, closed, maxCovered) {
     clearShot();
+    shotStands = () => false;
     window.scrollTo(0, 0);
     const order = new Map(wanted.map((path, i) => [path, i]));
     /** @type {{path: string, x: number, y: number, w: number, h: number}[]} */
@@ -990,6 +991,7 @@
       }
     });
     hide.push(...closed);
+    if (hide.length > maxCovered) return { ok: false, marks: [], hidden: hide.length, width: 1, height: 1 };
     found.sort((a, b) => order.get(a.path) - order.get(b.path));
     const marks = found.slice(0, maxMarks).map((m, i) => ({ n: i + 1, ...m }));
 
@@ -1069,9 +1071,20 @@
       layer.hidePopover();
       layer.remove();
     }
+    // Asked after the picture was taken: the blocks are still on top, and
+    // nothing that has to be covered has moved out from under them.
+    shotStands = (closedNow) => {
+      if (!ok || !layer.isConnected || !proven()) return false;
+      const under = (r) => blocks.some(({ at }) => r.x >= at.x && r.y >= at.y && r.x + r.w <= at.x + at.w && r.y + r.h <= at.y + at.h);
+      const spots = new Set(hide.map((r) => `${r.x} ${r.y} ${r.w} ${r.h}`));
+      return [...privateBoxes(null), ...closedNow].every((r) => spots.has(`${r.x} ${r.y} ${r.w} ${r.h}`) || under(r));
+    };
     const root = document.documentElement;
     return { ok, marks, hidden: hide.length, width: Math.max(root.scrollWidth, root.clientWidth), height: Math.max(root.scrollHeight, root.clientHeight, document.body ? document.body.scrollHeight : 0) };
   }
+
+  /** @type {(closedNow: {x: number, y: number, w: number, h: number}[]) => boolean} */
+  let shotStands = () => false;
 
   /** Where elements a person has to look at are in the picture: nothing is drawn for them. */
   function placesOf(wanted) {
@@ -1108,6 +1121,7 @@
     pageInfo,
     largeImages,
     prepareShot,
+    shotStands: (closedNow) => shotStands(closedNow),
     placesOf,
     clearShot,
     privateOnScreen,

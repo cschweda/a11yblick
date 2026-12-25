@@ -98,6 +98,7 @@ async function add() {
             <dd v-else-if="site.score === null && site.why" class="small muted">{{ site.why }}</dd>
             <dd v-else-if="site.score !== null && !site.pagesSetAside" class="small muted">Every page read</dd>
             <dd v-if="site.held === 'review'" class="small">No failures. Not 100 yet: <NuxtLink :to="`/sites/${site.id}/review`">something waits for a person<span class="sr-only">: {{ site.name }}</span></NuxtLink></dd>
+            <dd v-if="site.held === 'tests'" class="small">No failures. Not 100 yet: a check did not finish. The next scan tries again.</dd>
             <dd v-if="site.pagesSetAside" class="small"><NuxtLink :to="{ path: `/sites/${site.id}/pages`, query: { status: 'set-aside' } }">{{ plural(site.pagesSetAside, "page") }} set aside<span class="sr-only">: {{ site.name }}</span></NuxtLink></dd>
           </div>
           <div class="sitecard-trend">

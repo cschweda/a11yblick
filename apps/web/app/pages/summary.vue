@@ -40,8 +40,10 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
       <!-- Said once for every card below, so that no card has to repeat it. -->
       <div v-if="s.sites.length" class="pub-read">
         <p>Every web page is tested twice: by <span class="eng" data-engine="alfa">Alfa</span>, Siteimprove’s engine, and by <span class="eng" data-engine="axe">axe-core</span>, Deque’s. One WCAG 2.1 A or AA requirement on one web page is one test. Each score is the share of tests that passed. The combined score is not an average of the two. It brings both engines’ results together, test by test, so it can be higher or lower than either one. <a href="#made-h">How the two are combined</a></p>
-        <p>In each chart, one dot is one check that gave a score, oldest to newest.</p>
-        <ScoreKey />
+        <div>
+          <ScoreKey />
+          <p style="margin-top: 0.6rem">In each chart, one dot is one check that gave a score, oldest to newest.</p>
+        </div>
       </div>
       <section v-for="site in s.sites" :key="site.address" class="pub-site panel" :aria-label="site.name">
         <div class="pub-name">
