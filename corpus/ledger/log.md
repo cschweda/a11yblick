@@ -100,3 +100,21 @@ Engines: Alfa 0.121.0, axe-core 4.14.1. Rule map 0.1.0.
 - traps › 36-wrong-language-code/flawed: (absent) → {"status":"scanned","score":83.3,"criteria":{"1.3.1":"passed","1.4.3":"passed","1.4.4":"passed","2.4.2":"passed","3.1.1":"failed","4.1.2":"passed"},"issues":["alfa-sia-r87 0f4c450e8b386dac ×1 unscored","html-lang-valid e228bb75afdaca12 ×1 scored"],"needsReview":0}
 - traps › 36-wrong-language-code/twin: (absent) → {"status":"scanned","score":100,"criteria":{"1.3.1":"passed","1.4.3":"passed","1.4.4":"passed","2.4.2":"passed","3.1.1":"passed","4.1.2":"passed"},"issues":["alfa-sia-r87 68442587274c8666 ×1 unscored"],"needsReview":0}
 
+## 2026-12-25
+
+**Reason:** Formula 3: 100 means nothing is left to do. Two trap pages and nine recorded pages with no failed test, but with a scored criterion waiting for a person, go from 100 to 99.9 (design §7.2, decided December 25, 2026).
+
+Engines: Alfa 0.121.0, axe-core 4.14.1. Rule map 0.1.0.
+
+- traps › 22-needs-review/flawed › score: 100 → 99.9
+- traps › 26-image-of-text/flawed › score: 100 → 99.9
+- recorded › icjia-funding › score: 100 → 99.9
+- recorded › icjia-grant-status › score: 100 → 99.9
+- recorded › icjia-home › score: 100 → 99.9
+- recorded › icjia-hub-home › score: 100 → 99.9
+- recorded › icjia-meeting › score: 100 → 99.9
+- recorded › icjia-news › score: 100 → 99.9
+- recorded › icjia-programs › score: 100 → 99.9
+- recorded › icjia-publication-a › score: 100 → 99.9
+- recorded › icjia-publication-b › score: 100 → 99.9
+

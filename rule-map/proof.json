@@ -6,8 +6,8 @@
     "ibm": "4.0.36"
   },
   "tests": {
-    "total": 744,
-    "passed": 744
+    "total": 780,
+    "passed": 780
   },
   "act": {
     "cases": 1213,
@@ -50,6 +50,6 @@
   "selfScan": {
     "screens": 46,
     "failures": 0,
-    "toReview": 202
+    "toReview": 208
   }
 }
