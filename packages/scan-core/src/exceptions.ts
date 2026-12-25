@@ -37,11 +37,14 @@ export function loadExceptions(dir: string = RULE_MAP_DIR): ExceptionList {
  */
 export function applyExceptions(results: NormalizedResult[], list: ExceptionList = loadExceptions()): NormalizedResult[] {
   const byRule = new Map(list.exceptions.map((e) => [e.rule, e]));
+  const exceptionFor = (r: NormalizedResult) => (r.outcome === "failed" && r.empty && r.nodePath !== null ? byRule.get(ruleKey(r.engine, r.ruleId)) : undefined);
+  const at = (r: NormalizedResult) => `${r.check}\u0000${r.nodePath}`;
+  // Another rule's failure of the same element, from either engine, stands, and this one with it.
+  // Gathered once: a page can hold any number of these.
+  const alsoFailed = new Set(results.filter((r) => r.outcome === "failed" && !exceptionFor(r)).map(at));
   return results.map((r) => {
-    const e = r.outcome === "failed" ? byRule.get(ruleKey(r.engine, r.ruleId)) : undefined;
-    if (!e || !r.empty || r.nodePath === null) return r;
-    // Another rule's failure of the same element, from either engine, stands, and this one with it.
-    if (results.some((o) => o !== r && o.outcome === "failed" && o.check === r.check && o.nodePath === r.nodePath && ruleKey(o.engine, o.ruleId) !== e.rule)) return r;
+    const e = exceptionFor(r);
+    if (!e || alsoFailed.has(at(r))) return r;
     return { ...r, outcome: "passed", exception: e.act };
   });
 }

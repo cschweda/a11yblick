@@ -6,19 +6,22 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [1.0.28] - 2026-12-24
 
+Scores can change with this release, and more results can appear under Needs review. 1.0.27 was not released; its changes are here.
+
 ### Scoring
 
 - **Where the W3C's own rule passes what an engine fails, the W3C's rule now decides.** There is one such case so far: a list with nothing in it, such as the place where a site will later show a notification. Alfa fails it; the W3C's rule passes it. It never applies when axe-core fails the element too. Every case is listed with its reason on the technical details page, here and on a11yblick.com. Issues that were only this are taken back, not counted as fixed. The scan ledger keeps what earlier scans said.
 - **A page with a clock on it can be scored.** A page is left out of the score if it changes while it is tested. A line of text in which only the numbers change ("Up 6h 36m 7s") no longer counts as a change. Any change of wording, or to the page's code, still does.
 
-## [1.0.27] - 2026-12-24
-
-Scores can change with this release, and more results can appear under Needs review.
-
 ### Fixed
 
 - **Alfa now sees each site's whole design.** On meeting one kind of style rule it does not know, Alfa dropped the entire style sheet without saying so. On 8 of the 9 sites then monitored it had tested pages without their main style sheet. axe-core was not affected and tested every page in full, so what the two engines both test was still tested once. On the home pages of those sites no new failure was found; one false alarm is gone (a hidden message for screen readers, taken for visible text). Alfa now also asks whether the keyboard focus can be seen where a style sheet changes it, so Needs review grows on some sites.
 - "Last scanned" says what became of every address, so that it adds up beside "Pages in the score": "15 addresses: 14 pages tested, 1 not a web page".
+
+### Tests
+
+- The carousel trap page changes its words, many times a second. It had changed only a number, and slowly enough for a scan to fit between two slides.
+- The test of how many live status streams one account may hold keeps hold of its own connections. Node could close one in the middle of the test, which then failed; the limit itself always held.
 
 ## [1.0.26] - 2026-12-24
 

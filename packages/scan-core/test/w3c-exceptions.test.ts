@@ -54,6 +54,13 @@ describe("an exception by the W3C's rule", () => {
     expect(out.map((r) => r.outcome)).toEqual(["failed", "failed"]);
   });
 
+  it("takes no time on a page made of empty lists", () => {
+    const many = Array.from({ length: 40_000 }, (_, i) => ({ engine: "alfa", ruleId: "sia-r68", outcome: "failed", check: CHECK, criteria: ["1.3.1"], level: "A", nodePath: `/ol[${i}]`, hasTarget: true, snippet: null, snippetTree: null, landmark: null, inContent: null, message: "", empty: true }) as const).map((r) => ({ ...r, criteria: [...r.criteria] }));
+    const at = performance.now();
+    expect(applyExceptions(many).every((r) => r.outcome === "passed")).toBe(true);
+    expect(performance.now() - at).toBeLessThan(1_000);
+  }, 60_000);
+
   it("names a rule that exists, for the same W3C rule, with its reason in words", () => {
     const map = loadRuleMap();
     const { version, exceptions } = loadExceptions();

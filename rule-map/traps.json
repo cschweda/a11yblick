@@ -1,5 +1,5 @@
 {
- "countedOn": "2026-12-24",
+ "countedOn": "2026-12-25",
  "engines": {
   "alfa": "0.121.0",
   "axe": "4.14.1"
@@ -943,7 +943,7 @@
    "trap": "16-carousel",
    "page": "flawed",
    "title": "A page that never stops moving",
-   "plain": "Its slides change several times a second, so two looks at it would not agree.",
+   "plain": "Its slides change many times a second, so two looks at it would not agree.",
    "fix": null,
    "live": false,
    "status": "unstable",

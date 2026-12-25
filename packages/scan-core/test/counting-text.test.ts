@@ -1,7 +1,9 @@
+import { createServer } from "node:http";
 import { chromium } from "playwright";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { agent, installAgent } from "../src/render.ts";
+import { scanPage } from "../src/scan.ts";
 
 // A page is tested while it stands still. A line whose numbers count up
 // ("Up 6h 36m 7s") cannot change what is found; anything else can (design §5.3).
@@ -49,4 +51,23 @@ describe("what counts as a change while a page is tested", () => {
     expect(await changes('<style id="s">p{font-size:16px}</style>', `document.getElementById("s").textContent = "p{font-size:2px}"`)).toBeGreaterThan(0);
     expect(await changes('<img id="i" alt="Chart 1">', `document.getElementById("i").alt = "Chart 2"`)).toBeGreaterThan(0);
   });
+});
+
+describe("a page that never stands still", () => {
+  const tick = (words: string) => `<!doctype html><html lang="en"><head><title>Status</title></head><body><main><h1>Status</h1><p id="p">Up 6h 36m 0s</p></main>
+    <script>let n = 0; setInterval(() => { n++; document.getElementById("p").textContent = ${words}; }, 10)</script></body></html>`;
+  const scan = async (html: string) => {
+    const server = createServer((_, res) => res.writeHead(200, { "content-type": "text/html" }).end(html));
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    try {
+      return await scanPage(browser, `http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    } finally {
+      server.close();
+    }
+  };
+
+  it("is scored when only a clock ticks, and is not when its words change", async () => {
+    expect(await scan(tick('"Up 6h 36m " + n + "s"'))).toMatchObject({ status: "scanned", score: { score: 100 } });
+    expect(await scan(tick('n % 2 ? "Open" : "Closed"'))).toMatchObject({ status: "unstable", score: null });
+  }, 90_000);
 });
