@@ -20,7 +20,7 @@ a11yblick crawls your websites on a schedule, checks every page with open-source
 - **Open source.** MIT licensed.
 - **Self-hosted.** Run your own private instance with Docker Compose; your data stays on your server.
 - **Private by default.** Every instance requires login. No public sign-up.
-- **Honest.** One score, a published formula, and accuracy tested against the W3C's own ACT test cases.
+- **Honest.** One score, a published formula, no 100 while anything is left to do, and accuracy tested against the W3C's own ACT test cases.
 
 > **Status: version 1.0, released December 21, 2026.** Everything planned for v1 is built and passes its tests and accuracy gates, and a first instance has been monitoring real sites on a real server since December 2026. It was released on the maintainer's decision, after that use, and not because the four tests first set for it were met: it has not yet run unattended for two weeks (the test first asked for four), its findings have not yet been checked against pages judged by a person, and nobody but the maintainer has installed it. It is maintained by one person. Releases are in the [changelog](CHANGELOG.md). The plan is in [docs/design.md](docs/design.md); what has and has not been checked, phase by phase, is in its section 16.
 
@@ -45,7 +45,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 | ![Admin, People: accounts with their roles, and the form that invites someone by email](.github/assets/screens/people.png) | ![The Security page: each red team and blue team audit with its findings and what was done](.github/assets/screens/security.png) |
 | **People.** Four roles: Superadmin, Admin, Editor, and Auditor (reads everything, starts nothing, downloads nothing). No public sign-up; people are invited, by email where the instance has it set up. | **Security.** Every red team and blue team audit, each finding and its fix, with the file it was in. |
 | ![The "Can I trust this?" page: counts read from the running instance](.github/assets/screens/trust.png) | ![The public summary: each chosen site's score, its change over time, pages tested and when, open without signing in when an admin turns it on](.github/assets/screens/summary.png) |
-| **Can I trust this?** Live counts from the instance, the two engines explained, and what the test suite measured. | **The public summary** (off until an admin turns it on). Scores, how each is made and their change over time, for people without an account. Nothing else is public. |
+| **Can I trust this?** Live counts from the instance, the two engines explained, and what the test suite measured. | **The public summary** (off until an admin turns it on). Scores, how each is made and their change over time, for people without an account. No finding, page address or issue count is on it. |
 | ![The landing site at a11yblick.com](.github/assets/screens/landing.png) | ![The sample reports on a11yblick.com, with a guided tour](.github/assets/screens/samples.png) |
 | **[a11yblick.com](https://a11yblick.com)**, the public site (`apps/site`, on Netlify). | **[Sample reports](https://a11yblick.com/samples/)** from a real scan of an invented site, with a guided tour. Every row opens. |
 
@@ -59,6 +59,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **Check one page**: any public web address, scored at once with every finding, without adding a site.
 - **Live scan status**: progress, pages per hour, estimated finish, and a fair queue. A rescan of a few pages runs beside a long scan instead of waiting for it.
 - **One honest score**, pooled across pages by WCAG success criterion, with a published formula. Shown with how many pages it covers, what automation can't test, and any items a reviewer removed as false positives.
+- **100 means finished.** A page or a site shows 100 only when no test failed, every page was read, and nothing about WCAG 2.1 A or AA is waiting for a person, the third engine's reports included. Anything left holds it at 99.9, and the reason stands beside the score. What is waiting is never counted as a failure.
 - **Never a false "fixed."** An issue is fixed only when its pages were successfully rescanned and it's gone. If a11yblick's own tests changed in between, that may be the reason, so it is called "no longer reported", not fixed. Pages that time out, are blocked by a firewall, or weren't scanned prove nothing — and firewall challenge pages are never scored.
 - **Success-criterion view** of every WCAG 2.1 A/AA criterion: failing, passing, needs review, not applicable, or not testable automatically.
 - **Two engines, one answer**: every page is checked by both Alfa (Siteimprove's open-source engine) and axe-core (the industry standard). Their findings are reconciled into one score; every issue shows which engine found it and each engine's rule ID, and engine rules that fail the W3C's own test cases are trusted less.
@@ -86,6 +87,8 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **Four roles** (Superadmin, Admin, Editor, Auditor), invitations by email, and an audit log of who did what.
 - **A status page** and a status dot on every screen: operational, degraded or outage.
 - **A public summary**, off by default: the chosen sites' scores, how each is made (Alfa alone, axe-core alone, combined) and their history, and nothing else.
+- **A Proof page**: pages broken on purpose beside their repaired twins, what each engine made of them, and real pages that a superadmin picks one by one, each with its figures and a picture of the page as it was scanned. Form contents, email addresses and phone numbers are covered in the picture, and nothing is outlined on it.
+- **One card for each site**, with the site's name in a bar across the top, so that on a page about several sites it is plain which figures belong to which.
 - **Swiss-inspired interface**, dark mode by default with a light mode toggle, fully keyboard accessible.
 
 ### A note on scores
@@ -163,7 +166,7 @@ Three tests were first set for v1: ICJIA's sites monitored for four straight wee
 
 ## Security audits
 
-a11yblick is audited by a red team (attack it) and a blue team (fix what was found) each week in which its code has changed; `pnpm audits:due` says whether one is owed. Every audit is listed here, newest first, with each finding and what was done about it. The same record is on the Security page of a running instance and at [a11yblick.com/security](https://a11yblick.com/security/). To report a problem, see [SECURITY.md](SECURITY.md).
+a11yblick is audited by a red team (attack it) and a blue team (fix what was found) each week in which its code has changed; `pnpm audits:due` says whether one is owed. Every audit is listed here, newest first, with each finding and what was done about it. From the sixth on, each also carries an assessment of the whole app for managers and auditors: what is strong, what a careful reader asks, and what is safe today but worth looking into. The same record is on the Security page of a running instance and at [a11yblick.com/security](https://a11yblick.com/security/). To report a problem, see [SECURITY.md](SECURITY.md).
 
 <!-- audits:start (written by pnpm audits:sync from security/audits.json; do not edit by hand) -->
 
