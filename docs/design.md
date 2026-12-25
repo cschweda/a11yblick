@@ -793,7 +793,7 @@ Recorded pages make real-world tests reproducible: the same bytes every run, no 
 | **Trap truths** | Every trap's designed verdicts hold; a flawed twin never outscores its correct twin; the Proof page's figures are this run's | Yes |
 | **Recorded-page verdicts** | Results on recorded pages match the human-verified verdicts, or the difference is recorded as a known engine limitation | Yes |
 | **Score ledger** | Exact scores, verdicts, and groupings for all corpus pages are pinned; any change fails until re-blessed with a written reason, appended to a log | Yes |
-| **Legal basis** | Every point below 100 traces to a failing WCAG 2.1 A/AA criterion, and every failing criterion affects the score | Yes |
+| **Legal basis** | Every point below 100 traces to a failing WCAG 2.1 A/AA criterion (or, at exactly 99.9, to a scored criterion that waits for a person, §7.2), and every failing criterion affects the score | Yes |
 | **Lifecycle** | Scripted scan sequences: a fixed occurrence on a rescanned page becomes `fixed`; on an unscanned, failed, or blocked page it stays `open`; a 404 page becomes `page-gone`; a reappearance becomes `regressed` | Yes |
 | **Grouping** | Same template defect across pages groups into one issue; different defects never merge | Yes |
 | **Determinism** | Each recorded page scanned five times (three concurrently) gives identical results | Yes |

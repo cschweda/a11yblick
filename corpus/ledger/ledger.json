@@ -2258,7 +2258,7 @@
     },
     "22-needs-review/flawed": {
       "status": "scanned",
-      "score": 100,
+      "score": 99.9,
       "criteria": {
         "1.3.1": "passed",
         "1.4.3": "needsReview",
@@ -2401,7 +2401,7 @@
     },
     "26-image-of-text/flawed": {
       "status": "scanned",
-      "score": 100,
+      "score": 99.9,
       "criteria": {
         "1.1.1": "passed",
         "1.3.1": "passed",
@@ -2798,7 +2798,7 @@
   "recorded": {
     "icjia-home": {
       "status": "scanned",
-      "score": 100,
+      "score": 99.9,
       "criteria": {
         "1.1.1": "passed",
         "1.3.1": "passed",
@@ -2844,7 +2844,7 @@
     },
     "icjia-publication-a": {
       "status": "scanned",
-      "score": 100,
+      "score": 99.9,
       "criteria": {
         "1.1.1": "passed",
         "1.3.1": "passed",
@@ -2892,7 +2892,7 @@
     },
     "icjia-publication-b": {
       "status": "scanned",
-      "score": 100,
+      "score": 99.9,
       "criteria": {
         "1.1.1": "passed",
         "1.3.1": "passed",
@@ -2939,7 +2939,7 @@
     },
     "icjia-meeting": {
       "status": "scanned",
-      "score": 100,
+      "score": 99.9,
       "criteria": {
         "1.1.1": "passed",
         "1.3.1": "passed",
@@ -2982,7 +2982,7 @@
     },
     "icjia-news": {
       "status": "scanned",
-      "score": 100,
+      "score": 99.9,
       "criteria": {
         "1.1.1": "passed",
         "1.3.1": "passed",
@@ -3100,7 +3100,7 @@
     },
     "icjia-programs": {
       "status": "scanned",
-      "score": 100,
+      "score": 99.9,
       "criteria": {
         "1.1.1": "passed",
         "1.3.1": "passed",
@@ -3186,7 +3186,7 @@
     },
     "icjia-funding": {
       "status": "scanned",
-      "score": 100,
+      "score": 99.9,
       "criteria": {
         "1.1.1": "passed",
         "1.3.1": "passed",
@@ -3246,7 +3246,7 @@
     },
     "icjia-grant-status": {
       "status": "scanned",
-      "score": 100,
+      "score": 99.9,
       "criteria": {
         "1.1.1": "passed",
         "1.3.1": "passed",
@@ -3283,7 +3283,7 @@
     },
     "icjia-hub-home": {
       "status": "scanned",
-      "score": 100,
+      "score": 99.9,
       "criteria": {
         "1.1.1": "passed",
         "1.3.1": "passed",
