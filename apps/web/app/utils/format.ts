@@ -135,7 +135,7 @@ const AGREEMENT: Record<string, string> = {
   "axe-only": "axe-core only",
   "alfa-failed-axe-unsure": "Alfa failed it; axe-core could not tell",
   "axe-failed-alfa-unsure": "axe-core failed it; Alfa could not tell",
-  "needs-review": "Neither engine could tell",
+  "needs-review": "An engine could not tell; none reported a failure",
   "low-trust-review": "Reported by a rule that is not trusted to decide alone",
   "own-check": "a11yblick's own check; both engines passed the image",
   "own-review": "An image full of text, which no engine reads",

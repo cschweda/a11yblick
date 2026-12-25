@@ -104,7 +104,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
           </div>
           <ScanNote :scanning="data.scanning" :done="rescanned" what="This page" />
           <p v-if="(issue.state === 'false-positive' || issue.state === 'acknowledged') && issue.reason" class="notice">
-            Marked {{ stateOf(issue.state).word.toLowerCase() }}<template v-if="issue.decidedBy"> by {{ issue.decidedBy }}</template><template v-if="issue.decidedAt"> on <AppTime :at="issue.decidedAt" format="date" /></template>: “{{ issue.reason }}”
+            Marked {{ stateOf(issue.state).word.toLowerCase() }}<template v-if="issue.decidedBy"> by {{ issue.decidedBy }}</template><template v-if="issue.decidedAt"> on <AppTime :at="issue.decidedAt" /></template>: “{{ issue.reason }}”
           </p>
       </section>
       <div class="panelstack">

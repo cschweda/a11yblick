@@ -363,6 +363,56 @@ describe("tables", () => {
     expect(pages.filter((p) => p.status !== "scanned" && p.status !== null).every((p) => p.triedAt !== null)).toBe(true);
   });
 
+  it("an engine's own failure says what became of it: who judged it, when, why, and how to fix it", () => {
+    const row = engineDetail(r.db, r.siteId, { engine: "axe", outcome: "passed", limit: 500 }).rows.find((x) => x.reconciled === "passed" && x.questions.waiting === 0)!;
+    const scan = scanList(r.db, r.siteId).rows[0]!.id;
+    const add = r.db.prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, first_seen_scan, last_seen_scan) values (?, ?, ?, 'color-contrast', ?, '<p>…</p>', 'low-trust-review', ?, ?, ?)");
+    for (const n of [1, 2]) add.run(r.siteId, `fp-engine-${n}`, row.pageId, `/html/body/p[${n}]`, JSON.stringify([row.criterion]), scan, scan);
+    const now = () => engineDetail(r.db, r.siteId, { engine: "axe", outcome: "passed", criterion: row.criterion, limit: 500 });
+    const mine = () => now().rows.find((x) => x.pageId === row.pageId)!;
+    const [a, b] = reviewList(r.db, r.siteId, { pageId: row.pageId, criterion: row.criterion }).rows.filter((x) => x.agreement === "low-trust-review");
+    // Open: the check is not simply "passed", and the page can be told so.
+    expect(mine().questions).toMatchObject({ waiting: 2, pass: 0, fail: 0, last: null });
+    expect(now().standing.waiting).toBeGreaterThanOrEqual(1);
+    expect(mine().questions.help[0]).toMatchObject({ wrong: expect.any(String), fix: expect.any(String) });
+    // A failure an engine reported is set aside only with a reason.
+    expect(() => setVerdict(r.db, a!.id, "pass", "ada@example.org")).toThrow(/reason/);
+    setVerdict(r.db, a!.id, "pass", "ada@example.org", "measured by hand: 7.9 to 1");
+    setVerdict(r.db, b!.id, "pass", "ada@example.org", "the same");
+    expect(mine().questions).toMatchObject({ waiting: 0, pass: 2, fail: 0, last: { by: "ada@example.org", note: "the same", at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) } });
+    setVerdict(r.db, b!.id, "fail", "ada@example.org");
+    // The evidence page says how many of an engine's failures the score counts.
+    for (const engine of ["alfa", "axe"] as const) expect(siteRecord(r.db, r.siteId)!.engineFailures[engine].counted).toBe(engineDetail(r.db, r.siteId, { engine, outcome: "failed", limit: 500 }).rows.filter((x) => x.reconciled === "failed").length);
+    expect(mine().questions).toMatchObject({ waiting: 0, pass: 1, fail: 1 });
+    r.db.prepare("delete from review_items where fingerprint like 'fp-engine-%'").run();
+  });
+
+  it("a check whose failure was marked a false positive counts as passed on an engine's own list, with who, when and why", () => {
+    const failed = () => engineDetail(r.db, r.siteId, { engine: "axe", outcome: "failed", limit: 500 });
+    const row = failed().rows.find((x) => x.reconciled === "failed" && x.issues.length === 1)!;
+    expect(row.issues[0]).toMatchObject({ state: "open", wrong: expect.any(String), fix: expect.any(String) });
+    const before = failed();
+    markIssue(r.db, row.issues[0]!.id, "false-positive", "It is decoration.", "ada@example.org");
+    const after = failed();
+    const now = after.rows.find((x) => x.pageId === row.pageId && x.criterion === row.criterion)!;
+    expect(now).toMatchObject({ reconciled: "passed", issues: [{ state: "false-positive", by: "ada@example.org", reason: "It is decoration.", at: expect.stringMatching(/T/) }] });
+    expect(after.standing.falsePositive).toBeGreaterThan(before.standing.falsePositive);
+    expect(after.countedAs.failed ?? 0).toBeLessThan(before.countedAs.failed!);
+    markIssue(r.db, row.issues[0]!.id, "open", "", "ada@example.org");
+    expect(failed().countedAs).toEqual(before.countedAs);
+  });
+
+  it("pages where a test did not finish are listed", () => {
+    expect(pageList(r.db, r.siteId, { status: "unfinished" }).total).toBe(0);
+    const page = pageList(r.db, r.siteId, { status: "scanned" }).all[0]!;
+    const result = r.db.prepare("select id, images_unread from page_results where page_id = ? order by scan_id desc limit 1").get(page.id) as { id: number; images_unread: number | null };
+    r.db.prepare("update page_results set images_unread = 2 where id = ?").run(result.id);
+    expect(pageList(r.db, r.siteId, { status: "unfinished" }).all.map((p) => p.id)).toEqual([page.id]);
+    expect(pageDetail(r.db, page.id)!.unfinished).toEqual({ images: 2, crossCheck: false });
+    r.db.prepare("update page_results set images_unread = ? where id = ?").run(result.images_unread, result.id);
+    expect(pageDetail(r.db, page.id)!.unfinished).toEqual({ images: 0, crossCheck: false });
+  });
+
   it("a review verdict is recorded and counted, and never moves the score", () => {
     // The demo site plants only certain failures; make one uncertain item to judge.
     const page = pageList(r.db, r.siteId).all[0]!;

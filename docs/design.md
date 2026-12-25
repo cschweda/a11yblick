@@ -543,6 +543,10 @@ An issue that reappears after being `fixed` reopens as **regressed**.
 
 Each needs-review item can be judged `pass` or `fail` by a person, with name, date, and note. Judgments are kept across scans while the fingerprint persists. They never make a pair passed or failed; confirmed failures are shown beside the score (§7.4). A score reaches 100 only when every item is judged a pass (§7.2), and a verdict that changes the score is written to the history and the ledger.
 
+**A false positive carries its reason.** An item an engine behind the score reported as a failure (low trust, or one failed it and the other could not tell) is judged a `pass` only with a written reason. An item an engine only asked about may be judged without one.
+
+**What a person said is never told from the scan.** The comparison of the two engines is kept as it was when the page was read; whether its questions are open, who judged them, when and why, and whether a failure was marked a false positive, are read from the verdicts each time it is shown (`engineDetail`, `pageDetail`). Every figure opens onto its pages, how to fix each failure, and a way to set one aside (decided December 25, 2026).
+
 **WCAG 2.1 A and AA first** (decided December 23, 2026). The work a reviewer has to do is about the criteria the score is about. Every count of Needs review (overview, pages, record, report, trust page) and of failures confirmed by review counts only items about a WCAG 2.1 A or AA criterion that can score, and the list opens on those. Items about AAA, WCAG 2.2 or best practices are kept, can be listed and judged, and are named as what they are: on the first large site they were 57,199 of 89,187 items, and hid the rest.
 
 ---

@@ -86,7 +86,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
         <div>
           <dt>kept out of the score</dt>
           <dd class="tile-n"><NuxtLink :to="behind">{{ fmtInt(c.needsReview) }}</NuxtLink></dd>
-          <dd class="tile-t">WCAG 2.1 A and AA results that automated testing could not settle. They are listed under Needs review for a person to decide, and are counted neither as passed nor as failed.</dd>
+          <dd class="tile-t">WCAG 2.1 A and AA results left to a person, listed under Needs review. An engine could not tell, or a failure was reported only by a rule or engine that is not trusted to decide alone. None is counted as a failure. A site with one is shown at 99.9 at most.</dd>
         </div>
         <div>
           <dt>failed checks both engines found</dt>

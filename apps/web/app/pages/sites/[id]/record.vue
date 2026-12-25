@@ -23,10 +23,17 @@ useScanWatch(() => scanning.value, look, () => (rescanned.value = true));
 const r = computed(() => data.value);
 const print = () => window.print();
 const mayDownload = useMayDownload();
+// What the site's score does with the failures an engine reports by itself.
+const ofIts = (engine: "alfa" | "axe") => {
+  const failed = r.value.engines[engine].failed;
+  if (!failed) return "";
+  const { counted, waiting } = r.value.engineFailures[engine];
+  return ` Of the ${plural(failed, "check")} it reports as failed, the site’s score counts ${counted === failed ? (failed === 1 ? "it" : "all") : counted === 0 ? "none" : fmtInt(counted)} as failed.${waiting ? ` ${plural(waiting, "check")} ${waiting === 1 ? "has" : "have"} a question no person has answered yet.` : ""} Open the number to see each one.`;
+};
 const rows = computed(() => [
   { name: "Combined: the Automated WCAG 2.1 AA score", note: "Both engines, reconciled. A failure counts when it comes from a rule that has earned trust on the W3C’s test pages, from either engine; any other is put to a person in Needs review. This is the site’s score.", score: r.value.score.score, passed: r.value.score.passed, failed: r.value.score.failed, strong: true, engine: "" },
-  { name: "Alfa alone", note: "What Siteimprove’s open-source engine reports by itself.", score: r.value.engines.alfa.score, passed: r.value.engines.alfa.passed, failed: r.value.engines.alfa.failed, strong: false, engine: "alfa" },
-  { name: "axe-core alone", note: "What Deque’s open-source engine reports by itself.", score: r.value.engines.axe.score, passed: r.value.engines.axe.passed, failed: r.value.engines.axe.failed, strong: false, engine: "axe" },
+  { name: "Alfa alone", note: "What Siteimprove’s open-source engine reports by itself." + ofIts("alfa"), score: r.value.engines.alfa.score, passed: r.value.engines.alfa.passed, failed: r.value.engines.alfa.failed, strong: false, engine: "alfa" },
+  { name: "axe-core alone", note: "What Deque’s open-source engine reports by itself." + ofIts("axe"), score: r.value.engines.axe.score, passed: r.value.engines.axe.passed, failed: r.value.engines.axe.failed, strong: false, engine: "axe" },
 ]);
 const notRead = computed(() => r.value.pages.filter((p) => p.status !== "scanned").length);
 // The engine with more failures of its own, when the two figures are not the same.
@@ -57,7 +64,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
           <p class="score" :data-band="scoreBand(r.score.score)">{{ fmtScore(r.score.score) }}</p>
           <ScoreStanding :held="r.score.held" :score="r.score.score" :provisional="r.score.provisional" :pages-not-read="r.score.pagesNotRead" :pages-set-aside="r.score.pagesSetAside" :parts-left-out="r.score.partsLeftOut" :pages-covered="r.score.pagesCovered" :pages-included="r.score.pagesIncluded" :site-id="r.site.id" />
           <p v-if="r.score.score === null && r.score.why" class="lede"><strong>{{ r.score.why }}</strong></p>
-          <p class="muted">Out of 100. <NuxtLink :to="`/sites/${r.site.id}/criteria`">{{ fmtInt(r.score.passed + r.score.failed) }} checks</NuxtLink> of a success criterion on a page: {{ fmtInt(r.score.passed) }} passed, <NuxtLink :to="`/sites/${r.site.id}/issues`">{{ fmtInt(r.score.failed) }} failed</NuxtLink>, on <NuxtLink :to="{ path: `/sites/${r.site.id}/pages`, query: { status: 'scanned' } }">{{ plural(r.score.pagesIncluded, "page") }}</NuxtLink><template v-if="notRead"> of {{ fmtInt(r.pages.length) }}. <NuxtLink to="#pages-h"><strong>{{ plural(notRead, "page was", "pages were") }} not read</strong></NuxtLink> and {{ notRead === 1 ? "is" : "are" }} in no figure here: see why, below</template>.</p>
+          <p class="muted">Out of 100. <NuxtLink :to="`/sites/${r.site.id}/criteria`">{{ fmtInt(r.score.passed + r.score.failed) }} checks</NuxtLink> of a success criterion on a page: {{ fmtInt(r.score.passed) }} passed, <NuxtLink :to="`/sites/${r.site.id}/issues`">{{ fmtInt(r.score.failed) }} failed</NuxtLink>, on <NuxtLink :to="{ path: `/sites/${r.site.id}/pages`, query: { status: 'scanned' } }">{{ plural(r.score.pagesIncluded, "page") }}</NuxtLink><template v-if="notRead"> of {{ fmtInt(r.pages.length) }}. <NuxtLink to="#pages-h"><strong>{{ plural(notRead, "page was", "pages were") }} not read</strong></NuxtLink> and {{ notRead === 1 ? "is" : "are" }} in no figure here: see why, below</template>.<template v-if="r.undecidedPasses">{{ " " }}{{ plural(r.undecidedPasses, "passed check") }} also {{ r.undecidedPasses === 1 ? "has" : "have" }} a question no person has answered yet. <NuxtLink :to="`/sites/${r.site.id}/review`">See the questions</NuxtLink></template></p>
           <p v-if="differ" class="differ"><strong>The engines differ.</strong> axe-core alone: {{ fmtScore(r.engines.axe.score) }}. Alfa alone: {{ fmtScore(r.engines.alfa.score) }}. <NuxtLink :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: differ, outcome: 'failed' } }">See each check {{ differ === "alfa" ? "Alfa" : "axe-core" }} failed, what the other engine said, and what the score counts it as</NuxtLink>.</p>
         </div>
         <div class="col-7">
@@ -77,7 +84,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
             </table>
           </div>
           <p v-if="r.score.score !== null" class="small" style="margin-top: 0.75rem"><strong>Not an average.</strong> {{ notAverage(r.score, r.engines) }}</p>
-          <p class="small muted" style="margin-top: 0.75rem">The two engines test different sets of rules, so they settle different numbers of checks, and their own figures are not a contest. The combined score counts every failure either engine finds with a rule that has earned trust on the W3C’s test pages, over every check either engine could settle; a failure from any other rule goes to Needs review, which is how one engine’s own figure can sit below the score. Each number opens the checks behind it; because it pools more checks, it can be higher or lower than either engine’s own figure. {{ fmtInt(r.needsReview) }} results neither engine could settle are waiting for a person and are in none of these figures<span v-if="r.falsePositives">; a reviewer has marked {{ plural(r.falsePositives, "issue") }} as a false positive, which the combined score leaves out and the engines’ own figures do not</span>.</p>
+          <p class="small muted" style="margin-top: 0.75rem">The two engines test different sets of rules, so they settle different numbers of checks, and their own figures are not a contest. The combined score counts every failure either engine finds with a rule that has earned trust on the W3C’s test pages, over every check either engine could settle; a failure from any other rule goes to Needs review, which is how one engine’s own figure can sit below the score. Each number opens the checks behind it; because it pools more checks, it can be higher or lower than either engine’s own figure. {{ plural(r.needsReview, "result is", "results are") }} waiting for a person, and the combined score counts none of them as a failure<span v-if="r.falsePositives">; a reviewer has marked {{ plural(r.falsePositives, "issue") }} as a false positive, which the combined score leaves out and the engines’ own figures do not</span>.</p>
         </div>
       </div>
     </section>

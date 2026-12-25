@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.34",
+  version: "1.0.35",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -447,7 +447,7 @@ export const scanning = {
    * `remembered` is how many images' words are kept in memory, so that a
    * banner on every page is read once.
    */
-  imageText: { read: true, minSidePx: 200, minAreaPx: 90_000, scale: 2, maxWidthPx: 2_600, maxHeightPx: 3_000, minLetters: 4, minConfidence: 70, missingWords: 15, missingShare: 1 / 3, maxListed: 200, maxPerPage: 40, imageMs: 15_000, budgetMs: 60_000, remembered: 300 },
+  imageText: { read: true, minSidePx: 200, minAreaPx: 90_000, scale: 2, maxWidthPx: 2_600, maxHeightPx: 3_000, minLetters: 4, minConfidence: 70, missingWords: 15, missingShare: 1 / 3, maxListed: 200, maxPerPage: 40, imageMs: 60_000, budgetMs: 120_000, remembered: 300 },
   /**
    * A third engine, IBM's Equal Access Checker, beside the score and never in
    * it (design §5.14). `capMs`: the longest it may take on a page. It needs

@@ -68,7 +68,7 @@ const score = computed(() => {
 
       <section v-if="result.status === 'scanned'" class="section panel" aria-labelledby="f-h">
         <h2 id="f-h">Failing now</h2>
-        <p v-if="failed.length === 0" class="muted">Neither engine found a failure of WCAG 2.1 A or AA that it could settle.</p>
+        <p v-if="failed.length === 0" class="muted">No failure of WCAG 2.1 A or AA is counted on this page.</p>
         <div v-else class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
           <table class="t">
             <caption class="sr-only">What fails on this page</caption>
@@ -88,7 +88,7 @@ const score = computed(() => {
 
       <section v-if="!siteId && result.status === 'scanned' && unsure.length" class="section panel" aria-labelledby="u-h">
         <h2 id="u-h">For a person to look at</h2>
-        <p class="muted" style="max-width: 60rem">{{ plural(unsure.length, "result") }} neither engine could settle, or that no engine can test. They count neither for nor against the page.</p>
+        <p class="muted" style="max-width: 60rem">{{ plural(unsure.length, "result") }} for a person to judge: an engine could not tell, or a failure was reported only by a rule or engine that is not trusted to decide alone. None is counted as a failure.</p>
         <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
           <table class="t">
             <caption class="sr-only">Results a person has to judge</caption>

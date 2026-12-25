@@ -4,6 +4,25 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.35] - 2026-12-25
+
+Every number opens onto the exact pages, says how to fix each failure, and shows who set one aside, when and why. No scoring rule changed.
+
+### Fixed
+
+- **An engine's own failures now say what became of them.** The page behind "Alfa alone: 4 failed" was written when the site was scanned and never again. It told a reader to review what a person had already judged, and called a check simply "Passed" while a question about it was open. It now reads the verdicts as they stand: how many of the failures the score counts, and for each check whether a question is open, or who judged it, when, and the reason.
+- A failure marked a false positive was shown there as failing, although the score counted that check as passed.
+- **Sentences that were not true in every case.** "Neither engine could tell" was also said when one engine had passed the element. "Both engines tested these and neither found a failure" stood above checks one engine had failed. "Nothing is open on this page" was said with questions open. "Neither engine could settle" was said of failures reported by a rule that is not trusted to decide alone.
+- **Large images are read on a slow server.** The time allowed for one image was 15 seconds and is now 60. On the server the cover image of one site ran out of time in every scan, which kept a finished site at 99.9.
+
+### Added
+
+- **A reason for every false positive in Needs review.** What an engine behind the score reported as a failure is set aside only with a written reason, kept with the name, the date and the time.
+- How to fix it, beside every failure on an engine's list and a page's list, and beside every item in Needs review.
+- The list of pages on which a test did not finish, linked from "Why this is not 100", and which test it was on each page.
+- The evidence page says how many of the failures each engine reports by itself the score counts, and how many passed checks have a question open.
+- Decisions and verdicts show the time as well as the date.
+
 ## [1.0.34] - 2026-12-25
 
 ### Scoring

@@ -12,13 +12,24 @@ const csv = computed(() => {
 const error = ref("");
 const said = ref("");
 const busy = ref(0);
-async function judge(row: ReviewRow, verdict: "pass" | "fail" | "unreviewed") {
+// A failure an engine reported is set aside as a false positive only with a reason, kept with the name and the time.
+const reported = (r: ReviewRow) => r.agreement === "low-trust-review" || r.agreement.includes("-failed-");
+const noting = ref(0);
+const reason = ref("");
+async function askReason(row: ReviewRow) {
+  noting.value = row.id;
+  reason.value = "";
+  await nextTick();
+  document.getElementById(`why-${row.id}`)?.focus();
+}
+async function judge(row: ReviewRow, verdict: "pass" | "fail" | "unreviewed", note = "") {
   busy.value = row.id;
   error.value = "";
   try {
-    const { items } = await api<{ items: number }>(`/api/review/${row.id}`, { method: "POST", body: { verdict, everywhere: data.value.grouped } });
+    const { items } = await api<{ items: number }>(`/api/review/${row.id}`, { method: "POST", body: { verdict, everywhere: data.value.grouped, ...(note ? { note } : {}) } });
     const where = items > 1 ? `, for ${plural(items, "item")}` : "";
     said.value = verdict === "unreviewed" ? `Verdict withdrawn${where}.` : `Recorded: ${verdict === "pass" ? "a pass" : "a failure"}${where}.`;
+    noting.value = 0;
     await refresh();
   } catch (e) {
     error.value = (e as Error).message;
@@ -60,13 +71,13 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
 <template>
   <div>
     <SiteHead :site="data.site" title="Needs review" />
-    <p class="lede" style="padding-top: 1.75rem">What the engines could not settle. A person can. Your verdicts are recorded under your name. They never turn a failed test into a passed one. But while anything about WCAG 2.1 A or AA waits here, or was judged a failure, the site cannot score 100.</p>
+    <p class="lede" style="padding-top: 1.75rem">What the automated tests leave to a person: an engine could not tell, or a failure was reported only by a rule or engine that is not trusted to decide alone. Your verdicts are recorded under your name. They never turn a failed test into a passed one. But while anything about WCAG 2.1 A or AA waits here, or was judged a failure, the site cannot score 100.</p>
     <p v-if="data.grouped" class="muted" style="max-width: 60rem">An element that is the same on several pages is listed once, and one verdict covers every page it is on. It is the same only if its place, its HTML and what was measured of it are.</p>
     <div class="filters">
       <FilterSelect v-if="data.alsoShow.length" name="standard" label="Standard" fallback="aa" :options="[{ value: 'aa', label: 'WCAG 2.1 A and AA' }, { value: 'other', label: 'AAA, WCAG 2.2, best practices' }, { value: 'all', label: 'Everything' }]" />
       <FilterSelect name="list" label="List" all="Each element once" :options="[{ value: 'every', label: 'Every page separately' }]" />
       <FilterSelect name="verdict" label="Verdict" fallback="unreviewed" :options="[{ value: 'unreviewed', label: 'Not judged yet' }, { value: 'fail', label: 'Judged a failure' }, { value: 'pass', label: 'Judged a pass' }, { value: 'all', label: 'All' }]" />
-      <FilterSelect name="why" label="Why it is uncertain" all="Any reason" :options="[{ value: 'needs-review', label: 'Neither engine could tell' }, { value: 'own-review', label: 'An image full of text' }, { value: 'ibm-only', label: 'Only the third engine reports it' }, { value: 'alfa-failed-axe-unsure', label: 'Alfa failed it; axe-core could not tell' }, { value: 'axe-failed-alfa-unsure', label: 'axe-core failed it; Alfa could not tell' }, { value: 'low-trust-review', label: 'A rule not trusted to decide alone' }]" />
+      <FilterSelect name="why" label="Why it is uncertain" all="Any reason" :options="[{ value: 'needs-review', label: 'An engine could not tell; none reported a failure' }, { value: 'own-review', label: 'An image full of text' }, { value: 'ibm-only', label: 'Only the third engine reports it' }, { value: 'alfa-failed-axe-unsure', label: 'Alfa failed it; axe-core could not tell' }, { value: 'axe-failed-alfa-unsure', label: 'axe-core failed it; Alfa could not tell' }, { value: 'low-trust-review', label: 'A rule not trusted to decide alone' }]" />
       <FilterSelect name="measured" label="Measured contrast" all="Any" :options="[{ value: 'fails', label: 'Measured: falls short' }, { value: 'meets', label: 'Measured: meets the ratio' }, { value: 'none', label: 'Not measured' }]" />
       <FilterSelect name="focus" label="Keyboard focus" all="Any" :options="[{ value: 'none', label: 'No visible change' }, { value: 'faint', label: 'A faint change' }, { value: 'clear', label: 'A clear change' }]" />
     </div>
@@ -141,13 +152,22 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
                 </p>
               </div>
             </td>
-            <td><EngineWhy :agreement="r.agreement" :notes="r.notes" :about="`${agreementWord(r.agreement)}, for ${r.title} on ${r.url}`" /></td>
+            <td><EngineWhy :agreement="r.agreement" :notes="r.notes" :about="`${agreementWord(r.agreement)}, for ${r.title} on ${r.url}`" /><details class="small" style="margin-top: 0.4rem"><summary>How to fix it, if it is a failure<span class="sr-only">: {{ about(r) }}</span></summary><p style="margin: 0.3rem 0 0">{{ r.help.wrong }}</p><p style="margin: 0.3rem 0 0">{{ r.help.fix }}</p></details></td>
             <td style="min-width: 11rem">
               <StateWord :value="r.verdict" />
-              <div v-if="r.reviewer" class="small muted">{{ r.reviewer }}, <AppTime :at="r.reviewedAt" format="date" /><template v-if="r.basis === 'measured'">, on its measured contrast</template></div>
+              <div v-if="r.reviewer" class="small muted">{{ r.reviewer }}, <AppTime :at="r.reviewedAt" /><template v-if="r.basis === 'measured'">, on its measured contrast</template><template v-if="r.note">. Reason: “{{ r.note }}”</template></div>
               <div v-if="data.canEdit" style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem">
                 <template v-if="r.verdict === 'unreviewed'">
-                  <UButton size="xs" color="neutral" variant="outline" :disabled="busy === r.id" @click="judge(r, 'pass')">Pass{{ onAll(r) }}<span class="sr-only">: {{ about(r) }}</span></UButton>
+                  <form v-if="noting === r.id" class="form" @submit.prevent="judge(r, 'pass', reason)">
+                    <div class="field">
+                      <label :for="`why-${r.id}`">Why the engine is wrong</label>
+                      <textarea :id="`why-${r.id}`" v-model="reason" class="inp" maxlength="1000" required :aria-describedby="`whyhint-${r.id}`" />
+                      <p :id="`whyhint-${r.id}`" class="hint">Kept with your name, the date and the time.</p>
+                    </div>
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.4rem"><UButton type="submit" size="xs" :disabled="busy === r.id || !reason.trim()">Record{{ onAll(r) }}</UButton><UButton size="xs" color="neutral" variant="ghost" @click="noting = 0">Cancel</UButton></div>
+                  </form>
+                  <UButton v-else-if="reported(r)" size="xs" color="neutral" variant="outline" :disabled="busy === r.id" @click="askReason(r)">False positive{{ onAll(r) }}<span class="sr-only">: {{ about(r) }}</span></UButton>
+                  <UButton v-else size="xs" color="neutral" variant="outline" :disabled="busy === r.id" @click="judge(r, 'pass')">Pass{{ onAll(r) }}<span class="sr-only">: {{ about(r) }}</span></UButton>
                   <UButton size="xs" color="neutral" variant="outline" :disabled="busy === r.id" @click="judge(r, 'fail')">Fail{{ onAll(r) }}<span class="sr-only">: {{ about(r) }}</span></UButton>
                 </template>
                 <UButton v-else size="xs" color="neutral" variant="ghost" :disabled="busy === r.id" @click="judge(r, 'unreviewed')">Withdraw{{ onAll(r) }}<span class="sr-only"> the verdict: {{ about(r) }}</span></UButton>
