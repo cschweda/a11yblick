@@ -211,7 +211,7 @@ a11yblick is safe to run for its purpose: a private monitor of public websites, 
 | **Parts of a page no engine can see** | Finding 14: a closed part of a page is not tested, and the score does not say so. | List it for a person to check, so that such a page stops at 99.9. |
 | **An outside test** | Six audits by the project itself. | Commission an independent penetration test before the app is relied on more widely. |
 
-- **Audited:** commit `48471b8`; fixes in `7a7cdff`
+- **Audited:** commit `48471b8`; fixes in `587dabc`
 - **Scope:** Everything added since the fifth audit, chiefly the rule that 100 means nothing is left to do, the W3C's exceptions, pages that change while they are tested, failures no longer reported, and the public pictures of real pages; and the scanner and the web app around them. Two halves, worked separately.
 - **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app and small hostile pages. No request was sent to a running instance. Blue team: a fix for each finding that is not marked accepted or open. Most of the fixes have a new test of their own, and all of the project's tests were run again. Two of the attack pages were run again against the fixed code. Automated reviews of the fixes then found gaps in those for findings 01, 11 and 12. Those that can be closed are closed, each with a test; finding 01 says what is left.
 
