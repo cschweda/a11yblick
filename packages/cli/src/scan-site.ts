@@ -50,6 +50,7 @@ export interface ScanSiteResult {
   opened: number;
   stillOpen: number;
   fixed: number;
+  notReported: number;
   regressed: number;
   pageGone: number;
   score: SiteScore;
@@ -98,7 +99,7 @@ export async function scanSite(db: Db, browser: Browser, options: ScanSiteOption
   const changed = versionsChanged(db, scanId);
   const contentSelector = options.contentSelector ?? site.content_selector ?? undefined;
 
-  const result: ScanSiteResult = { siteId: site.id, scanId, pages: 0, byStatus: {}, opened: 0, stillOpen: 0, fixed: 0, regressed: 0, pageGone: 0, score: siteScore(db, site.id), sitemap, moduleProblems: [] };
+  const result: ScanSiteResult = { siteId: site.id, scanId, pages: 0, byStatus: {}, opened: 0, stillOpen: 0, fixed: 0, notReported: 0, regressed: 0, pageGone: 0, score: siteScore(db, site.id), sitemap, moduleProblems: [] };
   try {
     for (const [index, url] of urls.entries()) {
       const har = options.hars?.[url];
@@ -124,6 +125,7 @@ export async function scanSite(db: Db, browser: Browser, options: ScanSiteOption
       result.opened += stored.opened;
       result.stillOpen += stored.stillOpen;
       result.fixed += stored.fixed;
+      result.notReported += stored.notReported;
       result.regressed += stored.regressed;
       result.pageGone += stored.pageGone;
 
@@ -169,10 +171,10 @@ export function siteSummary(db: Db, result: ScanSiteResult): string {
           (s.falsePositives ? `; ${s.falsePositives} marked false positive` : "") +
           ")",
   );
-  lines.push(`  occurrences this scan: ${result.opened} new, ${result.stillOpen} still open, ${result.fixed} fixed, ${result.regressed} back after a fix, ${result.pageGone} on pages now gone`);
-  const issues = db.prepare("select state, scored, count(*) as n from issues where site_id = ? group by state, scored").all(result.siteId) as { state: string; scored: number; n: number }[];
+  lines.push(`  occurrences this scan: ${result.opened} new, ${result.stillOpen} still open, ${result.fixed} fixed, ${result.notReported ? `${result.notReported} no longer reported since the tests changed, ` : ""}${result.regressed} back after a fix, ${result.pageGone} on pages now gone`);
+  const issues = db.prepare("select case when by_update = 1 then 'not-reported' else state end as state, scored, count(*) as n from issues where site_id = ? group by 1, 2").all(result.siteId) as { state: string; scored: number; n: number }[];
   const count = (state: string, scored: number) => issues.filter((i) => i.state === state && i.scored === scored).reduce((n, i) => n + i.n, 0);
-  lines.push(`  issues: ${count("open", 1)} open that affect the score, ${count("open", 0)} open that do not (AAA, best practice), ${count("fixed", 1) + count("fixed", 0)} fixed, ${count("page-gone", 1) + count("page-gone", 0)} on pages now gone`);
+  lines.push(`  issues: ${count("open", 1)} open that affect the score, ${count("open", 0)} open that do not (AAA, best practice), ${count("fixed", 1) + count("fixed", 0)} fixed, ${count("not-reported", 1) + count("not-reported", 0)} no longer reported since the tests changed, ${count("page-gone", 1) + count("page-gone", 0)} on pages now gone`);
   const top = db
     .prepare(
       "select i.check_id, i.criteria, i.label, i.owner, count(o.id) as n, count(distinct o.page_id) as pages from issues i join occurrences o on o.issue_id = i.id and o.state = 'open' where i.site_id = ? and i.state = 'open' and i.scored = 1 group by i.id order by n desc, i.id limit 10",

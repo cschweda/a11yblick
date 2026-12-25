@@ -332,6 +332,8 @@ a:hover { color: var(--accent); }
 .why-one > strong { display: block; }
 .why-one + .why-one { margin-top: 0.7rem; }
 .fixedfact { border-left: 3px solid var(--pass); padding: 0.25rem 0 0.25rem 1rem; }
+/* Gone, but perhaps because the tests changed: not the colour of a fix. */
+.fixedfact-unsure { border-left-color: var(--rule); }
 .fixedfact p { margin: 0 0 0.3rem; }
 /* A page in a list, with the button that scans it again to its left. */
 .pagecell { display: flex; align-items: flex-start; gap: 0.75rem; }

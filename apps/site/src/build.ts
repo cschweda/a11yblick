@@ -215,7 +215,7 @@ ${proof.act.ibm ? engineTile("IBM Equal Access", proof.act.ibm).replace("Those a
 
 const WONT = `
 <ul class="list">
-<li><strong>Report a fix that did not happen.</strong> An issue is fixed only when a completed scan read its page and no longer found it. If the page failed to load, was blocked or would not settle, the issue stays open.</li>
+<li><strong>Report a fix that did not happen.</strong> An issue is fixed only when a completed scan read its page and no longer found it. If a11yblick’s own tests changed between the two scans, that may be why it is gone, so it is called “no longer reported”, not fixed. If the page failed to load, was blocked or would not settle, the issue stays open.</li>
 <li><strong>Score a firewall’s challenge page as the site.</strong></li>
 <li><strong>Let a result be quietly changed.</strong> What every scan found on every page is written once to a ledger in which each entry carries a hash of the one before it; the database refuses to alter an entry, and it is kept for seven years. <a href="/technical/#ledger">How the ledger works</a></li>
 <li><strong>Change a score silently.</strong> Engine, rule-map and formula versions are recorded on every scan, and a step in the trend caused by them is marked as such.</li>
@@ -861,7 +861,7 @@ ${exceptions.map((e) => `<h3>${esc(e.title)}</h3>
 <li><strong>Classified.</strong> A page that failed to load, was blocked, or is a firewall’s challenge page is recorded as such and never scored.</li>
 <li><strong>Tested twice.</strong> Alfa and axe-core each run their rules; every result is tied to the element it concerns.</li>
 <li><strong>Reconciled and mapped.</strong> The results are merged, and each rule is mapped to its WCAG success criteria by a written rule map. A rule the map does not know is flagged, never guessed.</li>
-<li><strong>Recorded.</strong> An issue is fixed only when a later completed scan reads its page and no longer finds it. Snippets are redacted when captured.</li>
+<li><strong>Recorded.</strong> An issue is fixed only when a later completed scan reads its page and no longer finds it. If a11yblick’s own tests changed between the two scans, that may be why it is gone, so it is called “no longer reported”, not fixed. Snippets are redacted when captured.</li>
 <li><strong>Scored.</strong> With the engine, rule-map and formula versions stamped on the scan.</li>
 </ol>
 </div>
@@ -1032,7 +1032,7 @@ ${proof.act.ibm ? `<li><strong>IBM’s, which does not score:</strong> ${wrongOn
   {
     id: "fixed",
     q: "How do you know that something was really fixed?",
-    a: `<p>A problem counts as fixed only when a later scan has read the same page and no longer finds it. If the page would not load, was blocked, or never settled, the problem stays open. A firewall’s “are you human?” page is never scored as the website.</p>`,
+    a: `<p>A problem counts as fixed only when a later scan has read the same page and no longer finds it. If a11yblick’s own tests changed between the two scans, that may be why it is gone, so it is called “no longer reported”, not fixed. If the page would not load, was blocked, or never settled, the problem stays open. A firewall’s “are you human?” page is never scored as the website.</p>`,
     check: `Two of our <a href="/proof/">test pages</a> are of this kind, and get no score.`,
   },
   {

@@ -215,7 +215,13 @@ export interface Failing {
    * is still open on its page under another issue was rewritten, not fixed,
    * and is not here. `pages` had a failure and have none now.
    */
-  fixed: { pages: number; elements: number; groups: number };
+  fixed: {
+    pages: number;
+    elements: number;
+    groups: number;
+    /** elements gone when their page was first read after the tests changed: not called fixed (§8.3) */
+    notReported: number;
+  };
 }
 
 function failing(db: Db, siteId: number): Failing {
@@ -233,10 +239,11 @@ function failing(db: Db, siteId: number): Failing {
                 select o.page_id, i.check_id, min(i.id) as one, max(i.id) as other from occurrences o join issues i on i.id = o.issue_id
                  where i.site_id = ? and i.scored = 1 and i.state in ('open', 'acknowledged') and o.state = 'open' group by o.page_id, i.check_id),
               done as materialized (
-                select o.page_id, o.issue_id, i.state from occurrences o join issues i on i.id = o.issue_id left join still s on s.page_id = o.page_id and s.check_id = i.check_id
+                select o.page_id, o.issue_id, o.by_update, case when i.by_update = 1 then 'not-reported' else i.state end as state from occurrences o join issues i on i.id = o.issue_id left join still s on s.page_id = o.page_id and s.check_id = i.check_id
                  where i.site_id = ? and i.scored = 1 and i.state in ('open', 'acknowledged', 'fixed') and o.state = 'fixed' and (s.one is null or (s.one = i.id and s.other = i.id)))
-              select (select count(*) from done) as elements,
-                     (select count(*) from (select page_id from done except select page_id from still)) as pages,
+              select (select count(*) from done where by_update = 0) as elements,
+                     (select count(*) from done where by_update = 1) as notReported,
+                     (select count(*) from (select page_id from done where by_update = 0 except select page_id from still except select page_id from done where by_update = 1)) as pages,
                      (select count(distinct issue_id) from done where state = 'fixed') as groups`)
     .get(siteId, siteId) as Failing["fixed"];
   return { ...row, other: row.elements - row.content - row.code, fixed: { ...fixed } };
@@ -476,7 +483,7 @@ export function siteOverview(db: Db, siteId: number, now: Date = new Date()): Si
       .prepare(
         `select i.id, i.check_id, c.name, max(s.finished_at) as fixed_at, count(distinct o.page_id) as pages
          from issues i left join checks c on c.id = i.check_id join occurrences o on o.issue_id = i.id and o.state = 'fixed' join scans s on s.id = o.fixed_scan
-         where i.site_id = ? and i.state = 'fixed' and ${shown} group by i.id order by fixed_at desc, i.id desc limit 10`,
+         where i.site_id = ? and i.state = 'fixed' and i.by_update = 0 and ${shown} group by i.id order by fixed_at desc, i.id desc limit 10`,
       )
       .all(siteId) as { id: number; check_id: string; name: string | null; fixed_at: string; pages: number }[]
   ).map((row) => ({ issueId: row.id, check: row.check_id, title: failureOf(row.check_id, row.name), fixedAt: row.fixed_at, pages: row.pages }));
@@ -659,7 +666,8 @@ export function issueList(db: Db, siteId: number, filter: IssueFilter = {}): { t
   const where = ["i.site_id = ?"];
   const args: (string | number)[] = [siteId];
   const state = filter.state ?? "open";
-  if (state !== "all") (where.push("i.state = ?"), args.push(state));
+  if (state === "fixed" || state === "not-reported") where.push(`i.state = 'fixed' and i.by_update = ${state === "fixed" ? 0 : 1}`);
+  else if (state !== "all") (where.push("i.state = ?"), args.push(state));
   if (filter.owner) where.push(filter.owner === "content" ? "i.owner = 'likely content'" : filter.owner === "code" ? "i.owner = 'likely code'" : "(i.owner is null or i.owner not in ('likely content', 'likely code'))");
   if (filter.label) (where.push("i.label = ?"), args.push(filter.label));
   const scored = filter.scored ?? "yes";
@@ -671,12 +679,12 @@ export function issueList(db: Db, siteId: number, filter: IssueFilter = {}): { t
   let rows = (
     db
       .prepare(
-        `select i.id, i.check_id, c.name, i.criteria, i.scored, i.owner, i.severity, i.state, i.label, i.reason,
+        `select i.id, i.check_id, c.name, i.criteria, i.scored, i.owner, i.severity, case when i.state = 'fixed' and i.by_update = 1 then 'not-reported' else i.state end as state, i.label, i.reason,
           (select count(distinct o.page_id) from occurrences o where o.issue_id = i.id and o.state = 'open') as pages,
           (select count(*) from occurrences o where o.issue_id = i.id and o.state = 'open') as unsettledoccurrences,
           (select count(*) from occurrences o where o.issue_id = i.id) as occurrences,
-          (select count(*) from occurrences o where o.issue_id = i.id and o.state = 'fixed') as fixed,
-          (select count(*) from (select o.page_id from occurrences o where o.issue_id = i.id and o.state = 'fixed' except select x.page_id from occurrences x where x.issue_id = i.id and x.state = 'open')) as fixed_pages,
+          (select count(*) from occurrences o where o.issue_id = i.id and o.state = 'fixed' and o.by_update = 0) as fixed,
+          (select count(*) from (select o.page_id from occurrences o where o.issue_id = i.id and o.state = 'fixed' and o.by_update = 0 except select x.page_id from occurrences x where x.issue_id = i.id and (x.state = 'open' or x.by_update = 1))) as fixed_pages,
           (select group_concat(distinct o.agreement) from occurrences o where o.issue_id = i.id) as agreements,
           fs.started_at as first_seen, ls.started_at as last_seen
          from issues i left join checks c on c.id = i.check_id join scans fs on fs.id = i.first_seen_scan join scans ls on ls.id = i.last_seen_scan
@@ -820,7 +828,7 @@ export interface IssueDetail extends IssueRow {
   decidedBy: string | null;
   decidedAt: string | null;
   gain: { alone: number; together: { criterion: string; issues: number; points: number }[] };
-  /** for a fixed issue: the last page found without it, the scan that read it, and that scan's entry in the ledger */
+  /** for an issue that is fixed or no longer reported: the last page found without it, the scan that read it, and that scan's entry in the ledger */
   fixed: { at: string; scanId: number; pages: number; elements: number; ledger: { seq: number; hash: string } | null } | null;
   occurrencesTotal: number;
   occurrenceRows: OccurrenceRow[];
@@ -830,7 +838,7 @@ function occurrenceRows(db: Db, where: string, args: (string | number)[], limit:
   return (
     db
       .prepare(
-        `select o.id, o.page_id, p.url, o.node_path, o.snippet, o.found_by, o.agreement, o.criteria, o.state, fs.started_at as first_seen, ls.started_at as last_seen, coalesce(xa.created_at, xs.finished_at) as fixed_at, n.body as notes
+        `select o.id, o.page_id, p.url, o.node_path, o.snippet, o.found_by, o.agreement, o.criteria, case when o.state = 'fixed' and o.by_update = 1 then 'not-reported' else o.state end as state, fs.started_at as first_seen, ls.started_at as last_seen, coalesce(xa.created_at, xs.finished_at) as fixed_at, n.body as notes
          from occurrences o join pages p on p.id = o.page_id left join engine_notes n on n.id = o.note_id left join page_attempts xa on xa.scan_id = o.fixed_scan and xa.page_id = o.page_id join scans fs on fs.id = o.first_seen_scan join scans ls on ls.id = o.last_seen_scan left join scans xs on xs.id = o.fixed_scan
          where ${where} order by case o.state when 'open' then 0 when 'fixed' then 1 else 2 end, p.url, o.id limit ? offset ?`,
       )
@@ -906,7 +914,7 @@ export function issueDetail(db: Db, issueId: number, options: { limit?: number; 
     decidedBy: base.decided_by,
     decidedAt: base.decided_at,
     gain: { alone: gains.byIssue.get(issueId)?.alone ?? 0, together },
-    fixed: row.state === "fixed" ? fixedFacts(db, issueId) : null,
+    fixed: row.state === "fixed" || row.state === "not-reported" ? fixedFacts(db, issueId) : null,
     occurrencesTotal: row.occurrences,
     occurrenceRows: occurrenceRows(db, "o.issue_id = ?", [issueId], Math.min(options.limit ?? 100, 500), options.offset ?? 0),
   };

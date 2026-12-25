@@ -85,7 +85,7 @@ const me = useMe();
           <li><strong>Classified.</strong> A page that failed to load, was blocked, or is a firewall’s challenge page is recorded as such and never scored. Only pages with the status “scanned” count.</li>
           <li><strong>Tested twice.</strong> Alfa and axe-core each run their rules. Every result is tied to the element it concerns.</li>
           <li><strong>Reconciled and mapped.</strong> The two sets of results are merged, and each rule is mapped to its WCAG success criteria by a written rule map. A rule the map does not know is flagged, never guessed.</li>
-          <li><strong>Recorded.</strong> Each finding becomes an occurrence of an issue. An issue is fixed only when a later completed scan reads its page and no longer finds it. Snippets are redacted when captured: no form values, email addresses or phone numbers are stored.</li>
+          <li><strong>Recorded.</strong> Each finding becomes an occurrence of an issue. An issue is fixed only when a later completed scan reads its page and no longer finds it. If a11yblick’s own tests changed between the two scans, that may be why it is gone, so it is called “no longer reported”, not fixed. Snippets are redacted when captured: no form values, email addresses or phone numbers are stored.</li>
           <li><strong>Scored.</strong> With the engine versions, rule-map version and formula version stamped on the scan, so a change in any of them is visible on the trend.</li>
           <li><strong>Checked again.</strong> IBM’s engine tests the same page. Its answers are kept apart from the results above and change none of them.</li>
         </ol>

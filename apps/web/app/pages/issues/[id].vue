@@ -77,9 +77,15 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
             <span v-if="!issue.scored" class="tag">Not required for WCAG 2.1 AA</span>
             <span class="muted">{{ ownerWord(issue.owner) }}</span>
           </p>
-          <div v-if="issue.fixed" class="fixedfact">
-            <p><strong>Found fixed <AppTime :at="issue.fixed.at" /></strong></p>
-            <p class="small"><NuxtLink :to="`/scans/${issue.fixed.scanId}`">Scan {{ issue.fixed.scanId }}</NuxtLink> read {{ issue.fixed.pages === 1 ? "the page" : `the last of its ${fmtInt(issue.fixed.pages)} pages` }} again at that time and did not find it. {{ issue.fixed.elements === 1 ? "The one element that had it is fixed." : `All ${fmtInt(issue.fixed.elements)} elements that had it are fixed.` }}</p>
+          <div v-if="issue.fixed" class="fixedfact" :class="{ 'fixedfact-unsure': issue.state === 'not-reported' }">
+            <template v-if="issue.state === 'not-reported'">
+              <p><strong>No longer reported since <AppTime :at="issue.fixed.at" /></strong></p>
+              <p class="small"><NuxtLink :to="`/scans/${issue.fixed.scanId}`">Scan {{ issue.fixed.scanId }}</NuxtLink> did not find it, but a11yblick’s own tests had changed since it was last found. That may be why, so it is not called fixed. Someone may also have fixed it.</p>
+            </template>
+            <template v-else>
+              <p><strong>Found fixed <AppTime :at="issue.fixed.at" /></strong></p>
+              <p class="small"><NuxtLink :to="`/scans/${issue.fixed.scanId}`">Scan {{ issue.fixed.scanId }}</NuxtLink> read {{ issue.fixed.pages === 1 ? "the page" : `the last of its ${fmtInt(issue.fixed.pages)} pages` }} again at that time and did not find it. {{ issue.fixed.elements === 1 ? "The one element that had it is fixed." : `All ${fmtInt(issue.fixed.elements)} elements that had it are fixed.` }}</p>
+            </template>
             <p v-if="issue.fixed.ledger" class="small muted">That scan is entry {{ fmtInt(issue.fixed.ledger.seq) }} in the scan ledger, where a changed entry breaks the chain: <span class="mono" style="overflow-wrap: anywhere">{{ issue.fixed.ledger.hash }}</span></p>
           </div>
           <h2>What is wrong</h2>
@@ -154,7 +160,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
       </div>
     </div>
 
-    <section v-if="data.canEdit && issue.state !== 'fixed' && issue.state !== 'page-gone'" class="section panel noprint" aria-labelledby="decide-h">
+    <section v-if="data.canEdit && issue.state !== 'fixed' && issue.state !== 'not-reported' && issue.state !== 'page-gone'" class="section panel noprint" aria-labelledby="decide-h">
       <h2 id="decide-h">Your decision</h2>
       <template v-if="issue.state === 'open'">
         <p class="muted">Fixing the page is the only thing that marks an issue fixed. If the engines are wrong about it, or it is known and waiting, say so here; every decision is recorded with your name.</p>

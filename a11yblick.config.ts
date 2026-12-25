@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.28",
+  version: "1.0.29",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -368,6 +368,13 @@ export const scoring: { whenPagesUnread: "provisional" | "none" } = {
 export const scoreColours = { good: 90, caution: 70 } as const;
 
 export const scanning = {
+  /**
+   * Raise by one when a change to how pages are read or judged can make a
+   * finding appear or go away and no engine, rule map or exceptions version
+   * changes with it. It is stamped on each scan (from 2 on), so a failure
+   * that such a change takes away is not called fixed (design §8.3).
+   */
+  revision: 1,
   /** Every page is rendered at this size. Contrast, reflow and what is visible depend on it. */
   viewport: { width: 1280, height: 1024 },
   /**

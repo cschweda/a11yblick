@@ -146,7 +146,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
 
     <section class="panel" aria-labelledby="fix-h">
       <h2 id="fix-h">What is left to fix</h2>
-      <template v-if="o.failing.elements || o.failing.fixed.elements">
+      <template v-if="o.failing.elements || o.failing.fixed.elements || o.failing.fixed.notReported">
         <dl class="facts" style="margin-bottom: 1rem">
           <div>
             <dt>Pages with failures</dt>
@@ -156,7 +156,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
           <div>
             <dt>Elements to fix</dt>
             <dd class="figure" :class="countTone(o.failing.elements, 'bad')">{{ fmtInt(o.failing.elements) }}</dd>
-            <dd class="small muted">Every single image, link, field or piece of text that fails. {{ o.failing.fixed.elements ? `${plural(o.failing.fixed.elements, "element")} ${o.failing.fixed.elements === 1 ? "has" : "have"} been fixed.` : "None has been fixed yet." }}</dd>
+            <dd class="small muted">Every single image, link, field or piece of text that fails. {{ o.failing.fixed.elements ? `${plural(o.failing.fixed.elements, "element")} ${o.failing.fixed.elements === 1 ? "has" : "have"} been fixed.` : "None has been fixed yet." }}<template v-if="o.failing.fixed.notReported">{{ " " }}<NuxtLink :to="`/sites/${id}/issues?state=not-reported`">{{ plural(o.failing.fixed.notReported, "element") }}</NuxtLink> {{ o.failing.fixed.notReported === 1 ? "is" : "are" }} no longer reported since a11yblick’s own tests changed, which may be why, so {{ o.failing.fixed.notReported === 1 ? "it is" : "they are" }} not counted as fixed.</template></dd>
           </div>
           <div>
             <dt>Groups</dt>

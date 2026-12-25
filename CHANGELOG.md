@@ -4,6 +4,14 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.29] - 2026-12-25
+
+No score changes with this release.
+
+### Changed
+
+- **A failure is no longer called fixed when a11yblick itself may be the reason it is gone.** If the tests changed between the scan that last found it and the scan that did not, it is now "No longer reported": it has its own place in the issue list, is left out of every count of fixes, and does not count as having come back if it is found again. A real fix made between those two scans is worded the same cautious way. What earlier scans recorded is put right by the same rule. The scan ledger is not touched.
+
 ## [1.0.28] - 2026-12-24
 
 Scores can change with this release, and more results can appear under Needs review. 1.0.27 was not released; its changes are here.

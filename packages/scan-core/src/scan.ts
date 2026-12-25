@@ -222,7 +222,7 @@ export function scanVersions(browser: Browser, map: RuleMap = loadRuleMap(), tru
     scanCore: SCAN_CORE_VERSION,
     formula: FORMULA_VERSION,
     ruleMap: map.version,
-    trust: `${trust.version} / exceptions ${loadExceptions().version}`,
+    trust: `${trust.version} / exceptions ${loadExceptions().version}${scanning.revision > 1 ? ` / scanning ${scanning.revision}` : ""}`,
     axe: engines.find((e) => e.id === "axe")!.version,
     alfa: engines.find((e) => e.id === "alfa")!.version,
     playwright: PLAYWRIGHT_VERSION,

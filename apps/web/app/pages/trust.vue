@@ -248,7 +248,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
       <div class="col-4"><p class="label">Promises</p><h2 id="never-h">What it will not do</h2></div>
       <div class="col-8">
         <ul class="plainlist">
-          <li><strong>Report a fix that did not happen.</strong> An issue is fixed only when a completed scan read its page and no longer found it. If the page failed to load, was blocked or would not settle, the issue stays open.</li>
+          <li><strong>Report a fix that did not happen.</strong> An issue is fixed only when a completed scan read its page and no longer found it. If a11yblick’s own tests changed between the two scans, that may be why it is gone, so it is called “no longer reported”, not fixed. If the page failed to load, was blocked or would not settle, the issue stays open.</li>
           <li><strong>Score a firewall’s challenge page as the site.</strong></li>
           <li><strong>Let a result be quietly changed.</strong> What every scan found on every page is written once to a ledger in which each entry carries a hash of the one before it; the database refuses to alter an entry, and it is kept for seven years. <NuxtLink to="/technical#t-ledger">How the ledger works</NuxtLink></li>
           <li><strong>Change a score silently.</strong> Engine, rule-map and formula versions are recorded on every scan, and a step in the trend caused by them is marked as such.</li>
