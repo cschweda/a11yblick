@@ -10,7 +10,8 @@ const isPath = (file: string) => /^[\w@.\-\[\]/]+(\.[a-z]+|\/(Caddyfile|Dockerfi
 // Written from security/audits.json, as the README's section is.
 useHead({ title: "Security · a11yblick" });
 interface Finding { id: string; severity: string; title: string; finding: string; mitigation: string; status: string; where: string }
-interface Audit { id: string; date: string; number: number; title: string; audited: string; fixed: string | null; scope: string; method: string; result: string; findings: Finding[]; held: string[] }
+interface Assessment { summary: string; strengths: { title: string; what: string; where: string }[]; concerns: { concern: string; answer: string }[]; watch: { title: string; now: string; next: string }[] }
+interface Audit { id: string; date: string; number: number; title: string; audited: string; fixed: string | null; scope: string; method: string; result: string; findings: Finding[]; held: string[]; assessment?: Assessment }
 const { data } = await usePageData<{ audits: Audit[] }>("/api/security");
 const count = (a: Audit, severity: string) => a.findings.filter((f) => f.severity === severity).length;
 const open = (a: Audit) => a.findings.filter((f) => f.status === "Open").length;
@@ -54,6 +55,29 @@ const openSerious = computed(() => stillOpen.value.filter((f) => f.severity === 
       </summary>
       <div class="audit-body">
         <p class="lede">{{ a.result }}</p>
+        <template v-if="a.assessment">
+          <h3>Overall security assessment, for managers and auditors</h3>
+          <p>{{ a.assessment.summary }}</p>
+          <h4>What is especially strong or unusual</h4>
+          <ul class="traps assess">
+            <li v-for="s in a.assessment.strengths" :key="s.title" class="panel">
+              <h5>{{ s.title }}</h5>
+              <p>{{ s.what }}</p>
+              <p class="small mono" style="overflow-wrap: anywhere"><template v-for="(file, n) in files(s.where)" :key="file">{{ n ? ", " : "" }}<a v-if="isPath(file)" :href="source(file, a.fixed ?? undefined)" rel="noreferrer">{{ file }}</a><template v-else>{{ file }}</template></template></p>
+            </li>
+          </ul>
+          <h4>Questions a careful reader asks</h4>
+          <dl class="asked"><div v-for="c in a.assessment.concerns" :key="c.concern"><dt>{{ c.concern }}</dt><dd>{{ c.answer }}</dd></div></dl>
+          <h4>Safe today, and worth looking into</h4>
+          <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+            <table class="t">
+              <caption class="sr-only">What is safe today and should be looked into, from the audit of {{ day(a.date) }}</caption>
+              <thead><tr><th scope="col">What</th><th scope="col">How it stands</th><th scope="col">What would make it better</th></tr></thead>
+              <tbody><tr v-for="w in a.assessment.watch" :key="w.title"><th scope="row" class="wide">{{ w.title }}</th><td class="wide">{{ w.now }}</td><td class="wide">{{ w.next }}</td></tr></tbody>
+            </table>
+          </div>
+          <h3 style="margin-top: 2rem">What was found</h3>
+        </template>
         <dl class="plainfacts">
           <div><dt>Audited</dt><dd>commit <a :href="commit(a.audited)" rel="noreferrer" class="mono">{{ a.audited }}</a><template v-if="a.fixed">; fixes in <a :href="commit(a.fixed)" rel="noreferrer" class="mono">{{ a.fixed }}</a></template></dd></div>
           <div><dt>Scope</dt><dd>{{ a.scope }}</dd></div>

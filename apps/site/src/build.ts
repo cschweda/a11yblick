@@ -925,10 +925,34 @@ ${exceptions.map((e) => `<h3>${esc(e.title)}</h3>
 // -------------------------------------------------------------------- security
 
 interface Finding { id: string; severity: string; title: string; finding: string; mitigation: string; status: string; where: string }
-interface Audit { id: string; date: string; number: number; title: string; audited: string; fixed: string | null; scope: string; method: string; result: string; findings: Finding[]; held: string[] }
+interface Assessment { summary: string; strengths: { title: string; what: string; where: string }[]; concerns: { concern: string; answer: string }[]; watch: { title: string; now: string; next: string }[] }
+interface Audit { id: string; date: string; number: number; title: string; audited: string; fixed: string | null; scope: string; method: string; result: string; findings: Finding[]; held: string[]; assessment?: Assessment }
 const audits = [...(JSON.parse(readFileSync(`${ROOT}security/audits.json`, "utf8")) as { audits: Audit[] }).audits].sort((a, b) => b.date.localeCompare(a.date) || b.number - a.number);
 const countOf = (a: Audit, severity: string) => a.findings.filter((f) => f.severity === severity).length;
 const openOf = (a: Audit) => a.findings.filter((f) => f.status === "Open").length;
+
+/** The files behind a finding or a strength, as links to the source it was fixed in. */
+const filesOf = (where: string, a: Audit) => where.split(",").map((w) => w.trim()).filter(Boolean).map((w) => (isFile(w) ? `<a href="${src(w, a.fixed ?? undefined)}"><code>${esc(w)}</code></a>` : `<code>${esc(w)}</code>`)).join(", ");
+/** The audit's assessment of the whole app, for managers and auditors. */
+const assessed = (x: Assessment, a: Audit) => `<h2 style="margin-top:2rem;font-size:1.5rem">Overall security assessment, for managers and auditors</h2>
+<p>${esc(x.summary)}</p>
+<h3>What is especially strong or unusual</h3>
+<ul class="list">
+${x.strengths.map((s) => `<li><strong>${esc(s.title)}.</strong> ${esc(s.what)} <span class="small" style="overflow-wrap:anywhere">${filesOf(s.where, a)}</span></li>`).join("\n")}
+</ul>
+<h3>Questions a careful reader asks</h3>
+<ul class="list">
+${x.concerns.map((c) => `<li><strong>${esc(c.concern)}</strong> ${esc(c.answer)}</li>`).join("\n")}
+</ul>
+<div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+<table>
+<caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">Safe today, and worth looking into, ${day(a.date)}</caption>
+<thead><tr><th scope="col">What</th><th scope="col">How it stands</th><th scope="col">What would make it better</th></tr></thead>
+<tbody>
+${x.watch.map((w) => `<tr><th scope="row">${esc(w.title)}</th><td>${esc(w.now)}</td><td>${esc(w.next)}</td></tr>`).join("\n")}
+</tbody>
+</table>
+</div>`;
 
 const security = page(
   "/security/",
@@ -952,6 +976,7 @@ ${audits
 <li><strong>Scope:</strong> ${esc(a.scope)}</li>
 <li><strong>Method:</strong> ${esc(a.method)}</li>
 </ul>
+${a.assessment ? assessed(a.assessment, a) : ""}
 <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
 <table>
 <caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">Findings and mitigations, audit of ${day(a.date)}</caption>

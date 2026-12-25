@@ -16,7 +16,7 @@ async function show() {
   <div>
     <button type="button" class="pagepic" @click="show">
       <img :src="picture.src" :width="picture.width" :height="picture.height" alt="" loading="lazy" />
-      <span>See the whole page<span class="sr-only">: {{ about }}</span></span>
+      <span>See it larger<span class="sr-only">: {{ about }}</span></span>
     </button>
     <dialog ref="box" class="enlarge" :aria-labelledby="heading" @close="open = false">
       <template v-if="open">

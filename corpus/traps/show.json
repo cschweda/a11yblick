@@ -23,7 +23,7 @@
   "19-best-practice-not-scored/best-practice-only": ["Untidy headings, and nothing else", "Good advice, but not a requirement of WCAG 2.1 A or AA, so it costs nothing."],
   "20-redaction/flawed": ["Form fields with no labels, holding personal details", "The faults are found. The email address and phone number are not kept.", "Add a visible label to each field."],
   "21-content-or-code/flawed": ["Undescribed pictures and a nameless menu button", "Some of it is for the writer to fix and some for the developer.", "Describe the pictures, and give the menu button a name."],
-  "22-needs-review/flawed": ["Text over a photograph", "Neither engine can tell whether it can be read. It is not passed and not failed: it is put on a list for a person to check."],
+  "22-needs-review/flawed": ["Text over a picture", "Neither engine can tell whether it can be read. It is not passed and not failed: it is put on a list for a person to check."],
   "23-delayed-change/flawed": ["An undescribed picture that arrives late", "It appears two seconds after the page has loaded. A hurried scanner would miss it.", "Describe the picture."],
   "24-spa-hydration/flawed": ["An app that starts out blank", "The page fills itself in after a second and a half. A hurried scanner would see an empty page.", "Describe the picture."],
   "25-file-name-alt/flawed": ["A flyer described only by its file name", "Someone who cannot see it hears “Mock Trial Flyer FY26.jpg” and none of the details. Neither engine fails this, because the image does have a description. a11yblick’s own check does.", "Type the flyer’s details on the page as text, and replace the file name with a short description."],

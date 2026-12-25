@@ -817,6 +817,14 @@ table.t tr.break .muted { font-weight: 400; margin-left: 0.5rem; }
 .trap code { overflow-wrap: anywhere; }
 .trap details { margin-top: 0.75rem; }
 .trap summary { cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
+/* An audit's assessment of the whole app: strengths side by side, then questions. */
+.assess { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
+.assess > .panel { margin: 0; }
+.assess h5 { font-size: 1.125rem; font-weight: 700; margin: 0 0 0.5rem; }
+.audit-body h4 { font-size: 1.125rem; margin: 2rem 0 0.75rem; }
+.asked > div { padding: 1rem 0; border-top: 1px solid var(--rule); max-width: 72ch; }
+.asked dt { font-weight: 700; }
+.asked dd { margin: 0.35rem 0 0; }
 /* A real page's picture on Proof: its top on the card, all of it when opened. */
 .pagepic { display: block; width: 100%; padding: 0; border: 1px solid var(--panel-rule); background: none; color: var(--fg); text-align: left; cursor: pointer; }
 .pagepic img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 6; object-fit: cover; object-position: top; background: #fff; }

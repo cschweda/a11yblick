@@ -1389,7 +1389,7 @@
   {
    "trap": "22-needs-review",
    "page": "flawed",
-   "title": "Text over a photograph",
+   "title": "Text over a picture",
    "plain": "Neither engine can tell whether it can be read. It is not passed and not failed: it is put on a list for a person to check.",
    "fix": null,
    "live": true,

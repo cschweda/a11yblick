@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { inStep, loadAudits, readmeSection, tally } from "../../../scripts/audits-sync.ts";
 
@@ -30,6 +31,19 @@ describe("the security audits", () => {
         expect(["Fixed", "Mitigated", "Accepted", "Open"], f.id).toContain(f.status);
         for (const text of [f.title, f.finding, f.mitigation, f.where]) expect(text.length, f.id).toBeGreaterThan(0);
       }
+    }
+  });
+
+  it("each end with an assessment of the whole app for managers and auditors, from the sixth on", () => {
+    for (const { id, number, assessment: a } of audits.filter((x) => x.number >= 6)) {
+      expect(a, id).toBeDefined();
+      expect(a!.summary.length, id).toBeGreaterThan(200);
+      expect(a!.strengths.length, id).toBeGreaterThanOrEqual(5);
+      expect(a!.concerns.length, id).toBeGreaterThanOrEqual(3);
+      // An assessment with nothing left to look into is not one.
+      expect(a!.watch.length, id).toBeGreaterThanOrEqual(3);
+      for (const file of a!.strengths.flatMap((s) => s.where.split(",").map((part) => part.trim()))) if (number === audits[0]!.number) expect(existsSync(new URL(`../../../${file}`, import.meta.url)), file).toBe(true);
+      expect(JSON.stringify(a)).not.toMatch(/\bcompliant\b|siteimprove|commercial-grade|unhackable|100% secure/i);
     }
   });
 
