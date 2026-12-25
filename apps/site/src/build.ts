@@ -568,7 +568,7 @@ ${ENGINES}
 <div class="split" id="third">
 <div><h3>A third engine checks the other two</h3><p class="small muted">It never scores.</p></div>
 <div>
-<p>When a page’s score is settled, IBM’s <a href="https://github.com/IBMa/equal-access">Equal Access Checker</a> tests the same page. It is a different team’s work, with rules of its own, and it is used unmodified.</p>
+<p>When a page’s score is settled, IBM’s <a href="https://github.com/IBMa/equal-access">Equal Access Checker</a> tests the same page. It is a different team’s work, with rules of its own, and it is used unmodified. One of its rules is switched off: it looks for a visible outline on whatever the keyboard has reached, it can only pass a page or ask a person to look, never fail it, and it is very slow on large style sheets.</p>
 <ul class="list">
 <li><strong>It cannot change a score, up or down.</strong> A test compares a page scanned with it and without it: the score and every finding must be the same.</li>
 <li><strong>Its answer is shown beside the score,</strong> with how often the two agree and where they differ, whichever way that comes out.</li>
