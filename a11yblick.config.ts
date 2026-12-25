@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.31",
+  version: "1.0.32",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -272,8 +272,8 @@ export const instance = {
      * rules). If that ever changes, this sentence changes first.
      */
     noAi: {
-      title: "No AI system decides a result",
-      text: "Every scored test is a fixed, published rule. A text-recognition model on the same server estimates how much text a picture contains, and only refers pictures to a person. No page, finding or address is sent to an AI service. Detailed findings are kept in the organization’s own database, behind a sign-in.",
+      title: "No AI is used",
+      text: "Every scored test is a fixed, published rule. The program that looks for text in pictures runs on the same server, compares letter shapes and has no neural network; it only refers a picture to a person. No page, finding or address is sent to an AI service. Detailed findings are kept in the organization’s own database, behind a sign-in.",
     },
   },
   /** What it does not do, and where to go instead. The sentence ends with the link. */

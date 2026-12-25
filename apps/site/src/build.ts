@@ -426,7 +426,7 @@ const figure = (n: number | null) => `<span class="fig" data-band="${band(n)}">$
 const failsOf = (t: Trap) => t.fails.map((c) => `${c.id} ${esc(c.title)} (level ${c.level})`).join("; ");
 const live = (t: Trap, name = t.page) => `/examples/${t.trap}/${name}.html`;
 const named = (t: Trap) => `<span class="sr-only">: ${esc(t.title)}</span>`;
-const wave = (t: Trap) => (t.live ? `<p><a class="button ghost" href="https://wave.webaim.org/report#/${SITE}${live(t)}" rel="noopener noreferrer">Not convinced? Cross-check with WebAIM${named(t)}</a></p>` : "");
+const wave = (t: Trap) => (t.live ? `<p><a class="button ghost" href="https://wave.webaim.org/report#/${SITE}${live(t)}" rel="noopener noreferrer">Cross-check with WebAIM’s WAVE${named(t)}</a></p>` : "");
 const reportedBy = (by: string[]) => (by.length === 0 ? "a11yblick’s own check; neither engine" : by.length === 2 ? "both engines" : by[0] === "alfa" ? "Alfa only" : "axe-core only");
 const card = (t: Trap, rest: string) => `<li class="trap"><img src="/trap-pages/${t.trap}-${t.page}.png" width="560" height="300" alt="" loading="lazy">
 <div><h3>${esc(t.title)}</h3><p>${esc(t.plain)}</p>${t.fix ? `<p><strong>What to fix:</strong> ${esc(t.fix)}</p>` : ""}${rest}</div></li>`;
@@ -463,7 +463,7 @@ const proofPage = page(
 <h2 id="all-h">${shown.composite.pages} test pages, scored together as one site</h2>
 <p>Each page contains at least one deliberate failure of WCAG 2.1 Level A or AA. Each also has a repaired copy, in which that fault has been corrected.</p>
 <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen"><table>
-<caption class="sr-only">The broken pages and their repaired copies, by checker</caption>
+<caption class="sr-only">The pages with faults and their repaired copies, by checker</caption>
 <thead><tr><th scope="col">Tested by</th><th scope="col">Tests failed, with fault</th><th scope="col">Score, with fault</th><th scope="col">Tests failed, repaired</th><th scope="col">Score, repaired</th></tr></thead>
 <tbody>
 ${WHO.map(([who, name, maker]) => pooled(`${name} alone <span class="muted">by ${maker}</span>`, who)).join("\n")}
@@ -485,7 +485,7 @@ ${faulty
 <dl class="trap-scores">${WHO.map(([who, name]) => `<div><dt>${name}</dt><dd>${figure(t.scores![who].score)}</dd></div>`).join("")}<div><dt>Combined</dt><dd>${figure(t.scores!.combined.score)}</dd></div><div><dt>Repaired copy</dt><dd>${figure(t.repaired.combined.score)}</dd></div></dl>
 ${wave(t)}
 <details class="small"><summary>The code at fault${named(t)}</summary>${t.found.map((f) => `<p><code>${esc(f.snippet)}</code><br>Reported by ${reportedBy(f.by)}</p>`).join("")}</details>
-<p class="small">${t.live ? `<a href="${live(t)}">Open the broken page${named(t)}</a> · <a href="${live(t, "twin")}">Open the repaired copy${named(t)}</a> · ` : ""}<a href="${src(`corpus/traps/pages/${t.trap}/${t.page}.html`)}">Its code${named(t)}</a></p>`,
+<p class="small">${t.live ? `<a href="${live(t)}">Open the page with the fault${named(t)}</a> · <a href="${live(t, "twin")}">Open the repaired copy${named(t)}</a> · ` : ""}<a href="${src(`corpus/traps/pages/${t.trap}/${t.page}.html`)}">Its code${named(t)}</a></p>`,
     ),
   )
   .join("\n")}
@@ -538,7 +538,7 @@ const trust = page(
 
 <div class="counted"><p class="label" style="margin:0">The figures below were recorded on</p><p class="when">${day(proof.countedOn)}</p></div>
 ${TILES}
-<p class="small muted" style="margin-top:1.5rem">Each engine gave the expected result in most cases, and neither did so in all of them. In an installed copy, this page also shows that installation’s own counts.</p>
+<p class="small muted" style="margin-top:1.5rem">Each engine gave the expected result in most cases, and none did so in every case. In an installed copy, this page also shows that installation’s own counts.</p>
 
 <section aria-labelledby="one-h">
 <div class="split">
@@ -909,7 +909,7 @@ ${exceptions.map((e) => `<h3>${esc(e.title)}</h3>
 <div><h2 style="font-size:1.75rem">How it is built</h2></div>
 <div>
 <ul class="list">
-<li><strong>Self-hosted.</strong> It runs on the organization’s own server, as containers. Nothing is sent to a11yblick’s authors or to any engine’s maker.</li>
+<li><strong>Self-hosted.</strong> It runs on the organization’s own server, as containers. Findings are not sent to a11yblick’s developer or to the engines’ publishers.</li>
 <li><strong>The worker is treated as untrusted.</strong> It runs other people’s JavaScript, so it holds no keys, cannot open the accounts database, has a read-only file system and no capabilities, and reaches the internet only through a proxy. For every connection the proxy looks the name up itself, refuses it if any address it gives is not public, and connects to the address it checked, so a second lookup cannot answer differently. Refused are private networks (RFC 1918), loopback, link-local (which includes the cloud metadata address, 169.254.169.254), carrier-grade NAT and reserved ranges, their IPv6 counterparts, and every port but ${config.egressAllowedPorts.join(" and ")}. Only an exact host and port named by whoever runs the server is exempt.</li>
 <li><strong>The web app</strong> holds the accounts: passwords hashed with Argon2id, sessions as hashed tokens, roles by site, every change in an audit log.</li>
 <li><strong>Data</strong> is SQLite on the server’s disk, with forward-only migrations, backup and restore commands and a retention schedule.</li>
@@ -1080,8 +1080,8 @@ ${proof.act.ibm ? `<li><strong>IBM’s engine, the cross-check:</strong> ${wrong
   {
     id: "ai",
     q: "Is artificial intelligence used to decide results?",
-    a: `<p>No AI system decides whether a check passed or failed. Each scored result comes from a fixed, published rule. In the latest test of repeatability, ${proof.recorded.identical} of ${proof.recorded.pages} recorded real pages gave exactly the same result in ${proof.recorded.runsEach} scans each.</p>
-<p>One supporting program uses a trained text-recognition model (Tesseract). It runs on the same server and estimates how much text a picture contains. It can misread, so it only refers a picture to a person. Until that person has decided, the page’s score is limited to 99.9. No page or finding is sent to an outside AI service.</p>`,
+    a: `<p>No AI system is used. Each scored result comes from a fixed, published rule. In the latest test of repeatability, ${proof.recorded.identical} of ${proof.recorded.pages} recorded real pages gave exactly the same result in ${proof.recorded.runsEach} scans each.</p>
+<p>One supporting program looks for text in pictures. It is the older engine of Tesseract, which compares letter shapes and has no neural network, and it runs on the same server. It can misread, so it only refers a picture to a person. Until that person has decided, the page’s score is limited to 99.9. No page or finding is sent to an AI service.</p>`,
     check: `<a href="${src("corpus/recorded/run.ts")}">The repeatability test</a> is in the source code.`,
   },
   {

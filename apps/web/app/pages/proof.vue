@@ -71,7 +71,7 @@ const why = (x: Trap) => (x.status === "blocked" ? "Blocked: the real page was n
       <section class="section" aria-labelledby="all-h">
         <h2 id="all-h">{{ t.composite.pages }} test pages, scored together as one site</h2>
         <p>Each page contains at least one deliberate failure of WCAG 2.1 Level A or AA. Each also has a repaired copy, in which that fault has been corrected.</p>
-        <div class="tablewrap" tabindex="0" role="group" aria-label="Table: the broken pages and their repaired copies, scored together">
+        <div class="tablewrap" tabindex="0" role="group" aria-label="Table: the pages with faults and their repaired copies, scored together">
           <table class="t">
             <thead><tr><th scope="col">Tested by</th><th scope="col" class="r">Tests failed, with fault</th><th scope="col" class="r">Score, with fault</th><th scope="col" class="r">Tests failed, repaired</th><th scope="col" class="r">Score, repaired</th></tr></thead>
             <tbody>
@@ -117,8 +117,8 @@ const why = (x: Trap) => (x.status === "blocked" ? "Blocked: the real page was n
                 <p v-for="(f, i) in x.found" :key="i"><code>{{ f.snippet }}</code><br />Reported by {{ f.by.length === 0 ? "a11yblick’s own check; neither engine" : f.by.length === 2 ? "both engines" : f.by[0] === "alfa" ? "Alfa only" : "axe-core only" }}</p>
               </details>
               <p v-if="x.live"><WaveLink :url="live(x)" :about="x.title" /></p>
-              <p v-if="x.live" class="small"><a :href="live(x)" rel="noopener noreferrer">Open the broken page<span class="sr-only">: {{ x.title }}</span></a> · <a :href="live(x, 'twin')" rel="noopener noreferrer">Open the repaired copy<span class="sr-only">: {{ x.title }}</span></a></p>
-              <p class="small"><a :href="file(x)" rel="noopener noreferrer">The broken page’s code<span class="sr-only">: {{ x.title }}</span></a> · <a :href="twin(x)" rel="noopener noreferrer">The repaired copy’s<span class="sr-only">: {{ x.title }}</span></a></p>
+              <p v-if="x.live" class="small"><a :href="live(x)" rel="noopener noreferrer">Open the page with the fault<span class="sr-only">: {{ x.title }}</span></a> · <a :href="live(x, 'twin')" rel="noopener noreferrer">Open the repaired copy<span class="sr-only">: {{ x.title }}</span></a></p>
+              <p class="small"><a :href="file(x)" rel="noopener noreferrer">The code of the page with the fault<span class="sr-only">: {{ x.title }}</span></a> · <a :href="twin(x)" rel="noopener noreferrer">The repaired copy’s<span class="sr-only">: {{ x.title }}</span></a></p>
             </div>
           </li>
         </ul>

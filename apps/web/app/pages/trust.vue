@@ -68,7 +68,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
 
     <section v-if="data.counts" aria-labelledby="live-h">
       <div class="counted">
-        <h2 id="live-h" class="label">This instance, counted just now</h2>
+        <h2 id="live-h" class="label">This installation, counted when the page was opened</h2>
         <p class="counted-at"><AppTime :at="data.at" /></p>
       </div>
       <p class="sr-only" role="status" aria-live="polite">{{ announce }}</p>
@@ -105,7 +105,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
         </div>
       </dl>
       <p v-if="c.lastScanAt" class="small muted">Last completed scan: <AppTime :at="c.lastScanAt" />. These figures cover the sites you have access to and are counted again every ten seconds while this page is open.</p>
-      <p v-else class="small muted">No scan has completed yet, so the figures above are zero. They fill in as scans finish.</p>
+      <p v-else class="small muted">No scan has completed yet, so the figures above are zero. They are updated as scans finish.</p>
     </section>
 
     <section class="section grid12" aria-labelledby="one-h">
@@ -128,7 +128,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
         <div>
           <h3>Alfa</h3>
           <p class="label">by Siteimprove · MIT license<span v-if="p"> · version {{ p.engines.alfa }}</span></p>
-          <p>Alfa is Siteimprove’s own engine, published as open source. Siteimprove says of it: “It powers the Siteimprove Accessibility product” (<a href="https://alfa.siteimprove.com/code-checker/faq" rel="noopener noreferrer">Siteimprove’s page on Alfa</a>; <a href="https://github.com/Siteimprove/alfa" rel="noopener noreferrer">source</a>). It is used here unmodified. Its rules carry the names <span class="mono">SIA-R1</span>, <span class="mono">SIA-R2</span> and so on, so a finding here is recognizable to anyone who has used that product.</p>
+          <p>Alfa is Siteimprove’s own engine, published as open source. Siteimprove says of it: “It powers the Siteimprove Accessibility product” (<a href="https://alfa.siteimprove.com/code-checker/faq" rel="noopener noreferrer">Siteimprove’s page on Alfa</a>; <a href="https://github.com/Siteimprove/alfa" rel="noopener noreferrer">source</a>). It is used here unmodified. Its rules carry the names <span class="mono">SIA-R1</span>, <span class="mono">SIA-R2</span> and so on, and those names are shown with its findings.</p>
           <p>Alfa does not run inside the page. It tests a copy of the rendered page: its elements, computed styles and layout. Its rules are written in the W3C’s ACT Rules Format.</p>
           <p>It has rules that axe-core does not have. Where it cannot decide, it reports that it cannot tell.</p>
         </div>
@@ -174,18 +174,18 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
               <thead><tr><th scope="col">Alfa says</th><th scope="col">axe-core says</th><th scope="col">Result</th><th scope="col">The test that holds it</th></tr></thead>
               <tbody>
                 <tr><td>Failed</td><td>Failed</td><td><strong>Failed.</strong> Both engines agree.</td><td class="small"><a :href="mergeTest" rel="noreferrer">fail + fail = fail, both engines agree<span class="sr-only"> (row 1)</span></a></td></tr>
-                <tr><td>Failed</td><td>Passed, or has no rule</td><td><strong>Failed.</strong> Labelled “Alfa only”.</td><td class="small"><a :href="mergeTest" rel="noreferrer">a failure outweighs the other engine’s pass (union policy)<span class="sr-only"> (row 2)</span></a></td></tr>
-                <tr><td>Passed, or has no rule</td><td>Failed</td><td><strong>Failed.</strong> Labelled “axe-core only”.</td><td class="small"><a :href="mergeTest" rel="noreferrer">a failure outweighs the other engine’s pass (union policy)<span class="sr-only"> (row 3)</span></a></td></tr>
-                <tr><td>Failed</td><td>Cannot tell</td><td><strong>Failed.</strong> Labelled “Alfa failed, axe-core unsure”.</td><td class="small"><a :href="mergeTest" rel="noreferrer">fail + can’t tell = fail, the other engine unsure<span class="sr-only"> (row 4)</span></a></td></tr>
-                <tr><td>Cannot tell</td><td>Failed</td><td><strong>Failed.</strong> Labelled “axe-core failed, Alfa unsure”.</td><td class="small"><a :href="mergeTest" rel="noreferrer">fail + can’t tell = fail, the other engine unsure<span class="sr-only"> (row 5)</span></a></td></tr>
-                <tr><td>Cannot tell</td><td>Anything but failed</td><td><strong>Needs review.</strong> Not in the score.</td><td class="small"><a :href="mergeTest" rel="noreferrer">Alfa can’t tell + axe … = needs review<span class="sr-only"> (row 6)</span></a></td></tr>
-                <tr><td>Passed</td><td>Cannot tell</td><td><strong>Needs review.</strong> Not in the score.</td><td class="small"><a :href="mergeTest" rel="noreferrer">Alfa … + axe can’t tell = needs review<span class="sr-only"> (row 7)</span></a></td></tr>
+                <tr><td>Failed</td><td>Passed, or has no rule</td><td><strong>Failed.</strong> Labeled “Alfa only”.</td><td class="small"><a :href="mergeTest" rel="noreferrer">a failure outweighs the other engine’s pass (union policy)<span class="sr-only"> (row 2)</span></a></td></tr>
+                <tr><td>Passed, or has no rule</td><td>Failed</td><td><strong>Failed.</strong> Labeled “axe-core only”.</td><td class="small"><a :href="mergeTest" rel="noreferrer">a failure outweighs the other engine’s pass (union policy)<span class="sr-only"> (row 3)</span></a></td></tr>
+                <tr><td>Failed</td><td>Cannot tell</td><td><strong>Failed.</strong> Labeled “Alfa failed, axe-core unsure”.</td><td class="small"><a :href="mergeTest" rel="noreferrer">fail + can’t tell = fail, the other engine unsure<span class="sr-only"> (row 4)</span></a></td></tr>
+                <tr><td>Cannot tell</td><td>Failed</td><td><strong>Failed.</strong> Labeled “axe-core failed, Alfa unsure”.</td><td class="small"><a :href="mergeTest" rel="noreferrer">fail + can’t tell = fail, the other engine unsure<span class="sr-only"> (row 5)</span></a></td></tr>
+                <tr><td>Cannot tell</td><td>Anything but failed</td><td><strong>Needs review.</strong> Counted neither as passed nor as failed.</td><td class="small"><a :href="mergeTest" rel="noreferrer">Alfa can’t tell + axe … = needs review<span class="sr-only"> (row 6)</span></a></td></tr>
+                <tr><td>Passed</td><td>Cannot tell</td><td><strong>Needs review.</strong> Counted neither as passed nor as failed.</td><td class="small"><a :href="mergeTest" rel="noreferrer">Alfa … + axe can’t tell = needs review<span class="sr-only"> (row 7)</span></a></td></tr>
                 <tr><td>Passed</td><td>Passed</td><td><strong>Passed.</strong></td><td class="small"><a :href="mergeTest" rel="noreferrer">pass + pass = pass, both engines agree<span class="sr-only"> (row 8)</span></a></td></tr>
               </tbody>
             </table>
           </div>
           <p style="margin-top: 1.25rem"><strong>A failure reported by either engine is counted,</strong> subject to the two exceptions below. Where only one engine reported a failure, the issue says so and gives the engine’s own rule name.</p>
-          <p><strong>One test was written for a11yblick, and it can only add a failure.</strong> Both engines test whether an image has a description, not whether the description is meaningful. An image described as “Mock Trial Flyer.jpg” therefore passes both. The W3C lists a file name as a failure of 1.1.1 (<a href="https://www.w3.org/WAI/WCAG21/Techniques/failures/F30" rel="noopener noreferrer">technique F30</a>), so a11yblick fails it. Those failures are labelled “a11yblick’s own check” and are credited to neither engine.</p>
+          <p><strong>One test was written for a11yblick, and it can only add a failure.</strong> Both engines test whether an image has a description, not whether the description is meaningful. An image described as “Mock Trial Flyer.jpg” therefore passes both. The W3C lists a file name as a failure of 1.1.1 (<a href="https://www.w3.org/WAI/WCAG21/Techniques/failures/F30" rel="noopener noreferrer">technique F30</a>), so a11yblick fails it. Those failures are labeled “a11yblick’s own check” and are credited to neither engine.</p>
           <p><strong>An image that contains a lot of text is referred to a person.</strong> A text-recognition program on this server reads the words, compares them with the text of the page and discards them. Because it can misread, and because the page may give the same information in other words, it does not decide the result. Until a person decides, the score is limited to 99.9.</p>
           <p><strong>First exception: rules shown to be unreliable.</strong> Engine rules are run against the W3C’s published test cases, where cases exist for them. A rule that reports a failure where the W3C’s published answer is “passed” is marked low-trust. A failure that only such rules report is referred to a person instead of being counted<span v-if="p">. At present {{ plural(p.act.lowTrustRules, "rule is", "rules are") }} treated in this way</span>.</p>
           <p><strong>Second exception: the W3C’s own rule passes the element.</strong> The list is public, and <NuxtLink to="/technical#exceptions">every case is published with its reason</NuxtLink>. It does not apply when the other engine also fails the element.</p>
@@ -241,7 +241,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
           <dd class="tile-t">Automated A or AA failures on its own {{ p.selfScan.screens }} screens, in both themes. {{ p.selfScan.toReview }} results on them need a person’s decision.</dd>
         </div>
       </dl>
-      <p class="small muted">These figures are written by the software’s tests when they run. Each engine gave the expected result in most cases, and neither did so in all of them.</p>
+      <p class="small muted">These figures are written by the software’s tests when they run. Each engine gave the expected result in most cases, and none did so in every case.</p>
     </section>
 
     <section class="section grid12" aria-labelledby="never-h">

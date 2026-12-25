@@ -25,7 +25,7 @@ async function show() {
           <UButton type="button" color="neutral" variant="outline" @click="box?.close()">Close</UButton>
         </div>
         <p class="mono" style="overflow-wrap: anywhere">{{ about }}</p>
-        <p class="small muted">Form contents, email addresses and phone numbers are covered in grey. Nothing else was changed.</p>
+        <p class="small muted">Form contents, email addresses and phone numbers are covered in gray. Nothing else was changed.</p>
         <img class="pagepic-whole" :src="picture.src" :width="picture.width" :height="picture.height" :alt="`Picture of the page at ${about}`" />
       </template>
     </dialog>

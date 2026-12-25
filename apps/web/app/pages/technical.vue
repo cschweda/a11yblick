@@ -135,7 +135,7 @@ const me = useMe();
       <div class="col-4"><h2 id="t-arch">How it is built</h2></div>
       <div class="col-8">
         <ul class="plainlist">
-          <li><strong>Self-hosted.</strong> It runs on the organization’s own server, as containers. Nothing is sent to a11yblick’s authors or to any engine’s maker.</li>
+          <li><strong>Self-hosted.</strong> It runs on the organization’s own server, as containers. Findings are not sent to a11yblick’s developer or to the engines’ publishers.</li>
           <li><strong>The worker is treated as untrusted.</strong> It runs other people’s JavaScript, so it holds no keys, cannot open the accounts database, has a read-only file system and no capabilities, and reaches the internet only through a proxy. For every connection the proxy looks the name up itself, refuses it if any address it gives is not public, and connects to the address it checked, so a second lookup cannot answer differently. Refused are private networks (RFC 1918), loopback, link-local (which includes the cloud metadata address, 169.254.169.254), carrier-grade NAT and reserved ranges, their IPv6 counterparts, and every port but {{ egressAllowedPorts.join(" and ") }}. Only an exact host and port named by whoever runs the server is exempt.</li>
           <li><strong>The web app</strong> holds the accounts: passwords hashed with Argon2id, sessions as hashed tokens, roles by site, every change in an audit log. Everything needs a sign-in except what an admin has chosen to make public.</li>
           <li><strong>Data</strong> is SQLite on the server’s disk, with numbered forward-only migrations, backup and restore commands and a retention schedule.</li>

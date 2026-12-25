@@ -65,7 +65,7 @@ These are rules, not aspirations. Code review and the accuracy gates (§15) enfo
 
 - **Free:** no license fees, subscriptions, or per-site/per-page pricing. Self-hosting still takes some upkeep; say "no fees," never "no maintenance."
 - **Open source:** MIT.
-- **Built on two open-source engines, reconciled:** Alfa (MIT; the open-source engine developed by Siteimprove, so its rule IDs match what Siteimprove users see) and axe-core (MPL 2.0, developed by Deque; the most widely used accessibility engine). **Both are permanent.** a11yblick's job is to reconcile them into one result (§5.8).
+- **Built on two open-source engines, reconciled:** Alfa (MIT; the open-source engine developed by Siteimprove, so its rule IDs match what Siteimprove users see) and axe-core (MPL 2.0, developed by Deque). **Both are permanent.** a11yblick's job is to reconcile them into one result (§5.8).
 - **Self-hosted:** your scan data stays on your server.
 
 **Required disclaimer** (README, landing page, app About page):

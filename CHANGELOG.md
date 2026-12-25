@@ -4,6 +4,21 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.32] - 2026-12-25
+
+No score changes in this release.
+
+### Changed
+
+- **The pages that explain the score are rewritten for auditors, managers and lawyers.** Can I trust this?, Proof, Technical details, Security, the public scores page and every page of a11yblick.com now use plain, exact statements that can be quoted, and each gives its limits. Slogans are gone, and one term is used for one thing throughout.
+- **Questions and answers** replaces "Hard questions" on a11yblick.com. It adds the ways a person can affect what is counted, and says that a scan by the organization itself is not an independent assessment.
+- The public scores page links to the federal rule and the Illinois standards that use WCAG 2.1 A and AA, and says that each has its own scope, dates and exceptions. It is not legal advice.
+
+### Fixed
+
+- **Statements that were wrong or went too far are corrected.** The pages said that nobody can adjust a score by hand, that a failure from either engine always counts, that IBM's engine has no effect on a score, that `robots.txt` is always obeyed and that nothing is ever sent out. The exceptions are now stated: a reviewer can mark a failure as incorrect with a written reason, two published exceptions apply to failures, what only IBM's engine reports holds a score at 99.9 until a person decides, an administrator can set `robots.txt` aside with a reason, and email, if turned on, goes through an outside mail service.
+- Claims about how widely an engine is used, with no source given, are removed.
+
 ## [1.0.31] - 2026-12-25
 
 **Many sites that showed 100 show 99.9 after this release.** Nothing about them got worse, and no test result changed: the rule for 100 did.
