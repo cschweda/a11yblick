@@ -10,6 +10,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 - **Settling a score reads the site's results once.** When a scan ends, a failure is marked a false positive or a question is judged, the score is worked out and written into the history and the ledger. The same results were read up to five times for that, and while a person's decision was being recorded no other change could be saved. The scores, the history and the ledger entries are the same as before.
 
+## [1.0.38] - 2026-12-26
+
+### Changed
+
+- **The "What this is" block is lighter.** It has thin lines in place of thick ones, smaller type and no capitals in its sentences, and its last two statements stand side by side on a wide screen. No word was removed. It takes about a third less height in the app and less than half its former height on a11yblick.com on a wide screen.
+
 ## [1.0.37] - 2026-12-26
 
 ### Added
