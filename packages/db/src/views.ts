@@ -2,7 +2,7 @@ import { stored, storedComparison, storedCounts, storedMeasure, storedNotes, sto
 import config from "../../../a11yblick.config.ts";
 import { LEDGER_HEADER, eachLedgerEntry, ledgerCsvRow } from "./ledger.ts";
 import type { LedgerFilter } from "./ledger.ts";
-import { levelOf, loadRuleMap, lowTrustWhy, notTestable, ratio, scoredCriteria } from "@a11yblick/scan-core";
+import { levelOf, loadRuleMap, lowTrustWhy, notTestable, ratio, scoredCriteria } from "@a11yblick/scan-core/light";
 import type { PopUp, RuleMap } from "@a11yblick/scan-core";
 import { counting } from "./count.ts";
 import type { Counting } from "./count.ts";

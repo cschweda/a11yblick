@@ -1,7 +1,7 @@
 import { counting } from "./count.ts";
 import { symbolStands } from "./symbols.ts";
 import { stored, storedPairs, storedPopUp, storedTexts } from "./stored.ts";
-import { FORMULA_VERSION, levelOf, ratio, scoredCriteria } from "@a11yblick/scan-core";
+import { FORMULA_VERSION, levelOf, ratio, scoredCriteria } from "@a11yblick/scan-core/light";
 import { isAA, leftByPage } from "./standard.ts";
 import { imageCount } from "./images.ts";
 import { ledgerPage, ledgerReview, ledgerScan } from "./ledger.ts";

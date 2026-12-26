@@ -1,7 +1,7 @@
 import { stored } from "./stored.ts";
 import config from "../../../a11yblick.config.ts";
 import { isIP } from "node:net";
-import { inScope, isPrivateAddress, normalizeUrl } from "@a11yblick/scan-core";
+import { inScope, isPrivateAddress, normalizeUrl } from "@a11yblick/scan-core/light";
 import type { Db } from "./open.ts";
 
 // Spot checks (design §6.2): one address, checked at once, outside the

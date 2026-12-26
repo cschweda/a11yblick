@@ -1,4 +1,4 @@
-import { maskText, shorten } from "@a11yblick/scan-core";
+import { maskText, shorten } from "@a11yblick/scan-core/light";
 import config from "../../../a11yblick.config.ts";
 import { stored, storedRecord, storedTexts } from "./stored.ts";
 import type { Db } from "./open.ts";

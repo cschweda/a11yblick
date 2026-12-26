@@ -30,6 +30,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 - A page left open while a scan runs stays as it is when the connection drops or the server restarts, and shows the new result when it can. It used to go blank. Someone whose session has ended is sent to sign in.
 - When one scan ended and another began at once, the record went on showing the old result.
 - "Scanned again" is no longer shown when a request to scan a page again was withdrawn, or when the scan was cancelled or failed.
+- **The web app starts faster and needs less memory.** It loaded both rule engines at every start, though only the scanner uses them. It no longer does, and neither do the commands that scan nothing (`status`, `doctor`, `backup`, `restore`, `notes`, `admin create`, `--help`). Scans, scores and screens are unchanged.
 
 ## [1.0.40] - 2026-12-26
 

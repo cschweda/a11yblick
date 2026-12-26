@@ -1,4 +1,4 @@
-import { normalizeUrl } from "@a11yblick/scan-core";
+import { normalizeUrl } from "@a11yblick/scan-core/light";
 import { transaction } from "./open.ts";
 import type { Db } from "./open.ts";
 import { ACTIVE_STATES } from "./queue.ts";

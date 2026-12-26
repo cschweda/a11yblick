@@ -1,4 +1,4 @@
-import { loadRuleMap } from "@a11yblick/scan-core";
+import { loadRuleMap } from "@a11yblick/scan-core/light";
 import { checkHelp, faultHelp } from "./help.ts";
 import type { ReportPicture } from "./images.ts";
 import type { Db } from "./open.ts";
