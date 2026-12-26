@@ -42,7 +42,7 @@
   --rule-strong: #111110;
   --panel: #e0e0d8;
   --panel-rule: #83837b;
-  --panel-hover: #d6d6cd;
+  --panel-hover: #d9d9d1;
   --accent: #b30e29;
   --block: #c8102e;
   --on-block: #ffffff;
@@ -513,6 +513,8 @@ footer.foot { margin-top: 5rem; padding: 1.25rem 0 3rem; border-top: 1px solid v
   /* The frame shows part of the picture: the image keeps to the frame, so nothing lies over the text around it. */
   object-fit: cover;
 }
+.seeit { margin-top: 0.5rem; }
+.seeit .shot { margin-top: 0.5rem; }
 .shot.whole img {
   height: auto;
 }

@@ -1,4 +1,5 @@
 import { counting } from "./count.ts";
+import { symbolStands } from "./symbols.ts";
 import { stored, storedPairs, storedPopUp, storedTexts } from "./stored.ts";
 import { FORMULA_VERSION, levelOf, ratio, scoredCriteria } from "@a11yblick/scan-core";
 import { isAA, leftByPage } from "./standard.ts";
@@ -586,7 +587,9 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
       // Passed because of what was measured, and that is no longer what is
       // measured: the question is open again (§5.9). So it is when an engine
       // now calls it a failure and the pass did not answer that with a reason.
-      if (existing.basis === "measured" && !(measure?.meets && measure.uniform && (finding.label === "needs-review" || (reportedFailure(finding.label) && existing.note)))) {
+      if (existing.basis === "measured" && !(measure?.meets && measure.uniform && (finding.label === "needs-review" || (reportedFailure(finding.label) && existing.note)))
+        // The same for one passed because it showed only a symbol.
+        || (existing.basis === "symbol" && !symbolStands(finding.label, finding.snippet))) {
         db.prepare("update review_items set verdict = 'unreviewed', reviewer = null, note = null, reviewed_at = null, basis = null where id = ?").run(existing.id);
       }
       db.prepare("update review_items set present = 1, snippet = ?, agreement = ?, criteria = ?, measured = ?, measured_meets = ?, focus = ?, focus_seen = ?, image_text = ?, place = ?, note_id = ?, last_seen_scan = ? where id = ?").run(finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, imageText, place, noteId(db, finding), scanId, existing.id);

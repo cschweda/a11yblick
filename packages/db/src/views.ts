@@ -1288,8 +1288,8 @@ export interface ReviewRow {
   reviewer: string | null;
   note: string | null;
   reviewedAt: string | null;
-  /** "measured": passed with every other item whose measured contrast meets the ratio (§5.9) */
-  basis: "measured" | null;
+  /** "measured": passed with every other item whose measured contrast meets the ratio; "symbol": with every other control that shows only a symbol (§5.9) */
+  basis: "measured" | "symbol" | null;
   /** what each engine said about it; empty for results from before it was kept */
   notes: EngineNote[];
 }

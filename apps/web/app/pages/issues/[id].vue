@@ -12,7 +12,7 @@ interface Example {
   height: number;
   mark: { n: number; x: number; y: number; w: number; h: number };
 }
-const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; issue: IssueDetail; example: Example | null; pageSize: number; where: { id: number; url: string }[]; rescanPages: number; scanning: Scanning | null }>(`/api/issues/${id}`, () => ({ page: route.query.page }));
+const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; issue: IssueDetail; example: Example | null; seen: Record<number, { shot: Pick<Example, "at" | "width" | "height">; place: Omit<Example["mark"], "n"> }>; pageSize: number; where: { id: number; url: string }[]; rescanPages: number; scanning: Scanning | null }>(`/api/issues/${id}`, () => ({ page: route.query.page }));
 const issue = computed(() => data.value.issue);
 // Both engines, side by side: each one's rule for this, and whether it reported it on this site.
 const engineRows = computed(() => {
@@ -206,6 +206,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
                 <span class="mono" style="overflow-wrap: anywhere">{{ whereOf(o.nodePath, o.notes) }}</span>
                 <div v-if="!o.nodePath && o.notes.some((n) => n.frame)" class="small muted">This content is loaded from another address, so its markup cannot be shown or matched to an element here. It counts, because visitors to the page meet it. Ask whoever provides it to fix it, or replace it.</div>
                 <pre v-if="o.snippet" class="snippet">{{ o.snippet }}</pre>
+                <SeeIt v-if="o.nodePath && o.state === 'open'" :page-id="o.pageId" :place="data.seen[o.id]?.place ?? null" :shot="data.seen[o.id]?.shot ?? null" marked :about="`${o.nodePath}, on ${o.url}`" />
               </td>
               <td><EngineWhy :agreement="o.agreement" :notes="o.notes" :about="`${agreementWord(o.agreement)}, on ${o.url}`" /></td>
               <td><StateWord :value="o.state" /><div v-if="o.fixedAt" class="small muted"><AppTime :at="o.fixedAt" /></div></td>
