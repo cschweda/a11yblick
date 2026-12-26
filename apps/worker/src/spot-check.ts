@@ -1,3 +1,4 @@
+import { crawl as crawlConfig } from "../../../a11yblick.config.ts";
 import { claimSpotCheck, engineNotes, finishSpotCheck } from "@a11yblick/db";
 import type { Db, EngineNote, SiteRow, SpotCheck } from "@a11yblick/db";
 import { labelSet, scanPage } from "@a11yblick/scan-core";
@@ -119,7 +120,7 @@ export async function runSpotCheck(options: SpotOptions): Promise<SpotCheck | nu
     if (!site) throw new Error("the site no longer exists");
     // The same gate as a scan (§6.1): the site's scope and its robots.txt
     // decide what may be fetched, whoever asks and however.
-    const robots = await readRobots(site, { ...options.net, signal: AbortSignal.timeout(60_000) }, []);
+    const robots = await readRobots(site, { ...options.net, signal: AbortSignal.timeout(crawlConfig.robotsBudgetSpotMs) }, []);
     const refused = refusal(check.url, rulesFor(site, robots));
     if (refused) throw new Error(`not checked: ${refused}`);
     const contentSelector = site.content_selector ?? undefined;

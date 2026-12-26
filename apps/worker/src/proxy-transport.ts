@@ -2,6 +2,8 @@ import { request as httpRequest } from "node:http";
 import type { IncomingMessage } from "node:http";
 import { Agent as HttpsAgent, request as httpsRequest } from "node:https";
 import { connect as tlsConnect } from "node:tls";
+import type { TLSSocket } from "node:tls";
+import { crawl as crawlConfig } from "../../../a11yblick.config.ts";
 import { USER_AGENT } from "@a11yblick/scan-core";
 import type { SitemapAnswer, SitemapTransport } from "@a11yblick/scan-core";
 
@@ -21,20 +23,73 @@ function answer(response: IncomingMessage): SitemapAnswer {
   };
 }
 
+interface Way {
+  proxyHost: string;
+  proxyPort: number;
+  /** a certificate authority to accept besides the system's (tests) */
+  ca?: string;
+}
+
+/** An encrypted connection to the site through the proxy's tunnel, once its handshake is done. */
+function secureTunnel(target: URL, way: Way, signal: AbortSignal): Promise<TLSSocket> {
+  return new Promise((resolve, reject) => {
+    const authority = `${target.hostname}:${target.port || 443}`;
+    const tunnel = httpRequest({ host: way.proxyHost, port: way.proxyPort, method: "CONNECT", path: authority, headers: { host: authority }, signal });
+    tunnel.on("error", reject);
+    tunnel.on("connect", (response, socket) => {
+      if (response.statusCode !== 200) {
+        socket.destroy();
+        reject(new Error(response.statusCode === 403 ? "refused by the egress proxy" : `the egress proxy answered ${response.statusCode}`));
+        return;
+      }
+      const secure = tlsConnect({ socket, servername: target.hostname, ...(way.ca ? { ca: way.ca } : {}) });
+      const giveUp = () => secure.destroy(signal.reason instanceof Error ? signal.reason : new Error("stopped"));
+      if (signal.aborted) giveUp();
+      signal.addEventListener("abort", giveUp, { once: true });
+      secure.once("close", () => signal.removeEventListener("abort", giveUp));
+      secure.on("error", reject);
+      // Not before: Node drops a connection that has something to read when a
+      // request is given to it, and the site's part of the handshake counts.
+      secure.once("secureConnect", () => resolve(secure));
+    });
+    tunnel.end();
+  });
+}
+
+/** One GET inside the tunnel. */
+async function ask(target: URL, way: Way, signal: AbortSignal): Promise<SitemapAnswer> {
+  const secure = await secureTunnel(target, way, signal);
+  return new Promise((resolve, reject) => {
+    // The request must use the tunnel and nothing else. Node ignores a
+    // `createConnection` option whenever an agent is in play (and
+    // `agent: false` means "a new default agent"), and that agent opens
+    // its own connection: a name lookup the worker's network cannot
+    // answer. An agent whose only way to connect is the tunnel cannot
+    // do that.
+    const agent = new HttpsAgent({ keepAlive: false });
+    agent.createConnection = () => secure;
+    const request = httpsRequest(
+      { host: target.hostname, port: Number(target.port || 443), method: "GET", path: `${target.pathname}${target.search}`, headers: { ...HEADERS, host: target.host }, signal, agent },
+      (inner) => resolve(answer(inner)),
+    );
+    request.on("error", reject);
+    request.end();
+  });
+}
+
 /**
  * `trust` is for tests only: a certificate authority to accept besides the
  * system's, so a test can stand in for a site.
  */
 export function proxyTransport(proxyUrl: string, trust?: { ca: string }): SitemapTransport {
   const proxy = new URL(proxyUrl);
-  const proxyHost = proxy.hostname;
-  const proxyPort = Number(proxy.port || 3128);
-  return (url, signal) =>
-    new Promise<SitemapAnswer>((resolve, reject) => {
-      const target = new URL(url);
-      if (target.protocol === "http:") {
-        // Plain HTTP: the proxy is sent the whole address.
-        const request = httpRequest({ host: proxyHost, port: proxyPort, method: "GET", path: target.toString(), headers: { ...HEADERS, host: target.host }, signal }, (response) => {
+  const way: Way = { proxyHost: proxy.hostname, proxyPort: Number(proxy.port || 3128), ...(trust ? { ca: trust.ca } : {}) };
+  return async (url, signal) => {
+    const target = new URL(url);
+    if (target.protocol === "http:") {
+      // Plain HTTP: the proxy is sent the whole address.
+      return new Promise<SitemapAnswer>((resolve, reject) => {
+        const request = httpRequest({ host: way.proxyHost, port: way.proxyPort, method: "GET", path: target.toString(), headers: { ...HEADERS, host: target.host }, signal }, (response) => {
           if (response.headers["x-a11yblick-egress"] === "blocked") {
             response.destroy();
             reject(new Error("refused by the egress proxy"));
@@ -42,33 +97,16 @@ export function proxyTransport(proxyUrl: string, trust?: { ca: string }): Sitema
         });
         request.on("error", reject);
         request.end();
-        return;
-      }
-      // HTTPS: a tunnel through the proxy, then TLS to the site inside it.
-      const authority = `${target.hostname}:${target.port || 443}`;
-      const tunnel = httpRequest({ host: proxyHost, port: proxyPort, method: "CONNECT", path: authority, headers: { host: authority }, signal });
-      tunnel.on("error", reject);
-      tunnel.on("connect", (response, socket) => {
-        if (response.statusCode !== 200) {
-          socket.destroy();
-          reject(new Error(response.statusCode === 403 ? "refused by the egress proxy" : `the egress proxy answered ${response.statusCode}`));
-          return;
-        }
-        // The request must use the tunnel and nothing else. Node ignores a
-        // `createConnection` option whenever an agent is in play (and
-        // `agent: false` means "a new default agent"), and that agent opens
-        // its own connection: a name lookup the worker's network cannot
-        // answer. An agent whose only way to connect is the tunnel cannot
-        // do that.
-        const agent = new HttpsAgent({ keepAlive: false });
-        agent.createConnection = () => tlsConnect({ socket, servername: target.hostname, ...(trust ? { ca: trust.ca } : {}) });
-        const request = httpsRequest(
-          { host: target.hostname, port: Number(target.port || 443), method: "GET", path: `${target.pathname}${target.search}`, headers: { ...HEADERS, host: target.host }, signal, agent },
-          (inner) => resolve(answer(inner)),
-        );
-        request.on("error", reject);
-        request.end();
       });
-      tunnel.end();
-    });
+    }
+    // A connection cut before any answer is opened again at once: asking for
+    // a file twice changes nothing on the site.
+    for (let left = crawlConfig.cutConnectionTries; ; left--) {
+      try {
+        return await ask(target, way, signal);
+      } catch (error) {
+        if (left <= 1 || signal.aborted || (error as NodeJS.ErrnoException).code !== "ECONNRESET") throw error;
+      }
+    }
+  };
 }

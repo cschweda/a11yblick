@@ -201,8 +201,9 @@ describe("schedules", () => {
 
   it("a scheduled scan that comes due mid-scan queues, by the same rules, and only once", () => {
     const { db, site } = fresh();
-    setSchedules(db, site, { full: { every: "week", weekday: 0, hour: 2 }, incremental: { every: "day", hour: 2 } });
     const now = new Date();
+    // Three days on, whatever today is: the day before the weekly scan, the full one is next.
+    setSchedules(db, site, { full: { every: "week", weekday: (now.getDay() + 3) % 7, hour: 2 }, incremental: { every: "day", hour: 2 } });
     expect(enqueueDue(db, now)).toEqual([]); // a new schedule does not fire for times already past
     expect(nextScheduled(db, site)!.type).toBe("incremental");
 
