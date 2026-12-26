@@ -9,6 +9,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import config from "../../../a11yblick.config.ts";
+import { numberRows } from "./tables.ts";
 
 const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const ROOT = at("../../../");
@@ -488,7 +489,7 @@ ${HUMAN_BRIEF}
 <p class="label">All together</p>
 <h2 id="all-h">${shown.composite.pages} test pages, scored together as one site</h2>
 <p>Each page contains at least one deliberate failure of WCAG 2.1 Level A or AA. Each also has a repaired copy, in which that fault has been corrected.</p>
-<div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen"><table>
+<div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen"><table data-uncounted="figures">
 <caption class="sr-only">The pages with faults and their repaired copies, by checker</caption>
 <thead><tr><th scope="col">Tested by</th><th scope="col">Tests failed, with fault</th><th scope="col">Score, with fault</th><th scope="col">Tests failed, repaired</th><th scope="col">Score, repaired</th></tr></thead>
 <tbody>
@@ -649,7 +650,7 @@ const scanner = page(
 <ul class="list">
 <li>It loads pages in a real browser, one site at a time and a few pages at once, the way a visitor would, and reads them. It submits no forms and signs in nowhere.</li>
 <li>It identifies itself: its user agent names a11yblick and links to this page.</li>
-<li>By default it reads <code>robots.txt</code> first and follows it, including <code>Crawl-delay</code>. If <code>robots.txt</code> cannot be read, it does not crawl. The administrator of a copy can set <code>robots.txt</code> aside for a site, and must record a written reason.</li>
+<li>By default it reads <code>robots.txt</code> first and follows it, including <code>Crawl-delay</code>. If the server does not answer, or answers with an error of its own, a scan asks for the file up to three more times over about two minutes. If <code>robots.txt</code> still cannot be read, it does not crawl. The administrator of a copy can set <code>robots.txt</code> aside for a site, and must record a written reason.</li>
 <li>It comes from the server of whoever runs that copy. There is no central a11yblick service, and its developer does not receive what any copy scans.</li>
 </ul>
 </div>
@@ -746,7 +747,7 @@ ${HUMAN_BRIEF}
 </div>
 </div>
 <div ${TW} data-tour="engines" style="margin-top:1.5rem">
-<table>
+<table data-uncounted="figures">
 <caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">The combined score, and what each engine reports alone</caption>
 <thead><tr><th scope="col">Measured by</th><th scope="col">Score</th><th scope="col">Checks</th><th scope="col">Passed</th><th scope="col">Failed</th></tr></thead>
 <tbody>
@@ -1019,7 +1020,7 @@ ${a.assessment ? purposeOf(a.assessment, a) : ""}
 </ul>
 ${a.assessment ? assessed(a.assessment, a) : ""}
 <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
-<table>
+<table data-uncounted="numbered">
 <caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">Findings and mitigations, audit of ${day(a.date)}</caption>
 <thead><tr><th scope="col">#</th><th scope="col">Severity</th><th scope="col">Finding</th><th scope="col">Mitigation</th><th scope="col">Status</th></tr></thead>
 <tbody>
@@ -1250,7 +1251,7 @@ const detailPages: [string, string][] = [
 ${i.criteria.length ? i.criteria.map((c) => `<p style="font-size:1.25rem;font-weight:700;max-width:none"><a href="${esc(c.understanding)}">Success criterion ${esc(c.id)} ${esc(c.title)}</a> <span class="muted" style="font-weight:400">· Level ${esc(c.level)}</span></p>`).join("") + `<p class="small muted">The link is the W3C’s own explanation of the criterion: what it requires, who it is for, and how to meet it.</p>` : `<p>This check belongs to no WCAG 2.1 level A or AA success criterion. It is reported and does not count toward the score.</p>`}
 </div></div></section>
 <section class="plain"><div class="split"><div><h2 style="font-size:1.75rem">What each engine says</h2></div><div>
-<div ${TW}><table>
+<div ${TW}><table data-uncounted="figures">
 <caption class="label" style="text-align:left;padding:0 0 0.25rem">Both engines test every page; here is each one’s rule for this, and whether it reported it on this site</caption>
 <thead><tr><th scope="col">Engine</th><th scope="col">Its rule</th><th scope="col">Reported it here</th></tr></thead>
 <tbody>
@@ -1345,7 +1346,7 @@ const pages: [string, string][] = [
 ];
 for (const [file, html] of pages) {
   mkdirSync(`${OUT}${file}`.replace(/[^/]+$/, ""), { recursive: true });
-  writeFileSync(`${OUT}${file}`, html);
+  writeFileSync(`${OUT}${file}`, numberRows(html));
 }
 writeFileSync(`${OUT}robots.txt`, `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
 writeFileSync(`${OUT}sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${NAV.map(([path]) => `  <url><loc>${SITE}${path}</loc></url>`).join("\n")}\n</urlset>\n`);

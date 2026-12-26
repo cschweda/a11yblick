@@ -74,8 +74,8 @@ function point(event: PointerEvent) {
       <div class="trend-table" tabindex="0" role="group" aria-label="Table: scrolls when it is long">
         <table class="t">
           <caption class="sr-only">{{ label ?? "Score" }}, each time it was settled, newest first</caption>
-          <thead><tr><th scope="col">Date</th><th scope="col" class="r">Score</th></tr></thead>
-          <tbody><tr v-for="p in [...known].reverse()" :key="p.i"><td><AppTime :at="p.at" /></td><td class="r num">{{ p.score.toFixed(1) }}</td></tr></tbody>
+          <thead><tr><th scope="col" class="count">No.</th><th scope="col">Date</th><th scope="col" class="r">Score</th></tr></thead>
+          <tbody><tr v-for="(p, nth) in [...known].reverse()" :key="p.i"><td class="count num">{{ fmtInt(nth + 1) }}</td><td><AppTime :at="p.at" /></td><td class="r num">{{ p.score.toFixed(1) }}</td></tr></tbody>
         </table>
       </div>
     </details>

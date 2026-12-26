@@ -74,7 +74,7 @@ const why = (x: Trap) => (x.status === "blocked" ? "Blocked: the real page was n
         <h2 id="all-h">{{ t.composite.pages }} test pages, scored together as one site</h2>
         <p>Each page contains at least one deliberate failure of WCAG 2.1 Level A or AA. Each also has a repaired copy, in which that fault has been corrected.</p>
         <div class="tablewrap" tabindex="0" role="group" aria-label="Table: the pages with faults and their repaired copies, scored together">
-          <table class="t">
+          <table class="t" data-uncounted="figures">
             <thead><tr><th scope="col">Tested by</th><th scope="col" class="r">Tests failed, with fault</th><th scope="col" class="r">Score, with fault</th><th scope="col" class="r">Tests failed, repaired</th><th scope="col" class="r">Score, repaired</th></tr></thead>
             <tbody>
               <tr v-for="e in rows" :key="e.id">

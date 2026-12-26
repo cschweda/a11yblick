@@ -42,7 +42,7 @@
   --rule-strong: #111110;
   --panel: #e0e0d8;
   --panel-rule: #83837b;
-  --panel-hover: #d6d6cd;
+  --panel-hover: #d9d9d1;
   --accent: #b30e29;
   --block: #c8102e;
   --on-block: #ffffff;
@@ -486,7 +486,13 @@ pre.snippet {
 .bar .b { background: var(--muted); }
 .bar .c { background: var(--data); }
 
-.pager { display: flex; gap: 1.5rem; align-items: baseline; padding: 1rem 0; font-size: 0.9375rem; }
+.pager { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; align-items: baseline; padding: 1rem 0; font-size: 0.9375rem; }
+/* Above a list whose count changes as it is worked through: it stays in sight, and what gets the keyboard focus stops below it. */
+.pager-top { position: sticky; top: 0; z-index: 5; padding: 0.7rem 0; background: var(--bg); }
+html:has(.pager-top) { scroll-padding-top: 5rem; }
+.panel .pager-top { background: var(--panel); }
+/* The number of the row: every table has it first (test/tables.test.ts). */
+table.t .count { width: 1%; white-space: nowrap; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
@@ -513,6 +519,8 @@ footer.foot { margin-top: 5rem; padding: 1.25rem 0 3rem; border-top: 1px solid v
   /* The frame shows part of the picture: the image keeps to the frame, so nothing lies over the text around it. */
   object-fit: cover;
 }
+.seeit { margin-top: 0.5rem; }
+.seeit .shot { margin-top: 0.5rem; }
 .shot.whole img {
   height: auto;
 }
@@ -732,7 +740,7 @@ select.sel, input.inp, textarea.inp { max-width: 100%; }
   .report .section { padding: 0.9rem 0; }
   .report .section p { max-width: none; }
 }
-@media print { .report table.t td:nth-child(3) { white-space: nowrap; } }
+@media print { .report table.t:not([data-uncounted]) td:nth-child(4) { white-space: nowrap; } }
 
 /* Panels: one for each site, and one for each block of data on a screen, so
    that where one ends and the next begins is never in doubt. Square, flat,
@@ -777,8 +785,9 @@ table.t tr.break .muted { font-weight: 400; margin-left: 0.5rem; }
 .group.panel { padding-top: 1.25rem; }
 @media (min-width: 62rem) {
   .t-issues { table-layout: fixed; }
-  .t-issues th:nth-child(1) { width: 32%; }
-  .t-issues th:nth-child(3) { width: 14%; }
+  table.t.t-issues .count { width: 4rem; }
+  .t-issues th.wide, .t-issues thead th:nth-child(2) { width: 31%; }
+  .t-issues thead th:nth-child(4) { width: 14%; }
   .t-issues.t thead th { white-space: normal; }
 }
 
@@ -862,6 +871,7 @@ table.t tr.break .muted { font-weight: 400; margin-left: 0.5rem; }
 .pub-pic { width: 7rem; margin: 0; }
 .sitecard:has(.sitecard-pic) { display: grid; grid-template-columns: 15rem minmax(0, 1fr); }
 .sitecard-pic .homepic { width: 100%; }
+.sitecard-taken { display: block; margin-top: 0.4rem; }
 .sitecard-pic:hover .homepic { border-color: var(--fg); }
 /* The name is a bar across the whole card, over the picture too: everything under it is that site's. */
 .sitecard:has(.sitecard-pic) .sitecard-name { grid-column: 1 / -1; grid-row: 1; }

@@ -412,7 +412,15 @@ function guardFor(hosts: string[], options: Pick<ReadSitemapOptions, "allowPriva
   };
 }
 
-export type SiteFile = { ok: true; text: string } | { ok: false; status: number | null; problem: string };
+/** `passing`: the trouble may be over in a moment (no answer, a dropped connection, a server error), so asking again is worth it. */
+export type SiteFile = { ok: true; text: string } | { ok: false; status: number | null; problem: string; passing: boolean };
+
+/** A network error carries a code (ECONNRESET, ETIMEDOUT); a refusal under the address rules does not. */
+function passes(error: unknown, status: number | null): boolean {
+  if (status !== null) return status >= 500;
+  if (!(error instanceof Error)) return false;
+  return typeof (error as NodeJS.ErrnoException).code === "string" || error.name === "TimeoutError" || /^the egress proxy answered 5/.test(error.message);
+}
 
 /**
  * Read one small text file from a site's own host (robots.txt), under the
@@ -424,8 +432,9 @@ export async function readSiteFile(url: string, options: Pick<ReadSitemapOptions
     return { ok: true, text: await fetchText(url, guardFor([new URL(url).hostname], options)) };
   } catch (error) {
     const problem = error instanceof Error ? error.message : String(error);
-    const status = /^HTTP (\d{3})/.exec(problem);
-    return { ok: false, status: status ? Number(status[1]) : null, problem };
+    const said = /^HTTP (\d{3})/.exec(problem);
+    const status = said ? Number(said[1]) : null;
+    return { ok: false, status, problem, passing: passes(error, status) };
   }
 }
 

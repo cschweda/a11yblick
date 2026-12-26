@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const props = defineProps<{ total: number; pageSize: number; what: string }>();
+const props = defineProps<{ total: number; pageSize: number; what: string; above?: boolean }>();
 const route = useRoute();
 const page = computed(() => Math.max(1, Number(route.query.page ?? 1) || 1));
 const pages = computed(() => Math.max(1, Math.ceil(props.total / props.pageSize)));
@@ -9,8 +9,8 @@ const link = (n: number) => ({ query: { ...route.query, page: n === 1 ? undefine
 </script>
 
 <template>
-  <nav class="pager" :aria-label="`Pages of ${what}`">
-    <span class="num muted">{{ fmtInt(from) }}–{{ fmtInt(to) }} of {{ fmtInt(total) }} {{ what }}</span>
+  <nav class="pager" :class="{ 'pager-top': above }" :aria-label="`Pages of ${what}, ${above ? 'above' : 'below'} the list`">
+    <span class="num muted">{{ shownOf(from, to, total, what) }}</span>
     <NuxtLink v-if="page > 1" :to="link(page - 1)" rel="prev">Previous</NuxtLink>
     <NuxtLink v-if="page < pages" :to="link(page + 1)" rel="next">Next</NuxtLink>
   </nav>

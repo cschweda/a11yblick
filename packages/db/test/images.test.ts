@@ -4,7 +4,7 @@ import { proofPages, exportImages, finishScan, imagePages, imageRows, markIssue,
 
 // Pages with an image a screen reader may not be able to read (design §5.12).
 const VERSIONS = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never;
-interface Found { file?: string; text?: { words: number; missing: number; pdf?: boolean }; at?: string }
+interface Found { file?: string; text?: { words: number; missing: number; pdf?: boolean }; /** it could not be read */ missed?: boolean; at?: string }
 
 function rig() {
   const db = openDb(":memory:");
@@ -16,14 +16,14 @@ function rig() {
       const findings = images.map((image, i) => {
         const nodePath = image.at ?? `/img[${i + 1}]`;
         const common = { nodePath, criteria: ["1.1.1"], scored: true, kind: null, rules: [], foundBy: [], fingerprint: `${image.file ? "f" : "t"}-${nodePath}`, snippet: `<img alt="${image.file ?? "A flyer"}">` };
-        return image.file ? { ...common, check: "image-alt-file-name", outcome: "failed", label: "own-check" } : { ...common, check: "image-of-text", outcome: "needsReview", label: "own-review" };
+        return image.file ? { ...common, check: "image-alt-file-name", outcome: "failed", label: "own-check" } : { ...common, check: image.missed ? "image-not-read" : "image-of-text", outcome: "needsReview", label: "own-review" };
       });
       const failed = findings.some((f) => f.outcome === "failed");
       storePage(db, site, scanId, {
         url: `https://one.test${path}`, status: "scanned", statusReason: null, httpStatus: 200, title: "Page", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [],
         score: { criteria: [{ criterion: "1.1.1", outcome: failed ? "failed" : "passed" }], passed: failed ? 0 : 1, failed: failed ? 1 : 0, needsReview: 0, notApplicable: 0 },
         findings,
-        ...(page === "old" ? {} : { imageText: { unread: page.unread ?? 0, asked: images.flatMap((image, i) => (image.text ? [{ nodePath: image.at ?? `/img[${i + 1}]`, pdf: false, ...image.text }] : [])) } }),
+        ...(page === "old" ? {} : { imageText: { unread: page.unread ?? 0, missed: images.flatMap((image, i) => (image.missed ? [image.at ?? `/img[${i + 1}]`] : [])), asked: images.flatMap((image, i) => (image.text ? [{ nodePath: image.at ?? `/img[${i + 1}]`, pdf: false, ...image.text }] : [])) } }),
       } as never, { map: loadRuleMap(), versionsChanged: false });
     }
     finishScan(db, scanId, "completed");
@@ -42,6 +42,14 @@ describe("pages with an image a screen reader may not be able to read", () => {
     expect(rows.rows.map((r) => [new URL(r.url).pathname, r.kind])).toEqual([["/both", "file-name"], ["/both", "text"], ["/name", "file-name"], ["/text", "text"]]);
     expect(rows.rows[3]).toMatchObject({ words: 40, missing: 30, pdf: true, verdict: "unreviewed" });
     expect(rows.rows[0]).toMatchObject({ words: null, pdf: false });
+  });
+
+  it("counts an image that could not be read until a person has answered for it", () => {
+    const { db, site, scan } = rig();
+    scan({ "/a": { images: [{ missed: true }] }, "/b": { images: [], unread: 1 } });
+    expect(imagePages(db, site)).toMatchObject({ pages: 0, unread: 2, toAnswer: 1 });
+    setVerdict(db, reviewList(db, site).rows[0]!.id, "pass", "ada@example.org");
+    expect(imagePages(db, site)).toMatchObject({ unread: 1, toAnswer: 0 });
   });
 
   it("does not say zero when no scan has looked", () => {

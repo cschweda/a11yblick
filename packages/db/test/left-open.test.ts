@@ -38,6 +38,36 @@ describe("no 100 while a check did not finish", () => {
     expect(siteScore(db, site)).toMatchObject({ score: 100, held: null });
   });
 
+  it("an image that could not be read is named and put to a person, whose answer finishes it", () => {
+    const { db, site, scan, page } = rig();
+    const unread = { ...flyer, check: "image-not-read", label: "own-review", fingerprint: "cover" };
+    const missed = { imageText: { asked: [], unread: 0, missed: ["/img[1]"] } };
+    scan([unread], missed);
+    expect(siteScore(db, site)).toMatchObject({ score: 99.9, held: "review" });
+    const [item] = reviewList(db, site).rows;
+    expect(item).toMatchObject({ check: "image-not-read", nodePath: "/img[1]", verdict: "unreviewed" });
+    setVerdict(db, item!.id, "pass", "ada@example.org", "The page has the same words.");
+    expect(siteScore(db, site)).toMatchObject({ score: 100, held: null });
+    expect(page()).toBe(100);
+    scan([unread], missed); // not read again: it is the same image, and the answer stands
+    expect(siteScore(db, site)).toMatchObject({ score: 100, held: null });
+    scan([]); // read this time, and nothing to ask
+    expect(reviewList(db, site, { verdict: "all" }).total).toBe(0);
+  });
+
+  it("an image already asked about is not asked about twice when it cannot be read", () => {
+    const { db, site, scan } = rig();
+    const text = { ...flyer, check: "image-of-text", label: "own-review" };
+    const again = { ...flyer, check: "image-not-read", label: "own-review", fingerprint: "cover" };
+    scan([text]);
+    setVerdict(db, reviewList(db, site).rows[0]!.id, "fail", "ada@example.org", "The date is missing.");
+    scan([again], { imageText: { asked: [], unread: 0, missed: ["/img[1]"] } });
+    expect(reviewList(db, site, { verdict: "all" }).rows).toMatchObject([{ check: "image-of-text", verdict: "fail" }]);
+    // Another image could not be read: this one was, and has nothing more to ask.
+    scan([{ ...again, nodePath: "/img[2]" }], { imageText: { asked: [], unread: 0, missed: ["/img[2]"] } });
+    expect(reviewList(db, site, { verdict: "all" }).rows).toMatchObject([{ check: "image-not-read", nodePath: "/img[2]" }]);
+  });
+
   it("an image a person called a failure is not gone because the images were not read", () => {
     const { db, site, scan } = rig();
     scan([flyer]);

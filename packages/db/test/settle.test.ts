@@ -1,6 +1,6 @@
 import { FORMULA_VERSION, loadRuleMap } from "@a11yblick/scan-core";
 import { describe, expect, it } from "vitest";
-import { finishScan, imagePages, ledgerEntries, markIssue, openDb, passMeasured, setPageAside, setVerdict, siteScore, startScan, storePage, upsertSite, verifyLedger, withdrawMeasured } from "../src/index.ts";
+import { finishScan, imagePages, ledgerEntries, markIssue, openDb, passMeasured, passSymbols, setPageAside, setVerdict, siteScore, startScan, storePage, upsertSite, verifyLedger, withdrawMeasured, withdrawSymbols } from "../src/index.ts";
 
 // Settling a score (a scan that ends, a false positive, a verdict) holds up
 // everything else in its process, and mostly the write lock too. The site's
@@ -16,6 +16,10 @@ interface Page {
   image?: "file" | "text";
   /** a question about contrast that was measured well enough */
   measured?: boolean;
+  /** the same, but an engine called it a failure */
+  reported?: boolean;
+  /** a link that shows only an arrow */
+  symbol?: boolean;
   behind?: number;
   unread?: number;
 }
@@ -30,6 +34,8 @@ function rig() {
         ...(page.fails ?? []).map((c) => ({ ...common(`f-${c}`, c), check: `check-${c}`, outcome: "failed", label: "axe-only" })),
         ...(page.asks ?? []).map((c) => ({ ...common(`q-${c}`, c), check: `check-${c}`, outcome: "needsReview", label: "needs-review" })),
         ...(page.measured ? [{ ...common("contrast", "1.4.3"), check: "color-contrast", outcome: "needsReview", label: "needs-review" }] : []),
+        ...(page.reported ? [{ ...common("contrast", "1.4.3"), check: "color-contrast", outcome: "needsReview", label: "low-trust-review" }] : []),
+        ...(page.symbol ? [{ ...common("arrow", "2.4.7"), check: "label-in-name", outcome: "needsReview", label: "needs-review", snippet: '<a aria-label="Back to the text" href="#n1">\u21a9</a>' }] : []),
         ...(page.image === "file" ? [{ ...common("file", "1.1.1"), check: "image-alt-file-name", outcome: "failed", label: "own-check" }] : []),
         ...(page.image === "text" ? [{ ...common("text", "1.1.1"), check: "image-of-text", outcome: "needsReview", label: "own-review" }] : []),
       ];
@@ -42,7 +48,7 @@ function rig() {
       storePage(db, site, scanId, {
         url: `https://one.test${path}`, status: page.status ?? "scanned", statusReason: null, httpStatus: 200, title: "", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [],
         findings: scanned ? findings : [],
-        contrast: page.measured ? [{ nodePath: "/contrast[1]", ratio: 8, required: 4.5, meets: true, uniform: true, text: "#000", background: "#fff" }] : [],
+        contrast: page.measured || page.reported ? [{ nodePath: "/contrast[1]", ratio: 8, required: 4.5, meets: true, uniform: true, text: "#000", background: "#fff" }] : [],
         ...(page.behind ? { popUp: { behind: page.behind, buttons: [], pressed: null } } : {}),
         imageText: { unread: page.unread ?? 0, asked: page.image === "text" ? [{ nodePath: "/text[1]", words: 40, missing: 30, pdf: false }] : [] },
         score: scanned ? { criteria, passed: n("passed"), failed: n("failed"), needsReview: n("needsReview"), notApplicable: 0 } : null,
@@ -114,6 +120,7 @@ describe("settling a score", () => {
     expect(reads(() => markIssue(db, issue("check-1.4.3"), "false-positive", "It is decoration."))).toBe(1);
     expect(reads(() => setVerdict(db, item("check-2.4.7"), "pass", "ada@example.org"))).toBe(1);
     expect(reads(() => passMeasured(db, site, "ada@example.org"))).toBe(1);
+    expect(reads(() => passSymbols(db, site, "ada@example.org"))).toBe(1);
     // A decision that moves no score reads none.
     expect(reads(() => markIssue(db, issue("image-alt-file-name"), "acknowledged", "Known."))).toBe(0);
   });
@@ -153,6 +160,23 @@ describe("settling a score", () => {
     expect(settled("review", 2)).toMatchObject({ score: 100, held: null });
     setVerdict(db, item("check-2.4.7"), "unreviewed", "ada@example.org");
     expect(settled("review", 3)).toMatchObject({ score: 99.9, held: "review" });
+  });
+
+  it("settles what is passed or taken back all at once", () => {
+    const { db, site, scan, settled } = rig();
+    scan({ "/fails": { fails: ["1.1.1"] }, "/arrow": { symbol: true }, "/plain": { measured: true }, "/reported": { reported: true } });
+    const steps: [() => number, number][] = [
+      [() => passSymbols(db, site, "ada@example.org"), 2],
+      [() => passMeasured(db, site, "ada@example.org"), 1],
+      [() => passMeasured(db, site, "ada@example.org", { reported: true, reason: "It was measured." }), 0],
+      [() => withdrawSymbols(db, site), 1],
+      [() => withdrawMeasured(db, site), 3],
+    ];
+    expect(settled("scan", 1).needsReview).toBe(3);
+    steps.forEach(([work, waiting], i) => {
+      expect(work()).toBeGreaterThan(0);
+      expect(settled("review", i + 2).needsReview).toBe(waiting);
+    });
   });
 
   it("does the same with results kept before the questions were kept with them", () => {

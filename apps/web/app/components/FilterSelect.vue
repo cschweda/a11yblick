@@ -3,7 +3,7 @@
 const props = defineProps<{ name: string; label: string; options: { value: string; label: string }[]; all?: string; fallback?: string }>();
 const route = useRoute();
 const value = computed(() => (typeof route.query[props.name] === "string" ? (route.query[props.name] as string) : (props.fallback ?? "")));
-const change = (event: Event) => navigateTo({ query: { ...route.query, [props.name]: (event.target as HTMLSelectElement).value || undefined, page: undefined } });
+const change = (event: Event) => navigateTo({ query: { ...route.query, [props.name]: (event.target as HTMLSelectElement).value || undefined, page: undefined, skip: undefined } });
 </script>
 
 <template>

@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import type { MeasuredEnough, ReviewGroup, ReviewRow } from "@a11yblick/db";
+import type { MeasuredEnough, SymbolsOnly, ReviewGroup, ReviewRow } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; rows: (ReviewRow & Partial<ReviewGroup> & { shot: { at: string; width: number; height: number } | null })[]; pageSize: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
+const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; symbols: SymbolsOnly | null; rows: (ReviewRow & Partial<ReviewGroup> & { shot: { at: string; width: number; height: number } | null })[]; pageSize: number; start: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
 const mayDownload = useMayDownload();
 const csv = computed(() => {
-  const query = new URLSearchParams(Object.entries(route.query).flatMap(([k, v]) => (typeof v === "string" && k !== "page" ? [[k, v]] : [])));
+  const query = new URLSearchParams(Object.entries(route.query).flatMap(([k, v]) => (typeof v === "string" && k !== "page" && k !== "skip" ? [[k, v]] : [])));
   return `/api/sites/${id}/export/needs-review.csv${query.size ? `?${query}` : ""}`;
 });
 const error = ref("");
@@ -14,6 +14,33 @@ const said = ref("");
 const busy = ref(0);
 // A failure an engine reported is set aside as a false positive only with a reason, kept with the name and the time.
 const reported = (r: ReviewRow) => r.agreement === "low-trust-review" || r.agreement.includes("-failed-");
+// The same for a contrast measured below what WCAG asks.
+const short = (r: ReviewRow) => r.measured?.meets === false;
+// A judged item stays in its place until the list is asked for again. If it
+// went at once, the next one would move up under the pointer, and a second
+// click would judge that one unseen (December 26, 2026: eight in four seconds).
+type Row = (typeof data.value.rows)[number];
+interface Judged { verdict: "pass" | "fail"; items: number; at: number }
+const held = ref<Row[] | null>(null);
+const judgedHere = ref<Record<number, Judged>>({});
+const rows = computed(() => held.value ?? data.value.rows);
+const judgedCount = computed(() => Object.keys(judgedHere.value).length);
+// The number beside each row counts what is left to do, and moves up as verdicts are given.
+const leaves = computed(() => (route.query.verdict ?? "unreviewed") === "unreviewed");
+const numbers = computed(() => countLeft(rows.value, judgedHere.value, data.value.start, leaves.value));
+const pager = computed(() => ({ start: data.value.start, shown: numbers.value.size, total: data.value.total, size: data.value.pageSize, what: `${data.value.grouped ? "elements" : "items"}${leaves.value ? " left to judge" : ""}` }));
+function letGo() {
+  held.value = null;
+  judgedHere.value = {};
+}
+watch(() => route.fullPath, letGo);
+async function updateList() {
+  await refresh();
+  letGo();
+  said.value = "The list is up to date.";
+  await nextTick();
+  document.getElementById("review-list")?.focus();
+}
 const noting = ref(0);
 const reason = ref("");
 async function askReason(row: ReviewRow) {
@@ -23,14 +50,26 @@ async function askReason(row: ReviewRow) {
   document.getElementById(`why-${row.id}`)?.focus();
 }
 async function judge(row: ReviewRow, verdict: "pass" | "fail" | "unreviewed", note = "") {
+  if (busy.value) return;
+  // The second half of a double click is not a change of mind.
+  const before = judgedHere.value[row.id];
+  if (before && Date.now() - before.at < 1000) return;
   busy.value = row.id;
   error.value = "";
   try {
     const { items } = await api<{ items: number }>(`/api/review/${row.id}`, { method: "POST", body: { verdict, everywhere: data.value.grouped, ...(note ? { note } : {}) } });
-    const where = items > 1 ? `, for ${plural(items, "item")}` : "";
-    said.value = verdict === "unreviewed" ? `Verdict withdrawn${where}.` : `Recorded: ${verdict === "pass" ? "a pass" : "a failure"}${where}.`;
+    const on = items > 1 ? `, on ${plural(items, "page")}` : "";
+    said.value = verdict === "unreviewed" ? `Taken back: the verdict on “${row.title}”, ${row.nodePath ?? "the page as a whole"}${on}.` : `Recorded: a ${verdict === "pass" ? "pass" : "failure"} for “${row.title}”, ${row.nodePath ?? "the page as a whole"}${on}.`;
     noting.value = 0;
+    held.value ??= data.value.rows;
+    if (verdict === "unreviewed") delete judgedHere.value[row.id];
+    else judgedHere.value[row.id] = { verdict, items, at: Date.now() };
+    // Judged before this list was made and now taken back: the list says so when it is read again.
+    if (verdict === "unreviewed" && !before) letGo();
     await refresh();
+    // The button that was pressed is gone: the keyboard stays in this row.
+    await nextTick();
+    document.getElementById(verdict === "unreviewed" ? `verdict-${row.id}` : `done-${row.id}`)?.focus();
   } catch (e) {
     error.value = (e as Error).message;
   } finally {
@@ -39,23 +78,67 @@ async function judge(row: ReviewRow, verdict: "pass" | "fail" | "unreviewed", no
 }
 // Every contrast item that measured well enough, in one verdict: asked twice, because it is many.
 const asking = ref(false);
+// The same for those an engine called a failure, with one written reason.
+const askingReported = ref(false);
+const reportedReason = ref("");
+async function setAskingReported(on: boolean) {
+  askingReported.value = on;
+  await nextTick();
+  document.getElementById(on ? "why-reported" : "ask-reported")?.focus();
+}
+const left = computed(() => {
+  const l = data.value.enough?.left;
+  if (!l) return [];
+  return [
+    { n: l.short.elements, says: "measured below what WCAG asks for", to: { query: { measured: "fails" } } },
+    { n: l.picture.elements, says: "over a picture or gradient, where a worse spot can be missed", to: null },
+    { n: l.unmeasured.elements, says: "not measured", to: { query: { measured: "none" } } },
+  ].filter((x) => x.n > 0);
+});
 const bulk = ref(false);
 async function setAsking(on: boolean) {
   asking.value = on;
   await nextTick();
   document.getElementById(on ? "yes-measured" : "ask-measured")?.focus();
 }
-async function judgeMeasured(verdict: "pass" | "unreviewed") {
+async function judgeMeasured(verdict: "pass" | "unreviewed", why?: string) {
   bulk.value = true;
   error.value = "";
   try {
-    const { items } = await api<{ items: number }>(`/api/sites/${id}/review-measured`, { method: "POST", body: { verdict } });
+    const { items } = await api<{ items: number }>(`/api/sites/${id}/review-measured`, { method: "POST", body: { verdict, ...(why ? { reported: true, reason: why } : {}) } });
     said.value = verdict === "pass" ? `Recorded: a pass, for ${plural(items, "item")}.` : `Verdicts withdrawn, for ${plural(items, "item")}.`;
     asking.value = false;
+    askingReported.value = false;
+    reportedReason.value = "";
     await refresh();
+    letGo();
     // The button that was pressed is gone: the keyboard stays in this panel.
     await nextTick();
     document.getElementById("enough-h")?.focus();
+  } catch (e) {
+    error.value = (e as Error).message;
+  } finally {
+    bulk.value = false;
+  }
+}
+// Every link and button that shows a symbol and no words, in one verdict.
+const askingSymbols = ref(false);
+async function setAskingSymbols(on: boolean) {
+  askingSymbols.value = on;
+  await nextTick();
+  document.getElementById(on ? "yes-symbols" : "ask-symbols")?.focus();
+}
+async function judgeSymbols(verdict: "pass" | "unreviewed") {
+  bulk.value = true;
+  error.value = "";
+  try {
+    const { items } = await api<{ items: number }>(`/api/sites/${id}/review-symbols`, { method: "POST", body: { verdict } });
+    said.value = verdict === "pass" ? `Recorded: a pass, for ${plural(items, "item")}.` : `Verdicts withdrawn, for ${plural(items, "item")}.`;
+    askingSymbols.value = false;
+    await refresh();
+    letGo();
+    await nextTick();
+    document.getElementById("symbols-h")?.focus();
   } catch (e) {
     error.value = (e as Error).message;
   } finally {
@@ -81,11 +164,11 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
       <FilterSelect name="measured" label="Measured contrast" all="Any" :options="[{ value: 'fails', label: 'Measured: falls short' }, { value: 'meets', label: 'Measured: meets the ratio' }, { value: 'none', label: 'Not measured' }]" />
       <FilterSelect name="focus" label="Keyboard focus" all="Any" :options="[{ value: 'none', label: 'No visible change' }, { value: 'faint', label: 'A faint change' }, { value: 'clear', label: 'A clear change' }]" />
     </div>
-    <section v-if="data.enough && (data.enough.waiting.items || data.enough.passed.items)" class="section panel noprint" aria-labelledby="enough-h">
-      <h2 id="enough-h" tabindex="-1">Contrast that measured well enough</h2>
+    <section v-if="data.enough && (data.enough.waiting.items || data.enough.reported.items || data.enough.passed.items)" class="section panel noprint" aria-labelledby="enough-h">
+      <h2 id="enough-h" tabindex="-1">Pass all contrast that measured well enough</h2>
       <template v-if="data.enough.waiting.items">
         <p>{{ plural(data.enough.waiting.elements, "element") }}, standing for {{ plural(data.enough.waiting.items, "item") }}: the engines could not tell, the text is on one plain color, and the measured ratio meets WCAG 1.4.3. <NuxtLink :to="{ query: { measured: 'meets' } }">Look through the measurements</NuxtLink></p>
-        <UButton v-if="!asking" id="ask-measured" type="button" color="neutral" variant="outline" @click="setAsking(true)">Pass all {{ plural(data.enough.waiting.elements, "element") }}</UButton>
+        <UButton v-if="!asking" id="ask-measured" type="button" size="lg" @click="setAsking(true)">{{ data.enough.waiting.elements === 1 ? "Pass this 1 element" : `Pass all ${plural(data.enough.waiting.elements, "element")}` }}</UButton>
         <div v-else>
           <p><strong>Record a pass for all of them, under your name?</strong> No engine’s result changes. A check that an engine passed is counted as passed once every question about it is judged a pass. If these are the last things waiting, and nothing failed, the site reaches 100. If a later scan no longer measures one as enough, it comes back here. You can take them all back.</p>
           <div style="display: flex; flex-wrap: wrap; gap: 0.6rem">
@@ -94,19 +177,58 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
           </div>
         </div>
       </template>
+      <template v-if="data.enough.reported.items">
+        <h3 style="margin-top: 1.25rem">An engine called these a failure, and they measured well enough</h3>
+        <p>{{ plural(data.enough.reported.elements, "element") }}, standing for {{ plural(data.enough.reported.items, "item") }}, with text on one plain color. The engine and the measurement disagree, so look at a few before you pass them. Each keeps the reason you give.</p>
+        <UButton v-if="!askingReported" id="ask-reported" type="button" color="neutral" variant="outline" @click="setAskingReported(true)">Pass {{ data.enough.reported.elements === 1 ? "it" : `all ${fmtInt(data.enough.reported.elements)}` }} with one reason</UButton>
+        <form v-else class="form" @submit.prevent="judgeMeasured('pass', reportedReason)">
+          <div class="field">
+            <label for="why-reported">Why the engine is wrong about {{ data.enough.reported.elements === 1 ? "it" : "all of them" }}</label>
+            <textarea id="why-reported" v-model="reportedReason" class="inp" maxlength="1000" required aria-describedby="why-reported-h" />
+            <p id="why-reported-h" class="hint">Kept on each one with your name, the date and the time. You can take them all back.</p>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 0.6rem">
+            <UButton type="submit" :disabled="bulk || !reportedReason.trim()">Record the pass</UButton>
+            <UButton type="button" color="neutral" variant="outline" :disabled="bulk" @click="setAskingReported(false)">Cancel</UButton>
+          </div>
+        </form>
+      </template>
+      <div v-if="left.length" class="small" style="margin-top: 1rem">
+        <p style="margin: 0"><strong>Never passed this way.</strong> Look at these one at a time:</p>
+        <ul class="plainlist"><li v-for="l in left" :key="l.says">{{ plural(l.n, "element") }} {{ l.says }}<template v-if="l.to">. <NuxtLink :to="l.to">Show {{ l.n === 1 ? "it" : "them" }}<span class="sr-only">: {{ l.says }}</span></NuxtLink></template></li></ul>
+      </div>
       <p v-if="data.enough.passed.items" class="small muted">Passed this way so far: {{ plural(data.enough.passed.elements, "element") }}, {{ plural(data.enough.passed.items, "item") }}. <UButton size="xs" type="button" color="neutral" variant="outline" :disabled="bulk" @click="judgeMeasured('unreviewed')">Take them all back</UButton></p>
+    </section>
+    <section v-if="data.symbols && (data.symbols.waiting.items || data.symbols.passed.items)" class="section panel noprint" aria-labelledby="symbols-h">
+      <h2 id="symbols-h" tabindex="-1">Pass all links and buttons that show only a symbol</h2>
+      <template v-if="data.symbols.waiting.items">
+        <p>{{ plural(data.symbols.waiting.elements, "element") }}, standing for {{ plural(data.symbols.waiting.items, "item") }}. WCAG 2.5.3 asks that the words a control shows are part of the name a screen reader announces. These show a symbol and no words, and each has a name in words. The engine could not tell the symbol from a text.</p>
+        <ul class="plainlist"><li v-for="s in data.symbols.shows" :key="s.symbol"><span class="mono">{{ s.symbol }}</span> on {{ plural(s.elements, "element") }}, named for example “{{ s.name }}”</li></ul>
+        <UButton v-if="!askingSymbols" id="ask-symbols" type="button" size="lg" @click="setAskingSymbols(true)">{{ data.symbols.waiting.elements === 1 ? "Pass this 1 element" : `Pass all ${plural(data.symbols.waiting.elements, "element")}` }}</UButton>
+        <div v-else>
+          <p><strong>Record a pass for {{ data.symbols.waiting.elements === 1 ? "it" : "all of them" }}, under your name?</strong> If a later scan finds words in one of them, it comes back here. You can take them all back.</p>
+          <div style="display: flex; flex-wrap: wrap; gap: 0.6rem">
+            <UButton id="yes-symbols" type="button" :disabled="bulk" @click="judgeSymbols('pass')">Yes, record the pass</UButton>
+            <UButton type="button" color="neutral" variant="outline" :disabled="bulk" @click="setAskingSymbols(false)">Cancel</UButton>
+          </div>
+        </div>
+      </template>
+      <p v-if="data.symbols.passed.items" class="small muted">Passed this way so far: {{ plural(data.symbols.passed.elements, "element") }}, {{ plural(data.symbols.passed.items, "item") }}. <UButton size="xs" type="button" color="neutral" variant="outline" :disabled="bulk" @click="judgeSymbols('unreviewed')">Take them all back<span class="sr-only">: what shows only a symbol</span></UButton></p>
     </section>
     <p v-if="mayDownload && data.total" style="margin: 0 0 0.75rem"><UButton :to="csv" external download color="neutral" variant="outline">Download this list (CSV)</UButton></p>
     <p class="small muted" style="padding-bottom: 0.75rem"><span role="status"><template v-if="data.total === 0">Nothing here.</template><template v-else-if="data.grouped">{{ plural(data.total, "element") }} to look at, standing for {{ plural(data.items, "item") }}.</template><template v-else>{{ plural(data.total, "item") }}.</template> {{ said }}</span>
-      <template v-if="data.elsewhere"> Not listed: {{ plural(data.elsewhere, "item") }} outside WCAG 2.1 A and AA. <NuxtLink :to="{ query: { ...route.query, standard: 'other', page: undefined } }">Show those instead</NuxtLink></template>
+      <template v-if="data.elsewhere"> Not listed: {{ plural(data.elsewhere, "item") }} outside WCAG 2.1 A and AA. <NuxtLink :to="{ query: { ...route.query, standard: 'other', page: undefined, skip: undefined } }">Show those instead</NuxtLink></template>
     </p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+    <p v-if="judgedCount" class="small">{{ plural(judgedCount, "element") }} you judged just now {{ judgedCount === 1 ? "is" : "are" }} still shown below. <UButton size="xs" type="button" color="neutral" variant="outline" @click="updateList">Update the list</UButton></p>
+    <ReviewPager v-if="data.total || rows.length" v-bind="pager" place="above" @again="updateList" />
+    <div id="review-list" class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
         <caption class="sr-only">Items to review</caption>
-        <thead><tr><th scope="col">Check</th><th scope="col">Page and element</th><th scope="col">Why it is uncertain</th><th scope="col">Verdict</th></tr></thead>
+        <thead><tr><th scope="col" class="count">No.</th><th scope="col">Check</th><th scope="col">Page and element</th><th scope="col">Why it is uncertain</th><th scope="col">Verdict</th></tr></thead>
         <tbody>
-          <tr v-for="r in data.rows" :key="r.id">
+          <tr v-for="r in rows" :key="r.id">
+            <td class="count num"><template v-if="numbers.has(r.id)">{{ fmtInt(numbers.get(r.id)!) }}</template><template v-else><span aria-hidden="true">✓</span><span class="sr-only">Judged</span></template></td>
             <th scope="row">{{ r.title }}<div class="small muted num" style="font-weight: 400">{{ r.criteria.join(", ") }}</div></th>
             <td class="wide">
               <details v-if="(r.pagesTotal ?? 1) > 1">
@@ -119,6 +241,10 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
               <PageLink v-else :id="r.pageId" :url="r.url" />
               <div class="mono muted" style="overflow-wrap: anywhere">{{ whereOf(r.nodePath, r.notes) }}</div>
               <pre v-if="r.snippet" class="snippet">{{ r.snippet }}</pre>
+              <SeeIt v-if="r.nodePath" :page-id="r.pageId" :place="r.place" :shot="r.shot" :about="about(r)" />
+              <div v-if="r.check === 'image-not-read'" class="measured">
+                <p style="margin: 0"><strong>The scanner could not read the text in this image.</strong> Look at the image. Pass it if it holds no text that matters, or if the page says the same in text. If details are missing, type them on the page and scan again.</p>
+              </div>
               <div v-if="r.imageText" class="measured">
                 <p>
                   <strong>This image has a lot of text, and most of it is not on the page.</strong> {{ fmtInt(r.imageText.missing) }} of the {{ fmtInt(r.imageText.words) }} different words read in it are not in the page's text. Type the details on the page as text, or delete the image.
@@ -153,31 +279,38 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
               </div>
             </td>
             <td><EngineWhy :agreement="r.agreement" :notes="r.notes" :about="`${agreementWord(r.agreement)}, for ${r.title} on ${r.url}`" /><details class="small" style="margin-top: 0.4rem"><summary>How to fix it, if it is a failure<span class="sr-only">: {{ about(r) }}</span></summary><p style="margin: 0.3rem 0 0">{{ r.help.wrong }}</p><p style="margin: 0.3rem 0 0">{{ r.help.fix }}</p></details></td>
-            <td style="min-width: 11rem">
+            <td v-if="judgedHere[r.id]" style="min-width: 11rem">
+              <div :id="`done-${r.id}`" tabindex="-1">
+                <StateWord :value="judgedHere[r.id]!.verdict" />
+                <p class="small" style="margin: 0.3rem 0 0"><strong>Recorded</strong>{{ judgedHere[r.id]!.items > 1 ? `, on ${plural(judgedHere[r.id]!.items, "page")}` : "" }}.</p>
+              </div>
+              <UButton style="margin-top: 1.25rem" size="xs" color="neutral" variant="ghost" :disabled="busy === r.id" @click="judge(r, 'unreviewed')">Undo<span class="sr-only"> the verdict: {{ about(r) }}</span></UButton>
+            </td>
+            <td v-else :id="`verdict-${r.id}`" tabindex="-1" style="min-width: 11rem">
               <StateWord :value="r.verdict" />
-              <div v-if="r.reviewer" class="small muted">{{ r.reviewer }}, <AppTime :at="r.reviewedAt" /><template v-if="r.basis === 'measured'">, on its measured contrast</template><template v-if="r.note">. Reason: “{{ r.note }}”</template></div>
+              <div v-if="r.reviewer" class="small muted">{{ r.reviewer }}, <AppTime :at="r.reviewedAt" /><template v-if="r.basis === 'measured'">, on its measured contrast</template><template v-else-if="r.basis === 'symbol'">, because it shows only a symbol</template><template v-if="r.note">. Reason: “{{ r.note }}”</template></div>
               <div v-if="data.canEdit" style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem">
                 <template v-if="r.verdict === 'unreviewed'">
                   <form v-if="noting === r.id" class="form" @submit.prevent="judge(r, 'pass', reason)">
                     <div class="field">
-                      <label :for="`why-${r.id}`">Why the engine is wrong</label>
+                      <label :for="`why-${r.id}`">{{ reported(r) ? "Why the engine is wrong" : "Why it passes, though it measured too low" }}</label>
                       <textarea :id="`why-${r.id}`" v-model="reason" class="inp" maxlength="1000" required :aria-describedby="`whyhint-${r.id}`" />
                       <p :id="`whyhint-${r.id}`" class="hint">Kept with your name, the date and the time.</p>
                     </div>
                     <div style="display: flex; flex-wrap: wrap; gap: 0.4rem"><UButton type="submit" size="xs" :disabled="busy === r.id || !reason.trim()">Record{{ onAll(r) }}</UButton><UButton size="xs" color="neutral" variant="ghost" @click="noting = 0">Cancel</UButton></div>
                   </form>
                   <UButton v-else-if="reported(r)" size="xs" color="neutral" variant="outline" :disabled="busy === r.id" @click="askReason(r)">False positive{{ onAll(r) }}<span class="sr-only">: {{ about(r) }}</span></UButton>
-                  <UButton v-else size="xs" color="neutral" variant="outline" :disabled="busy === r.id" @click="judge(r, 'pass')">Pass{{ onAll(r) }}<span class="sr-only">: {{ about(r) }}</span></UButton>
+                  <UButton v-else size="xs" color="neutral" variant="outline" :disabled="busy === r.id" @click="short(r) ? askReason(r) : judge(r, 'pass')">{{ busy === r.id ? "Recording…" : short(r) ? "Pass with a reason" : "Pass" }}{{ onAll(r) }}<span class="sr-only">: {{ about(r) }}</span></UButton>
                   <UButton size="xs" color="neutral" variant="outline" :disabled="busy === r.id" @click="judge(r, 'fail')">Fail{{ onAll(r) }}<span class="sr-only">: {{ about(r) }}</span></UButton>
                 </template>
                 <UButton v-else size="xs" color="neutral" variant="ghost" :disabled="busy === r.id" @click="judge(r, 'unreviewed')">Withdraw{{ onAll(r) }}<span class="sr-only"> the verdict: {{ about(r) }}</span></UButton>
               </div>
             </td>
           </tr>
-          <tr v-if="data.rows.length === 0"><td colspan="4">Nothing here.</td></tr>
+          <tr v-if="rows.length === 0"><td colspan="5">Nothing here.</td></tr>
         </tbody>
       </table>
     </div>
-    <Pager :total="data.total" :page-size="data.pageSize" :what="data.grouped ? 'elements' : 'items'" />
+    <ReviewPager v-if="data.total || rows.length" v-bind="pager" place="below" @again="updateList" />
   </div>
 </template>

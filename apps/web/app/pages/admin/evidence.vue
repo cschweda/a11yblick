@@ -89,16 +89,17 @@ const kindWord = (kind: string) => ({ page: "Page result", scan: "Scan ended", r
         <div class="tablewrap" tabindex="0" role="group" aria-label="Score history table">
           <table class="t">
             <caption class="sr-only">The score each time it was settled for {{ e.site.site.name }}</caption>
-            <thead><tr><th scope="col">When</th><th scope="col">Why</th><th scope="col" class="r">Score</th><th scope="col" class="r">Pages</th><th scope="col">Note</th></tr></thead>
+            <thead><tr><th scope="col" class="count">No.</th><th scope="col">When</th><th scope="col">Why</th><th scope="col" class="r">Score</th><th scope="col" class="r">Pages</th><th scope="col">Note</th></tr></thead>
             <tbody>
               <tr v-for="(h, i) in e.site.history" :key="i">
+                <td class="count num">{{ fmtInt(i + 1) }}</td>
                 <th scope="row"><AppTime :at="h.at" /></th>
                 <td><NuxtLink v-if="h.cause === 'scan' && h.scanId" :to="`/scans/${h.scanId}`">Scan {{ h.scanId }}</NuxtLink><NuxtLink v-else-if="h.cause !== 'scan'" :to="{ path: '/admin/audit', query: { action: 'issue' } }">A reviewer’s decision</NuxtLink><template v-else>Scan</template></td>
                 <td class="r figure">{{ fmtScore(h.score) }}</td>
                 <td class="r">{{ fmtInt(h.pagesIncluded) }}</td>
                 <td class="small">{{ h.versionChange ?? h.note ?? "" }}</td>
               </tr>
-              <tr v-if="e.site.history.length === 0"><td colspan="5">No score has been settled yet.</td></tr>
+              <tr v-if="e.site.history.length === 0"><td colspan="6">No score has been settled yet.</td></tr>
             </tbody>
           </table>
         </div>
@@ -107,9 +108,10 @@ const kindWord = (kind: string) => ({ page: "Page result", scan: "Scan ended", r
         <div class="tablewrap" tabindex="0" role="group" aria-label="Scans table">
           <table class="t">
             <caption class="sr-only">Every scan of {{ e.site.site.name }}</caption>
-            <thead><tr><th scope="col">Scan</th><th scope="col">Started</th><th scope="col">Finished</th><th scope="col">Kind</th><th scope="col">Result</th><th scope="col" class="r">Pages read</th><th scope="col" class="r">Score after</th><th scope="col">Engines</th></tr></thead>
+            <thead><tr><th scope="col" class="count">No.</th><th scope="col">Scan</th><th scope="col">Started</th><th scope="col">Finished</th><th scope="col">Kind</th><th scope="col">Result</th><th scope="col" class="r">Pages read</th><th scope="col" class="r">Score after</th><th scope="col">Engines</th></tr></thead>
             <tbody>
-              <tr v-for="s in e.site.scans" :key="s.id">
+              <tr v-for="(s, nth) in e.site.scans" :key="s.id">
+                <td class="count num">{{ fmtInt(nth + 1) }}</td>
                 <th scope="row"><NuxtLink :to="`/scans/${s.id}`">{{ s.id }}</NuxtLink></th>
                 <td><AppTime :at="s.startedAt" /></td>
                 <td><AppTime :at="s.finishedAt" /></td>
@@ -119,7 +121,7 @@ const kindWord = (kind: string) => ({ page: "Page result", scan: "Scan ended", r
                 <td class="r">{{ fmtScore(s.score) }}</td>
                 <td class="small">{{ s.engines }}</td>
               </tr>
-              <tr v-if="e.site.scans.length === 0"><td colspan="8">No scan yet.</td></tr>
+              <tr v-if="e.site.scans.length === 0"><td colspan="9">No scan yet.</td></tr>
             </tbody>
           </table>
         </div>
@@ -158,7 +160,7 @@ const kindWord = (kind: string) => ({ page: "Page result", scan: "Scan ended", r
       </form>
       <p class="small muted" style="margin-top: 0.75rem" role="status">{{ plural(ledger.total, "entry", "entries") }}<template v-if="e.site"> for {{ e.site.site.name }}</template><template v-if="ledger.total > ledger.rows.length">; the newest {{ ledger.rows.length }} are shown, and the download has them all</template>.</p>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Ledger entries table">
-        <table class="t">
+        <table class="t" data-uncounted="numbered">
           <caption class="sr-only">Ledger entries, newest first</caption>
           <thead><tr><th scope="col">Entry</th><th scope="col">Written</th><th scope="col">Kind</th><th scope="col">Site</th><th scope="col">Page or scan</th><th scope="col">Outcome</th><th scope="col" class="r">Passed</th><th scope="col" class="r">Failed</th><th scope="col">Hash</th><th scope="col"><span class="sr-only">The entry itself</span></th></tr></thead>
           <tbody>

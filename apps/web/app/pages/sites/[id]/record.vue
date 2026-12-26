@@ -69,7 +69,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
         </div>
         <div class="col-7">
           <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
-            <table class="t">
+            <table class="t" data-uncounted="figures">
               <caption class="sr-only">The combined score, and what each engine reports alone</caption>
               <thead><tr><th scope="col">Measured by</th><th scope="col" class="r">Score</th><th scope="col" class="r">Checks</th><th scope="col" class="r">Passed</th><th scope="col" class="r">Failed</th></tr></thead>
               <tbody>
@@ -95,9 +95,10 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <caption class="sr-only">Scans of this site, newest first</caption>
-          <thead><tr><th scope="col">Started</th><th scope="col">Kind</th><th scope="col">Result</th><th scope="col" class="r">Pages read</th><th scope="col">Pages by outcome</th><th scope="col" class="r">Score after</th><th scope="col">Engines</th></tr></thead>
+          <thead><tr><th scope="col" class="count">No.</th><th scope="col">Started</th><th scope="col">Kind</th><th scope="col">Result</th><th scope="col" class="r">Pages read</th><th scope="col">Pages by outcome</th><th scope="col" class="r">Score after</th><th scope="col">Engines</th></tr></thead>
           <tbody>
-            <tr v-for="scan in r.scans" :key="scan.id">
+            <tr v-for="(scan, nth) in r.scans" :key="scan.id">
+              <td class="count num">{{ fmtInt(nth + 1) }}</td>
               <th scope="row"><AppTime :at="scan.startedAt" /></th>
               <td>{{ scanTypeWord(scan.type) }}</td>
               <td>{{ scanStateWord(scan.state) }}</td>
@@ -106,7 +107,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
               <td class="r">{{ fmtScore(scan.score) }}</td>
               <td class="small">{{ scan.engines }}</td>
             </tr>
-            <tr v-if="r.scans.length === 0"><td colspan="7">No scan yet.</td></tr>
+            <tr v-if="r.scans.length === 0"><td colspan="8">No scan yet.</td></tr>
           </tbody>
         </table>
       </div>
@@ -119,9 +120,10 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <caption class="sr-only">Every page of the site with its address and latest result</caption>
-          <thead><tr><th scope="col">Address</th><th scope="col">Latest status</th><th scope="col">Last read</th><th scope="col" class="r">Criteria failing</th><th scope="col" class="r">Open issues</th><th scope="col" class="r">Needs review</th></tr></thead>
+          <thead><tr><th scope="col" class="count">No.</th><th scope="col">Address</th><th scope="col">Latest status</th><th scope="col">Last read</th><th scope="col" class="r">Criteria failing</th><th scope="col" class="r">Open issues</th><th scope="col" class="r">Needs review</th></tr></thead>
           <tbody>
-            <tr v-for="page in r.pages" :key="page.id">
+            <tr v-for="(page, nth) in r.pages" :key="page.id">
+              <td class="count num">{{ fmtInt(nth + 1) }}</td>
               <th scope="row" class="wide" style="font-weight: 400; overflow-wrap: anywhere"><PageCell :id="page.id" :url="page.url" mono :can-scan="r.canEdit && !page.setAside" :scanning="scanning" @asked="asked" /></th>
               <td>
                 <NuxtLink :to="`/pages/${page.id}#history`">{{ page.status ?? "not scanned" }}</NuxtLink><span v-if="page.status && !page.included" class="muted"> (not in the score)</span>
@@ -149,9 +151,10 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
         <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
           <table class="t">
             <caption class="sr-only">Open issues under {{ g.criterion ?? "no WCAG 2.1 A or AA criterion" }} {{ g.title }}</caption>
-            <thead><tr><th scope="col">Finding</th><th scope="col">Found by</th><th scope="col">Whose</th><th scope="col" class="r">Pages</th><th scope="col" class="r">Elements</th><th scope="col">First seen</th></tr></thead>
+            <thead><tr><th scope="col" class="count">No.</th><th scope="col">Finding</th><th scope="col">Found by</th><th scope="col">Whose</th><th scope="col" class="r">Pages</th><th scope="col" class="r">Elements</th><th scope="col">First seen</th></tr></thead>
             <tbody>
-              <tr v-for="i in g.issues" :key="i.id">
+              <tr v-for="(i, nth) in g.issues" :key="i.id">
+                <td class="count num">{{ fmtInt(nth + 1) }}</td>
                 <th scope="row" class="wide"><NuxtLink :to="`/issues/${i.id}`">{{ i.title }}</NuxtLink><IssueWhere :issue-id="i.id" :pages="i.pages" :where="r.where[i.id]" :can-scan="r.canEdit" :scanning="scanning" @asked="asked" /></th>
                 <td>{{ foundByWord(i.foundBy) }}</td>
                 <td>{{ ownerWord(i.owner) }}</td>

@@ -144,6 +144,12 @@ export function auditLog(db: Db, options: { limit?: number; before?: number; act
   return db.prepare(`select * from audit_log ${where.length ? `where ${where.join(" and ")}` : ""} order by id desc limit ?`).all(...args, Math.min(options.limit ?? 100, 500)) as unknown as AuditRow[];
 }
 
+/** How many entries there are, and how many are newer than the ones a list shows from `before` on. */
+export function auditCount(db: Db, options: { before?: number; action?: string } = {}): { total: number; start: number } {
+  const action = options.action ? `${options.action}%` : "%";
+  return db.prepare("select count(*) as total, coalesce(sum(id >= ?), 0) as start from audit_log where action like ?").get(options.before ?? Number.MAX_SAFE_INTEGER, action) as { total: number; start: number };
+}
+
 // ---------------------------------------------------------------------- users
 
 function normalEmail(email: string): string {

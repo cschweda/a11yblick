@@ -85,8 +85,8 @@ const openSerious = computed(() => stillOpen.value.filter((f) => f.severity === 
           <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
             <table class="t">
               <caption class="sr-only">What is safe today and should be looked into, from the audit of {{ day(a.date) }}</caption>
-              <thead><tr><th scope="col">What</th><th scope="col">How it stands</th><th scope="col">What would make it better</th></tr></thead>
-              <tbody><tr v-for="w in a.assessment.watch" :key="w.title"><th scope="row" class="wide">{{ w.title }}</th><td class="wide">{{ w.now }}</td><td class="wide">{{ w.next }}</td></tr></tbody>
+              <thead><tr><th scope="col" class="count">No.</th><th scope="col">What</th><th scope="col">How it stands</th><th scope="col">What would make it better</th></tr></thead>
+              <tbody><tr v-for="(w, nth) in a.assessment.watch" :key="w.title"><td class="count num">{{ fmtInt(nth + 1) }}</td><th scope="row" class="wide">{{ w.title }}</th><td class="wide">{{ w.now }}</td><td class="wide">{{ w.next }}</td></tr></tbody>
             </table>
           </div>
           <h3 style="margin-top: 2rem">Every finding</h3>
@@ -97,7 +97,7 @@ const openSerious = computed(() => stillOpen.value.filter((f) => f.severity === 
           <div><dt>Method</dt><dd>{{ a.method }}</dd></div>
         </dl>
         <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
-          <table class="t">
+          <table class="t" data-uncounted="numbered">
             <caption class="sr-only">Findings of the audit of {{ day(a.date) }}, and what was done about each</caption>
             <thead><tr><th scope="col">#</th><th scope="col">Severity</th><th scope="col">Finding</th><th scope="col">Mitigation</th><th scope="col">Status</th></tr></thead>
             <tbody>
