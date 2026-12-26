@@ -82,6 +82,8 @@ export interface Discovery {
 export interface DiscoverOptions extends Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup" | "signal"> {
   /** asked between requests: true when the scan was cancelled or the worker is stopping */
   stop?: () => boolean;
+  /** waits before robots.txt is asked for again; tests make them short */
+  robotsWaitsMs?: readonly number[];
 }
 
 /** Sitemaps named by robots.txt that are read, at most. */
@@ -93,10 +95,32 @@ export const SITEMAP_BUDGET_MS: number = crawlConfig.sitemapBudgetMs;
 
 const bare = (host: string) => host.toLowerCase().replace(/^www\./, "");
 
-/** Read the site's robots.txt. A site without one allows everything. */
+/** Wait, looking up every second at most: true when the time was waited out, false when the scan was stopped or its time ran out. */
+async function waited(ms: number, over: () => boolean): Promise<boolean> {
+  for (const end = Date.now() + ms; ; ) {
+    if (over()) return false;
+    const left = end - Date.now();
+    if (left <= 0) return true;
+    await new Promise((resolve) => setTimeout(resolve, Math.min(left, 1000)));
+  }
+}
+
+/**
+ * Read the site's robots.txt. A site without one allows everything. One that
+ * does not answer is asked for again: a single dropped connection must not
+ * cost a site its whole scan.
+ */
 export async function readRobots(site: Pick<SiteRow, "base_url" | "robots_override" | "robots_reason">, options: DiscoverOptions, notes: string[]): Promise<Robots> {
   const address = new URL("/robots.txt", site.base_url).toString();
-  const file = await readSiteFile(address, options);
+  const { stop, robotsWaitsMs = crawlConfig.robotsWaitsMs, ...net } = options;
+  let file = await readSiteFile(address, net);
+  let asked = 1;
+  for (const wait of robotsWaitsMs) {
+    if (file.ok || !file.passing) break;
+    if (!(await waited(wait, () => Boolean(net.signal?.aborted) || Boolean(stop?.())))) break;
+    file = await readSiteFile(address, net);
+    asked++;
+  }
   let robots: Robots;
   if (file.ok) {
     robots = parseRobots(file.text);
@@ -106,7 +130,7 @@ export async function readRobots(site: Pick<SiteRow, "base_url" | "robots_overri
   else {
     // The standard: a robots.txt that cannot be read (a server error, no
     // answer) is taken as "do not crawl", not as "anything goes".
-    notes.push(`robots.txt could not be read (${file.problem}); nothing is crawled until it can be, unless the site overrides robots.txt`);
+    notes.push(`robots.txt could not be read (${file.problem}${asked > 1 ? `; asked ${asked} times` : ""}); nothing is crawled until it can be, unless the site overrides robots.txt`);
     robots = { allowed: () => false, crawlDelayMs: null, sitemaps: [], group: null };
   }
   if (site.robots_override) {
@@ -229,11 +253,11 @@ export function offerLinks(db: Db, scanId: number, links: string[], rules: Crawl
  */
 export async function discover(db: Db, scan: { id: number; type: string; urls: string | null }, site: SiteRow, options: DiscoverOptions = {}): Promise<Discovery> {
   const notes: string[] = [];
-  const { stop: _stop, ...net } = options;
+  const { stop: _stop, robotsWaitsMs: _waits, ...net } = options;
   // What the scan is doing while it prepares, for whoever is watching (§6.4).
   const step = (doing: string | null) => db.prepare("update scans set step = ? where id = ?").run(doing?.slice(0, crawlConfig.notes.length) ?? null, scan.id);
   step("Reading robots.txt");
-  const robots = await readRobots(site, { ...net, signal: AbortSignal.timeout(60_000) }, notes);
+  const robots = await readRobots(site, { ...options, signal: AbortSignal.timeout(crawlConfig.robotsBudgetMs) }, notes);
   const rules = rulesFor(site, robots);
 
   if (scan.type === "urls") {

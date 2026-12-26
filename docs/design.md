@@ -368,7 +368,7 @@ A page can open with a box in front of itself, such as a welcome message, and sw
 - Seeds: sitemap URLs (indexes supported) and the base URL; link-following fallback for missing or stale sitemaps.
 - Scope: include/exclude patterns, page cap, depth cap, per-site handling of hash routes.
 - URL normalization: strip tracking parameters, sort query strings, drop fragments unless hash routing is on.
-- robots.txt honored by default; an admin can override it per site with a recorded reason (for sites the organization owns). Per RFC 9309: a missing robots.txt (4xx) allows everything; one that cannot be read (5xx, timeout) disallows everything until it can.
+- robots.txt honored by default; an admin can override it per site with a recorded reason (for sites the organization owns). Per RFC 9309: a missing robots.txt (4xx) allows everything; one that cannot be read (5xx, timeout) disallows everything until it can. One that does not answer, or answers with a server error, is asked for again three times over about two minutes before it is taken as unreadable (`crawl.robotsWaitsMs`).
 - Sitemaps: the ones configured for the site; otherwise the ones its robots.txt names on the site's own host (at most five); otherwise `/sitemap.xml`. A site in a folder of a larger one (`https://www.example.gov/parks/`) also has the `sitemap.xml` in its own folder read first, if there is one. One discovery reads at most 50 sitemap files in at most five minutes.
 - A full scan also revisits every page it already knows, so a page that has dropped out of the sitemap and lost its links is found to be gone instead of keeping its last result.
 - Per-host concurrency and delay; frontier stored in SQLite so a restart resumes.

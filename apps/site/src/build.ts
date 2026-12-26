@@ -649,7 +649,7 @@ const scanner = page(
 <ul class="list">
 <li>It loads pages in a real browser, one site at a time and a few pages at once, the way a visitor would, and reads them. It submits no forms and signs in nowhere.</li>
 <li>It identifies itself: its user agent names a11yblick and links to this page.</li>
-<li>By default it reads <code>robots.txt</code> first and follows it, including <code>Crawl-delay</code>. If <code>robots.txt</code> cannot be read, it does not crawl. The administrator of a copy can set <code>robots.txt</code> aside for a site, and must record a written reason.</li>
+<li>By default it reads <code>robots.txt</code> first and follows it, including <code>Crawl-delay</code>. If the server does not answer, or answers with an error of its own, a scan asks for the file up to three more times over about two minutes. If <code>robots.txt</code> still cannot be read, it does not crawl. The administrator of a copy can set <code>robots.txt</code> aside for a site, and must record a written reason.</li>
 <li>It comes from the server of whoever runs that copy. There is no central a11yblick service, and its developer does not receive what any copy scans.</li>
 </ul>
 </div>

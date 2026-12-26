@@ -167,8 +167,62 @@ describe("robots.txt and discovery", () => {
     const notes: string[] = [];
     expect((await readRobots(site, net({}), notes)).allowed("https://site.test/x")).toBe(true);
     expect(notes).toEqual([]);
-    expect((await readRobots(site, net({ "/robots.txt": { status: 503 } }), notes)).allowed("https://site.test/x")).toBe(false);
+    expect((await readRobots(site, { ...net({ "/robots.txt": { status: 503 } }), robotsWaitsMs: [] }, notes)).allowed("https://site.test/x")).toBe(false);
     expect(notes[0]).toMatch(/robots.txt could not be read \(HTTP 503\)/);
+  });
+
+  // December 26, 2026: a server closed one connection without an answer, and
+  // the whole night's scan of that site visited nothing.
+  describe("a robots.txt that does not answer is asked for again", () => {
+    const site = { base_url: "https://site.test/", robots_override: 0, robots_reason: null };
+    const dropped = () => Object.assign(new Error("socket hang up"), { code: "ECONNRESET" });
+    /** Answers in turn; the last one stands for every request after it. */
+    const turns = (...answers: (() => Response)[]) => {
+      const seen = { asked: 0 };
+      const fetch = (async () => answers[Math.min(seen.asked++, answers.length - 1)]!()) as unknown as typeof globalThis.fetch;
+      return { seen, net: { fetch, lookup: async () => ["93.184.216.34"], robotsWaitsMs: [1, 1, 1] } };
+    };
+    const fail = () => { throw dropped(); };
+    const file = () => new Response("User-agent: *\nDisallow: /private/\n");
+
+    it("and followed once it is read, with nothing to note", async () => {
+      for (const first of [fail, () => new Response("", { status: 503 })]) {
+        const { seen, net: options } = turns(first, first, file);
+        const notes: string[] = [];
+        const robots = await readRobots(site, options, notes);
+        expect([robots.allowed("https://site.test/x"), robots.allowed("https://site.test/private/x")]).toEqual([true, false]);
+        expect(seen.asked).toBe(3);
+        expect(notes).toEqual([]);
+      }
+    });
+
+    it("a set number of times: then nothing is crawled, and the note says how often it was asked", async () => {
+      const { seen, net: options } = turns(fail);
+      const notes: string[] = [];
+      expect((await readRobots(site, options, notes)).allowed("https://site.test/x")).toBe(false);
+      expect(seen.asked).toBe(4);
+      expect(notes).toEqual([expect.stringMatching(/^robots\.txt could not be read \(socket hang up; asked 4 times\); nothing is crawled/)]);
+    });
+
+    it("but not when the server has answered that there is none, or the address may not be reached", async () => {
+      const none = turns(() => new Response("", { status: 404 }));
+      expect((await readRobots(site, none.net, [])).allowed("https://site.test/x")).toBe(true);
+      expect(none.seen.asked).toBe(1);
+      const inside = turns(file);
+      let looked = 0;
+      expect((await readRobots(site, { ...inside.net, lookup: async () => (looked++, ["10.0.0.1"]) }, [])).allowed("https://site.test/x")).toBe(false);
+      expect(looked).toBe(1);
+    });
+
+    it("and the wait ends when the scan is stopped or its time is up", async () => {
+      const long = turns(fail);
+      await readRobots(site, { ...long.net, robotsWaitsMs: [60_000], signal: AbortSignal.timeout(20) }, []);
+      expect(long.seen.asked).toBe(1);
+      const stopped = turns(fail);
+      const began = Date.now();
+      await readRobots(site, { ...stopped.net, robotsWaitsMs: [60_000], stop: () => Date.now() - began > 200 }, []);
+      expect(stopped.seen.asked).toBe(1);
+    });
   });
 
   it("an admin can override robots.txt for a site, with a reason that is recorded", async () => {

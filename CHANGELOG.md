@@ -4,6 +4,14 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.36] - 2026-12-26
+
+### Fixed
+
+- **One dropped connection no longer costs a site its whole scan.** Before a scan, a11yblick reads the site's `robots.txt`, and crawls nothing if it cannot. It asked once. On December 26, 2026 a site's server closed that one connection without answering, and the night's scan of the site visited no page. The file is now asked for again after 5, 30 and 90 seconds when the server does not answer or reports an error of its own, and the scan's note says how often it was asked. A server that says there is no such file, or an address that may not be reached, is not asked again. If the file still cannot be read, nothing is crawled, as before.
+
+No scoring rule changed.
+
 ## [1.0.35] - 2026-12-25
 
 Every number opens onto the exact pages, says how to fix each failure, and shows who set one aside, when and why. A check with an open question no longer counts as passed.

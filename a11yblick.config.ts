@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.35",
+  version: "1.0.36",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -607,6 +607,16 @@ export const crawl = {
   proxyRetryWaitMs: 10_000,
   /** Characters of an address past which it is not a page's: such a link or sitemap entry is left out. */
   addressMaxLength: 2000,
+  /**
+   * When robots.txt does not answer (a dropped connection, a server error), it
+   * is asked for again after each of these waits. Only then is it taken as
+   * unreadable, and nothing on the site is crawled in that scan.
+   */
+  robotsWaitsMs: [5_000, 30_000, 90_000],
+  /** Time a scan may spend reading robots.txt, the waits included. */
+  robotsBudgetMs: 4 * 60_000,
+  /** The same for "Check one page", where a person is waiting for the answer. */
+  robotsBudgetSpotMs: 60_000,
   /** Rules of a robots.txt that are kept; a longer file is noted on the scan. */
   robotsRules: 5000,
   /** Of those, rules with a `*`: each is looked for all through every address. */
