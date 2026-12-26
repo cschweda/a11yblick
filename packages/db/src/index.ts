@@ -45,8 +45,9 @@ export { ledgerEntries, ledgerHead, ledgerHeadFor, verifyLedger, pruneLedger, le
 export type { LedgerRow, LedgerFilter, LedgerCheck, LedgerKind, LedgerScore } from "./ledger.ts";
 export { QUESTIONS, answerQuestion, exportAnswer } from "./questions.ts";
 export type { Answer } from "./questions.ts";
-export { siteEvidence, exportLedger } from "./views.ts";
+export { criteriaNames, siteEvidence, exportLedger } from "./views.ts";
 export type { SiteEvidence } from "./views.ts";
+export { readSite } from "./site-read.ts";
 export { exportImages, imagePages, imageRows, PDF_NOTE } from "./images.ts";
 export type { ImageKind, ImagePages, ImageRow } from "./images.ts";
 export { markProofPages, onProof, proofPages } from "./proof-pages.ts";

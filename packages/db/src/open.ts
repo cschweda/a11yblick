@@ -149,6 +149,23 @@ export function checkCopy(file: string, kind: keyof typeof HOLDS): void {
   }
 }
 
+/**
+ * Everything read until the end of the block that holds this is of one
+ * moment: `using _ = oneState(db)`. Without it each statement sees the
+ * database as it is by then, and the worker writes at the same time. It takes
+ * no lock a writer waits for. Never hold it across an `await`: the connection
+ * is everybody's. Inside a transaction there is nothing to do.
+ */
+export function oneState(db: Db): Disposable {
+  if (db.isTransaction) return { [Symbol.dispose]() {} };
+  db.exec("begin");
+  return {
+    [Symbol.dispose]() {
+      if (db.isTransaction) db.exec("commit");
+    },
+  };
+}
+
 /** Run `work` in one transaction; anything thrown rolls all of it back. */
 export function transaction<T>(db: Db, work: () => T): T {
   // Inside another transaction this is part of it: it commits or rolls back

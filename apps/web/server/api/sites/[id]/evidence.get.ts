@@ -11,12 +11,16 @@ const SHOWN = 10;
 export default heavyHandler(async (event) => {
   const { siteId } = await siteOf(event);
   const { db, lib } = await core();
-  const found = lib.siteEvidence(db, siteId);
-  if (!found) return fail(404, "Not found.");
-  const { site, score, engines, firstScanAt, lastScanAt, scansCompleted, ledger } = found;
-  const answers = lib.QUESTIONS.map(({ id }) => {
-    const answer = lib.answerQuestion(db, siteId, id)!;
-    return { ...answer, rows: answer.rows.slice(0, SHOWN), total: answer.rows.length };
+  // All from one reading of the site: the answers and the figures beside them are of the same moment.
+  const all = lib.readSite(db, siteId, (read) => {
+    const found = lib.siteEvidence(db, siteId, read);
+    if (!found) return null;
+    const { site, score, engines, firstScanAt, lastScanAt, scansCompleted, ledger } = found;
+    const answers = lib.QUESTIONS.map(({ id }) => {
+      const answer = lib.answerQuestion(db, siteId, id, new Date(), read)!;
+      return { ...answer, rows: answer.rows.slice(0, SHOWN), total: answer.rows.length };
+    });
+    return { at: new Date().toISOString(), site, score, engines, firstScanAt, lastScanAt, scansCompleted, ledger: { ...ledger, head: lib.ledgerHeadFor(db, siteId) }, answers, cross: lib.crossFigures(db, siteId, read), readings: readingsOf(lib.siteReadings(db, siteId, read)) };
   });
-  return { at: new Date().toISOString(), site, score, engines, firstScanAt, lastScanAt, scansCompleted, ledger: { ...ledger, head: lib.ledgerHeadFor(db, siteId) }, answers, cross: lib.crossFigures(db, siteId), readings: readingsOf(lib.siteReadings(db, siteId)) };
+  return all ?? fail(404, "Not found.");
 });

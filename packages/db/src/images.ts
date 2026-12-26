@@ -1,7 +1,9 @@
 import { storedNumbers } from "./stored.ts";
 import { checkHelp } from "./help.ts";
 import type { Db } from "./open.ts";
-import { csv, latestPages } from "./views.ts";
+import { oneState } from "./open.ts";
+import { SiteRead } from "./site-read.ts";
+import { csv } from "./views.ts";
 import type { Csv } from "./views.ts";
 
 // Pages with an image a screen reader may not be able to read (design §5.12):
@@ -50,8 +52,9 @@ const ALL = `
    where r.site_id = ? and r.check_id = 'image-of-text' and r.present = 1 and r.verdict <> 'pass'
   order by url, kind, node_path`;
 
-function all(db: Db, siteId: number): ImageRow[] {
-  const counted = new Set(latestPages(db, siteId).filter((p) => p.included).map((p) => p.pageId));
+function all(db: Db, siteId: number, read: SiteRead = new SiteRead(db, siteId)): ImageRow[] {
+  using _ = oneState(db);
+  const counted = new Set(read.pages.filter((p) => p.included).map((p) => p.pageId));
   const rows = db.prepare(ALL).all(siteId, siteId) as { kind: ImageKind; page_id: number; url: string; node_path: string | null; snippet: string | null; issue_id: number | null; image_text: string | null; verdict: string | null }[];
   return rows
     .filter((r) => counted.has(r.page_id))
@@ -61,15 +64,16 @@ function all(db: Db, siteId: number): ImageRow[] {
     });
 }
 
-export function imagePages(db: Db, siteId: number): ImagePages {
-  const rows = all(db, siteId);
+export function imagePages(db: Db, siteId: number, read: SiteRead = new SiteRead(db, siteId)): ImagePages {
+  using _ = oneState(db);
+  const rows = all(db, siteId, read);
   const pages = (kind?: ImageKind) => new Set(rows.filter((r) => !kind || r.kind === kind).map((r) => r.pageId)).size;
   const seen = db
     .prepare("select count(r.images_unread) as looked, coalesce(sum(r.images_unread), 0) as unread from pages p join page_results r on r.id = p.latest_scanned_result_id where p.site_id = ?")
     .get(siteId) as { looked: number; unread: number };
   const toAnswer = (db.prepare("select count(*) as n from review_items where site_id = ? and check_id = 'image-not-read' and present = 1 and verdict <> 'pass'").get(siteId) as { n: number }).n;
   const history = db.prepare("select at, image_pages as pages from score_history where site_id = ? and image_pages is not null order by id").all(siteId) as { at: string; pages: number }[];
-  return { looked: seen.looked > 0, pages: pages(), of: latestPages(db, siteId).filter((p) => p.included).length, fileName: pages("file-name"), text: pages("text"), unread: seen.unread + toAnswer, toAnswer, history: history.map((h) => ({ ...h })) };
+  return { looked: seen.looked > 0, pages: pages(), of: read.pages.filter((p) => p.included).length, fileName: pages("file-name"), text: pages("text"), unread: seen.unread + toAnswer, toAnswer, history: history.map((h) => ({ ...h })) };
 }
 
 export function imageRows(db: Db, siteId: number, part: { limit?: number; offset?: number } = {}): { total: number; rows: ImageRow[] } {

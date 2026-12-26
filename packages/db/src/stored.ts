@@ -33,14 +33,27 @@ export const storedNumber = (value: unknown): number => (typeof value === "numbe
 
 const OUTCOMES = new Set(["passed", "failed", "needsReview", "notApplicable"]);
 
+const seen = new Set<string>();
+/** Whether it is a criterion's number. The same few come with every page, so one that was is remembered. */
+const isCriterion = (id: string): boolean => {
+  if (seen.has(id)) return true;
+  if (!/^\d\.\d{1,2}\.\d{1,2}$/.test(id)) return false;
+  if (seen.size < 1000) seen.add(id);
+  return true;
+};
+const integers = (list: unknown[]): number[] => (list.every((id) => Number.isInteger(id)) ? list : list.filter((id) => Number.isInteger(id))) as number[];
+
 /** A page's outcome for each success criterion; null when it has none that can be read, as when it was never read. */
 export function storedPairs(text: string | null | undefined): Record<string, Pair> | null {
   const v = stored(text);
   if (!isRecord(v)) return null;
   const out: Record<string, Pair> = {};
-  for (const [criterion, pair] of Object.entries(v)) {
-    if (!/^\d\.\d{1,2}\.\d{1,2}$/.test(criterion) || !isRecord(pair) || !OUTCOMES.has(pair.outcome as string)) continue;
-    out[criterion] = { outcome: pair.outcome as Pair["outcome"], issues: Array.isArray(pair.issues) ? pair.issues.filter((id) => Number.isInteger(id)) : [], ...(Array.isArray(pair.asks) ? { asks: pair.asks.filter((id) => Number.isInteger(id)) } : {}) };
+  for (const criterion of Object.keys(v)) {
+    const pair = v[criterion];
+    if (!isCriterion(criterion) || !isRecord(pair) || !OUTCOMES.has(pair.outcome as string)) continue;
+    const kept: Pair = { outcome: pair.outcome as Pair["outcome"], issues: Array.isArray(pair.issues) ? integers(pair.issues) : [] };
+    if (Array.isArray(pair.asks)) kept.asks = integers(pair.asks);
+    out[criterion] = kept;
   }
   return out;
 }

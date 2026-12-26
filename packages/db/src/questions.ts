@@ -2,7 +2,8 @@ import { stored, storedTexts } from "./stored.ts";
 import type { Db } from "./open.ts";
 import { loadRuleMap } from "@a11yblick/scan-core";
 import { faultHelp } from "./help.ts";
-import { siteScore } from "./store.ts";
+import { oneState } from "./open.ts";
+import { SiteRead } from "./site-read.ts";
 import { criteriaTable, csv, failureOf, fixedFacts, isAA, issueList, pageList, scanList, scoreHistory, titleOf } from "./views.ts";
 import type { Csv } from "./views.ts";
 
@@ -34,14 +35,14 @@ const DAY_MS = 86_400_000;
 
 interface Asked {
   question: string;
-  ask(db: Db, siteId: number, now: Date): Omit<Answer, "id" | "question">;
+  ask(db: Db, siteId: number, now: Date, read: SiteRead): Omit<Answer, "id" | "question">;
 }
 
 const asked: Record<string, Asked> = {
   score: {
     question: "What is the site’s score, and how has it changed?",
-    ask(db, siteId) {
-      const now = siteScore(db, siteId);
+    ask(db, siteId, _now, read) {
+      const now = read.score;
       const history = scoreHistory(db, siteId, 1_000_000);
       const first = history.find((h) => h.score !== null);
       return {
@@ -75,8 +76,8 @@ const asked: Record<string, Asked> = {
   },
   criteria: {
     question: "Which WCAG 2.1 A and AA requirements does it fail?",
-    ask(db, siteId) {
-      const table = criteriaTable(db, siteId);
+    ask(db, siteId, _now, read) {
+      const table = criteriaTable(db, siteId, read);
       const count = (status: string) => table.filter((c) => c.status === status).length;
       const order = ["failing", "needs review", "passing", "not applicable", "not testable automatically"];
       return {
@@ -89,10 +90,10 @@ const asked: Record<string, Asked> = {
   },
   open: {
     question: "What is wrong now, and how is it fixed?",
-    ask(db, siteId) {
-      const { all } = issueList(db, siteId);
+    ask(db, siteId, _now, read) {
+      const { all } = issueList(db, siteId, {}, read);
       return {
-        answer: all.length ? `${n(all.length, "issue")} open, on ${n(pageList(db, siteId).all.filter((p) => p.openIssues > 0).length, "page")}. Those whose repair would raise the score most come first.` : "No A or AA failure found by automated testing is open.",
+        answer: all.length ? `${n(all.length, "issue")} open, on ${n(read.rows.filter((p) => p.openIssues > 0).length, "page")}. Those whose repair would raise the score most come first.` : "No A or AA failure found by automated testing is open.",
         brief: ["issue", "what is wrong", "how to fix it", "criteria", "pages", "places"],
         header: ["issue", "what is wrong", "how to fix it", "criteria", "level", "severity", "whose", "pages", "places", "first seen (UTC)", "last seen (UTC)"],
         rows: all.map((i) => {
@@ -104,8 +105,8 @@ const asked: Record<string, Asked> = {
   },
   pages: {
     question: "Which pages have the most problems?",
-    ask(db, siteId) {
-      const rows = pageList(db, siteId, { sort: "issues" }).all.filter((p) => !p.setAside);
+    ask(db, siteId, _now, read) {
+      const rows = pageList(db, siteId, { sort: "issues" }, read).all.filter((p) => !p.setAside);
       const bad = rows.filter((p) => p.openIssues > 0);
       return {
         answer: `${n(bad.length, "page")} of ${rows.length.toLocaleString("en-US")} ${bad.length === 1 ? "has" : "have"} an open A or AA issue.`,
@@ -117,11 +118,11 @@ const asked: Record<string, Asked> = {
   },
   fixed: {
     question: "What has been fixed, and when?",
-    ask(db, siteId) {
-      const rows = issueList(db, siteId, { state: "fixed" })
+    ask(db, siteId, _now, read) {
+      const rows = issueList(db, siteId, { state: "fixed" }, read)
         .all.map((issue) => ({ issue, fact: fixedFacts(db, issue.id) }))
         .sort((a, b) => (b.fact?.at ?? "").localeCompare(a.fact?.at ?? "") || b.issue.id - a.issue.id);
-      const unsure = issueList(db, siteId, { state: "not-reported" }).total;
+      const unsure = issueList(db, siteId, { state: "not-reported" }, read).total;
       return {
         answer: `${rows.length ? `${n(rows.length, "issue")} fixed.` : "No issue has been recorded as fixed yet."} An issue counts as fixed only when a later scan reads its pages again and no longer finds it.${unsure ? ` ${unsure} more ${unsure === 1 ? "issue is" : "issues are"} no longer reported, but between the two scans a11yblick’s own tests changed, or a dialog box in front of the page covered or uncovered it, which may be why. Those are not recorded as fixed and are not listed here.` : ""}`,
         brief: ["issue", "what was wrong", "criteria", "first seen (UTC)", "found fixed (UTC)", "pages", "shown by scan"],
@@ -132,8 +133,8 @@ const asked: Record<string, Asked> = {
   },
   age: {
     question: "How long have the open problems been known?",
-    ask(db, siteId, now) {
-      const rows = issueList(db, siteId, { sort: "points" })
+    ask(db, siteId, now, read) {
+      const rows = issueList(db, siteId, { sort: "points" }, read)
         .all.map((issue) => ({ issue, days: Math.max(0, Math.floor((now.getTime() - Date.parse(issue.firstSeen)) / DAY_MS)) }))
         .sort((a, b) => b.days - a.days || b.issue.pages - a.issue.pages || a.issue.id - b.issue.id);
       return {
@@ -146,8 +147,8 @@ const asked: Record<string, Asked> = {
   },
   unread: {
     question: "Which pages could not be tested, and why?",
-    ask(db, siteId) {
-      const all = pageList(db, siteId, { sort: "url" }).all.filter((p) => !p.setAside);
+    ask(db, siteId, _now, read) {
+      const all = pageList(db, siteId, { sort: "url" }, read).all.filter((p) => !p.setAside);
       const rows = all.filter((p) => p.status !== "scanned");
       return {
         answer: rows.length ? `${n(rows.length, "page")} of ${all.length.toLocaleString("en-US")} ${rows.length === 1 ? "was" : "were"} not read at the last try. Nothing is concluded from such a try: problems already known on the page stay open.` : `All ${n(all.length, "page")} on record were read at the last try.`,
@@ -159,12 +160,12 @@ const asked: Record<string, Asked> = {
   },
   decisions: {
     question: "Which results did a person decide, who, and why?",
-    ask(db, siteId) {
+    ask(db, siteId, _now, read) {
       const issues = db.prepare("select i.id, i.check_id, c.name, i.reason, i.decided_by, i.decided_at from issues i left join checks c on c.id = i.check_id where i.site_id = ? and i.state = 'false-positive' and i.scored = 1").all(siteId) as { id: number; check_id: string; name: string | null; reason: string | null; decided_by: string | null; decided_at: string | null }[];
       const verdicts = db
         .prepare(`select r.check_id, c.name, p.url, r.node_path, r.verdict, r.reviewer, r.reviewed_at, r.note, r.basis from review_items r join pages p on p.id = r.page_id left join checks c on c.id = r.check_id where r.site_id = ? and r.verdict <> 'unreviewed' and ${isAA("r.criteria")}`)
         .all(siteId) as { check_id: string; name: string | null; url: string; node_path: string | null; verdict: string; reviewer: string | null; reviewed_at: string | null; note: string | null; basis: string | null }[];
-      const aside = pageList(db, siteId).all.filter((p) => p.setAside);
+      const aside = pageList(db, siteId, {}, read).all.filter((p) => p.setAside);
       const rows: Cell[][] = [
         ...issues.map((i): Cell[] => [i.decided_at, i.decided_by, "marked a false positive", failureOf(i.check_id, i.name), `issue ${i.id}`, i.reason, "yes"]),
         ...aside.map((p): Cell[] => [p.setAside!.at, p.setAside!.by, "page set aside", "", p.url, p.setAside!.reason, "yes"]),
@@ -199,10 +200,11 @@ const asked: Record<string, Asked> = {
 export const QUESTIONS: { id: string; question: string }[] = Object.entries(asked).map(([id, { question }]) => ({ id, question }));
 
 /** Null when there is no such question or no such site. */
-export function answerQuestion(db: Db, siteId: number, id: string, now: Date = new Date()): Answer | null {
+export function answerQuestion(db: Db, siteId: number, id: string, now: Date = new Date(), read: SiteRead = new SiteRead(db, siteId)): Answer | null {
+  using _ = oneState(db);
   if (!Object.hasOwn(asked, id) || !db.prepare("select 1 from sites where id = ?").get(siteId)) return null;
   const { question, ask } = asked[id]!;
-  return { id, question, ...ask(db, siteId, now) };
+  return { id, question, ...ask(db, siteId, now, read) };
 }
 
 /** Every row of an answer, for a spreadsheet. */

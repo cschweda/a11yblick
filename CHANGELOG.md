@@ -4,6 +4,11 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [Unreleased]
+
+### Changed
+
+- **A site's screens read its pages once.** The record, the overview, the evidence page, the audit report and an issue's page each went through every page of the site up to six times to show one screen, and an issue's page made the whole list of issues to show one. They now read the pages once for each request and work every figure out from that. Nothing is kept from one request to the next, so no figure can be out of date. The figures on such a screen are also all of one moment: a scan that writes while the screen is being made changes none of them halfway. No score, count, wording or order changes.
 ## [1.0.37] - 2026-12-26
 
 ### Added

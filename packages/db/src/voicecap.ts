@@ -2,7 +2,8 @@ import { maskText, shorten } from "@a11yblick/scan-core";
 import config from "../../../a11yblick.config.ts";
 import { stored, storedRecord, storedTexts } from "./stored.ts";
 import type { Db } from "./open.ts";
-import { csv, latestPages } from "./views.ts";
+import { SiteRead } from "./site-read.ts";
+import { csv } from "./views.ts";
 import type { Csv } from "./views.ts";
 
 // What NVDA, a screen reader, said on a page, from the reports Voicecap
@@ -150,10 +151,10 @@ export function pageReading(db: Db, pageId: number): PageReading | null {
   return page ? newest(db)(page.url) : null;
 }
 
-function pagesOf(db: Db, siteId: number): { id: number; url: string; reading: PageReading | null }[] {
+function pagesOf(db: Db, siteId: number, read: SiteRead): { id: number; url: string; reading: PageReading | null }[] {
   const find = newest(db);
   // The pages its score is made of: not one that is gone, or that the site's settings leave out.
-  return latestPages(db, siteId).filter((p) => p.included).map((p) => ({ id: p.pageId, url: p.url, reading: find(p.url) }));
+  return read.pages.filter((p) => p.included).map((p) => ({ id: p.pageId, url: p.url, reading: find(p.url) }));
 }
 
 export interface SiteReadings {
@@ -172,9 +173,9 @@ export interface SiteReadings {
 }
 
 /** How much of a site NVDA has read, or null when no report has any page of it. */
-export function siteReadings(db: Db, siteId: number): SiteReadings | null {
+export function siteReadings(db: Db, siteId: number, given: SiteRead = new SiteRead(db, siteId)): SiteReadings | null {
   if (!db.prepare("select 1 from voicecap_reports limit 1").get()) return null;
-  const all = pagesOf(db, siteId);
+  const all = pagesOf(db, siteId, given);
   const read = all.map((p) => p.reading).filter((r) => r !== null);
   if (!read.length) return null;
   const days = read.map((r) => r.readOn).filter((d) => d !== null).sort();
@@ -193,6 +194,6 @@ export function siteReadings(db: Db, siteId: number): SiteReadings | null {
 
 /** Every page of the site, and whether a screen reader has read it. `link` says which report addresses may be given: the worker can write to where they are kept. */
 export function exportReadings(db: Db, siteId: number, now: Date = new Date(), link: (address: string) => string | null = (address) => address): Csv {
-  const rows = pagesOf(db, siteId).map(({ url, reading: r }) => (r ? [url, r.complete ? "yes" : "not to the end", r.readOn ?? "", r.screenReader, r.problems, r.lines.read, r.lines.headings, r.lines.tab, r.firstLines.join(" / "), r.copyNote ?? r.result ?? "", link(r.reportUrl) ?? ""] : [url, "no", "", "", "", "", "", "", "", "", ""]));
+  const rows = pagesOf(db, siteId, new SiteRead(db, siteId)).map(({ url, reading: r }) => (r ? [url, r.complete ? "yes" : "not to the end", r.readOn ?? "", r.screenReader, r.problems, r.lines.read, r.lines.headings, r.lines.tab, r.firstLines.join(" / "), r.copyNote ?? r.result ?? "", link(r.reportUrl) ?? ""] : [url, "no", "", "", "", "", "", "", "", "", ""]));
   return csv(db, siteId, "screen-reader", ["page URL", "read by a screen reader", "read on", "screen reader", "problems Voicecap flagged", "lines spoken reading through", "lines spoken by heading", "lines spoken by Tab key", "first lines spoken", "note", "Voicecap report"], rows, now);
 }
