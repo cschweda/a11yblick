@@ -7,7 +7,7 @@ export default heavyHandler(async (event) => {
   const { id, site, canEdit } = await siteOfRow(event, "issues");
   const { db, lib, shots } = await core();
   const page = pageNum(getQuery(event).page);
-  const issue = lib.issueDetail(db, id, { limit: 100, offset: (page - 1) * 100 });
+  const issue = lib.oneRead(db, () => lib.issueDetail(db, id, { limit: 100, offset: (page - 1) * 100 }));
   if (!issue) return fail(404, "Not found.");
   // One place to see it: the first element, still open, that is outlined in its page's picture.
   // And each element's own place, by its row, where its page's picture has it.

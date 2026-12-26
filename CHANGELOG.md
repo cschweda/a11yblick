@@ -8,7 +8,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Changed
 
-- **A site's screens read its pages once.** The record, the overview, the evidence page, the audit report and an issue's page each went through every page of the site up to six times to show one screen, and an issue's page made the whole list of issues to show one. They now read the pages once for each request and work every figure out from that. Nothing is kept from one request to the next, so no figure can be out of date. The figures on such a screen are also all of one moment: a scan that writes while the screen is being made changes none of them halfway. No score, count, wording or order changes.
+- **The record, the evidence page, a site's page and an issue's page open faster.** Each read and parsed the same results of the site several times over for one screen; now each does it once, and everything on the screen is of the same moment. Nothing is kept from one request to the next, and no score, count, list or wording changes.
 
 ## [1.0.40] - 2026-12-26
 

@@ -1,8 +1,7 @@
 import { ratio } from "@a11yblick/scan-core";
 import { storedRecord } from "./stored.ts";
 import type { Db } from "./open.ts";
-import { oneState } from "./open.ts";
-import { SiteRead } from "./site-read.ts";
+import { latestPages } from "./views.ts";
 import type { EngineFigure } from "./views.ts";
 
 // What a third engine, IBM's Equal Access Checker, makes of a site, beside
@@ -27,13 +26,12 @@ export interface CrossFigures extends EngineFigure {
 }
 
 /** Null until a scan has run it. */
-export function crossFigures(db: Db, siteId: number, read: SiteRead = new SiteRead(db, siteId)): CrossFigures | null {
-  using _ = oneState(db);
-  const pages = read.pages.filter((p) => p.included);
-  const latest = read.ofResults("cross_check");
+export function crossFigures(db: Db, siteId: number): CrossFigures | null {
+  const pages = latestPages(db, siteId).filter((p) => p.included);
+  const latest = db.prepare("select r.cross_check as kept from page_results r join scans s on s.id = r.scan_id where r.page_id = ? and s.state = 'completed' order by r.scan_id desc limit 1");
   const out: CrossFigures = { version: "", score: null, passed: 0, failed: 0, couldNotTell: 0, checks: 0, pages: 0, of: pages.length, notRun: 0, same: 0, onlyIt: 0, onlyScore: 0, unshared: { passed: 0, failed: 0 }, toReview: 0, reviewPages: 0 };
   for (const page of pages) {
-    const text = latest.get(page.pageId);
+    const text = (latest.get(page.pageId) as { kept: string | null } | undefined)?.kept;
     if (!text) continue;
     const kept = storedRecord(text);
     if (typeof kept.version !== "string" || typeof kept.criteria !== "object" || kept.criteria === null) {

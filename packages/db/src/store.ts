@@ -1,14 +1,14 @@
+import { counting } from "./count.ts";
 import { symbolStands } from "./symbols.ts";
-import { SiteRead } from "./site-read.ts";
 import { stored, storedPairs, storedPopUp, storedTexts } from "./stored.ts";
 import { FORMULA_VERSION, levelOf, ratio, scoredCriteria } from "@a11yblick/scan-core";
-import { isAA } from "./standard.ts";
+import { isAA, leftByPage } from "./standard.ts";
 import { imagePages } from "./images.ts";
 import { ledgerPage, ledgerReview, ledgerScan } from "./ledger.ts";
 import type { LedgerScore } from "./ledger.ts";
 import type { CriterionOutcome, CrossFinding, Finding, PageResult, PageStatus, RuleMap, Versions } from "@a11yblick/scan-core";
 import config from "../../../a11yblick.config.ts";
-import { oneState, transaction } from "./open.ts";
+import { transaction } from "./open.ts";
 import type { Db } from "./open.ts";
 
 // Writing a scan into the database, and the issue lifecycle (design §8).
@@ -735,22 +735,28 @@ export interface SiteScore {
  * pages that failed, were blocked or were unstable keep their last scanned
  * result. A failed pair whose every issue a reviewer marked false positive
  * no longer counts as failed, and is counted in `falsePositives`. What each
- * pair counts as is worked out in count.ts. `read`: the site as the caller
- * has read it already, for a screen that shows more than the score.
+ * pair counts as is worked out in count.ts.
  */
-export function siteScore(db: Db, siteId: number, read: SiteRead = new SiteRead(db, siteId)): SiteScore {
-  using _ = oneState(db);
+export function siteScore(db: Db, siteId: number): SiteScore {
   // Only completed scans count (§6.3, §6.4): the score does not move while a
   // scan runs, and a cancelled or failed scan never reaches it. For each
   // page: its status in the last completed scan that visited it, and its
   // last scanned result from a completed scan.
-  const { counts } = read;
-  const pages = read.pages.map((p) => ({ id: p.pageId, url: p.url, set_aside_at: p.setAside, latest_status: p.status, result: p.resultId, outcomes: p.pairs, pop_up: p.popUp }));
+  const pages = db
+    .prepare(
+      `select p.id, p.url, p.set_aside_at,
+        (select a.status from page_attempts a join scans s on s.id = a.scan_id where a.page_id = p.id and s.state = 'completed' order by a.scan_id desc limit 1) as latest_status,
+        (select r.pairs from page_results r join scans s on s.id = r.scan_id where r.page_id = p.id and s.state = 'completed' order by r.scan_id desc limit 1) as pairs,
+        (select r.pop_up from page_results r join scans s on s.id = r.scan_id where r.page_id = p.id and s.state = 'completed' order by r.scan_id desc limit 1) as pop_up
+       from pages p where p.site_id = ? order by p.url`,
+    )
+    .all(siteId) as { id: number; url: string; set_aside_at: string | null; latest_status: string | null; pairs: string | null; pop_up: string | null }[];
+  const counts = counting(db, siteId);
   const out: SiteScore = { score: null, passed: 0, failed: 0, needsReview: 0, pagesIncluded: 0, pagesExcluded: [], pagesNotRead: 0, pagesSetAside: 0, falsePositives: 0, provisional: false, why: null, held: null, pagesCovered: 0 };
   const included = new Set<number>();
   for (const page of pages) {
     if (page.latest_status === null) continue; // seen only by a scan that has not completed
-    if (page.result === null || PAGE_GONE.has(page.latest_status as PageStatus)) {
+    if (!page.pairs || PAGE_GONE.has(page.latest_status as PageStatus)) {
       // A page of the site that no completed scan has managed to read. One
       // an admin set aside is not waited for; it is counted as set aside,
       // and the score says so.
@@ -763,7 +769,7 @@ export function siteScore(db: Db, siteId: number, read: SiteRead = new SiteRead(
     out.pagesIncluded++;
     included.add(page.id);
     if (storedPopUp(page.pop_up)?.behind) out.pagesCovered++;
-    for (const [criterion, pair] of Object.entries(page.outcomes ?? {})) {
+    for (const [criterion, pair] of Object.entries(storedPairs(page.pairs) ?? {})) {
       const outcome = counts.of(page.id, criterion, pair);
       if (outcome === "other") continue;
       out[outcome]++;
@@ -783,7 +789,7 @@ export function siteScore(db: Db, siteId: number, read: SiteRead = new SiteRead(
     if (out.failed === 0) {
       // A box in front comes before what waits for a person: until it is closed, the list is not complete.
       const left = () => {
-        const pages = read.left.filter((r) => included.has(r.page_id));
+        const pages = (db.prepare(leftByPage()).all(siteId) as { page_id: number; review: number; tests: number }[]).filter((r) => included.has(r.page_id));
         return pages.some((r) => r.review) ? "review" : pages.length ? "tests" : null;
       };
       out.held = out.pagesNotRead > 0 ? "unread" : out.pagesSetAside > 0 ? "aside" : out.pagesCovered > 0 ? "covered" : left();

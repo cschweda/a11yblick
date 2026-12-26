@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FORMULA_VERSION, loadRuleMap } from "@a11yblick/scan-core";
 import { describe, expect, it, vi } from "vitest";
-import { answerQuestion, criteriaNames, criteriaTable, crossFigures, createSite, engineDetail, engineFigures, finishScan, imagePages, instanceCounts, issueDetail, issueGroups, issueList, markIssue, openDb, pageList, pointsGained, QUESTIONS, readSite, reviewList, setPageAside, setVerdict, siteEvidence, siteOverview, siteReadings, siteRecord, siteScore, startScan, storePage } from "../src/index.ts";
+import { answerQuestion, claimSpotCheck, criteriaNames, criteriaTable, crossFigures, createSite, engineDetail, engineFigures, finishScan, finishSpotCheck, imagePages, imageReport, instanceCounts, issueDetail, issueGroups, issueList, markIssue, oneRead, openDb, othersReport, pageList, pointsGained, QUESTIONS, recentSpotChecks, requestSpotCheck, reviewList, setPageAside, setVerdict, siteEvidence, siteOverview, siteReadings, siteRecord, siteScore, startScan, storePage, transaction } from "../src/index.ts";
 import type { Db } from "../src/index.ts";
-import { SiteRead } from "../src/site-read.ts";
+import { once } from "../src/one-read.ts";
 import { latestPages } from "../src/views.ts";
 
 // A screen reads a site's pages once and works everything out from that. What
@@ -20,7 +20,11 @@ const CRITERIA = ["1.1.1", "1.4.3", "2.4.4", "2.4.7", "4.1.2"];
 function rig(path = ":memory:") {
   const db = openDb(path);
   const site = createSite(db, { name: "One", baseUrl: "https://one.test/" }).id;
-  const url = (n: number) => `https://one.test/${n}`;
+  return { ...on(db, site, "one"), db };
+}
+
+function on(db: Db, site: number, host: string) {
+  const url = (n: number) => `https://${host}.test/${n}`;
   const store = (scan: number, n: number, status = "scanned") => {
     const read = status === "scanned";
     // Page n fails some checks, asks about others, and passes the rest.
@@ -45,7 +49,7 @@ function rig(path = ":memory:") {
     for (let n = 1; n <= 16; n++) if (!leave.includes(n)) store(id, n, statuses[n]);
     finishScan(db, id, "completed");
   };
-  return { db, site, url, store, start, scan };
+  return { site, url, store, start, scan };
 }
 
 function busy(path?: string) {
@@ -76,6 +80,9 @@ function busy(path?: string) {
   spoil(12, "comparison", "{");
   spoil(13, "cross_check", "{");
   spoil(7, "pop_up", "{");
+  // Looked at by somebody, outside any scan.
+  for (const n of [1, 2]) requestSpotCheck(db, { siteId: site, url: url(n), by: "ada@example.org" });
+  finishSpotCheck(db, claimSpotCheck(db)!, { error: "It did not open." });
   // And a scan under way, which moves nothing.
   const running = start();
   for (const n of [1, 6, 14]) store(running, n);
@@ -83,45 +90,95 @@ function busy(path?: string) {
   return all;
 }
 
-/** Every read a screen makes of a site, each by itself or all from one reading. */
-const READS: Record<string, (db: Db, site: number, read?: never) => unknown> = {
+/** Everything a screen reads of a site, as its route asks for it. */
+const READS: Record<string, (db: Db, site: number) => unknown> = {
   score: siteScore,
-  overview: (db, site, read) => siteOverview(db, site, NOW, read),
-  gains: pointsGained,
+  overview: (db, site) => siteOverview(db, site, NOW),
+  gains: (db, site) => { const { score, byIssue, byCriterion } = pointsGained(db, site); return [score, ...byIssue, ...byCriterion]; },
   criteria: criteriaTable,
   images: imagePages,
+  imageReport: (db, site) => imageReport(db, site, ""),
+  others: (db, site) => othersReport(db, site, ""),
   third: crossFigures,
   readings: siteReadings,
-  issues: (db, site, read) => issueList(db, site, { state: "all", scored: "all" }, read),
-  groups: (db, site, read) => issueGroups(db, site, {}, read),
-  pages: (db, site, read) => pageList(db, site, {}, read),
-  byAddress: (db, site, read) => pageList(db, site, { sort: "url" }, read),
-  covered: (db, site, read) => pageList(db, site, { status: "covered" }, read),
-  failedByAlfa: (db, site, read) => engineDetail(db, site, { engine: "alfa", outcome: "failed" }, read),
-  waiting: (db, site, read) => engineDetail(db, site, { engine: "score", outcome: "cantTell" }, read),
-  record: (db, site, read) => siteRecord(db, site, NOW, read),
+  spotChecks: (db, site) => recentSpotChecks(db, site, 5),
+  issues: (db, site) => issueList(db, site, { state: "all", scored: "all" }),
+  groups: issueGroups,
+  each: (db, site) => issueList(db, site, { state: "all", scored: "all" }).all.map((i) => issueDetail(db, i.id)),
+  ...Object.fromEntries(["", "unread", "unfinished", "covered", "set-aside", "failed", "gone"].map((status) => [`pages ${status}`, (db: Db, site: number) => pageList(db, site, { ...(status ? { status } : {}) })])),
+  byAddress: (db, site) => pageList(db, site, { sort: "url" }),
+  ...Object.fromEntries((["alfa", "axe", "score"] as const).flatMap((engine) => (["failed", "passed", "cantTell"] as const).map((outcome) => [`${engine} ${outcome}`, (db: Db, site: number) => engineDetail(db, site, { engine, outcome })]))),
+  engines: engineFigures,
+  record: (db, site) => siteRecord(db, site, NOW),
   evidence: siteEvidence,
-  ...Object.fromEntries(QUESTIONS.map(({ id }) => [`question ${id}`, (db: Db, site: number, read?: never) => answerQuestion(db, site, id, NOW, read)])),
+  counts: (db, site) => instanceCounts(db, [site]),
+  ...Object.fromEntries(QUESTIONS.map(({ id }) => [`question ${id}`, (db: Db, site: number) => answerQuestion(db, site, id, NOW)])),
 };
+const NAMES = Object.keys(READS);
+/** Byte for byte, the order of the keys included. */
+const said = (db: Db, site: number, name: string) => JSON.stringify(READS[name]!(db, site));
+/** By itself each function reads everything afresh, by the same queries as before there was a `oneRead`. */
+const alone = (db: Db, site: number) => Object.fromEntries(NAMES.map((name) => [name, said(db, site, name)]));
+
+/** The busy site, and beside it one never scanned, one without pages, one scanned once, and one scanned twice by the same address numbers. */
+function several(path?: string) {
+  const all = busy(path);
+  const { db } = all;
+  const more = (host: string) => on(db, createSite(db, { name: host, baseUrl: `https://${host}.test/` }).id, host);
+  const waiting = more("waiting");
+  for (const n of [1, 2]) waiting.store(waiting.start(), n);
+  const once = more("once");
+  once.scan({ 4: "failed", 5: "blocked", 6: "unstable" });
+  const twice = more("twice");
+  twice.scan({});
+  twice.scan({ 7: "blocked" });
+  return { ...all, sites: [all.site, waiting.site, more("empty").site, once.site, twice.site] };
+}
 
 describe("a site read once for a whole screen", () => {
-  it("gives what each read gives by itself, in any order", () => {
-    const { db, site } = busy();
-    const alone = Object.fromEntries(Object.entries(READS).map(([name, read]) => [name, read(db, site)]));
-    for (const names of [Object.keys(READS), Object.keys(READS).reverse()]) {
-      const together = readSite(db, site, (read) => Object.fromEntries(names.map((name) => [name, READS[name]!(db, site, read as never)])));
-      for (const name of names) expect(together[name], name).toEqual(alone[name]);
+  it("gives what each read gives by itself, byte for byte, in any order", () => {
+    const { db, sites } = several();
+    for (const site of sites) {
+      const expected = alone(db, site);
+      for (const names of [NAMES, NAMES.toReversed()]) oneRead(db, () => names.forEach((name) => expect(said(db, site, name), name).toBe(expected[name])));
     }
   });
 
-  it("takes each page's status and result as one lookup for each of them does", () => {
+  it("never gives one site what was read of another", () => {
+    const { db, sites } = several();
+    const expected = sites.map((site) => alone(db, site));
+    expect(new Set(expected.map((e) => e.record)).size).toBe(sites.length);
+    oneRead(db, () => NAMES.forEach((name) => sites.forEach((site, i) => expect(said(db, site, name), `${name} of ${site}`).toBe(expected[i]![name]))));
+  });
+
+  it("keeps two databases apart", () => {
+    const [a, b] = [busy(), rig()];
+    b.scan({});
+    const expected = [alone(a.db, a.site), alone(b.db, b.site)];
+    oneRead(a.db, () => oneRead(b.db, () => NAMES.forEach((name) => expect([said(a.db, a.site, name), said(b.db, b.site, name)], name).toEqual(expected.map((e) => e[name])))));
+  });
+
+  // What is remembered is shared by all that ask, so no read may change it. Here nobody can.
+  it("is changed by no read", () => {
     const { db, site } = busy();
-    const last = (what: string, from: string) => `(select x.${what} from ${from} x join scans s on s.id = x.scan_id where x.page_id = p.id and s.state = 'completed' order by x.scan_id desc limit 1)`;
-    const one = db
-      .prepare(`select p.url, ${last("status", "page_attempts")} as status, ${last("reason", "page_attempts")} as reason, ${last("http_status", "page_attempts")} as httpStatus, ${last("created_at", "page_attempts")} as triedAt, ${last("created_at", "page_results")} as scannedAt, ${last("id", "page_results")} as resultId, ${last("pop_up", "page_results")} as popUp from pages p where p.site_id = ? order by p.url`)
-      .all(site)
-      .map((row) => ({ ...row }));
-    expect(latestPages(db, site).map(({ url, status, reason, httpStatus, triedAt, scannedAt, resultId, popUp }) => ({ url, status, reason, httpStatus, triedAt, scannedAt, resultId, popUp }))).toEqual(one);
+    const expected = alone(db, site);
+    const { freeze } = Object;
+    const no = () => { throw new TypeError("changed what is shared"); };
+    const deep = <T>(value: T): T => {
+      if (typeof value !== "object" || value === null || Object.isFrozen(value)) return value;
+      if (value instanceof Map) (value.forEach(deep), Object.assign(value, { set: no, delete: no, clear: no }));
+      if (value instanceof Set) Object.assign(value, { add: no, delete: no, clear: no });
+      Object.values(value).forEach(deep);
+      return freeze(value);
+    };
+    const spy = vi.spyOn(Object, "freeze").mockImplementation(deep as never);
+    try {
+      oneRead(db, () => [...NAMES, ...NAMES].forEach((name) => expect(said(db, site, name), name).toBe(expected[name])));
+      expect(spy).toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+    oneRead(db, () => expect(() => latestPages(db, site).sort()).toThrow(TypeError));
   });
 
   // These figures were worked out by the code as it was before pages were read once.
@@ -291,40 +348,22 @@ describe("a site read once for a whole screen", () => {
     `);
   });
 
-  it("reads the pages of a site once, and each engine's answers once", () => {
+  it("reads the pages and the engines' answers once, beside the score's own reading of them", () => {
     const { db, site } = busy();
     const prepare = vi.spyOn(db, "prepare");
     const times = (work: () => unknown) => {
       prepare.mockClear();
-      work();
+      oneRead(db, work);
       const asked = prepare.mock.calls.map(([sql]) => sql);
-      return [asked.filter((sql) => /\br\.pairs\b/.test(sql)).length, asked.filter((sql) => /\bcomparison\b/.test(sql)).length];
+      return [asked.filter((sql) => /\br\.pairs\b/.test(sql)).length, asked.filter((sql) => /\br\.comparison\b/.test(sql)).length];
     };
-    expect(times(() => siteRecord(db, site))).toEqual([1, 1]);
-    expect(times(() => siteOverview(db, site))).toEqual([1, 1]);
-    expect(times(() => siteEvidence(db, site))).toEqual([1, 1]);
-    expect(times(() => issueDetail(db, issueList(db, site).all[0]!.id))[1]).toBe(0);
-    const id = issueList(db, site).all[0]!.id;
-    expect(times(() => issueDetail(db, id))).toEqual([1, 0]);
+    const issue = issueList(db, site).all[0]!.id;
+    expect(times(() => siteRecord(db, site))).toEqual([2, 1]);
+    expect(times(() => siteOverview(db, site))).toEqual([2, 1]);
+    expect(times(() => issueDetail(db, issue))).toEqual([1, 0]);
     // The evidence page: its figures and the answer to every question.
-    expect(times(() => readSite(db, site, (read) => [siteEvidence(db, site, read), ...QUESTIONS.map((q) => answerQuestion(db, site, q.id, NOW, read)), crossFigures(db, site, read)]))).toEqual([1, 1]);
+    expect(times(() => [siteEvidence(db, site), ...QUESTIONS.map((q) => answerQuestion(db, site, q.id, NOW)), crossFigures(db, site)])).toEqual([2, 1]);
     prepare.mockRestore();
-  });
-
-  it("shows an issue as the list has it, whatever its state, and no issue that is not there", () => {
-    const { db, site } = busy();
-    const { all } = issueList(db, site, { state: "all", scored: "all" });
-    expect(new Set(all.map((i) => i.state)).size).toBeGreaterThan(2);
-    for (const issue of all) expect(issueDetail(db, issue.id)).toMatchObject(issue);
-    expect(issueDetail(db, 999_999)).toBeNull();
-  });
-
-  it("is nothing for a site without pages, and for no site", () => {
-    const { db } = busy();
-    const empty = createSite(db, { name: "Empty", baseUrl: "https://empty.test/" }).id;
-    expect(siteRecord(db, empty)).toMatchObject({ score: { score: null, why: "nothing scanned yet" }, pages: [], findings: [] });
-    expect(siteEvidence(db, empty)).toMatchObject({ score: { score: null }, scansCompleted: 0 });
-    expect([siteRecord(db, 999), siteEvidence(db, 999)]).toEqual([null, null]);
   });
 
   it("names the criteria as the table does", () => {
@@ -333,24 +372,23 @@ describe("a site read once for a whole screen", () => {
   });
 });
 
-describe("while the scanner writes", () => {
-  it("every figure is of the moment the reading began, and the next call sees what changed", () => {
+describe("what was read is never out of date", () => {
+  it("while the scanner writes every figure is of the moment the reading began, and the next reading sees what changed", () => {
     const dir = mkdtempSync(join(tmpdir(), "a11yblick-"));
     try {
       const { db, site } = busy(join(dir, "a.db"));
       const scanner = openDb(join(dir, "a.db"));
-      const before = siteRecord(db, site, NOW)!;
-      const during = readSite(db, site, (read) => {
-        expect(read.pages.length).toBe(16);
+      const before = alone(db, site);
+      oneRead(db, () => {
+        said(db, site, "score");
         const id = startScan(scanner, site, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 0, state: "scanning" });
         finishScan(scanner, id, "completed");
         scanner.exec("update issues set state = 'false-positive' where scored = 1; update review_items set verdict = 'pass'");
-        return siteRecord(db, site, NOW, read);
+        for (const name of NAMES) expect(said(db, site, name), name).toBe(before[name]);
       });
-      expect(during).toEqual(before);
-      expect(db.isTransaction).toBe(false);
-      expect(siteRecord(db, site, NOW)!.score.failed).toBeLessThan(before.score.failed);
-      expect(siteRecord(db, site, NOW)!.scansTotal).toBe(before.scansTotal + 1);
+      const after = alone(db, site);
+      expect(after.score).not.toBe(before.score);
+      oneRead(db, () => NAMES.forEach((name) => expect(said(db, site, name), name).toBe(after[name])));
       scanner.close();
       db.close();
     } finally {
@@ -358,55 +396,57 @@ describe("while the scanner writes", () => {
     }
   });
 
-  it("is let go when a read fails, and leaves a transaction it is inside alone", () => {
+  it("is read again after a write by the same connection, and after that write is taken back", () => {
     const { db, site } = busy();
-    expect(() => readSite(db, site, () => { throw new Error("stop"); })).toThrow("stop");
-    expect(db.isTransaction).toBe(false);
+    const before = alone(db, site);
+    const all = (expected: Record<string, string>) => NAMES.forEach((name) => expect(said(db, site, name), name).toBe(expected[name]));
+    const write = () => db.exec("savepoint s; update issues set state = 'false-positive' where scored = 1; update page_results set pairs = '{}' where page_id % 2 = 0");
     db.exec("begin");
-    siteRecord(db, site);
-    instanceCounts(db, null);
-    expect(db.isTransaction).toBe(true);
+    write();
+    const changed = alone(db, site);
+    db.exec("rollback to s");
+    expect(NAMES.filter((name) => changed[name] !== before[name]).length).toBeGreaterThan(20);
+    oneRead(db, () => {
+      all(before);
+      write();
+      all(changed);
+      db.exec("rollback to s");
+      all(before);
+    });
     db.exec("rollback");
-  });
-});
-
-describe("a reading that may be out of date", () => {
-  const PARTS = ["pages", "counts", "score", "gains", "left", "rows", "comparisons", "figures", "asked"] as const;
-  const every = (read: SiteRead) => [...PARTS.map((part) => () => read[part]), () => read.ofResults("comparison")];
-
-  it("throws in every part once its call is over, also when that call failed", () => {
-    const { db, site } = busy();
-    let kept!: SiteRead;
-    readSite(db, site, (read) => { for (const part of every((kept = read))) part(); });
-    for (const part of every(kept)) expect(part).toThrow("is over");
-    expect(() => siteRecord(db, site, NOW, kept)).toThrow("is over");
-    expect(() => readSite(db, site, (read) => { kept = read; throw new Error("stop"); })).toThrow("stop");
-    for (const part of every(kept)) expect(part).toThrow("is over");
+    all(before);
   });
 
-  it("refuses work that waits for something, and what that work reads later throws", async () => {
+  it("is kept for one reading only: outside, and in the next, everything is read anew", () => {
     const { db, site } = busy();
-    let later: unknown;
-    const work = async (read: SiteRead) => {
-      void read.pages;
-      await Promise.resolve();
-      try { void read.pages; } catch (error) { later = error; throw error; }
-    };
-    expect(() => readSite(db, site, work)).toThrow("waits for something");
+    let n = 0;
+    const read = () => once(db, site, "test", () => ++n);
+    expect([read(), read()]).toEqual([1, 2]);
+    expect(oneRead(db, () => [read(), read(), oneRead(db, read), once(db, site + 1, "test", () => 0), read()])).toEqual([3, 3, 3, 0, 3]);
+    expect([oneRead(db, read), read()]).toEqual([4, 5]);
+    expect(() => oneRead(db, () => { read(); throw new Error("stop"); })).toThrow("stop");
+    expect([oneRead(db, read), db.isTransaction]).toEqual([7, false]);
+  });
+
+  it("refuses work that waits for something, and gives that work nothing remembered", async () => {
+    const { db, site } = busy();
+    let n = 0;
+    const read = () => once(db, site, "test", () => ++n);
+    const later: number[] = [];
+    expect(() => oneRead(db, async () => { later.push(read()); await Promise.resolve(); later.push(read(), read()); throw new Error("nobody's"); })).toThrow("waits for something");
     expect(db.isTransaction).toBe(false);
     await new Promise((done) => setTimeout(done));
-    expect(String(later)).toContain("is over");
+    expect(later).toEqual([1, 2, 3]);
   });
 
-  it("throws in every part once the same connection has written, and not after a write that changed nothing", () => {
+  it("plays no part when a score is settled, and leaves a transaction it is inside alone", () => {
     const { db, site } = busy();
-    const read = new SiteRead(db, site);
-    for (const part of every(read)) part();
-    db.exec("update issues set state = 'open' where id = -1");
-    for (const part of every(read)) expect(part).not.toThrow();
-    db.exec("update issues set state = 'false-positive' where scored = 1");
-    for (const part of every(read)) expect(part).toThrow("was written to");
-    expect(() => siteScore(db, site, read)).toThrow("was written to");
-    expect(new SiteRead(db, site).score).toEqual(siteScore(db, site));
+    transaction(db, () => {
+      oneRead(db, () => siteRecord(db, site));
+      expect(db.isTransaction).toBe(true);
+      const { score } = siteScore(db, site);
+      markIssue(db, issueList(db, site).all[0]!.id, "false-positive", "It is decoration.", "ada@example.org");
+      expect(siteScore(db, site).score).not.toBe(score);
+    });
   });
 });

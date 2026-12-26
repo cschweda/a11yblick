@@ -13,9 +13,9 @@ export default heavyHandler(async (event) => {
   const outcome = oneOf(q.outcome, ["failed", "passed", "cantTell"] as const) ?? "failed";
   const criterion = /^\d+\.\d+\.\d+$/.test(text(q.criterion, 12)) ? text(q.criterion, 12) : undefined;
   const page = pageNum(q.page);
-  return lib.readSite(db, siteId, (read) => {
-    const { total, rows, countedAs, standing } = lib.engineDetail(db, siteId, { engine, outcome, ...(criterion ? { criterion } : {}), limit: 50, offset: (page - 1) * 50 }, read);
-    const { score, held } = read.score;
-    return { score, held, site: { id: site.id, name: site.name }, engine, outcome, criterion: criterion ?? null, total, rows, countedAs, standing, figures: read.figures, pageSize: 50 };
+  return lib.oneRead(db, () => {
+    const { total, rows, countedAs, standing } = lib.engineDetail(db, siteId, { engine, outcome, ...(criterion ? { criterion } : {}), limit: 50, offset: (page - 1) * 50 });
+    const { score, held } = lib.siteScore(db, siteId);
+    return { score, held, site: { id: site.id, name: site.name }, engine, outcome, criterion: criterion ?? null, total, rows, countedAs, standing, figures: lib.engineFigures(db, siteId), pageSize: 50 };
   });
 });
