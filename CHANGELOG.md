@@ -4,6 +4,12 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [Unreleased]
+
+### Changed
+
+- **Screens with long lists open sooner.** Every number and date on a screen was written by a formatter made for it alone, on the server and again in the browser, and making one takes far longer than using it. The formatters are now kept. What they write is unchanged.
+
 ## [1.0.40] - 2026-12-26
 
 ### Added
