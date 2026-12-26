@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.38",
+  version: "1.0.39",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -711,6 +711,8 @@ export const accounts = {
   },
   /** An invitation link works for this long. */
   invitationDays: 7,
+  /** A link to a report on one site, made to be sent to people with no account, works for this long unless it is turned off. */
+  sharedReportDays: 365,
   /** The one-time setup link printed in the web container's log works for this long. */
   setupMinutes: 60,
 } as const;

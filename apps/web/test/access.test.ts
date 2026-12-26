@@ -288,7 +288,7 @@ describe("a scan database that was tampered with", () => {
 });
 
 describe("signed out", () => {
-  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/public/status", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/status/stream", "/api/sites/1", "/api/sites/1/images", "/api/sites/1/export/images-to-fix.csv", "/api/sites/1/export/screen-reader.csv", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/issues/1/pages", "/api/issues/1/report.csv", "/api/pages/1", "/api/scans/1", "/api/checks/1", "/api/review/1/focus?view=after"];
+  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/public/status", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/status/stream", "/api/sites/1", "/api/sites/1/images", "/api/sites/1/others", "/api/sites/1/shared", "/api/sites/1/export/images-to-fix.csv", "/api/sites/1/export/screen-reader.csv", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/issues/1/pages", "/api/issues/1/report.csv", "/api/pages/1", "/api/scans/1", "/api/checks/1", "/api/review/1/focus?view=after"];
   it.each(closed)("%s answers 401", async (path) => {
     expect((await call(path)).status).toBe(401);
   });
@@ -696,6 +696,61 @@ describe("roles", () => {
     expect(actions).toContain("editor@example.org scan.requested");
     expect(actions).toContain("editor@example.org site.settings-changed");
     expect(actions).toContain("admin@example.org invitation.created");
+  });
+});
+
+describe("a report shared by link", () => {
+  const make = async (site: number, report: string, as?: Who) => call(`/api/sites/${site}/shared`, { ...(as ? { as } : {}), method: "POST", body: { report } });
+  const tokenOf = (link: string) => new URL(link).pathname.split("/")[2]!;
+  let link = "";
+
+  it("is made by someone who may change the site, and by nobody else", async () => {
+    expect((await make(siteA, "images")).status).toBe(401);
+    expect((await make(siteA, "images", who.viewer)).status).toBe(403);
+    expect((await make(siteB, "images", who.editor)).status).toBe(404);
+    expect((await make(siteA, "issues", who.admin)).status).toBe(400);
+    const res = await make(siteA, "images", who.editor);
+    expect(res.status).toBe(200);
+    link = ((await res.json()) as { link: string }).link;
+    expect(link).toMatch(/\/shared\/[A-Za-z0-9_-]{43}$/);
+    const listed = await (await call(`/api/sites/${siteA}/shared`, { as: who.editor })).text();
+    expect(listed).toContain("images");
+    expect(listed).not.toContain(tokenOf(link));
+    expect((await call(`/api/sites/${siteA}/shared`, { as: who.viewer })).status).toBe(403);
+  });
+
+  it("opens with no sign-in, asks not to be indexed, and carries these fields and no others", async () => {
+    const token = tokenOf(link);
+    const page = await call(`/shared/${token}`);
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain("noindex");
+    expect(html).not.toContain("editor@example.org");
+    const body = (await (await call(`/api/shared/${token}`)).json()) as Record<string, unknown>;
+    expect(Object.keys(body).sort()).toEqual(["expiresAt", "images", "others", "pages", "report", "scannedAt", "site"]);
+    expect(Object.keys(body.site as object).sort()).toEqual(["address", "name"]);
+    expect(body.others).toBeNull();
+    const other = tokenOf(((await (await make(siteA, "others", who.admin)).json()) as { link: string }).link);
+    expect(await (await call(`/api/shared/${other}`)).json()).toMatchObject({ report: "others", images: null });
+  });
+
+  it("opens nothing else, and only pictures of pages in the report", async () => {
+    const token = tokenOf(link);
+    expect((await call(`/api/shared/${token}/picture/1`)).status).toBe(404);
+    expect((await call(`/api/shared/${token}`, { method: "POST", body: {} })).status).toBe(401);
+    expect((await call(`/api/shared/${"x".repeat(43)}`)).status).toBe(404);
+    expect((await call(`/shared/${"x".repeat(43)}`)).status).toBe(404);
+    for (const path of ["/api/shared", "/api/shared/short", `/api/shared/${token}/else`, `/api/sites/${siteA}/images`, `/api/sites/${siteA}/shared`, "/api/pages/1/shot"]) expect((await call(path)).status, path).toBe(401);
+  });
+
+  it("closes as soon as it is turned off, by someone who may change that site", async () => {
+    const { links } = (await (await call(`/api/sites/${siteA}/shared`, { as: who.admin })).json()) as { links: { id: number; report: string }[] };
+    const id = links.find((l) => l.report === "images")!.id;
+    expect((await call(`/api/sites/${siteA}/shared/${id}`, { as: who.viewer, method: "DELETE" })).status).toBe(403);
+    expect((await call(`/api/sites/${siteB}/shared/${id}`, { as: who.admin, method: "DELETE" })).status).toBe(404);
+    expect((await call(`/api/sites/${siteA}/shared/${id}`, { as: who.editor, method: "DELETE" })).status).toBe(200);
+    expect((await call(`/api/shared/${tokenOf(link)}`)).status).toBe(404);
+    expect(JSON.stringify(auth.auditLog(accounts))).not.toContain(tokenOf(link));
   });
 });
 

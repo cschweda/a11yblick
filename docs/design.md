@@ -614,7 +614,7 @@ Every scanned page runs its own JavaScript in Chromium on your server. So:
 ### 10.2 Web application
 
 - TLS everywhere; HttpOnly, Secure, SameSite cookies; CSRF protection on state-changing routes; security headers (CSP, frame-ancestors, referrer policy).
-- Every route requires a session except login, invitation acceptance, first-run setup (token-gated), `/health` (reveals only up/down), and, when an admin has turned it on, the public summary (§10.5).
+- Every route requires a session except login, invitation acceptance, first-run setup (token-gated), `/health` (reveals only up/down), and, when an admin has turned it on, the public summary (§10.5). A report someone has shared opens to whoever holds its link (§10.6).
 - Passwords: minimum 12 characters, checked against a common/breached password list, Argon2id.
 - Login protection: per-IP and per-account rate limits, progressive delays, temporary lockout, admin notice in the app.
 - Sessions: idle timeout and absolute lifetime; revoked on password change; "sign out everywhere."
@@ -649,6 +649,17 @@ Decided December 20, 2026. The first design had nothing public. The owner needs 
 - The summary is one page (`/summary`) and one read-only address (`GET /api/public/summary`), counted at most once every thirty seconds. With the summary on, a visitor to `/` who is not signed in is sent to it; it links to sign-in. It asks search engines not to index it.
 - **Status** (`/status`, `GET /api/public/status`) is public with the rest: whether the web app, its database and the scanner are working, up or down, whether a scan is running, the time and the version, and nothing else. The header of every page carries it as a dot and a word: green, yellow when only the scanner is silent, red when the database cannot be read. Signed in, the status page goes on to the queue, the last day of scans, what each part last reported, the ledger, the disk and, for an admin, the server's memory and swap, with a warning when little memory is available (`instance.memory`; an alert is kept when it lasts) (`GET /api/status`): counts and times, no site named. Every page's footer carries the same indicator as a mark and a word. What an admin needs beyond that stays on Admin → System.
 - It never says "compliant" or "conforms": it says what was measured, and that a person still has to check what a machine cannot.
+
+### 10.6 Reports shared by link
+
+Decided December 26, 2026, by the owner. Some failures can be fixed only by people who have no account and should not need one: those who write a page, and the companies whose content is shown inside it. They need a page that can be sent to them, that explains the problem in plain words and says exactly what to change.
+
+- **Two reports, one site each.** *Images of text* (`imageReport`, §5.12): each image once, with every page it is on. *Third-party content* (`othersReport`): failures of WCAG 2.1 A and AA inside a frame from another address, known by the frame's host (§5.8), by supplier and page. Both show only what still stands, so they get shorter as pages are fixed and scanned again.
+- **Who makes a link:** anyone who may change the site. It is in the audit log, without the link. **Who reads it:** whoever holds it. It cannot be guessed (256 random bits), works for `accounts.sharedReportDays`, and stops at once when it is turned off, when the site is deleted or when a backup is restored. It outlives the account that made it, because the reader still needs it; the site's screen lists every working link, with who made it, for anyone who may change the site to turn off.
+- **What it carries:** the site's name and address, the time of its last scan, the pages and results of that report, and those pages' pictures. No score, no other issue, no person. The pictures are the ones the app keeps (§5.6), with form contents, email addresses and phone numbers covered; they also show the outlines the scan drew for other results, and the report says so. The fields are listed in `apps/web/test/access.test.ts`.
+- **Kept in the accounts database,** as a hash, because the worker opens the other one and must not be able to make a link. Counted at most once every thirty seconds for each link. Search engines are asked not to index it.
+- **Exact about its limits.** An image listed for its text is a question for a person, and the report says so. A supplier's own page that the site only links to is not tested, and the report says that too. Content in which no failure was recorded is not called accessible.
+- **Where third-party content is on a page** is recorded with the page's picture since 1.0.39: the host and the place, asked of the browser and not of the page, and nothing more of the address. It takes no part in any result.
 
 ---
 

@@ -1,0 +1,79 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { loadRuleMap } from "@a11yblick/scan-core";
+import { afterAll, describe, expect, it } from "vitest";
+import { finishScan, markIssue, openDb, othersReport, saveShot, startScan, storePage, upsertSite } from "../src/index.ts";
+
+// What other companies' content on a site's pages fails (design §10.6): a
+// chart, a map or a video in a frame that only its provider can change.
+const VERSIONS = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never;
+const root = mkdtempSync(join(tmpdir(), "a11yblick-others-"));
+afterAll(() => rmSync(root, { recursive: true }));
+
+interface Found { frame?: string; check?: string; criteria?: string[]; scored?: boolean; outcome?: "failed" | "needsReview"; n?: number }
+
+function rig() {
+  const db = openDb(":memory:");
+  const site = upsertSite(db, { name: "One", baseUrl: "https://one.test/" }).id;
+  let n = 0;
+  const scan = (pages: Record<string, Found[]>) => {
+    const scanId = startScan(db, site, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 1, state: "scanning" });
+    for (const [path, found] of Object.entries(pages)) {
+      const findings = found.flatMap((f) => Array.from({ length: f.n ?? 1 }, () => {
+        const outcome = f.outcome ?? "failed";
+        return { check: f.check ?? "form-label", criteria: f.criteria ?? ["4.1.2"], scored: f.scored ?? true, kind: null, foundBy: ["axe"], fingerprint: `${path}-${++n}`, nodePath: f.frame ? null : `/p[${n}]`, snippet: null, outcome, label: outcome === "failed" ? "axe-only" : "needs-review", rules: [{ engine: "axe", ruleId: "label", outcome, message: `No label ${n}`, ...(f.frame ? { frame: f.frame } : {}) }] };
+      }));
+      const failed = findings.some((f) => f.scored && f.outcome === "failed") ? 1 : 0;
+      storePage(db, site, scanId, { url: `https://one.test${path}`, status: "scanned", statusReason: null, httpStatus: 200, title: "", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [], findings, score: { criteria: [{ criterion: "4.1.2", outcome: failed ? "failed" : "passed" }], passed: 1 - failed, failed, needsReview: 0, notApplicable: 0 } } as never, { map: loadRuleMap(), versionsChanged: false });
+    }
+    finishScan(db, scanId, "completed");
+    return scanId;
+  };
+  const pageId = (path: string) => (db.prepare("select id from pages where url = ?").get(`https://one.test${path}`) as { id: number }).id;
+  return { db, site, scan, pageId };
+}
+
+describe("the report of what other companies' content fails", () => {
+  it("groups the failures by whose content it is, then by page, and counts the elements", () => {
+    const { db, site, scan } = rig();
+    scan({
+      "/a": [{ frame: "www.youtube.com", n: 2 }, { frame: "www.youtube.com", check: "aria-allowed-attr" }, {}],
+      "/b": [{ frame: "www.youtube.com" }],
+      "/c": [{ frame: "charts.example" }],
+      "/d": [{}],
+    });
+    const { sources, pages } = othersReport(db, site, root);
+    expect(pages).toBe(3);
+    expect(sources.map((s) => [s.host, s.name, s.elements])).toEqual([["www.youtube.com", "YouTube", 4], ["charts.example", null, 1]]);
+    expect(sources[0]!.pages.map((p) => [p.url, p.failures.map((f) => [f.check, f.elements, f.criteria.map((c) => c.id)]), p.ownToo])).toEqual([
+      ["https://one.test/a", [["form-label", 2, ["4.1.2"]], ["aria-allowed-attr", 1, ["4.1.2"]]], true],
+      ["https://one.test/b", [["form-label", 1, ["4.1.2"]]], false],
+    ]);
+    expect(sources[0]!.pages[0]!.failures[0]!.said).toHaveLength(2);
+    expect(sources[0]!.pages[0]!.failures[0]!.fix).toBeTruthy();
+  });
+
+  it("holds only failures of WCAG 2.1 A and AA that still stand", () => {
+    const { db, site, scan } = rig();
+    scan({ "/a": [{ frame: "maps.example", check: "empty-heading", criteria: [], scored: false }, { frame: "maps.example", check: "color-contrast", criteria: ["1.4.3"], outcome: "needsReview" }], "/b": [{ frame: "b.example" }], "/c": [{ frame: "c.example" }] });
+    markIssue(db, (db.prepare("select i.id from issues i join occurrences o on o.issue_id = i.id join pages p on p.id = o.page_id where p.url like '%/b'").get() as { id: number }).id, "false-positive", "The label is there.", "ada@example.org");
+    expect(othersReport(db, site, root).sources.map((s) => s.host)).toEqual(["c.example"]);
+    scan({ "/a": [], "/b": [], "/c": [] });
+    expect(othersReport(db, site, root)).toEqual({ pages: 0, sources: [], noFailure: [] });
+  });
+
+  it("shows the content in the page's picture, and names what is there with no failure recorded", () => {
+    const { db, site, scan, pageId } = rig();
+    const scanId = scan({ "/a": [{ frame: "www.youtube.com" }], "/b": [] });
+    const shot = (frames: unknown[]) => ({ jpeg: Buffer.from("ffd8ff00", "hex"), width: 1280, height: 900, cut: false, unmarked: 0, marks: [], frames }) as never;
+    expect(othersReport(db, site, root).sources[0]!.pages[0]!.picture).toBeNull();
+    saveShot(db, root, site, pageId("/a"), scanId, shot([{ host: "www.youtube.com", x: 5, y: 6, w: 300, h: 200 }]));
+    saveShot(db, root, site, pageId("/b"), scanId, shot([{ host: "storymaps.arcgis.com", x: 5, y: 6, w: 300, h: 200 }]));
+    const report = othersReport(db, site, root);
+    expect(report.sources[0]!.pages[0]!.picture).toMatchObject({ pageId: pageId("/a"), x: 5, y: 6, w: 300, h: 200, width: 1280 });
+    expect(report.noFailure).toEqual([{ host: "storymaps.arcgis.com", name: "ArcGIS", pages: [{ id: pageId("/b"), url: "https://one.test/b" }] }]);
+    saveShot(db, root, site, pageId("/a"), scanId + 1, shot([{ host: "www.youtube.com", x: 5, y: 6, w: 300, h: 200 }]));
+    expect(othersReport(db, site, root).sources[0]!.pages[0]!.picture).toBeNull();
+  });
+});
