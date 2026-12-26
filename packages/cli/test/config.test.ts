@@ -39,4 +39,14 @@ describe("a11yblick.config.ts", () => {
     const all = [config.ports.web.host, config.ports.web.dev, config.ports.demoSite.dev];
     expect(new Set(all).size).toBe(all.length);
   });
+
+  it("compresses behind Nginx only what the app or the person asked for, and never the live status", () => {
+    const nginx = readFileSync(new URL("../../../deploy/nginx-site.conf.template", import.meta.url), "utf8").replace(/^\s*#.*$/gm, "");
+    // Off unless the browser says who asked: a signed-in page holds the CSRF token.
+    expect(nginx.match(/\bgzip (on|off);/g)).toEqual(["gzip off;", "gzip on;"]);
+    expect(nginx).toMatch(/if \(\$http_sec_fetch_site ~ "\^\(same-origin\|none\)\$"\) \{\s*gzip on;\s*\}/);
+    const types = /gzip_types ([^;]+);/.exec(nginx)![1]!.split(/\s+/);
+    expect(types).toEqual(["application/json", "text/csv"]);
+    expect(nginx).toContain("proxy_buffering off;");
+  });
 });

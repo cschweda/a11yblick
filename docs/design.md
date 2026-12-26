@@ -612,6 +612,7 @@ Every scanned page runs its own JavaScript in Chromium on your server. So:
 ### 10.2 Web application
 
 - TLS everywhere; HttpOnly, Secure, SameSite cookies; CSRF protection on state-changing routes; security headers (CSP, frame-ancestors, referrer policy).
+- Compression: the app's scripts and styles are compressed at build time. Pages and API answers are compressed by the proxy. The Nginx template does it only for requests the browser marks as the app's own or the person's (`Sec-Fetch-Site`), so that another site cannot use the size of a page to guess the CSRF token in it (BREACH). The Caddy variant compresses for every request.
 - Every route requires a session except login, invitation acceptance, first-run setup (token-gated), `/health` (reveals only up/down), and, when an admin has turned it on, the public summary (§10.5).
 - Passwords: minimum 12 characters, checked against a common/breached password list, Argon2id.
 - Login protection: per-IP and per-account rate limits, progressive delays, temporary lockout, admin notice in the app.

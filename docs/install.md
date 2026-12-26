@@ -61,6 +61,10 @@ Use this when Nginx already owns ports 80 and 443, as on a Laravel Forge server.
 
 3. Replace the site's Nginx configuration with `deploy/nginx-site.conf.template`, putting your domain where it says `A11YBLICK_DOMAIN` (in Forge: the site's "Edit Nginx configuration"), and reload Nginx. The two lines that matter if you write your own: `proxy_buffering off` (the live scan status is a stream) and `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for` (sign-in limits are counted by address).
 
+   **Compression.** The `gzip` lines in the template make long lists much smaller on a slow connection. They compress an answer only when the browser says that the app itself, or the person, asked for it (`Sec-Fetch-Site: same-origin` or `none`). A page opened from another site is sent uncompressed, because a signed-in page holds the session's CSRF token and the size of a compressed page can give away what is in it (the BREACH attack). Keep that condition if you write your own configuration. The lines take effect whatever `nginx.conf` says about gzip. A Brotli module is a separate matter: if the server has one, add `brotli off;` beside `gzip off;`.
+
+   A server set up earlier keeps its old configuration: an update of a11yblick does not change it. `sudo nginx -T | grep -nE 'gzip|brotli'` shows what is in force there. To add the lines by hand, copy the five `gzip_` lines into the `server` block that listens on 443, and `gzip off;` with the `if` below it into its `location /`, then `sudo nginx -t && sudo systemctl reload nginx`.
+
 The app listens on port 5150 of `127.0.0.1` (not 3000, which other programs often take). If another program on the server uses 5150, set `A11YBLICK_PORT` in `deploy/.env` and the same port in the Nginx configuration.
 
 ## 5. First sign-in

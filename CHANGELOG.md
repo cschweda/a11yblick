@@ -4,6 +4,12 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [Unreleased]
+
+### Changed
+
+- **Pages load faster on slow connections.** The app's scripts and styles are now sent compressed, whatever proxy is in front. The Nginx template now compresses pages, API answers and CSV files too, but not when the page was opened from another site, because the size of a compressed page could help that site guess the session's CSRF token. **A server that already runs behind Nginx keeps its old configuration until the lines are added there by hand** (`docs/install.md`, section 4).
+
 ## [1.0.38] - 2026-12-26
 
 ### Changed
