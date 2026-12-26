@@ -34,4 +34,11 @@ describe("a failure inside someone else's frame", () => {
     expect(failed[0]!.rules.map((r) => r.frame)).toEqual([`localhost:${port}`]);
     expect(JSON.stringify(failed)).not.toContain("secret-token");
   });
+
+  it("says whose frame is where in the page's picture, by its host alone", async () => {
+    const result = await scanPage(browser, `http://127.0.0.1:${port}/`, { screenshot: true });
+    expect(result.screenshot!.frames).toHaveLength(1);
+    expect(result.screenshot!.frames[0]).toMatchObject({ host: `localhost:${port}`, w: 304, h: 204 });
+    expect(JSON.stringify(result.screenshot!.frames)).not.toContain("secret-token");
+  });
 });

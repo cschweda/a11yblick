@@ -1,6 +1,9 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { loadRuleMap } from "@a11yblick/scan-core";
 import { describe, expect, it } from "vitest";
-import { proofPages, exportImages, finishScan, imagePages, imageRows, markIssue, openDb, reviewList, setVerdict, siteScore, startScan, storePage, upsertSite } from "../src/index.ts";
+import { proofPages, exportImages, finishScan, imagePages, imageReport, imageRows, markIssue, openDb, reviewList, saveShot, setVerdict, siteScore, startScan, storePage, upsertSite } from "../src/index.ts";
 
 // Pages with an image a screen reader may not be able to read (design §5.12).
 const VERSIONS = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never;
@@ -103,5 +106,65 @@ describe("real pages on the Proof page", () => {
     expect(shown[1]).toMatchObject({ scores: { combined: { score: 100 } }, fails: [] });
     expect(Object.keys(shown[0]!).sort()).toEqual(["fails", "needsReview", "picture", "scannedAt", "scores", "setAside", "site", "url"]);
     expect(JSON.stringify(shown)).not.toContain("Flyer.jpg");
+  });
+});
+
+// What the report for the people who write the pages is made of.
+describe("the report of images to fix", () => {
+  it("names each image once with every page it is on, its description, its address and what was found", () => {
+    const { db, site, scan } = rig();
+    const flyer = `<img src="/img/flyer.png?a=1&amp;b=2" alt="A &quot;flyer&quot;">`;
+    scan({ "/a": { images: [{ text: { words: 60, missing: 50 } }] }, "/b": { images: [{ text: { words: 60, missing: 41, pdf: true } }] }, "/c": { images: [{ file: "Trial.jpg" }] } });
+    db.prepare("update review_items set snippet = ?").run(flyer);
+    const report = imageReport(db, site, "/nowhere");
+    expect(report.pages).toBe(3);
+    expect(report.images).toHaveLength(2);
+    expect(report.images[0]).toMatchObject({ kind: "text", src: "https://one.test/img/flyer.png?a=1&b=2", description: { is: "text", text: 'A "flyer"' }, words: 60, missing: 50, picture: null });
+    expect(report.images[0]!.pages.map((p) => [p.url, p.pdf])).toEqual([["https://one.test/a", false], ["https://one.test/b", true]]);
+    expect(report.images[1]).toMatchObject({ kind: "file-name", description: { is: "text", text: "Trial.jpg" }, src: null });
+    expect(imageReport(db, site, "/nowhere", report.images[1]!.pages[0]!.id).images).toHaveLength(1);
+  });
+
+  it("says when an image has no description, one that hides it, or one that is not known", () => {
+    const { db, site, scan } = rig();
+    scan({ "/a": { images: [{ text: { words: 60, missing: 50 } }] } });
+    const says = (snippet: string) => {
+      db.prepare("update review_items set snippet = ?").run(snippet);
+      return imageReport(db, site, "/nowhere").images[0]!;
+    };
+    expect(says(`<img src="a.png">`).description).toEqual({ is: "none" });
+    expect(says(`<img src="a.png" alt="">`).description).toEqual({ is: "empty" });
+    expect(says(`<img src="a.png" alt title="Not heard">`).description).toEqual({ is: "empty" });
+    expect(says(`<img src="a.png" title="Heard">`).description).toEqual({ is: "text", text: "Heard" });
+    expect(says(`<img src="a.png" alt>`).description).toEqual({ is: "empty" });
+    expect(says(`<img src="a.png" data-alt="no" alt="Yes">`).description).toEqual({ is: "text", text: "Yes" });
+    expect(says(`<img src="a.png" alt="Short" aria-label="Spoken">`).description).toEqual({ is: "text", text: "Spoken" });
+    expect(says(`<img src="a.png" alt="" aria-labelledby="x">`).description).toEqual({ is: "unknown" });
+    expect(says(`<img src="a.png" alt="cut sho`).description).toEqual({ is: "unknown" });
+    expect(says(`<img src="javascript:alert(1)" alt="x">`).src).toBeNull();
+    expect(says(`<img src="data:image/png;base64,xx" alt="x">`).src).toBeNull();
+    expect(says(`<img src="/a/very-long-…" alt="x">`).src).toBeNull();
+  });
+
+  it("keeps images apart when their address is not known, and leaves out what a person passed", () => {
+    const { db, site, scan } = rig();
+    scan({ "/a": { images: [{ text: { words: 60, missing: 50 } }] }, "/b": { images: [{ text: { words: 60, missing: 50 } }] } });
+    expect(imageReport(db, site, "/nowhere").images).toHaveLength(2);
+    setVerdict(db, reviewList(db, site).rows[0]!.id, "pass", "ada@example.org");
+    expect(imageReport(db, site, "/nowhere").images).toHaveLength(1);
+  });
+
+  it("shows an image only in the picture of the scan that found it", () => {
+    const { db, site, scan } = rig();
+    scan({ "/a": { images: [{ text: { words: 60, missing: 50 } }] } });
+    const root = mkdtempSync(join(tmpdir(), "a11yblick-report-"));
+    const row = db.prepare("select page_id, last_seen_scan from review_items").get() as { page_id: number; last_seen_scan: number };
+    db.prepare("update review_items set place = ?").run(JSON.stringify({ x: 10, y: 20, w: 300, h: 400 }));
+    const shot = { jpeg: Buffer.from("ffd8ff00", "hex"), width: 1280, height: 900, cut: false, unmarked: 0, marks: [] };
+    saveShot(db, root, site, row.page_id, row.last_seen_scan, shot as never);
+    expect(imageReport(db, site, root).images[0]!.picture).toMatchObject({ pageId: row.page_id, x: 10, y: 20, w: 300, h: 400, width: 1280, height: 900 });
+    saveShot(db, root, site, row.page_id, row.last_seen_scan + 1, shot as never);
+    expect(imageReport(db, site, root).images[0]!.picture).toBeNull();
+    rmSync(root, { recursive: true });
   });
 });

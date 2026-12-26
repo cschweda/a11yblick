@@ -18,6 +18,10 @@ import { places, TooMany } from "../utils/turns";
 //    nothing else; "Can I trust this?", "Proof" and "Technical details" carry what
 //    the software is and how it was tested, and nothing of this instance's
 //    data. Off, none of them exists for a visitor.
+// 6. A report someone chose to share (design §10.6): one site's images to
+//    fix, or what other companies' content on it fails. It opens to whoever
+//    holds its link, which cannot be guessed; the route itself looks the
+//    link up, and answers 404 when it does not work.
 
 const OPEN_PAGES = [/^\/login\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/];
 const OPEN_API = [/^\/api\/auth\/(login|setup|invitation)$/];
@@ -25,6 +29,8 @@ const OPEN_API = [/^\/api\/auth\/(login|setup|invitation)$/];
 // The Security page is not among them.
 const PUBLIC_PAGE = /^\/(summary|trust|proof|technical|status)\/?$/;
 const PUBLIC_API = /^\/api\/public\/(summary|trust|proof|status|picture\/(proof\/)?\d+)$/;
+const SHARED_PAGE = /^\/shared\/[\w-]{43}\/?$/;
+const SHARED_API = /^\/api\/shared\/[\w-]{43}(\/picture\/\d+)?$/;
 const screens = places(config.instance.screensPerAccount.atOnce, config.instance.screensPerAccount.waiting);
 const BODY_LIMIT: number = config.instance.requestBodyKb * 1024;
 // The app's own scripts, styles and fonts: the sign-in page needs them, and they hold no data.
@@ -116,9 +122,11 @@ export default defineEventHandler(async (event) => {
   if (api) {
     if (OPEN_API.some((p) => p.test(path))) return;
     if (PUBLIC_API.test(path) && method === "GET" && summaryOn()) return;
+    if (SHARED_API.test(path) && method === "GET" && auth.setupState(accounts) !== "pending") return;
     return fail(401, "Sign in to continue.");
   }
   if (PUBLIC_PAGE.test(path) && summaryOn()) return;
+  if (SHARED_PAGE.test(path) && auth.setupState(accounts) !== "pending") return;
   // The front door: with the summary on, a visitor sees it, with a link to sign in.
   if (path === "/" && summaryOn()) return sendRedirect(event, "/summary", 302);
   if (OPEN_PAGES.some((p) => p.test(path))) {

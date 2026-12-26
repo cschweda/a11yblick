@@ -379,6 +379,16 @@ export interface ShotMark {
 /** Where an element is in the page's picture. */
 export type ShotPlace = Omit<ShotMark, "n">;
 
+/** A frame from another address, in the page's picture. */
+export interface ShotFrame {
+  /** the address's host, and nothing more of it: the rest can carry keys */
+  host: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 /**
  * A picture of the page as it was scanned (design §5.6): failing elements
  * outlined and numbered; form fields, email addresses and phone numbers
@@ -393,6 +403,8 @@ export interface PageShot {
   marks: ShotMark[];
   /** where the elements a person has to judge are; nothing is drawn for them */
   places: ShotPlace[];
+  /** content from other addresses, in frames: whose it is and where; nothing is drawn for them */
+  frames: ShotFrame[];
   /** failing elements with no outline: not visible, inside a frame, or past the limit */
   unmarked: number;
 }

@@ -58,6 +58,9 @@ export interface SetAside {
 }
 
 /** Each page with the result the score uses for it (§7.3): the same pages, the same rule, as siteScore(). */
+/** When the site's last scan was completed. */
+export const lastScanAt = (db: Db, siteId: number): string | null => (db.prepare("select max(finished_at) as at from scans where site_id = ? and state = 'completed'").get(siteId) as { at: string | null }).at;
+
 export function latestPages(db: Db, siteId: number, onlyPageId?: number): Latest[] {
   const rows = db
     .prepare(

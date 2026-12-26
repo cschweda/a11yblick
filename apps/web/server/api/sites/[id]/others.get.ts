@@ -1,0 +1,10 @@
+import { core } from "../../../utils/core";
+import { heavyHandler } from "../../../utils/heavy";
+import { siteOf } from "../../../utils/http";
+
+// What other companies' content on the site's pages fails (design §10.6).
+export default heavyHandler(async (event) => {
+  const { site, siteId } = await siteOf(event);
+  const { db, lib, shots } = await core();
+  return { site: { id: site.id, name: site.name }, ...lib.othersReport(db, siteId, shots) };
+});
