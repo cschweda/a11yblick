@@ -1,7 +1,7 @@
 name: CI
 
 # Every accuracy gate of design §15.2 except the production sentinels, which
-# need a live instance. `pnpm gates` is the same command locally.
+# need a live instance. `pnpm gates` runs the same steps on one machine.
 
 on:
   push:
@@ -18,10 +18,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  gates:
-    name: Typecheck and gates
+  # Each part on a machine of its own, all at once; what is in one is in
+  # corpus/parts.ts, and a test holds the two lists together.
+  part:
+    name: ${{ matrix.part }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      # One part failing does not stop the others: every result is wanted.
+      fail-fast: false
+      matrix:
+        part: [tests, act, recorded, self-scan, traps-and-site]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -40,16 +47,68 @@ jobs:
 
       # The W3C ACT test cases, pinned to one commit in corpus/act/source.json.
       - name: Cache the ACT test cases
+        if: matrix.part == 'act'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: corpus/act/.cache
           key: act-${{ hashFiles('corpus/act/source.json') }}
 
+      - name: Run ${{ matrix.part }}
+        run: node corpus/gates.ts --part ${{ matrix.part }}
+
+      - name: Hand over the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: part-${{ matrix.part }}
+          path: corpus/.results
+          # The folder's name starts with a dot; without this nothing is kept.
+          include-hidden-files: true
+          # When a failed part is run again, its new results take the place of the old.
+          overwrite: true
+          retention-days: 7
+
+  # The one check that counts. It runs whatever became of the parts, and a
+  # part that failed, was stopped or left nothing fails it.
+  gates:
+    name: Typecheck and gates
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Collect the results
+        if: always()
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: part-*
+          path: corpus/.results
+          merge-multiple: true
+
       - name: Gates
-        run: pnpm gates
+        if: always()
+        run: node corpus/gates.ts --decide
+
+      - name: Every part passed
+        if: always()
+        env:
+          PARTS: ${{ needs.part.result }}
+        run: test "$PARTS" = success
 
       - name: Keep the results
         # Kept when the gates pass too: rule-map/proof.json is written from these, never from a Mac.
@@ -58,6 +117,6 @@ jobs:
         with:
           name: gate-results
           path: corpus/.results
-          # The folder's name starts with a dot; without this nothing is kept.
           include-hidden-files: true
+          overwrite: true
           retention-days: 7

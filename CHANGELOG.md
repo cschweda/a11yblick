@@ -6,6 +6,10 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+### Changed
+
+- **The checks on GitHub run side by side.** The tests, the W3C test cases, the recorded pages, the scan of the app's own screens and the trap pages each have a machine of their own, and one last step reads all the results and decides. Every check still runs, at the same pace on its machine as before. A part that fails, is stopped or leaves no result fails the whole. `pnpm gates` still runs everything on one computer.
+
 ## [1.0.41] - 2026-12-26
 
 ### Changed
