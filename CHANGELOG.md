@@ -14,6 +14,8 @@ Any release that changes scores says so under **Scoring**, with the reason.
 ### Fixed
 
 - **The record and the issues of a very large site take less of the web app's memory.** On a made-up site of 10,000 pages, opening either could end the web app for everybody, until it started again. One person can now open them; two records of that size at once, or one of 14,000 pages, can still end it. To put the security nonce on the page's own scripts, the app searched the whole page as one text, and the search first made a copy of it of about 100 MB. The page is now searched in the pieces it was drawn in. Every script still carries the nonce, and the page reads the same, to the letter.
+- **Long downloads are quicker, and hold up others less.** The Needs review file and the files of issues and their elements put a long list in order once, instead of again for every 500 rows. On an invented site of 5,000 pages with 24,745 different elements to review, the file was ready in 0.4 seconds instead of 33; the file of an issue on 89,100 elements, in 0.4 seconds instead of 6. Every row, its order and its wording are as before.
+- **A verdict or a scan while a file is being sent no longer makes the file skip rows.** The file is the list as it stood when the download began. What has since been judged, fixed or removed, and was not yet sent, is left out; everything else is in it once.
 
 ## [1.0.40] - 2026-12-26
 
