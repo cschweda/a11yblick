@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { deleteSite, homePictureAt, markProofPages, readProofPicture, isHome, readFocus, readHomePicture, readShot, requestScan, shotOf, shotRoot, siteScore, tidyShots } from "@a11yblick/db";
+import { deleteSite, homePictureAt, markProofPages, readProofPicture, isHome, readFocus, readHomePicture, readShot, requestScan, saveHomePicture, shotOf, shotRoot, siteScore, tidyShots } from "@a11yblick/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { rig } from "./helpers.ts";
 import type { Rig } from "./helpers.ts";
@@ -36,6 +36,9 @@ describe("page pictures", () => {
   }, 240_000);
 
   it("one for each scanned page, its outlines on the elements the issues name; the score is the same", async () => {
+    // An old picture of the home page: every full scan takes a new one in its place.
+    saveHomePicture(root, r.siteId, Buffer.from("ffd8ff00", "hex"));
+    utimesSync(join(root, String(r.siteId), "home.jpg"), 1, 1);
     requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" });
     await r.worker({ shots: root }).drain();
     expect(siteScore(r.db, r.siteId).score).toBe(score);
@@ -46,7 +49,8 @@ describe("page pictures", () => {
     for (const page of others) expect(shotOf(r.db, root, page.id)).toBeNull();
 
     // And one small one of the home page, for the site's card.
-    expect(homePictureAt(root, r.siteId)).toBeGreaterThan(0);
+    expect(homePictureAt(root, r.siteId)).toBeGreaterThan(Date.now() - 300_000);
+    expect(readHomePicture(root, r.siteId)!.length).toBeGreaterThan(2000);
     expect(readHomePicture(root, r.siteId)!.length).toBeLessThan(400_000);
 
     // Every outline is on an element that an open, failing occurrence on that page names.

@@ -23,9 +23,10 @@ const score = (column: string) => column.startsWith("score");
   <div class="tablewrap" tabindex="0" role="group" :aria-label="`Table: ${answer.question}`">
     <table class="t">
       <caption class="sr-only">{{ answer.question }}</caption>
-      <thead><tr><th v-for="c in columns" :key="c.name" scope="col">{{ c.name }}</th></tr></thead>
+      <thead><tr><th scope="col" class="count">No.</th><th v-for="c in columns" :key="c.name" scope="col">{{ c.name }}</th></tr></thead>
       <tbody>
         <tr v-for="(row, i) in answer.rows" :key="i">
+          <td class="count num">{{ fmtInt(i + 1) }}</td>
           <td v-for="c in columns" :key="c.name" style="overflow-wrap: anywhere">
             <NuxtLink v-if="to(c.name, row[c.at]!)" :to="to(c.name, row[c.at]!)!">{{ c.name === "issue" || c.name.endsWith("scan") ? row[c.at] : words(row[c.at]!) }}</NuxtLink><template v-if="c.name === 'page'"> <OpenPage :url="String(row[c.at])" /></template>
             <AppTime v-else-if="isTime(row[c.at]!)" :at="(row[c.at] as string)" />

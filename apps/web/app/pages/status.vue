@@ -84,14 +84,16 @@ const part = (some: number, all: number) => (all ? Math.round((some / all) * 100
     <div class="tablewrap" tabindex="0" role="group" aria-label="Parts of the system table">
       <table class="t">
         <caption class="sr-only">Each part of the system and whether it is working</caption>
-        <thead><tr><th scope="col">Part</th><th scope="col">What it does</th><th scope="col">Now</th></tr></thead>
+        <thead><tr><th scope="col" class="count">No.</th><th scope="col">Part</th><th scope="col">What it does</th><th scope="col">Now</th></tr></thead>
         <tbody>
-          <tr v-for="p in parts" :key="p.name">
+          <tr v-for="(p, nth) in parts" :key="p.name">
+            <td class="count num">{{ fmtInt(nth + 1) }}</td>
             <th scope="row"><a v-if="full?.admin" href="#st-parts">{{ p.name }}</a><NuxtLink v-else to="/technical#t-arch">{{ p.name }}</NuxtLink></th>
             <td>{{ p.what }}</td>
             <td class="nowrap"><span class="statusdot" :class="p.state === 'working' ? 'statusdot-ok' : 'statusdot-down'"><span class="dot" aria-hidden="true" />{{ p.state === "working" ? "Operational" : "Outage" }}</span></td>
           </tr>
           <tr v-if="backup">
+            <td class="count num">{{ fmtInt(parts.length + 1) }}</td>
             <th scope="row"><a href="#st-backup">Backup</a></th>
             <td>A copy of both databases, taken and checked every night. Shown to admins only.</td>
             <td class="nowrap"><span class="statusdot" :class="`statusdot-${BACKUP[backup.state].dot}`"><span class="dot" aria-hidden="true" />{{ BACKUP[backup.state].word }}</span></td>
@@ -142,9 +144,10 @@ const part = (some: number, all: number) => (all ? Math.round((some / all) * 100
         <div v-else class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
           <table class="t">
             <caption class="sr-only">Scans running, waiting, or ended in the last 24 hours</caption>
-            <thead><tr><th scope="col">Scan</th><th scope="col">Site</th><th scope="col">Kind</th><th scope="col">State</th><th scope="col" class="r">Pages read</th><th scope="col">Started</th><th scope="col">Ended</th></tr></thead>
+            <thead><tr><th scope="col" class="count">No.</th><th scope="col">Scan</th><th scope="col">Site</th><th scope="col">Kind</th><th scope="col">State</th><th scope="col" class="r">Pages read</th><th scope="col">Started</th><th scope="col">Ended</th></tr></thead>
             <tbody>
-              <tr v-for="w in full.waiting" :key="`w-${w.siteId}`">
+              <tr v-for="(w, nth) in full.waiting" :key="`w-${w.siteId}`">
+                <td class="count num">{{ fmtInt(nth + 1) }}</td>
                 <th scope="row"><NuxtLink :to="`/sites/${w.siteId}/scans`">Next scan<span class="sr-only">: {{ w.site }}</span></NuxtLink></th>
                 <td><NuxtLink :to="`/sites/${w.siteId}`">{{ w.site }}</NuxtLink></td>
                 <td>{{ scanTypeWord(w.type) }}</td>
@@ -153,7 +156,8 @@ const part = (some: number, all: number) => (all ? Math.round((some / all) * 100
                 <td>Not yet; asked for <AppTime :at="w.since" /></td>
                 <td>—</td>
               </tr>
-              <tr v-for="scan in full.scans" :key="scan.id">
+              <tr v-for="(scan, nth) in full.scans" :key="scan.id">
+                <td class="count num">{{ fmtInt(full.waiting.length + nth + 1) }}</td>
                 <th scope="row"><NuxtLink :to="`/scans/${scan.id}`">Scan {{ scan.id }}</NuxtLink></th>
                 <td><NuxtLink :to="`/sites/${scan.siteId}`">{{ scan.site }}</NuxtLink></td>
                 <td>{{ scanTypeWord(scan.type) }}</td>
@@ -195,18 +199,18 @@ const part = (some: number, all: number) => (all ? Math.round((some / all) * 100
         <div class="tablewrap" tabindex="0" role="group" aria-label="Details table: scrolls sideways on a narrow screen">
           <table class="t">
             <caption class="sr-only">What each part last reported</caption>
-            <thead><tr><th scope="col">Part</th><th scope="col">Measure</th><th scope="col">Value</th></tr></thead>
+            <thead><tr><th scope="col" class="count">No.</th><th scope="col">Part</th><th scope="col">Measure</th><th scope="col">Value</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Web app</th><td>Running since</td><td><AppTime :at="full.web.startedAt" /></td></tr>
-              <tr><th scope="row">Web app</th><td>Memory in use</td><td>{{ fmtInt(full.web.memoryMb) }} MB</td></tr>
-              <tr><th scope="row">Web app</th><td>Version</td><td>a11yblick {{ full.version }}, Node {{ full.web.node }}</td></tr>
-              <tr><th scope="row">Scanner</th><td>Last reported</td><td><AppTime v-if="full.worker.heartbeatAt" :at="full.worker.heartbeatAt" /><span v-else>Never</span> <span class="muted">(counted as down after {{ full.worker.silentAfterSeconds }} seconds of silence)</span></td></tr>
-              <tr><th scope="row">Scanner</th><td>Running since</td><td><AppTime v-if="full.worker.startedAt" :at="full.worker.startedAt" /><span v-else>—</span></td></tr>
-              <tr><th scope="row">Database</th><td>Scan data</td><td>{{ mb(full.database.scanDataBytes) }}</td></tr>
-              <tr><th scope="row">Database</th><td>Disk</td><td>{{ mb(full.database.diskFreeBytes) }} free of {{ mb(full.database.diskTotalBytes) }}<span v-if="diskUsed !== null"> ({{ diskUsed }}% used)</span></td></tr>
-              <tr><th scope="row">Scan ledger</th><td>Entries</td><td><NuxtLink to="/admin/evidence#ev-ledger">{{ fmtInt(full.ledger.entries) }}</NuxtLink></td></tr>
-              <tr><th scope="row">Scan ledger</th><td>Newest entry</td><td><AppTime v-if="full.ledger.newestAt" :at="full.ledger.newestAt" /><span v-else>None yet: the ledger begins with the next scan</span></td></tr>
-              <tr><th scope="row">Scan ledger</th><td>Last checkpoint</td><td><AppTime v-if="full.ledger.checkpointAt" :at="full.ledger.checkpointAt" /><span v-else>None yet</span><span v-if="full.ledger.checkpointsBehind" class="muted"> · {{ plural(full.ledger.checkpointsBehind, "entry", "entries") }} since</span></td></tr>
+              <tr><td class="count num">1</td><th scope="row">Web app</th><td>Running since</td><td><AppTime :at="full.web.startedAt" /></td></tr>
+              <tr><td class="count num">2</td><th scope="row">Web app</th><td>Memory in use</td><td>{{ fmtInt(full.web.memoryMb) }} MB</td></tr>
+              <tr><td class="count num">3</td><th scope="row">Web app</th><td>Version</td><td>a11yblick {{ full.version }}, Node {{ full.web.node }}</td></tr>
+              <tr><td class="count num">4</td><th scope="row">Scanner</th><td>Last reported</td><td><AppTime v-if="full.worker.heartbeatAt" :at="full.worker.heartbeatAt" /><span v-else>Never</span> <span class="muted">(counted as down after {{ full.worker.silentAfterSeconds }} seconds of silence)</span></td></tr>
+              <tr><td class="count num">5</td><th scope="row">Scanner</th><td>Running since</td><td><AppTime v-if="full.worker.startedAt" :at="full.worker.startedAt" /><span v-else>—</span></td></tr>
+              <tr><td class="count num">6</td><th scope="row">Database</th><td>Scan data</td><td>{{ mb(full.database.scanDataBytes) }}</td></tr>
+              <tr><td class="count num">7</td><th scope="row">Database</th><td>Disk</td><td>{{ mb(full.database.diskFreeBytes) }} free of {{ mb(full.database.diskTotalBytes) }}<span v-if="diskUsed !== null"> ({{ diskUsed }}% used)</span></td></tr>
+              <tr><td class="count num">8</td><th scope="row">Scan ledger</th><td>Entries</td><td><NuxtLink to="/admin/evidence#ev-ledger">{{ fmtInt(full.ledger.entries) }}</NuxtLink></td></tr>
+              <tr><td class="count num">9</td><th scope="row">Scan ledger</th><td>Newest entry</td><td><AppTime v-if="full.ledger.newestAt" :at="full.ledger.newestAt" /><span v-else>None yet: the ledger begins with the next scan</span></td></tr>
+              <tr><td class="count num">10</td><th scope="row">Scan ledger</th><td>Last checkpoint</td><td><AppTime v-if="full.ledger.checkpointAt" :at="full.ledger.checkpointAt" /><span v-else>None yet</span><span v-if="full.ledger.checkpointsBehind" class="muted"> · {{ plural(full.ledger.checkpointsBehind, "entry", "entries") }} since</span></td></tr>
             </tbody>
           </table>
         </div>

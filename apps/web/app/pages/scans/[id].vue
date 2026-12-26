@@ -4,6 +4,7 @@ import type { ScanListRow, ScanPageRow } from "@a11yblick/db";
 const id = Number(useRoute().params.id);
 const route = useRoute();
 const { data } = await usePageData<{ site: { id: number; name: string }; scan: ScanListRow; total: number; pages: ScanPageRow[]; pageSize: number }>(`/api/scans/${id}`, () => ({ page: route.query.page, status: route.query.status }));
+const start = useListStart(() => data.value.pageSize);
 const scan = computed(() => data.value.scan);
 const tz = useTimeZone();
 const statuses = computed(() => Object.entries(scan.value.byStatus).filter(([, n]) => n > 0));
@@ -26,12 +27,14 @@ const statuses = computed(() => Object.entries(scan.value.byStatus).filter(([, n
     <div class="filters">
       <FilterSelect name="status" label="Page status" all="All" :options="statuses.map(([s, n]) => ({ value: s, label: `${stateOf(s).word} (${fmtInt(n)})` }))" />
     </div>
+    <Pager above :total="data.total" :page-size="data.pageSize" what="pages" />
     <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
         <caption class="sr-only">Pages this scan visited</caption>
-        <thead><tr><th scope="col">Page</th><th scope="col">Status</th><th scope="col">Why</th><th scope="col" class="r">Criteria failing</th><th scope="col" class="r">Needs review</th><th scope="col">At</th></tr></thead>
+        <thead><tr><th scope="col" class="count">No.</th><th scope="col">Page</th><th scope="col">Status</th><th scope="col">Why</th><th scope="col" class="r">Criteria failing</th><th scope="col" class="r">Needs review</th><th scope="col">At</th></tr></thead>
         <tbody>
-          <tr v-for="p in data.pages" :key="p.pageId">
+          <tr v-for="(p, nth) in data.pages" :key="p.pageId">
+            <td class="count num">{{ fmtInt(start + nth + 1) }}</td>
             <th scope="row" class="url"><PageLink :id="p.pageId" :url="p.url" /></th>
             <td><StateWord :value="p.status" /></td>
             <td><template v-if="p.status !== 'scanned'">{{ whyNotRead(p.status, p.reason, p.httpStatus) }}<span v-if="p.reason" class="small muted mono" style="display: block; overflow-wrap: anywhere">{{ p.reason }}</span></template><span v-if="p.httpStatus && p.status !== 'scanned'" class="muted"> HTTP {{ p.httpStatus }}</span></td>
@@ -39,7 +42,7 @@ const statuses = computed(() => Object.entries(scan.value.byStatus).filter(([, n
             <td class="r" :class="countTone(p.needsReview, 'caution')"><NuxtLink :to="`/pages/${p.pageId}`">{{ fmtInt(p.needsReview) }}<span class="sr-only"> to review: {{ p.url }}</span></NuxtLink></td>
             <td><AppTime :at="p.at" format="short" /></td>
           </tr>
-          <tr v-if="data.pages.length === 0"><td colspan="6">{{ scan.pruned ? "The page-by-page record of this scan is no longer kept. Its counts and its score, above, are." : "No page." }}</td></tr>
+          <tr v-if="data.pages.length === 0"><td colspan="7">{{ scan.pruned ? "The page-by-page record of this scan is no longer kept. Its counts and its score, above, are." : "No page." }}</td></tr>
         </tbody>
       </table>
     </div>

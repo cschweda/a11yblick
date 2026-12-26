@@ -33,8 +33,10 @@ export interface ImagePages {
   of: number;
   fileName: number;
   text: number;
-  /** large images that could not be read */
+  /** large images that could not be read, and that no person has judged a pass */
   unread: number;
+  /** of those, how many are named in Needs review */
+  toAnswer: number;
   history: { at: string; pages: number }[];
 }
 
@@ -65,8 +67,9 @@ export function imagePages(db: Db, siteId: number): ImagePages {
   const seen = db
     .prepare("select count(r.images_unread) as looked, coalesce(sum(r.images_unread), 0) as unread from pages p join page_results r on r.id = p.latest_scanned_result_id where p.site_id = ?")
     .get(siteId) as { looked: number; unread: number };
+  const toAnswer = (db.prepare("select count(*) as n from review_items where site_id = ? and check_id = 'image-not-read' and present = 1 and verdict <> 'pass'").get(siteId) as { n: number }).n;
   const history = db.prepare("select at, image_pages as pages from score_history where site_id = ? and image_pages is not null order by id").all(siteId) as { at: string; pages: number }[];
-  return { looked: seen.looked > 0, pages: pages(), of: latestPages(db, siteId).filter((p) => p.included).length, fileName: pages("file-name"), text: pages("text"), unread: seen.unread, history: history.map((h) => ({ ...h })) };
+  return { looked: seen.looked > 0, pages: pages(), of: latestPages(db, siteId).filter((p) => p.included).length, fileName: pages("file-name"), text: pages("text"), unread: seen.unread + toAnswer, toAnswer, history: history.map((h) => ({ ...h })) };
 }
 
 export function imageRows(db: Db, siteId: number, part: { limit?: number; offset?: number } = {}): { total: number; rows: ImageRow[] } {

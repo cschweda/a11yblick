@@ -36,10 +36,11 @@ const view = (v: View) => {
         <table class="t">
           <caption class="sr-only">Alfa and axe-core, criterion by criterion</caption>
           <thead>
-            <tr><th scope="col">Success criterion</th><th scope="col"><span class="eng" data-engine="alfa">Alfa</span></th><th scope="col"><span class="eng" data-engine="axe">axe-core</span></th><th scope="col">Counted as</th><th scope="col">Difference, and what to do</th></tr>
+            <tr><th scope="col" class="count">No.</th><th scope="col">Success criterion</th><th scope="col"><span class="eng" data-engine="alfa">Alfa</span></th><th scope="col"><span class="eng" data-engine="axe">axe-core</span></th><th scope="col">Counted as</th><th scope="col">Difference, and what to do</th></tr>
           </thead>
           <tbody>
-            <tr v-for="r in shown" :key="r.criterion">
+            <tr v-for="(r, nth) in shown" :key="r.criterion">
+              <td class="count num">{{ fmtInt(nth + 1) }}</td>
               <th scope="row"><NuxtLink v-if="siteId" :to="`/sites/${siteId}/criteria#sc-${r.criterion}`"><span class="num">{{ r.criterion }}</span> {{ r.title }}</NuxtLink><template v-else><span class="num">{{ r.criterion }}</span> {{ r.title }}</template></th>
               <td>{{ view(r.alfa) }}</td>
               <td>{{ view(r.axe) }}</td>

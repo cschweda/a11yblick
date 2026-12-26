@@ -6,6 +6,7 @@ import type { Scanning } from "../../../../composables/scan";
 const id = Number(useRoute().params.id);
 const route = useRoute();
 const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; scanning: Scanning | null; where: Record<number, { id: number; url: string }[]>; total: number; rows: IssueRow[]; groups: IssueGroup[] | null; pageSize: number; criteria: { id: string; title: string }[] }>(`/api/sites/${id}/issues`, () => ({ ...route.query }));
+const start = useListStart(() => data.value.pageSize);
 // Fixed it? Each open issue has a button that scans its pages again; asked
 // for several, they become one scan. The list looks again while it runs.
 const rescanned = ref(false);
@@ -70,6 +71,7 @@ const csv = (name: string) => {
             <caption class="sr-only">Issues failing {{ g.criterion ?? "no WCAG 2.1 A or AA criterion" }} {{ g.title }}</caption>
             <thead>
               <tr>
+                <th scope="col" class="count">No.</th>
                 <th scope="col">Issue</th>
                 <th scope="col">Whose</th>
                 <th scope="col">Found by</th>
@@ -81,7 +83,8 @@ const csv = (name: string) => {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="i in g.issues" :key="i.id">
+              <tr v-for="(i, nth) in g.issues" :key="i.id">
+                <td class="count num">{{ fmtInt(nth + 1) }}</td>
                 <th scope="row" class="wide">
                   <NuxtLink :to="`/issues/${i.id}`">{{ i.title }}</NuxtLink>
                   <div class="mono muted" style="font-weight: 400">{{ i.check }}</div>
@@ -106,11 +109,14 @@ const csv = (name: string) => {
       </section>
     </template>
 
-    <div v-else class="tablewrap">
+    <template v-else>
+    <Pager above :total="data.total" :page-size="data.pageSize" what="issues" />
+    <div class="tablewrap">
       <table class="t">
         <caption class="sr-only">Issues. Column headers sort the table.</caption>
         <thead>
           <tr>
+            <th scope="col" class="count">No.</th>
             <SortTh field="title" :current="sort" :dir="dir">Issue</SortTh>
             <SortTh field="criteria" :current="sort" :dir="dir">Success criteria</SortTh>
             <SortTh field="owner" :current="sort" :dir="dir">Whose</SortTh>
@@ -124,7 +130,8 @@ const csv = (name: string) => {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="i in data.rows" :key="i.id">
+          <tr v-for="(i, nth) in data.rows" :key="i.id">
+            <td class="count num">{{ fmtInt(start + nth + 1) }}</td>
             <th scope="row" class="wide">
               <NuxtLink :to="`/issues/${i.id}`">{{ i.title }}</NuxtLink>
               <div class="mono muted" style="font-weight: 400">{{ i.check }}</div>
@@ -144,10 +151,11 @@ const csv = (name: string) => {
             <td><AppTime :at="i.firstSeen" format="date" /></td>
             <td v-if="data.canEdit"><RescanButton v-if="mayRescan(i)" small :path="`/api/issues/${i.id}/rescan`" label="Scan again" :name="`Scan again: the ${plural(i.pages, 'page')} with ${i.title}`" @asked="asked" /><span v-else class="muted">—</span></td>
           </tr>
-          <tr v-if="data.rows.length === 0"><td :colspan="data.canEdit ? 10 : 9">No issue matches these filters.</td></tr>
+          <tr v-if="data.rows.length === 0"><td :colspan="data.canEdit ? 11 : 10">No issue matches these filters.</td></tr>
         </tbody>
       </table>
     </div>
+    </template>
     <Pager v-if="!data.groups" :total="data.total" :page-size="data.pageSize" what="issues" />
   </div>
 </template>

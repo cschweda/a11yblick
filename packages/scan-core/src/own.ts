@@ -74,13 +74,16 @@ export function ownFindings(results: NormalizedResult[], map: RuleMap): Finding[
 /** An image with a lot of text that is not on the page (image-text.ts, design §5.12). */
 export const IMAGE_TEXT_CHECK = "image-of-text";
 
+/** A large image whose text could not be read, so that nobody has compared it with the page. */
+export const IMAGE_UNREAD_CHECK = "image-not-read";
+
 /** The question for a person about one image. It cannot pass or fail anything. */
-export function imageTextFinding(at: Resolution, map: RuleMap): Finding | null {
-  const info = map.checks[IMAGE_TEXT_CHECK];
+export function imageTextFinding(at: Resolution, map: RuleMap, check: typeof IMAGE_TEXT_CHECK | typeof IMAGE_UNREAD_CHECK = IMAGE_TEXT_CHECK): Finding | null {
+  const info = map.checks[check];
   if (!info || !at.path || !at.snippet) return null;
   const scored = new Set(scoredCriteria(map).map((c) => c.id));
   return {
-    check: IMAGE_TEXT_CHECK,
+    check,
     nodePath: at.path,
     outcome: "needsReview",
     label: "own-review",
@@ -93,7 +96,7 @@ export function imageTextFinding(at: Resolution, map: RuleMap): Finding | null {
     snippet: renderSnippet(at.snippet),
     landmark: at.landmark ?? null,
     inContent: at.inContent ?? null,
-    fingerprint: fingerprint(IMAGE_TEXT_CHECK, at.snippet, at.landmark ?? null),
+    fingerprint: fingerprint(check, at.snippet, at.landmark ?? null),
     kind: null,
   };
 }

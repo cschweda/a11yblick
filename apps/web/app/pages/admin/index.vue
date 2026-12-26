@@ -87,10 +87,11 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
       <h2 id="u-h">Accounts</h2>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
-          <thead><tr><th scope="col">Person</th><th scope="col">Role</th><th scope="col">Sites</th><th scope="col">State</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th scope="col" class="count">No.</th><th scope="col">Person</th><th scope="col">Role</th><th scope="col">Sites</th><th scope="col">State</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>
-            <template v-for="u in data.users" :key="u.id">
+            <template v-for="(u, nth) in data.users" :key="u.id">
               <tr>
+                <td class="count num">{{ fmtInt(nth + 1) }}</td>
                 <th scope="row">{{ u.name }}<div class="small muted" style="font-weight: 400">{{ u.email }}</div></th>
                 <td>{{ roleWord(u.role) }}</td>
                 <td class="small">{{ seesAll(u.role) ? "All sites" : u.siteIds.map(siteName).join(", ") || "None yet" }}</td>
@@ -101,7 +102,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
                 <td><button type="button" class="linkbutton" :aria-expanded="editing === u.id" @click="editing === u.id ? (editing = null) : open(u)">Change<span class="sr-only"> {{ u.name }}</span></button></td>
               </tr>
               <tr v-if="editing === u.id">
-                <td colspan="5" style="background: var(--bg-2); padding: 1.25rem">
+                <td colspan="6" style="background: var(--bg-2); padding: 1.25rem">
                   <form class="form" @submit.prevent="change(u, { name: edit.name, role: edit.role, siteIds: edit.siteIds }, `${u.name} was changed.`)">
                     <div class="field"><label :for="`n-${u.id}`">Name</label><input :id="`n-${u.id}`" v-model="edit.name" class="inp full" required /></div>
                     <div class="field"><label :for="`r-${u.id}`">Role</label>
@@ -155,9 +156,10 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
       <h2 id="il-h">Invitations</h2>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
-          <thead><tr><th scope="col">For</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Made</th><th scope="col">Expires</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th scope="col" class="count">No.</th><th scope="col">For</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Made</th><th scope="col">Expires</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>
-            <tr v-for="inv in data.invitations" :key="inv.id">
+            <tr v-for="(inv, nth) in data.invitations" :key="inv.id">
+              <td class="count num">{{ fmtInt(nth + 1) }}</td>
               <th scope="row">{{ inv.email }}</th><td>{{ roleWord(inv.role) }}</td><td>{{ inv.status }}</td>
               <td><AppTime :at="inv.created_at" format="date" /></td><td><AppTime :at="inv.expires_at" format="date" /></td>
               <td><template v-if="inv.status === 'waiting'"><button type="button" class="linkbutton" @click="again(inv)">Send again<span class="sr-only"> to {{ inv.email }}</span></button> · <button type="button" class="linkbutton" @click="revoke(inv)">Revoke<span class="sr-only"> the invitation for {{ inv.email }}</span></button></template></td>

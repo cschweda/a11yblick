@@ -168,7 +168,7 @@ const asked: Record<string, Asked> = {
       const rows: Cell[][] = [
         ...issues.map((i): Cell[] => [i.decided_at, i.decided_by, "marked a false positive", failureOf(i.check_id, i.name), `issue ${i.id}`, i.reason, "yes"]),
         ...aside.map((p): Cell[] => [p.setAside!.at, p.setAside!.by, "page set aside", "", p.url, p.setAside!.reason, "yes"]),
-        ...verdicts.map((v): Cell[] => [v.reviewed_at, v.reviewer, v.verdict === "fail" ? "judged a failure" : "judged a pass", titleOf(v.check_id, v.name), v.node_path ? `${v.url} ${v.node_path}` : v.url, v.note ?? (v.basis === "measured" ? "its measured contrast meets the ratio" : null), "yes"]),
+        ...verdicts.map((v): Cell[] => [v.reviewed_at, v.reviewer, v.verdict === "fail" ? "judged a failure" : "judged a pass", titleOf(v.check_id, v.name), v.node_path ? `${v.url} ${v.node_path}` : v.url, v.note ?? (v.basis === "measured" ? "its measured contrast meets the ratio" : v.basis === "symbol" ? "it shows only a symbol" : null), "yes"]),
       ];
       return {
         answer: rows.length ? `${n(issues.length, "issue")} marked a false positive, ${n(aside.length, "page")} set aside, and ${n(verdicts.length, "uncertain result")} judged. Marking a false positive can raise the score. Judging an uncertain result never makes a check fail. A check counts as passed only when every question about it is judged a pass. A page set aside is in no figure, and the score says so.` : "None. Every result is as the engines gave it.",

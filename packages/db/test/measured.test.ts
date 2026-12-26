@@ -48,11 +48,11 @@ describe("passing every contrast that measured well enough", () => {
     const score = siteScore(db, site);
     const confirmed = siteOverview(db, site).confirmedByReview;
 
-    expect(measuredEnough(db, site)).toEqual({ waiting: { elements: 2, items: 2 }, passed: { elements: 0, items: 0 } });
+    expect(measuredEnough(db, site)).toMatchObject({ waiting: { elements: 2, items: 2 }, passed: { elements: 0, items: 0 } });
     expect(passMeasured(db, site, "ada@example.org")).toBe(2);
     expect(verdicts()).toEqual({ enough: "pass", "enough-too": "pass", short: "unreviewed", picture: "unreviewed", "called-a-failure": "unreviewed", "not-measured": "unreviewed", "another-check": "unreviewed", judged: "fail" });
     expect(reviewList(db, site, { verdict: "pass" }).rows[0]).toMatchObject({ reviewer: "ada@example.org", basis: "measured", reviewedAt: expect.any(String) });
-    expect(measuredEnough(db, site)).toEqual({ waiting: { elements: 0, items: 0 }, passed: { elements: 2, items: 2 } });
+    expect(measuredEnough(db, site)).toMatchObject({ waiting: { elements: 0, items: 0 }, passed: { elements: 2, items: 2 } });
     expect(siteScore(db, site)).toEqual(score);
     expect(siteOverview(db, site).confirmedByReview).toBe(confirmed);
     expect(measuredEnough(db, other).waiting.items).toBe(1); // another site's are its own
@@ -78,5 +78,40 @@ describe("passing every contrast that measured well enough", () => {
     expect(passMeasured(db, site, "ada@example.org")).toBe(2);
     expect(withdrawMeasured(db, site)).toBe(2);
     expect(verdicts()).toEqual({ a: "unreviewed", b: "unreviewed", own: "pass" });
+  });
+
+  it("says what is left out, and why, each element in one place", () => {
+    const { db, site, scan } = rig();
+    scan(site, FIRST);
+    expect(measuredEnough(db, site)).toMatchObject({ waiting: { elements: 3 }, reported: { elements: 1, items: 1 }, left: { short: { elements: 1, items: 1 }, picture: { elements: 1, items: 1 }, unmeasured: { elements: 1, items: 1 } } });
+  });
+
+  it("covers what an engine called a failure only when asked to, with one written reason kept on each", () => {
+    const { db, site, scan, verdicts } = rig();
+    const items: Item[] = [{ at: "asked" }, { at: "reported", label: "low-trust-review" }, { at: "reported-too", label: "alfa-failed-axe-unsure" }, { at: "reported-short", label: "low-trust-review", measure: { ratio: 3, meets: false } }, { at: "reported-picture", label: "low-trust-review", measure: { uniform: false } }];
+    scan(site, items);
+    expect(() => passMeasured(db, site, "ada@example.org", { reported: true, reason: "  " })).toThrow(/reason is required/);
+    expect(passMeasured(db, site, "ada@example.org", { reported: true, reason: " The engine misread the background. " })).toBe(2);
+    expect(verdicts()).toEqual({ asked: "unreviewed", reported: "pass", "reported-too": "pass", "reported-short": "unreviewed", "reported-picture": "unreviewed" });
+    for (const row of reviewList(db, site, { verdict: "pass" }).rows) expect(row).toMatchObject({ note: "The engine misread the background.", basis: "measured", reviewer: "ada@example.org" });
+
+    // It holds while the engine and the measurement say the same, and no longer.
+    scan(site, items);
+    expect(verdicts()).toMatchObject({ reported: "pass", "reported-too": "pass" });
+    scan(site, [{ at: "reported", label: "low-trust-review", measure: { ratio: 4, meets: false } }, { at: "reported-too", label: "alfa-failed-axe-unsure", measure: null }]);
+    expect(verdicts()).toMatchObject({ reported: "unreviewed", "reported-too": "unreviewed" });
+  });
+
+  it("a contrast that measured too low is passed only one at a time, with a reason", () => {
+    const { db, site, scan, verdicts } = rig();
+    scan(site, [{ at: "short", measure: { ratio: 4.42, meets: false } }]);
+    const id = reviewList(db, site).rows[0]!.id;
+    expect(() => setVerdict(db, id, "pass", "ada@example.org")).toThrow(/reason is required.*measured/i);
+    expect(verdicts()).toEqual({ short: "unreviewed" });
+    setVerdict(db, id, "pass", "ada@example.org", "It is part of a logo.");
+    expect(verdicts()).toEqual({ short: "pass" });
+    setVerdict(db, id, "unreviewed", "ada@example.org");
+    setVerdict(db, id, "fail", "ada@example.org");
+    expect(verdicts()).toEqual({ short: "fail" });
   });
 });
