@@ -20,6 +20,9 @@ const mayShare = useMayDownload();
       <p>Makes a web page that anyone with its link can read, with no account. It says whose content it is, that the people who run this site cannot fix it, that the page cannot reach 100 while a failure remains, and exactly what fails.</p>
     </SharePanel>
     <h2 v-if="data.sources.length" class="sr-only">What fails, and where</h2>
-    <OthersReport :site="data.site.name" :sources="data.sources" :no-failure="data.noFailure" />
+    <OthersReport :site="data.site.name" :sources="data.sources" :no-failure="data.noFailure">
+      <template #notes="{ host, who }"><h4>Notes on this supplier</h4><NotesPanel plain :site-id="id" :about="`supplier:${host}`" :what="who" /></template>
+      <template #quiet="{ host, who }"><NotesFold :site-id="id" :about="`supplier:${host}`" :what="who" /></template>
+    </OthersReport>
   </div>
 </template>

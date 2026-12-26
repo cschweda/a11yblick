@@ -421,6 +421,10 @@ table.t .url { overflow-wrap: anywhere; min-width: 14rem; }
 .notice-quiet { border-left: 3px solid var(--rule); padding: 0.25rem 0 0.25rem 1rem; max-width: 68ch; }
 .error { border-left: 3px solid var(--fail); padding: 0.25rem 0 0.25rem 1rem; font-weight: 550; }
 
+/* Notes: the words exactly as they were pasted, line breaks and all. */
+.note-body { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 16rem; max-width: 75ch; }
+.notes-plain { margin-top: 0.75rem; }
+
 /* Forms. */
 .form { display: grid; gap: 1.25rem; max-width: 34rem; }
 .filters { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: end; padding: 1rem 0 1.25rem; }
@@ -574,6 +578,7 @@ footer.foot { margin-top: 5rem; padding: 1.25rem 0 3rem; border-top: 1px solid v
   .printhead-kind { font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
   .why-panel { display: none !important; }
   .panel { border-width: 1px 0 0; padding: 0.75rem 0; }
+  .matter > :not(.tablewrap), .matter thead { break-after: avoid; break-inside: avoid; }
   .tablewrap { overflow: visible; }
   table.t { font-size: 9pt; }
   tr, .group-head { break-inside: avoid; }

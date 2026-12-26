@@ -10,6 +10,14 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 - **Finding a site's pages takes time in step with its size.** For every address found, the scanner counted the scan's whole list again, so a site ten times as large took far longer than ten times as long, and pages being scanned beside it stood still meanwhile. The list is now counted once for each sitemap or page of links, and written down some addresses at a time. Which addresses are visited or left out, and why, is the same.
 
+## [1.0.40] - 2026-12-26
+
+### Added
+
+- **Notes: a permanent record of who was told about a problem and what they answered.** "Add a new note" is on the screen of every page, issue and third-party supplier, on every entry in Needs review and every image of text, and on the new "Notes" screen for the site as a whole. Paste an email or a chat message, say what happened (they were told, they will fix it, they cannot, they will not) and, if you like, who. Each note is stamped with the date and time it is added and the name of whoever is signed in. There can be any number of them. Adding one is never required, and none changes a score.
+- **A note cannot be changed or deleted.** The app has no way to do it and the database refuses it. Each note is sealed to the one before it, so a change made around the app shows. Notes stay when the page, the issue or the site is gone, they are in every nightly backup, and restoring an older backup keeps the notes written since.
+- **A report of the notes for an auditor or a lawyer.** A site's "Notes" screen prints as one document: for each matter what was found and when, how to fix it, how it stands now, when people were told, and every answer word for word with its date and time. The notes can be downloaded as CSV, an admin can download those of every site, deleted ones included, and `a11yblick notes` prints them on the server.
+
 ## [1.0.39] - 2026-12-26
 
 ### Added
