@@ -2,7 +2,7 @@ import { counting } from "./count.ts";
 import { stored, storedPairs, storedPopUp, storedTexts } from "./stored.ts";
 import { FORMULA_VERSION, levelOf, ratio, scoredCriteria } from "@a11yblick/scan-core";
 import { isAA, leftByPage } from "./standard.ts";
-import { imagePages } from "./images.ts";
+import { imageCount } from "./images.ts";
 import { ledgerPage, ledgerReview, ledgerScan } from "./ledger.ts";
 import type { LedgerScore } from "./ledger.ts";
 import type { CriterionOutcome, CrossFinding, Finding, PageResult, PageStatus, RuleMap, Versions } from "@a11yblick/scan-core";
@@ -173,16 +173,18 @@ export function startScan(db: Db, siteId: number, options: StartScan): number {
 
 export function finishScan(db: Db, scanId: number, state: "completed" | "failed" | "cancelled" = "completed"): void {
   db.prepare("update scans set state = ?, finished_at = ?, current_url = null where id = ?").run(state, now(), scanId);
-  // A completed scan settles the score; that moment goes into its history.
+  // A completed scan settles the score; that moment goes into its history, and the same score into the ledger.
+  let settled: SiteScore | null = null;
   if (state === "completed") {
     const scan = db.prepare("select site_id from scans where id = ?").get(scanId) as { site_id: number } | undefined;
     if (scan) {
       relabelOwners(db, scan.site_id);
-      recordScore(db, scan.site_id, { cause: "scan", scanId });
+      const scored = scoreOf(db, scan.site_id, scorePages(db, scan.site_id));
+      writeScore(db, scan.site_id, { cause: "scan", scanId }, scored);
+      settled = scored.score;
     }
   }
-  const settled = state === "completed" ? (db.prepare("select site_id from scans where id = ?").get(scanId) as { site_id: number } | undefined) : undefined;
-  ledgerScan(db, scanId, settled ? ledgerScore(siteScore(db, settled.site_id)) : null, now());
+  ledgerScan(db, scanId, settled ? ledgerScore(settled) : null, now());
 }
 
 const ledgerScore = (score: SiteScore): LedgerScore => ({ score: score.score, passed: score.passed, failed: score.failed, needsReview: score.needsReview, pagesIncluded: score.pagesIncluded, pagesExcluded: score.pagesExcluded.length, falsePositives: score.falsePositives });
@@ -216,11 +218,21 @@ export function relabelOwners(db: Db, siteId: number): number {
 }
 
 /** Write the site's score, as it stands now, into its history (design §7.6). */
-export function recordScore(db: Db, siteId: number, entry: { cause: "scan" | "review"; scanId?: number; note?: string }): void {
-  const score = siteScore(db, siteId);
+export function recordScore(db: Db, siteId: number, entry: ScoreEntry): void {
+  writeScore(db, siteId, entry, scoreOf(db, siteId, scorePages(db, siteId)));
+}
+
+interface ScoreEntry {
+  cause: "scan" | "review";
+  scanId?: number;
+  note?: string;
+}
+
+/** `scored` must have been worked out from the database as it is now: it is written down as it is. */
+function writeScore(db: Db, siteId: number, entry: ScoreEntry, { score, read }: Scored): void {
   // A score moved by a person's decision is in the ledger too, as that.
   if (entry.cause === "review") ledgerReview(db, siteId, entry.note ?? null, ledgerScore(score), now());
-  const images = imagePages(db, siteId);
+  const images = imageCount(db, siteId, read);
   // The tests are those of the last completed scan; the formula is this version's, which has just worked the number out.
   const versions = db.prepare("select engine_versions, rule_map_version from scans where site_id = ? and state = 'completed' order by id desc limit 1").get(siteId) as { engine_versions: string; rule_map_version: string } | undefined;
   db.prepare(
@@ -233,12 +245,18 @@ export function recordScore(db: Db, siteId: number, entry: { cause: "scan" | "re
  * or a failed test, but the last one settled lets a score reach 100, and one
  * taken back keeps it from it (§7.2). When the site's score changes, that
  * goes into its history and the ledger.
+ *
+ * `work` may change verdicts and nothing else the score is worked out from.
+ * The pages and their results are read once for the score before it and the
+ * score after it: the transaction keeps every other writer out in between.
  */
 export function judged<T>(db: Db, siteId: number, note: string, work: () => T): T {
   return transaction(db, () => {
-    const before = siteScore(db, siteId).score;
+    const pages = scorePages(db, siteId).map((page) => ({ ...page, outcomes: storedPairs(page.pairs) }));
+    const before = scoreOf(db, siteId, pages).score.score;
     const done = work();
-    if (siteScore(db, siteId).score !== before) recordScore(db, siteId, { cause: "review", note });
+    const after = scoreOf(db, siteId, pages);
+    if (after.score.score !== before) writeScore(db, siteId, { cause: "review", note }, after);
     return done;
   });
 }
@@ -727,11 +745,33 @@ export interface SiteScore {
  * pair counts as is worked out in count.ts.
  */
 export function siteScore(db: Db, siteId: number): SiteScore {
+  return scoreOf(db, siteId, scorePages(db, siteId)).score;
+}
+
+/** A page as the score reads it. */
+interface ScorePage {
+  id: number;
+  url: string;
+  set_aside_at: string | null;
+  latest_status: string | null;
+  pairs: string | null;
+  pop_up: string | null;
+  /** `pairs`, when it has been read already */
+  outcomes?: Record<string, Pair> | null;
+}
+
+/** A site's score, and the pages in it whose results could be read. */
+interface Scored {
+  score: SiteScore;
+  read: Set<number>;
+}
+
+function scorePages(db: Db, siteId: number): ScorePage[] {
   // Only completed scans count (§6.3, §6.4): the score does not move while a
   // scan runs, and a cancelled or failed scan never reaches it. For each
   // page: its status in the last completed scan that visited it, and its
   // last scanned result from a completed scan.
-  const pages = db
+  return db
     .prepare(
       `select p.id, p.url, p.set_aside_at,
         (select a.status from page_attempts a join scans s on s.id = a.scan_id where a.page_id = p.id and s.state = 'completed' order by a.scan_id desc limit 1) as latest_status,
@@ -739,10 +779,15 @@ export function siteScore(db: Db, siteId: number): SiteScore {
         (select r.pop_up from page_results r join scans s on s.id = r.scan_id where r.page_id = p.id and s.state = 'completed' order by r.scan_id desc limit 1) as pop_up
        from pages p where p.site_id = ? order by p.url`,
     )
-    .all(siteId) as { id: number; url: string; set_aside_at: string | null; latest_status: string | null; pairs: string | null; pop_up: string | null }[];
+    .all(siteId) as unknown as ScorePage[];
+}
+
+/** The score of these pages, with the verdicts and false positives as they are now. */
+function scoreOf(db: Db, siteId: number, pages: ScorePage[]): Scored {
   const counts = counting(db, siteId);
   const out: SiteScore = { score: null, passed: 0, failed: 0, needsReview: 0, pagesIncluded: 0, pagesExcluded: [], pagesNotRead: 0, pagesSetAside: 0, falsePositives: 0, provisional: false, why: null, held: null, pagesCovered: 0 };
   const included = new Set<number>();
+  const read = new Set<number>();
   for (const page of pages) {
     if (page.latest_status === null) continue; // seen only by a scan that has not completed
     if (!page.pairs || PAGE_GONE.has(page.latest_status as PageStatus)) {
@@ -758,7 +803,9 @@ export function siteScore(db: Db, siteId: number): SiteScore {
     out.pagesIncluded++;
     included.add(page.id);
     if (storedPopUp(page.pop_up)?.behind) out.pagesCovered++;
-    for (const [criterion, pair] of Object.entries(storedPairs(page.pairs) ?? {})) {
+    const outcomes = page.outcomes === undefined ? storedPairs(page.pairs) : page.outcomes;
+    if (outcomes) read.add(page.id);
+    for (const [criterion, pair] of Object.entries(outcomes ?? {})) {
       const outcome = counts.of(page.id, criterion, pair);
       if (outcome === "other") continue;
       out[outcome]++;
@@ -791,7 +838,7 @@ export function siteScore(db: Db, siteId: number): SiteScore {
     }
   }
   else out.why = pages.every((p) => p.latest_status === null) ? "nothing scanned yet" : out.pagesIncluded === 0 ? "no page could be scanned" : out.needsReview > 0 ? "every check has a question that no person has judged a pass" : "nothing applicable on the scanned pages";
-  return out;
+  return { score: out, read };
 }
 
 /** What discovery knows about a page: its sitemap date and its distance from the base page. */

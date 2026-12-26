@@ -4,6 +4,12 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [Unreleased]
+
+### Changed
+
+- **Settling a score reads the site's results once.** When a scan ends, a failure is marked a false positive or a question is judged, the score is worked out and written into the history and the ledger. The same results were read up to five times for that, and while a person's decision was being recorded no other change could be saved. The scores, the history and the ledger entries are the same as before.
+
 ## [1.0.35] - 2026-12-25
 
 Every number opens onto the exact pages, says how to fix each failure, and shows who set one aside, when and why. A check with an open question no longer counts as passed.
