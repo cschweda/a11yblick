@@ -157,9 +157,11 @@ describe("compression", () => {
   });
 
   it("never compresses a page or an answer by itself: they hold the session's CSRF token", async () => {
-    for (const path of ["/", "/api/auth/me", "/api/sites"]) {
-      const answer = await raw(path, { cookie: who.admin.cookie, "accept-encoding": "gzip, br" });
-      expect(answer.headers["content-encoding"], path).toBeUndefined();
+    for (const from of ["cross-site", "same-site", "none", "same-origin"]) {
+      for (const path of ["/", "/api/auth/me", "/api/sites"]) {
+        const answer = await raw(path, { cookie: who.admin.cookie, "accept-encoding": "gzip, br", "sec-fetch-site": from });
+        expect(answer.headers["content-encoding"], `${path} ${from}`).toBeUndefined();
+      }
     }
     expect((await raw("/", { cookie: who.admin.cookie })).body.toString()).toContain(who.admin.csrf);
   });
