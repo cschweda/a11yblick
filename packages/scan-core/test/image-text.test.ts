@@ -4,7 +4,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import { compareWords, readImage, stopReader, wordsOf } from "../src/image-text.ts";
 import { scanPages } from "../src/scan.ts";
 import { scorePage } from "../src/score.ts";
-import { IMAGE_TEXT_CHECK, imageTextFinding } from "../src/own.ts";
+import config from "../../../a11yblick.config.ts";
+import { IMAGE_TEXT_CHECK, IMAGE_UNREAD_CHECK, imageTextFinding } from "../src/own.ts";
 import { map as small, tree } from "./helpers.ts";
 
 const flyer = readFileSync(new URL("../../../corpus/traps/pages/26-image-of-text/flyer.png", import.meta.url));
@@ -75,6 +76,25 @@ describe("what comes of it", () => {
 });
 
 describe("a flyer on a page", () => {
+  it("that cannot be read in time is named and put to a person", async () => {
+    const settings = config.scanning.imageText as { imageMs: number };
+    const usual = settings.imageMs;
+    const browser = await chromium.launch();
+    await stopReader();
+    settings.imageMs = 1;
+    try {
+      const [page] = await scanPages(browser, [new URL("../../../corpus/traps/pages/26-image-of-text/flawed.html", import.meta.url).href]);
+      const finding = page!.findings.find((f) => f.check === IMAGE_UNREAD_CHECK)!;
+      expect(finding).toMatchObject({ outcome: "needsReview", label: "own-review", criteria: ["1.1.1"], scored: true });
+      expect(finding.snippet).toContain("flyer");
+      expect(page!.imageText).toEqual({ asked: [], unread: 0, missed: [finding.nodePath] });
+      expect(page!.score!.score).toBe(99.9);
+    } finally {
+      settings.imageMs = usual;
+      await browser.close();
+    }
+  }, 60_000);
+
   it("is asked about, with where it is in the picture; the same flyer with its words on the page is not", async () => {
     const browser = await chromium.launch();
     try {
@@ -86,7 +106,7 @@ describe("a flyer on a page", () => {
       expect(flawed!.score!).toMatchObject({ score: 99.9, failed: 0 });
       expect(twin!.score!.score).toBe(100);
       expect(JSON.stringify([flawed!.imageText, flawed!.findings])).not.toMatch(/interpreters|riverside/i);
-      expect(twin!.imageText).toEqual({ asked: [], unread: 0 });
+      expect(twin!.imageText).toEqual({ asked: [], unread: 0, missed: [] });
       expect(twin!.findings.some((f) => f.check === IMAGE_TEXT_CHECK)).toBe(false);
     } finally {
       await browser.close();

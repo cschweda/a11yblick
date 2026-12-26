@@ -88,7 +88,9 @@ export async function readImage(png: Uint8Array, limitMs: number = settings.imag
 export interface PageImages {
   /** each asked about: where it is, as the engines' elements are described */
   asked: { at: Resolution; evidence: ImageTextEvidence; place: ShotPlace }[];
-  /** large images not read: too many, too slow, or unreadable */
+  /** large images not read: too many, too slow, or unreadable. A person is asked about each */
+  missed: { at: Resolution; place: ShotPlace }[];
+  /** not read, and nobody knows which: looking for them broke off */
   unread: number;
 }
 
@@ -96,7 +98,10 @@ export interface PageImages {
 export async function readImages(page: Page, contentSelector: string, skip: Set<string>): Promise<PageImages> {
   const found = checkImages(await agent(page, "largeImages", settings.minSidePx, settings.minAreaPx, settings.maxListed, contentSelector), settings.maxListed);
   const wanted = found.images.filter((i) => i.at.path && !skip.has(i.at.path)).sort((a, b) => b.w * b.h - a.w * a.h);
-  const out: PageImages = { asked: [], unread: Math.max(0, wanted.length - settings.maxPerPage) };
+  const out: PageImages = { asked: [], missed: [], unread: 0 };
+  const placeOf = (image: (typeof wanted)[number]): ShotPlace => ({ path: image.at.path!, x: Math.round(image.x), y: Math.round(image.y), w: Math.round(image.w), h: Math.round(image.h) });
+  const miss = (image: (typeof wanted)[number]) => (image.at.snippet ? void out.missed.push({ at: image.at, place: placeOf(image) }) : void out.unread++);
+  wanted.slice(settings.maxPerPage).forEach(miss);
   if (!wanted.length) return out;
   const until = performance.now() + settings.budgetMs;
   const session: CDPSession = await page.context().newCDPSession(page);
@@ -109,9 +114,9 @@ export async function readImages(page: Page, contentSelector: string, skip: Set<
         const shot = await session.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: image.x, y: image.y, width: image.w, height, scale } });
         const words = await readImage(Buffer.from(shot.data, "base64"));
         const { ask, ...counts } = compareWords(words, `${found.text} ${image.name}`);
-        if (ask) out.asked.push({ at: image.at, evidence: { nodePath: image.at.path!, ...counts, pdf: found.pdf }, place: { path: image.at.path!, x: Math.round(image.x), y: Math.round(image.y), w: Math.round(image.w), h: Math.round(image.h) } });
+        if (ask) out.asked.push({ at: image.at, evidence: { nodePath: image.at.path!, ...counts, pdf: found.pdf }, place: placeOf(image) });
       } catch {
-        out.unread++;
+        miss(image);
       }
     }
   } finally {

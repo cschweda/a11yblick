@@ -2028,6 +2028,15 @@
       ],
       "editorial": "always",
       "rules": []
+    },
+    "image-not-read": {
+      "title": "Large image whose text could not be read",
+      "act": [],
+      "criteria": [
+        "1.1.1"
+      ],
+      "editorial": "always",
+      "rules": []
     }
   },
   "rules": {

@@ -4,6 +4,23 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.37] - 2026-12-26
+
+### Added
+
+- **A large image that could not be read is named, and a person can answer for it.** Until now a page said how many of its images had not been read, not which, and only a later scan could settle it. Each is now an item of its own in Needs review, with the page, the element, its place in the picture and what to do. A person who has looked at the image can judge it a pass, recorded with the name, the date and the time, and the page can then reach 100. If a later scan reads the image, the question goes away by itself.
+- **One button passes all contrast that measured well enough, and it is easier to find.** It stands at the top of Needs review. Contrast that an engine called a failure, though it measured well enough on one plain color, has a second button, which asks for one written reason and keeps it on every item with the name, the date and the time. The screen counts what neither button covers: contrast measured too low, contrast over a picture or gradient, and contrast not measured. Those are judged one at a time.
+
+### Fixed
+
+- **A press of Pass or Fail can be seen.** The judged element used to leave the list at once and the next one took its place, with a Pass button in the same spot. It looked as if nothing had happened, and pressing again judged the next element. The judged element now stays where it is, marked "Recorded", with an Undo button, until the list is updated.
+- **A contrast that measured below what WCAG asks for is passed only with a written reason.** One press was enough before.
+- **The list of what one engine reported says whether it affects the score.** It said that none was counted as a failure, and not why the site was still below 100. It now says that they do not keep the site from 100, and names what does.
+
+### Scoring
+
+The formula is unchanged. While an image that could not be read waits for a person, check 1.1.1 of its page counts neither as passed nor as failed, as every check with an open question does. Before, that check counted as passed, and the page was held at 99.9 as it is now.
+
 ## [1.0.36] - 2026-12-26
 
 ### Fixed

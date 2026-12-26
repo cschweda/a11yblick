@@ -433,11 +433,11 @@ describe("tables", () => {
     expect(list.rows[0]!.pages).toHaveLength(4);
     const verdictOf = (id: number) => (r.db.prepare("select verdict, reviewer from review_items where id = ?").get(id) as { verdict: string; reviewer: string | null });
     setVerdict(r.db, c!, "fail", "bo@example.org"); // judged by someone else before
-    expect(setVerdict(r.db, item!.id, "pass", "ada@example.org", null, { everywhere: true })).toEqual({ siteId: r.siteId, items: 3 });
+    expect(setVerdict(r.db, item!.id, "pass", "ada@example.org", "It is part of a logo.", { everywhere: true })).toEqual({ siteId: r.siteId, items: 3 });
     expect([a!, b!].map(verdictOf)).toEqual([{ verdict: "pass", reviewer: "ada@example.org" }, { verdict: "pass", reviewer: "ada@example.org" }]);
     expect(verdictOf(c!)).toEqual({ verdict: "fail", reviewer: "bo@example.org" });
     expect(verdictOf(other!).verdict).toBe("unreviewed"); // over another background: another question
-    expect(() => setVerdict(r.db, c!, "pass", "ada@example.org", null, { everywhere: true })).toThrow(/judged this already/);
+    expect(() => setVerdict(r.db, c!, "pass", "ada@example.org", "It is part of a logo.", { everywhere: true })).toThrow(/judged this already/);
     expect(siteScore(r.db, r.siteId)).toEqual(before);
     expect(setVerdict(r.db, a!, "unreviewed", "ada@example.org", null, { everywhere: true }).items).toBe(3);
     expect(verdictOf(c!).verdict).toBe("fail");

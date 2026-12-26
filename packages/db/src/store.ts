@@ -482,6 +482,9 @@ function storeFindings(db: Db, siteId: number, scanId: number, pageId: number, p
   return issueIdsByCriterion;
 }
 
+/** Whether an engine behind the score reported the item as a failure, and did not only ask. */
+export const reportedFailure = (agreement: string): boolean => agreement === "low-trust-review" || /-failed-/.test(agreement);
+
 const NOTE_MAX = 400;
 /** What each engine said about an element: its rules, their answers and their reasons, each said once. */
 export function engineNotes(finding: Pick<Finding, "rules">): EngineNote[] {
@@ -563,7 +566,10 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
   // Where each is in the page's picture, to be shown there.
   const places = new Map((page.screenshot?.places ?? []).map((p) => [p.path, p]));
   // One item per fingerprint and element on the page.
+  const missed = new Set(page.imageText?.missed ?? []);
   for (const finding of review) {
+    // Read in an earlier scan and asked about then: that question stands, and the same image is not asked about twice.
+    if (finding.check === "image-not-read" && db.prepare("select 1 from review_items where page_id = ? and check_id = 'image-of-text' and present = 1 and node_path is ? and snippet is ?").get(pageId, finding.nodePath, finding.snippet)) continue;
     const measure = finding.check === "color-contrast" && finding.nodePath ? (measures.get(finding.nodePath) ?? null) : null;
     const measured = measure ? json(measure) : null;
     const meets = measure ? (measure.meets ? 1 : 0) : null;
@@ -574,12 +580,13 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
     const at = finding.nodePath ? places.get(finding.nodePath) : undefined;
     const place = at ? json({ x: at.x, y: at.y, w: at.w, h: at.h }) : null;
     const existing = db
-      .prepare("select id, basis from review_items where page_id = ? and fingerprint = ? and node_path is ?")
-      .get(pageId, finding.fingerprint!, finding.nodePath) as { id: number; basis: string | null } | undefined;
+      .prepare("select id, basis, note from review_items where page_id = ? and fingerprint = ? and node_path is ?")
+      .get(pageId, finding.fingerprint!, finding.nodePath) as { id: number; basis: string | null; note: string | null } | undefined;
     if (existing) {
       // Passed because of what was measured, and that is no longer what is
-      // measured: the question is open again (§5.9).
-      if (existing.basis === "measured" && !(measure?.meets && measure.uniform && finding.label === "needs-review")) {
+      // measured: the question is open again (§5.9). So it is when an engine
+      // now calls it a failure and the pass did not answer that with a reason.
+      if (existing.basis === "measured" && !(measure?.meets && measure.uniform && (finding.label === "needs-review" || (reportedFailure(finding.label) && existing.note)))) {
         db.prepare("update review_items set verdict = 'unreviewed', reviewer = null, note = null, reviewed_at = null, basis = null where id = ?").run(existing.id);
       }
       db.prepare("update review_items set present = 1, snippet = ?, agreement = ?, criteria = ?, measured = ?, measured_meets = ?, focus = ?, focus_seen = ?, image_text = ?, place = ?, note_id = ?, last_seen_scan = ? where id = ?").run(finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, imageText, place, noteId(db, finding), scanId, existing.id);
@@ -593,13 +600,13 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
   }
   // Gone from the page: an item nobody judged is dropped; a judged one is
   // kept, marked absent, in case the same thing comes back.
-  const rows = db.prepare("select id, verdict, agreement, check_id from review_items where page_id = ? and present = 1").all(pageId) as { id: number; verdict: string; agreement: string; check_id: string }[];
+  const rows = db.prepare("select id, verdict, agreement, check_id, node_path from review_items where page_id = ? and present = 1").all(pageId) as { id: number; verdict: string; agreement: string; check_id: string; node_path: string | null }[];
   for (const row of rows) {
     if (present.has(row.id)) continue;
     // The third engine was not run this time: nothing is known to have gone.
     if (row.agreement === "ibm-only" && !page.crossCheck) continue;
-    // Not every image was read: the one it is about may be among them.
-    if (row.agreement !== "ibm-only" && row.check_id === "image-of-text" && (!page.imageText || page.imageText.unread > 0)) continue;
+    // The image it is about was not read this time, or may be among those that were not.
+    if (row.agreement !== "ibm-only" && (row.check_id === "image-of-text" || row.check_id === "image-not-read") && (!page.imageText || page.imageText.unread > 0 || (row.node_path !== null && missed.has(row.node_path)))) continue;
     if (row.verdict === "unreviewed") db.prepare("delete from review_items where id = ?").run(row.id);
     else db.prepare("update review_items set present = 0 where id = ?").run(row.id);
   }
