@@ -1,3 +1,4 @@
+import type { StatementSync } from "node:sqlite";
 import { counting } from "./count.ts";
 import type { Counting } from "./count.ts";
 import { enginesTally, latestPages, pageRows, pointsGained, questionsAsked } from "./views.ts";
@@ -39,46 +40,67 @@ export class SiteRead {
   #comparisons: Map<number, Kept[]> | undefined;
   #figures: EngineFigures | undefined;
   #asked: QuestionsAsked | undefined;
+  readonly #changes: StatementSync;
+  readonly #before: number;
+  #closed = false;
 
   /** `withComparisons`: read what the engines made of each page along with the pages. They are asked for otherwise only when needed. */
   constructor(db: Db, siteId: number, withComparisons = false) {
     this.db = db;
     this.siteId = siteId;
     this.#withComparisons = withComparisons;
+    this.#changes = db.prepare("select total_changes() as n");
+    this.#before = this.#written();
+  }
+
+  #written(): number {
+    return (this.#changes.get() as { n: number }).n;
+  }
+
+  /** Every part is asked for through this. What was read is not to be used once the call is over, or once this connection has written something: it could be out of date. */
+  #current(): this {
+    if (this.#closed) throw new Error("This reading of the site is over: read the site again.");
+    if (this.#written() !== this.#before) throw new Error("The database was written to since this reading of the site began: read the site again.");
+    return this;
+  }
+
+  /** The call it was made for is over; from here on every part throws. */
+  close(): void {
+    this.#closed = true;
   }
 
   /** every page with its latest result, by address */
   get pages(): Latest[] {
-    return (this.#pages ??= latestPages(this.db, this.siteId, undefined, this.#withComparisons));
+    return (this.#current().#pages ??= latestPages(this.db, this.siteId, undefined, this.#withComparisons));
   }
   get counts(): Counting {
-    return (this.#counts ??= counting(this.db, this.siteId));
+    return (this.#current().#counts ??= counting(this.db, this.siteId));
   }
   /** worked out by siteScore() and nowhere else */
   get score(): SiteScore {
-    return (this.#score ??= siteScore(this.db, this.siteId, this));
+    return (this.#current().#score ??= siteScore(this.db, this.siteId, this));
   }
   get gains(): Gains {
-    return (this.#gains ??= pointsGained(this.db, this.siteId, this));
+    return (this.#current().#gains ??= pointsGained(this.db, this.siteId, this));
   }
   get left(): Left[] {
-    return (this.#left ??= this.db.prepare(leftByPage()).all(this.siteId) as unknown as Left[]);
+    return (this.#current().#left ??= this.db.prepare(leftByPage()).all(this.siteId) as unknown as Left[]);
   }
   /** every page as the table of pages has it, by address */
   get rows(): PageRow[] {
-    return (this.#rows ??= pageRows(this.db, this.siteId, this));
+    return (this.#current().#rows ??= pageRows(this.db, this.siteId, this));
   }
   /** what the two engines made of each page in the score, by the page's id, in the order of the addresses */
   get comparisons(): Map<number, Kept[]> {
-    if (this.#comparisons) return this.#comparisons;
+    if (this.#current().#comparisons) return this.#comparisons!;
     const later = this.#withComparisons ? null : this.ofResults("comparison");
     return (this.#comparisons = new Map(this.pages.filter((p) => p.included).map((p) => [p.pageId, storedComparison<Kept>(later ? later.get(p.pageId) : p.comparison)])));
   }
   get figures(): EngineFigures {
-    return (this.#figures ??= enginesTally(this.comparisons.values()));
+    return (this.#current().#figures ??= enginesTally(this.comparisons.values()));
   }
   get asked(): QuestionsAsked {
-    return (this.#asked ??= questionsAsked(this.db, this.siteId));
+    return (this.#current().#asked ??= questionsAsked(this.db, this.siteId));
   }
 
   /** One more column of the very results the pages came with, by the page's id. */
@@ -91,10 +113,21 @@ export class SiteRead {
 
 /**
  * Several reads of one site that share one reading of it, for a screen that
- * needs them all. `work` must be done when it returns: it is not to wait for
- * anything, nor to keep what it was given.
+ * needs them all. `work` must be done when it returns: one that gives back a
+ * promise is refused, and what it was given throws if it is used later.
  */
 export function readSite<T>(db: Db, siteId: number, work: (read: SiteRead) => T): T {
   using _ = oneState(db);
-  return work(new SiteRead(db, siteId, true));
+  const read = new SiteRead(db, siteId, true);
+  try {
+    const made = work(read);
+    if (typeof (made as { then?: unknown } | null | undefined)?.then === "function") {
+      // What it does after this is of no use to anybody, its failure included.
+      (made as unknown as Promise<unknown>).then(undefined, () => {});
+      throw new Error("readSite() was given work that waits for something: read the site in one go.");
+    }
+    return made;
+  } finally {
+    read.close();
+  }
 }

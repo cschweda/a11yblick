@@ -5,6 +5,7 @@ import { FORMULA_VERSION, loadRuleMap } from "@a11yblick/scan-core";
 import { describe, expect, it, vi } from "vitest";
 import { answerQuestion, criteriaNames, criteriaTable, crossFigures, createSite, engineDetail, engineFigures, finishScan, imagePages, instanceCounts, issueDetail, issueGroups, issueList, markIssue, openDb, pageList, pointsGained, QUESTIONS, readSite, reviewList, setPageAside, setVerdict, siteEvidence, siteOverview, siteReadings, siteRecord, siteScore, startScan, storePage } from "../src/index.ts";
 import type { Db } from "../src/index.ts";
+import { SiteRead } from "../src/site-read.ts";
 import { latestPages } from "../src/views.ts";
 
 // A screen reads a site's pages once and works everything out from that. What
@@ -366,5 +367,46 @@ describe("while the scanner writes", () => {
     instanceCounts(db, null);
     expect(db.isTransaction).toBe(true);
     db.exec("rollback");
+  });
+});
+
+describe("a reading that may be out of date", () => {
+  const PARTS = ["pages", "counts", "score", "gains", "left", "rows", "comparisons", "figures", "asked"] as const;
+  const every = (read: SiteRead) => [...PARTS.map((part) => () => read[part]), () => read.ofResults("comparison")];
+
+  it("throws in every part once its call is over, also when that call failed", () => {
+    const { db, site } = busy();
+    let kept!: SiteRead;
+    readSite(db, site, (read) => { for (const part of every((kept = read))) part(); });
+    for (const part of every(kept)) expect(part).toThrow("is over");
+    expect(() => siteRecord(db, site, NOW, kept)).toThrow("is over");
+    expect(() => readSite(db, site, (read) => { kept = read; throw new Error("stop"); })).toThrow("stop");
+    for (const part of every(kept)) expect(part).toThrow("is over");
+  });
+
+  it("refuses work that waits for something, and what that work reads later throws", async () => {
+    const { db, site } = busy();
+    let later: unknown;
+    const work = async (read: SiteRead) => {
+      void read.pages;
+      await Promise.resolve();
+      try { void read.pages; } catch (error) { later = error; throw error; }
+    };
+    expect(() => readSite(db, site, work)).toThrow("waits for something");
+    expect(db.isTransaction).toBe(false);
+    await new Promise((done) => setTimeout(done));
+    expect(String(later)).toContain("is over");
+  });
+
+  it("throws in every part once the same connection has written, and not after a write that changed nothing", () => {
+    const { db, site } = busy();
+    const read = new SiteRead(db, site);
+    for (const part of every(read)) part();
+    db.exec("update issues set state = 'open' where id = -1");
+    for (const part of every(read)) expect(part).not.toThrow();
+    db.exec("update issues set state = 'false-positive' where scored = 1");
+    for (const part of every(read)) expect(part).toThrow("was written to");
+    expect(() => siteScore(db, site, read)).toThrow("was written to");
+    expect(new SiteRead(db, site).score).toEqual(siteScore(db, site));
   });
 });
