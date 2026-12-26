@@ -4,6 +4,12 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [Unreleased]
+
+### Fixed
+
+- **Downloading the scan ledger no longer gets slower and slower as the ledger grows.** Each part of the file counted the whole ledger again and stepped over every entry already sent; it now goes on from the last entry sent. At today's sizes this saves a fraction of a second. With 300,000 entries, which takes an instance scanning 3,000 pages a week about two years, a test download fell from 37 seconds to 3. The file is the same, but for one thing: an entry written while a file is being sent no longer makes another entry appear in it twice.
+
 ## [1.0.40] - 2026-12-26
 
 ### Added

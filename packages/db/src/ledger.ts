@@ -184,7 +184,8 @@ export interface LedgerFilter {
   offset?: number;
 }
 
-export function ledgerEntries(db: Db, filter: LedgerFilter = {}): { total: number; rows: LedgerRow[] } {
+/** The filter as SQL: conditions to join with "and", and their arguments. */
+function conditions(filter: LedgerFilter): { where: string[]; args: (string | number)[] } {
   const where: string[] = [];
   const args: (string | number)[] = [];
   if (filter.siteId !== undefined) (where.push("site_id = ?"), args.push(filter.siteId));
@@ -193,10 +194,35 @@ export function ledgerEntries(db: Db, filter: LedgerFilter = {}): { total: numbe
   if (filter.url) (where.push("url = ?"), args.push(filter.url));
   if (filter.from) (where.push("at >= ?"), args.push(filter.from));
   if (filter.to) (where.push("at <= ?"), args.push(filter.to.length === 10 ? `${filter.to}T23:59:59.999Z` : filter.to));
-  const sql = where.length ? `where ${where.join(" and ")}` : "";
+  return { where, args };
+}
+
+const whereSql = (where: string[]) => (where.length ? `where ${where.join(" and ")}` : "");
+
+export function ledgerEntries(db: Db, filter: LedgerFilter = {}): { total: number; rows: LedgerRow[] } {
+  const { where, args } = conditions(filter);
+  const sql = whereSql(where);
   const total = (db.prepare(`select count(*) as n from scan_ledger ${sql}`).get(...args) as { n: number }).n;
   const rows = db.prepare(`select * from scan_ledger ${sql} order by seq desc limit ? offset ?`).all(...args, Math.min(Math.max(filter.limit ?? 100, 1), 5000), Math.max(filter.offset ?? 0, 0)) as unknown as Parameters<typeof row>[0][];
   return { total, rows: rows.map(row) };
+}
+
+/**
+ * Every entry the filter takes, newest first, read `size` at a time; its limit
+ * and offset are not used. Each part goes on below the last entry of the part
+ * before, so that it reads only its own rows, and an entry written or removed
+ * between two parts neither repeats another nor hides one. Each part is a
+ * query of its own: a slow download holds no snapshot of the database open.
+ */
+export function* eachLedgerEntry(db: Db, filter: LedgerFilter = {}, size = 1000): Generator<LedgerRow, void, undefined> {
+  const { where, args } = conditions(filter);
+  for (let last: number | null = null; ; ) {
+    const below: number[] = last === null ? [] : [last];
+    const rows = db.prepare(`select * from scan_ledger ${whereSql(last === null ? where : [...where, "seq < ?"])} order by seq desc limit ?`).all(...args, ...below, size) as unknown as Parameters<typeof row>[0][];
+    for (const r of rows) yield row(r);
+    if (rows.length < size) return;
+    last = rows[rows.length - 1]!.seq;
+  }
 }
 
 export const ledgerHead = (db: Db): { seq: number; hash: string; at: string } | null => (db.prepare("select seq, hash, at from scan_ledger order by seq desc limit 1").get() as { seq: number; hash: string; at: string } | undefined) ?? null;
