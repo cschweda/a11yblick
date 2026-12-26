@@ -4,6 +4,12 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [Unreleased]
+
+### Changed
+
+- **"Check one page" starts when it is asked for.** The worker looked for a waiting check once every two seconds, so whoever pressed the button waited about a second, and at most two, before anything happened. It now looks five times a second in between, by reading one number that SQLite keeps, and only for these checks. "Scan again", scans of a whole site, schedules, the heartbeat and the housekeeping keep the two seconds, so the number of scans and of ledger entries is what it was.
+
 ## [1.0.40] - 2026-12-26
 
 ### Added

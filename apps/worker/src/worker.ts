@@ -55,6 +55,10 @@ export class Worker {
   private stopping = false;
   private first = true;
   private spot: Promise<unknown> | null = null;
+  /** the database's own mark of what others have written to it, when it was last looked at */
+  private seen: number | null = null;
+  /** a check of one page has ended, and another may be waiting for its place */
+  private again = false;
   readonly ended: { scanId: number; end: ScanEnd }[] = [];
 
   private readonly options: WorkerOptions;
@@ -122,6 +126,44 @@ export class Worker {
     });
   }
 
+  /** A check of one page, if one is waiting. It does not wait for the queue or for a page slot: someone is waiting to see it. One at a time. */
+  private startSpot(): void {
+    if (this.spot) return;
+    const { db } = this.options;
+    this.spot = runSpotCheck({ db, browsers: this.browsers, map: this.map, trust: this.trust, log: (event) => this.log(event), scan: { ...this.options.scan, ...(this.options.browser.proxy ? { proxy: this.options.browser.proxy } : {}) }, ...(this.options.net ? { net: this.options.net } : {}) })
+      .then((check) => void (this.again ||= check !== null))
+      .catch((error: unknown) => void this.log({ event: "spot-check-failed", reason: error instanceof Error ? error.message : String(error) }))
+      .finally(() => (this.spot = null));
+  }
+
+  /** Waiting requests of one kind, in order of priority and fairness (§6.3), while there is room. */
+  private async startWaiting(kind: "pages" | "site"): Promise<void> {
+    const { db } = this.options;
+    while (this.busy(kind).length < this.maxScans) {
+      const request = nextRequest(db, kind === "pages" ? this.busy("pages") : [...this.busy("site"), ...this.busy("pages")], kind);
+      if (!request) break;
+      const versions = await this.browsers.use(async (browser) => scanVersions(browser, this.map, this.trust));
+      const urls = JSON.parse(request.urls) as string[];
+      const scanId = startScan(db, request.site_id, { type: request.type, trigger: request.trigger, versions, pagesFound: 0, state: "discovering", requestId: request.id, requestedBy: JSON.parse(request.requested_by) as string[], ...(request.type === "urls" ? { urls } : {}) });
+      startRequest(db, request.id, scanId);
+      this.log({ event: "scan-started", scanId, siteId: request.site_id, type: request.type, trigger: request.trigger });
+      this.begin(scanId, request.site_id, request.type);
+    }
+  }
+
+  /**
+   * Has anyone else written to the database since the last look? SQLite
+   * answers that by itself, without reading a table: `data_version` moves
+   * when another connection commits, and not for what this worker writes.
+   */
+  private written(): boolean {
+    const { data_version: now } = this.options.db.prepare("pragma data_version").get() as { data_version: number };
+    const news = now !== this.seen || this.again;
+    this.seen = now;
+    this.again = false;
+    return news;
+  }
+
   /** One pass of the loop. Returns how many scans are in progress. */
   async tick(at: Date = new Date()): Promise<number> {
     const { db } = this.options;
@@ -140,13 +182,7 @@ export class Worker {
       pruneLedger(db, at);
       if (this.options.shots) tidyShots(db, this.options.shots);
     }
-    // A spot check does not wait for the queue or for a page slot: it is one
-    // page, asked for by someone who is waiting to see it. One at a time.
-    if (!this.spot) {
-      this.spot = runSpotCheck({ db, browsers: this.browsers, map: this.map, trust: this.trust, log: (event) => this.log(event), scan: { ...this.options.scan, ...(this.options.browser.proxy ? { proxy: this.options.browser.proxy } : {}) }, ...(this.options.net ? { net: this.options.net } : {}) })
-        .catch((error: unknown) => void this.log({ event: "spot-check-failed", reason: error instanceof Error ? error.message : String(error) }))
-        .finally(() => (this.spot = null));
-    }
+    this.startSpot();
 
     for (const due of enqueueDue(db, at)) this.log({ event: "schedule-due", ...due });
     for (const scanId of markStalled(db, this.options.stallMinutes ?? config.crawl.stallMinutes, at)) this.log({ event: "stalled", scanId });
@@ -161,17 +197,7 @@ export class Worker {
       this.begin(scan.id, scan.site_id, scan.type);
     }
 
-    // Waiting requests, in order of priority and fairness (§6.3).
-    for (const kind of ["pages", "site"] as const) while (this.busy(kind).length < this.maxScans) {
-      const request = nextRequest(db, kind === "pages" ? this.busy("pages") : [...this.busy("site"), ...this.busy("pages")], kind);
-      if (!request) break;
-      const versions = await this.browsers.use(async (browser) => scanVersions(browser, this.map, this.trust));
-      const urls = JSON.parse(request.urls) as string[];
-      const scanId = startScan(db, request.site_id, { type: request.type, trigger: request.trigger, versions, pagesFound: 0, state: "discovering", requestId: request.id, requestedBy: JSON.parse(request.requested_by) as string[], ...(request.type === "urls" ? { urls } : {}) });
-      startRequest(db, request.id, scanId);
-      this.log({ event: "scan-started", scanId, siteId: request.site_id, type: request.type, trigger: request.trigger });
-      this.begin(scanId, request.site_id, request.type);
-    }
+    for (const kind of ["pages", "site"] as const) await this.startWaiting(kind);
     return this.running.size;
   }
 
@@ -185,15 +211,37 @@ export class Worker {
     }
   }
 
+  /**
+   * Between two passes: start a check of one page soon after it is asked for,
+   * as someone is sitting in front of the screen for it. The rest keeps the
+   * rhythm of the passes, a rescan too: pages asked for one after another
+   * become one scan and one entry in the ledger, and starting the first
+   * sooner would make more of both.
+   */
+  private async betweenPasses(until: number, lookMs: number): Promise<void> {
+    let looking = true;
+    for (let left = until - performance.now(); left > 0 && !this.stopping; left = until - performance.now()) {
+      await new Promise((resolve) => setTimeout(resolve, looking ? Math.min(lookMs, left) : left));
+      if (!looking || this.stopping) continue;
+      try {
+        if (this.written()) this.startSpot();
+      } catch (error) {
+        // Not tried again before the next pass, which would find it anyway.
+        looking = false;
+        this.log({ event: "look-failed", reason: error instanceof Error ? error.message : String(error) });
+      }
+    }
+  }
+
   /** Run until stopped. */
-  async run(intervalMs = 2000): Promise<void> {
+  async run(intervalMs = 2000, lookMs: number = config.crawl.lookMs): Promise<void> {
     while (!this.stopping) {
       try {
         await this.tick();
       } catch (error) {
         this.log({ event: "tick-failed", reason: error instanceof Error ? error.message : String(error) });
       }
-      await new Promise((resolve) => setTimeout(resolve, intervalMs));
+      await this.betweenPasses(performance.now() + intervalMs, lookMs);
     }
     await Promise.all([...this.running.values()]);
   }

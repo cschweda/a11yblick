@@ -643,6 +643,12 @@ export const crawl = {
   rescanList: { pages: 10_000, kilobytes: 2048 },
   /** Pages listed at most when such a list is opened in place; the rest are on the issue's own screen. */
   issuePagesListed: 500,
+  /**
+   * How often the worker looks, between its passes of two seconds, whether
+   * someone has asked for a check of one page. A look reads one number and no
+   * table.
+   */
+  lookMs: 200,
   /** "Check a page": at most this many waiting or running for one person. */
   spotChecksAtOnce: 3,
   /** "Check one page", for a page that belongs to no site: at most this many an hour for one person, so that the scanner cannot be made to press on someone else's server. */
