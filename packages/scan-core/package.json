@@ -1,11 +1,12 @@
 {
   "name": "@a11yblick/scan-core",
-  "version": "1.0.40",
+  "version": "1.0.41",
   "private": true,
   "license": "MIT",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./light": "./src/light.ts"
   },
   "dependencies": {
     "@a11yblick/net-policy": "workspace:*",

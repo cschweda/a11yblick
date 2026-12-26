@@ -12,12 +12,14 @@ const SHOWN = 10;
 export default heavyHandler(async (event) => {
   const { site: row, siteId } = await siteOf(event);
   const { db, lib, accounts, auth } = await core();
-  const found = lib.siteEvidence(db, siteId);
-  if (!found) return fail(404, "Not found.");
-  const { site, score, engines, firstScanAt, lastScanAt, scansCompleted, ledger } = found;
-  const answers = lib.QUESTIONS.map(({ id }) => {
-    const answer = lib.answerQuestion(db, siteId, id)!;
-    return { ...answer, rows: answer.rows.slice(0, SHOWN), total: answer.rows.length };
+  return lib.oneRead(db, () => {
+    const found = lib.siteEvidence(db, siteId);
+    if (!found) return fail(404, "Not found.");
+    const { site, score, engines, firstScanAt, lastScanAt, scansCompleted, ledger } = found;
+    const answers = lib.QUESTIONS.map(({ id }) => {
+      const answer = lib.answerQuestion(db, siteId, id)!;
+      return { ...answer, rows: answer.rows.slice(0, SHOWN), total: answer.rows.length };
+    });
+    return { at: new Date().toISOString(), noted: auth.siteNotes(accounts, noteSite(row)).length, site, score, engines, firstScanAt, lastScanAt, scansCompleted, ledger: { ...ledger, head: lib.ledgerHeadFor(db, siteId) }, answers, cross: lib.crossFigures(db, siteId), readings: readingsOf(lib.siteReadings(db, siteId)) };
   });
-  return { at: new Date().toISOString(), noted: auth.siteNotes(accounts, noteSite(row)).length, site, score, engines, firstScanAt, lastScanAt, scansCompleted, ledger: { ...ledger, head: lib.ledgerHeadFor(db, siteId) }, answers, cross: lib.crossFigures(db, siteId), readings: readingsOf(lib.siteReadings(db, siteId)) };
 });

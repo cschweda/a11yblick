@@ -1,13 +1,14 @@
 import { core } from "../../../utils/core";
 import { heavyHandler } from "../../../utils/heavy";
 import { fail, pageNum, siteOfRow } from "../../../utils/http";
-import { scanningOf } from "../../../utils/scanning";
+import { standingOf } from "../../../utils/scanning";
 
 export default heavyHandler(async (event) => {
-  const { id, site, canEdit } = await siteOfRow(event, "issues");
+  const { id, site, siteId, canEdit } = await siteOfRow(event, "issues");
   const { db, lib, shots } = await core();
+  const { scanning, progress } = standingOf(db, lib, siteId);
   const page = pageNum(getQuery(event).page);
-  const issue = lib.issueDetail(db, id, { limit: 100, offset: (page - 1) * 100 });
+  const issue = lib.oneRead(db, () => lib.issueDetail(db, id, { limit: 100, offset: (page - 1) * 100 }));
   if (!issue) return fail(404, "Not found.");
   // One place to see it: the first element, still open, that is outlined in its page's picture.
   // And each element's own place, by its row, where its page's picture has it.
@@ -32,7 +33,7 @@ export default heavyHandler(async (event) => {
       break;
     }
   }
-  // How many pages a scan would read again to see whether this is fixed, and whether one is waiting or under way.
+  // How many pages a scan would read again to see whether this is fixed.
   const rescanPages = lib.issueRescanPages(db, issue.id)?.urls.length ?? 0;
-  return { site: { id: site.id, name: site.name }, canEdit, issue, example, seen, pageSize: 100, where: lib.issuePages(db, [issue.id])[issue.id] ?? [], rescanPages, scanning: scanningOf(db, lib, issue.siteId) };
+  return { site: { id: site.id, name: site.name }, canEdit, issue, example, seen, pageSize: 100, where: lib.issuePages(db, [issue.id])[issue.id] ?? [], rescanPages, scanning, progress };
 });

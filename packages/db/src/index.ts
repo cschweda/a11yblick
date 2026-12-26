@@ -14,7 +14,7 @@ export { frontierAdd, frontierClaim, frontierDone, frontierSkip, frontierRelease
 export type { FrontierRow, FrontierSource, FrontierCounts } from "./frontier.ts";
 export { notePage } from "./store.ts";
 export { recordFormula, recordScore, relabelOwners, setPageAside, PAGE_GONE, SET_ASIDE } from "./store.ts";
-export { loadExceptions, loadProof, loadTraps } from "@a11yblick/scan-core";
+export { loadExceptions, loadProof, loadTraps } from "@a11yblick/scan-core/light";
 export { alsoShown, issueShown, lastScanAt, shownIn } from "./views.ts";
 export type { Beyond } from "./sites.ts";
 export { isSymbolOnly, passSymbols, symbolsOnly, withdrawSymbols } from "./symbols.ts";
@@ -45,9 +45,10 @@ export { ledgerEntries, ledgerHead, ledgerHeadFor, verifyLedger, pruneLedger, le
 export type { LedgerRow, LedgerFilter, LedgerCheck, LedgerKind, LedgerScore } from "./ledger.ts";
 export { QUESTIONS, answerQuestion, exportAnswer } from "./questions.ts";
 export type { Answer } from "./questions.ts";
-export { siteEvidence, exportLedger } from "./views.ts";
+export { criteriaNames, siteEvidence, exportLedger } from "./views.ts";
 export type { SiteEvidence } from "./views.ts";
 export { exportImages, imagePages, imageReport, imageRows, PDF_NOTE } from "./images.ts";
+export { oneRead } from "./one-read.ts";
 export { othersReport } from "./others.ts";
 export type { OthersFailure, OthersPage, OthersReport } from "./others.ts";
 export type { ImageDescription, ImageKind, ImagePages, ImageReport, ImageRow, ReportImage, ReportPicture } from "./images.ts";

@@ -1,8 +1,8 @@
 import { stored, storedComparison, storedCounts, storedMeasure, storedNotes, storedNumbers, storedPairs, storedPopUp, storedRecord, storedTexts, storedVersions } from "./stored.ts";
 import config from "../../../a11yblick.config.ts";
-import { LEDGER_HEADER, ledgerCsvRow, ledgerEntries } from "./ledger.ts";
+import { LEDGER_HEADER, eachLedgerEntry, ledgerCsvRow } from "./ledger.ts";
 import type { LedgerFilter } from "./ledger.ts";
-import { levelOf, loadRuleMap, lowTrustWhy, notTestable, ratio, scoredCriteria } from "@a11yblick/scan-core";
+import { levelOf, loadRuleMap, lowTrustWhy, notTestable, ratio, scoredCriteria } from "@a11yblick/scan-core/light";
 import type { PopUp, RuleMap } from "@a11yblick/scan-core";
 import { counting } from "./count.ts";
 import type { Counting } from "./count.ts";
@@ -10,6 +10,7 @@ import { checkHelp, faultHelp, faultOf, registerAct } from "./help.ts";
 import { imagePages } from "./images.ts";
 import type { ImagePages } from "./images.ts";
 import type { Db } from "./open.ts";
+import { once } from "./one-read.ts";
 import { isAA, leftByPage, listed } from "./standard.ts";
 import { judged, PAGE_GONE, reportedFailure, SET_ASIDE, siteScore } from "./store.ts";
 import type { EngineNote, Pair, SiteScore } from "./store.ts";
@@ -57,11 +58,13 @@ export interface SetAside {
   reason: string | null;
 }
 
-/** Each page with the result the score uses for it (§7.3): the same pages, the same rule, as siteScore(). */
 /** When the site's last scan was completed. */
 export const lastScanAt = (db: Db, siteId: number): string | null => (db.prepare("select max(finished_at) as at from scans where site_id = ? and state = 'completed'").get(siteId) as { at: string | null }).at;
 
-export function latestPages(db: Db, siteId: number, onlyPageId?: number): Latest[] {
+/** Each page with the result the score uses for it (§7.3): the same pages, the same rule, as siteScore(). */
+export const latestPages = (db: Db, siteId: number, onlyPageId?: number): Latest[] => (onlyPageId === undefined ? once(db, siteId, "pages", () => readPages(db, siteId)) : readPages(db, siteId, onlyPageId));
+
+function readPages(db: Db, siteId: number, onlyPageId?: number): Latest[] {
   const rows = db
     .prepare(
       `select p.id, p.url, p.set_aside_at, p.set_aside_by, p.set_aside_reason,
@@ -114,7 +117,9 @@ export interface Gains {
  * three may gain nothing: the criterion figures say what fixing all of them
  * would.
  */
-export function pointsGained(db: Db, siteId: number): Gains {
+export const pointsGained = (db: Db, siteId: number): Gains => once(db, siteId, "gains", () => gainsOf(db, siteId));
+
+function gainsOf(db: Db, siteId: number): Gains {
   const fp = falsePositives(db, siteId);
   const counts = counting(db, siteId);
   let passed = 0;
@@ -255,7 +260,9 @@ export function partsLeftOut(db: Db, siteId: number): number {
   return storedTexts(storedRecord(row?.scope).exclude).length;
 }
 export type CoveredScore = SiteScore & { partsLeftOut: number };
-const coveredScore = (db: Db, siteId: number): CoveredScore => ({ ...siteScore(db, siteId), partsLeftOut: partsLeftOut(db, siteId) });
+/** What siteScore() says, for a screen that shows it in several places. */
+export const scoreShown = (db: Db, siteId: number): SiteScore => once(db, siteId, "score", () => siteScore(db, siteId));
+const coveredScore = (db: Db, siteId: number): CoveredScore => ({ ...scoreShown(db, siteId), partsLeftOut: partsLeftOut(db, siteId) });
 
 export function siteSummaries(db: Db, visible: number[] | null): SiteSummary[] {
   const rows = db.prepare("select id, name, base_url from sites where deleting_at is null order by name collate nocase").all() as { id: number; name: string; base_url: string }[];
@@ -550,6 +557,9 @@ export const understandingUrl = (title: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")}.html`;
 
+/** Every WCAG 2.1 A and AA criterion by its name, in the order of the table: the rule map's, the same for every site. */
+export const criteriaNames = (): { id: string; title: string }[] => scoredCriteria(map()).map((c) => ({ id: c.id, title: c.title }));
+
 /** Every WCAG 2.1 A and AA criterion, and how the site stands on each. */
 export function criteriaTable(db: Db, siteId: number): CriterionRow[] {
   const m = map();
@@ -828,13 +838,15 @@ export interface IssueDetail extends IssueRow {
   occurrenceRows: OccurrenceRow[];
 }
 
+const OCCURRENCE_ORDER = "case o.state when 'open' then 0 when 'fixed' then 1 else 2 end, p.url, o.id";
+
 function occurrenceRows(db: Db, where: string, args: (string | number)[], limit: number, offset = 0): OccurrenceRow[] {
   return (
     db
       .prepare(
         `select o.id, o.page_id, p.url, o.node_path, o.snippet, o.found_by, o.agreement, o.criteria, case when o.state = 'fixed' and o.by_update = 1 then 'not-reported' else o.state end as state, fs.started_at as first_seen, ls.started_at as last_seen, coalesce(xa.created_at, xs.finished_at) as fixed_at, n.body as notes
          from occurrences o join pages p on p.id = o.page_id left join engine_notes n on n.id = o.note_id left join page_attempts xa on xa.scan_id = o.fixed_scan and xa.page_id = o.page_id join scans fs on fs.id = o.first_seen_scan join scans ls on ls.id = o.last_seen_scan left join scans xs on xs.id = o.fixed_scan
-         where ${where} order by case o.state when 'open' then 0 when 'fixed' then 1 else 2 end, p.url, o.id limit ? offset ?`,
+         where ${where} order by ${OCCURRENCE_ORDER} limit ? offset ?`,
       )
       .all(...args, limit, offset) as { id: number; page_id: number; url: string; node_path: string | null; snippet: string | null; found_by: string; agreement: string; criteria: string; state: string; first_seen: string; last_seen: string; fixed_at: string | null; notes: string | null }[]
   ).map((row) => ({
@@ -1310,28 +1322,38 @@ export interface ReviewFilter {
   offset?: number;
 }
 
-function reviewWhere(db: Db, siteId: number, filter: ReviewFilter): { where: string; args: (string | number)[] } {
+/** `named`: the query names the page, or the items themselves. `alike`: the part of it that is the same for every item of a group. */
+function reviewWhere(db: Db, siteId: number, filter: ReviewFilter, named = Boolean(filter.pageId)): { where: string; args: (string | number)[]; alike: { where: string; args: string[] } } {
   // With a page named, its own index is the short way: without the plus sign
   // SQLite takes the site's and reads every item of the site (sixth audit).
-  const where = [filter.pageId ? "+r.site_id = ?" : "r.site_id = ?", "r.present = 1", isShown("r.criteria", alsoShown(db, siteId))];
+  const where = [named ? "+r.site_id = ?" : "r.site_id = ?", "r.present = 1", isShown("r.criteria", alsoShown(db, siteId))];
   const args: (string | number)[] = [siteId];
+  const alike = { where: "", args: [] as string[] };
+  const same = (column: (typeof SAME)[number], value: string) => {
+    where.push(`r.${column} = ?`);
+    args.push(value);
+    alike.where += ` and r.${column} = ?`;
+    alike.args.push(value);
+  };
   const verdict = filter.verdict ?? "unreviewed";
-  if (verdict !== "all") (where.push("r.verdict = ?"), args.push(verdict));
-  if (filter.agreement) (where.push("r.agreement = ?"), args.push(filter.agreement));
+  if (verdict !== "all") same("verdict", verdict);
+  if (filter.agreement) same("agreement", filter.agreement);
   if (filter.pageId) (where.push("r.page_id = ?"), args.push(filter.pageId));
   if (filter.standard) where.push(`${filter.standard === "aa" ? "" : "not "}${isAA("r.criteria")}`);
   if (filter.measured) where.push(filter.measured === "none" ? "r.measured_meets is null" : `r.measured_meets = ${filter.measured === "meets" ? 1 : 0}`);
-  if (filter.focus) (where.push("r.focus_seen = ?"), args.push(filter.focus));
+  if (filter.focus) same("focus_seen", filter.focus);
   if (filter.criterion) (where.push(`exists (select 1 from json_each(${listed("r.criteria")}) where value = ?)`), args.push(filter.criterion));
-  return { where: where.join(" and "), args };
+  return { where: where.join(" and "), args, alike };
 }
+
+const REVIEW_ORDER = "r.check_id, p.url, r.id";
 
 function reviewRows(db: Db, where: string, args: (string | number)[], tail = ""): ReviewRow[] {
   return (
     db
       .prepare(
         `select r.id, r.page_id, p.url, r.check_id, c.name, r.node_path, r.snippet, r.agreement, r.criteria, r.measured, r.focus, r.image_text, r.place, r.last_seen_scan, r.verdict, r.reviewer, r.note, r.reviewed_at, r.basis, n.body as notes
-         from review_items r join pages p on p.id = r.page_id left join engine_notes n on n.id = r.note_id left join checks c on c.id = r.check_id where ${where} order by r.check_id, p.url, r.id ${tail}`,
+         from review_items r join pages p on p.id = r.page_id left join engine_notes n on n.id = r.note_id left join checks c on c.id = r.check_id where ${where} order by ${REVIEW_ORDER} ${tail}`,
       )
       .all(...args) as { id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; measured: string | null; focus: string | null; image_text: string | null; place: string | null; last_seen_scan: number; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null; basis: ReviewRow["basis"]; notes: string | null }[]
   ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), help: (({ wrong, fix }) => ({ wrong, fix }))(checkHelp(r.check_id, titleOf(r.check_id, r.name))), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: storedTexts(stored(r.criteria)), measured: storedMeasure(r.measured), focus: storedNumbers<NonNullable<ReviewRow["focus"]>>(r.focus, "pixels", "strong", "width", "height"), imageText: storedNumbers<NonNullable<ReviewRow["imageText"]>>(r.image_text, "words", "missing"), place: storedNumbers<NonNullable<ReviewRow["place"]>>(r.place, "x", "y", "w", "h"), lastSeenScan: r.last_seen_scan, verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at, basis: r.basis, notes: storedNotes(r.notes) }));
@@ -1347,7 +1369,10 @@ export function reviewList(db: Db, siteId: number, filter: ReviewFilter = {}): {
 // the same HTML, uncertain for the same reason, with the same contrast
 // measured and the same seen of its focus. If any of these differs it is another question: the same menu
 // link over another background must be judged by itself.
-const SAME = ["check_id", "node_path", "snippet", "agreement", "measured", "focus_seen", "image_text", "verdict", "reviewer", "basis"];
+const SAME = ["check_id", "node_path", "snippet", "agreement", "measured", "focus_seen", "image_text", "verdict", "reviewer", "basis"] as const;
+// The list on screen and its file group and order by these same words.
+const GROUPED = `group by ${SAME.map((column) => `r.${column}`).join(", ")}`;
+const GROUP_ORDER = "order by items desc, r.check_id, id";
 const sameAs = "r.site_id = g.site_id and r.present = 1 and r.check_id = g.check_id and r.node_path is g.node_path and r.snippet is g.snippet and r.agreement = g.agreement and r.measured is g.measured and r.focus_seen is g.focus_seen and r.image_text is g.image_text and r.verdict = g.verdict and r.reviewer is g.reviewer and r.basis is g.basis";
 
 export interface ReviewGroup extends ReviewRow {
@@ -1361,15 +1386,48 @@ export interface ReviewGroup extends ReviewRow {
 /** Needs review with each element once, those on the most pages first. */
 export function reviewGroups(db: Db, siteId: number, filter: ReviewFilter = {}): { total: number; items: number; rows: ReviewGroup[] } {
   const { where, args } = reviewWhere(db, siteId, filter);
-  const by = SAME.map((column) => `r.${column}`).join(", ");
-  const counted = db.prepare(`select count(*) as total, coalesce(sum(n), 0) as items from (select count(*) as n from review_items r where ${where} group by ${by})`).get(...args) as { total: number; items: number };
+  const counted = db.prepare(`select count(*) as total, coalesce(sum(n), 0) as items from (select count(*) as n from review_items r where ${where} ${GROUPED})`).get(...args) as { total: number; items: number };
   const groups = db
-    .prepare(`select min(r.id) as id, count(*) as items, count(distinct r.page_id) as pages from review_items r where ${where} group by ${by} order by items desc, r.check_id, id limit ? offset ?`)
+    .prepare(`select min(r.id) as id, count(*) as items, count(distinct r.page_id) as pages from review_items r where ${where} ${GROUPED} ${GROUP_ORDER} limit ? offset ?`)
     .all(...args, Math.min(filter.limit ?? 50, 500), filter.offset ?? 0) as { id: number; items: number; pages: number }[];
   if (groups.length === 0) return { ...counted, rows: [] };
   const rows = new Map(reviewRows(db, `r.id in (${groups.map(() => "?").join(", ")})`, groups.map((g) => g.id)).map((r) => [r.id, r]));
   const pages = db.prepare(`select distinct p.id, p.url from review_items g join review_items r on ${sameAs} join pages p on p.id = r.page_id where g.id = ? order by p.url limit ?`);
   return { ...counted, rows: groups.map((g) => ({ ...rows.get(g.id)!, items: g.items, pagesTotal: g.pages, pages: pages.all(g.id, config.crawl.reviewPagesShown) as { id: number; url: string }[] })) };
+}
+
+/**
+ * The same list for a file: every group, 500 at a time, in the order they are
+ * in when it begins. The groups are found once, with the items in each, not
+ * again for every part; each later part groups its own items again, so what
+ * was judged or has gone since the file began is not sent as it was.
+ */
+function* reviewGroupParts(db: Db, siteId: number, filter: ReviewFilter): Generator<(ReviewRow & Pick<ReviewGroup, "pages" | "pagesTotal">)[]> {
+  // Only what is alike in a group narrows what is read. The rest of the filter
+  // cannot: "other pages" are all with the same question, in the filter or not.
+  const find = (among?: string) => {
+    const { where, args, alike } = reviewWhere(db, siteId, filter, among !== undefined);
+    // "limit -1" takes nothing away: it has SQLite work out `listed` once for each item.
+    return db
+      .prepare(
+        `select min(id) filter (where listed) as id, count(*) filter (where listed) as items, count(distinct page_id) filter (where listed) as pages, group_concat(id) as same
+         from (select r.id, r.page_id, ${SAME.map((column) => `r.${column}`).join(", ")}, (${where}) as listed from review_items r
+           where ${among === undefined ? "" : "r.id in (select value from json_each(?)) and +"}r.site_id = ? and r.present = 1${alike.where} limit -1) r
+         ${GROUPED} having items > 0 ${GROUP_ORDER}`,
+      )
+      .all(...args, ...(among === undefined ? [] : [among]), siteId, ...alike.args) as { id: number; items: number; pages: number; same: string }[];
+  };
+  const all = find();
+  const pagesOf = db.prepare("select distinct p.id, p.url from review_items r join pages p on p.id = r.page_id where r.id in (select value from json_each(?)) order by p.url limit ?");
+  for (let at = 0; at < all.length; at += PART) {
+    const part = all.slice(at, at + PART);
+    const groups = at === 0 ? part : find(`[${part.map((g) => g.same).join(",")}]`);
+    const rows = new Map(reviewRows(db, "r.id in (select value from json_each(?))", [JSON.stringify(groups.map((g) => g.id))]).map((r) => [r.id, r]));
+    yield groups.flatMap((g) => {
+      const row = rows.get(g.id);
+      return row ? [{ ...row, pagesTotal: g.pages, pages: pagesOf.all(`[${g.same}]`, config.crawl.reviewPagesShown) as { id: number; url: string }[] }] : [];
+    });
+  }
 }
 
 export { reportedFailure } from "./store.ts";
@@ -1425,8 +1483,7 @@ export interface MeasuredEnough {
 }
 
 export function measuredEnough(db: Db, siteId: number): MeasuredEnough {
-  const by = SAME.map((column) => `r.${column}`).join(", ");
-  const count = (where: string) => db.prepare(`select count(*) as elements, coalesce(sum(n), 0) as items from (select count(*) as n from review_items r where ${where} group by ${by})`).get(siteId) as unknown as HowMany;
+  const count = (where: string) => db.prepare(`select count(*) as elements, coalesce(sum(n), 0) as items from (select count(*) as n from review_items r where ${where} ${GROUPED})`).get(siteId) as unknown as HowMany;
   const open = "and r.verdict = 'unreviewed'";
   return {
     waiting: count(`${ENOUGH} ${open}`),
@@ -1537,17 +1594,24 @@ export interface EngineFigures {
   axe: EngineFigure;
 }
 
-interface Compared {
-  criterion: string;
-  alfa: { outcome: string };
-  axe: { outcome: string };
-}
+/** What the two engines made of each page in the score that has a comparison, by address. */
+const comparisons = (db: Db, siteId: number): readonly { id: number; url: string; kept: Kept[] }[] =>
+  once(db, siteId, "comparisons", () => {
+    const included = new Set(latestPages(db, siteId).filter((p) => p.included).map((p) => p.pageId));
+    const rows = db
+      .prepare(
+        `select p.id, p.url, (select r.comparison from page_results r join scans s on s.id = r.scan_id where r.page_id = p.id and s.state = 'completed' order by r.scan_id desc limit 1) as comparison
+         from pages p where p.site_id = ? order by p.url`,
+      )
+      .all(siteId) as { id: number; url: string; comparison: string | null }[];
+    return rows.filter((row) => included.has(row.id) && row.comparison !== null).map(({ id, url, comparison }) => ({ id, url, kept: storedComparison<Kept>(comparison) }));
+  });
 
-function tallyEngines(rows: { comparison: string }[], scored: Set<string>): EngineFigures {
+function tallyEngines(rows: readonly { kept: Kept[] }[], scored: Set<string>): EngineFigures {
   const blank = (): EngineFigure => ({ score: null, passed: 0, failed: 0, couldNotTell: 0, checks: 0 });
   const out: EngineFigures = { alfa: blank(), axe: blank() };
   for (const row of rows) {
-    for (const entry of storedComparison<Compared>(row.comparison)) {
+    for (const entry of row.kept) {
       if (!scored.has(entry.criterion)) continue;
       for (const engine of ["alfa", "axe"] as const) {
         const outcome = entry[engine]?.outcome;
@@ -1565,18 +1629,11 @@ function tallyEngines(rows: { comparison: string }[], scored: Set<string>): Engi
 }
 
 /** Each engine's own figure for the site as it stands: the pages in the score, each at its latest result. */
-export function engineFigures(db: Db, siteId: number): EngineFigures {
+export const engineFigures = (db: Db, siteId: number): EngineFigures => once(db, siteId, "engines", () => tallySite(db, siteId));
+
+function tallySite(db: Db, siteId: number): EngineFigures {
   const scored = new Set(scoredCriteria(map()).map((c) => c.id));
-  const included = new Set(latestPages(db, siteId).filter((p) => p.included).map((p) => p.pageId));
-  const rows = (
-    db
-      .prepare(
-        `select p.id, (select r.comparison from page_results r join scans s on s.id = r.scan_id where r.page_id = p.id and s.state = 'completed' order by r.scan_id desc limit 1) as comparison
-         from pages p where p.site_id = ?`,
-      )
-      .all(siteId) as { id: number; comparison: string | null }[]
-  ).filter((row): row is { id: number; comparison: string } => included.has(row.id) && row.comparison !== null);
-  return tallyEngines(rows, scored);
+  return tallyEngines(comparisons(db, siteId), scored);
 }
 
 /**
@@ -1677,14 +1734,6 @@ export function engineDetail(db: Db, siteId: number, filter: { engine: "alfa" | 
     const pair = included.get(pageId)?.[entry.criterion];
     return pair !== undefined && counts.of(pageId, entry.criterion, pair) === inScore;
   };
-  const pages = (
-    db
-      .prepare(
-        `select p.id, p.url, (select r.comparison from page_results r join scans s on s.id = r.scan_id where r.page_id = p.id and s.state = 'completed' order by r.scan_id desc limit 1) as comparison
-         from pages p where p.site_id = ? order by p.url`,
-      )
-      .all(siteId) as { id: number; url: string; comparison: string | null }[]
-  ).filter((row) => included.has(row.id) && row.comparison !== null);
   const all: Omit<EngineDetailRow, "questions" | "issues">[] = [];
   const countedAs: Record<string, number> = {};
   // The questions the settled result asked: a scan under way changes which are present, and must change nothing here.
@@ -1695,8 +1744,8 @@ export function engineDetail(db: Db, siteId: number, filter: { engine: "alfa" | 
     if (r.present) for (const criterion of storedTexts(stored(r.criteria))) byCheck.set(`${r.page_id}:${criterion}`, [...(byCheck.get(`${r.page_id}:${criterion}`) ?? []), r.id]);
   }
   const standing: Standing = { waiting: 0, judgedPass: 0, judgedFail: 0, falsePositive: 0 };
-  for (const page of pages) {
-    for (const entry of withUntested(storedComparison<Kept>(page.comparison), included.get(page.id) ?? {})) {
+  for (const page of comparisons(db, siteId)) {
+    for (const entry of withUntested(page.kept, included.get(page.id) ?? {})) {
       if (!scored.has(entry.criterion) || !outcomeIs(page.id, entry) || (filter.criterion && entry.criterion !== filter.criterion)) continue;
       const pair = included.get(page.id)?.[entry.criterion];
       const now = pair ? counts.of(page.id, entry.criterion, pair) : "other";
@@ -1710,7 +1759,8 @@ export function engineDetail(db: Db, siteId: number, filter: { engine: "alfa" | 
       all.push({ pageId: page.id, url: page.url, criterion: entry.criterion, title: entry.title, alfa: entry.alfa, axe: entry.axe, reconciled: counted, differences: told(entry.differences) });
     }
   }
-  all.sort((a, b) => a.criterion.localeCompare(b.criterion, "en", { numeric: true }) || a.url.localeCompare(b.url));
+  // A caller that wants only the counts gets no rows, so there is nothing to put in order.
+  if (filter.limit !== 0) all.sort((a, b) => a.criterion.localeCompare(b.criterion, "en", { numeric: true }) || a.url.localeCompare(b.url));
   const offset = filter.offset ?? 0;
   const issue = db.prepare("select i.id, i.check_id, c.name, i.state, i.decided_by, i.decided_at, i.reason from issues i left join checks c on c.id = i.check_id where i.id = ?");
   const rows = all.slice(offset, offset + Math.min(filter.limit ?? 50, 500)).map((row): EngineDetailRow => {
@@ -1957,11 +2007,7 @@ export function siteEvidence(db: Db, siteId: number): SiteEvidence | null {
 export function exportLedger(db: Db, filter: LedgerFilter, now: Date = new Date()): Csv {
   function* lines() {
     yield BOM + LEDGER_HEADER.map(field).join(",") + "\r\n";
-    for (let offset = 0; ; offset += 1000) {
-      const { rows } = ledgerEntries(db, { ...filter, limit: 1000, offset });
-      for (const row of rows) yield ledgerCsvRow(row).map(field).join(",") + "\r\n";
-      if (rows.length < 1000) break;
-    }
+    for (const row of eachLedgerEntry(db, filter)) yield ledgerCsvRow(row).map(field).join(",") + "\r\n";
   }
   return { filename: `a11yblick-ledger-${now.toISOString().slice(0, 10)}.csv`, lines: lines() };
 }
@@ -2005,6 +2051,32 @@ export function csvFile(whose: string, name: string, header: string[], rows: Ite
 const ownerWord = (owner: string | null) => owner ?? "";
 const foundByWord = (found: IssueRow["foundBy"]) => ({ both: "Alfa and axe-core", alfa: "Alfa", axe: "axe-core", own: "a11yblick's own check", mixed: "Alfa on some elements, axe-core on others" })[found];
 
+/** Rows of a file read at a time. */
+const PART = 500;
+
+/**
+ * The rows of a long list for a file, a part at a time and each once. The
+ * first part is the list's own; the rest are put in order once and read by
+ * number, because sorting the whole list again for every part is slow.
+ */
+function* inParts<T extends { id: number }>(first: T[], order: () => { id: number }[], read: (ids: string) => T[]): Generator<T> {
+  yield* first;
+  if (first.length < PART) return;
+  const sent = new Set(first.map((row) => row.id));
+  const rest = order().flatMap(({ id }) => (sent.has(id) ? [] : [id]));
+  for (let at = 0; at < rest.length; at += PART) yield* read(JSON.stringify(rest.slice(at, at + PART)));
+}
+
+/** An issue's elements, in the order the issue lists them. `where` begins with the issue. */
+function occurrencesFor(db: Db, where: string, issueId: number): Generator<OccurrenceRow> {
+  return inParts(
+    occurrenceRows(db, where, [issueId], PART),
+    () => db.prepare(`select o.id from occurrences o join pages p on p.id = o.page_id where ${where} order by ${OCCURRENCE_ORDER}`).all(issueId) as { id: number }[],
+    // The plus sign: by number, not through every element of the issue.
+    (ids) => occurrenceRows(db, `+${where} and o.id in (select value from json_each(?))`, [issueId, ids], PART),
+  );
+}
+
 /** The four exports of design §12.1. Each takes the filter of the table it is downloaded from. */
 export function exportIssues(db: Db, siteId: number, filter: IssueFilter = {}, now: Date = new Date()): Csv {
   const m = map();
@@ -2024,11 +2096,7 @@ export function exportOccurrences(db: Db, siteId: number, filter: IssueFilter = 
   const { all } = issueList(db, siteId, filter);
   function* rows() {
     for (const issue of all) {
-      for (let offset = 0; ; offset += 500) {
-        const batch = occurrenceRows(db, "o.issue_id = ?", [issue.id], 500, offset);
-        for (const o of batch) yield [issue.id, issue.title, o.url, o.nodePath ?? "", o.snippet ?? "", sourcesOf(o), o.agreement, o.state, o.firstSeen, o.lastSeen];
-        if (batch.length < 500) break;
-      }
+      for (const o of occurrencesFor(db, "o.issue_id = ?", issue.id)) yield [issue.id, issue.title, o.url, o.nodePath ?? "", o.snippet ?? "", sourcesOf(o), o.agreement, o.state, o.firstSeen, o.lastSeen];
     }
   }
   return csv(db, siteId, "occurrences", ["issue id", "check", "page URL", "element path", "HTML (redacted)", "found by", "engines", "state", "first seen", "last seen"], rows(), now);
@@ -2056,12 +2124,8 @@ function* reportRows(db: Db, siteId: number, filter: IssueFilter, only?: number)
     if (only !== undefined && issue.id !== only) continue;
     const help = faultHelp(issue.check, m.checks[issue.check]?.title ?? issue.title);
     const criteria = issue.criteria.map((c) => (names.has(c) ? `${c} ${names.get(c)}` : c));
-    for (let offset = 0; ; offset += 500) {
-      const batch = occurrenceRows(db, where, [issue.id], 500, offset);
-      for (const o of batch) {
-        yield [site.name, site.base_url, o.url, issue.criteria, criteria, issue.level ?? "", issue.scored ? "yes" : "no", issue.id, issue.title, issue.check, help.wrong, help.fix, ownerWord(issue.owner), issue.severity ?? "", placeOf(o.nodePath, o.notes), o.snippet ?? "", sourcesOf(o), o.agreement, o.state, issue.label ?? "", o.firstSeen, o.lastSeen, help.url, saidOf(o.notes)];
-      }
-      if (batch.length < 500) break;
+    for (const o of occurrencesFor(db, where, issue.id)) {
+      yield [site.name, site.base_url, o.url, issue.criteria, criteria, issue.level ?? "", issue.scored ? "yes" : "no", issue.id, issue.title, issue.check, help.wrong, help.fix, ownerWord(issue.owner), issue.severity ?? "", placeOf(o.nodePath, o.notes), o.snippet ?? "", sourcesOf(o), o.agreement, o.state, issue.label ?? "", o.firstSeen, o.lastSeen, help.url, saidOf(o.notes)];
     }
   }
 }
@@ -2102,19 +2166,27 @@ const WHY_UNCERTAIN: Record<string, string> = {
 };
 const FOCUS_SEEN: Record<string, string> = { none: "No visible change", faint: "A faint change", clear: "A clear change" };
 
+/** Needs review with every page separately, for a file. */
+function reviewItems(db: Db, siteId: number, filter: ReviewFilter): Generator<ReviewRow> {
+  const { where, args } = reviewWhere(db, siteId, filter);
+  const byNumber = reviewWhere(db, siteId, filter, true);
+  return inParts(
+    reviewRows(db, where, [...args, PART], "limit ?"),
+    () => db.prepare(`select r.id from review_items r join pages p on p.id = r.page_id where ${where} order by ${REVIEW_ORDER}`).all(...args) as { id: number }[],
+    (ids) => reviewRows(db, `${byNumber.where} and r.id in (select value from json_each(?))`, [...byNumber.args, ids]),
+  );
+}
+
 /** What waits for a person, as the screen lists it: each element once, or (`once` false) every page separately. */
 export function exportReview(db: Db, siteId: number, filter: ReviewFilter = {}, once = true, now: Date = new Date()): Csv {
   const m = map();
   const site = db.prepare("select name from sites where id = ?").get(siteId) as { name: string } | undefined;
   function* rows() {
-    for (let offset = 0; ; offset += 500) {
-      const part = { ...filter, limit: 500, offset };
-      const batch: (ReviewRow & Partial<ReviewGroup>)[] = (once ? reviewGroups(db, siteId, part) : reviewList(db, siteId, part)).rows;
-      for (const r of batch) {
+    for (const batch of once ? reviewGroupParts(db, siteId, filter) : [reviewItems(db, siteId, filter)]) {
+      for (const r of batch as Iterable<ReviewRow & Partial<ReviewGroup>>) {
         const help = checkHelp(r.check, m.checks[r.check]?.title ?? r.title);
         yield [site?.name ?? "", r.url, r.pagesTotal ?? 1, (r.pages ?? []).map((p) => p.url).filter((url) => url !== r.url), r.criteria, r.check, r.title, WHY_UNCERTAIN[r.agreement] ?? r.agreement, help.wrong, help.fix, placeOf(r.nodePath, r.notes), r.snippet ?? "", r.measured ? `${r.measured.ratio}:1, ${r.measured.required}:1 needed` : "", r.focus ? (FOCUS_SEEN[r.focus.seen] ?? "") : "", saidOf(r.notes), r.verdict === "unreviewed" ? "not judged" : r.verdict, r.reviewer ?? "", r.note ?? "", help.url];
       }
-      if (batch.length < 500) break;
     }
   }
   return csv(db, siteId, "needs-review", ["site", "page URL", "pages it is on", "other pages (the first few)", "WCAG success criteria", "check", "issue", "why it is uncertain", "what's wrong if it fails", "how to fix", "element path", "HTML (redacted)", "measured contrast", "keyboard focus", "what the engines said", "verdict", "reviewer", "note", "help URL"], rows(), now);

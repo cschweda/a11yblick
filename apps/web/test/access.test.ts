@@ -118,6 +118,55 @@ describe("before anyone has an account", () => {
   });
 });
 
+describe("compression", () => {
+  const raw = async (path: string, headers: Record<string, string>, method = "GET") => {
+    const { request } = await import("node:http");
+    return new Promise<{ headers: Record<string, string | string[] | undefined>; body: Buffer }>((done, no) => {
+      const ask = request(`${origin}${path}`, { method, headers }, (res) => {
+        const parts: Buffer[] = [];
+        res.on("data", (part: Buffer) => parts.push(part));
+        res.on("end", () => done({ headers: res.headers, body: Buffer.concat(parts) }));
+      });
+      ask.on("error", no);
+      ask.end();
+    });
+  };
+
+  it("sends the app's own scripts and styles compressed, the same once unpacked, and kept by the browser", async () => {
+    const { brotliDecompressSync, gunzipSync } = await import("node:zlib");
+    const page = await (await call("/login")).text();
+    const files = [/\/_nuxt\/[\w.-]+\.js/, /\/_nuxt\/[\w.-]+\.css/].map((p) => p.exec(page)![0]);
+    for (const file of files) {
+      const plain = await raw(file, {});
+      expect(plain.headers["content-encoding"]).toBeUndefined();
+      expect(Number(plain.headers["content-length"])).toBe(plain.body.length);
+      for (const [accept, encoding, unpack] of [["gzip", "gzip", gunzipSync], ["gzip, deflate, br, zstd", "br", brotliDecompressSync]] as const) {
+        const packed = await raw(file, { "accept-encoding": accept });
+        expect(packed.headers["content-encoding"]).toBe(encoding);
+        expect(packed.headers.vary).toMatch(/Accept-Encoding/i);
+        expect(packed.headers["cache-control"]).toBe(plain.headers["cache-control"]);
+        expect(packed.headers["cache-control"]).toMatch(/immutable/);
+        expect(packed.headers["content-type"]).toBe(plain.headers["content-type"]);
+        expect(Number(packed.headers["content-length"])).toBe(packed.body.length);
+        expect(packed.body.length).toBeLessThan(plain.body.length / 2);
+        expect(unpack(packed.body).equals(plain.body)).toBe(true);
+        const head = await raw(file, { "accept-encoding": accept }, "HEAD");
+        expect([head.headers["content-encoding"], head.headers["content-length"], head.body.length]).toEqual([encoding, packed.headers["content-length"], 0]);
+      }
+    }
+  });
+
+  it("never compresses a page or an answer by itself: they hold the session's CSRF token", async () => {
+    for (const from of ["cross-site", "same-site", "none", "same-origin"]) {
+      for (const path of ["/", "/api/auth/me", "/api/sites"]) {
+        const answer = await raw(path, { cookie: who.admin.cookie, "accept-encoding": "gzip, br", "sec-fetch-site": from });
+        expect(answer.headers["content-encoding"], `${path} ${from}`).toBeUndefined();
+      }
+    }
+    expect((await raw("/", { cookie: who.admin.cookie })).body.toString()).toContain(who.admin.csrf);
+  });
+});
+
 describe("the public summary", () => {
   it("does not exist until an admin turns it on", async () => {
     expect((await call("/api/public/summary")).status).toBe(401);
@@ -264,12 +313,45 @@ describe("a start that finds the database busy", () => {
       expect(scripts.length).toBeGreaterThan(0);
       for (const script of scripts) expect(script).toContain("nonce=");
     } finally {
-      second.kill();
+      // Gone before the lock is: else it takes the backup it waited for, in the folder being deleted.
+      const gone = new Promise((done) => second.once("exit", done));
+      if (second.exitCode === null && second.signalCode === null) {
+        second.kill();
+        await gone;
+      }
       scan.exec("rollback");
       scan.close();
       rmSync(other, { recursive: true, force: true });
     }
   }, 40_000);
+});
+
+describe("text that reads like a script", () => {
+  it("stays text, while every script of the page carries the nonce", async () => {
+    const name = "<script>alert(1)</script> & “co”";
+    const id = createSite(db, { name, baseUrl: "https://script.example.org/" }).id;
+    try {
+      // Reports shared by link are read with no sign-in.
+      const shared = await Promise.all(["images", "others"].map(async (report) => new URL(((await (await call(`/api/sites/${id}/shared`, { as: who.admin, method: "POST", body: { report } })).json()) as { link: string }).link).pathname));
+      // A pasted note is the text most likely to hold such a thing.
+      expect((await call(`/api/sites/${id}/notes`, { as: who.admin, method: "POST", body: { about: "site:", outcome: "told", body: name } })).status).toBe(200);
+      for (const path of [`/sites/${id}/record`, `/sites/${id}/notes`, `/sites/${id}/report`, `/sites/${id}/images`, `/sites/${id}/others`, `/sites/${id}`, "/", ...shared]) {
+        const res = await call(path, shared.includes(path) ? {} : { as: who.admin });
+        expect(res.status, path).toBe(200);
+        const nonce = /'nonce-([^']+)'/.exec(res.headers.get("content-security-policy") ?? "")![1]!;
+        const html = await res.text();
+        const scripts = html.match(/<script[^>]*>/g) ?? [];
+        expect(scripts.length, path).toBeGreaterThan(2);
+        for (const tag of scripts) expect(tag, path).toContain(`nonce="${nonce}"`);
+        // One nonce to each script, and none in the name wherever it is written.
+        expect(html.split(nonce).length - 1, path).toBe(scripts.length);
+        expect(html, path).toContain("&lt;script&gt;alert(1)&lt;/script&gt; &amp; “co”");
+        expect(html, path).toContain("\\u003Cscript>alert(1)");
+      }
+    } finally {
+      deleteSite(db, id);
+    }
+  });
 });
 
 describe("a scan database that was tampered with", () => {
@@ -503,6 +585,17 @@ describe("roles", () => {
     expect(db.prepare("select name from sites where id = ?").get(siteA)).toEqual({ name: "Site A, renamed" });
   });
 
+  it("a screen's data and the small question agree on how the site's scans stand, and the record leaves the pages out", async () => {
+    const get = async (path: string) => (await (await call(`/api/sites/${siteA}/${path}`, { as: who.viewer })).json()) as { scanning: unknown; progress: Record<string, number> };
+    const standing = await get("scanning");
+    expect(Object.keys(standing)).toEqual(["scanning", "progress"]);
+    expect(standing.progress).toEqual({ ended: expect.any(Number), completed: expect.any(Number), pagesRead: expect.any(Number) });
+    for (const path of ["issues", "pages"]) expect(await get(path), path).toMatchObject(standing);
+    const { ended, completed } = standing.progress;
+    expect((await get("record")).progress).toEqual({ ended, completed });
+    expect((await call(`/api/sites/${siteB}/scanning`, { as: who.viewer })).status).toBe((await call(`/api/sites/${siteB}/issues`, { as: who.viewer })).status);
+  });
+
   it("an AAA issue is not to be had, even by its address, until the site's settings ask for it", async () => {
     const scan = Number(db.prepare("insert into scans (site_id, type, trigger, state, versions, engine_versions, rule_map_version, formula_version, started_at, finished_at) values (?, 'full', 'user', 'completed', '{}', 'alfa 1 / axe 1', '1', '1', '2026-12-01', '2026-12-01')").run(siteA).lastInsertRowid);
     const issue = Number(db.prepare("insert into issues (site_id, fingerprint, check_id, criteria, scored, state, first_seen_scan, last_seen_scan) values (?, 'aaa-1', 'target-size-enhanced', '[\"2.5.5\"]', 0, 'open', ?, ?)").run(siteA, scan, scan).lastInsertRowid);
@@ -658,6 +751,64 @@ describe("roles", () => {
     expect((await call("/api/admin/public", { as: manager, method: "PUT", body: { enabled: true } })).status).toBe(403);
     expect((await call(`/api/sites/${id}`, { as: manager, method: "DELETE", body: { confirm: "Site D, renamed" } })).status).toBe(403);
     expect((await call(`/api/sites/${id}`, { as: who.admin, method: "DELETE", body: { confirm: "Site D, renamed" } })).status).toBe(200);
+  });
+
+  it("the Check a page screen reads what it shows and nothing more, and answers as the site itself does", async () => {
+    type Answer = { site: unknown; canEdit: boolean; spotChecks: { url: string; result: unknown }[] };
+    const ask = db.prepare("insert into spot_checks (site_id, url, requested_by, state, result, error, created_at, finished_at) values (?, ?, ?, ?, ?, ?, ?, ?)");
+    const at = (n: number) => `2026-12-26T10:0${n}:00.000Z`;
+    const url = (n: number) => `https://a.example.org/checked-${n}`;
+    ask.run(siteA, url(1), "admin@example.org", "done", '{"findings":[]}', null, at(1), at(2));
+    ask.run(siteA, url(2), "editor@example.org", "done", "{not json", null, at(2), at(3));
+    ask.run(siteA, url(3), "editor@example.org", "failed", null, "The page did not open.", at(3), at(4));
+    ask.run(siteB, "https://b.example.org/other", "admin@example.org", "done", null, null, at(4), at(5));
+    ask.run(null, "https://elsewhere.example.org/", "admin@example.org", "done", null, null, at(4), at(5));
+    ask.run(siteA, url(4), "admin@example.org", "failed", null, null, at(5), at(6));
+    ask.run(siteA, url(5), "admin@example.org", "running", null, null, at(6), null);
+    ask.run(siteA, url(6), "editor@example.org", "queued", null, null, at(7), null);
+    for (const [person, canEdit] of [[who.viewer, false], [who.editor, true], [who.admin, true]] as const) {
+      const own = (await (await call(`/api/sites/${siteA}`, { as: person })).json()) as Answer;
+      const res = await call(`/api/sites/${siteA}/check`, { as: person });
+      expect(res.status).toBe(200);
+      const read = (await res.json()) as Answer;
+      expect(read).toEqual({ site: own.site, canEdit, spotChecks: own.spotChecks });
+      expect(own.canEdit).toBe(canEdit);
+      // The newest five of this site, whoever asked for them; what a check found is not sent with the list.
+      expect(read.spotChecks.map((c) => c.url)).toEqual([6, 5, 4, 3, 2].map(url));
+      expect(read.spotChecks.every((c) => c.result === null)).toBe(true);
+    }
+    // Refused in the same words: a site of somebody else's, one that never was, one deleted, one being deleted, and what is not a number.
+    const gone = createSite(db, { name: "Site Gone", baseUrl: "https://gone.example.org/" }).id;
+    deleteSite(db, gone);
+    const going = createSite(db, { name: "Site Going", baseUrl: "https://going.example.org/" }).id;
+    db.prepare("update sites set deleting_at = ? where id = ?").run(at(1), going);
+    const said = async (path: string, as?: Who) => {
+      const res = await call(path, as ? { as } : {});
+      const { message, statusMessage } = (await res.json()) as Record<string, unknown>;
+      return { status: res.status, message, statusMessage };
+    };
+    for (const id of [siteB, 987_654, gone, going, "0", "-1", "1.5", "abc", "1e999", "%20", `${siteA}x`]) {
+      for (const person of [undefined, who.viewer, who.editor, who.admin]) {
+        const expected = await said(`/api/sites/${id}`, person);
+        if (id === siteB && person === who.admin) expect(expected.status).toBe(200);
+        else expect(expected.status, String(id)).toBe(person ? 404 : 401);
+        expect(await said(`/api/sites/${id}/check`, person), String(id)).toEqual(expected);
+      }
+    }
+    // Signed out, the read says nothing (above) and the screen goes to sign-in.
+    expect((await call(`/sites/${siteA}/check`)).headers.get("location")).toMatch(/^\/login/);
+    // The screen itself: the site's name and the recent checks for everyone, the form for those who may use it.
+    for (const [person, form] of [[who.viewer, false], [who.editor, true], [who.admin, true]] as const) {
+      const html = await (await call(`/sites/${siteA}/check`, { as: person })).text();
+      expect(html).toContain("Recent checks");
+      expect(html).toContain(url(6));
+      expect(html.includes('id="url"')).toBe(form);
+      expect(html.includes("Checking a page needs the editor role on this site.")).toBe(!form);
+      // Not the site's overview, which takes seconds to work out for a large site.
+      expect(html).not.toContain("fixFirst");
+    }
+    db.exec("delete from spot_checks");
+    db.prepare("delete from sites where id = ?").run(going);
   });
 
   it("an admin adds a site, and deletes one only by typing its name", async () => {

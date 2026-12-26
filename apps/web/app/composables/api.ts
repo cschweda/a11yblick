@@ -10,6 +10,12 @@ export const useMe = () => useState<Me | null>("me", () => null);
 export const useInstanceTimeZone = () => useState<string>("instance-tz", () => "UTC");
 /** the zone times are shown in: the person's own choice, or the instance's */
 export const useTimeZone = () => useState<string>("tz", () => "UTC");
+/**
+ * The same zone, for what stands thousands of times on one page. With a value
+ * to start from, Nuxt remembers everyone who asks until the page is sent;
+ * plugins/me.ts has always set the zone before anything is drawn.
+ */
+export const useTimeZoneAsSet = () => useState<string>("tz");
 
 export function messageOf(error: unknown): string {
   const e = error as { data?: { message?: string; statusMessage?: string; data?: { message?: string } }; statusMessage?: string } | null;
@@ -32,13 +38,26 @@ export async function api<T = unknown>(path: string, options: { method?: "GET" |
   }
 }
 
-/** A page's data. A page that cannot have its data is an error page, not a blank one. */
-export async function usePageData<T>(url: string | (() => string), query?: () => Record<string, unknown>) {
-  const result = await useFetch<T>(url, { ...(query ? { query: computed(query) } : {}) });
+/** The name a site's overview is kept under once loaded: the screen it leads to can use it too. */
+export const overviewKey = (siteId: number) => `overview-${siteId}`;
+
+/** A page's data. A page that cannot have its data is an error page, not a blank one. `key` names it, for another screen to find. */
+export async function usePageData<T>(url: string | (() => string), query?: () => Record<string, unknown>, key?: string) {
+  const result = await useFetch<T>(url, { ...(query ? { query: computed(query) } : {}), ...(key ? { key } : {}) });
   if (result.error.value) {
     const status = result.error.value.statusCode ?? 500;
     if (status === 401 && import.meta.client) window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
     throw createError({ statusCode: status, statusMessage: messageOf(result.error.value), fatal: true });
   }
-  return { data: result.data as Ref<T>, refresh: result.refresh, pending: result.pending };
+  const data = result.data as Ref<T>;
+  // `refresh` empties the page when it fails. This keeps what is there, and
+  // says whether the page now shows what it read: not if other data came first.
+  const reread = async () => {
+    const before = data.value;
+    const now = await api<T>(typeof url === "string" ? url : url(), query ? { query: query() } : {});
+    if (data.value !== before) return false;
+    data.value = now;
+    return true;
+  };
+  return { data, refresh: result.refresh, reread, pending: result.pending };
 }

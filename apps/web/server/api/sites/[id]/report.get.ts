@@ -10,10 +10,10 @@ import { fail, record, siteOf } from "../../../utils/http";
 export default heavyHandler(async (event) => {
   const { siteId, session } = await siteOf(event, "edit");
   const { db, lib } = await core();
-  const report = lib.siteRecord(db, siteId);
+  const [report, criteria] = lib.oneRead(db, () => [lib.siteRecord(db, siteId), lib.criteriaTable(db, siteId)] as const);
   if (!report) return fail(404, "Not found.");
   // The site's own newest entry: the instance's would tell of scans of sites this person may not see.
   const head = lib.ledgerHeadFor(db, siteId);
   await record(event, "report.made", `site:${siteId}`, { score: report.score.score, pages: report.pages.length, ledgerSeq: head?.seq ?? null });
-  return { ...report, criteria: lib.criteriaTable(db, siteId), ledger: head, preparedBy: { name: session.user.name, email: session.user.email } };
+  return { ...report, criteria, ledger: head, preparedBy: { name: session.user.name, email: session.user.email } };
 });

@@ -1,9 +1,8 @@
 import { stored, storedTexts } from "./stored.ts";
 import type { Db } from "./open.ts";
-import { loadRuleMap } from "@a11yblick/scan-core";
+import { loadRuleMap } from "@a11yblick/scan-core/light";
 import { faultHelp } from "./help.ts";
-import { siteScore } from "./store.ts";
-import { criteriaTable, csv, failureOf, fixedFacts, isAA, issueList, pageList, scanList, scoreHistory, titleOf } from "./views.ts";
+import { criteriaTable, csv, failureOf, fixedFacts, isAA, issueList, pageList, scanList, scoreHistory, scoreShown, titleOf } from "./views.ts";
 import type { Csv } from "./views.ts";
 
 // Ten questions an auditor, counsel or a manager asks about one site
@@ -41,7 +40,7 @@ const asked: Record<string, Asked> = {
   score: {
     question: "What is the site’s score, and how has it changed?",
     ask(db, siteId) {
-      const now = siteScore(db, siteId);
+      const now = scoreShown(db, siteId);
       const history = scoreHistory(db, siteId, 1_000_000);
       const first = history.find((h) => h.score !== null);
       return {

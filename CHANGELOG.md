@@ -4,6 +4,33 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [Unreleased]
+
+## [1.0.41] - 2026-12-26
+
+### Changed
+
+- **The site, record and page screens are worked out faster, and so is the list of a site's scans.** Four indexes in the scan database: a page's newest result is found without sorting all of them, what a person judged a pass without reading every question of the site, a scan's score without reading the whole history, and a site's last completed scan without sorting its scans. The first takes the place of an older index. No score, record or wording changes.
+- **Settling a score reads the site's results once.** When a scan ends, a failure is marked a false positive or a question is judged, the score is worked out and written into the history and the ledger. The same results were read up to five times for that, and while a person's decision was being recorded no other change could be saved. The scores, the history and the ledger entries are the same as before.
+- **The record, the evidence page, a site's page and an issue's page open faster.** Each figure on them was worked out from its own reading of all the site's pages; now the figures of one screen share what was read, and are all of the same moment. Nothing is kept from one request to the next, and no score, count, list or wording changes.
+- **Long downloads are quicker, and hold up others less.** The Needs review file and the files of issues and their elements put a long list in order once, instead of again for every 500 rows. On an invented site of 5,000 pages with 24,745 different elements to review, the file was ready in 0.4 seconds instead of 33; the file of an issue on 89,100 elements, in 0.4 seconds instead of 6. Every row, its order and its wording are as before.
+- **Downloading the scan ledger no longer gets slower and slower as the ledger grows.** Each part of the file counted the whole ledger again and stepped over every entry already sent; it now goes on from the last entry sent. At today's sizes this saves a fraction of a second. With 300,000 entries, which takes an instance scanning 3,000 pages a week about two years, a test download fell from 37 seconds to 3. The file is the same, but for one thing: an entry written while a file is being sent no longer makes another entry appear in it twice.
+- **Finding a site's pages takes time in step with its size.** For every address found, the scanner counted the scan's whole list again, so a site ten times as large took far longer than ten times as long, and pages being scanned beside it stood still meanwhile. The list is now counted once for each sitemap or page of links, and written down some addresses at a time. Which addresses are visited or left out, and why, is the same.
+- **"Check one page" starts when it is asked for.** The worker looked for a waiting check once every two seconds, so whoever pressed the button waited about a second, and at most two, before anything happened. It now looks five times a second in between, by reading one number that SQLite keeps, and only for these checks. "Scan again", scans of a whole site, schedules, the heartbeat and the housekeeping keep the two seconds, so the number of scans and of ledger entries is what it was.
+- **Screens with long lists open sooner.** Every number and date on a screen was written by a formatter made for it alone, on the server and again in the browser, and making one takes far longer than using it. The formatters are now kept. What they write is unchanged.
+- **"Check a page" opens at once, however large the site.** The screen asked for the site's whole overview, worked out from every page's results, and showed only the site's name and its newest checks. While that was worked out, everybody else waited too. It now reads only what it shows, and shows the same.
+- **An open page no longer fetches all its data every 5 seconds while a scan runs.** The lists of issues and pages, an issue and a page asked the server for everything they show, over and over, for as long as a scan lasted. They now ask only how the scan stands. They read their data when a scan ends, and while pages are being stored at most once a minute (`openScreen` in `a11yblick.config.ts`). Rows still change by themselves in the middle of a scan, up to about a minute later than before.
+- **The web app starts faster and needs less memory.** It loaded both rule engines at every start, though only the scanner uses them. It no longer does, and neither do the commands that scan nothing (`status`, `doctor`, `backup`, `restore`, `notes`, `admin create`, `--help`). Scans, scores and screens are unchanged.
+- **Pages load faster on slow connections.** The app's scripts and styles are now sent compressed, whatever proxy is in front. The Nginx template now compresses pages, API answers and CSV files too, but not when the page was opened from another site, because the size of a compressed page could help that site guess the session's CSRF token. **A server that already runs behind Nginx keeps its old configuration until the lines are added there by hand** (`docs/install.md`, section 4).
+
+### Fixed
+
+- **The record and the issues of a very large site take less of the web app's memory.** On a made-up site of 10,000 pages, opening either could end the web app for everybody, until it started again. One person can now open them; two records of that size at once, or one of 14,000 pages, can still end it. To put the security nonce on the page's own scripts, the app searched the whole page as one text, and the search first made a copy of it of about 100 MB. The page is now searched in the pieces it was drawn in. Every script still carries the nonce, and the page reads the same, to the letter.
+- **A verdict or a scan while a file is being sent no longer makes the file skip rows.** The file is the list as it stood when the download began. What has since been judged, fixed or removed, and was not yet sent, is left out; everything else is in it once.
+- A page left open while a scan runs stays as it is when the connection drops or the server restarts, and shows the new result when it can. It used to go blank. Someone whose session has ended is sent to sign in.
+- When one scan ended and another began at once, the record went on showing the old result.
+- "Scanned again" is no longer shown when a request to scan a page again was withdrawn, or when the scan was cancelled or failed.
+
 ## [1.0.40] - 2026-12-26
 
 ### Added

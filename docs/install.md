@@ -61,6 +61,32 @@ Use this when Nginx already owns ports 80 and 443, as on a Laravel Forge server.
 
 3. Replace the site's Nginx configuration with `deploy/nginx-site.conf.template`, putting your domain where it says `A11YBLICK_DOMAIN` (in Forge: the site's "Edit Nginx configuration"), and reload Nginx. The two lines that matter if you write your own: `proxy_buffering off` (the live scan status is a stream) and `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for` (sign-in limits are counted by address).
 
+   **Compression.** The `gzip` lines in the template make long lists much smaller on a slow connection. They compress an answer only when the browser says that the app itself, or the person, asked for it (`Sec-Fetch-Site: same-origin` or `none`). A page opened from another site is sent uncompressed, because a signed-in page holds the session's CSRF token and the size of a compressed page can give away what is in it (the BREACH attack). Keep that condition if you write your own configuration. The lines take effect whatever `nginx.conf` says about gzip. A Brotli module is a separate matter: if the server has one, add `brotli off;` beside `gzip off;`.
+
+   A server set up earlier keeps its old configuration: an update of a11yblick does not change it, and everything goes on working without these lines. To add them:
+
+   1. See what is in force now: `sudo nginx -T | grep -nE 'gzip|brotli'`. If `gzip on;` is there already, pages are being compressed for every request, those opened from another site included; the lines below narrow that for a11yblick alone.
+   2. Keep a copy of the site's configuration.
+   3. Paste this inside the site's `location / {`, above `proxy_pass`, and change nothing else:
+
+      ```nginx
+      # a11yblick compression: begin
+      gzip off;
+      if ($http_sec_fetch_site ~ "^(same-origin|none)$") {
+          gzip on;
+      }
+      gzip_types application/json text/csv;
+      gzip_comp_level 5;
+      gzip_min_length 1024;
+      gzip_proxied any;
+      gzip_vary on;
+      # a11yblick compression: end
+      ```
+
+   4. Check it, and reload only if the check passes: `sudo nginx -t && sudo systemctl reload nginx`. Gzip lines in `nginx.conf` or in the `server` block may stay. Only a `gzip` line already inside the same `location /` must go: Nginx refuses the same directive twice in one block, and `nginx -t` says so.
+
+   To undo it, delete the lines from `begin` to `end` and run the same command again.
+
 The app listens on port 5150 of `127.0.0.1` (not 3000, which other programs often take). If another program on the server uses 5150, set `A11YBLICK_PORT` in `deploy/.env` and the same port in the Nginx configuration.
 
 ## 5. First sign-in

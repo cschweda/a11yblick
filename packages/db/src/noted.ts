@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { loadRuleMap } from "@a11yblick/scan-core";
+import { loadRuleMap } from "@a11yblick/scan-core/light";
 import { checkHelp, faultHelp } from "./help.ts";
 import type { NewNote, Note, NoteAbout } from "./notes.ts";
 import type { Db } from "./open.ts";

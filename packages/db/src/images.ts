@@ -83,6 +83,17 @@ export function imagePages(db: Db, siteId: number): ImagePages {
   return { looked: seen.looked > 0, pages: pages(), of: latestPages(db, siteId).filter((p) => p.included).length, fileName: pages("file-name"), text: pages("text"), unread: seen.unread + toAnswer, toAnswer, history: history.map((h) => ({ ...h })) };
 }
 
+/**
+ * Only the two figures the score's history keeps (§7.6): `looked` and `pages`
+ * of imagePages(), for a caller that has just read the site's pages.
+ * `counted` is those in the score whose results could be read.
+ */
+export function imageCount(db: Db, siteId: number, counted: ReadonlySet<number>): Pick<ImagePages, "looked" | "pages"> {
+  const { looked } = db.prepare("select exists (select 1 from pages p join page_results r on r.id = p.latest_scanned_result_id where p.site_id = ? and r.images_unread is not null) as looked").get(siteId) as { looked: number };
+  const rows = db.prepare(`select distinct page_id from (${ALL})`).all(siteId, siteId) as { page_id: number }[];
+  return { looked: looked === 1, pages: rows.filter((r) => counted.has(r.page_id)).length };
+}
+
 export function imageRows(db: Db, siteId: number, part: { limit?: number; offset?: number } = {}): { total: number; rows: ImageRow[] } {
   const rows = all(db, siteId);
   const from = part.offset ?? 0;

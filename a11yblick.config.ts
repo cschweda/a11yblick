@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.40",
+  version: "1.0.41",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -399,6 +399,16 @@ export const scoring: { whenPagesUnread: "provisional" | "none" } = {
  * score, and none of it says a site conforms to WCAG.
  */
 export const scoreColours = { good: 90, caution: 70 } as const;
+
+/**
+ * A screen left open while a scan of its site waits or runs (design §6.4).
+ * `lookSeconds`: how often it asks how the scan stands, a small question.
+ * Everything it shows is a large one. That is read again when a scan has
+ * ended, and in between when pages have been stored, but not within
+ * `rereadSeconds` of the last time, nor within `rereadRest` times as long as
+ * that took. Nothing here changes a result.
+ */
+export const openScreen = { lookSeconds: 5, rereadSeconds: 60, rereadRest: 20 } as const;
 
 export const scanning = {
   /**
@@ -577,6 +587,12 @@ export const crawl = {
    * change: an address to visit is always listed (the page cap bounds those).
    */
   addressesNoted: 50_000,
+  /**
+   * Addresses written to a scan's list in one go. Nobody else can write to the
+   * database meanwhile (the web app waits five seconds at most), so this is
+   * kept small. It changes how long that takes, never what is listed.
+   */
+  writtenAtOnce: 250,
   /** Sitemaps named by robots.txt that are read, at most. */
   robotsSitemaps: 5,
   /** Sitemap files read in one discovery, across every sitemap and index. */
@@ -643,6 +659,12 @@ export const crawl = {
   rescanList: { pages: 10_000, kilobytes: 2048 },
   /** Pages listed at most when such a list is opened in place; the rest are on the issue's own screen. */
   issuePagesListed: 500,
+  /**
+   * How often the worker looks, between its passes of two seconds, whether
+   * someone has asked for a check of one page. A look reads one number and no
+   * table.
+   */
+  lookMs: 200,
   /** "Check a page": at most this many waiting or running for one person. */
   spotChecksAtOnce: 3,
   /** "Check one page", for a page that belongs to no site: at most this many an hour for one person, so that the scanner cannot be made to press on someone else's server. */
@@ -956,5 +978,5 @@ export const settings: readonly Setting[] = [
  */
 export const otherVariables = "see the comment above" as const;
 
-const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, scanning, crawl, accounts, retention, ci, modules, mail, voicecap, settings } as const;
+const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, openScreen, scanning, crawl, accounts, retention, ci, modules, mail, voicecap, settings } as const;
 export default config;

@@ -1,4 +1,4 @@
-import { ratio } from "@a11yblick/scan-core";
+import { ratio } from "@a11yblick/scan-core/light";
 import { transaction } from "./open.ts";
 import type { Db } from "./open.ts";
 import { hasProofPicture, shotOf } from "./shots.ts";
