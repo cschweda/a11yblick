@@ -4,6 +4,12 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [Unreleased]
+
+### Changed
+
+- **The site, record and page screens are worked out faster, and so is the list of a site's scans.** Four indexes in the scan database: a page's newest result is found without sorting all of them, what a person judged a pass without reading every question of the site, a scan's score without reading the whole history, and a site's last completed scan without sorting its scans. The first takes the place of an older index. No score, record or wording changes.
+
 ## [1.0.40] - 2026-12-26
 
 ### Added
