@@ -28,6 +28,11 @@ export default defineNuxtConfig({
   // Icons come from the bundle, never from a network service.
   icon: { serverBundle: "local", fallbackToApi: false },
   nitro: {
+    // The app's own scripts and styles are compressed once, at build time,
+    // and sent so whatever proxy is in front. They hold no data. Pages and
+    // answers are left to the proxy: they hold the session's CSRF token (see
+    // deploy/nginx-site.conf.template).
+    compressPublicAssets: { gzip: true, brotli: true },
     // The workspace packages (@a11yblick/db and what it uses) run as they
     // are, as TypeScript, from the workspace: they read files that sit
     // beside them (migrations, the rule map), which a bundle would lose.

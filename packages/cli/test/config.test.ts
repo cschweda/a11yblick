@@ -39,4 +39,20 @@ describe("a11yblick.config.ts", () => {
     const all = [config.ports.web.host, config.ports.web.dev, config.ports.demoSite.dev];
     expect(new Set(all).size).toBe(all.length);
   });
+
+  it("compresses behind Nginx only what the app or the person asked for, and never the live status", () => {
+    const nginx = readFileSync(new URL("../../../deploy/nginx-site.conf.template", import.meta.url), "utf8").replace(/^\s*#.*$/gm, "");
+    // Off unless the browser says who asked: a signed-in page holds the CSRF token.
+    expect(nginx.match(/\bgzip (on|off);/g)).toEqual(["gzip off;", "gzip on;"]);
+    const rule = /if \(\$http_sec_fetch_site ~ "([^"]+)"\) \{\s*gzip on;\s*\}/.exec(nginx)![1]!;
+    const compressed = ["cross-site", "same-site", "", "none", "same-origin", "not-same-origin", "none, cross-site"].filter((from) => new RegExp(rule).test(from));
+    expect(compressed).toEqual(["none", "same-origin"]);
+    const types = /gzip_types ([^;]+);/.exec(nginx)![1]!.split(/\s+/);
+    expect(types).toEqual(["application/json", "text/csv"]);
+    expect(nginx).toContain("proxy_buffering off;");
+    // The block people paste by hand says the same as the template.
+    const block = (text: string) => /a11yblick compression: begin([\s\S]*?)#\s*a11yblick compression: end/.exec(text)![1]!.replace(/^\s*#.*$/gm, "").replace(/\s+/g, " ").trim();
+    const read = (file: string) => readFileSync(new URL(`../../../${file}`, import.meta.url), "utf8");
+    expect(block(read("docs/install.md"))).toBe(block(read("deploy/nginx-site.conf.template")));
+  });
 });

@@ -118,6 +118,55 @@ describe("before anyone has an account", () => {
   });
 });
 
+describe("compression", () => {
+  const raw = async (path: string, headers: Record<string, string>, method = "GET") => {
+    const { request } = await import("node:http");
+    return new Promise<{ headers: Record<string, string | string[] | undefined>; body: Buffer }>((done, no) => {
+      const ask = request(`${origin}${path}`, { method, headers }, (res) => {
+        const parts: Buffer[] = [];
+        res.on("data", (part: Buffer) => parts.push(part));
+        res.on("end", () => done({ headers: res.headers, body: Buffer.concat(parts) }));
+      });
+      ask.on("error", no);
+      ask.end();
+    });
+  };
+
+  it("sends the app's own scripts and styles compressed, the same once unpacked, and kept by the browser", async () => {
+    const { brotliDecompressSync, gunzipSync } = await import("node:zlib");
+    const page = await (await call("/login")).text();
+    const files = [/\/_nuxt\/[\w.-]+\.js/, /\/_nuxt\/[\w.-]+\.css/].map((p) => p.exec(page)![0]);
+    for (const file of files) {
+      const plain = await raw(file, {});
+      expect(plain.headers["content-encoding"]).toBeUndefined();
+      expect(Number(plain.headers["content-length"])).toBe(plain.body.length);
+      for (const [accept, encoding, unpack] of [["gzip", "gzip", gunzipSync], ["gzip, deflate, br, zstd", "br", brotliDecompressSync]] as const) {
+        const packed = await raw(file, { "accept-encoding": accept });
+        expect(packed.headers["content-encoding"]).toBe(encoding);
+        expect(packed.headers.vary).toMatch(/Accept-Encoding/i);
+        expect(packed.headers["cache-control"]).toBe(plain.headers["cache-control"]);
+        expect(packed.headers["cache-control"]).toMatch(/immutable/);
+        expect(packed.headers["content-type"]).toBe(plain.headers["content-type"]);
+        expect(Number(packed.headers["content-length"])).toBe(packed.body.length);
+        expect(packed.body.length).toBeLessThan(plain.body.length / 2);
+        expect(unpack(packed.body).equals(plain.body)).toBe(true);
+        const head = await raw(file, { "accept-encoding": accept }, "HEAD");
+        expect([head.headers["content-encoding"], head.headers["content-length"], head.body.length]).toEqual([encoding, packed.headers["content-length"], 0]);
+      }
+    }
+  });
+
+  it("never compresses a page or an answer by itself: they hold the session's CSRF token", async () => {
+    for (const from of ["cross-site", "same-site", "none", "same-origin"]) {
+      for (const path of ["/", "/api/auth/me", "/api/sites"]) {
+        const answer = await raw(path, { cookie: who.admin.cookie, "accept-encoding": "gzip, br", "sec-fetch-site": from });
+        expect(answer.headers["content-encoding"], `${path} ${from}`).toBeUndefined();
+      }
+    }
+    expect((await raw("/", { cookie: who.admin.cookie })).body.toString()).toContain(who.admin.csrf);
+  });
+});
+
 describe("the public summary", () => {
   it("does not exist until an admin turns it on", async () => {
     expect((await call("/api/public/summary")).status).toBe(401);
@@ -264,7 +313,12 @@ describe("a start that finds the database busy", () => {
       expect(scripts.length).toBeGreaterThan(0);
       for (const script of scripts) expect(script).toContain("nonce=");
     } finally {
-      second.kill();
+      // Gone before the lock is: else it takes the backup it waited for, in the folder being deleted.
+      const gone = new Promise((done) => second.once("exit", done));
+      if (second.exitCode === null && second.signalCode === null) {
+        second.kill();
+        await gone;
+      }
       scan.exec("rollback");
       scan.close();
       rmSync(other, { recursive: true, force: true });

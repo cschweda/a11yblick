@@ -31,6 +31,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 - When one scan ended and another began at once, the record went on showing the old result.
 - "Scanned again" is no longer shown when a request to scan a page again was withdrawn, or when the scan was cancelled or failed.
 - **The web app starts faster and needs less memory.** It loaded both rule engines at every start, though only the scanner uses them. It no longer does, and neither do the commands that scan nothing (`status`, `doctor`, `backup`, `restore`, `notes`, `admin create`, `--help`). Scans, scores and screens are unchanged.
+- **Pages load faster on slow connections.** The app's scripts and styles are now sent compressed, whatever proxy is in front. The Nginx template now compresses pages, API answers and CSV files too, but not when the page was opened from another site, because the size of a compressed page could help that site guess the session's CSRF token. **A server that already runs behind Nginx keeps its old configuration until the lines are added there by hand** (`docs/install.md`, section 4).
 
 ## [1.0.40] - 2026-12-26
 
