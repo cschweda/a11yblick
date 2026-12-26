@@ -3,7 +3,7 @@ import type { MeasuredEnough, SymbolsOnly, ReviewGroup, ReviewRow } from "@a11yb
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; symbols: SymbolsOnly | null; rows: (ReviewRow & Partial<ReviewGroup> & { shot: { at: string; width: number; height: number } | null })[]; pageSize: number; start: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
+const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; symbols: SymbolsOnly | null; rows: (ReviewRow & Partial<ReviewGroup> & { notesOn: number; shot: { at: string; width: number; height: number } | null })[]; pageSize: number; start: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
 const mayDownload = useMayDownload();
 const csv = computed(() => {
   const query = new URLSearchParams(Object.entries(route.query).flatMap(([k, v]) => (typeof v === "string" && k !== "page" && k !== "skip" ? [[k, v]] : [])));
@@ -263,6 +263,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
                   <span class="muted"> A measurement from the page as drawn, for your judgment; it is not a result.</span>
                 </span>
               </div>
+              <NotesFold :site-id="id" :about="`review:${r.id}`" :what="about(r)" :count="r.notesOn" />
               <div v-if="r.focus" class="focusseen">
                 <div class="focuspair">
                   <figure v-for="view in ['before', 'after'] as const" :key="view">

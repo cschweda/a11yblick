@@ -41,6 +41,8 @@ const from = (id: number) => (props.pictures ? `${props.pictures}/${id}` : undef
         </div>
         <p v-if="p.ownToo" class="small">This page also has failures of its own, which are for the people who run {{ site }} to fix and are not listed here.</p>
       </section>
+      <!-- The app's own screen puts its notes here; the report sent by link has none. -->
+      <slot name="notes" :host="s.host" :who="nameOf(s)" />
     </article>
     <section v-if="noFailure.length" class="panel" aria-labelledby="quiet-h">
       <h3 id="quiet-h" style="margin-top: 0">Other content from elsewhere, with no failure recorded</h3>
@@ -49,7 +51,7 @@ const from = (id: number) => (props.pictures ? `${props.pictures}/${id}` : undef
         <table class="t">
           <caption class="sr-only">Other content from elsewhere</caption>
           <thead><tr><th scope="col" class="count">No.</th><th scope="col">From</th><th scope="col">Pages</th></tr></thead>
-          <tbody><tr v-for="(q, nth) in noFailure" :key="q.host"><td class="count num">{{ fmtInt(nth + 1) }}</td><th scope="row">{{ nameOf(q) }}<div v-if="q.name" class="small mono" style="font-weight: 400">{{ q.host }}</div></th><td class="rep-urls"><div v-for="p in q.pages.slice(0, 10)" :key="p.id"><a :href="p.url" rel="noopener noreferrer">{{ p.url }}</a></div><div v-if="q.pages.length > 10" class="small muted">and {{ plural(q.pages.length - 10, "more page") }}</div></td></tr></tbody>
+          <tbody><tr v-for="(q, nth) in noFailure" :key="q.host"><td class="count num">{{ fmtInt(nth + 1) }}</td><th scope="row">{{ nameOf(q) }}<div v-if="q.name" class="small mono" style="font-weight: 400">{{ q.host }}</div><slot name="quiet" :host="q.host" :who="nameOf(q)" /></th><td class="rep-urls"><div v-for="p in q.pages.slice(0, 10)" :key="p.id"><a :href="p.url" rel="noopener noreferrer">{{ p.url }}</a></div><div v-if="q.pages.length > 10" class="small muted">and {{ plural(q.pages.length - 10, "more page") }}</div></td></tr></tbody>
         </table>
       </div>
     </section>
