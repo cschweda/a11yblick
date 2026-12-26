@@ -6,7 +6,7 @@ import type { Db } from "@a11yblick/db";
 import { chromium } from "playwright";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { backup, createAdmin, doctor, doctorText, listBackups, restore, status } from "../src/ops.ts";
+import { backup, createAdmin, doctor, doctorText, listBackups, notesCsv, restore, status } from "../src/ops.ts";
 import { scanSite } from "../src/scan-site.ts";
 import { testSite } from "./site.ts";
 import type { TestSite } from "./site.ts";
@@ -139,6 +139,8 @@ describe("backup and restore", () => {
     });
     const accounts = auth.openAuthDb(accountsFile);
     await auth.createUser(accounts, { email: "later@example.org", name: "Later", role: "viewer", password: "lantern pebble harbor 77 quilt" });
+    // Someone answers, and it is written down. Notes are kept for good, whatever is restored.
+    auth.addNote(accounts, { site: { id: 1, name: "Demo", address: site.origin, createdAt: "2020-01-01T00:00:00.000Z" }, by: { name: "Admin", email: "admin@example.org" }, about: { kind: "site", id: "", what: "The site as a whole", check: null, pageUrl: null, foundAt: null }, outcome: "will-not-fix", person: "Dana", body: "We will not fix this." });
     accounts.close();
     expect(picture(dbFile)).not.toBe(before);
     expect(withDb((db) => siteScore(db, 1).score)).not.toBe(scoreBefore);
@@ -156,6 +158,10 @@ describe("backup and restore", () => {
     // A session and an invitation that were in the backup do not come back to life.
     expect(auth.sessionFor(restored, session)).toBeNull();
     expect(auth.sharedReportFor(restored, shared)).toBeNull();
+    expect(auth.allNotes(restored).map((n) => n.body)).toEqual(["We will not fix this."]);
+    expect(said.join("\n")).toMatch(/1 note written since the backup was kept/);
+    expect([...notesCsv(accountsFile)].join("")).toContain("We will not fix this.");
+    expect(doctorText(doctor({ db: dbFile, accounts: accountsFile }))).toMatch(/1 note, each as it was written/);
     expect(said.join("\n")).toMatch(/1 link to a shared report/);
     expect(restored.prepare("select count(*) as n from invitations where accepted_at is null and revoked_at is null").get()).toEqual({ n: 0 });
     restored.close();

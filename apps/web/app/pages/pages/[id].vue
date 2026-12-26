@@ -353,6 +353,8 @@ const titleOf = (url: string) => {
       </div>
     </section>
 
+    <NotesPanel :site-id="data.site.id" :about="`page:${id}`" what="this page" />
+
     <section class="section panel" aria-labelledby="hist-h">
       <h2 id="hist-h"><span id="history"></span>Scan history</h2>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
