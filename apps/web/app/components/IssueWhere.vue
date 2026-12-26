@@ -5,7 +5,7 @@ import type { Scanning } from "../composables/scan";
 // on, as a link to that page's findings, then a button that lists the others
 // in place. With `canScan`, each page can be scanned again from here.
 type Where = { id: number; url: string };
-const props = defineProps<{ issueId: number; pages: number; where: Where[] | undefined; canScan?: boolean; scanning?: Scanning | null }>();
+const props = defineProps<{ issueId: number; pages: number; where: Where[] | undefined; canScan?: boolean; scanning?: Scanning | null; scans: number }>();
 defineEmits<{ asked: [] }>();
 const all = ref<Where[] | null>(null);
 const busy = ref(false);
@@ -29,7 +29,7 @@ async function toggle() {
 <template>
   <div v-if="where?.length" class="where">
     <ul class="plainlist">
-      <li v-for="w in shown" :key="w.id"><span class="sr-only">On page </span><PageCell :id="w.id" :url="w.url" :can-scan="canScan ?? false" :scanning="scanning" @asked="$emit('asked')" /></li>
+      <li v-for="w in shown" :key="w.id"><span class="sr-only">On page </span><PageCell :id="w.id" :url="w.url" :can-scan="canScan ?? false" :scanning="scanning" :scans="scans" @asked="$emit('asked')" /></li>
       <li v-if="all && rest"><NuxtLink :to="`/issues/${issueId}`">and {{ plural(rest, "more page") }}<span class="sr-only"> with this issue ({{ issueId }})</span></NuxtLink></li>
     </ul>
     <button v-if="all || rest" type="button" class="linkbutton noprint" :aria-expanded="all !== null" :disabled="busy" @click="toggle">{{ all ? "Show fewer pages" : `Show ${plural(rest, "more page")}` }}<span class="sr-only"> with this issue ({{ issueId }})</span></button>

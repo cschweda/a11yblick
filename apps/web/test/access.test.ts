@@ -531,6 +531,17 @@ describe("roles", () => {
     expect(db.prepare("select name from sites where id = ?").get(siteA)).toEqual({ name: "Site A, renamed" });
   });
 
+  it("a screen's data and the small question agree on how the site's scans stand, and the record leaves the pages out", async () => {
+    const get = async (path: string) => (await (await call(`/api/sites/${siteA}/${path}`, { as: who.viewer })).json()) as { scanning: unknown; progress: Record<string, number> };
+    const standing = await get("scanning");
+    expect(Object.keys(standing)).toEqual(["scanning", "progress"]);
+    expect(standing.progress).toEqual({ ended: expect.any(Number), completed: expect.any(Number), pagesRead: expect.any(Number) });
+    for (const path of ["issues", "pages"]) expect(await get(path), path).toMatchObject(standing);
+    const { ended, completed } = standing.progress;
+    expect((await get("record")).progress).toEqual({ ended, completed });
+    expect((await call(`/api/sites/${siteB}/scanning`, { as: who.viewer })).status).toBe((await call(`/api/sites/${siteB}/issues`, { as: who.viewer })).status);
+  });
+
   it("an AAA issue is not to be had, even by its address, until the site's settings ask for it", async () => {
     const scan = Number(db.prepare("insert into scans (site_id, type, trigger, state, versions, engine_versions, rule_map_version, formula_version, started_at, finished_at) values (?, 'full', 'user', 'completed', '{}', 'alfa 1 / axe 1', '1', '1', '2026-12-01', '2026-12-01')").run(siteA).lastInsertRowid);
     const issue = Number(db.prepare("insert into issues (site_id, fingerprint, check_id, criteria, scored, state, first_seen_scan, last_seen_scan) values (?, 'aaa-1', 'target-size-enhanced', '[\"2.5.5\"]', 0, 'open', ?, ?)").run(siteA, scan, scan).lastInsertRowid);

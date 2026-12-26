@@ -1,25 +1,19 @@
 <script setup lang="ts">
 import type { SiteRecord } from "@a11yblick/db";
-import type { Scanning } from "../../../composables/scan";
+import type { Progress, Scanning } from "../../../composables/scan";
 
 // A site's record: one page to print, save as a PDF or read aloud in a
 // meeting. Everything on it is the site as it stands when the page is opened.
 const id = Number(useRoute().params.id);
-const { data, refresh } = await usePageData<SiteRecord & { where: Record<number, { id: number; url: string }[]>; canEdit: boolean; scanning: Scanning | null }>(`/api/sites/${id}/record`);
+const { data, reread } = await usePageData<SiteRecord & { where: Record<number, { id: number; url: string }[]>; canEdit: boolean; scanning: Scanning | null; progress: Progress }>(`/api/sites/${id}/record`);
 // A page can be scanned again from the list below. The record is long, so
 // while a scan runs only that is asked, and the record is read when it ends.
-const scanning = ref(data.value.scanning);
 const rescanned = ref(false);
-const look = async () => {
-  const now = (await api<{ scanning: Scanning | null }>(`/api/sites/${id}/scanning`)).scanning;
-  if (scanEnded(scanning.value, now)) await refresh();
-  scanning.value = now;
-};
+const { scanning, scans, asked: look } = useScanning(data, reread, () => (rescanned.value = true));
 const asked = () => {
   rescanned.value = false;
-  return look().catch(() => {});
+  return look();
 };
-useScanWatch(() => scanning.value, look, () => (rescanned.value = true));
 const r = computed(() => data.value);
 const print = () => window.print();
 const mayDownload = useMayDownload();
@@ -124,7 +118,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
           <tbody>
             <tr v-for="(page, nth) in r.pages" :key="page.id">
               <td class="count num">{{ fmtInt(nth + 1) }}</td>
-              <th scope="row" class="wide" style="font-weight: 400; overflow-wrap: anywhere"><PageCell :id="page.id" :url="page.url" mono :can-scan="r.canEdit && !page.setAside" :scanning="scanning" @asked="asked" /></th>
+              <th scope="row" class="wide" style="font-weight: 400; overflow-wrap: anywhere"><PageCell :id="page.id" :url="page.url" mono :can-scan="r.canEdit && !page.setAside" :scanning="scanning" :scans="scans" @asked="asked" /></th>
               <td>
                 <NuxtLink :to="`/pages/${page.id}#history`">{{ page.status ?? "not scanned" }}</NuxtLink><span v-if="page.status && !page.included" class="muted"> (not in the score)</span>
                 <div v-if="page.status !== 'scanned'" class="small why">{{ whyNotRead(page.status, page.reason, page.httpStatus) }}<span v-if="page.reason" class="muted mono" style="display: block; overflow-wrap: anywhere">{{ page.reason }}</span><span v-if="page.triedAt" class="muted" style="display: block">Tried <AppTime :at="page.triedAt" format="short" /></span></div>
@@ -155,7 +149,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
             <tbody>
               <tr v-for="(i, nth) in g.issues" :key="i.id">
                 <td class="count num">{{ fmtInt(nth + 1) }}</td>
-                <th scope="row" class="wide"><NuxtLink :to="`/issues/${i.id}`">{{ i.title }}</NuxtLink><IssueWhere :issue-id="i.id" :pages="i.pages" :where="r.where[i.id]" :can-scan="r.canEdit" :scanning="scanning" @asked="asked" /></th>
+                <th scope="row" class="wide"><NuxtLink :to="`/issues/${i.id}`">{{ i.title }}</NuxtLink><IssueWhere :issue-id="i.id" :pages="i.pages" :where="r.where[i.id]" :can-scan="r.canEdit" :scanning="scanning" :scans="scans" @asked="asked" /></th>
                 <td>{{ foundByWord(i.foundBy) }}</td>
                 <td>{{ ownerWord(i.owner) }}</td>
                 <td class="r">{{ fmtInt(i.pages) }}</td>
