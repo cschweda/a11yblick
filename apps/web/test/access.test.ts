@@ -313,7 +313,12 @@ describe("a start that finds the database busy", () => {
       expect(scripts.length).toBeGreaterThan(0);
       for (const script of scripts) expect(script).toContain("nonce=");
     } finally {
-      second.kill();
+      // Gone before the lock is: else it takes the backup it waited for, in the folder being deleted.
+      const gone = new Promise((done) => second.once("exit", done));
+      if (second.exitCode === null && second.signalCode === null) {
+        second.kill();
+        await gone;
+      }
       scan.exec("rollback");
       scan.close();
       rmSync(other, { recursive: true, force: true });
