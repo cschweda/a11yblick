@@ -19,6 +19,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 ### Fixed
 
 - **Downloading the scan ledger no longer gets slower and slower as the ledger grows.** Each part of the file counted the whole ledger again and stepped over every entry already sent; it now goes on from the last entry sent. At today's sizes this saves a fraction of a second. With 300,000 entries, which takes an instance scanning 3,000 pages a week about two years, a test download fell from 37 seconds to 3. The file is the same, but for one thing: an entry written while a file is being sent no longer makes another entry appear in it twice.
+- **Finding a site's pages takes time in step with its size.** For every address found, the scanner counted the scan's whole list again, so a site ten times as large took far longer than ten times as long, and pages being scanned beside it stood still meanwhile. The list is now counted once for each sitemap or page of links, and written down some addresses at a time. Which addresses are visited or left out, and why, is the same.
 
 ## [1.0.40] - 2026-12-26
 
