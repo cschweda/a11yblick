@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
-import type { Browser, Page } from "playwright";
+import type { Browser, Locator, Page } from "playwright";
 import { labelSet } from "./content-code.ts";
 import { compareEngines } from "./engine-compare.ts";
 import { crossCheck } from "./cross-check.ts";
@@ -143,8 +143,15 @@ const typedName = (name: string): RegExp =>
  */
 async function pressInBox(page: Page, name: string): Promise<string | null> {
   if (checkPopUp(await agent(page, "popUp")).behind === 0) return null;
-  const button = page.getByRole("dialog").or(page.getByRole("alertdialog")).getByRole("button", { name: typedName(name) }).first();
-  if ((await button.count()) === 0) return null;
+  const named = await page.getByRole("dialog").or(page.getByRole("alertdialog")).getByRole("button", { name: typedName(name) }).all();
+  // A page can hold other dialogs, with a button of the same name, that are not the one in front.
+  const inFront = (el: Element): boolean => {
+    for (let at: Element | null = el; at; at = at.parentElement ?? ((at.getRootNode() as ShadowRoot).host || null)) if (at.getAttribute("aria-modal") === "true" || at.matches("dialog:modal")) return true;
+    return false;
+  };
+  let button: Locator | null = null;
+  for (const one of named.slice(0, 20)) if (!button && (await one.evaluate(inFront, undefined, { timeout: scanning.popUp.pressMs }).catch(() => false))) button = one;
+  if (!button) return null;
   const address = () => page.url().split("#")[0];
   const before = address();
   try {
@@ -550,6 +557,9 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
           }
           const closed = await closedParts(page);
           const onScreen = async (): Promise<Box[]> => {
+            // Moved to where the picture shows it, before its place is asked. What starts again at once gets no picture.
+            await agent(page, "holdStill", false);
+            if ((await agent<boolean>(page, "isStill", false)) !== true) throw new Error("the page does not stand still");
             const boxes = checkBoxes(await agent(page, "privateOnScreen"));
             const hidden = await closed.boxes();
             if (!hidden.length) return boxes;
@@ -615,6 +625,14 @@ async function takeShot(page: Page, findings: Finding[], maxHeight: number = SHO
   await page.evaluate(() => window.scrollTo(0, 0));
   // What an earlier picture added goes first: thousands of blocks, each with its styles, are not to be described too.
   await agent<void>(page, "clearShot");
+  // What moves goes first to where the picture will show it. A page that starts it again each time is stopped where it is.
+  let moving = 1;
+  for (let i = 0; i < 3 && moving; i++) {
+    moving = Number(await agent(page, "holdStill", false));
+    if (moving) await page.waitForTimeout(scanning.picture.stillMs);
+  }
+  const paused = moving > 0;
+  if (paused) await agent(page, "holdStill", true);
   const closed = await closedParts(page);
   const covered = await closed.boxes().finally(() => closed.close());
   const ready = checkShot(await agent(page, "prepareShot", wanted, SHOT_MAX_MARKS, covered, scanning.picture.maxCovered), SHOT_MAX_MARKS);
@@ -622,10 +640,11 @@ async function takeShot(page: Page, findings: Finding[], maxHeight: number = SHO
   if (!ready.ok) throw new Error("the blocked-out parts could not be put on top of the page");
   const width = Math.min(ready.width, 1920);
   const height = Math.min(ready.height, maxHeight);
-  const jpeg = await page.screenshot({ type: "jpeg", quality: 55, fullPage: true, clip: { x: 0, y: 0, width, height }, animations: "disabled", caret: "hide", timeout: 15_000 });
+  const jpeg = await page.screenshot({ type: "jpeg", quality: 55, fullPage: true, clip: { x: 0, y: 0, width, height }, animations: paused ? "allow" : "disabled", caret: "hide", timeout: 15_000 });
   // The page's scripts ran while the picture was taken: one that took the blocks away, or moved what is under them, has no picture.
   const after = await closedParts(page);
   const still = await after.boxes().finally(() => after.close());
+  if (ready.hidden > 0 && (await agent<boolean>(page, "isStill", paused)) !== true) throw new Error("the page moved while its picture was taken");
   if ((await agent<boolean>(page, "shotStands", still)) !== true) throw new Error("the page changed while its picture was taken");
   const marks = ready.marks.filter((m) => m.y < height && m.x < width);
   const review = [...new Set(findings.filter((f) => f.outcome === "needsReview" && f.nodePath).map((f) => f.nodePath!))].slice(0, SHOT_MAX_PLACES);

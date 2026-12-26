@@ -8,5 +8,5 @@ export default heavyHandler(async (event) => {
   const { site, siteId, canEdit } = await siteOf(event);
   const { accounts, auth } = await core();
   const about = await noteAbout(siteId, getQuery(event).about);
-  return { canEdit, max: auth.NOTE_MAX, notes: auth.notesOn(accounts, noteSite(site), about) };
+  return { address: site.base_url, canEdit, max: auth.NOTE_MAX, notes: auth.notesOn(accounts, noteSite(site), about) };
 });

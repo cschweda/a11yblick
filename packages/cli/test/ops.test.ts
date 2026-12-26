@@ -146,7 +146,12 @@ describe("backup and restore", () => {
     expect(withDb((db) => siteScore(db, 1).score)).not.toBe(scoreBefore);
 
     // Someone is signed in and an invitation is open when the backup is put back; the summary was public then and is not now.
-    const said = await restore({ db: dbFile, from: taken, accounts: accountsFile, force: true });
+    // While the app still has the accounts open, however idle, what it writes next would be lost.
+    const open = auth.openAuthDb(accountsFile);
+    withDb((db) => workerStopped(db));
+    await expect(restore({ db: dbFile, from: taken, accounts: accountsFile })).rejects.toThrow(/accounts database is in use/);
+    open.close();
+    const said = await restore({ db: dbFile, from: taken, accounts: accountsFile });
     expect(said.join("\n")).toMatch(/Everyone is signed out/);
     expect(picture(dbFile)).toBe(before);
     expect(withDb((db) => siteScore(db, 1).score)).toBe(scoreBefore);
@@ -162,6 +167,9 @@ describe("backup and restore", () => {
     expect(said.join("\n")).toMatch(/1 note written since the backup was kept/);
     expect([...notesCsv(accountsFile)].join("")).toContain("We will not fix this.");
     expect(doctorText(doctor({ db: dbFile, accounts: accountsFile }))).toMatch(/1 note, each as it was written/);
+    // One carried over is missed too, should it be taken away later.
+    expect(auth.verifyNotes(restored)).toMatchObject({ ok: true, notes: 1 });
+    expect(auth.auditLog(restored, { action: "note.carried" })).toHaveLength(1);
     expect(said.join("\n")).toMatch(/1 link to a shared report/);
     expect(restored.prepare("select count(*) as n from invitations where accepted_at is null and revoked_at is null").get()).toEqual({ n: 0 });
     restored.close();

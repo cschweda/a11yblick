@@ -541,6 +541,8 @@ export const scanning = {
     maxHeightPx: 6_000,
     /** Failing elements outlined and numbered in one picture, at most. */
     maxMarks: 60,
+    /** After the animations of a page are stopped for its picture, it has this long to start them again; then they are stopped where they are. */
+    stillMs: 50,
     /** Places covered in grey in one picture, at most; a page with more gets no picture. */
     maxCovered: 3_000,
     /** A page with more frames than this gets no picture. */
@@ -727,6 +729,13 @@ export const accounts = {
   sharedReportDays: 365,
   /** The longest note, in characters: a long email thread fits. Notes are kept for good. */
   noteMaxChars: 60_000,
+  /**
+   * Notes one account can add in an hour, and in 24 hours. There is no limit
+   * on how many are kept; but none is ever deleted, so a script must not be
+   * able to fill the disk with them (security audit of December 26, 2026).
+   */
+  notesPerHour: 120,
+  notesPerDay: 500,
   /** The one-time setup link printed in the web container's log works for this long. */
   setupMinutes: 60,
 } as const;

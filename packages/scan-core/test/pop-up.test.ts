@@ -32,6 +32,8 @@ const PAGES: Record<string, string> = {
   "/banner": page(`<main>${MAIN}<span aria-hidden="true">→</span></main>${BOX()}`, CLOSE),
   // A button of the same name, outside any box.
   "/outside": page(`<main>${MAIN}<button type="button" onclick="document.title='Pressed'">Delete everything</button></main>`),
+  // A button of the same name in a box that is not the one in front.
+  "/two": page(`<div role="dialog" aria-label="Danger" style="position:absolute;top:600px"><button type="button" onclick="document.title='Pressed'">No thanks, I’ll explore</button></div><main inert>${MAIN}</main>${BOX()}`, CLOSE),
   "/field": page(`<main inert><h1>Editor</h1>${FIELD}</main>${BOX()}`, CLOSE),
   "/field-tall": page(`<main inert><h1>Editor</h1>${FIELD}<p style="position:absolute;top:5000px;margin:0">The end.</p></main>${BOX("", "background:#123;left:50%;top:50%;transform:translate(-50%,-50%)")}`, CLOSE),
   "/field-round": page(`<main inert><h1>Editor</h1>${FIELD}</main>${BOX("", "background:linear-gradient(90deg,#123,#124);border-radius:60px")}`, CLOSE),
@@ -124,6 +126,12 @@ describe("the button to press first", () => {
     const r = await scanPage(browser, `${origin}/outside`, { pressFirst: "Delete everything" });
     expect(r.title).toBe("Editor");
     expect(r.popUp).toBeUndefined();
+  }, 60_000);
+
+  it("is the one in the box in front, not one of the same name in another", async () => {
+    const r = await scanPage(browser, `${origin}/two`, { pressFirst: "No thanks, I’ll explore" });
+    expect(r.title).toBe("Editor");
+    expect(r.popUp).toMatchObject({ behind: 0, pressed: "No thanks, I’ll explore" });
   }, 60_000);
 
   it("that is not there changes nothing, and the box is still reported", async () => {

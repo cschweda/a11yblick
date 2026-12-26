@@ -86,7 +86,7 @@ describe("what a note is about", () => {
     const item = (db.prepare("select id from review_items").get() as { id: number }).id;
     const on = (kind: "site" | "page" | "issue" | "review" | "supplier", id: string | number, of = site) => noteSubject(db, of, kind, String(id), root);
     expect(on("page", pageId("/a"))).toMatchObject({ what: "The page", pageUrl: "https://one.test/a" });
-    expect(on("issue", issue)).toMatchObject({ id: String(issue), what: "Form field has no label", check: "form-label", pageUrl: "https://one.test/a", foundAt: expect.stringMatching(/Z$/) });
+    expect(on("issue", issue)).toMatchObject({ number: String(issue), what: "Form field has no label", check: "form-label", pageUrl: "https://one.test/a", foundAt: expect.stringMatching(/Z$/) });
     expect(on("supplier", "www.youtube.com")!.what).toBe("Content supplied by YouTube (www.youtube.com)");
     const review = on("review", item)!;
     expect(review.what).toMatch(/^Referred to a person: /);
@@ -106,5 +106,29 @@ describe("what a note is about", () => {
     expect(matters[0]!.open).toEqual(["Form field has no label"]);
     scan({ "/a": [], "/b": [] });
     expect(notedMatters(db, site, auth.siteNotes(accounts, whose), root).map((m) => [m.state, m.open.length])).toEqual([[null, 0], ["fixed", 0], [null, 0]]);
+  });
+
+  it("is never another problem or page that was given its number", () => {
+    const accounts = auth.openAuthDb(":memory:");
+    const whose = { id: 1, name: "One", address: "https://one.test/", createdAt: "2020-01-01T00:00:00.000Z" };
+    const put = (about: NonNullable<ReturnType<typeof noteSubject>>, body: string) => auth.addNote(accounts, { site: whose, by: { name: "Ada", email: "ada@example.org" }, about, outcome: "cannot-fix", person: "The vendor", body });
+    const before = rig();
+    before.scan({ "/a": [{ check: "form-label" }] });
+    const [issue, page] = [noteSubject(before.db, 1, "issue", "1", root)!, noteSubject(before.db, 1, "page", "1", root)!];
+    put(issue, "About the label");
+    put({ ...issue, id: "1" }, "About the label, as 1.0.41 kept it");
+    put(page, "About page a");
+    const notes = () => auth.siteNotes(accounts, whose);
+    // Both ways of keeping it are one matter, and are found from the issue.
+    expect(notedMatters(before.db, 1, notes(), root).map((m) => [m.kind, m.id, m.state, m.notes.length])).toEqual([["issue", "1", "open", 2], ["page", "1", null, 1]]);
+    expect(auth.notesOn(accounts, whose, issue).map((n) => n.seq)).toEqual([1, 2]);
+
+    // The scans go back to before all that, and the numbers go to something else.
+    const after = rig();
+    after.scan({ "/z": [{ check: "image-alt" }] });
+    const [otherIssue, otherPage] = [noteSubject(after.db, 1, "issue", "1", root)!, noteSubject(after.db, 1, "page", "1", root)!];
+    expect(auth.notesOn(accounts, whose, otherIssue)).toEqual([]);
+    expect(auth.notesOn(accounts, whose, otherPage)).toEqual([]);
+    expect(notedMatters(after.db, 1, notes(), root).map((m) => [m.kind, m.id, m.state, m.what])).toEqual([["issue", null, null, "Form field has no label"], ["issue", null, null, "Form field has no label"], ["page", null, null, "The page"]]);
   });
 });
