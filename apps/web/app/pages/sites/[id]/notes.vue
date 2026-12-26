@@ -4,7 +4,7 @@
 import type { auth, NotedMatter } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
-const { data, refresh } = await usePageData<{ site: { id: number; name: string; address: string }; at: string; canEdit: boolean; total: number; check: { ok: boolean; notes: number; firstWrong?: number }; last: auth.Note | null; matters: NotedMatter[] }>(`/api/sites/${id}/notes/report`);
+const { data, refresh } = await usePageData<{ site: { id: number; name: string; address: string }; at: string; canEdit: boolean; total: number; check: { ok: boolean; notes: number; wrong: number[] }; last: auth.Note | null; matters: NotedMatter[] }>(`/api/sites/${id}/notes/report`);
 const mayDownload = useMayDownload();
 const me = useMe();
 const link = (m: NotedMatter) => (m.kind === "page" ? `/pages/${m.id}` : m.kind === "issue" && m.state ? `/issues/${m.id}` : m.kind === "supplier" ? `/sites/${id}/others` : null);
@@ -49,7 +49,7 @@ const answers = (m: NotedMatter) => m.notes.filter((n) => n.outcome !== "told" &
     <section v-if="data.total" class="section panel" aria-labelledby="kept-h">
       <h2 id="kept-h" style="font-size: 1.375rem">How these notes are kept</h2>
       <p>The app has no way to change or delete a note, and its database refuses to. Notes are kept when the page, the issue or the site they are about is gone, and they are in every nightly backup. A correction is a further note.</p>
-      <p>Each note carries a hash of itself and of the note before it, so a note that was altered, or taken out from between others, shows. <strong v-if="data.check.ok">All {{ fmtInt(data.check.notes) }} notes kept by this installation were checked on <AppTime :at="data.at" />, and each is as it was written.</strong><strong v-else class="tone-bad">The check on <AppTime :at="data.at" /> found that note {{ data.check.firstWrong }} is not as it was written, or that one before it is missing.</strong></p>
+      <p>Each note carries a hash of itself and of the note before it, so a note that was altered, or taken out from between others, shows. <strong v-if="data.check.ok">All {{ fmtInt(data.check.notes) }} notes kept by this installation were checked on <AppTime :at="data.at" />, and each is as it was written.</strong><strong v-else class="tone-bad">The check on <AppTime :at="data.at" /> found {{ plural(data.check.wrong.length, "note") }} not as written, or with one missing before: number {{ data.check.wrong.slice(0, 20).join(", ") }}{{ data.check.wrong.length > 20 ? " and more" : "" }}.</strong></p>
       <p>This makes a change evident, not impossible. A person who controls the server could write the whole record anew, or remove the latest notes. The hash of the latest note, copied to someone outside, fixes every note up to it.</p>
       <p v-if="data.last" class="small">Latest note on this site: {{ data.last.seq }}, <AppTime :at="data.last.at" />. Its hash: <span class="mono" style="overflow-wrap: anywhere">{{ data.last.hash }}</span></p>
     </section>

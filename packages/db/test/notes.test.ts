@@ -43,14 +43,27 @@ describe("notes", () => {
     expect(() => db.exec("update notes set body = 'x'")).toThrow(/never changed/);
     expect(() => db.exec("delete from notes")).toThrow(/never deleted/);
     expect(() => db.exec("insert or replace into notes select * from notes")).toThrow(/never changed/);
-    expect(verifyNotes(db)).toEqual({ ok: true, notes: 1 });
+    expect(verifyNotes(db)).toEqual({ ok: true, notes: 1, wrong: [] });
+  });
+
+  it("hold as written whatever was pasted: half a character, a zero byte or a terminal's commands do not make one look changed", () => {
+    const db = fresh();
+    addNote(db, note({ body: "a\ud83d b\u0000c \u001b]0;x\u0007d\u009b2J\tand\r\nmore 😀", person: `${"x".repeat(199)}😀`, by: { name: "A\udc00", email: by.email }, site: { ...site, name: "One\u0000" } }), at);
+    expect(verifyNotes(db)).toEqual({ ok: true, notes: 1, wrong: [] });
+    const [kept] = allNotes(db);
+    expect(kept!.body).toBe("a\ufffd bc ]0;xd2J\tand\r\nmore 😀");
+    expect(kept!.siteName).toBe("One");
+    expect(() => addNote(db, note({ body: "\u0000\u001b" }), at)).toThrow(/Write the note/);
   });
 
   it("show it when someone gets around that", () => {
     const db = fresh();
     for (let i = 0; i < 3; i++) addNote(db, note({ body: `Note ${i}` }), later(i));
     db.exec("drop trigger notes_no_change; update notes set body = 'They agreed.' where seq = 2");
-    expect(verifyNotes(db)).toEqual({ ok: false, notes: 3, firstWrong: 2 });
+    expect(verifyNotes(db)).toEqual({ ok: false, notes: 3, wrong: [2] });
+    // Each one that was changed is named, not only the first.
+    db.exec("update notes set person = 'Nobody' where seq = 3");
+    expect(verifyNotes(db)).toEqual({ ok: false, notes: 3, wrong: [2, 3] });
     db.exec("drop trigger notes_no_delete; delete from notes where seq = 2");
     expect(verifyNotes(db)).toMatchObject({ ok: false });
   });
@@ -81,7 +94,7 @@ describe("notes", () => {
     addNote(live, note({ body: "Since the backup" }), later(1));
     expect(carryNotes(allNotes(live), restored)).toBe(1);
     expect(allNotes(restored)).toEqual(allNotes(live));
-    expect(verifyNotes(restored)).toEqual({ ok: true, notes: 2 });
+    expect(verifyNotes(restored)).toEqual({ ok: true, notes: 2, wrong: [] });
     expect(carryNotes(allNotes(live), restored)).toBe(0);
     const other = fresh();
     addNote(other, note({ body: "Something else" }), at);

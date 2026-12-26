@@ -76,16 +76,29 @@ const put = (db: Db, note: Note) => db.prepare(`insert into notes (${COLUMNS.map
 const last = (db: Db) => db.prepare(`${SELECT} order by seq desc limit 1`).get() as Note | undefined;
 const plain = (rows: unknown[]) => (rows as Note[]).map((r) => ({ ...r }));
 
+/**
+ * Text as the database gives it back, so that the hash of what was written is
+ * the hash of what is read: half of a character pair would come back as
+ * another character, and a zero byte can end the text. Control characters go
+ * too, but for tabs and line breaks: they show nothing, and a terminal obeys them.
+ */
+const clean = (text: string): string => text.toWellFormed().replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g, "");
+
 export function addNote(db: Db, input: NewNote, now: Date = new Date()): Note {
   if (!NOTE_OUTCOMES.includes(input.outcome)) throw new Error("Choose what happened.");
-  if (!input.body.trim()) throw new Error("Write the note first.");
-  if (input.body.length > NOTE_MAX) throw new Error(`This note is too long: ${input.body.length} characters, where ${NOTE_MAX} fit. Add it as two notes.`);
+  const body = clean(input.body);
+  if (!body.trim()) throw new Error("Write the note first.");
+  if (body.length > NOTE_MAX) throw new Error(`This note is too long: ${body.length} characters, where ${NOTE_MAX} fit. Add it as two notes.`);
   const { site, by, about } = input;
   return transaction(db, () => {
     const before = last(db);
-    const note = { seq: (before?.seq ?? 0) + 1, at: now.toISOString(), byName: by.name, byEmail: by.email, siteId: site.id, siteName: site.name, siteAddress: site.address, aboutKind: about.kind, aboutId: about.id, about: about.what, checkId: about.check, pageUrl: about.pageUrl, foundAt: about.foundAt, outcome: input.outcome, person: input.person.trim().slice(0, PERSON_MAX), body: input.body, prevHash: before?.hash ?? START };
-    const whole = { ...note, hash: hashOf(note) };
+    const note = { seq: (before?.seq ?? 0) + 1, at: now.toISOString(), byName: by.name, byEmail: by.email, siteId: site.id, siteName: site.name, siteAddress: site.address, aboutKind: about.kind, aboutId: about.id, about: about.what, checkId: about.check, pageUrl: about.pageUrl, foundAt: about.foundAt, outcome: input.outcome, person: input.person.trim().slice(0, PERSON_MAX), body, prevHash: before?.hash ?? START };
+    const tidy = Object.fromEntries(Object.entries(note).map(([name, value]) => [name, typeof value === "string" ? clean(value) : value])) as typeof note;
+    const whole = { ...tidy, hash: hashOf(tidy) };
     put(db, whole);
+    // Read back before it is kept for good: a note that did not come back as written is not kept.
+    const { hash, ...kept } = last(db)!;
+    if (hash !== whole.hash || hashOf(kept) !== hash) throw new Error("The note could not be stored exactly as written, so it was not recorded.");
     return whole;
   });
 }
@@ -107,18 +120,18 @@ export function noteCounts(db: Db, site: NoteSite): Record<string, number> {
   return Object.fromEntries(rows.map((r) => [r.key, r.n]));
 }
 
-/** Whether every note is as it was written, and none is missing between two others. */
-export function verifyNotes(db: Db): { ok: boolean; notes: number; firstWrong?: number } {
+/** Whether every note is as it was written, and none is missing between two others; `wrong` names each that is not, or that follows a gap. */
+export function verifyNotes(db: Db): { ok: boolean; notes: number; wrong: number[] } {
   let before: Note | null = null;
   let notes = 0;
-  let firstWrong: number | undefined;
+  const wrong: number[] = [];
   for (const row of db.prepare(`${SELECT} order by seq`).iterate() as Iterable<Note>) {
     notes++;
     const { hash, ...rest } = row;
-    if (firstWrong === undefined && (row.seq !== (before?.seq ?? 0) + 1 || row.prevHash !== (before?.hash ?? START) || hashOf(rest) !== hash)) firstWrong = row.seq;
+    if (row.seq !== (before?.seq ?? 0) + 1 || row.prevHash !== (before?.hash ?? START) || hashOf(rest) !== hash) wrong.push(row.seq);
     before = { ...row };
   }
-  return firstWrong === undefined ? { ok: true, notes } : { ok: false, notes, firstWrong };
+  return { ok: wrong.length === 0, notes, wrong };
 }
 
 /**

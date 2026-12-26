@@ -380,7 +380,7 @@ export function doctor(options: { db: string; accounts?: string | undefined; bac
           else out.push(admins ? { ok: true, what: `${admins} admin account${admins === 1 ? "" : "s"}` } : { ok: false, what: "nobody can administer the instance: there is no enabled admin account", fix: `${compose} exec web a11yblick admin create --email <address> --name "<name>"` });
           if (accounts.prepare("select 1 from sqlite_master where name = 'notes'").get()) {
             const kept = auth.verifyNotes(accounts);
-            if (!kept.ok) out.push({ ok: false, what: `the notes have been changed from outside the app: note ${kept.firstWrong} is not as it was written, or one before it is missing`, fix: "Compare them with those in an earlier backup: a11yblick notes prints every note of the database A11YBLICK_ACCOUNTS_DB names." });
+            if (!kept.ok) out.push({ ok: false, what: `the notes have been changed from outside the app: ${kept.wrong.length === 1 ? "note" : "notes"} ${kept.wrong.slice(0, 20).join(", ")}${kept.wrong.length > 20 ? ` and ${kept.wrong.length - 20} more` : ""} ${kept.wrong.length === 1 ? "is" : "are"} not as written, or one before is missing`, fix: "Compare them with those in an earlier backup: a11yblick notes prints every note of the database A11YBLICK_ACCOUNTS_DB names." });
             else if (kept.notes) out.push({ ok: true, what: `${kept.notes} note${kept.notes === 1 ? "" : "s"}, each as it was written` });
           }
         } finally {

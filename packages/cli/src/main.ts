@@ -295,7 +295,9 @@ async function main(): Promise<number> {
   if (command === "notes") {
     const accounts = process.env.A11YBLICK_ACCOUNTS_DB;
     if (!accounts) throw new Error("A11YBLICK_ACCOUNTS_DB is not set: run this inside the web container (docker compose exec -T web a11yblick notes)");
-    for (const line of notesCsv(accounts)) process.stdout.write(line);
+    // On a screen, nothing a terminal would obey: the file could have been changed from outside the app.
+    const shown = (line: string) => (process.stdout.isTTY ? line.replace(/[\p{Cc}\p{Cf}]/gu, (c) => ("\t\r\n".includes(c) ? c : "")) : line);
+    for (const line of notesCsv(accounts)) process.stdout.write(shown(line));
     return 0;
   }
   if (command === "admin") {
