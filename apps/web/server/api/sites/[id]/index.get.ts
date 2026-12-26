@@ -6,7 +6,7 @@ import { readingsOf } from "../../../utils/voicecap";
 export default heavyHandler(async (event) => {
   const { site, siteId, canEdit, isAdmin } = await siteOf(event);
   const { db, lib } = await core();
-  return {
+  return lib.oneRead(db, () => ({
     site: { id: site.id, name: site.name, baseUrl: site.base_url },
     canEdit,
     isAdmin,
@@ -15,5 +15,5 @@ export default heavyHandler(async (event) => {
     spotChecks: lib.recentSpotChecks(db, siteId, 5),
     cross: lib.crossFigures(db, siteId),
     readings: readingsOf(lib.siteReadings(db, siteId)),
-  };
+  }));
 });
