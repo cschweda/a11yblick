@@ -10,6 +10,7 @@ import {
   completeSetup,
   createUser,
   endAllSessions,
+  endSharedReport,
   forgetSite,
   hashPassword,
   invitationFor,
@@ -24,6 +25,9 @@ import {
   unlock,
   reconcileSites,
   sessionFor,
+  sharedReportFor,
+  sharedReports,
+  shareReport,
   setPassword,
   setupState,
   setupTokenValid,
@@ -441,5 +445,41 @@ describe("after review", () => {
     expect(reconcileSites(db, [1, 2])).toEqual([5]);
     expect(canSee(db, ed, 5)).toBe(false);
     expect(invitationFor(db, token)!.site_ids).toBe("[]");
+  });
+});
+
+describe("a report shared by link", () => {
+  const at = new Date("2027-01-05T12:00:00Z");
+  const later = (days: number) => new Date(at.getTime() + days * 86_400_000);
+  const make = (db: ReturnType<typeof fresh>, siteId = 4, report: "images" | "others" = "images") => shareReport(db, { siteId, report, by: "ada@example.org" }, at);
+
+  it("opens with its link and no other, and the link is not kept", () => {
+    const db = fresh();
+    const { token, shared } = make(db);
+    expect(sharedReportFor(db, token, at)).toEqual({ id: shared.id, siteId: 4, report: "images", expiresAt: shared.expiresAt });
+    for (const wrong of ["", null, undefined, token.slice(1), `${token}x`, "x".repeat(token.length)]) expect(sharedReportFor(db, wrong, at)).toBeNull();
+    expect(JSON.stringify(db.prepare("select * from shared_reports").all())).not.toContain(token);
+    expect(sharedReports(db, 4, at)).toEqual([{ id: shared.id, siteId: 4, report: "images", by: "ada@example.org", createdAt: at.toISOString(), expiresAt: later(365).toISOString() }]);
+  });
+
+  it("stops when it is turned off, when its time is up, and when its site is deleted", () => {
+    const db = fresh();
+    const a = make(db);
+    expect(sharedReportFor(db, a.token, later(364))).not.toBeNull();
+    expect(sharedReportFor(db, a.token, later(365))).toBeNull();
+    expect(sharedReports(db, 4, later(365))).toEqual([]);
+    expect(endSharedReport(db, 5, a.shared.id)).toBe(false);
+    expect(endSharedReport(db, 4, a.shared.id)).toBe(true);
+    expect(sharedReportFor(db, a.token, at)).toBeNull();
+    const b = make(db);
+    forgetSite(db, 4);
+    expect(sharedReportFor(db, b.token, at)).toBeNull();
+    const c = make(db, 9);
+    expect(reconcileSites(db, [4])).toEqual([9]);
+    expect(sharedReportFor(db, c.token, at)).toBeNull();
+  });
+
+  it("is one of the reports there are", () => {
+    expect(() => shareReport(fresh(), { siteId: 4, report: "issues" as never, by: "ada@example.org" }, at)).toThrow(/no such report/);
   });
 });

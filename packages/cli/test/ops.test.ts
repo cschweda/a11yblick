@@ -39,6 +39,7 @@ let dbFile: string;
 let accountsFile: string;
 let backups: string;
 let session = "";
+let shared = "";
 
 const TABLES = ["sites", "scans", "pages", "page_attempts", "page_results", "issues", "occurrences", "review_items", "score_history", "schema_migrations"];
 /** Everything in the scan database, as text: two databases with the same picture hold the same data. */
@@ -88,6 +89,7 @@ beforeAll(async () => {
   auth.invite(accounts, { email: "new@example.org", role: "viewer", siteIds: [], createdBy: admin.id });
   expect(auth.sessionFor(accounts, session)).not.toBeNull();
   auth.setPublicSettings(accounts, { enabled: true, contactName: "Ada", contactEmail: "ada@example.org" });
+  shared = auth.shareReport(accounts, { siteId: 1, report: "images", by: "admin@example.org" }).token;
   accounts.close();
 }, 120_000);
 afterAll(async () => {
@@ -153,6 +155,8 @@ describe("backup and restore", () => {
     expect(said.join("\n")).toMatch(/public summary was on/);
     // A session and an invitation that were in the backup do not come back to life.
     expect(auth.sessionFor(restored, session)).toBeNull();
+    expect(auth.sharedReportFor(restored, shared)).toBeNull();
+    expect(said.join("\n")).toMatch(/1 link to a shared report/);
     expect(restored.prepare("select count(*) as n from invitations where accepted_at is null and revoked_at is null").get()).toEqual({ n: 0 });
     restored.close();
     // And the instance works on from there.
