@@ -11,6 +11,9 @@ Any release that changes scores says so under **Scoring**, with the reason.
 - **The site, record and page screens are worked out faster, and so is the list of a site's scans.** Four indexes in the scan database: a page's newest result is found without sorting all of them, what a person judged a pass without reading every question of the site, a scan's score without reading the whole history, and a site's last completed scan without sorting its scans. The first takes the place of an older index. No score, record or wording changes.
 - **Settling a score reads the site's results once.** When a scan ends, a failure is marked a false positive or a question is judged, the score is worked out and written into the history and the ledger. The same results were read up to five times for that, and while a person's decision was being recorded no other change could be saved. The scores, the history and the ledger entries are the same as before.
 - **The record, the evidence page, a site's page and an issue's page open faster.** Each figure on them was worked out from its own reading of all the site's pages; now the figures of one screen share what was read, and are all of the same moment. Nothing is kept from one request to the next, and no score, count, list or wording changes.
+### Fixed
+
+- **The record and the issues of a very large site take less of the web app's memory.** On a made-up site of 10,000 pages, opening either could end the web app for everybody, until it started again. One person can now open them; two records of that size at once, or one of 14,000 pages, can still end it. To put the security nonce on the page's own scripts, the app searched the whole page as one text, and the search first made a copy of it of about 100 MB. The page is now searched in the pieces it was drawn in. Every script still carries the nonce, and the page reads the same, to the letter.
 
 ## [1.0.40] - 2026-12-26
 

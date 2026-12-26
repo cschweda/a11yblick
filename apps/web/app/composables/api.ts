@@ -10,6 +10,12 @@ export const useMe = () => useState<Me | null>("me", () => null);
 export const useInstanceTimeZone = () => useState<string>("instance-tz", () => "UTC");
 /** the zone times are shown in: the person's own choice, or the instance's */
 export const useTimeZone = () => useState<string>("tz", () => "UTC");
+/**
+ * The same zone, for what stands thousands of times on one page. With a value
+ * to start from, Nuxt remembers everyone who asks until the page is sent;
+ * plugins/me.ts has always set the zone before anything is drawn.
+ */
+export const useTimeZoneAsSet = () => useState<string>("tz");
 
 export function messageOf(error: unknown): string {
   const e = error as { data?: { message?: string; statusMessage?: string; data?: { message?: string } }; statusMessage?: string } | null;

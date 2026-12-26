@@ -3,6 +3,7 @@ import { AlertMailer, ChangeWatch, SilenceWatch } from "../utils/alert-mail";
 import { keepBackups } from "../utils/backups";
 import { opened } from "../utils/core";
 import { mailConfigured, sendMail } from "../utils/mail";
+import { stampPage } from "../utils/nonce";
 import { start } from "../utils/start";
 import { watchMemory } from "../utils/memory";
 import { fetchReadings, readElsewhere, voicecapOn } from "../utils/voicecap";
@@ -15,13 +16,7 @@ export default defineNitroPlugin(async (nitro) => {
   nitro.hooks.hook("render:html", (html, { event }) => {
     const nonce = event.context.cspNonce as string | undefined;
     if (!nonce) return;
-    const stamp = (parts: string[]) => {
-      for (let i = 0; i < parts.length; i++) parts[i] = parts[i]!.replace(/<script(?![^>]*\snonce=)/g, `<script nonce="${nonce}"`);
-    };
-    stamp(html.head);
-    stamp(html.bodyPrepend);
-    stamp(html.body);
-    stamp(html.bodyAppend);
+    stampPage(html, nonce, event.context.pagePieces as string[] | undefined);
   });
 
   const { db, lib, accounts, auth, files } = await opened();

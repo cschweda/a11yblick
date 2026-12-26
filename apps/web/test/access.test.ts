@@ -272,6 +272,34 @@ describe("a start that finds the database busy", () => {
   }, 40_000);
 });
 
+describe("text that reads like a script", () => {
+  it("stays text, while every script of the page carries the nonce", async () => {
+    const name = "<script>alert(1)</script> & “co”";
+    const id = createSite(db, { name, baseUrl: "https://script.example.org/" }).id;
+    try {
+      // Reports shared by link are read with no sign-in.
+      const shared = await Promise.all(["images", "others"].map(async (report) => new URL(((await (await call(`/api/sites/${id}/shared`, { as: who.admin, method: "POST", body: { report } })).json()) as { link: string }).link).pathname));
+      // A pasted note is the text most likely to hold such a thing.
+      expect((await call(`/api/sites/${id}/notes`, { as: who.admin, method: "POST", body: { about: "site:", outcome: "told", body: name } })).status).toBe(200);
+      for (const path of [`/sites/${id}/record`, `/sites/${id}/notes`, `/sites/${id}/report`, `/sites/${id}/images`, `/sites/${id}/others`, `/sites/${id}`, "/", ...shared]) {
+        const res = await call(path, shared.includes(path) ? {} : { as: who.admin });
+        expect(res.status, path).toBe(200);
+        const nonce = /'nonce-([^']+)'/.exec(res.headers.get("content-security-policy") ?? "")![1]!;
+        const html = await res.text();
+        const scripts = html.match(/<script[^>]*>/g) ?? [];
+        expect(scripts.length, path).toBeGreaterThan(2);
+        for (const tag of scripts) expect(tag, path).toContain(`nonce="${nonce}"`);
+        // One nonce to each script, and none in the name wherever it is written.
+        expect(html.split(nonce).length - 1, path).toBe(scripts.length);
+        expect(html, path).toContain("&lt;script&gt;alert(1)&lt;/script&gt; &amp; “co”");
+        expect(html, path).toContain("\\u003Cscript>alert(1)");
+      }
+    } finally {
+      deleteSite(db, id);
+    }
+  });
+});
+
 describe("a scan database that was tampered with", () => {
   it("is not read: a view in it could keep the web app busy for ever", async () => {
     db.exec("alter table worker_state rename to was; create view worker_state as with recursive c(x) as (select 1 union all select x + 1 from c) select x as id, x as heartbeat_at from c where x < 0");
