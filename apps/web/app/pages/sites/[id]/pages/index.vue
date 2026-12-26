@@ -5,7 +5,7 @@ import type { Scanning } from "../../../../composables/scan";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; scanning: Scanning | null; total: number; rows: PageRow[]; pageSize: number }>(`/api/sites/${id}/pages`, () => ({ ...route.query }));
+const { data, reread } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; scanning: Scanning | null; total: number; rows: PageRow[]; pageSize: number }>(`/api/sites/${id}/pages`, () => ({ ...route.query }));
 const start = useListStart(() => data.value.pageSize);
 const sort = computed(() => (typeof route.query.sort === "string" ? route.query.sort : "failed"));
 const dir = computed<"asc" | "desc">(() => (route.query.dir === "asc" || route.query.dir === "desc" ? route.query.dir : ["url", "status", "score"].includes(sort.value) ? "asc" : "desc"));
@@ -15,11 +15,11 @@ const csv = computed(() => {
 });
 // Each page has a button that scans it again; asked for several, they become one scan.
 const rescanned = ref(false);
+const { scanning, asked: look } = useScanning(data, reread, () => (rescanned.value = true));
 const asked = () => {
   rescanned.value = false;
-  return refresh();
+  return look();
 };
-useScanWatch(() => data.value.scanning, refresh, () => (rescanned.value = true));
 const STATUSES = ["scanned", "unstable", "failed", "blocked", "gone", "redirected-out", "not-html", "skipped", "not-scanned"];
 </script>
 
@@ -32,7 +32,7 @@ const STATUSES = ["scanned", "unstable", "failed", "blocked", "gone", "redirecte
       <a v-if="mayDownload" :href="csv" style="margin-left: auto">Download CSV</a>
     </div>
     <p class="small muted" role="status" style="padding-bottom: 0.75rem">{{ plural(data.total, "page") }} match. <template v-if="route.query.status === 'unread'">These are the pages no scan has managed to read. They are in no figure, and while there are any the site’s score is provisional. Each row says why; open a page to scan it again, or, as an admin, to set it aside.</template><template v-else-if="route.query.status === 'set-aside'">An admin set these pages aside because no scan could read them. They are not counted among the site’s pages, they are in no figure, and scans leave them alone. Open a page to put it back once it is fixed.</template><template v-else-if="route.query.status === 'covered'">These pages opened with a box in front of them, such as a welcome message, that switched off the rest of the page. They are in the score, but they were not fully tested. To test them, name the button that closes the box in the site’s settings and scan again.</template><template v-else>Only pages whose latest result is “Scanned” are in the score.</template><template v-if="data.canEdit"> Changed a page? The round arrow before its address scans it again now. The icon after it opens the page itself.</template></p>
-    <ScanNote :scanning="data.scanning" :done="rescanned" what="This list" />
+    <ScanNote :scanning="scanning" :done="rescanned" what="This list" />
     <Pager above :total="data.total" :page-size="data.pageSize" what="pages" />
     <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
@@ -52,7 +52,7 @@ const STATUSES = ["scanned", "unstable", "failed", "blocked", "gone", "redirecte
         <tbody>
           <tr v-for="(p, nth) in data.rows" :key="p.id">
             <td class="count num">{{ fmtInt(start + nth + 1) }}</td>
-            <th scope="row" class="url"><PageCell :id="p.id" :url="p.url" :can-scan="data.canEdit && !p.setAside" :scanning="data.scanning" @asked="asked" /></th>
+            <th scope="row" class="url"><PageCell :id="p.id" :url="p.url" :can-scan="data.canEdit && !p.setAside" :scanning="scanning" @asked="asked" /></th>
             <td><StateWord :value="p.status" /><div v-if="p.setAside" class="small"><strong>Set aside</strong> <AppTime :at="p.setAside.at" format="short" /><template v-if="p.setAside.reason">: {{ p.setAside.reason }}</template></div><div v-if="p.status && p.status !== 'scanned' && p.included" class="small muted">Scored from its last good scan</div><div v-if="p.status !== 'scanned'" class="small why">{{ whyNotRead(p.status, p.reason, p.httpStatus) }} <NuxtLink :to="`/pages/${p.id}#history`">Its history<span class="sr-only">: {{ p.url }}</span></NuxtLink></div></td>
             <td class="r" :class="countTone(p.failedCriteria, 'bad')"><NuxtLink :to="`/pages/${p.id}`">{{ fmtInt(p.failedCriteria) }}<span class="sr-only"> criteria failing: {{ p.url }}</span></NuxtLink></td>
             <td class="r" :class="countTone(p.openIssues, 'bad')"><NuxtLink :to="`/pages/${p.id}`">{{ fmtInt(p.openIssues) }}<span class="sr-only"> open issues: {{ p.url }}</span></NuxtLink></td>

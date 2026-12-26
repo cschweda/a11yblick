@@ -40,5 +40,15 @@ export async function usePageData<T>(url: string | (() => string), query?: () =>
     if (status === 401 && import.meta.client) window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
     throw createError({ statusCode: status, statusMessage: messageOf(result.error.value), fatal: true });
   }
-  return { data: result.data as Ref<T>, refresh: result.refresh, pending: result.pending };
+  const data = result.data as Ref<T>;
+  // `refresh` empties the page when it fails. This keeps what is there, and
+  // says whether the page now shows what it read: not if other data came first.
+  const reread = async () => {
+    const before = data.value;
+    const now = await api<T>(typeof url === "string" ? url : url(), query ? { query: query() } : {});
+    if (data.value !== before) return false;
+    data.value = now;
+    return true;
+  };
+  return { data, refresh: result.refresh, reread, pending: result.pending };
 }

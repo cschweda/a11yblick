@@ -7,7 +7,8 @@ import { scanningOf } from "../../../utils/scanning";
 export default heavyHandler(async (event) => {
   const { site, siteId, canEdit } = await siteOf(event);
   const { db, lib } = await core();
+  const scanning = scanningOf(db, lib, siteId);
   const filter = pageFilter(event);
   const { total, rows } = lib.pageList(db, siteId, filter);
-  return { site: { id: site.id, name: site.name }, canEdit, scanning: scanningOf(db, lib, siteId), total, rows, pageSize: filter.limit };
+  return { site: { id: site.id, name: site.name }, canEdit, scanning, total, rows, pageSize: filter.limit };
 });

@@ -415,6 +415,8 @@ Every site shows a live status card (server-sent events), on the Sites list and 
 
 **The score never changes mid-scan.** The dashboard shows the last completed scan's numbers, with a banner while a scan runs; partial results are viewable on a separate tab. (As built in Phase 2: the score reads completed scans only. Issue and occurrence states are updated page by page as a scan runs, so an issue list opened mid-scan is already partly new. Open point: whether the issue list should also wait for completion.)
 
+A screen left open while a scan waits or runs (issues, pages, one issue, one page, the record) asks every few seconds only how the scan stands, and says so. It reads its own data again when a scan of the site has ended, the long one or a rescan beside it. Until then it shows what was there when it was opened.
+
 The "main-content hash" of the incremental pre-check is a hash of the content area's markup, not its text, so a fix that changes only an attribute (an `alt`, a label) is noticed. A fix made outside the content area (a shared header or footer) is not noticed by the pre-check; the next full scan, or the stale limit, picks it up.
 
 While a scan prepares (state `discovering`) it says what it is doing: reading robots.txt, reading each sitemap, adding the pages on record and setting duplicate addresses aside (`scans.step`). While it runs, the pages it tried and could not read are listed as they happen, newest first, each with its address and reason, in red, beside the control that cancels the scan (`crawl.notReadShownLive`).

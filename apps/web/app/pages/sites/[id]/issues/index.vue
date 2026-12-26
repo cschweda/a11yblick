@@ -5,16 +5,16 @@ import type { Scanning } from "../../../../composables/scan";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; scanning: Scanning | null; where: Record<number, { id: number; url: string }[]>; total: number; rows: IssueRow[]; groups: IssueGroup[] | null; pageSize: number; criteria: { id: string; title: string }[] }>(`/api/sites/${id}/issues`, () => ({ ...route.query }));
+const { data, reread } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; scanning: Scanning | null; where: Record<number, { id: number; url: string }[]>; total: number; rows: IssueRow[]; groups: IssueGroup[] | null; pageSize: number; criteria: { id: string; title: string }[] }>(`/api/sites/${id}/issues`, () => ({ ...route.query }));
 const start = useListStart(() => data.value.pageSize);
 // Fixed it? Each open issue has a button that scans its pages again; asked
-// for several, they become one scan. The list looks again while it runs.
+// for several, they become one scan. The list is read again when it ends.
 const rescanned = ref(false);
+const { scanning, asked: look } = useScanning(data, reread, () => (rescanned.value = true));
 const asked = () => {
   rescanned.value = false;
-  return refresh();
+  return look();
 };
-useScanWatch(() => data.value.scanning, refresh, () => (rescanned.value = true));
 const mayRescan = (i: IssueRow) => data.value.canEdit && (i.state === "open" || i.state === "acknowledged") && i.openOccurrences > 0;
 const sort = computed(() => (typeof route.query.sort === "string" ? route.query.sort : "points"));
 const dir = computed<"asc" | "desc">(() => (route.query.dir === "asc" || route.query.dir === "desc" ? route.query.dir : ["points", "pages", "occurrences"].includes(sort.value) ? "desc" : "asc"));
@@ -46,7 +46,7 @@ const csv = (name: string) => {
     <p v-if="mayDownload" class="small muted" style="max-width: 70ch; margin: 0 0 0.75rem">The full CSV has a row for every element: its page, its HTML, the success criterion, what is wrong, what the engines said and how to fix it. Each row makes sense by itself, so the file can be given to a developer or an AI assistant as it is. Both files follow the filters above.</p>
 
     <p v-if="data.canEdit" class="small muted" style="max-width: 70ch; margin: 0 0 0.75rem">Fixed something? <strong>Scan again</strong> beside an issue reads the pages it is on now, without waiting for the schedule. What is fixed is marked fixed, and the score moves with it and is kept in the site’s record. Ask for several and they run as one scan.</p>
-    <ScanNote :scanning="data.scanning" :done="rescanned" what="This list" />
+    <ScanNote :scanning="scanning" :done="rescanned" what="This list" />
 
     <template v-if="data.groups">
       <p v-if="data.groups.length === 0" style="padding: 1.5rem 0">No issue matches these filters.</p>
@@ -88,7 +88,7 @@ const csv = (name: string) => {
                 <th scope="row" class="wide">
                   <NuxtLink :to="`/issues/${i.id}`">{{ i.title }}</NuxtLink>
                   <div class="mono muted" style="font-weight: 400">{{ i.check }}</div>
-                  <IssueWhere :issue-id="i.id" :pages="i.pages" :where="data.where[i.id]" :can-scan="data.canEdit" :scanning="data.scanning" @asked="asked" />
+                  <IssueWhere :issue-id="i.id" :pages="i.pages" :where="data.where[i.id]" :can-scan="data.canEdit" :scanning="scanning" @asked="asked" />
                   <div v-if="i.label || !i.scored || i.criteria.length > 1" class="small" style="font-weight: 400; margin-top: 0.2rem">
                     <span v-if="i.label" class="tag tag-strong">{{ i.label === "regressed" ? "Came back" : i.label === "engine-update" ? "From an engine update" : "New" }}</span>
                     <span v-if="!i.scored" class="tag" style="margin-left: 0.3rem">Not required for AA</span>
@@ -135,7 +135,7 @@ const csv = (name: string) => {
             <th scope="row" class="wide">
               <NuxtLink :to="`/issues/${i.id}`">{{ i.title }}</NuxtLink>
               <div class="mono muted" style="font-weight: 400">{{ i.check }}</div>
-              <IssueWhere :issue-id="i.id" :pages="i.pages" :where="data.where[i.id]" :can-scan="data.canEdit" :scanning="data.scanning" @asked="asked" />
+              <IssueWhere :issue-id="i.id" :pages="i.pages" :where="data.where[i.id]" :can-scan="data.canEdit" :scanning="scanning" @asked="asked" />
               <div v-if="i.label || !i.scored" class="small" style="font-weight: 400; margin-top: 0.2rem">
                 <span v-if="i.label" class="tag tag-strong">{{ i.label === "regressed" ? "Came back" : i.label === "engine-update" ? "From an engine update" : "New" }}</span>
                 <span v-if="!i.scored" class="tag" style="margin-left: 0.3rem">Not required for AA</span>

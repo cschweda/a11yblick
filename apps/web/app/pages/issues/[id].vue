@@ -12,7 +12,7 @@ interface Example {
   height: number;
   mark: { n: number; x: number; y: number; w: number; h: number };
 }
-const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; issue: IssueDetail; example: Example | null; seen: Record<number, { shot: Pick<Example, "at" | "width" | "height">; place: Omit<Example["mark"], "n"> }>; pageSize: number; where: { id: number; url: string }[]; rescanPages: number; scanning: Scanning | null }>(`/api/issues/${id}`, () => ({ page: route.query.page }));
+const { data, refresh, reread } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; issue: IssueDetail; example: Example | null; seen: Record<number, { shot: Pick<Example, "at" | "width" | "height">; place: Omit<Example["mark"], "n"> }>; pageSize: number; where: { id: number; url: string }[]; rescanPages: number; scanning: Scanning | null }>(`/api/issues/${id}`, () => ({ page: route.query.page }));
 const start = useListStart(() => data.value.pageSize);
 const issue = computed(() => data.value.issue);
 // Both engines, side by side: each one's rule for this, and whether it reported it on this site.
@@ -25,13 +25,13 @@ const engineRows = computed(() => {
 });
 
 // Fixed it? Scan the pages it is on again, all of them or one, without
-// waiting for the schedule. The page looks again while the scan runs.
+// waiting for the schedule. The page is read again when the scan ends.
 const rescanned = ref(false);
+const { scanning, asked: look } = useScanning(data, reread, () => (rescanned.value = true));
 const asked = () => {
   rescanned.value = false;
-  return refresh();
+  return look();
 };
-useScanWatch(() => data.value.scanning, refresh, () => (rescanned.value = true));
 const mayDownload = useMayDownload();
 const mayRescan = computed(() => data.value.canEdit && data.value.rescanPages > 0);
 // One button a page, on the first of its open elements in the table.
@@ -103,7 +103,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
             <p v-if="mayDownload" class="small muted">The CSV lists every element still to fix, on every page: its address, where the element is, its HTML, what is wrong and how to fix it. Fix them, then scan the pages again.</p>
             <p class="small muted">The scan reads {{ data.rescanPages === 1 ? "the page this issue is on" : `the ${fmtInt(data.rescanPages)} pages this issue is on` }} again now, without waiting for the schedule. An element that is gone is marked fixed and the site’s score moves with it, up or down; the scan and the score it left are kept in <NuxtLink :to="`/sites/${data.site.id}/record`">the site’s record</NuxtLink>. To scan one page, use its button under Where it occurs.</p>
           </div>
-          <ScanNote :scanning="data.scanning" :done="rescanned" what="This page" />
+          <ScanNote :scanning="scanning" :done="rescanned" what="This page" />
           <p v-if="(issue.state === 'false-positive' || issue.state === 'acknowledged') && issue.reason" class="notice">
             Marked {{ stateOf(issue.state).word.toLowerCase() }}<template v-if="issue.decidedBy"> by {{ issue.decidedBy }}</template><template v-if="issue.decidedAt"> on <AppTime :at="issue.decidedAt" /></template>: “{{ issue.reason }}”
           </p>
@@ -204,7 +204,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
           <tbody>
             <tr v-for="(o, nth) in issue.occurrenceRows" :key="o.id">
               <td class="count num">{{ fmtInt(start + nth + 1) }}</td>
-              <th scope="row" class="url"><PageCell :id="o.pageId" :url="o.url" :can-scan="mayRescan && firstOfPage.has(o.id)" :scanning="data.scanning" @asked="asked" /></th>
+              <th scope="row" class="url"><PageCell :id="o.pageId" :url="o.url" :can-scan="mayRescan && firstOfPage.has(o.id)" :scanning="scanning" @asked="asked" /></th>
               <td class="wide">
                 <span class="mono" style="overflow-wrap: anywhere">{{ whereOf(o.nodePath, o.notes) }}</span>
                 <div v-if="!o.nodePath && o.notes.some((n) => n.frame)" class="small muted">This content is loaded from another address, so its markup cannot be shown or matched to an element here. It counts, because visitors to the page meet it. Ask whoever provides it to fix it, or replace it.</div>

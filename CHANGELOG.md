@@ -4,6 +4,17 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [Unreleased]
+
+### Changed
+
+- **An open page no longer fetches all its data every 5 seconds while a scan runs.** The lists of issues and pages, an issue and a page asked the server for everything they show, over and over, for as long as a scan lasted. They now ask only how the scan stands and read their data once, when a scan ends. Rows therefore no longer change by themselves in the middle of a scan; opening the page or changing a filter still shows what has been read so far.
+
+### Fixed
+
+- A page left open while a scan runs stays as it is when the connection drops or the server restarts, and shows the new result when it can. It used to go blank. Someone whose session has ended is sent to sign in.
+- When one scan ended and another began at once, the record went on showing the old result.
+
 ## [1.0.38] - 2026-12-26
 
 ### Changed

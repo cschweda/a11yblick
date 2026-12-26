@@ -7,9 +7,10 @@ import { scanningOf } from "../../../utils/scanning";
 export default heavyHandler(async (event) => {
   const { siteId, canEdit } = await siteOf(event);
   const { db, lib } = await core();
+  const scanning = scanningOf(db, lib, siteId);
   const found = lib.siteRecord(db, siteId);
   if (!found) return fail(404, "Not found.");
   // Each open finding with the addresses of the first pages it is on.
   const where = lib.issuePages(db, found.findings.flatMap((g) => g.issues.map((i) => i.id)));
-  return { ...found, where, canEdit, scanning: scanningOf(db, lib, siteId) };
+  return { ...found, where, canEdit, scanning };
 });
