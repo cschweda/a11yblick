@@ -238,6 +238,21 @@ export async function restore(options: { db: string; from: string; accounts?: st
     discard(plain);
     throw error;
   }
+  // Notes are kept for good: those written since the backup are read now and put back after it.
+  let notes: auth.Note[] = [];
+  let unread = false;
+  if (plainAccounts && options.accounts && existsSync(options.accounts)) {
+    try {
+      const live = openDb(options.accounts, { migrate: false });
+      try {
+        if (live.prepare("select 1 from sqlite_master where name = 'notes'").get()) notes = auth.allNotes(live);
+      } finally {
+        live.close();
+      }
+    } catch {
+      unread = true;
+    }
+  }
   const stamp = stampNow();
   const aside = putBack(plain, options.db, stamp);
   done.push(`restored ${options.db} from ${options.from}${aside ? ` (what was there is kept as ${aside})` : ""}`);
@@ -247,8 +262,17 @@ export async function restore(options: { db: string; from: string; accounts?: st
     // Nothing that was signed in or invited when the backup was taken comes
     // back to life: a session ended since, or an invitation withdrawn since,
     // would otherwise work again.
-    const restored = openDb(options.accounts, { migrate: false });
+    // A backup from before 1.0.40 has nowhere to put a note until it is brought up to date.
+    const restored = notes.length ? auth.openAuthDb(options.accounts) : openDb(options.accounts, { migrate: false });
     try {
+      const where = asideAccounts ? ` They are in ${asideAccounts}: keep that file.` : "";
+      try {
+        const carried = auth.carryNotes(notes, restored);
+        if (carried) done.push(`${carried} note${carried === 1 ? "" : "s"} written since the backup ${carried === 1 ? "was" : "were"} kept.`);
+      } catch (error) {
+        done.push(`NOTES NOT CARRIED OVER: ${error instanceof Error ? error.message : String(error)}.${where}`);
+      }
+      if (unread) done.push(`NOTES NOT CARRIED OVER: the accounts database that was replaced could not be read. Any notes written since the backup are missing here.${where}`);
       restored.exec("delete from sessions");
       restored.prepare("update invitations set revoked_at = ? where accepted_at is null and revoked_at is null").run(new Date().toISOString());
       // A backup from before 1.0.39 has no such links.
@@ -265,6 +289,17 @@ export async function restore(options: { db: string; from: string; accounts?: st
     done.push("Everyone is signed out and open invitations are withdrawn. Accounts are as they were when the backup was taken: anyone disabled, removed, demoted or taken off a site since then has that undone. Check Admin → People before letting people back in.");
   } else if (options.accounts) done.push(`accounts were left as they are: no accounts copy was taken with this backup`);
   return done;
+}
+
+/** Every note there is, of deleted sites too, as CSV (design §10.7). It changes nothing. */
+export function* notesCsv(accounts: string): Generator<string> {
+  if (!existsSync(accounts)) throw new Error(`no accounts database at ${accounts}`);
+  const db = openDb(accounts, { migrate: false });
+  try {
+    yield* auth.exportNotes(db.prepare("select 1 from sqlite_master where name = 'notes'").get() ? auth.allNotes(db) : [], "all sites").lines;
+  } finally {
+    db.close();
+  }
 }
 
 export interface Finding {
@@ -343,6 +378,11 @@ export function doctor(options: { db: string; accounts?: string | undefined; bac
           const anyone = (accounts.prepare("select count(*) as n from users").get() as { n: number }).n;
           if (!anyone) out.push({ ok: true, what: "no accounts yet: the web container prints a one-time setup link in its log when it starts", fix: `${compose} logs web | grep -A4 "no accounts yet"   (restart web for a new link if the hour has passed)` });
           else out.push(admins ? { ok: true, what: `${admins} admin account${admins === 1 ? "" : "s"}` } : { ok: false, what: "nobody can administer the instance: there is no enabled admin account", fix: `${compose} exec web a11yblick admin create --email <address> --name "<name>"` });
+          if (accounts.prepare("select 1 from sqlite_master where name = 'notes'").get()) {
+            const kept = auth.verifyNotes(accounts);
+            if (!kept.ok) out.push({ ok: false, what: `the notes have been changed from outside the app: note ${kept.firstWrong} is not as it was written, or one before it is missing`, fix: "Compare them with those in an earlier backup: a11yblick notes prints every note of the database A11YBLICK_ACCOUNTS_DB names." });
+            else if (kept.notes) out.push({ ok: true, what: `${kept.notes} note${kept.notes === 1 ? "" : "s"}, each as it was written` });
+          }
         } finally {
           accounts.close();
         }

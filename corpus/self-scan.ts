@@ -17,7 +17,7 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { auth, createSite, keepReading, markIssue, parseReading, requestScan, getSpotCheck, requestPageCheck, requestSpotCheck, shotRoot, updateSite } from "@a11yblick/db";
+import { auth, createSite, keepReading, markIssue, parseReading, requestScan, getSpotCheck, requestPageCheck, requestSpotCheck, shotRoot, updateSite, noteSubject } from "@a11yblick/db";
 import { scanPage } from "@a11yblick/scan-core";
 import { rig } from "../apps/worker/test/helpers.ts";
 import { RESULTS_DIR } from "./lib/out.ts";
@@ -87,6 +87,10 @@ const framed = r.db.prepare("select o.id, o.page_id from occurrences o join issu
 r.db.prepare("insert into engine_notes (body) values (?)").run(JSON.stringify([{ engine: "axe", rule: "label", outcome: "failed", message: "Form element has no label", frame: "www.youtube.com" }]));
 r.db.prepare("update occurrences set node_path = null, snippet = null, note_id = (select max(id) from engine_notes) where id = ?").run(framed.id);
 const sharedLinks = (["images", "others"] as const).map((report) => `/shared/${auth.shareReport(accounts, { siteId: r.siteId, report, by: admin.email }).token}`);
+// Notes on the site, a page and an issue: an answer pasted in, as long lines and all.
+const noted = { id: r.siteId, name: "Demo", address: "https://demo.example/", createdAt: "2020-01-01T00:00:00.000Z" };
+for (const about of [["site", ""], ["page", String(page.id)], ["issue", String(issue.id)], ["supplier", "www.youtube.com"]] as const)
+  for (const outcome of ["told", "cannot-fix"] as const) auth.addNote(accounts, { site: noted, by: admin, about: noteSubject(r.db, r.siteId, about[0], about[1], shotRoot(r.dbPath))!, outcome, person: "Dana, Example Charts", body: outcome === "told" ? "I wrote to them about it." : "From: dana@example.org\nDate: January 5\n\nWe looked at this and can't change it.\nhttps://example.org/a-very-long-address/that-does-not-break/anywhere/at-all/in-this-line" });
 const session = auth.createSession(accounts, admin.id);
 
 const port = await freePort();
@@ -110,7 +114,7 @@ try {
     await new Promise((done) => setTimeout(done, 100));
   }
   const s = `/sites/${r.siteId}`;
-  const signedIn = ["/", s, `${s}/criteria`, `${s}/issues`, `${s}/issues?state=all&scored=all`, `${s}/pages`, `${s}/scans`, `${s}/review`, `${s}/review?verdict=all`, `${s}/images`, `${s}/others`, `${s}/settings`, `/sites/${fresh.id}/settings?new=1`, `${s}/check`, `/issues/${issue.id}`, `/issues/${other.id}`, `/pages/${page.id}`, `/scans/${scan.id}`, "/admin", "/admin/audit", "/admin/system", "/technical", "/security", "/status", "/admin/evidence", `/admin/evidence?site=${r.siteId}`, `/admin/evidence?site=${r.siteId}&ask=criteria`, `/admin/evidence?site=${r.siteId}&ask=open`, "/trust", `${s}/issues?group=none`, `${s}/record`, `${s}/evidence`, "/admin/public", "/account", "/check", `/check?id=${single.id}`];
+  const signedIn = ["/", s, `${s}/criteria`, `${s}/issues`, `${s}/issues?state=all&scored=all`, `${s}/pages`, `${s}/scans`, `${s}/review`, `${s}/review?verdict=all`, `${s}/images`, `${s}/others`, `${s}/notes`, `${s}/settings`, `/sites/${fresh.id}/settings?new=1`, `${s}/check`, `/issues/${issue.id}`, `/issues/${other.id}`, `/pages/${page.id}`, `/scans/${scan.id}`, "/admin", "/admin/audit", "/admin/system", "/technical", "/security", "/status", "/admin/evidence", `/admin/evidence?site=${r.siteId}`, `/admin/evidence?site=${r.siteId}&ask=criteria`, `/admin/evidence?site=${r.siteId}&ask=open`, "/trust", `${s}/issues?group=none`, `${s}/record`, `${s}/evidence`, "/admin/public", "/account", "/check", `/check?id=${single.id}`];
   const signedOut = ["/login", "/invite/not-a-real-invitation", "/summary", "/trust", "/proof", "/technical", "/status", ...sharedLinks];
   // The screens that change when a site is set to show what is outside WCAG 2.1 A and AA (design §7.7).
   const beyond = r.db.prepare("select id from issues where scored = 0 order by id limit 1").get() as { id: number } | undefined;

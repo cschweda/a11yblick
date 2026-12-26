@@ -4,13 +4,14 @@ import { sendCsv } from "../../../../utils/csv";
 import { issueFilter, pageFilter, reviewFilter } from "../../../../utils/filters";
 import { heavyHandler } from "../../../../utils/heavy";
 import { fail, record, siteOf } from "../../../../utils/http";
+import { noteSite } from "../../../../utils/notes";
 
 // CSV downloads (design §12.1): the table as it is filtered and sorted on
 // screen, UTF-8 with a byte-order mark, streamed.
 export default heavyHandler(async (event) => {
   // A report is taken away from the app: for those who may change the site, not for an auditor who reads it.
-  const { siteId } = await siteOf(event, "edit");
-  const { db, lib } = await core();
+  const { site, siteId } = await siteOf(event, "edit");
+  const { db, lib, accounts, auth } = await core();
   const name = (getRouterParam(event, "name") ?? "").replace(/\.csv$/, "");
   const review = name === "needs-review" ? reviewFilter(event) : null;
   const file = review
@@ -30,7 +31,9 @@ export default heavyHandler(async (event) => {
               ? lib.exportImages(db, siteId)
               : name === "screen-reader"
                 ? lib.exportReadings(db, siteId, new Date(), (address) => ownReport(address))
-                : null;
+                : name === "notes"
+                  ? auth.exportNotes(auth.siteNotes(accounts, noteSite(site)), site.name)
+                  : null;
   if (!file) return fail(404, "Not found.");
   await record(event, "export", `site:${siteId}`, { file: name });
   return sendCsv(event, file);

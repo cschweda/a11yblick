@@ -659,6 +659,18 @@ Decided December 26, 2026, by the owner. Some failures can be fixed only by peop
 - **Exact about its limits.** An image listed for its text is a question for a person, and the report says so. A supplier's own page that the site only links to is not tested, and the report says that too. Content in which no failure was recorded is not called accessible.
 - **Where third-party content is on a page** is recorded with the page's picture since 1.0.39: the host and the place, asked of the browser and not of the page, and nothing more of the address. It takes no part in any result.
 
+### 10.7 Notes
+
+Decided December 26, 2026, by the owner. Some problems can be corrected only by people outside the team, and some of them answer that they cannot or will not. An auditor or a lawyer has to be able to see that the problem was found, that those people were told, and what each of them said.
+
+- **A note is permanent.** Notes are added one after another, without a limit on how many, to a site, a page, an issue, an entry in Needs review or a third-party supplier. None can be changed or deleted: no route does it, and triggers in the database refuse it. A correction is another note. Adding one is always optional.
+- **What a note holds:** the date and time, set by the server; the name and address of the account that wrote it down; what happened (told; they will fix it; they cannot; they will not; something else); optionally who; the words as they were pasted, up to `accounts.noteMaxChars`; and, in words, the site, the page and the problem, so that it can be read when those are gone. The time is when the note was added. It does not say when a pasted message was sent, and the report says so.
+- **Tamper-evident, not tamper-proof.** Each note carries a hash of its whole row and of the note before it, as the scan ledger does (§9.1). `doctor` and the report check the chain. A person who controls the server could write the whole record anew, or cut off its latest entries; the hash of each note is also in the audit log, and a copy of the latest hash held by someone else fixes every note up to it.
+- **Kept for good.** No retention rule applies. Notes outlive their page, issue, site and author. They are in every backup, because they are in the accounts database, which the worker cannot open. A restore reads the notes of the database it replaces and adds those written since the backup; when it cannot, it says so and names the file that holds them.
+- **Who sees them:** whoever may see the site reads them, an Auditor login included; whoever may change it adds them and downloads them. An admin downloads every note of every site, deleted sites included, and `a11yblick notes` prints the same. They are never in a report shared by link, on a public page or in an address the public can ask, and they never move a score or the state of an issue.
+- **The report** (a site's "Notes" screen, made to be printed) lists each matter with what was found and when, what is wrong and how to fix it, how it stands now, and every note in order.
+- **An entry in Needs review** is dropped and made again as scans come and go, so a note on one is kept under its check, place and HTML and not its number. When those change, the note no longer shows beside the entry; it stays on the page's screen and in the report.
+
 ---
 
 ## 11. Interface
