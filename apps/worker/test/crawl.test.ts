@@ -171,8 +171,8 @@ describe("robots.txt and discovery", () => {
     expect(notes[0]).toMatch(/robots.txt could not be read \(HTTP 503\)/);
   });
 
-  // December 26, 2026: a server closed one connection without an answer, and
-  // the whole night's scan of that site visited nothing.
+  // December 26, 2026: one connection was cut before any answer, and the whole
+  // night's scan of that site visited nothing (see proxy-transport.test.ts).
   describe("a robots.txt that does not answer is asked for again", () => {
     const site = { base_url: "https://site.test/", robots_override: 0, robots_reason: null };
     const dropped = () => Object.assign(new Error("socket hang up"), { code: "ECONNRESET" });

@@ -607,6 +607,8 @@ export const crawl = {
   proxyRetryWaitMs: 10_000,
   /** Characters of an address past which it is not a page's: such a link or sitemap entry is left out. */
   addressMaxLength: 2000,
+  /** A sitemap or robots.txt whose connection is cut before any answer is asked for this many times in all, at once. */
+  cutConnectionTries: 3,
   /**
    * When robots.txt does not answer (a dropped connection, a server error), it
    * is asked for again after each of these waits. Only then is it taken as
