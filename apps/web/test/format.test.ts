@@ -139,6 +139,25 @@ describe("numbers and dates from a kept formatter", () => {
     }
   });
 
+  it("keeps no more than one formatter for each style, however many zones are asked for", () => {
+    const dates = vi.spyOn(Intl, "DateTimeFormat");
+    const made = (zone: string, style: "full" | "date" | "short") => {
+      const before = dates.mock.calls.length;
+      fmtDate("2026-11-04T10:00:00Z", zone, style);
+      return dates.mock.calls.length - before;
+    };
+    try {
+      for (const style of ["full", "date", "short"] as const) {
+        const zones = ["Asia/Tokyo", "Europe/Paris", "Africa/Cairo", "America/Lima"];
+        for (const zone of zones) expect([made(zone, style), made(zone, style)]).toEqual([1, 0]);
+        // Only the last is still there: each of the others has to be made again.
+        for (const zone of zones.slice(0, -1)) expect(made(zone, style)).toBe(1);
+      }
+    } finally {
+      dates.mockRestore();
+    }
+  });
+
   it("makes one formatter for a list of dates, and none for a list of numbers", () => {
     const dates = vi.spyOn(Intl, "DateTimeFormat");
     const numbers = vi.spyOn(Intl, "NumberFormat");
