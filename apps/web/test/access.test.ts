@@ -288,7 +288,7 @@ describe("a scan database that was tampered with", () => {
 });
 
 describe("signed out", () => {
-  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/public/status", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/status/stream", "/api/sites/1", "/api/sites/1/images", "/api/sites/1/others", "/api/sites/1/shared", "/api/sites/1/export/images-to-fix.csv", "/api/sites/1/export/screen-reader.csv", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/issues/1/pages", "/api/issues/1/report.csv", "/api/pages/1", "/api/scans/1", "/api/checks/1", "/api/review/1/focus?view=after"];
+  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/public/status", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/status/stream", "/api/sites/1", "/api/sites/1/images", "/api/sites/1/others", "/api/sites/1/shared", "/api/sites/1/notes?about=site:", "/api/sites/1/notes/report", "/api/sites/1/export/notes.csv", "/api/admin/notes.csv", "/api/sites/1/export/images-to-fix.csv", "/api/sites/1/export/screen-reader.csv", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/issues/1/pages", "/api/issues/1/report.csv", "/api/pages/1", "/api/scans/1", "/api/checks/1", "/api/review/1/focus?view=after"];
   it.each(closed)("%s answers 401", async (path) => {
     expect((await call(path)).status).toBe(401);
   });
@@ -696,6 +696,53 @@ describe("roles", () => {
     expect(actions).toContain("editor@example.org scan.requested");
     expect(actions).toContain("editor@example.org site.settings-changed");
     expect(actions).toContain("admin@example.org invitation.created");
+  });
+});
+
+describe("notes", () => {
+  const add = (site: number, body: Record<string, unknown>, as: Who) => call(`/api/sites/${site}/notes`, { as, method: "POST", body: { about: "site:", outcome: "will-not-fix", person: "Dana", body: "We will not fix this.\n\n— D.", ...body } });
+
+  it("are added by those who may change the site, with the server's time and the signed-in name, and read by those who may see it", async () => {
+    const before = Date.now();
+    // A time or a name sent along is not taken.
+    const made = (await (await add(siteA, { at: "2001-01-01T00:00:00Z", byName: "Someone else", by: { name: "Someone else" } }, who.editor)).json()) as { seq: number; at: string };
+    expect(Date.parse(made.at)).toBeGreaterThanOrEqual(before);
+    const seen = (await (await call(`/api/sites/${siteA}/notes?about=site:`, { as: who.viewer })).json()) as { canEdit: boolean; notes: Record<string, unknown>[] };
+    expect(seen.canEdit).toBe(false);
+    expect(seen.notes.at(-1)).toMatchObject({ seq: made.seq, body: "We will not fix this.\n\n— D.", person: "Dana", outcome: "will-not-fix" });
+    expect(JSON.stringify(seen)).not.toContain("Someone else");
+    expect((await add(siteA, {}, who.viewer)).status).toBe(403);
+    expect((await add(siteB, {}, who.editor)).status).toBe(404);
+    expect((await call(`/api/sites/${siteB}/notes/report`, { as: who.editor })).status).toBe(404);
+    const report = (await (await call(`/api/sites/${siteA}/notes/report`, { as: who.viewer })).json()) as { check: { ok: boolean }; matters: unknown[] };
+    expect(report.check.ok).toBe(true);
+    expect(report.matters).toHaveLength(1);
+    const log = await (await call("/api/admin/audit?action=note", { as: who.admin })).text();
+    expect(log).toContain("note.added");
+    expect(log).not.toContain("will not fix");
+  });
+
+  it("cannot be changed or removed through the app, and are about something the site has", async () => {
+    for (const method of ["PUT", "PATCH", "DELETE"]) for (const path of [`/api/sites/${siteA}/notes`, `/api/sites/${siteA}/notes/1`]) expect((await call(path, { as: who.admin, method, body: { body: "x" } })).status, `${method} ${path}`).toBeGreaterThanOrEqual(404);
+    for (const about of ["page:999999", "issue:0", "supplier:nobody.example", "nothing:1", "", 7]) expect((await add(siteA, { about }, who.editor)).status, String(about)).toBe(404);
+    expect((await add(siteA, { body: "  " }, who.editor)).status).toBe(400);
+    expect((await add(siteA, { outcome: "maybe" }, who.editor)).status).toBe(400);
+    expect((await add(siteA, { body: "x".repeat(60_001) }, who.editor)).status).toBe(400);
+    const { notes } = (await (await call(`/api/sites/${siteA}/notes?about=site:`, { as: who.editor })).json()) as { notes: unknown[] };
+    expect(notes).toHaveLength(1);
+  });
+
+  it("are downloaded by those who may change the site, and all of them by an admin", async () => {
+    expect((await call(`/api/sites/${siteA}/export/notes.csv`, { as: who.viewer })).status).toBe(403);
+    expect(await (await call(`/api/sites/${siteA}/export/notes.csv`, { as: who.editor })).text()).toContain("We will not fix this.");
+    expect((await call("/api/admin/notes.csv", { as: who.editor })).status).toBe(403);
+    expect(await (await call("/api/admin/notes.csv", { as: who.admin })).text()).toContain("We will not fix this.");
+  });
+
+  it("are in no report shared by link and on no public page", async () => {
+    const { link } = (await (await call(`/api/sites/${siteA}/shared`, { as: who.editor, method: "POST", body: { report: "others" } })).json()) as { link: string };
+    const token = link.split("/").at(-1)!;
+    for (const path of [`/shared/${token}`, `/api/shared/${token}`, "/summary", "/api/public/summary"]) expect(await (await call(path)).text(), path).not.toContain("will not fix");
   });
 });
 

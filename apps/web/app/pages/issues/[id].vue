@@ -184,6 +184,8 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
       </template>
     </section>
 
+    <NotesPanel :site-id="data.site.id" :about="`issue:${id}`" :what="issue.title" />
+
     <section v-if="data.example" class="section panel" aria-labelledby="see-h">
       <h2 id="see-h">What it looks like</h2>
       <p class="muted" style="max-width: 60rem">
