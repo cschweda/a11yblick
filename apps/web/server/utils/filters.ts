@@ -48,7 +48,8 @@ export function pageFilter(event: H3Event): PageFilter {
 
 export function reviewFilter(event: H3Event): { filter: ReviewFilter; grouped: boolean; standard: "aa" | "other" | "all"; onPage: number | null } {
   const q = getQuery(event);
-  const page = pageNum(q.page);
+  // Where the list begins: a page's, or after so many still to do, because a list gets shorter as verdicts are given.
+  const skip = /^\d{1,7}$/.test(text(q.skip, 8)) ? Number(text(q.skip, 8)) : (pageNum(q.page) - 1) * 50;
   const verdict = oneOf(q.verdict, ["unreviewed", "pass", "fail", "all"] as const) ?? "unreviewed";
   const agreement = oneOf(q.why, ["needs-review", "low-trust-review", "alfa-failed-axe-unsure", "axe-failed-alfa-unsure", "own-review", "ibm-only"] as const);
   // WCAG 2.1 A and AA unless something else is asked for: that is the work the score waits on.
@@ -59,6 +60,6 @@ export function reviewFilter(event: H3Event): { filter: ReviewFilter; grouped: b
   const criterion = /^\d+\.\d+\.\d+$/.test(text(q.criterion, 12)) ? text(q.criterion, 12) : undefined;
   // Each element once, unless every page is asked for or the list is one page's.
   const grouped = !onPage && q.list !== "every";
-  const filter: ReviewFilter = { verdict, ...(standard === "all" ? {} : { standard }), ...(agreement ? { agreement } : {}), ...(criterion ? { criterion } : {}), ...(measured ? { measured } : {}), ...(focus ? { focus } : {}), ...(onPage ? { pageId: Math.floor(onPage) } : {}), limit: 50, offset: (page - 1) * 50 };
+  const filter: ReviewFilter = { verdict, ...(standard === "all" ? {} : { standard }), ...(agreement ? { agreement } : {}), ...(criterion ? { criterion } : {}), ...(measured ? { measured } : {}), ...(focus ? { focus } : {}), ...(onPage ? { pageId: Math.floor(onPage) } : {}), limit: 50, offset: skip };
   return { filter, grouped, standard, onPage };
 }

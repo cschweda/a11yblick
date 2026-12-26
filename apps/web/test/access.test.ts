@@ -560,6 +560,11 @@ describe("roles", () => {
     expect(asked.headers.get("content-type")).toMatch(/text\/csv/);
     expect((await asked.text()).split("\r\n")[0]).toContain("started (UTC)");
     expect(await (await call("/api/admin/audit", { as: who.admin })).text()).toContain("question-scans");
+    // The numbers beside the entries go on from list to list, newest first.
+    const newest = (await (await call("/api/admin/audit", { as: who.admin })).json()) as { total: number; start: number; rows: { id: number }[] };
+    expect([newest.start, newest.total >= newest.rows.length]).toEqual([0, true]);
+    const older = (await (await call(`/api/admin/audit?before=${newest.rows[2]!.id}`, { as: who.admin })).json()) as typeof newest;
+    expect([older.start, older.total >= newest.total, older.rows[0]!.id]).toEqual([3 + (older.total - newest.total), true, newest.rows[3]!.id]);
     // The same answers on the site's own page: for an auditor given that site, and for nobody who was not.
     const page = (await (await call(`/api/sites/${siteA}/evidence`, { as: who.viewer })).json()) as { answers: { rows: unknown[] }[] };
     expect(page.answers).toHaveLength(10);

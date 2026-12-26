@@ -3,10 +3,10 @@ import type { MeasuredEnough, SymbolsOnly, ReviewGroup, ReviewRow } from "@a11yb
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; symbols: SymbolsOnly | null; rows: (ReviewRow & Partial<ReviewGroup> & { shot: { at: string; width: number; height: number } | null })[]; pageSize: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
+const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; symbols: SymbolsOnly | null; rows: (ReviewRow & Partial<ReviewGroup> & { shot: { at: string; width: number; height: number } | null })[]; pageSize: number; start: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
 const mayDownload = useMayDownload();
 const csv = computed(() => {
-  const query = new URLSearchParams(Object.entries(route.query).flatMap(([k, v]) => (typeof v === "string" && k !== "page" ? [[k, v]] : [])));
+  const query = new URLSearchParams(Object.entries(route.query).flatMap(([k, v]) => (typeof v === "string" && k !== "page" && k !== "skip" ? [[k, v]] : [])));
   return `/api/sites/${id}/export/needs-review.csv${query.size ? `?${query}` : ""}`;
 });
 const error = ref("");
@@ -25,6 +25,10 @@ const held = ref<Row[] | null>(null);
 const judgedHere = ref<Record<number, Judged>>({});
 const rows = computed(() => held.value ?? data.value.rows);
 const judgedCount = computed(() => Object.keys(judgedHere.value).length);
+// The number beside each row counts what is left to do, and moves up as verdicts are given.
+const leaves = computed(() => (route.query.verdict ?? "unreviewed") === "unreviewed");
+const numbers = computed(() => countLeft(rows.value, judgedHere.value, data.value.start, leaves.value));
+const pager = computed(() => ({ start: data.value.start, shown: numbers.value.size, total: data.value.total, size: data.value.pageSize, what: `${data.value.grouped ? "elements" : "items"}${leaves.value ? " left to judge" : ""}` }));
 function letGo() {
   held.value = null;
   judgedHere.value = {};
@@ -213,16 +217,18 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
     </section>
     <p v-if="mayDownload && data.total" style="margin: 0 0 0.75rem"><UButton :to="csv" external download color="neutral" variant="outline">Download this list (CSV)</UButton></p>
     <p class="small muted" style="padding-bottom: 0.75rem"><span role="status"><template v-if="data.total === 0">Nothing here.</template><template v-else-if="data.grouped">{{ plural(data.total, "element") }} to look at, standing for {{ plural(data.items, "item") }}.</template><template v-else>{{ plural(data.total, "item") }}.</template> {{ said }}</span>
-      <template v-if="data.elsewhere"> Not listed: {{ plural(data.elsewhere, "item") }} outside WCAG 2.1 A and AA. <NuxtLink :to="{ query: { ...route.query, standard: 'other', page: undefined } }">Show those instead</NuxtLink></template>
+      <template v-if="data.elsewhere"> Not listed: {{ plural(data.elsewhere, "item") }} outside WCAG 2.1 A and AA. <NuxtLink :to="{ query: { ...route.query, standard: 'other', page: undefined, skip: undefined } }">Show those instead</NuxtLink></template>
     </p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="judgedCount" class="small">{{ plural(judgedCount, "element") }} you judged just now {{ judgedCount === 1 ? "is" : "are" }} still shown below. <UButton size="xs" type="button" color="neutral" variant="outline" @click="updateList">Update the list</UButton></p>
+    <ReviewPager v-if="data.total || rows.length" v-bind="pager" place="above" @again="updateList" />
     <div id="review-list" class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
         <caption class="sr-only">Items to review</caption>
-        <thead><tr><th scope="col">Check</th><th scope="col">Page and element</th><th scope="col">Why it is uncertain</th><th scope="col">Verdict</th></tr></thead>
+        <thead><tr><th scope="col" class="count">No.</th><th scope="col">Check</th><th scope="col">Page and element</th><th scope="col">Why it is uncertain</th><th scope="col">Verdict</th></tr></thead>
         <tbody>
           <tr v-for="r in rows" :key="r.id">
+            <td class="count num"><template v-if="numbers.has(r.id)">{{ fmtInt(numbers.get(r.id)!) }}</template><template v-else><span aria-hidden="true">✓</span><span class="sr-only">Judged</span></template></td>
             <th scope="row">{{ r.title }}<div class="small muted num" style="font-weight: 400">{{ r.criteria.join(", ") }}</div></th>
             <td class="wide">
               <details v-if="(r.pagesTotal ?? 1) > 1">
@@ -301,10 +307,10 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
               </div>
             </td>
           </tr>
-          <tr v-if="rows.length === 0"><td colspan="4">Nothing here.</td></tr>
+          <tr v-if="rows.length === 0"><td colspan="5">Nothing here.</td></tr>
         </tbody>
       </table>
     </div>
-    <Pager :total="data.total" :page-size="data.pageSize" :what="data.grouped ? 'elements' : 'items'" />
+    <ReviewPager v-if="data.total || rows.length" v-bind="pager" place="below" @again="updateList" />
   </div>
 </template>

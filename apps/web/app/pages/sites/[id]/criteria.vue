@@ -51,6 +51,7 @@ const set = (key: string, event: Event) => navigateTo({ query: { ...route.query,
         <caption class="sr-only">Success criteria: {{ rows.length }} shown</caption>
         <thead>
           <tr>
+            <th scope="col" class="count">No.</th>
             <th scope="col">Criterion</th>
             <th scope="col">Level</th>
             <th scope="col">Status</th>
@@ -61,8 +62,9 @@ const set = (key: string, event: Event) => navigateTo({ query: { ...route.query,
           </tr>
         </thead>
         <tbody v-for="p in principles" :key="p.n">
-          <tr class="break"><th scope="rowgroup" colspan="7">{{ p.n }}. {{ p.name }} <span class="muted">{{ plural(p.rows.length, "criterion", "criteria") }}</span></th></tr>
+          <tr class="break"><th scope="rowgroup" colspan="8">{{ p.n }}. {{ p.name }} <span class="muted">{{ plural(p.rows.length, "criterion", "criteria") }}</span></th></tr>
           <tr v-for="c in p.rows" :key="c.id" :id="`sc-${c.id}`">
+            <td class="count num">{{ fmtInt(rows.indexOf(c) + 1) }}</td>
             <th scope="row" class="wide">
               <span class="num">{{ c.id }}</span> {{ c.title }}
               <div class="small" style="font-weight: 400"><a :href="c.understanding" rel="noreferrer">Understanding {{ c.id }}<span class="sr-only"> {{ c.title }}</span> (W3C)</a></div>
@@ -79,7 +81,7 @@ const set = (key: string, event: Event) => navigateTo({ query: { ...route.query,
             </td>
           </tr>
         </tbody>
-        <tbody v-if="rows.length === 0"><tr><td colspan="7">No criterion matches.</td></tr></tbody>
+        <tbody v-if="rows.length === 0"><tr><td colspan="8">No criterion matches.</td></tr></tbody>
       </table>
     </div>
   </div>

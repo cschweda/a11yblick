@@ -14,5 +14,5 @@ export default heavyHandler(async (event) => {
     const same = shot && shot.scanId === row.lastSeenScan;
     return { ...row, shot: same ? { at: shot.at, width: shot.width, height: shot.height } : null };
   });
-  return { site: { id: site.id, name: site.name }, canEdit, alsoShow: lib.alsoShown(db, siteId), grouped, items: found.total, ...found, rows, standard, elsewhere: standard === "aa" ? lib.reviewList(db, siteId, { ...filter, standard: "other", limit: 1, offset: 0 }).total : 0, enough: canEdit && !onPage ? lib.measuredEnough(db, siteId) : null, symbols: canEdit && !onPage ? lib.symbolsOnly(db, siteId) : null, pageSize: 50 };
+  return { site: { id: site.id, name: site.name }, canEdit, alsoShow: lib.alsoShown(db, siteId), grouped, items: found.total, ...found, rows, standard, elsewhere: standard === "aa" ? lib.reviewList(db, siteId, { ...filter, standard: "other", limit: 1, offset: 0 }).total : 0, enough: canEdit && !onPage ? lib.measuredEnough(db, siteId) : null, symbols: canEdit && !onPage ? lib.symbolsOnly(db, siteId) : null, pageSize: 50, start: filter.offset ?? 0 };
 });

@@ -220,9 +220,10 @@ const titleOf = (url: string) => {
       <p v-if="failing.length === 0" class="muted">No success criterion fails on this page.</p>
       <div v-else class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
-          <thead><tr><th scope="col">Success criterion</th><th scope="col">Level</th><th scope="col">What breaks it here</th></tr></thead>
+          <thead><tr><th scope="col" class="count">No.</th><th scope="col">Success criterion</th><th scope="col">Level</th><th scope="col">What breaks it here</th></tr></thead>
           <tbody>
-            <tr v-for="c in failing" :key="c.id">
+            <tr v-for="(c, nth) in failing" :key="c.id">
+              <td class="count num">{{ fmtInt(nth + 1) }}</td>
               <th scope="row"><NuxtLink :to="`/sites/${data.site.id}/criteria#sc-${c.id}`"><span class="num">{{ c.id }}</span> {{ c.title }}</NuxtLink></th>
               <td>{{ c.level }}</td>
               <td class="wide">
@@ -249,11 +250,12 @@ const titleOf = (url: string) => {
       <div v-if="open.length" class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <thead>
-            <tr><th scope="col">Issue</th><th scope="col">Elements</th><th scope="col">Success criteria</th><th scope="col">Engines</th><th scope="col">Whose</th></tr>
+            <tr><th scope="col" class="count">No.</th><th scope="col">Issue</th><th scope="col">Elements</th><th scope="col">Success criteria</th><th scope="col">Engines</th><th scope="col">Whose</th></tr>
           </thead>
           <tbody v-for="part in parts" :key="part.name">
-            <tr class="break"><th scope="rowgroup" colspan="5">{{ part.name }} <span class="muted">{{ plural(part.groups.length, "issue") }}</span></th></tr>
-            <tr v-for="g in part.groups" :key="g.first.issueId">
+            <tr class="break"><th scope="rowgroup" colspan="6">{{ part.name }} <span class="muted">{{ plural(part.groups.length, "issue") }}</span></th></tr>
+            <tr v-for="(g, nth) in part.groups" :key="g.first.issueId">
+              <td class="count num">{{ fmtInt((part === parts[0] ? 0 : parts[0]!.groups.length) + nth + 1) }}</td>
               <th scope="row"><NuxtLink :to="`/issues/${g.first.issueId}`">{{ g.first.title }}</NuxtLink><div v-if="!g.first.scored" class="small" style="font-weight: 400"><span class="tag">Not required for AA</span></div><details class="small" style="font-weight: 400; margin-top: 0.4rem"><summary>How to fix it<span class="sr-only">: {{ g.first.title }}</span></summary><p style="margin: 0.3rem 0 0">{{ g.first.help.fix }}</p></details></th>
               <td class="wide">
                 <span class="mono" style="overflow-wrap: anywhere">{{ whereOf(g.first.nodePath, g.first.notes) }}</span> <span v-if="numberOf(g.first.nodePath)" class="tag">Number {{ numberOf(g.first.nodePath) }} in the picture</span><pre v-if="g.first.snippet" class="snippet">{{ g.first.snippet }}</pre>
@@ -317,9 +319,10 @@ const titleOf = (url: string) => {
       <p class="muted">Results about WCAG 2.1 A and AA on this page that are left to a person. An engine could not tell, or a failure was reported only by a rule or engine that is not trusted to decide alone. <NuxtLink :to="{ path: `/sites/${data.site.id}/review`, query: { onpage: page.id, verdict: 'all' } }">Judge them, or see how to fix each</NuxtLink></p>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
-          <thead><tr><th scope="col">Check</th><th scope="col">Element</th><th scope="col">Why it is uncertain</th><th scope="col">Verdict</th></tr></thead>
+          <thead><tr><th scope="col" class="count">No.</th><th scope="col">Check</th><th scope="col">Element</th><th scope="col">Why it is uncertain</th><th scope="col">Verdict</th></tr></thead>
           <tbody>
-            <tr v-for="r in page.review" :key="r.id">
+            <tr v-for="(r, nth) in page.review" :key="r.id">
+              <td class="count num">{{ fmtInt(nth + 1) }}</td>
               <th scope="row"><NuxtLink :to="{ path: `/sites/${data.site.id}/review`, query: { onpage: page.id } }">{{ r.title }}</NuxtLink></th>
               <td class="wide"><span class="mono" style="overflow-wrap: anywhere">{{ whereOf(r.nodePath, r.notes) }}</span></td>
               <td><EngineWhy :agreement="r.agreement" :notes="r.notes" :about="`${agreementWord(r.agreement)}, for ${r.title}`" /></td>
@@ -337,9 +340,10 @@ const titleOf = (url: string) => {
       <p class="muted">These are counted neither as passed nor as failed. A question about each is not answered yet, or a person judged it a failure, or no engine could pass or fail it. How to settle each is under Needs review, above.</p>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
-          <thead><tr><th scope="col">Criterion</th><th scope="col">Level</th><th scope="col">Outcome</th></tr></thead>
+          <thead><tr><th scope="col" class="count">No.</th><th scope="col">Criterion</th><th scope="col">Level</th><th scope="col">Outcome</th></tr></thead>
           <tbody>
-            <tr v-for="c in unsure" :key="c.id">
+            <tr v-for="(c, nth) in unsure" :key="c.id">
+              <td class="count num">{{ fmtInt(nth + 1) }}</td>
               <th scope="row"><NuxtLink :to="`/sites/${data.site.id}/criteria#sc-${c.id}`"><span class="num">{{ c.id }}</span> {{ c.title }}</NuxtLink></th>
               <td>{{ c.level }}</td>
               <td><CountedAs :value="c.outcome" :questions="questionsOn(c.id)" /></td>
@@ -353,15 +357,16 @@ const titleOf = (url: string) => {
       <h2 id="hist-h"><span id="history"></span>Scan history</h2>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
-          <thead><tr><th scope="col">When</th><th scope="col">Scan</th><th scope="col">Page status</th><th scope="col">Note</th></tr></thead>
+          <thead><tr><th scope="col" class="count">No.</th><th scope="col">When</th><th scope="col">Scan</th><th scope="col">Page status</th><th scope="col">Note</th></tr></thead>
           <tbody>
-            <tr v-for="h in page.history" :key="h.scanId">
+            <tr v-for="(h, nth) in page.history" :key="h.scanId">
+              <td class="count num">{{ fmtInt(nth + 1) }}</td>
               <th scope="row"><AppTime :at="h.at" /></th>
               <td><NuxtLink :to="`/scans/${h.scanId}`">{{ scanTypeWord(h.scanType) }}, {{ scanStateWord(h.scanState) }}</NuxtLink></td>
               <td><StateWord :value="h.status" /></td>
               <td><template v-if="h.status !== 'scanned'">{{ whyNotRead(h.status, h.reason, h.httpStatus) }}<span v-if="h.reason" class="small muted mono" style="display: block; overflow-wrap: anywhere">{{ h.reason }}</span></template><span v-if="h.httpStatus" class="muted"> HTTP {{ h.httpStatus }}</span></td>
             </tr>
-            <tr v-if="page.history.length === 0"><td colspan="4">Not scanned yet.</td></tr>
+            <tr v-if="page.history.length === 0"><td colspan="5">Not scanned yet.</td></tr>
           </tbody>
         </table>
       </div>

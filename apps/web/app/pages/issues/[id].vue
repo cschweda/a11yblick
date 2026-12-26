@@ -13,6 +13,7 @@ interface Example {
   mark: { n: number; x: number; y: number; w: number; h: number };
 }
 const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; issue: IssueDetail; example: Example | null; seen: Record<number, { shot: Pick<Example, "at" | "width" | "height">; place: Omit<Example["mark"], "n"> }>; pageSize: number; where: { id: number; url: string }[]; rescanPages: number; scanning: Scanning | null }>(`/api/issues/${id}`, () => ({ page: route.query.page }));
+const start = useListStart(() => data.value.pageSize);
 const issue = computed(() => data.value.issue);
 // Both engines, side by side: each one's rule for this, and whether it reported it on this site.
 const engineRows = computed(() => {
@@ -143,7 +144,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
             <p v-if="issue.criteriaInfo.length" class="small muted">The link is the W3C’s own explanation of the criterion.</p>
             <h3 style="margin-top: 1.25rem">What each engine says</h3>
             <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
-              <table class="t">
+              <table class="t" data-uncounted="figures">
                 <caption class="sr-only">Each engine’s rule for this finding, and whether it reported it on this site</caption>
                 <thead><tr><th scope="col">Engine</th><th scope="col">Its rule</th><th scope="col">Reported it here</th></tr></thead>
                 <tbody>
@@ -193,14 +194,16 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
 
     <section class="section panel" aria-labelledby="occ-h">
       <h2 id="occ-h">Where it occurs</h2>
+      <Pager above :total="issue.occurrencesTotal" :page-size="data.pageSize" what="elements" />
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <caption class="sr-only">Each element with this issue</caption>
           <thead>
-            <tr><th scope="col">Page</th><th scope="col">Element</th><th scope="col">Engines</th><th scope="col">State</th><th scope="col">First seen</th></tr>
+            <tr><th scope="col" class="count">No.</th><th scope="col">Page</th><th scope="col">Element</th><th scope="col">Engines</th><th scope="col">State</th><th scope="col">First seen</th></tr>
           </thead>
           <tbody>
-            <tr v-for="o in issue.occurrenceRows" :key="o.id">
+            <tr v-for="(o, nth) in issue.occurrenceRows" :key="o.id">
+              <td class="count num">{{ fmtInt(start + nth + 1) }}</td>
               <th scope="row" class="url"><PageCell :id="o.pageId" :url="o.url" :can-scan="mayRescan && firstOfPage.has(o.id)" :scanning="data.scanning" @asked="asked" /></th>
               <td class="wide">
                 <span class="mono" style="overflow-wrap: anywhere">{{ whereOf(o.nodePath, o.notes) }}</span>

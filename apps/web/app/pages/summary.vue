@@ -88,7 +88,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
           <div v-if="site.score !== null" class="pub-made">
           <h3 class="label">How the score is made<span class="sr-only">: {{ site.name }}</span></h3>
           <div class="tablewrap" tabindex="0" role="group" :aria-label="`Table: how the score of ${site.name} is made`">
-            <table class="t">
+            <table class="t" data-uncounted="figures">
               <caption class="sr-only">{{ site.name }}: what each engine reports alone, and the combined score</caption>
               <thead><tr><th scope="col">Tested by</th><th scope="col" class="r">Passed</th><th scope="col" class="r">Failed</th><th scope="col" class="r">Score</th></tr></thead>
               <tbody>

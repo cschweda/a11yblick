@@ -175,6 +175,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
         <table class="t">
           <thead>
             <tr>
+              <th scope="col" class="count">No.</th>
               <th scope="col">Issue</th>
               <th scope="col">Success criteria</th>
               <th scope="col">Whose</th>
@@ -183,7 +184,8 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
             </tr>
           </thead>
           <tbody>
-            <tr v-for="f in o.fixFirst" :key="f.issueId">
+            <tr v-for="(f, nth) in o.fixFirst" :key="f.issueId">
+              <td class="count num">{{ fmtInt(nth + 1) }}</td>
               <th scope="row" class="wide"><NuxtLink :to="`/issues/${f.issueId}`">{{ f.title }}</NuxtLink></th>
               <td class="num">{{ f.criteria.join(", ") || "—" }}</td>
               <td>{{ ownerWord(f.owner) }}</td>
@@ -238,7 +240,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
           <h2 id="engines-h">Two engines, one score</h2>
           <p class="muted">Every page is tested by Alfa and by axe-core, and their results are combined into the one score, with one check of a11yblick’s own for images described only by a file name. <template v-if="engineRows.failed">This is who found the {{ plural(engineRows.failed, "failed check") }} in it.</template><template v-else>No failed check is in it now.</template></p>
           <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
-            <table class="t">
+            <table class="t" data-uncounted="figures">
               <caption class="sr-only">Failed checks in the score, by which engine found the failure</caption>
               <thead>
                 <tr><th scope="col">Failed checks found by</th><th scope="col" class="r">Checks</th><th scope="col" class="r">Share</th></tr>
