@@ -4,6 +4,12 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.38] - 2026-12-26
+
+### Changed
+
+- **The "What this is" block is lighter.** It has thin lines in place of thick ones, smaller type and no capitals in its sentences, and its last two statements stand side by side on a wide screen. No word was removed. It takes about a third less height in the app and less than half its former height on a11yblick.com on a wide screen.
+
 ## [1.0.37] - 2026-12-26
 
 ### Added
