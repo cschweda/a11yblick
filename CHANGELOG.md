@@ -8,7 +8,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Changed
 
-- **The record, the evidence page, a site's page and an issue's page open faster.** Each read and parsed the same results of the site several times over for one screen; now each does it once, and everything on the screen is of the same moment. Nothing is kept from one request to the next, and no score, count, list or wording changes.
+- **The record, the evidence page, a site's page and an issue's page open faster.** Each figure on them was worked out from its own reading of all the site's pages; now the figures of one screen share what was read, and are all of the same moment. Nothing is kept from one request to the next, and no score, count, list or wording changes.
 
 ## [1.0.40] - 2026-12-26
 
