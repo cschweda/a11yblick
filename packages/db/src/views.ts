@@ -1,6 +1,6 @@
 import { stored, storedComparison, storedCounts, storedMeasure, storedNotes, storedNumbers, storedPairs, storedPopUp, storedRecord, storedTexts, storedVersions } from "./stored.ts";
 import config from "../../../a11yblick.config.ts";
-import { LEDGER_HEADER, ledgerCsvRow, ledgerEntries } from "./ledger.ts";
+import { LEDGER_HEADER, eachLedgerEntry, ledgerCsvRow } from "./ledger.ts";
 import type { LedgerFilter } from "./ledger.ts";
 import { levelOf, loadRuleMap, lowTrustWhy, notTestable, ratio, scoredCriteria } from "@a11yblick/scan-core";
 import type { PopUp, RuleMap } from "@a11yblick/scan-core";
@@ -2007,11 +2007,7 @@ export function siteEvidence(db: Db, siteId: number): SiteEvidence | null {
 export function exportLedger(db: Db, filter: LedgerFilter, now: Date = new Date()): Csv {
   function* lines() {
     yield BOM + LEDGER_HEADER.map(field).join(",") + "\r\n";
-    for (let offset = 0; ; offset += 1000) {
-      const { rows } = ledgerEntries(db, { ...filter, limit: 1000, offset });
-      for (const row of rows) yield ledgerCsvRow(row).map(field).join(",") + "\r\n";
-      if (rows.length < 1000) break;
-    }
+    for (const row of eachLedgerEntry(db, filter)) yield ledgerCsvRow(row).map(field).join(",") + "\r\n";
   }
   return { filename: `a11yblick-ledger-${now.toISOString().slice(0, 10)}.csv`, lines: lines() };
 }
