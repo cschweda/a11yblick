@@ -4,6 +4,12 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [Unreleased]
+
+### Changed
+
+- **Finding a site's pages takes time in step with its size.** For every address found, the scanner counted the scan's whole list again, so a site ten times as large took far longer than ten times as long, and pages being scanned beside it stood still meanwhile. The list is now counted once for each sitemap or page of links, and written down some addresses at a time. Which addresses are visited or left out, and why, is the same.
+
 ## [1.0.39] - 2026-12-26
 
 ### Added

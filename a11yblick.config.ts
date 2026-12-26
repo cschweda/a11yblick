@@ -577,6 +577,12 @@ export const crawl = {
    * change: an address to visit is always listed (the page cap bounds those).
    */
   addressesNoted: 50_000,
+  /**
+   * Addresses written to a scan's list in one go. Nobody else can write to the
+   * database meanwhile (the web app waits five seconds at most), so this is
+   * kept small. It changes how long that takes, never what is listed.
+   */
+  writtenAtOnce: 250,
   /** Sitemaps named by robots.txt that are read, at most. */
   robotsSitemaps: 5,
   /** Sitemap files read in one discovery, across every sitemap and index. */

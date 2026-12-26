@@ -1,6 +1,6 @@
 // The caps below are set in a11yblick.config.ts (`crawl`).
 import { crawl as crawlConfig } from "../../../a11yblick.config.ts";
-import { frontierAdd, frontierCounts, syncPagesFound } from "@a11yblick/db";
+import { frontierAdd, frontierCounts, syncPagesFound, transaction } from "@a11yblick/db";
 import type { Db, FrontierSource, SiteRow } from "@a11yblick/db";
 import { inScope, normalizeUrl, readSiteFile, readSitemap, slashTwin } from "@a11yblick/scan-core";
 import type { ReadSitemapOptions } from "@a11yblick/scan-core";
@@ -169,23 +169,98 @@ function secureTwin(url: string, baseUrl: string): string | null {
 }
 
 /**
+ * What offering a list of addresses remembers from one to the next, so that
+ * the scan's whole list is not counted again for each. A figure is counted
+ * when first asked for, and kept in step with what is added after that. It
+ * lasts for one call that never waits (`offerAll`): nothing else in the worker
+ * runs meanwhile, and only the worker writes the list of a scan under way.
+ */
+interface Tally {
+  /** decided on, and not yet written to the list */
+  waiting?: Map<string, Parameters<typeof frontierAdd>[3]>;
+  /** addresses on the list, skipped ones included */
+  listed?: number;
+  /** of those, the ones the scan visits or has visited */
+  visiting?: number;
+  /** addresses to visit that have a query string, by what comes before it, in lower case */
+  variants?: Map<string, number>;
+}
+
+/** Write what is waiting, in one transaction: nothing is looked up while others are kept from writing. */
+function write(db: Db, scanId: number, { waiting }: Tally): void {
+  if (!waiting?.size) return;
+  transaction(db, () => {
+    for (const [url, facts] of waiting) frontierAdd(db, scanId, url, facts);
+  });
+  waiting.clear();
+}
+
+const TO_VISIT = "state in ('pending', 'claimed', 'done')";
+function count(db: Db, scanId: number, tally: Tally, which = ""): number {
+  write(db, scanId, tally);
+  return (db.prepare(`select count(*) as n from frontier where scan_id = ? ${which}`).get(scanId) as { n: number }).n;
+}
+
+/** What the scan's list says of an address; undefined when it is not on it. */
+function listedAs(db: Db, scanId: number, url: string, tally: Tally): { state: string; reason: string | null } | undefined {
+  const waiting = tally.waiting?.get(url);
+  if (waiting) return { state: waiting.skip ? "skipped" : "pending", reason: waiting.skip ?? null };
+  return db.prepare("select state, reason from frontier where scan_id = ? and url = ?").get(scanId, url) as { state: string; reason: string | null } | undefined;
+}
+
+/** Addresses to visit that differ from this one only in the query string; upper and lower case are taken as one. */
+function variantsOf(db: Db, scanId: number, path: string, tally: Tally): number {
+  if (!tally.variants) {
+    write(db, scanId, tally);
+    const rows = db.prepare(`select lower(substr(url, 1, instr(url, '?') - 1)) as path, count(*) as n from frontier where scan_id = ? and ${TO_VISIT} and instr(url, '?') > 0 group by 1`).all(scanId) as { path: string; n: number }[];
+    tally.variants = new Map(rows.map((row) => [row.path, row.n]));
+  }
+  const plain = listedAs(db, scanId, path, tally);
+  return (plain && plain.state !== "skipped" ? 1 : 0) + (tally.variants.get(path.toLowerCase()) ?? 0);
+}
+
+/** Put an address that is not on the list there, and keep the tally in step. */
+function add(db: Db, scanId: number, url: string, facts: Parameters<typeof frontierAdd>[3], tally: Tally): void {
+  if (tally.waiting) tally.waiting.set(url, facts);
+  else frontierAdd(db, scanId, url, facts);
+  if (tally.listed !== undefined) tally.listed++;
+  if (facts.skip) return;
+  if (tally.visiting !== undefined) tally.visiting++;
+  if (tally.variants && url.includes("?")) {
+    const path = url.slice(0, url.indexOf("?")).toLowerCase();
+    tally.variants.set(path, (tally.variants.get(path) ?? 0) + 1);
+  }
+}
+
+/** Offer a list of addresses with one tally, writing them down some at a time. */
+function offerAll<T>(db: Db, scanId: number, items: T[], work: (item: T, tally: Tally) => void): void {
+  const waiting: NonNullable<Tally["waiting"]> = new Map();
+  const tally: Tally = { waiting };
+  for (const item of items) {
+    work(item, tally);
+    if (waiting.size >= crawlConfig.writtenAtOnce) write(db, scanId, tally);
+  }
+  write(db, scanId, tally);
+}
+
+/**
  * Offer an address to the scan. It is recorded either way: to be visited, or
  * skipped with the reason. Returns true when it will be visited.
  */
-export function offer(db: Db, scanId: number, raw: string, rules: CrawlRules, facts: { source: FrontierSource; depth?: number | null; lastmod?: string | null }, noteSkipped = true): boolean {
+export function offer(db: Db, scanId: number, raw: string, rules: CrawlRules, facts: { source: FrontierSource; depth?: number | null; lastmod?: string | null }, noteSkipped = true, tally: Tally = {}): boolean {
   let url = normalizeUrl(raw, { hashRouting: rules.hashRouting });
   if (!url) return false;
   // On an https site the http address is the same page: the https one is
   // offered in its place. A person who names an http address gets that one.
   const secure = crawlConfig.httpAddressIsHttpsPage && facts.source !== "list" ? secureTwin(url, rules.baseUrl) : null;
   if (secure) {
-    const visited = offer(db, scanId, secure, rules, facts, noteSkipped);
+    const visited = offer(db, scanId, secure, rules, facts, noteSkipped, tally);
     // Written down where there is a stored copy to retire, or room for a note.
     const stored = db.prepare("select 1 from pages where site_id = (select site_id from scans where id = ?) and url = ?").get(scanId, url);
-    if ((stored || noteSkipped) && !refusal(url, rules)) {
-      const row = db.prepare("select reason from frontier where scan_id = ? and url = ?").get(scanId, secure) as { reason: string | null } | undefined;
-      const kept = row?.reason?.startsWith(SAME_PAGE) ? row.reason.slice(SAME_PAGE.length + 1) : secure;
-      frontierAdd(db, scanId, url, { source: facts.source, depth: facts.depth ?? null, lastmod: facts.lastmod ?? null, skip: `${SAME_PAGE_HTTP} ${kept}` });
+    if ((stored || noteSkipped) && !refusal(url, rules) && !listedAs(db, scanId, url, tally)) {
+      const reason = listedAs(db, scanId, secure, tally)?.reason;
+      const kept = reason?.startsWith(SAME_PAGE) ? reason.slice(SAME_PAGE.length + 1) : secure;
+      add(db, scanId, url, { source: facts.source, depth: facts.depth ?? null, lastmod: facts.lastmod ?? null, skip: `${SAME_PAGE_HTTP} ${kept}` }, tally);
     }
     return visited;
   }
@@ -193,18 +268,19 @@ export function offer(db: Db, scanId: number, raw: string, rules: CrawlRules, fa
   // one offered is visited. When only the other spelling has a result on
   // record, that one is kept instead, so the page keeps its history.
   const twin = crawlConfig.slashTwinsAreOnePage ? slashTwin(url) : null;
-  if (twin && facts.source !== "list" && !db.prepare("select 1 from frontier where scan_id = ? and url in (?, ?)").get(scanId, url, twin)) {
+  if (twin && facts.source !== "list" && !listedAs(db, scanId, url, tally) && !listedAs(db, scanId, twin, tally)) {
     const read = (address: string) => Boolean(db.prepare("select 1 from pages where site_id = (select site_id from scans where id = ?) and url = ? and latest_scanned_result_id is not null").get(scanId, address));
     if (read(twin) && !read(url)) url = twin;
   }
-  if (db.prepare("select 1 from frontier where scan_id = ? and url = ?").get(scanId, url)) return false;
+  if (listedAs(db, scanId, url, tally)) return false;
   let why = refusal(url, rules);
   // A page an admin set aside (§7.3) is not visited, whoever names it,
   // until it is put back.
   if (!why && db.prepare("select 1 from pages where site_id = (select site_id from scans where id = ?) and url = ? and set_aside_at is not null").get(scanId, url)) why = SET_ASIDE_REASON;
   if (!why && twin && facts.source !== "list") {
     const other = url === twin ? slashTwin(twin) : twin;
-    if (other && db.prepare("select 1 from frontier where scan_id = ? and url = ? and (reason is null or reason not like ?)").get(scanId, other, `${SAME_PAGE}%`)) why = `${SAME_PAGE} ${other}`;
+    const row = other ? listedAs(db, scanId, other, tally) : undefined;
+    if (row && !row.reason?.startsWith(SAME_PAGE)) why = `${SAME_PAGE} ${other}`;
   }
   // Addresses a person or a sitemap named are taken at their word; links are
   // held to the budget, which is what stops calendars, search results and
@@ -213,19 +289,13 @@ export function offer(db: Db, scanId: number, raw: string, rules: CrawlRules, fa
     const u = new URL(url);
     if (NOT_A_PAGE.test(u.pathname)) why = "not a page";
     else if (facts.depth !== null && facts.depth !== undefined && facts.depth > (rules.depthCap ?? DEFAULT_DEPTH_CAP)) why = "beyond the depth cap";
-    else if (u.search) {
-      const variants = (db.prepare("select count(*) as n from frontier where scan_id = ? and state in ('pending', 'claimed', 'done') and (url = ? or url like ? escape '\\')").get(scanId, `${u.origin}${u.pathname}`, `${`${u.origin}${u.pathname}`.replace(/[\\%_]/g, "\\$&")}?%`) as { n: number }).n;
-      if (variants >= QUERY_VARIANTS) why = "crawl budget: too many variants of one address";
-    }
+    else if (u.search && variantsOf(db, scanId, `${u.origin}${u.pathname}`, tally) >= QUERY_VARIANTS) why = "crawl budget: too many variants of one address";
   }
-  if (!why && facts.source !== "list") {
-    const visiting = (db.prepare("select count(*) as n from frontier where scan_id = ? and state in ('pending', 'claimed', 'done')").get(scanId) as { n: number }).n;
-    if (visiting >= (rules.pageCap ?? DEFAULT_PAGE_CAP)) why = "beyond the page cap";
-  }
+  if (!why && facts.source !== "list" && (tally.visiting ??= count(db, scanId, tally, `and ${TO_VISIT}`)) >= (rules.pageCap ?? DEFAULT_PAGE_CAP)) why = "beyond the page cap";
   // The two reasons always kept are read later, and there are never more of
   // them than there are pages.
   if (why && !noteSkipped && why !== SET_ASIDE_REASON && !why.startsWith(SAME_PAGE)) return false;
-  frontierAdd(db, scanId, url, { source: facts.source, depth: facts.depth ?? null, lastmod: facts.lastmod ?? null, ...(why ? { skip: why } : {}) });
+  add(db, scanId, url, { source: facts.source, depth: facts.depth ?? null, lastmod: facts.lastmod ?? null, ...(why ? { skip: why } : {}) }, tally);
   return !why;
 }
 
@@ -235,16 +305,15 @@ export function offer(db: Db, scanId: number, raw: string, rules: CrawlRules, fa
  * `addressesNoted` of them, a link that would be skipped is not written down.
  */
 export function offerLinks(db: Db, scanId: number, links: string[], rules: CrawlRules, depth: number, addressesNoted: number = ADDRESSES_NOTED): void {
-  const roomLeft = () => addressesNoted - (db.prepare("select count(*) as n from frontier where scan_id = ?").get(scanId) as { n: number }).n;
-  // Counting reads the whole list, so it is done again only when the last
-  // count may be used up; a list that is full stays full.
-  let room = roomLeft();
-  let full = room <= 0;
-  for (const link of links) {
-    if (!full && room <= 0) full = (room = roomLeft()) <= 0;
-    offer(db, scanId, link, rules, { source: "link", depth }, !full);
+  // The room is looked at again only when what was left at the last look may
+  // be used up; a list that is full stays full.
+  let room: number | null = null;
+  let full = false;
+  offerAll(db, scanId, links, (link, tally) => {
+    if (room === null || (!full && room <= 0)) full = (room = addressesNoted - (tally.listed ??= count(db, scanId, tally))) <= 0;
+    offer(db, scanId, link, rules, { source: "link", depth }, !full, tally);
     room--;
-  }
+  });
 }
 
 /**
@@ -305,7 +374,9 @@ export async function discover(db: Db, scan: { id: number; type: string; urls: s
         continue;
       }
       filesLeft -= Math.max(1, result.files.length + result.problems.length);
-      for (const entry of result.urls) if (offer(db, scan.id, entry.loc, rules, { source: "sitemap", lastmod: entry.lastmod ?? null })) listed++;
+      offerAll(db, scan.id, result.urls, (entry, tally) => {
+        if (offer(db, scan.id, entry.loc, rules, { source: "sitemap", lastmod: entry.lastmod ?? null }, true, tally)) listed++;
+      });
       // The usual place being empty is not worth a note; a sitemap someone
       // set up and that cannot be read is.
       const guessed = sitemap === own || (!configured.length && !robots.sitemaps.length);
@@ -322,7 +393,7 @@ export async function discover(db: Db, scan: { id: number; type: string; urls: s
     // Each keeps the depth it was found at, so links are followed no
     // further from it than before.
     const known = db.prepare("select url, depth from pages where site_id = ? and (latest_status is null or latest_status not in ('gone', 'redirected-out', 'skipped', 'not-html')) order by url").all(site.id) as { url: string; depth: number | null }[];
-    for (const page of known) offer(db, scan.id, page.url, rules, { source: "known", depth: page.depth });
+    offerAll(db, scan.id, known, (page, tally) => offer(db, scan.id, page.url, rules, { source: "known", depth: page.depth }, true, tally));
   }
 
   const counts = frontierCounts(db, scan.id);
