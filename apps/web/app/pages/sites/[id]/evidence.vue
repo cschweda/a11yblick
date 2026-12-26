@@ -8,6 +8,7 @@ type Evidence = Pick<SiteEvidence, "site" | "score" | "engines" | "firstScanAt" 
   ledger: SiteEvidence["ledger"] & { head: { seq: number; hash: string; at: string } | null };
   answers: (Answer & { total: number })[];
   readings: SiteReadings | null;
+  noted: number;
   cross: CrossFigures | null;
 };
 const id = Number(useRoute().params.id);
@@ -44,6 +45,11 @@ const admin = computed(() => me.value?.user.role === "admin");
 
     <CrossCheckPanel v-if="data.cross" :cross="data.cross" :site-id="data.site.id" />
     <ReadingsPanel v-if="data.readings" :readings="data.readings" :site-id="data.site.id" />
+
+    <section class="section panel" aria-labelledby="ev-notes">
+      <h2 id="ev-notes" style="font-size: 1.375rem">Who was told about the problems found, and what did they answer?</h2>
+      <p>{{ data.noted ? `${plural(data.noted, "note")} on this site ${data.noted === 1 ? "records" : "record"} it, each with its date, time and author.` : "No notes have been written on this site." }} <NuxtLink :to="`/sites/${data.site.id}/notes`">The notes on this site</NuxtLink></p>
+    </section>
 
     <section class="section panel" aria-labelledby="ev-proof">
       <h2 id="ev-proof" style="font-size: 1.375rem">How can it be shown that a result was not changed later?</h2>
