@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { EngineDetailRow, PageDetail, PageReading } from "@a11yblick/db";
-import type { Scanning } from "../../composables/scan";
+import type { Progress, Scanning } from "../../composables/scan";
 
 const id = Number(useRoute().params.id);
 interface Shot {
@@ -12,7 +12,7 @@ interface Shot {
   unmarked: number;
   marks: { n: number; path: string }[];
 }
-const { data, refresh, reread } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; isAdmin: boolean; page: PageDetail; shot: Shot | null; scanning: Scanning | null; reading: (Omit<PageReading, "reportUrl"> & { reportUrl: string | null }) | null }>(`/api/pages/${id}`);
+const { data, refresh, reread } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; isAdmin: boolean; page: PageDetail; shot: Shot | null; scanning: Scanning | null; progress: Progress; reading: (Omit<PageReading, "reportUrl"> & { reportUrl: string | null }) | null }>(`/api/pages/${id}`);
 const numberOf = (path: string | null) => (path ? (data.value.shot?.marks.find((m) => m.path === path)?.n ?? null) : null);
 const page = computed(() => data.value.page);
 const open = computed(() => page.value.findings.filter((f) => f.state === "open"));
@@ -101,10 +101,11 @@ const busy = ref(false);
 async function rescan() {
   busy.value = true;
   error.value = "";
-  asked.value = "";
+  became.value = null;
   try {
     const answer = await api<{ merged: boolean; waitingFor: number | null }>(`/api/pages/${id}/rescan`, { method: "POST" });
     asked.value = answer.waitingFor ? "Asked for. It is scanned when the pages being scanned again now are done." : "Asked for. The page is scanned in a moment, even if a long scan of the site is running.";
+    noted();
     await look();
   } catch (e) {
     error.value = (e as Error).message;
@@ -134,14 +135,14 @@ async function aside(to: boolean) {
     busy.value = false;
   }
 }
-const { scanning, asked: look } = useScanning(data, reread, () => {
-  if (asked.value && !inRescan.value) asked.value = "Scanned again. What is below is the new result.";
-});
+const { scanning, scans, asked: look } = useScanning(data, reread);
 // This page is itself waiting to be read again, or being read.
 const inRescan = computed(() => {
   const rescan = scanning.value?.rescan;
   return !!rescan && [...rescan.running, ...rescan.waiting].includes(page.value.row.url);
 });
+const { state: became, ask: noted } = useAsked(() => inRescan.value, () => scans.value);
+const said = computed(() => (became.value === "scanned" ? "Scanned again. What is below is the new result." : became.value ? asked.value : ""));
 const titleOf = (url: string) => {
   try {
     const u = new URL(url);
@@ -202,7 +203,7 @@ const titleOf = (url: string) => {
         <UButton :disabled="busy || inRescan" @click="rescan">Scan this page again</UButton>
         <p class="small muted">Reads this one page again and updates its result, its issues and the site’s score. <NuxtLink :to="{ path: `/sites/${data.site.id}/check`, query: { url: page.url } }">Or check it without changing the record</NuxtLink>.</p>
         <ScanNote :scanning="scanning" what="This page" />
-        <p v-if="asked" role="status" class="small">{{ asked }}</p>
+        <p v-if="said" role="status" class="small">{{ said }}</p>
         <p v-if="error" role="alert" class="error">{{ error }}</p>
       </div>
 

@@ -400,6 +400,16 @@ export const scoring: { whenPagesUnread: "provisional" | "none" } = {
  */
 export const scoreColours = { good: 90, caution: 70 } as const;
 
+/**
+ * A screen left open while a scan of its site waits or runs (design §6.4).
+ * `lookSeconds`: how often it asks how the scan stands, a small question.
+ * Everything it shows is a large one. That is read again when a scan has
+ * ended, and in between when pages have been stored, but not within
+ * `rereadSeconds` of the last time, nor within `rereadRest` times as long as
+ * that took. Nothing here changes a result.
+ */
+export const openScreen = { lookSeconds: 5, rereadSeconds: 60, rereadRest: 20 } as const;
+
 export const scanning = {
   /**
    * Raise by one when a change to how pages are read or judged can make a
@@ -952,5 +962,5 @@ export const settings: readonly Setting[] = [
  */
 export const otherVariables = "see the comment above" as const;
 
-const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, scanning, crawl, accounts, retention, ci, modules, mail, voicecap, settings } as const;
+const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, openScreen, scanning, crawl, accounts, retention, ci, modules, mail, voicecap, settings } as const;
 export default config;

@@ -2,13 +2,13 @@ import { core } from "../../../utils/core";
 import { pageFilter } from "../../../utils/filters";
 import { heavyHandler } from "../../../utils/heavy";
 import { siteOf } from "../../../utils/http";
-import { scanningOf } from "../../../utils/scanning";
+import { standingOf } from "../../../utils/scanning";
 
 export default heavyHandler(async (event) => {
   const { site, siteId, canEdit } = await siteOf(event);
   const { db, lib } = await core();
-  const scanning = scanningOf(db, lib, siteId);
+  const { scanning, progress } = standingOf(db, lib, siteId);
   const filter = pageFilter(event);
   const { total, rows } = lib.pageList(db, siteId, filter);
-  return { site: { id: site.id, name: site.name }, canEdit, scanning, total, rows, pageSize: filter.limit };
+  return { site: { id: site.id, name: site.name }, canEdit, scanning, progress, total, rows, pageSize: filter.limit };
 });

@@ -1,16 +1,16 @@
 <script setup lang="ts">
 const mayDownload = useMayDownload();
 import type { IssueGroup, IssueRow } from "@a11yblick/db";
-import type { Scanning } from "../../../../composables/scan";
+import type { Progress, Scanning } from "../../../../composables/scan";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, reread } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; scanning: Scanning | null; where: Record<number, { id: number; url: string }[]>; total: number; rows: IssueRow[]; groups: IssueGroup[] | null; pageSize: number; criteria: { id: string; title: string }[] }>(`/api/sites/${id}/issues`, () => ({ ...route.query }));
+const { data, reread } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; scanning: Scanning | null; progress: Progress; where: Record<number, { id: number; url: string }[]>; total: number; rows: IssueRow[]; groups: IssueGroup[] | null; pageSize: number; criteria: { id: string; title: string }[] }>(`/api/sites/${id}/issues`, () => ({ ...route.query }));
 const start = useListStart(() => data.value.pageSize);
 // Fixed it? Each open issue has a button that scans its pages again; asked
 // for several, they become one scan. The list is read again when it ends.
 const rescanned = ref(false);
-const { scanning, asked: look } = useScanning(data, reread, () => (rescanned.value = true));
+const { scanning, scans, asked: look } = useScanning(data, reread, () => (rescanned.value = true));
 const asked = () => {
   rescanned.value = false;
   return look();
@@ -88,7 +88,7 @@ const csv = (name: string) => {
                 <th scope="row" class="wide">
                   <NuxtLink :to="`/issues/${i.id}`">{{ i.title }}</NuxtLink>
                   <div class="mono muted" style="font-weight: 400">{{ i.check }}</div>
-                  <IssueWhere :issue-id="i.id" :pages="i.pages" :where="data.where[i.id]" :can-scan="data.canEdit" :scanning="scanning" @asked="asked" />
+                  <IssueWhere :issue-id="i.id" :pages="i.pages" :where="data.where[i.id]" :can-scan="data.canEdit" :scanning="scanning" :scans="scans" @asked="asked" />
                   <div v-if="i.label || !i.scored || i.criteria.length > 1" class="small" style="font-weight: 400; margin-top: 0.2rem">
                     <span v-if="i.label" class="tag tag-strong">{{ i.label === "regressed" ? "Came back" : i.label === "engine-update" ? "From an engine update" : "New" }}</span>
                     <span v-if="!i.scored" class="tag" style="margin-left: 0.3rem">Not required for AA</span>
@@ -135,7 +135,7 @@ const csv = (name: string) => {
             <th scope="row" class="wide">
               <NuxtLink :to="`/issues/${i.id}`">{{ i.title }}</NuxtLink>
               <div class="mono muted" style="font-weight: 400">{{ i.check }}</div>
-              <IssueWhere :issue-id="i.id" :pages="i.pages" :where="data.where[i.id]" :can-scan="data.canEdit" :scanning="scanning" @asked="asked" />
+              <IssueWhere :issue-id="i.id" :pages="i.pages" :where="data.where[i.id]" :can-scan="data.canEdit" :scanning="scanning" :scans="scans" @asked="asked" />
               <div v-if="i.label || !i.scored" class="small" style="font-weight: 400; margin-top: 0.2rem">
                 <span v-if="i.label" class="tag tag-strong">{{ i.label === "regressed" ? "Came back" : i.label === "engine-update" ? "From an engine update" : "New" }}</span>
                 <span v-if="!i.scored" class="tag" style="margin-left: 0.3rem">Not required for AA</span>

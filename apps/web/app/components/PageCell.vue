@@ -4,10 +4,9 @@ import type { Scanning } from "../composables/scan";
 // A page in a list: its address, and to the left of it, for whoever may
 // change the site, a button that scans that one page again, for the record.
 // How that is going is said under the address, beside the page it is about.
-const props = defineProps<{ id: number; url: string; canScan: boolean; scanning: Scanning | null | undefined; mono?: boolean }>();
+const props = defineProps<{ id: number; url: string; canScan: boolean; scanning: Scanning | null | undefined; scans: number; mono?: boolean }>();
 const emit = defineEmits<{ asked: [] }>();
 const busy = ref(false);
-const asked = ref(false);
 const error = ref("");
 // Where this page stands in the rescan running or waiting, whoever asked for it.
 const place = computed(() => {
@@ -15,20 +14,15 @@ const place = computed(() => {
   if (rescan?.running.includes(props.url)) return "running";
   return rescan?.waiting.includes(props.url) ? "waiting" : null;
 });
-// It has been seen there: once it is there no longer, the page has been read.
-const seen = ref(false);
-watch(place, (now) => {
-  if (now) seen.value = true;
-});
-const underway = computed(() => place.value !== null || (asked.value && !seen.value));
+const { state, ask: noted } = useAsked(() => place.value !== null, () => props.scans);
+const underway = computed(() => place.value !== null || state.value === "asked");
 async function ask() {
   if (busy.value || underway.value) return;
   busy.value = true;
   error.value = "";
   try {
     await api(`/api/pages/${props.id}/rescan`, { method: "POST" });
-    seen.value = false;
-    asked.value = true;
+    noted();
     emit("asked");
   } catch (e) {
     error.value = (e as Error).message;
@@ -40,7 +34,7 @@ const said = computed(() => {
   if (place.value === "running") return "Scanning now…";
   if (place.value === "waiting" && props.scanning?.rescan?.scanId) return "Asked for. It starts when the pages being scanned again now are done.";
   if (underway.value) return "Asked for. It starts in a moment.";
-  return asked.value ? "Scanned again. This is the new result." : "";
+  return state.value ? "Scanned again. This is the new result." : "";
 });
 </script>
 

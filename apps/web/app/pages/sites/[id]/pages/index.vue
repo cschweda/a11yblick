@@ -1,11 +1,11 @@
 <script setup lang="ts">
 const mayDownload = useMayDownload();
 import type { PageRow } from "@a11yblick/db";
-import type { Scanning } from "../../../../composables/scan";
+import type { Progress, Scanning } from "../../../../composables/scan";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, reread } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; scanning: Scanning | null; total: number; rows: PageRow[]; pageSize: number }>(`/api/sites/${id}/pages`, () => ({ ...route.query }));
+const { data, reread } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; scanning: Scanning | null; progress: Progress; total: number; rows: PageRow[]; pageSize: number }>(`/api/sites/${id}/pages`, () => ({ ...route.query }));
 const start = useListStart(() => data.value.pageSize);
 const sort = computed(() => (typeof route.query.sort === "string" ? route.query.sort : "failed"));
 const dir = computed<"asc" | "desc">(() => (route.query.dir === "asc" || route.query.dir === "desc" ? route.query.dir : ["url", "status", "score"].includes(sort.value) ? "asc" : "desc"));
@@ -15,7 +15,7 @@ const csv = computed(() => {
 });
 // Each page has a button that scans it again; asked for several, they become one scan.
 const rescanned = ref(false);
-const { scanning, asked: look } = useScanning(data, reread, () => (rescanned.value = true));
+const { scanning, scans, asked: look } = useScanning(data, reread, () => (rescanned.value = true));
 const asked = () => {
   rescanned.value = false;
   return look();
@@ -52,7 +52,7 @@ const STATUSES = ["scanned", "unstable", "failed", "blocked", "gone", "redirecte
         <tbody>
           <tr v-for="(p, nth) in data.rows" :key="p.id">
             <td class="count num">{{ fmtInt(start + nth + 1) }}</td>
-            <th scope="row" class="url"><PageCell :id="p.id" :url="p.url" :can-scan="data.canEdit && !p.setAside" :scanning="scanning" @asked="asked" /></th>
+            <th scope="row" class="url"><PageCell :id="p.id" :url="p.url" :can-scan="data.canEdit && !p.setAside" :scanning="scanning" :scans="scans" @asked="asked" /></th>
             <td><StateWord :value="p.status" /><div v-if="p.setAside" class="small"><strong>Set aside</strong> <AppTime :at="p.setAside.at" format="short" /><template v-if="p.setAside.reason">: {{ p.setAside.reason }}</template></div><div v-if="p.status && p.status !== 'scanned' && p.included" class="small muted">Scored from its last good scan</div><div v-if="p.status !== 'scanned'" class="small why">{{ whyNotRead(p.status, p.reason, p.httpStatus) }} <NuxtLink :to="`/pages/${p.id}#history`">Its history<span class="sr-only">: {{ p.url }}</span></NuxtLink></div></td>
             <td class="r" :class="countTone(p.failedCriteria, 'bad')"><NuxtLink :to="`/pages/${p.id}`">{{ fmtInt(p.failedCriteria) }}<span class="sr-only"> criteria failing: {{ p.url }}</span></NuxtLink></td>
             <td class="r" :class="countTone(p.openIssues, 'bad')"><NuxtLink :to="`/pages/${p.id}`">{{ fmtInt(p.openIssues) }}<span class="sr-only"> open issues: {{ p.url }}</span></NuxtLink></td>

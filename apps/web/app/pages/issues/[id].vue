@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { IssueDetail } from "@a11yblick/db";
-import type { Scanning } from "../../composables/scan";
+import type { Progress, Scanning } from "../../composables/scan";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
@@ -12,7 +12,7 @@ interface Example {
   height: number;
   mark: { n: number; x: number; y: number; w: number; h: number };
 }
-const { data, refresh, reread } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; issue: IssueDetail; example: Example | null; seen: Record<number, { shot: Pick<Example, "at" | "width" | "height">; place: Omit<Example["mark"], "n"> }>; pageSize: number; where: { id: number; url: string }[]; rescanPages: number; scanning: Scanning | null }>(`/api/issues/${id}`, () => ({ page: route.query.page }));
+const { data, refresh, reread } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; issue: IssueDetail; example: Example | null; seen: Record<number, { shot: Pick<Example, "at" | "width" | "height">; place: Omit<Example["mark"], "n"> }>; pageSize: number; where: { id: number; url: string }[]; rescanPages: number; scanning: Scanning | null; progress: Progress }>(`/api/issues/${id}`, () => ({ page: route.query.page }));
 const start = useListStart(() => data.value.pageSize);
 const issue = computed(() => data.value.issue);
 // Both engines, side by side: each one's rule for this, and whether it reported it on this site.
@@ -27,7 +27,7 @@ const engineRows = computed(() => {
 // Fixed it? Scan the pages it is on again, all of them or one, without
 // waiting for the schedule. The page is read again when the scan ends.
 const rescanned = ref(false);
-const { scanning, asked: look } = useScanning(data, reread, () => (rescanned.value = true));
+const { scanning, scans, asked: look } = useScanning(data, reread, () => (rescanned.value = true));
 const asked = () => {
   rescanned.value = false;
   return look();
@@ -122,7 +122,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
               <dd class="figure">{{ fmtInt(issue.pages) }}</dd>
               <dd class="small muted">{{ issue.pages === 1 ? "page" : "pages" }}, {{ plural(issue.openOccurrences, "element") }} still to fix</dd>
               <dd v-if="issue.fixedOccurrences" class="small muted">{{ plural(issue.fixedOccurrences, "element") }} fixed so far{{ issue.fixedPages ? `, ${plural(issue.fixedPages, "page")} cleared` : "" }}</dd>
-              <dd><IssueWhere :issue-id="id" :pages="issue.pages" :where="data.where" /></dd>
+              <dd><IssueWhere :issue-id="id" :pages="issue.pages" :where="data.where" :scans="scans" /></dd>
             </div>
             <div>
               <dt>Found by</dt>
@@ -204,7 +204,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
           <tbody>
             <tr v-for="(o, nth) in issue.occurrenceRows" :key="o.id">
               <td class="count num">{{ fmtInt(start + nth + 1) }}</td>
-              <th scope="row" class="url"><PageCell :id="o.pageId" :url="o.url" :can-scan="mayRescan && firstOfPage.has(o.id)" :scanning="scanning" @asked="asked" /></th>
+              <th scope="row" class="url"><PageCell :id="o.pageId" :url="o.url" :can-scan="mayRescan && firstOfPage.has(o.id)" :scanning="scanning" :scans="scans" @asked="asked" /></th>
               <td class="wide">
                 <span class="mono" style="overflow-wrap: anywhere">{{ whereOf(o.nodePath, o.notes) }}</span>
                 <div v-if="!o.nodePath && o.notes.some((n) => n.frame)" class="small muted">This content is loaded from another address, so its markup cannot be shown or matched to an element here. It counts, because visitors to the page meet it. Ask whoever provides it to fix it, or replace it.</div>
