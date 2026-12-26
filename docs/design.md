@@ -407,6 +407,8 @@ A page can open with a box in front of itself, such as a welcome message, and sw
 
 **Rescans beside a long scan** (decided December 22, 2026). Someone who has just fixed a page wants to see it read, and a full scan of a large site takes hours. So a rescan has a place of its own, outside the limit on scans at once, and one of at most `crawl.rescanFirstPages` pages takes the next free page slot. The number of pages read at once does not rise, and the site's own delay and page limit are shared by both scans.
 
+The worker goes over the whole queue every two seconds. In between it looks every `crawl.lookMs` whether someone has asked for a check of one page, and starts it if none is running, so nobody sits waiting for the next pass. A rescan waits for the pass: pages asked for one after another join one scan, and starting the first sooner would make more scans, and more ledger entries, of the same presses.
+
 What a page's newest result is, everywhere, is the result of the latest scan that holds it. For that to stay true with two scans of a site at once, no page is read by a scan after a later scan has read it: a full or incremental scan leaves out a page a later rescan has read, waits for one it is about to read, and takes the links found on it; a rescan waits while the earlier scan is on the page at that moment. A rescan that is cancelled or fails counts for nothing, and the long scan reads its pages itself.
 
 ### 6.4 Status while scanning
