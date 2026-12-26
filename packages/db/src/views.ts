@@ -2023,11 +2023,16 @@ const slug = (name: string) =>
 
 export function csv(db: Db, siteId: number, name: string, header: string[], rows: Iterable<unknown[]>, now: Date): Csv {
   const site = db.prepare("select name from sites where id = ?").get(siteId) as { name: string } | undefined;
+  return csvFile(site?.name ?? "site", name, header, rows, now);
+}
+
+/** The same for rows that are not in the scan database. */
+export function csvFile(whose: string, name: string, header: string[], rows: Iterable<unknown[]>, now: Date): Csv {
   function* lines() {
     yield BOM + header.map(field).join(",") + "\r\n";
     for (const row of rows) yield row.map(field).join(",") + "\r\n";
   }
-  return { filename: `a11yblick-${slug(site?.name ?? "site")}-${name}-${now.toISOString().slice(0, 10)}.csv`, lines: lines() };
+  return { filename: `a11yblick-${slug(whose)}-${name}-${now.toISOString().slice(0, 10)}.csv`, lines: lines() };
 }
 
 const ownerWord = (owner: string | null) => owner ?? "";

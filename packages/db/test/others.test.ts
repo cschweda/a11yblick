@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadRuleMap } from "@a11yblick/scan-core";
 import { afterAll, describe, expect, it } from "vitest";
-import { finishScan, markIssue, openDb, othersReport, saveShot, startScan, storePage, upsertSite } from "../src/index.ts";
+import { auth, finishScan, markIssue, notedMatters, noteSubject, openDb, othersReport, saveShot, startScan, storePage, upsertSite } from "../src/index.ts";
 
 // What other companies' content on a site's pages fails (design §10.6): a
 // chart, a map or a video in a frame that only its provider can change.
@@ -75,5 +75,36 @@ describe("the report of what other companies' content fails", () => {
     expect(report.noFailure).toEqual([{ host: "storymaps.arcgis.com", name: "ArcGIS", pages: [{ id: pageId("/b"), url: "https://one.test/b" }] }]);
     saveShot(db, root, site, pageId("/a"), scanId + 1, shot([{ host: "www.youtube.com", x: 5, y: 6, w: 300, h: 200 }]));
     expect(othersReport(db, site, root).sources[0]!.pages[0]!.picture).toBeNull();
+  });
+});
+
+describe("what a note is about", () => {
+  it("is put into words, and the report says how the matter stands now", () => {
+    const { db, site, scan, pageId } = rig();
+    scan({ "/a": [{ check: "form-label" }, { frame: "www.youtube.com" }], "/b": [{ check: "color-contrast", criteria: ["1.4.3"], outcome: "needsReview" }] });
+    const issue = (db.prepare("select i.id from issues i join occurrences o on o.issue_id = i.id where o.node_path is not null").get() as { id: number }).id;
+    const item = (db.prepare("select id from review_items").get() as { id: number }).id;
+    const on = (kind: "site" | "page" | "issue" | "review" | "supplier", id: string | number, of = site) => noteSubject(db, of, kind, String(id), root);
+    expect(on("page", pageId("/a"))).toMatchObject({ what: "The page", pageUrl: "https://one.test/a" });
+    expect(on("issue", issue)).toMatchObject({ id: String(issue), what: "Form field has no label", check: "form-label", pageUrl: "https://one.test/a", foundAt: expect.stringMatching(/Z$/) });
+    expect(on("supplier", "www.youtube.com")!.what).toBe("Content supplied by YouTube (www.youtube.com)");
+    const review = on("review", item)!;
+    expect(review.what).toMatch(/^Referred to a person: /);
+    expect(review.pageUrl).toBe("https://one.test/b");
+    // Not by its number, which a later entry can be given.
+    expect(review.id).toMatch(/^[0-9a-f]{32}$/);
+    for (const [kind, id] of [["page", 999], ["issue", 999], ["review", 999], ["supplier", "nobody.example"], ["page", "1 or 1=1"], ["issue", ""]] as const) expect(on(kind, id), `${kind} ${id}`).toBeNull();
+    const other = upsertSite(db, { name: "Two", baseUrl: "https://two.test/" }).id;
+    for (const [kind, id] of [["page", pageId("/a")], ["issue", issue], ["review", item], ["supplier", "www.youtube.com"]] as const) expect(on(kind, id, other), kind).toBeNull();
+
+    const accounts = auth.openAuthDb(":memory:");
+    const whose = { id: site, name: "One", address: "https://one.test/", createdAt: "2020-01-01T00:00:00.000Z" };
+    for (const about of [on("page", pageId("/a"))!, on("issue", issue)!, on("supplier", "www.youtube.com")!, on("page", pageId("/a"))!]) auth.addNote(accounts, { site: whose, by: { name: "Ada", email: "ada@example.org" }, about, outcome: "told", person: "", body: "Told them." });
+    const matters = notedMatters(db, site, auth.siteNotes(accounts, whose), root);
+    expect(matters.map((m) => [m.kind, m.notes.map((n) => n.seq), m.state, m.open.length])).toEqual([["page", [1, 4], null, 1], ["issue", [2], "open", 0], ["supplier", [3], null, 1]]);
+    expect(matters[1]!.help!.fix).toBeTruthy();
+    expect(matters[0]!.open).toEqual(["Form field has no label"]);
+    scan({ "/a": [], "/b": [] });
+    expect(notedMatters(db, site, auth.siteNotes(accounts, whose), root).map((m) => [m.state, m.open.length])).toEqual([[null, 0], ["fixed", 0], [null, 0]]);
   });
 });

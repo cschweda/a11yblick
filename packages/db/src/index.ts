@@ -54,3 +54,5 @@ export type { OthersFailure, OthersPage, OthersReport } from "./others.ts";
 export type { ImageDescription, ImageKind, ImagePages, ImageReport, ImageRow, ReportImage, ReportPicture } from "./images.ts";
 export { markProofPages, onProof, proofPages } from "./proof-pages.ts";
 export type { ProofPage } from "./proof-pages.ts";
+export { notedMatters, noteSubject, reviewNoteId } from "./noted.ts";
+export type { NotedMatter } from "./noted.ts";
