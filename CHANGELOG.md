@@ -8,7 +8,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Changed
 
-- **An open page no longer fetches all its data every 5 seconds while a scan runs.** The lists of issues and pages, an issue and a page asked the server for everything they show, over and over, for as long as a scan lasted. They now ask only how the scan stands. They read their data when a scan ends, and while pages are being stored at most once every two minutes (`openScreen` in `a11yblick.config.ts`). Rows still change by themselves in the middle of a scan, up to about two minutes later than before.
+- **An open page no longer fetches all its data every 5 seconds while a scan runs.** The lists of issues and pages, an issue and a page asked the server for everything they show, over and over, for as long as a scan lasted. They now ask only how the scan stands. They read their data when a scan ends, and while pages are being stored at most once a minute (`openScreen` in `a11yblick.config.ts`). Rows still change by themselves in the middle of a scan, up to about a minute later than before.
 
 ### Fixed
 
