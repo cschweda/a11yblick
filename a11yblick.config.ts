@@ -408,7 +408,7 @@ export const scoreColours = { good: 90, caution: 70 } as const;
  * `rereadSeconds` of the last time, nor within `rereadRest` times as long as
  * that took. Nothing here changes a result.
  */
-export const openScreen = { lookSeconds: 5, rereadSeconds: 60, rereadRest: 20 } as const;
+export const openScreen = { lookSeconds: 5, rereadSeconds: 120, rereadRest: 20 } as const;
 
 export const scanning = {
   /**

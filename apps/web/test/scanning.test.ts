@@ -322,7 +322,9 @@ describe("a screen that shows it", () => {
     const most = Math.floor((119 * 5) / openScreen.rereadSeconds);
     expect(reads).toBeGreaterThanOrEqual(most - 1);
     expect(reads).toBeLessThanOrEqual(most);
-    expect(page.data.value.rows).toMatch(/^old\+{100,}$/);
+    // What is on the page is never further behind than the set time, and the look that ends it.
+    const behind = server.rows.length - page.data.value.rows.length;
+    expect(behind).toBeLessThanOrEqual(openScreen.rereadSeconds / openScreen.lookSeconds + 1);
     expect([done, asks.length]).toEqual([0, 119]);
     end();
     await later();
@@ -338,13 +340,13 @@ describe("a screen that shows it", () => {
   it("leaves a slow reading alone for many times as long as it took, and never has two under way", async () => {
     slow = 12_000;
     open();
-    for (let i = 0; i < 119; i++) {
+    for (let i = 0; i < 239; i++) {
       store();
       await later();
     }
     // One in 20 at most: 12 seconds of reading, 240 of rest.
     const every = 12 * openScreen.rereadRest;
-    expect(reads).toBeLessThanOrEqual(1 + Math.ceil((119 * 5) / every));
+    expect(reads).toBeLessThanOrEqual(1 + Math.ceil((239 * 5) / every));
     expect(reads).toBeGreaterThanOrEqual(2);
   });
 
