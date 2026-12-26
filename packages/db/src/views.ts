@@ -11,7 +11,7 @@ import { imagePages } from "./images.ts";
 import type { ImagePages } from "./images.ts";
 import type { Db } from "./open.ts";
 import { isAA, leftByPage, listed } from "./standard.ts";
-import { judged, PAGE_GONE, SET_ASIDE, siteScore } from "./store.ts";
+import { judged, PAGE_GONE, reportedFailure, SET_ASIDE, siteScore } from "./store.ts";
 import type { EngineNote, Pair, SiteScore } from "./store.ts";
 import { BEYOND } from "./sites.ts";
 import type { Beyond } from "./sites.ts";
@@ -1369,8 +1369,7 @@ export function reviewGroups(db: Db, siteId: number, filter: ReviewFilter = {}):
   return { ...counted, rows: groups.map((g) => ({ ...rows.get(g.id)!, items: g.items, pagesTotal: g.pages, pages: pages.all(g.id, config.crawl.reviewPagesShown) as { id: number; url: string }[] })) };
 }
 
-/** Whether an engine behind the score reported the item as a failure, and did not only ask. */
-export const reportedFailure = (agreement: string): boolean => agreement === "low-trust-review" || /-failed-/.test(agreement);
+export { reportedFailure } from "./store.ts";
 
 /**
  * A person's judgment of an uncertain item. It is recorded and counted
@@ -1378,10 +1377,12 @@ export const reportedFailure = (agreement: string): boolean => agreement === "lo
  * failed (§7.4, §8.3); 100 waits until every one is judged a pass (§7.2).
  */
 export function setVerdict(db: Db, itemId: number, verdict: "unreviewed" | "pass" | "fail", reviewer: string, note: string | null = null, options: { everywhere?: boolean } = {}): { siteId: number; items: number } {
-  const item = db.prepare("select site_id, verdict, agreement from review_items where id = ?").get(itemId) as { site_id: number; verdict: string; agreement: string } | undefined;
+  const item = db.prepare("select site_id, verdict, agreement, measured_meets from review_items where id = ?").get(itemId) as { site_id: number; verdict: string; agreement: string; measured_meets: number | null } | undefined;
   if (!item) throw new Error("no such item");
   // An engine reported a failure, and this says that it is wrong: a false positive, which always carries its reason (§8.3).
   if (verdict === "pass" && reportedFailure(item.agreement) && !note?.trim()) throw new Error("A reason is required: an engine reported this as a failure.");
+  // The same for a contrast measured below what WCAG asks: a pass says the measurement does not settle it, and why.
+  if (verdict === "pass" && item.measured_meets === 0 && !note?.trim()) throw new Error("A reason is required: its contrast measured below what WCAG asks for.");
   // One judgment for the same element on every page never writes over another person's.
   if (options.everywhere && verdict !== "unreviewed" && item.verdict !== "unreviewed") throw new Error("Someone has judged this already. Load the page again to see their verdict.");
   const which = options.everywhere ? `id in (select r.id from review_items g join review_items r on ${sameAs} where g.id = ?)` : "id = ?";
@@ -1393,32 +1394,62 @@ export function setVerdict(db: Db, itemId: number, verdict: "unreviewed" | "pass
   return { siteId: item.site_id, items: Number(done.changes) };
 }
 
-// What may be passed on its measurement (§5.9): the engines could not tell
-// (none called it a failure), the background is one plain colour, and the
-// ratio meets WCAG 1.4.3. Over a picture or gradient a person looks.
-const ENOUGH = "r.site_id = ? and r.present = 1 and r.check_id = 'color-contrast' and r.agreement = 'needs-review' and r.measured_meets = 1 and json_extract(case when json_valid(r.measured) then r.measured end, '$.uniform') = 1";
+// What may be passed on its measurement (§5.9): the background is one plain
+// colour, and the ratio meets WCAG 1.4.3. Over a picture or gradient a person
+// looks: it is measured at a few points only, and a worse one can be missed.
+const CONTRAST = "r.site_id = ? and r.present = 1 and r.check_id = 'color-contrast'";
+const PLAIN = "json_extract(case when json_valid(r.measured) then r.measured end, '$.uniform') = 1";
+/** An engine behind the score called it a failure: `reportedFailure`, in SQL. */
+const REPORTED = "(r.agreement = 'low-trust-review' or r.agreement like '%-failed-%')";
+/** The engines could not tell, and none called it a failure. */
+const ENOUGH = `${CONTRAST} and r.agreement = 'needs-review' and r.measured_meets = 1 and ${PLAIN}`;
+/** An engine called it a failure, and it measures well enough. */
+const REPORTED_ENOUGH = `${CONTRAST} and ${REPORTED} and r.measured_meets = 1 and ${PLAIN}`;
 
+interface HowMany {
+  elements: number;
+  items: number;
+}
 export interface MeasuredEnough {
   /** not judged, and may be passed on the measurement */
-  waiting: { elements: number; items: number };
+  waiting: HowMany;
+  /** the same, but an engine called it a failure: passing these takes a written reason */
+  reported: HowMany;
+  /** contrast not judged that no bulk pass covers: measured too low, over a picture or gradient, not measured */
+  left: { short: HowMany; picture: HowMany; unmeasured: HowMany };
   /** passed that way, and standing */
-  passed: { elements: number; items: number };
+  passed: HowMany;
 }
 
 export function measuredEnough(db: Db, siteId: number): MeasuredEnough {
   const by = SAME.map((column) => `r.${column}`).join(", ");
-  const count = (where: string) => db.prepare(`select count(*) as elements, coalesce(sum(n), 0) as items from (select count(*) as n from review_items r where ${where} group by ${by})`).get(siteId) as { elements: number; items: number };
-  return { waiting: count(`${ENOUGH} and r.verdict = 'unreviewed'`), passed: count("r.site_id = ? and r.present = 1 and r.basis = 'measured'") };
+  const count = (where: string) => db.prepare(`select count(*) as elements, coalesce(sum(n), 0) as items from (select count(*) as n from review_items r where ${where} group by ${by})`).get(siteId) as unknown as HowMany;
+  const open = "and r.verdict = 'unreviewed'";
+  return {
+    waiting: count(`${ENOUGH} ${open}`),
+    reported: count(`${REPORTED_ENOUGH} ${open}`),
+    left: {
+      short: count(`${CONTRAST} ${open} and r.measured_meets = 0`),
+      picture: count(`${CONTRAST} ${open} and r.measured_meets = 1 and ${PLAIN} is not 1`),
+      unmeasured: count(`${CONTRAST} ${open} and r.measured_meets is null`),
+    },
+    passed: count("r.site_id = ? and r.present = 1 and r.basis = 'measured'"),
+  };
 }
 
 /**
  * One person's pass for every item not judged yet whose measured contrast is
  * enough. Each item keeps who and when, and that it rests on the measurement:
  * a later scan that no longer measures it so opens it again. Never writes
- * over a verdict.
+ * over a verdict. `reported`: those an engine called a failure instead, with
+ * the reason why it is wrong, kept on each.
  */
-export function passMeasured(db: Db, siteId: number, reviewer: string): number {
-  return judged(db, siteId, "every result measured well enough was passed", () => Number(db.prepare(`update review_items as r set verdict = 'pass', reviewer = ?, note = null, reviewed_at = ?, basis = 'measured' where ${ENOUGH} and r.verdict = 'unreviewed'`).run(reviewer, new Date().toISOString(), siteId).changes));
+export function passMeasured(db: Db, siteId: number, reviewer: string, options: { reported?: boolean; reason?: string | null } = {}): number {
+  const reason = options.reported ? options.reason?.trim() || null : null;
+  if (options.reported && !reason) throw new Error("A reason is required: an engine reported these as failures.");
+  const which = options.reported ? REPORTED_ENOUGH : ENOUGH;
+  const what = options.reported ? "every contrast failure reported by an engine that measured well enough was passed" : "every result measured well enough was passed";
+  return judged(db, siteId, what, () => Number(db.prepare(`update review_items as r set verdict = 'pass', reviewer = ?, note = ?, reviewed_at = ?, basis = 'measured' where ${which} and r.verdict = 'unreviewed'`).run(reviewer, reason, new Date().toISOString(), siteId).changes));
 }
 
 /** Take back every pass given that way. Verdicts given one at a time stay. */

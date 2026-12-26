@@ -4,6 +4,34 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [1.0.37] - 2026-12-26
+
+### Added
+
+- **A large image that could not be read is named, and a person can answer for it.** Until now a page said how many of its images had not been read, not which, and only a later scan could settle it. Each is now an item of its own in Needs review, with the page, the element, its place in the picture and what to do. A person who has looked at the image can judge it a pass, recorded with the name, the date and the time, and the page can then reach 100. If a later scan reads the image, the question goes away by itself.
+- **One button passes all contrast that measured well enough, and it is easier to find.** It stands at the top of Needs review. Contrast that an engine called a failure, though it measured well enough on one plain color, has a second button, which asks for one written reason and keeps it on every item with the name, the date and the time. The screen counts what neither button covers: contrast measured too low, contrast over a picture or gradient, and contrast not measured. Those are judged one at a time.
+
+### Fixed
+
+- **A press of Pass or Fail can be seen.** The judged element used to leave the list at once and the next one took its place, with a Pass button in the same spot. It looked as if nothing had happened, and pressing again judged the next element. The judged element now stays where it is, marked "Recorded", with an Undo button, until the list is updated.
+- **A contrast that measured below what WCAG asks for is passed only with a written reason.** One press was enough before.
+- **The list of what one engine reported says whether it affects the score.** It said that none was counted as a failure, and not why the site was still below 100. It now says that they do not keep the site from 100, and names what does.
+
+### Scoring
+
+The formula is unchanged. While an image that could not be read waits for a person, check 1.1.1 of its page counts neither as passed nor as failed, as every check with an open question does. Before, that check counted as passed, and the page was held at 99.9 as it is now.
+
+## [1.0.36] - 2026-12-26
+
+### Fixed
+
+- **A site that answers very fast could be left unscanned for a night.** Before a scan, a11yblick reads the site's `robots.txt`, and crawls nothing if it cannot. It handed its request to the encrypted connection before that connection was ready. Node, which a11yblick runs on, drops a connection that already has something to read when a request is given to it, and took a fast site's part of the handshake for that. On December 26, 2026 one site's nightly scan visited no page for this reason. Measured on the server that day, with the method then in use, 21 of 260 requests to that site were dropped; of 430 that waited for the connection to be ready, none was. The request now waits, and a connection cut before any answer is opened again at once, three tries in all. The fault was a11yblick's and not the site's. It applied to sitemaps as well; pages are read by a browser and were not affected.
+- **A `robots.txt` that does not answer is asked for again** after 5, 30 and 90 seconds, also when the server reports an error of its own, and the scan's note says how often it was asked. A server that says there is no such file, or an address that may not be reached, is not asked again. If the file still cannot be read, nothing is crawled, as before.
+
+- **A false alarm that went away was recorded as fixed.** When a site's settings name a button to press first, the next scan tests the page without the box in front. A failure that is gone for that reason is "no longer reported", because nobody fixed it. That held only if the earlier scan had recorded the box, and scans before 1.0.34 did not. A different button pressed first in the two scans now also means "no longer reported". The update puts right what was already recorded: on December 26, 2026 six issues of one site, one of them about WCAG 2.1 A or AA.
+
+No scoring rule changed.
+
 ## [1.0.35] - 2026-12-25
 
 Every number opens onto the exact pages, says how to fix each failure, and shows who set one aside, when and why. A check with an open question no longer counts as passed.

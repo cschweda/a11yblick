@@ -12,7 +12,7 @@ import type { ContrastTarget } from "./contrast.ts";
 import { engines, ruleKey } from "./engines/index.ts";
 import { merge } from "./merge.ts";
 import { readImages } from "./image-text.ts";
-import { FILE_NAME_CHECK, IMAGE_CHECK, imageTextFinding, ownFindings } from "./own.ts";
+import { FILE_NAME_CHECK, IMAGE_CHECK, IMAGE_TEXT_CHECK, IMAGE_UNREAD_CHECK, imageTextFinding, ownFindings } from "./own.ts";
 import { normalize } from "./normalize.ts";
 import type { Resolution } from "./normalize.ts";
 import { NETWORK_CAP_MS, QUIET_MS, SCAN_CORE_VERSION, STABILIZE_CAP_MS, TIMER_HORIZON_MS, agent, installAgent, render } from "./render.ts";
@@ -306,6 +306,7 @@ function withoutPersonalData(result: PageResult): PageResult {
   for (const c of result.contrast ?? []) c.nodePath = clean(c.nodePath);
   for (const f of result.focus ?? []) f.nodePath = clean(f.nodePath);
   for (const i of result.imageText?.asked ?? []) i.nodePath = clean(i.nodePath);
+  if (result.imageText?.missed) result.imageText.missed = result.imageText.missed.map(clean);
   for (const m of [...(result.screenshot?.marks ?? []), ...(result.screenshot?.places ?? [])]) m.path = clean(m.path);
   if (result.statusReason) result.statusReason = maskMessage(result.statusReason);
   return result;
@@ -493,10 +494,10 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
       // Before the pictures, so that the page has seen nothing of them yet (design §5.12).
       const failing = new Set(result.findings.filter((f) => f.check === FILE_NAME_CHECK && f.nodePath).map((f) => f.nodePath!));
       // When it breaks off, at least one was not read, and nobody knows of which.
-      const images = await readImages(page, options.contentSelector ?? "", failing).catch(() => ({ asked: [], unread: 1 }));
-      result.imageText = { asked: images.asked.map((i) => i.evidence), unread: images.unread };
-      asked = images.asked.map((i) => i.place);
-      const findings = images.asked.map((i) => imageTextFinding(i.at, map)).filter((f) => f !== null);
+      const images = await readImages(page, options.contentSelector ?? "", failing).catch(() => ({ asked: [], missed: [], unread: 1 }));
+      result.imageText = { asked: images.asked.map((i) => i.evidence), missed: images.missed.map((i) => i.place.path), unread: images.unread };
+      asked = [...images.asked, ...images.missed].map((i) => i.place);
+      const findings = [...images.asked.map((i) => imageTextFinding(i.at, map, IMAGE_TEXT_CHECK)), ...images.missed.map((i) => imageTextFinding(i.at, map, IMAGE_UNREAD_CHECK))].filter((f) => f !== null);
       if (findings.length) {
         result.findings = [...result.findings, ...findings];
         result.score = scorePage(result.findings, map);

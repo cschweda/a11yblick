@@ -1,6 +1,6 @@
 import { FORMULA_VERSION, loadRuleMap } from "@a11yblick/scan-core";
 import { describe, expect, it } from "vitest";
-import { finishScan, issueList, openDb, pageDetail, publicSummary, siteScore, siteSummaries, startScan, storePage, updateSite, upsertSite } from "../src/index.ts";
+import { finishScan, issueList, loadMigrations, openDb, pageDetail, publicSummary, siteScore, siteSummaries, startScan, storePage, updateSite, upsertSite } from "../src/index.ts";
 
 // A page that opened with a box in front, the rest switched off (design
 // §5.15): it is held below 100, the site says how many such pages it has, and
@@ -56,12 +56,29 @@ describe("a page with a box in front", () => {
     expect(siteScore(db, site)).toMatchObject({ score: 100, held: null, pagesCovered: 0 });
   });
 
-  it.each([["the box is closed", BOX, CLOSED], ["a box has opened", null, BOX]])("a failure that is gone because %s is no longer reported, not fixed", (_why, before, after) => {
+  it.each([["the box is closed", BOX, CLOSED], ["a box has opened", null, BOX], ["a button was pressed first, and the earlier result does not say whether a box was there", null, CLOSED], ["the button is no longer pressed", CLOSED, null]])("a failure that is gone because %s is no longer reported, not fixed", (_why, before, after) => {
     const { db, site, scan } = rig();
     scan(before, true);
     expect(scan(after, false)).toMatchObject({ fixed: 0, notReported: 1 });
     expect(issueList(db, site, { state: "not-reported" }).total).toBe(1);
     expect(issueList(db, site, { state: "fixed" }).total).toBe(0);
+  });
+
+  it("one recorded as fixed before that was known is put right by the update, and a real fix is left alone", () => {
+    const { db, scan } = rig();
+    scan(null, true);
+    scan(CLOSED, false);
+    const own = loadMigrations().find((m) => m.name.includes("pressed_not_fixed"))!;
+    const marks = () => [db.prepare("select by_update as b from occurrences").get(), db.prepare("select by_update as b from issues").get()].map((r) => (r as { b: number }).b);
+    db.exec("update occurrences set by_update = 0; update issues set by_update = 0");
+    db.exec(own.sql);
+    expect(marks()).toEqual([1, 1]);
+
+    const other = rig();
+    other.scan(CLOSED, true);
+    other.scan(CLOSED, false);
+    other.db.exec(own.sql);
+    expect((other.db.prepare("select by_update as b from issues").get() as { b: number }).b).toBe(0);
   });
 
   it("a failure fixed on a page read in full both times is fixed", () => {

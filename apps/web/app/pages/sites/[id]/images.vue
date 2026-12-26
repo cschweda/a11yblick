@@ -21,7 +21,7 @@ const history = computed(() => [...data.value.count.history].reverse().slice(0, 
           <li><strong>{{ plural(data.count.text, "page") }}: an image with a lot of text that is not on the page.</strong> This is a question for a person and is never in the score.</li>
         </ul>
         <p>The person who can edit the page has two ways to fix it: type the details on the page as text, or delete the image.</p>
-        <p class="small muted">The text in a large image is read by a program on this server, only to compare it with the page. It is then thrown away; the number of words is all that is kept. The program can misread, so an image can be missed or listed wrongly.<template v-if="data.count.unread"> {{ plural(data.count.unread, "large image") }} could not be read, and {{ data.count.unread === 1 ? "is" : "are" }} not counted here.</template></p>
+        <p class="small muted">The text in a large image is read by a program on this server, only to compare it with the page. It is then thrown away; the number of words is all that is kept. The program can misread, so an image can be missed or listed wrongly.<template v-if="data.count.unread"> {{ plural(data.count.unread, "large image") }} could not be read, and {{ data.count.unread === 1 ? "is" : "are" }} not counted here.<template v-if="data.count.toAnswer"> <NuxtLink :to="`/sites/${id}/review?why=own-review`">See {{ data.count.toAnswer === 1 ? "it" : "them" }} in Needs review</NuxtLink>, where a person can answer instead.</template></template></p>
       </template>
     </section>
     <p v-if="mayDownload && data.total" style="margin: 0 0 0.75rem"><UButton :to="`/api/sites/${id}/export/images-to-fix.csv`" external download color="neutral" variant="outline">Download this list (CSV)</UButton></p>

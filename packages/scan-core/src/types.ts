@@ -299,8 +299,8 @@ export interface PageResult {
   title: string | null;
   versions: Versions;
   timing: Timing;
-  /** absent when the scan did not look; images a person is asked about, and how many large ones could not be read */
-  imageText?: { asked: ImageTextEvidence[]; unread: number };
+  /** absent when the scan did not look; images a person is asked about; `missed`: where the large ones are that could not be read, each asked about too; `unread`: how many more there are, when nobody knows which */
+  imageText?: { asked: ImageTextEvidence[]; missed?: string[]; unread: number };
   /** engine passes run: 1, or 2 after a re-stabilize */
   attempts: number;
   stable: boolean;

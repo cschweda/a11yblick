@@ -1,7 +1,7 @@
 import { core } from "../../../utils/core";
 import { mayDecide } from "../../../utils/decisions";
 import { heavyHandler } from "../../../utils/heavy";
-import { attempt, fail, oneOf, record, sessionOf, siteOf } from "../../../utils/http";
+import { attempt, fail, oneOf, record, sessionOf, siteOf, text } from "../../../utils/http";
 
 // One person's pass for every contrast item that measured well enough
 // (design §5.9), or all of those taken back. Each check counts as passed once every question about it is judged a pass (design §7.1).
@@ -12,8 +12,10 @@ export default heavyHandler(async (event) => {
   const body = ((await readBody(event)) ?? {}) as Record<string, unknown>;
   const verdict = oneOf(body.verdict, ["pass", "unreviewed"] as const);
   if (!verdict) return fail(400, "Say whether to pass them or take the passes back.");
+  // `reported`: those an engine called a failure, passed with one written reason.
+  const reported = body.reported === true;
   mayDecide(event);
-  const items = await attempt(() => (verdict === "pass" ? lib.passMeasured(db, siteId, session.user.email) : lib.withdrawMeasured(db, siteId)));
-  await record(event, "review.measured", `site:${siteId}`, { site: siteId, verdict, items });
+  const items = await attempt(() => (verdict === "pass" ? lib.passMeasured(db, siteId, session.user.email, { reported, reason: text(body.reason, 1000) }) : lib.withdrawMeasured(db, siteId)));
+  await record(event, "review.measured", `site:${siteId}`, { site: siteId, verdict, items, ...(reported ? { reported } : {}) });
   return { ok: true, items };
 });

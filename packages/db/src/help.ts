@@ -24,6 +24,10 @@ const HELP: Record<string, { wrong: string; fix: string }> = {
     wrong: "This image has a lot of text in it, and most of that text is not on the page. Someone who cannot see the image gets only its short description, or nothing.",
     fix: "Type the details on the page as text beside the image: the date, the time, the place, how to register and who to contact. Or delete the image, or the whole item if the event is over. If the page already gives everything that matters in other words, pass it.",
   },
+  "image-not-read": {
+    wrong: "The scanner could not read the text in this large image, so nobody has compared it with the page. That is not a failure: the image may hold no text at all, or the page may already say the same.",
+    fix: "Look at the image. If it holds no text that matters, or the page says the same in text, pass it. If it holds details that are not on the page, type them on the page beside the image, then scan again.",
+  },
   "input-image-alt": {
     wrong: "An image used as a button has no text alternative, so the button has no name.",
     fix: "Add an alt attribute to the image button that says what the button does, such as \"Search\".",
