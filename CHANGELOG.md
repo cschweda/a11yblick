@@ -10,6 +10,15 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 - **A site's screens read its pages once.** The record, the overview, the evidence page, the audit report and an issue's page each went through every page of the site up to six times to show one screen, and an issue's page made the whole list of issues to show one. They now read the pages once for each request and work every figure out from that. Nothing is kept from one request to the next, so no figure can be out of date. The figures on such a screen are also all of one moment: a scan that writes while the screen is being made changes none of them halfway. No score, count, wording or order changes.
 
+## [1.0.39] - 2026-12-26
+
+### Added
+
+- **A report on a site's images of text, to send to the people who can fix them.** Under a site's "Images of text", a button makes a link to a web page that needs no account. It explains why a picture of text shuts people out, how to fix one and what does not fix it, then shows each image still to fix: a picture of it on its page, the address of every page it is on, what a screen reader is given in its place, what is wrong and what to do.
+- **A report on third-party content.** A new screen for each site, "Third-party content", lists the maps, charts, videos and forms shown inside its pages from other addresses that fail WCAG 2.1 A or AA, by supplier, with each failure, what the test program said and what the supplier has to do. The same can be sent as a link. It says first that the people who run the site cannot fix it, and that the page cannot reach 100 while a failure remains.
+- **Each link can be turned off, and stops by itself after 365 days.** The site's screen lists the links that work, who made each and until when. A link is shown once, because only its hash is kept. Making one and turning one off are in the audit log. Links end when the site is deleted and when a backup is restored.
+- **Each scan records where content from other addresses is on a page,** by its host alone, so that the report can show it. No result and no score changes.
+
 ## [1.0.38] - 2026-12-26
 
 ### Changed

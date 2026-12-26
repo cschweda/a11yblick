@@ -1,3 +1,4 @@
+import { shotOf } from "./shots.ts";
 import { storedNumbers } from "./stored.ts";
 import { checkHelp } from "./help.ts";
 import type { Db } from "./open.ts";
@@ -25,6 +26,16 @@ export interface ImageRow {
   missing: number | null;
   pdf: boolean;
   verdict: string | null;
+  /** where it is in the picture that `seenIn` took */
+  place: Place | null;
+  seenIn: number;
+}
+
+interface Place {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 export interface ImagePages {
@@ -43,11 +54,11 @@ export interface ImagePages {
 }
 
 const ALL = `
-  select 'file-name' as kind, p.id as page_id, p.url, o.node_path, o.snippet, i.id as issue_id, null as image_text, null as verdict
+  select 'file-name' as kind, p.id as page_id, p.url, o.node_path, o.snippet, i.id as issue_id, null as image_text, null as verdict, null as place, o.last_seen_scan as seen_in
     from occurrences o join issues i on i.id = o.issue_id join pages p on p.id = o.page_id
    where i.site_id = ? and i.check_id = 'image-alt-file-name' and i.state <> 'false-positive' and o.state = 'open'
   union all
-  select 'text', p.id, p.url, r.node_path, r.snippet, null, r.image_text, r.verdict
+  select 'text', p.id, p.url, r.node_path, r.snippet, null, r.image_text, r.verdict, r.place, r.last_seen_scan
     from review_items r join pages p on p.id = r.page_id
    where r.site_id = ? and r.check_id = 'image-of-text' and r.present = 1 and r.verdict <> 'pass'
   order by url, kind, node_path`;
@@ -55,12 +66,12 @@ const ALL = `
 function all(db: Db, siteId: number, read: SiteRead = new SiteRead(db, siteId)): ImageRow[] {
   using _ = oneState(db);
   const counted = new Set(read.pages.filter((p) => p.included).map((p) => p.pageId));
-  const rows = db.prepare(ALL).all(siteId, siteId) as { kind: ImageKind; page_id: number; url: string; node_path: string | null; snippet: string | null; issue_id: number | null; image_text: string | null; verdict: string | null }[];
+  const rows = db.prepare(ALL).all(siteId, siteId) as { kind: ImageKind; page_id: number; url: string; node_path: string | null; snippet: string | null; issue_id: number | null; image_text: string | null; verdict: string | null; place: string | null; seen_in: number }[];
   return rows
     .filter((r) => counted.has(r.page_id))
     .map((r) => {
       const text = storedNumbers<{ words: number; missing: number; pdf?: boolean }>(r.image_text, "words", "missing");
-      return { kind: r.kind, pageId: r.page_id, url: r.url, nodePath: r.node_path, snippet: r.snippet, issueId: r.issue_id, words: text?.words ?? null, missing: text?.missing ?? null, pdf: text?.pdf === true, verdict: r.verdict };
+      return { kind: r.kind, pageId: r.page_id, url: r.url, nodePath: r.node_path, snippet: r.snippet, issueId: r.issue_id, words: text?.words ?? null, missing: text?.missing ?? null, pdf: text?.pdf === true, verdict: r.verdict, place: storedNumbers<Place>(r.place, "x", "y", "w", "h"), seenIn: r.seen_in };
     });
 }
 
@@ -95,4 +106,101 @@ export function exportImages(db: Db, siteId: number, now: Date = new Date()): Cs
     return [r.url, KIND[r.kind].word, help.wrong, help.fix, r.pdf ? PDF_NOTE : "", r.kind === "file-name" ? "yes" : "no", r.words ?? "", r.missing ?? "", r.nodePath ?? "", r.snippet ?? ""];
   });
   return csv(db, siteId, "images-to-fix", ["page URL", "problem", "what's wrong", "what to do", "note", "counts in the score", "words read in the image", "of those, not on the page", "element path", "HTML (redacted)"], rows, now);
+}
+
+// ------------------------------------------------- the report to hand on
+
+export type ImageDescription = { is: "text"; text: string } | { is: "none" } | { is: "empty" } | { is: "unknown" };
+
+export interface ReportPicture extends Place {
+  pageId: number;
+  at: string;
+  width: number;
+  height: number;
+}
+
+export interface ReportImage {
+  kind: ImageKind;
+  /** the image's own address, when all of it is known */
+  src: string | null;
+  description: ImageDescription;
+  words: number | null;
+  missing: number | null;
+  picture: ReportPicture | null;
+  pages: { id: number; url: string; pdf: boolean }[];
+}
+
+export interface ImageReport {
+  pages: number;
+  images: ReportImage[];
+}
+
+const ENTITY: Record<string, string> = { quot: '"', lt: "<", gt: ">", amp: "&" };
+const decoded = (text: string) => text.replace(/&(quot|lt|gt|amp);/g, (_, name: string) => ENTITY[name]!);
+
+/** The attributes of the element a snippet begins with; `whole` is false when the snippet stops, or stops making sense, before the tag ends. */
+function attributesOf(snippet: string): { whole: boolean; values: Map<string, string> } {
+  const values = new Map<string, string>();
+  const start = /^<[a-z][^\s>]*/i.exec(snippet);
+  if (!start) return { whole: false, values };
+  const one = /\s+([^\s=>"]+)(?:="([^"]*)")?(?=[\s>])/y;
+  let at = start[0].length;
+  while (snippet[at] !== ">") {
+    one.lastIndex = at;
+    const m = one.exec(snippet);
+    if (!m) return { whole: false, values };
+    const name = m[1]!.toLowerCase();
+    if (!values.has(name)) values.set(name, decoded(m[2] ?? ""));
+    at = one.lastIndex;
+  }
+  return { whole: true, values };
+}
+
+/** What someone who cannot see the image is given in its place, as far as the stored code says. */
+function descriptionOf({ whole, values }: ReturnType<typeof attributesOf>): ImageDescription {
+  if (!whole || values.has("aria-labelledby")) return { is: "unknown" };
+  // An empty alt hides the image, whatever its title says.
+  const text = values.get("aria-label")?.trim() || (values.get("alt") ?? values.get("title"))?.trim();
+  if (text) return { is: "text", text };
+  return values.has("alt") ? { is: "empty" } : { is: "none" };
+}
+
+/** An address that can be opened: http or https, and not one that was shortened when it was stored. */
+function addressOf(src: string | undefined, page: string): string | null {
+  if (!src || src.includes("…") || /\[(?:email|phone)\]/.test(src)) return null;
+  try {
+    const url = new URL(src, page);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The images still to fix, for the people who write the pages (design
+ * §10.6): each image once, with every page it is on. An image whose address
+ * is not known is not taken for another one. `root` is the folder of page
+ * pictures; a place is given only in the picture of the scan that found it.
+ */
+export function imageReport(db: Db, siteId: number, root: string, pageId?: number): ImageReport {
+  const rows = all(db, siteId).filter((r) => pageId === undefined || r.pageId === pageId);
+  const shots = new Map<number, ReturnType<typeof shotOf>>();
+  const images = new Map<string, ReportImage>();
+  for (const [i, r] of rows.entries()) {
+    const tag = attributesOf(r.snippet ?? "");
+    const src = addressOf(tag.values.get("src"), r.url);
+    const key = src === null ? `#${i}` : `${r.kind} ${src}`;
+    if (!shots.has(r.pageId)) shots.set(r.pageId, shotOf(db, root, r.pageId));
+    const shot = shots.get(r.pageId) ?? null;
+    const place = shot && shot.scanId === r.seenIn ? (r.place ?? shot.marks.find((m) => m.path === r.nodePath) ?? null) : null;
+    const picture = shot && place && place.w > 0 && place.h > 0 && place.y < shot.height && place.x < shot.width ? { pageId: r.pageId, at: shot.at, width: shot.width, height: shot.height, x: place.x, y: place.y, w: place.w, h: place.h } : null;
+    const page = { id: r.pageId, url: r.url, pdf: r.pdf };
+    const known = images.get(key);
+    if (!known) images.set(key, { kind: r.kind, src, description: descriptionOf(tag), words: r.words, missing: r.missing, picture, pages: [page] });
+    else {
+      if (!known.pages.some((p) => p.id === page.id)) known.pages.push(page);
+      known.picture ??= picture;
+    }
+  }
+  return { pages: new Set(rows.map((r) => r.pageId)).size, images: [...images.values()] };
 }
