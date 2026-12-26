@@ -279,7 +279,9 @@ describe("text that reads like a script", () => {
     try {
       // Reports shared by link are read with no sign-in.
       const shared = await Promise.all(["images", "others"].map(async (report) => new URL(((await (await call(`/api/sites/${id}/shared`, { as: who.admin, method: "POST", body: { report } })).json()) as { link: string }).link).pathname));
-      for (const path of [`/sites/${id}/record`, `/sites/${id}/report`, `/sites/${id}/images`, `/sites/${id}/others`, `/sites/${id}`, "/", ...shared]) {
+      // A pasted note is the text most likely to hold such a thing.
+      expect((await call(`/api/sites/${id}/notes`, { as: who.admin, method: "POST", body: { about: "site:", outcome: "told", body: name } })).status).toBe(200);
+      for (const path of [`/sites/${id}/record`, `/sites/${id}/notes`, `/sites/${id}/report`, `/sites/${id}/images`, `/sites/${id}/others`, `/sites/${id}`, "/", ...shared]) {
         const res = await call(path, shared.includes(path) ? {} : { as: who.admin });
         expect(res.status, path).toBe(200);
         const nonce = /'nonce-([^']+)'/.exec(res.headers.get("content-security-policy") ?? "")![1]!;
