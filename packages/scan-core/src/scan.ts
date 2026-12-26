@@ -40,6 +40,7 @@ import type {
   PageShot,
   PageStatus,
   RuleFired,
+  ShotFrame,
   ShotMark,
   Timing,
   Versions,
@@ -587,6 +588,26 @@ const SHOT_MAX_MARKS: number = scanning.picture.maxMarks;
 const SHOT_MAX_PLACES = 2_000;
 const inPicture = (p: ShotPlace, width: number, height: number) => p.x >= 0 && p.y >= 0 && p.x < width && p.y < height;
 
+/** Smaller than this, a frame shows nobody anything: it counts visits, or keeps a sign-in. */
+const FRAME_LEAST_PX = 40;
+
+/** Content from other addresses that can be seen on the page. Asked of the browser, not of the page. */
+async function othersFrames(page: Page): Promise<ShotFrame[]> {
+  const own = new URL(page.url()).host;
+  const [left, top] = await page.evaluate(() => [window.scrollX, window.scrollY] as const);
+  const out: ShotFrame[] = [];
+  for (const frame of page.mainFrame().childFrames().slice(0, scanning.picture.maxFrames)) {
+    const host = URL.canParse(frame.url()) ? new URL(frame.url()).host : "";
+    if (!host || host === own) continue;
+    const element = await frame.frameElement().catch(() => null);
+    const box = (await element?.isVisible().catch(() => false)) ? await element!.boundingBox().catch(() => null) : null;
+    await element?.dispose().catch(() => {});
+    if (!box || box.width < FRAME_LEAST_PX || box.height < FRAME_LEAST_PX) continue;
+    out.push({ host, x: Math.max(0, Math.round(box.x + left)), y: Math.max(0, Math.round(box.y + top)), w: Math.round(box.width), h: Math.round(box.height) });
+  }
+  return out;
+}
+
 async function takeShot(page: Page, findings: Finding[], maxHeight: number = SHOT_MAX_HEIGHT): Promise<PageShot> {
   // Scored failures first, then the others; each element once.
   const failed = findings.filter((f) => f.outcome === "failed" && f.nodePath);
@@ -609,7 +630,8 @@ async function takeShot(page: Page, findings: Finding[], maxHeight: number = SHO
   const marks = ready.marks.filter((m) => m.y < height && m.x < width);
   const review = [...new Set(findings.filter((f) => f.outcome === "needsReview" && f.nodePath).map((f) => f.nodePath!))].slice(0, SHOT_MAX_PLACES);
   const places = checkPlaces(await agent(page, "placesOf", review), review).filter((p) => inPicture(p, width, height));
-  return { jpeg, width, height, cut: ready.height > height, places, marks, unmarked: wanted.length - marks.length };
+  const frames = (await othersFrames(page).catch(() => [])).filter((f) => inPicture({ ...f, path: "" }, width, height));
+  return { jpeg, width, height, cut: ready.height > height, places, marks, frames, unmarked: wanted.length - marks.length };
 }
 
 export interface ScanManyOptions extends ScanOptions {

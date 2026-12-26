@@ -434,6 +434,7 @@ export function visibleSites(db: Db, user: Pick<User, "id" | "role">): number[] 
  */
 export function forgetSite(db: Db, siteId: number): void {
   transaction(db, () => {
+    db.prepare("delete from shared_reports where site_id = ?").run(siteId);
     db.prepare("delete from site_access where site_id = ?").run(siteId);
     // Nor on the public summary: a new site given this id would otherwise be public from its first scan.
     const shown = publicSettings(db);
@@ -451,6 +452,7 @@ export function forgetSite(db: Db, siteId: number): void {
 export function reconcileSites(db: Db, existing: number[]): number[] {
   const known = new Set(existing);
   const named = new Set<number>((db.prepare("select distinct site_id from site_access").all() as { site_id: number }[]).map((r) => r.site_id));
+  for (const r of db.prepare("select distinct site_id from shared_reports").all() as { site_id: number }[]) named.add(r.site_id);
   for (const id of publicSettings(db).siteIds) named.add(id);
   for (const page of publicSettings(db).proofPages) named.add(page.siteId);
   for (const row of db.prepare("select site_ids from invitations where accepted_at is null and revoked_at is null").all() as { site_ids: string }[]) for (const id of JSON.parse(row.site_ids) as number[]) named.add(id);
@@ -796,4 +798,49 @@ export async function completeSetup(db: Db, token: string, input: { email: strin
     audit(db, { userId: user.id, actor: user.email, action: "setup.completed", target: `user:${user.id}` });
     return user;
   });
+}
+
+// ----------------------------------------------------------- shared reports
+// A report on one site, open to anyone who holds its link (design §10.6).
+
+export const SHARED_REPORT_DAYS: number = config.accounts.sharedReportDays;
+export const SHARED_REPORTS = ["images", "others"] as const;
+export type SharedReportKind = (typeof SHARED_REPORTS)[number];
+
+export interface SharedReport {
+  id: number;
+  siteId: number;
+  report: SharedReportKind;
+  by: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+const SHARED = "select id, site_id as siteId, report, created_by as \"by\", created_at as createdAt, expires_at as expiresAt from shared_reports";
+
+/** Make a link to a report. The token is returned once, to be put in the link; only its hash is kept. */
+export function shareReport(db: Db, input: { siteId: number; report: SharedReportKind; by: string }, now: Date = new Date()): { token: string; shared: SharedReport } {
+  if (!SHARED_REPORTS.includes(input.report)) throw new Error("There is no such report.");
+  const token = newToken();
+  const id = Number(
+    db.prepare("insert into shared_reports (token_hash, site_id, report, created_by, created_at, expires_at) values (?, ?, ?, ?, ?, ?)").run(sha256(token), input.siteId, input.report, input.by, iso(now), iso(new Date(now.getTime() + SHARED_REPORT_DAYS * 86_400_000))).lastInsertRowid,
+  );
+  return { token, shared: { ...(db.prepare(`${SHARED} where id = ?`).get(id) as unknown as SharedReport) } };
+}
+
+/** A site's links that still work, newest first. */
+export function sharedReports(db: Db, siteId: number, now: Date = new Date()): SharedReport[] {
+  return (db.prepare(`${SHARED} where site_id = ? and ended_at is null and expires_at > ? order by id desc`).all(siteId, iso(now)) as unknown as SharedReport[]).map((r) => ({ ...r }));
+}
+
+/** What a link opens, if it still works. Who made it is not said: the reader is anyone. */
+export function sharedReportFor(db: Db, token: string | undefined | null, now: Date = new Date()): Omit<SharedReport, "by" | "createdAt"> | null {
+  if (!token) return null;
+  const row = db.prepare("select id, site_id as siteId, report, expires_at as expiresAt from shared_reports where token_hash = ? and ended_at is null and expires_at > ?").get(sha256(token), iso(now)) as Omit<SharedReport, "by" | "createdAt"> | undefined;
+  return row ? { ...row } : null;
+}
+
+/** Turn a site's link off. False when it is not that site's, or no longer works. */
+export function endSharedReport(db: Db, siteId: number, id: number, now: Date = new Date()): boolean {
+  return db.prepare("update shared_reports set ended_at = ? where id = ? and site_id = ? and ended_at is null").run(iso(now), id, siteId).changes > 0;
 }
