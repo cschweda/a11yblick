@@ -1312,21 +1312,28 @@ export interface ReviewFilter {
   offset?: number;
 }
 
-/** `named`: the query names the page, or the items themselves. */
-function reviewWhere(db: Db, siteId: number, filter: ReviewFilter, named = Boolean(filter.pageId)): { where: string; args: (string | number)[] } {
+/** `named`: the query names the page, or the items themselves. `alike`: the part of it that is the same for every item of a group. */
+function reviewWhere(db: Db, siteId: number, filter: ReviewFilter, named = Boolean(filter.pageId)): { where: string; args: (string | number)[]; alike: { where: string; args: string[] } } {
   // With a page named, its own index is the short way: without the plus sign
   // SQLite takes the site's and reads every item of the site (sixth audit).
   const where = [named ? "+r.site_id = ?" : "r.site_id = ?", "r.present = 1", isShown("r.criteria", alsoShown(db, siteId))];
   const args: (string | number)[] = [siteId];
+  const alike = { where: "", args: [] as string[] };
+  const same = (column: (typeof SAME)[number], value: string) => {
+    where.push(`r.${column} = ?`);
+    args.push(value);
+    alike.where += ` and r.${column} = ?`;
+    alike.args.push(value);
+  };
   const verdict = filter.verdict ?? "unreviewed";
-  if (verdict !== "all") (where.push("r.verdict = ?"), args.push(verdict));
-  if (filter.agreement) (where.push("r.agreement = ?"), args.push(filter.agreement));
+  if (verdict !== "all") same("verdict", verdict);
+  if (filter.agreement) same("agreement", filter.agreement);
   if (filter.pageId) (where.push("r.page_id = ?"), args.push(filter.pageId));
   if (filter.standard) where.push(`${filter.standard === "aa" ? "" : "not "}${isAA("r.criteria")}`);
   if (filter.measured) where.push(filter.measured === "none" ? "r.measured_meets is null" : `r.measured_meets = ${filter.measured === "meets" ? 1 : 0}`);
-  if (filter.focus) (where.push("r.focus_seen = ?"), args.push(filter.focus));
+  if (filter.focus) same("focus_seen", filter.focus);
   if (filter.criterion) (where.push(`exists (select 1 from json_each(${listed("r.criteria")}) where value = ?)`), args.push(filter.criterion));
-  return { where: where.join(" and "), args };
+  return { where: where.join(" and "), args, alike };
 }
 
 const REVIEW_ORDER = "r.check_id, p.url, r.id";
@@ -1352,7 +1359,10 @@ export function reviewList(db: Db, siteId: number, filter: ReviewFilter = {}): {
 // the same HTML, uncertain for the same reason, with the same contrast
 // measured and the same seen of its focus. If any of these differs it is another question: the same menu
 // link over another background must be judged by itself.
-const SAME = ["check_id", "node_path", "snippet", "agreement", "measured", "focus_seen", "image_text", "verdict", "reviewer", "basis"];
+const SAME = ["check_id", "node_path", "snippet", "agreement", "measured", "focus_seen", "image_text", "verdict", "reviewer", "basis"] as const;
+// The list on screen and its file group and order by these same words.
+const GROUPED = `group by ${SAME.map((column) => `r.${column}`).join(", ")}`;
+const GROUP_ORDER = "order by items desc, r.check_id, id";
 const sameAs = "r.site_id = g.site_id and r.present = 1 and r.check_id = g.check_id and r.node_path is g.node_path and r.snippet is g.snippet and r.agreement = g.agreement and r.measured is g.measured and r.focus_seen is g.focus_seen and r.image_text is g.image_text and r.verdict = g.verdict and r.reviewer is g.reviewer and r.basis is g.basis";
 
 export interface ReviewGroup extends ReviewRow {
@@ -1366,10 +1376,9 @@ export interface ReviewGroup extends ReviewRow {
 /** Needs review with each element once, those on the most pages first. */
 export function reviewGroups(db: Db, siteId: number, filter: ReviewFilter = {}): { total: number; items: number; rows: ReviewGroup[] } {
   const { where, args } = reviewWhere(db, siteId, filter);
-  const by = SAME.map((column) => `r.${column}`).join(", ");
-  const counted = db.prepare(`select count(*) as total, coalesce(sum(n), 0) as items from (select count(*) as n from review_items r where ${where} group by ${by})`).get(...args) as { total: number; items: number };
+  const counted = db.prepare(`select count(*) as total, coalesce(sum(n), 0) as items from (select count(*) as n from review_items r where ${where} ${GROUPED})`).get(...args) as { total: number; items: number };
   const groups = db
-    .prepare(`select min(r.id) as id, count(*) as items, count(distinct r.page_id) as pages from review_items r where ${where} group by ${by} order by items desc, r.check_id, id limit ? offset ?`)
+    .prepare(`select min(r.id) as id, count(*) as items, count(distinct r.page_id) as pages from review_items r where ${where} ${GROUPED} ${GROUP_ORDER} limit ? offset ?`)
     .all(...args, Math.min(filter.limit ?? 50, 500), filter.offset ?? 0) as { id: number; items: number; pages: number }[];
   if (groups.length === 0) return { ...counted, rows: [] };
   const rows = new Map(reviewRows(db, `r.id in (${groups.map(() => "?").join(", ")})`, groups.map((g) => g.id)).map((r) => [r.id, r]));
@@ -1384,21 +1393,19 @@ export function reviewGroups(db: Db, siteId: number, filter: ReviewFilter = {}):
  * was judged or has gone since the file began is not sent as it was.
  */
 function* reviewGroupParts(db: Db, siteId: number, filter: ReviewFilter): Generator<(ReviewRow & Pick<ReviewGroup, "pages" | "pagesTotal">)[]> {
-  // What decides the group can be asked of every item. The rest of the filter
+  // Only what is alike in a group narrows what is read. The rest of the filter
   // cannot: "other pages" are all with the same question, in the filter or not.
-  const verdict = filter.verdict ?? "unreviewed";
-  const alike = Object.entries({ verdict: verdict === "all" ? undefined : verdict, agreement: filter.agreement, focus_seen: filter.focus }).filter((entry): entry is [string, string] => Boolean(entry[1]));
   const find = (among?: string) => {
-    const { where, args } = reviewWhere(db, siteId, filter, among !== undefined);
+    const { where, args, alike } = reviewWhere(db, siteId, filter, among !== undefined);
     // "limit -1" takes nothing away: it has SQLite work out `listed` once for each item.
     return db
       .prepare(
         `select min(id) filter (where listed) as id, count(*) filter (where listed) as items, count(distinct page_id) filter (where listed) as pages, group_concat(id) as same
          from (select r.id, r.page_id, ${SAME.map((column) => `r.${column}`).join(", ")}, (${where}) as listed from review_items r
-           where ${among === undefined ? "" : "r.id in (select value from json_each(?)) and +"}r.site_id = ? and r.present = 1${alike.map(([column]) => ` and r.${column} = ?`).join("")} limit -1)
-         group by ${SAME.join(", ")} having items > 0 order by items desc, check_id, id`,
+           where ${among === undefined ? "" : "r.id in (select value from json_each(?)) and +"}r.site_id = ? and r.present = 1${alike.where} limit -1) r
+         ${GROUPED} having items > 0 ${GROUP_ORDER}`,
       )
-      .all(...args, ...(among === undefined ? [] : [among]), siteId, ...alike.map(([, value]) => value)) as { id: number; items: number; pages: number; same: string }[];
+      .all(...args, ...(among === undefined ? [] : [among]), siteId, ...alike.args) as { id: number; items: number; pages: number; same: string }[];
   };
   const all = find();
   const pagesOf = db.prepare("select distinct p.id, p.url from review_items r join pages p on p.id = r.page_id where r.id in (select value from json_each(?)) order by p.url limit ?");
@@ -1466,8 +1473,7 @@ export interface MeasuredEnough {
 }
 
 export function measuredEnough(db: Db, siteId: number): MeasuredEnough {
-  const by = SAME.map((column) => `r.${column}`).join(", ");
-  const count = (where: string) => db.prepare(`select count(*) as elements, coalesce(sum(n), 0) as items from (select count(*) as n from review_items r where ${where} group by ${by})`).get(siteId) as unknown as HowMany;
+  const count = (where: string) => db.prepare(`select count(*) as elements, coalesce(sum(n), 0) as items from (select count(*) as n from review_items r where ${where} ${GROUPED})`).get(siteId) as unknown as HowMany;
   const open = "and r.verdict = 'unreviewed'";
   return {
     waiting: count(`${ENOUGH} ${open}`),

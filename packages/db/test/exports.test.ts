@@ -62,22 +62,46 @@ function mix(db: Db) {
 
 const FILTERS: ReviewFilter[] = [{}, { verdict: "all" }, { verdict: "pass" }, { verdict: "fail" }, { standard: "aa", verdict: "all" }, { standard: "other", verdict: "all" }, { agreement: "low-trust-review" }, { criterion: "1.4.3" }, { criterion: "1.4.6", verdict: "all" }, { measured: "fails" }, { measured: "meets" }, { measured: "none" }, { focus: "none" }, { pageId: 1, verdict: "all" }];
 
+/** Values of every field of the filter but the place in the list. A field that is added there and not here fails the typecheck. */
+const FIELDS: { [K in Exclude<keyof ReviewFilter, "limit" | "offset">]-?: ReviewFilter[K][] } = { verdict: ["all", "pass"], agreement: ["low-trust-review"], criterion: ["1.4.3"], standard: ["aa", "other"], measured: ["fails", "none"], focus: ["none"], pageId: [1] };
+const EVERY = Object.entries(FIELDS).reduce<ReviewFilter[]>((all, [field, values]) => all.flatMap((f) => [f, ...values.map((value) => ({ ...f, [field]: value }))]), [{}]);
+
+/** The file and the list on screen, each read to its end. */
+function both(db: Db, site: number, filter: ReviewFilter, once: boolean) {
+  const rows: ReviewGroup[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const part = (once ? reviewGroups : reviewList)(db, site, { ...filter, limit: 500, offset }).rows as ReviewGroup[];
+    rows.push(...part);
+    if (part.length < 500) break;
+  }
+  const start = (r: ReviewGroup) => `One,${r.url},${once ? r.pagesTotal : 1},${once ? r.pages.map((p) => p.url).filter((url) => url !== r.url).join("; ") : ""},`;
+  const file = lines(exportReview(db, site, filter, once));
+  return { file: file.map((line, i) => [line.startsWith(rows[i] ? start(rows[i]) : "?"), place(line)]), screen: rows.map((r) => [true, `${r.url} ${r.nodePath}`]) };
+}
+
 describe("the needs review file", () => {
+  it("is the list on screen for every combination of the filter's fields", { timeout: 60_000 }, () => {
+    const { db, site } = rig();
+    mix(db);
+    db.prepare("update sites set also_show = ? where id = ?").run('["aaa","other"]', site);
+    expect(EVERY).toHaveLength(432);
+    let found = 0;
+    for (const filter of EVERY)
+      for (const once of [true, false]) {
+        const { file, screen } = both(db, site, filter, once);
+        expect(file, JSON.stringify({ filter, once })).toEqual(screen);
+        if (screen.length) found++;
+      }
+    expect(found).toBeGreaterThan(100);
+  });
+
   it.each(FILTERS)("has the rows of the list on screen, in its order, for %j", (filter) => {
     const { db, site } = rig();
     mix(db);
     db.prepare("update sites set also_show = ? where id = ?").run('["aaa","other"]', site);
     for (const once of [true, false]) {
-      const rows: ReviewGroup[] = [];
-      for (let offset = 0; ; offset += 500) {
-        const part = (once ? reviewGroups : reviewList)(db, site, { ...filter, limit: 500, offset }).rows as ReviewGroup[];
-        rows.push(...part);
-        if (part.length < 500) break;
-      }
-      const file = lines(exportReview(db, site, filter, once));
-      expect(file.map(place)).toEqual(rows.map((r) => `${r.url} ${r.nodePath}`));
-      const said = (r: ReviewGroup) => `One,${r.url},${once ? r.pagesTotal : 1},${once ? r.pages.map((p) => p.url).filter((url) => url !== r.url).join("; ") : ""},`;
-      rows.forEach((r, i) => expect(file[i]!.startsWith(said(r))).toBe(true));
+      const { file, screen } = both(db, site, filter, once);
+      expect(file).toEqual(screen);
     }
   });
 
