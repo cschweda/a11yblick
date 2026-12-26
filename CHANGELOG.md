@@ -4,6 +4,12 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [Unreleased]
+
+### Changed
+
+- **"Check a page" opens at once, however large the site.** The screen asked for the site's whole overview, worked out from every page's results, and showed only the site's name and its newest checks. While that was worked out, everybody else waited too. It now reads only what it shows, and shows the same.
+
 ## [1.0.40] - 2026-12-26
 
 ### Added

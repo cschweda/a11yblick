@@ -4,7 +4,11 @@ import type CheckResult from "../../../components/CheckResult.vue";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; canEdit: boolean; spotChecks: SpotCheck[] }>(`/api/sites/${id}`);
+type Shown = { site: { id: number; name: string; baseUrl: string }; canEdit: boolean; spotChecks: SpotCheck[] };
+// Coming from the overview, what it has loaded holds all of this: it is used, and so kept for the way back.
+// From anywhere else only this is read: working out the overview of a large site takes seconds.
+const { data: overview } = useNuxtData<Shown>(overviewKey(id));
+const { data } = await (overview.value ? usePageData<Shown>(`/api/sites/${id}`, undefined, overviewKey(id)) : usePageData<Shown>(`/api/sites/${id}/check`));
 const url = ref(typeof route.query.url === "string" ? route.query.url : "");
 const heading = ref<HTMLElement | null>(null);
 const shown = ref<InstanceType<typeof CheckResult> | null>(null);

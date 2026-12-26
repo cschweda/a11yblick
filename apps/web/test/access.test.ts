@@ -660,6 +660,64 @@ describe("roles", () => {
     expect((await call(`/api/sites/${id}`, { as: who.admin, method: "DELETE", body: { confirm: "Site D, renamed" } })).status).toBe(200);
   });
 
+  it("the Check a page screen reads what it shows and nothing more, and answers as the site itself does", async () => {
+    type Answer = { site: unknown; canEdit: boolean; spotChecks: { url: string; result: unknown }[] };
+    const ask = db.prepare("insert into spot_checks (site_id, url, requested_by, state, result, error, created_at, finished_at) values (?, ?, ?, ?, ?, ?, ?, ?)");
+    const at = (n: number) => `2026-12-26T10:0${n}:00.000Z`;
+    const url = (n: number) => `https://a.example.org/checked-${n}`;
+    ask.run(siteA, url(1), "admin@example.org", "done", '{"findings":[]}', null, at(1), at(2));
+    ask.run(siteA, url(2), "editor@example.org", "done", "{not json", null, at(2), at(3));
+    ask.run(siteA, url(3), "editor@example.org", "failed", null, "The page did not open.", at(3), at(4));
+    ask.run(siteB, "https://b.example.org/other", "admin@example.org", "done", null, null, at(4), at(5));
+    ask.run(null, "https://elsewhere.example.org/", "admin@example.org", "done", null, null, at(4), at(5));
+    ask.run(siteA, url(4), "admin@example.org", "failed", null, null, at(5), at(6));
+    ask.run(siteA, url(5), "admin@example.org", "running", null, null, at(6), null);
+    ask.run(siteA, url(6), "editor@example.org", "queued", null, null, at(7), null);
+    for (const [person, canEdit] of [[who.viewer, false], [who.editor, true], [who.admin, true]] as const) {
+      const own = (await (await call(`/api/sites/${siteA}`, { as: person })).json()) as Answer;
+      const res = await call(`/api/sites/${siteA}/check`, { as: person });
+      expect(res.status).toBe(200);
+      const read = (await res.json()) as Answer;
+      expect(read).toEqual({ site: own.site, canEdit, spotChecks: own.spotChecks });
+      expect(own.canEdit).toBe(canEdit);
+      // The newest five of this site, whoever asked for them; what a check found is not sent with the list.
+      expect(read.spotChecks.map((c) => c.url)).toEqual([6, 5, 4, 3, 2].map(url));
+      expect(read.spotChecks.every((c) => c.result === null)).toBe(true);
+    }
+    // Refused in the same words: a site of somebody else's, one that never was, one deleted, one being deleted, and what is not a number.
+    const gone = createSite(db, { name: "Site Gone", baseUrl: "https://gone.example.org/" }).id;
+    deleteSite(db, gone);
+    const going = createSite(db, { name: "Site Going", baseUrl: "https://going.example.org/" }).id;
+    db.prepare("update sites set deleting_at = ? where id = ?").run(at(1), going);
+    const said = async (path: string, as?: Who) => {
+      const res = await call(path, as ? { as } : {});
+      const { message, statusMessage } = (await res.json()) as Record<string, unknown>;
+      return { status: res.status, message, statusMessage };
+    };
+    for (const id of [siteB, 987_654, gone, going, "0", "-1", "1.5", "abc", "1e999", "%20", `${siteA}x`]) {
+      for (const person of [undefined, who.viewer, who.editor, who.admin]) {
+        const expected = await said(`/api/sites/${id}`, person);
+        if (id === siteB && person === who.admin) expect(expected.status).toBe(200);
+        else expect(expected.status, String(id)).toBe(person ? 404 : 401);
+        expect(await said(`/api/sites/${id}/check`, person), String(id)).toEqual(expected);
+      }
+    }
+    // Signed out, the read says nothing (above) and the screen goes to sign-in.
+    expect((await call(`/sites/${siteA}/check`)).headers.get("location")).toMatch(/^\/login/);
+    // The screen itself: the site's name and the recent checks for everyone, the form for those who may use it.
+    for (const [person, form] of [[who.viewer, false], [who.editor, true], [who.admin, true]] as const) {
+      const html = await (await call(`/sites/${siteA}/check`, { as: person })).text();
+      expect(html).toContain("Recent checks");
+      expect(html).toContain(url(6));
+      expect(html.includes('id="url"')).toBe(form);
+      expect(html.includes("Checking a page needs the editor role on this site.")).toBe(!form);
+      // Not the site's overview, which takes seconds to work out for a large site.
+      expect(html).not.toContain("fixFirst");
+    }
+    db.exec("delete from spot_checks");
+    db.prepare("delete from sites where id = ?").run(going);
+  });
+
   it("an admin adds a site, and deletes one only by typing its name", async () => {
     const made = await call("/api/sites", { as: who.admin, method: "POST", body: { name: "Site C", baseUrl: "https://c.example.org/" } });
     expect(made.status).toBe(200);

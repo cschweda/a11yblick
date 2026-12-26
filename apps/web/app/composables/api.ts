@@ -32,9 +32,12 @@ export async function api<T = unknown>(path: string, options: { method?: "GET" |
   }
 }
 
-/** A page's data. A page that cannot have its data is an error page, not a blank one. */
-export async function usePageData<T>(url: string | (() => string), query?: () => Record<string, unknown>) {
-  const result = await useFetch<T>(url, { ...(query ? { query: computed(query) } : {}) });
+/** The name a site's overview is kept under once loaded: the screen it leads to can use it too. */
+export const overviewKey = (siteId: number) => `overview-${siteId}`;
+
+/** A page's data. A page that cannot have its data is an error page, not a blank one. `key` names it, for another screen to find. */
+export async function usePageData<T>(url: string | (() => string), query?: () => Record<string, unknown>, key?: string) {
+  const result = await useFetch<T>(url, { ...(query ? { query: computed(query) } : {}), ...(key ? { key } : {}) });
   if (result.error.value) {
     const status = result.error.value.statusCode ?? 500;
     if (status === 401 && import.meta.client) window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
