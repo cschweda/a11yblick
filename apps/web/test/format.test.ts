@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { chosenPages, engineReasons, fmtDate, fmtScore, safeNext, scoreBand, webAddress, whereOf, scanReach } from "../app/utils/format.ts";
+import { describe, expect, it, vi } from "vitest";
+import { chosenPages, engineReasons, fmtDate, fmtDay, fmtInt, fmtScore, safeNext, scoreBand, webAddress, whereOf, scanReach } from "../app/utils/format.ts";
 
 // Where sign-in sends someone afterwards (security audit of December 20, 2026, finding 2).
 describe("after signing in", () => {
@@ -92,5 +92,81 @@ describe("the pages typed for the Proof page", () => {
     expect(chosenPages(`11: ${a}\n\n https://two.test/b \r\n7:${a}`)).toEqual([`11:${a}`, "https://two.test/b", `7:${a}`]);
     expect(chosenPages(`${a} https://two.test/b`)).toEqual([a, "https://two.test/b"]);
     expect(chosenPages(" \n")).toEqual([]);
+  });
+});
+
+// The formatters are kept from one call to the next. What they write has to be
+// what a new one would write, whatever was asked for before.
+describe("numbers and dates from a kept formatter", () => {
+  const styles = {
+    date: { day: "numeric", month: "short", year: "numeric" },
+    short: { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" },
+    full: { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" },
+  } as const;
+  const anew = (iso: string, timeZone: string | undefined, style: keyof typeof styles) => new Intl.DateTimeFormat("en-US", { ...styles[style], timeZone }).format(new Date(iso));
+
+  it("writes every number as a new one would", () => {
+    for (const n of [0, -0, 1, -1, 999, 1000, -1000, 1234567, 1.5, -1234.5678, 0.0004, 0.12345, 1e21, Number.MAX_SAFE_INTEGER, NaN, Infinity, -Infinity]) expect(fmtInt(n)).toBe(new Intl.NumberFormat("en-US").format(n));
+    expect([fmtInt(0), fmtInt(-1234567), fmtInt(null), fmtInt(undefined)]).toEqual(["0", "-1,234,567", "—", "—"]);
+  });
+
+  it("writes every date as a new one would, with zones and styles in any order", () => {
+    // Around both changes of the clock, the turn of the year, a leap day, and before 1970.
+    const times = ["2026-03-08T07:59:59Z", "2026-03-08T08:00:00Z", "2026-11-01T06:59:59Z", "2026-11-01T07:00:00Z", "2026-03-29T00:59:59Z", "2026-03-29T01:00:00Z", "2026-12-31T23:59:59.999Z", "2027-01-01T00:00:00Z", "2027-01-01T06:00:00Z", "2028-02-29T12:00:00Z", "1969-12-31T23:59:59Z", "2026-07-01T09:24:00+05:30"];
+    const zones = ["America/Chicago", "UTC", "Europe/London", "Asia/Kathmandu", "Australia/Lord_Howe", "america/chicago", "+05:30"];
+    for (const iso of times) for (const zone of zones) for (const style of ["full", "date", "short"] as const) expect(fmtDate(iso, zone, style), `${iso} ${zone} ${style}`).toBe(anew(iso, zone, style));
+    expect(fmtDate("2027-01-01T05:59:59Z", "America/Chicago", "date")).toBe("Dec 31, 2026");
+    expect(fmtDay("2026-11-04")).toBe("Nov 4, 2026");
+  });
+
+  it("says a dash for no date or an unreadable one, and refuses an unknown zone every time", () => {
+    for (const iso of [null, undefined, "", "yesterday", "2026-13-01T00:00:00Z"]) expect(fmtDate(iso, "No/Such_Zone")).toBe("—");
+    for (let i = 0; i < 2; i++) expect(() => fmtDate("2026-11-04T00:00:00Z", "No/Such_Zone")).toThrow(RangeError);
+    expect(fmtDate("2026-11-04T00:00:00Z", "UTC", "date")).toBe("Nov 4, 2026");
+  });
+
+  it("follows the computer's own zone, should no zone be given and that one change", () => {
+    const before = process.env.TZ;
+    const none = undefined as unknown as string;
+    try {
+      for (const [zone, day] of [["Asia/Tokyo", "Jan 1, 2027"], ["America/Chicago", "Dec 31, 2026"]] as const) {
+        process.env.TZ = zone;
+        expect(fmtDate("2027-01-01T00:00:00Z", none, "date")).toBe(day);
+      }
+    } finally {
+      if (before === undefined) delete process.env.TZ;
+      else process.env.TZ = before;
+    }
+  });
+
+  it("keeps no more than one formatter for each style, however many zones are asked for", () => {
+    const dates = vi.spyOn(Intl, "DateTimeFormat");
+    const made = (zone: string, style: "full" | "date" | "short") => {
+      const before = dates.mock.calls.length;
+      fmtDate("2026-11-04T10:00:00Z", zone, style);
+      return dates.mock.calls.length - before;
+    };
+    try {
+      for (const style of ["full", "date", "short"] as const) {
+        const zones = ["Asia/Tokyo", "Europe/Paris", "Africa/Cairo", "America/Lima"];
+        for (const zone of zones) expect([made(zone, style), made(zone, style)]).toEqual([1, 0]);
+        // Only the last is still there: each of the others has to be made again.
+        for (const zone of zones.slice(0, -1)) expect(made(zone, style)).toBe(1);
+      }
+    } finally {
+      dates.mockRestore();
+    }
+  });
+
+  it("makes one formatter for a list of dates, and none for a list of numbers", () => {
+    const dates = vi.spyOn(Intl, "DateTimeFormat");
+    const numbers = vi.spyOn(Intl, "NumberFormat");
+    try {
+      for (let i = 0; i < 50; i++) fmtDate(`2026-11-04T10:${10 + i}:00Z`, "Pacific/Auckland"), fmtInt(i);
+      expect([dates.mock.calls.length, numbers.mock.calls.length]).toEqual([1, 0]);
+    } finally {
+      dates.mockRestore();
+      numbers.mockRestore();
+    }
   });
 });

@@ -1,7 +1,9 @@
 // Words and numbers, formatted one way everywhere. English only in v1.
 import { scoreColours } from "../../../../a11yblick.config.ts";
 
-export const fmtInt = (n: number | null | undefined) => (n === null || n === undefined ? "—" : new Intl.NumberFormat("en-US").format(n));
+// Making a formatter costs far more than using one, and a long list asks for thousands: they are kept.
+const numbers = new Intl.NumberFormat("en-US");
+export const fmtInt = (n: number | null | undefined) => (n === null || n === undefined ? "—" : numbers.format(n));
 /** The colour of a score (`scoreColours` in a11yblick.config.ts): green, amber or red. Taken from the figure as it is shown, to one decimal. */
 export const scoreBand = (score: number | null | undefined): "good" | "caution" | "bad" | undefined => {
   if (score === null || score === undefined) return undefined;
@@ -15,13 +17,20 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${fmtInt(n)
 /** A day with no time to it ("2026-11-04"), the same in every time zone. */
 export const fmtDay = (day: string | null | undefined) => (day ? fmtDate(`${day}T00:00:00Z`, "UTC", "date") : "a day the report does not give");
 
+/** The last formatter of each style and the time zone it is for: one person's screen is in one zone. */
+const dates: Record<string, { timeZone: string; formatter: Intl.DateTimeFormat }> = {};
+
 export function fmtDate(iso: string | null | undefined, timeZone: string, style: "full" | "date" | "short" = "full"): string {
   if (!iso) return "—";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";
+  const kept = dates[style];
+  if (kept && timeZone && kept.timeZone === timeZone) return kept.formatter.format(date);
   const options: Intl.DateTimeFormatOptions =
     style === "date" ? { day: "numeric", month: "short", year: "numeric" } : style === "short" ? { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" } : { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" };
-  return new Intl.DateTimeFormat("en-US", { ...options, timeZone }).format(date);
+  const formatter = new Intl.DateTimeFormat("en-US", { ...options, timeZone });
+  dates[style] = { timeZone, formatter };
+  return formatter.format(date);
 }
 
 export function fmtDuration(seconds: number | null | undefined): string {
