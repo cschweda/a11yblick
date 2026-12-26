@@ -133,6 +133,7 @@ a11yblick/
   apps/worker/           scheduler, crawler, scan runner, module host
   packages/scan-core/    page stabilization, engines, node identity, normalize, merge,
                          fingerprint, page status, scoring
+                         ("/light": the parts that load no engine, for what only reads)
   packages/db/           schema, forward-only migrations, queries (web + worker)
   packages/module-api/   module contract types + harness
   packages/cli/          a11yblick command (scan, scan-site, admin, backup, restore, doctor)

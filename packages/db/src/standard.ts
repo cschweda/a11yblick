@@ -1,4 +1,4 @@
-import { loadRuleMap, scoredCriteria } from "@a11yblick/scan-core";
+import { loadRuleMap, scoredCriteria } from "@a11yblick/scan-core/light";
 
 /** A column holding a list, as SQL that does not fail when it holds something else. */
 export const listed = (column: string) => `case when json_valid(${column}) then ${column} else '[]' end`;

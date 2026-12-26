@@ -1,4 +1,4 @@
-import { ratio } from "@a11yblick/scan-core";
+import { ratio } from "@a11yblick/scan-core/light";
 import { storedRecord } from "./stored.ts";
 import type { Db } from "./open.ts";
 import { latestPages } from "./views.ts";

@@ -1,6 +1,6 @@
 import { stored, storedTexts } from "./stored.ts";
 import type { Db } from "./open.ts";
-import { loadRuleMap } from "@a11yblick/scan-core";
+import { loadRuleMap } from "@a11yblick/scan-core/light";
 import { faultHelp } from "./help.ts";
 import { siteScore } from "./store.ts";
 import { criteriaTable, csv, failureOf, fixedFacts, isAA, issueList, pageList, scanList, scoreHistory, titleOf } from "./views.ts";

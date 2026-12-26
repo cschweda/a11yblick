@@ -4,6 +4,12 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [Unreleased]
+
+### Changed
+
+- **The web app starts faster and needs less memory.** It loaded both rule engines at every start, though only the scanner uses them. It no longer does, and neither do the commands that scan nothing (`status`, `doctor`, `backup`, `restore`, `notes`, `admin create`, `--help`). Scans, scores and screens are unchanged.
+
 ## [1.0.40] - 2026-12-26
 
 ### Added

@@ -18,7 +18,7 @@ export default defineEventHandler(async (event) => {
   };
   let report: { autoNamedChecks?: unknown[]; conflicts?: unknown[]; criteriaDisagreements?: unknown[] } = {};
   try {
-    const { RULE_MAP_DIR } = await workspace<{ RULE_MAP_DIR: string }>("@a11yblick/scan-core");
+    const { RULE_MAP_DIR } = await workspace<{ RULE_MAP_DIR: string }>("@a11yblick/scan-core/light");
     report = JSON.parse(readFileSync(`${RULE_MAP_DIR}/rule-map.report.json`, "utf8")) as typeof report;
   } catch {
     report = {};
