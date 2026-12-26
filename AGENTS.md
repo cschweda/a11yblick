@@ -61,7 +61,7 @@ Status: Phases 0 to 4 are built (`scan-core`, `cli`, `db`, `module-api`, `net-po
 ## Before you finish a change
 
 - `pnpm typecheck` and `pnpm test` pass (`pnpm test` builds the web app for its access tests; `pnpm --filter @a11yblick/web typecheck` checks the app's server code).
-- `pnpm gates` passes (design §15.2; about five minutes; `node corpus/gates.ts --reuse-act` skips the ACT run while iterating). **CI's Linux run is the one that counts:** the ledger is pinned to it, because servers run Linux. On a Mac a few results differ (`corpus/ledger/log.md`, December 21, 2026).
+- `pnpm gates` passes (design §15.2; about five minutes; `node corpus/gates.ts --reuse-act` skips the ACT run while iterating). CI runs the same steps side by side, one part to a machine (`corpus/parts.ts`), and "Typecheck and gates" decides from all of them. **CI's Linux run is the one that counts:** the ledger is pinned to it, because servers run Linux. On a Mac a few results differ (`corpus/ledger/log.md`, December 21, 2026).
 - If scoring output changed: explain why in the PR, and re-bless the ledger from Linux results: download the `gate-results` artifact of the CI run (kept for a week, whether it passed or failed) into `corpus/.results` (`gh run download <run> -n gate-results -D corpus/.results`), then `node corpus/ledger.ts --bless --reason "…"` and `node corpus/proof.ts`. Never edit `corpus/ledger/ledger.json` or `rule-map/trust.json` by hand.
 - If you changed `a11yblick.config.ts`: `pnpm config:sync`, and commit what it rewrote.
 - Update `CHANGELOG.md`.
