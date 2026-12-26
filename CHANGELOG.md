@@ -4,6 +4,13 @@ All notable changes to a11yblick are documented here. The format follows [Keep a
 
 Any release that changes scores says so under **Scoring**, with the reason.
 
+## [Unreleased]
+
+### Changed
+
+- **Long downloads are quicker, and hold up others less.** The Needs review file and the files of issues and their elements put a long list in order once, instead of again for every 500 rows. On an invented site of 5,000 pages with 24,745 different elements to review, the file was ready in 0.4 seconds instead of 33; the file of an issue on 89,100 elements, in 0.4 seconds instead of 6. Every row, its order and its wording are as before.
+- **A verdict or a scan while a file is being sent no longer makes the file skip rows.** The file is the list as it stood when the download began. What has since been judged, fixed or removed, and was not yet sent, is left out; everything else is in it once.
+
 ## [1.0.40] - 2026-12-26
 
 ### Added

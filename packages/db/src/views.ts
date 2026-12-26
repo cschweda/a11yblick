@@ -828,13 +828,15 @@ export interface IssueDetail extends IssueRow {
   occurrenceRows: OccurrenceRow[];
 }
 
+const OCCURRENCE_ORDER = "case o.state when 'open' then 0 when 'fixed' then 1 else 2 end, p.url, o.id";
+
 function occurrenceRows(db: Db, where: string, args: (string | number)[], limit: number, offset = 0): OccurrenceRow[] {
   return (
     db
       .prepare(
         `select o.id, o.page_id, p.url, o.node_path, o.snippet, o.found_by, o.agreement, o.criteria, case when o.state = 'fixed' and o.by_update = 1 then 'not-reported' else o.state end as state, fs.started_at as first_seen, ls.started_at as last_seen, coalesce(xa.created_at, xs.finished_at) as fixed_at, n.body as notes
          from occurrences o join pages p on p.id = o.page_id left join engine_notes n on n.id = o.note_id left join page_attempts xa on xa.scan_id = o.fixed_scan and xa.page_id = o.page_id join scans fs on fs.id = o.first_seen_scan join scans ls on ls.id = o.last_seen_scan left join scans xs on xs.id = o.fixed_scan
-         where ${where} order by case o.state when 'open' then 0 when 'fixed' then 1 else 2 end, p.url, o.id limit ? offset ?`,
+         where ${where} order by ${OCCURRENCE_ORDER} limit ? offset ?`,
       )
       .all(...args, limit, offset) as { id: number; page_id: number; url: string; node_path: string | null; snippet: string | null; found_by: string; agreement: string; criteria: string; state: string; first_seen: string; last_seen: string; fixed_at: string | null; notes: string | null }[]
   ).map((row) => ({
@@ -1310,10 +1312,11 @@ export interface ReviewFilter {
   offset?: number;
 }
 
-function reviewWhere(db: Db, siteId: number, filter: ReviewFilter): { where: string; args: (string | number)[] } {
+/** `named`: the query names the page, or the items themselves. */
+function reviewWhere(db: Db, siteId: number, filter: ReviewFilter, named = Boolean(filter.pageId)): { where: string; args: (string | number)[] } {
   // With a page named, its own index is the short way: without the plus sign
   // SQLite takes the site's and reads every item of the site (sixth audit).
-  const where = [filter.pageId ? "+r.site_id = ?" : "r.site_id = ?", "r.present = 1", isShown("r.criteria", alsoShown(db, siteId))];
+  const where = [named ? "+r.site_id = ?" : "r.site_id = ?", "r.present = 1", isShown("r.criteria", alsoShown(db, siteId))];
   const args: (string | number)[] = [siteId];
   const verdict = filter.verdict ?? "unreviewed";
   if (verdict !== "all") (where.push("r.verdict = ?"), args.push(verdict));
@@ -1326,12 +1329,14 @@ function reviewWhere(db: Db, siteId: number, filter: ReviewFilter): { where: str
   return { where: where.join(" and "), args };
 }
 
+const REVIEW_ORDER = "r.check_id, p.url, r.id";
+
 function reviewRows(db: Db, where: string, args: (string | number)[], tail = ""): ReviewRow[] {
   return (
     db
       .prepare(
         `select r.id, r.page_id, p.url, r.check_id, c.name, r.node_path, r.snippet, r.agreement, r.criteria, r.measured, r.focus, r.image_text, r.place, r.last_seen_scan, r.verdict, r.reviewer, r.note, r.reviewed_at, r.basis, n.body as notes
-         from review_items r join pages p on p.id = r.page_id left join engine_notes n on n.id = r.note_id left join checks c on c.id = r.check_id where ${where} order by r.check_id, p.url, r.id ${tail}`,
+         from review_items r join pages p on p.id = r.page_id left join engine_notes n on n.id = r.note_id left join checks c on c.id = r.check_id where ${where} order by ${REVIEW_ORDER} ${tail}`,
       )
       .all(...args) as { id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; measured: string | null; focus: string | null; image_text: string | null; place: string | null; last_seen_scan: number; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null; basis: ReviewRow["basis"]; notes: string | null }[]
   ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), help: (({ wrong, fix }) => ({ wrong, fix }))(checkHelp(r.check_id, titleOf(r.check_id, r.name))), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: storedTexts(stored(r.criteria)), measured: storedMeasure(r.measured), focus: storedNumbers<NonNullable<ReviewRow["focus"]>>(r.focus, "pixels", "strong", "width", "height"), imageText: storedNumbers<NonNullable<ReviewRow["imageText"]>>(r.image_text, "words", "missing"), place: storedNumbers<NonNullable<ReviewRow["place"]>>(r.place, "x", "y", "w", "h"), lastSeenScan: r.last_seen_scan, verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at, basis: r.basis, notes: storedNotes(r.notes) }));
@@ -1370,6 +1375,42 @@ export function reviewGroups(db: Db, siteId: number, filter: ReviewFilter = {}):
   const rows = new Map(reviewRows(db, `r.id in (${groups.map(() => "?").join(", ")})`, groups.map((g) => g.id)).map((r) => [r.id, r]));
   const pages = db.prepare(`select distinct p.id, p.url from review_items g join review_items r on ${sameAs} join pages p on p.id = r.page_id where g.id = ? order by p.url limit ?`);
   return { ...counted, rows: groups.map((g) => ({ ...rows.get(g.id)!, items: g.items, pagesTotal: g.pages, pages: pages.all(g.id, config.crawl.reviewPagesShown) as { id: number; url: string }[] })) };
+}
+
+/**
+ * The same list for a file: every group, 500 at a time, in the order they are
+ * in when it begins. The groups are found once, with the items in each, not
+ * again for every part; each later part groups its own items again, so what
+ * was judged or has gone since the file began is not sent as it was.
+ */
+function* reviewGroupParts(db: Db, siteId: number, filter: ReviewFilter): Generator<(ReviewRow & Pick<ReviewGroup, "pages" | "pagesTotal">)[]> {
+  // What decides the group can be asked of every item. The rest of the filter
+  // cannot: "other pages" are all with the same question, in the filter or not.
+  const verdict = filter.verdict ?? "unreviewed";
+  const alike = Object.entries({ verdict: verdict === "all" ? undefined : verdict, agreement: filter.agreement, focus_seen: filter.focus }).filter((entry): entry is [string, string] => Boolean(entry[1]));
+  const find = (among?: string) => {
+    const { where, args } = reviewWhere(db, siteId, filter, among !== undefined);
+    // "limit -1" takes nothing away: it has SQLite work out `listed` once for each item.
+    return db
+      .prepare(
+        `select min(id) filter (where listed) as id, count(*) filter (where listed) as items, count(distinct page_id) filter (where listed) as pages, group_concat(id) as same
+         from (select r.id, r.page_id, ${SAME.map((column) => `r.${column}`).join(", ")}, (${where}) as listed from review_items r
+           where ${among === undefined ? "" : "r.id in (select value from json_each(?)) and +"}r.site_id = ? and r.present = 1${alike.map(([column]) => ` and r.${column} = ?`).join("")} limit -1)
+         group by ${SAME.join(", ")} having items > 0 order by items desc, check_id, id`,
+      )
+      .all(...args, ...(among === undefined ? [] : [among]), siteId, ...alike.map(([, value]) => value)) as { id: number; items: number; pages: number; same: string }[];
+  };
+  const all = find();
+  const pagesOf = db.prepare("select distinct p.id, p.url from review_items r join pages p on p.id = r.page_id where r.id in (select value from json_each(?)) order by p.url limit ?");
+  for (let at = 0; at < all.length; at += PART) {
+    const part = all.slice(at, at + PART);
+    const groups = at === 0 ? part : find(`[${part.map((g) => g.same).join(",")}]`);
+    const rows = new Map(reviewRows(db, "r.id in (select value from json_each(?))", [JSON.stringify(groups.map((g) => g.id))]).map((r) => [r.id, r]));
+    yield groups.flatMap((g) => {
+      const row = rows.get(g.id);
+      return row ? [{ ...row, pagesTotal: g.pages, pages: pagesOf.all(`[${g.same}]`, config.crawl.reviewPagesShown) as { id: number; url: string }[] }] : [];
+    });
+  }
 }
 
 export { reportedFailure } from "./store.ts";
@@ -2005,6 +2046,32 @@ export function csvFile(whose: string, name: string, header: string[], rows: Ite
 const ownerWord = (owner: string | null) => owner ?? "";
 const foundByWord = (found: IssueRow["foundBy"]) => ({ both: "Alfa and axe-core", alfa: "Alfa", axe: "axe-core", own: "a11yblick's own check", mixed: "Alfa on some elements, axe-core on others" })[found];
 
+/** Rows of a file read at a time. */
+const PART = 500;
+
+/**
+ * The rows of a long list for a file, a part at a time and each once. The
+ * first part is the list's own; the rest are put in order once and read by
+ * number, because sorting the whole list again for every part is slow.
+ */
+function* inParts<T extends { id: number }>(first: T[], order: () => { id: number }[], read: (ids: string) => T[]): Generator<T> {
+  yield* first;
+  if (first.length < PART) return;
+  const sent = new Set(first.map((row) => row.id));
+  const rest = order().flatMap(({ id }) => (sent.has(id) ? [] : [id]));
+  for (let at = 0; at < rest.length; at += PART) yield* read(JSON.stringify(rest.slice(at, at + PART)));
+}
+
+/** An issue's elements, in the order the issue lists them. `where` begins with the issue. */
+function occurrencesFor(db: Db, where: string, issueId: number): Generator<OccurrenceRow> {
+  return inParts(
+    occurrenceRows(db, where, [issueId], PART),
+    () => db.prepare(`select o.id from occurrences o join pages p on p.id = o.page_id where ${where} order by ${OCCURRENCE_ORDER}`).all(issueId) as { id: number }[],
+    // The plus sign: by number, not through every element of the issue.
+    (ids) => occurrenceRows(db, `+${where} and o.id in (select value from json_each(?))`, [issueId, ids], PART),
+  );
+}
+
 /** The four exports of design §12.1. Each takes the filter of the table it is downloaded from. */
 export function exportIssues(db: Db, siteId: number, filter: IssueFilter = {}, now: Date = new Date()): Csv {
   const m = map();
@@ -2024,11 +2091,7 @@ export function exportOccurrences(db: Db, siteId: number, filter: IssueFilter = 
   const { all } = issueList(db, siteId, filter);
   function* rows() {
     for (const issue of all) {
-      for (let offset = 0; ; offset += 500) {
-        const batch = occurrenceRows(db, "o.issue_id = ?", [issue.id], 500, offset);
-        for (const o of batch) yield [issue.id, issue.title, o.url, o.nodePath ?? "", o.snippet ?? "", sourcesOf(o), o.agreement, o.state, o.firstSeen, o.lastSeen];
-        if (batch.length < 500) break;
-      }
+      for (const o of occurrencesFor(db, "o.issue_id = ?", issue.id)) yield [issue.id, issue.title, o.url, o.nodePath ?? "", o.snippet ?? "", sourcesOf(o), o.agreement, o.state, o.firstSeen, o.lastSeen];
     }
   }
   return csv(db, siteId, "occurrences", ["issue id", "check", "page URL", "element path", "HTML (redacted)", "found by", "engines", "state", "first seen", "last seen"], rows(), now);
@@ -2056,12 +2119,8 @@ function* reportRows(db: Db, siteId: number, filter: IssueFilter, only?: number)
     if (only !== undefined && issue.id !== only) continue;
     const help = faultHelp(issue.check, m.checks[issue.check]?.title ?? issue.title);
     const criteria = issue.criteria.map((c) => (names.has(c) ? `${c} ${names.get(c)}` : c));
-    for (let offset = 0; ; offset += 500) {
-      const batch = occurrenceRows(db, where, [issue.id], 500, offset);
-      for (const o of batch) {
-        yield [site.name, site.base_url, o.url, issue.criteria, criteria, issue.level ?? "", issue.scored ? "yes" : "no", issue.id, issue.title, issue.check, help.wrong, help.fix, ownerWord(issue.owner), issue.severity ?? "", placeOf(o.nodePath, o.notes), o.snippet ?? "", sourcesOf(o), o.agreement, o.state, issue.label ?? "", o.firstSeen, o.lastSeen, help.url, saidOf(o.notes)];
-      }
-      if (batch.length < 500) break;
+    for (const o of occurrencesFor(db, where, issue.id)) {
+      yield [site.name, site.base_url, o.url, issue.criteria, criteria, issue.level ?? "", issue.scored ? "yes" : "no", issue.id, issue.title, issue.check, help.wrong, help.fix, ownerWord(issue.owner), issue.severity ?? "", placeOf(o.nodePath, o.notes), o.snippet ?? "", sourcesOf(o), o.agreement, o.state, issue.label ?? "", o.firstSeen, o.lastSeen, help.url, saidOf(o.notes)];
     }
   }
 }
@@ -2102,19 +2161,27 @@ const WHY_UNCERTAIN: Record<string, string> = {
 };
 const FOCUS_SEEN: Record<string, string> = { none: "No visible change", faint: "A faint change", clear: "A clear change" };
 
+/** Needs review with every page separately, for a file. */
+function reviewItems(db: Db, siteId: number, filter: ReviewFilter): Generator<ReviewRow> {
+  const { where, args } = reviewWhere(db, siteId, filter);
+  const byNumber = reviewWhere(db, siteId, filter, true);
+  return inParts(
+    reviewRows(db, where, [...args, PART], "limit ?"),
+    () => db.prepare(`select r.id from review_items r join pages p on p.id = r.page_id where ${where} order by ${REVIEW_ORDER}`).all(...args) as { id: number }[],
+    (ids) => reviewRows(db, `${byNumber.where} and r.id in (select value from json_each(?))`, [...byNumber.args, ids]),
+  );
+}
+
 /** What waits for a person, as the screen lists it: each element once, or (`once` false) every page separately. */
 export function exportReview(db: Db, siteId: number, filter: ReviewFilter = {}, once = true, now: Date = new Date()): Csv {
   const m = map();
   const site = db.prepare("select name from sites where id = ?").get(siteId) as { name: string } | undefined;
   function* rows() {
-    for (let offset = 0; ; offset += 500) {
-      const part = { ...filter, limit: 500, offset };
-      const batch: (ReviewRow & Partial<ReviewGroup>)[] = (once ? reviewGroups(db, siteId, part) : reviewList(db, siteId, part)).rows;
-      for (const r of batch) {
+    for (const batch of once ? reviewGroupParts(db, siteId, filter) : [reviewItems(db, siteId, filter)]) {
+      for (const r of batch as Iterable<ReviewRow & Partial<ReviewGroup>>) {
         const help = checkHelp(r.check, m.checks[r.check]?.title ?? r.title);
         yield [site?.name ?? "", r.url, r.pagesTotal ?? 1, (r.pages ?? []).map((p) => p.url).filter((url) => url !== r.url), r.criteria, r.check, r.title, WHY_UNCERTAIN[r.agreement] ?? r.agreement, help.wrong, help.fix, placeOf(r.nodePath, r.notes), r.snippet ?? "", r.measured ? `${r.measured.ratio}:1, ${r.measured.required}:1 needed` : "", r.focus ? (FOCUS_SEEN[r.focus.seen] ?? "") : "", saidOf(r.notes), r.verdict === "unreviewed" ? "not judged" : r.verdict, r.reviewer ?? "", r.note ?? "", help.url];
       }
-      if (batch.length < 500) break;
     }
   }
   return csv(db, siteId, "needs-review", ["site", "page URL", "pages it is on", "other pages (the first few)", "WCAG success criteria", "check", "issue", "why it is uncertain", "what's wrong if it fails", "how to fix", "element path", "HTML (redacted)", "measured contrast", "keyboard focus", "what the engines said", "verdict", "reviewer", "note", "help URL"], rows(), now);
