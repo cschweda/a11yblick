@@ -82,6 +82,11 @@ r.db
 r.db
   .prepare(`insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, measured, measured_meets, place, first_seen_scan, last_seen_scan) values (?, 'self-scan-contrast', ?, 'color-contrast', '/html[1]/body[1]/p[1]', '<p>Text</p>', 'needs-review', '["1.4.3"]', ?, 1, '{"x":40,"y":60,"w":300,"h":40}', ?, ?)`)
   .run(r.siteId, page.id, JSON.stringify({ text: "#ffffff", background: "#562dde", ratio: 7.43, required: 4.5, large: false, meets: true, uniform: true, suggestion: null }), scan.id, scan.id);
+// Another company's content that fails on a page, and a link to each report.
+const framed = r.db.prepare("select o.id, o.page_id from occurrences o join issues i on i.id = o.issue_id where o.state = 'open' and i.scored = 1 and o.page_id = ? limit 1").get(page.id) as { id: number };
+r.db.prepare("insert into engine_notes (body) values (?)").run(JSON.stringify([{ engine: "axe", rule: "label", outcome: "failed", message: "Form element has no label", frame: "www.youtube.com" }]));
+r.db.prepare("update occurrences set node_path = null, snippet = null, note_id = (select max(id) from engine_notes) where id = ?").run(framed.id);
+const sharedLinks = (["images", "others"] as const).map((report) => `/shared/${auth.shareReport(accounts, { siteId: r.siteId, report, by: admin.email }).token}`);
 const session = auth.createSession(accounts, admin.id);
 
 const port = await freePort();
@@ -105,8 +110,8 @@ try {
     await new Promise((done) => setTimeout(done, 100));
   }
   const s = `/sites/${r.siteId}`;
-  const signedIn = ["/", s, `${s}/criteria`, `${s}/issues`, `${s}/issues?state=all&scored=all`, `${s}/pages`, `${s}/scans`, `${s}/review`, `${s}/review?verdict=all`, `${s}/images`, `${s}/settings`, `/sites/${fresh.id}/settings?new=1`, `${s}/check`, `/issues/${issue.id}`, `/issues/${other.id}`, `/pages/${page.id}`, `/scans/${scan.id}`, "/admin", "/admin/audit", "/admin/system", "/technical", "/security", "/status", "/admin/evidence", `/admin/evidence?site=${r.siteId}`, `/admin/evidence?site=${r.siteId}&ask=criteria`, `/admin/evidence?site=${r.siteId}&ask=open`, "/trust", `${s}/issues?group=none`, `${s}/record`, `${s}/evidence`, "/admin/public", "/account", "/check", `/check?id=${single.id}`];
-  const signedOut = ["/login", "/invite/not-a-real-invitation", "/summary", "/trust", "/proof", "/technical", "/status"];
+  const signedIn = ["/", s, `${s}/criteria`, `${s}/issues`, `${s}/issues?state=all&scored=all`, `${s}/pages`, `${s}/scans`, `${s}/review`, `${s}/review?verdict=all`, `${s}/images`, `${s}/others`, `${s}/settings`, `/sites/${fresh.id}/settings?new=1`, `${s}/check`, `/issues/${issue.id}`, `/issues/${other.id}`, `/pages/${page.id}`, `/scans/${scan.id}`, "/admin", "/admin/audit", "/admin/system", "/technical", "/security", "/status", "/admin/evidence", `/admin/evidence?site=${r.siteId}`, `/admin/evidence?site=${r.siteId}&ask=criteria`, `/admin/evidence?site=${r.siteId}&ask=open`, "/trust", `${s}/issues?group=none`, `${s}/record`, `${s}/evidence`, "/admin/public", "/account", "/check", `/check?id=${single.id}`];
+  const signedOut = ["/login", "/invite/not-a-real-invitation", "/summary", "/trust", "/proof", "/technical", "/status", ...sharedLinks];
   // The screens that change when a site is set to show what is outside WCAG 2.1 A and AA (design §7.7).
   const beyond = r.db.prepare("select id from issues where scored = 0 order by id limit 1").get() as { id: number } | undefined;
   const alsoShown = [`${s}/issues?state=all&scored=all`, `${s}/review`, `${s}/settings`, ...(beyond ? [`/issues/${beyond.id}`] : [])];

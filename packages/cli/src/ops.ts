@@ -251,6 +251,9 @@ export async function restore(options: { db: string; from: string; accounts?: st
     try {
       restored.exec("delete from sessions");
       restored.prepare("update invitations set revoked_at = ? where accepted_at is null and revoked_at is null").run(new Date().toISOString());
+      // A backup from before 1.0.39 has no such links.
+      const links = !restored.prepare("select 1 from sqlite_master where name = 'shared_reports'").get() ? 0 : Number(restored.prepare("update shared_reports set ended_at = ? where ended_at is null").run(new Date().toISOString()).changes);
+      if (links) done.push(`${links} link${links === 1 ? "" : "s"} to a shared report ${links === 1 ? "was" : "were"} turned off, as ${links === 1 ? "it" : "any of them"} may have been turned off since the backup. Make new ones on the site's own screens, and send them again.`);
       if (auth.publicSettings(restored).enabled) {
         auth.setPublicSettings(restored, { enabled: false });
         done.push("The public summary was on when the backup was taken. It is off now, as it may have been turned off since: turn it on again under Admin → Public summary if it should be.");

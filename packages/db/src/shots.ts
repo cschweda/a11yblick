@@ -2,7 +2,7 @@ import config from "../../../a11yblick.config.ts";
 import { createHash } from "node:crypto";
 import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
-import type { FocusEvidence, PageShot, ShotMark } from "@a11yblick/scan-core";
+import type { FocusEvidence, PageShot, ShotFrame, ShotMark } from "@a11yblick/scan-core";
 import type { Db } from "./open.ts";
 import { PAGE_GONE } from "./store.ts";
 
@@ -24,6 +24,8 @@ export interface ShotInfo {
   /** the page is taller than the picture */
   cut: boolean;
   marks: ShotMark[];
+  /** content from other addresses; none in a picture from before 1.0.39 */
+  frames: ShotFrame[];
   /** failing elements that could not be outlined */
   unmarked: number;
 }
@@ -39,11 +41,17 @@ export function saveShot(db: Db, root: string, siteId: number, pageId: number, s
   rmSync(part, { force: true });
   writeFileSync(part, shot.jpeg, { mode: 0o600, flag: "wx" });
   renameSync(part, file);
-  const info: ShotInfo = { at: now.toISOString(), scanId, width: shot.width, height: shot.height, cut: shot.cut, marks: shot.marks, unmarked: shot.unmarked };
+  const info: ShotInfo = { at: now.toISOString(), scanId, width: shot.width, height: shot.height, cut: shot.cut, marks: shot.marks, frames: shot.frames ?? [], unmarked: shot.unmarked };
   db.prepare("update pages set shot = ? where id = ?").run(JSON.stringify(info), pageId);
 }
 
 const whole = (n: unknown, max: number): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= max;
+
+const HOST = /^[a-z0-9.-]{1,253}(?::\d{1,5})?$/;
+const framesOf = (value: unknown): ShotFrame[] =>
+  (Array.isArray(value) ? (value.slice(0, 100) as (Record<string, unknown> | null)[]) : []).flatMap((f) =>
+    f && typeof f.host === "string" && HOST.test(f.host) && whole(f.x, 100_000) && whole(f.y, 100_000) && whole(f.w, 100_000) && whole(f.h, 100_000) ? [{ host: f.host, x: f.x, y: f.y, w: f.w, h: f.h }] : [],
+  );
 
 /** What the database says about a picture, or null if it is not what this code wrote. */
 function readInfo(text: string): ShotInfo | null {
@@ -55,7 +63,7 @@ function readInfo(text: string): ShotInfo | null {
       if (!m || typeof m.path !== "string" || m.path.length > 2000 || !whole(m.n, 1000) || !whole(m.x, 100_000) || !whole(m.y, 100_000) || !whole(m.w, 100_000) || !whole(m.h, 100_000)) return null;
       marks.push({ n: m.n, path: m.path, x: m.x, y: m.y, w: m.w, h: m.h });
     }
-    return { at: new Date(v.at).toISOString(), scanId: v.scanId, width: v.width, height: v.height, cut: v.cut === true, marks, unmarked: whole(v.unmarked, 100_000) ? v.unmarked : 0 };
+    return { at: new Date(v.at).toISOString(), scanId: v.scanId, width: v.width, height: v.height, cut: v.cut === true, marks, frames: framesOf(v.frames), unmarked: whole(v.unmarked, 100_000) ? v.unmarked : 0 };
   } catch {
     return null;
   }

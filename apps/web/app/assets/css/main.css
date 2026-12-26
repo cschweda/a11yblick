@@ -926,3 +926,30 @@ table.t tr.break .muted { font-weight: 400; margin-left: 0.5rem; }
 @media print { .human, .human-brief, .human-h { background: none; color: inherit; } }
 :root { --warn-line: #8a5300; --warn-bg: #fff4d6; --human-tested: #244698; }
 .dark { --warn-line: #d99a1c; --warn-bg: #241a08; --human-tested: #7eabf6; }
+
+/* A report sent by link (design §10.6), to people who have no account here. */
+.rep-hero { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1.25rem; padding: 1.25rem 0 0.5rem; }
+.rep-hero .pub-block h1 { margin: 0 0 0.9rem; max-width: none; font-size: clamp(1.875rem, 3.6vw, 2.75rem); line-height: 1.05; color: inherit; overflow-wrap: anywhere; }
+.rep-hero .pub-block .lede + .lede { margin-top: 0.75rem; }
+.rep-cards, .rep-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin: 1rem 0 1.25rem; }
+.rep-cards > .panel, .rep-pair > .panel { margin: 0; }
+.rep-cards h3 { margin-top: 0; }
+.rep-pair > [data-kind="bad"] { border-top-color: var(--fail); }
+.rep-pair > [data-kind="good"] { border-top-color: var(--pass); }
+.rep-steps { max-width: 68ch; padding-left: 1.75rem; list-style: decimal; }
+.rep-steps li::marker { font-weight: 700; }
+.rep-steps li { margin-bottom: 1rem; }
+.rep-steps h3 { margin: 0 0 0.25rem; }
+.rep-item h3 { margin-top: 0; }
+.rep-item h4 { margin: 1.1rem 0 0.3rem; font-size: 1rem; font-weight: 700; }
+.rep-item h4:first-child { margin-top: 0; }
+.rep-two { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.75rem; align-items: start; }
+.rep-two > * > :first-child { margin-top: 0; }
+.rep-urls { overflow-wrap: anywhere; margin: 0 0 0.5rem; }
+ol.rep-urls { padding-left: 1.75rem; list-style: decimal; }
+@media (max-width: 52rem) { .rep-hero, .rep-cards, .rep-pair, .rep-two { grid-template-columns: minmax(0, 1fr); } }
+@media print {
+  .rep-hero .pub-block { background: none; color: inherit; border: 1px solid; }
+  .rep-hero .pub-block .label { color: inherit; }
+  .rep-item, .rep-cards > .panel, .rep-pair > .panel { break-inside: avoid; }
+}

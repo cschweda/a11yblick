@@ -10,6 +10,15 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 - **Settling a score reads the site's results once.** When a scan ends, a failure is marked a false positive or a question is judged, the score is worked out and written into the history and the ledger. The same results were read up to five times for that, and while a person's decision was being recorded no other change could be saved. The scores, the history and the ledger entries are the same as before.
 
+## [1.0.39] - 2026-12-26
+
+### Added
+
+- **A report on a site's images of text, to send to the people who can fix them.** Under a site's "Images of text", a button makes a link to a web page that needs no account. It explains why a picture of text shuts people out, how to fix one and what does not fix it, then shows each image still to fix: a picture of it on its page, the address of every page it is on, what a screen reader is given in its place, what is wrong and what to do.
+- **A report on third-party content.** A new screen for each site, "Third-party content", lists the maps, charts, videos and forms shown inside its pages from other addresses that fail WCAG 2.1 A or AA, by supplier, with each failure, what the test program said and what the supplier has to do. The same can be sent as a link. It says first that the people who run the site cannot fix it, and that the page cannot reach 100 while a failure remains.
+- **Each link can be turned off, and stops by itself after 365 days.** The site's screen lists the links that work, who made each and until when. A link is shown once, because only its hash is kept. Making one and turning one off are in the audit log. Links end when the site is deleted and when a backup is restored.
+- **Each scan records where content from other addresses is on a page,** by its host alone, so that the report can show it. No result and no score changes.
+
 ## [1.0.38] - 2026-12-26
 
 ### Changed
