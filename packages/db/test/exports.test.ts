@@ -186,3 +186,13 @@ describe("the files of issues", () => {
     db.close();
   });
 });
+
+describe("who said it", () => {
+  it.each([["alfa", "Alfa"], ["axe", "axe-core"], ["ibm", "IBM Equal Access"]])("the needs review file credits %s by its own name", (engine, name) => {
+    const { db, site } = rig();
+    db.prepare("update engine_notes set body = ?").run(JSON.stringify([{ engine, rule: "some-rule", outcome: "failed", message: "Has no name" }]));
+    const file = lines(exportReview(db, site));
+    expect(file.length).toBeGreaterThan(0);
+    for (const line of file) expect(line).toContain(`,${name} some-rule: Has no name,`);
+  });
+});
