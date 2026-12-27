@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // What a11yblick is, as a picture, for someone who arrives without knowing:
 // a heading, the three engines by name, what is scanned and what is not, and that no AI is used. Shown on the
-// sign-in page, on every page a visitor can read, and on "Can I trust
+// sign-in page, on every page a visitor can read (within the text of the public summary), and on "Can I trust
 // this?" and "Technical details" for everyone. The words are set once, in
 // a11yblick.config.ts (`instance.what`). Not a heading element: each page
 // keeps its own first heading.

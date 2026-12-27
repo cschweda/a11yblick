@@ -29,18 +29,24 @@ const none = coverage.untested.length;
           <p>{{ h.untested }}</p>
         </div>
       </div>
+      <div class="human-two">
+      <div>
       <p>{{ h.judgment }}</p>
       <div class="human-reader">
         <p><strong>{{ h.reader.title }}</strong></p>
         <p>{{ h.reader.text }}</p>
         <p>{{ h.reader.voicecap }} <a :href="h.reader.url" rel="noopener noreferrer">{{ h.reader.name }}</a></p>
       </div>
+      </div>
+      <div>
       <details>
         <summary>The {{ none }} requirements that a person must evaluate in full</summary>
         <ul class="human-list small"><li v-for="c in coverage.untested" :key="c.id"><span class="num">{{ c.id }}</span> {{ c.title }} ({{ c.level }})</li></ul>
       </details>
       <p class="small">A requirement is one WCAG 2.1 Level A or AA success criterion. 4.1.1 Parsing is not counted: the W3C now considers it always satisfied for HTML.</p>
       <ul class="human-src small"><li v-for="s in h.sources" :key="s.url">{{ s.text }} <a :href="s.url" rel="noopener noreferrer">{{ s.name }}</a></li></ul>
+      </div>
+      </div>
     </div>
   </section>
 </template>
