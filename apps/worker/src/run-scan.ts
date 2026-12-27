@@ -6,7 +6,7 @@ import type { Module } from "@a11yblick/module-api";
 import { SCANNER_CONNECTION, failedResult, labelSet, probePage, scanPage } from "@a11yblick/scan-core";
 import type { PageResult, RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
 import type { Browsers } from "./browsers.ts";
-import { SAME_PAGE, SAME_PAGE_HTTP, discover, offerLinks, outOfScope, rulesFor } from "./crawl.ts";
+import { SAME_PAGE, SAME_PAGE_HTTP, discover, offerLinks, outOfScope, refusal, rulesFor } from "./crawl.ts";
 import type { CrawlRules, DiscoverOptions, Scope } from "./crawl.ts";
 
 // One scan, from discovery to its end (design §6). Everything it knows is in
@@ -137,6 +137,16 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
     // Rules an engine reported that the map has no entry for: shown to an admin, never scored (design §5.5).
     const unmapped = new Set<string>();
 
+    // A picture that cannot be kept (a full disk) is no reason to lose anything else.
+    const keepHome = (jpeg: Buffer | undefined) => {
+      if (!options.shots || !jpeg) return;
+      try {
+        saveHomePicture(options.shots, site.id, jpeg);
+      } catch (error) {
+        log({ event: "screenshot-not-kept", scanId, url: site.base_url, error: error instanceof Error ? error.message : String(error) });
+      }
+    };
+
     const visit = async (row: FrontierRow): Promise<void> => {
       // Incremental (§6.2): a page is scanned when it is new, its sitemap
       // date changed, its last result is stale, its last attempt failed, or
@@ -146,7 +156,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
       const home = Boolean(options.shots) && isHome(row.url, site.base_url);
       // A page chosen for the public Proof page: a clean picture of it is wanted too.
       const chosen = options.shots ? (db.prepare("select id from pages where site_id = ? and url = ? and proof_picture = 1").get(site.id, row.url) as { id: number } | undefined) : undefined;
-      const noPicture = (home && homePictureAt(options.shots!, site.id) === null) || (chosen !== undefined && !hasProofPicture(options.shots!, site.id, chosen.id));
+      const noPicture = chosen !== undefined && !hasProofPicture(options.shots!, site.id, chosen.id);
       const givenUp = row.lost >= config.crawl.lostAtMost;
       if (scan.type === "incremental" && !givenUp) {
         const known = db
@@ -156,10 +166,11 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
           .get(site.id, row.url) as { lastmod: string | null; content_hash: string | null; latest_status: string | null; scanned_at: string | null } | undefined;
         // A page the last attempt could not read is always tried in full: skipped as
         // "unchanged", it would go on being shown as not read when it can be.
-        // The home page is read when there is no picture of it yet, for the site's card; so is a page chosen for Proof.
+        // So is a page chosen for Proof that has no picture yet.
         const mustScan = noPicture || !known?.scanned_at || known.latest_status !== "scanned" || !known.content_hash || known.scanned_at < staleBefore || (row.lastmod !== null && row.lastmod !== known.lastmod);
         if (!mustScan) {
-          const probe = await options.browsers.use((browser) => probePage(browser, row.url, pageOptions));
+          const probe = await options.browsers.use((browser) => probePage(browser, row.url, { ...pageOptions, homePicture: home }));
+          keepHome(probe.homePicture);
           if (probe.status === "scanned" && probe.contentHash === known.content_hash) {
             frontierSkip(db, scanId, row.url, "unchanged since its last scan");
             offerLinks(db, scanId, probe.links, rules, (row.depth ?? 0) + 1);
@@ -206,13 +217,13 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
 
       // The page's result, its lifecycle changes and the scan's progress: one transaction.
       const stored = storePage(db, site.id, scanId, page, { map: options.map, versionsChanged: changed });
+      keepHome(page.homePicture);
       if (options.shots && page.screenshot) {
         // A picture that cannot be kept (a full disk) is no reason to lose the page's result.
         try {
           saveShot(db, options.shots, site.id, stored.pageId, scanId, page.screenshot);
           saveFocus(options.shots, site.id, stored.pageId, page.focus ?? []);
           saveUnread(options.shots, site.id, stored.pageId, page.imageText?.pictures ?? []);
-          if (page.homePicture) saveHomePicture(options.shots, site.id, page.homePicture);
           if (page.cleanPicture) saveProofPicture(options.shots, site.id, stored.pageId, page.cleanPicture);
         } catch (error) {
           options.log?.({ event: "screenshot-not-kept", scanId, url: row.url, error: error instanceof Error ? error.message : String(error) });
@@ -262,6 +273,25 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
       return null;
     };
 
+    /** One page opened, when its turn comes: the site's delay between page starts (its own setting or robots.txt), then a place. */
+    const inTurn = async (open: () => Promise<void>): Promise<void> => {
+      if (delayMs > 0) {
+        await pace.turn.take(first);
+        const wait = pace.nextStart - Date.now();
+        if (wait > 0) await sleep(wait);
+        pace.nextStart = Date.now() + delayMs;
+        pace.turn.give();
+      }
+      await pace.slots.take(first);
+      await options.slots.take(first);
+      try {
+        await open();
+      } finally {
+        options.slots.give();
+        pace.slots.give();
+      }
+    };
+
     const lane = async (): Promise<void> => {
       for (;;) {
         if (end) return;
@@ -296,31 +326,40 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
           await sleep(50);
           continue;
         }
-        // The site's delay between page starts (its own setting or robots.txt).
-        if (delayMs > 0) {
-          await pace.turn.take(first);
-          const wait = pace.nextStart - Date.now();
-          if (wait > 0) await sleep(wait);
-          pace.nextStart = Date.now() + delayMs;
-          pace.turn.give();
-        }
-        await pace.slots.take(first);
-        await options.slots.take(first);
         try {
-          db.prepare("update scans set current_url = ? where id = ?").run(row.url, scanId);
-          await visit(row);
+          await inTurn(async () => {
+            db.prepare("update scans set current_url = ? where id = ?").run(row.url, scanId);
+            await visit(row);
+          });
         } catch (error) {
           // Anything unforeseen: the page goes back, the scan fails below.
           frontierRelease(db, scanId, row.url);
           throw error;
-        } finally {
-          options.slots.give();
-          pace.slots.give();
         }
       }
     };
 
-    await Promise.all(Array.from({ length: lanes }, lane));
+    // Every scan, full or partial, takes a new picture of the home page (design §10.5; the owner's
+    // decision of December 27, 2026). One that reads the home page takes it then; any other opens
+    // the page for the picture alone, and nothing about the page's result or the score is touched.
+    const since = Date.parse((db.prepare("select started_at from scans where id = ?").get(scanId) as { started_at: string }).started_at);
+    const homeTaken = async (): Promise<void> => {
+      if (!options.shots || options.stopping?.() || (homePictureAt(options.shots, site.id) ?? 0) >= since || refusal(site.base_url, rules)) return;
+      try {
+        await inTurn(async () => {
+          const probe = await options.browsers.use((browser) => probePage(browser, site.base_url, { ...pageOptions, homePicture: true }));
+          keepHome(probe.homePicture);
+          if (!probe.homePicture) log({ event: "home-picture-not-taken", scanId, status: probe.status, reason: probe.statusReason });
+        });
+      } catch (error) {
+        log({ event: "home-picture-not-taken", scanId, reason: error instanceof Error ? error.message.split("\n")[0] : String(error) });
+      }
+    };
+    // Beside a rescan's pages, so that whoever asked for them does not wait longer for the result.
+    const beside = scan.type === "urls" && !(JSON.parse(scan.urls ?? "[]") as string[]).some((url) => isHome(url, site.base_url)) ? homeTaken() : null;
+
+    await Promise.all(Array.from({ length: lanes }, lane)).finally(() => beside);
+    if (end === null) await homeTaken();
 
     if (end === "paused") return "paused";
     if (end === "interrupted") {

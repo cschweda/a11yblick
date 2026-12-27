@@ -6,6 +6,16 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.56] - 2026-12-27
+
+### Changed
+
+- **Every scan of a site takes a new picture of its home page, full or partial.** Until now a nightly scan that found the home page unchanged, and a scan of one page or a few, left the old picture in place. No test result or score is affected.
+
+### Fixed
+
+- **A new home page picture was dropped when the page's larger picture, for the reports, could not be taken.** Each is now kept without the other.
+
 ## [1.0.55] - 2026-12-27
 
 ### Added

@@ -404,6 +404,10 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
     const verdict = detectStatus(facts, markers, limits);
     result.status = verdict.status;
     result.statusReason = verdict.reason;
+    if (verdict.status === "scanned" && options.probeOnly && options.homePicture) {
+      const top = await takeTop(page).catch(() => null);
+      if (top) result.homePicture = top;
+    }
     if (verdict.status !== "scanned" || options.probeOnly) return result;
 
     // Both engines on the same stabilized page, with mutations counted across
@@ -817,6 +821,8 @@ export interface PageProbe {
   httpStatus: number | null;
   contentHash: string | null;
   links: string[];
+  /** the top of the page, when `homePicture` asked for it */
+  homePicture?: Buffer;
   ms: number;
 }
 
@@ -828,7 +834,7 @@ export interface PageProbe {
 export async function probePage(browser: Browser, url: string, options: Omit<ScanOptions, "probeOnly"> = {}): Promise<PageProbe> {
   const started = performance.now();
   const page = await scanPage(browser, url, { ...options, probeOnly: true });
-  return { url, status: page.status, statusReason: page.statusReason, httpStatus: page.httpStatus, contentHash: page.contentHash ?? null, links: page.links ?? [], ms: Math.round(performance.now() - started) };
+  return { url, status: page.status, statusReason: page.statusReason, httpStatus: page.httpStatus, contentHash: page.contentHash ?? null, links: page.links ?? [], ...(page.homePicture ? { homePicture: page.homePicture } : {}), ms: Math.round(performance.now() - started) };
 }
 
 export type { EngineId };
