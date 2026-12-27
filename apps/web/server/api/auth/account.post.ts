@@ -1,4 +1,4 @@
-import { confirmPerson } from "../../utils/confirm";
+import { codeIfOn, confirmPerson } from "../../utils/confirm";
 import { core } from "../../utils/core";
 import { attempt, oneOf, record, sessionOf, text } from "../../utils/http";
 
@@ -19,9 +19,9 @@ export default defineEventHandler(async (event) => {
   }
   if (typeof body.newPassword === "string") {
     const userId = session.user.id;
-    await confirmPerson(event, { password: text(body.currentPassword, 1000) });
+    await confirmPerson(event, { password: text(body.currentPassword, 1000), code: await codeIfOn(event, body.code) });
     // Every other session of this account ends; this one stays.
-    await attempt(() => auth.setPassword(accounts, userId, text(body.newPassword, 1000), { keepSession: session.id }));
+    await attempt(() => auth.setPassword(accounts, userId, text(body.newPassword, 1000), { keepSession: session }));
     await record(event, "account.password-changed", `user:${userId}`);
   }
   return { ok: true };

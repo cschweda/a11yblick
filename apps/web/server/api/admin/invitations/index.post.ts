@@ -1,4 +1,5 @@
 import { core } from "../../../utils/core";
+import { needsConfirmed } from "../../../utils/confirm";
 import { superOf, attempt, oneOf, record, text } from "../../../utils/http";
 import { helpDesk } from "../../../utils/help";
 import { mailConfigured, sendMail } from "../../../utils/mail";
@@ -8,6 +9,7 @@ import { mailConfigured, sendMail } from "../../../utils/mail";
 // for seven days.
 export default defineEventHandler(async (event) => {
   const session = superOf(event);
+  needsConfirmed(event);
   const body = ((await readBody(event)) ?? {}) as Record<string, unknown>;
   const { db, lib, accounts, auth } = await core();
   const role = oneOf(body.role, ["superadmin", "admin", "editor", "viewer"] as const) ?? "viewer";

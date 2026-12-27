@@ -352,17 +352,23 @@ export function noticesSeen(db: Db): void {
   db.prepare("update notices set seen_at = ? where seen_at is null").run(iso());
 }
 
-/** Change a user's password. Every session of theirs ends (§10.2), except the one named. */
-export async function setPassword(db: Db, userId: number, password: string, options: { keepSession?: number } = {}): Promise<void> {
+/**
+ * Change a user's password. Every session of theirs ends (§10.2), except the
+ * one it was asked from. That one must still stand when the slow part is
+ * over: a change begun before a link for a new password was used would
+ * otherwise undo what the link did.
+ */
+export async function setPassword(db: Db, userId: number, password: string, options: { keepSession?: Session } = {}): Promise<void> {
   const user = getUser(db, userId);
   if (!user) throw new Error("No such user.");
   const problems = passwordProblems(password, user);
   if (problems.length) throw new Error(problems.join(" "));
   const hash = await hashPassword(password);
   transaction(db, () => {
+    if (options.keepSession && sessionAlive(db, options.keepSession)?.id !== userId) throw new Error("The password was not changed: this session has ended. Sign in again.");
     db.prepare("update users set password_hash = ?, password_changed_at = ? where id = ?").run(hash, iso(), userId);
     db.prepare("delete from login_state where email = ?").run(user.email);
-    db.prepare("delete from sessions where user_id = ? and id != ?").run(userId, options.keepSession ?? -1);
+    endAllSessions(db, userId, options.keepSession ? { except: options.keepSession.id } : {});
     endResets(db, userId, iso());
   });
 }
@@ -615,6 +621,10 @@ export async function login(db: Db, input: { email: string; password: string; ip
       // guesses at the code would take the limit on guesses away.
       db.prepare("update login_state set failures = failures - 1, locked_until = case when locked_until is ? then ? else locked_until end where email = ?").run(reserved.lockedUntil, reserved.lockedBefore, email);
       db.prepare("update login_attempts set ok = 1 where id = ?").run(reserved.attempt);
+      // Written down once in a window for each address: every sign-in in two steps passes here, but so does
+      // whoever has learned the password and has no code, and its owner should be able to see that.
+      const since = iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000));
+      if (!db.prepare("select 1 from audit_log where action = 'sign-in.code-asked' and user_id = ? and ip = ? and at >= ? limit 1").get(account.id, ip, since)) audit(db, { userId: account.id, actor: email, action: "sign-in.code-asked", detail: { step: "the password was right, and no code was given yet" }, ip });
       return { ok: false, reason: "code-needed" };
     }
     const used = asksForCode ? useCode(db, account.id, input.code!, now) : null;
@@ -690,8 +700,17 @@ export function endSession(db: Db, sessionId: number): void {
   db.prepare("delete from sessions where id = ?").run(sessionId);
 }
 
-/** "Sign out everywhere." Returns how many sessions ended. */
+/**
+ * "Sign out everywhere." Returns how many sessions ended. The links this
+ * person made and nobody has used end with them, invitations and links for a
+ * new password: whoever else had one of the sessions may have made them, to
+ * come back by.
+ */
 export function endAllSessions(db: Db, userId: number, options: { except?: number } = {}): number {
+  const at = iso();
+  const invitations = Number(db.prepare("update invitations set revoked_at = ? where created_by = ? and accepted_at is null and revoked_at is null and expires_at > ?").run(at, userId, at).changes);
+  const passwordLinks = Number(db.prepare("update password_resets set ended_at = ? where created_by = ? and ended_at is null and expires_at > ?").run(at, userId, at).changes);
+  if (invitations || passwordLinks) audit(db, { userId, actor: getUser(db, userId)?.email ?? "unknown", action: "account.links-ended", target: `user:${userId}`, detail: { invitations, passwordLinks } });
   return Number(db.prepare("delete from sessions where user_id = ? and id != ?").run(userId, options.except ?? -1).changes);
 }
 
@@ -802,7 +821,7 @@ export async function resetPassword(db: Db, token: string, password: string, now
     endResets(db, user.id, iso(now));
     db.prepare("update users set password_hash = ?, password_changed_at = ? where id = ?").run(hash, iso(now), user.id);
     db.prepare("delete from login_state where email = ?").run(user.email);
-    db.prepare("delete from sessions where user_id = ?").run(user.id);
+    endAllSessions(db, user.id);
     audit(db, { userId: user.id, actor: user.email, action: "account.password-reset", target: `user:${user.id}` });
     return user;
   });

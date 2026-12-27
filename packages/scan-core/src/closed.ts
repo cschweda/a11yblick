@@ -43,15 +43,34 @@ interface Part {
 }
 
 /** Often another on each visit, and not what a person judges. */
-const PASSING = new Set(["id", "style", "nonce"]);
-/** Names an id, so its value passes too; that it is there does not: without it, a field may have no label. */
+const PASSING = new Set(["id", "nonce"]);
+/** Names an id, which passes too. What counts is the element it points at: a label that points at another, or at none, is another label. */
 const POINTS = new Set(["for", "aria-labelledby", "aria-describedby", "aria-controls", "aria-owns", "aria-activedescendant"]);
+/** The browser sends no more of a text than this. */
+const TEXT_SENT = 10_000;
+const attribute = (node: DomNode, name: string): string | undefined => {
+  const list = node.attributes ?? [];
+  for (let i = 0; i + 1 < list.length; i += 2) if (list[i] === name) return list[i + 1];
+};
+/** Where each id is in its tree, counted from the end. Of two elements with one id the first is meant: it is written last here. */
+function idsIn(top: DomNode): Map<string, number> {
+  const at = new Map<string, number>();
+  const stack = [top];
+  for (let n = 0; stack.length; n++) {
+    const node = stack.pop()!;
+    const id = attribute(node, "id");
+    if (id) at.set(id, n);
+    for (const child of node.children ?? []) stack.push(child);
+  }
+  return at;
+}
 /** One node, for the mark: each piece with its length, so that no two lists of pieces read the same. */
-function marked(mark: Hash, node: DomNode): void {
+function marked(mark: Hash, node: DomNode, at: Map<string, number>): void {
   const pieces = [String(node.nodeType), node.localName ?? "", (node.nodeValue ?? "").replace(/\s+/g, " ").trim()];
   const list = node.attributes ?? [];
   for (let i = 0; i + 1 < list.length; i += 2) {
-    if (!PASSING.has(list[i]!)) pieces.push(list[i]!, POINTS.has(list[i]!) ? "" : list[i + 1]!);
+    if (PASSING.has(list[i]!)) continue;
+    pieces.push(list[i]!, POINTS.has(list[i]!) ? list[i + 1]!.split(/\s+/).filter(Boolean).map((id) => at.get(id) ?? "none").join(" ") : list[i + 1]!);
   }
   pieces.push(String(node.children?.length ?? 0));
   for (const piece of pieces) mark.update(`${piece.length}:${piece},`);
@@ -92,6 +111,11 @@ const LENGTH = `function (limit, deep) {
   return n;
 }`;
 
+const TEXT_PART = 1_000_000;
+const SLICE = `function (from, to) {
+  return Object.getOwnPropertyDescriptor(Node.prototype, "nodeValue").get.call(this).slice(from, to);
+}`;
+
 export interface ClosedParts {
   /** where they are, in the page's coordinates */
   boxes(): Promise<Box[]>;
@@ -106,13 +130,21 @@ export async function closedParts(page: Page): Promise<ClosedParts> {
   const ids: number[] = [];
   const parts: Part[] = [];
   /** `part`: the closed root this tree is in, if any */
-  const visit = (top: DomNode, part: Part | null, own: boolean, trees: Tree[]) => {
+  const visit = (top: DomNode, part: Part | null, own: boolean, trees: Tree[], long: { id: number; mark: Hash }[]) => {
     const closed = part !== null;
+    const at = part && own ? idsIn(top) : new Map<string, number>();
     const stack: DomNode[] = [top];
     while (stack.length) {
       const node = stack.pop()!;
       // What the browser itself puts in a field is left out: it is what was typed there.
-      if (part && own) marked(part.mark, node);
+      if (part && own) {
+        marked(part.mark, node, at);
+        const texts = node.localName === "style" ? (node.children ?? []) : node.nodeType === 3 ? [node] : [];
+        for (const text of texts) {
+          if (text !== node) marked(part.mark, text, at); // how it looks is judged too; it is no text that is shown
+          if ((text.nodeValue?.length ?? 0) >= TEXT_SENT) long.push({ id: text.backendNodeId, mark: part.mark });
+        }
+      }
       if (part && node.nodeType === 1) {
         ids.push(node.backendNodeId);
         part.ids.push(node.backendNodeId);
@@ -173,7 +205,20 @@ export async function closedParts(page: Page): Promise<ClosedParts> {
       const objectId = id === null ? top : (await session.send("DOM.resolveNode", { backendNodeId: id, executionContextId: world })).object.objectId!;
       await count(objectId, true);
       const { node } = (await session.send("DOM.describeNode", { objectId, depth: -1 })) as { node: DomNode };
-      visit(node, part, own, trees);
+      const long: { id: number; mark: Hash }[] = [];
+      visit(node, part, own, trees, long);
+      // The rest of a text the browser cut short, a part at a time.
+      for (const { id: text, mark } of long) {
+        const { objectId: whole } = (await session.send("DOM.resolveNode", { backendNodeId: text, executionContextId: world })).object;
+        for (let from = TEXT_SENT; ; from += TEXT_PART) {
+          const { result } = await session.send("Runtime.callFunctionOn", { objectId: whole!, functionDeclaration: SLICE, arguments: [{ value: from }, { value: from + TEXT_PART }], returnByValue: true });
+          if (typeof result.value !== "string") throw tooLarge();
+          mark.update(result.value);
+          left -= result.value.length;
+          if (left < 0) throw tooLarge();
+          if (result.value.length < TEXT_PART) break;
+        }
+      }
       if (ids.length > ELEMENTS_MAX || trees.length > ELEMENTS_MAX) throw new Error("too much of the page is closed to be covered");
     }
     await session.send("Emulation.setScriptExecutionDisabled", { value: false });

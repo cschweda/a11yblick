@@ -36,9 +36,13 @@ export async function api<T = unknown>(path: string, options: { method?: "GET" |
     return await $fetch<T>(path, { ...options, headers });
   } catch (error) {
     if ((error as { statusCode?: number }).statusCode === 401 && import.meta.client && me.value) window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+    const data = (error as { data?: { data?: { confirm?: boolean }; confirm?: boolean } }).data;
+    if (data?.data?.confirm ?? data?.confirm) throw new AskAgain(messageOf(error));
     throw new Error(messageOf(error));
   }
 }
+/** The server asks who is there before it does this: `ConfirmPerson` does, and sends it again. */
+export class AskAgain extends Error {}
 
 /** The name a site's overview is kept under once loaded: the screen it leads to can use it too. */
 export const overviewKey = (siteId: number) => `overview-${siteId}`;

@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.52",
+  version: "1.0.53",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -754,6 +754,11 @@ export const accounts = {
     maxWrong: 5,
     windowMinutes: 15,
   },
+  /**
+   * Before a superadmin changes who may do what, the password is asked for
+   * again, with a code where two-step sign-in is on. It holds for this long.
+   */
+  confirmedMinutes: 10,
   /** A link to choose a new password works for this long, and once. */
   passwordResetHours: 24,
   /** An invitation link works for this long. */
