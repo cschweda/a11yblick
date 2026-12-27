@@ -12,6 +12,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 - **Every scan of a site takes a new picture of its home page, full or partial.** Until now a nightly scan that found the home page unchanged, and a scan of one page or a few, left the old picture in place. No test result or score is affected.
 - **The public summary shows each site's home page at a readable size**, under its score. It was a small thumbnail in the corner of the card.
+- **The public summary opens as audit.icjia.app and accessibility.icjia.app do**: a title of the same size and lettering, in a block of the same proportions.
 
 ### Fixed
 

@@ -33,7 +33,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
   <div class="pub">
       <div class="pub-hero">
         <div class="pub-block">
-          <p class="label"><template v-if="s.owner">{{ s.owner }} · </template>Website accessibility, at a glance</p>
+          <p class="label"><span>{{ s.owner || "Website accessibility" }}</span><span>WCAG 2.1 A/AA</span></p>
           <h1 class="display">Automated accessibility scores for our websites</h1>
           <p class="lede">The web pages of each site below are tested, at intervals, against WCAG 2.1, Levels A and AA. Each site receives one score out of 100. A higher score means that a larger share of the tests is confirmed as passed. A score reports automated tests, and does not show that a site is free of barriers. This page is updated as sites are checked.</p>
         </div>
