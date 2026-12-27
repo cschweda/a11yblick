@@ -8,11 +8,18 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [1.0.47] - 2026-12-27
 
+### Added
+
+- **Manual approvals, a new screen for each site.** It lists everything a person approved: questions judged a pass, and reported failures marked as false positives. Each row is one decision, with who made it, the date and time, how it was given, the reason where there is one, and every element it covers. Approvals that a later scan ended are listed too. Anyone who may see the site can read it, an auditor's login included. Those who may change the site can download it.
+- **One pass for a group that only the third engine asks about.** A list of 100 news items is no longer 100 questions to answer one at a time. It is offered only for questions that depend on how an element is built and not on what it says. If a completed scan finds one built differently, it is asked again.
+
 ### Changed
 
 - **Checks waiting for a person have a cell of their own on the site cards,** beside the pages with failures, in place of a line of small text under the score. The number opens Needs review.
 - **A site card no longer says "No failures found".** Beside checks that wait for a person it read as if nothing were left to do. For the same reason, a 0 under "Pages with failures" is green only when nothing waits, and other screens now say that it is the automated tests that record no failure.
 - **A scan under way stands out.** While a site is being scanned, its scan strip is blue with a bright edge, on the site cards, the overview and the Scans screen.
+- **Every security audit has a summary of its own,** the first five included, which had none: what was found, what was fixed, what was accepted or is still open, whether the whole app was enterprise-grade on that date, what could honestly be recorded about the websites from it, and what is unusual in it. In the app, each audit also shows the score every site had at that time, to people who may see the site. Those of earlier audits were written on December 27, 2026, from their records, and say so.
+- **The Security page is shorter and says what belongs to what.** Each audit is one frame, with its summary first and then its findings one by one, in two columns where there is room. Every card and both parts carry the audit's name and the date and time its fixes were committed. The README and a11yblick.com give that time as well.
 
 ## [1.0.46] - 2026-12-27
 

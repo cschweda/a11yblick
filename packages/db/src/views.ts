@@ -13,6 +13,7 @@ import type { Db } from "./open.ts";
 import { once } from "./one-read.ts";
 import { isAA, leftByPage, listed } from "./standard.ts";
 import { focusGroupIds } from "./focus-pass.ts";
+import { crossGroupIds } from "./cross-pass.ts";
 import { sameAsShown, shownKey } from "./shown.ts";
 import { judged, PAGE_GONE, reportedFailure, ruleChanged, ruleStep, SET_ASIDE, siteScore } from "./store.ts";
 import type { EngineNote, Pair, SiteScore } from "./store.ts";
@@ -1298,7 +1299,7 @@ export function alsoShown(db: Db, siteId: number): Beyond[] {
 const aaaIds = () => map().criteria.filter((c) => c.level === "AAA").map((c) => c.id);
 
 /** The same rule in SQL. `scored` is a condition that already means A or AA, where the row has one. */
-const isShown = (column: string, also: Beyond[], scored: string = isAA(column)): string => {
+export const isShown = (column: string, also: Beyond[], scored: string = isAA(column)): string => {
   const isAAA = `exists (select 1 from json_each(${listed(column)}) where value in (${aaaIds().map((id) => `'${id}'`).join(", ")}))`;
   return `(${[scored, ...(also.includes("aaa") ? [isAAA] : []), ...(also.includes("other") ? [`not ${isAAA}`] : [])].join(" or ")})`;
 };
@@ -1345,8 +1346,8 @@ export interface ReviewRow {
   reviewer: string | null;
   note: string | null;
   reviewedAt: string | null;
-  /** "measured": passed with every other item whose measured contrast meets the ratio; "symbol": with every other control that shows only a symbol (§5.9); "focus": with every other element seen to change clearly with keyboard focus; "alike": with its group of elements built the same way (§5.10) */
-  basis: "measured" | "symbol" | "focus" | "alike" | null;
+  /** "measured": passed with every other item whose measured contrast meets the ratio; "symbol": with every other control that shows only a symbol (§5.9); "focus": with every other element seen to change clearly with keyboard focus; "alike": with its group of elements built the same way (§5.10); "cross": the same, for what only the third engine asks about (§5.14) */
+  basis: "measured" | "symbol" | "focus" | "alike" | "cross" | null;
   /** a scan opened it again: who had passed it with others, when, and which scan */
   reopened: { by: string; at: string; scan: number; on: string } | null;
   /** what each engine said about it; empty for results from before it was kept */
@@ -1357,7 +1358,7 @@ export interface ReviewFilter {
   verdict?: string;
   /** one question only */
   check?: string;
-  /** one group of elements built the same way, of which no picture with keyboard focus was taken (§5.10) */
+  /** one group of elements built the same way: of which no picture with keyboard focus was taken (§5.10), or which only the third engine asks about (§5.14) */
   alike?: string;
   agreement?: string;
   criterion?: string;
@@ -1387,7 +1388,7 @@ function reviewWhere(db: Db, siteId: number, filter: ReviewFilter, named = Boole
   if (verdict !== "all") same("verdict", verdict);
   if (filter.agreement) same("agreement", filter.agreement);
   if (filter.check) same("check_id", filter.check);
-  if (filter.alike) (where.push("r.id in (select value from json_each(?))"), args.push(JSON.stringify(focusGroupIds(db, siteId, filter.alike))));
+  if (filter.alike) (where.push("r.id in (select value from json_each(?))"), args.push(JSON.stringify([...focusGroupIds(db, siteId, filter.alike), ...crossGroupIds(db, siteId, filter.alike)])));
   if (filter.pageId) (where.push("r.page_id = ?"), args.push(filter.pageId));
   if (filter.standard) where.push(`${filter.standard === "aa" ? "" : "not "}${isAA("r.criteria")}`);
   if (filter.measured) where.push(filter.measured === "none" ? "r.measured_meets is null" : `r.measured_meets = ${filter.measured === "meets" ? 1 : 0}`);
@@ -2289,4 +2290,31 @@ export function exportCriteria(db: Db, siteId: number, now: Date = new Date()): 
     for (const row of table) yield [row.id, row.title, row.level, row.status, row.pagesFailing, row.issues, row.pagesPassing, row.pagesWaiting, row.pagesSettled, row.understanding];
   }
   return csv(db, siteId, "success-criteria", ["criterion", "name", "level", "status", "pages failing", "issues", "pages passing", "pages waiting for a person", "pages settled by a person", "W3C explanation"], rows(), now);
+}
+
+export interface ScoreThen {
+  id: number;
+  name: string;
+  /** when this score was settled */
+  at: string;
+  score: number | null;
+  failed: number;
+  /** null: from before the number that waits was kept */
+  waiting: number | null;
+  review: number;
+  pages: number;
+  /** the version of the rule it was made by */
+  formula: string | null;
+}
+
+/** The score of each of these sites as it stood at a moment, from the score history; a site without one by then is left out. */
+export function scoresAt(db: Db, siteIds: number[], at: string): ScoreThen[] {
+  return db
+    .prepare(
+      `select s.id, s.name, h.at, h.score, h.failed, h.waiting, h.needs_review as review, h.pages_included as pages, h.formula_version as formula
+       from sites s join score_history h on h.id = (select id from score_history where site_id = s.id and at <= ? order by at desc, id desc limit 1)
+       where s.id in (select value from json_each(?)) order by s.name collate nocase, s.id`,
+    )
+    .all(at, JSON.stringify(siteIds))
+    .map((row) => ({ ...row })) as unknown as ScoreThen[];
 }

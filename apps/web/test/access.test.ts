@@ -385,6 +385,10 @@ describe("text that reads like a script", () => {
 
 describe("a scan database that was tampered with", () => {
   it("is not read: a view in it could keep the web app busy for ever", async () => {
+    // The app's first backup began when it started. It would refuse this database, and rightly: let it finish first.
+    const taken = () => existsSync(join(dir, "backups", "nightly")) && readdirSync(join(dir, "backups", "nightly")).some((name) => name.endsWith(".db.gz"));
+    for (let i = 0; i < 200 && !taken(); i++) await new Promise((done) => setTimeout(done, 100));
+    expect(taken()).toBe(true);
     db.exec("alter table worker_state rename to was; create view worker_state as with recursive c(x) as (select 1 union all select x + 1 from c) select x as id, x as heartbeat_at from c where x < 0");
     try {
       const said = (await (await call("/api/public/status", { as: who.admin })).json()) as { parts: Record<string, string> };
@@ -494,9 +498,9 @@ describe("roles", () => {
       expect(hidden.status).toBe(404);
       expect(missing.status).toBe(404);
       expect(((await hidden.json()) as { message: string }).message).toBe(((await missing.json()) as { message: string }).message);
-      for (const path of ["settings", "issues", "pages", "scanning", "record", "scans", "review", "images", "criteria", "export/issues.csv", "export/images-to-fix.csv"]) expect((await call(`/api/sites/${siteB}/${path}`, { as: person })).status).toBe(404);
+      for (const path of ["settings", "issues", "pages", "scanning", "record", "scans", "review", "approvals", "images", "criteria", "export/manual-approvals.csv", "export/issues.csv", "export/images-to-fix.csv"]) expect((await call(`/api/sites/${siteB}/${path}`, { as: person })).status).toBe(404);
       expect((await call(`/api/sites/${siteB}/scan`, { as: person, method: "POST", body: { type: "full" } })).status).toBe(404);
-      for (const all of ["review-measured", "review-symbols", "review-focus"]) expect((await call(`/api/sites/${siteB}/${all}`, { as: person, method: "POST", body: { verdict: "pass" } })).status).toBe(404);
+      for (const all of ["review-measured", "review-symbols", "review-focus", "review-cross"]) expect((await call(`/api/sites/${siteB}/${all}`, { as: person, method: "POST", body: { verdict: "pass" } })).status).toBe(404);
     }
   });
 
@@ -607,6 +611,24 @@ describe("roles", () => {
       const none = createHash("sha256").update("").digest("hex").slice(0, 16);
       expect(await (await call(`/api/sites/${siteA}/${all}`, { as: who.editor, method: "POST", body: { verdict: "pass", shown: none } })).json()).toEqual({ ok: true, items: 0 });
     }
+    // The scores beside an audit are those of the sites the person was given, and no other.
+    const at = "2026-12-20T01:02:03.000Z";
+    for (const site of [siteA, siteB]) db.prepare("insert into score_history (site_id, cause, at, score, passed, failed, needs_review, pages_included, pages_excluded, false_positives, formula_version) values (?, 'review', ?, 100, 1, 0, 0, 1, 0, 0, '2')").run(site, at);
+    const beside = async (as: Who) => ((await (await call("/api/security", { as })).json()) as { audits: { sites: { id: number }[] }[] }).audits.at(-1)!.sites.map((s) => s.id).sort();
+    expect(await beside(who.viewer)).toEqual([siteA]);
+    expect(await beside(who.admin)).toEqual([siteA, siteB].sort());
+    db.prepare("delete from score_history where at = ?").run(at);
+    const cross = async (as: Who, body: unknown) => (await call(`/api/sites/${siteA}/review-cross`, { as, method: "POST", body })).status;
+    expect(await cross(who.viewer, { verdict: "unreviewed" })).toBe(403);
+    expect(await cross(who.editor, { verdict: "pass", shown: "0123456789abcdef" })).toBe(400); // which group?
+    expect(await cross(who.editor, { verdict: "pass", group: "0123456789abcdef" })).toBe(400); // shown what?
+    expect(await cross(who.editor, { verdict: "pass", group: "0123456789abcdef", shown: "0123456789abcdef" })).toBeGreaterThanOrEqual(400); // there is none
+    expect(await cross(who.editor, { verdict: "unreviewed" })).toBe(200);
+    // What was approved, by whom and when: an auditor's login reads it, and only those who may change the site take it away.
+    expect(await (await call(`/api/sites/${siteA}/approvals`, { as: who.viewer })).json()).toMatchObject({ one: null, list: { total: 0, rows: [], ended: [] } });
+    expect((await call(`/api/sites/${siteA}/approvals?act=p1`, { as: who.viewer })).status).toBe(404);
+    expect((await call(`/api/sites/${siteA}/export/manual-approvals.csv`, { as: who.viewer })).status).toBe(403);
+    expect(await (await call(`/api/sites/${siteA}/export/manual-approvals.csv`, { as: who.editor })).text()).toContain("how it was given");
     const group = async (value: unknown) => (await call(`/api/sites/${siteA}/review-focus`, { as: who.editor, method: "POST", body: { verdict: "pass", shown: "0123456789abcdef", group: value } })).status;
     for (const wrong of [null, {}, "x", { key: "0123456789abcdef" }]) expect(await group(wrong), JSON.stringify(wrong)).toBe(400);
     expect(await group("0123456789abcdef")).toBeGreaterThanOrEqual(400); // there is no such group

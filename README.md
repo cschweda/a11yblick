@@ -174,6 +174,24 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 <details open>
 <summary><strong>December 27, 2026: Eighth red team and blue team audit</strong> (0 critical, 1 high, 7 medium, 8 low, 3 informational; 0 open)</summary>
 
+**Summary of this audit.** 19 findings: 15 fixed, 1 mitigated (08), 3 accepted (16, 18, 19), 0 still open.
+
+**What was found** The audit looked mainly at the new way of scoring, in which a check that waits for a person counts as not yet passed. The most serious finding concerned trust in the figures: a change of the scoring rule could have been recorded as if a website had changed. Several others were of the same kind. A person could pass items that had not been on their screen, a group pass could stand although a later scan contradicted it, a scan still running could move a score, and two counts that should agree did not. One finding of weight concerned a hostile page, which could make Needs review too large to open.
+
+**What was fixed** Every step between two scoring rules is now recorded as a change of the rule, before any scan counts under the new one. A pass covers only the items the person was shown and is refused if the list has changed since. A group pass ends when a completed scan contradicts it. The number that waits is the same on every screen, and a ledger entry holds what is needed to work its score out again. Backups that were never made, or cannot be read, are reported as what they are.
+
+**What was accepted, reduced or left open** The size of Needs review is limited, but the app still reads every waiting item to build it. Three points were accepted: a reader of the public summary can work out how many checks wait, a cancelled scan can leave a question beside a 100, and the sign-in page shows the version of the code. Not tested: the live server, a real return to an earlier version, a full disk, and any browser but one.
+
+**The whole app on that date: was it enterprise-grade?** Not yet, if the term is taken to include central sign-in, support by more than one person and an outside security test. On this date a password was the only step at sign-in, one person maintained the software, and backups were kept only on the server that made them. In its records and its separation of duties the app was stronger than its operation: scores could be traced and recalculated, decisions carried a name and a time, and roles were enforced on the server. For a private monitor with a small number of known users it was fit for use.
+
+**What could honestly be recorded about the websites on that date** From version 1.0.45, a site’s score is the share of its automated A and AA checks that is confirmed as passed. For this date a person can record that share, the failures the engines reported, how many checks waited for a person, and when each site was last scanned. Nobody can record from it that a site meets WCAG, because automated tests cover only part of it. A score from before this version was made by another rule and should not be compared with a later one directly.
+
+**What the project considers unusual** The app treats a change of its own method as an event to be disclosed, in the site’s history and in a chained ledger. It also withdraws a person’s approval when the evidence for it changes, and says whose approval it was.
+
+**Since then:** Since version 1.0.46, released later the same day, an encrypted copy of the backups goes to a separate storage service each week. The other limits named here stand.
+
+*Written on December 27, 2026. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
+
 **Purpose, evidence and limits of the score**
 
 a11yblick measures how the pages of a website fare in automated tests of the Web Content Accessibility Guidelines (WCAG) 2.1, Levels A and AA, and keeps the evidence behind each figure. It is built for a reader who does not take a score on trust: an auditor, a manager or a lawyer who asks what was tested, what is still unknown, and whether the figure can be worked out again.
@@ -225,7 +243,7 @@ This audit concerned the figures themselves more than access to them. Its most s
 | **The update command, tried in full** | Its return to the earlier version was read and not carried out in this audit. | Rehearse a failed update on a test server. |
 | **A second maintainer, and an outside test** | One maintainer, and eight audits by the project itself. | Name a stand-in, and commission an independent penetration test before wider use. |
 
-- **Audited:** commit `b19e2c6`; fixes in `b0f270b`
+- **Audited:** commit `b19e2c6`; fixes in `b0f270b`, committed December 27, 2026 at 15:37 UTC
 - **Scope:** Everything new in 1.0.44 and 1.0.45: the formula that counts waiting checks as not yet passed, the passes for many items at once, the health address, the Status page, and the bar at the end of every screen. Two halves, worked separately: the scores and their record, and the web app.
 - **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app and invented databases, among them 2,450 random states of a site in which every screen's figures were compared. No request was sent to a running instance. Blue team: each finding was checked against the code. Tests were written for the faults in the scores and passes, failed on the old code and pass on the new. The red team's own attempts were then repeated on the fixed app. That repeat, the new tests and an automated review of the fixes found further faults of the same kinds, which were fixed too.
 
@@ -268,6 +286,24 @@ This audit concerned the figures themselves more than access to them. Its most s
 
 <details>
 <summary><strong>December 26, 2026: Seventh red team and blue team audit</strong> (0 critical, 0 high, 5 medium, 6 low, 4 informational; 0 open)</summary>
+
+**Summary of this audit.** 15 findings: 10 fixed, 4 mitigated (05, 07, 08, 10), 1 accepted (15), 0 still open.
+
+**What was found** The audit concerned two new kinds of evidence: permanent notes about who was told of a problem, and reports shared by link. It found no way past a sign-in or a role. It did find that the evidence could be wrong. A note could appear under a different problem, could be signed with a colleague’s name, because people can change their own, and could be left out by a restore without a word. Moving text on a page could uncover an address or a number in a stored picture. One account could fill the disk with notes.
+
+**What was fixed** A note is now tied to what the problem is and to the address of its page. The writer’s email address, which they cannot change, stands beside the name wherever a note is shown. A restore does not run while the app is in use, unless it is forced, and it says so when the two records of notes differ. What moves on a page is stopped before anything is covered, and no picture is kept if something may still have moved. Two reports now check the kind of address in every link.
+
+**What was accepted, reduced or left open** Four findings are reduced and not removed. The rate at which notes can be added is limited, but the notes report slows as the record grows. The removal of the newest notes is noticed unless someone who controls the server also alters the audit log. A scanner that had been taken over could still hide a site’s notes, and the report now says how many are not shown. Shared reports are limited in how many are made at once, not in size. Accepted: a shared link may stand in the web server’s own log.
+
+**The whole app on that date: was it enterprise-grade?** Not as a whole. The permanent record of notes, the audit log and the per-site access would meet much of what a large organization asks of its records. Its operation would not: there was no second step at sign-in, no central sign-in, no automatic copy of the backups off the server, no monitor outside the server, and one maintainer. It was fit for a small, known group of users who accept those limits.
+
+**What could honestly be recorded about the websites on that date** A score of 99.9 on this date meant that no more could be claimed: something was still to be settled, and the score did not say how much. Checks that waited were counted apart and left out of the calculation, so the number that waited has to be recorded beside the score. A note showed what its writer entered and when. It did not show that a message had been received or that its content was right.
+
+**What the project considers unusual** A note cannot be edited or deleted by anyone through the app, its author and the superadmins included, and each note is sealed with the one before it. The seal also stands in the audit log, so the two records check each other.
+
+**Since then:** Since version 1.0.45 the app has a health address made for an outside monitor. Since version 1.0.46 an encrypted copy of the backups goes to a separate storage service each week.
+
+*Written on December 27, 2026, from the record of this audit. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
 
 **Purpose, evidence and limits of the score**
 
@@ -321,7 +357,7 @@ This audit found no way into the app and no way to read what a person was not gi
 | **Someone to notice an outage** | The status page is on the same server as the app. | Have an outside service ask the health address. |
 | **A second maintainer, and an outside test** | One maintainer, and seven audits by the project itself. | Name a stand-in, and commission an independent penetration test before wider use. |
 
-- **Audited:** commit `e137d88`; fixes in `8b0c223`
+- **Audited:** commit `e137d88`; fixes in `8b0c223`, committed December 27, 2026 at 00:09 UTC
 - **Scope:** Everything added since the sixth audit, chiefly the reports that can be shared by link, the permanent notes, the speed changes in 1.0.41, and the pictures of pages; and the sign-in, the roles and the public pages around them. Two halves, worked separately.
 - **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app, invented databases and small hostile pages. No request was sent to a running instance. Blue team: each finding was checked against the code. For most of them a test was written that failed on the old code and passes on the new. The red team's own picture attacks were run again on the fixed scanner and uncovered nothing. Automated reviews of the fixes then found gaps in those for findings 07 and 10, which were closed, each with a test.
 
@@ -360,6 +396,24 @@ This audit found no way into the app and no way to read what a person was not gi
 
 <details>
 <summary><strong>December 25, 2026: Sixth red team and blue team audit</strong> (0 critical, 2 high, 8 medium, 6 low, 3 informational; 1 open)</summary>
+
+**Summary of this audit.** 19 findings: 13 fixed, 2 mitigated (01, 17), 3 accepted (15, 16, 19), 1 still open (14).
+
+**What was found** This audit had two high findings. A small page could end the scanner’s process through the picture taken of it, and an update could have started the app without its protections; one of the two was in a version not yet released. The findings of medium weight fell into two groups. In the first, a score could be wrong: an unfinished check could still give 100, a scan that never finished could move a score, and a person’s verdict on an image could disappear. In the second, pictures on the public Proof page could be costly to ask for, or stay public after the page was withdrawn.
+
+**What was fixed** An update cannot start without its protections. 100 is refused while any check is unfinished, and only a completed scan moves a score. Verdicts on images are kept. A picture leaves the public page with the page it belongs to. An editor can no longer push a site’s earlier scores out of its public history, or make the ledger grow without limit.
+
+**What was accepted, reduced or left open** Finding 14 is still open: a closed part of a page, which neither engine can enter, is not tested, and the score does not say so. The high finding about pictures is reduced and not removed, because one part of a page’s size cannot be measured from outside it. Three were accepted, the most important being that an update trusts the service that hosts the code. Reviewers’ email addresses still stand in some ledger entries, on purpose.
+
+**The whole app on that date: was it enterprise-grade?** No. Two high findings in one audit, one of them in an unreleased version, are a reason for caution, even though both were dealt with before the audit closed. There was also no second step at sign-in, no signed releases, no monitoring from outside, and one maintainer. What did meet a high standard was the design: the part that opens unknown websites holds no keys and cannot read the accounts. It was safe for its stated use, and not ready to be a service that many departments depend on.
+
+**What could honestly be recorded about the websites on that date** Up to this audit, 100 meant that the engines had reported no failure. It could stand beside questions that nobody had answered, and in some cases beside a check that had not finished. From version 1.0.31, 100 is withheld in both cases. A 100 from before that version should be recorded as “no failure reported by automated tests”, and as nothing more.
+
+**What the project considers unusual** The app holds back its best result: 100 is shown only when nothing is unread, unfinished or undecided. It also publishes a fault it has not repaired, with its number, in this record.
+
+**Since then:** The open finding is still open on December 27, 2026. A health address made for an outside monitor came with version 1.0.45, and a weekly encrypted copy of the backups in a separate storage service with version 1.0.46.
+
+*Written on December 27, 2026, from the record of this audit. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
 
 **Purpose, evidence and limits of the score**
 
@@ -414,7 +468,7 @@ a11yblick is safe to run for its purpose: a private monitor of public websites, 
 | **Parts of a page no engine can see** | Finding 14: a closed part of a page is not tested, and the score does not say so. | List it for a person to check, so that such a page stops at 99.9. |
 | **An outside test** | Six audits by the project itself. | Commission an independent penetration test before the app is relied on more widely. |
 
-- **Audited:** commit `48471b8`; fixes in `587dabc`
+- **Audited:** commit `48471b8`; fixes in `587dabc`, committed December 25, 2026 at 15:35 UTC
 - **Scope:** Everything added since the fifth audit, chiefly the rule that 100 means nothing is left to do, the W3C's exceptions, pages that change while they are tested, failures no longer reported, and the public pictures of real pages; and the scanner and the web app around them. Two halves, worked separately.
 - **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app and small hostile pages. No request was sent to a running instance. Blue team: a fix for each finding that is not marked accepted or open. Most of the fixes have a new test of their own, and all of the project's tests were run again. Two of the attack pages were run again against the fixed code. Automated reviews of the fixes then found gaps in those for findings 01, 11 and 12. Those that can be closed are closed, each with a test; finding 01 says what is left.
 
@@ -456,9 +510,25 @@ a11yblick is safe to run for its purpose: a private monitor of public websites, 
 <details>
 <summary><strong>December 24, 2026: Fifth red team and blue team audit</strong> (0 critical, 1 high, 5 medium, 3 low, 3 informational; 0 open)</summary>
 
+**Summary of this audit.** 12 findings: 11 fixed, 0 mitigated, 1 accepted (12), 0 still open.
+
+**What was found** The one high finding was a matter of time: a page of 45 KB could stop the scanner for more than a minute, because the search for email addresses and phone numbers slowed sharply on very long words. Four of the five medium findings were of the same family, where something small sent from outside cost the app a great deal of time or memory. The fifth was a gap in the check for a scan database that had been tampered with, which the audit before had introduced.
+
+**What was fixed** The search for addresses and numbers now takes one pass whatever the text, and gave the same result as before on 60,000 random texts. What a page hands over is measured before it is accepted. Reports from the screen reader service are read by a separate process with a memory limit. The definition of every table in the scan database must be one the app itself makes; anything else is refused.
+
+**What was accepted, reduced or left open** One informational point was accepted: who may see a one-page check is written where the scanner could change it. No finding is open. Not tested: the containers, the web server in front of them, the update script, and the ledger download under load.
+
+**The whole app on that date: was it enterprise-grade?** Not yet. The audit showed that the results were hard to falsify: a third engine had just been added, and in every attempt made, nothing a page did to it could change a score. It also showed that the app could still be slowed by a hostile website, which a large organization would count as a risk to availability. Sign-in had no second step, backups stayed on the server, and one person maintained it. For a few known users watching their own websites it was fit for use.
+
+**What could honestly be recorded about the websites on that date** The engines’ failures on this date can be recorded with confidence, since every attempt to falsify them failed. A 100 meant only that no failure had been reported. Images whose description was a file name had been counted as failures only since earlier the same day, so a score that fell then does not show that the website got worse.
+
+**What the project considers unusual** A third testing engine is run only to question the first two. It can hold a score back and can never raise one. The gap in the earlier fix is recorded here as plainly as any other.
+
+*Written on December 27, 2026, from the record of this audit. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
+
 One high finding: a small hostile page could stop the scanner for more than a minute at a time. Five medium, three low and three informational findings. Eleven are fixed; one, informational, is accepted. Nobody got past a sign-in, a role or the list of what is public, and the third engine could not be made to change a score. Not covered: the containers and the web server in front of them, the update script, and the live status and the ledger download under load.
 
-- **Audited:** commit `b644bb1`; fixes in `308db4f`
+- **Audited:** commit `b644bb1`; fixes in `308db4f`, committed December 24, 2026 at 22:34 UTC
 - **Scope:** Everything added since the fourth audit: Check one page, the readings from Voicecap, the third engine, the counts of what has been fixed, images full of text, and the real pages on Proof; and the whole of the scanner, the web app and its operations around them. Two halves, worked separately.
 - **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app, a hostile Voicecap server and small hostile pages. No request was sent to a running instance. Blue team: a fix for each finding but the one accepted, with a test for most of them, then the red team's own attempts on the web app repeated against the fixed code; that repeat found one more value that broke a screen, which is fixed too. Automated reviews of the fixes found further gaps in them, chiefly in how an answer leaves a page and in giving up a page that brings the scanner down. Those are closed. The W3C's test cases then caught a fault in one of the fixes before it was released: a page that sent the browser on to another address could have been given that page's results. The browser is now asked which document it shows, and only the one that was opened is read.
 
@@ -493,9 +563,25 @@ One high finding: a small hostile page could stop the scanner for more than a mi
 <details>
 <summary><strong>December 24, 2026: Fourth red team and blue team audit</strong> (0 critical, 1 high, 6 medium, 4 low, 3 informational; 0 open)</summary>
 
+**Summary of this audit.** 14 findings: 14 fixed, 0 mitigated, 0 accepted, 0 still open.
+
+**What was found** The high finding struck at the purpose of the app. One hostile page could use up the scanner’s connections, a page tested beside it was then incomplete, and a failure on that second page was recorded as fixed when it was not. Six medium findings followed from asking what a scanned page, or a scanner that had been taken over, could send back: accounts copied into a backup through a link, requests and stored text without limit, forged answers from the scanner’s helper, and an address or phone number kept as part of a name.
+
+**What was fixed** All fourteen findings were fixed. Each page has its own share of connections, and a page that was refused one is recorded as failed and closes no issue. A backup refuses anything that is not a plain file and checks what it copied. What comes from a page has limits on its size and is checked for its form. Addresses and numbers are masked in names as well as in text.
+
+**What was accepted, reduced or left open** No finding was accepted or left open. Several things were not tested and were said not to be: the containers, a page that forges a clean result for itself, embedded frames that forge an engine’s answers, a browser that hangs, and the timing of sign-in.
+
+**The whole app on that date: was it enterprise-grade?** No. A tool that can record a repair that did not happen is not ready for wide use, and until this audit that was possible. Once fixed, the core was sound for a small private installation. Roles held against every attempt, and thirteen kinds of request from other sites were refused. There was still no second step at sign-in and no outside test. Backups were made each night, on the same server.
+
+**What could honestly be recorded about the websites on that date** What was reported as failing can be recorded as failing. What was reported as fixed before this audit deserves more care: under the conditions of finding 01 a repair could have been recorded that had not happened. A later scan that read the page settles the point. A 100 on this date also took no account of images described only by a file name, because that check did not exist yet.
+
+**What the project considers unusual** Failure to read a page is never treated as good news: an issue stays open unless the page was properly read and the fault is gone. This audit found the exception to that rule, and closed it.
+
+*Written on December 27, 2026, from the record of this audit. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
+
 One high finding: a hostile page could make the scanner record another page's failure as fixed. Six medium, four low and three informational findings. All fourteen are fixed. Held: requests from other sites, access between roles, the public pages, addresses of private networks, and formulas in CSV files. Not covered: the containers and the Linux sandbox, a page that forges its own clean result, frames that forge an engine's answers, a hung browser, and the timing of sign-in.
 
-- **Audited:** commit `e0ddd75`; fixes in `fce0a22`
+- **Audited:** commit `e0ddd75`; fixes in `fce0a22`, committed December 24, 2026 at 17:28 UTC
 - **Scope:** The whole repository at version 1.0.18 with the changes made since: alert emails, the CSV of Needs review, and http addresses on https sites. Two halves, worked separately: the web app with its operations (accounts, downloads, backup, restore, the command line, the pull-request check), and the scanner with everything a scanned page can send it.
 - **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app and against small hostile pages. No request was sent to a running instance. Blue team: a test that fails on the old code for the findings that could be given one, then the fix, then the red team's own attempts repeated against the fixed code. An automated review of the first fixes found five gaps in them; those are closed, and what is written here is the result.
 
@@ -533,9 +619,25 @@ One high finding: a hostile page could make the scanner record another page's fa
 <details>
 <summary><strong>December 22, 2026: Third red team and blue team audit</strong> (0 critical, 0 high, 2 medium, 3 low, 2 informational; 0 open)</summary>
 
+**Summary of this audit.** 7 findings: 7 fixed, 0 mitigated, 0 accepted, 0 still open.
+
+**What was found** The two medium findings were about one user of a shared resource harming the rest. A very large page could still hold the scanner past its time limit, although the second audit had set that limit, because one long calculation could not be interrupted. And one signed-in person could hold up the app for everyone by asking for many large reports at once: 60 requests kept others waiting for up to 38 seconds. The smaller findings included a backup that other accounts on the server could read.
+
+**What was fixed** All seven findings were fixed. The long calculation runs in a thread of its own that can be stopped, with a limit on its memory. Large requests take turns, with a limit for each account. Issue numbers no longer show in the time an answer takes, attempts to sign in are limited across related networks, and backups are readable by their owner only.
+
+**What was accepted, reduced or left open** No finding was accepted or left open. Five areas were examined by reading the code and not by attack: setup links, the restoring of accounts, the serving of page pictures, the build’s permissions, and the landing site’s rules for content.
+
+**The whole app on that date: was it enterprise-grade?** No, though access control was already of a good standard. Fifteen kinds of request against a site the person had not been given were each answered as if it did not exist, and a change of role counted from the next request. What was missing was what surrounds the software: no second step at sign-in, no automatic backups yet, no outside test, and one maintainer. It suited a small group whose members trust each other.
+
+**What could honestly be recorded about the websites on that date** The scores of this date rest on two engines and on the pages they could read. The faults found here could delay a scan or leave a very large page unread. None was found that would have turned a failure into a pass. 100 meant that no failure had been reported, whatever still waited for a person.
+
+**What the project considers unusual** A person who asks for a site they were not given cannot learn that it exists. The audit went further and measured whether the time of an answer gave it away; for issue numbers it did, and that was corrected.
+
+*Written on December 27, 2026, from the record of this audit. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
+
 No critical or high finding. Two medium, three low and two informational findings, all fixed. Held: access between sites and roles, sign-out and role changes taking effect at once, invitations, the address a sign-in leads to, page text shown in the app and in CSV files, and the public pages. The containers were run in a local Docker VM (arm64) with the memory limits of the live server: the scanner found all 20 issues planted in the demo site, and the flood of finding 02 left the web app at 315 of its 512 MB.
 
-- **Audited:** commit `1be91c9`; fixes in `f4d3d5c`
+- **Audited:** commit `1be91c9`; fixes in `f4d3d5c`, committed December 22, 2026 at 20:50 UTC
 - **Scope:** The whole repository at version 1.0.4 with the dependency updates of 1.0.5. Most attention went to what changed since the second audit, to whether its fixes hold, and to what one signed-in account can do to everyone else.
 - **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, with large invented pages for the scanner and a copy of the built app holding an invented site of 4,000 pages. No request was sent to a running instance. Blue team: a fix for each finding, and the attempts on 01 to 04 repeated against the fixed code. Findings 01, 02, 04 and 05 have tests of their own. A second review, of the fixes themselves, found four gaps in those for 02 and 04; they are closed, and what is written here is the result.
 
@@ -566,9 +668,25 @@ No critical or high finding. Two medium, three low and two informational finding
 <details>
 <summary><strong>December 21, 2026: Second red team and blue team audit</strong> (0 critical, 0 high, 2 medium, 4 low, 3 informational; 0 open)</summary>
 
+**Summary of this audit.** 9 findings: 9 fixed, 0 mitigated, 0 accepted, 0 still open.
+
+**What was found** The second audit asked what a hostile website could do to the scanner. One page with an endless loop could hold it for good, and so stop the scans of every site. A site that invents links could fill the database and slow the scanner. Among the smaller findings, an email address written in an encoded form was kept in stored text, and some build tools had published weaknesses.
+
+**What was fixed** All nine findings were fixed, and so were the two that the first audit had left open. Everything done with one page now has a limit of five minutes, after which the page is recorded as failed and never as repaired. The list of links has a limit. Encoded addresses are masked, live connections are limited, and the build tools were updated.
+
+**What was accepted, reduced or left open** No finding was accepted or left open. The new container images had been run only on the maintainer’s own computer, and not yet on a server.
+
+**The whole app on that date: was it enterprise-grade?** No. This was the day of version 1.0.0, and the new container images had not yet run on a server. The app had roles, an audit log, and a chained ledger of scores. It had no automatic backups, no second step at sign-in and no history of operation. It was fit to be tried by its maintainer, and not yet to be relied on by others.
+
+**What could honestly be recorded about the websites on that date** This is the first date from which scores carry a seal, so a later change to one would show. The scores can be recorded as results of automated tests by two engines. Version 1.0.0 was released that same day, and the software had not yet been run for any length of time.
+
+**What the project considers unusual** The ledger of scores was already in place: each entry is sealed with the one before it, and the seals are also noted in a database that the scanner cannot open. In a trial the scanner found the 20 faults planted in a demonstration site and reported nothing else.
+
+*Written on December 27, 2026, from the record of this audit. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
+
 No critical or high finding in the software that runs. Two medium, four low and three informational findings, all fixed; the two findings the first audit left open are fixed as well. The new container images were built and run in a local Docker VM (arm64), where the scanner found all 20 issues planted in the demo site and nothing else; they have not been on a server yet.
 
-- **Audited:** commit `d91fe13`; fixes in `e31d3c7`
+- **Audited:** commit `d91fe13`; fixes in `e31d3c7`, committed December 21, 2026 at 21:29 UTC
 - **Scope:** The whole repository at version 1.0.1, with most attention on what the first audit did not try: what a hostile page can do to the scanner's time, memory and disk, what is left in stored snippets, the dependencies of the build, and the two findings the first audit left open.
 - **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, with small hostile pages, a filled crawl list and a local copy of the built app. No request was sent to a running instance. Blue team: a fix for each finding. Findings 01 to 05 and 07 to 09 each have a test that fails on the old code and passes on the new; 06 is checked by pnpm audit.
 
@@ -600,9 +718,25 @@ No critical or high finding in the software that runs. Two medium, four low and 
 <details>
 <summary><strong>December 20, 2026: First red team and blue team audit</strong> (0 critical, 0 high, 2 medium, 7 low, 5 informational; 0 open)</summary>
 
+**Summary of this audit.** 14 findings: 13 fixed, 1 mitigated (01), 0 accepted, 0 still open.
+
+**What was found** The first audit read the whole app before its first release. It found no way to read another person’s data. The two medium findings were both about sign-in: someone who only knew an address could keep its account locked, and a link to the real sign-in page could send a person on to a false one. Among the smaller findings, the switch for the public page was stored where the scanner could change it, and an administrator’s notices were marked as read by opening a page.
+
+**What was fixed** A sign-in can lead only to the app itself, which is tested with thirteen hostile addresses. The switch for the public page moved to the database the scanner cannot open. Attempts that are refused no longer fill the audit log, and the size of a request is limited. Two findings were left open here and closed by the second audit.
+
+**What was accepted, reduced or left open** One risk was accepted in part. An outsider can still cause an account to be locked, for up to an hour at a time, because without a lock passwords could be guessed without limit. An administrator can lift a lock.
+
+**The whole app on that date: was it enterprise-grade?** No, and it was not meant to be: the app had not been released, and had never run for anyone but its maintainer. The foundations were those that a larger organization would look for: passwords stored by a current method, sessions that end when access is withdrawn, roles checked on the server, and a scanner kept apart from the accounts. Still absent were a second step at sign-in, automatic backups, a ledger of scores and any record of operation.
+
+**What could honestly be recorded about the websites on that date** Little should be recorded from this date. The software had not been released, its scores were trial runs, and they were not yet sealed in a ledger. They show that scanning had begun and what it reported, and no conclusion about a website should rest on them alone.
+
+**What the project considers unusual** The scanner was built from the start as if every website it opens were hostile. It runs without keys, cannot open the accounts database, and reaches the internet only through a proxy that refuses private addresses.
+
+*Written on December 27, 2026, from the record of this audit. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
+
 No critical or high finding. Two medium and seven low findings; all nine are fixed or mitigated in this release. One residual risk is accepted and stated.
 
-- **Audited:** commit `1ff0ebb`; fixes in `efba658`
+- **Audited:** commit `1ff0ebb`; fixes in `efba658`, committed December 20, 2026 at 17:50 UTC
 - **Scope:** The whole repository at the audited commit: the web app's access gate and every API route, the new public summary, accounts and sessions, the worker and its egress proxy, SQL and CSV handling, the compose stack and proxy configurations, the static landing site and the build pipeline.
 - **Method:** Red team: an adversarial read of the source, each finding traced end to end through the code before it was reported. No request was sent to a running instance. Blue team: a fix for each finding, with a test that fails on the old code where a test can show it.
 
