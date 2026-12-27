@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const help = useHelp();
 import type { PublicSummary } from "@a11yblick/db";
 
 // The public summary (design §10.5): what anyone may see without signing in.
@@ -176,10 +177,10 @@ const belowShare = (site: { score: number | null; passed: number; failed: number
         </div>
       </section>
 
-      <section v-if="s.contact.name || s.contact.email" class="section" aria-labelledby="more-h">
+      <section v-if="help || s.contact.name || s.contact.email" class="section" aria-labelledby="more-h">
         <div class="counted" style="margin-bottom: 0">
           <h2 id="more-h" class="label">Want more, or the detailed findings?</h2>
-          <p style="margin: 0; max-width: 46ch">Results on pages with known faults are on <NuxtLink to="/proof">Proof</NuxtLink>. How this is measured is on <NuxtLink to="/trust">Can I trust this?</NuxtLink> and <NuxtLink to="/technical">Technical details</NuxtLink>. For anything else, please contact <strong>{{ s.contact.name }}</strong><template v-if="s.contact.email"><span v-if="s.contact.name">, </span><a :href="`mailto:${s.contact.email}`">{{ s.contact.email }}</a></template>.</p>
+          <p style="margin: 0; max-width: 46ch">Results on pages with known faults are on <NuxtLink to="/proof">Proof</NuxtLink>. How this is measured is on <NuxtLink to="/trust">Can I trust this?</NuxtLink> and <NuxtLink to="/technical">Technical details</NuxtLink>. <template v-if="help">For access to the detailed findings, or with any question, concern or bug, please file a ticket with {{ help }}.</template><template v-else>For anything else, please contact <strong>{{ s.contact.name }}</strong><template v-if="s.contact.email"><span v-if="s.contact.name">, </span><a :href="`mailto:${s.contact.email}`">{{ s.contact.email }}</a></template>.</template></p>
         </div>
       </section>
       <p class="small muted" style="padding-bottom: 2rem">Measured with a11yblick, open-source software that is not affiliated with Siteimprove or Deque. Alfa is by Siteimprove (MIT license); axe-core is by Deque (MPL 2.0 license).</p>

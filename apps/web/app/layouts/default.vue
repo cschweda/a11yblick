@@ -81,10 +81,12 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
     </header>
     <main id="main" tabindex="-1" style="outline: none">
       <WhatThisIs v-if="!me || route.path === '/trust' || route.path === '/proof' || route.path === '/technical'" />
+      <p v-if="me?.user.role === 'superadmin' && !me.user.twoStep && route.path !== '/account'" class="notice-quiet" style="margin-top: 1.5rem">Your password alone signs you in, and a superadmin has the widest access there is here. <NuxtLink to="/account#two-step">Turn on two-step sign-in</NuxtLink>: it takes a free app on your phone and about two minutes.</p>
       <slot />
     </main>
     <footer class="foot">
       <p>Automated checks find some accessibility problems, not all of them. The score counts what two rule engines can test on the pages that were scanned; it is not a statement about the whole site, and a person still has to check what a machine cannot.</p>
+      <HelpDesk />
       <BottomBar />
     </footer>
     <div class="sr-only" role="status" aria-live="polite">{{ announcement }}</div>

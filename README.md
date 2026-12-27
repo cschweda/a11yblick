@@ -98,7 +98,7 @@ Automated testing finds a portion of accessibility barriers, not all of them. A 
 
 ## After v1
 
-In rough order: AI-ready fix packs for developers and task lists for content editors · scanning pages behind a login · two-factor sign-in · a one-command installer · page groups · a Best practices module · a public single-page checker on a11yblick.com · keyboard, reflow, and text-spacing checks · Documents, Links, SEO, Readability, and Spelling modules.
+In rough order: AI-ready fix packs for developers and task lists for content editors · scanning pages behind a login · a one-command installer · page groups · a Best practices module · a public single-page checker on a11yblick.com · keyboard, reflow, and text-spacing checks · Documents, Links, SEO, Readability, and Spelling modules.
 
 **Modules are never scored.** They report findings and counts under "Other checks (not scored)." There is no blended "overall" index.
 
@@ -188,7 +188,7 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 
 **What the project considers unusual** The app treats a change of its own method as an event to be disclosed, in the site’s history and in a chained ledger. It also withdraws a person’s approval when the evidence for it changes, and says whose approval it was.
 
-**Since then:** Since version 1.0.46, released later the same day, an encrypted copy of the backups goes to a separate storage service each week. The other limits named here stand.
+**Since then:** Since version 1.0.46, released later the same day, an encrypted copy of the backups goes to a separate storage service each week. Since version 1.0.48, each person can turn on two-step sign-in, with a code from an authenticator app after the password. It is not compulsory, and it has not been through an audit yet. The other limits named here stand.
 
 *Written on December 27, 2026. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
 

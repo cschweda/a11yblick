@@ -3,6 +3,7 @@ definePageMeta({ layout: "bare" });
 useHead({ title: "Accept an invitation · a11yblick" });
 const token = String(useRoute().params.token ?? "");
 const { data: invitation } = await useFetch<{ valid: boolean; email?: string; role?: string }>("/api/auth/invitation", { query: { token } });
+const help = useHelp();
 const form = reactive({ name: "", password: "" });
 const error = ref("");
 const busy = ref(false);
@@ -41,7 +42,7 @@ async function submit() {
         <div><UButton type="submit" size="lg" :disabled="busy">Create the account</UButton></div>
       </form>
       <div v-else class="stack">
-        <p class="lede">It may have been used already, revoked, or be more than seven days old. Ask the person who invited you for a new link.</p>
+        <p class="lede">It may have been used already, revoked, or be more than seven days old. {{ help ? `For a new link, file a ticket with ${help}.` : "Ask the person who invited you for a new link." }}</p>
         <p><a href="/login">Sign in</a></p>
       </div>
     </div>

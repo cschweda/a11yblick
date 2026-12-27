@@ -91,6 +91,39 @@ export async function createAdmin(options: { accounts: string; email: string; na
   }
 }
 
+/** For a superadmin who has forgotten the password, with nobody else to make the link. */
+export function passwordLink(options: { accounts: string; email: string; env?: NodeJS.ProcessEnv }): string {
+  if (!existsSync(options.accounts)) throw new Error(`no accounts database at ${options.accounts}`);
+  const env = options.env ?? process.env;
+  const base = (env.A11YBLICK_URL ?? (env.A11YBLICK_DOMAIN ? `https://${env.A11YBLICK_DOMAIN}` : "")).replace(/\/$/, "");
+  const db = auth.openAuthDb(options.accounts);
+  try {
+    const user = auth.listUsers(db).find((u) => u.email === options.email.trim().toLowerCase());
+    if (!user) throw new Error(`There is no account for ${options.email}.`);
+    const { token } = auth.resetLink(db, { userId: user.id, by: null });
+    auth.audit(db, { actor: "command line", action: "user.password-link", target: `user:${user.id}`, detail: { email: user.email, by: "a11yblick admin reset-password" } });
+    return `Open this link to choose a new password for ${user.email}. It works once, for ${auth.RESET_HOURS} hours, and cancels any earlier one:\n\n  ${base || "<the address of the app>"}/reset/${token}\n${user.two_step ? "\nTwo-step sign-in stays on: a code from the app, or a backup code, is still asked for." : ""}`;
+  } finally {
+    db.close();
+  }
+}
+
+/** For someone who has lost the phone and the backup codes. Whoever can run this can already read the database. */
+export function twoStepOff(options: { accounts: string; email: string }): string {
+  if (!existsSync(options.accounts)) throw new Error(`no accounts database at ${options.accounts}`);
+  const db = auth.openAuthDb(options.accounts);
+  try {
+    const user = auth.listUsers(db).find((u) => u.email === options.email.trim().toLowerCase());
+    if (!user) throw new Error(`There is no account for ${options.email}.`);
+    if (!auth.endTwoStep(db, user.id)) return `Two-step sign-in was not on for ${user.email}. Nothing was changed.`;
+    auth.endAllSessions(db, user.id);
+    auth.audit(db, { actor: "command line", action: "user.two-step-off", target: `user:${user.id}`, detail: { email: user.email, by: "a11yblick admin two-step-off" } });
+    return `Two-step sign-in is off for ${user.email}, and every session of theirs has ended. Their password alone signs them in now: set it up again under Your account.`;
+  } finally {
+    db.close();
+  }
+}
+
 /**
  * One line for a terminal. Names, addresses and messages in the database can
  * come from a scanned page, and control characters would let them move the
@@ -309,6 +342,7 @@ export async function restore(options: { db: string; from: string; accounts?: st
       restored.exec("delete from sessions");
       restored.prepare("update invitations set revoked_at = ? where accepted_at is null and revoked_at is null").run(new Date().toISOString());
       // A backup from before 1.0.39 has no such links.
+      if (restored.prepare("select 1 from sqlite_master where name = 'password_resets'").get()) restored.prepare("update password_resets set ended_at = ? where ended_at is null").run(new Date().toISOString());
       const links = !restored.prepare("select 1 from sqlite_master where name = 'shared_reports'").get() ? 0 : Number(restored.prepare("update shared_reports set ended_at = ? where ended_at is null").run(new Date().toISOString()).changes);
       if (links) done.push(`${links} link${links === 1 ? "" : "s"} to a shared report ${links === 1 ? "was" : "were"} turned off, as ${links === 1 ? "it" : "any of them"} may have been turned off since the backup. Make new ones on the site's own screens, and send them again.`);
       if (auth.publicSettings(restored).enabled) {
@@ -319,7 +353,7 @@ export async function restore(options: { db: string; from: string; accounts?: st
       restored.close();
     }
     done.push(`restored ${options.accounts} from ${accountsFrom}${asideAccounts ? ` (what was there is kept as ${asideAccounts})` : ""}`);
-    done.push("Everyone is signed out and open invitations are withdrawn. Accounts are as they were when the backup was taken: anyone disabled, removed, demoted or taken off a site since then has that undone. Check Admin → People before letting people back in.");
+    done.push("Everyone is signed out and open invitations are withdrawn. Accounts are as they were when the backup was taken: anyone disabled, removed, demoted or taken off a site since then has that undone, and so has two-step sign-in turned on or off since. Check Admin → People before letting people back in.");
   } else if (options.accounts) done.push(`accounts were left as they are: no accounts copy was taken with this backup`);
   return done;
 }
@@ -411,6 +445,10 @@ export function doctor(options: { db: string; accounts?: string | undefined; bac
           const anyone = (accounts.prepare("select count(*) as n from users").get() as { n: number }).n;
           if (!anyone) out.push({ ok: true, what: "no accounts yet: the web container prints a one-time setup link in its log when it starts", fix: `${compose} logs web | grep -A4 "no accounts yet"   (restart web for a new link if the hour has passed)` });
           else out.push(admins ? { ok: true, what: `${admins} admin account${admins === 1 ? "" : "s"}` } : { ok: false, what: "nobody can administer the instance: there is no enabled admin account", fix: `${compose} exec web a11yblick admin create --email <address> --name "<name>"` });
+          if (admins && accounts.prepare("select 1 from sqlite_master where name = 'two_step'").get()) {
+            const without = (accounts.prepare("select count(*) as n from users where role = 'admin' and superadmin = 1 and disabled_at is null and id not in (select user_id from two_step where confirmed_at is not null)").get() as { n: number }).n;
+            out.push({ ok: true, what: without ? `${without} of ${admins} superadmin account${admins === 1 ? "" : "s"} without two-step sign-in: it is turned on under Your account` : "every superadmin account has two-step sign-in" });
+          }
           if (accounts.prepare("select 1 from sqlite_master where name = 'notes'").get()) {
             const kept = auth.verifyNotes(accounts);
             const named = (list: number[]) => `${list.length === 1 ? "note" : "notes"} ${list.slice(0, 20).join(", ")}${list.length > 20 ? ` and ${list.length - 20} more` : ""} ${list.length === 1 ? "is" : "are"}`;

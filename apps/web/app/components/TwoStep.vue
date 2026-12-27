@@ -1,0 +1,126 @@
+<script setup lang="ts">
+// Two-step sign-in, on one's own account: setting it up, the backup codes, and turning it off.
+const me = useMe();
+const { data: state, refresh } = await useFetch<{ on: boolean; since: string | null; codesLeft: number }>("/api/auth/two-step");
+const password = ref("");
+const code = ref("");
+const app = ref<{ key: string; picture: string } | null>(null);
+const codes = ref<string[]>([]);
+const said = ref("");
+const error = ref("");
+const busy = ref(false);
+const copied = ref(false);
+const shown = ref<HTMLElement | null>(null);
+
+async function ask<T>(what: string, body: Record<string, unknown>): Promise<T | null> {
+  busy.value = true;
+  error.value = "";
+  said.value = "";
+  try {
+    return await api<T>("/api/auth/two-step", { method: "POST", body: { do: what, ...body } });
+  } catch (e) {
+    error.value = (e as Error).message;
+    return null;
+  } finally {
+    code.value = "";
+    busy.value = false;
+  }
+}
+// What comes next takes the place of the form that was used: the reader is taken to it.
+async function show() {
+  password.value = "";
+  await nextTick();
+  shown.value?.focus();
+}
+async function begin() {
+  const made = await ask<{ key: string; picture: string }>("begin", { password: password.value });
+  if (!made) return;
+  app.value = made;
+  await show();
+}
+async function gotCodes(what: "confirm" | "codes") {
+  const made = await ask<{ codes: string[] }>(what, { password: password.value, code: code.value });
+  if (!made) return;
+  app.value = null;
+  codes.value = made.codes;
+  copied.value = false;
+  if (me.value) me.value.user.twoStep = true;
+  await refresh();
+  await show();
+}
+async function off() {
+  if (!(await ask("off", { password: password.value, code: code.value }))) return;
+  password.value = "";
+  if (me.value) me.value.user.twoStep = false;
+  await refresh();
+  said.value = "Two-step sign-in is off. Your password alone signs you in. Delete a11yblick from your authenticator app: its codes no longer work.";
+}
+async function copy() {
+  await navigator.clipboard.writeText(codes.value.join("\n"));
+  copied.value = true;
+}
+</script>
+
+<template>
+  <section id="two-step" class="section grid12" aria-labelledby="a-two">
+    <div class="col-4">
+      <h2 id="a-two">Two-step sign-in</h2>
+      <p class="small muted">After your password, you type a code from an app on your phone. Someone who learns your password still cannot sign in.</p>
+    </div>
+    <div class="col-8 stack">
+      <p v-if="said" class="notice-quiet" role="status">{{ said }}</p>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+
+      <div v-if="codes.length" ref="shown" class="notice" tabindex="-1" style="max-width: none">
+        <h3>Keep these backup codes now</h3>
+        <p>Two-step sign-in is on. If you lose your phone, type one of these in place of the app’s code. Each works once. <strong>They are shown only now:</strong> put them in your password manager, or print them.</p>
+        <pre class="snippet" tabindex="0" aria-label="Backup codes" style="user-select: all">{{ codes.join("\n") }}</pre>
+        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem">
+          <UButton color="neutral" variant="outline" @click="copy">{{ copied ? "Copied" : "Copy the codes" }}</UButton>
+          <UButton @click="codes = []">I have kept them</UButton>
+        </div>
+      </div>
+
+      <div v-else-if="app" ref="shown" class="stack" tabindex="-1">
+        <ol class="stack" style="padding-left: 1.25rem">
+          <li>
+            <p>Open your authenticator app, choose to add an account, and scan this QR code. In Google Authenticator: the plus sign, then “Scan a QR code”.</p>
+            <img :src="app.picture" width="220" height="220" alt="QR code for your authenticator app. The key below does the same." style="background: #fff" />
+            <p class="small">No camera, or this is the phone itself? In the app choose to enter a setup key. Account: <strong>{{ me?.user.email }}</strong>. Type of key: time-based. Key:</p>
+            <pre class="snippet" tabindex="0" aria-label="Setup key" style="user-select: all; white-space: pre-wrap">{{ app.key }}</pre>
+          </li>
+          <li>
+            <form class="form" @submit.prevent="gotCodes('confirm')">
+              <div class="field">
+                <label for="two-first">The 6-digit code the app shows now</label>
+                <input id="two-first" v-model="code" class="inp" inputmode="numeric" autocomplete="one-time-code" required maxlength="10" aria-describedby="two-first-hint" />
+                <p id="two-first-hint" class="hint">It changes every 30 seconds. Your other sessions are signed out when it is turned on.</p>
+              </div>
+              <div style="display: flex; flex-wrap: wrap; gap: 0.75rem">
+                <UButton type="submit" :disabled="busy">Turn it on</UButton>
+                <UButton type="button" color="neutral" variant="outline" @click="app = null">Cancel</UButton>
+              </div>
+            </form>
+          </li>
+        </ol>
+      </div>
+
+      <form v-else-if="state?.on" class="form" @submit.prevent="gotCodes('codes')">
+        <p><strong>On</strong> since <AppTime :at="state.since" />. {{ plural(state.codesLeft, "backup code") }} left.</p>
+        <p class="small muted">New phone? Turn it off here, then set it up again. To do either, type your password and a code.</p>
+        <div class="field"><label for="two-pass">Current password</label><input id="two-pass" v-model="password" class="inp full" type="password" autocomplete="current-password" required /></div>
+        <div class="field"><label for="two-code">Code from the app, or a backup code</label><input id="two-code" v-model="code" class="inp full" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" required maxlength="40" /></div>
+        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem">
+          <UButton type="submit" :disabled="busy">Make new backup codes</UButton>
+          <UButton type="button" color="neutral" variant="outline" :disabled="busy" @click="off">Turn it off</UButton>
+        </div>
+      </form>
+
+      <form v-else class="form" @submit.prevent="begin">
+        <p><strong>Off.</strong> You need a free authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator or the Passwords app on an iPhone. No text message is sent, and there is nothing to pay.</p>
+        <div class="field"><label for="two-pass">Current password</label><input id="two-pass" v-model="password" class="inp full" type="password" autocomplete="current-password" required /></div>
+        <div><UButton type="submit" :disabled="busy">Set it up</UButton></div>
+      </form>
+    </div>
+  </section>
+</template>

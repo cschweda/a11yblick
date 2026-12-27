@@ -233,6 +233,9 @@ importers:
       '@fontsource/archivo-black':
         specifier: 5.3.1
         version: 5.3.1
+      uqr:
+        specifier: 0.1.3
+        version: 0.1.3
     devDependencies:
       '@nuxt/ui':
         specifier: 4.13.3

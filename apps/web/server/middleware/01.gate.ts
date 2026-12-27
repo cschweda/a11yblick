@@ -11,7 +11,8 @@ import { endAfter, places, TooMany } from "../utils/turns";
 // 2. The session, if the cookie names a good one.
 // 3. For anything that changes something: the request must come from this
 //    app's own pages (Origin), and carry the session's CSRF token.
-// 4. No session: only sign-in, invitation acceptance, the token-gated setup
+// 4. No session: only sign-in, invitation acceptance, a link to choose a new
+//    password, the token-gated setup
 //    and /health (one word for each part of the system) answer. Everything else is a redirect to sign in (pages)
 //    or 401 (the API).
 // 5. One exception an admin can turn on (design §10.5): the public pages.
@@ -24,8 +25,8 @@ import { endAfter, places, TooMany } from "../utils/turns";
 //    holds its link, which cannot be guessed; the route itself looks the
 //    link up, and answers 404 when it does not work.
 
-const OPEN_PAGES = [/^\/login\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/];
-const OPEN_API = [/^\/api\/auth\/(login|setup|invitation)$/];
+const OPEN_PAGES = [/^\/login\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/, /^\/reset\/[^/]+\/?$/];
+const OPEN_API = [/^\/api\/auth\/(login|setup|invitation|reset)$/];
 // The public pages: the summary, the status, and those that say how it is measured.
 // The Security page is not among them.
 const PUBLIC_PAGE = /^\/(summary|trust|proof|technical|status)\/?$/;

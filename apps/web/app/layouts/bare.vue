@@ -5,6 +5,7 @@
     <main id="main" tabindex="-1" style="outline: none; padding: 0 0 4rem">
       <WhatThisIs />
       <slot />
+      <HelpDesk />
     </main>
   </div>
 </template>

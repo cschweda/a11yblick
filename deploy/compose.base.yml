@@ -30,6 +30,8 @@ services:
       # the worker is never given a key.
       A11YBLICK_RESEND_KEY: ${A11YBLICK_RESEND_KEY:-}
       A11YBLICK_MAIL_FROM: ${A11YBLICK_MAIL_FROM:-}
+      # Optional: a help desk to ask, in place of a person.
+      A11YBLICK_HELP_NAME: ${A11YBLICK_HELP_NAME:-}
       # Optional: what a screen reader said on the pages, from Voicecap.
       A11YBLICK_VOICECAP_URL: ${A11YBLICK_VOICECAP_URL:-}
       A11YBLICK_VOICECAP_TOKEN: ${A11YBLICK_VOICECAP_TOKEN:-}

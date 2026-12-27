@@ -99,25 +99,19 @@ h3 { font-size: 1.1875rem; font-weight: 800; letter-spacing: -0.01em; margin-bot
    6.4:1 on the light one) only help the eye. */
 :root { --yes: #6fd68a; --no: #ff8f85; }
 :root[data-theme="light"] { --yes: #17692d; --no: #b3261e; }
-.what { border: 1px solid var(--rule); padding: 0.9rem 1.1rem; margin: 1rem 0 2rem; display: grid; gap: 0.7rem 2rem; font-size: 0.9375rem; line-height: 1.45; }
+.what { border: 1px solid var(--rule); padding: 0.7rem 1.1rem; margin: 1rem 0 2rem; display: grid; gap: 0.5rem; font-size: 0.9375rem; line-height: 1.4; }
 .what > * { margin: 0; min-width: 0; max-width: none; }
-.what .label { margin: 0 0 -0.4rem; }
-.what-h { font-family: var(--display); font-size: clamp(1.1875rem, 1.9vw, 1.4375rem); line-height: 1.15; letter-spacing: -0.01em; }
-.what-steps, .what-scope { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0.5rem 2rem; }
-.what-steps li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 0.6rem; }
-.what-n { grid-row: 1 / span 2; font-family: var(--display); font-size: 1.1875rem; line-height: 1.15; color: var(--accent); }
-.what-steps strong { font-size: 1rem; line-height: 1.35; font-weight: 700; }
-.what-steps li > span:last-child { color: var(--muted); }
-.what-scope li, .what-third, .what-noai { display: flex; align-items: baseline; gap: 0.6rem; }
-.what-scope, .what-third, .what-noai { border-top: 1px solid var(--rule); padding-top: 0.7rem; }
-.what-third strong, .what-noai strong { font-weight: 700; }
+.what .label { margin: 0 0 -0.35rem; }
+.what-h { font-family: var(--display); font-size: clamp(1.125rem, 1.7vw, 1.3125rem); line-height: 1.2; letter-spacing: -0.01em; }
+.what-engines, .what-scope { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 0.4rem 2rem; }
+.what-engines li, .what-scope li { margin: 0; max-width: none; }
+.what-engines strong { font-size: 1.0625rem; font-weight: 700; }
+.what-by { color: var(--muted); }
+.what-scope { border-top: 1px solid var(--rule); padding-top: 0.5rem; }
+.what-scope li { display: flex; align-items: baseline; gap: 0.5rem; }
 .what-mark { flex: none; width: 1em; font-weight: 800; text-align: center; }
 .what-scope li[data-kind="yes"] .what-mark { color: var(--yes); }
 .what-scope li[data-kind="no"] .what-mark { color: var(--no); }
-@media (min-width: 60rem) {
-  .what { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .what > :not(.what-third, .what-noai) { grid-column: 1 / -1; }
-}
 .lede { font-size: 1.25rem; line-height: 1.45; max-width: 52ch; }
 .muted { color: var(--muted); }
 .small { font-size: 0.9375rem; }

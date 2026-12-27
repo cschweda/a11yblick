@@ -106,7 +106,21 @@ With Caddy: `dc logs caddy | tail -50`. Renewal needs port 80 open from the inte
 
 ### Someone is locked out
 
-Five wrong passwords in a row lock that account for 15 minutes, and longer each time after. It ends by itself. For a forgotten password, an admin sends a new invitation to the same address (**Admin → People**). If no admin can sign in: `dc exec web a11yblick admin create --email … --name "…"`.
+Five wrong passwords in a row lock that account for 15 minutes, and longer each time after. It ends by itself. For a forgotten password, a superadmin makes a link with which the person chooses a new one (**Admin → People → Change → Make a link for a new password**). It works once, for a day. If no superadmin can sign in: `dc exec web a11yblick admin reset-password --email …` prints such a link.
+
+### Someone lost the phone they sign in with
+
+They sign in with their password and one of their backup codes, then turn two-step sign-in off and on again under **Your account** with the new phone. Without backup codes, a superadmin turns it off for them: **Admin → People → Change → Turn off two-step sign-in**. If that is the only superadmin:
+
+```bash
+dc exec web a11yblick admin two-step-off --email <their address>
+```
+
+Make sure first that the request really comes from that person: from then on the password alone signs them in.
+
+### A code is refused that the app has just shown
+
+A code works once: wait for the next. If each one is refused, the phone's or the server's clock is wrong. The phone should set its time by itself; on the server, `timedatectl` should say "System clock synchronized: yes".
 
 ### An account may be compromised
 

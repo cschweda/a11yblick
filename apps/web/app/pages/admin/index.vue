@@ -1,5 +1,5 @@
 <script setup lang="ts">
-interface U { id: number; email: string; name: string; role: "superadmin" | "admin" | "editor" | "viewer"; disabled_at: string | null; locked_until: string | null; created_at: string; siteIds: number[]; sessions: number }
+interface U { id: number; email: string; name: string; role: "superadmin" | "admin" | "editor" | "viewer"; disabled_at: string | null; locked_until: string | null; two_step: 0 | 1; created_at: string; siteIds: number[]; sessions: number }
 interface Inv { id: number; email: string; role: string; site_ids: number[]; created_at: string; expires_at: string; status: string }
 const { data, refresh } = await usePageData<{ me: number; users: U[]; invitations: Inv[]; sites: { id: number; name: string }[] }>("/api/admin/users");
 const error = ref("");
@@ -59,7 +59,24 @@ async function revoke(inv: Inv) {
 
 const editing = ref<number | null>(null);
 const edit = reactive({ name: "", role: "viewer" as U["role"], siteIds: [] as number[] });
+// A link for someone who has forgotten the password; what became of it is said beside the button.
+const reset = ref<{ link: string; email: string; emailed: boolean; emailWhy: string | null } | null>(null);
+const resetError = ref("");
+const resetBox = ref<HTMLElement[] | null>(null);
+async function forgotten(u: U) {
+  reset.value = null;
+  resetError.value = "";
+  try {
+    reset.value = await api(`/api/admin/users/${u.id}/reset`, { method: "POST", body: {} });
+    await nextTick();
+    resetBox.value?.[0]?.focus();
+  } catch (e) {
+    resetError.value = `No link was made: ${(e as Error).message}`;
+  }
+}
 function open(u: U) {
+  reset.value = null;
+  resetError.value = "";
   editing.value = u.id;
   Object.assign(edit, { name: u.name, role: u.role, siteIds: [...u.siteIds] });
 }
@@ -97,6 +114,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
                 <td class="small">{{ seesAll(u.role) ? "All sites" : u.siteIds.map(siteName).join(", ") || "None yet" }}</td>
                 <td class="small">
                   {{ u.disabled_at ? "Disabled" : "Active" }}<template v-if="u.sessions"> · {{ plural(u.sessions, "session") }}</template>
+                  <div>Two-step sign-in {{ u.two_step ? "on" : "off" }}</div>
                   <div v-if="u.locked_until && u.locked_until > new Date().toISOString()">Sign-in locked until <AppTime :at="u.locked_until" format="short" /></div>
                 </td>
                 <td><button type="button" class="linkbutton" :aria-expanded="editing === u.id" @click="editing === u.id ? (editing = null) : open(u)">Change<span class="sr-only"> {{ u.name }}</span></button></td>
@@ -116,9 +134,16 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
                       <UButton type="submit">Save</UButton>
                       <UButton v-if="u.sessions" type="button" color="neutral" variant="outline" @click="change(u, { signOut: true }, `${u.name} was signed out.`)">Sign them out</UButton>
                       <UButton v-if="u.locked_until && u.locked_until > new Date().toISOString()" type="button" color="neutral" variant="outline" @click="change(u, { unlock: true }, `${u.name} can sign in again.`)">Lift the sign-in lock</UButton>
+                      <UButton v-if="u.id !== data.me && !u.disabled_at" type="button" color="neutral" variant="outline" @click="forgotten(u)">Make a link for a new password</UButton>
+                      <UButton v-if="u.two_step && u.id !== data.me" type="button" color="neutral" variant="outline" @click="change(u, { twoStepOff: true }, `Two-step sign-in is off for ${u.name}, who was signed out. Their password alone signs them in until they set it up again.`)">Turn off two-step sign-in (lost phone)</UButton>
                       <UButton v-if="u.id !== data.me" type="button" color="neutral" variant="outline" @click="change(u, { disabled: !u.disabled_at }, u.disabled_at ? `${u.name} can sign in again.` : `${u.name} was disabled and signed out.`)">{{ u.disabled_at ? "Enable the account" : "Disable the account" }}</UButton>
                     </div>
-                    <p class="hint">A forgotten password is reset by disabling nothing: send the person a new invitation to the same address.</p>
+                    <p v-if="u.id !== data.me" class="hint">Forgotten password: the link lets {{ u.name }} choose a new one. It works once, for a day, and signs them out everywhere when it is used. It does not turn off two-step sign-in.</p>
+                    <p v-if="resetError" class="error" role="alert">{{ resetError }}</p>
+                    <div v-if="reset" ref="resetBox" class="notice" role="status" tabindex="-1" style="max-width: none">
+                      <p style="margin-bottom: 0.4rem"><template v-if="reset.emailed"><strong>Sent to {{ reset.email }} through the mail service.</strong> If it does not arrive, pass on this link, which is shown only now.</template><template v-else><strong v-if="reset.emailWhy">Not emailed: {{ reset.emailWhy }} </strong>Send this link to {{ reset.email }}. It is shown only now.</template> Make sure the request really came from them.</p>
+                      <pre class="snippet" tabindex="0" aria-label="Link to choose a new password" style="user-select: all; white-space: pre-wrap; overflow-wrap: anywhere">{{ reset.link }}</pre>
+                    </div>
                   </form>
                 </td>
               </tr>

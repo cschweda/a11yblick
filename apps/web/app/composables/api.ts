@@ -1,10 +1,12 @@
 export interface Me {
-  user: { id: number; email: string; name: string; role: "superadmin" | "admin" | "editor" | "viewer"; theme: "dark" | "light" | "system"; timeZone?: string | null };
+  user: { id: number; email: string; name: string; role: "superadmin" | "admin" | "editor" | "viewer"; theme: "dark" | "light" | "system"; timeZone?: string | null; twoStep?: boolean };
   csrf: string;
 }
 
 /** Who is signed in. Set on the server from the session; null on the sign-in pages. */
 export const useMe = () => useState<Me | null>("me", () => null);
+/** The name of this instance's help desk, if it names one: the only contact that is then shown. */
+export const useHelp = () => useState<string | null>("help", () => null);
 /** The instance's time zone: every time in the app is shown in it, the same on the server and in the browser. */
 /** the zone the instance runs in: schedules are in it */
 export const useInstanceTimeZone = () => useState<string>("instance-tz", () => "UTC");

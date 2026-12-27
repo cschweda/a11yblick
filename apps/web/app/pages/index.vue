@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const help = useHelp();
 const mayDownload = useMayDownload();
 import type { SiteStatus, SiteSummary } from "@a11yblick/db";
 
@@ -76,7 +77,7 @@ async function add() {
     </section>
 
     <p v-if="data.sites.length === 0 && !adding" class="lede" style="padding: 2rem 0">
-      {{ data.canAdd ? "No sites yet. Add one to start scanning." : "You have not been given access to any site yet. Ask an admin." }}
+      {{ data.canAdd ? "No sites yet. Add one to start scanning." : "You have not been given access to any site yet. " + (help ? `To ask for it, file a ticket with ${help}.` : "Ask an admin.") }}
     </p>
 
     <HumanReview v-if="data.sites.length" brief />

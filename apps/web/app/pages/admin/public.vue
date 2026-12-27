@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const help = useHelp();
 interface Form {
   settings: { enabled: boolean; contactName: string; contactEmail: string; owner: string; allSites: boolean; proofPages: { siteId: number; url: string; site: string }[] };
   sites: { id: number; name: string; baseUrl: string; shown: boolean }[];
@@ -43,6 +44,8 @@ async function save() {
             <input id="owner" v-model="form.owner" class="inp full" type="text" maxlength="120" autocomplete="organization" />
             <p class="hint">Shown at the top of the page. For example, the agency’s name.</p>
           </div>
+          <p v-if="help" class="hint">People who want more are sent to {{ help }}, which this server’s settings name. No person’s name or address is shown.</p>
+          <template v-else>
           <div>
             <label for="cname">Contact name</label>
             <input id="cname" v-model="form.contactName" class="inp full" type="text" maxlength="120" autocomplete="name" />
@@ -52,6 +55,7 @@ async function save() {
             <input id="cemail" v-model="form.contactEmail" class="inp full" type="email" maxlength="200" autocomplete="email" />
             <p class="hint">The page ends with “Want more, or the detailed findings? Please contact…” and this name and address. They are public.</p>
           </div>
+          </template>
           <fieldset style="border: 0; padding: 0; margin: 0">
             <legend style="font-weight: 700; padding: 0; margin-bottom: 0.5rem">Sites on the summary</legend>
             <label class="check"><input v-model="form.allSites" type="checkbox" /> <span>Every site, including any added later</span></label>
