@@ -380,7 +380,7 @@ A script can build a part of a page and close it (a closed shadow root). Chat bo
 - **Not asked about:** a part with nothing in it but styles, scripts or slots (a slot shows what is in the page itself, which was tested), a part that is not drawn, the browser's own controls, and a closed part inside another, which is covered by the question about the outer one.
 - **When it cannot be said whether a page has any,** because the page is too large to be searched, the question is asked about the whole page.
 - **Its limit:** the inside of a frame is not searched for closed parts.
-- What is inside is neither read out nor stored. Only the element that holds it is named.
+- **A pass covers what was in the part that day.** What is inside is not stored: only the element that holds it is named, and a mark (a hash) of the contents is kept with the question (`review_items.evidence`) and with the pass. When a completed scan finds another mark, the question is open again and says who had passed it. A pass given for every page covers only the pages with the same mark. What often differs from visit to visit (`id`, `style`, `nonce`, and the ids other attributes name) is left out of the mark; everything else in the contents, words included, is in it. For a page too large to be searched the mark is of the page.
 
 ## 6. Crawling and scanning a site
 

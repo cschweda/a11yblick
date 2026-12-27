@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import type { Browser, Locator, Page } from "playwright";
@@ -520,7 +520,10 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
     if (result.status === "scanned") {
       // What no engine can enter was not tested: a person is asked (design §5.16).
       const from = performance.now();
-      const closed = (await closedPlaces(page, options.contentSelector ?? "")).map((at) => askPerson(at, map, CLOSED_PART_CHECK)).filter((f) => f !== null);
+      const closed = (await closedPlaces(page, options.contentSelector ?? "", result.contentHash ?? null)).flatMap(({ at, mark }) => {
+        const asked = askPerson(at, map, CLOSED_PART_CHECK);
+        return asked ? [{ ...asked, evidence: mark }] : [];
+      });
       timing.closedMs = Math.round(performance.now() - from);
       if (closed.length) {
         result.findings = [...result.findings, ...closed];
@@ -618,20 +621,22 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
 }
 
 /** The parts of a page that are closed to every engine; the whole page, when it cannot be said whether it has any. */
-async function closedPlaces(page: Page, contentSelector: string): Promise<Resolution[]> {
+async function closedPlaces(page: Page, contentSelector: string, contentHash: string | null): Promise<{ at: Resolution; mark: string }[]> {
   try {
     const closed = await closedParts(page);
     try {
       const hosts = await closed.hosts();
       if (!hosts.length) return [];
-      const places = checkResolutions(await agentOn(page, "describe", hosts, contentSelector), hosts.length);
+      const places = checkResolutions(await agentOn(page, "describe", hosts.map((h) => h.id), contentSelector), hosts.length);
       if (places.some((p) => !p.path || !p.snippet)) throw new Error("one of them has no place");
-      return places.sort((a, b) => (a.path! < b.path! ? -1 : 1));
+      return places.map((at, i) => ({ at, mark: hosts[i]!.mark })).sort((a, b) => (a.at.path! < b.at.path! ? -1 : 1));
     } finally {
       await closed.close();
     }
   } catch {
-    return [{ path: "/html[1]", snippet: { t: "html", a: [], c: [] }, landmark: "none", inContent: null }];
+    // A pass for this covers the page as it is now, and no other. Without a mark of the page it covers this visit alone.
+    const at: Resolution = { path: "/html[1]", snippet: { t: "html", a: [], c: [] }, landmark: "none", inContent: null };
+    return [{ at, mark: createHash("sha256").update(`${page.url()} ${contentHash ?? randomUUID()}`).digest("hex").slice(0, 32) }];
   }
 }
 

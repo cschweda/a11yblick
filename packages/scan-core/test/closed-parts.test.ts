@@ -23,6 +23,12 @@ const PAGES: Record<string, string> = {
   // Nothing in them that the engines have not read.
   "/none": page(`<x-a id="a"></x-a><x-b id="b"><p>In the page itself.</p></x-b><x-c id="c" style="display:none"></x-c><input aria-label="Name"><video controls width="200" height="100" aria-label="Clip"></video>`, `closed(at("a"), "<style>p{}</style> "); closed(at("b"), "<style>p{}</style><slot></slot>"); closed(at("c"), "<button></button>")`),
   "/open": page(`<x-chat id="a"></x-chat>`, `at("a").attachShadow({ mode: "open" }).innerHTML = "<button>Go</button>"`),
+  // The same chat box, with ids made up on each visit; another button in it; and a part of a part.
+  "/same": page(`<x-chat id="a" class="chat"></x-chat>`, `closed(at("a"), '<style>b{color:red}</style><button id="x' + Math.random() + '"></button>')`),
+  "/other": page(`<x-chat id="a" class="chat"></x-chat>`, `closed(at("a"), '<style>b{color:red}</style><button></button><a href="/help"></a>')`),
+  "/label": page(`<x-chat id="a" class="chat"></x-chat>`, `closed(at("a"), '<style>b{color:red}</style><button aria-labelledby="y' + Math.random() + '"></button>')`),
+  "/deeper": page(`<x-chat id="a" class="chat"></x-chat>`, `const r = closed(at("a"), '<style>b{color:red}</style><button></button><span></span>'); closed(r.lastChild, "<b>1</b>")`),
+  "/deeper-other": page(`<x-chat id="a" class="chat"></x-chat>`, `const r = closed(at("a"), '<style>b{color:red}</style><button></button><span></span>'); closed(r.lastChild, "<u>1</u>")`),
   "/private": page(`<x-chat id="a" title="dana@example.org"></x-chat>`, `closed(at("a"), "<p>Secret words</p>")`),
 };
 
@@ -72,6 +78,14 @@ describe("a part of a page that is closed to every engine", () => {
     expect(one.asked[0]!.fingerprint).toBeTruthy();
     expect(one.asked[0]!.fingerprint).toBe(two.asked[0]!.fingerprint);
   });
+  it("carries a mark of what is in it, which changes when that does", async () => {
+    const [one, same, other, deeper, deeperOther, label] = await Promise.all(["/button", "/same", "/other", "/deeper", "/deeper-other", "/label"].map(async (path) => (await scan(path)).asked[0]!));
+    expect(one!.evidence).toMatch(/^[0-9a-f]{32}$/);
+    expect(same!.evidence).toBe(one!.evidence);
+    expect(other!.fingerprint).toBe(one!.fingerprint); // the same question, about something else now
+    expect(new Set([one, other, deeper, deeperOther, label].map((f) => f!.evidence)).size).toBe(5);
+    expect((await scan("/label")).asked[0]!.evidence).toBe(label!.evidence);
+  });
   it("is not asked about when nothing in it is hidden from the engines", async () => {
     expect((await scan("/none")).asked).toEqual([]);
     expect((await scan("/open")).asked).toEqual([]);
@@ -91,6 +105,9 @@ describe("a page too large to be looked through for such parts", () => {
     try {
       const { result, asked } = await scan("/open");
       expect(asked.map((f) => f.nodePath)).toEqual(["/html[1]"]);
+      // Tied to the page as it was: another page, or this one changed, is another question.
+      expect(asked[0]!.evidence).toBeTruthy();
+      expect((await scan("/two")).asked[0]!.evidence).not.toBe(asked[0]!.evidence);
       expect(result.score!.score).toBeLessThan(100);
     } finally {
       settings.maxMarkupChars = usual;

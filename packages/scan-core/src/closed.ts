@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import type { Hash } from "node:crypto";
 import type { CDPSession, Page } from "playwright";
 import config from "../../../a11yblick.config.ts";
 import type { Box } from "./focus.ts";
@@ -13,12 +15,21 @@ interface DomNode {
   nodeType: number;
   localName?: string;
   nodeValue?: string;
+  /** name, value, name, value */
+  attributes?: string[];
   shadowRootType?: string;
   children?: DomNode[];
   shadowRoots?: DomNode[];
 }
 
 const ELEMENTS_MAX = 2000;
+/** One document or shadow root to be described. `own`: written by the page, and not by the browser for a control of its own. */
+interface Tree {
+  id: number | null;
+  part: Part | null;
+  own: boolean;
+}
+
 /** What shows nothing by itself, or shows what is in the page and so was tested there (a slot). */
 const SHOWS_NOTHING = new Set(["style", "script", "link", "meta", "template", "slot"]);
 
@@ -27,6 +38,23 @@ interface Part {
   host: number;
   ids: number[];
   holds: boolean;
+  /** of what is in it */
+  mark: Hash;
+}
+
+/** Often another on each visit, and not what a person judges. */
+const PASSING = new Set(["id", "style", "nonce"]);
+/** Names an id, so its value passes too; that it is there does not: without it, a field may have no label. */
+const POINTS = new Set(["for", "aria-labelledby", "aria-describedby", "aria-controls", "aria-owns", "aria-activedescendant"]);
+/** One node, for the mark: each piece with its length, so that no two lists of pieces read the same. */
+function marked(mark: Hash, node: DomNode): void {
+  const pieces = [String(node.nodeType), node.localName ?? "", (node.nodeValue ?? "").replace(/\s+/g, " ").trim()];
+  const list = node.attributes ?? [];
+  for (let i = 0; i + 1 < list.length; i += 2) {
+    if (!PASSING.has(list[i]!)) pieces.push(list[i]!, POINTS.has(list[i]!) ? "" : list[i + 1]!);
+  }
+  pieces.push(String(node.children?.length ?? 0));
+  for (const piece of pieces) mark.update(`${piece.length}:${piece},`);
 }
 
 /**
@@ -67,8 +95,8 @@ const LENGTH = `function (limit, deep) {
 export interface ClosedParts {
   /** where they are, in the page's coordinates */
   boxes(): Promise<Box[]>;
-  /** the elements that have one with something in it that is drawn, as the browser numbers them */
-  hosts(): Promise<number[]>;
+  /** the elements that have one with something in it that is drawn, as the browser numbers them, each with a mark of what is in it */
+  hosts(): Promise<{ id: number; mark: string }[]>;
   close(): Promise<void>;
 }
 
@@ -78,11 +106,13 @@ export async function closedParts(page: Page): Promise<ClosedParts> {
   const ids: number[] = [];
   const parts: Part[] = [];
   /** `part`: the closed root this tree is in, if any */
-  const visit = (top: DomNode, part: Part | null, trees: { id: number | null; part: Part | null }[]) => {
+  const visit = (top: DomNode, part: Part | null, own: boolean, trees: Tree[]) => {
     const closed = part !== null;
     const stack: DomNode[] = [top];
     while (stack.length) {
       const node = stack.pop()!;
+      // What the browser itself puts in a field is left out: it is what was typed there.
+      if (part && own) marked(part.mark, node);
       if (part && node.nodeType === 1) {
         ids.push(node.backendNodeId);
         part.ids.push(node.backendNodeId);
@@ -98,9 +128,9 @@ export async function closedParts(page: Page): Promise<ClosedParts> {
         let within = part;
         if (inside && !within) {
           ids.push(node.backendNodeId);
-          parts.push((within = { host: node.backendNodeId, ids: [node.backendNodeId], holds: false }));
+          parts.push((within = { host: node.backendNodeId, ids: [node.backendNodeId], holds: false, mark: createHash("sha256") }));
         }
-        trees.push({ id: root.backendNodeId, part: within });
+        trees.push({ id: root.backendNodeId, part: within, own: own && root.shadowRootType !== "user-agent" });
       }
     }
   };
@@ -137,13 +167,13 @@ export async function closedParts(page: Page): Promise<ClosedParts> {
       else await count(result.objectId!, false);
     }
     // One tree at a time: the document, then each shadow root in it. A frame is covered whole, so none is looked into.
-    const trees: { id: number | null; part: Part | null }[] = [{ id: null, part: null }];
+    const trees: Tree[] = [{ id: null, part: null, own: true }];
     while (trees.length) {
-      const { id, part } = trees.pop()!;
+      const { id, part, own } = trees.pop()!;
       const objectId = id === null ? top : (await session.send("DOM.resolveNode", { backendNodeId: id, executionContextId: world })).object.objectId!;
       await count(objectId, true);
       const { node } = (await session.send("DOM.describeNode", { objectId, depth: -1 })) as { node: DomNode };
-      visit(node, part, trees);
+      visit(node, part, own, trees);
       if (ids.length > ELEMENTS_MAX || trees.length > ELEMENTS_MAX) throw new Error("too much of the page is closed to be covered");
     }
     await session.send("Emulation.setScriptExecutionDisabled", { value: false });
@@ -175,12 +205,12 @@ export async function closedParts(page: Page): Promise<ClosedParts> {
         const answer = await session.send("DOM.getBoxModel", { backendNodeId }).catch(() => null);
         return answer !== null && answer.model.width > 0 && answer.model.height > 0;
       };
-      const out: number[] = [];
+      const out: { id: number; mark: string }[] = [];
       for (const part of parts) {
         if (!part.holds) continue;
         for (const id of part.ids) {
           if (!(await drawn(id))) continue;
-          out.push(part.host);
+          out.push({ id: part.host, mark: part.mark.copy().digest("hex").slice(0, 32) });
           break;
         }
       }

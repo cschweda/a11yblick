@@ -1420,13 +1420,13 @@ export function reviewList(db: Db, siteId: number, filter: ReviewFilter = {}): {
 
 // The same question asked on several pages: one check, at one place, about
 // the same HTML, uncertain for the same reason, with the same contrast
-// measured and the same seen of its focus. If any of these differs it is another question: the same menu
+// measured, the same seen of its focus and the same in a part no engine can enter. If any of these differs it is another question: the same menu
 // link over another background must be judged by itself.
-const SAME = ["check_id", "node_path", "snippet", "agreement", "measured", "focus_seen", "image_text", "verdict", "reviewer", "basis"] as const;
+const SAME = ["check_id", "node_path", "snippet", "agreement", "measured", "focus_seen", "image_text", "evidence", "verdict", "reviewer", "basis"] as const;
 // The list on screen and its file group and order by these same words.
 const GROUPED = `group by ${SAME.map((column) => `r.${column}`).join(", ")}`;
 const GROUP_ORDER = "order by items desc, r.check_id, id";
-const sameAs = "r.site_id = g.site_id and r.present = 1 and r.check_id = g.check_id and r.node_path is g.node_path and r.snippet is g.snippet and r.agreement = g.agreement and r.measured is g.measured and r.focus_seen is g.focus_seen and r.image_text is g.image_text and r.verdict = g.verdict and r.reviewer is g.reviewer and r.basis is g.basis";
+const sameAs = "r.site_id = g.site_id and r.present = 1 and r.check_id = g.check_id and r.node_path is g.node_path and r.snippet is g.snippet and r.agreement = g.agreement and r.measured is g.measured and r.focus_seen is g.focus_seen and r.image_text is g.image_text and r.evidence is g.evidence and r.verdict = g.verdict and r.reviewer is g.reviewer and r.basis is g.basis";
 
 export interface ReviewQuestion {
   check: string;
@@ -1525,8 +1525,9 @@ export function setVerdict(db: Db, itemId: number, verdict: "unreviewed" | "pass
   const which = options.everywhere ? `id in (select r.id from review_items g join review_items r on ${sameAs} where g.id = ?)` : "id = ?";
   const done = judged(db, item.site_id, verdict === "unreviewed" ? `a verdict in Needs review was taken back` : `a result in Needs review was judged a ${verdict}`, () =>
     verdict === "unreviewed"
-      ? db.prepare(`update review_items set verdict = 'unreviewed', reviewer = null, note = null, reviewed_at = null, basis = null where ${which}`).run(itemId)
-      : db.prepare(`update review_items set verdict = ?, reviewer = ?, note = ?, reviewed_at = ?, basis = null where ${which}`).run(verdict, reviewer, note?.trim() || null, new Date().toISOString(), itemId),
+      ? db.prepare(`update review_items set verdict = 'unreviewed', reviewer = null, note = null, reviewed_at = null, basis = null, passed_evidence = null where ${which}`).run(itemId)
+      : // A pass covers what was there: when a scan finds something else in a closed part, it falls (§5.16).
+        db.prepare(`update review_items set verdict = ?1, reviewer = ?2, note = ?3, reviewed_at = ?4, basis = null, reopen_scan = null, passed_evidence = case when ?1 = 'pass' then evidence end where ${which.replace("?", "?5")}`).run(verdict, reviewer, note?.trim() || null, new Date().toISOString(), itemId),
   );
   return { siteId: item.site_id, items: Number(done.changes) };
 }

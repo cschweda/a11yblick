@@ -10,7 +10,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Added
 
-- **Parts of a page that no engine can look into are put to a person.** A script can close a part of a page, as chat boxes and other add-ons sometimes do. Alfa, axe-core and IBM's engine cannot read it, so a fault in it was not reported and the page could show 100. Each such part is now a question in Needs review, and the check counts as not yet passed until someone has answered it. **Scores can go down** for a site that has such parts. This closes finding 14 of the sixth audit.
+- **Parts of a page that no engine can look into are put to a person.** A script can close a part of a page, as chat boxes and other add-ons sometimes do. Alfa, axe-core and IBM's engine cannot read it, so a fault in it was not reported and the page could show 100. Each such part is now a question in Needs review, and the check counts as not yet passed until someone has answered it. A pass covers what was in the part that day: when a later scan finds something else in it, the question is open again. **Scores can go down** for a site that has such parts. This closes finding 14 of the sixth audit.
 
 ### Changed
 
