@@ -1,5 +1,6 @@
 import { loadRuleMap } from "@a11yblick/scan-core/light";
 import { checkHelp, faultHelp } from "./help.ts";
+import { supplierName } from "./embeds.ts";
 import type { ReportPicture } from "./images.ts";
 import type { Db } from "./open.ts";
 import { shotOf } from "./shots.ts";
@@ -10,25 +11,6 @@ import { latestPages, understandingUrl } from "./views.ts";
 // chart, a map, a video or a form in a frame from another address. Its
 // failures count, because it is on the page, but only its provider can
 // change it. Known by the frame's host, the one thing a scan keeps of it.
-
-/** Names people know, for the hosts they come from. A host that is not here is shown as it is. */
-const NAMES: [suffix: string, name: string][] = [
-  ["youtube.com", "YouTube"],
-  ["youtube-nocookie.com", "YouTube"],
-  ["vimeo.com", "Vimeo"],
-  ["arcgis.com", "ArcGIS"],
-  ["public.tableau.com", "Tableau Public"],
-  ["constantcontact.com", "Constant Contact"],
-  ["constantcontactpages.com", "Constant Contact"],
-  ["list-manage.com", "Mailchimp"],
-  ["app.powerbi.com", "Power BI"],
-  ["app.powerbigov.us", "Power BI"],
-  ["docs.google.com", "Google Docs"],
-  ["calendar.google.com", "Google Calendar"],
-  ["facebook.com", "Facebook"],
-  ["issuu.com", "Issuu"],
-];
-const nameOf = (host: string): string | null => NAMES.find(([suffix]) => host === suffix || host.endsWith(`.${suffix}`))?.[1] ?? null;
 
 export interface OthersFailure {
   check: string;
@@ -120,7 +102,7 @@ export function othersReport(db: Db, siteId: number, root: string): OthersReport
         picture: shot && at ? { pageId: id, at: shot.at, width: shot.width, height: shot.height, x: at.x, y: at.y, w: at.w, h: at.h } : null,
       };
     });
-    return { host, name: nameOf(host), elements: list.reduce((n, p) => n + p.failures.reduce((m, f) => m + f.elements, 0), 0), pages: list.sort(byUrl) };
+    return { host, name: supplierName(host), elements: list.reduce((n, p) => n + p.failures.reduce((m, f) => m + f.elements, 0), 0), pages: list.sort(byUrl) };
   });
 
   const quiet = new Map<string, { id: number; url: string }[]>();
@@ -131,6 +113,6 @@ export function othersReport(db: Db, siteId: number, root: string): OthersReport
   return {
     pages: new Set([...hosts.values()].flatMap((pages) => [...pages.keys()])).size,
     sources: sources.sort((a, b) => b.elements - a.elements || (a.host < b.host ? -1 : 1)),
-    noFailure: [...quiet].map(([host, pages]) => ({ host, name: nameOf(host), pages: pages.sort(byUrl) })).sort((a, b) => (a.host < b.host ? -1 : 1)),
+    noFailure: [...quiet].map(([host, pages]) => ({ host, name: supplierName(host), pages: pages.sort(byUrl) })).sort((a, b) => (a.host < b.host ? -1 : 1)),
   };
 }

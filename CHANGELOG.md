@@ -6,6 +6,16 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.55] - 2026-12-27
+
+### Added
+
+- **Third-party embeds with issues are named as such.** A site's overview and its card on the public summary say how many failed or waiting tests are only inside content embedded from another address, such as a map, a chart or a video. The issue list says whose such an issue is, and can show those alone. They still count in the score, because visitors meet them on the page. The public summary gives the numbers and no supplier's name.
+
+### Changed
+
+- **The State of Illinois' Tableau server is shown as Tableau** in place of its address alone.
+
 ## [1.0.54] - 2026-12-27
 
 ### Added

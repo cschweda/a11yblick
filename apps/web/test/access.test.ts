@@ -228,7 +228,7 @@ describe("the public summary", () => {
     expect(open.status).toBe(200);
     const body = (await open.json()) as { sites: Record<string, unknown>[]; contact: unknown };
     expect(body.sites.map((s) => s.name)).toEqual(["Site A"]);
-    expect(Object.keys(body.sites[0]!).sort()).toEqual(["address", "change", "failed", "first", "held", "lastScanAt", "name", "pages", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "scans", "score", "scoredSince", "splits", "trend", "waiting"]);
+    expect(Object.keys(body.sites[0]!).sort()).toEqual(["address", "change", "embedded", "failed", "first", "held", "lastScanAt", "name", "pages", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "scans", "score", "scoredSince", "splits", "trend", "waiting"]);
     // This instance names a help desk: the person saved as the contact is given nowhere, and the desk is.
     expect(body.contact).toEqual({ name: "", email: "" });
     const shownToAll = await (await call("/summary")).text();

@@ -27,7 +27,7 @@ export { isSymbolOnly, passSymbols, symbolsOnly, withdrawSymbols } from "./symbo
 export type { SymbolsOnly } from "./symbols.ts";
 export { passUnread, unreadImages, withdrawUnread } from "./unread-pass.ts";
 export type { UnreadImage, UnreadImages } from "./unread-pass.ts";
-export { siteSummaries, siteOverview, scoreHistory, pointsGained, criteriaTable, understandingUrl, issueList, issueDetail, issueRescanPages, issuePages, pageList, pageDetail, scanList, scanDetail, reviewList, reviewGroups, reviewQuestions, setVerdict, measuredEnough, passMeasured, withdrawMeasured, exportIssues, exportOccurrences, exportPages, exportCriteria, exportReport, exportIssueReport, exportReportAll, exportReview, issueGroups, instanceCounts, engineFigures, engineDetail, publicSites, publicSummary, siteRecord, whyNotCounted } from "./views.ts";
+export { siteSummaries, siteOverview, scoreHistory, pointsGained, criteriaTable, understandingUrl, issueList, issueDetail, issueRescanPages, issuePages, pageList, pageDetail, scanList, scanDetail, reviewList, reviewGroups, reviewQuestions, setVerdict, measuredEnough, passMeasured, withdrawMeasured, exportIssues, exportOccurrences, exportPages, exportCriteria, exportReport, exportIssueReport, exportReportAll, exportReview, issueGroups, instanceCounts, engineFigures, engineDetail, publicSites, publicSummary, siteRecord, whyNotCounted, embeddedTests } from "./views.ts";
 export type { SiteSummary, SiteOverview, ScorePoint, Gains, Gain, CriterionGain, FixFirst, LevelCount, CriterionRow, IssueFilter, IssueRow, IssueDetail, OccurrenceRow, PageFilter, PageRow, PageDetail, PageFinding, ScanListRow, ScanPageRow, ReviewRow, ReviewGroup, ReviewQuestion, ReviewFilter, Csv, IssueGroup, EngineSplit, InstanceCounts, EngineFigure, EngineFigures, EngineDetailRow, Questions, Standing, PublicChoice, PublicSummary, NotCounted, SiteRecord } from "./views.ts";
 export { checkHelp, faultHelp, faultOf } from "./help.ts";
 export type { Help } from "./help.ts";
@@ -62,6 +62,7 @@ export type { ScoreThen } from "./views.ts";
 export { exportImages, imagePages, imageReport, imageRows, PDF_NOTE } from "./images.ts";
 export { oneRead } from "./one-read.ts";
 export { othersReport } from "./others.ts";
+export type { EmbeddedTests } from "./embeds.ts";
 export type { OthersFailure, OthersPage, OthersReport } from "./others.ts";
 export type { ImageDescription, ImageKind, ImagePages, ImageReport, ImageRow, ReportImage, ReportPicture } from "./images.ts";
 export { markProofPages, onProof, proofPages } from "./proof-pages.ts";

@@ -31,7 +31,7 @@ const csv = (name: string) => {
       <FilterSelect name="group" label="Show" fallback="criterion" :options="[{ value: 'criterion', label: 'Grouped by success criterion' }, { value: 'none', label: 'One sortable table' }]" />
       <FilterSelect name="state" label="State" fallback="open" :options="[{ value: 'open', label: 'Open' }, { value: 'fixed', label: 'Fixed' }, { value: 'not-reported', label: 'No longer reported' }, { value: 'acknowledged', label: 'Acknowledged' }, { value: 'false-positive', label: 'False positive' }, { value: 'page-gone', label: 'Page gone' }, { value: 'all', label: 'All' }]" />
       <FilterSelect v-if="data.alsoShow.length" name="scored" label="Counts toward the score" fallback="yes" :options="[{ value: 'yes', label: 'Yes: WCAG 2.1 A or AA' }, { value: 'no', label: 'No: reported only' }, { value: 'all', label: 'Either' }]" />
-      <FilterSelect name="owner" label="Whose" all="Anyone's" :options="[{ value: 'content', label: 'Likely content' }, { value: 'code', label: 'Likely code' }, { value: 'other', label: 'Not sorted' }]" />
+      <FilterSelect name="owner" label="Whose" all="Anyone's" :options="[{ value: 'content', label: 'Likely content' }, { value: 'code', label: 'Likely code' }, { value: 'other', label: 'Not sorted' }, { value: 'third-party', label: 'Third-party embeds only' }]" />
       <FilterSelect name="level" label="Level" all="Any" :options="[{ value: 'A', label: 'A' }, { value: 'AA', label: 'AA' }, ...(data.alsoShow.length ? [{ value: 'other', label: 'Not A or AA' }] : [])]" />
       <FilterSelect name="criterion" label="Success criterion" all="Any" :options="data.criteria.map((c) => ({ value: c.id, label: `${c.id} ${c.title}` }))" />
       <FilterSelect name="engine" label="Found by" all="Either engine" :options="[{ value: 'both', label: 'Alfa and axe-core' }, { value: 'alfa', label: 'Alfa only' }, { value: 'axe', label: 'axe-core only' }, { value: 'own', label: 'a11yblick’s own check' }]" />
@@ -95,7 +95,7 @@ const csv = (name: string) => {
                     <span v-if="i.criteria.length > 1" class="muted" style="margin-left: 0.3rem">Also under {{ i.criteria.filter((c) => c !== g.criterion).join(", ") }}</span>
                   </div>
                 </th>
-                <td>{{ ownerWord(i.owner) }}</td>
+                <td><template v-if="i.embedded.length"><strong>Third party: {{ i.embedded.map((e) => e.name ?? e.host).join(", ") }}</strong><div class="small muted">Embedded content</div></template><template v-else>{{ ownerWord(i.owner) }}</template></td>
                 <td>{{ foundByWord(i.foundBy) }}</td>
                 <td><StateWord :value="i.state" /></td>
                 <td class="r" :class="countTone(i.pages, 'bad')"><NuxtLink :to="`/issues/${i.id}`" :aria-label="`${fmtInt(i.pages)} pages with: ${i.title}`">{{ fmtInt(i.pages) }}</NuxtLink><div v-if="i.fixedPages" class="small muted">{{ fmtInt(i.fixedPages) }} cleared</div></td>
@@ -142,7 +142,7 @@ const csv = (name: string) => {
               </div>
             </th>
             <td class="num">{{ i.criteria.join(", ") || "—" }}<span v-if="i.level" class="muted"> ({{ i.level }})</span></td>
-            <td>{{ ownerWord(i.owner) }}</td>
+            <td><template v-if="i.embedded.length"><strong>Third party: {{ i.embedded.map((e) => e.name ?? e.host).join(", ") }}</strong><div class="small muted">Embedded content</div></template><template v-else>{{ ownerWord(i.owner) }}</template></td>
             <td>{{ foundByWord(i.foundBy) }}</td>
             <td><StateWord :value="i.state" /></td>
             <td class="r" :class="countTone(i.pages, 'bad')"><NuxtLink :to="`/issues/${i.id}`" :aria-label="`${fmtInt(i.pages)} pages with: ${i.title}`">{{ fmtInt(i.pages) }}</NuxtLink><div v-if="i.fixedPages" class="small muted">{{ fmtInt(i.fixedPages) }} cleared</div></td>
