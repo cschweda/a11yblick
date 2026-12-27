@@ -6,11 +6,17 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.49] - 2026-12-27
+
 ### Changed
 
 - **The public summary opens with its question,** "How accessible are our websites?". The "What this is" box, which stood above it, is now part of the text below.
 - **The explanations on the public summary are set in two columns,** with less empty space, and each site card has its address under its name.
-- The pictures in the README and on a11yblick.com show the app as it is now, with new ones of the sign-in page and Manual approvals. The overview on a11yblick.com is that of a real site, audit.icjia.app. `scripts/readme-screens.ts` makes them all from invented sites.
+- The pictures in the README and on a11yblick.com show the app as it is now, with new ones of the sign-in page and Manual approvals. The overview on a11yblick.com is that of a real site, audit.icjia.app. `scripts/readme-screens.ts` makes the others, from invented sites.
+
+### Fixed
+
+- A space was missing before "See which" where a score says that parts of the address are left out.
 
 ## [1.0.48] - 2026-12-27
 
