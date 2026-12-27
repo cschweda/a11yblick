@@ -291,7 +291,8 @@ export function trendText(points: { at: string; score: number }[], timeZone: str
   const first = points[0];
   const last = points.at(-1);
   if (!first || !last) return "No score history yet.";
-  const day = (at: string) => fmtDate(at, timeZone, "date");
+  const oneDay = points.length > 1 && fmtDate(first.at, timeZone, "date") === fmtDate(last.at, timeZone, "date");
+  const day = (at: string) => fmtDate(at, timeZone, oneDay ? "full" : "date");
   if (points.length === 1) return `One score so far: ${fmtScore(first.score)}, on ${day(first.at)}.`;
   const scores = points.map((p) => p.score);
   const [low, high] = [Math.min(...scores), Math.max(...scores)];

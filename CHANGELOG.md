@@ -6,6 +6,23 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.54] - 2026-12-27
+
+### Added
+
+- **The public summary shows how many tests wait for a person,** beside those passed and failed, and works the score out in words. Until now a site could show 100.0 for each engine and 99.9 for itself, with no figure that explained the difference. The card now also says why a score is lower than both engines' own.
+- **A site's card gives the day the way of scoring changed,** where it did, and says that earlier scores are not shown.
+
+### Fixed
+
+- **The chart on the public summary ends at the score as it is now.** It ended at the last scan, so after a person's decision a card could say 100.0 and its chart "Now 91.1".
+- **The reason why an engine's failures are not in the score is the real one, with its number.** The card gave the same two reasons for every site, and left out the published list of cases that the W3C's own rule passes, which was the reason for one of the sites.
+- **A chart whose first and last score are of one day gives the hours.**
+
+### Changed
+
+- **The public summary is headed "Automated accessibility scores for our websites"** in place of the question "How accessible are our websites?", which a score of automated tests cannot answer. Several sentences below it are more exact.
+
 ## [1.0.53] - 2026-12-27
 
 ### Security

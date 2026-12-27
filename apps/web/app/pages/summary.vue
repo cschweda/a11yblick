@@ -17,8 +17,16 @@ const engines = [{ id: "alfa", name: "Alfa", maker: "Siteimprove" }, { id: "axe"
 const pages = computed(() => s.value.sites.reduce((n, site) => n + site.pages, 0));
 const latest = computed(() => s.value.sites.map((site) => site.lastScanAt).filter((at): at is string => !!at).sort().at(-1) ?? null);
 const moved = (change: number | null) => (change === null ? null : change > 0 ? { mark: "▲", word: `Up ${change.toFixed(1)} points` } : change < 0 ? { mark: "▼", word: `Down ${Math.abs(change).toFixed(1)} points` } : { mark: "", word: "No change" });
-/** Whether the tests that wait for a person hold the score below what its passed and failed tests alone would give. */
-const belowShare = (site: { score: number | null; passed: number; failed: number }) => site.score !== null && site.score < Math.min(99.9, Math.round((site.passed / (site.passed + site.failed)) * 1000) / 10);
+type Site = PublicSummary["sites"][number];
+const all = (site: Site) => site.passed + site.failed + site.waiting;
+/** The share would round to 100.0, and something is left: the score is shown as 99.9 (design §7.2). */
+const capped = (site: Site) => site.score !== null && site.score < 100 && Math.round((site.passed / all(site)) * 1000) / 10 >= 100;
+/** The score is below both engines' own, which leave out what waits for a person: the first thing a reader asks about. */
+const belowBoth = (site: Site) => site.score !== null && site.waiting > 0 && engines.every((e) => site.splits[e.id].score !== null && site.score! < site.splits[e.id].score!);
+const apart = (site: Site, id: "alfa" | "axe") => Object.values(site.splits[id].notCounted).reduce((n, m) => n + m, 0);
+const REFERRED = "A report is referred when the rule behind it gave a wrong result on the W3C’s own test pages and the other engine did not confirm it.";
+const tz = useTimeZone();
+const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, tz.value, "date") === fmtDate(b, tz.value, "date");
 </script>
 
 <template>
@@ -26,8 +34,8 @@ const belowShare = (site: { score: number | null; passed: number; failed: number
       <div class="pub-hero">
         <div class="pub-block">
           <p class="label"><template v-if="s.owner">{{ s.owner }} · </template>Website accessibility, at a glance</p>
-          <h1 class="display">How accessible are our websites?</h1>
-          <p class="lede">The web pages of each site below are tested, at intervals, against WCAG 2.1, Levels A and AA. Each site receives one score out of 100. A higher score means that a larger share of the tests is confirmed as passed. This page is updated as sites are checked.</p>
+          <h1 class="display">Automated accessibility scores for our websites</h1>
+          <p class="lede">The web pages of each site below are tested, at intervals, against WCAG 2.1, Levels A and AA. Each site receives one score out of 100. A higher score means that a larger share of the tests is confirmed as passed. A score reports automated tests, and does not show that a site is free of barriers. This page is updated as sites are checked.</p>
         </div>
         <div class="pub-outline">
       <dl class="tiles">
@@ -44,10 +52,10 @@ const belowShare = (site: { score: number | null; passed: number; failed: number
 
       <!-- Said once for every card below, so that no card has to repeat it. -->
       <div v-if="s.sites.length" class="pub-read">
-        <p>One WCAG 2.1 A or AA requirement on one web page is one test. Each engine’s own score is the tests that passed, as a share of those it passed or failed. The combined score also counts the tests that wait for a person, as not yet passed. It is not an average of <span class="eng" data-engine="alfa">Alfa</span>’s and <span class="eng" data-engine="axe">axe-core</span>’s. It brings both engines’ results together, test by test, so it can be higher or lower than either one. <a href="#made-h">How the two are combined</a></p>
+        <p>One WCAG 2.1 A or AA requirement on one web page is one test. Each engine’s own score is the tests it passed, as a share of those it passed or failed: what it could not decide is left out. The combined score, which is the site’s score, also counts the tests that wait for a person, as not yet passed. A site can therefore score below 100 when both engines show 100. It is not an average of <span class="eng" data-engine="alfa">Alfa</span>’s and <span class="eng" data-engine="axe">axe-core</span>’s. It brings both engines’ results together, test by test, so it can be higher or lower than either one. <a href="#made-h">How the two are combined</a></p>
         <div>
           <ScoreKey />
-          <p style="margin-top: 0.6rem">In each chart, one dot is one check that gave a score, oldest to newest.</p>
+          <p style="margin-top: 0.6rem">In each chart, a dot is a score that a check of the site gave, oldest to newest. The last dot is the score now, which a person’s decision can change between checks.</p>
         </div>
       </div>
       <HumanReview v-if="s.sites.length" brief to="#human" />
@@ -66,20 +74,20 @@ const belowShare = (site: { score: number | null; passed: number; failed: number
           <div>
             <p class="label">Automated WCAG 2.1 AA score</p>
             <p class="score" :data-band="scoreBand(site.score)">{{ fmtScore(site.score) }}</p>
-            <p v-if="site.score !== null" class="muted" style="margin: 0.5rem 0 0">out of 100<span v-if="site.score === 100">: no counted test failed, and no reported question is unresolved</span></p>
-            <ScoreStanding :held="site.held" :score="site.score" :provisional="site.provisional" :pages-not-read="site.pagesNotRead" :pages-set-aside="site.pagesSetAside" :parts-left-out="site.partsLeftOut" :pages-included="site.pages" noun="web page" />
+            <p v-if="site.score !== null" class="muted" style="margin: 0.5rem 0 0">out of 100<span v-if="site.score === 100">: no counted test failed, and no reported Level A or AA question is unresolved</span></p>
+            <ScoreStanding :held="site.held" :waiting="site.waiting" unit="test" :score="site.score" :provisional="site.provisional" :pages-not-read="site.pagesNotRead" :pages-set-aside="site.pagesSetAside" :parts-left-out="site.partsLeftOut" :pages-included="site.pages" noun="web page" />
             <p v-if="site.score === null" class="muted"><template v-if="site.pagesNotRead">Not scored: {{ site.pagesNotRead }} of {{ site.pages + site.pagesNotRead }} web pages could not be read on the last check.</template><template v-else>No score yet: no web page of this site has been read.</template></p>
           </div>
           <div>
             <p class="label">Change over time</p>
             <template v-if="site.first && moved(site.change)">
               <p class="pub-change"><span v-if="moved(site.change)!.mark" aria-hidden="true">{{ moved(site.change)!.mark }}&nbsp;</span>{{ moved(site.change)!.word }}</p>
-              <p class="muted">from {{ site.first.score.toFixed(1) }} on <AppTime :at="site.first.at" format="date" /> to {{ fmtScore(site.score) }} now.</p>
+              <p class="muted">from {{ site.first.score.toFixed(1) }} on <AppTime :at="site.first.at" :format="sameDay(site.first.at, site.trend.at(-1)?.at) ? 'full' : 'date'" /> to {{ fmtScore(site.score) }} now.</p>
               <TrendLine :points="site.trend" :height="56" figures :label="`${site.name}: score`" />
             </template>
             <template v-else-if="site.trend.length === 1">
-              <p class="pub-change">First score</p>
-              <p class="muted">This site has one score so far by the present way of scoring. Its change over time will appear here once it has another.</p>
+              <p class="pub-change">One score so far</p>
+              <p class="muted">Its change over time will appear here once it has another.</p>
             </template>
             <template v-else-if="site.trend.length === 0">
               <p class="pub-change">No score yet</p>
@@ -89,31 +97,46 @@ const belowShare = (site: { score: number | null; passed: number; failed: number
               <p class="pub-change">Not known now</p>
               <p class="muted">The site has no score at the moment, so there is nothing to compare its earlier scores with.</p>
             </template>
+            <p v-if="site.scoredSince" class="small muted">The way of scoring changed on <AppTime :at="site.scoredSince" format="date" />. Earlier scores are not shown, because they cannot be compared with these.</p>
           </div>
           <div v-if="site.score !== null" class="pub-made">
           <h3 class="label">How the score is made<span class="sr-only">: {{ site.name }}</span></h3>
           <div class="tablewrap" tabindex="0" role="group" :aria-label="`Table: how the score of ${site.name} is made`">
             <table class="t" data-uncounted="figures">
               <caption class="sr-only">{{ site.name }}: what each engine reports alone, and the combined score</caption>
-              <thead><tr><th scope="col">Tested by</th><th scope="col" class="r">Passed</th><th scope="col" class="r">Failed</th><th scope="col" class="r">Score</th></tr></thead>
+              <thead><tr><th scope="col">Tested by</th><th scope="col" class="r">Passed</th><th scope="col" class="r">Failed</th><th scope="col" class="r">Waiting<span class="sr-only"> for a person</span></th><th scope="col" class="r">Score</th></tr></thead>
               <tbody>
                 <tr v-for="e in engines" :key="e.id">
                   <th scope="row"><span class="eng" :data-engine="e.id">{{ e.name }}</span> alone <span class="small muted">by {{ e.maker }}</span></th>
                   <td class="r">{{ fmtInt(site.splits[e.id].passed) }}</td>
                   <td class="r">{{ fmtInt(site.splits[e.id].failed) }}</td>
+                  <td class="r muted small">left out</td>
                   <td class="r figure">{{ fmtScore(site.splits[e.id].score) }}</td>
                 </tr>
                 <tr class="pub-combined">
                   <th scope="row">Combined: the site’s score</th>
                   <td class="r">{{ fmtInt(site.passed) }}</td>
                   <td class="r">{{ fmtInt(site.failed) }}</td>
+                  <td class="r">{{ fmtInt(site.waiting) }}</td>
                   <td class="r figure" :data-band="scoreBand(site.score)">{{ fmtScore(site.score) }}</td>
                 </tr>
               </tbody>
             </table>
           </div>
-          <p>{{ fmtInt(site.passed) }} tests passed and {{ fmtInt(site.failed) }} failed.<template v-if="belowShare(site)"> The score is lower than these two figures alone would give, because the tests that wait for a person count as not yet passed. They are not failures.</template></p>
-          <p v-for="e in engines.filter((e) => site.splits[e.id].failed > site.failed)" :key="e.id"><strong>Why {{ e.name }} alone shows more failed tests:</strong> some of what it reported does not count in the combined score. Either the other engine did not confirm it and the rule behind it has been wrong on the W3C’s own test pages, so it waits for a person, or a person has checked it and recorded that it is a mistake.</p>
+          <p><strong>How {{ fmtScore(site.score) }} is worked out:</strong> {{ fmtInt(site.passed) }} of {{ plural(all(site), "test") }} {{ site.passed === 1 ? "is" : "are" }} confirmed as passed, {{ fmtInt(site.failed) }} failed, and {{ fmtInt(site.waiting) }} {{ site.waiting === 1 ? "waits" : "wait" }} for a person.<template v-if="capped(site)"> That share rounds to 100.0. The score is shown as 99.9, because 100 is shown only when nothing is unresolved.</template></p>
+          <p v-if="belowBoth(site)"><strong>Why the score is lower than both engines’ own:</strong> an engine’s own score covers only the tests that this engine passed or failed. The site’s score also counts {{ site.waiting === 1 ? "the test that waits" : `the ${fmtInt(site.waiting)} tests that wait` }} for a person as not yet passed. {{ site.waiting === 1 ? "It is not counted as a failure" : "They are not counted as failures" }}.</p>
+          <template v-for="e in engines" :key="e.id">
+            <div v-if="apart(site, e.id)" class="pub-apart">
+              <p><strong>Why <template v-if="apart(site, e.id) < site.splits[e.id].failed">{{ fmtInt(apart(site, e.id)) }} of </template>the {{ plural(site.splits[e.id].failed, "test") }} that {{ e.name }} failed {{ apart(site, e.id) === 1 ? "is" : "are" }} not counted as failed:</strong></p>
+              <ul>
+                <li v-if="site.splits[e.id].notCounted.exception">{{ fmtInt(site.splits[e.id].notCounted.exception) }}: {{ e.name }} reported a kind of case that the W3C’s own rule passes. Every such kind is on a <NuxtLink to="/technical#exceptions">published list</NuxtLink>.</li>
+                <li v-if="site.splits[e.id].notCounted.person">{{ fmtInt(site.splits[e.id].notCounted.person) }}: referred to a person, who judged {{ site.splits[e.id].notCounted.person === 1 ? "it" : "each" }} a pass. {{ REFERRED }}</li>
+                <li v-if="site.splits[e.id].notCounted.waiting">{{ fmtInt(site.splits[e.id].notCounted.waiting) }}: referred to a person, and waiting. {{ REFERRED }}</li>
+                <li v-if="site.splits[e.id].notCounted.marked">{{ fmtInt(site.splits[e.id].notCounted.marked) }}: a person marked what was reported as incorrect, with a written reason.</li>
+                <li v-if="site.splits[e.id].notCounted.other">{{ fmtInt(site.splits[e.id].notCounted.other) }}: for another reason, which the detailed findings give.</li>
+              </ul>
+            </div>
+          </template>
           </div>
         </div>
       </section>
@@ -127,7 +150,7 @@ const belowShare = (site: { score: number | null; passed: number; failed: number
           <div>
             <h3>With IBM’s checker</h3>
             <p>Any page tested here can be tested again with the free <a href="https://www.ibm.com/able/toolkit/tools/" rel="noopener noreferrer">IBM Equal Access Accessibility Checker</a>, a browser extension. IBM’s engine is separate from the two engines that produce these scores.</p>
-            <p>a11yblick also runs it as a cross-check: it cannot make a test pass or fail. What it alone reports about Level A or AA is referred to a person. Until that person has decided, the test concerned is counted as not yet passed, and the site cannot score 100.</p>
+            <p>a11yblick also runs it as a cross-check: it cannot make a test pass or fail. What it alone reports about Level A or AA is referred to a person. Until a person has judged it a pass, the site cannot score 100, and the test concerned, unless it failed, counts as not yet passed.</p>
             <h3>How to compare the results</h3>
             <p>Another checker will not show the same number, because each counts in its own way. Compare what it calls an error or a violation. Alerts, and items marked for review, are for a person to judge. In IBM’s checker, “Violations” are failures, and “Needs review” and “Recommendations” are not. In WAVE, only “Errors” and “Contrast Errors” are failures: its “ARIA”, “Features” and “Structure” figures count what is on the page, right or wrong.</p>
           </div>
@@ -170,10 +193,10 @@ const belowShare = (site: { score: number | null; passed: number; failed: number
           <div>
             <h3 id="made-h" tabindex="-1">How the two are combined</h3>
             <ol class="pub-steps">
-              <li><strong>Both engines test every web page.</strong> Each has its own rules, and each can settle some requirements that the other cannot.</li>
+              <li><strong>Both engines test every web page that is read.</strong> Each has its own rules, and each can settle some requirements that the other cannot.</li>
               <li><strong>Their results are laid side by side.</strong> For each web page and each requirement, what Alfa found is matched with what axe-core found.</li>
               <li><strong>A failure found by either engine counts.</strong> There are two exceptions. The first is a rule that gave a wrong result on the W3C’s own test pages: what such a rule reports, and the other engine does not confirm, is referred to a person and is not counted. The second is a <NuxtLink to="/technical#exceptions">published list</NuxtLink> of cases that the W3C’s own rule passes.</li>
-              <li><strong>What the engines cannot decide is referred to a person.</strong> The test concerned is not counted as failed. It counts as not yet passed until a person has settled it.</li>
+              <li><strong>What the engines cannot decide is referred to a person.</strong> The test concerned is not counted as failed. It counts as not yet passed until a person has judged it a pass. A test that neither engine could pass, and that a person then judged a pass, is left out of the figures: a person’s judgment never adds a passed test.</li>
               <li><strong>The score is the tests that passed, as a share of those that passed, failed or wait for a person.</strong></li>
             </ol>
             <p>An engine’s own figure is exactly what that engine reported. If a person has marked a reported failure as incorrect, with a written reason, only the combined score takes that into account.</p>
@@ -181,7 +204,7 @@ const belowShare = (site: { score: number | null; passed: number; failed: number
           <div>
             <h3>How to read a score</h3>
             <p>A web page is one address on the site, such as its home page or a news article. Files offered for download, such as PDF or Word documents, are not web pages: they are not tested here and are in no figure.</p>
-            <p>Each web page is tested by both engines against each WCAG 2.1 level A and AA requirement a machine can test. A failure found by either engine counts, subject to the two exceptions under “How the two are combined”. A test with a question that no person has judged a pass waits for a person, unless another result makes it fail. The score is the tests that passed, as a share of those that passed, failed or wait for a person: the share that is confirmed as passed. A score of 100 is shown only when every page in scope has been read, no counted test failed, and no reported Level A or AA question remains unresolved. Otherwise the score is 99.9 at most, however small the share that is left.</p>
+            <p>Each web page that is read is tested by both engines, each against the WCAG 2.1 Level A and AA requirements that its own rules address. A failure found by either engine counts, subject to the two exceptions under “How the two are combined”. A test with a question that no person has judged a pass waits for a person, unless another result makes it fail. The score is the tests that passed, as a share of those that passed, failed or wait for a person: the share that is confirmed as passed. A score of 100 is shown only when every page in scope has been read, no counted test failed, and no reported Level A or AA question remains unresolved. Otherwise the score is 99.9 at most, however small the share that is left.</p>
             <p>Each web page’s result is written, when it is scanned, to a ledger designed so that a later change can be detected, and is kept for seven years by default. <NuxtLink to="/technical#t-ledger">How that works</NuxtLink></p>
             <p>Automated testing can evaluate only part of the standard. A person must evaluate, for example, whether the description of an image is meaningful, or whether a page can be used with a keyboard alone. A score is evidence of the results of the automated tests on the pages read. It is not a determination that a site conforms to WCAG or complies with a law.</p>
           </div>

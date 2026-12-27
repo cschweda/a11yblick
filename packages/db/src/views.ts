@@ -1788,13 +1788,16 @@ function questionsOf(db: Db, pageId: number, criterion: string, pair?: Pair): Qu
   return { waiting: n("unreviewed") + dropped, pass: n("pass"), fail: n("fail"), last: last ? { by: last.reviewer!, at: last.reviewed_at!, note: last.note } : null, help };
 }
 
+/** Which engine's rule was not trusted alone. */
+const lowTrustOf = (d: Told): "alfa" | "axe" => (d.rules.some((r) => r.startsWith("axe:")) || d.explanation.startsWith("Only axe-core") ? "axe" : "alfa");
+
 /**
  * Why the engines differ, as kept when the page was scanned. What it said
  * about a person's part is left out: that changes afterwards, and is told
  * from the verdicts (`Questions`).
  */
 const told = (differences: Told[] | undefined): Told[] =>
-  (differences ?? []).map((d) => (d.kind === "low-trust" ? { ...d, explanation: lowTrustWhy(d.rules.some((r) => r.startsWith("axe:")) || d.explanation.startsWith("Only axe-core") ? "axe-core" : "Alfa"), suggestion: "" } : d.kind === "unsure" ? { ...d, suggestion: "" } : d));
+  (differences ?? []).map((d) => (d.kind === "low-trust" ? { ...d, explanation: lowTrustWhy(lowTrustOf(d) === "axe" ? "axe-core" : "Alfa"), suggestion: "" } : d.kind === "unsure" ? { ...d, suggestion: "" } : d));
 
 /** How the checks listed stand with a person, so that a check that passed with a question open is never called simply passed. */
 export interface Standing {
@@ -1888,8 +1891,10 @@ export function publicSites(db: Db, shown: number[]): { id: number; name: string
  * Everything a person who is not signed in may see, and no more: for each
  * site an admin has put on the summary, its name and address, its score, when
  * it was last scanned, how many pages the score covers, the tests passed and
- * failed that make it, each engine's own figure, and the score each time it
- * was settled. No finding, no page address, no issue count, no name
+ * failed and waiting for a person that make it, each engine's own figure and
+ * why the score leaves out some of its failures (counts, never which), and the
+ * score each time a scan settled it, ending at the score as it is now. No
+ * finding, no page address, no issue count, no name
  * of anyone but the contact. Which sites, and whether there is a summary at
  * all, is decided in the accounts database; this only reads.
  */
@@ -1903,8 +1908,10 @@ export interface PublicSummary {
     /** the tests behind the score: one success criterion on one page is one */
     passed: number;
     failed: number;
-    /** what each engine reports by itself, beside the score and never in its place (§5.8) */
-    splits: Record<"alfa" | "axe", { score: number | null; passed: number; failed: number }>;
+    /** and those that wait for a person, each in the score as not yet passed: with it the score can be worked out. A number, never which */
+    waiting: number;
+    /** what each engine reports by itself, beside the score and never in its place (§5.8), and why the score leaves out what it leaves out of its failures */
+    splits: Record<"alfa" | "axe", { score: number | null; passed: number; failed: number; notCounted: NotCounted }>;
     /** where the picture of its home page is, when there is one */
     picture: string | null;
     pages: number;
@@ -1916,9 +1923,11 @@ export interface PublicSummary {
     pagesSetAside: number;
     /** how many parts of the address its settings leave out of every scan: a count, never which */
     partsLeftOut: number;
-    /** no test failed and it is still not 100: why, in one word (§7.2). Never how much is left, or what */
+    /** no test failed and it is still not 100: why, in one word (§7.2). Never what is left */
     held: SiteScore["held"];
     lastScanAt: string | null;
+    /** when the way of scoring last changed, where the site had a score before: older ones are in no figure here */
+    scoredSince: string | null;
     /** the first score by the present way of scoring and the change since, when there are two */
     first: { score: number; at: string } | null;
     change: number | null;
@@ -1931,19 +1940,68 @@ export interface PublicSummary {
 // Anyone may open the summary, and on a large site the engines' figures take
 // half a second to add up. They change only when a scan ends or a page is set
 // aside or put back, so they are kept until then.
-const figuresOf = new WeakMap<Db, Map<number, { key: string; figures: EngineFigures }>>();
-function keptFigures(db: Db, siteId: number): EngineFigures {
+interface KeptFigures {
+  key: string;
+  figures: EngineFigures;
+  /** the checks each engine failed */
+  failures: Record<"alfa" | "axe", { pageId: number; criterion: string; kinds: string[] }[]>;
+}
+const figuresOf = new WeakMap<Db, Map<number, KeptFigures>>();
+function keptFigures(db: Db, siteId: number): KeptFigures {
   const key = JSON.stringify([
     db.prepare("select max(id) as scan, max(finished_at) as at, count(*) as n from scans where site_id = ? and state = 'completed'").get(siteId),
     db.prepare("select count(*) as pages, count(set_aside_at) as aside, max(set_aside_at) as at, max(latest_scanned_result_id) as result from pages where site_id = ?").get(siteId),
   ]);
-  const all = figuresOf.get(db) ?? new Map<number, { key: string; figures: EngineFigures }>();
+  const all = figuresOf.get(db) ?? new Map<number, KeptFigures>();
   figuresOf.set(db, all);
   const kept = all.get(siteId);
-  if (kept?.key === key) return kept.figures;
-  const figures = engineFigures(db, siteId);
-  all.set(siteId, { key, figures });
-  return figures;
+  if (kept?.key === key) return kept;
+  const rows = comparisons(db, siteId);
+  const scored = new Set(scoredCriteria(map()).map((c) => c.id));
+  const failedBy = (engine: "alfa" | "axe") => rows.flatMap((row) => row.kept.filter((c) => scored.has(c.criterion) && c[engine]?.outcome === "failed").map((c) => ({ pageId: row.id, criterion: c.criterion, kinds: (c.differences ?? []).filter((d) => d.kind !== "low-trust" || lowTrustOf(d) === engine).map((d) => d.kind) })));
+  const now: KeptFigures = { key, figures: tallyEngines(rows, scored), failures: { alfa: failedBy("alfa"), axe: failedBy("axe") } };
+  all.set(siteId, now);
+  return now;
+}
+
+/** Of the checks one engine failed by itself, how many the score does not count as failed, by the reason. */
+export interface NotCounted {
+  /** the case is on the published list of those the W3C's own rule passes (§5.8) */
+  exception: number;
+  /** referred to a person, and it waits */
+  waiting: number;
+  /** referred to a person, who judged every question about it a pass */
+  person: number;
+  /** a person marked every failure behind it as incorrect, with a reason */
+  marked: number;
+  /** none of these: said as it is, never put down to another reason */
+  other: number;
+}
+
+/** The one reason that holds for a check an engine failed, or null when the score counts it as failed. */
+export function whyNotCounted(pair: Pair, counted: string, waits: boolean, kinds: readonly string[]): keyof NotCounted | null {
+  if (counted === "failed") return null;
+  if (pair.outcome === "failed") return "marked";
+  // A question about the same check can come from elsewhere: only a rule not trusted alone sends this engine's failure to a person.
+  if (kinds.includes("low-trust")) return waits ? "waiting" : "person";
+  return kinds.includes("w3c-exception") ? "exception" : "other";
+}
+
+function notCounted(db: Db, siteId: number, failures: KeptFigures["failures"]): Record<"alfa" | "axe", NotCounted> {
+  const none = (): NotCounted => ({ exception: 0, waiting: 0, person: 0, marked: 0, other: 0 });
+  const out = { alfa: none(), axe: none() };
+  if (failures.alfa.length + failures.axe.length === 0) return out;
+  const pairs = new Map(latestPages(db, siteId).filter((p) => p.included).map((p) => [p.pageId, p.pairs!]));
+  // A person's decision changes the answer at any time, so this part is never kept.
+  const counts = counting(db, siteId);
+  for (const engine of ["alfa", "axe"] as const) {
+    for (const { pageId, criterion, kinds } of failures[engine]) {
+      const pair = pairs.get(pageId)?.[criterion];
+      const why = pair ? whyNotCounted(pair, counts.of(pageId, criterion, pair), counts.waits(pageId, criterion, pair), kinds) : "other";
+      if (why) out[engine][why]++;
+    }
+  }
+  return out;
 }
 
 /** `pictured`: when the picture of a site's home page was taken, or null when there is none. */
@@ -1952,10 +2010,11 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
   const sites = (db.prepare("select id, name, base_url from sites where deleting_at is null order by name collate nocase, id").all() as { id: number; name: string; base_url: string }[]).filter((site) => chosen.has(site.id));
   let versions: { alfa?: string; axe?: string } | null = null;
   let newest = "";
-  const own = (f: { score: number | null; passed: number; failed: number }) => ({ score: f.score, passed: f.passed, failed: f.failed });
+  const own = (f: EngineFigure, apart: NotCounted) => ({ score: f.score, passed: f.passed, failed: f.failed, notCounted: apart });
   const out = sites.map((site) => {
     const score = siteScore(db, site.id);
-    const figures = keptFigures(db, site.id);
+    const { figures, failures } = keptFigures(db, site.id);
+    const apart = notCounted(db, site.id, failures);
     const taken = pictured(site.id);
     // The newest scores that scans gave, and the first: it is what the change is counted from. Where the way of
     // scoring changed the figure, that is the figure it became: the change shown is the site's own.
@@ -1964,6 +2023,10 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
       (db.prepare(`select id, at, score, provisional from score_history where site_id = ? and id >= ? and (cause = 'scan' or id = ?) and score is not null order by id ${order} limit ?`).all(site.id, step, step, n) as { id: number; at: string; score: number; provisional: number }[]);
     const recent = given("desc", 199).reverse();
     const trend = [...given("asc", 1).filter((p) => p.id !== recent[0]?.id), ...recent].map((p) => ({ at: p.at, score: p.score, provisional: p.provisional === 1 }));
+    // A person's decision moves the score between scans: the line ends at the score as it is, or it would contradict it.
+    const settled = db.prepare("select id, at, score, provisional from score_history where site_id = ? order by id desc limit 1").get(site.id) as { id: number; at: string; score: number | null; provisional: number } | undefined;
+    if (settled && settled.score !== null && trend.length > 0 && settled.score !== trend.at(-1)!.score) trend.push({ at: settled.at, score: settled.score, provisional: settled.provisional === 1 });
+    const changedAt = step ? (db.prepare("select at from score_history where id = ?").get(step) as { at: string }).at : null;
     const last = db.prepare("select finished_at, versions from scans where site_id = ? and state = 'completed' order by id desc limit 1").get(site.id) as { finished_at: string; versions: string } | undefined;
     if (last && last.finished_at > newest) {
       newest = last.finished_at;
@@ -1976,7 +2039,8 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
       score: score.score,
       passed: score.passed,
       failed: score.failed,
-      splits: { alfa: own(figures.alfa), axe: own(figures.axe) },
+      waiting: score.waiting,
+      splits: { alfa: own(figures.alfa, apart.alfa), axe: own(figures.axe, apart.axe) },
       picture: taken === null ? null : `/api/public/picture/${site.id}?v=${taken}`,
       provisional: score.provisional,
       pages: score.pagesIncluded,
@@ -1985,6 +2049,7 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
       partsLeftOut: partsLeftOut(db, site.id),
       held: score.held,
       lastScanAt: last?.finished_at ?? null,
+      scoredSince: changedAt,
       first: first && trend.length > 1 ? { score: first.score, at: first.at } : null,
       change: first && trend.length > 1 && score.score !== null ? round1(score.score - first.score) : null,
       // A check counts when it read a page or gave a score. An incremental scan
