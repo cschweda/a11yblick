@@ -6,6 +6,40 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.45] - 2026-12-27
+
+### Scoring
+
+**The score now shows how much is still waiting for a person (formula 6).** Most scores change with this release, although no site did.
+
+- **What changed.** The score is the share of all checks that is confirmed as passed: checks passed, divided by checks passed, failed and waiting for a person. Until now, checks that wait were left out, and only kept the score from 100.
+- **Why.** Sites with one open question and sites with thousands all showed 99.9. The number said that something was left, and not how much.
+- **What did not change.** What waits is still not a failure and is never reported as one. 100 still means that nothing is left to do, and a site at 100 stays there. The engines' own figures, the findings and the failures are the same.
+- **What you will see.** Beside the score stands the number of checks that wait, with a link to them. The score rises as they are settled as passed, with no new scan.
+- **In the history.** Each site with a score gets one entry, in its history and in the ledger, that says the rule changed and not the site. Each ledger entry of a score from now on also holds how many checks waited and what kept the score from 100, so the score can be worked out again from the entry alone. The trend on the site cards and on the public summary begins at that entry, so that the step is not read as the site getting worse. The full history keeps every earlier figure as it was given.
+
+### Added
+
+- **A bar at the end of every screen** of the app: the version, the date and time of the last commit it was built from, whether everything is working, and links to the changelog, the security audits and the source on GitHub.
+- **The Status page breaks the last 24 hours down by kind of scan:** full, incremental and chosen pages, each with how many completed, failed and were cancelled, and the pages read. Admins also see which sites were added and deleted.
+- **The nightly backup and the disk are on the public Status page,** each as one word. A late backup or a disk that is nearly full makes the whole "Degraded", there and in the header.
+- **"Settled by a person" is a state of its own** in the success criteria table, its downloads and the engines screen: checks that no engine could pass or fail and a person judged a pass. They are in no figure, and no longer stand among those that wait.
+- **An item that a scan opens again says who had passed it,** when, and which scan found something that differs.
+- **`/health` is made for an uptime monitor.** It says `ok`, `degraded` or `down`, and names what is wrong. How to set a monitor up is in `docs/operations.md`, section 10.
+
+### Changed
+
+- **`/health` no longer answers `{"ok":true}`.** A monitor or script that looks for those words must look for `"status":"ok"`. The HTTP codes are as they were: 200, or 503 when the database cannot be read.
+- **A pass for many covers exactly what you were shown.** If the list has changed since the page was opened, the pass is refused and the page asks to be loaded again.
+- **"Pages read" counts pages that both engines tested.** Until now it also counted pages that were tried and could not be read.
+
+### Fixed
+
+- **A change of the rule is no longer called a reviewer's decision** in the answers for auditors and on the evidence page.
+- **The overview's list of steps that were not the site changing** always shows changes of the engines, the rule map or the formula, however many decisions people have made since.
+- **The faults found by the eighth security audit,** listed with what was done in the README and on the Security page. Chief among them: the change of the rule could have been shown as a change of a site, in three cases; a group pass could stand although a later scan spoke against it; a scan still running could move a score; and a backup folder that cannot be read would have been reported as an outage.
+- **`/health` answered 404 to a `HEAD` request,** which some uptime monitors send. They would have reported a working app as down.
+
 ## [1.0.44] - 2026-12-27
 
 ### Added

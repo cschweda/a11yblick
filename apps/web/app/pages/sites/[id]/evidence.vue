@@ -26,12 +26,12 @@ const admin = computed(() => me.value?.user.role === "admin");
       <h2 id="ev-now">{{ e.site.name }}</h2>
       <p class="mono" style="overflow-wrap: anywhere">{{ e.site.address }}</p>
       <dl class="facts" style="margin-top: 1.25rem">
-        <div><dt>Automated WCAG 2.1 AA score</dt><dd class="figure" :data-band="scoreBand(e.score.score)">{{ fmtScore(e.score.score) }}</dd><dd class="small muted">{{ fmtInt(e.score.passed) }} passed, {{ fmtInt(e.score.failed) }} failed, on {{ plural(e.score.pagesIncluded, "page") }}</dd></div>
+        <div><dt>Automated WCAG 2.1 AA score</dt><dd class="figure" :data-band="scoreBand(e.score.score)">{{ fmtScore(e.score.score) }}</dd><dd class="small muted">{{ fmtInt(e.score.passed) }} passed, {{ fmtInt(e.score.failed) }} failed, {{ fmtInt(e.score.waiting) }} waiting for a person, on {{ plural(e.score.pagesIncluded, "page") }}</dd></div>
         <div><dt>Last scanned</dt><dd style="font-weight: 700"><AppTime :at="e.lastScanAt" /></dd></div>
         <div><dt>First scanned</dt><dd style="font-weight: 700"><AppTime :at="e.firstScanAt" /></dd></div>
         <div><dt>Completed scans</dt><dd class="figure">{{ fmtInt(e.scansCompleted) }}</dd></div>
       </dl>
-      <p style="margin-top: 1.25rem">The score is the automated checks that passed, as a share of those that passed or failed. A check with a question that no person has judged a pass is counted as neither, unless another result makes it fail. Two independent engines, Alfa and axe-core, test every page. One more test is a11yblick’s own: an image whose description is only its file name fails 1.1.1, as the W3C’s technique F30 says it should. A machine can test only part of WCAG, so this is evidence of regular testing and of what it found, not a statement of conformance.</p>
+      <p style="margin-top: 1.25rem">The score is the automated checks that passed, as a share of those that passed, failed or wait for a person. A check with a question that no person has judged a pass waits, unless another result makes it fail. It is not a failure, and counts as not yet passed. Two independent engines, Alfa and axe-core, test every page. One more test is a11yblick’s own: an image whose description is only its file name fails 1.1.1, as the W3C’s technique F30 says it should. A machine can test only part of WCAG, so this is evidence of regular testing and of what it found, not a statement of conformance.</p>
     </section>
 
     <section v-for="a in e.answers" :key="a.id" class="section panel" :aria-labelledby="`q-${a.id}`">

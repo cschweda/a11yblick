@@ -2,13 +2,14 @@
 // Why a score with no failed test is not 100 (design §7.2): 100 is kept for
 // a site with nothing left to do. Says what kind of thing is left, in words.
 // A yes-or-no property that is not given is false in Vue: links are shown unless a page says otherwise.
-withDefaults(defineProps<{ held: "unread" | "aside" | "covered" | "review" | "tests" | null; siteId?: number; link?: boolean }>(), { link: true });
+withDefaults(defineProps<{ held: "unread" | "aside" | "covered" | "review" | "tests" | null; /** checks that wait for a person; never given on a public page */ waiting?: number; siteId?: number; link?: boolean }>(), { link: true });
 </script>
 
 <template>
   <p v-if="held" class="standing" data-kind="held">
     <strong>Why this is not 100:</strong> no test failed, but
-    <template v-if="held === 'review'">at least one question about Level A or AA is waiting for a person to decide, or a person decided that it is a failure.</template>
+    <template v-if="held === 'review' && waiting"><strong>{{ plural(waiting, "check is", "checks are") }} waiting for a person</strong>: a question about {{ waiting === 1 ? "it" : "each" }} is not answered yet, or a person answered that it is a failure. {{ waiting === 1 ? "It counts" : "Each counts" }} as not yet passed, so the score rises when {{ waiting === 1 ? "it is" : "they are" }} settled as passed.</template>
+    <template v-else-if="held === 'review'">at least one question about Level A or AA is waiting for a person to decide, or a person decided that it is a failure. A test that waits for a person counts as not yet passed.</template>
     <template v-else-if="held === 'tests'">on at least one page a test did not finish: large images were not read for text, or the third engine gave no answer. That is not a failure. Every scan that reads the page tries it again.</template>
     <template v-else-if="held === 'covered'">at least one page opened with a box in front of it that switched off the rest of the page, so that page was not fully tested.</template>
     <template v-else>not every page could be read.</template>

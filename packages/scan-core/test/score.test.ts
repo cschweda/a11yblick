@@ -43,7 +43,7 @@ describe("scorePage", () => {
     expect(s.score).toBe(0);
   });
 
-  it("is the ratio of passed to passed + failed criteria, one decimal", () => {
+  it("is the criteria passed, as a share of those passed, failed and waiting, one decimal", () => {
     const s = score([
       result("axe", "image-alt", "passed"),
       result("axe", "color-contrast", "passed", "/html[1]/body[1]/p[1]"),
@@ -56,19 +56,17 @@ describe("scorePage", () => {
   it("a criterion with a question open is not passed, whatever else passes under it (formula 5)", () => {
     const s = score([result("axe", "image-alt", "passed"), result("axe", "color-contrast", "passed", "/html[1]/body[1]/p[1]"), result("axe", "color-contrast", "cantTell", "/html[1]/body[1]/p[2]")]);
     expect(s.criteria.find((c) => c.criterion === "1.4.3")).toMatchObject({ outcome: "needsReview", passed: 1, needsReview: 1 });
-    expect(s).toMatchObject({ score: 99.9, passed: 1, failed: 0, needsReview: 1 });
+    expect(s).toMatchObject({ score: 50, passed: 1, failed: 0, needsReview: 1 });
     // A failure is a failure, question or not.
     const failed = score([result("axe", "color-contrast", "failed", "/html[1]/body[1]/p[1]"), result("axe", "color-contrast", "cantTell", "/html[1]/body[1]/p[2]")]);
     expect(failed).toMatchObject({ score: 0, failed: 1, needsReview: 0 });
   });
 
-  it("can't-tell results are neither passed nor failed, and keep the page from 100 (formula 3)", () => {
+  it("a check that waits for a person is not failed, and counts as not yet passed (formula 6)", () => {
     const base = score([result("axe", "image-alt", "passed")]);
     const more = score([result("axe", "image-alt", "passed"), result("axe", "color-contrast", "cantTell", "/html[1]/body[1]/p[1]")]);
     expect(base.score).toBe(100);
-    expect(more).toMatchObject({ score: 99.9, passed: base.passed, failed: 0 });
-    // Below 100 they change nothing.
-    expect(ratio(2, 1, true)).toBe(ratio(2, 1));
+    expect(more).toMatchObject({ score: 50, passed: base.passed, failed: 0, needsReview: 1 });
   });
 
   it("AAA criteria never move the score", () => {
@@ -121,6 +119,23 @@ describe("scoreSet", () => {
 });
 
 describe("ratio", () => {
+  it("counts what waits for a person as not yet passed, so the score shows how much is left (formula 6)", () => {
+    expect(ratio(90, 0, 10)).toBe(90);
+    expect(ratio(90, 5, 5)).toBe(90);
+    // Answering one question with a pass moves it, and answering the last gives the 100.
+    expect(ratio(91, 0, 9)).toBe(91);
+    expect(ratio(100, 0, 0)).toBe(100);
+    // Nothing passed or failed: no score, however much waits.
+    expect(ratio(0, 0, 3)).toBeNull();
+  });
+
+  it("is 99.9 at most while one check waits, or something else is left, however small the share", () => {
+    expect(ratio(999_999, 0, 1)).toBe(99.9);
+    expect(ratio(7, 0, 0, true)).toBe(99.9);
+    // What is left and is not a check lowers nothing further.
+    expect(ratio(2, 1, 0, true)).toBe(ratio(2, 1));
+  });
+
   it("is null with no pairs, and rounds to one decimal", () => {
     expect(ratio(0, 0)).toBeNull();
     expect(ratio(1, 2)).toBe(33.3);

@@ -5,7 +5,7 @@ import type { CriterionRow } from "@a11yblick/db";
 const id = Number(useRoute().params.id);
 const route = useRoute();
 const { data } = await usePageData<{ site: { id: number; name: string }; rows: CriterionRow[] }>(`/api/sites/${id}/criteria`);
-const STATUSES = ["failing", "needs review", "passing", "not applicable", "not testable automatically"] as const;
+const STATUSES = ["failing", "needs review", "passing", "settled by a person", "not applicable", "not testable automatically"] as const;
 const status = computed(() => (typeof route.query.status === "string" ? route.query.status : ""));
 const level = computed(() => (typeof route.query.level === "string" ? route.query.level : ""));
 const rows = computed(() => data.value.rows.filter((r) => (!status.value || r.status === status.value) && (!level.value || r.level === level.value)));
@@ -57,12 +57,13 @@ const set = (key: string, event: Event) => navigateTo({ query: { ...route.query,
             <th scope="col">Status</th>
             <th scope="col" class="r">Pages failing</th>
             <th scope="col" class="r">Pages passing</th>
-            <th scope="col" class="r">Pages not counted</th>
+            <th scope="col" class="r">Pages waiting for a person</th>
+            <th scope="col" class="r">Pages settled by a person</th>
             <th scope="col" class="r">Open issues</th>
           </tr>
         </thead>
         <tbody v-for="p in principles" :key="p.n">
-          <tr class="break"><th scope="rowgroup" colspan="8">{{ p.n }}. {{ p.name }} <span class="muted">{{ plural(p.rows.length, "criterion", "criteria") }}</span></th></tr>
+          <tr class="break"><th scope="rowgroup" colspan="9">{{ p.n }}. {{ p.name }} <span class="muted">{{ plural(p.rows.length, "criterion", "criteria") }}</span></th></tr>
           <tr v-for="c in p.rows" :key="c.id" :id="`sc-${c.id}`">
             <td class="count num">{{ fmtInt(rows.indexOf(c) + 1) }}</td>
             <th scope="row" class="wide">
@@ -73,15 +74,18 @@ const set = (key: string, event: Event) => navigateTo({ query: { ...route.query,
             <td><StateWord :value="c.status" /></td>
             <td class="r" :class="c.pagesFailing > 0 ? 'tone-bad' : ''"><NuxtLink v-if="c.pagesFailing" :to="`/sites/${id}/issues?criterion=${c.id}`">{{ fmtInt(c.pagesFailing) }}<span class="sr-only"> pages failing {{ c.id }}: the issues</span></NuxtLink><span v-else class="muted">0</span></td>
             <td class="r"><NuxtLink v-if="c.pagesPassing" :to="{ path: `/sites/${id}/engines`, query: { engine: 'score', outcome: 'passed', criterion: c.id } }">{{ fmtInt(c.pagesPassing) }}<span class="sr-only"> pages passing {{ c.id }}: the checks</span></NuxtLink><span v-else class="muted">0</span></td>
-            <td class="r" :class="countTone(c.pagesReview, 'caution')">
-              <NuxtLink v-if="c.pagesReview" :to="{ path: `/sites/${id}/engines`, query: { engine: 'score', outcome: 'cantTell', criterion: c.id } }">{{ fmtInt(c.pagesReview) }}<span class="sr-only"> pages not counted for {{ c.id }}</span></NuxtLink><span v-else class="muted">0</span>
+            <td class="r" :class="countTone(c.pagesWaiting, 'caution')">
+              <NuxtLink v-if="c.pagesWaiting" :to="{ path: `/sites/${id}/engines`, query: { engine: 'score', outcome: 'cantTell', criterion: c.id } }">{{ fmtInt(c.pagesWaiting) }}<span class="sr-only"> pages waiting for a person for {{ c.id }}</span></NuxtLink><span v-else class="muted">0</span>
+            </td>
+            <td class="r">
+              <NuxtLink v-if="c.pagesSettled" :to="{ path: `/sites/${id}/engines`, query: { engine: 'score', outcome: 'settled', criterion: c.id } }">{{ fmtInt(c.pagesSettled) }}<span class="sr-only"> pages settled by a person for {{ c.id }}</span></NuxtLink><span v-else class="muted">0</span>
             </td>
             <td class="r">
               <NuxtLink v-if="c.issues" :to="`/sites/${id}/issues?criterion=${c.id}`">{{ fmtInt(c.issues) }}</NuxtLink><span v-else class="muted">0</span>
             </td>
           </tr>
         </tbody>
-        <tbody v-if="rows.length === 0"><tr><td colspan="8">No criterion matches.</td></tr></tbody>
+        <tbody v-if="rows.length === 0"><tr><td colspan="9">No criterion matches.</td></tr></tbody>
       </table>
     </div>
   </div>

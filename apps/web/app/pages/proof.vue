@@ -4,7 +4,7 @@
 // Every figure is from rule-map/traps.json, which the release gate checks
 // against a fresh run. None is this instance's data.
 useHead({ title: "Proof: what does not score 100 · a11yblick" });
-interface Tally { score: number | null; passed: number; failed: number }
+interface Tally { score: number | null; passed: number; failed: number; /** checks that wait for a person: not failed, and counted as not yet passed. An engine alone has none */ waiting?: number }
 type Trio = Record<"combined" | "alfa" | "axe", Tally>;
 interface Trap { trap: string; page: string; title: string; plain: string; fix: string | null; live: boolean; status: string; scores: Trio | null; repaired: Trio; fails: { id: string; title: string; level: string }[]; found: { snippet: string; by: string[] }[] }
 interface Shown { countedOn: string; engines: { alfa: string; axe: string }; traps: Trap[]; composite: { pages: number; broken: Trio; repaired: Trio } }
@@ -19,6 +19,8 @@ const faulty = computed(() => (t.value?.traps.filter((x) => x.fails.length) ?? [
 const live = (x: Trap, page = x.page) => `${useRuntimeConfig().public.homepage}examples/${x.trap}/${page}.html`;
 const unread = computed(() => t.value?.traps.filter((x) => !x.scores) ?? []);
 // No test failed, and something waits for a person: never 100.
+/** the tests a combined score is out of */
+const counted = (x: Tally) => x.passed + x.failed + (x.waiting ?? 0);
 const waiting = computed(() => t.value?.traps.filter((x) => x.scores && !x.fails.length && x.scores.combined.score! < 100) ?? []);
 const rows = [{ id: "alfa", name: "Alfa", maker: "Siteimprove" }, { id: "axe", name: "axe-core", maker: "Deque" }] as const;
 const file = (x: Trap) => source(`corpus/traps/pages/${x.trap}/${x.page}.html`);
@@ -59,8 +61,8 @@ const why = (x: Trap) => (x.status === "blocked" ? "Blocked: the real page was n
               <div><dt>Score</dt><dd :data-band="scoreBand(p.scores.combined.score)">{{ fmtScore(p.scores.combined.score) }}</dd></div>
               <div v-for="e in rows" :key="e.id"><dt><span class="eng" :data-engine="e.id">{{ e.name }}</span> alone</dt><dd>{{ fmtScore(p.scores[e.id].score) }}</dd></div>
             </dl>
-            <p>{{ p.scores.combined.passed }} of {{ plural(p.scores.combined.passed + p.scores.combined.failed, "test") }} passed. <template v-if="p.fails.length"><strong>Fails:</strong> <template v-for="(c, i) in p.fails" :key="c.id">{{ i ? "; " : "" }}{{ c.id }} {{ c.title }} (level {{ c.level }})</template>.</template><template v-else>No automated failure found.</template></p>
-            <p v-if="p.needsReview || p.setAside" class="small muted"><template v-if="p.needsReview">{{ plural(p.needsReview, "result") }} on this page could not be settled by automated testing and {{ p.needsReview === 1 ? "is" : "are" }} referred to a person. A page with an unresolved question cannot score 100. </template><template v-if="p.setAside">A reviewer judged {{ plural(p.setAside, "failed test") }} to have been reported in error, and {{ p.setAside === 1 ? "it counts" : "they count" }} as passed.</template></p>
+            <p>{{ p.scores.combined.passed }} of {{ plural(counted(p.scores.combined), "test") }} passed<template v-if="p.scores.combined.waiting">, and {{ p.scores.combined.waiting }} {{ p.scores.combined.waiting === 1 ? "waits" : "wait" }} for a person</template>. <template v-if="p.fails.length"><strong>Fails:</strong> <template v-for="(c, i) in p.fails" :key="c.id">{{ i ? "; " : "" }}{{ c.id }} {{ c.title }} (level {{ c.level }})</template>.</template><template v-else>No automated failure found.</template></p>
+            <p v-if="p.needsReview || p.setAside" class="small muted"><template v-if="p.needsReview">{{ plural(p.needsReview, "result") }} on this page could not be settled by automated testing and {{ p.needsReview === 1 ? "is" : "are" }} referred to a person. A test with an unresolved question counts as not yet passed. </template><template v-if="p.setAside">A reviewer judged {{ plural(p.setAside, "failed test") }} to have been reported in error, and {{ p.setAside === 1 ? "it counts" : "they count" }} as passed.</template></p>
             <p class="small muted">Scanned <AppTime :at="p.scannedAt" />. If the page has changed since, a check today can differ.</p>
             <WaveLink :url="p.url" :about="p.url" />
           </div>
@@ -86,9 +88,9 @@ const why = (x: Trap) => (x.status === "blocked" ? "Blocked: the real page was n
               </tr>
               <tr class="pub-combined">
                 <th scope="row">Combined: the score</th>
-                <td class="r">{{ t.composite.broken.combined.failed }} of {{ t.composite.broken.combined.passed + t.composite.broken.combined.failed }}</td>
+                <td class="r">{{ t.composite.broken.combined.failed }} of {{ counted(t.composite.broken.combined) }}</td>
                 <td class="r figure" :data-band="scoreBand(t.composite.broken.combined.score)">{{ fmtScore(t.composite.broken.combined.score) }}</td>
-                <td class="r">{{ t.composite.repaired.combined.failed }} of {{ t.composite.repaired.combined.passed + t.composite.repaired.combined.failed }}</td>
+                <td class="r">{{ t.composite.repaired.combined.failed }} of {{ counted(t.composite.repaired.combined) }}</td>
                 <td class="r figure" :data-band="scoreBand(t.composite.repaired.combined.score)">{{ fmtScore(t.composite.repaired.combined.score) }}</td>
               </tr>
             </tbody>
@@ -139,7 +141,7 @@ const why = (x: Trap) => (x.status === "blocked" ? "Blocked: the real page was n
 
       <section class="section" aria-labelledby="ok-h">
         <h2 id="ok-h">No failure, but a question unresolved</h2>
-        <p>Some questions cannot be settled by automated tests and are referred to a person. They are counted neither as passed nor as failed. Until a person has resolved all of them, the page’s score is limited to 99.9.</p>
+        <p>Some questions cannot be settled by automated tests and are referred to a person. A test with such a question is not counted as failed. It counts as not yet passed, so the page’s score is lower until a person has settled it.</p>
         <ul class="traps">
           <li v-for="x in waiting" :key="x.trap + x.page" class="panel trap">
             <img :src="picture(x)" width="560" height="300" alt="" loading="lazy" />
@@ -153,7 +155,7 @@ const why = (x: Trap) => (x.status === "blocked" ? "Blocked: the real page was n
         <h2 id="self-h">How to verify these results independently</h2>
         <ul>
           <li><strong>The engines were developed by other organizations.</strong> Alfa {{ t.engines.alfa }} is Siteimprove’s and axe-core {{ t.engines.axe }} is Deque’s. Both are open source and used here unmodified. Either can be run on the same page, and the results compared. One scored test was written for a11yblick, and it can only add a failure: an image whose only description is its file name, which the W3C lists as a failure (<a href="https://www.w3.org/WAI/WCAG21/Techniques/failures/F30" rel="noopener noreferrer">technique F30</a>).</li>
-          <li><strong>A third engine is used as a cross-check.</strong> IBM’s <a href="https://www.ibm.com/able/toolkit/tools/" rel="noopener noreferrer">Equal Access Checker</a> tests every page after the other two. It cannot make a test pass or fail. What it alone reports about Level A or AA is referred to a person. Until that person has decided, the check concerned is counted neither as passed nor as failed, and the page cannot score 100. IBM also offers it as a free browser extension.</li>
+          <li><strong>A third engine is used as a cross-check.</strong> IBM’s <a href="https://www.ibm.com/able/toolkit/tools/" rel="noopener noreferrer">Equal Access Checker</a> tests every page after the other two. It cannot make a test pass or fail. What it alone reports about Level A or AA is referred to a person. Until that person has decided, the check concerned is counted as not yet passed, and the page cannot score 100. IBM also offers it as a free browser extension.</li>
           <li><strong>An unrelated checker is available.</strong> <a href="https://wave.webaim.org/" rel="noopener noreferrer">WAVE</a>, from WebAIM, is free, has an engine of its own and has no part in a11yblick.</li>
           <li><strong>The test pages are public.</strong> Each can be opened from this page, and all of them can be run together with <code>pnpm corpus:traps</code> in <a :href="source('corpus/traps/run.ts')" rel="noopener noreferrer">the source</a>.</li>
           <li><strong>The figures are verified before each release.</strong> The test pages are scanned again. If a fault is missed, or a figure on this page differs from the new run, the release checks fail.</li>

@@ -3,26 +3,29 @@ import type { RuleMap } from "./rule-map.ts";
 import type { CriterionOutcome, CriterionResult, Finding, PageResult, PageScore, SetScore } from "./types.ts";
 
 /** Bump when the formula below changes; recorded on every scan (design §7.6). */
-export const FORMULA_VERSION = "5";
+export const FORMULA_VERSION = "6";
 
 /**
- * passed / (passed + failed) × 100, one decimal. null when nothing counted.
- * 100 means finished (design §7.2): nothing failed, and nothing is left for a
- * person to check. With either, the score is at most 99.9, however small the
- * share. `unfinished`: something is left. It is never counted as a failure.
+ * passed / (passed + failed + waiting) × 100, one decimal: the share of the
+ * checks that is confirmed as passed (design §7.2). null when no check passed
+ * or failed. `waiting`: checks with a question no person has judged a pass.
+ * They are not failures, and not passed yet.
+ *
+ * 100 means finished: nothing failed, waits or is otherwise left. With any of
+ * these the score is at most 99.9, however small the share. `unfinished`:
+ * something is left that is not a check of its own, such as a page not read.
  */
-export function ratio(passed: number, failed: number, unfinished = false): number | null {
-  const total = passed + failed;
-  if (total === 0) return null;
-  const score = Math.round((passed / total) * 1000) / 10;
-  return (failed > 0 || unfinished) && score >= 100 ? 99.9 : score;
+export function ratio(passed: number, failed: number, waiting = 0, unfinished = false): number | null {
+  if (passed + failed === 0) return null;
+  const score = Math.round((passed / (passed + failed + waiting)) * 1000) / 10;
+  return (failed > 0 || waiting > 0 || unfinished) && score >= 100 ? 99.9 : score;
 }
 
 /**
  * Score one page (design §7.1–7.2). The unit is a (page, WCAG 2.1 A/AA
  * criterion) pair:
  *   failed          at least one finding charged to the criterion failed
- *   needs review    none failed, and at least one waits for a person; neither passed nor failed
+ *   needs review    none failed, and at least one waits for a person; not failed, and not passed yet
  *   passed          at least one was applicable, none failed, and none waits
  *   not applicable  nothing applied
  */
@@ -65,7 +68,7 @@ export function scorePage(findings: Finding[], map: RuleMap): PageScore {
 
   // Any undecided result, also on a criterion that failed elsewhere on the page.
   const unfinished = criteria.some((row) => row.needsReview > 0);
-  return { score: ratio(passed, failed, unfinished), passed, failed, needsReview, notApplicable, criteria, notTestable: notTestable(map) };
+  return { score: ratio(passed, failed, needsReview, unfinished), passed, failed, needsReview, notApplicable, criteria, notTestable: notTestable(map) };
 }
 
 /**
@@ -92,7 +95,7 @@ export function scoreSet(pages: PageResult[], map: RuleMap): SetScore {
     unfinished ||= page.score.criteria.some((row) => row.needsReview > 0);
   }
   return {
-    score: ratio(passed, failed, unfinished),
+    score: ratio(passed, failed, needsReview, unfinished),
     passed,
     failed,
     pagesIncluded: included,

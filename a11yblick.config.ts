@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.44",
+  version: "1.0.45",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -324,8 +324,12 @@ export const instance = {
    * page and Admin → System say it is down.
    */
   workerSilentSeconds: 90,
+  /** With less of the disk free than this, in percent, the status page and /health say it is low. */
+  diskLowPercent: 10,
   /** How many scans the status page lists under its counts (those running, waiting, or ended in the last day). */
   statusScansListed: 50,
+  /** How many groups of elements built the same way Needs review lists at once, the largest first; the next follow as these are judged. */
+  focusGroupsListed: 50,
   /**
    * When the server's memory counts as low, as the part still available
    * (without swapping) of the whole. An admin's status page says so, and an

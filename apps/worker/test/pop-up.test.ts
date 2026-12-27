@@ -32,7 +32,7 @@ afterAll(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
-it("a check of one page: held at 99.9 behind the box, and the page itself once the button is named", async () => {
+it("a check of one page: held below 100 behind the box, and the page itself once the button is named", async () => {
   const db = openDb(":memory:");
   const site = upsertSite(db, { name: "Editor", baseUrl: origin });
   const check = async () => {
@@ -41,7 +41,8 @@ it("a check of one page: held at 99.9 behind the box, and the page itself once t
     return getSpotCheck(db, id)!.result as SpotResult;
   };
   const before = await check();
-  expect(before.score).toMatchObject({ failed: 0, value: 99.9 });
+  expect(before.score).toMatchObject({ failed: 0 });
+  expect(before.score!.value).toBeLessThan(100);
   expect(before.popUp).toMatchObject({ buttons: ["Not now"], pressed: null });
   updateSite(db, site.id, { pressFirst: "Not now" });
   const after = await check();

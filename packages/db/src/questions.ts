@@ -43,14 +43,15 @@ const asked: Record<string, Asked> = {
       const now = scoreShown(db, siteId);
       const history = scoreHistory(db, siteId, 1_000_000);
       const first = history.find((h) => h.score !== null);
+      const step = history.findLast((h) => h.byRule);
       return {
         answer:
           now.score === null
             ? "There is no score yet: no page has been scanned with a result."
-            : `The automated WCAG 2.1 AA score is ${now.score}, from ${n(now.pagesIncluded, "page")}.${first ? ` The first score on record is ${first.score}, on ${day(first.at)}.` : ""} It is the result of automated testing, not a statement of conformance.`,
+            : `The automated WCAG 2.1 AA score is ${now.score}, from ${n(now.pagesIncluded, "page")}.${first ? ` The first score on record is ${first.score}, on ${day(first.at)}.` : ""}${step ? ` The way the score is worked out changed on ${day(step.at)}, which made it ${step.score}: a figure from before that day cannot be compared with one from after it.` : ""} It is the result of automated testing, not a statement of conformance.`,
         brief: ["when (UTC)", "score", "pages counted", "pages not read", "because of", "what changed in the tool"],
-        header: ["when (UTC)", "score", "pages counted", "pages not read", "provisional", "because of", "scan", "what changed in the tool", "note"],
-        rows: history.reverse().map((h) => [h.at, h.score, h.pagesIncluded, h.pagesNotRead, h.provisional ? "yes" : "no", h.cause === "scan" ? "a scan" : "a reviewer’s decision", h.scanId, h.versionChange ?? "", h.note ?? ""]),
+        header: ["when (UTC)", "score", "pages counted", "pages not read", "provisional", "because of", "scan", "what changed in the tool", "note", "checks waiting for a person"],
+        rows: history.reverse().map((h) => [h.at, h.score, h.pagesIncluded, h.pagesNotRead, h.provisional ? "yes" : "no", h.cause === "scan" ? "a scan" : h.byRule ? "a change in how the score is worked out" : "a reviewer’s decision", h.scanId, h.versionChange ?? "", h.note ?? "", h.waiting ?? "not kept"]),
       };
     },
   },
@@ -68,7 +69,7 @@ const asked: Record<string, Asked> = {
         answer: done.length ? `${n(done.length, "scan")} completed since ${day(done.at(-1)!.finishedAt)}. The last one finished on ${day(done[0]!.finishedAt)}.` : "No scan has been completed yet.",
         brief: ["scan", "started (UTC)", "finished (UTC)", "kind", "result", "pages read", "score after"],
         header: ["scan", "started (UTC)", "finished (UTC)", "kind", "started by", "result", "pages read", "score after", "engines"],
-        rows: rows.map((s) => [s.id, s.startedAt, s.finishedAt, s.type, s.trigger, s.state, s.pagesDone, s.score, s.engines]),
+        rows: rows.map((s) => [s.id, s.startedAt, s.finishedAt, s.type, s.trigger, s.state, s.pagesRead, s.score, s.engines]),
       };
     },
   },
@@ -77,12 +78,12 @@ const asked: Record<string, Asked> = {
     ask(db, siteId) {
       const table = criteriaTable(db, siteId);
       const count = (status: string) => table.filter((c) => c.status === status).length;
-      const order = ["failing", "needs review", "passing", "not applicable", "not testable automatically"];
+      const order = ["failing", "needs review", "passing", "settled by a person", "not applicable", "not testable automatically"];
       return {
         answer: `Of the ${table.length} level A and AA success criteria, automated tests found failures of ${count("failing")}. ${n(count("not testable automatically"), "criterion", "criteria")} cannot be tested by a machine at all, and a person must check ${count("not testable automatically") === 1 ? "it" : "them"}.`,
         brief: ["criterion", "name", "level", "result", "pages failing", "open issues"],
-        header: ["criterion", "name", "level", "result", "pages failing", "pages passing", "pages not counted", "open issues", "W3C explanation"],
-        rows: [...table].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || b.pagesFailing - a.pagesFailing).map((c) => [c.id, c.title, c.level, c.status, c.pagesFailing, c.pagesPassing, c.pagesReview, c.issues, c.understanding]),
+        header: ["criterion", "name", "level", "result", "pages failing", "pages passing", "pages waiting for a person", "pages settled by a person", "open issues", "W3C explanation"],
+        rows: [...table].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || b.pagesFailing - a.pagesFailing).map((c) => [c.id, c.title, c.level, c.status, c.pagesFailing, c.pagesPassing, c.pagesWaiting, c.pagesSettled, c.issues, c.understanding]),
       };
     },
   },
@@ -185,7 +186,7 @@ const asked: Record<string, Asked> = {
         .all(siteId) as { check_id: string; name: string | null; criteria: string; items: number; pages: number }[];
       const items = rows.reduce((sum, r) => sum + r.items, 0);
       return {
-        answer: items ? `${n(items, "result")} ${items === 1 ? "is" : "are"} waiting for a person. None is counted as a failure. The checks concerned are counted neither as passed nor as failed, unless another result makes them fail, and while one waits the site cannot score 100.` : "No question is waiting for a person. Criteria a machine cannot test still need a person.",
+        answer: items ? `${n(items, "result")} ${items === 1 ? "is" : "are"} waiting for a person. None is counted as a failure. The checks concerned are counted as not yet passed, unless another result makes them fail, so the score is lower until they are settled.` : "No question is waiting for a person. Criteria a machine cannot test still need a person.",
         brief: ["what is checked", "criteria", "places", "pages"],
         header: ["what is checked", "criteria", "places", "pages"],
         rows: rows.map((r) => [titleOf(r.check_id, r.name), aa(storedTexts(stored(r.criteria))), r.items, r.pages]),

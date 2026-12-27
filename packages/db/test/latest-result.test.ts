@@ -46,10 +46,11 @@ describe("the indexes for the newest result, what was judged a pass, and a site'
   afterEach(() => vi.restoreAllMocks());
 
   it("change nothing a screen shows, in a database that already had scans", () => {
-    const db = openDb(":memory:", { migrations: loadMigrations().slice(0, own) });
+    // Every migration but this one, whose own words run afterwards.
+    const db = openDb(":memory:", { migrations: loadMigrations().map((m, i) => (i === own ? { ...m, sql: "select 1" } : m)) });
     const site = fill(db);
     const before = screens(db, site);
-    expect(migrate(db)).toContain(own + 1);
+    db.exec(loadMigrations()[own]!.sql);
     expect(screens(db, site)).toBe(before);
     expect(foreignSchema(db)).toEqual([]);
     expect(db.prepare("pragma integrity_check").get()).toEqual({ integrity_check: "ok" });

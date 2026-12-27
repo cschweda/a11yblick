@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// The same indicator in the footer of every page, in a sentence.
+// The same indicator in the bar at the end of every screen, in a sentence.
 const { level } = useStatus();
-const word = computed(() => ({ unknown: "Status", ok: "All systems operational", degraded: "Degraded: the scanner is not answering", down: "Outage" })[level.value]);
+const word = computed(() => ({ unknown: "Status", ok: "All systems operational", degraded: "Degraded: something needs attention", down: "Outage" })[level.value]);
 </script>
 
 <template>

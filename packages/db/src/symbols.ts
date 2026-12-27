@@ -1,3 +1,4 @@
+import { sameAsShown, shownKey } from "./shown.ts";
 import type { Db } from "./open.ts";
 import { judged } from "./store.ts";
 
@@ -39,7 +40,7 @@ interface HowMany {
   items: number;
 }
 export interface SymbolsOnly {
-  waiting: HowMany;
+  waiting: HowMany & { shown: string };
   /** passed this way, and standing */
   passed: HowMany;
   /** the symbols that wait, those on the most elements first, each with one element's name as an example */
@@ -53,6 +54,8 @@ const waiting = (db: Db, siteId: number): Row[] =>
 const keyOf = (r: Row) => JSON.stringify([r.node_path, r.snippet]);
 const countOf = (rows: Row[]): HowMany => ({ elements: new Set(rows.map(keyOf)).size, items: rows.length });
 
+const shownOf = (rows: Row[]): string => shownKey(rows.map((r) => `${r.id} ${r.snippet ?? ""}`));
+
 export function symbolsOnly(db: Db, siteId: number): SymbolsOnly {
   const open = waiting(db, siteId);
   const shows = new Map<string, { symbol: string; elements: number; name: string }>();
@@ -63,15 +66,17 @@ export function symbolsOnly(db: Db, siteId: number): SymbolsOnly {
     else shows.set(symbol, { symbol, elements: 1, name });
   }
   const passed = db.prepare("select id, node_path, snippet from review_items where site_id = ? and present = 1 and basis = 'symbol'").all(siteId) as unknown as Row[];
-  return { waiting: countOf(open), passed: countOf(passed), shows: [...shows.values()].sort((a, b) => b.elements - a.elements) };
+  return { waiting: { ...countOf(open), shown: shownOf(open) }, passed: countOf(passed), shows: [...shows.values()].sort((a, b) => b.elements - a.elements) };
 }
 
 /** One person's pass for all of them. Never writes over a verdict. */
-export function passSymbols(db: Db, siteId: number, reviewer: string): number {
+export function passSymbols(db: Db, siteId: number, reviewer: string, shown?: string): number {
   return judged(db, siteId, "every link and button that shows only a symbol was passed", () => {
+    const rows = waiting(db, siteId);
+    sameAsShown(shownOf(rows), shown);
     const at = new Date().toISOString();
-    const pass = db.prepare("update review_items set verdict = 'pass', reviewer = ?, note = null, reviewed_at = ?, basis = 'symbol' where id = ? and verdict = 'unreviewed'");
-    return waiting(db, siteId).reduce((n, r) => n + Number(pass.run(reviewer, at, r.id).changes), 0);
+    const pass = db.prepare("update review_items set verdict = 'pass', reviewer = ?, note = null, reviewed_at = ?, basis = 'symbol', reopen_scan = null where id = ? and verdict = 'unreviewed'");
+    return rows.reduce((n, r) => n + Number(pass.run(reviewer, at, r.id).changes), 0);
   });
 }
 

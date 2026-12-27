@@ -44,6 +44,7 @@ export default defineNitroPlugin(async (nitro) => {
       if (forgotten.length) say({ event: "access-withdrawn", reason: "sites no longer exist", siteIds: forgotten });
     }],
     ["scores under a new rule", () => lib.recordFormula(scanDb())],
+    ["what group passes rest on", () => lib.rememberAlike(scanDb())],
     // Chosen before the scanner took pictures of them, or in a restored backup.
     ["pages chosen for Proof", () => lib.markProofPages(scanDb(), auth.publicSettings(accounts).proofPages)],
   ]);

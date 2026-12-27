@@ -4,7 +4,7 @@
   "pages": {
     "flawed": {
       "status": "scanned",
-      "score": 99.9,
+      "score": 85.7,
       "failedCriteria": [],
       "none": [{ "check": "image-alt", "outcome": "failed" }]
     },

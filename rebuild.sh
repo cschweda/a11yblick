@@ -120,6 +120,10 @@ BEFORE="$(git -C "$HERE" rev-parse --short HEAD)"
 if [ "$PULL" -eq 1 ]; then git -C "$HERE" pull --ff-only; fi
 AFTER="$(git -C "$HERE" rev-parse --short HEAD)"
 echo "  $BEFORE -> $AFTER"
+# Shown at the end of every screen of the app.
+A11YBLICK_COMMIT="$(git -C "$HERE" rev-parse HEAD)"
+A11YBLICK_COMMITTED_AT="$(git -C "$HERE" log -1 --format=%cI)"
+export A11YBLICK_COMMIT A11YBLICK_COMMITTED_AT
 
 # Step 4's "previous" tag has to be made before the build replaces
 # `current`: keep what is running now under another name.

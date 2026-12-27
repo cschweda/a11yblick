@@ -1,5 +1,15 @@
 // a11yblick's web app: Nuxt 4 + Nuxt UI v4 (design §11).
+import { execFileSync } from "node:child_process";
 import config from "../../a11yblick.config.ts";
+
+/** What git says of the newest commit. The image is built without git: there, rebuild.sh hands both over (NUXT_PUBLIC_COMMIT, NUXT_PUBLIC_COMMITTED_AT). */
+function newestCommit(format: string): string {
+  try {
+    return execFileSync("git", ["log", "-1", `--format=${format}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return "";
+  }
+}
 
 export default defineNuxtConfig({
   compatibilityDate: "2026-12-01",
@@ -39,8 +49,8 @@ export default defineNuxtConfig({
     // See server/utils/core.ts.
     experimental: { asyncContext: false },
   },
-  // Read by pages: the address of the project's own site, linked in the footer, the version a printed sheet names.
-  runtimeConfig: { public: { version: config.instance.version, what: config.instance.what, notFiles: config.instance.notFiles, homepage: config.instance.homepage, repository: config.instance.repository, sourceBranch: config.instance.sourceBranch } },
+  // Read by pages: the address of the project's own site, linked in the bar at the end of every screen, the version a printed sheet names, and the commit it was built from.
+  runtimeConfig: { public: { version: config.instance.version, commit: newestCommit("%H"), committedAt: newestCommit("%cI"), what: config.instance.what, notFiles: config.instance.notFiles, homepage: config.instance.homepage, repository: config.instance.repository, sourceBranch: config.instance.sourceBranch } },
   typescript: { strict: true },
   // Dev server: this machine only.
   devServer: { host: "localhost", port: config.ports.web.dev },

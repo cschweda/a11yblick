@@ -70,7 +70,7 @@ describe("what comes of it", () => {
     const passed = { ...finding, check: "image-alt", outcome: "passed" as const, label: "both-agree" as const };
     // Another check of the page passed; under 1.1.1 itself, an image that passed does not make the criterion passed while this waits.
     const title = { ...passed, check: "document-title", criteria: ["2.4.2"] };
-    expect(scorePage([title, passed, finding], map)).toMatchObject({ score: 99.9, passed: 1, failed: 0, needsReview: 1 });
+    expect(scorePage([title, passed, finding], map)).toMatchObject({ score: 50, passed: 1, failed: 0, needsReview: 1 });
     expect(scorePage([finding], map)).toMatchObject({ score: null, passed: 0, failed: 0, needsReview: 1 });
   });
 });
@@ -88,7 +88,7 @@ describe("a flyer on a page", () => {
       expect(finding).toMatchObject({ outcome: "needsReview", label: "own-review", criteria: ["1.1.1"], scored: true });
       expect(finding.snippet).toContain("flyer");
       expect(page!.imageText).toEqual({ asked: [], unread: 0, missed: [finding.nodePath] });
-      expect(page!.score!.score).toBe(99.9);
+      expect(page!.score).toMatchObject({ score: 85.7, passed: 6, failed: 0, needsReview: 1 });
     } finally {
       settings.imageMs = usual;
       await browser.close();
@@ -103,7 +103,7 @@ describe("a flyer on a page", () => {
       expect(flawed!.imageText).toMatchObject({ unread: 0, asked: [{ words: expect.any(Number), missing: expect.any(Number), pdf: false }] });
       const finding = flawed!.findings.find((f) => f.check === IMAGE_TEXT_CHECK)!;
       expect(flawed!.screenshot!.places.find((p) => p.path === finding.nodePath)).toMatchObject({ w: 480, h: 600 });
-      expect(flawed!.score!).toMatchObject({ score: 99.9, failed: 0 });
+      expect(flawed!.score!).toMatchObject({ score: 85.7, passed: 6, failed: 0, needsReview: 1 });
       expect(twin!.score!.score).toBe(100);
       expect(JSON.stringify([flawed!.imageText, flawed!.findings])).not.toMatch(/interpreters|riverside/i);
       expect(twin!.imageText).toEqual({ asked: [], unread: 0, missed: [] });

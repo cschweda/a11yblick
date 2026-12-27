@@ -72,13 +72,13 @@ function rig() {
     const score = siteScore(db, site);
     const images = imagePages(db, site);
     expect(rows.at(-1)).toMatchObject({
-      cause: kind, score: score.score, passed: score.passed, failed: score.failed, needs_review: score.needsReview, pages_included: score.pagesIncluded, pages_excluded: score.pagesExcluded.length,
+      cause: kind, score: score.score, passed: score.passed, failed: score.failed, needs_review: score.needsReview, waiting: score.waiting, pages_included: score.pagesIncluded, pages_excluded: score.pagesExcluded.length,
       false_positives: score.falsePositives, provisional: score.provisional ? 1 : 0, pages_not_read: score.pagesNotRead, image_pages: images.looked ? images.pages : null,
     });
     const entry = ledgerEntries(db, { siteId: site, limit: 1 }).rows[0]!;
     expect(entry.kind).toBe(kind);
     expect((JSON.parse(entry.entry) as { score: unknown }).score).toEqual({
-      score: score.score, passed: score.passed, failed: score.failed, needsReview: score.needsReview, pagesIncluded: score.pagesIncluded, pagesExcluded: score.pagesExcluded.length, falsePositives: score.falsePositives,
+      score: score.score, passed: score.passed, failed: score.failed, needsReview: score.needsReview, waiting: score.waiting, pagesIncluded: score.pagesIncluded, pagesExcluded: score.pagesExcluded.length, falsePositives: score.falsePositives, held: score.held, formula: FORMULA_VERSION,
     });
     expect(verifyLedger(db).ok).toBe(true);
     return score;
@@ -155,11 +155,11 @@ describe("settling a score", () => {
   it("notices the last question answered and one taken back", () => {
     const { db, scan, item, settled } = rig();
     scan({ "/": { asks: ["2.4.7"] } });
-    expect(settled("scan", 1)).toMatchObject({ score: 99.9, held: "review" });
+    expect(settled("scan", 1)).toMatchObject({ score: 66.7, held: "review" });
     setVerdict(db, item("check-2.4.7"), "pass", "ada@example.org");
     expect(settled("review", 2)).toMatchObject({ score: 100, held: null });
     setVerdict(db, item("check-2.4.7"), "unreviewed", "ada@example.org");
-    expect(settled("review", 3)).toMatchObject({ score: 99.9, held: "review" });
+    expect(settled("review", 3)).toMatchObject({ score: 66.7, held: "review" });
   });
 
   it("settles what is passed or taken back all at once", () => {
@@ -193,7 +193,7 @@ describe("settling a score", () => {
 
   it("keeps a page whose stored results cannot be read in the score's pages, and out of the image count", () => {
     for (const bad of ["not json", "[]", "7"]) {
-      const { db, site, scan, issue, item, history, settled } = rig();
+      const { db, site, scan, issue, item, settled } = rig();
       scan({ "/file": { image: "file" }, "/text": { image: "text" }, "/fails": { fails: ["1.4.3"] }, "/asks": { asks: ["2.4.7"] } });
       expect(imagePages(db, site).pages).toBe(2);
       db.prepare("update page_results set pairs = ? where page_id = (select id from pages where url like '%/file')").run(bad);
@@ -201,11 +201,11 @@ describe("settling a score", () => {
       expect(settled("review", 2)).toMatchObject({ pagesIncluded: 4 });
       expect(imagePages(db, site).pages).toBe(1);
       setVerdict(db, item("check-2.4.7"), "pass", "ada@example.org");
-      expect(history()).toHaveLength(2); // nothing failed and the image question is open: 99.9 before and after
+      expect(settled("review", 3)).toMatchObject({ failed: 0, waiting: 1, held: "review" }); // the image question is still open
       setVerdict(db, item("image-of-text"), "pass", "ada@example.org");
-      settled("review", 3);
+      settled("review", 4);
       scan({ "/file": { status: "failed" }, "/text": { image: "text" } });
-      expect(settled("scan", 4)).toMatchObject({ pagesIncluded: 4 });
+      expect(settled("scan", 5)).toMatchObject({ pagesIncluded: 4 });
       expect(imagePages(db, site).pages).toBe(0);
     }
   });

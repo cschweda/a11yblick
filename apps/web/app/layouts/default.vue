@@ -1,7 +1,6 @@
 <script setup lang="ts">
 const me = useMe();
-// The name and mark lead to this app's own front page; the project's site is linked in the footer.
-const homepage = useRuntimeConfig().public.homepage;
+// The name and mark lead to this app's own front page; the project's site is linked in the bar at the end.
 const route = useRoute();
 const colorMode = useColorMode();
 const { announcement, start } = useLive();
@@ -85,8 +84,8 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
       <slot />
     </main>
     <footer class="foot">
-      <p><HealthMark /> · <a :href="homepage">About a11yblick</a></p>
       <p>Automated checks find some accessibility problems, not all of them. The score counts what two rule engines can test on the pages that were scanned; it is not a statement about the whole site, and a person still has to check what a machine cannot.</p>
+      <BottomBar />
     </footer>
     <div class="sr-only" role="status" aria-live="polite">{{ announcement }}</div>
   </div>

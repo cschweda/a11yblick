@@ -1,6 +1,6 @@
 import { FORMULA_VERSION, loadRuleMap } from "@a11yblick/scan-core";
 import { describe, expect, it } from "vitest";
-import { finishScan, ledgerEntries, openDb, pageList, publicSummary, recordFormula, reviewList, scoreHistory, setPageAside, setVerdict, siteScore, startScan, storePage, upsertSite, verifyLedger } from "../src/index.ts";
+import { answerQuestion, finishScan, ledgerEntries, openDb, pageList, publicSummary, recordFormula, reviewList, scoreHistory, setPageAside, setVerdict, siteScore, siteSummaries, startScan, storePage, upsertSite, verifyLedger } from "../src/index.ts";
 
 // 100 means finished (design §7.2, formula 3): no test failed, every page was
 // read, and nothing about WCAG 2.1 A or AA waits for a person.
@@ -89,5 +89,27 @@ describe("100 means finished", () => {
     expect((db.prepare("select note, formula_version as v from score_history order by id desc limit 1").get() as { note: string; v: string })).toMatchObject({ v: FORMULA_VERSION, note: expect.stringContaining("no reported question is unresolved") });
     recordFormula(db);
     expect(scoreHistory(db, site)).toHaveLength(2);
+  });
+
+  it("no screen that says how a score has moved counts a change of the rule as a change of the site", () => {
+    const { db, site, scan } = rig();
+    const choice = { enabled: true, owner: "", contactName: "", contactEmail: "", allSites: false, siteIds: [site], proofPages: [] } as never;
+    scan({ "/": [["1.4.3"]] });
+    scan({ "/": [["1.4.3"]] });
+    db.prepare("update score_history set score = 98, formula_version = '5'").run();
+    expect(publicSummary(db, choice).sites[0]).toMatchObject({ first: { score: 98 }, trend: [{ score: 98 }, { score: 98 }] });
+    recordFormula(db);
+    // From here the figures are of one kind: the first is the one the new rule gave.
+    expect(publicSummary(db, choice).sites[0]).toMatchObject({ score: 99.9, first: null, change: null, trend: [{ score: 99.9 }], scans: 2 });
+    expect(siteSummaries(db, null)[0]!.trend.map((p) => p.score)).toEqual([99.9]);
+    scan({ "/": [] });
+    expect(publicSummary(db, choice).sites[0]).toMatchObject({ score: 100, first: { score: 99.9 }, change: 0.1, trend: [{ score: 99.9 }, { score: 100 }] });
+    expect(siteSummaries(db, null)[0]!.trend.map((p) => p.score)).toEqual([99.9, 100]);
+    // The whole history stays, with the step marked for what it is.
+    expect(scoreHistory(db, site).map((p) => [p.score, p.versionChange])).toEqual([[98, null], [98, null], [99.9, expect.stringContaining("score formula: 5 →")], [100, null]]);
+    expect(scoreHistory(db, site).map((p) => p.byRule)).toEqual([false, false, true, false]);
+    const answer = answerQuestion(db, site, "score")!;
+    expect(answer.answer).toContain("cannot be compared");
+    expect(answer.rows.map((r) => r[5])).toEqual(["a scan", "a change in how the score is worked out", "a scan", "a scan"]);
   });
 });

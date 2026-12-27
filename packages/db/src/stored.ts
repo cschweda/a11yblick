@@ -83,3 +83,9 @@ export function storedPopUp(text: string | null | undefined): PopUp | null {
   if (!isRecord(v)) return null;
   return { behind: Math.max(0, storedNumber(v.behind)), buttons: storedTexts(v.buttons).slice(0, 10), pressed: typeof v.pressed === "string" ? v.pressed : null };
 }
+
+/** Who had passed an item that a scan opened again. */
+export function storedReopened(text: string | null | undefined): { by: string; at: string; scan: number; on: string } | null {
+  const r = storedRecord(text);
+  return r && typeof r.by === "string" && typeof r.at === "string" && typeof r.scan === "number" && typeof r.on === "string" ? { by: r.by, at: r.at, scan: r.scan, on: r.on } : null;
+}

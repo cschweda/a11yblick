@@ -93,6 +93,7 @@ const STATES: Record<string, [string, string]> = {
   failing: ["●", "Failing"],
   passing: ["✓", "Passing"],
   "needs review": ["?", "Needs review"],
+  "settled by a person": ["✓", "Settled by a person"],
   "not applicable": ["–", "Not applicable"],
   "not testable automatically": ["○", "Not testable automatically"],
   passed: ["✓", "Passed"],
@@ -160,12 +161,12 @@ const ANSWER: Record<string, string> = { failed: "Failed.", cantTell: "Could not
  * from before that, what the agreement label alone can say.
  */
 export function engineReasons(agreement: string, notes: { engine: string; rule: string; outcome: string; message: string }[]): { engine: string; answer: string; why: string }[] {
-  if (agreement === "own-review") return [{ engine: "Why it is not counted", answer: "", why: "Neither engine reads the text in an image. a11yblick does, and either found a lot of it that is not on the page or could not read this image. Whether the page says what the image says is for a person to judge." }];
+  if (agreement === "own-review") return [{ engine: "Why a person is asked", answer: "", why: "Neither engine reads the text in an image. a11yblick does, and either found a lot of it that is not on the page or could not read this image. Whether the page says what the image says is for a person to judge." }];
   if (agreement === "ibm-only") {
     const said = plainReason(notes.find((n) => n.engine === "ibm")?.message ?? "");
     return [
       { engine: "IBM Equal Access", answer: ANSWER.failed!, why: `${said} Rule: ${notes[0]?.rule ?? "not kept"}.`.trim() },
-      { engine: "Why it is not counted", answer: "", why: "Alfa and axe-core, whose results make the score, do not report this. IBM’s engine is a cross-check and cannot make a check fail, so a person has to look. Until then the check is counted neither as passed nor as failed." },
+      { engine: "Why a person is asked", answer: "", why: "Alfa and axe-core, whose results make the score, do not report this. IBM’s engine is a cross-check and cannot make a check fail, so a person has to look. Until then the check is counted as not yet passed, which lowers the score, and not as failed." },
     ];
   }
   if (agreement === "own-check")
@@ -197,7 +198,7 @@ export function engineReasons(agreement: string, notes: { engine: string; rule: 
     return { engine: engineWord(engine), answer: ANSWER[answer] ?? answer, why };
   });
   const out = rows.filter((row) => row !== null);
-  if (agreement === "low-trust-review") out.push({ engine: "Why it is not counted", answer: "", why: "Only one engine reported it, by a rule that has failed pages the W3C’s own tests say are right. A person has to look." });
+  if (agreement === "low-trust-review") out.push({ engine: "Why a person is asked", answer: "", why: "Only one engine reported it, by a rule that has failed pages the W3C’s own tests say are right. A person has to look." });
   if (agreement === "needs-review" && !notes.length) out.push({ engine: "Both engines", answer: "", why: "Neither could settle this without a person. The exact reasons were not kept: scans keep them since version 1.0.9." });
   return out;
 }
@@ -273,10 +274,17 @@ export const seesAll = (role: string | undefined): boolean => role === "admin" |
  * Why the site's score is not between, or an average of, the two engines' own
  * figures: said wherever the three stand together, with the counts behind each.
  */
-export function notAverage(score: { passed: number; failed: number }, engines: { alfa: { passed: number; failed: number }; axe: { passed: number; failed: number } }): string {
+export function notAverage(score: { passed: number; failed: number; waiting: number }, engines: { alfa: { passed: number; failed: number }; axe: { passed: number; failed: number } }): string {
   const of = (x: { passed: number; failed: number }) => `${fmtInt(x.passed)} of ${fmtInt(x.passed + x.failed)}`;
-  return `Each figure is passed checks divided by checks settled. Combined: ${of(score)}. Alfa alone: ${of(engines.alfa)}. axe-core alone: ${of(engines.axe)}. The two engines test different success criteria, so together they settle a different number of checks than either does alone, and the score can be higher or lower than both of their figures.`;
+  const combined = `${fmtInt(score.passed)} of ${fmtInt(score.passed + score.failed + score.waiting)}`;
+  return `Each figure is the checks passed, as a share of the checks it counts. Combined: ${combined}. Alfa alone: ${of(engines.alfa)}. axe-core alone: ${of(engines.axe)}. The combined score also counts the checks that wait for a person, as not yet passed. An engine’s own figure leaves out the checks that engine could not decide. The two engines also test different success criteria, so the score can be higher or lower than both of their figures.`;
 }
+
+/** Checks in no figure (design §7.1): what a person settled where no engine could. Said wherever the score's checks are counted. */
+export const settledWords = (score: { needsReview: number; waiting: number }): string => {
+  const n = score.needsReview - score.waiting;
+  return n > 0 ? `${plural(n, "more check is", "more checks are")} in no figure: no engine could pass or fail ${n === 1 ? "it" : "them"}, and no question about ${n === 1 ? "it" : "them"} is open.` : "";
+};
 
 /** A chart of scores in words, for someone who cannot see its line: where it began, where it is, and how far it went between. */
 export function trendText(points: { at: string; score: number }[], timeZone: string, label = "Score"): string {

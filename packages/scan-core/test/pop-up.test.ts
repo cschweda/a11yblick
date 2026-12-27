@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { probePage, scanPage } from "../src/scan.ts";
+import { ratio } from "../src/score.ts";
 
 // A page that opens with a box in front and the rest switched off (design
 // §5.15): what is behind the box is not fully tested, so the result says so, and
@@ -85,7 +86,10 @@ describe("a box in front of the page", () => {
     expect(r.popUp!.behind).toBeGreaterThan(3);
     // Behind a dialog of the browser's own, Alfa still reads and axe-core does not.
     if (path === "/native") expect(r.findings.find((f) => f.check === "image-alt" && f.outcome === "failed")!.foundBy).toEqual(["alfa"]);
-    else expect(r.score).toMatchObject({ failed: 0, score: 99.9 });
+    else {
+      expect(r.score).toMatchObject({ failed: 0, score: ratio(r.score!.passed, 0, r.score!.needsReview, true) });
+      expect(r.score!.score).toBeLessThan(100);
+    }
   }, 60_000);
 
   it("names the buttons in the box, with no address in them", async () => {

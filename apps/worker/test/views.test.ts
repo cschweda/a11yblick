@@ -71,7 +71,7 @@ describe("the overview and the one score", () => {
     expect(overview.score.score).toBe(score.score);
     expect(overview.levels.A.passed + overview.levels.AA.passed).toBe(score.passed);
     expect(overview.levels.A.failed + overview.levels.AA.failed).toBe(score.failed);
-    expect(overview.levels.A.needsReview + overview.levels.AA.needsReview).toBe(score.needsReview);
+    expect(overview.levels.A.waiting + overview.levels.AA.waiting).toBe(score.waiting);
     expect(pointsGained(r.db, r.siteId).score).toBe(score.score);
     expect(overview.score.pagesIncluded).toBe(14);
     expect(overview.versions?.engines).toMatch(/^alfa .* \/ axe /);
@@ -332,7 +332,7 @@ describe("tables", () => {
     }
     // Every count in the success criteria table opens onto that many checks, whichever engine settled them.
     for (const row of criteriaTable(r.db, r.siteId)) {
-      for (const [outcome, n] of [["failed", row.pagesFailing], ["passed", row.pagesPassing], ["cantTell", row.pagesReview]] as const) {
+      for (const [outcome, n] of [["failed", row.pagesFailing], ["passed", row.pagesPassing], ["cantTell", row.pagesWaiting], ["settled", row.pagesSettled]] as const) {
         expect(engineDetail(r.db, r.siteId, { engine: "score", outcome, criterion: row.id, limit: 500 }).total, `${row.id} ${outcome}`).toBe(n);
       }
     }

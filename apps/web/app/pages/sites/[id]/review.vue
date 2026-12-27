@@ -105,7 +105,7 @@ async function judgeMeasured(verdict: "pass" | "unreviewed", why?: string) {
   bulk.value = true;
   error.value = "";
   try {
-    const { items } = await api<{ items: number }>(`/api/sites/${id}/review-measured`, { method: "POST", body: { verdict, ...(why ? { reported: true, reason: why } : {}) } });
+    const { items } = await api<{ items: number }>(`/api/sites/${id}/review-measured`, { method: "POST", body: { verdict, ...(verdict === "pass" ? { shown: data.value.enough?.[why ? "reported" : "waiting"].shown } : {}), ...(why ? { reported: true, reason: why } : {}) } });
     said.value = verdict === "pass" ? `Recorded: a pass, for ${plural(items, "item")}.` : `Verdicts withdrawn, for ${plural(items, "item")}.`;
     asking.value = false;
     askingReported.value = false;
@@ -132,7 +132,7 @@ async function judgeSymbols(verdict: "pass" | "unreviewed") {
   bulk.value = true;
   error.value = "";
   try {
-    const { items } = await api<{ items: number }>(`/api/sites/${id}/review-symbols`, { method: "POST", body: { verdict } });
+    const { items } = await api<{ items: number }>(`/api/sites/${id}/review-symbols`, { method: "POST", body: { verdict, ...(verdict === "pass" ? { shown: data.value.symbols?.waiting.shown } : {}) } });
     said.value = verdict === "pass" ? `Recorded: a pass, for ${plural(items, "item")}.` : `Verdicts withdrawn, for ${plural(items, "item")}.`;
     askingSymbols.value = false;
     await refresh();
@@ -157,7 +157,7 @@ async function judgeFocus(verdict: "pass" | "unreviewed", group?: FocusGroup) {
   bulk.value = true;
   error.value = "";
   try {
-    const { items } = await api<{ items: number }>(`/api/sites/${id}/review-focus`, { method: "POST", body: { verdict, ...(group ? { group: { key: group.key, items: group.items } } : {}) } });
+    const { items } = await api<{ items: number }>(`/api/sites/${id}/review-focus`, { method: "POST", body: { verdict, ...(verdict === "pass" ? { shown: (group ?? data.value.seen?.waiting)?.shown } : {}), ...(group ? { group: group.key } : {}) } });
     said.value = verdict === "pass" ? `Recorded: a pass, for ${plural(items, "item")}.` : `Verdicts withdrawn, for ${plural(items, "item")}.`;
     askingFocus.value = "";
     await refresh();
@@ -197,7 +197,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
 <template>
   <div>
     <SiteHead :site="data.site" title="Needs review" />
-    <p class="lede" style="padding-top: 1.75rem">What the automated tests leave to a person: an engine could not tell, or a failure was reported only by a rule or engine that is not trusted to decide alone. Your verdicts are recorded under your name. They never turn a failed check into a passed one. While a question about WCAG 2.1 A or AA waits here, or was judged a failure, its check is counted neither as passed nor as failed, and the site cannot score 100. When every question about a check that an engine passed is judged a pass, the check is counted as passed.</p>
+    <p class="lede" style="padding-top: 1.75rem">What the automated tests leave to a person: an engine could not tell, or a failure was reported only by a rule or engine that is not trusted to decide alone. Your verdicts are recorded under your name. They never turn a failed check into a passed one. While a question about WCAG 2.1 A or AA waits here, or was judged a failure, its check is not counted as failed. It counts as not yet passed, so the site’s score rises as the questions are settled as passed. When every question about a check that an engine passed is judged a pass, the check is counted as passed.</p>
     <p v-if="data.grouped" class="muted" style="max-width: 60rem">An element that is the same on several pages is listed once, and one verdict covers every page it is on. It is the same only if its place, its HTML and what was measured of it are.</p>
     <div class="filters">
       <FilterSelect v-if="data.alsoShow.length" name="standard" label="Standard" fallback="aa" :options="[{ value: 'aa', label: 'WCAG 2.1 A and AA' }, { value: 'other', label: 'AAA, WCAG 2.2, best practices' }, { value: 'all', label: 'Everything' }]" />
@@ -293,7 +293,8 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
       </template>
       <template v-if="data.seen.groups.length">
         <h3 style="margin-top: 1.25rem">Not in a picture, grouped by how they are built</h3>
-        <p>A scan takes a limited number of these pictures on each page. The elements in a group have the same tag, the same styling and the same kind of place on the page. Open one of the pages, press Tab until you reach the element, and see whether it shows. Then judge the group.</p>
+        <p>A scan takes a limited number of these pictures on each page. The elements in a group have the same tag, the same styling and the same kind of place on the page. Open one of the pages, press Tab until you reach the element, and see whether it shows. Then judge the group. If a later scan sees one built the same way change less, the group comes back here.</p>
+        <p v-if="data.seen.groupsTotal > data.seen.groups.length" class="small">The {{ fmtInt(data.seen.groups.length) }} largest of {{ fmtInt(data.seen.groupsTotal) }} groups are listed. The next ones follow as these are judged.</p>
         <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
           <table class="t">
             <caption class="sr-only">Groups of elements built the same way</caption>
@@ -412,6 +413,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
             <td v-else :id="`verdict-${r.id}`" tabindex="-1" style="min-width: 11rem">
               <StateWord :value="r.verdict" />
               <div v-if="r.reviewer" class="small muted">{{ r.reviewer }}, <AppTime :at="r.reviewedAt" /><template v-if="r.basis === 'measured'">, on its measured contrast</template><template v-else-if="r.basis === 'symbol'">, because it shows only a symbol</template><template v-else-if="r.basis === 'focus'">, with all that changed clearly with keyboard focus</template><template v-else-if="r.basis === 'alike'">, together with elements built the same way</template><template v-if="r.note">. Reason: “{{ r.note }}”</template></div>
+              <p v-if="r.reopened && r.verdict === 'unreviewed'" class="small" style="margin: 0.3rem 0 0"><strong>Asked again.</strong> {{ r.reopened.by }} had passed it together with others, <AppTime :at="r.reopened.at" />. <NuxtLink :to="`/scans/${r.reopened.scan}`">The scan that ended <AppTime :at="r.reopened.on" /></NuxtLink> found something that differs from what that pass rested on.</p>
               <div v-if="data.canEdit" style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem">
                 <template v-if="r.verdict === 'unreviewed'">
                   <form v-if="noting === r.id" class="form" @submit.prevent="judge(r, 'pass', reason)">

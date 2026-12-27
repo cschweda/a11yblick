@@ -12,6 +12,9 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile
       target: web
+      args:
+        A11YBLICK_COMMIT: ${A11YBLICK_COMMIT:-}
+        A11YBLICK_COMMITTED_AT: ${A11YBLICK_COMMITTED_AT:-}
     image: a11yblick-web:${A11YBLICK_TAG:-current}
     restart: unless-stopped
     init: true

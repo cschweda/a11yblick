@@ -187,7 +187,7 @@ const titleOf = (url: string) => {
         </div>
         <CoveredNote :pop-up="page.popUp" :site-id="data.canEdit ? data.site.id : null" />
         <HumanReview brief />
-        <p v-if="settled" class="small muted" style="margin-top: 0.5rem">{{ fmtInt(passing.length) }} of the {{ fmtInt(settled) }} success criteria that passed or failed on this page passed. This is the page’s part of the site’s score, not a score of its own.</p>
+        <p v-if="settled" class="small muted" style="margin-top: 0.5rem">Of the success criteria tested on this page, {{ fmtInt(passing.length) }} passed, {{ fmtInt(failing.length) }} failed and {{ fmtInt(page.row.waitingCriteria) }} {{ page.row.waitingCriteria === 1 ? "waits" : "wait" }} for a person, which counts as not yet passed. This is the page’s part of the site’s score, not a score of its own.</p>
         <p v-if="page.row.status !== 'scanned'" class="standing" data-kind="provisional" style="margin-top: 1rem"><strong>The latest scan could not read this page.</strong> {{ whyNotRead(page.row.status, page.row.reason, page.row.httpStatus) }} What is shown is its last good result.</p>
         <p v-if="page.unfinished.images || page.unfinished.crossCheck" class="standing" data-kind="held" style="margin-top: 1rem"><strong>A test did not finish on this page.</strong> <template v-if="page.unfinished.images">{{ plural(page.unfinished.images, "large image was", "large images were") }} not read for text, and the scan did not record which. The next scan names each one in Needs review, where a person can answer for it. </template><template v-if="page.unfinished.crossCheck">The third engine, a cross-check that is never in the score, gave no answer. </template>The page and its site stay below 100 until a scan completes every test.</p>
       </template>
@@ -337,8 +337,8 @@ const titleOf = (url: string) => {
     <p v-if="page.reviewOther.length" class="small muted">Also uncertain on this page, and outside WCAG 2.1 A and AA: {{ plural(page.reviewOther.length, "item") }} about AAA, WCAG 2.2 or best practices. <NuxtLink :to="{ path: `/sites/${data.site.id}/review`, query: { onpage: page.id, standard: 'other' } }">See them</NuxtLink></p>
 
     <section v-if="unsure.length" class="section panel" aria-labelledby="crit-h">
-      <h2 id="crit-h">Not counted yet <span class="num">({{ fmtInt(unsure.length) }})</span></h2>
-      <p class="muted">These are counted neither as passed nor as failed. A question about each is not answered yet, or a person judged it a failure, or no engine could pass or fail it. How to settle each is under Needs review, above.</p>
+      <h2 id="crit-h">Not yet passed <span class="num">({{ fmtInt(unsure.length) }})</span></h2>
+      <p class="muted">None of these is counted as failed. While a question about one is not answered, or a person judged it a failure, it counts as not yet passed. One that no engine could pass or fail, with every question about it judged a pass, is in no figure. How to settle each is under Needs review, above.</p>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <thead><tr><th scope="col" class="count">No.</th><th scope="col">Criterion</th><th scope="col">Level</th><th scope="col">Outcome</th></tr></thead>

@@ -126,10 +126,17 @@ export interface LedgerScore {
   score: number | null;
   passed: number;
   failed: number;
+  /** checks no engine passed or failed for certain: those that wait, and those a person settled */
   needsReview: number;
+  /** of these, the ones that wait for a person: score = passed / (passed + failed + waiting). Not in entries from before 1.0.45 */
+  waiting: number;
   pagesIncluded: number;
   pagesExcluded: number;
   falsePositives: number;
+  /** why it is held at 99.9 at most although nothing failed, in one word (design §7.2); null when nothing holds it */
+  held: string | null;
+  /** the version of the formula that worked it out */
+  formula: string;
 }
 
 /** A scan ended, and (when it completed) the score it settled. */
@@ -138,6 +145,7 @@ export function ledgerScan(db: Db, scanId: number, score: LedgerScore | null, at
     | { site_id: number; type: string; trigger: string; state: string; started_at: string; finished_at: string | null; pages_found: number; pages_done: number; status_counts: string; engine_versions: string | null; rule_map_version: string | null; formula_version: string | null }
     | undefined;
   if (!scan) return;
+  const byStatus = JSON.parse(scan.status_counts || "{}") as Record<string, number>;
   append(
     db,
     "scan",
@@ -153,8 +161,10 @@ export function ledgerScan(db: Db, scanId: number, score: LedgerScore | null, at
       startedAt: scan.started_at,
       finishedAt: scan.finished_at,
       pagesFound: scan.pages_found,
-      pagesRead: scan.pages_done,
-      pagesByStatus: JSON.parse(scan.status_counts || "{}") as Record<string, number>,
+      // Until 1.0.45 `pagesRead` held the pages tried.
+      pagesTried: scan.pages_done,
+      pagesRead: byStatus.scanned ?? 0,
+      pagesByStatus: byStatus,
       versions: { engines: scan.engine_versions, ruleMap: scan.rule_map_version, formula: scan.formula_version },
       score,
     },
@@ -302,7 +312,7 @@ export function pruneLedger(db: Db, now: Date = new Date()): number {
   return Number(db.prepare("delete from scan_ledger where at < ?").run(cutoff.toISOString()).changes);
 }
 
-export const LEDGER_HEADER = ["Entry", "Written (UTC)", "Kind", "Site", "Site address", "Scan", "Page address", "Page status", "Passed", "Failed", "Needs review", "Score", "Failing checks", "Engines", "Hash", "Hash of the entry before"];
+export const LEDGER_HEADER = ["Entry", "Written (UTC)", "Kind", "Site", "Site address", "Scan", "Page address", "Page status", "Passed", "Failed", "Needs review", "Score", "Waiting for a person", "Formula", "Failing checks", "Engines", "Hash", "Hash of the entry before"];
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -338,6 +348,8 @@ export function ledgerCsvRow(r: LedgerRow): (string | number | null)[] {
     e.result?.failed ?? e.score?.failed ?? null,
     e.result?.needsReview ?? e.score?.needsReview ?? null,
     e.score?.score ?? null,
+    e.score?.waiting ?? null,
+    e.score?.formula ?? "",
     e.result ? e.result.failures.map((f) => `${f.check} [${f.criteria.join(" ")}] ×${f.elements}`).join("; ") : "",
     engines,
     r.hash,

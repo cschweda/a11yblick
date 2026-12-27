@@ -23,7 +23,7 @@ describe("the scan ledger", () => {
     const scan = JSON.parse(scans.rows[0]!.entry) as { state: string; pagesRead: number; score: { score: number; passed: number; failed: number }; site: { address: string } };
     const score = siteScore(r.db, r.siteId);
     expect(scan.state).toBe("completed");
-    expect(scan.pagesRead).toBe(pages.total);
+    expect(scan).toMatchObject({ pagesTried: pages.total, pagesRead: pageList(r.db, r.siteId, { status: "scanned" }).total });
     expect(scan.score).toMatchObject({ score: score.score, passed: score.passed, failed: score.failed });
     // The page entries add up to the score, as the score itself does.
     const sum = pages.rows.map((row) => JSON.parse(row.entry) as { result: { passed: number; failed: number } | null }).reduce((n, e) => ({ passed: n.passed + (e.result?.passed ?? 0), failed: n.failed + (e.result?.failed ?? 0) }), { passed: 0, failed: 0 });

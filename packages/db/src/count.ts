@@ -10,13 +10,20 @@ export interface Counting {
   of(pageId: number, criterion: string, pair: Pair): Counted;
   /** whether a question about it is open: nobody has judged it, or a person judged it a failure */
   open(pageId: number, criterion: string, pair: Pair): boolean;
+  /**
+   * Whether it waits for a person, and so counts in the score as not yet
+   * passed (§7.2): it did not fail, and a question about it is open. A check
+   * no engine could pass, whose every question a person judged a pass, is
+   * settled: it does not wait, and is in no figure.
+   */
+  waits(pageId: number, criterion: string, pair: Pair): boolean;
 }
 
 /**
  * What each check of a site counts as (design §7.1), in one place for the
  * score and every screen. A failure whose every issue a reviewer marked a
  * false positive is no failure. A check that did not fail and has a question
- * no person has judged a pass counts neither as passed nor as failed. A
+ * no person has judged a pass is not failed, and not passed yet. A
  * verdict never makes a check failed, nor passed where no test passed it.
  */
 export function counting(db: Db, siteId: number): Counting {
@@ -30,13 +37,11 @@ export function counting(db: Db, siteId: number): Counting {
     return standing.has(key);
   };
   const open = (pageId: number, criterion: string, pair: Pair) => (pair.asks ? pair.asks.some((id) => !judgedPass.has(id)) : stands(`${pageId}:${criterion}`));
-  return {
-    open,
-    of(pageId, criterion, pair) {
-      if (pair.outcome === "notApplicable") return "other";
-      if (pair.outcome === "needsReview") return "needsReview";
-      if (pair.outcome === "failed" && !(pair.issues.length > 0 && pair.issues.every((id) => falsePositive.has(id)))) return "failed";
-      return open(pageId, criterion, pair) ? "needsReview" : "passed";
-    },
+  const of = (pageId: number, criterion: string, pair: Pair): Counted => {
+    if (pair.outcome === "notApplicable") return "other";
+    if (pair.outcome === "needsReview") return "needsReview";
+    if (pair.outcome === "failed" && !(pair.issues.length > 0 && pair.issues.every((id) => falsePositive.has(id)))) return "failed";
+    return open(pageId, criterion, pair) ? "needsReview" : "passed";
   };
+  return { open, of, waits: (pageId, criterion, pair) => of(pageId, criterion, pair) === "needsReview" && open(pageId, criterion, pair) };
 }

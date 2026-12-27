@@ -17,7 +17,7 @@ const statuses = computed(() => Object.entries(scan.value.byStatus).filter(([, n
       <dl class="facts">
         <div><dt>State</dt><dd style="font-weight: 600"><StateWord :value="scan.state" /></dd><dd v-if="scan.pauseReason" class="small">{{ scan.pauseReason }}</dd></div>
         <div><dt>Kind</dt><dd>{{ scanTypeWord(scan.type) }}</dd><dd class="small muted">{{ scan.trigger === "schedule" ? "Scheduled" : `Asked for by ${scan.requestedBy.join(", ") || scan.trigger}` }}</dd></div>
-        <div><dt>Pages</dt><dd class="figure">{{ fmtInt(scan.pagesDone) }}</dd><dd class="small muted">of {{ fmtInt(scan.pagesFound) }} found</dd></div>
+        <div><dt>Pages tried</dt><dd class="figure">{{ fmtInt(scan.pagesDone) }}</dd><dd class="small muted">of {{ fmtInt(scan.pagesFound) }} found</dd></div>
         <div><dt>Score after</dt><dd class="figure" :data-band="scan.state === 'completed' ? scoreBand(scan.score) : undefined">{{ scan.state === "completed" ? fmtScore(scan.score) : "—" }}</dd><dd v-if="scan.state !== 'completed'" class="small muted">Only a completed scan changes the score.</dd></div>
         <div><dt>Finished</dt><dd class="small"><AppTime :at="scan.finishedAt" /></dd></div>
       </dl>

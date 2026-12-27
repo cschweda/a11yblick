@@ -135,8 +135,14 @@ const accountsName = (file: string) => file.replace("a11yblick-", "a11yblick-acc
 
 /** The nightly copies in a folder, newest first. */
 export function nightlyFiles(folder: string): { file: string; accountsFile: string | null; at: Date }[] {
-  if (!existsSync(folder)) return [];
-  const names = new Set(readdirSync(folder));
+  // No folder yet is no backup yet. One that cannot be read is an error, and never "none" (eighth audit).
+  let names: Set<string>;
+  try {
+    names = new Set(readdirSync(folder));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
   return [...names]
     .filter((name) => COPY.test(name))
     .sort()
