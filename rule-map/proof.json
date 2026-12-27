@@ -6,8 +6,8 @@
     "ibm": "4.0.36"
   },
   "tests": {
-    "total": 1142,
-    "passed": 1142
+    "total": 1263,
+    "passed": 1263
   },
   "act": {
     "cases": 1213,
@@ -39,8 +39,8 @@
     "lowTrustRules": 3
   },
   "traps": {
-    "total": 37,
-    "held": 37
+    "total": 38,
+    "held": 38
   },
   "recorded": {
     "pages": 12,
@@ -48,8 +48,8 @@
     "identical": 12
   },
   "selfScan": {
-    "screens": 50,
+    "screens": 52,
     "failures": 0,
-    "toReview": 220
+    "toReview": 242
   }
 }

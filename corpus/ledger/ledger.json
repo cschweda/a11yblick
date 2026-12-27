@@ -2823,6 +2823,37 @@
         "alfa-sia-r87 68442587274c8666 ×1 unscored"
       ],
       "needsReview": 0
+    },
+    "38-closed-part/flawed": {
+      "status": "scanned",
+      "score": 80,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "needsReview"
+      },
+      "issues": [
+        "alfa-sia-r87 68442587274c8666 ×1 unscored"
+      ],
+      "needsReview": 1
+    },
+    "38-closed-part/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "2.4.2": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 68442587274c8666 ×1 unscored"
+      ],
+      "needsReview": 0
     }
   },
   "recorded": {
