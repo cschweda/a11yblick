@@ -1,5 +1,6 @@
 import { core } from "../../../utils/core";
 import { superOf, attempt, oneOf, record, text } from "../../../utils/http";
+import { helpDesk } from "../../../utils/help";
 import { mailConfigured, sendMail } from "../../../utils/mail";
 
 // Make an invitation. The link is shown once, to be copied and passed on; when
@@ -16,17 +17,19 @@ export default defineEventHandler(async (event) => {
   const origin = getRequestHeader(event, "origin") ?? "";
   const link = `${origin}/invite/${token}`;
   const said = { viewer: "an auditor", editor: "an editor", admin: "an admin", superadmin: "a superadmin" }[role];
+  // With a help desk, no person is named in the email, and a reply goes to nobody.
+  const help = helpDesk();
   const mail = mailConfigured()
     ? await sendMail({
         to: invitation.email,
         subject: "Your invitation to a11yblick",
         lines: [
-          `${session.user.name} has invited you to a11yblick, the accessibility monitor at ${origin.replace(/^https?:\/\//, "")}, as ${said}.`,
+          `${help ? "You have been invited" : `${session.user.name} has invited you`} to a11yblick, the accessibility monitor at ${origin.replace(/^https?:\/\//, "")}, as ${said}.`,
           "Open this link to choose a password. It works once, and for seven days.",
-          `If you were not expecting this, ignore it, or write to ${session.user.email}.`,
+          help ? `If you were not expecting this, ignore it. For any question, file a ticket with ${help}.` : `If you were not expecting this, ignore it, or write to ${session.user.email}.`,
         ],
         link,
-        replyTo: session.user.email,
+        ...(help ? {} : { replyTo: session.user.email }),
       })
     : { sent: false, why: null };
   // The audit log says whether the email went out, never the link.

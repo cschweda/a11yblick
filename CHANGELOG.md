@@ -6,6 +6,28 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.48] - 2026-12-27
+
+### Added
+
+- **Two-step sign-in.** After the password, a11yblick can ask for a 6-digit code from a free authenticator app on the person's phone, such as Google Authenticator. No text message is sent and no outside service is used. Each person turns it on under **Your account**, by scanning a QR code; it counts only once a first code has been typed in, and it then signs out that person's other sessions. A superadmin without it is reminded on every screen. It is not compulsory.
+  - Ten backup codes are given when it is turned on, for a lost phone. Each works once, and they are kept only as hashes.
+  - No code works twice. Wrong codes count as wrong passwords do, and lead to the same lock.
+  - A superadmin can turn it off for somebody else who has lost both the phone and the backup codes (Admin → People), and `a11yblick admin two-step-off --email …` does so on the server. Both are in the audit log, and both end that person's sessions.
+  - **Admin → People** and `a11yblick doctor` say who has it.
+- **A forgotten password can be reset.** A superadmin makes a link under **Admin → People**, with which that person chooses a new password. It works once, for a day, signs them out everywhere, and does not turn off two-step sign-in. `a11yblick admin reset-password --email …` prints one on the server, for when no superadmin can sign in.
+
+- **A help desk in place of a person.** When the server's settings name one (`A11YBLICK_HELP_NAME`), every screen says to file a ticket with it for access, questions, concerns and bugs. No person's name or email address is then given as a contact on the public summary, in its data, or in an invitation.
+
+### Changed
+
+- **The "What this is" box names the engines, and is shorter:** Alfa by Siteimprove, axe-core by Deque, which also runs the accessibility checks in Google Lighthouse, and IBM's Equal Access checker as the third. It stands on the sign-in page, the public pages and a11yblick.com.
+
+### Fixed
+
+- The People screen, the sign-in page and the runbook said that a forgotten password is reset by a new invitation to the same address. The app refuses such an invitation, so there was no way to do it.
+- Too many wrong tries at the current password said that the password could be changed again "in 15 minutes", whatever the setting. The message now reads the setting.
+
 ## [1.0.47] - 2026-12-27
 
 ### Added

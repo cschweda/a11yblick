@@ -69,7 +69,7 @@ beforeAll(async () => {
   origin = `http://localhost:${port}`;
   server = spawn(process.execPath, [join(web, ".output/server/index.mjs")], {
     cwd: web,
-    env: { PATH: process.env.PATH ?? "", A11YBLICK_APP_DIR: web, A11YBLICK_DB: join(dir, "a11yblick.db"), A11YBLICK_ACCOUNTS_DB: join(dir, "accounts.db"), A11YBLICK_BACKUPS: join(dir, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(port), A11YBLICK_URL: origin },
+    env: { PATH: process.env.PATH ?? "", A11YBLICK_APP_DIR: web, A11YBLICK_DB: join(dir, "a11yblick.db"), A11YBLICK_ACCOUNTS_DB: join(dir, "accounts.db"), A11YBLICK_BACKUPS: join(dir, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(port), A11YBLICK_URL: origin, A11YBLICK_HELP_NAME: "Example Desk" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   server.stdout!.on("data", (chunk: Buffer) => log.push(chunk.toString()));
@@ -77,6 +77,11 @@ beforeAll(async () => {
     if (await fetch(`${origin}/health`).then((r) => r.ok, () => false)) break;
     await new Promise((done) => setTimeout(done, 100));
   }
+  // The app's first backup began when it started. Tests below lock its folder and tamper with the database, and it would rightly fail.
+  const nightly = join(dir, "backups", "nightly");
+  const taken = () => existsSync(nightly) && readdirSync(nightly).some((name) => name.endsWith(".db.gz"));
+  for (let i = 0; i < 300 && !taken(); i++) await new Promise((done) => setTimeout(done, 100));
+  expect(taken(), log.filter((line) => line.includes("backup")).join("")).toBe(true);
   setupToken = /setup\?token=([\w-]+)/.exec(log.join(""))?.[1] ?? "";
   accounts = auth.openAuthDb(join(dir, "accounts.db"));
 }, 120_000);
@@ -213,6 +218,12 @@ describe("the public summary", () => {
     const body = (await open.json()) as { sites: Record<string, unknown>[]; contact: unknown };
     expect(body.sites.map((s) => s.name)).toEqual(["Site A"]);
     expect(Object.keys(body.sites[0]!).sort()).toEqual(["address", "change", "failed", "first", "held", "lastScanAt", "name", "pages", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "scans", "score", "splits", "trend"]);
+    // This instance names a help desk: the person saved as the contact is given nowhere, and the desk is.
+    expect(body.contact).toEqual({ name: "", email: "" });
+    const shownToAll = await (await call("/summary")).text();
+    expect(shownToAll).not.toMatch(/Ada Admin|ada@example\.org/);
+    expect(await (await call("/api/admin/public", { as: who.admin })).text()).not.toMatch(/Ada Admin|ada@example\.org/);
+    for (const path of ["/summary", "/login", "/trust", "/status"]) expect(await (await call(path)).text(), path).toContain("file a ticket with Example Desk");
     expect((await call("/summary")).status).toBe(200);
     const front = await call("/");
     expect(front.status).toBe(302);
@@ -385,10 +396,6 @@ describe("text that reads like a script", () => {
 
 describe("a scan database that was tampered with", () => {
   it("is not read: a view in it could keep the web app busy for ever", async () => {
-    // The app's first backup began when it started. It would refuse this database, and rightly: let it finish first.
-    const taken = () => existsSync(join(dir, "backups", "nightly")) && readdirSync(join(dir, "backups", "nightly")).some((name) => name.endsWith(".db.gz"));
-    for (let i = 0; i < 200 && !taken(); i++) await new Promise((done) => setTimeout(done, 100));
-    expect(taken()).toBe(true);
     db.exec("alter table worker_state rename to was; create view worker_state as with recursive c(x) as (select 1 union all select x + 1 from c) select x as id, x as heartbeat_at from c where x < 0");
     try {
       const said = (await (await call("/api/public/status", { as: who.admin })).json()) as { parts: Record<string, string> };
@@ -1186,5 +1193,135 @@ describe("decisions by a script", () => {
     const answer = await Promise.race([call("/api/admin/ledger", { as: admin }).then((r) => r.status), new Promise((done) => setTimeout(() => done("still waiting"), 3000))]);
     slow.destroy();
     expect(answer).toBe(200);
+  });
+});
+
+describe("two-step sign-in", () => {
+  const PASS = "copper willow sextant 64 plume";
+  const from = { "x-forwarded-for": "198.51.100.64" };
+  const enter = (body: Record<string, unknown>) => call("/api/auth/login", { method: "POST", body: { email: "tess@example.org", password: PASS, ...body }, headers: from });
+  const own = (as: Who, body: Record<string, unknown>) => call("/api/auth/two-step", { as, method: "POST", body });
+  const step = 30_000;
+  /** Codes work once: each of these is of a step of its own, within the one that is accepted early. */
+  const nextCode = (secret: string, last: { at: number }) => {
+    last.at = Math.max(last.at + step, Date.now());
+    return auth.codeAt(secret, new Date(last.at));
+  };
+  let tess: Who;
+  let id = 0;
+  let codes: string[] = [];
+  const last = { at: 0 };
+  let secret = "";
+
+  it("is set up with the password and a first code, and signs the other sessions out", async () => {
+    id = (await auth.createUser(accounts, { email: "tess@example.org", name: "Tess Vale", role: "viewer", password: PASS, siteIds: [siteA] })).id;
+    tess = await signIn("tess@example.org", PASS);
+    const second = await signIn("tess@example.org", PASS);
+    expect((await call("/api/auth/two-step")).status).toBe(401);
+    expect(await (await call("/api/auth/two-step", { as: tess })).json()).toEqual({ on: false, since: null, codesLeft: 0 });
+    expect((await own(tess, { do: "begin", password: "not it" })).status).toBe(400);
+    const begun = (await (await own(tess, { do: "begin", password: PASS })).json()) as { key: string; picture: string };
+    secret = begun.key.replaceAll(" ", "");
+    expect(Buffer.from(begun.picture.split(",")[1]!, "base64").toString()).toMatch(/^<svg /);
+    // Not on yet, so nobody who stops here is locked out.
+    expect(await (await enter({})).json()).toEqual({ ok: true });
+    expect((await own(tess, { do: "confirm", code: "12345" })).status).toBe(400);
+    const on = await own(tess, { do: "confirm", code: nextCode(secret, last) });
+    expect(on.status).toBe(200);
+    codes = ((await on.json()) as { codes: string[] }).codes;
+    expect(codes).toHaveLength(10);
+    expect((await call("/api/auth/me", { as: tess })).status).toBe(200);
+    expect((await call("/api/auth/me", { as: second })).status).toBe(401);
+    // The secret is never given again.
+    expect(JSON.stringify(await (await call("/api/auth/two-step", { as: tess })).json())).not.toContain(secret);
+    expect((await own(tess, { do: "begin", password: PASS })).status).toBe(400);
+  });
+
+  it("the password alone gives no session, and a code or a backup code does", async () => {
+    const half = await enter({});
+    expect(half.status).toBe(200);
+    expect(await half.json()).toEqual({ ok: false, codeNeeded: true });
+    expect(half.headers.getSetCookie()).toEqual([]);
+    const wrong = await enter({ code: "not-a-code" });
+    expect(wrong.status).toBe(401);
+    expect(wrong.headers.getSetCookie()).toEqual([]);
+    // Someone without the password is not told that a code would be asked for.
+    expect(((await (await enter({ password: "not it", code: codes[1] })).json()) as { message: string }).message).toMatch(/do not match an account/);
+    const right = await enter({ code: nextCode(secret, last) });
+    expect(right.headers.getSetCookie()).toHaveLength(1);
+    expect((await enter({ code: codes[0] })).headers.getSetCookie()).toHaveLength(1);
+    expect((await enter({ code: codes[0] })).status).toBe(401);
+  });
+
+  it("is turned off by its owner with both, and by a superadmin for somebody else", async () => {
+    expect((await own(tess, { do: "off", password: PASS, code: "" })).status).toBe(400);
+    expect((await own(tess, { do: "off", password: PASS, code: codes[0] })).status).toBe(400); // used already
+    const fresh = ((await (await own(tess, { do: "codes", password: PASS, code: codes[2] })).json()) as { codes: string[] }).codes;
+    expect((await own(tess, { do: "off", password: PASS, code: codes[3] })).status).toBe(400); // the old set is over
+    const admin = await signIn("admin@example.org", PASSWORD.admin);
+    const me = ((await (await call("/api/auth/me", { as: admin })).json()) as { user: { id: number } }).user.id;
+    expect((await call(`/api/admin/users/${id}`, { as: tess, method: "POST", body: { twoStepOff: true } })).status).toBe(403);
+    expect((await call(`/api/admin/users/${me}`, { as: admin, method: "POST", body: { twoStepOff: true } })).status).toBe(400);
+    expect((await call(`/api/admin/users/${id}`, { as: admin, method: "POST", body: { twoStepOff: true } })).status).toBe(200);
+    expect((await call("/api/auth/me", { as: tess })).status).toBe(401);
+    expect(await (await enter({})).json()).toEqual({ ok: true });
+    const log = JSON.stringify(auth.auditLog(accounts, { limit: 200 }));
+    for (const action of ["two-step.on", "two-step.new-backup-codes", "user.two-step-off", "account.code-check-failed"]) expect(log).toContain(action);
+    for (const kept of [secret, ...codes, ...fresh]) expect(log).not.toContain(kept);
+  });
+
+  it("a session is not a way to guess the code, not even by someone who knows the password", async () => {
+    // The person is new, so that no wrong try is left over.
+    const eve = (await auth.createUser(accounts, { email: "vic@example.org", name: "Vic Lane", role: "viewer", password: PASS, siteIds: [siteA] })).id;
+    const one = await signIn("vic@example.org", PASS);
+    auth.confirmTwoStep(accounts, eve, auth.codeAt(auth.beginTwoStep(accounts, eve).secret, new Date()));
+    const answers: number[] = [];
+    for (let n = 0; n < 5; n++) {
+      answers.push((await own(one, { do: "off", password: PASS, code: "no-such-code" })).status);
+      // The right password alone, in between: refused for the new one, and it clears nothing.
+      if (n < 4) expect((await call("/api/auth/account", { as: one, method: "POST", body: { currentPassword: PASS, newPassword: "short" } })).status).toBe(400);
+    }
+    expect(answers).toEqual([400, 400, 400, 400, 401]);
+    expect((await call("/api/auth/me", { as: one })).status).toBe(401);
+    expect(auth.twoStepState(accounts, eve).on).toBe(true);
+  });
+
+  it("nor is it a way to guess the first code of a set-up somebody left open", async () => {
+    await auth.createUser(accounts, { email: "wes@example.org", name: "Wes Hill", role: "viewer", password: PASS, siteIds: [siteA] });
+    const wes = await signIn("wes@example.org", PASS);
+    expect((await own(wes, { do: "begin", password: PASS })).status).toBe(200);
+    const answers: number[] = [];
+    for (let n = 0; n < 5; n++) answers.push((await own(wes, { do: "confirm", code: "no-such" })).status);
+    expect(answers).toEqual([400, 400, 400, 400, 401]);
+    expect((await call("/api/auth/me", { as: wes })).status).toBe(401);
+  });
+});
+
+describe("a forgotten password", () => {
+  it("is changed with a link from a superadmin, which works once and signs nobody in", async () => {
+    const NEXT = "juniper cobalt ladder 27 wharf";
+    const id = (await auth.createUser(accounts, { email: "uma@example.org", name: "Uma Reed", role: "editor", password: "copper willow sextant 64 plume", siteIds: [siteA] })).id;
+    const uma = await signIn("uma@example.org", "copper willow sextant 64 plume");
+    const admin = await signIn("admin@example.org", PASSWORD.admin);
+    const me = ((await (await call("/api/auth/me", { as: admin })).json()) as { user: { id: number } }).user.id;
+    expect((await call(`/api/admin/users/${id}/reset`, { method: "POST", body: {} })).status).toBe(401);
+    expect((await call(`/api/admin/users/${me}/reset`, { as: uma, method: "POST", body: {} })).status).toBe(403);
+    expect((await call(`/api/admin/users/${me}/reset`, { as: admin, method: "POST", body: {} })).status).toBe(400); // one's own: Your account
+    const { link } = (await (await call(`/api/admin/users/${id}/reset`, { as: admin, method: "POST", body: {} })).json()) as { link: string };
+    const token = link.split("/reset/")[1]!;
+    expect(link.startsWith(`${origin}/reset/`)).toBe(true);
+    expect((await call(`/reset/${token}`)).status).toBe(200);
+    expect(await (await call(`/api/auth/reset?token=${token}`)).json()).toEqual({ valid: true, email: "uma@example.org" });
+    expect(await (await call("/api/auth/reset?token=wrong")).json()).toEqual({ valid: false });
+    expect((await call("/api/auth/reset", { method: "POST", body: { token, password: "short" } })).status).toBe(400);
+    const changed = await call("/api/auth/reset", { method: "POST", body: { token, password: NEXT } });
+    expect(await changed.json()).toEqual({ ok: true });
+    expect(changed.headers.getSetCookie().every((cookie) => /a11yblick_session=;/.test(cookie))).toBe(true);
+    expect((await call("/api/auth/me", { as: uma })).status).toBe(401);
+    expect((await call("/api/auth/reset", { method: "POST", body: { token, password: "walnut trolley 93 glacier moth" } })).status).toBe(400);
+    await signIn("uma@example.org", NEXT);
+    const log = JSON.stringify(auth.auditLog(accounts, { limit: 100 }));
+    expect(log).toContain("user.password-link");
+    expect(log).not.toContain(token);
   });
 });

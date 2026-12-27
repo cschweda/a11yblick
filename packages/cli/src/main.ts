@@ -6,7 +6,7 @@ import type { PageResult } from "@a11yblick/scan-core";
 import { copyNow, fetchOffsite, listOffsite, nightlyFolder, offsitePlace, openDb, takeNightly } from "@a11yblick/db";
 import { dummyModule } from "@a11yblick/module-api";
 import config from "../../../a11yblick.config.ts";
-import { backup, createAdmin, defaultDb, doctor, doctorText, notesCsv, restore, status } from "./ops.ts";
+import { backup, createAdmin, defaultDb, doctor, doctorText, notesCsv, restore, passwordLink, status, twoStepOff } from "./ops.ts";
 import { pageSummary, setSummary } from "./summary.ts";
 
 // The engines and the browser take longer to load than most commands take to
@@ -37,6 +37,12 @@ Usage
                                      about a problem and what they answered
   a11yblick admin create --email <address> --name "<name>"
                                      an admin account, when nobody can sign in
+  a11yblick admin reset-password --email <address>
+                                     a link to choose a new password, when no
+                                     superadmin can make one in the app
+  a11yblick admin two-step-off --email <address>
+                                     turn off someone's two-step sign-in, when the
+                                     phone and the backup codes are both lost
 
 Options
   --out <dir>               where results or recordings go
@@ -333,10 +339,19 @@ async function main(): Promise<number> {
     return 0;
   }
   if (command === "admin") {
-    if (rest[0] !== "create" || !values.email || !values.name) throw new Error('usage: a11yblick admin create --email <address> --name "<name>"');
+    const usable = (rest[0] === "create" && values.email && values.name) || ((rest[0] === "two-step-off" || rest[0] === "reset-password") && values.email);
+    if (!usable) throw new Error('usage: a11yblick admin create --email <address> --name "<name>", or a11yblick admin reset-password | two-step-off --email <address>');
     const accounts = process.env.A11YBLICK_ACCOUNTS_DB;
-    if (!accounts) throw new Error("A11YBLICK_ACCOUNTS_DB is not set: run this inside the web container (docker compose exec web a11yblick admin create …)");
-    const made = await createAdmin({ accounts, email: values.email, name: values.name });
+    if (!accounts) throw new Error(`A11YBLICK_ACCOUNTS_DB is not set: run this inside the web container (docker compose exec web a11yblick admin ${rest[0]} …)`);
+    if (rest[0] === "reset-password") {
+      process.stdout.write(`${passwordLink({ accounts, email: values.email! })}\n`);
+      return 0;
+    }
+    if (rest[0] === "two-step-off") {
+      process.stdout.write(`${twoStepOff({ accounts, email: values.email! })}\n`);
+      return 0;
+    }
+    const made = await createAdmin({ accounts, email: values.email!, name: values.name! });
     process.stdout.write(`Admin account made for ${made.email}.\nPassword (shown once; change it after signing in): ${made.password}\n`);
     return 0;
   }

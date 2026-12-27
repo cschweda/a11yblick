@@ -105,19 +105,19 @@ const NAV: [string, string][] = [
 ];
 
 const W = config.instance.what;
+const HELP = config.instance.homepageHelp;
 // The band at the top of every page. On the home page the heading is the page's own, so the band goes without it.
 const what = (withHeading: boolean) => `<aside class="what" aria-label="What a11yblick is">
 <p class="label">What this is</p>
 ${withHeading ? `<p class="what-h">${esc(W.heading)}</p>` : ""}
-<ol class="what-steps">
-${W.steps.map((step, i) => `<li><span class="what-n" aria-hidden="true">${i + 1}</span><strong>${esc(step.title)}</strong><span>${esc(step.text)}</span></li>`).join("\n")}
-</ol>
-<ul class="what-scope">
-<li data-kind="yes"><span class="what-mark" aria-hidden="true">✓</span><span><strong>${esc(W.scans)}</strong></span></li>
-<li data-kind="no"><span class="what-mark" aria-hidden="true">✕</span><span><strong>${esc(W.doesNot)}.</strong> ${esc(W.instead)} <a href="${NOT_FILES.url}" rel="noopener noreferrer">${esc(NOT_FILES.name)}</a>.</span></li>
+<ul class="what-engines">
+${W.engines.map((engine) => `<li><strong><a href="${engine.url}" rel="noopener noreferrer">${esc(engine.name)}</a></strong> <span class="what-by">by ${esc(engine.by)}</span><br>${esc(engine.text)}</li>`).join("\n")}
 </ul>
-<p class="what-third"><span class="what-mark" aria-hidden="true">+</span><span><strong>${esc(W.third.title)}.</strong> ${esc(W.third.text)} <a href="${W.third.url}" rel="noopener noreferrer">${esc(W.third.name)}</a></span></p>
-<p class="what-noai"><span class="what-mark" aria-hidden="true">⊘</span><span><strong>${esc(W.noAi.title)}.</strong> ${esc(W.noAi.text)}</span></p>
+<ul class="what-scope">
+<li data-kind="yes"><span class="what-mark" aria-hidden="true">✓</span><span>${esc(W.scans)}.</span></li>
+<li data-kind="no"><span class="what-mark" aria-hidden="true">✕</span><span>${esc(W.doesNot)}. ${esc(W.instead)} <a href="${NOT_FILES.url}" rel="noopener noreferrer">${esc(NOT_FILES.name)}</a>.</span></li>
+<li><span class="what-mark" aria-hidden="true">⊘</span><span><strong>${esc(W.noAi.title)}.</strong> ${esc(W.noAi.text)}</span></li>
+</ul>
 </aside>`;
 
 function page(path: string, title: string, description: string, body: string, under: string = path): string {
@@ -155,6 +155,7 @@ ${path === "/" ? "" : what(true)}
 ${body}
 </main>
 <footer>
+<p><strong>Questions, concerns, bugs, or access:</strong> file a ticket with ${esc(HELP)}. Please do not email the administrator.</p>
 <p>Automated tests detect some accessibility faults, not all of them. The score reports the results of automated tests on the pages that were scanned. It is not a determination that a site conforms to WCAG or complies with any law. A person must evaluate what automated tests cannot.</p>
 <p>a11yblick is open source under the MIT license. Alfa is by Siteimprove (MIT); axe-core is by Deque (MPL 2.0); the Equal Access Checker is by IBM (Apache 2.0). a11yblick is not affiliated with any of them. This site sets no cookies and loads nothing from anyone else.</p>
 </footer>
@@ -946,7 +947,7 @@ ${exceptions.map((e) => `<h3>${esc(e.title)}</h3>
 <ul class="list">
 <li><strong>Self-hosted.</strong> It runs on the organization’s own server, as containers. Findings are not sent to a11yblick’s developer or to the engines’ publishers.</li>
 <li><strong>The worker is treated as untrusted.</strong> It runs other people’s JavaScript, so it holds no keys, cannot open the accounts database, has a read-only file system and no capabilities, and reaches the internet only through a proxy. For every connection the proxy looks the name up itself, refuses it if any address it gives is not public, and connects to the address it checked, so a second lookup cannot answer differently. Refused are private networks (RFC 1918), loopback, link-local (which includes the cloud metadata address, 169.254.169.254), carrier-grade NAT and reserved ranges, their IPv6 counterparts, and every port but ${config.egressAllowedPorts.join(" and ")}. Only an exact host and port named by whoever runs the server is exempt.</li>
-<li><strong>The web app</strong> holds the accounts: passwords hashed with Argon2id, sessions as hashed tokens, roles by site, every change in an audit log.</li>
+<li><strong>The web app</strong> holds the accounts: passwords hashed with Argon2id, sessions as hashed tokens, a second step at sign-in for each person who has turned it on (a code from an authenticator app, RFC 6238), roles by site, every change in an audit log.</li>
 <li><strong>Data</strong> is SQLite on the server’s disk, with forward-only migrations, backup and restore commands and a retention schedule.</li>
 <li><strong>Stack:</strong> TypeScript on Node 24; Nuxt 4; Playwright and Chromium; Alfa and axe-core.</li>
 <li><strong>Open source</strong>, MIT license: <a href="${REPO}">the source</a>, <a href="${src("docs/design.md")}">the design document</a>, <a href="/whats-new/">every change</a>, <a href="/security/">every security audit</a>.</li>

@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.47",
+  version: "1.0.48",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -237,7 +237,7 @@ export const instance = {
     "a11yblick is an accessibility scanner for websites. It scans a single web page or crawls a whole website, tests every page against WCAG 2.1 A and AA with two outside engines, Siteimprove’s Alfa and Deque’s axe-core, and reports one score, with every problem it found and how to fix it.",
   /**
    * The same thing as a picture, for the top of every public page: a
-   * heading, three steps, and what is scanned and what is not.
+   * heading, the three engines, and what is scanned and what is not.
    */
   what: {
     /**
@@ -247,25 +247,21 @@ export const instance = {
      * (`.github/assets/og-image.html`).
      */
     tagline: "Your site’s accessibility, at a glance.",
-    heading: "Two industry accessibility engines. Every page. One score.",
-    steps: [
-      { title: "Give it a web address", text: "One web page, or a whole website." },
-      { title: "It tests every page", text: "Against WCAG 2.1 A and AA, with two rule engines." },
-      { title: "You get one score", text: "And every problem it found, with how to fix it." },
-    ],
-    scans: "Scans web pages and whole websites",
-    doesNot: "Does not scan files",
-    instead: "To check an individual file, use",
+    heading: "Alfa and axe-core test every page. IBM’s checker cross-checks them. One score.",
     /**
-     * For the sceptic: a checker with no part in the score. a11yblick does not
-     * run it; the reader does (running it here is design §17's next step).
+     * The engines, by name. Each sentence was read at its source on December
+     * 27, 2026: Alfa's README (the engine of Siteimprove's own product), and
+     * Deque's and Chrome's pages on Lighthouse (its accessibility audits run
+     * on axe-core).
      */
-    third: {
-      title: "Verify any result with a separate checker",
-      text: "IBM’s accessibility checker is free, and is separate from the two engines that produce the score. It can be run on any page and the results compared.",
-      name: "Get IBM’s checker",
-      url: "https://www.ibm.com/able/toolkit/tools/",
-    },
+    engines: [
+      { name: "Alfa", by: "Siteimprove", text: "The engine Siteimprove uses in its own commercial accessibility product.", url: "https://github.com/Siteimprove/alfa" },
+      { name: "axe-core", by: "Deque", text: "The engine behind the accessibility checks in Google Lighthouse.", url: "https://github.com/dequelabs/axe-core" },
+      { name: "Equal Access", by: "IBM", text: "A third check. What only it reports goes to a person to judge.", url: "https://www.ibm.com/able/toolkit/tools/" },
+    ],
+    scans: "Web pages and whole websites, against WCAG 2.1 A and AA",
+    doesNot: "Not files",
+    instead: "For those, use",
     /**
      * The notice that automated testing is only part of a review. It stands
      * wherever a score does. The counts of requirements beside it come from
@@ -300,13 +296,19 @@ export const instance = {
      */
     noAi: {
       title: "No AI is used",
-      text: "Every scored test is a fixed, published rule. The program that looks for text in pictures runs on the same server, compares letter shapes and has no neural network; it only refers a picture to a person. No page, finding or address is sent to an AI service. Detailed findings are kept in the organization’s own database, behind a sign-in.",
+      text: "Every scored test is a fixed, published rule.",
     },
   },
   /** What it does not do, and where to go instead. The sentence ends with the link. */
   notFiles: { text: "It scans web pages and websites, not files. To check an individual file, use", name: "audit.icjia.app", url: "https://audit.icjia.app/" },
   /** Where the name and mark in the header lead: the project's home page. */
   homepage: "https://a11yblick.com/",
+  /**
+   * The help desk a11yblick.com names for questions, concerns, bugs and
+   * access. Its address is left out on purpose: anyone could file a ticket.
+   * An instance names its own with `A11YBLICK_HELP_NAME`.
+   */
+  homepageHelp: "ICJIA FreshService",
   /** The public source, for rows that open onto the code or test behind them. */
   repository: "https://github.com/cschweda/a11yblick",
   /** The branch those links read. Set to "main" once this branch is merged. */
@@ -723,12 +725,26 @@ export const accounts = {
     /** Added before answering, per failure in a row, to 5 seconds at most. */
     delayStepMs: 500,
   },
+  /** Two-step sign-in: a code from an authenticator app after the password. */
+  twoStep: {
+    /**
+     * Codes accepted before and after the current one, each 30 seconds: for a
+     * phone whose clock is a little off, and a code typed as it changes.
+     */
+    stepsEitherSide: 1,
+    /** Setting it up must be finished within this long; after that it is begun again. */
+    setupMinutes: 15,
+    /** Backup codes given when it is turned on, each good for one sign-in. */
+    backupCodes: 10,
+  },
   /** The account screen's "current password" field. */
   passwordChange: {
     /** Wrong tries in the window before every session of the account is ended. */
     maxWrong: 5,
     windowMinutes: 15,
   },
+  /** A link to choose a new password works for this long, and once. */
+  passwordResetHours: 24,
   /** An invitation link works for this long. */
   invitationDays: 7,
   /** A link to a report on one site, made to be sent to people with no account, works for this long unless it is turned off. */
@@ -959,6 +975,11 @@ export const settings: readonly Setting[] = [
     name: "A11YBLICK_MAIL_FROM",
     example: "",
     about: ["The address email is sent from, on a domain verified with Resend.", "  A11YBLICK_MAIL_FROM=a11yblick <noreply@example.org>"],
+  },
+  {
+    name: "A11YBLICK_HELP_NAME",
+    example: "",
+    about: ["Optional. The help desk where people ask for access and report questions,", "concerns and bugs. Every screen then names it, without its address, and no", "person's name or address is given as a contact, on a screen or in an email.", "  A11YBLICK_HELP_NAME=Example Service Desk"],
   },
   {
     name: "A11YBLICK_VOICECAP_URL",

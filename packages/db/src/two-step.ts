@@ -1,0 +1,119 @@
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import config from "../../../a11yblick.config.ts";
+import { transaction } from "./open.ts";
+import type { Db } from "./open.ts";
+
+// Two-step sign-in (design §10.2): a code from an authenticator app, asked
+// for after the password. It is the open standard every such app follows
+// (TOTP, RFC 6238), worked out here from the clock and a secret the app was
+// given once, so nothing is sent to anybody and nothing is paid for.
+
+// What Google Authenticator and the others assume, whatever a QR code says: not settings.
+const STEP_SECONDS = 30;
+const DIGITS = 6;
+const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+const { stepsEitherSide, setupMinutes, backupCodes: BACKUP_CODES } = config.accounts.twoStep;
+
+const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+
+function base32(bytes: Buffer): string {
+  let bits = "";
+  for (const byte of bytes) bits += byte.toString(2).padStart(8, "0");
+  return (bits.match(/.{1,5}/g) ?? []).map((five) => BASE32[Number.parseInt(five.padEnd(5, "0"), 2)]).join("");
+}
+
+function fromBase32(text: string): Buffer {
+  const bits = [...text].map((c) => BASE32.indexOf(c).toString(2).padStart(5, "0")).join("");
+  return Buffer.from((bits.match(/.{8}/g) ?? []).map((eight) => Number.parseInt(eight, 2)));
+}
+
+const stepOf = (now: Date) => Math.floor(now.getTime() / 1000 / STEP_SECONDS);
+
+function codeOfStep(secret: string, step: number): string {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const mac = createHmac("sha1", fromBase32(secret)).update(counter).digest();
+  const at = mac[mac.length - 1]! & 0xf;
+  return String((mac.readUInt32BE(at) & 0x7fffffff) % 10 ** DIGITS).padStart(DIGITS, "0");
+}
+
+/** The code an app with this secret shows at a moment. */
+export const codeAt = (secret: string, now: Date): string => codeOfStep(secret, stepOf(now));
+
+const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+/** The step whose code this is, if it is a step near now and later than the last one used. */
+function stepMatching(row: { secret: string; last_step: number }, code: string, now: Date): number | null {
+  if (!/^\d{6}$/.test(code)) return null;
+  for (let step = stepOf(now) - stepsEitherSide; step <= stepOf(now) + stepsEitherSide; step++) if (step > row.last_step && same(codeOfStep(row.secret, step), code)) return step;
+  return null;
+}
+
+/** What the app is told, in a QR code or typed in by hand. */
+export function twoStepAddress(secret: string, email: string, instance: string): string {
+  return `otpauth://totp/${encodeURIComponent(instance)}:${encodeURIComponent(email)}?secret=${secret}&issuer=${encodeURIComponent(instance)}`;
+}
+
+/** Begin setting it up, or begin again. It counts only once `confirmTwoStep` has seen a code. */
+export function beginTwoStep(db: Db, userId: number, now: Date = new Date()): { secret: string } {
+  const secret = base32(randomBytes(20));
+  const made = db.prepare("insert into two_step (user_id, secret, created_at) values (?, ?, ?) on conflict(user_id) do update set secret = excluded.secret, created_at = excluded.created_at, last_step = 0 where confirmed_at is null").run(userId, secret, now.toISOString());
+  if (!made.changes) throw new Error("Two-step sign-in is already on.");
+  return { secret };
+}
+
+/** The first code from the app turns it on. Returns the backup codes, to be shown once; null when the code is not right, or the set-up was begun too long ago. */
+export function confirmTwoStep(db: Db, userId: number, code: string, now: Date = new Date()): string[] | null {
+  return transaction(db, () => {
+    const row = db.prepare("select secret, last_step from two_step where user_id = ? and confirmed_at is null and created_at > ?").get(userId, new Date(now.getTime() - setupMinutes * 60_000).toISOString()) as { secret: string; last_step: number } | undefined;
+    const step = row ? stepMatching(row, code.replace(/\s+/g, ""), now) : null;
+    if (step === null) return null;
+    db.prepare("update two_step set confirmed_at = ?, last_step = ? where user_id = ?").run(now.toISOString(), step, userId);
+    return newBackupCodes(db, userId);
+  });
+}
+
+/** A new set of backup codes; the old ones stop working. Only their hashes are kept. */
+export function newBackupCodes(db: Db, userId: number): string[] {
+  // 80 bits each: past guessing, even for someone who holds the hashes.
+  const codes = Array.from({ length: BACKUP_CODES }, () => base32(randomBytes(10)).toLowerCase());
+  transaction(db, () => {
+    db.prepare("delete from backup_codes where user_id = ?").run(userId);
+    for (const code of codes) db.prepare("insert into backup_codes (user_id, code_hash) values (?, ?)").run(userId, sha256(code));
+  });
+  return codes.map((code) => code.match(/.{4}/g)!.join("-"));
+}
+
+/**
+ * Is this a code this person may use now? Using it uses it up: no code works
+ * twice. Says which kind it was; null when it is no good.
+ */
+export function useCode(db: Db, userId: number, typed: string, now: Date = new Date()): "app" | "backup" | null {
+  const code = typed.replace(/[\s-]+/g, "").toLowerCase();
+  return transaction(db, () => {
+    const row = db.prepare("select secret, last_step from two_step where user_id = ? and confirmed_at is not null").get(userId) as { secret: string; last_step: number } | undefined;
+    if (!row) return null;
+    const step = stepMatching(row, code, now);
+    if (step !== null) {
+      db.prepare("update two_step set last_step = ? where user_id = ?").run(step, userId);
+      return "app";
+    }
+    return db.prepare("update backup_codes set used_at = ? where user_id = ? and code_hash = ? and used_at is null").run(now.toISOString(), userId, sha256(code)).changes ? "backup" : null;
+  });
+}
+
+export function twoStepState(db: Db, userId: number): { on: boolean; since: string | null; codesLeft: number } {
+  const since = (db.prepare("select confirmed_at from two_step where user_id = ?").get(userId) as { confirmed_at: string | null } | undefined)?.confirmed_at ?? null;
+  const codesLeft = since ? (db.prepare("select count(*) as n from backup_codes where user_id = ? and used_at is null").get(userId) as { n: number }).n : 0;
+  return { on: since !== null, since, codesLeft };
+}
+
+/** Turn it off, and forget the secret and the backup codes. False when it was not on. */
+export function endTwoStep(db: Db, userId: number): boolean {
+  return transaction(db, () => {
+    const { on } = twoStepState(db, userId);
+    db.prepare("delete from backup_codes where user_id = ?").run(userId);
+    db.prepare("delete from two_step where user_id = ?").run(userId);
+    return on;
+  });
+}

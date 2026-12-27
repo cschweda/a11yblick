@@ -18,6 +18,15 @@ export default defineEventHandler(async (event) => {
     await record(event, "user.signed-out", `user:${userId}`, { sessions: ended });
     return { ok: true };
   }
+  if (body.twoStepOff === true) {
+    // For somebody who has lost both the phone and the backup codes. One's own needs the password and a code (Your account).
+    if (userId === session.user.id) return fail(400, "Turn off your own under Your account.");
+    if (auth.endTwoStep(accounts, userId)) {
+      const ended = auth.endAllSessions(accounts, userId);
+      await record(event, "user.two-step-off", `user:${userId}`, { email: before.email, sessions: ended });
+    }
+    return { ok: true };
+  }
   const change: Parameters<typeof auth.updateUser>[2] = {};
   if (typeof body.name === "string") change.name = text(body.name, 120);
   const role = oneOf(body.role, ["superadmin", "admin", "editor", "viewer"] as const);

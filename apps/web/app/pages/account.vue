@@ -78,6 +78,7 @@ async function everywhere() {
         <div><UButton type="submit" :disabled="!!busy">Change the password</UButton></div>
       </form>
     </section>
+    <TwoStep />
     <section class="section grid12" aria-labelledby="a-out">
       <div class="col-4"><h2 id="a-out">Sessions</h2></div>
       <div class="col-8 stack">

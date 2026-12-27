@@ -102,11 +102,15 @@ docker compose -f "$(grep ^A11YBLICK_COMPOSE= .env | cut -d= -f2)" logs web | gr
 
 Everyone else comes by invitation: **Admin → People → Invite someone** makes a link for you to send. With email set up (section 8) it is sent for you as well.
 
+Then turn on two-step sign-in under **Your account**: a free authenticator app on your phone, and about two minutes. Keep the backup codes it gives you in a password manager.
+
 If nobody can sign in any more:
 
 ```bash
-docker compose exec web a11yblick admin create --email you@example.gov --name "Your Name"
+docker compose exec web a11yblick admin reset-password --email you@example.gov
 ```
+
+prints a link with which that person chooses a new password. `admin create --email … --name "…"` makes a new superadmin account.
 
 ## 6. Add a site
 
@@ -140,6 +144,7 @@ All in `deploy/.env`; run `./rebuild.sh --no-pull` after a change. These are the
 | `WORKER_CONCURRENCY` | Pages scanned at once. Empty: one for each 1.5 GB of `WORKER_MEMORY`. |
 | `WORKER_MEMORY` | Memory the worker may use. |
 | `A11YBLICK_PORT` | The port the app listens on, on `127.0.0.1`. |
+| `A11YBLICK_HELP_NAME` | Optional. The name of a help desk, for access, questions, concerns and bugs. Every screen names it, without its address, and no person is named as a contact. |
 | `A11YBLICK_RESEND_KEY` | Optional. A [Resend](https://resend.com) API key: an invitation is then emailed to the person as well as shown to the superadmin, and new alerts (a scan or a backup that failed, a scanner that stopped) are emailed to every superadmin. Empty: no email is sent, and nothing else changes. Only the web container is given it. |
 | `A11YBLICK_MAIL_FROM` | The address email comes from, on a domain verified with Resend, for example `a11yblick <noreply@example.org>`. |
 | `A11YBLICK_OFFSITE_URL`, `_KEY`, `_SECRET`, `_ENCRYPTION` | Optional. The weekly encrypted copy of the backups in a second place. `./deploy/offsite.sh` fills in all four ([operations.md](operations.md), section 2). Only the web container is given them. |

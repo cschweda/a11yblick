@@ -6,7 +6,7 @@ import type { Db } from "@a11yblick/db";
 import { chromium } from "playwright";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { backup, createAdmin, doctor, doctorText, listBackups, notesCsv, restore, status } from "../src/ops.ts";
+import { backup, createAdmin, doctor, doctorText, listBackups, notesCsv, passwordLink, restore, status, twoStepOff } from "../src/ops.ts";
 import { scanSite } from "../src/scan-site.ts";
 import { testSite } from "./site.ts";
 import type { TestSite } from "./site.ts";
@@ -23,6 +23,49 @@ describe("admin create", () => {
       db.close();
       expect({ ...user }).toEqual({ role: "admin", superadmin: 1 }); // how a superadmin is stored
       expect((JSON.parse(entry.detail) as { role: string }).role).toBe("superadmin");
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("admin reset-password", () => {
+  it("prints a link that works, and says so in the audit log without the link", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "a11yblick-reset-"));
+    const file = join(folder, "accounts.db");
+    try {
+      await createAdmin({ accounts: file, email: "ada@example.org", name: "Ada Quill" });
+      expect(() => passwordLink({ accounts: file, email: "bo@example.org", env: {} })).toThrow(/no account/);
+      const said = passwordLink({ accounts: file, email: "ada@example.org", env: { A11YBLICK_DOMAIN: "app.example.org" } });
+      const token = /https:\/\/app\.example\.org\/reset\/([\w-]{43})/.exec(said)![1]!;
+      const db = auth.openAuthDb(file);
+      expect(auth.resetFor(db, token)?.email).toBe("ada@example.org");
+      expect(JSON.stringify(auth.auditLog(db))).toContain("user.password-link");
+      expect(JSON.stringify(auth.auditLog(db))).not.toContain(token);
+      db.close();
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("admin two-step-off", () => {
+  it("turns it off for someone who lost the phone, ends their sessions, and says so in the audit log", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "a11yblick-two-step-"));
+    const file = join(folder, "accounts.db");
+    try {
+      await createAdmin({ accounts: file, email: "ada@example.org", name: "Ada Quill" });
+      const db = auth.openAuthDb(file);
+      const { secret } = auth.beginTwoStep(db, 1);
+      auth.confirmTwoStep(db, 1, auth.codeAt(secret, new Date()));
+      auth.createSession(db, 1);
+      expect(() => twoStepOff({ accounts: file, email: "bo@example.org" })).toThrow(/no account/);
+      expect(twoStepOff({ accounts: file, email: "Ada@example.org" })).toMatch(/is off for ada@example.org/);
+      expect(auth.getUser(db, 1)!.two_step).toBe(0);
+      expect(db.prepare("select count(*) as n from sessions").get()).toEqual({ n: 0 });
+      expect(auth.auditLog(db)[0]).toMatchObject({ actor: "command line", action: "user.two-step-off" });
+      expect(twoStepOff({ accounts: file, email: "ada@example.org" })).toMatch(/Nothing was changed/);
+      db.close();
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }

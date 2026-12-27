@@ -4,6 +4,12 @@ useHead({ title: "Sign in · a11yblick" });
 const route = useRoute();
 const email = ref("");
 const password = ref("");
+// Asked for once the password was right, by an account with two-step sign-in.
+const code = ref("");
+const asked = ref(false);
+const backup = ref(false);
+const codeBox = ref<HTMLInputElement | null>(null);
+const help = useHelp();
 const error = ref("");
 const busy = ref(false);
 const errorBox = ref<HTMLElement | null>(null);
@@ -12,14 +18,36 @@ async function submit() {
   busy.value = true;
   error.value = "";
   try {
-    await api("/api/auth/login", { method: "POST", body: { email: email.value, password: password.value } });
+    const { codeNeeded } = await api<{ codeNeeded?: boolean }>("/api/auth/login", { method: "POST", body: { email: email.value, password: password.value, ...(asked.value ? { code: code.value } : {}) } });
+    if (codeNeeded) {
+      asked.value = true;
+      busy.value = false;
+      return focusCode();
+    }
     window.location.assign(safeNext(route.query.next, window.location.origin));
   } catch (e) {
     error.value = (e as Error).message;
+    code.value = "";
     busy.value = false;
     await nextTick();
     errorBox.value?.focus();
   }
+}
+async function focusCode() {
+  await nextTick();
+  codeBox.value?.focus();
+}
+function other() {
+  backup.value = !backup.value;
+  code.value = "";
+  void focusCode();
+}
+function startAgain() {
+  asked.value = false;
+  backup.value = false;
+  code.value = "";
+  password.value = "";
+  error.value = "";
 }
 </script>
 
@@ -32,6 +60,7 @@ async function submit() {
     <div class="col-5">
       <form class="form" novalidate @submit.prevent="submit">
         <p v-if="error" ref="errorBox" class="error" role="alert" tabindex="-1">{{ error }}</p>
+        <template v-if="!asked">
         <div class="field">
           <label for="email">Email address</label>
           <input id="email" v-model="email" class="inp full" type="email" autocomplete="username" required autocapitalize="none" spellcheck="false" />
@@ -41,7 +70,21 @@ async function submit() {
           <input id="password" v-model="password" class="inp full" type="password" autocomplete="current-password" required />
         </div>
         <div><UButton type="submit" size="lg" :disabled="busy">Sign in</UButton></div>
-        <p class="hint">Accounts are made by invitation. If you have forgotten your password, ask an admin for a new invitation.</p>
+        </template>
+        <template v-else>
+          <div class="field">
+            <label for="code">{{ backup ? "Backup code" : "Code from your authenticator app" }}</label>
+            <input id="code" ref="codeBox" v-model="code" class="inp full" :inputmode="backup ? 'text' : 'numeric'" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" required maxlength="40" aria-describedby="code-hint" />
+            <p id="code-hint" class="hint">{{ backup ? "One of the codes you kept when you turned on two-step sign-in. Each works once." : "The 6 digits the app shows for a11yblick now. They change every 30 seconds." }}</p>
+          </div>
+          <div><UButton type="submit" size="lg" :disabled="busy">Sign in</UButton></div>
+          <div style="display: flex; flex-wrap: wrap; gap: 1.25rem">
+            <button type="button" class="linkbutton" @click="other">{{ backup ? "Use the app’s code" : "Use a backup code" }}</button>
+            <button type="button" class="linkbutton" @click="startAgain">Start again</button>
+          </div>
+          <p class="hint">Lost your phone and the backup codes? {{ help ? `File a ticket with ${help}.` : "Ask a superadmin to turn off two-step sign-in for you." }}</p>
+        </template>
+        <p v-if="!asked" class="hint">Accounts are made by invitation. {{ help ? `To ask for access, or for a new password, file a ticket with ${help}.` : "If you have forgotten your password, ask a superadmin for a link to choose a new one." }}</p>
       </form>
     </div>
   </div>

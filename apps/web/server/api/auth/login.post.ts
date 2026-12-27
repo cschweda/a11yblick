@@ -4,8 +4,11 @@ import { clientIp, fail, setSessionCookie, text } from "../../utils/http";
 export default defineEventHandler(async (event) => {
   const body = (await readBody(event)) as Record<string, unknown> | null;
   const { accounts, auth } = await core();
-  const result = await auth.login(accounts, { email: text(body?.email, 254), password: text(body?.password, 1000), ip: clientIp(event), userAgent: getRequestHeader(event, "user-agent") ?? null });
+  const result = await auth.login(accounts, { email: text(body?.email, 254), password: text(body?.password, 1000), code: text(body?.code, 100), ip: clientIp(event), userAgent: getRequestHeader(event, "user-agent") ?? null });
   if (!result.ok) {
+    // The password was right. Nobody is signed in yet: the page asks for the code, and sends all three.
+    if (result.reason === "code-needed") return { ok: false, codeNeeded: true };
+    if (result.reason === "wrong-code") return fail(401, "That code is not right, or was used already. Wait for the next one in your app, and type that.");
     if (result.reason === "invalid") return fail(401, "That email address and password do not match an account.");
     if (result.reason === "busy") {
       setResponseHeader(event, "Retry-After", 5);
