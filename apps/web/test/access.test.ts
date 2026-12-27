@@ -947,6 +947,21 @@ describe("a report shared by link", () => {
     }
   });
 
+  it("still opens after readers have hung up in the middle", async () => {
+    const [page, answer] = [`/shared/${tokenOf(link)}`, `/api/shared/${tokenOf(link)}`];
+    const { hostname, port, host } = new URL(origin);
+    for (const path of [page, answer]) {
+      for (let i = 0; i < 6; i++) {
+        await new Promise<void>((resolve, reject) => {
+          const socket = connect(Number(port), hostname, () => socket.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\n\r\n`.repeat(20)));
+          socket.once("data", () => socket.destroy()).on("close", () => resolve()).on("error", reject);
+        });
+      }
+      const seen = await Promise.race([call(path).then((r) => r.status), new Promise((resolve) => setTimeout(() => resolve("no answer"), 5000))]);
+      expect(seen, path).toBe(200);
+    }
+  });
+
   it("closes as soon as it is turned off, by someone who may change that site", async () => {
     const { links } = (await (await call(`/api/sites/${siteA}/shared`, { as: who.admin })).json()) as { links: { id: number; report: string }[] };
     const id = links.find((l) => l.report === "images")!.id;

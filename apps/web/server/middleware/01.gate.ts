@@ -32,14 +32,15 @@ const PUBLIC_PAGE = /^\/(summary|trust|proof|technical|status)\/?$/;
 const PUBLIC_API = /^\/api\/public\/(summary|trust|proof|status|picture\/(proof\/)?\d+)$/;
 const SHARED_PAGE = /^\/shared\/[\w-]{43}\/?$/;
 const SHARED_API = /^\/api\/shared\/[\w-]{43}(\/picture\/\d+)?$/;
-const screens = places(config.instance.screensPerAccount.atOnce, config.instance.screensPerAccount.waiting);
+const { atOnce, waiting, holdSeconds } = config.instance.screensPerAccount;
+const screens = places(atOnce, waiting, holdSeconds * 1000);
 // The page of a shared report asks for its data on the way: each has places of its own, or two pages could wait for each other.
-const sharedPages = places(config.instance.screensPerAccount.atOnce, config.instance.screensPerAccount.waiting);
-const sharedAnswers = places(config.instance.screensPerAccount.atOnce, config.instance.screensPerAccount.waiting);
+const sharedPages = places(atOnce, waiting, holdSeconds * 1000);
+const sharedAnswers = places(atOnce, waiting, holdSeconds * 1000);
 
 const BUSY = "Too many people are opening this report at once. Try again in a moment.";
 
-/** Wait for a place, and give it back when the answer has gone out, or the visitor has. Past the limit: what to answer. */
+/** Wait for a place, and give it back when the answer has gone out, the visitor has, or its time is up. Past the limit: what to answer. */
 async function place(event: H3Event, enter: ReturnType<typeof places>, key: number | string, refusal: string): Promise<string | undefined> {
   const leave = await enter(key).catch((error: unknown) => {
     if (error instanceof TooMany) return null;

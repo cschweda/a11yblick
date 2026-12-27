@@ -37,9 +37,10 @@ export function turns(perAccount: number) {
 
 /**
  * Places for each account, or for each link that opens without one: `enter` waits for one and answers with how to give
- * it back. Past `waiting` it refuses.
+ * it back. Past `waiting` it refuses. After `holdMs` a place is given back by
+ * itself: one who reads an answer for ever keeps nobody else out.
  */
-export function places(atOnce: number, waiting: number) {
+export function places(atOnce: number, waiting: number, holdMs = 60_000) {
   const accounts = new Map<number | string, { inside: number; queue: (() => void)[] }>();
   return async function enter(account: number | string): Promise<() => void> {
     const mine = accounts.get(account) ?? { inside: 0, queue: [] };
@@ -51,12 +52,16 @@ export function places(atOnce: number, waiting: number) {
       await new Promise<void>((resolve) => mine.queue.push(resolve));
     }
     let left = false;
-    return () => {
+    const leave = () => {
       if (left) return;
       left = true;
+      clearTimeout(longest);
       const next = mine.queue.shift();
       if (next) return void setImmediate(next);
       if (--mine.inside === 0) accounts.delete(account);
     };
+    const longest = setTimeout(leave, holdMs);
+    longest.unref();
+    return leave;
   };
 }

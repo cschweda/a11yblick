@@ -9,7 +9,7 @@
       "audited": "e137d88",
       "fixed": "90c8524",
       "scope": "Everything added since the sixth audit, chiefly the reports that can be shared by link, the permanent notes, the speed changes in 1.0.41, and the pictures of pages; and the sign-in, the roles and the public pages around them. Two halves, worked separately.",
-      "method": "Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app, invented databases and small hostile pages. No request was sent to a running instance. Blue team: each finding was checked against the code. For most of them a test was written that failed on the old code and passes on the new. The red team's own picture attacks were run again on the fixed scanner and uncovered nothing. An automated review of the fixes then found a gap in the one for finding 07, which was closed with a test.",
+      "method": "Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app, invented databases and small hostile pages. No request was sent to a running instance. Blue team: each finding was checked against the code. For most of them a test was written that failed on the old code and passes on the new. The red team's own picture attacks were run again on the fixed scanner and uncovered nothing. Automated reviews of the fixes then found gaps in those for findings 07 and 10, which were closed, each with a test.",
       "result": "No critical or high findings; five medium, six low and four informational. Ten are fixed, four are mitigated and one, informational, is accepted. Nobody got past a sign-in, a role, the list of what is public or the limits of a shared link. Not covered: the live server, the containers, the proxy the scanner goes out through and the web server in front of them; printing on paper; damaged image files; email; the readings from Voicecap; and a long flood of requests.",
       "findings": [
         {
@@ -98,7 +98,7 @@
           "severity": "Low",
           "title": "A shared report could be opened without limit",
           "finding": "Anyone with a link could ask for the report many times at once. For an invented report of 5,000 pages each answer was about 15 megabytes, and five at a time used nearly all the memory the app is allowed. The app did not stop.",
-          "mitigation": "For each link, two are put together at a time, twenty wait, and the rest are asked to come back. The size of a report is not limited.",
+          "mitigation": "For each link, two are put together at a time, twenty wait, and the rest are asked to come back. One who reads an answer very slowly gives up the place after a minute. The size of a report is not limited.",
           "status": "Mitigated",
           "where": "apps/web/server/middleware/01.gate.ts, apps/web/server/utils/turns.ts"
         },

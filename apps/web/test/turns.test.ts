@@ -65,4 +65,17 @@ describe("screens being put together for one account", () => {
     // Another account is not held up, and the first has all its places again.
     expect(await Promise.all([enter(2), enter(1), enter(1)])).toHaveLength(3);
   });
+
+  it("are not kept for ever by one who never leaves", async () => {
+    const enter = places(1, 3, 30);
+    const slow = await enter("link");
+    const next = await Promise.race([enter("link"), new Promise((resolve) => setTimeout(() => resolve("still waiting"), 1000))]);
+    expect(next).toBeTypeOf("function");
+    // Leaving after that gives back nothing twice.
+    slow();
+    const third = enter("link");
+    expect(await Promise.race([third, new Promise((resolve) => setTimeout(() => resolve("waiting"), 5))])).toBe("waiting");
+    (next as () => void)();
+    expect(await third).toBeTypeOf("function");
+  });
 });
