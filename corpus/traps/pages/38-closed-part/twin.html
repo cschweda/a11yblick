@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Records office</title>
+<style>body { margin: 0; font: 18px/1.5 Arial, sans-serif; color: #111; background: #fff } main { padding: 2rem }</style></head>
+<body>
+<main>
+  <h1>Records office</h1>
+  <p>Ask for a copy of a record.</p>
+  <ask-us></ask-us>
+</main>
+<script>
+  document.querySelector("ask-us").attachShadow({ mode: "open" }).innerHTML = '<style>button { width: 72px; height: 72px; border: 0; background: #036 }</style><button type="button" aria-label="Ask a question"></button>';
+</script>
+</body>
+</html>

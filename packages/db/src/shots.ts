@@ -113,8 +113,8 @@ function readPicture(root: string, file: string, maxBytes: number, signature: st
   }
 }
 
-// The picture of a site's home page, for its card: the top of the page, with
-// nothing outlined on it. The only picture the public summary shows (§10.5).
+// The picture of a site's home page, for its card: the top of the page, as a
+// visitor sees it: nothing outlined and nothing covered (design §5.6). The only picture the public summary shows (§10.5).
 const homeFile = (root: string, siteId: number) => join(root, String(siteId), "home.jpg");
 
 export const saveHomePicture = (root: string, siteId: number, jpeg: Buffer): void => putPicture(homeFile(root, siteId), jpeg);

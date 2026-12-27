@@ -271,7 +271,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
       <FilterSelect v-if="data.alsoShow.length" name="standard" label="Standard" fallback="aa" :options="[{ value: 'aa', label: 'WCAG 2.1 A and AA' }, { value: 'other', label: 'AAA, WCAG 2.2, best practices' }, { value: 'all', label: 'Everything' }]" />
       <FilterSelect name="list" label="List" all="Each element once" :options="[{ value: 'every', label: 'Every page separately' }]" />
       <FilterSelect name="verdict" label="Verdict" fallback="unreviewed" :options="[{ value: 'unreviewed', label: 'Not judged yet' }, { value: 'fail', label: 'Judged a failure' }, { value: 'pass', label: 'Judged a pass' }, { value: 'all', label: 'All' }]" />
-      <FilterSelect name="why" label="Why it is uncertain" all="Any reason" :options="[{ value: 'needs-review', label: 'An engine could not tell; none reported a failure' }, { value: 'own-review', label: 'An image full of text' }, { value: 'ibm-only', label: 'Only the third engine reports it' }, { value: 'alfa-failed-axe-unsure', label: 'Alfa failed it; axe-core could not tell' }, { value: 'axe-failed-alfa-unsure', label: 'axe-core failed it; Alfa could not tell' }, { value: 'low-trust-review', label: 'A rule not trusted to decide alone' }]" />
+      <FilterSelect name="why" label="Why it is uncertain" all="Any reason" :options="[{ value: 'needs-review', label: 'An engine could not tell; none reported a failure' }, { value: 'own-review', label: 'No engine can test it: an image of text, or a closed part' }, { value: 'ibm-only', label: 'Only the third engine reports it' }, { value: 'alfa-failed-axe-unsure', label: 'Alfa failed it; axe-core could not tell' }, { value: 'axe-failed-alfa-unsure', label: 'axe-core failed it; Alfa could not tell' }, { value: 'low-trust-review', label: 'A rule not trusted to decide alone' }]" />
       <FilterSelect name="measured" label="Measured contrast" all="Any" :options="[{ value: 'fails', label: 'Measured: falls short' }, { value: 'meets', label: 'Measured: meets the ratio' }, { value: 'none', label: 'Not measured' }]" />
       <FilterSelect name="focus" label="Keyboard focus" all="Any" :options="[{ value: 'none', label: 'No visible change' }, { value: 'faint', label: 'A faint change' }, { value: 'clear', label: 'A clear change' }]" />
     </div>
@@ -529,7 +529,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
                 </p>
               </div>
             </td>
-            <td><EngineWhy :agreement="r.agreement" :notes="r.notes" :about="`${agreementWord(r.agreement)}, for ${r.title} on ${r.url}`" /><details class="small" style="margin-top: 0.4rem"><summary>How to fix it, if it is a failure<span class="sr-only">: {{ about(r) }}</span></summary><p style="margin: 0.3rem 0 0">{{ r.help.wrong }}</p><p style="margin: 0.3rem 0 0">{{ r.help.fix }}</p></details></td>
+            <td><EngineWhy :agreement="r.agreement" :check="r.check" :notes="r.notes" :about="`${agreementWord(r.agreement)}, for ${r.title} on ${r.url}`" /><details class="small" style="margin-top: 0.4rem"><summary>How to fix it, if it is a failure<span class="sr-only">: {{ about(r) }}</span></summary><p style="margin: 0.3rem 0 0">{{ r.help.wrong }}</p><p style="margin: 0.3rem 0 0">{{ r.help.fix }}</p></details></td>
             <td v-if="judgedHere[r.id]" style="min-width: 11rem">
               <div :id="`done-${r.id}`" tabindex="-1">
                 <StateWord :value="judgedHere[r.id]!.verdict" />

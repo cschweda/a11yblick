@@ -193,7 +193,7 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 
 **What the project considers unusual** The app treats a change of its own method as an event to be disclosed, in the site’s history and in a chained ledger. It also withdraws a person’s approval when the evidence for it changes, and says whose approval it was.
 
-**Since then:** Since version 1.0.46, released later the same day, an encrypted copy of the backups goes to a separate storage service each week. Since version 1.0.48, each person can turn on two-step sign-in, with a code from an authenticator app after the password. It is not compulsory, and it has not been through an audit yet. The other limits named here stand.
+**Since then:** Since version 1.0.46, released later the same day, an encrypted copy of the backups goes to a separate storage service each week. Since version 1.0.48, each person can turn on two-step sign-in, with a code from an authenticator app after the password. It is not compulsory, and it has not been through an audit yet. Since version 1.0.52 a closed part of a page is put to a person, which settles finding 14 of the sixth audit. From the same version, the small picture of the top of a site’s home page is no longer covered: it shows what any visitor sees, by the owner’s decision. Pictures in reports are covered as before. The other limits named here stand.
 
 *Written on December 27, 2026. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
 
@@ -400,9 +400,9 @@ This audit found no way into the app and no way to read what a person was not gi
 </details>
 
 <details>
-<summary><strong>December 25, 2026: Sixth red team and blue team audit</strong> (0 critical, 2 high, 8 medium, 6 low, 3 informational; 1 open)</summary>
+<summary><strong>December 25, 2026: Sixth red team and blue team audit</strong> (0 critical, 2 high, 8 medium, 6 low, 3 informational; 0 open)</summary>
 
-**Summary of this audit.** 19 findings: 13 fixed, 2 mitigated (01, 17), 3 accepted (15, 16, 19), 1 still open (14).
+**Summary of this audit.** 19 findings: 14 fixed, 2 mitigated (01, 17), 3 accepted (15, 16, 19), 0 still open.
 
 **What was found** This audit had two high findings. A small page could end the scanner’s process through the picture taken of it, and an update could have started the app without its protections; one of the two was in a version not yet released. The findings of medium weight fell into two groups. In the first, a score could be wrong: an unfinished check could still give 100, a scan that never finished could move a score, and a person’s verdict on an image could disappear. In the second, pictures on the public Proof page could be costly to ask for, or stay public after the page was withdrawn.
 
@@ -416,7 +416,7 @@ This audit found no way into the app and no way to read what a person was not gi
 
 **What the project considers unusual** The app holds back its best result: 100 is shown only when nothing is unread, unfinished or undecided. It also publishes a fault it has not repaired, with its number, in this record.
 
-**Since then:** The open finding is still open on December 27, 2026. A health address made for an outside monitor came with version 1.0.45, and a weekly encrypted copy of the backups in a separate storage service with version 1.0.46.
+**Since then:** The open finding, number 14, was fixed in version 1.0.52: a closed part of a page is put to a person, and the check counts as not yet passed until then. A health address made for an outside monitor came with version 1.0.45, and a weekly encrypted copy of the backups in a separate storage service with version 1.0.46.
 
 *Written on December 27, 2026, from the record of this audit. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
 
@@ -492,7 +492,7 @@ a11yblick is safe to run for its purpose: a private monitor of public websites, 
 | 11 | Low | **Many verdicts at once could slow the app.** Verdicts did not wait their turn as other heavy requests do. In the first fix, someone signed in who sent a request very slowly kept everybody else's waiting. | They wait their turn now, and a request is read in full before its turn is taken. | Fixed |
 | 12 | Low | **One damaged ledger entry hid the others.** If one entry could not be read, the ledger screen and its download failed. | That entry is shown as unreadable, and the others as they are. The verification still reports it. | Fixed |
 | 13 | Low | **An emptied list left no trace.** A failure on a broken list that was later emptied was deleted, not recorded as fixed. | It is deleted only when the list is the same as it was. Otherwise it is recorded as fixed. | Fixed |
-| 14 | Low | **A page can hide a fault where neither engine looks.** The inside of a closed shadow root, a part of a page that its own scripts cannot reach, is tested by neither engine. Such a page can show 100 and nothing says that a part was not tested. | None yet. Its picture covers such a part in grey. Saying so beside the score is planned. | Open |
+| 14 | Low | **A page can hide a fault where neither engine looks.** The inside of a closed shadow root, a part of a page that its own scripts cannot reach, is tested by neither engine. Such a page can show 100 and nothing says that a part was not tested. | Not changed at the time of the audit. Fixed on December 27, 2026, in version 1.0.52: each such part is put to a person, and the check counts as not yet passed until that person has answered. The inside of a frame is not searched for such parts. | Fixed |
 | 15 | Low | **Some changes a page makes to itself are not noticed.** A page that changes while it is tested is left out of the score. A change made only through a style sheet's script interface, or by attaching a shadow root, is not noticed. | The browser does not report such changes. The text left after a small change is now compared with the text before it, which closes one related gap. | Accepted |
 | 16 | Low | **An update trusts the code host alone.** The update command installs what the project's page on GitHub offers. It does not check a signature, or that the tests passed. | None yet. An update is started by hand, by the maintainer, after the tests have passed. Signed releases are on the list below. | Accepted |
 | 17 | Informational | **Reviewers' email addresses in the ledger.** Notes in the ledger named the person who gave a verdict, and an entry cannot be changed later. | Notes on new verdicts name nobody. Notes on false positives and on pages set aside still do, on purpose, so that a change to the score has a name to it. Only a signed-in admin can read them. | Mitigated |

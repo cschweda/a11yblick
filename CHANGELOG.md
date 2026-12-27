@@ -6,6 +6,20 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.52] - 2026-12-27
+
+### Added
+
+- **Parts of a page that no engine can look into are put to a person.** A script can close a part of a page, as chat boxes and other add-ons sometimes do. Alfa, axe-core and IBM's engine cannot read it, so a fault in it was not reported and the page could show 100. Each such part is now a question in Needs review, and the check counts as not yet passed until someone has answered it. **Scores can go down** for a site that has such parts. This closes finding 14 of the sixth audit.
+
+### Changed
+
+- **The small picture of a site's home page shows what a visitor sees, with nothing covered.** Pictures in the reports still have form contents, email addresses and phone numbers covered.
+
+### Fixed
+
+- **A home page picture could lack an image that was on the page.** It was taken before the browser had painted the image. It is now taken last, once its images can be drawn, and until two in a row are the same. No test result was affected.
+
 ## [1.0.51] - 2026-12-27
 
 ### Added

@@ -20,7 +20,7 @@
         "app": "Not yet, if the term is taken to include central sign-in, support by more than one person and an outside security test. On this date a password was the only step at sign-in, one person maintained the software, and backups were kept only on the server that made them. In its records and its separation of duties the app was stronger than its operation: scores could be traced and recalculated, decisions carried a name and a time, and roles were enforced on the server. For a private monitor with a small number of known users it was fit for use.",
         "record": "From version 1.0.45, a site’s score is the share of its automated A and AA checks that is confirmed as passed. For this date a person can record that share, the failures the engines reported, how many checks waited for a person, and when each site was last scanned. Nobody can record from it that a site meets WCAG, because automated tests cover only part of it. A score from before this version was made by another rule and should not be compared with a later one directly.",
         "unusual": "The app treats a change of its own method as an event to be disclosed, in the site’s history and in a chained ledger. It also withdraws a person’s approval when the evidence for it changes, and says whose approval it was.",
-        "since": "Since version 1.0.46, released later the same day, an encrypted copy of the backups goes to a separate storage service each week. Since version 1.0.48, each person can turn on two-step sign-in, with a code from an authenticator app after the password. It is not compulsory, and it has not been through an audit yet. The other limits named here stand."
+        "since": "Since version 1.0.46, released later the same day, an encrypted copy of the backups goes to a separate storage service each week. Since version 1.0.48, each person can turn on two-step sign-in, with a code from an authenticator app after the password. It is not compulsory, and it has not been through an audit yet. Since version 1.0.52 a closed part of a page is put to a person, which settles finding 14 of the sixth audit. From the same version, the small picture of the top of a site’s home page is no longer covered: it shows what any visitor sees, by the owner’s decision. Pictures in reports are covered as before. The other limits named here stand."
       },
       "findings": [
         {
@@ -673,7 +673,7 @@
         "app": "No. Two high findings in one audit, one of them in an unreleased version, are a reason for caution, even though both were dealt with before the audit closed. There was also no second step at sign-in, no signed releases, no monitoring from outside, and one maintainer. What did meet a high standard was the design: the part that opens unknown websites holds no keys and cannot read the accounts. It was safe for its stated use, and not ready to be a service that many departments depend on.",
         "record": "Up to this audit, 100 meant that the engines had reported no failure. It could stand beside questions that nobody had answered, and in some cases beside a check that had not finished. From version 1.0.31, 100 is withheld in both cases. A 100 from before that version should be recorded as “no failure reported by automated tests”, and as nothing more.",
         "unusual": "The app holds back its best result: 100 is shown only when nothing is unread, unfinished or undecided. It also publishes a fault it has not repaired, with its number, in this record.",
-        "since": "The open finding is still open on December 27, 2026. A health address made for an outside monitor came with version 1.0.45, and a weekly encrypted copy of the backups in a separate storage service with version 1.0.46."
+        "since": "The open finding, number 14, was fixed in version 1.0.52: a closed part of a page is put to a person, and the check counts as not yet passed until then. A health address made for an outside monitor came with version 1.0.45, and a weekly encrypted copy of the backups in a separate storage service with version 1.0.46."
       },
       "findings": [
         {
@@ -798,8 +798,8 @@
           "severity": "Low",
           "title": "A page can hide a fault where neither engine looks",
           "finding": "The inside of a closed shadow root, a part of a page that its own scripts cannot reach, is tested by neither engine. Such a page can show 100 and nothing says that a part was not tested.",
-          "mitigation": "None yet. Its picture covers such a part in grey. Saying so beside the score is planned.",
-          "status": "Open",
+          "mitigation": "Not changed at the time of the audit. Fixed on December 27, 2026, in version 1.0.52: each such part is put to a person, and the check counts as not yet passed until that person has answered. The inside of a frame is not searched for such parts.",
+          "status": "Fixed",
           "where": "packages/scan-core/src/closed.ts"
         },
         {

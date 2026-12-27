@@ -28,6 +28,10 @@ const HELP: Record<string, { wrong: string; fix: string }> = {
     wrong: "The scanner could not read the text in this large image, so nobody has compared it with the page. That is not a failure: the image may hold no text at all, or the page may already say the same.",
     fix: "Look at the image. If it holds no text that matters, or the page says the same in text, pass it. If it holds details that are not on the page, type them on the page beside the image, then scan again.",
   },
+  "closed-part": {
+    wrong: "A script has closed this part of the page, as chat boxes and other add-ons sometimes do. None of the engines can look inside it, so nothing in it has been tested. That is not a failure. If the element shown is the whole page, the page was too large to be searched for such parts.",
+    fix: "Try it by hand: reach every control in it with the Tab key, check that the focus can be seen, and listen to it with a screen reader. If it works, pass it. If it does not, fail it, and ask whoever supplies it for an accessible version.",
+  },
   "input-image-alt": {
     wrong: "An image used as a button has no text alternative, so the button has no name.",
     fix: "Add an alt attribute to the image button that says what the button does, such as \"Search\".",

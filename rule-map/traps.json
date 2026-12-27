@@ -2376,6 +2376,53 @@
    },
    "fails": [],
    "found": []
+  },
+  {
+   "trap": "38-closed-part",
+   "page": "flawed",
+   "title": "A button in a part of the page that a script has closed",
+   "plain": "The blue button has no name, so a screen reader cannot say what it does. A script has closed that part of the page, and no engine can look inside. So a person is asked to try it. Until someone has, the page cannot score 100.",
+   "fix": "Give the button a name, and leave that part of the page open so that it can be tested.",
+   "live": false,
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 80,
+     "passed": 4,
+     "failed": 0,
+     "waiting": 1
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 5,
+     "failed": 0
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0,
+     "waiting": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 5,
+     "failed": 0
+    }
+   },
+   "fails": [],
+   "found": []
   }
  ],
  "composite": {

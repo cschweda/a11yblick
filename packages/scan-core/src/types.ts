@@ -178,6 +178,7 @@ export interface Timing {
   crossMs?: number;
   /** reading the words in large images (design §5.12) */
   imagesMs?: number;
+  closedMs?: number;
   totalMs: number;
 }
 

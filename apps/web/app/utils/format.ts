@@ -150,7 +150,7 @@ const AGREEMENT: Record<string, string> = {
   "needs-review": "An engine could not tell; none reported a failure",
   "low-trust-review": "Reported by a rule that is not trusted to decide alone",
   "own-check": "a11yblick's own check; both engines passed the image",
-  "own-review": "A large image: no engine reads the text in it",
+  "own-review": "No engine can test this, so a person is asked",
   "ibm-only": "Only the third engine, IBM’s, reports it",
 };
 export const agreementWord = (label: string) => AGREEMENT[label] ?? label;
@@ -160,8 +160,8 @@ const ANSWER: Record<string, string> = { failed: "Failed.", cantTell: "Could not
  * engines cell. The engine's own reason where the scan kept it; for a result
  * from before that, what the agreement label alone can say.
  */
-export function engineReasons(agreement: string, notes: { engine: string; rule: string; outcome: string; message: string }[]): { engine: string; answer: string; why: string }[] {
-  if (agreement === "own-review") return [{ engine: "Why a person is asked", answer: "", why: "Neither engine reads the text in an image. a11yblick does, and either found a lot of it that is not on the page or could not read this image. Whether the page says what the image says is for a person to judge." }];
+export function engineReasons(agreement: string, notes: { engine: string; rule: string; outcome: string; message: string }[], check = ""): { engine: string; answer: string; why: string }[] {
+  if (agreement === "own-review") return [{ engine: "Why a person is asked", answer: "", why: check === "closed-part" ? "A script has closed this part of the page, so none of the engines can look inside it. Nothing in it was tested. Whether it can be used by everyone is for a person to find out." : "Neither engine reads the text in an image. a11yblick does, and either found a lot of it that is not on the page or could not read this image. Whether the page says what the image says is for a person to judge." }];
   if (agreement === "ibm-only") {
     const said = plainReason(notes.find((n) => n.engine === "ibm")?.message ?? "");
     return [
