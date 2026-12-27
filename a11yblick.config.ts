@@ -328,6 +328,8 @@ export const instance = {
   diskLowPercent: 10,
   /** How many scans the status page lists under its counts (those running, waiting, or ended in the last day). */
   statusScansListed: 50,
+  /** How many groups of elements built the same way Needs review lists at once, the largest first; the next follow as these are judged. */
+  focusGroupsListed: 50,
   /**
    * When the server's memory counts as low, as the part still available
    * (without swapping) of the whole. An admin's status page says so, and an

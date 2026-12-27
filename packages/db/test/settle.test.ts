@@ -72,13 +72,13 @@ function rig() {
     const score = siteScore(db, site);
     const images = imagePages(db, site);
     expect(rows.at(-1)).toMatchObject({
-      cause: kind, score: score.score, passed: score.passed, failed: score.failed, needs_review: score.needsReview, pages_included: score.pagesIncluded, pages_excluded: score.pagesExcluded.length,
+      cause: kind, score: score.score, passed: score.passed, failed: score.failed, needs_review: score.needsReview, waiting: score.waiting, pages_included: score.pagesIncluded, pages_excluded: score.pagesExcluded.length,
       false_positives: score.falsePositives, provisional: score.provisional ? 1 : 0, pages_not_read: score.pagesNotRead, image_pages: images.looked ? images.pages : null,
     });
     const entry = ledgerEntries(db, { siteId: site, limit: 1 }).rows[0]!;
     expect(entry.kind).toBe(kind);
     expect((JSON.parse(entry.entry) as { score: unknown }).score).toEqual({
-      score: score.score, passed: score.passed, failed: score.failed, needsReview: score.needsReview, pagesIncluded: score.pagesIncluded, pagesExcluded: score.pagesExcluded.length, falsePositives: score.falsePositives,
+      score: score.score, passed: score.passed, failed: score.failed, needsReview: score.needsReview, waiting: score.waiting, pagesIncluded: score.pagesIncluded, pagesExcluded: score.pagesExcluded.length, falsePositives: score.falsePositives, held: score.held, formula: FORMULA_VERSION,
     });
     expect(verifyLedger(db).ok).toBe(true);
     return score;

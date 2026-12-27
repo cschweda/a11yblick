@@ -84,7 +84,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
           <dd class="tile-t">One success criterion on one page is one check. {{ fmtInt(c.checks.passed) }} passed and {{ fmtInt(c.checks.failed) }} failed. A site’s score is the percentage of its checks that is confirmed as passed: a check that waits for a person counts as not yet passed.</dd>
         </div>
         <div>
-          <dt>kept out of the score</dt>
+          <dt>results waiting for a person</dt>
           <dd class="tile-n"><NuxtLink :to="behind">{{ fmtInt(c.needsReview) }}</NuxtLink></dd>
           <dd class="tile-t">WCAG 2.1 A and AA results left to a person, listed under Needs review. An engine could not tell, or a failure was reported only by a rule or engine that is not trusted to decide alone. None is counted as a failure. The check it is about counts as not yet passed until a person settles it.</dd>
         </div>

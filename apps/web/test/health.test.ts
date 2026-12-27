@@ -14,6 +14,9 @@ describe("the one word for the whole", () => {
     expect(judge({ ...fine, worker: "down" })).toEqual({ level: "degraded", degraded: ["scanner"] });
     expect(judge({ ...fine, backup: "late", disk: "low" })).toEqual({ level: "degraded", degraded: ["backup", "disk"] });
   });
+  it("is degraded when no backup ever worked and the last try failed, or their place cannot be read", () => {
+    for (const backup of ["failing", "unknown"] as const) expect(judge({ ...fine, backup })).toEqual({ level: "degraded", degraded: ["backup"] });
+  });
   it("takes a new install with no backup yet, or a disk it cannot measure, as no fault", () => {
     expect(judge({ ...fine, backup: "none", disk: "unknown" }).level).toBe("ok");
   });

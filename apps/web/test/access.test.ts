@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -109,6 +110,22 @@ describe("before anyone has an account", () => {
     // Uptime monitors ask with HEAD; a 404 there would report a working app as down.
     expect((await fetch(`${origin}/health`, { method: "HEAD" })).status).toBe(200);
     expect((await fetch(`${origin}/health`, { method: "POST", body: "{}" })).status).toBe(405);
+  });
+
+  it("does not call backups that cannot be read an outage, which would undo an update", async () => {
+    const folder = join(dir, "backups");
+    const had = existsSync(folder);
+    mkdirSync(folder, { recursive: true });
+    const mode = statSync(folder).mode;
+    chmodSync(folder, 0o000);
+    try {
+      const res = await call("/health");
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as { degraded: string[] }).degraded).toContain("backup");
+    } finally {
+      chmodSync(folder, mode);
+      if (!had) rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it("refuses setup without the token, and a weak password with it", async () => {
@@ -584,12 +601,15 @@ describe("roles", () => {
     for (const all of ["review-measured", "review-symbols", "review-focus"]) {
       expect((await call(`/api/sites/${siteA}/${all}`, { as: who.viewer, method: "POST", body: { verdict: "pass" } })).status).toBe(403);
       expect((await call(`/api/sites/${siteA}/${all}`, { as: who.editor, method: "POST", body: { verdict: "fail" } })).status).toBe(400);
-      expect(await (await call(`/api/sites/${siteA}/${all}`, { as: who.editor, method: "POST", body: { verdict: "pass" } })).json()).toEqual({ ok: true, items: 0 });
+      // It says which items the person was shown, and is refused for any others.
+      expect((await call(`/api/sites/${siteA}/${all}`, { as: who.editor, method: "POST", body: { verdict: "pass" } })).status).toBe(400);
+      expect((await call(`/api/sites/${siteA}/${all}`, { as: who.editor, method: "POST", body: { verdict: "pass", shown: "0123456789abcdef" } })).status).toBeGreaterThanOrEqual(400);
+      const none = createHash("sha256").update("").digest("hex").slice(0, 16);
+      expect(await (await call(`/api/sites/${siteA}/${all}`, { as: who.editor, method: "POST", body: { verdict: "pass", shown: none } })).json()).toEqual({ ok: true, items: 0 });
     }
-    // A group is passed by its key and by how many items the person was shown.
-    const group = async (value: unknown) => (await call(`/api/sites/${siteA}/review-focus`, { as: who.editor, method: "POST", body: { verdict: "pass", group: value } })).status;
-    for (const wrong of [null, {}, { key: "x", items: 1 }, { key: "0123456789abcdef" }]) expect(await group(wrong), JSON.stringify(wrong)).toBe(400);
-    expect(await group({ key: "0123456789abcdef", items: 1 })).toBeGreaterThanOrEqual(400); // there is no such group
+    const group = async (value: unknown) => (await call(`/api/sites/${siteA}/review-focus`, { as: who.editor, method: "POST", body: { verdict: "pass", shown: "0123456789abcdef", group: value } })).status;
+    for (const wrong of [null, {}, "x", { key: "0123456789abcdef" }]) expect(await group(wrong), JSON.stringify(wrong)).toBe(400);
+    expect(await group("0123456789abcdef")).toBeGreaterThanOrEqual(400); // there is no such group
     expect((await call(`/api/sites/${siteA}/settings`, { as: who.viewer, method: "PUT", body: { name: "Renamed" } })).status).toBe(403);
     expect((await call(`/api/sites/${siteA}/check`, { as: who.viewer, method: "POST", body: { url: "https://a.example.org/" } })).status).toBe(403);
     expect((await call(`/api/sites/${siteA}/scan`, { as: who.editor, method: "POST", body: { type: "full" } })).status).toBe(200);
@@ -650,10 +670,10 @@ describe("roles", () => {
     expect((await call("/api/admin/evidence", { as: who.admin })).status).toBe(200);
     // The full status: an admin sees the server's own details; anyone else sees counts for their own sites and nothing of the server.
     const forAdmin = (await (await call("/api/status", { as: who.admin })).json()) as Record<string, unknown>;
-    expect(Object.keys(forAdmin).sort()).toEqual(["admin", "at", "backup", "database", "day", "last", "ledger", "level", "memory", "queue", "scans", "siteChanges", "sites", "version", "waiting", "web", "worker"]);
+    expect(Object.keys(forAdmin).sort()).toEqual(["admin", "at", "backup", "database", "day", "last", "ledger", "level", "memory", "queue", "scans", "scansTotal", "siteChanges", "sites", "version", "waiting", "web", "worker"]);
     for (const person of [who.editor, who.viewer]) {
       const said = (await (await call("/api/status", { as: person })).json()) as Record<string, unknown>;
-      expect(Object.keys(said).sort()).toEqual(["admin", "at", "day", "last", "level", "queue", "scans", "sites", "waiting"]);
+      expect(Object.keys(said).sort()).toEqual(["admin", "at", "day", "last", "level", "queue", "scans", "scansTotal", "sites", "waiting"]);
       // The scans listed under the counts are of sites this person may see, and of no other.
       for (const scan of [...(said.scans as { siteId: number }[]), ...(said.waiting as { siteId: number }[])]) expect((await call(`/api/sites/${scan.siteId}`, { as: person })).status).toBe(200);
       expect(said.sites as number).toBeLessThan(forAdmin.sites as number);
@@ -866,7 +886,7 @@ describe("roles", () => {
   });
 
   it("Status counts the last day's scans by kind, and names the sites added and deleted, to an admin only", async () => {
-    const ended = (type: string, state: string, hoursAgo: number, pages: number) => db.prepare("insert into scans (site_id, type, trigger, state, pages_done, started_at, finished_at, versions, engine_versions, rule_map_version, formula_version) values (?, ?, 'user', ?, ?, ?, ?, '{}', 'x', 'x', 'x')").run(siteA, type, state, pages, new Date(Date.now() - hoursAgo * 3_600_000).toISOString(), new Date(Date.now() - hoursAgo * 3_600_000).toISOString());
+    const ended = (type: string, state: string, hoursAgo: number, pages: number) => db.prepare("insert into scans (site_id, type, trigger, state, pages_done, status_counts, started_at, finished_at, versions, engine_versions, rule_map_version, formula_version) values (?, ?, 'user', ?, ?, ?, ?, ?, '{}', 'x', 'x', 'x')").run(siteA, type, state, pages + 5, JSON.stringify({ scanned: pages, failed: 5 }), new Date(Date.now() - hoursAgo * 3_600_000).toISOString(), new Date(Date.now() - hoursAgo * 3_600_000).toISOString());
     interface Said { day: { completed: number; pages: number; kinds: Record<string, unknown>[] }; siteChanges?: { added: { name: string; siteId: number | null }[]; deleted: { name: string; siteId: number | null }[] } }
     const ask = async (as: Who) => (await (await call("/api/status", { as })).json()) as Said;
     const before = (await ask(who.admin)).day;
@@ -886,6 +906,10 @@ describe("roles", () => {
     expect(said.siteChanges!.added.find((s) => s.name === "Site D")!.siteId).toEqual(expect.any(Number));
     expect(said.siteChanges!.deleted.map((s) => s.name)).toContain("Site C");
     expect((await ask(who.viewer)).siteChanges).toBeUndefined();
+    // One line of the audit log that cannot be read is said to be so; it is no outage.
+    accounts.prepare("insert into audit_log (at, actor, action, target, detail) values (?, 'cli', 'site.added', 'site:999', 'not json')").run(new Date().toISOString());
+    expect((await ask(who.admin)).siteChanges!.added.map((s) => s.name)).toContain("not readable in the audit log");
+    expect((await call("/api/admin/audit", { as: who.admin })).status).toBe(200);
   });
 
   it("every screen ends with a bar: the version, the last commit, the status, the changelog, security and the source", async () => {

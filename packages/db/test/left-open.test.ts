@@ -97,7 +97,8 @@ describe("a scan that has not finished moves no score", () => {
     db.prepare("update score_history set formula_version = '2'").run();
     store(start(), [flyer]);
     recordFormula(db);
-    expect(scoreHistory(db, site)).toHaveLength(1);
+    // The change of the rule is written down with the figure of the last completed scan, not with what this one found.
+    expect(scoreHistory(db, site).map((p) => [p.score, p.byRule])).toEqual([[100, false], [100, true]]);
   });
 });
 

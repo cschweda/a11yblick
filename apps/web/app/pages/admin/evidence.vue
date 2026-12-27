@@ -117,7 +117,7 @@ const kindWord = (kind: string) => ({ page: "Page result", scan: "Scan ended", r
                 <td><AppTime :at="s.finishedAt" /></td>
                 <td>{{ scanTypeWord(s.type) }}, {{ s.trigger }}</td>
                 <td>{{ scanStateWord(s.state) }}</td>
-                <td class="r"><NuxtLink :to="`/scans/${s.id}`" :aria-label="`${fmtInt(s.pagesDone)} pages in scan ${s.id}`">{{ fmtInt(s.pagesDone) }}</NuxtLink></td>
+                <td class="r"><NuxtLink :to="`/scans/${s.id}`" :aria-label="`${fmtInt(s.pagesRead)} pages read in scan ${s.id}`">{{ fmtInt(s.pagesRead) }}</NuxtLink></td>
                 <td class="r">{{ fmtScore(s.score) }}</td>
                 <td class="small">{{ s.engines }}</td>
               </tr>

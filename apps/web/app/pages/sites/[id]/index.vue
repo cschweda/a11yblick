@@ -45,9 +45,9 @@ const changes = computed(() => {
   const shown = new Set([...steps.filter((p) => p.versionChange).slice(-5), ...steps.filter((p) => !p.versionChange).slice(-5)]);
   return steps.filter((p) => shown.has(p)).reverse();
 });
-const levelShare = (l: { passed: number; failed: number; needsReview: number }) => {
-  const all = l.passed + l.failed + l.needsReview || 1;
-  return { passed: (l.passed / all) * 100, failed: (l.failed / all) * 100, review: (l.needsReview / all) * 100 };
+const levelShare = (l: { passed: number; failed: number; waiting: number }) => {
+  const all = l.passed + l.failed + l.waiting || 1;
+  return { passed: (l.passed / all) * 100, failed: (l.failed / all) * 100, review: (l.waiting / all) * 100 };
 };
 const engineRows = computed(() => {
   const e = o.value.engines;
@@ -215,7 +215,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
             <div class="bar bar-outcomes" aria-hidden="true">
               <span class="a" :style="{ width: `${levelShare(o.levels[level]).passed}%` }" /><span class="c" :style="{ width: `${levelShare(o.levels[level]).failed}%` }" /><span class="b" :style="{ width: `${levelShare(o.levels[level]).review}%` }" />
             </div>
-            <p class="small" style="margin-top: 0.4rem"><NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(o.levels[level].passed) }} passed</NuxtLink> · <NuxtLink :to="`/sites/${id}/issues?level=${level}`" class="num">{{ fmtInt(o.levels[level].failed) }} failed</NuxtLink> · <NuxtLink :to="`/sites/${id}/review`" class="num">{{ fmtInt(o.levels[level].needsReview) }} need review</NuxtLink></p>
+            <p class="small" style="margin-top: 0.4rem"><NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(o.levels[level].passed) }} passed</NuxtLink> · <NuxtLink :to="`/sites/${id}/issues?level=${level}`" class="num">{{ fmtInt(o.levels[level].failed) }} failed</NuxtLink> · <NuxtLink :to="`/sites/${id}/review`" class="num">{{ fmtInt(o.levels[level].waiting) }} waiting for a person</NuxtLink></p>
           </div>
           <p><NuxtLink :to="`/sites/${id}/criteria`">Every success criterion</NuxtLink> · <NuxtLink :to="`/sites/${id}/issues`">Issues by success criterion</NuxtLink></p>
           <p v-if="mayDownload" class="small"><a :href="`/api/sites/${id}/export/report.csv`">Download the full report (CSV)</a>: every open issue, page and element, with its success criterion and how to fix it.</p>

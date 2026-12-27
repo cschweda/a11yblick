@@ -67,14 +67,15 @@ describe("elements built the same way", () => {
   it("are passed together, only as many as the person was shown, and never what was seen to change less", () => {
     const { db, site, scan, verdicts } = rig();
     scan(items);
-    const { key } = focusSeen(db, site).groups[0]!;
-    expect(() => passFocus(db, site, "ada@example.org", { key, items: 3 })).toThrow(/changed/);
-    expect(() => passFocus(db, site, "ada@example.org", { key: "nothing", items: 1 })).toThrow(/changed/);
-    expect(passFocus(db, site, "ada@example.org", { key, items: 2 })).toBe(2);
+    const { key, shown } = focusSeen(db, site).groups[0]!;
+    expect(() => passFocus(db, site, "ada@example.org", { key, shown: "another" })).toThrow(/changed/);
+    expect(() => passFocus(db, site, "ada@example.org", { key: "nothing" })).toThrow(/changed/);
+    expect(passFocus(db, site, "ada@example.org", { key, shown })).toBe(2);
     expect(verdicts()).toMatchObject({ [li(1)]: "unreviewed", [li(2)]: "pass", [li(3)]: "pass", [li(4)]: "unreviewed", [li(6)]: "unreviewed" });
     expect(reviewList(db, site, { verdict: "pass" }).rows[0]).toMatchObject({ basis: "alike", reviewer: "ada@example.org" });
     scan(items.map((i) => (i.at === li(2) ? { ...i, seen: "none" as const } : i)));
-    expect(verdicts()).toMatchObject({ [li(2)]: "unreviewed", [li(3)]: "pass" });
+    // One built the same way changed less than any the person was told of: the group is asked about again (eighth audit).
+    expect(verdicts()).toMatchObject({ [li(2)]: "unreviewed", [li(3)]: "unreviewed" });
   });
 });
 

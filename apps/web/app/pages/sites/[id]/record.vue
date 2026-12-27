@@ -97,7 +97,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
               <th scope="row"><AppTime :at="scan.startedAt" /></th>
               <td>{{ scanTypeWord(scan.type) }}</td>
               <td>{{ scanStateWord(scan.state) }}</td>
-              <td class="r"><NuxtLink :to="`/scans/${scan.id}`">{{ fmtInt(scan.pagesDone) }}<span class="sr-only"> pages in this scan</span></NuxtLink></td>
+              <td class="r"><NuxtLink :to="`/scans/${scan.id}`">{{ fmtInt(scan.pagesRead) }}<span class="sr-only"> pages read in this scan</span></NuxtLink></td>
               <td>{{ statusLine(scan.byStatus) }}</td>
               <td class="r">{{ fmtScore(scan.score) }}</td>
               <td class="small">{{ scan.engines }}</td>

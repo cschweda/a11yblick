@@ -292,13 +292,13 @@ describe("a site read once for a whole screen", () => {
         "levels": {
           "A": {
             "failed": 9,
-            "needsReview": 5,
             "passed": 20,
+            "waiting": 2,
           },
           "AA": {
             "failed": 4,
-            "needsReview": 2,
             "passed": 17,
+            "waiting": 2,
           },
         },
         "needsReview": 7,

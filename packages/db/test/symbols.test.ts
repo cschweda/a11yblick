@@ -36,7 +36,7 @@ describe("passing them all", () => {
     const { db, site, scan, verdicts } = rig();
     scan([{ at: "a", html: back(1) }, { at: "b", html: back(2) }, { at: "own", html: back(3) }, { at: "words", html: back(4, "Return") }, { at: "failed", html: back(5), label: "low-trust-review" }, { at: "other", html: back(6), check: "focus-visible" }]);
     setVerdict(db, reviewList(db, site).rows.find((r) => r.nodePath === "own")!.id, "fail", "bo@example.org");
-    expect(symbolsOnly(db, site)).toEqual({ waiting: { elements: 2, items: 2 }, passed: { elements: 0, items: 0 }, shows: [{ symbol: "↩", elements: 2, name: "Back to reference 1" }] });
+    expect(symbolsOnly(db, site)).toEqual({ waiting: { elements: 2, items: 2, shown: expect.any(String) }, passed: { elements: 0, items: 0 }, shows: [{ symbol: "↩", elements: 2, name: "Back to reference 1" }] });
     expect(passSymbols(db, site, "ada@example.org")).toBe(2);
     expect(verdicts()).toEqual({ a: "pass", b: "pass", own: "fail", words: "unreviewed", failed: "unreviewed", other: "unreviewed" });
     expect(reviewList(db, site, { verdict: "pass" }).rows[0]).toMatchObject({ reviewer: "ada@example.org", basis: "symbol", reviewedAt: expect.any(String) });

@@ -148,7 +148,7 @@ The app raises its own alerts, but it cannot say that it is down. That takes a s
 | What it says | HTTP code | What it means |
 | --- | --- | --- |
 | `"status":"ok"` | 200 | Everything works. |
-| `"status":"degraded"` | 200 | Scores can be read, and something needs a person. `"degraded":[…]` names it: `scanner` (new scans wait), `backup` (the newest is late) or `disk` (nearly full). |
+| `"status":"degraded"` | 200 | Scores can be read, and something needs a person. `"degraded":[…]` names it: `scanner` (new scans wait), `backup` (the newest is late, none has worked, or their folder cannot be read) or `disk` (nearly full). |
 | `"status":"down"` | 503 | The database cannot be read, or the app did not start properly. |
 | nothing, or another code | — | The app, Nginx or Caddy, the certificate, DNS or the server itself. |
 

@@ -60,8 +60,8 @@ describe("a check with an open question", () => {
     const score = siteScore(db, site);
     expect(score).toMatchObject({ passed: 1, failed: 1, needsReview: 1, waiting: 1, score: 33.3 });
     const { levels } = siteOverview(db, site);
-    expect([levels.A.passed + levels.AA.passed, levels.A.failed + levels.AA.failed, levels.A.needsReview + levels.AA.needsReview]).toEqual([1, 1, 1]);
-    expect(criteriaTable(db, site).find((c) => c.id === "1.4.3")).toMatchObject({ status: "needs review", pagesPassing: 0, pagesReview: 1 });
+    expect([levels.A.passed + levels.AA.passed, levels.A.failed + levels.AA.failed, levels.A.waiting + levels.AA.waiting]).toEqual([1, 1, 1]);
+    expect(criteriaTable(db, site).find((c) => c.id === "1.4.3")).toMatchObject({ status: "needs review", pagesPassing: 0, pagesWaiting: 1 });
     const row = pageList(db, site).rows[0]!;
     expect(row).toMatchObject({ passedCriteria: 1, failedCriteria: 1, pageScore: 33.3 });
     expect(pageDetail(db, row.id)!.criteria.map((c) => c.outcome)).toEqual(["failed", "needsReview", "passed"]);

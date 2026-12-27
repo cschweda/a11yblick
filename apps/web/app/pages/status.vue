@@ -4,7 +4,7 @@
 // last did, the queue, the last day's scans, the ledger and the disk.
 useHead({ title: "Status · a11yblick" });
 type Level = "ok" | "degraded" | "down";
-interface Status { ok: boolean; level: Level; at: string; version: string; scanning: boolean; parts: { web: string; database: string; worker: string; backup: "working" | "late" | "none"; disk: "working" | "low" | "unknown" } }
+interface Status { ok: boolean; level: Level; at: string; version: string; scanning: boolean; parts: { web: string; database: string; worker: string; backup: "working" | "late" | "failing" | "unknown" | "none"; disk: "working" | "low" | "unknown" } }
 interface Ended { completed: number; failed: number; cancelled: number; pages: number }
 interface SiteChange { name: string; baseUrl: string; at: string; siteId: number | null }
 interface Full {
@@ -13,7 +13,8 @@ interface Full {
   day: Ended & { kinds: (Ended & { type: string })[] };
   last: { finishedAt: string | null; state: string } | null;
   waiting: { siteId: number; site: string; type: string; since: string }[];
-  scans: { id: number; siteId: number; site: string; state: string; type: string; pagesDone: number; startedAt: string | null; finishedAt: string | null }[];
+  scans: { id: number; siteId: number; site: string; state: string; type: string; pagesRead: number; startedAt: string | null; finishedAt: string | null }[];
+  scansTotal: number;
   // The server's own details are an admin's.
   version?: string;
   web?: { state: string; startedAt: string; node: string; memoryMb: number };
@@ -59,6 +60,8 @@ const headline = computed(() => ({ ok: "All systems operational", degraded: "Deg
 const wrong = computed(() => [
   s.value.parts.worker === "down" ? "The scanner is not answering: new scans wait until it does." : "",
   s.value.parts.backup === "late" ? "The nightly backup is late." : "",
+  s.value.parts.backup === "failing" ? "The last try at a nightly backup failed, and there is none yet." : "",
+  s.value.parts.backup === "unknown" ? "The place the nightly backups are kept in cannot be read." : "",
   s.value.parts.disk === "low" ? "The server’s disk is nearly full." : "",
   full.value?.queue.stalled ? "A scan stopped making progress and was set aside." : "",
 ].filter(Boolean));
@@ -68,7 +71,7 @@ const parts = computed(() => [
   { name: "Web app", what: "The pages you are reading, sign-in and downloads.", ...running(s.value.parts.web) },
   { name: "Database", what: "Where scores, findings and the scan ledger are kept.", ...running(s.value.parts.database) },
   { name: "Scanner", what: "The worker that reads pages and runs both engines. It reports every few seconds.", ...running(s.value.parts.worker) },
-  { name: "Nightly backup", what: "A copy of both databases, taken and checked every night.", ...{ working: { word: "Up to date", dot: "ok" }, late: { word: "Late", dot: "degraded" }, none: { word: "None yet", dot: "unknown" } }[s.value.parts.backup] },
+  { name: "Nightly backup", what: "A copy of both databases, taken and checked every night.", ...{ working: { word: "Up to date", dot: "ok" }, late: { word: "Late", dot: "degraded" }, failing: { word: "Failing", dot: "degraded" }, unknown: { word: "Cannot be read", dot: "degraded" }, none: { word: "None yet", dot: "unknown" } }[s.value.parts.backup] },
   { name: "Disk space", what: "Room on the server for scans, pictures and backups.", ...{ working: { word: "Enough", dot: "ok" }, low: { word: "Low", dot: "degraded" }, unknown: { word: "Not known", dot: "unknown" } }[s.value.parts.disk] },
 ]);
 const changes = computed(() => full.value?.siteChanges && [...full.value.siteChanges.added.map((c) => ({ ...c, what: "Added" })), ...full.value.siteChanges.deleted.map((c) => ({ ...c, what: "Deleted" }))].sort((a, b) => b.at.localeCompare(a.at)));
@@ -162,10 +165,10 @@ const part = (some: number, all: number) => (all ? Math.round((some / all) * 100
             <tfoot><tr><th scope="row" colspan="2">All kinds</th><td class="r">{{ fmtInt(endedIn(full.day)) }}</td><td class="r">{{ fmtInt(full.day.completed) }}</td><td class="r">{{ fmtInt(full.day.failed) }}</td><td class="r">{{ fmtInt(full.day.cancelled) }}</td><td class="r">{{ fmtInt(full.day.pages) }}</td></tr></tfoot>
           </table>
         </div>
-        <p class="small muted" style="margin-top: 0.75rem">Counted by when a scan ended. The scans of a site that has since been deleted are deleted with it and are not counted.</p>
+        <p class="small muted" style="margin-top: 0.75rem">Counted by when a scan ended. The scans of a site that has since been deleted are deleted with it and are not counted. A page counts as read when both engines tested it.</p>
         <template v-if="changes">
           <h3 id="st-sites" tabindex="-1" style="margin-top: 1.5rem">Sites added and deleted</h3>
-          <p v-if="!changes.length" class="muted">No site was added or deleted in the last 24 hours.</p>
+          <p v-if="!changes.length" class="muted">No site was added or deleted here in the last 24 hours.</p>
           <div v-else class="tablewrap" tabindex="0" role="group" aria-label="Sites added and deleted table: scrolls sideways on a narrow screen">
             <table class="t">
               <caption class="sr-only">Sites added and deleted in the last 24 hours, newest first</caption>
@@ -181,13 +184,15 @@ const part = (some: number, all: number) => (all ? Math.round((some / all) * 100
               </tbody>
             </table>
           </div>
+          <p class="small muted" style="margin-top: 0.75rem">From the audit log, which records what is done in this app. A site added with the command-line tool on the server is not in it.</p>
         </template>
       </section>
 
       <section class="section panel" aria-labelledby="st-scans">
         <h2 id="st-scans" tabindex="-1">The scans behind these figures</h2>
         <p v-if="!full.scans.length && !full.waiting.length" class="muted">No scan is running or waiting, and none ended in the last 24 hours.</p>
-        <div v-else class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+        <p v-if="full.scansTotal > full.scans.length" class="small">The newest {{ fmtInt(full.scans.length) }} of {{ fmtInt(full.scansTotal) }} are listed, those still running first.</p>
+        <div v-if="full.scans.length || full.waiting.length" class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
           <table class="t">
             <caption class="sr-only">Scans running, waiting, or ended in the last 24 hours</caption>
             <thead><tr><th scope="col" class="count">No.</th><th scope="col">Scan</th><th scope="col">Site</th><th scope="col">Kind</th><th scope="col">State</th><th scope="col" class="r">Pages read</th><th scope="col">Started</th><th scope="col">Ended</th></tr></thead>
@@ -208,7 +213,7 @@ const part = (some: number, all: number) => (all ? Math.round((some / all) * 100
                 <td><NuxtLink :to="`/sites/${scan.siteId}`">{{ scan.site }}</NuxtLink></td>
                 <td>{{ scanTypeWord(scan.type) }}</td>
                 <td><StateWord :value="scan.state" /></td>
-                <td class="r">{{ fmtInt(scan.pagesDone) }}</td>
+                <td class="r">{{ fmtInt(scan.pagesRead) }}</td>
                 <td><AppTime v-if="scan.startedAt" :at="scan.startedAt" /><span v-else>Not yet</span></td>
                 <td><AppTime v-if="scan.finishedAt" :at="scan.finishedAt" /><span v-else>—</span></td>
               </tr>

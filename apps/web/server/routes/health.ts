@@ -19,7 +19,7 @@ export default defineEventHandler(async (event) => {
   setResponseStatus(event, level === "down" ? 503 : 200);
   // While the database cannot be read, whether the scanner works is not known.
   const scanner = parts.database === "down" ? "unknown" : parts.worker;
-  const system = (id: string, label: string, state: string) => ({ id, label, ok: state === "working" ? true : state === "unknown" || state === "none" ? null : false, state });
+  const system = (id: string, label: string, state: string) => ({ id, label, ok: state === "working" ? true : (state === "unknown" && id === "scanner") || (state === "unknown" && id === "disk") || state === "none" ? null : false, state });
   return {
     status: level,
     ...(level === "degraded" ? { degraded } : {}),

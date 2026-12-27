@@ -17,7 +17,7 @@ export { recordFormula, recordScore, relabelOwners, setPageAside, PAGE_GONE, SET
 export { loadExceptions, loadProof, loadTraps } from "@a11yblick/scan-core/light";
 export { alsoShown, issueShown, lastScanAt, shownIn } from "./views.ts";
 export type { Beyond } from "./sites.ts";
-export { focusSeen, passFocus, withdrawFocus } from "./focus-pass.ts";
+export { focusSeen, passFocus, rememberAlike, withdrawFocus } from "./focus-pass.ts";
 export type { FocusGroup, FocusSeenAll } from "./focus-pass.ts";
 export { isSymbolOnly, passSymbols, symbolsOnly, withdrawSymbols } from "./symbols.ts";
 export type { SymbolsOnly } from "./symbols.ts";

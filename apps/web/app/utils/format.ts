@@ -93,6 +93,7 @@ const STATES: Record<string, [string, string]> = {
   failing: ["●", "Failing"],
   passing: ["✓", "Passing"],
   "needs review": ["?", "Needs review"],
+  "settled by a person": ["✓", "Settled by a person"],
   "not applicable": ["–", "Not applicable"],
   "not testable automatically": ["○", "Not testable automatically"],
   passed: ["✓", "Passed"],
@@ -160,12 +161,12 @@ const ANSWER: Record<string, string> = { failed: "Failed.", cantTell: "Could not
  * from before that, what the agreement label alone can say.
  */
 export function engineReasons(agreement: string, notes: { engine: string; rule: string; outcome: string; message: string }[]): { engine: string; answer: string; why: string }[] {
-  if (agreement === "own-review") return [{ engine: "Why it is not counted", answer: "", why: "Neither engine reads the text in an image. a11yblick does, and either found a lot of it that is not on the page or could not read this image. Whether the page says what the image says is for a person to judge." }];
+  if (agreement === "own-review") return [{ engine: "Why a person is asked", answer: "", why: "Neither engine reads the text in an image. a11yblick does, and either found a lot of it that is not on the page or could not read this image. Whether the page says what the image says is for a person to judge." }];
   if (agreement === "ibm-only") {
     const said = plainReason(notes.find((n) => n.engine === "ibm")?.message ?? "");
     return [
       { engine: "IBM Equal Access", answer: ANSWER.failed!, why: `${said} Rule: ${notes[0]?.rule ?? "not kept"}.`.trim() },
-      { engine: "Why it is not counted", answer: "", why: "Alfa and axe-core, whose results make the score, do not report this. IBM’s engine is a cross-check and cannot make a check fail, so a person has to look. Until then the check is counted as not yet passed, which lowers the score, and not as failed." },
+      { engine: "Why a person is asked", answer: "", why: "Alfa and axe-core, whose results make the score, do not report this. IBM’s engine is a cross-check and cannot make a check fail, so a person has to look. Until then the check is counted as not yet passed, which lowers the score, and not as failed." },
     ];
   }
   if (agreement === "own-check")
@@ -197,7 +198,7 @@ export function engineReasons(agreement: string, notes: { engine: string; rule: 
     return { engine: engineWord(engine), answer: ANSWER[answer] ?? answer, why };
   });
   const out = rows.filter((row) => row !== null);
-  if (agreement === "low-trust-review") out.push({ engine: "Why it is not counted", answer: "", why: "Only one engine reported it, by a rule that has failed pages the W3C’s own tests say are right. A person has to look." });
+  if (agreement === "low-trust-review") out.push({ engine: "Why a person is asked", answer: "", why: "Only one engine reported it, by a rule that has failed pages the W3C’s own tests say are right. A person has to look." });
   if (agreement === "needs-review" && !notes.length) out.push({ engine: "Both engines", answer: "", why: "Neither could settle this without a person. The exact reasons were not kept: scans keep them since version 1.0.9." });
   return out;
 }

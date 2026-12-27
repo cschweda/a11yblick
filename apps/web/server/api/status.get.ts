@@ -29,11 +29,13 @@ export default defineEventHandler(async (event) => {
   // The sites added and deleted in the last day, from the audit log: an admin's.
   interface SiteChange { name: string; baseUrl: string; at: string; siteId: number | null }
   const siteChanges: { added: SiteChange[]; deleted: SiteChange[] } = { added: [], deleted: [] };
+  // How many scans the list below is of: it holds the newest, those not ended first.
+  let scansTotal = 0;
   let last: { finishedAt: string | null; state: string } | null = null;
   let ledger: { entries: number; newestAt: string | null; checkpointAt: string | null; checkpointsBehind: number } = { entries: 0, newestAt: null, checkpointAt: null, checkpointsBehind: 0 };
   let backup: ReturnType<typeof backupReport> = null;
   let sites = 0;
-  let scans: { id: number; siteId: number; site: string; state: string; type: string; pagesDone: number; startedAt: string | null; finishedAt: string | null }[] = [];
+  let scans: { id: number; siteId: number; site: string; state: string; type: string; pagesRead: number; startedAt: string | null; finishedAt: string | null }[] = [];
   try {
     const { db, lib, accounts, auth } = await core();
     // The sites this account may see: every live one for an admin.
@@ -43,7 +45,11 @@ export default defineEventHandler(async (event) => {
     const n = (sql: string, ...args: (string | number)[]) => (db.prepare(sql).get(...args) as { n: number }).n;
     sites = ids.length;
     database.state = "working";
-    if (admin) backup = backupReport(lib);
+    try {
+      if (admin) backup = backupReport(lib);
+    } catch {
+      backup = null; // the parts above it say that it cannot be read
+    }
     const file = process.env.A11YBLICK_DB;
     if (file) {
       try {
@@ -71,7 +77,7 @@ export default defineEventHandler(async (event) => {
       stalled: n(`select count(*) as n from scans where ${mine} and state = 'stalled'`, ...ids),
     };
     const ended = db
-      .prepare(`select type, state, count(*) as scans, coalesce(sum(pages_done), 0) as pages from scans where ${mine} and state in ('completed', 'failed', 'cancelled') and finished_at >= ? group by type, state`)
+      .prepare(`select type, state, count(*) as scans, coalesce(sum(json_extract(case when json_valid(status_counts) then status_counts end, '$.scanned')), 0) as pages from scans where ${mine} and state in ('completed', 'failed', 'cancelled') and finished_at >= ? group by type, state`)
       .all(...ids, since) as { type: string; state: string; scans: number; pages: number }[];
     const tally = (rows: typeof ended): Ended => {
       const of = (state: string) => rows.filter((r) => r.state === state).reduce((sum, r) => sum + r.scans, 0);
@@ -79,22 +85,24 @@ export default defineEventHandler(async (event) => {
     };
     day = { ...tally(ended), kinds: ["full", "incremental", "urls"].map((type) => ({ type, ...tally(ended.filter((r) => r.type === type)) })) };
     if (admin) {
-      const rows = accounts.prepare("select at, action, target, detail from audit_log where action in ('site.added', 'site.deleted') and at >= ? order by id desc").all(since) as { at: string; action: string; target: string; detail: string }[];
+      const rows = accounts.prepare("select at, action, target, detail from audit_log where action in ('site.added', 'site.deleted') and at >= ? order by id desc").all(since) as { at: string; action: string; target: string | null; detail: string }[];
       for (const row of rows) {
-        const { name, baseUrl } = JSON.parse(row.detail) as { name: string; baseUrl: string };
-        const id = Number(row.target.replace("site:", ""));
+        const detail = lib.storedRecord(row.detail);
+        const [name, baseUrl] = [detail?.name, detail?.baseUrl].map((x) => (typeof x === "string" ? x : "not readable in the audit log")) as [string, string];
+        const id = Number(row.target?.replace("site:", ""));
         siteChanges[row.action === "site.added" ? "added" : "deleted"].push({ name, baseUrl, at: row.at, siteId: ids.includes(id) ? id : null });
       }
     }
     scans = (
       db
         .prepare(
-          `select s.id, s.site_id, t.name, s.state, s.type, s.pages_done, s.started_at, s.finished_at from scans s join sites t on t.id = s.site_id
+          `select s.id, s.site_id, t.name, s.state, s.type, coalesce(json_extract(case when json_valid(s.status_counts) then s.status_counts end, '$.scanned'), 0) as pages_read, s.started_at, s.finished_at from scans s join sites t on t.id = s.site_id
            where ${mine.replace("site_id", "s.site_id")} and (s.state in ('queued', 'discovering', 'scanning', 'finalizing', 'paused', 'stalled') or s.finished_at >= ?)
-           order by s.id desc limit ?`,
+           order by s.finished_at is not null, s.id desc limit ?`,
         )
-        .all(...ids, since, config.instance.statusScansListed) as { id: number; site_id: number; name: string; state: string; type: string; pages_done: number; started_at: string | null; finished_at: string | null }[]
-    ).map((s) => ({ id: s.id, siteId: s.site_id, site: s.name, state: s.state, type: s.type, pagesDone: s.pages_done, startedAt: s.started_at, finishedAt: s.finished_at }));
+        .all(...ids, since, config.instance.statusScansListed) as { id: number; site_id: number; name: string; state: string; type: string; pages_read: number; started_at: string | null; finished_at: string | null }[]
+    ).map((s) => ({ id: s.id, siteId: s.site_id, site: s.name, state: s.state, type: s.type, pagesRead: s.pages_read, startedAt: s.started_at, finishedAt: s.finished_at }));
+    scansTotal = n(`select count(*) as n from scans where ${mine} and (state in ('queued', 'discovering', 'scanning', 'finalizing', 'paused', 'stalled') or finished_at >= ?)`, ...ids, since);
     const newest = db.prepare(`select finished_at, state from scans where ${mine} and finished_at is not null order by finished_at desc limit 1`).get(...ids) as { finished_at: string; state: string } | undefined;
     last = newest ? { finishedAt: newest.finished_at, state: newest.state } : null;
     const head = lib.ledgerHead(db);
@@ -107,7 +115,7 @@ export default defineEventHandler(async (event) => {
   // The public verdict, and one thing more: a stalled scan waits for someone who can see it here.
   const whole = (await health()).level;
   const level = database.state !== "working" ? "down" : whole === "ok" && queue.stalled > 0 ? "degraded" : whole;
-  const shared = { level, at: at.toISOString(), admin, sites, queue, day, last, waiting, scans };
+  const shared = { level, at: at.toISOString(), admin, sites, queue, day, last, waiting, scans, scansTotal };
   if (!admin) return shared;
   return { ...shared, version: config.instance.version, web, database, worker, ledger, memory: memoryReport(), backup, siteChanges };
 });
