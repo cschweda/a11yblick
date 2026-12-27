@@ -53,7 +53,7 @@ export function unreadImages(db: Db, siteId: number, root: string): UnreadImages
     .all(siteId, CHECK) as { id: number; page_id: number; url: string; node_path: string | null; snippet: string | null; picture: string | null; last_seen_scan: number }[];
   const seen = rows.flatMap((r): UnreadImage[] => {
     const size = storedNumbers<{ width: number; height: number }>(r.picture, "width", "height");
-    return size && r.node_path && hasUnread(root, siteId, r.page_id, r.node_path) ? [{ id: r.id, pageId: r.page_id, url: r.url, nodePath: r.node_path, snippet: r.snippet, width: size.width, height: size.height, scan: r.last_seen_scan }] : [];
+    return size && r.node_path && hasUnread(root, siteId, r.page_id, r.node_path, r.picture) ? [{ id: r.id, pageId: r.page_id, url: r.url, nodePath: r.node_path, snippet: r.snippet, width: size.width, height: size.height, scan: r.last_seen_scan }] : [];
   });
   const images = seen.slice(0, AT_ONCE);
   const { n } = db.prepare("select count(*) as n from review_items where site_id = ? and present = 1 and basis = 'picture'").get(siteId) as { n: number };

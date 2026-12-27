@@ -18,17 +18,19 @@ function rig() {
   roots.push(root);
   const db = openDb(":memory:");
   const site = upsertSite(db, { name: "One", baseUrl: "https://one.test/" }).id;
-  const scan = (items: { at: string; html?: string; check?: string; seen?: boolean }[]) => {
+  const scan = (items: { at: string; html?: string; check?: string; seen?: boolean }[], { bytes = png, kept = true } = {}) => {
     const id = startScan(db, site, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 1, state: "scanning" });
-    const pictures = items.filter((i) => i.seen !== false).map((i) => ({ nodePath: i.at, width: 2, height: 2, png }));
+    const pictures = items.filter((i) => i.seen !== false).map((i) => ({ nodePath: i.at, width: 2, height: 2, png: bytes }));
     const { pageId } = storePage(db, site, id, {
       url: "https://one.test/", status: "scanned", statusReason: null, httpStatus: 200, title: "", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [],
       score: { criteria: [{ criterion: "1.1.1", outcome: "passed" }], passed: 1, failed: 0, needsReview: 0, notApplicable: 0 },
       findings: items.map((i) => ({ check: i.check ?? "image-not-read", outcome: "needsReview", fingerprint: `fp-${i.at}`, nodePath: i.at, snippet: i.html ?? img(i.at), label: "own-review", criteria: ["1.1.1"], scored: true, kind: null, rules: [], foundBy: [] })),
       imageText: { asked: [], missed: items.map((i) => i.at), unread: 0, pictures },
     } as never, { map: loadRuleMap(), versionsChanged: false });
-    saveFocus(root, site, pageId, []);
-    saveUnread(root, site, pageId, pictures);
+    if (kept) {
+      saveFocus(root, site, pageId, []);
+      saveUnread(root, site, pageId, pictures);
+    }
     finishScan(db, id, "completed");
     return pageId;
   };
@@ -80,6 +82,17 @@ describe("images the scanner could not read", () => {
     expect(siteScore(db, site)).toMatchObject({ score: 100, held: null });
     scan([{ at: "a" }, { at: "b", html: img("another") }]);
     expect(verdicts()).toEqual({ a: "pass", b: "unreviewed" });
+  });
+
+  it("are never shown or passed by the picture of an earlier scan, when the new one could not be kept", () => {
+    const { root, db, site, scan } = rig();
+    scan([{ at: "a" }]);
+    const id = unreadImages(db, site, root).images[0]!.id;
+    scan([{ at: "a" }], { bytes: Buffer.concat([png, Buffer.from("other")]), kept: false });
+    const now = unreadImages(db, site, root);
+    expect(now).toMatchObject({ images: [], waiting: 0, unseen: 1 });
+    expect(readUnread(db, root, id)).toBeNull();
+    expect(passUnread(db, site, root, "ada@example.org", now.shown)).toBe(0);
   });
 
   it("have their pictures read back, replaced by the next scan and tidied with the page", () => {

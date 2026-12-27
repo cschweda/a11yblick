@@ -2,6 +2,7 @@ import { counting } from "./count.ts";
 import { crossStands } from "./cross-pass.ts";
 import { alikeFallen, focusStands } from "./focus-pass.ts";
 import { symbolStands } from "./symbols.ts";
+import { pictureMark } from "./shots.ts";
 import { pictureStands } from "./unread-pass.ts";
 import { stored, storedPairs, storedPopUp, storedTexts } from "./stored.ts";
 import { FORMULA_VERSION, levelOf, ratio, scoredCriteria } from "@a11yblick/scan-core/light";
@@ -637,7 +638,7 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
     const read = finding.check === "image-of-text" ? page.imageText?.asked.find((i) => i.nodePath === finding.nodePath) : undefined;
     const imageText = read ? json({ words: read.words, missing: read.missing, pdf: read.pdf }) : null;
     const kept = finding.check === "image-not-read" ? page.imageText?.pictures?.find((p) => p.nodePath === finding.nodePath) : undefined;
-    const picture = kept ? json({ width: kept.width, height: kept.height }) : null;
+    const picture = kept ? json({ width: kept.width, height: kept.height, mark: pictureMark(kept.png) }) : null;
     const at = finding.nodePath ? places.get(finding.nodePath) : undefined;
     const place = at ? json({ x: at.x, y: at.y, w: at.w, h: at.h }) : null;
     const existing = db

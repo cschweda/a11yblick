@@ -5,6 +5,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import type { FocusEvidence, PageShot, ShotFrame, ShotMark, UnreadPicture } from "@a11yblick/scan-core";
 import type { Db } from "./open.ts";
 import { PAGE_GONE } from "./store.ts";
+import { storedRecord } from "./stored.ts";
 
 // Page pictures (design §5.6). One JPEG for each page, in a folder beside
 // the database: <root>/<site id>/<page id>.jpg. The worker writes them; the
@@ -165,7 +166,7 @@ export function isHome(url: string, baseUrl: string): boolean {
 
 // An element with and without the keyboard's focus (design §5.10): two PNG
 // files beside the page's picture, named after the page and the element.
-const focusFile = (root: string, siteId: number, pageId: number, nodePath: string, view: "before" | "after" | "image") =>
+const focusFile = (root: string, siteId: number, pageId: number, nodePath: string, view: "before" | "after" | `${string}-image`) =>
   join(root, String(siteId), `${pageId}-${createHash("sha256").update(nodePath).digest("hex").slice(0, 16)}-${view}.png`);
 
 /** Keep these, in place of all the page had before. */
@@ -184,20 +185,41 @@ export function readFocus(db: Db, root: string, itemId: number, view: "before" |
 }
 
 // A large image that could not be read, as it looked on the page (design
-// §5.12): one PNG file, named the same way.
+// §5.12): one PNG file, named the same way and after its own content. The item
+// says which content is its own, so a file an earlier scan left, when the new
+// one could not be kept, is never taken for it.
+
+/** What a picture is known by. */
+export const pictureMark = (png: Buffer): string => createHash("sha256").update(png).digest("hex").slice(0, 32);
+const markOf = (picture: string | null): string | null => {
+  const { mark } = storedRecord(picture);
+  return typeof mark === "string" && /^[0-9a-f]{32}$/.test(mark) ? mark : null;
+};
 
 /** Keep these. Called after `saveFocus`, which clears away what the page had before. */
 export function saveUnread(root: string, siteId: number, pageId: number, pictures: UnreadPicture[]): void {
   if (pictures.length) mkdirSync(join(root, String(siteId)), { recursive: true, mode: 0o700 });
-  for (const p of pictures) if (p.png.length <= config.scanning.imageText.picture.maxBytes) writeFileSync(focusFile(root, siteId, pageId, p.nodePath, "image"), p.png, { mode: 0o600, flag: "wx" });
+  for (const p of pictures) {
+    if (p.png.length > config.scanning.imageText.picture.maxBytes) continue;
+    const file = focusFile(root, siteId, pageId, p.nodePath, `${pictureMark(p.png)}-image`);
+    // Written beside and moved into place, so that a full disk leaves no half of one under its name.
+    rmSync(`${file}.part`, { force: true });
+    writeFileSync(`${file}.part`, p.png, { mode: 0o600, flag: "wx" });
+    renameSync(`${file}.part`, file);
+  }
 }
 
-export const hasUnread = (root: string, siteId: number, pageId: number, nodePath: string): boolean => lstatSync(focusFile(root, siteId, pageId, nodePath, "image"), { throwIfNoEntry: false })?.isFile() === true;
+/** Whether the very picture this item was stored with is there. */
+export const hasUnread = (root: string, siteId: number, pageId: number, nodePath: string, picture: string | null): boolean => {
+  const mark = markOf(picture);
+  return mark !== null && lstatSync(focusFile(root, siteId, pageId, nodePath, `${mark}-image`), { throwIfNoEntry: false })?.isFile() === true;
+};
 
 /** Its bytes, for sending to a browser; read with the same care as a page's picture. */
 export function readUnread(db: Db, root: string, itemId: number): Buffer | null {
-  const item = db.prepare("select site_id, page_id, node_path from review_items where id = ? and picture is not null and node_path is not null").get(itemId) as { site_id: number; page_id: number; node_path: string } | undefined;
-  return item ? readPicture(root, focusFile(root, item.site_id, item.page_id, item.node_path, "image"), config.scanning.imageText.picture.maxBytes, "89504e470d0a1a0a") : null;
+  const item = db.prepare("select site_id, page_id, node_path, picture from review_items where id = ? and picture is not null and node_path is not null").get(itemId) as { site_id: number; page_id: number; node_path: string; picture: string } | undefined;
+  const mark = markOf(item?.picture ?? null);
+  return item && mark ? readPicture(root, focusFile(root, item.site_id, item.page_id, item.node_path, `${mark}-image`), config.scanning.imageText.picture.maxBytes, "89504e470d0a1a0a") : null;
 }
 
 /**
@@ -223,7 +245,7 @@ export function tidyShots(db: Db, root: string): number {
       if (name === "home.jpg") continue; // the site is there, so its picture is wanted
       const proof = /^(\d+)-proof\.jpg$/.exec(name);
       if (proof && chosen.get(Number(proof[1]), Number(site.name))) continue;
-      const m = /^(\d+)(?:\.jpg|-[0-9a-f]{16}-(?:before|after|image)\.png)$/.exec(name);
+      const m = /^(\d+)(?:\.jpg|-[0-9a-f]{16}-(?:before|after|[0-9a-f]{32}-image)\.png)$/.exec(name);
       if (m && keep.get(Number(m[1]), Number(site.name))) continue;
       rmSync(join(dir, name), { force: true });
       removed++;
