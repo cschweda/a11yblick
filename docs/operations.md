@@ -72,7 +72,7 @@ dc exec web a11yblick backup --offsite         # take a backup and send it now
 dc exec web a11yblick offsite list             # what is there
 ```
 
-A superadmin can also press **Send a copy now** on the Status page. What was written since the last copy is not in it, so it is worth doing after a day with many notes or decisions.
+A superadmin can also press **Send a copy now** on the Status page. What was written since the last copy is not in it, so it is worth doing after a day with many notes or decisions. A copy asked for is kept apart from the nightly backups (in the folder `asked`, the latest only) and pushes none of them out.
 
 What it does not protect from: someone who controls the server has the access key as well, and could delete the copies in the bucket. A copy you download yourself now and then is out of their reach.
 

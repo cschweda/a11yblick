@@ -41,7 +41,7 @@ export { pruneSite, pruneInstance, RETENTION } from "./retention.ts";
 export type { Pruned } from "./retention.ts";
 export { nightlyDue, nightlyFiles, nightlyFolder, nightlyReport, noteNightlyFailure, takeNightly } from "./nightly.ts";
 export type { NightlyBackup, NightlyReport } from "./nightly.ts";
-export { fetchOffsite, listOffsite, noteOffsiteFailure, OFFSITE_SETTINGS, offsiteDue, offsitePlace, offsiteReport, sendOffsite } from "./offsite.ts";
+export { copyNow, fetchOffsite, listOffsite, noteOffsiteFailure, OFFSITE_SETTINGS, offsiteDue, offsitePlace, offsiteReport, sendOffsite } from "./offsite.ts";
 export type { OffsiteCopy, OffsitePlace, OffsiteReport, OffsiteSent } from "./offsite.ts";
 export { homePictureAt, isHome, readFocus, readHomePicture, saveHomePicture, hasProofPicture, readProofPicture, saveProofPicture, readShot, saveFocus, saveShot, shotOf, shotRoot, tidyShots } from "./shots.ts";
 export type { ShotInfo } from "./shots.ts";

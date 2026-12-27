@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { auth, createSite, openDb, takeNightly } from "../src/index.ts";
-import { copiesToRemove, fetchOffsite, listOffsite, noteOffsiteFailure, offsiteDue, offsitePlace, offsiteReport, sendOffsite, signature } from "../src/offsite.ts";
+import { copiesToRemove, copyNow, fetchOffsite, listOffsite, noteOffsiteFailure, offsiteDue, offsitePlace, offsiteReport, sendOffsite, signature } from "../src/offsite.ts";
 
 // The weekly copy in a second place (design §13.3): what leaves the server,
 // that it can be brought back, what is kept there, and what is said of it.
@@ -141,6 +141,22 @@ describe("sending a copy", () => {
     await nightly(new Date(Date.now() - 3 * 86_400_000));
     await expect(sendOffsite({ folder, place: place() })).rejects.toThrow(/nothing was sent/);
     expect(bucket.size).toBe(0);
+  });
+});
+
+describe("a copy that a person asks for", () => {
+  it("holds what is there now, and pushes no night's backup out, however often it is asked for", async () => {
+    const nights = [];
+    for (let i = 3; i > 0; i--) nights.push((await nightly(new Date(Date.now() - i * 86_400_000))).file);
+    const before = readdirSync(folder).sort();
+    const options = { db: join(dir, "a.db"), accounts: join(dir, "accounts.db"), backups: dir, place: place() };
+    const sent = await copyNow(options);
+    for (let i = 0; i < 15; i++) await copyNow(options);
+    expect(nights).not.toContain(sent.file);
+    expect(readdirSync(folder).filter((n) => !n.startsWith("last-offsite")).sort()).toEqual(before);
+    // Nor do they pile up on the server.
+    expect(readdirSync(join(dir, "asked")).filter((n) => /^a11yblick-\d/.test(n))).toHaveLength(1);
+    expect(offsiteReport(folder).last?.file).toMatch(/^a11yblick-/);
   });
 });
 

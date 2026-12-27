@@ -9,7 +9,7 @@ import { Transform, Writable } from "node:stream";
 import type { TransformCallback } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import config from "../../../a11yblick.config.ts";
-import { nightlyDue, nightlyFiles } from "./nightly.ts";
+import { nightlyDue, nightlyFiles, nightlyFolder, takeNightly } from "./nightly.ts";
 
 // The weekly copy in a second place (design §13.3). The nightly backups are on
 // the server they protect; this sends the newest of them to a storage bucket
@@ -257,9 +257,21 @@ export function copiesToRemove(copies: Date[], now: Date): Date[] {
 
 // ---------------------------------------------------------------- sending
 
-/** Send the newest nightly backup, read it back, and let go of what is no longer kept. */
-export async function sendOffsite(options: { folder: string; place: OffsitePlace; now?: Date }): Promise<OffsiteSent> {
+/**
+ * Take a backup now and send it: for the button and the command. It is not one
+ * of the nightly ones and is kept apart from them, one at a time, so that
+ * asking often cannot push out the nights that are kept.
+ */
+export async function copyNow(options: { db: string; accounts?: string | undefined; backups: string; place: OffsitePlace }): Promise<OffsiteSent> {
+  const asked = join(options.backups, "asked");
+  await takeNightly({ db: options.db, accounts: options.accounts, to: asked, keep: 1 });
+  return sendOffsite({ folder: asked, notes: nightlyFolder(options.backups), place: options.place });
+}
+
+/** Send the newest backup in a folder, read it back, and let go of what is no longer kept there. `notes`: where it is written down, unless in the same folder. */
+export async function sendOffsite(options: { folder: string; notes?: string; place: OffsitePlace; now?: Date }): Promise<OffsiteSent> {
   const { folder, place } = options;
+  const notes = options.notes ?? folder;
   const now = options.now ?? new Date();
   const [newest] = nightlyFiles(folder);
   if (!newest) throw new Error("there is no nightly backup to send");
@@ -301,8 +313,8 @@ export async function sendOffsite(options: { folder: string; place: OffsitePlace
   }
   const kept = copies.filter((c) => !going.has(Number(c.at)));
   const sent: OffsiteSent = { finishedAt: now.toISOString(), file: newest.file, accountsFile: newest.accountsFile, bytes, kept: kept.length, oldestAt: kept.at(-1)!.at.toISOString(), removed };
-  writeNote(folder, LAST, sent);
-  rmSync(join(folder, FAILURE), { force: true });
+  writeNote(notes, LAST, sent);
+  rmSync(join(notes, FAILURE), { force: true });
   return sent;
 }
 

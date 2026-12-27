@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Browser } from "playwright";
 import type { PageResult } from "@a11yblick/scan-core";
-import { fetchOffsite, listOffsite, nightlyFolder, offsitePlace, openDb, sendOffsite, takeNightly } from "@a11yblick/db";
+import { copyNow, fetchOffsite, listOffsite, nightlyFolder, offsitePlace, openDb, takeNightly } from "@a11yblick/db";
 import { dummyModule } from "@a11yblick/module-api";
 import config from "../../../a11yblick.config.ts";
 import { backup, createAdmin, defaultDb, doctor, doctorText, notesCsv, restore, status } from "./ops.ts";
@@ -298,9 +298,7 @@ async function main(): Promise<number> {
   if (command === "backup" && values.offsite) {
     const place = offsitePlace(process.env);
     if (!place) throw new Error("no second place is set up: ./deploy/offsite.sh does it (docs/operations.md, section 2)");
-    const folder = nightlyFolder(process.env.A11YBLICK_BACKUPS?.trim() || config.paths.container.backups);
-    await takeNightly({ db: values.db ?? defaultDb(), accounts: process.env.A11YBLICK_ACCOUNTS_DB, to: folder });
-    const sent = await sendOffsite({ folder, place });
+    const sent = await copyNow({ db: values.db ?? defaultDb(), accounts: process.env.A11YBLICK_ACCOUNTS_DB, backups: process.env.A11YBLICK_BACKUPS?.trim() || config.paths.container.backups, place });
     process.stdout.write(`${sent.file} was sent, encrypted, and read back: ${(sent.bytes / 1048576).toFixed(1)} MB${sent.accountsFile ? ", with accounts" : ", WITHOUT accounts"}. ${sent.kept} kept there.\n`);
     return 0;
   }
