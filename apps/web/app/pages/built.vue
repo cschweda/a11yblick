@@ -36,7 +36,7 @@ Words.props = ["text"];
           </table>
         </div>
         <ul v-if="s.list" class="plainlist"><li v-for="t in s.list" :key="t"><Words :text="t" /></li></ul>
-        <ol v-if="s.steps" style="padding-left: 1.2rem; max-width: 68ch"><li v-for="t in s.steps" :key="t" style="margin-bottom: 0.5rem"><Words :text="t" /></li></ol>
+        <ol v-if="s.steps" style="list-style: decimal; padding-left: 1.4rem; max-width: 68ch"><li v-for="t in s.steps" :key="t" style="margin-bottom: 0.5rem"><Words :text="t" /></li></ol>
         <p v-for="t in s.after" :key="t" style="margin-top: 1rem"><Words :text="t" /></p>
       </div>
     </section>

@@ -50,7 +50,8 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
           <li><NuxtLink to="/trust" :aria-current="here('/trust') ? 'page' : undefined">Can I trust this?</NuxtLink></li>
           <li><NuxtLink to="/proof" :aria-current="here('/proof') ? 'page' : undefined">Proof</NuxtLink></li>
           <li><NuxtLink to="/technical" :aria-current="here('/technical') ? 'page' : undefined">Technical details</NuxtLink></li>
-          <li><NuxtLink to="/built" :aria-current="here('/built') ? 'page' : undefined">How this was built</NuxtLink></li>
+          <!-- Signed in, it is in the bar at the end: this row is full. -->
+          <li v-if="!me"><NuxtLink to="/built" :aria-current="here('/built') ? 'page' : undefined">How this was built</NuxtLink></li>
           <li v-if="me"><NuxtLink to="/security" :aria-current="here('/security') ? 'page' : undefined">Security</NuxtLink></li>
         </ul>
       </nav>
