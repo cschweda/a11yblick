@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import type { H3Event } from "h3";
 import config from "../../../../a11yblick.config.ts";
 import { opened } from "../utils/core";
 import { COOKIE, fail, sameText } from "../utils/http";
@@ -32,6 +33,27 @@ const PUBLIC_API = /^\/api\/public\/(summary|trust|proof|status|picture\/(proof\
 const SHARED_PAGE = /^\/shared\/[\w-]{43}\/?$/;
 const SHARED_API = /^\/api\/shared\/[\w-]{43}(\/picture\/\d+)?$/;
 const screens = places(config.instance.screensPerAccount.atOnce, config.instance.screensPerAccount.waiting);
+// The page of a shared report asks for its data on the way: each has places of its own, or two pages could wait for each other.
+const sharedPages = places(config.instance.screensPerAccount.atOnce, config.instance.screensPerAccount.waiting);
+const sharedAnswers = places(config.instance.screensPerAccount.atOnce, config.instance.screensPerAccount.waiting);
+
+const BUSY = "Too many people are opening this report at once. Try again in a moment.";
+
+/** Wait for a place, and give it back when the answer has gone out, or the visitor has. Past the limit: what to answer. */
+async function place(event: H3Event, enter: ReturnType<typeof places>, key: number | string, refusal: string): Promise<string | undefined> {
+  const leave = await enter(key).catch((error: unknown) => {
+    if (error instanceof TooMany) return null;
+    throw error;
+  });
+  if (!leave) {
+    setResponseStatus(event, 429);
+    setResponseHeader(event, "Retry-After", 5);
+    setResponseHeader(event, "Content-Type", "text/plain; charset=utf-8");
+    return refusal;
+  }
+  if (event.node.res.closed || event.node.req.socket?.destroyed) leave();
+  else event.node.res.once("close", leave);
+}
 const BODY_LIMIT: number = config.instance.requestBodyKb * 1024;
 // The app's own scripts, styles and fonts: the sign-in page needs them, and they hold no data.
 const ASSETS = [/^\/_nuxt\//, /^\/favicon\.svg$/, /^\/robots\.txt$/, /^\/__nuxt_error/];
@@ -100,21 +122,7 @@ export default defineEventHandler(async (event) => {
     if (OPEN_PAGES.slice(0, 2).some((p) => p.test(path))) return sendRedirect(event, "/", 302);
     // Putting a screen together holds the server while it is done. A few tabs
     // opened at once wait for each other; a flood of them is turned away.
-    if (!api) {
-      const leave = await screens(session.user.id).catch((error: unknown) => {
-        if (error instanceof TooMany) return null;
-        throw error;
-      });
-      if (!leave) {
-        setResponseStatus(event, 429);
-        setResponseHeader(event, "Retry-After", 5);
-        setResponseHeader(event, "Content-Type", "text/plain; charset=utf-8");
-        return "Too many screens are being opened at once from your account. Try again in a moment.";
-      }
-      // Given back when the answer has gone out, or the visitor has.
-      if (event.node.res.closed || event.node.req.socket.destroyed) leave();
-      else event.node.res.once("close", leave);
-    }
+    if (!api) return place(event, screens, session.user.id, "Too many screens are being opened at once from your account. Try again in a moment.");
     return;
   }
   // Asked on each request, so turning the summary off closes it at once.
@@ -122,11 +130,11 @@ export default defineEventHandler(async (event) => {
   if (api) {
     if (OPEN_API.some((p) => p.test(path))) return;
     if (PUBLIC_API.test(path) && method === "GET" && summaryOn()) return;
-    if (SHARED_API.test(path) && method === "GET" && auth.setupState(accounts) !== "pending") return;
+    if (SHARED_API.test(path) && method === "GET" && auth.setupState(accounts) !== "pending") return path.includes("/picture/") ? undefined : place(event, sharedAnswers, path, BUSY);
     return fail(401, "Sign in to continue.");
   }
   if (PUBLIC_PAGE.test(path) && summaryOn()) return;
-  if (SHARED_PAGE.test(path) && auth.setupState(accounts) !== "pending") return;
+  if (SHARED_PAGE.test(path) && auth.setupState(accounts) !== "pending") return place(event, sharedPages, path.replace(/\/$/, ""), BUSY);
   // The front door: with the summary on, a visitor sees it, with a link to sign in.
   if (path === "/" && summaryOn()) return sendRedirect(event, "/summary", 302);
   if (OPEN_PAGES.some((p) => p.test(path))) {

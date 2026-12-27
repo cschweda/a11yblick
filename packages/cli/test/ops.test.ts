@@ -32,6 +32,12 @@ describe("admin create", () => {
 // Backup, restore and doctor (design §13.2, §13.3; §16 Phase 4): a round
 // trip on an instance with data in it, and an update that went wrong.
 
+/** As the app does it: the note, and its hash in the audit log. */
+function writeNote(accounts: Db, body: string): void {
+  const kept = auth.addNote(accounts, { site: { id: 1, name: "Demo", address: site.origin, createdAt: "2020-01-01T00:00:00.000Z" }, by: { name: "Admin", email: "admin@example.org" }, about: { kind: "site", id: "", what: "The site as a whole", check: null, pageUrl: null, foundAt: null }, outcome: "will-not-fix", person: "Dana", body });
+  auth.audit(accounts, { actor: "admin@example.org", action: "note.added", target: "site:1", detail: { note: kept.seq, hash: kept.hash } });
+}
+
 let browser: Browser;
 let site: TestSite;
 let dir: string;
@@ -140,7 +146,7 @@ describe("backup and restore", () => {
     const accounts = auth.openAuthDb(accountsFile);
     await auth.createUser(accounts, { email: "later@example.org", name: "Later", role: "viewer", password: "lantern pebble harbor 77 quilt" });
     // Someone answers, and it is written down. Notes are kept for good, whatever is restored.
-    auth.addNote(accounts, { site: { id: 1, name: "Demo", address: site.origin, createdAt: "2020-01-01T00:00:00.000Z" }, by: { name: "Admin", email: "admin@example.org" }, about: { kind: "site", id: "", what: "The site as a whole", check: null, pageUrl: null, foundAt: null }, outcome: "will-not-fix", person: "Dana", body: "We will not fix this." });
+    writeNote(accounts, "We will not fix this.");
     accounts.close();
     expect(picture(dbFile)).not.toBe(before);
     expect(withDb((db) => siteScore(db, 1).score)).not.toBe(scoreBefore);
@@ -169,13 +175,31 @@ describe("backup and restore", () => {
     expect(doctorText(doctor({ db: dbFile, accounts: accountsFile }))).toMatch(/1 note, each as it was written/);
     // One carried over is missed too, should it be taken away later.
     expect(auth.verifyNotes(restored)).toMatchObject({ ok: true, notes: 1 });
-    expect(auth.auditLog(restored, { action: "note.carried" })).toHaveLength(1);
     expect(said.join("\n")).toMatch(/1 link to a shared report/);
     expect(restored.prepare("select count(*) as n from invitations where accepted_at is null and revoked_at is null").get()).toEqual({ n: 0 });
     restored.close();
     // And the instance works on from there.
     const result = await withDbAsync((db) => scan(db));
     expect(result.fixed).toBeGreaterThan(0);
+  });
+
+  it("vouches for no note that was changed or taken away before it", async () => {
+    const accounts = auth.openAuthDb(accountsFile);
+    for (const body of ["First.", "Second.", "Third."]) writeNote(accounts, body);
+    const { seq } = auth.allNotes(accounts).at(-1)!;
+    // Someone with the file in hand: one is rewritten, the newest is gone.
+    accounts.exec(`drop trigger notes_no_change; drop trigger notes_no_delete; update notes set body = 'Another second.' where seq = ${seq - 1}; delete from notes where seq = ${seq}`);
+    accounts.close();
+    withDb((db) => workerStopped(db));
+    const said = (await restore({ db: dbFile, from: taken, accounts: accountsFile })).join("\n");
+    expect(said).toMatch(/NOTES CHANGED BEFORE THIS RESTORE/);
+    const restored = auth.openAuthDb(accountsFile);
+    expect(auth.verifyNotes(restored)).toMatchObject({ ok: false, missing: expect.arrayContaining([seq]) });
+    restored.close();
+    expect(doctorText(doctor({ db: dbFile, accounts: accountsFile }))).toMatch(/audit log says that notes were added/);
+    // For the tests that follow: the accounts as the backup had them.
+    for (const end of ["", "-wal", "-shm"]) rmSync(accountsFile + end, { force: true });
+    await restore({ db: dbFile, from: taken, accounts: accountsFile, force: true });
   });
 
   it("refuses while the worker is running, and refuses a file that is not a good database", async () => {

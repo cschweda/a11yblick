@@ -36,12 +36,12 @@ export function turns(perAccount: number) {
 }
 
 /**
- * Places for each account: `enter` waits for one and answers with how to give
+ * Places for each account, or for each link that opens without one: `enter` waits for one and answers with how to give
  * it back. Past `waiting` it refuses.
  */
 export function places(atOnce: number, waiting: number) {
-  const accounts = new Map<number, { inside: number; queue: (() => void)[] }>();
-  return async function enter(account: number): Promise<() => void> {
+  const accounts = new Map<number | string, { inside: number; queue: (() => void)[] }>();
+  return async function enter(account: number | string): Promise<() => void> {
     const mine = accounts.get(account) ?? { inside: 0, queue: [] };
     accounts.set(account, mine);
     if (mine.inside < atOnce) mine.inside++;

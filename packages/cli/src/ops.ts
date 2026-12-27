@@ -261,13 +261,19 @@ export async function restore(options: { db: string; from: string; accounts?: st
   }
   // Notes are kept for good: those written since the backup are read now and put back after it.
   let notes: auth.Note[] = [];
+  let logged: auth.NoteEntry[] = [];
+  let sound = true;
   let unread = false;
   const none = Boolean(plainAccounts && options.accounts && !existsSync(options.accounts));
   if (plainAccounts && options.accounts && existsSync(options.accounts)) {
     try {
       const live = openDb(options.accounts, { migrate: false });
       try {
-        if (live.prepare("select 1 from sqlite_master where name = 'notes'").get()) notes = auth.allNotes(live);
+        if (live.prepare("select 1 from sqlite_master where name = 'notes'").get()) {
+          notes = auth.allNotes(live);
+          logged = auth.noteEntries(live);
+          sound = auth.verifyNotes(live).ok;
+        }
       } finally {
         live.close();
       }
@@ -285,17 +291,19 @@ export async function restore(options: { db: string; from: string; accounts?: st
     // back to life: a session ended since, or an invitation withdrawn since,
     // would otherwise work again.
     // A backup from before 1.0.40 has nowhere to put a note until it is brought up to date.
-    const restored = notes.length ? auth.openAuthDb(options.accounts) : openDb(options.accounts, { migrate: false });
+    const restored = notes.length || logged.length ? auth.openAuthDb(options.accounts) : openDb(options.accounts, { migrate: false });
     try {
       const where = asideAccounts ? ` They are in ${asideAccounts}: keep that file.` : "";
       try {
         const carried = auth.carryNotes(notes, restored);
-        // The log went back with the backup: it is told of them again, so that one taken away later is missed.
-        for (const n of carried ? notes.slice(-carried) : []) auth.audit(restored, { actor: "restore", action: "note.carried", target: `site:${n.siteId}`, detail: { note: n.seq, hash: n.hash } });
         if (carried) done.push(`${carried} note${carried === 1 ? "" : "s"} written since the backup ${carried === 1 ? "was" : "were"} kept.`);
       } catch (error) {
         done.push(`NOTES NOT CARRIED OVER: ${error instanceof Error ? error.message : String(error)}.${where}`);
       }
+      // The log went back with the backup. What it said of notes since then is put back as it was written, and nothing is
+      // vouched for anew: one changed or taken away before this restore is missed after it too.
+      auth.carryNoteEntries(logged, restored);
+      if (!sound) done.push(`NOTES CHANGED BEFORE THIS RESTORE: the notes in the database that was replaced were not all as they were written, or some were missing. The doctor command names them.${where}`);
       if (unread) done.push(`NOTES NOT CARRIED OVER: the accounts database that was replaced could not be read. Any notes written since the backup are missing here.${where}`);
       if (none) done.push(`There was no accounts database at ${options.accounts} to read notes from. Any notes written after this backup was taken are missing here: look for them in a newer backup before anyone adds another.`);
       restored.exec("delete from sessions");

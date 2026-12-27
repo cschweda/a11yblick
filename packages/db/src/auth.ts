@@ -845,5 +845,5 @@ export function endSharedReport(db: Db, siteId: number, id: number, now: Date = 
   return db.prepare("update shared_reports set ended_at = ? where id = ? and site_id = ? and ended_at is null").run(iso(now), id, siteId).changes > 0;
 }
 
-export { addNote, allNotes, carryNotes, exportNotes, NOTE_MAX, NOTE_OUTCOME_WORDS, NOTE_OUTCOMES, noteCounts, notesNotShown, notesOn, siteNotes, verifyNotes } from "./notes.ts";
-export type { NewNote, Note, NoteAbout, NoteOutcome, NoteSite } from "./notes.ts";
+export { addNote, allNotes, carryNoteEntries, carryNotes, noteEntries, exportNotes, NOTE_MAX, NOTE_OUTCOME_WORDS, NOTE_OUTCOMES, noteCounts, notesNotShown, notesOn, siteNotes, verifyNotes } from "./notes.ts";
+export type { NewNote, Note, NoteAbout, NoteEntry, NoteOutcome, NotesCheck, NoteSite } from "./notes.ts";

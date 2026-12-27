@@ -172,7 +172,7 @@ export function verifyNotes(db: Db): NotesCheck {
   }
   const missing = (
     db
-      .prepare("select distinct json_extract(a.detail, '$.note') as seq from audit_log a where a.action in ('note.added', 'note.carried') and not exists (select 1 from notes n where n.seq = json_extract(a.detail, '$.note') and n.hash = json_extract(a.detail, '$.hash')) order by 1")
+      .prepare("select distinct json_extract(a.detail, '$.note') as seq from audit_log a where a.action = 'note.added' and not exists (select 1 from notes n where n.seq = json_extract(a.detail, '$.note') and n.hash = json_extract(a.detail, '$.hash')) order by 1")
       .all() as { seq: number }[]
   ).map((r) => r.seq);
   guards ??= made();
@@ -196,6 +196,18 @@ export function carryNotes(from: Note[], to: Db): number {
   if (rest[0]!.prevHash !== (head?.hash ?? START)) throw new Error("the notes do not follow on from those in the backup");
   transaction(to, () => rest.forEach((n) => put(to, n)));
   return rest.length;
+}
+
+/** What the audit log says of notes added: number, hash, who and when. */
+export type NoteEntry = { at: string; user_id: number | null; actor: string; action: string; target: string | null; detail: string; ip: string | null };
+const ENTRIES = "select at, user_id, actor, action, target, detail, ip from audit_log where action = 'note.added' order by id";
+export const noteEntries = (db: Db): NoteEntry[] => (db.prepare(ENTRIES).all() as NoteEntry[]).map((e) => ({ ...e }));
+
+/** Put those entries back after a restore, word for word, but for the ones the backup has. */
+export function carryNoteEntries(from: NoteEntry[], to: Db): void {
+  const known = new Set(from.length ? noteEntries(to).map((e) => `${e.at} ${e.detail}`) : []);
+  const add = from.length ? to.prepare("insert into audit_log (at, user_id, actor, action, target, detail, ip) values (?, (select id from users where id = ? and email = ?), ?, ?, ?, ?, ?)") : null;
+  for (const e of from) if (!known.has(`${e.at} ${e.detail}`)) add!.run(e.at, e.user_id, e.actor, e.actor, e.action, e.target, e.detail, e.ip);
 }
 
 export function exportNotes(notes: Note[], name: string, now: Date = new Date()): Csv {

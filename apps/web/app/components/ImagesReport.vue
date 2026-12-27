@@ -61,7 +61,7 @@ const certain = computed(() => props.images.filter((i) => i.kind === "file-name"
           </div>
           <div>
             <h4>Where it is</h4>
-            <ol v-if="i.pages.length > 1" class="rep-urls"><li v-for="p in i.pages" :key="p.id"><a :href="p.url" rel="noopener noreferrer">{{ p.url }}</a></li></ol>
+            <ol v-if="i.pages.length > 1" class="rep-urls"><li v-for="p in i.pages" :key="p.id"><a :href="webAddress(p.url) ?? undefined" rel="noopener noreferrer">{{ p.url }}</a></li></ol>
             <p v-else class="rep-urls"><a :href="i.pages[0]!.url" rel="noopener noreferrer">{{ i.pages[0]!.url }}</a></p>
             <p v-if="i.src" class="small"><a :href="i.src" rel="noopener noreferrer">Open the image by itself<span class="sr-only">: image {{ nth + 1 }}</span></a></p>
             <h4>What is wrong</h4>
