@@ -2,6 +2,337 @@
   "note": "Security audits of a11yblick, newest first. The README, the app's Security page and a11yblick.com/security/ are all written from this file (pnpm audits:sync). Add an audit at the top; never edit an old one except to record a later fix.",
   "audits": [
     {
+      "id": "2026-12-27",
+      "date": "2026-12-27",
+      "number": 8,
+      "title": "Eighth red team and blue team audit",
+      "audited": "b19e2c6",
+      "fixed": "b0f270b",
+      "scope": "Everything new in 1.0.44 and 1.0.45: the formula that counts waiting checks as not yet passed, the passes for many items at once, the health address, the Status page, and the bar at the end of every screen. Two halves, worked separately: the scores and their record, and the web app.",
+      "method": "Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app and invented databases, among them 2,450 random states of a site in which every screen's figures were compared. No request was sent to a running instance. Blue team: each finding was checked against the code. Tests were written for the faults in the scores and passes, failed on the old code and pass on the new. The red team's own attempts were then repeated on the fixed app. That repeat, the new tests and an automated review of the fixes found further faults of the same kinds, which were fixed too.",
+      "result": "No critical findings; one high, seven medium, eight low and three informational. Fifteen are fixed, one is mitigated and three are accepted. The high finding was found and fixed before the version was released. Nobody got past a sign-in, a role or the list of what is public. Not covered: the live server, the building and limits of the containers, a real update being undone, the web server in front of the app, a disk that is full, scans of real websites, and browsers other than the one used.",
+      "findings": [
+        {
+          "id": "01",
+          "severity": "High",
+          "title": "A change of the rule could look like a change of a site",
+          "finding": "Version 1.0.45 changes how the score is worked out, and marks that step in each site's history so that it is not read as the site getting worse. The mark was missing in three cases: when a scan was running while the new version started, when a person judged something before the mark was written, and when a site's newest score was the same under both rules but its earlier ones were not. The trend and the public summary could then have shown a fall or a rise that no site had made. This was found before release, and no published figure was affected.",
+          "mitigation": "The step is now written before any scan or decision is counted, for every site with a score, also when the number is the same.",
+          "status": "Fixed",
+          "where": "packages/db/src/store.ts"
+        },
+        {
+          "id": "02",
+          "severity": "Medium",
+          "title": "A pass for many could cover items the person had not seen",
+          "finding": "Three buttons in Needs review pass many items at once. If a scan added items after the page was opened, the pass covered those too. For groups only the number of items was compared, so a group with as many, but other, items was accepted.",
+          "mitigation": "The page now sends back which items it showed and what the verdict rests on. If either has changed, the pass is refused and the page asks to be loaded again. The comparison and the pass are one step, so that a scan cannot come between them.",
+          "status": "Fixed",
+          "where": "packages/db/src/shown.ts, packages/db/src/focus-pass.ts, packages/db/src/symbols.ts, packages/db/src/views.ts"
+        },
+        {
+          "id": "03",
+          "severity": "Medium",
+          "title": "A group pass stood although a later scan spoke against it",
+          "finding": "A group of elements built the same way can be passed together, on what was seen of others like them. If a later scan saw one of that build with no visible keyboard focus, the pass on the rest stood.",
+          "mitigation": "The pass remembers what had been seen when it was given. If a later scan sees more elements of that build change less than clearly, the whole group is asked about again.",
+          "status": "Fixed",
+          "where": "packages/db/src/focus-pass.ts, packages/db/src/store.ts"
+        },
+        {
+          "id": "04",
+          "severity": "Medium",
+          "title": "A scan that was still running could move a score",
+          "finding": "A pass given to many falls when a scan finds something that speaks against it. It fell at once, while the scan was running, so the score changed with no entry in the history or the ledger, even if the scan was then cancelled. This fault was older than the changes under audit.",
+          "mitigation": "What a scan speaks against is only marked while it runs, and is opened again when the scan completes, together with its score. A cancelled scan changes nothing, and a later one compares the element with how it was when it was passed.",
+          "status": "Fixed",
+          "where": "packages/db/src/store.ts"
+        },
+        {
+          "id": "05",
+          "severity": "Medium",
+          "title": "The number that waits did not match the list behind it",
+          "finding": "A check that no engine could decide, and that a person has judged a pass, no longer waits. The list behind the number, the success criteria table and the counts by level still included such checks.",
+          "mitigation": "They are counted apart everywhere, as settled by a person, with a list of their own. In a test of 2,450 random states every screen gave the same counts.",
+          "status": "Fixed",
+          "where": "packages/db/src/views.ts, apps/web/app/pages/sites/[id]/criteria.vue"
+        },
+        {
+          "id": "06",
+          "severity": "Medium",
+          "title": "A score could not be worked out again from its ledger entry",
+          "finding": "The ledger entry held the checks passed and failed and the results under review, but not how many checks waited, which the new formula needs, nor always the version of the formula.",
+          "mitigation": "New entries also hold the number that waited, what held the score below 100, and the version of the formula. Earlier entries are unchanged, as the ledger requires.",
+          "status": "Fixed",
+          "where": "packages/db/src/ledger.ts, packages/db/src/store.ts"
+        },
+        {
+          "id": "07",
+          "severity": "Medium",
+          "title": "Backups that could not be read were reported as an outage",
+          "finding": "If the folder of the nightly backups could not be read, the health address said that the database was down. An update installed at such a moment would have been undone for no reason.",
+          "mitigation": "Backups are now looked at apart from the databases. A folder that cannot be read makes the whole \"degraded\" and names the backup.",
+          "status": "Fixed",
+          "where": "apps/web/server/utils/health.ts, packages/db/src/nightly.ts"
+        },
+        {
+          "id": "08",
+          "severity": "Medium",
+          "title": "A hostile page could make Needs review too large to open",
+          "finding": "The new groups were sent to the screen without a limit, each with the full HTML of one element. A page built so that each link is a group of its own could have used up the memory the app is allowed.",
+          "mitigation": "At most 50 groups are sent at a time, the largest first, each with a shortened piece of HTML. With 40,000 such elements the screen opened in half a second, and eight at once stayed within the limit. The app still reads every waiting item to form the groups.",
+          "status": "Mitigated",
+          "where": "packages/db/src/focus-pass.ts, a11yblick.config.ts"
+        },
+        {
+          "id": "09",
+          "severity": "Low",
+          "title": "Backups that had never worked were not reported",
+          "finding": "The health address and the public Status page called an installation sound if no backup had ever succeeded, even when every try had failed.",
+          "mitigation": "Failed tries with no backup to show for them now make the whole \"degraded\".",
+          "status": "Fixed",
+          "where": "apps/web/server/utils/health.ts, apps/web/server/utils/verdict.ts"
+        },
+        {
+          "id": "10",
+          "severity": "Low",
+          "title": "The Status page left things out without saying so",
+          "finding": "Its list of scans stopped at 50 with no notice, and \"pages read\" included pages that were tried and could not be read. Sites added with the command-line tool are not in the list of sites added.",
+          "mitigation": "The list says how many there are and puts running scans first. \"Pages read\" counts only pages that both engines tested, on every screen that uses the words. The page says that sites added with the command-line tool are not listed.",
+          "status": "Fixed",
+          "where": "apps/web/server/api/status.get.ts, apps/web/app/pages/status.vue"
+        },
+        {
+          "id": "11",
+          "severity": "Low",
+          "title": "One damaged line in the audit log hid other screens",
+          "finding": "If the details of one line could not be read, the Status page of an admin reported an outage and the Audit log screen failed.",
+          "mitigation": "Such a line is shown as unreadable, and the rest as they are.",
+          "status": "Fixed",
+          "where": "apps/web/server/api/status.get.ts, apps/web/server/api/admin/audit.get.ts"
+        },
+        {
+          "id": "12",
+          "severity": "Low",
+          "title": "An item that was asked again did not say who had passed it",
+          "finding": "When a scan opened an item again, the name and the date of the earlier pass were removed from it. The audit log still held that a pass for many had been given.",
+          "mitigation": "The item now says who had passed it, when, and which scan opened it.",
+          "status": "Fixed",
+          "where": "packages/db/src/store.ts, apps/web/app/pages/sites/[id]/review.vue"
+        },
+        {
+          "id": "13",
+          "severity": "Low",
+          "title": "A repair could be promised more points than it brings",
+          "finding": "The points shown for fixing an issue could add up to 100 while a page was unread or a check had not finished. The score itself stops at 99.9 then.",
+          "mitigation": "The promise follows the same rule as the score.",
+          "status": "Fixed",
+          "where": "packages/db/src/views.ts"
+        },
+        {
+          "id": "14",
+          "severity": "Low",
+          "title": "Some words described the old formula",
+          "finding": "Several screens said that waiting results were \"not counted\" or \"kept out of the score\". They now lower it.",
+          "mitigation": "The words were corrected on the screens, in the downloads and in the guides. The assessments of earlier audits describe the formula of their day and are left as written.",
+          "status": "Fixed",
+          "where": "apps/web/app/utils/format.ts, apps/web/app/pages/trust.vue"
+        },
+        {
+          "id": "15",
+          "severity": "Low",
+          "title": "A change of the formula was named as a cause of new failures",
+          "finding": "In the first scan after the update, a new failure would have been labelled as coming from an update of the engines, although the formula makes no failures.",
+          "mitigation": "Only a change of the engines or the rule map gives that label now.",
+          "status": "Fixed",
+          "where": "packages/db/src/store.ts"
+        },
+        {
+          "id": "16",
+          "severity": "Low",
+          "title": "The number that waits can be worked out from the public summary",
+          "finding": "The public summary states that waiting tests lower a score and does not print how many there are. From the score, the tests passed and the tests failed, a reader can calculate it.",
+          "mitigation": "Accepted. The number names no page and no problem, and a figure that can be checked by its reader is worth more than the omission. For pages chosen for Proof the number is given.",
+          "status": "Accepted",
+          "where": "packages/db/src/views.ts"
+        },
+        {
+          "id": "17",
+          "severity": "Informational",
+          "title": "The health address asked the database too little",
+          "finding": "It checked that the databases answered, and not that their tables could be read. A scanner whose clock was far ahead would have counted as working for as long.",
+          "mitigation": "It now reads from the tables that sign-in, the list of sites and the scores use. A report from the future counts as no report.",
+          "status": "Fixed",
+          "where": "apps/web/server/utils/health.ts"
+        },
+        {
+          "id": "18",
+          "severity": "Informational",
+          "title": "A cancelled scan can leave a question beside a 100",
+          "finding": "A question found by a scan that was then cancelled is listed under Needs review, while the score is still that of the last completed scan. A site can so show 100 and one question at the same time.",
+          "mitigation": "Accepted. Hiding the question could lose it. The next completed scan that reads the page counts it.",
+          "status": "Accepted",
+          "where": "packages/db/src/store.ts"
+        },
+        {
+          "id": "19",
+          "severity": "Informational",
+          "title": "The sign-in page holds the exact version of the code",
+          "finding": "The commit from which the app was built, and its time, can be read in the source of the sign-in page.",
+          "mitigation": "Accepted. The code is public and the version was already shown. Protection does not rest on hiding it.",
+          "status": "Accepted",
+          "where": "apps/web/nuxt.config.ts"
+        }
+      ],
+      "held": [
+        "The score was the same on every screen that shows it, in 2,450 random states of a site.",
+        "No site or page showed 100 with a failed or waiting check, an unread page or an unfinished check.",
+        "Entries already in the ledger were unchanged by the update, and the chain verified.",
+        "A pass for many never replaced a verdict that a person had given, and never reached another site.",
+        "A viewer, an editor of another site, a request from another website and a request without its token were each refused.",
+        "No verdict turned a failed check into a passed one.",
+        "The names of sites added and deleted, and the details of the server, were given to admins only.",
+        "The health address named no site, path, size or error, and answered HEAD as well as GET.",
+        "About 7,500 health requests a second left others waiting about 6 thousandths of a second.",
+        "Text placed in the version details could not run as a script on any screen."
+      ],
+      "assessment": {
+        "purpose": {
+          "lead": "a11yblick measures how the pages of a website fare in automated tests of the Web Content Accessibility Guidelines (WCAG) 2.1, Levels A and AA, and keeps the evidence behind each figure. It is built for a reader who does not take a score on trust: an auditor, a manager or a lawyer who asks what was tested, what is still unknown, and whether the figure can be worked out again.",
+          "points": [
+            {
+              "title": "A score that states what is still unknown",
+              "what": "The score is the share of checks that is confirmed as passed. A check with an open question counts as not yet passed, and the number of such checks stands beside the score for people who are signed in. It is never described as a failure.",
+              "where": "packages/db/src/count.ts, packages/db/src/store.ts"
+            },
+            {
+              "title": "A figure that can be recalculated",
+              "what": "Each new ledger entry of a score holds the checks passed, failed and waiting, what held the score below 100, and the version of the formula. A reader can repeat the calculation from the entry.",
+              "where": "packages/db/src/ledger.ts, packages/scan-core/src/score.ts"
+            },
+            {
+              "title": "A change of method is marked as one",
+              "what": "When the formula changes, each site with a score gets an entry that says so. Trends begin at that entry, and the earlier figures stay in the history as they were given.",
+              "where": "packages/db/src/store.ts, packages/db/src/views.ts"
+            },
+            {
+              "title": "A number that leads to its pages",
+              "what": "From the score a reader can go to the checks that failed, passed, wait or were settled by a person, then to the page and the element, and to how it is corrected.",
+              "where": "apps/web/app/pages/sites/[id]/engines.vue, packages/db/src/help.ts"
+            },
+            {
+              "title": "Human decisions carry a name and a date",
+              "what": "A verdict or a false positive is kept with who gave it and when. A false positive also needs a written reason. A pass for many covers the items that were on the screen, and is withdrawn when a later completed scan contradicts it.",
+              "where": "packages/db/src/shown.ts, packages/db/src/focus-pass.ts"
+            },
+            {
+              "title": "Known misses are published",
+              "what": "The software is run against pages with planted defects and against the W3C's test cases. The results include the defects it does not find.",
+              "where": "rule-map/traps.json, rule-map/proof.json"
+            }
+          ],
+          "limit": "What a score does not show. Automated tests address only part of WCAG 2.1 Levels A and AA. A score of 100 means that no automated test failed and that no question raised by them is open; it does not mean that a site has no barriers, that it conforms to WCAG, or that it satisfies any law. Evaluation by a person, including with assistive technology, remains necessary."
+        },
+        "summary": "This audit concerned the figures themselves more than access to them. Its most serious finding would have let a change in the method pass for a change in a website, which is the kind of error that costs a measuring instrument its credibility. It was found before release and corrected. The other findings of weight had the same character: two numbers that should have agreed and did not, or a decision that covered more than the person had seen. No way into the app was found, and nobody could read what they had not been given. The app is in sound condition for its purpose, a private monitor for a small number of known users. The risks that remain lie mainly in how it is run: sign-in has no second step, backups stay on the same server, one person maintains the code, and no outside party has tested it.",
+        "strengths": [
+          {
+            "title": "One place that decides how a check counts",
+            "what": "Every screen, download and public figure asks the same code whether a check passed, failed or waits. That is why the random test could compare them all.",
+            "where": "packages/db/src/count.ts"
+          },
+          {
+            "title": "A ledger that admits no quiet correction",
+            "what": "Each entry is sealed with the one before it, and the seals are also noted in a database the scanner cannot open. This version added to new entries and left the old ones untouched.",
+            "where": "packages/db/src/ledger.ts, packages/db/src/auth.ts"
+          },
+          {
+            "title": "A pass is not permanent",
+            "what": "A pass given on a measurement or on how an element is built falls when a completed scan no longer supports it, and the item says who had given it.",
+            "where": "packages/db/src/store.ts, packages/db/src/focus-pass.ts"
+          },
+          {
+            "title": "A health answer that tells an outage from a warning",
+            "what": "An outside monitor learns in one word whether scores can be read, and by name what else needs attention. The answer holds nothing about any site.",
+            "where": "apps/web/server/routes/health.ts, apps/web/server/utils/verdict.ts"
+          },
+          {
+            "title": "An update that can go back",
+            "what": "The update command takes a backup first, waits for the new version to answer, and otherwise starts the earlier one again.",
+            "where": "rebuild.sh"
+          },
+          {
+            "title": "Little within reach of a hostile page",
+            "what": "The part that opens websites holds no keys, cannot read the accounts, and reaches the internet only through a proxy that refuses internal addresses.",
+            "where": "deploy/compose.base.yml, apps/egress-proxy/src/proxy.ts"
+          },
+          {
+            "title": "Lists that cannot grow without anyone noticing",
+            "what": "Tests name the exact fields of each public answer, so an addition fails the tests until it is approved.",
+            "where": "apps/web/test/access.test.ts, apps/worker/test/views.test.ts"
+          }
+        ],
+        "concerns": [
+          {
+            "concern": "The scores fell with this version. Did the websites get worse?",
+            "answer": "No. The method changed on December 27, 2026: checks that wait for a person now count as not yet passed, where they had been left out. The findings and failures are the same. Figures from before and after that day cannot be compared, and each site's history says so at that point."
+          },
+          {
+            "concern": "Can a person raise a score by passing everything?",
+            "answer": "A person with the right to edit a site can judge its open questions, and a wrong pass raises the score. A pass cannot turn a failed check into a passed one. Each is kept under a name with the time, can be listed, and can be taken back. The app cannot establish that the person looked carefully; a sample of the verdicts can be checked by someone else."
+          },
+          {
+            "concern": "Why believe an audit that the project made of itself?",
+            "answer": "Only as far as it can be checked. The findings, including the high one, are published with the code that corrects them and the tests that now guard it. It is no substitute for an independent audit, and none has been made."
+          },
+          {
+            "concern": "What happens if the server fails?",
+            "answer": "An outside monitor can notice it by the health address. The nightly backups are on the same server, so the loss of the server itself is covered only by the hosting provider's own backups."
+          },
+          {
+            "concern": "Is anything about a site public that should not be?",
+            "answer": "The public summary is off until an admin turns it on, and shows only the chosen sites. It gives no page with a problem and no list of failures. As finding 16 says, the number of waiting checks can be calculated from what it does give."
+          }
+        ],
+        "watch": [
+          {
+            "title": "A second step at sign-in",
+            "now": "An email address and a password, with a lock after repeated failures.",
+            "next": "Add two-step sign-in or the organization's single sign-on, superadmins first."
+          },
+          {
+            "title": "Backups in a second place",
+            "now": "Nightly copies on the same server, and the hosting provider's own backups of it.",
+            "next": "Send each nightly copy to storage elsewhere."
+          },
+          {
+            "title": "A sample of passes, looked at by someone else",
+            "now": "One person can judge every question of a site.",
+            "next": "Offer a second look at a random sample of passes, with the result on record."
+          },
+          {
+            "title": "Very long lists of questions",
+            "now": "Needs review reads every waiting item of a site to group them. With 40,000 it takes about half a second.",
+            "next": "Group them when they are stored, if a site ever has many more."
+          },
+          {
+            "title": "Closed parts of a page",
+            "now": "Finding 14 of the sixth audit is still open: a closed part of a page is not tested, and the score does not say so.",
+            "next": "Refer such a page to a person, so that it counts as not yet passed."
+          },
+          {
+            "title": "The update command, tried in full",
+            "now": "Its return to the earlier version was read and not carried out in this audit.",
+            "next": "Rehearse a failed update on a test server."
+          },
+          {
+            "title": "A second maintainer, and an outside test",
+            "now": "One maintainer, and eight audits by the project itself.",
+            "next": "Name a stand-in, and commission an independent penetration test before wider use."
+          }
+        ]
+      }
+    },
+    {
       "id": "2026-12-26",
       "date": "2026-12-26",
       "number": 7,
