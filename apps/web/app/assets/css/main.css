@@ -822,7 +822,8 @@ table.t tr.break .muted { font-weight: 400; margin-left: 0.5rem; }
 /* A scan under way. The words and the bar say so as well: never by colour alone. */
 .scan-live { background: var(--live); box-shadow: inset 0.35rem 0 0 var(--data); }
 .scan-live:not(.sitecard-scans) { padding: 0.9rem 1.25rem 1rem; }
-.scan-live .bar, .sitecard-scans.scan-live > .bar { background: var(--bg); }
+.scan-live .bar, .sitecard-scans.scan-live > .bar { height: 0.75rem; background: var(--bg); border: 1px solid var(--fg); }
+.scan-live .bar .c { background: var(--fg); }
 .sitecard-scans > * + * { margin-top: 0 !important; }
 .sitecard-scans > .bar { flex: 1 1 10rem; background: var(--rule); }
 @media (max-width: 74rem) {
