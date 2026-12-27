@@ -33,6 +33,23 @@ export const supplierName = (host: string): string | null => NAMES.find(([suffix
 /** The host of the frame a result is inside, or null when it is in the page itself. */
 export const frameOf = (notes: string | null | undefined): string | null => storedNotes(notes).find((n) => n.frame)?.frame ?? null;
 
+/**
+ * Whether a frame's host is somebody else's. A frame of the site's own can be
+ * one that no engine can place an element in (a sandboxed one, say), and what
+ * is under the site's own name is the site's to answer for: never called a
+ * third party's.
+ */
+export function othersHost(db: Db, siteId: number): (host: string) => boolean {
+  const site = db.prepare("select base_url from sites where id = ?").get(siteId) as { base_url: string } | undefined;
+  const own = site ? new URL(site.base_url).host.replace(/^www\./, "") : null;
+  return (host) => own === null || (host !== own && !host.endsWith(`.${own}`));
+}
+
+// What was open on a page in the last completed scan that read it, which is what the score is made of. A scan
+// under way, or one that was cancelled, has already changed the occurrences, and must change nothing said of the score (§7.3).
+const LAST = "(select max(r.scan_id) from page_results r join scans s on s.id = r.scan_id where r.page_id = o.page_id and s.state = 'completed')";
+const STOOD = `(o.state = 'open' or (o.state = 'fixed' and o.fixed_scan > ${LAST})) and o.first_seen_scan <= ${LAST}`;
+
 export interface EmbeddedTests {
   /** failed tests where every failing element is in embedded content */
   failed: number;
@@ -48,14 +65,15 @@ export interface EmbeddedTests {
 export function countEmbedded(db: Db, siteId: number, read: () => readonly { pageId: number; pairs: Record<string, Pair> | null }[]): EmbeddedTests {
   const out: EmbeddedTests = { failed: 0, withOwn: 0, waiting: 0, from: [] };
   type Row = { id: number; page_id: number; notes: string | null };
+  const others = othersHost(db, siteId);
   // Only pages with something in a frame are looked at closer: on most sites there are none.
-  const framed = (sql: string) => new Map((db.prepare(sql).all(siteId) as Row[]).flatMap((r) => { const host = frameOf(r.notes); return host ? [[r.id, { host, pageId: r.page_id }] as const] : []; }));
-  const failures = framed(`select o.id, o.page_id, n.body as notes from occurrences o join issues i on i.id = o.issue_id join engine_notes n on n.id = o.note_id where i.site_id = ? and i.scored = 1 and i.state <> 'false-positive' and o.state = 'open' and n.body like '%"frame"%'`);
+  const framed = (sql: string) => new Map((db.prepare(sql).all(siteId) as Row[]).flatMap((r) => { const host = frameOf(r.notes); return host && others(host) ? [[r.id, { host, pageId: r.page_id }] as const] : []; }));
+  const failures = framed(`select o.id, o.page_id, n.body as notes from occurrences o join issues i on i.id = o.issue_id join engine_notes n on n.id = o.note_id where i.site_id = ? and i.scored = 1 and i.state <> 'false-positive' and n.body like '%"frame"%' and ${STOOD}`);
   const questions = framed(`select r.id, r.page_id, n.body as notes from review_items r join engine_notes n on n.id = r.note_id where r.site_id = ? and r.verdict <> 'pass' and n.body like '%"frame"%'`);
   if (failures.size + questions.size === 0) return out;
   const near = new Set([...failures.values(), ...questions.values()].map((f) => f.pageId));
   const counts = counting(db, siteId);
-  const open = db.prepare("select o.id from occurrences o join issues i on i.id = o.issue_id where o.page_id = ? and o.state = 'open' and i.state <> 'false-positive' and o.issue_id in (select value from json_each(?))");
+  const open = db.prepare(`select o.id from occurrences o join issues i on i.id = o.issue_id where o.page_id = ? and i.state <> 'false-positive' and o.issue_id in (select value from json_each(?)) and ${STOOD}`);
   const passed = db.prepare("select 1 from review_items where id = ? and verdict = 'pass'");
   const from = new Set<string>();
   for (const { pageId, pairs } of read()) {
@@ -83,11 +101,12 @@ export function embeddedIssues(db: Db, siteId: number): Map<number, string[]> {
     .prepare(`select o.issue_id as id, n.body as notes from occurrences o join issues i on i.id = o.issue_id left join engine_notes n on n.id = o.note_id
       where i.site_id = ? and o.state = 'open' and exists (select 1 from occurrences x join engine_notes m on m.id = x.note_id where x.issue_id = i.id and x.state = 'open' and m.body like '%"frame"%')`)
     .all(siteId) as { id: number; notes: string | null }[];
+  const others = othersHost(db, siteId);
   const out = new Map<number, string[]>();
   const own = new Set<number>();
   for (const r of rows) {
     const host = frameOf(r.notes);
-    if (!host) own.add(r.id);
+    if (!host || !others(host)) own.add(r.id);
     else if (!out.get(r.id)?.includes(host)) out.set(r.id, [...(out.get(r.id) ?? []), host]);
   }
   for (const id of own) out.delete(id);

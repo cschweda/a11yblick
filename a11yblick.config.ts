@@ -572,6 +572,8 @@ export const scanning = {
     homeTries: 5,
     homeShotMs: 5_000,
     homeImagesMs: 5_000,
+    /** A scan of other pages opens the home page for this picture alone, for this long at most. */
+    homeLookMs: 30_000,
   },
 } as const;
 

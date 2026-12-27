@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
-import type { Browser, Locator, Page } from "playwright";
+import type { Browser, Frame, Locator, Page } from "playwright";
 import { labelSet } from "./content-code.ts";
 import { compareEngines } from "./engine-compare.ts";
 import { crossCheck } from "./cross-check.ts";
@@ -793,16 +793,23 @@ async function framesOf(page: Page, pass: Pick<Pass, "flat" | "resolutions">): P
   const out: (string | null)[] = [];
   for (const [i, result] of pass.flat.entries()) {
     const target = result.target;
-    const outer = target?.kind === "axe" && target.selector.length > 1 ? target.selector[0] : null;
-    if (result.outcome === "passed" || typeof outer !== "string" || pass.resolutions[i]?.path) {
+    // The frames the element is in, from the outside in: whose content it is, the innermost says.
+    const frames = target?.kind === "axe" ? target.selector.slice(0, -1) : [];
+    if (result.outcome === "passed" || frames.length === 0 || !frames.every((f) => typeof f === "string") || pass.resolutions[i]?.path) {
       out.push(null);
       continue;
     }
+    const outer = JSON.stringify(frames);
     if (!known.has(outer)) {
       let host: string | null = null;
       try {
-        const element = await page.$(outer);
-        host = maskText(new URL((await (await element?.contentFrame())?.url()) ?? "").host.slice(0, 253)) || null;
+        let within: Frame | null | undefined = page.mainFrame();
+        for (const selector of frames as string[]) {
+          within = await (await within?.$(selector))?.contentFrame();
+          // One with no address of its own is part of the content it stands in.
+          const url: string = within?.url() ?? "";
+          if (URL.canParse(url)) host = maskText(new URL(url).host.slice(0, 253)) || host;
+        }
       } catch {
         // The frame has gone, or has no address: nothing to say about it.
       }

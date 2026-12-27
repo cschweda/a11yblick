@@ -3,7 +3,7 @@ import { alert, finishScan, pruneSite, hasProofPicture, homePictureAt, isHome, s
 import type { Db, FrontierRow, SiteRow } from "@a11yblick/db";
 import { runModules } from "@a11yblick/module-api";
 import type { Module } from "@a11yblick/module-api";
-import { SCANNER_CONNECTION, failedResult, labelSet, probePage, scanPage } from "@a11yblick/scan-core";
+import { LIMITS, SCANNER_CONNECTION, failedResult, labelSet, probePage, scanPage } from "@a11yblick/scan-core";
 import type { PageResult, RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
 import type { Browsers } from "./browsers.ts";
 import { SAME_PAGE, SAME_PAGE_HTTP, discover, offerLinks, outOfScope, refusal, rulesFor } from "./crawl.ts";
@@ -147,6 +147,9 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
       }
     };
 
+    // Whether this scan has opened the home page, as a page or for its picture: it is not opened a second time.
+    let looked = false;
+
     const visit = async (row: FrontierRow): Promise<void> => {
       // Incremental (§6.2): a page is scanned when it is new, its sitemap
       // date changed, its last result is stale, its last attempt failed, or
@@ -157,6 +160,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
       // A page chosen for the public Proof page: a clean picture of it is wanted too.
       const chosen = options.shots ? (db.prepare("select id from pages where site_id = ? and url = ? and proof_picture = 1").get(site.id, row.url) as { id: number } | undefined) : undefined;
       const noPicture = chosen !== undefined && !hasProofPicture(options.shots!, site.id, chosen.id);
+      if (home) looked = true;
       const givenUp = row.lost >= config.crawl.lostAtMost;
       if (scan.type === "incremental" && !givenUp) {
         const known = db
@@ -344,10 +348,16 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
     // the page for the picture alone, and nothing about the page's result or the score is touched.
     const since = Date.parse((db.prepare("select started_at from scans where id = ?").get(scanId) as { started_at: string }).started_at);
     const homeTaken = async (): Promise<void> => {
-      if (!options.shots || options.stopping?.() || (homePictureAt(options.shots, site.id) ?? 0) >= since || refusal(site.base_url, rules)) return;
+      if (looked || !options.shots || options.stopping?.() || (homePictureAt(options.shots, site.id) ?? 0) >= since || refusal(site.base_url, rules)) return;
+      // A page an admin set aside is not opened, whatever for (§7.3).
+      const aside = db.prepare("select url from pages where site_id = ? and set_aside_at is not null").all(site.id) as { url: string }[];
+      if (aside.some((page) => isHome(page.url, site.base_url))) return;
+      looked = true;
+      const usual = options.scan?.limits ?? LIMITS;
+      const limits = { ...usual, loadMs: Math.min(usual.loadMs, config.scanning.picture.homeLookMs), pageMs: Math.min(usual.pageMs ?? Infinity, config.scanning.picture.homeLookMs) };
       try {
         await inTurn(async () => {
-          const probe = await options.browsers.use((browser) => probePage(browser, site.base_url, { ...pageOptions, homePicture: true }));
+          const probe = await options.browsers.use((browser) => probePage(browser, site.base_url, { ...pageOptions, limits, homePicture: true }));
           keepHome(probe.homePicture);
           if (!probe.homePicture) log({ event: "home-picture-not-taken", scanId, status: probe.status, reason: probe.statusReason });
         });
@@ -355,11 +365,9 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
         log({ event: "home-picture-not-taken", scanId, reason: error instanceof Error ? error.message.split("\n")[0] : String(error) });
       }
     };
-    // Beside a rescan's pages, so that whoever asked for them does not wait longer for the result.
-    const beside = scan.type === "urls" && !(JSON.parse(scan.urls ?? "[]") as string[]).some((url) => isHome(url, site.base_url)) ? homeTaken() : null;
-
-    await Promise.all(Array.from({ length: lanes }, lane)).finally(() => beside);
-    if (end === null) await homeTaken();
+    await Promise.all(Array.from({ length: lanes }, lane));
+    // Asked for while the last page was read: a cancelled scan never moves the score (§6.3).
+    if ((end as ScanEnd | null) === null && read().cancel_requested) end = "cancelled" as ScanEnd;
 
     if (end === "paused") return "paused";
     if (end === "interrupted") {
@@ -414,6 +422,8 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
     if (unmapped.size) alert(db, { siteId: site.id, scanId, kind: "unmapped-rules", message: `Not in the rule map, so reported but not scored: ${[...unmapped].sort().join(", ").slice(0, 900)}` });
     finishScan(db, scanId, "completed");
     pruneSite(db, site.id, options.keepScans);
+    // After the end: nobody waits for the picture to see the result, and nothing about it can change how the scan ended.
+    await homeTaken();
     return "completed";
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);

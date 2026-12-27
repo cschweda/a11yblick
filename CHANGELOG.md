@@ -16,6 +16,11 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Fixed
 
+- **Cancelling a scan while its home page picture was being taken did not cancel it.** It ended as completed, and the score moved. The picture is now taken after a scan has ended, and a cancellation is looked for once more before the end. Nobody waits for the picture any more, also where a site asks for a pause between pages.
+- **A home page that an admin set aside is not opened for its picture,** and no scan opens a home page twice for it. A home page that does not answer is given up after 30 seconds.
+- **The site's own content is no longer called a third party's** when it stands in a frame that the engines cannot look into. Where one frame is inside another, the innermost says whose content it is.
+- **The figures about embedded content stay those of the last completed scan** while another is running or after one is cancelled. Until now they could change before the score did. All of a site's figures on the public summary are read at one moment.
+- **The public summary could give one reason for tests that an engine failed and the score leaves out, where several held together,** or say that a report waits for a person who had already judged it.
 - **A new home page picture was dropped when the page's larger picture, for the reports, could not be taken.** Each is now kept without the other.
 
 ## [1.0.55] - 2026-12-27
