@@ -18,10 +18,22 @@ Any release that changes scores says so under **Scoring**, with the reason.
 - **What you will see.** Beside the score stands the number of checks that wait, with a link to them. The score rises as they are settled as passed, with no new scan.
 - **In the history.** Each site whose number changes gets one entry, in its history and in the ledger, that says the rule changed and not the site. The trend on the site cards and on the public summary begins at that entry, so that the step is not read as the site getting worse. The full history keeps every earlier figure as it was given.
 
+### Added
+
+- **A bar at the end of every screen** of the app: the version, the date and time of the last commit it was built from, whether everything is working, and links to the changelog, the security audits and the source on GitHub.
+- **The Status page breaks the last 24 hours down by kind of scan:** full, incremental and chosen pages, each with how many completed, failed and were cancelled, and the pages read. Admins also see which sites were added and deleted.
+- **The nightly backup and the disk are on the public Status page,** each as one word. A late backup or a disk that is nearly full makes the whole "Degraded", there and in the header.
+- **`/health` is made for an uptime monitor.** It says `ok`, `degraded` or `down`, and names what is wrong. How to set a monitor up is in `docs/operations.md`, section 10.
+
+### Changed
+
+- **`/health` no longer answers `{"ok":true}`.** A monitor or script that looks for those words must look for `"status":"ok"`. The HTTP codes are as they were: 200, or 503 when the database cannot be read.
+
 ### Fixed
 
 - **A change of the rule is no longer called a reviewer's decision** in the answers for auditors and on the evidence page.
 - **The overview's list of steps that were not the site changing** always shows changes of the engines, the rule map or the formula, however many decisions people have made since.
+- **`/health` answered 404 to a `HEAD` request,** which some uptime monitors send. They would have reported a working app as down.
 
 ## [1.0.44] - 2026-12-27
 

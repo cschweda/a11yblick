@@ -4,11 +4,13 @@
 // last did, the queue, the last day's scans, the ledger and the disk.
 useHead({ title: "Status · a11yblick" });
 type Level = "ok" | "degraded" | "down";
-interface Status { ok: boolean; level: Level; at: string; version: string; scanning: boolean; parts: { web: string; database: string; worker: string } }
+interface Status { ok: boolean; level: Level; at: string; version: string; scanning: boolean; parts: { web: string; database: string; worker: string; backup: "working" | "late" | "none"; disk: "working" | "low" | "unknown" } }
+interface Ended { completed: number; failed: number; cancelled: number; pages: number }
+interface SiteChange { name: string; baseUrl: string; at: string; siteId: number | null }
 interface Full {
   level: Level; at: string; admin: boolean; sites: number;
   queue: { running: number; queued: number; paused: number; stalled: number };
-  day: { completed: number; failed: number; cancelled: number; pages: number };
+  day: Ended & { kinds: (Ended & { type: string })[] };
   last: { finishedAt: string | null; state: string } | null;
   waiting: { siteId: number; site: string; type: string; since: string }[];
   scans: { id: number; siteId: number; site: string; state: string; type: string; pagesDone: number; startedAt: string | null; finishedAt: string | null }[];
@@ -20,6 +22,7 @@ interface Full {
   ledger?: { entries: number; newestAt: string | null; checkpointAt: string | null; checkpointsBehind: number };
   memory?: { totalBytes: number; availableBytes: number; swapTotalBytes: number; swapFreeBytes: number; level: "ok" | "low" | "very-low"; lowest: { at: string; availableBytes: number } | null; lowBelowBytes: number; since: string } | null;
   backup?: Backup | null;
+  siteChanges?: { added: SiteChange[]; deleted: SiteChange[] };
 }
 interface Backup {
   state: "ok" | "failing" | "late" | "none";
@@ -52,17 +55,29 @@ onMounted(() => {
 onBeforeUnmount(() => clearInterval(timer));
 const level = computed<Level>(() => full.value?.level ?? s.value.level);
 const headline = computed(() => ({ ok: "All systems operational", degraded: "Degraded performance", down: "Service outage" })[level.value]);
-const explain = computed(() => ({ ok: "The web app, the database and the scanner are all answering.", degraded: "Scores and reports can be read. New scans will wait until the scanner answers again.", down: "The database cannot be read. Scores and reports are unavailable until it can." })[level.value]);
+// What makes it degraded, each in a sentence.
+const wrong = computed(() => [
+  s.value.parts.worker === "down" ? "The scanner is not answering: new scans wait until it does." : "",
+  s.value.parts.backup === "late" ? "The nightly backup is late." : "",
+  s.value.parts.disk === "low" ? "The server’s disk is nearly full." : "",
+  full.value?.queue.stalled ? "A scan stopped making progress and was set aside." : "",
+].filter(Boolean));
+const explain = computed(() => ({ ok: "The web app, the database and the scanner are all answering, and the backup and the disk are in order.", degraded: `Scores and reports can be read. ${wrong.value.join(" ")}`, down: "The database cannot be read. Scores and reports are unavailable until it can." })[level.value]);
+const running = (state: string) => (state === "working" ? { word: "Operational", dot: "ok" } : { word: "Outage", dot: "down" });
 const parts = computed(() => [
-  { name: "Web app", what: "The pages you are reading, sign-in and downloads.", state: s.value.parts.web },
-  { name: "Database", what: "Where scores, findings and the scan ledger are kept.", state: s.value.parts.database },
-  { name: "Scanner", what: "The worker that reads pages and runs both engines. It reports every few seconds.", state: s.value.parts.worker },
+  { name: "Web app", what: "The pages you are reading, sign-in and downloads.", ...running(s.value.parts.web) },
+  { name: "Database", what: "Where scores, findings and the scan ledger are kept.", ...running(s.value.parts.database) },
+  { name: "Scanner", what: "The worker that reads pages and runs both engines. It reports every few seconds.", ...running(s.value.parts.worker) },
+  { name: "Nightly backup", what: "A copy of both databases, taken and checked every night.", ...{ working: { word: "Up to date", dot: "ok" }, late: { word: "Late", dot: "degraded" }, none: { word: "None yet", dot: "unknown" } }[s.value.parts.backup] },
+  { name: "Disk space", what: "Room on the server for scans, pictures and backups.", ...{ working: { word: "Enough", dot: "ok" }, low: { word: "Low", dot: "degraded" }, unknown: { word: "Not known", dot: "unknown" } }[s.value.parts.disk] },
 ]);
+const changes = computed(() => full.value?.siteChanges && [...full.value.siteChanges.added.map((c) => ({ ...c, what: "Added" })), ...full.value.siteChanges.deleted.map((c) => ({ ...c, what: "Deleted" }))].sort((a, b) => b.at.localeCompare(a.at)));
+const endedIn = (d: Ended) => d.completed + d.failed + d.cancelled;
 const mb = (bytes: number | null) => (bytes === null ? "—" : bytes >= 1073741824 ? `${(bytes / 1073741824).toFixed(1)} GB` : `${(bytes / 1048576).toFixed(1)} MB`);
 const diskUsed = computed(() => { const d = full.value?.database; return d?.diskTotalBytes && d.diskFreeBytes !== null ? Math.round((1 - d.diskFreeBytes / d.diskTotalBytes) * 100) : null; });
 const memory = computed(() => full.value?.memory ?? null);
 const backup = computed(() => full.value?.backup ?? null);
-const BACKUP = { ok: { word: "Up to date", dot: "ok" }, failing: { word: "Last try failed", dot: "degraded" }, late: { word: "Late", dot: "down" }, none: { word: "None yet", dot: "degraded" } } as const;
+const BACKUP = { ok: { word: "Up to date", dot: "ok" }, failing: { word: "Last try failed", dot: "degraded" }, late: { word: "Late", dot: "degraded" }, none: { word: "None yet", dot: "unknown" } } as const;
 const nightlyAt = computed(() => { const t = backup.value?.schedule; return t ? `${t.hour % 12 || 12}:${String(t.minute).padStart(2, "0")} ${t.hour < 12 ? "AM" : "PM"}` : ""; });
 const part = (some: number, all: number) => (all ? Math.round((some / all) * 100) : 0);
 </script>
@@ -88,15 +103,9 @@ const part = (some: number, all: number) => (all ? Math.round((some / all) * 100
         <tbody>
           <tr v-for="(p, nth) in parts" :key="p.name">
             <td class="count num">{{ fmtInt(nth + 1) }}</td>
-            <th scope="row"><a v-if="full?.admin" href="#st-parts">{{ p.name }}</a><NuxtLink v-else to="/technical#t-arch">{{ p.name }}</NuxtLink></th>
+            <th scope="row"><a v-if="full?.admin" :href="p.name === 'Nightly backup' && backup ? '#st-backup' : '#st-parts'">{{ p.name }}</a><NuxtLink v-else to="/technical#t-arch">{{ p.name }}</NuxtLink></th>
             <td>{{ p.what }}</td>
-            <td class="nowrap"><span class="statusdot" :class="p.state === 'working' ? 'statusdot-ok' : 'statusdot-down'"><span class="dot" aria-hidden="true" />{{ p.state === "working" ? "Operational" : "Outage" }}</span></td>
-          </tr>
-          <tr v-if="backup">
-            <td class="count num">{{ fmtInt(parts.length + 1) }}</td>
-            <th scope="row"><a href="#st-backup">Backup</a></th>
-            <td>A copy of both databases, taken and checked every night. Shown to admins only.</td>
-            <td class="nowrap"><span class="statusdot" :class="`statusdot-${BACKUP[backup.state].dot}`"><span class="dot" aria-hidden="true" />{{ BACKUP[backup.state].word }}</span></td>
+            <td class="nowrap"><span class="statusdot" :class="`statusdot-${p.dot}`"><span class="dot" aria-hidden="true" />{{ p.word }}</span></td>
           </tr>
         </tbody>
       </table>
@@ -135,7 +144,44 @@ const part = (some: number, all: number) => (all ? Math.round((some / all) * 100
           <div><dt>Scans cancelled</dt><dd class="figure" :class="countTone(full.day.cancelled, 'caution')"><a href="#st-scans">{{ fmtInt(full.day.cancelled) }}</a></dd></div>
           <div><dt>Pages read</dt><dd class="figure"><a href="#st-scans">{{ fmtInt(full.day.pages) }}</a></dd></div>
           <div><dt>Last scan ended</dt><dd style="font-weight: 700"><AppTime v-if="full.last?.finishedAt" :at="full.last.finishedAt" /><span v-else>Never</span><span v-if="full.last" class="muted" style="font-weight: 400"> · {{ full.last.state }}</span></dd></div>
+          <div v-if="full.siteChanges"><dt>Sites added</dt><dd class="figure"><a href="#st-sites">{{ fmtInt(full.siteChanges.added.length) }}</a></dd></div>
+          <div v-if="full.siteChanges"><dt>Sites deleted</dt><dd class="figure"><a href="#st-sites">{{ fmtInt(full.siteChanges.deleted.length) }}</a></dd></div>
         </dl>
+        <h3 style="margin-top: 1.5rem">Scans by kind</h3>
+        <div class="tablewrap" tabindex="0" role="group" aria-label="Scans by kind table: scrolls sideways on a narrow screen">
+          <table class="t">
+            <caption class="sr-only">Scans that ended in the last 24 hours, by kind</caption>
+            <thead><tr><th scope="col" class="count">No.</th><th scope="col">Kind</th><th scope="col" class="r">Ended</th><th scope="col" class="r">Completed</th><th scope="col" class="r">Failed</th><th scope="col" class="r">Cancelled</th><th scope="col" class="r">Pages read</th></tr></thead>
+            <tbody>
+              <tr v-for="(k, nth) in full.day.kinds" :key="k.type">
+                <td class="count num">{{ fmtInt(nth + 1) }}</td>
+                <th scope="row">{{ scanKind(k.type) }}</th>
+                <td class="r">{{ fmtInt(endedIn(k)) }}</td><td class="r">{{ fmtInt(k.completed) }}</td><td class="r">{{ fmtInt(k.failed) }}</td><td class="r">{{ fmtInt(k.cancelled) }}</td><td class="r">{{ fmtInt(k.pages) }}</td>
+              </tr>
+            </tbody>
+            <tfoot><tr><th scope="row" colspan="2">All kinds</th><td class="r">{{ fmtInt(endedIn(full.day)) }}</td><td class="r">{{ fmtInt(full.day.completed) }}</td><td class="r">{{ fmtInt(full.day.failed) }}</td><td class="r">{{ fmtInt(full.day.cancelled) }}</td><td class="r">{{ fmtInt(full.day.pages) }}</td></tr></tfoot>
+          </table>
+        </div>
+        <p class="small muted" style="margin-top: 0.75rem">Counted by when a scan ended. The scans of a site that has since been deleted are deleted with it and are not counted.</p>
+        <template v-if="changes">
+          <h3 id="st-sites" tabindex="-1" style="margin-top: 1.5rem">Sites added and deleted</h3>
+          <p v-if="!changes.length" class="muted">No site was added or deleted in the last 24 hours.</p>
+          <div v-else class="tablewrap" tabindex="0" role="group" aria-label="Sites added and deleted table: scrolls sideways on a narrow screen">
+            <table class="t">
+              <caption class="sr-only">Sites added and deleted in the last 24 hours, newest first</caption>
+              <thead><tr><th scope="col" class="count">No.</th><th scope="col">Site</th><th scope="col">Address</th><th scope="col">What was done</th><th scope="col">When</th></tr></thead>
+              <tbody>
+                <tr v-for="(c, nth) in changes" :key="`${c.what}-${c.at}-${c.baseUrl}`">
+                  <td class="count num">{{ fmtInt(nth + 1) }}</td>
+                  <th scope="row"><NuxtLink v-if="c.siteId" :to="`/sites/${c.siteId}`">{{ c.name }}</NuxtLink><template v-else>{{ c.name }}</template></th>
+                  <td>{{ c.baseUrl }}</td>
+                  <td>{{ c.what }}</td>
+                  <td><AppTime :at="c.at" /></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
       </section>
 
       <section class="section panel" aria-labelledby="st-scans">
@@ -217,6 +263,6 @@ const part = (some: number, all: number) => (all ? Math.round((some / all) * 100
       </section>
     </template>
 
-    <p class="small muted" style="margin-top: 1.5rem">a11yblick {{ s.version }}.<template v-if="!me"> Staff who sign in see more here: the queue, the last day’s scans, the ledger and the disk.</template><template v-if="seesAll(me?.user.role)"> <NuxtLink to="/admin/system">More for admins: alerts, the worker’s report, the data files</NuxtLink></template></p>
+    <p class="small muted" style="margin-top: 1.5rem">a11yblick {{ s.version }}.<template v-if="!me"> Staff who sign in see more here: the queue, the last day’s scans, the ledger and the disk.</template><template v-if="seesAll(me?.user.role)">{{ " " }}<NuxtLink to="/admin/system">More for admins: alerts, the worker’s report, the data files</NuxtLink>.</template> For an uptime monitor: <a href="/health">/health</a>.</p>
   </div>
 </template>

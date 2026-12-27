@@ -71,6 +71,11 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 
 FROM base AS web
 COPY --from=web-build /app/apps/web/.output apps/web/.output
+# The commit this was built from and its time, for the bar at the end of every
+# screen: rebuild.sh passes them on. Empty when it was built by hand.
+ARG A11YBLICK_COMMIT=""
+ARG A11YBLICK_COMMITTED_AT=""
+ENV NUXT_PUBLIC_COMMIT=$A11YBLICK_COMMIT NUXT_PUBLIC_COMMITTED_AT=$A11YBLICK_COMMITTED_AT
 USER node
 # 0.0.0.0 inside the container; compose publishes the port on 127.0.0.1 only.
 ENV A11YBLICK_APP_DIR=/app/apps/web NITRO_HOST=0.0.0.0 NITRO_PORT=3000

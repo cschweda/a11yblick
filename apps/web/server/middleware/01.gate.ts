@@ -12,7 +12,7 @@ import { endAfter, places, TooMany } from "../utils/turns";
 // 3. For anything that changes something: the request must come from this
 //    app's own pages (Origin), and carry the session's CSRF token.
 // 4. No session: only sign-in, invitation acceptance, the token-gated setup
-//    and /health answer. Everything else is a redirect to sign in (pages)
+//    and /health (one word for each part of the system) answer. Everything else is a redirect to sign in (pages)
 //    or 401 (the API).
 // 5. One exception an admin can turn on (design §10.5): the public pages.
 //    The summary carries each chosen site's score and its history and

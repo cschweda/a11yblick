@@ -15,6 +15,7 @@ All commands are run on the server, from the checkout (`~/a11yblick`). `dc` belo
 7. What is kept, and for how long
 8. Logs
 9. Moving to another server
+10. Watching it from outside: an uptime monitor
 
 ## 1. Updating
 
@@ -134,5 +135,30 @@ dc logs --tail 100 egress-proxy   # every address the worker was refused
 Docker keeps and rotates them. Nothing in them is secret, but they do list the addresses of the pages scanned.
 
 ## 9. Moving to another server
+10. Watching it from outside: an uptime monitor
 
 Install on the new server (do not open the setup link), stop it, copy the newest backup pair into its `backups` volume, `restore`, start it, and point DNS at it. Accounts, sites, history and schedules come with the two files; nothing else on the old server matters.
+
+## 10. Watching it from outside: an uptime monitor
+
+The app raises its own alerts, but it cannot say that it is down. That takes a service that runs somewhere else and asks at intervals.
+
+**What to ask: `https://<your domain>/health`.** It needs no sign-in and says nothing about any site. It answers `GET` and `HEAD`:
+
+| What it says | HTTP code | What it means |
+| --- | --- | --- |
+| `"status":"ok"` | 200 | Everything works. |
+| `"status":"degraded"` | 200 | Scores can be read, and something needs a person. `"degraded":[…]` names it: `scanner` (new scans wait), `backup` (the newest is late) or `disk` (nearly full). |
+| `"status":"down"` | 503 | The database cannot be read, or the app did not start properly. |
+| nothing, or another code | — | The app, Nginx or Caddy, the certificate, DNS or the server itself. |
+
+**One monitor is enough.** Make it a keyword monitor that looks for `"status":"ok"`, with the quotation marks, and alerts when it is **missing**. It then covers every row above but the first. A monitor that reads only the HTTP code misses `degraded`.
+
+- **Interval:** five minutes.
+- **Alert after:** two failed checks in a row, or ten minutes. An update restarts the app, and it does not answer for a few seconds.
+- **Certificate:** turn on the alert for its expiry, if the service has one. A certificate that did not renew keeps everyone out while the app itself is fine.
+- **Send alerts somewhere that does not depend on this server.**
+
+What to do when one comes: `docs/runbook.md`.
+
+What this does not watch: whether each scheduled scan ran, and memory. Those are on the **Status** page, signed in, and as alerts under **Admin → System**.

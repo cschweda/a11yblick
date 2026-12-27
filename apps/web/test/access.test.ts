@@ -95,8 +95,20 @@ describe("before anyone has an account", () => {
     expect(res.headers.get("location")).toBe("/setup");
   });
 
-  it("answers /health with up or down and nothing else", async () => {
-    expect(await (await call("/health")).json()).toEqual({ ok: true });
+  it("answers /health with one word for the whole, one for each part, the version and the time, and nothing else", async () => {
+    const res = await call("/health");
+    const said = (await res.json()) as { status: string; degraded?: string[]; systems: { id: string; label: string; ok: boolean | null; state: string }[] };
+    // No scanner runs beside this test, which is a fault to report and no outage: 200, and the word a monitor looks for.
+    expect(res.status).toBe(200);
+    expect(Object.keys(said).sort()).toEqual(["checked_at", "degraded", "status", "systems", "version"]);
+    expect(said.status).toBe("degraded");
+    expect(said.degraded).toContain("scanner");
+    expect(said.systems.map((s) => s.id)).toEqual(["web", "database", "scanner", "backup", "disk"]);
+    for (const system of said.systems) expect(Object.keys(system).sort()).toEqual(["id", "label", "ok", "state"]);
+    expect(JSON.stringify(said)).not.toContain(dir);
+    // Uptime monitors ask with HEAD; a 404 there would report a working app as down.
+    expect((await fetch(`${origin}/health`, { method: "HEAD" })).status).toBe(200);
+    expect((await fetch(`${origin}/health`, { method: "POST", body: "{}" })).status).toBe(405);
   });
 
   it("refuses setup without the token, and a weak password with it", async () => {
@@ -208,7 +220,7 @@ describe("the public summary", () => {
     expect(Object.keys(said).sort()).toEqual(["at", "level", "ok", "parts", "scanning", "version"]);
     // The full status is for people who have signed in.
     expect((await call("/api/status")).status).toBe(401);
-    expect(Object.keys(said.parts).sort()).toEqual(["database", "web", "worker"]);
+    expect(Object.keys(said.parts).sort()).toEqual(["backup", "database", "disk", "web", "worker"]);
     expect((await call("/status")).status).toBe(200);
     // The ledger and the answers for auditors are an admin's.
     for (const path of ["/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/admin/questions/score?site=1", "/api/admin/questions/score/export?site=1"]) expect((await call(path)).status, path).toBe(401);
@@ -359,7 +371,7 @@ describe("a scan database that was tampered with", () => {
     db.exec("alter table worker_state rename to was; create view worker_state as with recursive c(x) as (select 1 union all select x + 1 from c) select x as id, x as heartbeat_at from c where x < 0");
     try {
       const said = (await (await call("/api/public/status", { as: who.admin })).json()) as { parts: Record<string, string> };
-      expect(said.parts).toEqual({ web: "working", database: "down", worker: "down" });
+      expect(said.parts).toMatchObject({ web: "working", database: "down", worker: "down" });
       expect((await call("/api/sites", { as: who.admin })).status).toBe(503);
       expect((await call("/health")).status).toBe(503);
     } finally {
@@ -638,7 +650,7 @@ describe("roles", () => {
     expect((await call("/api/admin/evidence", { as: who.admin })).status).toBe(200);
     // The full status: an admin sees the server's own details; anyone else sees counts for their own sites and nothing of the server.
     const forAdmin = (await (await call("/api/status", { as: who.admin })).json()) as Record<string, unknown>;
-    expect(Object.keys(forAdmin).sort()).toEqual(["admin", "at", "backup", "database", "day", "last", "ledger", "level", "memory", "queue", "scans", "sites", "version", "waiting", "web", "worker"]);
+    expect(Object.keys(forAdmin).sort()).toEqual(["admin", "at", "backup", "database", "day", "last", "ledger", "level", "memory", "queue", "scans", "siteChanges", "sites", "version", "waiting", "web", "worker"]);
     for (const person of [who.editor, who.viewer]) {
       const said = (await (await call("/api/status", { as: person })).json()) as Record<string, unknown>;
       expect(Object.keys(said).sort()).toEqual(["admin", "at", "day", "last", "level", "queue", "scans", "sites", "waiting"]);
@@ -851,6 +863,35 @@ describe("roles", () => {
     expect(after.siteIds).toEqual(editor.siteIds);
     const next = (await (await call("/api/sites", { as: who.admin, method: "POST", body: { name: "Site D", baseUrl: "https://d.example.org/" } })).json()) as { id: number };
     expect(next.id).toBeGreaterThan(id);
+  });
+
+  it("Status counts the last day's scans by kind, and names the sites added and deleted, to an admin only", async () => {
+    const ended = (type: string, state: string, hoursAgo: number, pages: number) => db.prepare("insert into scans (site_id, type, trigger, state, pages_done, started_at, finished_at, versions, engine_versions, rule_map_version, formula_version) values (?, ?, 'user', ?, ?, ?, ?, '{}', 'x', 'x', 'x')").run(siteA, type, state, pages, new Date(Date.now() - hoursAgo * 3_600_000).toISOString(), new Date(Date.now() - hoursAgo * 3_600_000).toISOString());
+    interface Said { day: { completed: number; pages: number; kinds: Record<string, unknown>[] }; siteChanges?: { added: { name: string; siteId: number | null }[]; deleted: { name: string; siteId: number | null }[] } }
+    const ask = async (as: Who) => (await (await call("/api/status", { as })).json()) as Said;
+    const before = (await ask(who.admin)).day;
+    ended("full", "completed", 1, 10);
+    ended("full", "failed", 2, 3);
+    ended("incremental", "completed", 3, 4);
+    ended("incremental", "completed", 25, 100); // more than a day ago
+    const said = await ask(who.admin);
+    expect(said.day.completed - before.completed).toBe(2);
+    expect(said.day.pages - before.pages).toBe(17);
+    expect(said.day.kinds.map((k) => k.type)).toEqual(["full", "incremental", "urls"]);
+    const sum = (key: string) => said.day.kinds.reduce((n, k) => n + (k[key] as number), 0);
+    for (const key of ["completed", "failed", "cancelled", "pages"] as const) expect(sum(key), key).toBe((said.day as unknown as Record<string, number>)[key]);
+    // Site C was added and deleted above, Site D only added: a deleted site has no page left to open.
+    expect(said.siteChanges!.added.map((s) => s.name)).toEqual(expect.arrayContaining(["Site C", "Site D"]));
+    expect(said.siteChanges!.added.find((s) => s.name === "Site C")!.siteId).toBeNull();
+    expect(said.siteChanges!.added.find((s) => s.name === "Site D")!.siteId).toEqual(expect.any(Number));
+    expect(said.siteChanges!.deleted.map((s) => s.name)).toContain("Site C");
+    expect((await ask(who.viewer)).siteChanges).toBeUndefined();
+  });
+
+  it("every screen ends with a bar: the version, the last commit, the status, the changelog, security and the source", async () => {
+    const bar = /<nav class="bottombar"[\s\S]*?<\/nav>/;
+    const inside = bar.exec(await (await call("/", { as: who.admin })).text())![0];
+    for (const part of [`a11yblick ${config.instance.version}`, "Last commit", '<time datetime="', 'href="/status"', 'href="/security"', `href="${config.instance.homepage}whats-new/"`, `href="${config.instance.repository}"`]) expect(inside, part).toContain(part);
   });
 
   it("writes what was done to the audit log, with who did it", async () => {

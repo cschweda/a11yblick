@@ -324,6 +324,8 @@ export const instance = {
    * page and Admin → System say it is down.
    */
   workerSilentSeconds: 90,
+  /** With less of the disk free than this, in percent, the status page and /health say it is low. */
+  diskLowPercent: 10,
   /** How many scans the status page lists under its counts (those running, waiting, or ended in the last day). */
   statusScansListed: 50,
   /**
