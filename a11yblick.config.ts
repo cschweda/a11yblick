@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.50",
+  version: "1.0.51",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -292,10 +292,12 @@ export const instance = {
     /**
      * For auditors and lawyers. True of the code: neither the scanner nor
      * the app calls an AI service (the engines are Alfa and axe-core, fixed
-     * rules). If that ever changes, this sentence changes first.
+     * rules). If that ever changes, this sentence changes first. It says for
+     * what: an AI assistant helped to write the software, and the page "How
+     * this was built" says so (decided December 27, 2026).
      */
     noAi: {
-      title: "No AI is used",
+      title: "No AI is used to test pages",
       text: "Every scored test is a fixed, published rule.",
     },
   },

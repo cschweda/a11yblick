@@ -81,7 +81,7 @@ const me = useMe();
     <section class="section grid12" aria-labelledby="t-how">
       <div class="col-4"><h2 id="t-how">How a page is scanned</h2></div>
       <div class="col-8">
-        <ol style="padding-left: 1.2rem; max-width: 68ch">
+        <ol style="list-style: decimal; padding-left: 1.4rem; max-width: 68ch">
           <li><strong>Found.</strong> Pages come from the site’s sitemap and from following its links, within the limits its owner set. robots.txt is followed unless an administrator sets it aside for a site, with a written reason.</li>
           <li><strong>Loaded in a real browser.</strong> Chromium, at 1280 by 1024, in a fixed time zone and locale, with scripts running. The page is given time to settle; one that never does is recorded as unstable and not scored. A number counting up in a line of text, such as a clock, is not such a change.</li>
           <li><strong>Classified.</strong> A page that failed to load, was blocked, or is a firewall’s challenge page is recorded as such and never scored. Only pages with the status “scanned” count.</li>

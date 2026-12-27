@@ -50,6 +50,8 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
           <li><NuxtLink to="/trust" :aria-current="here('/trust') ? 'page' : undefined">Can I trust this?</NuxtLink></li>
           <li><NuxtLink to="/proof" :aria-current="here('/proof') ? 'page' : undefined">Proof</NuxtLink></li>
           <li><NuxtLink to="/technical" :aria-current="here('/technical') ? 'page' : undefined">Technical details</NuxtLink></li>
+          <!-- Signed in, it is in the bar at the end: this row is full. -->
+          <li v-if="!me"><NuxtLink to="/built" :aria-current="here('/built') ? 'page' : undefined">How this was built</NuxtLink></li>
           <li v-if="me"><NuxtLink to="/security" :aria-current="here('/security') ? 'page' : undefined">Security</NuxtLink></li>
         </ul>
       </nav>
@@ -81,7 +83,7 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
     </header>
     <main id="main" tabindex="-1" style="outline: none">
       <!-- The summary opens with its own question, and has the box in its text. -->
-      <WhatThisIs v-if="(!me && route.path !== '/summary') || route.path === '/trust' || route.path === '/proof' || route.path === '/technical'" />
+      <WhatThisIs v-if="(!me && route.path !== '/summary') || route.path === '/trust' || route.path === '/proof' || route.path === '/technical' || route.path === '/built'" />
       <p v-if="me?.user.role === 'superadmin' && !me.user.twoStep && route.path !== '/account'" class="notice-quiet" style="margin-top: 1.5rem">Your password alone signs you in, and a superadmin has the widest access there is here. <NuxtLink to="/account#two-step">Turn on two-step sign-in</NuxtLink>: it takes a free app on your phone and about two minutes.</p>
       <slot />
     </main>

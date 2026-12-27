@@ -6,6 +6,16 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.51] - 2026-12-27
+
+### Added
+
+- **A page that says how this was built,** in the app and on a11yblick.com. It names who made each part, what a11yblick shares with Siteimprove and what it does not, what is not covered, how to check the results without relying on a11yblick, how the software itself is tested, what it means that there is one maintainer, and that an AI coding assistant helped to write the software.
+
+### Changed
+
+- **"No AI is used" now says for what:** no AI is used to test pages or to decide results.
+
 ## [1.0.50] - 2026-12-27
 
 ### Added
