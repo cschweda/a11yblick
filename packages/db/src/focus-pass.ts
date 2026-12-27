@@ -55,6 +55,9 @@ const countOf = (rows: Row[]): HowMany => ({ elements: new Set(rows.map((r) => J
 const lessOf = (seen: Row[]): number => countOf(seen.filter((r) => !clear(r))).elements;
 const seenOf = (rows: Row[]) => rows.filter((r) => r.focus_seen !== null && !r.hidden);
 
+/** The items as they are, and for a group what was seen of the others built that way. */
+const shownOf = (rows: Row[], others: Row[] = []): string => shownKey([...rows.map((r) => `${r.id} ${r.snippet ?? ""}`), ...(others.length ? [`${countOf(others.filter(clear)).elements} ${lessOf(others)}`] : [])]);
+
 export interface FocusGroup extends HowMany {
   key: string;
   /** which items these are, to be sent back with a pass */
@@ -91,10 +94,10 @@ export function focusSeen(db: Db, siteId: number): FocusSeenAll {
   const groups = largest.slice(0, config.instance.focusGroupsListed).map(({ key, group }): FocusGroup => {
     const seen = others.get(key) ?? [];
     const first = group[0]!;
-    return { key, shown: shownKey(group.map((r) => r.id)), ...countOf(group), pages: new Set(group.map((r) => r.page_id)).size, html: first.snippet && first.snippet.length > 400 ? `${first.snippet.slice(0, 400)}…` : first.snippet, example: { pageId: first.page_id, url: (url.get(first.page_id) as { url: string }).url }, alike: { clear: countOf(seen.filter(clear)).elements, less: lessOf(seen) }, seenId: seen.find(clear)?.id ?? null };
+    return { key, shown: shownOf(group, seen), ...countOf(group), pages: new Set(group.map((r) => r.page_id)).size, html: first.snippet && first.snippet.length > 400 ? `${first.snippet.slice(0, 400)}…` : first.snippet, example: { pageId: first.page_id, url: (url.get(first.page_id) as { url: string }).url }, alike: { clear: countOf(seen.filter(clear)).elements, less: lessOf(seen) }, seenId: seen.find(clear)?.id ?? null };
   });
   return {
-    waiting: { ...countOf(waiting.filter(clear)), shown: shownKey(waiting.filter(clear).map((r) => r.id)) },
+    waiting: { ...countOf(waiting.filter(clear)), shown: shownOf(waiting.filter(clear)) },
     passed: countOf(db.prepare("select id, node_path, snippet from review_items where site_id = ? and present = 1 and basis in ('focus', 'alike')").all(siteId) as unknown as Row[]),
     left: { none: countOf(waiting.filter((r) => r.focus_seen === "none" && !r.hidden)), faint: countOf(waiting.filter((r) => r.focus_seen === "faint" && !r.hidden)), covered: countOf(waiting.filter((r) => r.hidden)), unseen: countOf([...unseen.values()].flat()) },
     groups,
@@ -112,15 +115,16 @@ export const focusGroupIds = (db: Db, siteId: number, key: string): number[] => 
  */
 export function passFocus(db: Db, siteId: number, reviewer: string, what: { key?: string; shown?: string } = {}): number {
   const { key: group, shown } = what;
-  const rows = rowsOf(db, siteId);
-  const ids = rows.filter((r) => open(r) && (group ? r.focus_seen === null && keyOf(r) === group : clear(r))).map((r) => r.id);
-  if (group && ids.length === 0) throw new Error("This group has changed since the page was opened. Load the page again to see it as it is.");
-  sameAsShown(ids, shown);
-  const less = group ? lessOf(seenOf(rows).filter((r) => keyOf(r) === group)) : null;
+  // Read, compared and written in one step: the scanner writes from another process.
   return judged(db, siteId, group ? "a group of elements built the same way was passed for keyboard focus" : "every element seen to change clearly with keyboard focus was passed", () => {
+    const all = rowsOf(db, siteId);
+    const rows = all.filter((r) => open(r) && (group ? r.focus_seen === null && keyOf(r) === group : clear(r)));
+    if (group && rows.length === 0) throw new Error("This group has changed since the page was opened. Load the page again to see it as it is.");
+    const others = group ? seenOf(all).filter((r) => keyOf(r) === group) : [];
+    sameAsShown(shownOf(rows, others), shown);
     const at = new Date().toISOString();
-    const pass = db.prepare("update review_items set verdict = 'pass', reviewer = ?, note = null, reviewed_at = ?, basis = ?, alike_less = ?, reopen_scan = null where id = ? and verdict = 'unreviewed'");
-    return ids.reduce((n, id) => n + Number(pass.run(reviewer, at, group ? "alike" : "focus", less, id).changes), 0);
+    const pass = db.prepare("update review_items set verdict = 'pass', reviewer = ?, note = null, reviewed_at = ?, basis = ?, alike_less = ?, passed_snippet = snippet, reopen_scan = null where id = ? and verdict = 'unreviewed'");
+    return rows.reduce((n, r) => n + Number(pass.run(reviewer, at, group ? "alike" : "focus", group ? lessOf(others) : null, r.id).changes), 0);
   });
 }
 
@@ -144,6 +148,7 @@ export function alikeFallen(db: Db, siteId: number): number[] {
 
 /** Group passes from before 1.0.45 do not say what was seen of the others: what is seen now is where they start from. */
 export function rememberAlike(db: Db): void {
+  db.prepare("update review_items set passed_snippet = snippet where basis in ('focus', 'alike') and passed_snippet is null").run();
   for (const { id } of db.prepare("select distinct site_id as id from review_items where basis = 'alike' and alike_less is null").all() as { id: number }[]) {
     const rows = rowsOf(db, id);
     const seen = Map.groupBy(seenOf(rows), keyOf);

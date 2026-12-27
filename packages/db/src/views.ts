@@ -1555,14 +1555,14 @@ export interface MeasuredEnough {
   passed: HowMany;
 }
 
-const enoughIds = (db: Db, siteId: number, which: string): number[] => (db.prepare(`select r.id from review_items r where ${which} and r.verdict = 'unreviewed'`).all(siteId) as { id: number }[]).map((r) => r.id);
+const enoughShown = (db: Db, siteId: number, which: string): string => shownKey((db.prepare(`select r.id, r.measured, r.snippet from review_items r where ${which} and r.verdict = 'unreviewed' order by r.id`).all(siteId) as { id: number; measured: string | null; snippet: string | null }[]).map((r) => `${r.id} ${r.measured ?? ""} ${r.snippet ?? ""}`));
 
 export function measuredEnough(db: Db, siteId: number): MeasuredEnough {
   const count = (where: string) => db.prepare(`select count(*) as elements, coalesce(sum(n), 0) as items from (select count(*) as n from review_items r where ${where} ${GROUPED})`).get(siteId) as unknown as HowMany;
   const open = "and r.verdict = 'unreviewed'";
   return {
-    waiting: { ...count(`${ENOUGH} ${open}`), shown: shownKey(enoughIds(db, siteId, ENOUGH)) },
-    reported: { ...count(`${REPORTED_ENOUGH} ${open}`), shown: shownKey(enoughIds(db, siteId, REPORTED_ENOUGH)) },
+    waiting: { ...count(`${ENOUGH} ${open}`), shown: enoughShown(db, siteId, ENOUGH) },
+    reported: { ...count(`${REPORTED_ENOUGH} ${open}`), shown: enoughShown(db, siteId, REPORTED_ENOUGH) },
     left: {
       short: count(`${CONTRAST} ${open} and r.measured_meets = 0`),
       picture: count(`${CONTRAST} ${open} and r.measured_meets = 1 and ${PLAIN} is not 1`),
@@ -1583,9 +1583,11 @@ export function passMeasured(db: Db, siteId: number, reviewer: string, options: 
   const reason = options.reported ? options.reason?.trim() || null : null;
   if (options.reported && !reason) throw new Error("A reason is required: an engine reported these as failures.");
   const which = options.reported ? REPORTED_ENOUGH : ENOUGH;
-  sameAsShown(enoughIds(db, siteId, which), options.shown);
   const what = options.reported ? "every contrast failure reported by an engine that measured well enough was passed" : "every result measured well enough was passed";
-  return judged(db, siteId, what, () => Number(db.prepare(`update review_items as r set verdict = 'pass', reviewer = ?, note = ?, reviewed_at = ?, basis = 'measured', reopen_scan = null where ${which} and r.verdict = 'unreviewed'`).run(reviewer, reason, new Date().toISOString(), siteId).changes));
+  return judged(db, siteId, what, () => {
+    sameAsShown(enoughShown(db, siteId, which), options.shown);
+    return Number(db.prepare(`update review_items as r set verdict = 'pass', reviewer = ?, note = ?, reviewed_at = ?, basis = 'measured', reopen_scan = null where ${which} and r.verdict = 'unreviewed'`).run(reviewer, reason, new Date().toISOString(), siteId).changes);
+  });
 }
 
 /** Take back every pass given that way. Verdicts given one at a time stay. */

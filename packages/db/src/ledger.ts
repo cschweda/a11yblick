@@ -145,6 +145,7 @@ export function ledgerScan(db: Db, scanId: number, score: LedgerScore | null, at
     | { site_id: number; type: string; trigger: string; state: string; started_at: string; finished_at: string | null; pages_found: number; pages_done: number; status_counts: string; engine_versions: string | null; rule_map_version: string | null; formula_version: string | null }
     | undefined;
   if (!scan) return;
+  const byStatus = JSON.parse(scan.status_counts || "{}") as Record<string, number>;
   append(
     db,
     "scan",
@@ -160,8 +161,10 @@ export function ledgerScan(db: Db, scanId: number, score: LedgerScore | null, at
       startedAt: scan.started_at,
       finishedAt: scan.finished_at,
       pagesFound: scan.pages_found,
-      pagesRead: scan.pages_done,
-      pagesByStatus: JSON.parse(scan.status_counts || "{}") as Record<string, number>,
+      // Until 1.0.45 `pagesRead` held the pages tried.
+      pagesTried: scan.pages_done,
+      pagesRead: byStatus.scanned ?? 0,
+      pagesByStatus: byStatus,
       versions: { engines: scan.engine_versions, ruleMap: scan.rule_map_version, formula: scan.formula_version },
       score,
     },

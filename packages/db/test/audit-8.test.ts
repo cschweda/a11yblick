@@ -7,7 +7,7 @@ import { cancelScan, criteriaTable, engineDetail, finishScan, focusSeen, ledgerE
 const VERSIONS = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: FORMULA_VERSION };
 const URL_ = "https://one.test/";
 type Outcome = "passed" | "failed" | "ask" | "passed+ask";
-type Seen = { at: string; seen?: "none" | "faint" | "clear" };
+type Seen = { at: string; seen?: "none" | "faint" | "clear"; html?: string };
 interface Page { url?: string; crit?: Record<string, Outcome>; focus?: Seen[]; unread?: boolean }
 
 function rig() {
@@ -16,10 +16,10 @@ function rig() {
   const start = (formula = FORMULA_VERSION) => startScan(db, site, { type: "full", trigger: "user", versions: { ...VERSIONS, formula } as never, pagesFound: 1, state: "scanning" });
   const store = (id: number, { url = URL_, crit = { "2.4.7": "passed" }, focus = [], unread }: Page) => {
     const rows = Object.entries(crit).map(([criterion, o]) => ({ criterion, outcome: o === "failed" ? "failed" : o === "ask" ? "needsReview" : "passed", passed: o.startsWith("passed") ? 1 : 0 }));
-    const finding = (check: string, criterion: string, at: string, outcome: string) => ({ check, criteria: [criterion], scored: true, kind: null, rules: [], foundBy: ["axe"], fingerprint: `${check}${at}`, nodePath: at, snippet: `<a class="row">${at}</a>`, outcome, label: outcome === "failed" ? "axe-only" : "needs-review" });
+    const finding = (check: string, criterion: string, at: string, outcome: string, html = `<a class="row">${at}</a>`) => ({ check, criteria: [criterion], scored: true, kind: null, rules: [], foundBy: ["axe"], fingerprint: `${check}${at}`, nodePath: at, snippet: html, outcome, label: outcome === "failed" ? "axe-only" : "needs-review" });
     storePage(db, site, id, {
       url, status: unread ? "failed" : "scanned", statusReason: unread ? "no answer" : null, httpStatus: unread ? null : 200, title: "", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [],
-      findings: unread ? [] : [...Object.entries(crit).filter(([, o]) => o !== "passed").map(([c, o]) => finding(`check-${c}`, c, "/p[1]", o === "failed" ? "failed" : "needsReview")), ...focus.map((f) => finding("focus-visible", "2.4.7", f.at, "needsReview"))],
+      findings: unread ? [] : [...Object.entries(crit).filter(([, o]) => o !== "passed").map(([c, o]) => finding(`check-${c}`, c, "/p[1]", o === "failed" ? "failed" : "needsReview")), ...focus.map((f) => finding("focus-visible", "2.4.7", f.at, "needsReview", f.html))],
       focus: focus.filter((f) => f.seen).map((f) => ({ nodePath: f.at, seen: f.seen, pixels: 9, strong: 9, hidden: false, cursor: false, width: 10, height: 10 })),
       score: unread ? null : { criteria: rows, passed: 1, failed: 0, needsReview: 0, notApplicable: 0 },
     } as never, { map: loadRuleMap(), versionsChanged: false });
@@ -148,6 +148,27 @@ describe("a pass for many", () => {
     const against = scan({ focus: [{ at: "/li[1]", seen: "none" }, three[1]!, three[2]!] });
     expect(reviewList(db, site).rows.map((r) => [r.nodePath, r.reopened])).toEqual(["/li[1]", "/li[2]", "/li[3]"].map((at) => [at, { by: "ada@example.org", at: expect.any(String), scan: against, on: expect.any(String) }]));
     expect(siteScore(db, site).waiting).toBe(1);
+  });
+  it("is refused when what was seen of the others, or an element itself, is no longer what the person was shown", () => {
+    const { db, site, scan } = rig();
+    const page = (first: "clear" | "none", html?: string) => ({ focus: [{ at: "/li[1]", seen: first }, { at: "/li[2]", ...(html ? { html } : {}) }] });
+    scan(page("clear"));
+    const { key, shown } = focusSeen(db, site).groups[0]!;
+    scan(page("none")); // the same item waits, and another built like it shows nothing now
+    expect(() => passFocus(db, site, "ada@example.org", { key, shown })).toThrow(/changed/);
+    scan(page("clear", '<a class="row">Delete everything</a>'));
+    expect(() => passFocus(db, site, "ada@example.org", { key, shown })).toThrow(/changed/);
+  });
+  it("is compared with the element as it was passed, also after a cancelled scan had seen it built differently", () => {
+    const { db, site, scan, start, store } = rig();
+    scan({ focus: [{ at: "a", seen: "clear" }] });
+    passFocus(db, site, "ada@example.org", { shown: focusSeen(db, site).waiting.shown });
+    const other = { focus: [{ at: "a", html: '<a class="plain">a</a>' }] };
+    const cancelled = start();
+    store(cancelled, other);
+    finishScan(db, cancelled, "cancelled");
+    scan(other);
+    expect(reviewList(db, site).rows.map((r) => r.reopened?.by)).toEqual(["ada@example.org"]);
   });
   it("moves no score while the scan that speaks against it is running, nor when that is cancelled", () => {
     const { db, site, scan, start, store } = rig();

@@ -10,3 +10,6 @@ alter table review_items add column reopened text;
 -- For a pass given to a group built the same way: how many of that build were
 -- seen to change less when it was given. More than that later, and it falls.
 alter table review_items add column alike_less integer;
+-- The element as it was when it was passed with others: a scan writes over
+-- `snippet` as it reads, also one that is then cancelled.
+alter table review_items add column passed_snippet text;

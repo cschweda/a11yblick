@@ -1592,7 +1592,7 @@
     },
     "05-empty-page/flawed": {
       "status": "scanned",
-      "score": 50,
+      "score": 40,
       "criteria": {
         "1.3.1": "passed",
         "2.4.1": "needsReview",
@@ -2254,7 +2254,7 @@
     },
     "22-needs-review/flawed": {
       "status": "scanned",
-      "score": 99.9,
+      "score": 83.3,
       "criteria": {
         "1.3.1": "passed",
         "1.4.3": "needsReview",
@@ -2397,7 +2397,7 @@
     },
     "26-image-of-text/flawed": {
       "status": "scanned",
-      "score": 99.9,
+      "score": 85.7,
       "criteria": {
         "1.1.1": "needsReview",
         "1.3.1": "passed",
@@ -2792,7 +2792,7 @@
     },
     "37-box-in-front/flawed": {
       "status": "scanned",
-      "score": 99.9,
+      "score": 85.7,
       "criteria": {
         "1.1.1": "needsReview",
         "1.3.1": "passed",
@@ -2828,7 +2828,7 @@
   "recorded": {
     "icjia-home": {
       "status": "scanned",
-      "score": 99.9,
+      "score": 86.7,
       "criteria": {
         "1.1.1": "passed",
         "1.3.1": "passed",
@@ -2874,7 +2874,7 @@
     },
     "icjia-publication-a": {
       "status": "scanned",
-      "score": 99.9,
+      "score": 83.3,
       "criteria": {
         "1.1.1": "passed",
         "1.3.1": "passed",
@@ -2922,7 +2922,7 @@
     },
     "icjia-publication-b": {
       "status": "scanned",
-      "score": 99.9,
+      "score": 83.3,
       "criteria": {
         "1.1.1": "passed",
         "1.3.1": "passed",
@@ -2969,7 +2969,7 @@
     },
     "icjia-meeting": {
       "status": "scanned",
-      "score": 99.9,
+      "score": 84.6,
       "criteria": {
         "1.1.1": "passed",
         "1.3.1": "passed",
@@ -3012,7 +3012,7 @@
     },
     "icjia-news": {
       "status": "scanned",
-      "score": 99.9,
+      "score": 91.7,
       "criteria": {
         "1.1.1": "passed",
         "1.3.1": "passed",
@@ -3056,7 +3056,7 @@
     },
     "icjia-article": {
       "status": "scanned",
-      "score": 91.7,
+      "score": 78.6,
       "criteria": {
         "1.1.1": "passed",
         "1.3.1": "passed",
@@ -3130,7 +3130,7 @@
     },
     "icjia-programs": {
       "status": "scanned",
-      "score": 99.9,
+      "score": 84.6,
       "criteria": {
         "1.1.1": "passed",
         "1.3.1": "passed",
@@ -3216,7 +3216,7 @@
     },
     "icjia-funding": {
       "status": "scanned",
-      "score": 99.9,
+      "score": 92.3,
       "criteria": {
         "1.1.1": "passed",
         "1.3.1": "passed",
@@ -3276,7 +3276,7 @@
     },
     "icjia-grant-status": {
       "status": "scanned",
-      "score": 99.9,
+      "score": 71.4,
       "criteria": {
         "1.1.1": "passed",
         "1.3.1": "passed",
@@ -3313,7 +3313,7 @@
     },
     "icjia-hub-home": {
       "status": "scanned",
-      "score": 99.9,
+      "score": 83.3,
       "criteria": {
         "1.1.1": "passed",
         "1.3.1": "passed",
@@ -3363,7 +3363,7 @@
     },
     "ada-web-rule": {
       "status": "scanned",
-      "score": 83.3,
+      "score": 71.4,
       "criteria": {
         "1.1.1": "needsReview",
         "1.3.1": "failed",
@@ -3419,7 +3419,7 @@
     },
     "section508-laws": {
       "status": "scanned",
-      "score": 92.3,
+      "score": 80,
       "criteria": {
         "1.1.1": "passed",
         "1.3.1": "needsReview",

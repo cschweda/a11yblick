@@ -166,3 +166,26 @@ Engines: Alfa 0.121.0, axe-core 4.14.1. Rule map 0.1.0.
 - recorded › icjia-programs › criteria › 1.4.3: "passed" → "needsReview"
 - …and 8 more
 
+## 2026-12-27
+
+**Reason:** Formula 6 (1.0.45, decided December 27, 2026): a check that waits for a person counts as not yet passed, so the score is passed / (passed + failed + waiting). Only scores moved, on the 16 pages with something waiting: no finding, outcome or rule result changed.
+
+Engines: Alfa 0.121.0, axe-core 4.14.1. Rule map 0.1.0.
+
+- traps › 05-empty-page/flawed › score: 50 → 40
+- traps › 22-needs-review/flawed › score: 99.9 → 83.3
+- traps › 26-image-of-text/flawed › score: 99.9 → 85.7
+- traps › 37-box-in-front/flawed › score: 99.9 → 85.7
+- recorded › ada-web-rule › score: 83.3 → 71.4
+- recorded › icjia-article › score: 91.7 → 78.6
+- recorded › icjia-funding › score: 99.9 → 92.3
+- recorded › icjia-grant-status › score: 99.9 → 71.4
+- recorded › icjia-home › score: 99.9 → 86.7
+- recorded › icjia-hub-home › score: 99.9 → 83.3
+- recorded › icjia-meeting › score: 99.9 → 84.6
+- recorded › icjia-news › score: 99.9 → 91.7
+- recorded › icjia-programs › score: 99.9 → 84.6
+- recorded › icjia-publication-a › score: 99.9 → 83.3
+- recorded › icjia-publication-b › score: 99.9 → 83.3
+- recorded › section508-laws › score: 92.3 → 80
+
