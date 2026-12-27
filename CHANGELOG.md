@@ -6,6 +6,14 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.47] - 2026-12-27
+
+### Changed
+
+- **Checks waiting for a person have a cell of their own on the site cards,** beside the pages with failures, in place of a line of small text under the score. The number opens Needs review.
+- **A site card no longer says "No failures found".** Beside checks that wait for a person it read as if nothing were left to do. For the same reason, a 0 under "Pages with failures" is green only when nothing waits, and other screens now say that it is the automated tests that record no failure.
+- **A scan under way stands out.** While a site is being scanned, its scan strip is blue with a bright edge, on the site cards, the overview and the Scans screen.
+
 ## [1.0.46] - 2026-12-27
 
 ### Added

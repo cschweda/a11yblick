@@ -7,12 +7,14 @@ import type { SiteStatus } from "@a11yblick/db";
 const props = defineProps<{ status: SiteStatus; detailed?: boolean }>();
 const tz = useTimeZone();
 const current = computed(() => props.status.current);
+// Under way, and not paused or stalled: the strip has a colour of its own while it lasts.
+const live = computed(() => ["discovering", "scanning", "finalizing"].includes(current.value?.state ?? ""));
 const percent = computed(() => (current.value && current.value.pagesFound > 0 ? Math.min(100, Math.round((current.value.pagesDone / current.value.pagesFound) * 100)) : 0));
 const problems = computed(() => Object.entries(current.value?.byStatus ?? {}).filter(([status, n]) => status !== "scanned" && n > 0));
 </script>
 
 <template>
-  <div class="stack" style="--gap: 0.35rem">
+  <div class="stack" :class="{ 'scan-live': live }" style="--gap: 0.35rem">
     <template v-if="current">
       <p class="scan-kind">{{ scanKind(current.type) }}</p>
       <p style="margin: 0; font-weight: 600">

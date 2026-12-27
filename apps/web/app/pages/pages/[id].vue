@@ -175,7 +175,7 @@ const titleOf = (url: string) => {
 
       <template v-else>
         <dl class="facts verdicts" style="margin-top: 0.75rem">
-          <div data-kind="fail"><dt><span aria-hidden="true">✕ </span>Failed</dt><dd class="figure">{{ fmtInt(failing.length) }}</dd><dd class="small"><a v-if="failing.length" href="#failed-h">See what failed</a><span v-else class="muted">Nothing failed</span></dd></div>
+          <div data-kind="fail"><dt><span aria-hidden="true">✕ </span>Failed</dt><dd class="figure">{{ fmtInt(failing.length) }}</dd><dd class="small"><a v-if="failing.length" href="#failed-h">See what failed</a><span v-else class="muted">None by the automated tests</span></dd></div>
           <div data-kind="pass"><dt><span aria-hidden="true">✓ </span>Passed</dt><dd class="figure">{{ fmtInt(passing.length) }}</dd><dd class="small"><a v-if="passing.length" href="#passed-h">See what passed</a><span v-else class="muted">Nothing passed</span></dd></div>
           <div><dt>Needs review</dt><dd class="figure" :class="page.row.needsReview > 0 ? 'tone-caution' : ''">{{ fmtInt(page.row.needsReview) }}</dd><dd class="small muted">A person has to judge</dd></div>
           <div><dt>Not applicable</dt><dd class="figure">{{ fmtInt(page.notApplicable) }}</dd><dd class="small muted">Nothing here to test</dd></div>
@@ -242,7 +242,7 @@ const titleOf = (url: string) => {
     <section v-if="wasRead" class="section panel" aria-labelledby="found-h">
       <h2 id="found-h">What to fix on this page</h2>
       <p class="noprint"><WaveLink :url="page.url" :about="page.url" /> <span class="small muted">Opens WAVE, a free checker by WebAIM. It tells WebAIM this address, and it can only see a page that is public.</span></p>
-      <p v-if="open.length === 0" class="muted">No failure is open on this page.<template v-if="page.row.needsReview">{{ " " }}{{ plural(page.row.needsReview, "question") }} about A or AA {{ page.row.needsReview === 1 ? "waits" : "wait" }} for a person: see Needs review, below.</template></p>
+      <p v-if="open.length === 0" class="muted">The automated tests have no open failure on this page.<template v-if="page.row.needsReview">{{ " " }}{{ plural(page.row.needsReview, "question") }} about A or AA {{ page.row.needsReview === 1 ? "waits" : "wait" }} for a person: see Needs review, below.</template></p>
       <div v-if="open.length" class="rescan" style="margin: 0 0 1.25rem">
         <UButton color="neutral" variant="outline" @click="copyFindings">Copy this page’s findings</UButton>
         <p class="small muted">Puts everything below on the clipboard as JSON, ready to paste into an AI assistant or a ticket: the address and when it was scanned, each failure with its elements, what Alfa and axe-core each reported and by which rule, and the WCAG success criteria.</p>

@@ -81,7 +81,7 @@ async function add() {
 
     <HumanReview v-if="data.sites.length" brief />
     <ScoreKey v-if="data.sites.length" style="margin-bottom: 1rem" />
-    <ul v-if="data.sites.length" class="sitecards" aria-label="Sites, with each one's Automated WCAG 2.1 AA score, pages with failures and scan status">
+    <ul v-if="data.sites.length" class="sitecards" aria-label="Sites, with each one's Automated WCAG 2.1 AA score, pages with failures, checks waiting for a person and scan status">
       <li v-for="site in data.sites" :key="site.id" class="panel sitecard">
         <NuxtLink v-if="site.pictured" :to="`/sites/${site.id}`" class="sitecard-pic"><img class="homepic" :src="`/api/sites/${site.id}/picture?v=${site.pictured}`" :alt="`Open ${site.name}: a picture of its home page`" width="1280" height="800" loading="lazy" /><span class="small muted sitecard-taken">Picture taken <AppTime :at="new Date(site.pictured).toISOString()" /></span></NuxtLink>
         <div class="sitecard-name">
@@ -98,9 +98,8 @@ async function add() {
             <dd v-if="site.provisional" class="small"><span class="tag tag-provisional">Provisional</span> <NuxtLink :to="{ path: `/sites/${site.id}/pages`, query: { status: 'unread' } }">{{ plural(site.pagesNotRead, "page") }} not read<span class="sr-only">: {{ site.name }}</span></NuxtLink></dd>
             <dd v-else-if="site.score === null && site.why" class="small muted">{{ site.why }}</dd>
             <dd v-else-if="site.score !== null && !site.pagesSetAside" class="small muted">Every page read</dd>
-            <dd v-if="site.score !== null && (site.waiting || site.held === 'review')" class="small"><template v-if="site.held === 'review'">No failures found. </template><NuxtLink :to="`/sites/${site.id}/review`">{{ site.waiting ? plural(site.waiting, "check waits", "checks wait") : "Something waits" }} for a person<span class="sr-only">: {{ site.name }}</span></NuxtLink></dd>
             <dd v-if="site.score !== null && site.pagesCovered" class="small"><NuxtLink :to="{ path: `/sites/${site.id}/pages`, query: { status: 'covered' } }">{{ plural(site.pagesCovered, "page") }} not fully tested: a box was in front<span class="sr-only">: {{ site.name }}</span></NuxtLink></dd>
-            <dd v-if="site.held === 'tests'" class="small">No failures. Not 100 yet: a check did not finish. The next scan tries again.</dd>
+            <dd v-if="site.held === 'tests'" class="small">Not 100 yet: a check did not finish. The next scan tries again.</dd>
             <dd v-if="site.pagesSetAside" class="small"><NuxtLink :to="{ path: `/sites/${site.id}/pages`, query: { status: 'set-aside' } }">{{ plural(site.pagesSetAside, "page") }} set aside<span class="sr-only">: {{ site.name }}</span></NuxtLink></dd>
           </div>
           <div class="sitecard-trend">
@@ -111,12 +110,22 @@ async function add() {
           <div>
             <dt>Pages with failures</dt>
             <template v-if="site.pagesIncluded">
-              <dd class="figure" :class="countTone(site.failing.pages, 'bad')"><NuxtLink :to="`/sites/${site.id}/issues`" class="plain">{{ fmtInt(site.failing.pages) }}<span class="sr-only"> pages with failures, {{ site.name }}</span></NuxtLink></dd>
+              <dd class="figure" :class="!site.failing.pages && (site.waiting || site.held) ? '' : countTone(site.failing.pages, 'bad')"><NuxtLink :to="`/sites/${site.id}/issues`" class="plain">{{ fmtInt(site.failing.pages) }}<span class="sr-only"> pages with failures, {{ site.name }}</span></NuxtLink></dd>
               <dd v-if="site.failing.elements" class="small">{{ plural(site.failing.elements, "element") }} to fix, in {{ plural(site.failing.groups, "group") }}</dd>
               <dd v-if="site.failing.elements" class="small muted">
                 <NuxtLink :to="`/sites/${site.id}/issues?owner=content`">{{ fmtInt(site.failing.content) }} in content<span class="sr-only">, {{ site.name }}</span></NuxtLink> · <NuxtLink :to="`/sites/${site.id}/issues?owner=code`">{{ fmtInt(site.failing.code) }} in code<span class="sr-only">, {{ site.name }}</span></NuxtLink><template v-if="site.failing.other"> · <NuxtLink :to="`/sites/${site.id}/issues?owner=other`">{{ fmtInt(site.failing.other) }} not sorted<span class="sr-only"> into content or code, {{ site.name }}</span></NuxtLink></template>
               </dd>
               <dd v-if="site.failing.elements || site.failing.fixed.elements || site.failing.fixed.notReported" class="small muted"><FixedSoFar :fixed="site.failing.fixed" /></dd>
+            </template>
+            <dd v-else class="small muted">Not known until a scan completes</dd>
+          </div>
+          <div>
+            <dt>Checks waiting for a person</dt>
+            <template v-if="site.pagesIncluded">
+              <dd class="figure" :class="site.waiting ? 'tone-caution' : site.held === 'review' ? '' : 'tone-good'"><NuxtLink :to="`/sites/${site.id}/review`" class="plain">{{ fmtInt(site.waiting) }}<span class="sr-only"> {{ site.waiting === 1 ? "check" : "checks" }} waiting for a person, {{ site.name }}</span></NuxtLink></dd>
+              <dd v-if="site.waiting" class="small">Not failures. Each lowers the score until it is settled.</dd>
+              <dd v-else-if="site.held === 'review'" class="small"><NuxtLink :to="`/sites/${site.id}/review`">See Needs review<span class="sr-only">: {{ site.name }}</span></NuxtLink>: something there keeps the site from 100.</dd>
+              <dd v-else class="small muted">Nothing to decide</dd>
             </template>
             <dd v-else class="small muted">Not known until a scan completes</dd>
           </div>
