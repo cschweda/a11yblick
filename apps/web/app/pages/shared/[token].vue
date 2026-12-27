@@ -31,7 +31,7 @@ const listed = computed(() => new Intl.ListFormat("en-US").format(names.value));
           <p class="lede">Only the people who write these pages can fix this. Below: why it matters, how to fix it, and each image.</p>
         </template>
         <template v-else>
-          <h1>{{ names.length === 0 ? "No failures in third-party content" : names.length <= 3 ? `Content from ${listed} is not fully accessible` : `Content from ${names.length} other suppliers is not fully accessible` }}</h1>
+          <h1>{{ names.length === 0 ? "The automated tests record no failure in third-party content" : names.length <= 3 ? `Content from ${listed} is not fully accessible` : `Content from ${names.length} other suppliers is not fully accessible` }}</h1>
           <p class="lede">Parts of {{ r.site.name }} come from other suppliers and are shown inside its pages.<template v-if="names.length"> Some of that content fails requirements of WCAG 2.1, Levels A and AA.</template></p>
           <p v-if="names.length" class="lede"><strong>The people who run {{ r.site.name }} cannot fix it. Only the supplier can.</strong> While a failure remains, the page it is on cannot reach a score of 100.</p>
         </template>
@@ -60,7 +60,7 @@ const listed = computed(() => new Intl.ListFormat("en-US").format(names.value));
       </section>
       <section class="section" aria-labelledby="fail-h">
         <h2 id="fail-h">{{ r.others.sources.length ? "What fails, and where" : "What was found" }}</h2>
-        <p v-if="!r.others.sources.length">No failure of WCAG 2.1 A or AA is recorded in content that other suppliers show inside this site’s pages.</p>
+        <p v-if="!r.others.sources.length">The automated tests record no failure of WCAG 2.1 A or AA in content that other suppliers show inside this site’s pages.</p>
         <OthersReport :site="r.site.name" :sources="r.others.sources" :no-failure="r.others.noFailure" :pictures="pictures" />
       </section>
       <section class="section" aria-labelledby="what-not-h">

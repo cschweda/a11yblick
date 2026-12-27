@@ -5,6 +5,8 @@
 // Netlify runs exactly this (netlify.toml). The numbers on the pages are
 // read from rule-map/proof.json, which the accuracy gates write, and the
 // "What's new" page is CHANGELOG.md: nothing here is typed twice.
+import { ACCOUNT, standing } from "../../../security/account.ts";
+import type { Account } from "../../../security/account.ts";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -959,13 +961,19 @@ ${exceptions.map((e) => `<h3>${esc(e.title)}</h3>
 
 interface Finding { id: string; severity: string; title: string; finding: string; mitigation: string; status: string; where: string }
 interface Assessment { purpose: { lead: string; points: { title: string; what: string; where: string }[]; limit: string }; summary: string; strengths: { title: string; what: string; where: string }[]; concerns: { concern: string; answer: string }[]; watch: { title: string; now: string; next: string }[] }
-interface Audit { id: string; date: string; number: number; title: string; audited: string; fixed: string | null; scope: string; method: string; result: string; findings: Finding[]; held: string[]; assessment?: Assessment }
+interface Audit { id: string; date: string; number: number; title: string; audited: string; fixed: string | null; fixedAt?: string; account: Account; scope: string; method: string; result: string; findings: Finding[]; held: string[]; assessment?: Assessment }
 const audits = [...(JSON.parse(readFileSync(`${ROOT}security/audits.json`, "utf8")) as { audits: Audit[] }).audits].sort((a, b) => b.date.localeCompare(a.date) || b.number - a.number);
 const countOf = (a: Audit, severity: string) => a.findings.filter((f) => f.severity === severity).length;
 const openOf = (a: Audit) => a.findings.filter((f) => f.status === "Open").length;
 
 /** The files behind a finding or a strength, as links to the source it was fixed in. */
 const filesOf = (where: string, a: Audit) => where.split(",").map((w) => w.trim()).filter(Boolean).map((w) => (isFile(w) ? `<a href="${src(w, a.fixed ?? undefined)}"><code>${esc(w)}</code></a>` : `<code>${esc(w)}</code>`)).join(", ");
+/** The audit's own summary, first in its block. */
+const accountOf = (a: Audit) => `<h2 style="margin-top:0;font-size:1.5rem">Summary of the audit of ${day(a.date)}</h2>
+<p><strong>${standing(a.findings)}</strong></p>
+${ACCOUNT.map(({ part, title }) => `<h3>${title}</h3>\n<p>${esc(a.account[part])}</p>`).join("\n")}
+${a.account.since ? `<h3>Since then</h3>\n<p>${esc(a.account.since)}</p>` : ""}
+<p class="small">Written on ${day(a.account.written)}${a.account.written === a.date ? "" : ", from the record of this audit"}. “Unusual” is the project’s own judgment; it has made no survey of similar software.</p>`;
 /** What the app is built to do, for a reader who doubts it: above anything the audit found. */
 const purposeOf = ({ purpose: p }: Assessment, a: Audit) => `<h2 style="margin-top:1.5rem;font-size:1.5rem">Purpose, evidence and limits of the score</h2>
 <p>${esc(p.lead)}</p>
@@ -1011,10 +1019,11 @@ ${audits
     (a, i) => `<details class="audit"${i === 0 ? " open" : ""}>
 <summary><span class="label">${day(a.date)}</span><span class="audit-title">${esc(a.title)}</span><span class="audit-tally">${countOf(a, "Critical")} critical · ${countOf(a, "High")} high · ${countOf(a, "Medium")} medium · ${countOf(a, "Low")} low · ${countOf(a, "Informational")} informational · ${openOf(a)} open</span></summary>
 <div class="audit-body">
+${accountOf(a)}
 ${a.assessment ? purposeOf(a.assessment, a) : ""}
 <p class="lede">${esc(a.result)}</p>
 <ul class="list">
-<li><strong>Audited:</strong> commit <a href="${REPO}/commit/${esc(a.audited)}"><code>${esc(a.audited)}</code></a>${a.fixed ? `; fixes in <a href="${REPO}/commit/${esc(a.fixed)}"><code>${esc(a.fixed)}</code></a>` : ""}</li>
+<li><strong>Audited:</strong> commit <a href="${REPO}/commit/${esc(a.audited)}"><code>${esc(a.audited)}</code></a>${a.fixed ? `; fixes in <a href="${REPO}/commit/${esc(a.fixed)}"><code>${esc(a.fixed)}</code></a>${a.fixedAt ? `, committed ${day(a.fixedAt.slice(0, 10))} at ${a.fixedAt.slice(11, 16)} UTC` : ""}` : ""}</li>
 <li><strong>Scope:</strong> ${esc(a.scope)}</li>
 <li><strong>Method:</strong> ${esc(a.method)}</li>
 </ul>

@@ -1,4 +1,5 @@
 import { counting } from "./count.ts";
+import { crossStands } from "./cross-pass.ts";
 import { alikeFallen, focusStands } from "./focus-pass.ts";
 import { symbolStands } from "./symbols.ts";
 import { stored, storedPairs, storedPopUp, storedTexts } from "./stored.ts";
@@ -648,7 +649,9 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
         // The same for one passed because it showed only a symbol.
         || (existing.basis === "symbol" && !symbolStands(finding.label, finding.snippet))
         // And for one passed because it, or others built the same way, changed clearly with keyboard focus.
-        || ((existing.basis === "focus" || existing.basis === "alike") && !focusStands(finding.label, look, existing.passed_snippet ?? existing.snippet, finding.snippet));
+        || ((existing.basis === "focus" || existing.basis === "alike") && !focusStands(finding.label, look, existing.passed_snippet ?? existing.snippet, finding.snippet))
+        // And for one passed with its group, which only the third engine asked about.
+        || (existing.basis === "cross" && !crossStands(finding.label, existing.passed_snippet ?? existing.snippet, finding.snippet));
       db.prepare("update review_items set present = 1, snippet = ?, agreement = ?, criteria = ?, measured = ?, measured_meets = ?, focus = ?, focus_seen = ?, image_text = ?, place = ?, note_id = ?, last_seen_scan = ?, reopen_scan = ? where id = ?").run(finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, imageText, place, noteId(db, finding), scanId, against ? scanId : null, existing.id);
       present.add(existing.id);
     } else {

@@ -68,7 +68,7 @@ const score = computed(() => {
 
       <section v-if="result.status === 'scanned'" class="section panel" aria-labelledby="f-h">
         <h2 id="f-h">Failing now</h2>
-        <p v-if="failed.length === 0" class="muted">No failure of WCAG 2.1 A or AA is counted on this page.</p>
+        <p v-if="failed.length === 0" class="muted">The automated tests count no failure of WCAG 2.1 A or AA on this page. That is not the same as nothing left to do: they cannot test everything, and what they could not decide waits for a person.</p>
         <div v-else class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
           <table class="t">
             <caption class="sr-only">What fails on this page</caption>

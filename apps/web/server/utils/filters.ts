@@ -65,3 +65,9 @@ export function reviewFilter(event: H3Event): { filter: ReviewFilter; grouped: b
   const filter: ReviewFilter = { verdict, ...(standard === "all" ? {} : { standard }), ...(agreement ? { agreement } : {}), ...(criterion ? { criterion } : {}), ...(measured ? { measured } : {}), ...(focus ? { focus } : {}), ...(check ? { check } : {}), ...(alike ? { alike } : {}), ...(onPage ? { pageId: Math.floor(onPage) } : {}), limit: 50, offset: skip };
   return { filter, grouped, standard, onPage };
 }
+
+export function approvalFilter(event: H3Event): { by?: string; limit: number; offset: number } {
+  const q = getQuery(event);
+  const by = text(q.by, 200);
+  return { ...(by ? { by } : {}), limit: 50, offset: (pageNum(q.page) - 1) * 50 };
+}

@@ -36,6 +36,7 @@
      and the next begins has to be seen at a glance. */
   --bg: #f8f8f5;
   --bg-2: #cdcdc4;
+  --live: #bcd4f7;
   --fg: #111110;
   --muted: #484843;
   --rule: #b0b0a7;
@@ -78,6 +79,7 @@
 .dark {
   --bg: #0a0a0a;
   --bg-2: #3d3d46;
+  --live: #17386b;
   --fg: #ecece8;
   --muted: #b9b9b3;
   --rule: #5a5a64;
@@ -605,13 +607,16 @@ footer.foot { margin-top: 5rem; padding: 1.25rem 0 3rem; border-top: 1px solid v
 .finding-status[data-status="Fixed"] { color: var(--pass); }
 .finding-status[data-status="Open"] { color: var(--fail); }
 /* Security audits: newest open, older ones folded. */
-.audit { border-top: 3px solid var(--fg); }
-.audit:last-of-type { border-bottom: 1px solid var(--rule); }
-.audit > summary { display: grid; gap: 0.25rem; padding: 1.25rem 0; cursor: pointer; }
+/* One audit, one frame: nothing in it can be read as text about the page. */
+.audit { border: 1px solid var(--panel-rule); border-top: 3px solid var(--fg); margin: 0 0 1.5rem; }
+.audit > summary { display: grid; gap: 0.25rem; padding: 1.25rem clamp(1rem, 2.5vw, 2rem); cursor: pointer; background: var(--panel); }
+.audit[open] { border-width: 3px; border-color: var(--fg); }
+.audit[open] > summary { border-bottom: 3px solid var(--fg); }
 .audit > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .audit-date { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 .audit-title { font-family: var(--font-display); font-size: clamp(1.5rem, 3vw, 2.25rem); letter-spacing: -0.02em; line-height: 1.05; }
-.audit-body { padding: 0 0 2.5rem; }
+.audit-body { padding: 1.5rem clamp(1rem, 2.5vw, 2rem) 2rem; }
+.audit-body p { max-width: 75ch; }
 .plainfacts { margin: 1.25rem 0 1.75rem; max-width: 80ch; }
 .plainfacts > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.25rem 1rem; padding: 0.5rem 0; border-top: 1px solid var(--rule); }
 .plainfacts dt { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); padding-top: 0.2rem; }
@@ -808,7 +813,7 @@ table.t tr.break .muted { font-weight: 400; margin-left: 0.5rem; }
 .sitecard-name { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1.5rem; padding: 1rem 1.25rem 0.9rem; background: var(--bg-2); border-bottom: 1px solid var(--panel-rule); }
 .sitecard-name h2 { font-size: 1.75rem; margin: 0; overflow-wrap: anywhere; }
 .sitecard-name p { margin: 0; overflow-wrap: anywhere; }
-.sitecard-figures { display: grid; grid-template-columns: 1.4fr 1.6fr 1.3fr 1fr; margin: 0; }
+.sitecard-figures { display: grid; grid-template-columns: 1.25fr 1.2fr 1.25fr 1.2fr 0.9fr; margin: 0; }
 .sitecard-figures > div { padding: 0.9rem 1.25rem 1rem; min-width: 0; }
 .sitecard-figures > div + div { border-left: 1px solid var(--panel-rule); }
 .sitecard-figures dt { font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin-bottom: 0.5rem; }
@@ -817,12 +822,18 @@ table.t tr.break .muted { font-weight: 400; margin-left: 0.5rem; }
 .sitecard-figures .score-s { font-size: 3rem; }
 .sitecard-none { font-size: 1.25rem; font-weight: 700; }
 .sitecard-scans { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 1.75rem; padding: 0.7rem 1.25rem; border-top: 1px solid var(--panel-rule); background: var(--bg-2); }
+/* A scan under way. The words and the bar say so as well: never by colour alone. */
+.scan-live { background: var(--live); box-shadow: inset 0.35rem 0 0 var(--data); }
+.scan-live:not(.sitecard-scans) { padding: 0.9rem 1.25rem 1rem; }
+.scan-live .bar, .sitecard-scans.scan-live > .bar { height: 0.75rem; background: var(--bg); border: 1px solid var(--fg); }
+.scan-live .bar .c { background: var(--fg); }
 .sitecard-scans > * + * { margin-top: 0 !important; }
 .sitecard-scans > .bar { flex: 1 1 10rem; background: var(--rule); }
-@media (max-width: 62rem) {
+@media (max-width: 74rem) {
   .sitecard-figures { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .sitecard-figures > div:nth-child(odd) { border-left: 0; }
   .sitecard-figures > div:nth-child(n + 3) { border-top: 1px solid var(--panel-rule); }
+  .sitecard-figures > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @media (max-width: 30rem) {
   .sitecard-figures { grid-template-columns: minmax(0, 1fr); }
@@ -855,11 +866,21 @@ table.t tr.break .muted { font-weight: 400; margin-left: 0.5rem; }
 .trap details { margin-top: 0.75rem; }
 .trap summary { cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
 /* An audit's assessment of the whole app: strengths side by side, then questions. */
-.assess { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
-.assess > .panel { margin: 0; }
-.audit-body .assess h4, .audit-body .assess h5 { font-size: 1.125rem; font-weight: 700; margin: 0 0 0.5rem; }
-.audit-body h4 { font-size: 1.125rem; margin: 2rem 0 0.75rem; }
-.asked > div { padding: 1rem 0; border-top: 1px solid var(--rule); max-width: 72ch; }
+/* Two columns where there is room for two that read well. */
+.twocol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 0 2.5rem; align-items: start; }
+.twocol > * { min-width: 0; }
+.twocol.tight { gap: 0.4rem 2.5rem; max-width: none; }
+.twocol.tight > li { margin: 0; }
+.assess { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: 0.75rem; }
+.assess > .panel { margin: 0; padding: 0.85rem 1.1rem; }
+.assess > .panel p { margin: 0 0 0.4rem; }
+.assess .files { overflow-wrap: anywhere; }
+.audit-body .assess h5 { font-size: 1.0625rem; font-weight: 700; margin: 0 0 0.3rem; }
+.audit-body p.stamp { margin: 0; }
+.audit-body h3 + p.stamp { margin: -0.5rem 0 0; }
+.audit-body h4 { font-size: 1.125rem; margin: 1.5rem 0 0.5rem; }
+.audit-findings { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 3px solid var(--rule); }
+.asked > div { padding: 0.75rem 0; border-top: 1px solid var(--rule); }
 .asked dt { font-weight: 700; }
 .asked dd { margin: 0.35rem 0 0; }
 /* A real page's picture on Proof: its top on the card, all of it when opened. */

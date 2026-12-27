@@ -11,7 +11,7 @@ const mayShare = useMayDownload();
   <div>
     <SiteHead :site="data.site" title="Third-party content" />
     <section class="section panel" aria-labelledby="oth-h">
-      <h2 id="oth-h"><template v-if="data.pages">{{ plural(data.pages, "page") }} cannot reach 100 because of content from other suppliers</template><template v-else>No failure is recorded in content from other suppliers</template></h2>
+      <h2 id="oth-h"><template v-if="data.pages">{{ plural(data.pages, "page") }} cannot reach 100 because of content from other suppliers</template><template v-else>The automated tests record no failure in content from other suppliers</template></h2>
       <p>A map, a chart, a video or a form shown inside a page from another address counts in this site’s score, because visitors meet it there. Only its supplier can correct it. The scanner knows such content by the address it comes from.</p>
       <p>A page on a supplier’s own website that this site only links to is not tested. <NuxtLink to="/check">Check one page</NuxtLink> can test one by its address.</p>
       <p class="small muted">Scans record where such content is on a page since version 1.0.39. A page scanned before then shows no picture of it here, and content with no failure is not listed for it.</p>

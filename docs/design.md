@@ -359,6 +359,8 @@ IBM's Equal Access Checker (`accessibility-checker-engine`, Apache 2.0, pinned a
 - **How often it is right** is measured on the W3C's test cases, as for the other two (§15), and shown with its misses and false alarms.
 - **Signed in only.** The public summary does not carry its figures. The trust and proof pages say how it is used.
 
+**One pass for a group** (decided December 27, 2026; `packages/db/src/cross-pass.ts`). One page listed 100 news items, and the third engine asked the same question about each. An editor can pass a group at once: the same question about elements with the same tag, class, style, type and role in the same kind of place. It is offered only for the rules named in that file, whose answer depends on how an element is built. Whether two regions have different names, or a text enough contrast, is judged one by one. The pass names exactly the items the person was shown, keeps who and when on each, and can be taken back. It falls when a completed scan finds the element built differently, or an engine behind the score reports it.
+
 ### 5.15 A box in front of the page (built in 1.0.34)
 
 A page can open with a box in front of itself, such as a welcome message, and switch the rest off while the box is open (`inert`, `aria-hidden`, or a dialog the browser opened as modal). That is right for its visitors. The scanner is a first-time visitor every time, so it always meets the box. axe-core passes over everything behind it; Alfa reads some of it. Found on the ICJIA Markdown Editor, December 25, 2026: with the box open axe-core tested 61 elements of the editor and its toolbar, with it closed 367, and Alfa reported a failure that the box itself had caused.
@@ -686,6 +688,10 @@ Decided December 26, 2026, by the owner. Some problems can be corrected only by 
 - **The report** (a site's "Notes" screen, made to be printed) lists each matter with what was found and when, what is wrong and how to fix it, how it stands now, and every note in order.
 - **An entry in Needs review** is dropped and made again as scans come and go, so a note on one is kept under its check, place and HTML and not its number. When those change, the note no longer shows beside the entry; it stays on the page's screen and in the report.
 
+### 10.8 Manual approvals
+
+`/sites/:id/approvals` (decided December 27, 2026; `packages/db/src/approvals.ts`) answers "what did a person approve, who, and when?" for an owner, an auditor or a lawyer. An approval is a question in Needs review judged a pass, or an issue marked as a false positive. One row is one act: what was given with one press of a button, by one person, at one time, for one check. It opens onto every element covered, on every page, and says which are no longer reported there. Passes given to many at once that a later scan ended, and that nobody has judged since, are listed below with that scan. The screen shows what stands; an approval taken back by a person is in the audit log. Everyone who may see the site may read it; the download is for those who may change it. It is never public.
+
 ---
 
 ## 11. Interface
@@ -724,6 +730,7 @@ A new design, deliberately unlike commercial dashboards, **inspired by Swiss (In
 | **Page** | Every finding on one page, its page-status history, score |
 | **Scans** | History with page-status counts; partial results of a running scan |
 | **Needs review** | Items to judge pass/fail |
+| **Manual approvals** (`/sites/:id/approvals`) | What people approved, by whom, when and how, and every element each approval covers (§10.8) |
 | **For auditors** (`/sites/:id/evidence`) | One site's record, made to be printed: score, dates and the ten questions of Admin → Answers for auditors, with the first rows of each. Open to an Auditor login for its own sites; the downloads stay with admins |
 | **Proof** (`/proof`, decided December 24, 2026) | What does not score 100: every trap page with its picture, its fault, each engine's own score, the combined score and the repaired copy's; those with an A or AA fault pooled as one site; pages given no score, and pages where nothing failed and something waits for a person, whose scores count it as not yet passed. (Until December 25, 2026 those were shown at 100 with two that only miss AAA or best practices, under “Not perfect, and still 100”: no reader could be expected to accept that. The two stay in the release gate.) Each real page has a clean picture. All of it from `rule-map/traps.json`, which `corpus/traps/run.ts --write` writes; the trap gate fails when a fresh run differs |
 | **Site settings** | Sitemaps, scope, caps, schedules, content-area selector, robots override. Until the first scan is asked for, a "Scan now" at the top saves the form and requests a full scan; a nightly incremental is ticked to begin with |

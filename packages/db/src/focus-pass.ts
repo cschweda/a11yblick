@@ -27,21 +27,21 @@ interface Row {
   basis: string | null;
   alike_less: number | null;
 }
-interface HowMany {
+export interface HowMany {
   elements: number;
   items: number;
 }
 
 const TAG = /^<([a-z][\w:-]*)((?:\s+[^\s"'<>/=]+(?:="[^"]*")?)*)\s*\/?>/i;
 /** How an element is built: its tag and what styles it. One whose HTML cannot be read is like no other. */
-function builtOf(html: string | null): string {
+export function builtOf(html: string | null): string {
   const tag = TAG.exec(html?.trim() ?? "");
   if (!tag) return `? ${html ?? ""}`;
   const value = (name: string) => new RegExp(`\\s${name}="([^"]*)"`, "i").exec(tag[2]!)?.[1]?.replace(/\s+/g, " ").trim() ?? "";
   return JSON.stringify([tag[1]!.toLowerCase(), ...["class", "style", "type", "role"].map(value)]);
 }
 /** Built the same way and in the same kind of place: the path without its numbers. */
-const keyOf = (r: Pick<Row, "node_path" | "snippet">) => createHash("sha256").update(JSON.stringify([r.node_path?.replace(/\[\d+\]/g, "") ?? null, builtOf(r.snippet)])).digest("hex").slice(0, 16);
+export const keyOf = (r: Pick<Row, "node_path" | "snippet">) => createHash("sha256").update(JSON.stringify([r.node_path?.replace(/\[\d+\]/g, "") ?? null, builtOf(r.snippet)])).digest("hex").slice(0, 16);
 
 const rowsOf = (db: Db, siteId: number): Row[] =>
   db.prepare("select id, page_id, node_path, snippet, verdict, agreement, focus_seen, basis, alike_less, json_extract(case when json_valid(focus) then focus end, '$.hidden') as hidden from review_items where site_id = ? and present = 1 and check_id = ? order by id").all(siteId, CHECK) as unknown as Row[];
@@ -49,7 +49,7 @@ const rowsOf = (db: Db, siteId: number): Row[] =>
 const open = (r: Row) => r.verdict === "unreviewed" && r.agreement === "needs-review";
 const clear = (r: Row) => r.focus_seen === "clear" && !r.hidden;
 /** The same element on several pages is one, as in the list. */
-const countOf = (rows: Row[]): HowMany => ({ elements: new Set(rows.map((r) => JSON.stringify([r.node_path, r.snippet]))).size, items: rows.length });
+export const countOf = (rows: Pick<Row, "node_path" | "snippet">[]): HowMany => ({ elements: new Set(rows.map((r) => JSON.stringify([r.node_path, r.snippet]))).size, items: rows.length });
 
 /** Of elements that were seen, how many did not change clearly. */
 const lessOf = (seen: Row[]): number => countOf(seen.filter((r) => !clear(r))).elements;

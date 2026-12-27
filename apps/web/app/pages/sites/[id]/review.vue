@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { FocusGroup, FocusSeenAll, MeasuredEnough, SymbolsOnly, ReviewGroup, ReviewQuestion, ReviewRow } from "@a11yblick/db";
+import type { CrossGroup, CrossGroups, FocusGroup, FocusSeenAll, MeasuredEnough, SymbolsOnly, ReviewGroup, ReviewQuestion, ReviewRow } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; symbols: SymbolsOnly | null; seen: FocusSeenAll | null; questions: ReviewQuestion[]; rows: (ReviewRow & Partial<ReviewGroup> & { notesOn: number; shot: { at: string; width: number; height: number } | null })[]; pageSize: number; start: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
+const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; symbols: SymbolsOnly | null; cross: CrossGroups | null; seen: FocusSeenAll | null; questions: ReviewQuestion[]; rows: (ReviewRow & Partial<ReviewGroup> & { notesOn: number; shot: { at: string; width: number; height: number } | null })[]; pageSize: number; start: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
 const mayDownload = useMayDownload();
 const csv = computed(() => {
   const query = new URLSearchParams(Object.entries(route.query).flatMap(([k, v]) => (typeof v === "string" && k !== "page" && k !== "skip" ? [[k, v]] : [])));
@@ -170,6 +170,32 @@ async function judgeFocus(verdict: "pass" | "unreviewed", group?: FocusGroup) {
     bulk.value = false;
   }
 }
+// A group only the third engine asks about: the same question about elements built the same way.
+const askingCross = ref("");
+async function setAskingCross(key: string) {
+  const before = askingCross.value;
+  askingCross.value = key;
+  await nextTick();
+  document.getElementById(key ? `yes-cross-${key}` : `ask-cross-${before}`)?.focus();
+}
+async function judgeCross(verdict: "pass" | "unreviewed", group?: CrossGroup) {
+  bulk.value = true;
+  error.value = "";
+  try {
+    const { items } = await api<{ items: number }>(`/api/sites/${id}/review-cross`, { method: "POST", body: { verdict, ...(group ? { group: group.key, shown: group.shown } : {}) } });
+    said.value = verdict === "pass" ? `Recorded: a pass, for ${plural(items, "item")}.` : `Verdicts withdrawn, for ${plural(items, "item")}.`;
+    askingCross.value = "";
+    await refresh();
+    letGo();
+    await nextTick();
+    document.getElementById("cross-h")?.focus();
+  } catch (e) {
+    error.value = (e as Error).message;
+  } finally {
+    bulk.value = false;
+  }
+}
+const questionOf = (check: string) => data.value.questions.find((q) => q.check === check)?.title ?? check;
 const seenLeft = computed(() => {
   const l = data.value.seen?.left;
   if (!l) return [];
@@ -183,6 +209,7 @@ const seenLeft = computed(() => {
 const manyAt = computed<Record<string, string>>(() => ({
   ...(data.value.enough && (data.value.enough.waiting.items || data.value.enough.reported.items) ? { "color-contrast": "#enough-h" } : {}),
   ...(data.value.symbols?.waiting.items ? { "label-in-name": "#symbols-h" } : {}),
+  ...Object.fromEntries((data.value.cross?.groups ?? []).map((g) => [g.check, "#cross-h"])),
   ...(data.value.seen && (data.value.seen.waiting.items || data.value.seen.groups.length) ? { "focus-visible": "#focus-h" } : {}),
 }));
 // One question or one group was asked for: its list comes first, without the panels.
@@ -337,6 +364,40 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
       </div>
       <p v-if="data.seen.passed.items" class="small muted">Passed this way so far: {{ plural(data.seen.passed.elements, "element") }}, {{ plural(data.seen.passed.items, "item") }}. <UButton size="xs" type="button" color="neutral" variant="outline" :disabled="bulk" @click="judgeFocus('unreviewed')">Take them all back<span class="sr-only">: keyboard focus</span></UButton></p>
     </section>
+    <section v-if="!narrowed && data.cross && (data.cross.groups.length || data.cross.passed.items)" class="section panel noprint" aria-labelledby="cross-h">
+      <h2 id="cross-h" tabindex="-1">Pass a group that only the third engine asks about</h2>
+      <template v-if="data.cross.groups.length">
+        <p>IBM’s checker asks the same question about each of these, and neither Alfa nor axe-core reports a failure. The elements in a group have the same tag, the same styling and the same kind of place on the page. Look at the first, and at others if you wish, then judge the group. Your name, the date and the time are kept on each, and shown under <NuxtLink :to="`/sites/${id}/approvals`">Manual approvals</NuxtLink>. If a later scan finds one of them built differently, it comes back here.</p>
+        <p v-if="data.cross.total > data.cross.groups.length" class="small">The {{ fmtInt(data.cross.groups.length) }} largest of {{ fmtInt(data.cross.total) }} groups are listed. The next ones follow as these are judged.</p>
+        <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+          <table class="t">
+            <caption class="sr-only">Groups that only the third engine asks about</caption>
+            <thead><tr><th scope="col" class="count">No.</th><th scope="col">Question</th><th scope="col">The first of them</th><th scope="col">Verdict</th></tr></thead>
+            <tbody>
+              <tr v-for="(g, i) in data.cross.groups" :key="g.key">
+                <td class="count num">{{ i + 1 }}</td>
+                <th scope="row">{{ questionOf(g.check) }}</th>
+                <td class="wide"><strong>{{ plural(g.elements, "element") }}, on {{ plural(g.pages, "page") }}</strong><div>For example on <PageLink :id="g.example.pageId" :url="g.example.url" /></div><pre v-if="g.html" class="snippet">{{ g.html }}</pre></td>
+                <td style="min-width: 11rem">
+                  <div v-if="askingCross === g.key">
+                    <p style="margin-top: 0"><strong>Record a pass for all {{ fmtInt(g.elements) }}, under your name?</strong></p>
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.4rem">
+                      <UButton :id="`yes-cross-${g.key}`" type="button" size="xs" :disabled="bulk" @click="judgeCross('pass', g)">Yes, record the pass<span class="sr-only"> for group {{ i + 1 }}</span></UButton>
+                      <UButton type="button" size="xs" color="neutral" variant="outline" :disabled="bulk" @click="setAskingCross('')">Cancel</UButton>
+                    </div>
+                  </div>
+                  <div v-else style="display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center">
+                    <UButton :id="`ask-cross-${g.key}`" type="button" size="xs" color="neutral" variant="outline" @click="setAskingCross(g.key)">Pass all {{ fmtInt(g.elements) }}<span class="sr-only">: group {{ i + 1 }}</span></UButton>
+                    <NuxtLink :to="{ query: { alike: g.key } }">One by one<span class="sr-only">: group {{ i + 1 }}</span></NuxtLink>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
+      <p v-if="data.cross.passed.items" class="small muted">Passed this way so far: {{ plural(data.cross.passed.elements, "element") }}, {{ plural(data.cross.passed.items, "item") }}. <UButton size="xs" type="button" color="neutral" variant="outline" :disabled="bulk" @click="judgeCross('unreviewed')">Take them all back<span class="sr-only">: what only the third engine asks about</span></UButton></p>
+    </section>
     <p v-if="oneQuestion || route.query.alike" id="only">Showing only {{ oneQuestion ? `“${oneQuestion}”` : "one group of elements built the same way" }}. <NuxtLink :to="{ query: { standard: route.query.standard } }">Show every question</NuxtLink></p>
     <p v-if="mayDownload && data.total" style="margin: 0 0 0.75rem"><UButton :to="csv" external download color="neutral" variant="outline">Download this list (CSV)</UButton></p>
     <p class="small muted" style="padding-bottom: 0.75rem"><span role="status"><template v-if="data.total === 0">Nothing here.</template><template v-else-if="data.grouped">{{ plural(data.total, "element") }} to look at, standing for {{ plural(data.items, "item") }}.</template><template v-else>{{ plural(data.total, "item") }}.</template> {{ said }}</span>
@@ -412,7 +473,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
             </td>
             <td v-else :id="`verdict-${r.id}`" tabindex="-1" style="min-width: 11rem">
               <StateWord :value="r.verdict" />
-              <div v-if="r.reviewer" class="small muted">{{ r.reviewer }}, <AppTime :at="r.reviewedAt" /><template v-if="r.basis === 'measured'">, on its measured contrast</template><template v-else-if="r.basis === 'symbol'">, because it shows only a symbol</template><template v-else-if="r.basis === 'focus'">, with all that changed clearly with keyboard focus</template><template v-else-if="r.basis === 'alike'">, together with elements built the same way</template><template v-if="r.note">. Reason: “{{ r.note }}”</template></div>
+              <div v-if="r.reviewer" class="small muted">{{ r.reviewer }}, <AppTime :at="r.reviewedAt" /><template v-if="r.basis === 'measured'">, on its measured contrast</template><template v-else-if="r.basis === 'symbol'">, because it shows only a symbol</template><template v-else-if="r.basis === 'focus'">, with all that changed clearly with keyboard focus</template><template v-else-if="r.basis === 'alike' || r.basis === 'cross'">, together with elements built the same way</template><template v-if="r.note">. Reason: “{{ r.note }}”</template></div>
               <p v-if="r.reopened && r.verdict === 'unreviewed'" class="small" style="margin: 0.3rem 0 0"><strong>Asked again.</strong> {{ r.reopened.by }} had passed it together with others, <AppTime :at="r.reopened.at" />. <NuxtLink :to="`/scans/${r.reopened.scan}`">The scan that ended <AppTime :at="r.reopened.on" /></NuxtLink> found something that differs from what that pass rested on.</p>
               <div v-if="data.canEdit" style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem">
                 <template v-if="r.verdict === 'unreviewed'">

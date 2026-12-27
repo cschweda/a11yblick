@@ -7,6 +7,8 @@
 // The same file feeds the app's Security page and a11yblick.com/security/, so
 // the three cannot disagree. Newest first; the newest is open, the others
 // are folded.
+import { ACCOUNT, standing } from "../security/account.ts";
+import type { Account } from "../security/account.ts";
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -35,6 +37,8 @@ export interface Assessment {
 export interface Audit {
   id: string;
   date: string;
+  /** when the commit named in `fixed` was made */
+  fixedAt?: string;
   number: number;
   title: string;
   /** the commit that was audited, and the one that carries the fixes */
@@ -45,6 +49,7 @@ export interface Audit {
   result: string;
   findings: Finding[];
   held: string[];
+  account: Account;
   assessment?: Assessment;
 }
 
@@ -103,6 +108,16 @@ ${a.watch.map((w) => `| **${cell(w.title)}** | ${cell(w.now)} | ${cell(w.next)} 
 `;
 }
 
+/** The audit's own summary, first in its block. */
+const accountSection = (audit: Audit): string => `**Summary of this audit.** ${standing(audit.findings)}
+
+${ACCOUNT.map(({ part, title }) => `**${title}** ${audit.account[part]}`).join("\n\n")}${audit.account.since ? `\n\n**Since then:** ${audit.account.since}` : ""}
+
+*Written on ${day(audit.account.written)}${audit.account.written === audit.date ? "" : ", from the record of this audit"}. “Unusual” is the project’s own judgment; it has made no survey of similar software.*`;
+
+/** When the fixes were committed, in UTC: the README and the public site have no reader's time zone. */
+export const committed = (audit: { fixedAt?: string }): string => (audit.fixedAt ? `, committed ${day(audit.fixedAt.slice(0, 10))} at ${audit.fixedAt.slice(11, 16)} UTC` : "");
+
 export function readmeSection(audits: Audit[]): string {
   const blocks = audits.map((audit, i) => {
     const t = tally(audit);
@@ -110,9 +125,11 @@ export function readmeSection(audits: Audit[]): string {
     return `<details${i === 0 ? " open" : ""}>
 <summary><strong>${day(audit.date)}: ${audit.title}</strong> (${t.critical} critical, ${t.high} high, ${t.medium} medium, ${t.low} low, ${t.informational} informational; ${t.open} open)</summary>
 
+${accountSection(audit)}
+
 ${audit.assessment ? purposeSection(audit.assessment) : ""}${audit.result}
 
-${audit.assessment ? assessmentSection(audit.assessment) : ""}- **Audited:** commit \`${audit.audited}\`${audit.fixed ? `; fixes in \`${audit.fixed}\`` : ""}
+${audit.assessment ? assessmentSection(audit.assessment) : ""}- **Audited:** commit \`${audit.audited}\`${audit.fixed ? `; fixes in \`${audit.fixed}\`${committed(audit)}` : ""}
 - **Scope:** ${audit.scope}
 - **Method:** ${audit.method}
 

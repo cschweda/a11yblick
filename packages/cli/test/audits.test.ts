@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { ACCOUNT, standing } from "../../../security/account.ts";
 import { inStep, loadAudits, readmeSection, tally } from "../../../scripts/audits-sync.ts";
 
 // security/audits.json is the one record of the security audits. The README,
@@ -25,6 +26,8 @@ describe("the security audits", () => {
   it("say, for every finding, how severe it is, what was done and where it stands", () => {
     for (const audit of audits) {
       expect(audit.audited, audit.id).toMatch(/^[0-9a-f]{7,40}$/);
+      // The time shown beside an audit is that of the commit with its fixes, on the day the audit bears.
+      if (audit.fixed) expect(new Date(audit.fixedAt!).toLocaleDateString("en-CA", { timeZone: "America/Chicago" }), audit.id).toBe(audit.date);
       expect(new Set(audit.findings.map((f) => f.id)).size).toBe(audit.findings.length);
       for (const f of audit.findings) {
         expect(["Critical", "High", "Medium", "Low", "Informational"], f.id).toContain(f.severity);
@@ -56,6 +59,26 @@ describe("the security audits", () => {
   it("each have an assessment written for them, not the last one again", () => {
     const own = audits.flatMap((x) => (x.assessment ? [x.assessment] : []));
     for (const text of [own.map((a) => a.purpose.lead), own.map((a) => a.summary)]) expect(new Set(text).size).toBe(own.length);
+  });
+
+  it("each have a summary of their own: what was found, fixed and left, and what the whole app was worth that day", () => {
+    const readme = readmeSection(audits);
+    for (const { part } of ACCOUNT) expect(new Set(audits.map((a) => a.account[part])).size, part).toBe(audits.length);
+    for (const a of audits) {
+      for (const { part } of ACCOUNT) {
+        expect(a.account[part].length, `${a.id} ${part}`).toBeGreaterThan(90);
+        expect(readme).toContain(a.account[part]);
+      }
+      // What is still open is named in words, not only counted.
+      for (const f of a.findings.filter((x) => x.status === "Open")) expect(a.account.left, a.id).toContain(`Finding ${f.id}`);
+      expect(a.account.app, a.id).toMatch(/^(No|Not|Yes)\b/);
+      expect(JSON.stringify(a.account)).not.toMatch(/\bcompliant\b|siteimprove|commercial-grade|unhackable|100% secure/i);
+      const { length } = a.findings;
+      expect(standing(a.findings)).toMatch(new RegExp(`^${length} findings: `));
+    }
+    // Every sentence belongs to one audit only.
+    const sentences = audits.flatMap((a) => ACCOUNT.flatMap(({ part }) => a.account[part].split(/(?<=[.]) /).filter((x) => x.length > 60)));
+    expect(new Set(sentences).size).toBe(sentences.length);
   });
 
   it("leave no critical or high finding open", () => {

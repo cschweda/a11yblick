@@ -1,0 +1,19 @@
+// How an audit in security/audits.json is told in the README, in the app and on a11yblick.com.
+
+/** An audit in plain words, written for it alone; `since`: what has changed later. */
+export interface Account { written: string; found: string; fixed: string; left: string; app: string; record: string; unusual: string; since?: string }
+/** The parts of it, in the order they are shown, each under its question. */
+export const ACCOUNT: { part: "found" | "fixed" | "left" | "app" | "record" | "unusual"; title: string }[] = [
+  { part: "found", title: "What was found" },
+  { part: "fixed", title: "What was fixed" },
+  { part: "left", title: "What was accepted, reduced or left open" },
+  { part: "app", title: "The whole app on that date: was it enterprise-grade?" },
+  { part: "record", title: "What could honestly be recorded about the websites on that date" },
+  { part: "unusual", title: "What the project considers unusual" },
+];
+/** Where each finding stands, counted, those not fixed by number. */
+export function standing(findings: { id: string; status: string }[]): string {
+  const of = (status: string) => findings.filter((f) => f.status === status);
+  const words = ["Mitigated", "Accepted", "Open"].map((status) => ({ status, list: of(status) })).map(({ status, list }) => `${list.length} ${status === "Open" ? "still open" : status.toLowerCase()}${list.length ? ` (${list.map((f) => f.id).join(", ")})` : ""}`);
+  return `${findings.length} findings: ${of("Fixed").length} fixed, ${words.join(", ")}.`;
+}
