@@ -3,7 +3,7 @@ import type { H3Event } from "h3";
 import config from "../../../../a11yblick.config.ts";
 import { opened } from "../utils/core";
 import { COOKIE, fail, sameText } from "../utils/http";
-import { places, TooMany } from "../utils/turns";
+import { endAfter, places, TooMany } from "../utils/turns";
 
 // Every request passes here first (design §10.2).
 //
@@ -32,15 +32,15 @@ const PUBLIC_PAGE = /^\/(summary|trust|proof|technical|status)\/?$/;
 const PUBLIC_API = /^\/api\/public\/(summary|trust|proof|status|picture\/(proof\/)?\d+)$/;
 const SHARED_PAGE = /^\/shared\/[\w-]{43}\/?$/;
 const SHARED_API = /^\/api\/shared\/[\w-]{43}(\/picture\/\d+)?$/;
-const { atOnce, waiting, holdSeconds } = config.instance.screensPerAccount;
-const screens = places(atOnce, waiting, holdSeconds * 1000);
+const { atOnce, waiting } = config.instance.screensPerAccount;
+const screens = places(atOnce, waiting);
 // The page of a shared report asks for its data on the way: each has places of its own, or two pages could wait for each other.
-const sharedPages = places(atOnce, waiting, holdSeconds * 1000);
-const sharedAnswers = places(atOnce, waiting, holdSeconds * 1000);
+const sharedPages = places(atOnce, waiting);
+const sharedAnswers = places(atOnce, waiting);
 
 const BUSY = "Too many people are opening this report at once. Try again in a moment.";
 
-/** Wait for a place, and give it back when the answer has gone out, the visitor has, or its time is up. Past the limit: what to answer. */
+/** Wait for a place, and give it back when the answer has gone out, or the visitor has. Past the limit: what to answer. */
 async function place(event: H3Event, enter: ReturnType<typeof places>, key: number | string, refusal: string): Promise<string | undefined> {
   const leave = await enter(key).catch((error: unknown) => {
     if (error instanceof TooMany) return null;
@@ -58,6 +58,13 @@ async function place(event: H3Event, enter: ReturnType<typeof places>, key: numb
 const BODY_LIMIT: number = config.instance.requestBodyKb * 1024;
 // The app's own scripts, styles and fonts: the sign-in page needs them, and they hold no data.
 const ASSETS = [/^\/_nuxt\//, /^\/favicon\.svg$/, /^\/robots\.txt$/, /^\/__nuxt_error/];
+
+/** The same for a link anyone may hold: one who never finishes reading is cut off, and keeps nobody out. */
+async function shared(event: H3Event, enter: ReturnType<typeof places>, key: string): Promise<string | undefined> {
+  const refused = await place(event, enter, key, BUSY);
+  if (refused === undefined) endAfter(event.node.res, config.instance.sharedReportSeconds * 1000);
+  return refused;
+}
 
 export default defineEventHandler(async (event) => {
   const path = (event.path.split("?")[0] ?? "/").replace(/\/{2,}/g, "/");
@@ -131,11 +138,11 @@ export default defineEventHandler(async (event) => {
   if (api) {
     if (OPEN_API.some((p) => p.test(path))) return;
     if (PUBLIC_API.test(path) && method === "GET" && summaryOn()) return;
-    if (SHARED_API.test(path) && method === "GET" && auth.setupState(accounts) !== "pending") return path.includes("/picture/") ? undefined : place(event, sharedAnswers, path, BUSY);
+    if (SHARED_API.test(path) && method === "GET" && auth.setupState(accounts) !== "pending") return path.includes("/picture/") ? undefined : shared(event, sharedAnswers, path);
     return fail(401, "Sign in to continue.");
   }
   if (PUBLIC_PAGE.test(path) && summaryOn()) return;
-  if (SHARED_PAGE.test(path) && auth.setupState(accounts) !== "pending") return place(event, sharedPages, path.replace(/\/$/, ""), BUSY);
+  if (SHARED_PAGE.test(path) && auth.setupState(accounts) !== "pending") return shared(event, sharedPages, path.replace(/\/$/, ""));
   // The front door: with the summary on, a visitor sees it, with a link to sign in.
   if (path === "/" && summaryOn()) return sendRedirect(event, "/summary", 302);
   if (OPEN_PAGES.some((p) => p.test(path))) {

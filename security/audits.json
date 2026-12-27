@@ -98,7 +98,7 @@
           "severity": "Low",
           "title": "A shared report could be opened without limit",
           "finding": "Anyone with a link could ask for the report many times at once. For an invented report of 5,000 pages each answer was about 15 megabytes, and five at a time used nearly all the memory the app is allowed. The app did not stop.",
-          "mitigation": "For each link, two are put together at a time, twenty wait, and the rest are asked to come back. One who reads an answer very slowly gives up the place after a minute. The size of a report is not limited.",
+          "mitigation": "For each link, two are put together at a time, twenty wait, and the rest are asked to come back. An answer that has not been read to its end after two minutes is cut off. The size of a report is not limited.",
           "status": "Mitigated",
           "where": "apps/web/server/middleware/01.gate.ts, apps/web/server/utils/turns.ts"
         },

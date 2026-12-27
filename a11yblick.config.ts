@@ -361,8 +361,10 @@ export const instance = {
   decisionsPerMinute: 120,
   /** CSV downloads one account may have running at once. */
   downloadsPerAccount: 3,
-  /** Screens being put together at once for one account, or for one link to a shared report; the next ones wait, and `waiting` is how many may. A place is given back after `holdSeconds` at the latest. */
-  screensPerAccount: { atOnce: 2, waiting: 20, holdSeconds: 60 },
+  /** Screens being put together at once for one account, or for one link to a shared report; the next ones wait, and `waiting` is how many may. */
+  screensPerAccount: { atOnce: 2, waiting: 20 },
+  /** A shared report that has not been read to its end after this long is cut off, so that a few slow readers cannot keep everyone else out. */
+  sharedReportSeconds: 120,
 } as const;
 
 // ---------------------------------------------------------------------------

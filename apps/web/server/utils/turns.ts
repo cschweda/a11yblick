@@ -1,3 +1,5 @@
+import type { ServerResponse } from "node:http";
+
 // Work that holds the server while it is done (a whole site's results are read
 // and worked out in one go) is taken in turns: one piece at a time, with every
 // other request answered between two pieces, and only so many waiting for one
@@ -37,10 +39,9 @@ export function turns(perAccount: number) {
 
 /**
  * Places for each account, or for each link that opens without one: `enter` waits for one and answers with how to give
- * it back. Past `waiting` it refuses. After `holdMs` a place is given back by
- * itself: one who reads an answer for ever keeps nobody else out.
+ * it back. Past `waiting` it refuses.
  */
-export function places(atOnce: number, waiting: number, holdMs = 60_000) {
+export function places(atOnce: number, waiting: number) {
   const accounts = new Map<number | string, { inside: number; queue: (() => void)[] }>();
   return async function enter(account: number | string): Promise<() => void> {
     const mine = accounts.get(account) ?? { inside: 0, queue: [] };
@@ -52,16 +53,23 @@ export function places(atOnce: number, waiting: number, holdMs = 60_000) {
       await new Promise<void>((resolve) => mine.queue.push(resolve));
     }
     let left = false;
-    const leave = () => {
+    return () => {
       if (left) return;
       left = true;
-      clearTimeout(longest);
       const next = mine.queue.shift();
       if (next) return void setImmediate(next);
       if (--mine.inside === 0) accounts.delete(account);
     };
-    const longest = setTimeout(leave, holdMs);
-    longest.unref();
-    return leave;
   };
+}
+
+/**
+ * End an answer that has not been read to its end after `ms`. The connection
+ * is closed, so the memory it held is free before its place is given to the
+ * next: a place given back while the answer is still held would limit nothing.
+ */
+export function endAfter(response: ServerResponse, ms: number): void {
+  const longest = setTimeout(() => response.destroy(), ms);
+  longest.unref();
+  response.once("close", () => clearTimeout(longest));
 }
