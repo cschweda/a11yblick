@@ -400,10 +400,15 @@ export function updateUser(db: Db, userId: number, change: { name?: string; role
       db.prepare("update users set disabled_at = ? where id = ?").run(change.disabled ? iso() : null, userId);
       if (change.disabled) db.prepare("delete from sessions where user_id = ?").run(userId);
     }
-    // Invitations stand on the inviter's authority: when that goes, so do
-    // the ones nobody has accepted yet.
+    // Invitations and links to choose a new password stand on their maker's
+    // authority: when that goes, so do the unused ones, and they do not come
+    // back with it.
     const after = getUser(db, userId)!;
-    if (after.disabled_at || after.role !== "superadmin") db.prepare("update invitations set revoked_at = ? where created_by = ? and accepted_at is null and revoked_at is null").run(iso(), userId);
+    if (after.disabled_at || after.role !== "superadmin") {
+      db.prepare("update invitations set revoked_at = ? where created_by = ? and accepted_at is null and revoked_at is null").run(iso(), userId);
+      db.prepare("update password_resets set ended_at = ? where created_by = ? and ended_at is null").run(iso(), userId);
+    }
+    if (after.disabled_at) endResets(db, userId, iso());
     if (change.siteIds !== undefined) {
       db.prepare("delete from site_access where user_id = ?").run(userId);
       for (const siteId of change.siteIds) db.prepare("insert or ignore into site_access (user_id, site_id) values (?, ?)").run(userId, siteId);

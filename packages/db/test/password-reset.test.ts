@@ -65,6 +65,21 @@ describe("a link to choose a new password", () => {
     expect(resetFor(db, other, NOW)).toBeNull();
     expect(() => resetLink(db, { userId: bo.id, by: ada.id }, NOW)).toThrow(/disabled/);
   });
+  it("stays ended when its maker, or the account, is allowed back", async () => {
+    const { db, ada, bo, cy } = await people();
+    const token = resetLink(db, { userId: bo.id, by: cy.id }, NOW).token;
+    updateUser(db, cy.id, { disabled: true });
+    updateUser(db, cy.id, { disabled: false });
+    expect(resetFor(db, token, NOW)).toBeNull();
+    const demoted = resetLink(db, { userId: bo.id, by: cy.id }, NOW).token;
+    updateUser(db, cy.id, { role: "admin" });
+    updateUser(db, cy.id, { role: "superadmin" });
+    expect(resetFor(db, demoted, NOW)).toBeNull();
+    const target = resetLink(db, { userId: bo.id, by: ada.id }, NOW).token;
+    updateUser(db, bo.id, { disabled: true });
+    updateUser(db, bo.id, { disabled: false });
+    expect(resetFor(db, target, NOW)).toBeNull();
+  });
   it("can be made on the server, by nobody who is signed in", async () => {
     const { db, ada } = await people();
     expect(resetFor(db, resetLink(db, { userId: ada.id, by: null }, NOW).token, NOW)?.email).toBe("ada@example.org");
