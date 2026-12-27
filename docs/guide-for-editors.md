@@ -40,7 +40,7 @@ You can download any list as a spreadsheet (**Download CSV**) to share or to wor
 
 1. Fix the page in your content system and publish it.
 2. In a11yblick, open the site and choose **Check a page**. Paste the page's address. In under a minute it tells you what is still there, what is gone, and anything new.
-3. That check is only a look. The issue is recorded as **fixed**, and the score moves, when the next scan of the site completes. Scans run on a schedule; an editor can also press **Incremental scan** on the site's overview, which re-reads changed pages and pages with open issues.
+3. That check is only a look. The issue is recorded as **fixed**, and the score moves, when the next scan of the site completes. Scans run on a schedule; an editor can also press **Only what changed (incremental)** on the site's overview, which reads new pages, pages whose content changed, pages the last scan could not read and pages with an old result. After a repair in a shared header or footer, press **Scan now (full)**: an incremental scan does not notice a change made only there.
 
 If an issue you fixed comes back later, it is labelled **Came back**. That usually means an old version of the content was published again, or a template was changed.
 
@@ -67,5 +67,5 @@ Two different scanning engines test every page. Mostly they agree. When one is u
 | Open / Fixed / Page gone | Still there at the last scan / no longer found by a completed scan / the page itself no longer exists |
 | Alfa, axe-core | The two engines. An issue page says which found it; when both did, it is very likely real |
 | Third engine, IBM Equal Access | A checker that tests each page again after the other two. It never makes a test pass or fail. What only it reports waits in Needs review, and the page cannot score 100 until a person has looked at it |
-| Full scan / incremental scan | Every page / only changed pages and pages with open issues |
+| Full scan / incremental scan | Every page / only new and changed pages, pages the last scan could not read, and pages with an old result |
 | Scanned, Failed, Blocked, Unstable | What happened to a page: read properly / did not load / a firewall refused the scanner / the page never stopped changing. Only "Scanned" pages are scored |

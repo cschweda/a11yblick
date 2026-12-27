@@ -485,6 +485,8 @@ pre.snippet {
 .sharebar > span[data-engine="alfa"] { background: var(--alfa); }
 .sharebar > span[data-engine="axe"] { background: var(--axe); }
 
+.scan-kind { margin: 0; font-size: 1.15rem; font-weight: 700; }
+.sitecard-scans > .scan-kind { font-size: 1rem; }
 .bar { display: flex; height: 0.5rem; width: 100%; background: var(--bg-2); }
 .bar > span { display: block; height: 100%; }
 .bar .a { background: var(--fg); }

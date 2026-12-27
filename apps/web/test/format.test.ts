@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { chosenPages, engineReasons, fmtDate, fmtDay, fmtInt, fmtScore, safeNext, scoreBand, webAddress, whereOf, scanReach } from "../app/utils/format.ts";
+import { chosenPages, engineReasons, fmtDate, fmtDay, fmtInt, fmtScore, safeNext, scoreBand, webAddress, whereOf, scanKind, scanReach } from "../app/utils/format.ts";
 
 // Where sign-in sends someone afterwards (security audit of December 20, 2026, finding 2).
 describe("after signing in", () => {
@@ -168,5 +168,11 @@ describe("numbers and dates from a kept formatter", () => {
       dates.mockRestore();
       numbers.mockRestore();
     }
+  });
+});
+
+describe("which kind of scan it is", () => {
+  it.each([["full", "Full scan: every page"], ["incremental", "Incremental scan: only what changed"], ["urls", "Scan of chosen pages"]])("%s is said in words", (type, words) => {
+    expect(scanKind(type)).toBe(words);
   });
 });
