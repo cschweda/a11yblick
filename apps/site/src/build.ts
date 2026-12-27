@@ -296,7 +296,7 @@ const home = page(
 <div class="hero">
 <div class="block">
 <p class="label"><span>Accessibility scanner for websites</span><span>WCAG 2.1 A/AA</span></p>
-<h1>${esc(W.heading)}</h1>
+<h1>Two engines, cross-checked by a third. One score.</h1>
 <p class="tagline">${esc(W.tagline)}</p>
 <p><strong>${esc(PITCH)}</strong></p>
 <p>It runs two open-source engines, Alfa by Siteimprove and axe-core by Deque, on a schedule and on the organization’s own server. There is no license fee.</p>
@@ -375,7 +375,7 @@ ${news.items.map((item) => `<li>${inline(item)}</li>`).join("\n")}
 <div><h3>Separates tests from judgment</h3><p>What the engines raise and cannot settle is listed under Needs review. A reviewer’s decision is recorded with that person’s identity and the date, and is not presented as a test result.</p></div>
 <div><h3>Restricts access</h3><p>Detailed findings require a sign-in, and accounts are by invitation. There is no public sign-up. The scanner reaches the internet only through a proxy that refuses private addresses.</p></div>
 </div>
-${shot("overview.png", "A site’s overview in a11yblick: a large score of 79.3 in amber, the score over time, counts of results needing review and pages in the score, and the scan controls.", "A site’s overview. The score is a number, set large, with what it is made of written underneath.")}
+${shot("overview-real.png", "The overview of the site Accessibility File Auditor in a11yblick: a score of 100.0 in green, the 12 pages and 131 checks it is made of, no result waiting for review, and one part of the address left out by the site’s settings.", "The overview of a real site, <a href=\"https://audit.icjia.app/\">audit.icjia.app</a>, as it stood on December 27, 2026. The score is a number, set large, with what it is made of written underneath.")}
 </section>
 
 <section aria-labelledby="engines-h">
@@ -391,7 +391,7 @@ ${ENGINES}
 <p><a href="/trust/#engines">Why the engines’ results can differ, and how they are combined</a></p>
 </div>
 </div>
-${shot("issues.png", "The Issues screen: issues grouped under WCAG success criteria such as 1.1.1 Non-text Content, each with the address of the page it is on, its pages, elements, which engine found it and a Scan again button.", "Issues, grouped under the success criterion they fail, each with the page it is on, which engine found it, and a button to scan it again once it is fixed.")}
+${shot("issues.png", "The Issues screen: issues grouped under WCAG success criteria such as 1.1.1 Non-text Content, each with the address of the page it is on, its pages, elements, which engine found it and a Scan again button.", "Issues, grouped under the success criterion they fail, each with the page it is on, which engine found it, and a button to scan it again once it is fixed. The site in this picture is invented, with faults planted in it.")}
 </section>
 
 <section aria-labelledby="proof-h">

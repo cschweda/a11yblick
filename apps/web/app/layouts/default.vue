@@ -80,7 +80,8 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
       </div>
     </header>
     <main id="main" tabindex="-1" style="outline: none">
-      <WhatThisIs v-if="!me || route.path === '/trust' || route.path === '/proof' || route.path === '/technical'" />
+      <!-- The summary opens with its own question, and has the box in its text. -->
+      <WhatThisIs v-if="(!me && route.path !== '/summary') || route.path === '/trust' || route.path === '/proof' || route.path === '/technical'" />
       <p v-if="me?.user.role === 'superadmin' && !me.user.twoStep && route.path !== '/account'" class="notice-quiet" style="margin-top: 1.5rem">Your password alone signs you in, and a superadmin has the widest access there is here. <NuxtLink to="/account#two-step">Turn on two-step sign-in</NuxtLink>: it takes a free app on your phone and about two minutes.</p>
       <slot />
     </main>

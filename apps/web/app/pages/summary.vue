@@ -40,9 +40,11 @@ const belowShare = (site: { score: number | null; passed: number; failed: number
 
       <p v-if="s.sites.length === 0" class="lede">No site has been published here yet.</p>
 
+      <WhatThisIs />
+
       <!-- Said once for every card below, so that no card has to repeat it. -->
       <div v-if="s.sites.length" class="pub-read">
-        <p>Every web page is tested twice: by <span class="eng" data-engine="alfa">Alfa</span>, Siteimprove’s engine, and by <span class="eng" data-engine="axe">axe-core</span>, Deque’s. One WCAG 2.1 A or AA requirement on one web page is one test. Each engine’s own score is the tests that passed, as a share of those it passed or failed. The combined score also counts the tests that wait for a person, as not yet passed. It is not an average of the two. It brings both engines’ results together, test by test, so it can be higher or lower than either one. <a href="#made-h">How the two are combined</a></p>
+        <p>One WCAG 2.1 A or AA requirement on one web page is one test. Each engine’s own score is the tests that passed, as a share of those it passed or failed. The combined score also counts the tests that wait for a person, as not yet passed. It is not an average of <span class="eng" data-engine="alfa">Alfa</span>’s and <span class="eng" data-engine="axe">axe-core</span>’s. It brings both engines’ results together, test by test, so it can be higher or lower than either one. <a href="#made-h">How the two are combined</a></p>
         <div>
           <ScoreKey />
           <p style="margin-top: 0.6rem">In each chart, one dot is one check that gave a score, oldest to newest.</p>
@@ -121,13 +123,24 @@ const belowShare = (site: { score: number | null; passed: number; failed: number
       <section v-if="s.sites.length" class="section" aria-labelledby="own-h">
         <p class="label">Independent verification</p>
         <h2 id="own-h" class="pub-h">How to verify a score independently</h2>
-        <p>Any page tested here can be tested again with the free <a href="https://www.ibm.com/able/toolkit/tools/" rel="noopener noreferrer">IBM Equal Access Accessibility Checker</a>, a browser extension. IBM’s engine is separate from the two engines that produce these scores. a11yblick also runs it as a cross-check: it cannot make a test pass or fail. What it alone reports about Level A or AA is referred to a person. Until that person has decided, the test concerned is counted as not yet passed, and the site cannot score 100.</p>
-        <p>WAVE is a free checker from WebAIM, at Utah State University. It uses its own engine and has no part in a11yblick. Each link opens its report on that site’s home page.</p>
-        <ul>
-          <li v-for="site in s.sites" :key="site.address"><a :href="`https://wave.webaim.org/report#/${site.address}`" rel="noopener noreferrer">Check {{ site.name }} with WAVE</a></li>
-        </ul>
-        <p>To check any other page, put its address into <a href="https://wave.webaim.org/" rel="noopener noreferrer">WAVE</a>. Google’s <a href="https://pagespeed.web.dev/" rel="noopener noreferrer">PageSpeed Insights</a> runs some of axe-core’s rules, so it is not a separate opinion of that engine.</p>
-        <p>Another checker will not show the same number, because each counts in its own way. Compare what it calls an error or a violation. Alerts, and items marked for review, are for a person to judge. In IBM’s checker, “Violations” are failures, and “Needs review” and “Recommendations” are not. In WAVE, only “Errors” and “Contrast Errors” are failures: its “ARIA”, “Features” and “Structure” figures count what is on the page, right or wrong.</p>
+        <div class="pub-two">
+          <div>
+            <h3>With IBM’s checker</h3>
+            <p>Any page tested here can be tested again with the free <a href="https://www.ibm.com/able/toolkit/tools/" rel="noopener noreferrer">IBM Equal Access Accessibility Checker</a>, a browser extension. IBM’s engine is separate from the two engines that produce these scores.</p>
+            <p>a11yblick also runs it as a cross-check: it cannot make a test pass or fail. What it alone reports about Level A or AA is referred to a person. Until that person has decided, the test concerned is counted as not yet passed, and the site cannot score 100.</p>
+            <h3>How to compare the results</h3>
+            <p>Another checker will not show the same number, because each counts in its own way. Compare what it calls an error or a violation. Alerts, and items marked for review, are for a person to judge. In IBM’s checker, “Violations” are failures, and “Needs review” and “Recommendations” are not. In WAVE, only “Errors” and “Contrast Errors” are failures: its “ARIA”, “Features” and “Structure” figures count what is on the page, right or wrong.</p>
+          </div>
+          <div>
+            <h3>With WAVE</h3>
+            <p>WAVE is a free checker from WebAIM, at Utah State University. It uses its own engine and has no part in a11yblick. Each link opens its report on that site’s home page.</p>
+            <ul class="pub-links">
+              <li v-for="site in s.sites" :key="site.address"><a :href="`https://wave.webaim.org/report#/${site.address}`" rel="noopener noreferrer">{{ site.name }}<span class="sr-only"> in WAVE</span></a></li>
+            </ul>
+            <h3>Any other page</h3>
+            <p>Put its address into <a href="https://wave.webaim.org/" rel="noopener noreferrer">WAVE</a>. Google’s <a href="https://pagespeed.web.dev/" rel="noopener noreferrer">PageSpeed Insights</a> runs some of axe-core’s rules, so it is not a separate opinion of that engine.</p>
+          </div>
+        </div>
       </section>
 
       <section class="section" aria-labelledby="how-h">
@@ -153,9 +166,9 @@ const belowShare = (site: { score: number | null; passed: number; failed: number
             <p class="small"><a href="https://github.com/dequelabs/axe-core" rel="noopener noreferrer">axe-core’s source code</a><br /><a href="https://developer.chrome.com/docs/lighthouse/accessibility/scoring" rel="noopener noreferrer">Google: Lighthouse’s accessibility audit runs on axe-core</a></p>
           </div>
         </div>
-        <div class="grid12" style="margin-top: 2.5rem">
-          <div class="col-4"><h3 id="made-h" tabindex="-1">How the two are combined</h3></div>
-          <div class="col-8">
+        <div class="pub-two">
+          <div>
+            <h3 id="made-h" tabindex="-1">How the two are combined</h3>
             <ol class="pub-steps">
               <li><strong>Both engines test every web page.</strong> Each has its own rules, and each can settle some requirements that the other cannot.</li>
               <li><strong>Their results are laid side by side.</strong> For each web page and each requirement, what Alfa found is matched with what axe-core found.</li>
@@ -165,12 +178,10 @@ const belowShare = (site: { score: number | null; passed: number; failed: number
             </ol>
             <p>An engine’s own figure is exactly what that engine reported. If a person has marked a reported failure as incorrect, with a written reason, only the combined score takes that into account.</p>
           </div>
-        </div>
-        <div class="grid12" style="margin-top: 2.5rem">
-          <div class="col-4"><h3>How to read a score</h3></div>
-          <div class="col-8">
+          <div>
+            <h3>How to read a score</h3>
             <p>A web page is one address on the site, such as its home page or a news article. Files offered for download, such as PDF or Word documents, are not web pages: they are not tested here and are in no figure.</p>
-            <p>Each web page is tested by both engines against each WCAG 2.1 level A and AA requirement a machine can test. A failure found by either engine counts, subject to the exceptions above. A test with a question that no person has judged a pass waits for a person, unless another result makes it fail. The score is the tests that passed, as a share of those that passed, failed or wait for a person: the share that is confirmed as passed. A score of 100 is shown only when every page in scope has been read, no counted test failed, and no reported Level A or AA question remains unresolved. Otherwise the score is 99.9 at most, however small the share that is left.</p>
+            <p>Each web page is tested by both engines against each WCAG 2.1 level A and AA requirement a machine can test. A failure found by either engine counts, subject to the two exceptions under “How the two are combined”. A test with a question that no person has judged a pass waits for a person, unless another result makes it fail. The score is the tests that passed, as a share of those that passed, failed or wait for a person: the share that is confirmed as passed. A score of 100 is shown only when every page in scope has been read, no counted test failed, and no reported Level A or AA question remains unresolved. Otherwise the score is 99.9 at most, however small the share that is left.</p>
             <p>Each web page’s result is written, when it is scanned, to a ledger designed so that a later change can be detected, and is kept for seven years by default. <NuxtLink to="/technical#t-ledger">How that works</NuxtLink></p>
             <p>Automated testing can evaluate only part of the standard. A person must evaluate, for example, whether the description of an image is meaningful, or whether a page can be used with a keyboard alone. A score is evidence of the results of the automated tests on the pages read. It is not a determination that a site conforms to WCAG or complies with a law.</p>
           </div>
