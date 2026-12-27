@@ -213,77 +213,77 @@ describe("a site read once for a whole screen", () => {
           [
             6,
             {
-              "alone": 2,
+              "alone": 1.9,
               "pairsAlone": 1,
             },
           ],
           [
             13,
             {
-              "alone": 2,
+              "alone": 1.9,
               "pairsAlone": 1,
             },
           ],
           [
             8,
             {
-              "alone": 2,
+              "alone": 1.9,
               "pairsAlone": 1,
             },
           ],
           [
             14,
             {
-              "alone": 2,
+              "alone": 1.9,
               "pairsAlone": 1,
             },
           ],
           [
             4,
             {
-              "alone": 2,
+              "alone": 1.9,
               "pairsAlone": 1,
             },
           ],
           [
             9,
             {
-              "alone": 2,
+              "alone": 1.9,
               "pairsAlone": 1,
             },
           ],
           [
             15,
             {
-              "alone": 1.5,
+              "alone": 0,
               "pairsAlone": 0,
             },
           ],
           [
             5,
             {
-              "alone": 2,
+              "alone": 1.9,
               "pairsAlone": 1,
             },
           ],
           [
             10,
             {
-              "alone": 2,
+              "alone": 1.9,
               "pairsAlone": 1,
             },
           ],
           [
             2,
             {
-              "alone": 4,
+              "alone": 3.7,
               "pairsAlone": 2,
             },
           ],
           [
             7,
             {
-              "alone": 1.5,
+              "alone": 0,
               "pairsAlone": 0,
             },
           ],
@@ -323,7 +323,7 @@ describe("a site read once for a whole screen", () => {
         "pagesNotRead": 1,
         "pagesSetAside": 1,
         "passed": 37,
-        "score": 74,
+        "score": 68.5,
         "third": {
           "checks": 8,
           "couldNotTell": 0,

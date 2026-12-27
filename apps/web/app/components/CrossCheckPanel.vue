@@ -9,7 +9,7 @@ const share = computed(() => (shared.value ? Math.floor((props.cross.same / shar
 <template>
   <section class="section panel" aria-labelledby="cross-h">
     <h2 id="cross-h">Checked again by a third engine</h2>
-    <p style="max-width: 70ch">The score comes from Alfa and axe-core. As a cross-check, each page is then tested by a third engine: IBM’s Equal Access Checker, version {{ cross.version }}. <strong>It cannot make a check pass or fail.</strong> What it alone reports about Level A or AA is referred to a person, and until that person has decided, the check concerned is counted neither as passed nor as failed, and the score cannot be 100.</p>
+    <p style="max-width: 70ch">The score comes from Alfa and axe-core. As a cross-check, each page is then tested by a third engine: IBM’s Equal Access Checker, version {{ cross.version }}. <strong>It cannot make a check pass or fail.</strong> What it alone reports about Level A or AA is referred to a person, and until that person has decided, the check concerned is counted as not yet passed, which lowers the score, and not as failed.</p>
     <dl class="facts">
       <div>
         <dt>Same answer as Alfa and axe-core</dt>

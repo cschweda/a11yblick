@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { loadTraps } from "../src/index.ts";
 
-type Tally = { score: number | null; passed: number; failed: number };
+type Tally = { score: number | null; passed: number; failed: number; /** tests that wait for a person: the combined score counts them as not yet passed; an engine alone has none */ waiting?: number };
 type Trio = Record<"combined" | "alfa" | "axe", Tally>;
 const root = new URL("../../../", import.meta.url);
 const data = loadTraps() as unknown as { traps: { trap: string; page: string; status: string; scores: Trio | null; repaired: Trio; fails: unknown[]; found: { by: string[] }[] }[]; composite: { pages: number; broken: Trio; repaired: Trio } };
@@ -36,13 +36,15 @@ describe("what the Proof page shows", () => {
     for (const who of ["combined", "alfa", "axe"] as const) {
       const passed = faulty.reduce((n, t) => n + t.scores![who].passed, 0);
       const failed = faulty.reduce((n, t) => n + t.scores![who].failed, 0);
-      expect(data.composite.broken[who]).toEqual({ score: Math.round((passed / (passed + failed)) * 1000) / 10, passed, failed });
+      const waiting = who === "combined" ? faulty.reduce((n, t) => n + t.scores![who].waiting!, 0) : undefined;
+      expect(data.composite.broken[who]).toEqual({ score: Math.round((passed / (passed + failed + (waiting ?? 0))) * 1000) / 10, passed, failed, waiting });
     }
   });
 
-  it("a page is at 100 only when nothing failed and nothing waits for a person", () => {
+  it("a test that waits for a person lowers a page with no failure, and counts as not yet passed", () => {
     const at = (trap: string) => data.traps.find((t) => t.trap === trap)!.scores!.combined;
-    for (const trap of ["22-needs-review", "26-image-of-text"]) expect(at(trap), trap).toMatchObject({ score: 99.9, failed: 0 });
+    expect(at("22-needs-review")).toEqual({ score: 83.3, passed: 5, failed: 0, waiting: 1 });
+    expect(at("26-image-of-text")).toEqual({ score: 85.7, passed: 6, failed: 0, waiting: 1 });
   });
 
   it("a page that could not be read has no score", () => {

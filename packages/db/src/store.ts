@@ -263,6 +263,17 @@ export function judged<T>(db: Db, siteId: number, note: string, work: () => T): 
   });
 }
 
+/** How the note of an entry begins that is there because the rule changed. Older entries begin so too. */
+const RULE_CHANGED = "The rule changed, not the site.";
+export const ruleChanged = (note: string | null): boolean => note?.startsWith(RULE_CHANGED) ?? false;
+
+/**
+ * The newest entry of a site's score history that is there because the rule
+ * changed, or 0. What says how a score has moved begins there: a figure
+ * before it was worked out another way, and the difference is not the site's.
+ */
+export const ruleStep = (db: Db, siteId: number): number => (db.prepare("select max(id) as id from score_history where site_id = ? and cause = 'review' and substr(note, 1, ?) = ?").get(siteId, RULE_CHANGED.length, RULE_CHANGED) as { id: number | null }).id ?? 0;
+
 /**
  * After an update that changed how the score is worked out: each site whose
  * score is now another number gets one entry in its history and the ledger
@@ -274,7 +285,7 @@ export function recordFormula(db: Db): void {
     if (db.prepare("select 1 from scans where site_id = ? and state not in ('completed', 'failed', 'cancelled') limit 1").get(id)) continue;
     const last = db.prepare("select score, formula_version from score_history where site_id = ? order by id desc limit 1").get(id) as { score: number | null; formula_version: string | null } | undefined;
     if (!last || last.formula_version === FORMULA_VERSION || last.score === siteScore(db, id).score) continue;
-    transaction(db, () => recordScore(db, id, { cause: "review", note: "The rule changed, not the site. A check with a question that no person has judged a pass now counts neither as passed nor as failed. 100 requires that every page was read, that no reported question is unresolved, and that nothing on a page was left untested behind a box." }));
+    transaction(db, () => recordScore(db, id, { cause: "review", note: `${RULE_CHANGED} The score is now the share of all checks that is confirmed as passed. A check with a question that no person has judged a pass counts as not yet passed. Until now such checks were left out, and only kept the score from 100. They are still not counted as failures. 100 requires that every page was read, that no reported question is unresolved, and that nothing on a page was left untested behind a box.` }));
   }
 }
 
@@ -725,6 +736,8 @@ export interface SiteScore {
   passed: number;
   failed: number;
   needsReview: number;
+  /** of those, the checks with a question no person has judged a pass: in the score as not yet passed (§7.2). The rest are settled, and in no figure */
+  waiting: number;
   pagesIncluded: number;
   pagesExcluded: { url: string; status: string | null }[];
   /** pages that could not be read and have no earlier result to stand for them */
@@ -799,7 +812,7 @@ function scorePages(db: Db, siteId: number): ScorePage[] {
 /** The score of these pages, with the verdicts and false positives as they are now. */
 function scoreOf(db: Db, siteId: number, pages: ScorePage[]): Scored {
   const counts = counting(db, siteId);
-  const out: SiteScore = { score: null, passed: 0, failed: 0, needsReview: 0, pagesIncluded: 0, pagesExcluded: [], pagesNotRead: 0, pagesSetAside: 0, falsePositives: 0, provisional: false, why: null, held: null, pagesCovered: 0 };
+  const out: SiteScore = { score: null, passed: 0, failed: 0, needsReview: 0, waiting: 0, pagesIncluded: 0, pagesExcluded: [], pagesNotRead: 0, pagesSetAside: 0, falsePositives: 0, provisional: false, why: null, held: null, pagesCovered: 0 };
   const included = new Set<number>();
   const read = new Set<number>();
   for (const page of pages) {
@@ -823,6 +836,7 @@ function scoreOf(db: Db, siteId: number, pages: ScorePage[]): Scored {
       const outcome = counts.of(page.id, criterion, pair);
       if (outcome === "other") continue;
       out[outcome]++;
+      if (outcome === "needsReview" && counts.open(page.id, criterion, pair)) out.waiting++;
       if (pair.outcome === "failed" && outcome !== "failed") out.falsePositives++;
     }
   }
@@ -844,7 +858,7 @@ function scoreOf(db: Db, siteId: number, pages: ScorePage[]): Scored {
       };
       out.held = out.pagesNotRead > 0 ? "unread" : out.pagesSetAside > 0 ? "aside" : out.pagesCovered > 0 ? "covered" : left();
     }
-    out.score = ratio(out.passed, out.failed, out.held !== null);
+    out.score = ratio(out.passed, out.failed, out.waiting, out.held !== null);
     if (!partial && out.pagesSetAside > 0) out.why = `${out.pagesSetAside} ${out.pagesSetAside === 1 ? "page was" : "pages were"} set aside by an admin and ${out.pagesSetAside === 1 ? "is" : "are"} not in this figure.`;
     if (partial) {
       out.provisional = true;

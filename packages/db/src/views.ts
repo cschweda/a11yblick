@@ -13,7 +13,7 @@ import type { Db } from "./open.ts";
 import { once } from "./one-read.ts";
 import { isAA, leftByPage, listed } from "./standard.ts";
 import { focusGroupIds } from "./focus-pass.ts";
-import { judged, PAGE_GONE, reportedFailure, SET_ASIDE, siteScore } from "./store.ts";
+import { judged, PAGE_GONE, reportedFailure, ruleChanged, ruleStep, SET_ASIDE, siteScore } from "./store.ts";
 import type { EngineNote, Pair, SiteScore } from "./store.ts";
 import { BEYOND } from "./sites.ts";
 import type { Beyond } from "./sites.ts";
@@ -125,6 +125,7 @@ function gainsOf(db: Db, siteId: number): Gains {
   const counts = counting(db, siteId);
   let passed = 0;
   let failed = 0;
+  let waiting = 0;
   // Pairs that would pass, and those that would only stop failing: a question is open there too.
   type Freed = { pass: number; wait: number };
   const none = (): Freed => ({ pass: 0, wait: 0 });
@@ -135,6 +136,7 @@ function gainsOf(db: Db, siteId: number): Gains {
     for (const [criterion, pair] of Object.entries(page.pairs!)) {
       const outcome = counts.of(page.pageId, criterion, pair);
       if (outcome === "passed") passed++;
+      if (counts.waits(page.pageId, criterion, pair)) waiting++;
       if (outcome !== "failed") continue;
       const then = counts.open(page.pageId, criterion, pair) ? "wait" : "pass";
       failed++;
@@ -154,8 +156,9 @@ function gainsOf(db: Db, siteId: number): Gains {
   }
   const total = passed + failed;
   // The one formula, from scan-core: what "points if fixed" promises is what the score then does.
-  const score = ratio(passed, failed);
-  const gain = (freed: Freed) => (total > 0 && score !== null ? round1((ratio(passed + freed.pass, failed - freed.pass - freed.wait) ?? score) - score) : 0);
+  // A pair that stops failing and has a question open waits for a person from then on.
+  const score = ratio(passed, failed, waiting);
+  const gain = (freed: Freed) => (total > 0 && score !== null ? round1((ratio(passed + freed.pass, failed - freed.pass - freed.wait, waiting + freed.wait) ?? score) - score) : 0);
   const issues = new Map<number, Gain>();
   for (const entry of byCriterion.values()) for (const id of entry.issues) if (!issues.has(id)) issues.set(id, { alone: gain(alone.get(id) ?? none()), pairsAlone: alone.get(id)?.pass ?? 0 });
   return {
@@ -176,6 +179,8 @@ export interface SiteSummary {
   provisional: boolean;
   /** no test failed and it is still not 100: why (§7.2) */
   held: SiteScore["held"];
+  /** checks that wait for a person, each in the score as not yet passed */
+  waiting: number;
   /** pages with a part behind a box that was not fully tested (§5.15) */
   pagesCovered: number;
   pagesNotRead: number;
@@ -185,7 +190,7 @@ export interface SiteSummary {
   pagesIncluded: number;
   openIssues: { content: number; code: number; other: number };
   failing: Failing;
-  /** the score each time it was settled, oldest first (the last 20) */
+  /** the score each time it was settled, oldest first (the last 20), since the way of scoring last changed */
   trend: { at: string; score: number | null }[];
 }
 
@@ -271,8 +276,8 @@ export function siteSummaries(db: Db, visible: number[] | null): SiteSummary[] {
     .filter((row) => visible === null || visible.includes(row.id))
     .map((row) => {
       const score = siteScore(db, row.id);
-      const trend = (db.prepare("select at, score from (select id, at, score from score_history where site_id = ? order by id desc limit 20) order by id").all(row.id) as { at: string; score: number | null }[]).map((r) => ({ at: r.at, score: r.score }));
-      return { id: row.id, name: row.name, baseUrl: row.base_url, score: score.score, provisional: score.provisional, pagesNotRead: score.pagesNotRead, pagesSetAside: score.pagesSetAside, why: score.why, held: score.held, pagesCovered: score.pagesCovered, pagesIncluded: score.pagesIncluded, openIssues: openByOwner(db, row.id), failing: failing(db, row.id), trend };
+      const trend = (db.prepare("select at, score from (select id, at, score from score_history where site_id = ? and id >= ? order by id desc limit 20) order by id").all(row.id, ruleStep(db, row.id)) as { at: string; score: number | null }[]).map((r) => ({ at: r.at, score: r.score }));
+      return { id: row.id, name: row.name, baseUrl: row.base_url, score: score.score, provisional: score.provisional, pagesNotRead: score.pagesNotRead, pagesSetAside: score.pagesSetAside, why: score.why, held: score.held, waiting: score.waiting, pagesCovered: score.pagesCovered, pagesIncluded: score.pagesIncluded, openIssues: openByOwner(db, row.id), failing: failing(db, row.id), trend };
     });
 }
 
@@ -281,6 +286,8 @@ export interface ScorePoint {
   score: number | null;
   cause: "scan" | "review";
   note: string | null;
+  /** the figure moved because the way of scoring changed: neither a scan nor a person moved it */
+  byRule: boolean;
   scanId: number | null;
   pagesIncluded: number;
   /** some pages had no result when this was settled: the figure covered only the rest (§7.3) */
@@ -318,7 +325,7 @@ export function scoreHistory(db: Db, siteId: number, limit = 200): ScorePoint[] 
       if (before.rule_map_version !== row.rule_map_version) changes.push(`rule map: ${before.rule_map_version ?? "?"} → ${row.rule_map_version ?? "?"}`);
       if (before.formula_version !== row.formula_version) changes.push(`score formula: ${before.formula_version ?? "?"} → ${row.formula_version ?? "?"}`);
     }
-    return { at: row.at, score: row.score, cause: row.cause, note: row.note, scanId: row.scan_id, pagesIncluded: row.pages_included, provisional: row.provisional === 1, pagesNotRead: row.pages_not_read, versionChange: changes.length ? changes.join("; ") : null };
+    return { at: row.at, score: row.score, cause: row.cause, note: row.note, byRule: row.cause === "review" && ruleChanged(row.note), scanId: row.scan_id, pagesIncluded: row.pages_included, provisional: row.provisional === 1, pagesNotRead: row.pages_not_read, versionChange: changes.length ? changes.join("; ") : null };
   });
 }
 
@@ -971,6 +978,8 @@ export interface PageRow {
   pageScore: number | null;
   passedCriteria: number;
   failedCriteria: number;
+  /** checks that wait for a person: not failed, and in its score as not yet passed */
+  waitingCriteria: number;
   /** open issues that count toward the score */
   openIssues: number;
   needsReview: number;
@@ -1006,19 +1015,22 @@ const PAGE_SORTS: Record<string, (a: PageRow, b: PageRow) => number> = {
 function pageRow(page: Latest, counts: Counting, issues: number, review: number, left: boolean): PageRow {
   let passed = 0;
   let failed = 0;
+  let waiting = 0;
   for (const [criterion, pair] of Object.entries(page.pairs ?? {})) {
     const outcome = counts.of(page.pageId, criterion, pair);
     if (outcome === "passed") passed++;
     else if (outcome === "failed") failed++;
+    if (counts.waits(page.pageId, criterion, pair)) waiting++;
   }
   return {
     id: page.pageId,
     url: page.url,
     status: page.status,
     lastScanned: page.scannedAt,
-    pageScore: page.pairs ? ratio(passed, failed, left) : null,
+    pageScore: page.pairs ? ratio(passed, failed, waiting, left) : null,
     passedCriteria: passed,
     failedCriteria: failed,
+    waitingCriteria: waiting,
     openIssues: issues,
     needsReview: review,
     included: page.included,
@@ -1857,7 +1869,7 @@ export interface PublicSummary {
     /** no test failed and it is still not 100: why, in one word (§7.2). Never how much is left, or what */
     held: SiteScore["held"];
     lastScanAt: string | null;
-    /** the first score on record and the change since, when there are two */
+    /** the first score by the present way of scoring and the change since, when there are two */
     first: { score: number; at: string } | null;
     change: number | null;
     scans: number;
@@ -1895,9 +1907,11 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
     const score = siteScore(db, site.id);
     const figures = keptFigures(db, site.id);
     const taken = pictured(site.id);
-    // The newest scores that scans gave, and the first there ever was: it is what the change is counted from.
+    // The newest scores that scans gave, and the first: it is what the change is counted from. Where the way of
+    // scoring changed the figure, that is the figure it became: the change shown is the site's own.
+    const step = ruleStep(db, site.id);
     const given = (order: "asc" | "desc", n: number) =>
-      (db.prepare(`select id, at, score, provisional from score_history where site_id = ? and cause = 'scan' and score is not null order by id ${order} limit ?`).all(site.id, n) as { id: number; at: string; score: number; provisional: number }[]);
+      (db.prepare(`select id, at, score, provisional from score_history where site_id = ? and id >= ? and (cause = 'scan' or id = ?) and score is not null order by id ${order} limit ?`).all(site.id, step, step, n) as { id: number; at: string; score: number; provisional: number }[]);
     const recent = given("desc", 199).reverse();
     const trend = [...given("asc", 1).filter((p) => p.id !== recent[0]?.id), ...recent].map((p) => ({ at: p.at, score: p.score, provisional: p.provisional === 1 }));
     const last = db.prepare("select finished_at, versions from scans where site_id = ? and state = 'completed' order by id desc limit 1").get(site.id) as { finished_at: string; versions: string } | undefined;

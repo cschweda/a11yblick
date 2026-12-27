@@ -5,10 +5,10 @@ import type { EngineDetailRow, EngineFigures, Standing } from "@a11yblick/db";
 // engine said about the same check, and what the score counts it as.
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data } = await usePageData<{ score: number | null; held: "unread" | "aside" | "covered" | "review" | "tests" | null; site: { id: number; name: string }; engine: "alfa" | "axe" | "score"; outcome: "failed" | "passed" | "cantTell"; criterion: string | null; total: number; rows: EngineDetailRow[]; countedAs: Record<string, number>; standing: Standing; figures: EngineFigures; pageSize: number }>(`/api/sites/${id}/engines`, () => ({ ...route.query }));
+const { data } = await usePageData<{ score: number | null; waiting: number; held: "unread" | "aside" | "covered" | "review" | "tests" | null; site: { id: number; name: string }; engine: "alfa" | "axe" | "score"; outcome: "failed" | "passed" | "cantTell"; criterion: string | null; total: number; rows: EngineDetailRow[]; countedAs: Record<string, number>; standing: Standing; figures: EngineFigures; pageSize: number }>(`/api/sites/${id}/engines`, () => ({ ...route.query }));
 const start = useListStart(() => data.value.pageSize);
 const NAME = { alfa: "Alfa", axe: "axe-core", score: "the score" } as const;
-const COUNTS = { failed: "failed", passed: "passed", cantTell: "neither passed nor failed" } as const;
+const COUNTS = { failed: "failed", passed: "passed", cantTell: "not failed, and not yet passed" } as const;
 const WORD = { failed: "reported as failed", passed: "reported as passed", cantTell: "could not decide" } as const;
 type View = EngineDetailRow["alfa"];
 const view = (v: View) => {
@@ -51,7 +51,7 @@ const link = (engine: string, outcome: string) => ({ path: `/sites/${id}/engines
         <p><strong>{{ counted("failed") ? `${fmtInt(counted("failed"))} of these ${counted("failed") === 1 ? "is" : "are"} counted as failed in the site’s score.` : "None of these is counted as failed in the site’s score." }}</strong> This list is what {{ NAME[data.engine] }} reported by itself. A failure is counted when it comes from a rule that has earned trust on the W3C’s test pages. One from any other rule is put to a person first.</p>
         <template v-if="settled && data.score !== null && !data.criterion">
           <p><strong>{{ data.total === 1 ? "This one does not lower the site’s score, and does" : `These ${fmtInt(data.total)} do not lower the site’s score, and do` }} not keep it from 100.</strong> {{ NAME[data.engine] }}’s own figure still counts {{ data.total === 1 ? "it" : "them" }}, because it shows what {{ NAME[data.engine] }} reports by itself.<template v-if="!data.held"> The site’s score is {{ fmtScore(data.score) }}.</template></p>
-          <WhyNot100 :held="data.held" :site-id="id" />
+          <WhyNot100 :held="data.held" :waiting="data.waiting" :site-id="id" />
         </template>
       </div>
       <ul v-if="data.total && (data.standing.waiting || data.standing.judgedPass || data.standing.judgedFail || data.standing.falsePositive)" class="plainlist" style="margin-bottom: 1rem">

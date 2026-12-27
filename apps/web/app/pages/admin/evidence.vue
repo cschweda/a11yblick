@@ -74,7 +74,7 @@ const kindWord = (kind: string) => ({ page: "Page result", scan: "Scan ended", r
           <div><dt>Last scanned</dt><dd style="font-weight: 700"><AppTime :at="e.site.lastScanAt" /></dd></div>
           <div><dt>First scanned</dt><dd style="font-weight: 700"><AppTime :at="e.site.firstScanAt" /></dd></div>
           <div><dt>Completed scans</dt><dd class="figure"><NuxtLink :to="`/sites/${e.site.site.id}/scans`">{{ fmtInt(e.site.scansCompleted) }}</NuxtLink></dd></div>
-          <div><dt>Score now</dt><dd class="figure" :data-band="scoreBand(e.site.score.score)"><NuxtLink :to="`/sites/${e.site.site.id}/record`">{{ fmtScore(e.site.score.score) }}</NuxtLink></dd><dd class="small muted"><NuxtLink :to="`/sites/${e.site.site.id}/criteria`">{{ fmtInt(e.site.score.passed) }} passed, {{ fmtInt(e.site.score.failed) }} failed</NuxtLink>, on <NuxtLink :to="`/sites/${e.site.site.id}/pages`">{{ plural(e.site.score.pagesIncluded, "page") }}</NuxtLink></dd></div>
+          <div><dt>Score now</dt><dd class="figure" :data-band="scoreBand(e.site.score.score)"><NuxtLink :to="`/sites/${e.site.site.id}/record`">{{ fmtScore(e.site.score.score) }}</NuxtLink></dd><dd class="small muted"><NuxtLink :to="`/sites/${e.site.site.id}/criteria`">{{ fmtInt(e.site.score.passed) }} passed, {{ fmtInt(e.site.score.failed) }} failed, {{ fmtInt(e.site.score.waiting) }} waiting for a person</NuxtLink>, on <NuxtLink :to="`/sites/${e.site.site.id}/pages`">{{ plural(e.site.score.pagesIncluded, "page") }}</NuxtLink></dd></div>
           <div><dt><span class="eng" data-engine="alfa">Alfa alone</span></dt><dd class="figure"><NuxtLink :to="{ path: `/sites/${e.site.site.id}/engines`, query: { engine: 'alfa', outcome: 'failed' } }">{{ fmtScore(e.site.engines.alfa.score) }}</NuxtLink></dd></div>
           <div><dt><span class="eng" data-engine="axe">axe-core alone</span></dt><dd class="figure"><NuxtLink :to="{ path: `/sites/${e.site.site.id}/engines`, query: { engine: 'axe', outcome: 'failed' } }">{{ fmtScore(e.site.engines.axe.score) }}</NuxtLink></dd></div>
           <div><dt>Ledger entries</dt><dd class="figure"><a href="#ev-ledger">{{ fmtInt(e.site.ledger.entries) }}</a></dd><dd class="small muted">{{ fmtInt(e.site.ledger.pages) }} page results<template v-if="e.site.ledger.first">, since <AppTime :at="e.site.ledger.first" format="date" /></template></dd></div>
@@ -94,7 +94,7 @@ const kindWord = (kind: string) => ({ page: "Page result", scan: "Scan ended", r
               <tr v-for="(h, i) in e.site.history" :key="i">
                 <td class="count num">{{ fmtInt(i + 1) }}</td>
                 <th scope="row"><AppTime :at="h.at" /></th>
-                <td><NuxtLink v-if="h.cause === 'scan' && h.scanId" :to="`/scans/${h.scanId}`">Scan {{ h.scanId }}</NuxtLink><NuxtLink v-else-if="h.cause !== 'scan'" :to="{ path: '/admin/audit', query: { action: 'issue' } }">A reviewer’s decision</NuxtLink><template v-else>Scan</template></td>
+                <td><NuxtLink v-if="h.cause === 'scan' && h.scanId" :to="`/scans/${h.scanId}`">Scan {{ h.scanId }}</NuxtLink><template v-else-if="h.byRule">A change in how the score is worked out</template><NuxtLink v-else-if="h.cause !== 'scan'" :to="{ path: '/admin/audit', query: { action: 'issue' } }">A reviewer’s decision</NuxtLink><template v-else>Scan</template></td>
                 <td class="r figure">{{ fmtScore(h.score) }}</td>
                 <td class="r">{{ fmtInt(h.pagesIncluded) }}</td>
                 <td class="small">{{ h.versionChange ?? h.note ?? "" }}</td>

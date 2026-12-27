@@ -24,12 +24,11 @@ export function checkLegalBasis(): { pages: number; problems: string[] } {
     pages++;
     const say = (problem: string) => problems.push(`${name}: ${problem}`);
     const failedCriteria = criteria.filter((c) => c.outcome === "failed").map((c) => c.criterion);
-    // Every point below 100 traces to a failing A/AA criterion… The one other
-    // figure is 99.9, and only where a scored criterion waits for a person
-    // (design §7.2), or a test did not finish, or a box stood in front of the
-    // page (§5.15): 100 means nothing is left to do.
-    const waits = unfinished || criteria.some((c) => c.needsReview > 0 && scored.has(c.criterion));
-    if (score !== null && score < 100 && failedCriteria.length === 0 && !(score === 99.9 && waits)) say(`scores ${score} with no failing criterion${waits ? "" : " and nothing waiting for a person"}`);
+    // Every point below 100 traces to a scored A/AA criterion that fails
+    // or waits for a person (design §7.2)… The one other figure is 99.9,
+    // where a test did not finish or a box stood in front of the page (§5.15).
+    const waits = criteria.some((c) => c.needsReview > 0 && scored.has(c.criterion));
+    if (score !== null && score < 100 && failedCriteria.length === 0 && !waits && !(score === 99.9 && unfinished)) say(`scores ${score} with no failing criterion and nothing waiting for a person`);
     for (const criterion of failedCriteria) {
       if (!scored.has(criterion)) say(`${criterion} is failing but is not a scored WCAG 2.1 A/AA criterion (level ${level.get(criterion) ?? "unknown"})`);
       // …through a finding that failed and is charged to it.
@@ -59,8 +58,8 @@ export function checkLegalBasis(): { pages: number; problems: string[] } {
     const failed = detail.criteria.filter((c) => c.outcome === "failed").map((c) => c.criterion);
     check(name, page.score, detail.criteria, page.findings.filter((f) => f.outcome === "failed"), page.unfinished);
     // The score is exactly the ratio of its pairs, nothing else mixed in.
-    const due = ratio(detail.passed, detail.failed, page.unfinished || detail.criteria.some((c) => c.needsReview > 0));
-    if (page.score !== due) problems.push(`${name}: score ${page.score} is not passed/(passed+failed), 99.9 at most while something waits for a person = ${due}`);
+    const due = ratio(detail.passed, detail.failed, detail.needsReview, page.unfinished || detail.criteria.some((c) => c.needsReview > 0));
+    if (page.score !== due) problems.push(`${name}: score ${page.score} is not passed/(passed+failed+waiting), 99.9 at most while something is left = ${due}`);
     if (detail.failed !== failed.length) problems.push(`${name}: ${detail.failed} failed pairs counted, ${failed.length} failing criteria listed`);
   }
   for (const file of ["recorded.json", "provisional.json"]) {

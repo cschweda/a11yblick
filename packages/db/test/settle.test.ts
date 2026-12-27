@@ -155,11 +155,11 @@ describe("settling a score", () => {
   it("notices the last question answered and one taken back", () => {
     const { db, scan, item, settled } = rig();
     scan({ "/": { asks: ["2.4.7"] } });
-    expect(settled("scan", 1)).toMatchObject({ score: 99.9, held: "review" });
+    expect(settled("scan", 1)).toMatchObject({ score: 66.7, held: "review" });
     setVerdict(db, item("check-2.4.7"), "pass", "ada@example.org");
     expect(settled("review", 2)).toMatchObject({ score: 100, held: null });
     setVerdict(db, item("check-2.4.7"), "unreviewed", "ada@example.org");
-    expect(settled("review", 3)).toMatchObject({ score: 99.9, held: "review" });
+    expect(settled("review", 3)).toMatchObject({ score: 66.7, held: "review" });
   });
 
   it("settles what is passed or taken back all at once", () => {
@@ -193,7 +193,7 @@ describe("settling a score", () => {
 
   it("keeps a page whose stored results cannot be read in the score's pages, and out of the image count", () => {
     for (const bad of ["not json", "[]", "7"]) {
-      const { db, site, scan, issue, item, history, settled } = rig();
+      const { db, site, scan, issue, item, settled } = rig();
       scan({ "/file": { image: "file" }, "/text": { image: "text" }, "/fails": { fails: ["1.4.3"] }, "/asks": { asks: ["2.4.7"] } });
       expect(imagePages(db, site).pages).toBe(2);
       db.prepare("update page_results set pairs = ? where page_id = (select id from pages where url like '%/file')").run(bad);
@@ -201,11 +201,11 @@ describe("settling a score", () => {
       expect(settled("review", 2)).toMatchObject({ pagesIncluded: 4 });
       expect(imagePages(db, site).pages).toBe(1);
       setVerdict(db, item("check-2.4.7"), "pass", "ada@example.org");
-      expect(history()).toHaveLength(2); // nothing failed and the image question is open: 99.9 before and after
+      expect(settled("review", 3)).toMatchObject({ failed: 0, waiting: 1, held: "review" }); // the image question is still open
       setVerdict(db, item("image-of-text"), "pass", "ada@example.org");
-      settled("review", 3);
+      settled("review", 4);
       scan({ "/file": { status: "failed" }, "/text": { image: "text" } });
-      expect(settled("scan", 4)).toMatchObject({ pagesIncluded: 4 });
+      expect(settled("scan", 5)).toMatchObject({ pagesIncluded: 4 });
       expect(imagePages(db, site).pages).toBe(0);
     }
   });

@@ -38,9 +38,9 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
       </dl>
       <p class="label" style="margin-top: 2rem">Automated WCAG 2.1 AA score</p>
       <p class="score" :data-band="scoreBand(r.score.score)">{{ fmtScore(r.score.score) }}</p>
-      <ScoreStanding :held="r.score.held" :score="r.score.score" :provisional="r.score.provisional" :pages-not-read="r.score.pagesNotRead" :pages-set-aside="r.score.pagesSetAside" :parts-left-out="r.score.partsLeftOut" :pages-covered="r.score.pagesCovered" :pages-included="r.score.pagesIncluded" :site-id="r.site.id" :link="false" />
+      <ScoreStanding :held="r.score.held" :waiting="r.score.waiting" :score="r.score.score" :provisional="r.score.provisional" :pages-not-read="r.score.pagesNotRead" :pages-set-aside="r.score.pagesSetAside" :parts-left-out="r.score.partsLeftOut" :pages-covered="r.score.pagesCovered" :pages-included="r.score.pagesIncluded" :site-id="r.site.id" :link="false" />
       <p v-if="r.score.score === null"><strong>{{ r.score.why ?? "There is no score yet." }}</strong></p>
-      <p v-else>Out of 100. {{ fmtInt(r.score.passed + r.score.failed) }} checks of a success criterion on a page: {{ fmtInt(r.score.passed) }} passed, {{ fmtInt(r.score.failed) }} failed, on {{ plural(r.score.pagesIncluded, "page") }}. {{ plural(r.needsReview, "result is", "results are") }} waiting for a person, and none is counted as a failure.<template v-if="r.score.needsReview">{{ " " }}{{ plural(r.score.needsReview, "more check") }} {{ r.score.needsReview === 1 ? "is" : "are" }} counted neither as passed nor as failed, because no person has judged every question about {{ r.score.needsReview === 1 ? "it" : "them" }} a pass, or because no engine could pass or fail {{ r.score.needsReview === 1 ? "it" : "them" }}.</template></p>
+      <p v-else>Out of 100. {{ fmtInt(r.score.passed + r.score.failed + r.score.waiting) }} checks of a success criterion on a page: {{ fmtInt(r.score.passed) }} passed, {{ fmtInt(r.score.failed) }} failed, {{ fmtInt(r.score.waiting) }} waiting for a person and counted as not yet passed, on {{ plural(r.score.pagesIncluded, "page") }}. {{ plural(r.needsReview, "result is", "results are") }} waiting for a person, and none is counted as a failure.<template v-if="settledWords(r.score)">{{ " " }}{{ settledWords(r.score) }}</template></p>
 
       <HumanReview brief :to="null" />
       <h3 style="margin-top: 1.75rem">What this report is</h3>
@@ -67,11 +67,11 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t" data-uncounted="figures">
           <caption class="sr-only">The combined score and what each engine reports alone</caption>
-          <thead><tr><th scope="col">Measured by</th><th scope="col" class="r">Score</th><th scope="col" class="r">Checks</th><th scope="col" class="r">Passed</th><th scope="col" class="r">Failed</th></tr></thead>
+          <thead><tr><th scope="col">Measured by</th><th scope="col" class="r">Score</th><th scope="col" class="r">Checks</th><th scope="col" class="r">Passed</th><th scope="col" class="r">Failed</th><th scope="col" class="r">Waiting for a person</th></tr></thead>
           <tbody>
-            <tr><th scope="row"><NuxtLink :to="`/sites/${r.site.id}/criteria`">Combined: the Automated WCAG 2.1 AA score</NuxtLink></th><td class="r">{{ fmtScore(r.score.score) }}</td><td class="r">{{ fmtInt(r.score.passed + r.score.failed) }}</td><td class="r">{{ fmtInt(r.score.passed) }}</td><td class="r">{{ fmtInt(r.score.failed) }}</td></tr>
-            <tr><th scope="row"><NuxtLink :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: 'alfa', outcome: 'failed' } }">Alfa alone</NuxtLink></th><td class="r">{{ fmtScore(r.engines.alfa.score) }}</td><td class="r">{{ fmtInt(r.engines.alfa.checks) }}</td><td class="r">{{ fmtInt(r.engines.alfa.passed) }}</td><td class="r">{{ fmtInt(r.engines.alfa.failed) }}</td></tr>
-            <tr><th scope="row"><NuxtLink :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: 'axe', outcome: 'failed' } }">axe-core alone</NuxtLink></th><td class="r">{{ fmtScore(r.engines.axe.score) }}</td><td class="r">{{ fmtInt(r.engines.axe.checks) }}</td><td class="r">{{ fmtInt(r.engines.axe.passed) }}</td><td class="r">{{ fmtInt(r.engines.axe.failed) }}</td></tr>
+            <tr><th scope="row"><NuxtLink :to="`/sites/${r.site.id}/criteria`">Combined: the Automated WCAG 2.1 AA score</NuxtLink></th><td class="r">{{ fmtScore(r.score.score) }}</td><td class="r">{{ fmtInt(r.score.passed + r.score.failed + r.score.waiting) }}</td><td class="r">{{ fmtInt(r.score.passed) }}</td><td class="r">{{ fmtInt(r.score.failed) }}</td><td class="r">{{ fmtInt(r.score.waiting) }}</td></tr>
+            <tr><th scope="row"><NuxtLink :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: 'alfa', outcome: 'failed' } }">Alfa alone</NuxtLink></th><td class="r">{{ fmtScore(r.engines.alfa.score) }}</td><td class="r">{{ fmtInt(r.engines.alfa.checks) }}</td><td class="r">{{ fmtInt(r.engines.alfa.passed) }}</td><td class="r">{{ fmtInt(r.engines.alfa.failed) }}</td><td class="r"><span aria-hidden="true">—</span><span class="sr-only">Not part of an engine’s own figure</span></td></tr>
+            <tr><th scope="row"><NuxtLink :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: 'axe', outcome: 'failed' } }">axe-core alone</NuxtLink></th><td class="r">{{ fmtScore(r.engines.axe.score) }}</td><td class="r">{{ fmtInt(r.engines.axe.checks) }}</td><td class="r">{{ fmtInt(r.engines.axe.passed) }}</td><td class="r">{{ fmtInt(r.engines.axe.failed) }}</td><td class="r"><span aria-hidden="true">—</span><span class="sr-only">Not part of an engine’s own figure</span></td></tr>
           </tbody>
         </table>
       </div>
@@ -105,7 +105,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
 
     <section class="section" aria-labelledby="r4-h">
       <h2 id="r4-h">4. Every page</h2>
-      <p class="small">{{ plural(r.pages.length, "page") }}, each at its latest result. “Criteria passing” is the criteria that passed on that page, as a share of those that passed or failed there; it is given to compare pages and is not a second score. A page that was not read is listed with the reason and is in no figure.</p>
+      <p class="small">{{ plural(r.pages.length, "page") }}, each at its latest result. “Criteria passing” is the criteria that passed on that page, as a share of those that passed, failed or wait for a person there; it is given to compare pages and is not a second score. A page that was not read is listed with the reason and is in no figure.</p>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <caption class="sr-only">Every page with its result</caption>

@@ -6,6 +6,23 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.45] - 2026-12-27
+
+### Scoring
+
+**The score now shows how much is still waiting for a person (formula 6).** Most scores change with this release, although no site did.
+
+- **What changed.** The score is the share of all checks that is confirmed as passed: checks passed, divided by checks passed, failed and waiting for a person. Until now, checks that wait were left out, and only kept the score from 100.
+- **Why.** Sites with one open question and sites with thousands all showed 99.9. The number said that something was left, and not how much.
+- **What did not change.** What waits is still not a failure and is never reported as one. 100 still means that nothing is left to do, and a site at 100 stays there. The engines' own figures, the findings and the failures are the same.
+- **What you will see.** Beside the score stands the number of checks that wait, with a link to them. The score rises as they are settled as passed, with no new scan.
+- **In the history.** Each site whose number changes gets one entry, in its history and in the ledger, that says the rule changed and not the site. The trend on the site cards and on the public summary begins at that entry, so that the step is not read as the site getting worse. The full history keeps every earlier figure as it was given.
+
+### Fixed
+
+- **A change of the rule is no longer called a reviewer's decision** in the answers for auditors and on the evidence page.
+- **The overview's list of steps that were not the site changing** always shows changes of the engines, the rule map or the formula, however many decisions people have made since.
+
 ## [1.0.44] - 2026-12-27
 
 ### Added

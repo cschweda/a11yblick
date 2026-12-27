@@ -37,9 +37,14 @@ async function act(what: string, path: string, body: Record<string, unknown>, sa
 }
 const scan = (type: "full" | "incremental") => act(type, `/api/sites/${id}/scan`, { type }, status.value.current ? `A${type === "incremental" ? "n" : ""} ${type} scan will start when the current one ends.` : `A${type === "incremental" ? "n" : ""} ${type} scan has been requested. It starts within a few seconds.`);
 
-const total = computed(() => o.value.score.passed + o.value.score.failed);
+const total = computed(() => o.value.score.passed + o.value.score.failed + o.value.score.waiting);
 const markers = computed(() => o.value.trend.map((p, i) => (p.versionChange ? i : -1)).filter((i) => i >= 0));
-const changes = computed(() => o.value.trend.filter((p) => p.versionChange || p.cause === "review").slice(-5).reverse());
+// The newest of each kind: a person's decisions, however many, never push a change of the rule out of the list.
+const changes = computed(() => {
+  const steps = o.value.trend.filter((p) => p.versionChange || p.cause === "review");
+  const shown = new Set([...steps.filter((p) => p.versionChange).slice(-5), ...steps.filter((p) => !p.versionChange).slice(-5)]);
+  return steps.filter((p) => shown.has(p)).reverse();
+});
 const levelShare = (l: { passed: number; failed: number; needsReview: number }) => {
   const all = l.passed + l.failed + l.needsReview || 1;
   return { passed: (l.passed / all) * 100, failed: (l.failed / all) * 100, review: (l.needsReview / all) * 100 };
@@ -70,12 +75,12 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
           <h2 id="score-h" class="label" style="font-size: 0.8125rem">Automated WCAG 2.1 AA score</h2>
           <p class="score" :data-band="scoreBand(o.score.score)">{{ fmtScore(o.score.score) }}</p>
           <ScoreKey v-if="o.score.score !== null" style="margin-top: 1rem" />
-          <ScoreStanding :held="o.score.held" :score="o.score.score" :provisional="o.score.provisional" :pages-not-read="o.score.pagesNotRead" :pages-set-aside="o.score.pagesSetAside" :parts-left-out="o.score.partsLeftOut" :pages-covered="o.score.pagesCovered" :pages-included="o.score.pagesIncluded" :site-id="id" />
+          <ScoreStanding :held="o.score.held" :waiting="o.score.waiting" :score="o.score.score" :provisional="o.score.provisional" :pages-not-read="o.score.pagesNotRead" :pages-set-aside="o.score.pagesSetAside" :parts-left-out="o.score.partsLeftOut" :pages-covered="o.score.pagesCovered" :pages-included="o.score.pagesIncluded" :site-id="id" />
           <p v-if="o.score.score === null" class="lede" style="margin-top: 1.25rem">{{ o.score.why ?? "There is no score yet." }}</p>
           <p v-else class="muted" style="margin-top: 1.25rem">
-            Out of 100. Of <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(total) }} checks</NuxtLink> counted, each of one success criterion on one page, <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(o.score.passed) }} passed</NuxtLink> and <NuxtLink :to="`/sites/${id}/issues`" class="num">{{ fmtInt(o.score.failed) }} failed</NuxtLink>, across <NuxtLink :to="`/sites/${id}/pages?status=scanned`">{{ plural(o.score.pagesIncluded, "scanned page") }}</NuxtLink>.
+            Out of 100. Of <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(total) }} checks</NuxtLink>, each of one success criterion on one page, <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(o.score.passed) }} passed</NuxtLink>, <NuxtLink :to="`/sites/${id}/issues`" class="num">{{ fmtInt(o.score.failed) }} failed</NuxtLink> and <NuxtLink :to="{ path: `/sites/${id}/engines`, query: { engine: 'score', outcome: 'cantTell' } }" class="num">{{ fmtInt(o.score.waiting) }} {{ o.score.waiting === 1 ? "waits" : "wait" }} for a person</NuxtLink>, across <NuxtLink :to="`/sites/${id}/pages?status=scanned`">{{ plural(o.score.pagesIncluded, "scanned page") }}</NuxtLink>.
           </p>
-          <p v-if="o.score.needsReview" class="muted"><NuxtLink :to="{ path: `/sites/${id}/engines`, query: { engine: 'score', outcome: 'cantTell' } }">{{ plural(o.score.needsReview, "more check") }}</NuxtLink> {{ o.score.needsReview === 1 ? "is" : "are" }} counted neither as passed nor as failed, because no person has judged every question about {{ o.score.needsReview === 1 ? "it" : "them" }} a pass, or because no engine could pass or fail {{ o.score.needsReview === 1 ? "it" : "them" }}.</p>
+          <p v-if="settledWords(o.score)" class="muted">{{ settledWords(o.score) }}</p>
           <p v-if="o.score.score !== null && o.engineFigures.alfa.score !== o.engineFigures.axe.score" class="differ"><strong>The engines differ.</strong> axe-core alone: {{ fmtScore(o.engineFigures.axe.score) }}. Alfa alone: {{ fmtScore(o.engineFigures.alfa.score) }}. <NuxtLink :to="{ path: `/sites/${id}/engines`, query: { engine: o.engineFigures.alfa.failed >= o.engineFigures.axe.failed ? 'alfa' : 'axe', outcome: 'failed' } }">See each check, what the other engine said, and what the score counts it as</NuxtLink>.</p>
           <div style="margin-top: 1.75rem; max-width: 40rem">
             <h3 class="label">The score over time</h3>
@@ -92,7 +97,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
             <div>
               <dt>Needs review</dt>
               <dd :class="o.needsReview > 0 ? 'tone-caution' : ''"><NuxtLink :to="`/sites/${id}/review`" class="figure plain">{{ fmtInt(o.needsReview) }}</NuxtLink></dd>
-              <dd class="small muted">Single WCAG 2.1 A and AA results, not pages, that no person has judged yet. An engine could not tell, or a failure was reported only by a rule or engine that is not trusted to decide alone. None is counted as a failure; while one waits, the site stays below 100.</dd>
+              <dd class="small muted">Single WCAG 2.1 A and AA results, not pages, that no person has judged yet. An engine could not tell, or a failure was reported only by a rule or engine that is not trusted to decide alone. None is counted as a failure. Each check with one counts as not yet passed.</dd>
             </div>
             <div>
               <dt>Pages with an unreadable image</dt>
@@ -286,7 +291,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
           <template v-if="changes.length">
             <h3 style="margin-top: 1.25rem">Steps that were not the site changing</h3>
             <ul class="small" style="padding-left: 1.1rem">
-              <li v-for="(p, i) in changes" :key="i"><AppTime :at="p.at" format="date" />: {{ p.versionChange ?? p.note ?? "A reviewer's decision" }} ({{ fmtScore(p.score) }})</li>
+              <li v-for="(p, i) in changes" :key="i"><AppTime :at="p.at" format="date" />: {{ [p.versionChange, p.note].filter(Boolean).join(". ") || "A reviewer's decision" }} ({{ fmtScore(p.score) }})</li>
             </ul>
           </template>
       </section>

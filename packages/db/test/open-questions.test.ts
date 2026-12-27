@@ -2,8 +2,9 @@ import { FORMULA_VERSION, loadRuleMap } from "@a11yblick/scan-core";
 import { describe, expect, it } from "vitest";
 import { criteriaTable, engineDetail, finishScan, issueList, markIssue, openDb, pageDetail, pageList, pointsGained, publicSummary, reviewList, setVerdict, siteOverview, siteScore, startScan, storePage, upsertSite } from "../src/index.ts";
 
-// Formula 5 (design §7.1): a check with a question no person has judged a
-// pass counts neither as passed nor as failed, on every screen alike.
+// Formula 6 (design §7.1, §7.2): a check with a question no person has judged a
+// pass is not failed and not passed yet: it lowers the score until it is
+// answered, on every screen alike.
 const VERSIONS = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: FORMULA_VERSION } as never;
 const URL_ = "https://one.test/";
 type Asked = { criterion: string; by?: "ibm" };
@@ -40,39 +41,39 @@ function rig() {
 }
 
 describe("a check with an open question", () => {
-  it("counts neither as passed nor as failed, until a person judges every question a pass", () => {
+  it("counts as not yet passed, and not as failed, until a person judges every question a pass", () => {
     const { db, site, scan, items } = rig();
     scan([{ criterion: "1.4.3" }, { criterion: "1.4.3" }]);
-    expect(siteScore(db, site)).toMatchObject({ passed: 2, failed: 0, needsReview: 1, score: 99.9 });
+    expect(siteScore(db, site)).toMatchObject({ passed: 2, failed: 0, needsReview: 1, waiting: 1, score: 66.7, held: "review" });
     setVerdict(db, items()[0]!.id, "pass", "ada@example.org");
     expect(siteScore(db, site)).toMatchObject({ passed: 2, needsReview: 1 });
     setVerdict(db, items()[1]!.id, "pass", "ada@example.org");
-    expect(siteScore(db, site)).toMatchObject({ passed: 3, failed: 0, needsReview: 0, score: 100 });
+    expect(siteScore(db, site)).toMatchObject({ passed: 3, failed: 0, needsReview: 0, waiting: 0, score: 100 });
     // Judged a failure: not passed. The automated score counts no failure a test did not find.
     setVerdict(db, items()[1]!.id, "fail", "ada@example.org");
-    expect(siteScore(db, site)).toMatchObject({ passed: 2, failed: 0, needsReview: 1, score: 99.9 });
+    expect(siteScore(db, site)).toMatchObject({ passed: 2, failed: 0, needsReview: 1, waiting: 1, score: 66.7 });
   });
 
   it("is counted the same on every screen", () => {
     const { db, site, scan } = rig();
     scan([{ criterion: "1.4.3" }], ["1.1.1"]);
     const score = siteScore(db, site);
-    expect(score).toMatchObject({ passed: 1, failed: 1, needsReview: 1, score: 50 });
+    expect(score).toMatchObject({ passed: 1, failed: 1, needsReview: 1, waiting: 1, score: 33.3 });
     const { levels } = siteOverview(db, site);
     expect([levels.A.passed + levels.AA.passed, levels.A.failed + levels.AA.failed, levels.A.needsReview + levels.AA.needsReview]).toEqual([1, 1, 1]);
     expect(criteriaTable(db, site).find((c) => c.id === "1.4.3")).toMatchObject({ status: "needs review", pagesPassing: 0, pagesReview: 1 });
     const row = pageList(db, site).rows[0]!;
-    expect(row).toMatchObject({ passedCriteria: 1, failedCriteria: 1, pageScore: 50 });
+    expect(row).toMatchObject({ passedCriteria: 1, failedCriteria: 1, pageScore: 33.3 });
     expect(pageDetail(db, row.id)!.criteria.map((c) => c.outcome)).toEqual(["failed", "needsReview", "passed"]);
     for (const [outcome, n] of [["passed", 1], ["failed", 1], ["cantTell", 1]] as const) expect(engineDetail(db, site, { engine: "score", outcome }).total).toBe(n);
     const choice = { enabled: true, owner: "", contactName: "", contactEmail: "", allSites: false, siteIds: [site], proofPages: [] } as never;
-    expect(publicSummary(db, choice).sites[0]).toMatchObject({ score: 50 });
+    expect(publicSummary(db, choice).sites[0]).toMatchObject({ score: 33.3 });
   });
 
   it("is so when only the third engine asked", () => {
     const { db, site, scan, items } = rig();
     scan([{ criterion: "1.1.1", by: "ibm" }]);
-    expect(siteScore(db, site)).toMatchObject({ passed: 2, needsReview: 1, score: 99.9 });
+    expect(siteScore(db, site)).toMatchObject({ passed: 2, needsReview: 1, score: 66.7 });
     setVerdict(db, items()[0]!.id, "pass", "ada@example.org");
     expect(siteScore(db, site)).toMatchObject({ passed: 3, needsReview: 0, score: 100 });
   });
@@ -80,7 +81,7 @@ describe("a check with an open question", () => {
   it("is on the list behind its number when neither engine tested for it", () => {
     const { db, site, scan, items } = rig();
     scan([{ criterion: "2.4.2", by: "ibm" }]);
-    expect(siteScore(db, site)).toMatchObject({ passed: 3, needsReview: 1, score: 99.9 });
+    expect(siteScore(db, site)).toMatchObject({ passed: 3, needsReview: 1, waiting: 1, score: 75 });
     const list = engineDetail(db, site, { engine: "score", outcome: "cantTell" });
     expect(list).toMatchObject({ total: 1, countedAs: { needsReview: 1 }, standing: { waiting: 1 } });
     expect(list.rows[0]).toMatchObject({ criterion: "2.4.2", title: "Page Titled", reconciled: "needsReview", alfa: { outcome: "notApplicable" }, axe: { outcome: "notApplicable" }, questions: { waiting: 1 } });
@@ -88,24 +89,26 @@ describe("a check with an open question", () => {
     expect((page.comparison as { criterion: string; questions: { waiting: number } }[]).find((c) => c.criterion === "2.4.2")?.questions.waiting).toBe(1);
     // Neither engine's own list gains a check it did not make.
     for (const engine of ["alfa", "axe"] as const) expect(engineDetail(db, site, { engine, outcome: "passed" }).total).toBe(3);
-    // A pass from a person settles the question. No engine passed the check, so it is still not counted as passed.
+    // A pass from a person settles the question: nothing waits. No engine passed the check, so it is not counted as passed either.
     setVerdict(db, items()[0]!.id, "pass", "ada@example.org");
-    expect(siteScore(db, site)).toMatchObject({ passed: 3, needsReview: 1, score: 100 });
+    expect(siteScore(db, site)).toMatchObject({ passed: 3, needsReview: 1, waiting: 0, score: 100 });
+    expect(pageList(db, site).rows[0]!.pageScore).toBe(100);
   });
 
   it("does not become passed because its failure was marked a false positive", () => {
     const { db, site, scan } = rig();
     scan([{ criterion: "1.4.3" }], ["1.4.3"]);
     markIssue(db, issueList(db, site).rows[0]!.id, "false-positive", "It is decoration.", "ada@example.org");
-    expect(siteScore(db, site)).toMatchObject({ passed: 2, failed: 0, needsReview: 1, score: 99.9 });
+    expect(siteScore(db, site)).toMatchObject({ passed: 2, failed: 0, needsReview: 1, score: 66.7 });
   });
 
   it("is not promised as a pass by what fixing its failure gains", () => {
     const { db, site, scan } = rig();
     scan([{ criterion: "1.4.3" }], ["1.4.3", "1.1.1"]);
-    // 1 passed, 2 failed: 33.3. The failure of 1.4.3 gone, a question still stands there: 1 of 2.
+    // 1 passed, 2 failed: 33.3. The failure of 1.4.3 gone, a question still stands there: still 1 of 3.
     const issue = issueList(db, site).rows.find((i) => i.check === "check-1.4.3")!;
-    expect(pointsGained(db, site).byIssue.get(issue.id)!.alone).toBe(16.7);
+    expect(pointsGained(db, site).byIssue.get(issue.id)!.alone).toBe(0);
+    expect(pointsGained(db, site).score).toBe(siteScore(db, site).score);
   });
 
   it("is counted the same in a result stored before the questions were kept with it", () => {

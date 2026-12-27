@@ -15,7 +15,7 @@ const FILE = fileURLToPath(new URL("../../rule-map/traps.json", import.meta.url)
 const PICTURES = fileURLToPath(new URL("../../apps/web/public/trap-pages/", import.meta.url));
 const SHOW = JSON.parse(readFileSync(new URL("./show.json", import.meta.url), "utf8")) as Record<string, [title: string, plain: string, fix?: string]>;
 
-export interface Tally { score: number | null; passed: number; failed: number }
+export interface Tally { score: number | null; passed: number; failed: number; /** checks that wait for a person: not failed, and counted as not yet passed. An engine alone has none */ waiting?: number }
 export type Trio = Record<"combined" | "alfa" | "axe", Tally>;
 export interface ShownTrap {
   trap: string;
@@ -48,11 +48,12 @@ function trio(page: PageResult): Trio {
     const n = (outcome: string) => page.engineComparison.filter((c) => c[engine].outcome === outcome).length;
     return tally(n("passed"), n("failed"));
   };
-  return { combined: { ...tally(page.score!.passed, page.score!.failed), score: page.score!.score }, alfa: own("alfa"), axe: own("axe") };
+  return { combined: { ...tally(page.score!.passed, page.score!.failed), waiting: page.score!.needsReview, score: page.score!.score }, alfa: own("alfa"), axe: own("axe") };
 }
 const pool = (all: Trio[]): Trio => {
-  const sum = (who: keyof Trio) => tally(all.reduce((n, t) => n + t[who].passed, 0), all.reduce((n, t) => n + t[who].failed, 0));
-  return { combined: sum("combined"), alfa: sum("alfa"), axe: sum("axe") };
+  const sum = (who: "alfa" | "axe") => tally(all.reduce((n, t) => n + t[who].passed, 0), all.reduce((n, t) => n + t[who].failed, 0));
+  const [passed, failed, waiting] = (["passed", "failed", "waiting"] as const).map((what) => all.reduce((n, t) => n + (t.combined[what] ?? 0), 0)) as [number, number, number];
+  return { combined: { score: ratio(passed, failed, waiting), passed, failed, waiting }, alfa: sum("alfa"), axe: sum("axe") };
 };
 
 /** A page another checker can fetch from a plain web server and find the same fault in. */

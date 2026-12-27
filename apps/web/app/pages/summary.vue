@@ -16,6 +16,8 @@ const engines = [{ id: "alfa", name: "Alfa", maker: "Siteimprove" }, { id: "axe"
 const pages = computed(() => s.value.sites.reduce((n, site) => n + site.pages, 0));
 const latest = computed(() => s.value.sites.map((site) => site.lastScanAt).filter((at): at is string => !!at).sort().at(-1) ?? null);
 const moved = (change: number | null) => (change === null ? null : change > 0 ? { mark: "▲", word: `Up ${change.toFixed(1)} points` } : change < 0 ? { mark: "▼", word: `Down ${Math.abs(change).toFixed(1)} points` } : { mark: "", word: "No change" });
+/** Whether the tests that wait for a person hold the score below what its passed and failed tests alone would give. */
+const belowShare = (site: { score: number | null; passed: number; failed: number }) => site.score !== null && site.score < Math.min(99.9, Math.round((site.passed / (site.passed + site.failed)) * 1000) / 10);
 </script>
 
 <template>
@@ -24,7 +26,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
         <div class="pub-block">
           <p class="label"><template v-if="s.owner">{{ s.owner }} · </template>Website accessibility, at a glance</p>
           <h1 class="display">How accessible are our websites?</h1>
-          <p class="lede">The web pages of each site below are tested, at intervals, against WCAG 2.1, Levels A and AA. Each site receives one score out of 100. A higher score means that, of the tests that passed or failed, a larger share passed. This page is updated as sites are checked.</p>
+          <p class="lede">The web pages of each site below are tested, at intervals, against WCAG 2.1, Levels A and AA. Each site receives one score out of 100. A higher score means that a larger share of the tests is confirmed as passed. This page is updated as sites are checked.</p>
         </div>
         <div class="pub-outline">
       <dl class="tiles">
@@ -39,7 +41,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
 
       <!-- Said once for every card below, so that no card has to repeat it. -->
       <div v-if="s.sites.length" class="pub-read">
-        <p>Every web page is tested twice: by <span class="eng" data-engine="alfa">Alfa</span>, Siteimprove’s engine, and by <span class="eng" data-engine="axe">axe-core</span>, Deque’s. One WCAG 2.1 A or AA requirement on one web page is one test. Each score is the tests that passed, as a share of those that passed or failed. The combined score is not an average of the two. It brings both engines’ results together, test by test, so it can be higher or lower than either one. <a href="#made-h">How the two are combined</a></p>
+        <p>Every web page is tested twice: by <span class="eng" data-engine="alfa">Alfa</span>, Siteimprove’s engine, and by <span class="eng" data-engine="axe">axe-core</span>, Deque’s. One WCAG 2.1 A or AA requirement on one web page is one test. Each engine’s own score is the tests that passed, as a share of those it passed or failed. The combined score also counts the tests that wait for a person, as not yet passed. It is not an average of the two. It brings both engines’ results together, test by test, so it can be higher or lower than either one. <a href="#made-h">How the two are combined</a></p>
         <div>
           <ScoreKey />
           <p style="margin-top: 0.6rem">In each chart, one dot is one check that gave a score, oldest to newest.</p>
@@ -74,7 +76,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
             </template>
             <template v-else-if="site.trend.length === 1">
               <p class="pub-change">First score</p>
-              <p class="muted">This site has one score so far. Its change over time will appear here once it has another.</p>
+              <p class="muted">This site has one score so far by the present way of scoring. Its change over time will appear here once it has another.</p>
             </template>
             <template v-else-if="site.trend.length === 0">
               <p class="pub-change">No score yet</p>
@@ -107,7 +109,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
               </tbody>
             </table>
           </div>
-          <p>{{ fmtInt(site.passed) }} of {{ fmtInt(site.passed + site.failed) }} tests passed<template v-if="site.held">. No test failed, but something is still left to check, so the score stops at {{ fmtScore(site.score) }}</template><template v-else>, which gives {{ fmtScore(site.score) }}</template>.</p>
+          <p>{{ fmtInt(site.passed) }} tests passed and {{ fmtInt(site.failed) }} failed.<template v-if="belowShare(site)"> The score is lower than these two figures alone would give, because the tests that wait for a person count as not yet passed. They are not failures.</template></p>
           <p v-for="e in engines.filter((e) => site.splits[e.id].failed > site.failed)" :key="e.id"><strong>Why {{ e.name }} alone shows more failed tests:</strong> some of what it reported does not count in the combined score. Either the other engine did not confirm it and the rule behind it has been wrong on the W3C’s own test pages, so it waits for a person, or a person has checked it and recorded that it is a mistake.</p>
           </div>
         </div>
@@ -118,7 +120,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
       <section v-if="s.sites.length" class="section" aria-labelledby="own-h">
         <p class="label">Independent verification</p>
         <h2 id="own-h" class="pub-h">How to verify a score independently</h2>
-        <p>Any page tested here can be tested again with the free <a href="https://www.ibm.com/able/toolkit/tools/" rel="noopener noreferrer">IBM Equal Access Accessibility Checker</a>, a browser extension. IBM’s engine is separate from the two engines that produce these scores. a11yblick also runs it as a cross-check: it cannot make a test pass or fail. What it alone reports about Level A or AA is referred to a person. Until that person has decided, the test concerned is counted neither as passed nor as failed, and the site cannot score 100.</p>
+        <p>Any page tested here can be tested again with the free <a href="https://www.ibm.com/able/toolkit/tools/" rel="noopener noreferrer">IBM Equal Access Accessibility Checker</a>, a browser extension. IBM’s engine is separate from the two engines that produce these scores. a11yblick also runs it as a cross-check: it cannot make a test pass or fail. What it alone reports about Level A or AA is referred to a person. Until that person has decided, the test concerned is counted as not yet passed, and the site cannot score 100.</p>
         <p>WAVE is a free checker from WebAIM, at Utah State University. It uses its own engine and has no part in a11yblick. Each link opens its report on that site’s home page.</p>
         <ul>
           <li v-for="site in s.sites" :key="site.address"><a :href="`https://wave.webaim.org/report#/${site.address}`" rel="noopener noreferrer">Check {{ site.name }} with WAVE</a></li>
@@ -157,8 +159,8 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
               <li><strong>Both engines test every web page.</strong> Each has its own rules, and each can settle some requirements that the other cannot.</li>
               <li><strong>Their results are laid side by side.</strong> For each web page and each requirement, what Alfa found is matched with what axe-core found.</li>
               <li><strong>A failure found by either engine counts.</strong> There are two exceptions. The first is a rule that gave a wrong result on the W3C’s own test pages: what such a rule reports, and the other engine does not confirm, is referred to a person and is not counted. The second is a <NuxtLink to="/technical#exceptions">published list</NuxtLink> of cases that the W3C’s own rule passes.</li>
-              <li><strong>What the engines cannot decide is referred to a person.</strong> It is counted neither as passed nor as failed. While such a question is unresolved, the score cannot be 100.</li>
-              <li><strong>The score is the tests that passed, as a share of those that passed or failed.</strong></li>
+              <li><strong>What the engines cannot decide is referred to a person.</strong> The test concerned is not counted as failed. It counts as not yet passed until a person has settled it.</li>
+              <li><strong>The score is the tests that passed, as a share of those that passed, failed or wait for a person.</strong></li>
             </ol>
             <p>An engine’s own figure is exactly what that engine reported. If a person has marked a reported failure as incorrect, with a written reason, only the combined score takes that into account.</p>
           </div>
@@ -167,7 +169,7 @@ const moved = (change: number | null) => (change === null ? null : change > 0 ? 
           <div class="col-4"><h3>How to read a score</h3></div>
           <div class="col-8">
             <p>A web page is one address on the site, such as its home page or a news article. Files offered for download, such as PDF or Word documents, are not web pages: they are not tested here and are in no figure.</p>
-            <p>Each web page is tested by both engines against each WCAG 2.1 level A and AA requirement a machine can test. A failure found by either engine counts, subject to the exceptions above. A test with a question that no person has judged a pass is counted neither as passed nor as failed, unless another result makes it fail. The score is the tests that passed, as a share of those that passed or failed. A score of 100 is shown only when every page in scope has been read, no counted test failed, and no reported Level A or AA question remains unresolved. Otherwise the score is limited to 99.9.</p>
+            <p>Each web page is tested by both engines against each WCAG 2.1 level A and AA requirement a machine can test. A failure found by either engine counts, subject to the exceptions above. A test with a question that no person has judged a pass waits for a person, unless another result makes it fail. The score is the tests that passed, as a share of those that passed, failed or wait for a person: the share that is confirmed as passed. A score of 100 is shown only when every page in scope has been read, no counted test failed, and no reported Level A or AA question remains unresolved. Otherwise the score is 99.9 at most, however small the share that is left.</p>
             <p>Each web page’s result is written, when it is scanned, to a ledger designed so that a later change can be detected, and is kept for seven years by default. <NuxtLink to="/technical#t-ledger">How that works</NuxtLink></p>
             <p>Automated testing can evaluate only part of the standard. A person must evaluate, for example, whether the description of an image is meaningful, or whether a page can be used with a keyboard alone. A score is evidence of the results of the automated tests on the pages read. It is not a determination that a site conforms to WCAG or complies with a law.</p>
           </div>

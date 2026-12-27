@@ -578,7 +578,7 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
       result.engineComparison = result.engineComparison.map((c) => ({ ...c, reconciled: counted.get(c.criterion) ?? c.reconciled }));
     }
     // Images nobody read, a third engine that did not finish, or a part of the page behind a box, are work left to do: no 100 (design §7.2).
-    if (result.score && (result.crossCheck === null || (result.imageText?.unread ?? 0) > 0 || (result.popUp?.behind ?? 0) > 0)) result.score = { ...result.score, score: ratio(result.score.passed, result.score.failed, true) };
+    if (result.score && (result.crossCheck === null || (result.imageText?.unread ?? 0) > 0 || (result.popUp?.behind ?? 0) > 0)) result.score = { ...result.score, score: ratio(result.score.passed, result.score.failed, result.score.needsReview, true) };
     return result;
   } catch (error) {
     result.status = "failed";
