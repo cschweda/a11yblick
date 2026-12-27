@@ -1341,13 +1341,15 @@ export interface ReviewRow {
   imageText: { words: number; missing: number; pdf: boolean } | null;
   /** where the element is in the page's picture */
   place: { x: number; y: number; w: number; h: number } | null;
+  /** the size of the picture kept of an image that could not be read (§5.12) */
+  picture: { width: number; height: number } | null;
   lastSeenScan: number;
   verdict: "unreviewed" | "pass" | "fail";
   reviewer: string | null;
   note: string | null;
   reviewedAt: string | null;
-  /** "measured": passed with every other item whose measured contrast meets the ratio; "symbol": with every other control that shows only a symbol (§5.9); "focus": with every other element seen to change clearly with keyboard focus; "alike": with its group of elements built the same way (§5.10); "cross": the same, for what only the third engine asks about (§5.14) */
-  basis: "measured" | "symbol" | "focus" | "alike" | "cross" | null;
+  /** "measured": passed with every other item whose measured contrast meets the ratio; "symbol": with every other control that shows only a symbol (§5.9); "focus": with every other element seen to change clearly with keyboard focus; "alike": with its group of elements built the same way (§5.10); "cross": the same, for what only the third engine asks about (§5.14); "picture": with the other images shown beside it, which the scanner could not read (§5.12) */
+  basis: "measured" | "symbol" | "focus" | "alike" | "cross" | "picture" | null;
   /** a scan opened it again: who had passed it with others, when, and which scan */
   reopened: { by: string; at: string; scan: number; on: string } | null;
   /** what each engine said about it; empty for results from before it was kept */
@@ -1403,11 +1405,11 @@ function reviewRows(db: Db, where: string, args: (string | number)[], tail = "")
   return (
     db
       .prepare(
-        `select r.id, r.page_id, p.url, r.check_id, c.name, r.node_path, r.snippet, r.agreement, r.criteria, r.measured, r.focus, r.image_text, r.place, r.last_seen_scan, r.verdict, r.reviewer, r.note, r.reviewed_at, r.basis, r.reopened, n.body as notes
+        `select r.id, r.page_id, p.url, r.check_id, c.name, r.node_path, r.snippet, r.agreement, r.criteria, r.measured, r.focus, r.image_text, r.place, r.picture, r.last_seen_scan, r.verdict, r.reviewer, r.note, r.reviewed_at, r.basis, r.reopened, n.body as notes
          from review_items r join pages p on p.id = r.page_id left join engine_notes n on n.id = r.note_id left join checks c on c.id = r.check_id where ${where} order by ${REVIEW_ORDER} ${tail}`,
       )
-      .all(...args) as { id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; measured: string | null; focus: string | null; image_text: string | null; place: string | null; last_seen_scan: number; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null; basis: ReviewRow["basis"]; reopened: string | null; notes: string | null }[]
-  ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), help: (({ wrong, fix }) => ({ wrong, fix }))(checkHelp(r.check_id, titleOf(r.check_id, r.name))), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: storedTexts(stored(r.criteria)), measured: storedMeasure(r.measured), focus: storedNumbers<NonNullable<ReviewRow["focus"]>>(r.focus, "pixels", "strong", "width", "height"), imageText: storedNumbers<NonNullable<ReviewRow["imageText"]>>(r.image_text, "words", "missing"), place: storedNumbers<NonNullable<ReviewRow["place"]>>(r.place, "x", "y", "w", "h"), lastSeenScan: r.last_seen_scan, verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at, basis: r.basis, reopened: storedReopened(r.reopened), notes: storedNotes(r.notes) }));
+      .all(...args) as { id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; measured: string | null; focus: string | null; image_text: string | null; place: string | null; picture: string | null; last_seen_scan: number; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null; basis: ReviewRow["basis"]; reopened: string | null; notes: string | null }[]
+  ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), help: (({ wrong, fix }) => ({ wrong, fix }))(checkHelp(r.check_id, titleOf(r.check_id, r.name))), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: storedTexts(stored(r.criteria)), measured: storedMeasure(r.measured), focus: storedNumbers<NonNullable<ReviewRow["focus"]>>(r.focus, "pixels", "strong", "width", "height"), imageText: storedNumbers<NonNullable<ReviewRow["imageText"]>>(r.image_text, "words", "missing"), place: storedNumbers<NonNullable<ReviewRow["place"]>>(r.place, "x", "y", "w", "h"), picture: storedNumbers<NonNullable<ReviewRow["picture"]>>(r.picture, "width", "height"), lastSeenScan: r.last_seen_scan, verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at, basis: r.basis, reopened: storedReopened(r.reopened), notes: storedNotes(r.notes) }));
 }
 
 export function reviewList(db: Db, siteId: number, filter: ReviewFilter = {}): { total: number; rows: ReviewRow[] } {

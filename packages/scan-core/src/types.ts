@@ -176,6 +176,8 @@ export interface Timing {
   resolveMs: number;
   /** the third engine, when it was run (design §5.14) */
   crossMs?: number;
+  /** reading the words in large images (design §5.12) */
+  imagesMs?: number;
   totalMs: number;
 }
 
@@ -220,6 +222,15 @@ export interface ContrastMeasure {
   suggestion: string | null;
   /** set when the text is not on the page at the scan's own size and was measured on a screen this many pixels wide */
   phoneWidth?: number;
+}
+
+/** A large image that could not be read, as it looked on the page, with what is around it (design §5.12). Evidence for a reviewer; never a result. */
+export interface UnreadPicture {
+  nodePath: string;
+  width: number;
+  height: number;
+  /** a PNG file */
+  png: Buffer;
 }
 
 /** Whether anything showed when an element got the keyboard's focus. */
@@ -299,8 +310,8 @@ export interface PageResult {
   title: string | null;
   versions: Versions;
   timing: Timing;
-  /** absent when the scan did not look; images a person is asked about; `missed`: where the large ones are that could not be read, each asked about too; `unread`: how many more there are, when nobody knows which */
-  imageText?: { asked: ImageTextEvidence[]; missed?: string[]; unread: number };
+  /** absent when the scan did not look; images a person is asked about; `missed`: where the large ones are that could not be read, each asked about too; `unread`: how many more there are, when nobody knows which; `pictures`: of those in `missed`, when pictures are kept */
+  imageText?: { asked: ImageTextEvidence[]; missed?: string[]; unread: number; pictures?: UnreadPicture[] };
   /** engine passes run: 1, or 2 after a re-stabilize */
   attempts: number;
   stable: boolean;

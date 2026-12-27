@@ -1,5 +1,5 @@
 import config from "../../../a11yblick.config.ts";
-import { alert, finishScan, pruneSite, hasProofPicture, homePictureAt, isHome, saveFocus, saveHomePicture, saveProofPicture, saveShot, frontierClaim, frontierDone, frontierRelease, frontierReleaseAll, frontierSkip, notePage, setScanState, storeModuleRun, storePage, syncChecks, syncPagesFound, versionsChanged } from "@a11yblick/db";
+import { alert, finishScan, pruneSite, hasProofPicture, homePictureAt, isHome, saveFocus, saveUnread, saveHomePicture, saveProofPicture, saveShot, frontierClaim, frontierDone, frontierRelease, frontierReleaseAll, frontierSkip, notePage, setScanState, storeModuleRun, storePage, syncChecks, syncPagesFound, versionsChanged } from "@a11yblick/db";
 import type { Db, FrontierRow, SiteRow } from "@a11yblick/db";
 import { runModules } from "@a11yblick/module-api";
 import type { Module } from "@a11yblick/module-api";
@@ -211,6 +211,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
         try {
           saveShot(db, options.shots, site.id, stored.pageId, scanId, page.screenshot);
           saveFocus(options.shots, site.id, stored.pageId, page.focus ?? []);
+          saveUnread(options.shots, site.id, stored.pageId, page.imageText?.pictures ?? []);
           if (page.homePicture) saveHomePicture(options.shots, site.id, page.homePicture);
           if (page.cleanPicture) saveProofPicture(options.shots, site.id, stored.pageId, page.cleanPicture);
         } catch (error) {

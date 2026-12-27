@@ -2,6 +2,8 @@ import { counting } from "./count.ts";
 import { crossStands } from "./cross-pass.ts";
 import { alikeFallen, focusStands } from "./focus-pass.ts";
 import { symbolStands } from "./symbols.ts";
+import { pictureMark } from "./shots.ts";
+import { pictureStands } from "./unread-pass.ts";
 import { stored, storedPairs, storedPopUp, storedTexts } from "./stored.ts";
 import { FORMULA_VERSION, levelOf, ratio, scoredCriteria } from "@a11yblick/scan-core/light";
 import { isAA, leftByPage } from "./standard.ts";
@@ -635,6 +637,8 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
     const focus = look ? json({ seen: look.seen, pixels: look.pixels, strong: look.strong, hidden: look.hidden, cursor: look.cursor, width: look.width, height: look.height }) : null;
     const read = finding.check === "image-of-text" ? page.imageText?.asked.find((i) => i.nodePath === finding.nodePath) : undefined;
     const imageText = read ? json({ words: read.words, missing: read.missing, pdf: read.pdf }) : null;
+    const kept = finding.check === "image-not-read" ? page.imageText?.pictures?.find((p) => p.nodePath === finding.nodePath) : undefined;
+    const picture = kept ? json({ width: kept.width, height: kept.height, mark: pictureMark(kept.png) }) : null;
     const at = finding.nodePath ? places.get(finding.nodePath) : undefined;
     const place = at ? json({ x: at.x, y: at.y, w: at.w, h: at.h }) : null;
     const existing = db
@@ -651,13 +655,15 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
         // And for one passed because it, or others built the same way, changed clearly with keyboard focus.
         || ((existing.basis === "focus" || existing.basis === "alike") && !focusStands(finding.label, look, existing.passed_snippet ?? existing.snippet, finding.snippet))
         // And for one passed with its group, which only the third engine asked about.
-        || (existing.basis === "cross" && !crossStands(finding.label, existing.passed_snippet ?? existing.snippet, finding.snippet));
-      db.prepare("update review_items set present = 1, snippet = ?, agreement = ?, criteria = ?, measured = ?, measured_meets = ?, focus = ?, focus_seen = ?, image_text = ?, place = ?, note_id = ?, last_seen_scan = ?, reopen_scan = ? where id = ?").run(finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, imageText, place, noteId(db, finding), scanId, against ? scanId : null, existing.id);
+        || (existing.basis === "cross" && !crossStands(finding.label, existing.passed_snippet ?? existing.snippet, finding.snippet))
+        // And for an image passed with others shown beside it, when it is another image now.
+        || (existing.basis === "picture" && !pictureStands(finding.label, existing.passed_snippet ?? existing.snippet, finding.snippet));
+      db.prepare("update review_items set present = 1, snippet = ?, agreement = ?, criteria = ?, measured = ?, measured_meets = ?, focus = ?, focus_seen = ?, image_text = ?, place = ?, picture = ?, note_id = ?, last_seen_scan = ?, reopen_scan = ? where id = ?").run(finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, imageText, place, picture, noteId(db, finding), scanId, against ? scanId : null, existing.id);
       present.add(existing.id);
     } else {
       const result = db
-        .prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, measured, measured_meets, focus, focus_seen, image_text, place, note_id, first_seen_scan, last_seen_scan) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .run(siteId, finding.fingerprint!, pageId, finding.check, finding.nodePath, finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, imageText, place, noteId(db, finding), scanId, scanId);
+        .prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, measured, measured_meets, focus, focus_seen, image_text, place, picture, note_id, first_seen_scan, last_seen_scan) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(siteId, finding.fingerprint!, pageId, finding.check, finding.nodePath, finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, imageText, place, picture, noteId(db, finding), scanId, scanId);
       present.add(Number(result.lastInsertRowid));
     }
   }
