@@ -63,7 +63,7 @@ Check **Pages**, sorted by status. Pages that failed, were blocked or never sett
 
 ### An issue was fixed but still shows as open
 
-It is marked fixed only when a completed scan read that page and no longer found it. Use **Check a page** to see at once whether the fix worked, and request an incremental scan to record it.
+It is marked fixed only when a completed scan read that page and no longer found it. Use **Check a page** to see at once whether the fix worked, and request an incremental scan to record it, or a full scan if the repair was in a shared header or footer.
 
 ### Scans take much longer than they did
 

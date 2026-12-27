@@ -687,6 +687,27 @@ describe("roles", () => {
     db.prepare("update sites set deleting_at = '2026-01-01' where id = ?").run(site);
   });
 
+  it("a running scan says which kind it is, apart from the kind of the last one", async () => {
+    const site = createSite(db, { name: "Kinds", baseUrl: "https://kinds.example.org/" }).id;
+    const versions = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never;
+    finishScan(db, startScan(db, site, { type: "incremental", trigger: "schedule", versions, pagesFound: 1, state: "scanning" }), "completed");
+    const running = startScan(db, site, { type: "full", trigger: "user", versions, pagesFound: 4, state: "scanning" });
+    const read = async (path: string) => (await (await call(path, { as: who.admin, headers: { accept: "text/html" } })).text()).replace(/<!--.*?-->/g, "");
+    for (const path of ["/", `/sites/${site}`, `/sites/${site}/scans`]) {
+      const html = await read(path);
+      expect(html, path).toContain("Full scan: every page");
+      expect(html, path).toContain('aria-label="Full scan progress: 0 percent"');
+      expect(html, path).toContain("Last completed scan");
+    }
+    // The buttons carry the same two words, and nothing promises that an incremental scan reads pages for their open issues: it does not.
+    const overview = await read(`/sites/${site}`);
+    expect(overview).toContain("Scan now (full)");
+    expect(overview).toContain("Only what changed (incremental)");
+    expect(overview).not.toContain("pages with open issues");
+    finishScan(db, running, "cancelled");
+    db.prepare("update sites set deleting_at = '2026-01-01' where id = ?").run(site);
+  });
+
   it("an editor names the button to press first, a viewer cannot, and it is in the audit log", async () => {
     const at = `/api/sites/${siteA}/settings`;
     expect((await call(at, { as: who.viewer, method: "PUT", body: { pressFirst: "Close" } })).status).toBe(403);

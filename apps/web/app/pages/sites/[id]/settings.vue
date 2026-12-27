@@ -153,7 +153,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
         </div>
         <div class="col-8 form">
           <fieldset v-for="(x, key) in { full, incremental }" :key="key" class="stack">
-            <legend class="h3">{{ key === "full" ? "Full scan: every page" : "Incremental scan: changed pages, and pages with open issues" }}</legend>
+            <legend class="h3">{{ key === "full" ? "Full scan: every page" : "Incremental scan: new and changed pages" }}</legend>
             <label class="check"><input v-model="x.on" type="checkbox" :disabled="off" /> On a schedule</label>
             <div v-if="x.on" style="display: flex; flex-wrap: wrap; gap: 0.75rem 1rem">
               <div class="field"><label :for="`${key}-every`">How often</label>

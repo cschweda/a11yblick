@@ -57,6 +57,8 @@ const SCAN_STATES: Record<string, string> = {
 };
 export const scanStateWord = (state: string) => SCAN_STATES[state] ?? state;
 export const scanTypeWord = (type: string) => ({ full: "full", incremental: "incremental", urls: "page list" })[type] ?? type;
+/** The kind of a scan and what it reads, to stand by itself. */
+export const scanKind = (type: string) => ({ full: "Full scan: every page", incremental: "Incremental scan: only what changed", urls: "Scan of chosen pages" })[type] ?? type;
 
 /** A mark and a word for each state. The word says it; the mark only helps the eye find it. */
 const STATES: Record<string, [string, string]> = {

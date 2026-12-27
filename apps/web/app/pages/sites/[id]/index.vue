@@ -130,13 +130,13 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
           <p v-if="!status.nextScheduled && data.canEdit" class="small" style="margin: 0.35rem 0 0"><NuxtLink :to="`/sites/${id}/settings`">Set a schedule</NuxtLink></p>
           <template v-if="data.canEdit">
             <div class="actions">
-              <UButton :disabled="!!busy" @click="scan('full')">Scan now</UButton>
-              <UButton color="neutral" variant="outline" :disabled="!!busy" @click="scan('incremental')">Only what changed</UButton>
+              <UButton :disabled="!!busy" @click="scan('full')">Scan now (full)</UButton>
+              <UButton color="neutral" variant="outline" :disabled="!!busy" @click="scan('incremental')">Only what changed (incremental)</UButton>
               <UButton v-if="status.current?.state === 'paused'" color="neutral" variant="outline" :disabled="!!busy" @click="act('resume', `/api/sites/${id}/resume`, {}, 'The scan is going again.')">Resume</UButton>
               <UButton v-if="status.queued" color="neutral" variant="ghost" :disabled="!!busy" @click="act('cq', `/api/sites/${id}/cancel`, { what: 'queued' }, 'The waiting scan was cancelled.')">Cancel the waiting scan</UButton>
               <UButton v-if="status.current && data.isAdmin" color="neutral" variant="ghost" :disabled="!!busy" @click="act('cr', `/api/sites/${id}/cancel`, { what: 'running' }, 'The scan is being cancelled.')">Cancel the running scan</UButton>
             </div>
-            <p class="hint">“Scan now” reads every page. “Only what changed” re-reads pages that changed and pages with open issues. Either way, the score moves only when the scan completes.</p>
+            <p class="hint">A full scan reads every page. An incremental scan reads new pages, pages whose content changed, pages the last scan could not read, and pages whose last result is older than the limit in Settings. It does not notice a change made only outside a page’s main content, such as in a shared header or footer: use a full scan after one. Either way, the score moves only when the scan completes.</p>
             <p v-if="message" class="notice-quiet small" role="status">{{ message }}</p>
             <p v-if="error" class="error small" role="alert">{{ error }}</p>
           </template>

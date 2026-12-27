@@ -392,7 +392,7 @@ export interface EngineSplit {
 type Source = "both" | "alfa" | "axe" | "own";
 /** Who a finding with this agreement label is credited to. */
 const sourceOf = (label: string): Source => (label.startsWith("own-") ? "own" : label.startsWith("alfa") ? "alfa" : label.startsWith("axe") ? "axe" : "both");
-const sourceWord = (engine: string) => (engine === "axe" ? "axe-core" : "Alfa");
+const sourceWord = (engine: string) => ({ alfa: "Alfa", axe: "axe-core", ibm: "IBM Equal Access" })[engine] ?? engine;
 /** The sources of one element, for a file: its engines, or a11yblick's own check. */
 const sourcesOf = (o: { foundBy: string[]; agreement: string }) => (o.agreement === "own-check" ? ["a11yblick"] : o.foundBy.map(sourceWord));
 
@@ -2109,7 +2109,7 @@ const placeOf = (nodePath: string | null, notes: EngineNote[]) => {
   const frame = notes.find((n) => n.frame)?.frame;
   return nodePath ?? (frame ? `Inside an embedded frame from ${frame}` : "");
 };
-const saidOf = (notes: EngineNote[]) => notes.filter((n) => n.message).map((n) => `${n.engine === "axe" ? "axe-core" : "Alfa"} ${n.rule}: ${n.message}`).join(" | ");
+const saidOf = (notes: EngineNote[]) => notes.filter((n) => n.message).map((n) => `${sourceWord(n.engine)} ${n.rule}: ${n.message}`).join(" | ");
 
 /** The report's rows for one site: one per element on a page, each carrying everything needed to act on it. */
 function* reportRows(db: Db, siteId: number, filter: IssueFilter, only?: number): Generator<unknown[]> {

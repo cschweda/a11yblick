@@ -14,6 +14,7 @@ const problems = computed(() => Object.entries(current.value?.byStatus ?? {}).fi
 <template>
   <div class="stack" style="--gap: 0.35rem">
     <template v-if="current">
+      <p class="scan-kind">{{ scanKind(current.type) }}</p>
       <p style="margin: 0; font-weight: 600">
         <StateWord :value="current.state" />
         <template v-if="current.state === 'scanning' || current.state === 'finalizing' || current.state === 'stalled'">
@@ -21,14 +22,14 @@ const problems = computed(() => Object.entries(current.value?.byStatus ?? {}).fi
         </template>
         <template v-else-if="current.state === 'discovering'">: <span class="num">{{ fmtInt(current.pagesFound) }}</span> found so far</template>
       </p>
-      <div v-if="current.pagesFound > 0" class="bar" role="progressbar" :aria-valuenow="percent" aria-valuemin="0" aria-valuemax="100" :aria-label="`Scan progress: ${percent} percent`" style="max-width: 22rem; margin-top: 0.4rem">
+      <div v-if="current.pagesFound > 0" class="bar" role="progressbar" :aria-valuenow="percent" aria-valuemin="0" aria-valuemax="100" :aria-label="`${scanKind(current.type).split(':')[0]} progress: ${percent} percent`" style="max-width: 22rem; margin-top: 0.4rem">
         <span class="c" :style="{ width: `${percent}%` }" />
       </div>
       <p v-if="current.state === 'discovering'" class="small" role="status" style="margin: 0.4rem 0 0">Preparing, before any page is scanned: {{ current.step ?? "starting" }}.</p>
       <p v-if="current.state === 'paused'" class="small" style="margin: 0.4rem 0 0">{{ current.pauseReason ?? "The scan is paused." }}</p>
       <p v-if="current.state === 'stalled'" class="small" style="margin: 0.4rem 0 0">No page has finished for 15 minutes. The worker may have stopped; it will pick the scan up again when it is back.</p>
       <p v-if="detailed" class="small muted" style="margin: 0.4rem 0 0">
-        {{ scanTypeWord(current.type) }} scan, started <AppTime :at="current.startedAt" format="short" />
+        Started <AppTime :at="current.startedAt" format="short" />
         <template v-if="current.pagesPerHour">
           · <span class="num">{{ fmtInt(Math.round(current.pagesPerHour)) }}</span> pages an hour{{ current.rateFrom === "last-full-scan" ? " (the last full scan's rate)" : "" }}
         </template>
@@ -51,10 +52,10 @@ const problems = computed(() => Object.entries(current.value?.byStatus ?? {}).fi
       </div>
     </template>
     <p v-if="status.queued" class="small" style="margin: 0">
-      <StateWord value="queued" />: a {{ scanTypeWord(status.queued.type) }} scan{{ !current ? "" : status.queued.type === "urls" && current.type !== "urls" ? " will start in a moment, beside this one" : " will start when this one ends" }}<template v-if="status.queued.merged > 0"> ({{ plural(status.queued.merged + 1, "request") }} merged)</template>.
+      <StateWord value="queued" />: {{ status.queued.type === "incremental" ? "an" : "a" }} {{ scanTypeWord(status.queued.type) }} scan{{ !current ? "" : status.queued.type === "urls" && current.type !== "urls" ? " will start in a moment, beside this one" : " will start when this one ends" }}<template v-if="status.queued.merged > 0"> ({{ plural(status.queued.merged + 1, "request") }} merged)</template>.
     </p>
     <p class="small" :class="{ muted: !!current }" style="margin: 0">
-      <template v-if="status.lastScan">Last scanned <NuxtLink :to="`/scans/${status.lastScan.scanId}`"><AppTime :at="status.lastScan.finishedAt" /></NuxtLink> ({{ scanTypeWord(status.lastScan.type) }}, {{ scanReach(status.lastScan.byStatus, status.lastScan.pages) }}).</template>
+      <template v-if="status.lastScan">{{ current ? "Last completed scan, before this one:" : "Last scanned" }} <NuxtLink :to="`/scans/${status.lastScan.scanId}`"><AppTime :at="status.lastScan.finishedAt" /></NuxtLink> ({{ scanTypeWord(status.lastScan.type) }}, {{ scanReach(status.lastScan.byStatus, status.lastScan.pages) }}).</template>
       <template v-else>Not scanned yet.</template>
     </p>
     <p v-if="status.lastProblem" class="small" style="margin: 0">The most recent scan {{ scanStateWord(status.lastProblem.state) }}<template v-if="status.lastProblem.finishedAt"> on <AppTime :at="status.lastProblem.finishedAt" format="short" /></template>; the score is from the scan before it.</p>

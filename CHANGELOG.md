@@ -6,6 +6,18 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.43] - 2026-12-27
+
+### Changed
+
+- **A running scan says which kind it is.** "Full scan: every page" or "Incremental scan: only what changed" stands above the progress bar, on the list of sites, a site's overview and its scans. While a scan runs, the one before it is called "Last completed scan, before this one".
+- **The two scan buttons name their kind:** "Scan now (full)" and "Only what changed (incremental)".
+
+### Fixed
+
+- **What an incremental scan reads is said correctly.** The overview, the settings and the editors' guide said it also reads every page with open issues. It does not: it reads new pages, pages whose content changed, pages the last scan could not read and pages whose last result is older than the site's limit. A change made only in a shared header or footer needs a full scan. The scans themselves have not changed, and no score changes.
+- **The downloaded file of what needs review names the right engine.** Under "what the engines said", what IBM's engine reported was credited to Alfa. The screens named it correctly.
+
 ## [1.0.42] - 2026-12-26
 
 ### Security
