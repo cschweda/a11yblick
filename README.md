@@ -177,6 +177,113 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 <!-- audits:start (written by pnpm audits:sync from security/audits.json; do not edit by hand) -->
 
 <details open>
+<summary><strong>December 27, 2026: Ninth red team and blue team audit</strong> (0 critical, 0 high, 5 medium, 5 low, 3 informational; 1 open)</summary>
+
+**Summary of this audit.** 13 findings: 8 fixed, 1 mitigated (06), 3 accepted (11, 12, 13), 1 still open (10).
+
+**What was found** Two-step sign-in did what it is meant to do: with the right password and no code, the red team was not let in. The weaknesses were around it, in what a person who already has an open session could do. A superadmin who had just been removed could finish a request begun earlier and take the role back. A stolen session of a superadmin was enough to invite another superadmin, who would remain after the session had ended. In Needs review, a pass for a single item could cover something the person had not seen, because a scan had changed it in between.
+
+**What was fixed** A superadmin now types the password again, and a code where two-step sign-in is on, before changing anyone’s access. A request that changes something is judged by the rights its sender has when it has fully arrived. When all sessions of a person end, the unused links they made end too. A right password without a code is written to the audit log. A pass for one item is refused if the item is no longer what the person was shown.
+
+**What was accepted, reduced or left open** Finding 10 is open: each person chooses whether to turn on two-step sign-in, and the app only reminds superadmins who have not. Someone who knows the old password can still make a link for a new password invalid by changing the password first; the link then says so, and a new one has to be made. Accepted: the secrets behind the codes can be read by whoever controls the server, that person could also delete the off-site copies, and a false sign-in page could pass on a code at the moment it is typed.
+
+**The whole app on that date: was it enterprise-grade?** Not yet. Two gaps named in the eighth audit are smaller: a second step at sign-in exists, and encrypted copies of the backups are kept with a separate storage service. What an organization would still expect of enterprise software is missing: sign-in through its own directory, a second step that can be required, more than one maintainer, and a security test by an outside party. For a monitor used by a few known people, the protection of accounts is now in keeping with what they can do in it.
+
+**What could honestly be recorded about the websites on that date** Nothing in this audit changed how a score is worked out, so the figures of this date can be read as those from version 1.0.45 on. One thing was added to them: from version 1.0.52, a part of a page that no engine can enter counts as a check that waits for a person. A person can record who approved what on each site, and when, from the page of manual approvals. What cannot be recorded is that an approval was right, or that a page without failures has no barriers.
+
+**What the project considers unusual** The way in was tested by an AI agent kept apart from the one that wrote the code, and its attacks were run again on the corrected version. The remaining way to disturb a new password was measured and is described here, with what to do about it.
+
+*Written on December 27, 2026. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
+
+**Purpose, evidence and limits of the score**
+
+a11yblick is built so that a statement about the accessibility of a website can be traced to its source. It tests pages against WCAG 2.1 Levels A and AA with two published engines, keeps what they found, and records which person decided the questions that software cannot. A record of that kind is worth no more than the certainty about who made it, which is why this audit looked at the way in.
+
+- **Decisions that can be attributed.** Each approval and each failure set aside carries the name of the account, the time and, where one is required, the reason. The page of manual approvals lists them for each site and can be downloaded. ([`packages/db/src/approvals.ts`](packages/db/src/approvals.ts))
+- **Accounts that are harder to misuse.** A person can require a code from their phone after the password. A change to anyone’s access asks for the password again. A name in the record is therefore more likely to be that of the person who acted. ([`packages/db/src/two-step.ts`](packages/db/src/two-step.ts), [`apps/web/server/utils/confirm.ts`](apps/web/server/utils/confirm.ts))
+- **A question instead of silence.** Where no engine can look into a part of a page, the app says so and asks a person. Until someone has judged it, the check counts as not yet passed. ([`packages/scan-core/src/closed.ts`](packages/scan-core/src/closed.ts))
+- **An approval tied to its evidence.** A pass covers what the person was shown. If a scan has changed the item since, the pass is refused; if a later completed scan finds something else in a closed part, the pass ends. ([`packages/db/src/views.ts`](packages/db/src/views.ts), [`packages/db/src/store.ts`](packages/db/src/store.ts))
+- **Two independent engines, shown separately.** The score combines both. What each reports alone stands beside it, so that a reader can see where they disagree. ([`packages/db/src/count.ts`](packages/db/src/count.ts))
+- **Records that survive the server.** Once a week an encrypted copy of both databases goes to a separate storage service and is read back before it counts. ([`packages/db/src/offsite.ts`](packages/db/src/offsite.ts))
+
+What a score does not show. It covers what automated tests can decide and what a person has decided about their open questions. It does not cover barriers that neither noticed. A record of who approved an item shows that the person took responsibility, not that the judgment was correct. No score states that a website conforms to WCAG or meets a legal duty.
+
+**What this audit found**
+
+No critical or high findings; five medium, five low and three informational. Eight are fixed, one is mitigated, three are accepted and one is open: two-step sign-in is not compulsory. Nobody got in without an account, and nobody got past the second step where it was on. Not covered: the live server, the web server in front of the app, real authenticator apps and phones, email in transit, the real storage service, and browsers other than the one used.
+
+**Overall security assessment, for managers and auditors**
+
+Two-step sign-in withstood the attacks made on it. What it adds is specific: for an account that uses it, a password that is guessed, reused or stolen is no longer enough to sign in. What it cannot do is protect a session that is already open, and that is where the findings of weight were. They are fixed. The app now asks again who is there before access is given to anyone, and forgets what an ended session had begun. The off-site copies withstood a storage service that lied. The main gap is one of policy and not of code: the second step protects only those who have turned it on. The app is fit for its present purpose, a private monitor for a small number of known people. It should not be opened to a wider group before the second step can be required and an outside party has tested it.
+
+*What is especially strong or unusual*
+
+- **The second step cannot be guessed by patience.** A wrong code counts as a failed sign-in, and typing the right password in between does not reset the count. A used code is refused, also when it is sent several times at once. ([`packages/db/src/auth.ts`](packages/db/src/auth.ts), [`packages/db/src/two-step.ts`](packages/db/src/two-step.ts))
+- **A forgotten password is no way round it.** A link for a new password signs nobody in and leaves two-step sign-in on. It works once, for a day, and is stored only as a hash. ([`packages/db/src/auth.ts`](packages/db/src/auth.ts))
+- **Rights are read when they are used.** A request that changes something is judged after its last byte has arrived, and again after a wait. Someone removed in the meantime is refused. ([`apps/web/server/middleware/01.gate.ts`](apps/web/server/middleware/01.gate.ts), [`apps/web/server/utils/heavy.ts`](apps/web/server/utils/heavy.ts))
+- **A copy counts only after it was read back.** Each off-site copy is fetched again, opened with the key and compared. Older copies are removed only after that, and none that is less than thirty days old. ([`packages/db/src/offsite.ts`](packages/db/src/offsite.ts))
+- **The scanner has no part in any of this.** The part that opens websites has no access to accounts, codes, sessions or keys. Taking it over would not give a way to sign in. ([`deploy/compose.base.yml`](deploy/compose.base.yml))
+- **Changes to accounts leave a trace.** Turning the second step on or off, new backup codes, links, wrong codes and a right password without a code are each in the audit log, without the secret itself. ([`packages/db/src/auth.ts`](packages/db/src/auth.ts))
+
+*Questions a careful reader asks*
+
+- **What did two-step sign-in change?** For an account that uses it, someone who has learned the password cannot sign in with it alone, and the attempt is on record. It changes nothing for an account that does not use it, nor for a session that is already open on an unlocked computer.
+- **Can someone who has left still get in?** Not after their account is disabled. Their sessions end at once, and so do unused links they made or that were made for them. The way this audit found round that, a request begun earlier, is closed.
+- **Can an approval be given in someone else’s name?** Only by using their account. A superadmin can take over an account by making a link for a new password, but not past a second step without first turning it off. Both are in the audit log under the superadmin’s name.
+- **Who tested the sign-in, and were they independent?** An AI agent that had not written the code, working from the source on a local copy. That is separate work, but not an outside audit: it was commissioned by the project and checked by it. No outside party has tested the app.
+- **What if a person loses the phone?** Ten backup codes are given when the second step is turned on, and each works once. Without them, a superadmin can turn the second step off for that person, or it can be done on the server. Either is on record.
+
+*Safe today, and worth looking into*
+
+| What | How it stands | What would make it better |
+|---|---|---|
+| **A second step that is required** | Finding 10: each person chooses. Superadmins without it are reminded. | Let a superadmin require it by role, superadmins and admins first. |
+| **Passkeys, or the organization’s own sign-in** | A typed code can be passed on by a false page. | Offer passkeys, or sign-in through the organization’s directory. |
+| **A notice to the person whose account changes** | A new password, a link or the end of the second step is in the audit log. The person is not told by email. | Send a short email for each, where the instance has email set up. |
+| **Off-site copies that cannot be deleted from the server** | The key on the server can delete them. | Use storage that keeps each copy for a fixed time, or download one each month. |
+| **Closed parts inside frames** | They are not searched for, and a page does not say so. | Look into frames of the site’s own address, and name the others as not searched. |
+| **One maintainer, no outside test** | Nine audits, all by the project itself. | Name a second person with access, and commission a penetration test before wider use. |
+
+- **Audited:** commit `55589cc`; fixes in `ca4ce3d`, committed December 27, 2026 at 20:22 UTC
+- **Scope:** Everything new from 1.0.46 to 1.0.52, with two-step sign-in and the choice of a new password by link as the main subject. Also: accounts, sessions and invitations around them, the weekly off-site copy, the page of manual approvals, passes for groups of images and of elements, and the question about parts of a page that no engine can enter.
+- **Method:** Red team: accounts were attacked by an AI agent that had not written the code, was given only the source and the design, and did not know of the other half’s results. The rest was attacked separately. Each lead was tried on the auditor’s own machine, against a copy of the built app with invented people, and against an invented storage service that lies. No request was sent to a running instance. An automated review of the new code gave three more leads. Blue team: tests were written for the faults and pass on the corrected code; most were first seen to fail. The red team’s own attacks were then repeated on the corrected app.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | Medium | **A request held open kept rights that had ended.** The app looked at the session and the role when a request began, and did not look again. A superadmin who was about to be removed could begin a request, wait, and finish it after the removal. In the test the removed person became a superadmin again. With the same method, someone with a session and the password could turn on two-step sign-in with a phone of their own after the owner had chosen a new password. Behind Nginx, which waits for the whole request by default, this is not expected to work; that was not tested. | The whole request is received first. The session and the role are then read again, and once more after any wait for a turn. Both attacks are now refused. | Fixed |
+| 02 | Medium | **A stolen session of a superadmin gave lasting access.** With the open session of a superadmin and no password, it was possible to invite a new superadmin. From that account, a link for a new password could be made for the first one, and two-step sign-in turned off. The access would have outlasted the stolen session. | Before an invitation, a link for a new password, a change to another account or the end of someone’s two-step sign-in, the password is asked for again, with a code where two-step sign-in is on. It holds for ten minutes, for that session only. | Fixed |
+| 03 | Medium | **A pass for one item could cover something the person had not seen.** Passes for many items were already tied to what was on the screen; a pass for one item was not. If a scan changed the item after the list was opened, the pass covered the new content. In a list of single items, a pass could also replace a verdict that somebody else had given in the meantime. | Each item is sent with a mark of what a verdict on it rests on, and of whether it was judged. A pass with another mark is refused, and the person is asked to load the list again. | Fixed |
+| 04 | Medium | **A pass stood for a page that could not be searched.** When a page is too large to be searched for closed parts, the question is asked about the whole page. A pass for it was tied to the text the app could read, and a closed part is what it cannot read. A change inside one would have gone unnoticed. This was new in 1.0.52. | A pass for such a page now covers that visit alone. The next scan asks again. | Fixed |
+| 05 | Low | **Some changes inside a closed part were not noticed.** The mark by which the app sees that a closed part has changed left out its styles, the element a label points at, and what came after the first 10,000 characters of a text. A pass could so stand although a label had been moved or hidden. | All three are in the mark. A style sheet loaded from an address is known by its address only; the design document says so. | Fixed |
+| 06 | Low | **A password change under way could undo a new password.** While the owner chose a new password by link, an intruder who knew the old one and had a session changed the password again and again. The owner was told that the password was changed, and in 11 of 15 runs the intruder’s stood. | A change is refused when the session it came from has ended meanwhile. Repeated, the owner was never again told so wrongly. An intruder who is faster can still make the link invalid: the link then says that it is not valid, and a new one is needed. | Mitigated |
+| 07 | Low | **Links made by an intruder outlived the session.** “Sign out everywhere” and a change of password ended every session, but not the invitations and the links for a new password that had been made from one of them. Those worked for up to seven days and one day. | They end together with the sessions, when nobody has used them. The audit log says how many. | Fixed |
+| 08 | Low | **A known password left no trace.** A sign-in with the right password and no code was refused, as it should be, but was written down nowhere. The owner could not learn that somebody else knew the password. | It is in the audit log, with the time and the address, at most once in 15 minutes for each address. The person’s own sign-ins in two steps appear there as well. | Fixed |
+| 09 | Informational | **A password could be changed without a code.** With two-step sign-in on, a code was needed to turn it off but not to change the password. Someone with a session and the password could have shut the owner out until a superadmin helped. Found by reading. | The code is asked for as well. | Fixed |
+| 10 | Medium | **Two-step sign-in is not compulsory.** Each person decides whether to turn it on. An account without it is protected by its password and the limits on guessing, whatever its role. | A superadmin without it is reminded on every screen, and the list of people shows who has it on. To require it is on the list below. | Open |
+| 11 | Low | **The secrets behind the codes can be read on the server.** To check a code the app has to know the secret it is made from, so the secret is stored as it is, not as a hash. Whoever can read the accounts database or a backup of it on the server can make codes. They cannot learn a password from it directly. | Accepted. That person already controls the app. The scanner cannot open this database, and the copies kept elsewhere are encrypted. | Accepted |
+| 12 | Informational | **Who controls the server can delete the off-site copies.** The key with which copies are sent can also delete them, because older ones are removed by the app. It protects from the loss of the server, not from someone who has taken it over. | Accepted, and stated in the operations guide. A copy downloaded now and then to another place is out of reach. | Accepted |
+| 13 | Informational | **A code can be passed on by a false sign-in page.** A page that imitates the sign-in page could take the password and the code and use both at once. This holds for every code that a person types. | Accepted for codes. A passkey, which works only at the right address, would prevent it and is on the list below. | Accepted |
+
+**What was attacked and held:**
+
+- The right password without a code let nobody in, and neither did a wrong code.
+- A code from the app, and a backup code, sent three times at once, let in one.
+- Someone who knew the password got 54 guesses at the code in a simulated 48 hours, where a million codes are possible.
+- Someone without the password was not told that a code would be asked for.
+- A link for a new password, used three times at once, worked once.
+- A link for a new password did not get past two-step sign-in.
+- Links stopped working when they expired, when the person was disabled, and when their maker lost the role, and did not come back.
+- A viewer and an editor were refused every change to an account.
+- No password, secret, code or link was found in the audit log.
+- An editor of one site reached no item, picture, approval or group of another.
+- The page of approvals wrote a formula from a web page into its file as plain text.
+- A storage service that changed, cut short, swapped or hid a copy was noticed each time, and no older copy was removed.
+- A redirect by the storage service was not followed, and no message held a key.
+- No copy could be opened with another encryption key, and none held readable data.
+
+</details>
+
+<details>
 <summary><strong>December 27, 2026: Eighth red team and blue team audit</strong> (0 critical, 1 high, 7 medium, 8 low, 3 informational; 0 open)</summary>
 
 **Summary of this audit.** 19 findings: 15 fixed, 1 mitigated (08), 3 accepted (16, 18, 19), 0 still open.
@@ -193,7 +300,7 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 
 **What the project considers unusual** The app treats a change of its own method as an event to be disclosed, in the site’s history and in a chained ledger. It also withdraws a person’s approval when the evidence for it changes, and says whose approval it was.
 
-**Since then:** Since version 1.0.46, released later the same day, an encrypted copy of the backups goes to a separate storage service each week. Since version 1.0.48, each person can turn on two-step sign-in, with a code from an authenticator app after the password. It is not compulsory, and it has not been through an audit yet. Since version 1.0.52 a closed part of a page is put to a person, which settles finding 14 of the sixth audit. From the same version, the small picture of the top of a site’s home page is no longer covered: it shows what any visitor sees, by the owner’s decision. Pictures in reports are covered as before. The other limits named here stand.
+**Since then:** Since version 1.0.46, released later the same day, an encrypted copy of the backups goes to a separate storage service each week. Since version 1.0.48, each person can turn on two-step sign-in, with a code from an authenticator app after the password. It is not compulsory. The ninth audit tested it. Since version 1.0.52 a closed part of a page is put to a person, which settles finding 14 of the sixth audit. From the same version, the small picture of the top of a site’s home page is no longer covered: it shows what any visitor sees, by the owner’s decision. Pictures in reports are covered as before. The other limits named here stand.
 
 *Written on December 27, 2026. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
 
