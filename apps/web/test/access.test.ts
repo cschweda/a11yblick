@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -928,6 +928,38 @@ describe("a report shared by link", () => {
     expect((await call(`/api/shared/${"x".repeat(43)}`)).status).toBe(404);
     expect((await call(`/shared/${"x".repeat(43)}`)).status).toBe(404);
     for (const path of ["/api/shared", "/api/shared/short", `/api/shared/${token}/else`, `/api/sites/${siteA}/images`, `/api/sites/${siteA}/shared`, "/api/pages/1/shot"]) expect((await call(path)).status, path).toBe(401);
+  });
+
+  it("is put together for a few readers at a time, and a flood of them is turned away", async () => {
+    const [page, answer] = [`/shared/${tokenOf(link)}`, `/api/shared/${tokenOf(link)}`];
+    for (const path of [page, answer]) {
+      // All in one breath, on one connection.
+      const said = await new Promise<string>((resolve, reject) => {
+        const { hostname, port, host } = new URL(origin);
+        const socket = connect(Number(port), hostname, () => socket.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\n\r\n`.repeat(59) + `GET ${path} HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`));
+        let text = "";
+        socket.setEncoding("latin1").on("data", (part) => (text += part)).on("end", () => resolve(text)).on("error", reject);
+      });
+      const answers = said.match(/HTTP\/1\.1 \d+/g)!.map((line) => line.slice(-3));
+      expect(answers, path).toHaveLength(60);
+      expect(new Set(answers), path).toEqual(new Set(["200", "429"]));
+      expect((await call(path)).status, path).toBe(200);
+    }
+  });
+
+  it("still opens after readers have hung up in the middle", async () => {
+    const [page, answer] = [`/shared/${tokenOf(link)}`, `/api/shared/${tokenOf(link)}`];
+    const { hostname, port, host } = new URL(origin);
+    for (const path of [page, answer]) {
+      for (let i = 0; i < 6; i++) {
+        await new Promise<void>((resolve, reject) => {
+          const socket = connect(Number(port), hostname, () => socket.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\n\r\n`.repeat(20)));
+          socket.once("data", () => socket.destroy()).on("close", () => resolve()).on("error", reject);
+        });
+      }
+      const seen = await Promise.race([call(path).then((r) => r.status), new Promise((resolve) => setTimeout(() => resolve("no answer"), 5000))]);
+      expect(seen, path).toBe(200);
+    }
   });
 
   it("closes as soon as it is turned off, by someone who may change that site", async () => {

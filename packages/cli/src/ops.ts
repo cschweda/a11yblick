@@ -4,6 +4,7 @@ import { chmodSync, createReadStream, createWriteStream, existsSync, lstatSync, 
 import { basename, dirname, join, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { createGunzip } from "node:zlib";
+import { DatabaseSync } from "node:sqlite";
 import { auth, backupDb, checkCopy, loadMigrations, nightlyFolder, nightlyReport, openDb, siteScore, siteStatus, refuseForeign, workerRunning } from "@a11yblick/db";
 
 // Operations commands: what the person who keeps an instance running uses.
@@ -205,6 +206,25 @@ function putBack(plain: string, target: string, stamp: string): string | null {
 }
 
 /**
+ * Whether another program has this database open, however idle: SQLite gives
+ * up its journal only to one that has the file to itself. A file that is
+ * missing, or too damaged to say, is not in use.
+ */
+function inUse(file: string): boolean {
+  if (!existsSync(file)) return false;
+  let db: DatabaseSync | null = null;
+  try {
+    db = new DatabaseSync(file, { timeout: 0 });
+    db.exec("pragma journal_mode = delete");
+    return false;
+  } catch (error) {
+    return error instanceof Error && /locked|busy/i.test(error.message);
+  } finally {
+    db?.close();
+  }
+}
+
+/**
  * Put a backup back (design §13.3). The app and the worker must be stopped:
  * a running one would write over it. What was there is kept beside it, with
  * `.before-restore-<time>` on its name, until someone removes it.
@@ -229,6 +249,7 @@ export async function restore(options: { db: string; from: string; accounts?: st
       live?.close();
     }
   }
+  if (accountsFrom && options.accounts && !options.force && inUse(options.accounts)) throw new Error("the accounts database is in use, so what is written to it now would be lost. Stop the app first (docker compose stop web worker), or pass --force if it is stopped.");
   // Both are unpacked and checked before either is touched.
   const plain = await ready(options.from, options.db, "scan");
   let plainAccounts: string | null = null;
@@ -240,12 +261,19 @@ export async function restore(options: { db: string; from: string; accounts?: st
   }
   // Notes are kept for good: those written since the backup are read now and put back after it.
   let notes: auth.Note[] = [];
+  let logged: auth.NoteEntry[] = [];
+  let sound = true;
   let unread = false;
+  const none = Boolean(plainAccounts && options.accounts && !existsSync(options.accounts));
   if (plainAccounts && options.accounts && existsSync(options.accounts)) {
     try {
       const live = openDb(options.accounts, { migrate: false });
       try {
-        if (live.prepare("select 1 from sqlite_master where name = 'notes'").get()) notes = auth.allNotes(live);
+        if (live.prepare("select 1 from sqlite_master where name = 'notes'").get()) {
+          notes = auth.allNotes(live);
+          logged = auth.noteEntries(live);
+          sound = auth.verifyNotes(live).ok;
+        }
       } finally {
         live.close();
       }
@@ -263,7 +291,7 @@ export async function restore(options: { db: string; from: string; accounts?: st
     // back to life: a session ended since, or an invitation withdrawn since,
     // would otherwise work again.
     // A backup from before 1.0.40 has nowhere to put a note until it is brought up to date.
-    const restored = notes.length ? auth.openAuthDb(options.accounts) : openDb(options.accounts, { migrate: false });
+    const restored = notes.length || logged.length ? auth.openAuthDb(options.accounts) : openDb(options.accounts, { migrate: false });
     try {
       const where = asideAccounts ? ` They are in ${asideAccounts}: keep that file.` : "";
       try {
@@ -272,7 +300,12 @@ export async function restore(options: { db: string; from: string; accounts?: st
       } catch (error) {
         done.push(`NOTES NOT CARRIED OVER: ${error instanceof Error ? error.message : String(error)}.${where}`);
       }
+      // The log went back with the backup. What it said of notes since then is put back as it was written, and nothing is
+      // vouched for anew: one changed or taken away before this restore is missed after it too.
+      auth.carryNoteEntries(logged, restored);
+      if (!sound) done.push(`NOTES CHANGED BEFORE THIS RESTORE: the notes in the database that was replaced were not all as they were written, or some were missing. The doctor command names them.${where}`);
       if (unread) done.push(`NOTES NOT CARRIED OVER: the accounts database that was replaced could not be read. Any notes written since the backup are missing here.${where}`);
+      if (none) done.push(`There was no accounts database at ${options.accounts} to read notes from. Any notes written after this backup was taken are missing here: look for them in a newer backup before anyone adds another.`);
       restored.exec("delete from sessions");
       restored.prepare("update invitations set revoked_at = ? where accepted_at is null and revoked_at is null").run(new Date().toISOString());
       // A backup from before 1.0.39 has no such links.
@@ -380,7 +413,14 @@ export function doctor(options: { db: string; accounts?: string | undefined; bac
           else out.push(admins ? { ok: true, what: `${admins} admin account${admins === 1 ? "" : "s"}` } : { ok: false, what: "nobody can administer the instance: there is no enabled admin account", fix: `${compose} exec web a11yblick admin create --email <address> --name "<name>"` });
           if (accounts.prepare("select 1 from sqlite_master where name = 'notes'").get()) {
             const kept = auth.verifyNotes(accounts);
-            if (!kept.ok) out.push({ ok: false, what: `the notes have been changed from outside the app: ${kept.wrong.length === 1 ? "note" : "notes"} ${kept.wrong.slice(0, 20).join(", ")}${kept.wrong.length > 20 ? ` and ${kept.wrong.length - 20} more` : ""} ${kept.wrong.length === 1 ? "is" : "are"} not as written, or one before is missing`, fix: "Compare them with those in an earlier backup: a11yblick notes prints every note of the database A11YBLICK_ACCOUNTS_DB names." });
+            const named = (list: number[]) => `${list.length === 1 ? "note" : "notes"} ${list.slice(0, 20).join(", ")}${list.length > 20 ? ` and ${list.length - 20} more` : ""} ${list.length === 1 ? "is" : "are"}`;
+            const compare = "Compare them with those in an earlier backup: a11yblick notes prints every note of the database A11YBLICK_ACCOUNTS_DB names.";
+            if (kept.wrong.length) out.push({ ok: false, what: `the notes have been changed from outside the app: ${named(kept.wrong)} not as written, or one before is missing`, fix: compare });
+            if (kept.missing.length) out.push({ ok: false, what: `the audit log says that notes were added which are not here as they were: ${named(kept.missing)} missing or changed`, fix: compare });
+            if (!kept.guarded) out.push({ ok: false, what: "the rules by which the accounts database refuses to change or delete a note are missing or altered", fix: `Somebody has changed the database from outside the app. Restore a backup from before that:\n      ${restoreSteps}` });
+            if (!kept.ok) {
+              // said above
+            }
             else if (kept.notes) out.push({ ok: true, what: `${kept.notes} note${kept.notes === 1 ? "" : "s"}, each as it was written` });
           }
         } finally {

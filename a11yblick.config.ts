@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.41",
+  version: "1.0.42",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -361,8 +361,10 @@ export const instance = {
   decisionsPerMinute: 120,
   /** CSV downloads one account may have running at once. */
   downloadsPerAccount: 3,
-  /** Screens being put together at once for one account; the next ones wait, and `waiting` is how many may. */
+  /** Screens being put together at once for one account, or for one link to a shared report; the next ones wait, and `waiting` is how many may. */
   screensPerAccount: { atOnce: 2, waiting: 20 },
+  /** A shared report that has not been read to its end after this long is cut off, so that a few slow readers cannot keep everyone else out. */
+  sharedReportSeconds: 120,
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -541,6 +543,8 @@ export const scanning = {
     maxHeightPx: 6_000,
     /** Failing elements outlined and numbered in one picture, at most. */
     maxMarks: 60,
+    /** After the animations of a page are stopped for its picture, it has this long to start them again; then they are stopped where they are. */
+    stillMs: 50,
     /** Places covered in grey in one picture, at most; a page with more gets no picture. */
     maxCovered: 3_000,
     /** A page with more frames than this gets no picture. */
@@ -727,6 +731,13 @@ export const accounts = {
   sharedReportDays: 365,
   /** The longest note, in characters: a long email thread fits. Notes are kept for good. */
   noteMaxChars: 60_000,
+  /**
+   * Notes one account can add in an hour, and in 24 hours. There is no limit
+   * on how many are kept; but none is ever deleted, so a script must not be
+   * able to fill the disk with them (security audit of December 26, 2026).
+   */
+  notesPerHour: 120,
+  notesPerDay: 500,
   /** The one-time setup link printed in the web container's log works for this long. */
   setupMinutes: 60,
 } as const;

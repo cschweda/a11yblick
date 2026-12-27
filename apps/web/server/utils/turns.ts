@@ -1,3 +1,5 @@
+import type { ServerResponse } from "node:http";
+
 // Work that holds the server while it is done (a whole site's results are read
 // and worked out in one go) is taken in turns: one piece at a time, with every
 // other request answered between two pieces, and only so many waiting for one
@@ -36,12 +38,12 @@ export function turns(perAccount: number) {
 }
 
 /**
- * Places for each account: `enter` waits for one and answers with how to give
+ * Places for each account, or for each link that opens without one: `enter` waits for one and answers with how to give
  * it back. Past `waiting` it refuses.
  */
 export function places(atOnce: number, waiting: number) {
-  const accounts = new Map<number, { inside: number; queue: (() => void)[] }>();
-  return async function enter(account: number): Promise<() => void> {
+  const accounts = new Map<number | string, { inside: number; queue: (() => void)[] }>();
+  return async function enter(account: number | string): Promise<() => void> {
     const mine = accounts.get(account) ?? { inside: 0, queue: [] };
     accounts.set(account, mine);
     if (mine.inside < atOnce) mine.inside++;
@@ -59,4 +61,15 @@ export function places(atOnce: number, waiting: number) {
       if (--mine.inside === 0) accounts.delete(account);
     };
   };
+}
+
+/**
+ * End an answer that has not been read to its end after `ms`. The connection
+ * is closed, so the memory it held is free before its place is given to the
+ * next: a place given back while the answer is still held would limit nothing.
+ */
+export function endAfter(response: ServerResponse, ms: number): void {
+  const longest = setTimeout(() => response.destroy(), ms);
+  longest.unref();
+  response.once("close", () => clearTimeout(longest));
 }

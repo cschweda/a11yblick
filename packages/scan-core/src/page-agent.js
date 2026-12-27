@@ -788,7 +788,8 @@
     walk(document, (el) => {
       if (el.ownerDocument === document && ((el.localName === "dialog" && el.matches(":modal")) || el.getAttribute("aria-modal") === "true")) modals.push(el);
     });
-    if (!modals.length) return out;
+    // Many boxes at once are no welcome message, and each is asked about at 81 points for each place: then all is covered.
+    if (!modals.length || modals.length > 5) return out;
     const solid = (c) => /^rgb\(\d+, \d+, \d+\)$/.test(c);
     const gradient = (image) => /^(linear|radial|conic)-gradient\(/.test(image) && !/url\(|var\(|transparent|rgba\(|color\(|color-mix|lab\(|lch\(|hsl|hwb/.test(image) && (image.match(/-gradient\(/g) || []).length === 1;
     // The box itself, or a card inside it: a box is often a clear frame around one.
@@ -801,7 +802,7 @@
       for (let at = el; at && whole; at = parentOf(at)) {
         const s = getComputedStyle(at);
         // Only the box itself may be moved into place; what is around it could cut it off.
-        whole = s.opacity === "1" && s.filter === "none" && s.clipPath === "none" && s.maskImage === "none" && s.mixBlendMode === "normal" && (at === el || at === document.body || at === document.documentElement || (s.overflowX === "visible" && s.overflowY === "visible" && s.transform === "none"));
+        whole = s.opacity === "1" && s.filter === "none" && s.clipPath === "none" && s.clip === "auto" && s.maskImage === "none" && s.mixBlendMode === "normal" && (at === el || at === document.body || at === document.documentElement || (s.overflowX === "visible" && s.overflowY === "visible" && s.transform === "none"));
       }
       // Turned, skewed or scaled: its corners are not where its rectangle says.
       const moved = c.transform === "none" || /^matrix\(1, 0, 0, 1, /.test(c.transform);
@@ -828,10 +829,10 @@
     const top = Math.max(box.top, r.top + 1);
     const bottom = Math.min(box.bottom, r.bottom - 1);
     if (right <= left || bottom <= top) return false;
-    // In the browser's top layer: above everything that is not.
-    if (box.of.matches(":modal")) return true;
+    // In the browser's top layer: above everything that is not. What it does not paint, the points below find out.
+    const topmost = box.of.matches(":modal");
     // One that a pointer still passes over could be drawn above, and nothing would say so.
-    if ([el, ...el.querySelectorAll("*")].some((e) => getComputedStyle(e).pointerEvents === "none")) return false;
+    if (!topmost && [el, ...el.querySelectorAll("*")].some((e) => getComputedStyle(e).pointerEvents === "none")) return false;
     let under = false;
     for (let i = 0; i <= 8; i++) {
       for (let j = 0; j <= 8; j++) {
@@ -841,12 +842,12 @@
         // The solid part itself, not something in it that was raised above the rest.
         const mine = seen.indexOf(box.el);
         const its = seen.findIndex((e) => e === el || el.contains(e));
-        if (mine < 0 || (its >= 0 && its < mine)) return false;
+        if (mine < 0 || (!topmost && its >= 0 && its < mine)) return false;
         // Not at this point: a line that wraps is not everywhere in its rectangle.
         if (its >= 0) under = true;
       }
     }
-    return under;
+    return topmost || under;
   }
 
   /**
@@ -901,11 +902,66 @@
     return el.matches(FIELDS) || el.isContentEditable === true;
   }
 
-  /** Take away what prepareShot put on the page. */
-  function clearShot() {
+  function clearLayer() {
     const old = document.getElementById(SHOT_ID);
     if (old) old.remove();
   }
+
+  /** Take away what prepareShot put on the page, and let what holdStill stopped go on. */
+  function clearShot() {
+    clearLayer();
+    for (const animation of held) {
+      try {
+        animation.play();
+      } catch {
+        // what it moved has gone
+      }
+    }
+    held.clear();
+  }
+
+  /** @type {Set<Animation>} */
+  const held = new Set();
+
+  /** Animations that taking a picture would move: neither at their end, nor tied to scrolling, nor standing still for good. */
+  function moving() {
+    const out = [];
+    walk(document, () => {}, (root) => {
+      for (const a of root.getAnimations()) if (a.effect && a.playbackRate !== 0 && a.playState !== "finished" && !(a.timeline instanceof ScrollTimeline)) out.push(a);
+    });
+    return out;
+  }
+
+  /**
+   * Bring every animation to where a picture shows it, before anyone asks
+   * where things are (seventh audit): what takes the picture stops them all
+   * first, and an address that was covered where it stood on its way would
+   * be uncovered where it then stands. The same is done here as there: one
+   * with an end goes to it, an endless one back to its start. With `pause`,
+   * for a page that starts them again, each is stopped where it is.
+   * Returns how many were moving.
+   */
+  function holdStill(pause) {
+    const all = moving();
+    for (const a of all) {
+      try {
+        if (pause) {
+          if (a.playState !== "paused") a.pause();
+          held.add(a);
+        } else if (Number.isFinite(a.effect.getComputedTiming().endTime)) a.finish();
+        else {
+          a.cancel();
+          held.add(a);
+        }
+      } catch {
+        // one that cannot be ended is counted the next time too
+      }
+    }
+    return all.length;
+  }
+
+  /** Whether anything could be moving now that holdStill has been asked. */
+  const isStill = (paused) => moving().every((a) => paused && a.playState === "paused");
 
   /**
    * Where the page shows what a picture of it may not keep: form fields,
@@ -1157,7 +1213,7 @@
    * @param {{x: number, y: number, w: number, h: number}[]} closed parts the page's scripts cannot look into, covered whole
    */
   function prepareShot(wanted, maxMarks, closed, maxCovered) {
-    clearShot();
+    clearLayer();
     shotStands = () => false;
     window.scrollTo(0, 0);
     const order = new Map(wanted.map((path, i) => [path, i]));
@@ -1170,6 +1226,8 @@
         if (r.width > 0 && r.height > 0) found.push({ path, ...box(r) });
       }
     });
+    // Counted before each is held against every box in front, which takes long for many.
+    if (all.length + closed.length > maxCovered) return { ok: false, marks: [], hidden: all.length + closed.length, width: 1, height: 1 };
     const hide = [...uncovered(all), ...closed];
     if (hide.length > maxCovered) return { ok: false, marks: [], hidden: hide.length, width: 1, height: 1 };
     found.sort((a, b) => order.get(a.path) - order.get(b.path));
@@ -1260,7 +1318,7 @@
       return [...uncovered(privateBoxes(null)), ...closedNow].every((r) => spots.has(`${r.x} ${r.y} ${r.w} ${r.h}`) || under(r));
     };
     const root = document.documentElement;
-    return { ok, marks, hidden: hide.length, width: Math.max(root.scrollWidth, root.clientWidth), height: Math.max(root.scrollHeight, root.clientHeight, document.body ? document.body.scrollHeight : 0) };
+    return { ok, marks, hidden: all.length + closed.length, width: Math.max(root.scrollWidth, root.clientWidth), height: Math.max(root.scrollHeight, root.clientHeight, document.body ? document.body.scrollHeight : 0) };
   }
 
   /** @type {(closedNow: {x: number, y: number, w: number, h: number}[]) => boolean} */
@@ -1305,6 +1363,8 @@
     popUp,
     placesOf,
     clearShot,
+    holdStill,
+    isStill,
     privateOnScreen,
     capture: (el) => capture(el, 0),
     landmarkOf,

@@ -8,5 +8,6 @@ export default heavyHandler(async (event) => {
   const { site, siteId, canEdit } = await siteOf(event);
   const { db, lib, accounts, auth, shots } = await core();
   const notes = auth.siteNotes(accounts, noteSite(site));
-  return { site: { id: site.id, name: site.name, address: site.base_url }, at: new Date().toISOString(), canEdit, total: notes.length, check: auth.verifyNotes(accounts), last: notes.at(-1) ?? null, matters: lib.notedMatters(db, siteId, notes, shots) };
+  const notShown = auth.notesNotShown(accounts, noteSite(site));
+  return { site: { id: site.id, name: site.name, address: site.base_url }, at: new Date().toISOString(), canEdit, total: notes.length, notShown, check: auth.verifyNotes(accounts), last: notes.at(-1) ?? null, matters: lib.notedMatters(db, siteId, notes, shots) };
 });

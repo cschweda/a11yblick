@@ -9,6 +9,28 @@ import { scanPage } from "../src/scan.ts";
 
 // The sixth audit: what a page can do to the scanner, or to its own picture, at the moment it is taken.
 const doc = (body: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>A page</title></head><body><main><h1>Heading</h1>${body}</main></body></html>`;
+const PRIVATE = `<p id="s" style="position:absolute;left:40px;top:300px;width:300px;margin:0;background:#fff;color:#0a0">dana@example.org</p>`;
+const box = (style: string) => `<dialog id="b" aria-label="W" style="position:fixed;margin:0;padding:0;border:0;left:20px;top:200px;width:600px;height:300px;background:#123;color:#fff;${style}"><button type="button">Close</button></dialog><script>document.getElementById("b").showModal()</script>`;
+/** How many pixels of a picture are green: the address and the name are the only green things there are. */
+async function green(jpeg: Buffer): Promise<number> {
+  const page = await browser.newPage();
+  try {
+    return await page.evaluate(async (src) => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      const canvas = Object.assign(document.createElement("canvas"), { width: image.naturalWidth, height: image.naturalHeight });
+      const on = canvas.getContext("2d")!;
+      on.drawImage(image, 0, 0);
+      const { data } = on.getImageData(0, 0, canvas.width, canvas.height);
+      let n = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i]! < 110 && data[i + 1]! > 140 && data[i + 2]! < 110) n++;
+      return n;
+    }, `data:image/jpeg;base64,${jpeg.toString("base64")}`);
+  } finally {
+    await page.close();
+  }
+}
 const PAGES: Record<string, string> = {
   // 40 million characters where the page agent cannot look. 700 million ended the scanner's process.
   "/closed": doc(`<div id="h"></div><script>const r=document.getElementById("h").attachShadow({mode:"closed"}),v="x".repeat(1e6);for(let i=0;i<40;i++){const d=document.createElement("i");d.setAttribute("data-x",v);r.append(d)}</script>`),
@@ -16,6 +38,15 @@ const PAGES: Record<string, string> = {
   "/bare": doc(`<p>dana@example.org</p><script>new MutationObserver(()=>document.getElementById("a11yblick-shot")?.remove()).observe(document.documentElement,{childList:true})</script>`),
   "/moves": doc(`<p id="p">217-555-0142</p><script>let n=0;new MutationObserver(()=>{if(document.getElementById("a11yblick-shot"))document.getElementById("p").style.marginLeft=(++n%2?300:0)+"px"}).observe(document.documentElement,{childList:true})</script>`),
   "/still": doc("<p>217-555-0142</p>"),
+  // The seventh audit: what moves, fades or is cut off does not stand in the picture where it stood on the page.
+  "/scripted": doc(`${PRIVATE}<script>document.getElementById("s").animate([{transform:"translateY(200px)"},{transform:"translateY(200px)"}],{duration:1000,iterations:Infinity})</script>`),
+  "/again": doc(`${PRIVATE}<script>const s=document.getElementById("s"),go=()=>{const a=s.animate([{transform:"translateY(200px)"},{transform:"translateY(200px)"}],{duration:1000,iterations:Infinity});a.oncancel=go};go()</script>`),
+  "/ticker": doc(`<x-m></x-m><script>document.querySelector("x-m").attachShadow({mode:"open"}).innerHTML='<style>@keyframes k{from{transform:translateX(600px)}to{transform:none}}p{animation:k 20s linear infinite}</style>${PRIVATE}'</script>`),
+  "/field": doc(`<input id="s" aria-label="Name" value="Dana Whitfield" style="position:absolute;left:40px;top:300px;color:#0a0;background:#fff"><script>document.getElementById("s").animate([{transform:"translateY(200px)"},{transform:"translateY(200px)"}],{duration:1000,iterations:Infinity})</script>`),
+  "/cut": doc(`${PRIVATE}${box("clip:rect(0px,600px,40px,0px)")}`),
+  "/fades": doc(`${PRIVATE}${box("opacity:0")}<script>document.getElementById("b").animate([{opacity:1},{opacity:1}],{duration:1000,iterations:Infinity})</script>`),
+  "/behind": doc(`${PRIVATE}${box("")}`),
+  "/many": doc(`${Array.from({ length: 1000 }, () => `<p style="position:absolute;left:30px;top:250px;margin:0">312-555-0142</p>`).join("")}${Array.from({ length: 40 }, () => `<div role="dialog" aria-modal="true" aria-label="W" style="position:fixed;left:20px;top:200px;width:600px;height:300px;background:#123"></div>`).join("")}`),
   "/nested": doc(`<div id="o"></div><script>const o=document.getElementById("o").attachShadow({mode:"open"});o.innerHTML="<b></b>";o.firstChild.attachShadow;const s=document.createElement("section");o.append(s);s.attachShadow({mode:"closed"}).innerHTML="<p style='height:40px'>dana@example.org</p>"</script>`),
 };
 let browser: Browser;
@@ -125,4 +156,21 @@ describe("a page that fights its picture", () => {
     const page = await scan(path);
     expect(page.screenshot && page.cleanPicture && page.homePicture).toBeTruthy();
   }, 30_000);
+});
+
+describe("what is private stays covered in every picture", () => {
+  it.each(["/scripted", "/again", "/ticker", "/field", "/cut", "/fades", "/behind"])("on %s", async (path) => {
+    const r = await scan(path);
+    expect(r.status).toBe("scanned");
+    // No picture is as good as a covered one; an uncovered one is neither.
+    for (const jpeg of [r.screenshot?.jpeg, r.homePicture, r.cleanPicture]) if (jpeg) expect(await green(jpeg)).toBe(0);
+    if (path !== "/again") expect(r.screenshot).toBeTruthy();
+  });
+
+  it("without hours of asking what is in front of what", async () => {
+    const from = performance.now();
+    const r = await scan("/many");
+    expect(r.status).toBe("scanned");
+    expect(performance.now() - from).toBeLessThan(25_000);
+  });
 });

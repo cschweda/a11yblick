@@ -6,6 +6,20 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.42] - 2026-12-26
+
+### Security
+
+The seventh security audit: no critical or high findings, five medium, six low and four informational. Each is described, with what was done, under Security in the README and in the app. No score changes.
+
+- **Pictures cover what moves.** Animations are stopped before form fields, email addresses and phone numbers are covered, so that none of them stands beside its cover in the picture. If something could still be moving and there is anything to cover, there is no picture. A box that is cut off no longer counts as hiding what is behind it, and with more than five boxes in front of a page everything is covered.
+- **Notes stay with what they are about.** A note is tied to the problem or the page itself and no longer to a number that could be given again after a restore. The writer's address stands beside the name. Unseen characters that turn the direction of text are left out.
+- **Notes are missed when they are taken away.** The check compares them with the audit log and looks for the database rules that protect them. The site's report says when notes carry the site's number or address and are not shown.
+- **One account can add 120 notes in an hour and 500 in 24 hours** (`accounts.notesPerHour`, `accounts.notesPerDay`), so that a script cannot fill the disk with notes nobody can delete.
+- **A restore** compares the two records of notes at every note they share, says when any could not be carried over or had been changed before it, and refuses to run while the accounts database is in use (`--force` overrides).
+- **A shared report** is put together for a few readers of each link at a time. A flood of requests is asked to come back.
+- **The button that closes a box** is pressed only in a box that is in front of the page.
+
 ### Changed
 
 - **The checks on GitHub run side by side.** The tests, the W3C test cases, the recorded pages, the scan of the app's own screens and the trap pages each have a machine of their own, and one last step reads all the results and decides. Every check still runs, at the same pace on its machine as before. A part that fails, is stopped or leaves no result fails the whole. `pnpm gates` still runs everything on one computer.

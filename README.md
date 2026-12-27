@@ -172,6 +172,98 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 <!-- audits:start (written by pnpm audits:sync from security/audits.json; do not edit by hand) -->
 
 <details open>
+<summary><strong>December 26, 2026: Seventh red team and blue team audit</strong> (0 critical, 0 high, 5 medium, 6 low, 4 informational; 0 open)</summary>
+
+**Purpose, evidence and limits of the score**
+
+a11yblick keeps a dated, inspectable record of how the pages of a website perform in automated accessibility tests against the Web Content Accessibility Guidelines (WCAG) 2.1, Levels A and AA. It is intended for organizations that must show what was tested, what failed, what was done about it and what remains. The figures it reports can be traced to individual pages, and the rules that produce them are published with the source code, so that a reader who doubts a figure can examine how it was reached.
+
+- **Each failure leads to its evidence.** A reported failure names the page, the element, the WCAG requirement and the engine that reported it, and states how such a failure is corrected. Where the element could be shown, it is outlined in a picture of the page. ([`packages/db/src/views.ts`](packages/db/src/views.ts), [`packages/scan-core/src/scan.ts`](packages/scan-core/src/scan.ts))
+- **The method does not depend on a single test supplier.** Two engines from separate publishers test each page, and a failure found by either is counted, with published exceptions. A third engine is a cross-check that cannot make a test pass or fail. What it alone reports about Level A or AA is referred to a person. ([`packages/scan-core/src/merge.ts`](packages/scan-core/src/merge.ts), [`packages/scan-core/src/cross-check.ts`](packages/scan-core/src/cross-check.ts), [`rule-map/exceptions.json`](rule-map/exceptions.json))
+- **Uncertain results are kept apart.** A test that the engines could not decide is counted neither as passed nor as failed until a person has judged it. While such a question about Level A or AA is open, the score cannot exceed 99.9. ([`packages/db/src/count.ts`](packages/db/src/count.ts), [`packages/db/src/standard.ts`](packages/db/src/standard.ts))
+- **What others were told is on record.** Where a problem can be corrected only by an outside party, a user can record who was told, when it was recorded and what was answered. The app provides no means of changing or deleting such a note. The time is set by the server, and the writer's account address is kept with the note. ([`packages/db/src/notes.ts`](packages/db/src/notes.ts), [`packages/db/migrations-auth/0007_notes.sql`](packages/db/migrations-auth/0007_notes.sql))
+- **Changes to the measure are explained.** The versions of the testing engines are recorded with each scan. A release whose results differ on the project's fixed set of test pages does not pass its own checks until the reason has been written down. ([`corpus/gates.ts`](corpus/gates.ts), [`corpus/ledger/log.md`](corpus/ledger/log.md))
+- **The error rate of the tests is published.** The software is run against the W3C's published test cases and against pages with known defects. The defects it does not detect are listed with those it does. ([`rule-map/proof.json`](rule-map/proof.json), [`rule-map/traps.json`](rule-map/traps.json))
+
+What a score does not show. Automated tests cover part of WCAG 2.1 Levels A and AA; the remainder requires evaluation by a person, including with assistive technology. A score describes the results of specified tests on the pages that could be read, at the times recorded. It does not establish that a website conforms to WCAG or that it satisfies any law, and it is not legal advice.
+
+**What this audit found**
+
+No critical or high findings; five medium, six low and four informational. Ten are fixed, four are mitigated and one, informational, is accepted. Nobody got past a sign-in, a role, the list of what is public or the limits of a shared link. Not covered: the live server, the containers, the proxy the scanner goes out through and the web server in front of them; printing on paper; damaged image files; email; the readings from Voicecap; and a long flood of requests.
+
+**Overall security assessment, for managers and auditors**
+
+This audit found no way into the app and no way to read what a person was not given. Its five medium findings concern the reliability of two kinds of evidence: the notes and the pictures. Three were weaknesses in how notes were attributed, matched or restored, one allowed notes to fill the disk, and one could leave an address readable in a picture. Four of the five are fixed, and the disk is protected by a limit. For its purpose, a private monitor of public websites used by a small number of known people, a11yblick is in sound condition. The largest remaining risks are outside this code: sign-in has no second step, copies of the backups are not sent elsewhere automatically, and one person maintains it.
+
+*What is especially strong or unusual*
+
+- **Two databases, so that one break-in is not two.** Accounts, notes, shared links and the ledger's checkpoints are in a database that the scanner cannot open. In this audit, an attacker assumed to control the scanner could affect which notes a screen showed, but could not alter or remove one. ([`deploy/compose.base.yml`](deploy/compose.base.yml), [`packages/db/src/auth.ts`](packages/db/src/auth.ts))
+- **Notes that the database itself protects.** The refusal to change or delete a note is a rule of the database, and not only of the screens. Each note is also sealed with the one before it. ([`packages/db/migrations-auth/0007_notes.sql`](packages/db/migrations-auth/0007_notes.sql), [`packages/db/src/notes.ts`](packages/db/src/notes.ts))
+- **Shared links that give little away.** A link is a random value of 256 bits, of which the app keeps only a hash. It opens one report on one site and can be turned off at once. The fields it returns are listed in a test, so that a new one cannot be added unnoticed. ([`apps/web/server/utils/shared.ts`](apps/web/server/utils/shared.ts), [`apps/web/test/access.test.ts`](apps/web/test/access.test.ts))
+- **If in doubt, no picture.** When the app cannot establish that private parts of a page are covered, it keeps no picture. The page is still tested and scored. ([`packages/scan-core/src/scan.ts`](packages/scan-core/src/scan.ts), [`packages/scan-core/src/page-agent.js`](packages/scan-core/src/page-agent.js))
+- **One gate for every request.** Each request passes the same check of session, origin and role before any screen or answer is prepared. An address that is not on the short list of open ones is refused without a session. ([`apps/web/server/middleware/01.gate.ts`](apps/web/server/middleware/01.gate.ts))
+- **A guarded way out to the internet.** The scanner reaches websites only through a small proxy that refuses private and internal addresses. ([`apps/egress-proxy/src/proxy.ts`](apps/egress-proxy/src/proxy.ts), [`packages/net-policy/src/index.ts`](packages/net-policy/src/index.ts))
+- **Findings become tests.** The tests written for past findings run before each release, so a fault that was corrected is caught if it returns. ([`packages/scan-core/test/hostile-picture.test.ts`](packages/scan-core/test/hostile-picture.test.ts), [`packages/cli/test/ops.test.ts`](packages/cli/test/ops.test.ts))
+
+*Questions a careful reader asks*
+
+- **Can the notes be relied on as a record of what was said?** They show that a named account recorded certain words at a certain time, and that the words have not been changed through the app since. They do not prove that a message was sent or received: the original email is the evidence of that and should be kept. Someone with full control of the server could rewrite the record, which only a copy held elsewhere would show.
+- **Can a shared link reach the wrong person?** Yes. A link opens for whoever holds it, and it can be forwarded. It shows one report about pages of a website, with form contents, email addresses and phone numbers covered where they are recognised. Every working link is listed with who made it, and can be turned off.
+- **The project audits itself. What is that worth?** It finds faults, as this audit did, and publishes them with what was done. It is not independent. An outside penetration test has not been carried out.
+- **Does the organization depend on one person?** For changes to the software, at present yes. The app runs without daily attention, its source is open, and there is a written guide for a stand-in, but no stand-in has been named.
+- **Could personal data be stored by accident?** It is possible. Email addresses and phone numbers are recognised by pattern, and text inside a photograph is not covered, so what a public page shows there can be kept in its picture. Finding 01 was a fault of this kind.
+
+*Safe today, and worth looking into*
+
+| What | How it stands | What would make it better |
+|---|---|---|
+| **A second step at sign-in** | An email address and a password, with a lock after repeated failures. | Add two-step sign-in or the organization's single sign-on, first for superadmins. |
+| **A copy of the records elsewhere** | Nightly backups are kept on the same server. The latest seal of the notes and of the ledger can be written down by hand. | Send backups to a second place automatically. That would also settle most questions about tampering. |
+| **Older pictures** | Pictures taken before this version may have the fault in finding 01. Each is replaced when its page is next scanned. | Run a full scan of every site after the update. |
+| **Links made by people who have left** | A shared link goes on working when its maker's account is disabled, because its readers still need it. It ends after a year. | Look through a person's links when their account is closed. |
+| **A growing record of notes** | Every note is read and checked each time a site's report is opened. | Check only what is new, once there are many thousands. |
+| **Closed parts of a page** | Finding 14 of the sixth audit is still open: a closed part of a page is not tested, and the score does not say so. | Refer such a page to a person, so that it stops at 99.9. |
+| **Someone to notice an outage** | The status page is on the same server as the app. | Have an outside service ask the health address. |
+| **A second maintainer, and an outside test** | One maintainer, and seven audits by the project itself. | Name a stand-in, and commission an independent penetration test before wider use. |
+
+- **Audited:** commit `e137d88`; fixes in `8b0c223`
+- **Scope:** Everything added since the sixth audit, chiefly the reports that can be shared by link, the permanent notes, the speed changes in 1.0.41, and the pictures of pages; and the sign-in, the roles and the public pages around them. Two halves, worked separately.
+- **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app, invented databases and small hostile pages. No request was sent to a running instance. Blue team: each finding was checked against the code. For most of them a test was written that failed on the old code and passes on the new. The red team's own picture attacks were run again on the fixed scanner and uncovered nothing. Automated reviews of the fixes then found gaps in those for findings 07 and 10, which were closed, each with a test.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | Medium | **Moving text could be uncovered in a stored picture.** Before a picture of a page is taken, form fields, email addresses and phone numbers are covered where they stand. The program that takes the picture then stops everything that moves, which can shift it. An address in moving text could so stand beside its cover, and be readable in the picture. | Everything that moves is now stopped first and covered afterwards. If something could still be moving once the picture is taken, and the page has anything to cover, no picture is kept. Pictures taken before this version stay as they are until their page is scanned again. | Fixed |
+| 02 | Medium | **A note could be shown under a different problem.** A note was tied to a problem or a page by its number. After an older backup is restored, a number can be given to something else, and the note would then have been shown there. | A note is now tied to what the problem is and to the address of the page. An older note is shown only where the kind of problem and the date it was found match too. | Fixed |
+| 03 | Medium | **A restore could leave notes out without saying so.** Notes written since a backup are carried over when it is restored. If the two records had gone different ways, or there was no database to read notes from, some could be left behind with no message. | The two records are compared at every note they share. If they differ, or if there was nothing to read, the restore says so and names the file to keep. | Fixed |
+| 04 | Medium | **A note could be signed with someone else's name.** People can change their own name in the app. Someone could take a colleague's name, write a permanent note, and change it back. The database and the downloaded file held the writer's address, but the screen and the report showed only the name. | The writer's address, which they cannot change, now stands beside the name wherever a note is shown. | Fixed |
+| 05 | Medium | **One account could fill the disk with notes.** Notes cannot be deleted, and there was no limit on how fast they were added. In the test, one account wrote 5,356 long notes in 12 seconds, about 971 megabytes. The report on them then held up the app for some seconds. | One account can add 120 notes in an hour and 500 in 24 hours. The report still reads every note each time it is opened, so it will slow as the record grows. | Mitigated |
+| 06 | Low | **A box that was cut off could count as hiding what is behind it.** Where a box in front of a page hides a form field or an address, no cover is drawn over the box. A box that the page had cut off with an old style rule, or that faded, was still taken to hide what was behind it. | A box that is cut off no longer counts, and every kind of box is tested at 81 points. | Fixed |
+| 07 | Low | **The removal of the newest notes was not noticed.** Each note is sealed with the one before it, so a change or a gap in the middle shows. Notes taken off the end did not show, nor did the removal of the database rules that refuse changes. Both need direct access to the database file. | The check now compares the notes with the audit log, where the seal of each note is also written, and looks for the rules themselves. After a restore, notes that were changed or missing before it are still reported. Someone who controls the server and alters both records could still hide it; a copy kept elsewhere would show that. | Mitigated |
+| 08 | Low | **A scanner that was taken over could hide a site's notes.** A site's notes are shown from the day the site was added. That day is kept in the database the scanner can write, so a scanner under someone else's control could move it and make the notes disappear from the site's screens. The notes themselves were out of its reach. | The site's report now says how many notes carry the site's number or address and are not shown. An admin can download every note. | Mitigated |
+| 09 | Low | **A restore could run while the app was in use.** The restore checked that the scanner had stopped, but not the app. A note written during a restore would have been lost. | The restore refuses to run while anything has the accounts database open, unless it is forced. | Fixed |
+| 10 | Low | **A shared report could be opened without limit.** Anyone with a link could ask for the report many times at once. For an invented report of 5,000 pages each answer was about 15 megabytes, and five at a time used nearly all the memory the app is allowed. The app did not stop. | For each link, two are put together at a time, twenty wait, and the rest are asked to come back. An answer that has not been read to its end after two minutes is cut off. The size of a report is not limited. | Mitigated |
+| 11 | Low | **A note could read differently from what is stored.** Certain unseen characters turn the direction of text. With them, a note could show its words in another order than the one stored. | These characters are left out when a note is written, and the note is then sealed. | Fixed |
+| 12 | Informational | **The scanner could press the wrong button.** A site's settings can name a button that closes a box in front of the page. If another dialog on the page had a button of the same name, that one could be pressed. | Only a button in a box that is in front of the page is pressed. | Fixed |
+| 13 | Informational | **A page with many boxes made its picture slow.** With 200 phone numbers behind 40 boxes, working out what hides what took about 42 seconds. | The number of places to cover is checked first, and with more than five boxes everything is covered. | Fixed |
+| 14 | Informational | **Two reports did not check the kind of address in a link.** Page addresses in the shared reports were made into links without the check used elsewhere in the app. Browsers would have refused to run a harmful one, and the scanner stores only web addresses. | The same check is used in both reports. | Fixed |
+| 15 | Informational | **A shared link may be written in the web server's log.** The app keeps only a hash of a shared link. The web server in front of it may write the address of each request to its own log, and the link is in that address. | Accepted. Whoever can read that log controls the server, and can read the results directly. A link gives one report, ends after a year, and can be turned off at any time. | Accepted |
+
+**What was attacked and held:**
+
+- No page or answer meant for one role or site was given to another.
+- A shared link gave its own report and the pictures in it, and nothing else: no score, note, name or other site.
+- A link that had been turned off or had run out opened nothing.
+- The app has no way to change or delete a note, and the database refused every attempt that left its rules in place.
+- A date, a name or a number sent along with a note was ignored.
+- Text from a scanned page could not run as a script on any screen.
+- Requests made from another website on behalf of someone signed in were refused.
+- No note, email address or shared link could be read from the public pages.
+- The faster code in 1.0.41 gave the same results as the code before it on thousands of invented cases.
+- No package that the app runs on had a known security advisory.
+
+</details>
+
+<details>
 <summary><strong>December 25, 2026: Sixth red team and blue team audit</strong> (0 critical, 2 high, 8 medium, 6 low, 3 informational; 1 open)</summary>
 
 **Purpose, evidence and limits of the score**

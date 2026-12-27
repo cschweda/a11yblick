@@ -17,7 +17,7 @@ const from = (id: number) => (props.pictures ? `${props.pictures}/${id}` : undef
       <p><strong>{{ times(s.elements) }} in this content {{ s.elements === 1 ? "fails" : "fail" }} the tests, on {{ plural(s.pages.length, "page") }} of {{ site }}.</strong> The content is supplied by <span class="mono">{{ s.host }}</span> and shown inside {{ s.pages.length === 1 ? "the page" : "these pages" }}. Only {{ nameOf(s) }} can correct it.</p>
       <section v-for="p in s.pages" :key="p.id" class="rep-page" :aria-label="`${nameOf(s)} on ${p.url}`">
         <h4>On this page</h4>
-        <p class="rep-urls"><a :href="p.url" rel="noopener noreferrer">{{ p.url }}</a></p>
+        <p class="rep-urls"><a :href="webAddress(p.url) ?? undefined" rel="noopener noreferrer">{{ p.url }}</a></p>
         <template v-if="p.picture">
           <ShotView :page-id="p.picture.pageId" :width="p.picture.width" :height="p.picture.height" :version="p.picture.at" :focus="p.picture" :from="from(p.picture.pageId)" outline entire :alt="`The content from ${nameOf(s)}, outlined in blue, in a picture of the page.`" />
           <p class="small muted">The page as it was on <AppTime :at="p.picture.at" format="date" />. The first content from {{ s.host }} on it is outlined in blue. Other outlines, if there are any, mark other results of the scan.</p>
@@ -51,7 +51,7 @@ const from = (id: number) => (props.pictures ? `${props.pictures}/${id}` : undef
         <table class="t">
           <caption class="sr-only">Other content from elsewhere</caption>
           <thead><tr><th scope="col" class="count">No.</th><th scope="col">From</th><th scope="col">Pages</th></tr></thead>
-          <tbody><tr v-for="(q, nth) in noFailure" :key="q.host"><td class="count num">{{ fmtInt(nth + 1) }}</td><th scope="row">{{ nameOf(q) }}<div v-if="q.name" class="small mono" style="font-weight: 400">{{ q.host }}</div><slot name="quiet" :host="q.host" :who="nameOf(q)" /></th><td class="rep-urls"><div v-for="p in q.pages.slice(0, 10)" :key="p.id"><a :href="p.url" rel="noopener noreferrer">{{ p.url }}</a></div><div v-if="q.pages.length > 10" class="small muted">and {{ plural(q.pages.length - 10, "more page") }}</div></td></tr></tbody>
+          <tbody><tr v-for="(q, nth) in noFailure" :key="q.host"><td class="count num">{{ fmtInt(nth + 1) }}</td><th scope="row">{{ nameOf(q) }}<div v-if="q.name" class="small mono" style="font-weight: 400">{{ q.host }}</div><slot name="quiet" :host="q.host" :who="nameOf(q)" /></th><td class="rep-urls"><div v-for="p in q.pages.slice(0, 10)" :key="p.id"><a :href="webAddress(p.url) ?? undefined" rel="noopener noreferrer">{{ p.url }}</a></div><div v-if="q.pages.length > 10" class="small muted">and {{ plural(q.pages.length - 10, "more page") }}</div></td></tr></tbody>
         </table>
       </div>
     </section>

@@ -139,11 +139,12 @@ export function checkImages(value: unknown, most: number): { images: { at: Resol
   };
 }
 
-export function checkShot(value: unknown, maxMarks: number): { ok: boolean; marks: ShotMark[]; width: number; height: number } {
+export function checkShot(value: unknown, maxMarks: number): { ok: boolean; marks: ShotMark[]; hidden: number; width: number; height: number } {
   const v = record(value, "its picture");
   const marks = Array.isArray(v.marks) ? v.marks.slice(0, maxMarks) : [];
   return {
     ok: v.ok === true,
+    hidden: checkNumber(v.hidden),
     width: Math.max(1, checkNumber(v.width)),
     height: Math.max(1, checkNumber(v.height)),
     marks: marks.map((one) => {
