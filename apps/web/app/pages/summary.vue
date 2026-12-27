@@ -68,7 +68,6 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
             <div><dt>Times checked</dt><dd>{{ fmtInt(site.scans) }}</dd></div>
             <div><dt>Last checked</dt><dd><AppTime v-if="site.lastScanAt" :at="site.lastScanAt" /><span v-else>Not yet</span></dd></div>
           </dl>
-          <img v-if="site.picture" class="homepic pub-pic" :src="site.picture" :alt="`The home page of ${site.name}`" width="1280" height="800" loading="lazy" />
         </div>
         <div class="pub-grid">
           <div>
@@ -78,6 +77,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
             <ScoreStanding :held="site.held" :waiting="site.waiting" unit="test" :score="site.score" :provisional="site.provisional" :pages-not-read="site.pagesNotRead" :pages-set-aside="site.pagesSetAside" :parts-left-out="site.partsLeftOut" :pages-included="site.pages" noun="web page" />
             <EmbeddedNote v-if="site.score !== null" :embedded="site.embedded" :failed="site.failed" unit="test" />
             <p v-if="site.score === null" class="muted"><template v-if="site.pagesNotRead">Not scored: {{ site.pagesNotRead }} of {{ site.pages + site.pagesNotRead }} web pages could not be read on the last check.</template><template v-else>No score yet: no web page of this site has been read.</template></p>
+            <img v-if="site.picture" class="homepic pub-pic" :src="site.picture" :alt="`The home page of ${site.name}`" width="1280" height="800" loading="lazy" />
           </div>
           <div>
             <p class="label">Change over time</p>
