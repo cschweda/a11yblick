@@ -30,7 +30,9 @@ const first = computed(() => known.value[0]);
 const last = computed(() => known.value.at(-1));
 // Many dots are drawn smaller, so that they stay dots.
 const dot = computed(() => (known.value.length <= 25 ? 7 : known.value.length <= 60 ? 5 : 3));
-const day = (at: string) => fmtDate(at, tz.value, "date");
+// Two ends on one day are told apart by the hour.
+const oneDay = computed(() => !!first.value && !!last.value && fmtDate(first.value.at, tz.value, "date") === fmtDate(last.value.at, tz.value, "date"));
+const day = (at: string) => fmtDate(at, tz.value, oneDay.value ? "short" : "date");
 const summary = computed(() => trendText(known.value, tz.value, props.label));
 
 const pointed = ref<number | null>(null);

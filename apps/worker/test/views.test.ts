@@ -46,6 +46,7 @@ import {
   siteScore,
   siteSummaries,
   updateSite,
+  whyNotCounted,
 } from "@a11yblick/db";
 import { loadRuleMap, scoredCriteria } from "@a11yblick/scan-core";
 import type { SpotResult } from "../src/spot-check.ts";
@@ -730,6 +731,23 @@ describe("each engine's own figure", () => {
   });
 });
 
+describe("why a failure one engine reports is not in the score", () => {
+  const asked = (outcome: "passed" | "failed" | "needsReview") => ({ outcome, issues: outcome === "failed" ? [1] : [], asks: [7] });
+  it("names the one reason that holds", () => {
+    expect(whyNotCounted({ outcome: "passed", issues: [], asks: [] }, "passed", false, ["w3c-exception"])).toBe("exception");
+    expect(whyNotCounted(asked("needsReview"), "needsReview", true, ["low-trust"])).toBe("waiting");
+    // On the published list, while a question from elsewhere about the same check waits or was judged: the list is the reason.
+    expect(whyNotCounted(asked("needsReview"), "needsReview", true, ["w3c-exception"])).toBe("exception");
+    expect(whyNotCounted(asked("passed"), "passed", false, ["w3c-exception"])).toBe("exception");
+    expect(whyNotCounted(asked("passed"), "passed", false, ["low-trust"])).toBe("person");
+    expect(whyNotCounted(asked("needsReview"), "needsReview", false, ["low-trust"])).toBe("person");
+    expect(whyNotCounted({ outcome: "failed", issues: [1], asks: [] }, "passed", false, [])).toBe("marked");
+    expect(whyNotCounted(asked("failed"), "failed", true, [])).toBeNull();
+    // A reason nobody has foreseen is said to be one, never put down to another.
+    expect(whyNotCounted({ outcome: "passed", issues: [], asks: [] }, "passed", false, [])).toBe("other");
+  });
+});
+
 describe("the public summary", () => {
   const choice = () => ({ owner: "Harbor County", contactName: "Ada Admin", contactEmail: "ada@example.org", siteIds: [r.siteId] });
 
@@ -756,18 +774,67 @@ describe("the public summary", () => {
   it("carries scores and dates and nothing that names a finding, a page or a person", () => {
     const summary = publicSummary(r.db, choice());
     expect(Object.keys(summary).sort()).toEqual(["contact", "engines", "owner", "sites"]);
-    expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "failed", "first", "held", "lastScanAt", "name", "pages", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "scans", "score", "splits", "trend"]);
+    expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "failed", "first", "held", "lastScanAt", "name", "pages", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "scans", "score", "scoredSince", "splits", "trend", "waiting"]);
     // How the score is made: each engine's own figure, as the overview shows it, and nothing more about either.
     const { score, engines } = siteEvidence(r.db, r.siteId)!;
     expect(summary.sites[0]).toMatchObject({ passed: score.passed, failed: score.failed });
     expect(Object.keys(summary.sites[0]!.splits).sort()).toEqual(["alfa", "axe"]);
-    for (const engine of ["alfa", "axe"] as const) expect(summary.sites[0]!.splits[engine]).toEqual({ score: engines[engine].score, passed: engines[engine].passed, failed: engines[engine].failed });
+    for (const engine of ["alfa", "axe"] as const) expect(summary.sites[0]!.splits[engine]).toEqual({ score: engines[engine].score, passed: engines[engine].passed, failed: engines[engine].failed, notCounted: { exception: expect.any(Number), waiting: expect.any(Number), person: expect.any(Number), marked: expect.any(Number), other: 0 } });
     for (const point of summary.sites[0]!.trend) expect(Object.keys(point).sort()).toEqual(["at", "provisional", "score"]);
     const text = JSON.stringify(summary);
     const paths = (r.db.prepare("select url from pages where site_id = ?").all(r.siteId) as { url: string }[]).map((p) => new URL(p.url).pathname).filter((path) => path.length > 1);
     expect(paths.length).toBeGreaterThan(0);
     for (const path of paths) expect(text).not.toContain(path);
     for (const word of ["snippet", "issue", "check", "criteria", "requested", "accessible name"]) expect(text).not.toContain(word);
+  });
+
+  it("gives every number the score is made of, so that a reader can work it out", () => {
+    // One check that passed is given a question nobody has answered.
+    const result = r.db.prepare("select r.id, r.pairs from page_results r join pages p on p.latest_scanned_result_id = r.id where p.site_id = ? order by r.id limit 1").get(r.siteId) as { id: number; pairs: string };
+    const pairs = JSON.parse(result.pairs) as Record<string, { outcome: string; asks?: number[] }>;
+    Object.values(pairs).find((pair) => pair.outcome === "passed")!.asks = [999_999];
+    r.db.prepare("update page_results set pairs = ? where id = ?").run(JSON.stringify(pairs), result.id);
+    const site = publicSummary(r.db, choice()).sites[0]!;
+    const waiting = siteScore(r.db, r.siteId).waiting;
+    r.db.prepare("update page_results set pairs = ? where id = ?").run(result.pairs, result.id);
+    expect(site.waiting).toBe(waiting);
+    expect(site.waiting).toBeGreaterThan(0);
+    expect(site.score).toBe(Math.round((site.passed / (site.passed + site.failed + site.waiting)) * 1000) / 10);
+  });
+
+  it("says of every failure an engine reports and the score does not count, why it does not", () => {
+    const site = () => publicSummary(r.db, choice()).sites[0]!;
+    const apart = (engine: "alfa" | "axe") => Object.values(site().splits[engine].notCounted).reduce((n, m) => n + m, 0);
+    const agrees = () => {
+      for (const engine of ["alfa", "axe"] as const) {
+        const { total, countedAs } = engineDetail(r.db, r.siteId, { engine, outcome: "failed", limit: 0 });
+        expect(total).toBeGreaterThan(0);
+        expect(apart(engine)).toBe(total - (countedAs.failed ?? 0));
+      }
+    };
+    agrees();
+    // A failure a person marks as incorrect leaves the score at once, and the summary says that is why.
+    const row = engineDetail(r.db, r.siteId, { engine: "axe", outcome: "failed", limit: 500 }).rows.find((x) => x.reconciled === "failed" && x.issues.length === 1 && x.questions.waiting === 0)!;
+    const before = site().splits.axe.notCounted.marked;
+    markIssue(r.db, row.issues[0]!.id, "false-positive", "test: why it is not counted", "ada@example.org");
+    expect(site().splits.axe.notCounted.marked).toBeGreaterThan(before);
+    agrees();
+    markIssue(r.db, row.issues[0]!.id, "open", "test: put back", "ada@example.org");
+    expect(site().splits.axe.notCounted.marked).toBe(before);
+  });
+
+  it("ends the trend at the score as it is now, when a person's decision has moved it since the last scan", () => {
+    const site = () => publicSummary(r.db, choice()).sites[0]!;
+    const now = site();
+    const kept = r.db.prepare("select id, score from score_history where site_id = ?").all(r.siteId) as { id: number; score: number | null }[];
+    r.db.prepare("update score_history set score = 1.5 where site_id = ? and score is not null").run(r.siteId);
+    const { lastInsertRowid } = r.db.prepare("insert into score_history (site_id, cause, note, at, score, passed, failed, needs_review, pages_included, pages_excluded, false_positives) values (?, 'review', 'a verdict', '2030-01-01T00:00:00.000Z', ?, 1, 0, 0, 1, 0, 0)").run(r.siteId, now.score);
+    const moved = site();
+    expect(moved.trend.at(-1)).toEqual({ at: "2030-01-01T00:00:00.000Z", score: now.score, provisional: false });
+    expect(moved.change).toBe(Math.round((moved.trend.at(-1)!.score - moved.trend[0]!.score) * 10) / 10);
+    r.db.prepare("delete from score_history where id = ?").run(lastInsertRowid);
+    for (const k of kept) r.db.prepare("update score_history set score = ? where id = ?").run(k.score, k.id);
+    expect(site().trend).toEqual(now.trend);
   });
 
   it("gives each engine's figure as it is now, when a page is set aside and put back", () => {
