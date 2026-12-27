@@ -3,6 +3,7 @@ useHead({ title: "Your account · a11yblick" });
 const me = useMe();
 const name = ref(me.value?.user.name ?? "");
 const current = ref("");
+const code = ref("");
 const next = ref("");
 // Times are shown in the instance's own zone unless this person chose another.
 const own = useInstanceTimeZone();
@@ -28,7 +29,7 @@ async function send(what: string, body: Record<string, unknown>, done: string) {
     await api("/api/auth/account", { method: "POST", body });
     said.value = done;
     if (what === "name" && me.value) me.value.user.name = name.value;
-    if (what === "password") (current.value = ""), (next.value = "");
+    if (what === "password") (current.value = ""), (code.value = ""), (next.value = "");
   } catch (e) {
     error.value = (e as Error).message;
   } finally {
@@ -71,9 +72,10 @@ async function everywhere() {
       </form>
     </section>
     <section class="section grid12" aria-labelledby="a-pass">
-      <div class="col-4"><h2 id="a-pass">Password</h2><p class="small muted">Changing it signs you out everywhere else.</p></div>
-      <form class="col-8 form" @submit.prevent="send('password', { currentPassword: current, newPassword: next }, 'Password changed. Your other sessions were signed out.')">
+      <div class="col-4"><h2 id="a-pass">Password</h2><p class="small muted">Changing it signs you out everywhere else.<template v-if="me?.user.role === 'superadmin'"> Invitations and links for a new password that you made and nobody has used stop working too.</template></p></div>
+      <form class="col-8 form" @submit.prevent="send('password', { currentPassword: current, code, newPassword: next }, 'Password changed. Your other sessions were signed out.')">
         <div class="field"><label for="current">Current password</label><input id="current" v-model="current" class="inp full" type="password" autocomplete="current-password" required /></div>
+        <div v-if="me?.user.twoStep" class="field"><label for="pass-code">Code from the app, or a backup code</label><input id="pass-code" v-model="code" class="inp full" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" required maxlength="40" /></div>
         <PasswordFields id="next" v-model="next" label="New password" />
         <div><UButton type="submit" :disabled="!!busy">Change the password</UButton></div>
       </form>
@@ -82,7 +84,7 @@ async function everywhere() {
     <section class="section grid12" aria-labelledby="a-out">
       <div class="col-4"><h2 id="a-out">Sessions</h2></div>
       <div class="col-8 stack">
-        <p>A session ends after 8 hours without use, and after 14 days in any case.</p>
+        <p>A session ends after 8 hours without use, and after 14 days in any case.<template v-if="me?.user.role === 'superadmin'"> When you sign out everywhere, invitations and links for a new password that you made and nobody has used stop working too.</template></p>
         <div><UButton color="neutral" variant="outline" @click="everywhere">Sign out everywhere</UButton></div>
       </div>
     </section>

@@ -57,7 +57,7 @@ async function judge(row: ReviewRow, verdict: "pass" | "fail" | "unreviewed", no
   busy.value = row.id;
   error.value = "";
   try {
-    const { items } = await api<{ items: number }>(`/api/review/${row.id}`, { method: "POST", body: { verdict, everywhere: data.value.grouped, ...(note ? { note } : {}) } });
+    const { items } = await api<{ items: number }>(`/api/review/${row.id}`, { method: "POST", body: { verdict, everywhere: data.value.grouped, ...(verdict === "pass" ? { shown: row.shown } : {}), ...(note ? { note } : {}) } });
     const on = items > 1 ? `, on ${plural(items, "page")}` : "";
     said.value = verdict === "unreviewed" ? `Taken back: the verdict on “${row.title}”, ${row.nodePath ?? "the page as a whole"}${on}.` : `Recorded: a ${verdict === "pass" ? "pass" : "failure"} for “${row.title}”, ${row.nodePath ?? "the page as a whole"}${on}.`;
     noting.value = 0;

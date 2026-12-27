@@ -1344,6 +1344,8 @@ export interface ReviewRow {
   /** the size of the picture kept of an image that could not be read (§5.12) */
   picture: { width: number; height: number } | null;
   lastSeenScan: number;
+  /** names what a verdict rests on, as it is now: sent back with a pass */
+  shown: string;
   verdict: "unreviewed" | "pass" | "fail";
   reviewer: string | null;
   note: string | null;
@@ -1399,17 +1401,21 @@ function reviewWhere(db: Db, siteId: number, filter: ReviewFilter, named = Boole
   return { where: where.join(" and "), args, alike };
 }
 
+/** What a verdict on one item rests on, and whether it was judged. A scan or another person can change it while someone looks at the list. */
+const SEEN = ["verdict", "reviewer", "agreement", "snippet", "measured", "focus_seen", "image_text", "picture", "evidence"] as const;
+const seenOf = (r: Record<(typeof SEEN)[number], string | null>): string => shownKey(SEEN.map((column) => JSON.stringify(r[column])));
+
 const REVIEW_ORDER = "r.check_id, p.url, r.id";
 
 function reviewRows(db: Db, where: string, args: (string | number)[], tail = ""): ReviewRow[] {
   return (
     db
       .prepare(
-        `select r.id, r.page_id, p.url, r.check_id, c.name, r.node_path, r.snippet, r.agreement, r.criteria, r.measured, r.focus, r.image_text, r.place, r.picture, r.last_seen_scan, r.verdict, r.reviewer, r.note, r.reviewed_at, r.basis, r.reopened, n.body as notes
+        `select r.id, r.page_id, p.url, r.check_id, c.name, r.node_path, r.snippet, r.agreement, r.criteria, r.measured, r.focus, r.image_text, r.place, r.picture, r.focus_seen, r.evidence, r.last_seen_scan, r.verdict, r.reviewer, r.note, r.reviewed_at, r.basis, r.reopened, n.body as notes
          from review_items r join pages p on p.id = r.page_id left join engine_notes n on n.id = r.note_id left join checks c on c.id = r.check_id where ${where} order by ${REVIEW_ORDER} ${tail}`,
       )
-      .all(...args) as { id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; measured: string | null; focus: string | null; image_text: string | null; place: string | null; picture: string | null; last_seen_scan: number; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null; basis: ReviewRow["basis"]; reopened: string | null; notes: string | null }[]
-  ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), help: (({ wrong, fix }) => ({ wrong, fix }))(checkHelp(r.check_id, titleOf(r.check_id, r.name))), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: storedTexts(stored(r.criteria)), measured: storedMeasure(r.measured), focus: storedNumbers<NonNullable<ReviewRow["focus"]>>(r.focus, "pixels", "strong", "width", "height"), imageText: storedNumbers<NonNullable<ReviewRow["imageText"]>>(r.image_text, "words", "missing"), place: storedNumbers<NonNullable<ReviewRow["place"]>>(r.place, "x", "y", "w", "h"), picture: storedNumbers<NonNullable<ReviewRow["picture"]>>(r.picture, "width", "height"), lastSeenScan: r.last_seen_scan, verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at, basis: r.basis, reopened: storedReopened(r.reopened), notes: storedNotes(r.notes) }));
+      .all(...args) as { id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; measured: string | null; focus: string | null; image_text: string | null; place: string | null; picture: string | null; focus_seen: string | null; evidence: string | null; last_seen_scan: number; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null; basis: ReviewRow["basis"]; reopened: string | null; notes: string | null }[]
+  ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), help: (({ wrong, fix }) => ({ wrong, fix }))(checkHelp(r.check_id, titleOf(r.check_id, r.name))), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: storedTexts(stored(r.criteria)), measured: storedMeasure(r.measured), focus: storedNumbers<NonNullable<ReviewRow["focus"]>>(r.focus, "pixels", "strong", "width", "height"), imageText: storedNumbers<NonNullable<ReviewRow["imageText"]>>(r.image_text, "words", "missing"), place: storedNumbers<NonNullable<ReviewRow["place"]>>(r.place, "x", "y", "w", "h"), picture: storedNumbers<NonNullable<ReviewRow["picture"]>>(r.picture, "width", "height"), lastSeenScan: r.last_seen_scan, shown: seenOf(r), verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at, basis: r.basis, reopened: storedReopened(r.reopened), notes: storedNotes(r.notes) }));
 }
 
 export function reviewList(db: Db, siteId: number, filter: ReviewFilter = {}): { total: number; rows: ReviewRow[] } {
@@ -1513,7 +1519,7 @@ export { reportedFailure } from "./store.ts";
  * beside the score ("confirmed by review"). It never makes a test passed or
  * failed (§7.4, §8.3); 100 waits until every one is judged a pass (§7.2).
  */
-export function setVerdict(db: Db, itemId: number, verdict: "unreviewed" | "pass" | "fail", reviewer: string, note: string | null = null, options: { everywhere?: boolean } = {}): { siteId: number; items: number } {
+export function setVerdict(db: Db, itemId: number, verdict: "unreviewed" | "pass" | "fail", reviewer: string, note: string | null = null, options: { everywhere?: boolean; shown?: string | undefined } = {}): { siteId: number; items: number } {
   const item = db.prepare("select site_id, verdict, agreement, measured_meets from review_items where id = ?").get(itemId) as { site_id: number; verdict: string; agreement: string; measured_meets: number | null } | undefined;
   if (!item) throw new Error("no such item");
   // An engine reported a failure, and this says that it is wrong: a false positive, which always carries its reason (§8.3).
@@ -1523,12 +1529,13 @@ export function setVerdict(db: Db, itemId: number, verdict: "unreviewed" | "pass
   // One judgment for the same element on every page never writes over another person's.
   if (options.everywhere && verdict !== "unreviewed" && item.verdict !== "unreviewed") throw new Error("Someone has judged this already. Load the page again to see their verdict.");
   const which = options.everywhere ? `id in (select r.id from review_items g join review_items r on ${sameAs} where g.id = ?)` : "id = ?";
-  const done = judged(db, item.site_id, verdict === "unreviewed" ? `a verdict in Needs review was taken back` : `a result in Needs review was judged a ${verdict}`, () =>
-    verdict === "unreviewed"
+  const done = judged(db, item.site_id, verdict === "unreviewed" ? `a verdict in Needs review was taken back` : `a result in Needs review was judged a ${verdict}`, () => {
+    if (options.shown !== undefined) sameAsShown(seenOf(db.prepare(`select ${SEEN.join(", ")} from review_items where id = ?`).get(itemId) as Parameters<typeof seenOf>[0]), options.shown);
+    return verdict === "unreviewed"
       ? db.prepare(`update review_items set verdict = 'unreviewed', reviewer = null, note = null, reviewed_at = null, basis = null, passed_evidence = null where ${which}`).run(itemId)
       : // A pass covers what was there: when a scan finds something else in a closed part, it falls (§5.16).
-        db.prepare(`update review_items set verdict = ?1, reviewer = ?2, note = ?3, reviewed_at = ?4, basis = null, reopen_scan = null, passed_evidence = case when ?1 = 'pass' then evidence end where ${which.replace("?", "?5")}`).run(verdict, reviewer, note?.trim() || null, new Date().toISOString(), itemId),
-  );
+        db.prepare(`update review_items set verdict = ?1, reviewer = ?2, note = ?3, reviewed_at = ?4, basis = null, reopen_scan = null, passed_evidence = case when ?1 = 'pass' then evidence end where ${which.replace("?", "?5")}`).run(verdict, reviewer, note?.trim() || null, new Date().toISOString(), itemId);
+  });
   return { siteId: item.site_id, items: Number(done.changes) };
 }
 

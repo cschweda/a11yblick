@@ -1,7 +1,7 @@
 import type { H3Event } from "h3";
 import config from "../../../../a11yblick.config.ts";
 import { core } from "./core";
-import { clearSessionCookie, fail, record, sessionOf } from "./http";
+import { clearSessionCookie, fail, record, sessionOf, text } from "./http";
 
 const MAX_WRONG: number = config.accounts.passwordChange.maxWrong;
 const WINDOW_MS = config.accounts.passwordChange.windowMinutes * 60_000;
@@ -29,7 +29,9 @@ function counted(tries: Map<number, number[]>, userId: number): number | null {
  * session must not be a way to guess either. Only a right one clears its own
  * count, and otherwise it runs out with time.
  */
-export async function confirmPerson(event: H3Event, given: { password: string; code?: string }): Promise<void> {
+export async function confirmPerson(event: H3Event, given: { password: string; code?: string | undefined }): Promise<void> {
+  // Nothing was typed there: that is no try, and is not counted as one.
+  if (given.code !== undefined && !given.code.trim()) return fail(400, "Type a code from your authenticator app, or a backup code, as well.");
   const session = sessionOf(event);
   const { accounts, auth } = await core();
   const userId = session.user.id;
@@ -49,6 +51,32 @@ export async function confirmPerson(event: H3Event, given: { password: string; c
     const code = given.code;
     await confirmCode(event, () => auth.useCode(accounts, userId, code), "That code is not right, or was used already. Wait for the next one in your app, and type that.");
   }
+}
+
+/** The code that was sent, for somebody who has two-step sign-in on: then the password alone does not do. */
+export async function codeIfOn(event: H3Event, given: unknown): Promise<string | undefined> {
+  const { accounts, auth } = await core();
+  return auth.twoStepState(accounts, sessionOf(event).user.id).on ? text(given, 100) : undefined;
+}
+
+// Sessions whose person has just said again who they are, and until when. By the session's own secret, never by its number, which can be used again.
+const sure = new Map<string, number>();
+
+export function rememberConfirmed(event: H3Event): void {
+  const now = Date.now();
+  for (const [key, until] of sure) if (until <= now) sure.delete(key);
+  sure.set(sessionOf(event).csrf, now + config.accounts.confirmedMinutes * 60_000);
+}
+
+/**
+ * For what gives somebody access, or changes how another person signs in: the
+ * session alone is not enough, because it may have been stolen, and what is
+ * done here would outlast it. The screen asks for the password when it is
+ * told to, and sends the same again.
+ */
+export function needsConfirmed(event: H3Event): void {
+  if ((sure.get(sessionOf(event).csrf) ?? 0) > Date.now()) return;
+  fail(403, "Type your password again first.", { confirm: true });
 }
 
 /** Look at a code, within the limit on wrong ones. What `look` answers, unless it is null: then it was wrong. */

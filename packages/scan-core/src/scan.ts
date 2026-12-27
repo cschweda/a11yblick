@@ -520,7 +520,7 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
     if (result.status === "scanned") {
       // What no engine can enter was not tested: a person is asked (design §5.16).
       const from = performance.now();
-      const closed = (await closedPlaces(page, options.contentSelector ?? "", result.contentHash ?? null)).flatMap(({ at, mark }) => {
+      const closed = (await closedPlaces(page, options.contentSelector ?? "")).flatMap(({ at, mark }) => {
         const asked = askPerson(at, map, CLOSED_PART_CHECK);
         return asked ? [{ ...asked, evidence: mark }] : [];
       });
@@ -621,7 +621,7 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
 }
 
 /** The parts of a page that are closed to every engine; the whole page, when it cannot be said whether it has any. */
-async function closedPlaces(page: Page, contentSelector: string, contentHash: string | null): Promise<{ at: Resolution; mark: string }[]> {
+async function closedPlaces(page: Page, contentSelector: string): Promise<{ at: Resolution; mark: string }[]> {
   try {
     const closed = await closedParts(page);
     try {
@@ -634,9 +634,9 @@ async function closedPlaces(page: Page, contentSelector: string, contentHash: st
       await closed.close();
     }
   } catch {
-    // A pass for this covers the page as it is now, and no other. Without a mark of the page it covers this visit alone.
+    // What is in such a part could not be seen, so neither could a change of it: a pass covers this visit alone.
     const at: Resolution = { path: "/html[1]", snippet: { t: "html", a: [], c: [] }, landmark: "none", inContent: null };
-    return [{ at, mark: createHash("sha256").update(`${page.url()} ${contentHash ?? randomUUID()}`).digest("hex").slice(0, 32) }];
+    return [{ at, mark: randomUUID().replaceAll("-", "") }];
   }
 }
 

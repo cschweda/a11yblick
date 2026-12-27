@@ -1,4 +1,5 @@
 import { core } from "../../../../utils/core";
+import { needsConfirmed } from "../../../../utils/confirm";
 import { superOf, attempt, fail, idParam, oneOf, record, text } from "../../../../utils/http";
 
 // Change a user: name, role, the sites they may see, disabled or not, or end their sessions.
@@ -18,6 +19,8 @@ export default defineEventHandler(async (event) => {
     await record(event, "user.signed-out", `user:${userId}`, { sessions: ended });
     return { ok: true };
   }
+  // The two above take nothing away that signing in does not give back. The rest does.
+  needsConfirmed(event);
   if (body.twoStepOff === true) {
     // For somebody who has lost both the phone and the backup codes. One's own needs the password and a code (Your account).
     if (userId === session.user.id) return fail(400, "Turn off your own under Your account.");

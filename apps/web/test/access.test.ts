@@ -51,6 +51,17 @@ async function signIn(email: string, password: string): Promise<Who> {
   return { cookie, csrf: me.csrf };
 }
 
+/** Says again who they are, as before a change to other people's accounts. */
+const again = async (as: Who, password: string, code?: string) => (await call("/api/auth/confirm", { as, method: "POST", body: { password, code } })).status;
+/** A superadmin of their own, for a test after one in which the first has used up their tries. */
+async function another(name: string): Promise<Who> {
+  const password = "copper willow sextant 64 plume";
+  await auth.createUser(accounts, { email: `${name}@example.org`, name: "Rae Stone", role: "superadmin", password });
+  const as = await signIn(`${name}@example.org`, password);
+  expect(await again(as, password)).toBe(200);
+  return as;
+}
+
 const PASSWORD = { admin: "orchard kettle violin 41 meadow", editor: "lantern pebble harbor 77 quilt", viewer: "thimble canyon marble 12 fennel" };
 
 beforeAll(async () => {
@@ -487,6 +498,13 @@ describe("requests that did not come from the app", () => {
 
 describe("roles", () => {
   it("an admin invites an editor and a viewer to one site each; each link works once", async () => {
+    // The session alone, which may be stolen, gives nobody access.
+    const asked = await call("/api/admin/invitations", { as: who.admin, method: "POST", body: { email: "thief@example.org", role: "superadmin" } });
+    expect(asked.status).toBe(403);
+    expect(await asked.json()).toMatchObject({ data: { confirm: true } });
+    expect(await again(who.admin, "not it")).toBe(400);
+    expect((await call("/api/admin/invitations", { as: who.admin, method: "POST", body: { email: "thief@example.org", role: "superadmin" } })).status).toBe(403);
+    expect(await again(who.admin, PASSWORD.admin)).toBe(200);
     for (const [role, siteId] of [["editor", siteA], ["viewer", siteA]] as const) {
       const made = await call("/api/admin/invitations", { as: who.admin, method: "POST", body: { email: `${role}@example.org`, role, siteIds: [siteId] } });
       expect(made.status).toBe(200);
@@ -604,6 +622,27 @@ describe("roles", () => {
     expect(await never()).toBe(false);
     db.prepare("delete from scan_requests where site_id = ?").run(id);
     deleteSite(db, id);
+  });
+
+  it("a pass for one item says what the person saw, and is refused when a scan has found something else", async () => {
+    const site = createSite(db, { name: "Seen", baseUrl: "https://seen.example.org/" }).id;
+    const found = (evidence: string) => {
+      const scan = startScan(db, site, { type: "full", trigger: "user", versions: { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "6" } as never, pagesFound: 1, state: "scanning" });
+      storePage(db, site, scan, { url: "https://seen.example.org/", status: "scanned", statusReason: null, httpStatus: 200, title: "", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [], imageText: { asked: [], unread: 0 }, findings: [{ check: "closed-part", criteria: ["4.1.2"], scored: true, kind: null, rules: [], foundBy: [], fingerprint: "chat", nodePath: "/x-chat[1]", snippet: "<x-chat>", outcome: "needsReview", label: "own-review", evidence }], score: { criteria: [{ criterion: "1.3.1", outcome: "passed" }], passed: 1, failed: 0, needsReview: 1, notApplicable: 0 } } as never, { map: loadRuleMap(), versionsChanged: false });
+      finishScan(db, scan, "completed");
+    };
+    const seen = async () => ((await (await call(`/api/sites/${site}/review`, { as: who.admin })).json()) as { rows: { id: number; shown: string }[] }).rows[0]!;
+    try {
+      found("aa");
+      const first = await seen();
+      const pass = async (shown?: string) => (await call(`/api/review/${first.id}`, { as: who.admin, method: "POST", body: { verdict: "pass", ...(shown ? { shown } : {}) } })).status;
+      expect(await pass()).toBe(400);
+      found("bb");
+      expect(await pass(first.shown)).toBe(400);
+      expect(await pass((await seen()).shown)).toBe(200);
+    } finally {
+      deleteSite(db, site);
+    }
   });
 
   it("a viewer reads; only an editor or admin changes", async () => {
@@ -1263,8 +1302,9 @@ describe("two-step sign-in", () => {
     expect((await own(tess, { do: "off", password: PASS, code: codes[0] })).status).toBe(400); // used already
     const fresh = ((await (await own(tess, { do: "codes", password: PASS, code: codes[2] })).json()) as { codes: string[] }).codes;
     expect((await own(tess, { do: "off", password: PASS, code: codes[3] })).status).toBe(400); // the old set is over
-    const admin = await signIn("admin@example.org", PASSWORD.admin);
+    const admin = await another("rae");
     const me = ((await (await call("/api/auth/me", { as: admin })).json()) as { user: { id: number } }).user.id;
+    expect((await call(`/api/admin/users/${id}`, { as: await signIn("rae@example.org", "copper willow sextant 64 plume"), method: "POST", body: { twoStepOff: true } })).status).toBe(403); // their other session has not said who it is
     expect((await call(`/api/admin/users/${id}`, { as: tess, method: "POST", body: { twoStepOff: true } })).status).toBe(403);
     expect((await call(`/api/admin/users/${me}`, { as: admin, method: "POST", body: { twoStepOff: true } })).status).toBe(400);
     expect((await call(`/api/admin/users/${id}`, { as: admin, method: "POST", body: { twoStepOff: true } })).status).toBe(200);
@@ -1302,13 +1342,49 @@ describe("two-step sign-in", () => {
   });
 });
 
+describe("a request that is sent slowly", () => {
+  it("has the rights its sender has when it is whole, not those of when it began", async () => {
+    const bad = await another("bad");
+    const id = accounts.prepare("select id from users where email = 'bad@example.org'").get() as { id: number };
+    const { request } = await import("node:http");
+    const body = JSON.stringify({ disabled: false, role: "superadmin" });
+    const answer = new Promise<number>((done, failed) => {
+      const slow = request(`${origin}/api/admin/users/${id.id}`, { method: "POST", headers: { cookie: bad.cookie, "x-csrf-token": bad.csrf, origin, "content-type": "application/json", "content-length": String(body.length) } }, (res) => (res.resume(), done(res.statusCode!)));
+      slow.on("error", failed);
+      slow.write(body.slice(0, 1));
+      setTimeout(() => {
+        auth.updateUser(accounts, id.id, { role: "viewer", disabled: true });
+        slow.end(body.slice(1));
+      }, 500);
+    });
+    expect(await answer).toBe(401);
+    expect(auth.getUser(accounts, id.id)).toMatchObject({ role: "viewer", disabled_at: expect.any(String) });
+  });
+});
+
+describe("the password of somebody with two-step sign-in", () => {
+  it("is changed, and other people's accounts are, with a code as well", async () => {
+    const PASS = "copper willow sextant 64 plume";
+    const ivy = await another("ivy");
+    const { id } = accounts.prepare("select id from users where email = 'ivy@example.org'").get() as { id: number };
+    const codes = auth.confirmTwoStep(accounts, id, auth.codeAt(auth.beginTwoStep(accounts, id).secret, new Date()))!;
+    expect(await again(ivy, PASS)).toBe(400);
+    expect(await again(ivy, PASS, codes[0])).toBe(200);
+    const change = (code?: string) => call("/api/auth/account", { as: ivy, method: "POST", body: { currentPassword: PASS, newPassword: "walnut trolley 93 glacier moth", code } });
+    expect((await change()).status).toBe(400);
+    expect((await change(codes[0])).status).toBe(400);
+    expect((await change(codes[1])).status).toBe(200);
+  });
+});
+
 describe("a forgotten password", () => {
   it("is changed with a link from a superadmin, which works once and signs nobody in", async () => {
     const NEXT = "juniper cobalt ladder 27 wharf";
     const id = (await auth.createUser(accounts, { email: "uma@example.org", name: "Uma Reed", role: "editor", password: "copper willow sextant 64 plume", siteIds: [siteA] })).id;
     const uma = await signIn("uma@example.org", "copper willow sextant 64 plume");
-    const admin = await signIn("admin@example.org", PASSWORD.admin);
+    const admin = await another("sol");
     const me = ((await (await call("/api/auth/me", { as: admin })).json()) as { user: { id: number } }).user.id;
+    expect((await call(`/api/admin/users/${id}/reset`, { as: await signIn("sol@example.org", "copper willow sextant 64 plume"), method: "POST", body: {} })).status).toBe(403);
     expect((await call(`/api/admin/users/${id}/reset`, { method: "POST", body: {} })).status).toBe(401);
     expect((await call(`/api/admin/users/${me}/reset`, { as: uma, method: "POST", body: {} })).status).toBe(403);
     expect((await call(`/api/admin/users/${me}/reset`, { as: admin, method: "POST", body: {} })).status).toBe(400); // one's own: Your account

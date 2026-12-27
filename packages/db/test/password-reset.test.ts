@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { auditLog, beginTwoStep, codeAt, confirmTwoStep, createSession, createUser, login, openAuthDb, resetFor, resetLink, resetPassword, sessionFor, setPassword, updateUser } from "../src/auth.ts";
+import { acceptInvitation, auditLog, beginTwoStep, codeAt, confirmTwoStep, createSession, createUser, endAllSessions, invitationFor, invite, login, openAuthDb, resetFor, resetLink, resetPassword, sessionFor, setPassword, updateUser } from "../src/auth.ts";
 
 // A forgotten password (design §10.2): a link that works once, for one person.
 const OLD = "violet-harbor-lamp-93";
@@ -54,6 +54,37 @@ describe("a link to choose a new password", () => {
     expect(resetFor(db, first, NOW)).toBeNull();
     await setPassword(db, bo.id, NEW);
     expect(resetFor(db, second, NOW)).toBeNull();
+  });
+  it("stands against a change of the password that was under way: the session it was asked from has ended", async () => {
+    const { db, ada, bo } = await people();
+    const intruder = sessionFor(db, createSession(db, bo.id, {}, new Date()).token)!;
+    const { token } = resetLink(db, { userId: bo.id, by: ada.id }, NOW);
+    // Asked for first and slow to be worked out; the link is used meanwhile.
+    const theirs = setPassword(db, bo.id, "walnut trolley 93 glacier", { keepSession: intruder });
+    const refused = expect(theirs).rejects.toThrow(/Sign in again/);
+    db.prepare("delete from sessions where user_id = ?").run(bo.id);
+    await refused;
+    await resetPassword(db, token, NEW, NOW);
+    expect((await enter(db, NEW)).ok).toBe(true);
+  });
+  it("ends when every session of its maker is ended, and so does an invitation: whoever had the session may have made them", async () => {
+    for (const end of ["everywhere", "password", "reset"] as const) {
+      const { db, ada, bo, cy } = await people();
+      const link = resetLink(db, { userId: bo.id, by: ada.id }, NOW).token;
+      const invited = invite(db, { email: "new@example.org", role: "superadmin", createdBy: ada.id }, NOW).token;
+      const used = invite(db, { email: "used@example.org", role: "viewer", createdBy: ada.id }, NOW).token;
+      const friend = await acceptInvitation(db, used, { name: "Di Moor", password: NEW }, NOW);
+      const others = invite(db, { email: "other@example.org", role: "viewer", createdBy: cy.id }, NOW).token;
+      if (end === "everywhere") endAllSessions(db, ada.id);
+      else if (end === "password") await setPassword(db, ada.id, NEW);
+      else await resetPassword(db, resetLink(db, { userId: ada.id, by: cy.id }, NOW).token, NEW, NOW);
+      expect(resetFor(db, link, NOW), end).toBeNull();
+      expect(invitationFor(db, invited, NOW), end).toBeNull();
+      // What was accepted stands, and so does what somebody else made.
+      expect((await login(db, { email: friend.email, password: NEW, ip: "192.0.2.2" }, NOW, { delay: false })).ok).toBe(true);
+      expect(invitationFor(db, others, NOW), end).not.toBeNull();
+      expect(auditLog(db).find((row) => row.action === "account.links-ended")).toMatchObject({ actor: "ada@example.org", detail: JSON.stringify({ invitations: 1, passwordLinks: 1 }) });
+    }
   });
   it("ends when its maker is no longer a superadmin, and when the account is disabled", async () => {
     const { db, ada, bo, cy } = await people();

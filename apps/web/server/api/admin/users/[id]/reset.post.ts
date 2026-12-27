@@ -1,4 +1,5 @@
 import { core } from "../../../../utils/core";
+import { needsConfirmed } from "../../../../utils/confirm";
 import { attempt, fail, idParam, record, superOf } from "../../../../utils/http";
 import { helpDesk } from "../../../../utils/help";
 import { mailConfigured, sendMail } from "../../../../utils/mail";
@@ -13,6 +14,7 @@ export default defineEventHandler(async (event) => {
   if (!user) return fail(404, "Not found.");
   // A stolen session must not change its own password without knowing it.
   if (userId === session.user.id) return fail(400, "Change your own password under Your account.");
+  needsConfirmed(event);
   const { token, expiresAt } = await attempt(() => auth.resetLink(accounts, { userId, by: session.user.id }));
   const origin = getRequestHeader(event, "origin") ?? "";
   const link = `${origin}/reset/${token}`;

@@ -38,6 +38,24 @@ describe("a pass for a closed part of a page", () => {
     expect(setVerdict(db, first.id, "pass", "ada@example.org", null, { everywhere: true }).items).toBe(2);
     expect(items()).toEqual([["/", "pass"], ["/b", "pass"], ["/c", "unreviewed"]]);
   });
+  it("is refused when a scan found something else in it after the list was opened", () => {
+    const { db, site, scan, items } = rig();
+    scan({ "/": "aa" });
+    const seen = reviewList(db, site).rows[0]!;
+    scan({ "/": "bb" });
+    for (const everywhere of [false, true]) expect(() => setVerdict(db, seen.id, "pass", "ada@example.org", null, { everywhere, shown: seen.shown })).toThrow(/has changed/);
+    expect(items()).toEqual([["/", "unreviewed"]]);
+    setVerdict(db, seen.id, "pass", "ada@example.org", null, { shown: reviewList(db, site).rows[0]!.shown });
+    expect(items()).toEqual([["/", "pass"]]);
+  });
+  it("does not write over what somebody else judged after the list was opened", () => {
+    const { db, site, scan, items } = rig();
+    scan({ "/": "aa" });
+    const seen = reviewList(db, site).rows[0]!;
+    setVerdict(db, seen.id, "fail", "bo@example.org");
+    expect(() => setVerdict(db, seen.id, "pass", "ada@example.org", null, { shown: seen.shown })).toThrow(/has changed/);
+    expect(items()).toEqual([["/", "fail"]]);
+  });
   it("called a failure stays one, whatever is in it now", () => {
     const { db, site, scan, items } = rig();
     scan({ "/": "aa" });

@@ -3,6 +3,9 @@ interface U { id: number; email: string; name: string; role: "superadmin" | "adm
 interface Inv { id: number; email: string; role: string; site_ids: number[]; created_at: string; expires_at: string; status: string }
 const { data, refresh } = await usePageData<{ me: number; users: U[]; invitations: Inv[]; sites: { id: number; name: string }[] }>("/api/admin/users");
 const error = ref("");
+// Whoever has only the open session, and not the password, gives nobody access.
+const who = useTemplateRef<{ sure: <T>(work: () => Promise<T>) => Promise<T> }>("who");
+const sure = <T,>(work: () => Promise<T>) => who.value!.sure(work);
 const said = ref("");
 const siteName = (id: number) => data.value.sites.find((s) => s.id === id)?.name ?? `Site ${id}`;
 
@@ -23,7 +26,7 @@ async function sendInvite() {
   link.value = null;
   copied.value = false;
   try {
-    link.value = await api("/api/admin/invitations", { method: "POST", body: { ...invite } });
+    link.value = await sure(() => api("/api/admin/invitations", { method: "POST", body: { ...invite } }));
     invite.email = "";
     await refresh();
   } catch (e) {
@@ -44,7 +47,7 @@ async function again(inv: Inv) {
   link.value = null;
   copied.value = false;
   try {
-    link.value = await api("/api/admin/invitations", { method: "POST", body: { email: inv.email, role: inv.role, siteIds: inv.site_ids } });
+    link.value = await sure(() => api("/api/admin/invitations", { method: "POST", body: { email: inv.email, role: inv.role, siteIds: inv.site_ids } }));
     await refresh();
     await nextTick();
     notice.value?.focus();
@@ -67,7 +70,7 @@ async function forgotten(u: U) {
   reset.value = null;
   resetError.value = "";
   try {
-    reset.value = await api(`/api/admin/users/${u.id}/reset`, { method: "POST", body: {} });
+    reset.value = await sure(() => api(`/api/admin/users/${u.id}/reset`, { method: "POST", body: {} }));
     await nextTick();
     resetBox.value?.[0]?.focus();
   } catch (e) {
@@ -84,7 +87,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
   error.value = "";
   said.value = "";
   try {
-    await api(`/api/admin/users/${u.id}`, { method: "POST", body });
+    await sure(() => api(`/api/admin/users/${u.id}`, { method: "POST", body }));
     said.value = done;
     editing.value = null;
     await refresh();
@@ -97,6 +100,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
 <template>
   <div>
     <AdminNav title="People" />
+    <ConfirmPerson ref="who" />
     <p v-if="said" class="notice-quiet" role="status" style="margin-top: 1.5rem">{{ said }}</p>
     <p v-if="error" class="error" role="alert" style="margin-top: 1.5rem">{{ error }}</p>
 

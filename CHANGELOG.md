@@ -6,6 +6,23 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.53] - 2026-12-27
+
+### Security
+
+- **A ninth red team and blue team audit,** of two-step sign-in, passwords, sessions, the off-site copies and the new group passes. Nobody got in without an account, and nobody got past the second step where it was on. The findings are on the Security page.
+- **Before other people's accounts are changed, a superadmin types the password again,** with a code where two-step sign-in is on. It holds for ten minutes. A stolen session alone can no longer invite someone, make a link for a new password, change a role or turn off someone's two-step sign-in.
+- **A request held open no longer keeps rights that have ended.** A superadmin who had been removed could finish a request begun before, and give themselves the role back.
+- **Ending all of a person's sessions also ends the unused links they made:** invitations, and links for a new password.
+- **A password change that was under way no longer undoes a new password chosen by link.**
+- **Changing your password asks for a code** when two-step sign-in is on.
+- **A right password without a code is in the audit log,** so that a password that has become known can be noticed.
+
+### Fixed
+
+- **A pass for one item covers what the person saw.** If a scan has found something else there since, or somebody else has judged it, the pass is refused and the list is loaded again.
+- **A pass for a closed part of a page also ends when the part's own styles, the target of a label or the end of a long text changes.** A page that could not be searched for such parts is asked about again at each scan.
+
 ## [1.0.52] - 2026-12-27
 
 ### Added

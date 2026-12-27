@@ -147,4 +147,16 @@ describe("new codes, and turning it off", () => {
     endTwoStep(db, user.id);
     expect((await signing).ok).toBe(true);
   });
+  it("a right password without a code is written down, once in a while: its owner may not know that it is known", async () => {
+    const { db, secret } = await withTwoStep();
+    const asked = () => auditLog(db).filter((row) => row.action === "sign-in.code-asked");
+    for (let n = 0; n < 3; n++) expect((await login(db, from(GOOD), later(60 + n), quick)).ok).toBe(false);
+    expect(asked()).toHaveLength(1);
+    expect(asked()[0]).toMatchObject({ actor: "ada@example.org", ip: "192.0.2.1" });
+    await login(db, { ...from(GOOD), ip: "192.0.2.9" }, later(70), quick);
+    expect(asked()).toHaveLength(2);
+    await login(db, from("not it"), later(80), quick);
+    expect(asked()).toHaveLength(2);
+    expect(secret).toBeTruthy();
+  });
 });

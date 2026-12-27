@@ -104,7 +104,7 @@ export default defineEventHandler(async (event) => {
 
   // Only the accounts are read here, whatever has become of the scan database.
   const { accounts, auth } = await opened();
-  const session = auth.sessionFor(accounts, getCookie(event, COOKIE));
+  let session = auth.sessionFor(accounts, getCookie(event, COOKIE));
   event.context.session = session;
   const api = path.startsWith("/api/");
 
@@ -121,6 +121,11 @@ export default defineEventHandler(async (event) => {
     if (!originHost || originHost !== host) return fail(403, "This request did not come from the app.");
     if (session) {
       if (!sameText(getRequestHeader(event, "x-csrf-token") ?? "", session.csrf)) return fail(403, "Your session has moved on. Reload the page and try again.");
+      // The whole request is here before anything is decided, and the session is looked at again then. One sent
+      // slowly would otherwise keep the rights its sender had when it began, past the end of the session or the role.
+      await readRawBody(event);
+      event.context.session = session = auth.sessionFor(accounts, getCookie(event, COOKIE));
+      if (!session) return fail(401, "Sign in again.");
     } else if (getRequestHeader(event, "x-a11yblick") !== "1") {
       // A header a plain cross-site form cannot send.
       return fail(403, "This request did not come from the app.");

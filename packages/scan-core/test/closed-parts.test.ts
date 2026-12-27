@@ -29,6 +29,14 @@ const PAGES: Record<string, string> = {
   "/label": page(`<x-chat id="a" class="chat"></x-chat>`, `closed(at("a"), '<style>b{color:red}</style><button aria-labelledby="y' + Math.random() + '"></button>')`),
   "/deeper": page(`<x-chat id="a" class="chat"></x-chat>`, `const r = closed(at("a"), '<style>b{color:red}</style><button></button><span></span>'); closed(r.lastChild, "<b>1</b>")`),
   "/deeper-other": page(`<x-chat id="a" class="chat"></x-chat>`, `const r = closed(at("a"), '<style>b{color:red}</style><button></button><span></span>'); closed(r.lastChild, "<u>1</u>")`),
+  // The same again but for what it looks like, what its label points at, and the end of a long text.
+  "/styled": page(`<x-chat id="a" class="chat"></x-chat>`, `closed(at("a"), '<style>b{color:blue}</style><button></button>')`),
+  "/faint": page(`<x-chat id="a" class="chat"></x-chat>`, `closed(at("a"), '<style>b{color:red}</style><button style="opacity:0"></button>')`),
+  "/named": page(`<x-chat id="a" class="chat"></x-chat>`, `const n = "z" + Math.random(); closed(at("a"), '<b id="' + n + '">Chat</b><i>Close</i><button aria-labelledby="' + n + '"></button>')`),
+  "/named-other": page(`<x-chat id="a" class="chat"></x-chat>`, `const n = "z" + Math.random(); closed(at("a"), '<b>Chat</b><i id="' + n + '">Close</i><button aria-labelledby="' + n + '"></button>')`),
+  "/named-none": page(`<x-chat id="a" class="chat"></x-chat>`, `closed(at("a"), '<b>Chat</b><i>Close</i><button aria-labelledby="gone"></button>')`),
+  "/long": page(`<x-chat id="a" class="chat"></x-chat>`, `closed(at("a"), "<p>" + "word ".repeat(5000) + "one</p>")`),
+  "/long-other": page(`<x-chat id="a" class="chat"></x-chat>`, `closed(at("a"), "<p>" + "word ".repeat(5000) + "two</p>")`),
   "/private": page(`<x-chat id="a" title="dana@example.org"></x-chat>`, `closed(at("a"), "<p>Secret words</p>")`),
 };
 
@@ -86,6 +94,13 @@ describe("a part of a page that is closed to every engine", () => {
     expect(new Set([one, other, deeper, deeperOther, label].map((f) => f!.evidence)).size).toBe(5);
     expect((await scan("/label")).asked[0]!.evidence).toBe(label!.evidence);
   });
+  it("has another mark when its style, the target of a label or the end of a long text changes", async () => {
+    const paths = ["/button", "/styled", "/faint", "/named", "/named-other", "/named-none", "/long", "/long-other"];
+    const marks = async () => Promise.all(paths.map(async (path) => (await scan(path)).asked[0]!.evidence));
+    const first = await marks();
+    expect(new Set(first).size).toBe(paths.length);
+    expect(await marks()).toEqual(first);
+  });
   it("is not asked about when nothing in it is hidden from the engines", async () => {
     expect((await scan("/none")).asked).toEqual([]);
     expect((await scan("/open")).asked).toEqual([]);
@@ -105,9 +120,9 @@ describe("a page too large to be looked through for such parts", () => {
     try {
       const { result, asked } = await scan("/open");
       expect(asked.map((f) => f.nodePath)).toEqual(["/html[1]"]);
-      // Tied to the page as it was: another page, or this one changed, is another question.
+      // What is in it could not be seen, so neither could a change of it: a pass covers this visit and no other.
       expect(asked[0]!.evidence).toBeTruthy();
-      expect((await scan("/two")).asked[0]!.evidence).not.toBe(asked[0]!.evidence);
+      expect((await scan("/open")).asked[0]!.evidence).not.toBe(asked[0]!.evidence);
       expect(result.score!.score).toBeLessThan(100);
     } finally {
       settings.maxMarkupChars = usual;
