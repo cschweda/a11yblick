@@ -252,6 +252,17 @@
     });
   }
 
+  /** Wait until the images in the top of the page can be drawn at once, or for so long at most. */
+  function imagesDrawn(height, capMs) {
+    const waits = [];
+    walk(document, (el) => {
+      if (el.localName !== "img" || !el.currentSrc) return;
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && r.top + window.scrollY < height && r.bottom + window.scrollY > 0) waits.push(el.decode().catch(() => {}));
+    });
+    return Promise.race([Promise.all(waits), new Promise((resolve) => setTimeout(resolve, capMs))]).then(() => waits.length);
+  }
+
   /**
    * Scroll the page through once, top to bottom and back. Content that loads
    * when it nears the viewport (lazy images, intersection observers) loads
@@ -577,6 +588,15 @@
    */
   function resolve(requests, contentSelector) {
     return requests.map((r) => resolveOne(r.ref, { detail: r.detail, contentSelector }));
+  }
+
+  /**
+   * What `resolve` says, of elements the browser has named.
+   * @param {Element[]} elements
+   * @param {string} [contentSelector]
+   */
+  function describe(elements, contentSelector) {
+    return elements.map((el) => ({ path: computePath(el), snippet: capture(el, 0), landmark: landmarkOf(el), inContent: inContentArea(el, contentSelector) }));
   }
 
   // ---------------------------------------------------------------- page info
@@ -1356,11 +1376,13 @@
     stopCounting,
     mutations,
     resolve,
+    describe,
     pageInfo,
     largeImages,
     prepareShot,
     shotStands: (closedNow) => shotStands(closedNow),
     popUp,
+    imagesDrawn,
     placesOf,
     clearShot,
     holdStill,

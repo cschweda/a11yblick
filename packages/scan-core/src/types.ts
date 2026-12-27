@@ -131,6 +131,8 @@ export interface Finding {
   lowTrust?: { rules: string[]; reason: string };
   /** set when an engine failed it and the W3C's own rule, named here, passes it (exceptions.ts) */
   exception?: string;
+  /** a mark of what the question is about, where the snippet cannot show it (closed.ts): a pass covers only that */
+  evidence?: string;
 }
 
 export type CriterionOutcome = "failed" | "passed" | "needsReview" | "notApplicable";
@@ -178,6 +180,7 @@ export interface Timing {
   crossMs?: number;
   /** reading the words in large images (design §5.12) */
   imagesMs?: number;
+  closedMs?: number;
   totalMs: number;
 }
 

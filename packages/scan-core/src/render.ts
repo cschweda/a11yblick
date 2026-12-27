@@ -1,4 +1,4 @@
-import { HAND_OVER, begin, handedOver, start } from "./hand-over.ts";
+import { HAND_OVER, begin, handedOver, start, startOn } from "./hand-over.ts";
 import { readFileSync } from "node:fs";
 import type { Browser, BrowserContext, CDPSession, Page, Request, Response } from "playwright";
 import { instance, scanning } from "../../../a11yblick.config.ts";
@@ -360,4 +360,11 @@ export async function agent<T>(page: Page, method: string, ...args: unknown[]): 
   const at = agents.get(page);
   if (!at) throw new Error("the page agent is not installed");
   return (await handedOver(at.session, await start(at.session, at.api, method, args, ANSWER_MAX), ANSWER_MAX)) as T;
+}
+
+/** The same, about elements the browser has named (closed.ts). */
+export async function agentOn<T>(page: Page, method: string, backendNodeIds: number[], arg: unknown): Promise<T> {
+  const at = agents.get(page);
+  if (!at) throw new Error("the page agent is not installed");
+  return (await handedOver(at.session, await startOn(at.session, at.api, method, backendNodeIds, arg, ANSWER_MAX), ANSWER_MAX)) as T;
 }

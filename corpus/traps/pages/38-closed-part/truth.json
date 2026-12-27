@@ -1,0 +1,39 @@
+{
+  "id": "closed-part",
+  "tests": "A button without a name, inside a part of the page that a script has closed. No engine can look inside it. It must go to a person, once, and must count as not yet passed, without failing the page. The repaired copy is open, and its button has a name.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "findings": [
+        {
+          "check": "closed-part",
+          "outcome": "needsReview",
+          "count": 1,
+          "label": "own-review"
+        }
+      ],
+      "none": [
+        {
+          "check": "closed-part",
+          "outcome": "failed"
+        },
+        {
+          "check": "button-name",
+          "outcome": "failed"
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "score": 100,
+      "failedCriteria": [],
+      "none": [
+        {
+          "check": "closed-part",
+          "outcome": "needsReview"
+        }
+      ]
+    }
+  }
+}

@@ -4,7 +4,7 @@
 // hover, keyboard focus or a tap, stays while the pointer is on it, and Esc
 // closes it (WCAG 1.4.13). On paper the reasons are written out.
 import type { EngineNote } from "@a11yblick/db";
-const props = defineProps<{ agreement: string; notes?: EngineNote[]; about: string }>();
+const props = defineProps<{ agreement: string; check?: string; notes?: EngineNote[]; about: string }>();
 
 const id = useId();
 const button = ref<HTMLButtonElement>();
@@ -12,7 +12,7 @@ const panel = ref<HTMLElement>();
 const open = ref(false);
 let openedAt = 0;
 let closing: ReturnType<typeof setTimeout> | undefined;
-const reasons = computed(() => engineReasons(props.agreement, props.notes ?? []));
+const reasons = computed(() => engineReasons(props.agreement, props.notes ?? [], props.check));
 
 function show() {
   clearTimeout(closing);

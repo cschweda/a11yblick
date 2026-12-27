@@ -266,7 +266,7 @@ const titleOf = (url: string) => {
                 </details>
               </td>
               <td class="num">{{ g.first.criteria.join(", ") || "—" }}</td>
-              <td><EngineWhy :agreement="g.first.agreement" :notes="g.first.notes" :about="`${agreementWord(g.first.agreement)}, for ${g.first.title}`" /></td>
+              <td><EngineWhy :agreement="g.first.agreement" :check="g.first.check" :notes="g.first.notes" :about="`${agreementWord(g.first.agreement)}, for ${g.first.title}`" /></td>
               <td>{{ ownerWord(g.first.owner) }}</td>
             </tr>
           </tbody>
@@ -326,7 +326,7 @@ const titleOf = (url: string) => {
               <td class="count num">{{ fmtInt(nth + 1) }}</td>
               <th scope="row"><NuxtLink :to="{ path: `/sites/${data.site.id}/review`, query: { onpage: page.id } }">{{ r.title }}</NuxtLink></th>
               <td class="wide"><span class="mono" style="overflow-wrap: anywhere">{{ whereOf(r.nodePath, r.notes) }}</span></td>
-              <td><EngineWhy :agreement="r.agreement" :notes="r.notes" :about="`${agreementWord(r.agreement)}, for ${r.title}`" /></td>
+              <td><EngineWhy :agreement="r.agreement" :check="r.check" :notes="r.notes" :about="`${agreementWord(r.agreement)}, for ${r.title}`" /></td>
               <td><StateWord :value="r.verdict" /><div v-if="r.reviewer" class="small muted">{{ r.reviewer }}, <AppTime :at="r.reviewedAt" /><template v-if="r.note">. Reason: “{{ r.note }}”</template></div></td>
             </tr>
           </tbody>

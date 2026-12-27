@@ -22,6 +22,12 @@
       "criteria": ["1.1.1"],
       "editorial": "always",
       "why": "The text reader ran out of time or could not open the image, so image-of-text has no answer for it. The image is named and a person answers instead. It only ever goes to Needs review. Decided December 26, 2026."
+    },
+    {
+      "id": "closed-part",
+      "title": "Part of the page that no engine can enter",
+      "criteria": ["4.1.2"],
+      "why": "A script can close a part of a page (a closed shadow root), as chat boxes and other add-ons do. Neither Alfa, axe-core nor IBM's engine can read it, so what is in it is not tested. It is put to a person under 4.1.2, the criterion for controls that scripts make, though any criterion could be concerned. It only ever goes to Needs review. Decided December 27, 2026."
     }
   ],
   "checks": [

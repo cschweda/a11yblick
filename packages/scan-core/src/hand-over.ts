@@ -112,6 +112,20 @@ export async function start(session: Protocol, objectId: string, method: string,
   return job;
 }
 
+/** The same, about elements the browser has named: a method that takes a list of elements, and one more thing. */
+export async function startOn(session: Protocol, objectId: string, method: string, backendNodeIds: number[], arg: unknown, most: number): Promise<string> {
+  const elements: { objectId: string }[] = [];
+  for (const backendNodeId of backendNodeIds) elements.push({ objectId: (await session.send("DOM.resolveNode", { backendNodeId })).object.objectId! });
+  const { result, exceptionDetails } = await session.send("Runtime.callFunctionOn", {
+    objectId,
+    functionDeclaration: "function (method, arg, most, ...elements) { const api = this.api; return this.handOver(() => api[method](elements, arg), most); }",
+    arguments: [{ value: method }, { value: arg }, { value: most }, ...elements],
+    returnByValue: false,
+  });
+  if (exceptionDetails || !result.objectId) throw new Error("the page would not let the scanner work in it");
+  return result.objectId;
+}
+
 /** Wait for a job made by `HAND_OVER` and take its answer. Throws when there is none, when it is refused, and when `stopped` says so. */
 export async function handedOver(session: Protocol, job: string, most: number, stopped: () => boolean = () => false): Promise<unknown> {
   try {

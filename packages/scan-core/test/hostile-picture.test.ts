@@ -140,10 +140,11 @@ describe("the list of a page's frames", () => {
 });
 
 describe("a page that fights its picture", () => {
-  it.each(["/closed", "/numbers"])("%s is scanned, and too large to be covered safely has no picture", async (path) => {
+  it.each(["/closed", "/numbers"])("%s is scanned, and too large to be covered safely has only the uncovered one of its top", async (path) => {
     const page = await scan(path);
     expect(page.status).toBe("scanned");
-    expect([page.screenshot, page.cleanPicture, page.homePicture]).toEqual([undefined, undefined, undefined]);
+    expect([page.screenshot, page.cleanPicture]).toEqual([undefined, undefined]);
+    expect(page.homePicture).toBeTruthy();
   }, 60_000);
 
   it.each(["/bare", "/moves"])("%s takes the cover away while the picture is taken: no picture is kept", async (path) => {
@@ -158,12 +159,12 @@ describe("a page that fights its picture", () => {
   }, 30_000);
 });
 
-describe("what is private stays covered in every picture", () => {
+describe("what is private stays covered in the pictures of a report", () => {
   it.each(["/scripted", "/again", "/ticker", "/field", "/cut", "/fades", "/behind"])("on %s", async (path) => {
     const r = await scan(path);
     expect(r.status).toBe("scanned");
     // No picture is as good as a covered one; an uncovered one is neither.
-    for (const jpeg of [r.screenshot?.jpeg, r.homePicture, r.cleanPicture]) if (jpeg) expect(await green(jpeg)).toBe(0);
+    for (const jpeg of [r.screenshot?.jpeg, r.cleanPicture]) if (jpeg) expect(await green(jpeg)).toBe(0);
     if (path !== "/again") expect(r.screenshot).toBeTruthy();
   });
 

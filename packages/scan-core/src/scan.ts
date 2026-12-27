@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import type { Browser, Locator, Page } from "playwright";
@@ -14,10 +14,10 @@ import { merge } from "./merge.ts";
 import { readImages } from "./image-text.ts";
 import { pageClock } from "./page-clock.ts";
 import { pictureUnread } from "./unread-pictures.ts";
-import { FILE_NAME_CHECK, IMAGE_CHECK, IMAGE_TEXT_CHECK, IMAGE_UNREAD_CHECK, imageTextFinding, ownFindings } from "./own.ts";
+import { FILE_NAME_CHECK, IMAGE_CHECK, IMAGE_TEXT_CHECK, IMAGE_UNREAD_CHECK, CLOSED_PART_CHECK, askPerson, ownFindings } from "./own.ts";
 import { normalize } from "./normalize.ts";
 import type { Resolution } from "./normalize.ts";
-import { NETWORK_CAP_MS, QUIET_MS, SCAN_CORE_VERSION, STABILIZE_CAP_MS, TIMER_HORIZON_MS, agent, installAgent, render } from "./render.ts";
+import { NETWORK_CAP_MS, QUIET_MS, SCAN_CORE_VERSION, STABILIZE_CAP_MS, TIMER_HORIZON_MS, agent, agentOn, installAgent, render } from "./render.ts";
 import type { Network } from "./render.ts";
 import { applyExceptions, loadExceptions } from "./exceptions.ts";
 import { loadRuleMap, loadTrust } from "./rule-map.ts";
@@ -510,9 +510,23 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
       result.imageText = { asked: images.asked.map((i) => i.evidence), missed: images.missed.map((i) => i.place.path), unread: images.unread };
       timing.imagesMs = Math.round(performance.now() - from);
       asked = [...images.asked, ...images.missed].map((i) => i.place);
-      const findings = [...images.asked.map((i) => imageTextFinding(i.at, map, IMAGE_TEXT_CHECK)), ...images.missed.map((i) => imageTextFinding(i.at, map, IMAGE_UNREAD_CHECK))].filter((f) => f !== null);
+      const findings = [...images.asked.map((i) => askPerson(i.at, map, IMAGE_TEXT_CHECK)), ...images.missed.map((i) => askPerson(i.at, map, IMAGE_UNREAD_CHECK))].filter((f) => f !== null);
       if (findings.length) {
         result.findings = [...result.findings, ...findings];
+        result.score = scorePage(result.findings, map);
+        labelSet([result], map);
+      }
+    }
+    if (result.status === "scanned") {
+      // What no engine can enter was not tested: a person is asked (design §5.16).
+      const from = performance.now();
+      const closed = (await closedPlaces(page, options.contentSelector ?? "", result.contentHash ?? null)).flatMap(({ at, mark }) => {
+        const asked = askPerson(at, map, CLOSED_PART_CHECK);
+        return asked ? [{ ...asked, evidence: mark }] : [];
+      });
+      timing.closedMs = Math.round(performance.now() - from);
+      if (closed.length) {
+        result.findings = [...result.findings, ...closed];
         result.score = scorePage(result.findings, map);
         labelSet([result], map);
       }
@@ -521,8 +535,6 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
       // After everything that reads the page: the picture changes the page (outlines, blocked-out
       // fields), and only the phone measurement and the look at focus come after it, with what the picture added taken away. A page whose picture
       // cannot be taken is still a scanned page.
-      const top = options.homePicture ? await takeShot(page, [], scanning.picture.homeHeightPx).catch(() => null) : null;
-      if (top) result.homePicture = top.jpeg;
       const clean = options.cleanPicture ? await takeShot(page, []).catch(() => null) : null;
       if (clean) result.cleanPicture = clean.jpeg;
       const shot = await takeShot(page, result.findings).catch(() => null);
@@ -530,6 +542,10 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
         const listed = new Set(shot.places.map((p) => p.path));
         shot.places.push(...asked.filter((p) => !listed.has(p.path) && inPicture(p, shot.width, shot.height)));
         result.screenshot = shot;
+      }
+      if (options.homePicture) {
+        const top = await takeTop(page).catch(() => null);
+        if (top) result.homePicture = top;
       }
     }
     if (scanning.crossCheck.run && result.status === "scanned") {
@@ -604,6 +620,26 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
   }
 }
 
+/** The parts of a page that are closed to every engine; the whole page, when it cannot be said whether it has any. */
+async function closedPlaces(page: Page, contentSelector: string, contentHash: string | null): Promise<{ at: Resolution; mark: string }[]> {
+  try {
+    const closed = await closedParts(page);
+    try {
+      const hosts = await closed.hosts();
+      if (!hosts.length) return [];
+      const places = checkResolutions(await agentOn(page, "describe", hosts.map((h) => h.id), contentSelector), hosts.length);
+      if (places.some((p) => !p.path || !p.snippet)) throw new Error("one of them has no place");
+      return places.map((at, i) => ({ at, mark: hosts[i]!.mark })).sort((a, b) => (a.at.path! < b.at.path! ? -1 : 1));
+    } finally {
+      await closed.close();
+    }
+  } catch {
+    // A pass for this covers the page as it is now, and no other. Without a mark of the page it covers this visit alone.
+    const at: Resolution = { path: "/html[1]", snippet: { t: "html", a: [], c: [] }, landmark: "none", inContent: null };
+    return [{ at, mark: createHash("sha256").update(`${page.url()} ${contentHash ?? randomUUID()}`).digest("hex").slice(0, 32) }];
+  }
+}
+
 /** The picture is no taller than this; a longer page is cut off, and says so. */
 export const SHOT_MAX_HEIGHT: number = scanning.picture.maxHeightPx;
 const SHOT_MAX_MARKS: number = scanning.picture.maxMarks;
@@ -663,6 +699,27 @@ async function takeShot(page: Page, findings: Finding[], maxHeight: number = SHO
   const places = checkPlaces(await agent(page, "placesOf", review), review).filter((p) => inPicture(p, width, height));
   const frames = (await othersFrames(page).catch(() => [])).filter((f) => inPicture({ ...f, path: "" }, width, height));
   return { jpeg, width, height, cut: ready.height > height, places, marks, frames, unmarked: wanted.length - marks.length };
+}
+
+/**
+ * The top of a home page as a visitor sees it: nothing outlined and nothing
+ * covered (design §5.6; the owner's decision of December 27, 2026). Taken after
+ * the other pictures, and until two in a row are the same: on the server the
+ * first picture of a page has been without an image that the next one showed.
+ */
+async function takeTop(page: Page): Promise<Buffer | null> {
+  const { homeHeightPx: height, homeTries, homeImagesMs, homeShotMs: timeout } = scanning.picture;
+  await agent<void>(page, "clearShot");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await agent(page, "imagesDrawn", height, homeImagesMs);
+  const take = () => page.screenshot({ type: "jpeg", quality: 55, clip: { x: 0, y: 0, width: scanning.viewport.width, height }, fullPage: true, animations: "disabled", caret: "hide", timeout });
+  let last = await take();
+  for (let i = 1; i < homeTries; i++) {
+    const next = await take().catch(() => null);
+    if (!next || next.equals(last)) break;
+    last = next;
+  }
+  return last;
 }
 
 export interface ScanManyOptions extends ScanOptions {

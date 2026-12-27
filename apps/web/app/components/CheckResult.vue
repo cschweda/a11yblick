@@ -79,7 +79,7 @@ const score = computed(() => {
                 <th scope="row">{{ f.title }}<div v-if="!f.scored" class="small" style="font-weight: 400"><span class="tag">Not required for AA</span></div></th>
                 <td class="wide"><span class="mono" style="overflow-wrap: anywhere">{{ f.nodePath ?? "The page as a whole" }}</span><pre v-if="f.snippet" class="snippet">{{ f.snippet }}</pre></td>
                 <td class="num"><template v-if="f.criteria.length"><template v-for="(c, n) in f.criteria" :key="c">{{ n ? ", " : "" }}<NuxtLink v-if="siteId" :to="`/sites/${siteId}/criteria#sc-${c}`">{{ c }}</NuxtLink><template v-else>{{ c }}</template></template></template><template v-else>—</template></td>
-                <td><EngineWhy :agreement="f.label" :notes="f.notes" :about="`${agreementWord(f.label)}, for ${f.title}`" /></td>
+                <td><EngineWhy :agreement="f.label" :check="f.check" :notes="f.notes" :about="`${agreementWord(f.label)}, for ${f.title}`" /></td>
               </tr>
             </tbody>
           </table>
@@ -100,7 +100,7 @@ const score = computed(() => {
                 <th scope="row">{{ f.title }}</th>
                 <td class="wide"><span class="mono" style="overflow-wrap: anywhere">{{ f.nodePath ?? "The page as a whole" }}</span><pre v-if="f.snippet" class="snippet">{{ f.snippet }}</pre></td>
                 <td class="num">{{ f.criteria.join(", ") || "—" }}</td>
-                <td><EngineWhy :agreement="f.label" :notes="f.notes" :about="`${agreementWord(f.label)}, for ${f.title}`" /></td>
+                <td><EngineWhy :agreement="f.label" :check="f.check" :notes="f.notes" :about="`${agreementWord(f.label)}, for ${f.title}`" /></td>
               </tr>
             </tbody>
           </table>

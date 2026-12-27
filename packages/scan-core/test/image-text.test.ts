@@ -10,7 +10,7 @@ import { compareWords, readImage, stopReader, wordsOf } from "../src/image-text.
 import { scanPages } from "../src/scan.ts";
 import { scorePage } from "../src/score.ts";
 import config from "../../../a11yblick.config.ts";
-import { IMAGE_TEXT_CHECK, IMAGE_UNREAD_CHECK, imageTextFinding } from "../src/own.ts";
+import { IMAGE_TEXT_CHECK, IMAGE_UNREAD_CHECK, askPerson } from "../src/own.ts";
 import { map as small, tree } from "./helpers.ts";
 
 const flyer = readFileSync(new URL("../../../corpus/traps/pages/26-image-of-text/flyer.png", import.meta.url));
@@ -66,7 +66,7 @@ describe("whether the page says what the image says", () => {
 
 describe("what comes of it", () => {
   const map = { ...small, checks: { ...small.checks, [IMAGE_TEXT_CHECK]: { title: "Image of text", act: [], criteria: ["1.1.1"], editorial: "always" as const, rules: [] } } };
-  const finding = imageTextFinding({ path: "/html[1]/body[1]/img[1]", snippet: tree("img", [["src", "a.png"], ["alt", "Flyer"]]), landmark: "main", inContent: null }, map)!;
+  const finding = askPerson({ path: "/html[1]/body[1]/img[1]", snippet: tree("img", [["src", "a.png"], ["alt", "Flyer"]]), landmark: "main", inContent: null }, map, IMAGE_TEXT_CHECK)!;
   it("is a question for a person, and holds none of the words", () => {
     expect(finding).toMatchObject({ check: IMAGE_TEXT_CHECK, outcome: "needsReview", label: "own-review", foundBy: [], rules: [], criteria: ["1.1.1"] });
     expect(finding.fingerprint).toBeTruthy();

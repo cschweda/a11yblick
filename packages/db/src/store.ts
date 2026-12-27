@@ -202,10 +202,10 @@ function endScan(db: Db, scanId: number, state: "completed" | "failed" | "cancel
   ledgerScan(db, scanId, settled ? ledgerScore(settled) : null, now());
 }
 
-/** The passes given to many at once that this scan spoke against are open again, and each says who had given it. */
+/** The passes given to many at once, or for a part no engine can enter, that this scan spoke against are open again, and each says who had given it. */
 function reopenPasses(db: Db, siteId: number, scanId: number): void {
-  const reopen = db.prepare("update review_items set reopened = json_object('by', reviewer, 'at', reviewed_at, 'scan', ?, 'on', ?), verdict = 'unreviewed', reviewer = null, note = null, reviewed_at = null, basis = null, alike_less = null, passed_snippet = null where id = ?");
-  const against = db.prepare("select id from review_items where site_id = ? and reopen_scan = ? and verdict = 'pass' and basis is not null").all(siteId, scanId) as { id: number }[];
+  const reopen = db.prepare("update review_items set reopened = json_object('by', reviewer, 'at', reviewed_at, 'scan', ?, 'on', ?), verdict = 'unreviewed', reviewer = null, note = null, reviewed_at = null, basis = null, alike_less = null, passed_snippet = null, passed_evidence = null where id = ?");
+  const against = db.prepare("select id from review_items where site_id = ? and reopen_scan = ? and verdict = 'pass' and (basis is not null or passed_evidence is not null)").all(siteId, scanId) as { id: number }[];
   const at = now();
   for (const id of new Set([...against.map((r) => r.id), ...alikeFallen(db, siteId)])) reopen.run(scanId, at, id);
 }
@@ -642,8 +642,8 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
     const at = finding.nodePath ? places.get(finding.nodePath) : undefined;
     const place = at ? json({ x: at.x, y: at.y, w: at.w, h: at.h }) : null;
     const existing = db
-      .prepare("select id, basis, note, snippet, passed_snippet from review_items where page_id = ? and fingerprint = ? and node_path is ?")
-      .get(pageId, finding.fingerprint!, finding.nodePath) as { id: number; basis: string | null; note: string | null; snippet: string | null; passed_snippet: string | null } | undefined;
+      .prepare("select id, basis, note, snippet, passed_snippet, passed_evidence from review_items where page_id = ? and fingerprint = ? and node_path is ?")
+      .get(pageId, finding.fingerprint!, finding.nodePath) as { id: number; basis: string | null; note: string | null; snippet: string | null; passed_snippet: string | null; passed_evidence: string | null } | undefined;
     if (existing) {
       // Passed because of what was measured, and that is no longer what is
       // measured: the question is open again (§5.9). So it is when an engine
@@ -657,13 +657,15 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
         // And for one passed with its group, which only the third engine asked about.
         || (existing.basis === "cross" && !crossStands(finding.label, existing.passed_snippet ?? existing.snippet, finding.snippet))
         // And for an image passed with others shown beside it, when it is another image now.
-        || (existing.basis === "picture" && !pictureStands(finding.label, existing.passed_snippet ?? existing.snippet, finding.snippet));
-      db.prepare("update review_items set present = 1, snippet = ?, agreement = ?, criteria = ?, measured = ?, measured_meets = ?, focus = ?, focus_seen = ?, image_text = ?, place = ?, picture = ?, note_id = ?, last_seen_scan = ?, reopen_scan = ? where id = ?").run(finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, imageText, place, picture, noteId(db, finding), scanId, against ? scanId : null, existing.id);
+        || (existing.basis === "picture" && !pictureStands(finding.label, existing.passed_snippet ?? existing.snippet, finding.snippet))
+        // And for a part no engine can enter, when something else is in it now (§5.16).
+        || (existing.passed_evidence !== null && existing.passed_evidence !== (finding.evidence ?? null));
+      db.prepare("update review_items set present = 1, snippet = ?, agreement = ?, criteria = ?, measured = ?, measured_meets = ?, focus = ?, focus_seen = ?, image_text = ?, place = ?, picture = ?, evidence = ?, note_id = ?, last_seen_scan = ?, reopen_scan = ? where id = ?").run(finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, imageText, place, picture, finding.evidence ?? null, noteId(db, finding), scanId, against ? scanId : null, existing.id);
       present.add(existing.id);
     } else {
       const result = db
-        .prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, measured, measured_meets, focus, focus_seen, image_text, place, picture, note_id, first_seen_scan, last_seen_scan) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .run(siteId, finding.fingerprint!, pageId, finding.check, finding.nodePath, finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, imageText, place, picture, noteId(db, finding), scanId, scanId);
+        .prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, measured, measured_meets, focus, focus_seen, image_text, place, picture, evidence, note_id, first_seen_scan, last_seen_scan) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(siteId, finding.fingerprint!, pageId, finding.check, finding.nodePath, finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, imageText, place, picture, finding.evidence ?? null, noteId(db, finding), scanId, scanId);
       present.add(Number(result.lastInsertRowid));
     }
   }

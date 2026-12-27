@@ -119,13 +119,16 @@ describe("the page's picture", () => {
     expect(stableView(rest)).toEqual(stableView(plain));
   }, 60_000);
 
-  it("takes a small clean picture of the top of the page when asked: what is private is covered, and nothing is outlined", async () => {
+  it("takes a small picture of the top of the page when asked, as a visitor sees it: nothing is covered, and nothing is outlined", async () => {
     const both = await scanPage(browser, `${origin}/`, { screenshot: true, homePicture: true });
     expect(both.screenshot!.marks.length).toBeGreaterThan(0);
     const [outline, field, address] = await colours(both.homePicture!, [[38, 140], [300, 295], [150, 230]]);
     expect(near(outline!, [214, 0, 110], 60)).toBe(false);
-    expect(near(field!, [118, 118, 118])).toBe(true);
-    expect(near(address!, [118, 118, 118])).toBe(true);
+    expect(near(field!, [118, 118, 118])).toBe(false);
+    expect(near(address!, [118, 118, 118])).toBe(false);
+    // The pictures in the reports are covered as before.
+    const [, covered] = await colours(both.screenshot!.jpeg, [[38, 140], [300, 295]]);
+    expect(near(covered!, [118, 118, 118])).toBe(true);
     expect((await scanPage(browser, `${origin}/`, { screenshot: true })).homePicture).toBeUndefined();
   }, 60_000);
 

@@ -189,3 +189,12 @@ Engines: Alfa 0.121.0, axe-core 4.14.1. Rule map 0.1.0.
 - recorded › icjia-publication-b › score: 99.9 → 83.3
 - recorded › section508-laws › score: 92.3 → 80
 
+## 2026-12-27
+
+**Reason:** The new trap page 38, a closed part of a page, and its corrected twin (1.0.52) are pinned for the first time. No result pinned before changed.
+
+Engines: Alfa 0.121.0, axe-core 4.14.1. Rule map 0.1.0.
+
+- traps › 38-closed-part/flawed: (absent) → {"status":"scanned","score":80,"criteria":{"1.3.1":"passed","1.4.3":"passed","2.4.2":"passed","3.1.1":"passed","4.1.2":"needsReview"},"issues":["alfa-sia-r87 68442587274c8666 ×1 unscored"],"needsReview":1}
+- traps › 38-closed-part/twin: (absent) → {"status":"scanned","score":100,"criteria":{"1.3.1":"passed","1.4.3":"passed","2.4.2":"passed","2.4.7":"passed","3.1.1":"passed","4.1.2":"passed"},"issues":["alfa-sia-r87 68442587274c8666 ×1 unscored"],"needsReview":0}
+

@@ -77,8 +77,11 @@ export const IMAGE_TEXT_CHECK = "image-of-text";
 /** A large image whose text could not be read, so that nobody has compared it with the page. */
 export const IMAGE_UNREAD_CHECK = "image-not-read";
 
-/** The question for a person about one image. It cannot pass or fail anything. */
-export function imageTextFinding(at: Resolution, map: RuleMap, check: typeof IMAGE_TEXT_CHECK | typeof IMAGE_UNREAD_CHECK = IMAGE_TEXT_CHECK): Finding | null {
+/** A part of the page that is closed to every engine (closed.ts, design §5.16). */
+export const CLOSED_PART_CHECK = "closed-part";
+
+/** The question for a person about one image, or one closed part. It cannot pass or fail anything. */
+export function askPerson(at: Resolution, map: RuleMap, check: typeof IMAGE_TEXT_CHECK | typeof IMAGE_UNREAD_CHECK | typeof CLOSED_PART_CHECK): Finding | null {
   const info = map.checks[check];
   if (!info || !at.path || !at.snippet) return null;
   const scored = new Set(scoredCriteria(map).map((c) => c.id));

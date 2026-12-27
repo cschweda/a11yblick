@@ -213,7 +213,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
                 <pre v-if="o.snippet" class="snippet">{{ o.snippet }}</pre>
                 <SeeIt v-if="o.nodePath && o.state === 'open'" :page-id="o.pageId" :place="data.seen[o.id]?.place ?? null" :shot="data.seen[o.id]?.shot ?? null" marked :about="`${o.nodePath}, on ${o.url}`" />
               </td>
-              <td><EngineWhy :agreement="o.agreement" :notes="o.notes" :about="`${agreementWord(o.agreement)}, on ${o.url}`" /></td>
+              <td><EngineWhy :agreement="o.agreement" :check="data.issue.check" :notes="o.notes" :about="`${agreementWord(o.agreement)}, on ${o.url}`" /></td>
               <td><StateWord :value="o.state" /><div v-if="o.fixedAt" class="small muted"><AppTime :at="o.fixedAt" /></div></td>
               <td><AppTime :at="o.firstSeen" format="date" /></td>
             </tr>

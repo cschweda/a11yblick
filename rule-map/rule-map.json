@@ -2037,6 +2037,15 @@
       ],
       "editorial": "always",
       "rules": []
+    },
+    "closed-part": {
+      "title": "Part of the page that no engine can enter",
+      "act": [],
+      "criteria": [
+        "4.1.2"
+      ],
+      "editorial": null,
+      "rules": []
     }
   },
   "rules": {

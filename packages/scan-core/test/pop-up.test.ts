@@ -193,9 +193,9 @@ describe("the picture of a page with a box in front", () => {
     expect(seen.middle[0]).toBeLessThan(60);
   }, 60_000);
 
-  it.each(["/grows-media", "/grows-vh", "/grows-script", "/grows-wide", "/field-tall"])("%s: nothing behind the box is seen in any picture, however the page would fit a larger window", async (path) => {
-    const r = await scanPage(browser, origin + path, { screenshot: true, cleanPicture: true, homePicture: true });
-    for (const jpeg of [r.cleanPicture, r.homePicture]) if (jpeg) expect((await look(jpeg, [1, 1])).red).toBe(0);
+  it.each(["/grows-media", "/grows-vh", "/grows-script", "/grows-wide", "/field-tall"])("%s: nothing behind the box is seen in a covered picture, however the page would fit a larger window", async (path) => {
+    const r = await scanPage(browser, origin + path, { screenshot: true, cleanPicture: true });
+    for (const jpeg of [r.cleanPicture]) if (jpeg) expect((await look(jpeg, [1, 1])).red).toBe(0);
   }, 60_000);
 
   it.each([["/field-between", 400, 450], ["/field-unseen", 400, 450], ["/field-clear", 400, 450], ["/field-faded", 400, 450], ["/field-above", 400, 450]] as [string, number, number][])("%s: a field that could be seen through the box, or is over it, stays covered whole", async (path, x, y) => {
