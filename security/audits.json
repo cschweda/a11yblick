@@ -2,6 +2,306 @@
   "note": "Security audits of a11yblick, newest first. The README, the app's Security page and a11yblick.com/security/ are all written from this file (pnpm audits:sync). Add an audit at the top; never edit an old one except to record a later fix.",
   "audits": [
     {
+      "id": "2026-12-26",
+      "date": "2026-12-26",
+      "number": 7,
+      "title": "Seventh red team and blue team audit",
+      "audited": "e137d88",
+      "fixed": "90c8524",
+      "scope": "Everything added since the sixth audit, chiefly the reports that can be shared by link, the permanent notes, the speed changes in 1.0.41, and the pictures of pages; and the sign-in, the roles and the public pages around them. Two halves, worked separately.",
+      "method": "Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app, invented databases and small hostile pages. No request was sent to a running instance. Blue team: each finding was checked against the code. For most of them a test was written that failed on the old code and passes on the new. The red team's own picture attacks were run again on the fixed scanner and uncovered nothing. An automated review of the fixes then found a gap in the one for finding 07, which was closed with a test.",
+      "result": "No critical or high findings; five medium, six low and four informational. Ten are fixed, four are mitigated and one, informational, is accepted. Nobody got past a sign-in, a role, the list of what is public or the limits of a shared link. Not covered: the live server, the containers, the proxy the scanner goes out through and the web server in front of them; printing on paper; damaged image files; email; the readings from Voicecap; and a long flood of requests.",
+      "findings": [
+        {
+          "id": "01",
+          "severity": "Medium",
+          "title": "Moving text could be uncovered in a stored picture",
+          "finding": "Before a picture of a page is taken, form fields, email addresses and phone numbers are covered where they stand. The program that takes the picture then stops everything that moves, which can shift it. An address in moving text could so stand beside its cover, and be readable in the picture.",
+          "mitigation": "Everything that moves is now stopped first and covered afterwards. If something could still be moving once the picture is taken, and the page has anything to cover, no picture is kept. Pictures taken before this version stay as they are until their page is scanned again.",
+          "status": "Fixed",
+          "where": "packages/scan-core/src/page-agent.js, packages/scan-core/src/scan.ts"
+        },
+        {
+          "id": "02",
+          "severity": "Medium",
+          "title": "A note could be shown under a different problem",
+          "finding": "A note was tied to a problem or a page by its number. After an older backup is restored, a number can be given to something else, and the note would then have been shown there.",
+          "mitigation": "A note is now tied to what the problem is and to the address of the page. An older note is shown only where the kind of problem and the date it was found match too.",
+          "status": "Fixed",
+          "where": "packages/db/src/noted.ts, packages/db/src/notes.ts"
+        },
+        {
+          "id": "03",
+          "severity": "Medium",
+          "title": "A restore could leave notes out without saying so",
+          "finding": "Notes written since a backup are carried over when it is restored. If the two records had gone different ways, or there was no database to read notes from, some could be left behind with no message.",
+          "mitigation": "The two records are compared at every note they share. If they differ, or if there was nothing to read, the restore says so and names the file to keep.",
+          "status": "Fixed",
+          "where": "packages/cli/src/ops.ts, packages/db/src/notes.ts"
+        },
+        {
+          "id": "04",
+          "severity": "Medium",
+          "title": "A note could be signed with someone else's name",
+          "finding": "People can change their own name in the app. Someone could take a colleague's name, write a permanent note, and change it back. The database and the downloaded file held the writer's address, but the screen and the report showed only the name.",
+          "mitigation": "The writer's address, which they cannot change, now stands beside the name wherever a note is shown.",
+          "status": "Fixed",
+          "where": "apps/web/app/components/NotesTable.vue"
+        },
+        {
+          "id": "05",
+          "severity": "Medium",
+          "title": "One account could fill the disk with notes",
+          "finding": "Notes cannot be deleted, and there was no limit on how fast they were added. In the test, one account wrote 5,356 long notes in 12 seconds, about 971 megabytes. The report on them then held up the app for some seconds.",
+          "mitigation": "One account can add 120 notes in an hour and 500 in 24 hours. The report still reads every note each time it is opened, so it will slow as the record grows.",
+          "status": "Mitigated",
+          "where": "a11yblick.config.ts, packages/db/src/notes.ts"
+        },
+        {
+          "id": "06",
+          "severity": "Low",
+          "title": "A box that was cut off could count as hiding what is behind it",
+          "finding": "Where a box in front of a page hides a form field or an address, no cover is drawn over the box. A box that the page had cut off with an old style rule, or that faded, was still taken to hide what was behind it.",
+          "mitigation": "A box that is cut off no longer counts, and every kind of box is tested at 81 points.",
+          "status": "Fixed",
+          "where": "packages/scan-core/src/page-agent.js"
+        },
+        {
+          "id": "07",
+          "severity": "Low",
+          "title": "The removal of the newest notes was not noticed",
+          "finding": "Each note is sealed with the one before it, so a change or a gap in the middle shows. Notes taken off the end did not show, nor did the removal of the database rules that refuse changes. Both need direct access to the database file.",
+          "mitigation": "The check now compares the notes with the audit log, where the seal of each note is also written, and looks for the rules themselves. After a restore, notes that were changed or missing before it are still reported. Someone who controls the server and alters both records could still hide it; a copy kept elsewhere would show that.",
+          "status": "Mitigated",
+          "where": "packages/db/src/notes.ts, packages/cli/src/ops.ts"
+        },
+        {
+          "id": "08",
+          "severity": "Low",
+          "title": "A scanner that was taken over could hide a site's notes",
+          "finding": "A site's notes are shown from the day the site was added. That day is kept in the database the scanner can write, so a scanner under someone else's control could move it and make the notes disappear from the site's screens. The notes themselves were out of its reach.",
+          "mitigation": "The site's report now says how many notes carry the site's number or address and are not shown. An admin can download every note.",
+          "status": "Mitigated",
+          "where": "packages/db/src/notes.ts, apps/web/app/pages/sites/[id]/notes.vue"
+        },
+        {
+          "id": "09",
+          "severity": "Low",
+          "title": "A restore could run while the app was in use",
+          "finding": "The restore checked that the scanner had stopped, but not the app. A note written during a restore would have been lost.",
+          "mitigation": "The restore refuses to run while anything has the accounts database open, unless it is forced.",
+          "status": "Fixed",
+          "where": "packages/cli/src/ops.ts"
+        },
+        {
+          "id": "10",
+          "severity": "Low",
+          "title": "A shared report could be opened without limit",
+          "finding": "Anyone with a link could ask for the report many times at once. For an invented report of 5,000 pages each answer was about 15 megabytes, and five at a time used nearly all the memory the app is allowed. The app did not stop.",
+          "mitigation": "For each link, two are put together at a time, twenty wait, and the rest are asked to come back. The size of a report is not limited.",
+          "status": "Mitigated",
+          "where": "apps/web/server/middleware/01.gate.ts, apps/web/server/utils/turns.ts"
+        },
+        {
+          "id": "11",
+          "severity": "Low",
+          "title": "A note could read differently from what is stored",
+          "finding": "Certain unseen characters turn the direction of text. With them, a note could show its words in another order than the one stored.",
+          "mitigation": "These characters are left out when a note is written, and the note is then sealed.",
+          "status": "Fixed",
+          "where": "packages/db/src/notes.ts"
+        },
+        {
+          "id": "12",
+          "severity": "Informational",
+          "title": "The scanner could press the wrong button",
+          "finding": "A site's settings can name a button that closes a box in front of the page. If another dialog on the page had a button of the same name, that one could be pressed.",
+          "mitigation": "Only a button in a box that is in front of the page is pressed.",
+          "status": "Fixed",
+          "where": "packages/scan-core/src/scan.ts"
+        },
+        {
+          "id": "13",
+          "severity": "Informational",
+          "title": "A page with many boxes made its picture slow",
+          "finding": "With 200 phone numbers behind 40 boxes, working out what hides what took about 42 seconds.",
+          "mitigation": "The number of places to cover is checked first, and with more than five boxes everything is covered.",
+          "status": "Fixed",
+          "where": "packages/scan-core/src/page-agent.js"
+        },
+        {
+          "id": "14",
+          "severity": "Informational",
+          "title": "Two reports did not check the kind of address in a link",
+          "finding": "Page addresses in the shared reports were made into links without the check used elsewhere in the app. Browsers would have refused to run a harmful one, and the scanner stores only web addresses.",
+          "mitigation": "The same check is used in both reports.",
+          "status": "Fixed",
+          "where": "apps/web/app/components/ImagesReport.vue, apps/web/app/components/OthersReport.vue"
+        },
+        {
+          "id": "15",
+          "severity": "Informational",
+          "title": "A shared link may be written in the web server's log",
+          "finding": "The app keeps only a hash of a shared link. The web server in front of it may write the address of each request to its own log, and the link is in that address.",
+          "mitigation": "Accepted. Whoever can read that log controls the server, and can read the results directly. A link gives one report, ends after a year, and can be turned off at any time.",
+          "status": "Accepted",
+          "where": "apps/web/server/utils/shared.ts"
+        }
+      ],
+      "held": [
+        "No page or answer meant for one role or site was given to another.",
+        "A shared link gave its own report and the pictures in it, and nothing else: no score, note, name or other site.",
+        "A link that had been turned off or had run out opened nothing.",
+        "The app has no way to change or delete a note, and the database refused every attempt that left its rules in place.",
+        "A date, a name or a number sent along with a note was ignored.",
+        "Text from a scanned page could not run as a script on any screen.",
+        "Requests made from another website on behalf of someone signed in were refused.",
+        "No note, email address or shared link could be read from the public pages.",
+        "The faster code in 1.0.41 gave the same results as the code before it on thousands of invented cases.",
+        "No package that the app runs on had a known security advisory."
+      ],
+      "assessment": {
+        "purpose": {
+          "lead": "a11yblick keeps a dated, inspectable record of how the pages of a website perform in automated accessibility tests against the Web Content Accessibility Guidelines (WCAG) 2.1, Levels A and AA. It is intended for organizations that must show what was tested, what failed, what was done about it and what remains. The figures it reports can be traced to individual pages, and the rules that produce them are published with the source code, so that a reader who doubts a figure can examine how it was reached.",
+          "points": [
+            {
+              "title": "Each failure leads to its evidence",
+              "what": "A reported failure names the page, the element, the WCAG requirement and the engine that reported it, and states how such a failure is corrected. Where the element could be shown, it is outlined in a picture of the page.",
+              "where": "packages/db/src/views.ts, packages/scan-core/src/scan.ts"
+            },
+            {
+              "title": "The method does not depend on a single test supplier",
+              "what": "Two engines from separate publishers test each page, and a failure found by either is counted, with published exceptions. A third engine is a cross-check that cannot make a test pass or fail. What it alone reports about Level A or AA is referred to a person.",
+              "where": "packages/scan-core/src/merge.ts, packages/scan-core/src/cross-check.ts, rule-map/exceptions.json"
+            },
+            {
+              "title": "Uncertain results are kept apart",
+              "what": "A test that the engines could not decide is counted neither as passed nor as failed until a person has judged it. While such a question about Level A or AA is open, the score cannot exceed 99.9.",
+              "where": "packages/db/src/count.ts, packages/db/src/standard.ts"
+            },
+            {
+              "title": "What others were told is on record",
+              "what": "Where a problem can be corrected only by an outside party, a user can record who was told, when it was recorded and what was answered. The app provides no means of changing or deleting such a note. The time is set by the server, and the writer's account address is kept with the note.",
+              "where": "packages/db/src/notes.ts, packages/db/migrations-auth/0007_notes.sql"
+            },
+            {
+              "title": "Changes to the measure are explained",
+              "what": "The versions of the testing engines are recorded with each scan. A release whose results differ on the project's fixed set of test pages does not pass its own checks until the reason has been written down.",
+              "where": "corpus/gates.ts, corpus/ledger/log.md"
+            },
+            {
+              "title": "The error rate of the tests is published",
+              "what": "The software is run against the W3C's published test cases and against pages with known defects. The defects it does not detect are listed with those it does.",
+              "where": "rule-map/proof.json, rule-map/traps.json"
+            }
+          ],
+          "limit": "What a score does not show. Automated tests cover part of WCAG 2.1 Levels A and AA; the remainder requires evaluation by a person, including with assistive technology. A score describes the results of specified tests on the pages that could be read, at the times recorded. It does not establish that a website conforms to WCAG or that it satisfies any law, and it is not legal advice."
+        },
+        "summary": "This audit found no way into the app and no way to read what a person was not given. Its five medium findings concern the reliability of two kinds of evidence: the notes and the pictures. Three were weaknesses in how notes were attributed, matched or restored, one allowed notes to fill the disk, and one could leave an address readable in a picture. Four of the five are fixed, and the disk is protected by a limit. For its purpose, a private monitor of public websites used by a small number of known people, a11yblick is in sound condition. The largest remaining risks are outside this code: sign-in has no second step, copies of the backups are not sent elsewhere automatically, and one person maintains it.",
+        "strengths": [
+          {
+            "title": "Two databases, so that one break-in is not two",
+            "what": "Accounts, notes, shared links and the ledger's checkpoints are in a database that the scanner cannot open. In this audit, an attacker assumed to control the scanner could affect which notes a screen showed, but could not alter or remove one.",
+            "where": "deploy/compose.base.yml, packages/db/src/auth.ts"
+          },
+          {
+            "title": "Notes that the database itself protects",
+            "what": "The refusal to change or delete a note is a rule of the database, and not only of the screens. Each note is also sealed with the one before it.",
+            "where": "packages/db/migrations-auth/0007_notes.sql, packages/db/src/notes.ts"
+          },
+          {
+            "title": "Shared links that give little away",
+            "what": "A link is a random value of 256 bits, of which the app keeps only a hash. It opens one report on one site and can be turned off at once. The fields it returns are listed in a test, so that a new one cannot be added unnoticed.",
+            "where": "apps/web/server/utils/shared.ts, apps/web/test/access.test.ts"
+          },
+          {
+            "title": "If in doubt, no picture",
+            "what": "When the app cannot establish that private parts of a page are covered, it keeps no picture. The page is still tested and scored.",
+            "where": "packages/scan-core/src/scan.ts, packages/scan-core/src/page-agent.js"
+          },
+          {
+            "title": "One gate for every request",
+            "what": "Each request passes the same check of session, origin and role before any screen or answer is prepared. An address that is not on the short list of open ones is refused without a session.",
+            "where": "apps/web/server/middleware/01.gate.ts"
+          },
+          {
+            "title": "A guarded way out to the internet",
+            "what": "The scanner reaches websites only through a small proxy that refuses private and internal addresses.",
+            "where": "apps/egress-proxy/src/proxy.ts, packages/net-policy/src/index.ts"
+          },
+          {
+            "title": "Findings become tests",
+            "what": "The tests written for past findings run before each release, so a fault that was corrected is caught if it returns.",
+            "where": "packages/scan-core/test/hostile-picture.test.ts, packages/cli/test/ops.test.ts"
+          }
+        ],
+        "concerns": [
+          {
+            "concern": "Can the notes be relied on as a record of what was said?",
+            "answer": "They show that a named account recorded certain words at a certain time, and that the words have not been changed through the app since. They do not prove that a message was sent or received: the original email is the evidence of that and should be kept. Someone with full control of the server could rewrite the record, which only a copy held elsewhere would show."
+          },
+          {
+            "concern": "Can a shared link reach the wrong person?",
+            "answer": "Yes. A link opens for whoever holds it, and it can be forwarded. It shows one report about pages of a website, with form contents, email addresses and phone numbers covered where they are recognised. Every working link is listed with who made it, and can be turned off."
+          },
+          {
+            "concern": "The project audits itself. What is that worth?",
+            "answer": "It finds faults, as this audit did, and publishes them with what was done. It is not independent. An outside penetration test has not been carried out."
+          },
+          {
+            "concern": "Does the organization depend on one person?",
+            "answer": "For changes to the software, at present yes. The app runs without daily attention, its source is open, and there is a written guide for a stand-in, but no stand-in has been named."
+          },
+          {
+            "concern": "Could personal data be stored by accident?",
+            "answer": "It is possible. Email addresses and phone numbers are recognised by pattern, and text inside a photograph is not covered, so what a public page shows there can be kept in its picture. Finding 01 was a fault of this kind."
+          }
+        ],
+        "watch": [
+          {
+            "title": "A second step at sign-in",
+            "now": "An email address and a password, with a lock after repeated failures.",
+            "next": "Add two-step sign-in or the organization's single sign-on, first for superadmins."
+          },
+          {
+            "title": "A copy of the records elsewhere",
+            "now": "Nightly backups are kept on the same server. The latest seal of the notes and of the ledger can be written down by hand.",
+            "next": "Send backups to a second place automatically. That would also settle most questions about tampering."
+          },
+          {
+            "title": "Older pictures",
+            "now": "Pictures taken before this version may have the fault in finding 01. Each is replaced when its page is next scanned.",
+            "next": "Run a full scan of every site after the update."
+          },
+          {
+            "title": "Links made by people who have left",
+            "now": "A shared link goes on working when its maker's account is disabled, because its readers still need it. It ends after a year.",
+            "next": "Look through a person's links when their account is closed."
+          },
+          {
+            "title": "A growing record of notes",
+            "now": "Every note is read and checked each time a site's report is opened.",
+            "next": "Check only what is new, once there are many thousands."
+          },
+          {
+            "title": "Closed parts of a page",
+            "now": "Finding 14 of the sixth audit is still open: a closed part of a page is not tested, and the score does not say so.",
+            "next": "Refer such a page to a person, so that it stops at 99.9."
+          },
+          {
+            "title": "Someone to notice an outage",
+            "now": "The status page is on the same server as the app.",
+            "next": "Have an outside service ask the health address."
+          },
+          {
+            "title": "A second maintainer, and an outside test",
+            "now": "One maintainer, and seven audits by the project itself.",
+            "next": "Name a stand-in, and commission an independent penetration test before wider use."
+          }
+        ]
+      }
+    },
+    {
       "id": "2026-12-25",
       "date": "2026-12-25",
       "number": 6,
