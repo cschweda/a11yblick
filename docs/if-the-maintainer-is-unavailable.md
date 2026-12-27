@@ -44,7 +44,7 @@ Run them on the server, in the `a11yblick` folder (usually `~/a11yblick`). Where
 
 ## If the server is lost
 
-A new server, [install.md](install.md), then restore the newest pair of backup files ([operations.md](operations.md), sections 3 and 9). This only works if the backups were being copied somewhere else, or the hosting provider keeps backups of the whole server. Check that today:
+A new server, [install.md](install.md), then restore the newest pair of backup files ([operations.md](operations.md), sections 3 and 9). This only works if an off-site copy is set up, or the hosting provider keeps backups of the whole server. The off-site copy can be opened only with its encryption key, which the maintainer keeps outside the server. Check both today:
 
 ```bash
 dc exec web a11yblick doctor | grep backup
@@ -62,5 +62,6 @@ and ask where the off-server copies go, or whether the provider's backups are on
 | Server (provider, name, address) | |
 | Who has SSH access | |
 | Where backups are copied | |
+| Who has the off-site copy's encryption key, and where | |
 | Who to ask to allow the scanner through each site's firewall | |
 | Who are the app's admins | |

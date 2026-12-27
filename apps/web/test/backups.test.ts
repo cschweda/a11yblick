@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { NightlyReport } from "@a11yblick/db";
-import { NightlyKeeper } from "../server/utils/backups.ts";
+import { BackupKeeper } from "../server/utils/backups.ts";
 
 // Who starts the nightly backup and who hears of it when it fails. What a
 // backup is, is tested with the code that takes it (packages/db/test).
@@ -9,7 +9,7 @@ import { NightlyKeeper } from "../server/utils/backups.ts";
 function folder() {
   const state = { due: true, failure: null as NightlyReport["failure"], started: 0, raised: [] as string[] };
   let end: (outcome: { ok: boolean; reason: string }) => void = () => {};
-  const keeper = new NightlyKeeper({
+  const keeper = new BackupKeeper({
     due: () => state.due,
     failure: () => state.failure,
     noteFailure: (reason) => void (state.failure = { at: new Date().toISOString(), reason }),
@@ -17,6 +17,7 @@ function folder() {
       state.started++;
       return new Promise((resolve) => (end = resolve));
     },
+    alert: (reason) => ({ kind: "backup-failed", message: `It failed: ${reason}` }),
     raise: (alert) => void state.raised.push(`${alert.kind}: ${alert.message}`),
   });
   return { state, keeper, finish: (ok: boolean, reason = "") => end({ ok, reason }) };
@@ -35,6 +36,18 @@ describe("the nightly backup's keeper", () => {
     finish(true);
     await first;
     expect(state.raised).toEqual([]);
+  });
+
+  it("starts one that a person asks for although none is due, and still only one at a time", async () => {
+    const { state, keeper, finish } = folder();
+    state.due = false;
+    const first = keeper.look(true);
+    expect(keeper.running).toBe(true);
+    await keeper.look(true);
+    expect(state.started).toBe(1);
+    finish(true);
+    await first;
+    expect(keeper.running).toBe(false);
   });
 
   it("raises one alert when backups begin to fail, not one for every try", async () => {

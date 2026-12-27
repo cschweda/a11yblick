@@ -142,6 +142,7 @@ All in `deploy/.env`; run `./rebuild.sh --no-pull` after a change. These are the
 | `A11YBLICK_PORT` | The port the app listens on, on `127.0.0.1`. |
 | `A11YBLICK_RESEND_KEY` | Optional. A [Resend](https://resend.com) API key: an invitation is then emailed to the person as well as shown to the superadmin, and new alerts (a scan or a backup that failed, a scanner that stopped) are emailed to every superadmin. Empty: no email is sent, and nothing else changes. Only the web container is given it. |
 | `A11YBLICK_MAIL_FROM` | The address email comes from, on a domain verified with Resend, for example `a11yblick <noreply@example.org>`. |
+| `A11YBLICK_OFFSITE_URL`, `_KEY`, `_SECRET`, `_ENCRYPTION` | Optional. The weekly encrypted copy of the backups in a second place. `./deploy/offsite.sh` fills in all four ([operations.md](operations.md), section 2). Only the web container is given them. |
 | `A11YBLICK_VOICECAP_URL` | Optional. The https address of a Voicecap site. What NVDA, a screen reader, said on each page is then shown beside its results, with the date. It never changes a score. Empty: nothing is fetched. |
 | `A11YBLICK_VOICECAP_TOKEN` | Only if that site asks for one. Sent to that address and nowhere else. Only the web container is given it. |
 | `A11YBLICK_KEEP_SCANS` | Page-by-page detail is kept for this many of each site's latest scans (default 10). Scores, trends and issues are kept for good. |

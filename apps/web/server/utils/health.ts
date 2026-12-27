@@ -1,7 +1,7 @@
 import { statfsSync } from "node:fs";
 import { dirname } from "node:path";
 import config from "../../../../a11yblick.config.ts";
-import { backupReport } from "./backups.ts";
+import { backupReport, copiesReport } from "./backups.ts";
 import { core } from "./core.ts";
 import { start } from "./start.ts";
 import { judge } from "./verdict.ts";
@@ -26,10 +26,10 @@ function disk(): Parts["disk"] {
 }
 
 /** Asked apart from the databases: backups that cannot be read are no outage, and must not undo an update. */
-function backups(lib: Parameters<typeof backupReport>[0]): Parts["backup"] {
+function standing(ask: () => { state: string; last: unknown; failure: unknown } | null): Parts["backup"] | "off" {
   try {
-    const report = backupReport(lib);
-    if (!report) return "none";
+    const report = ask();
+    if (!report) return "off";
     if (report.last) return report.state === "late" ? "late" : "working";
     return report.failure ? "failing" : "none";
   } catch {
@@ -39,13 +39,15 @@ function backups(lib: Parameters<typeof backupReport>[0]): Parts["backup"] {
 
 export async function health(): Promise<Health> {
   const at = new Date();
-  const parts: Parts = { web: "working", database: "down", worker: "down", backup: "none", disk: disk() };
+  const parts: Parts = { web: "working", database: "down", worker: "down", backup: "none", offsite: "off", disk: disk() };
   let scanning = false;
   try {
     // Answering is not enough: an app whose start broke off runs without its backups and checkpoints.
     if (!start.done) throw new Error("not started");
     const { db, lib, accounts } = await core();
-    parts.backup = backups(lib);
+    const backup = standing(() => backupReport(lib));
+    parts.backup = backup === "off" ? "none" : backup;
+    parts.offsite = standing(() => copiesReport(lib));
     // A row of what a sign-in, the list of sites and a score read: that the file opens is not enough.
     accounts.prepare("select 1 from sessions limit 1").get();
     for (const table of ["sites", "page_results"]) db.prepare(`select 1 from ${table} limit 1`).get();

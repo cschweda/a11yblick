@@ -78,7 +78,7 @@ const under = (folder: string) => (readdirSync(join(root, folder), { recursive: 
 
 const COMMANDS = "packages/cli/src/main.ts";
 /** The library as the web app loads it, and the two programs it starts beside it. */
-const LIBRARY = ["packages/db/src/index.ts", "packages/db/src/nightly-main.ts", "packages/db/src/voicecap-main.ts"];
+const LIBRARY = ["packages/db/src/index.ts", "packages/db/src/nightly-main.ts", "packages/db/src/offsite-main.ts", "packages/db/src/voicecap-main.ts"];
 
 describe("what the images hold", () => {
   it("the web app, its helpers and the commands have every file and package they load", () => {

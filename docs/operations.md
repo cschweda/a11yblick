@@ -47,13 +47,34 @@ dc exec web a11yblick backup --to /backups --keep 14
 
 A backup is two files with the same time (UTC) in their names: `a11yblick-<time>.db` (sites, scans, issues, history) and `a11yblick-accounts-<time>.db` (accounts, sessions, the audit log; it holds password hashes). The nightly ones end in `.db.gz` and are in the folder `nightly`. All are in the `backups` volume, which only the web app can open. Page pictures are not backed up: the next scan takes them again.
 
-**These backups are on the server they protect.** They undo a mistake, a bad update or a damaged file. If the server itself is lost they are lost with it, so it needs one of these as well: your provider's backups of the whole server, or a copy somewhere else:
+**These backups are on the server they protect.** They undo a mistake, a bad update or a damaged file. If the server itself is lost they are lost with it, so it needs one of these as well: your provider's backups of the whole server, or the off-site copy below.
+
+### The off-site copy
+
+**Once a week, on Sunday after that night's backup, the web app sends the newest nightly backup to a storage bucket somewhere else.** It is encrypted on the server first (AES-256-GCM), with a key the storage service never has. After sending, it is read back from there, opened, and compared with what was sent; only then does it count, and only then is anything older removed. The newest of each of the last 12 weeks and the first of each of the last 12 months are kept, and nothing younger than 30 days is removed. The Status page, `/health` and `doctor` say when the newest is more than 8 days old, and a failure raises an alert.
+
+It is off until it is set up. It takes a DigitalOcean Spaces bucket, standard or cold storage:
+
+1. In DigitalOcean's control panel, make a bucket for this alone, in another region than the server. Leave its files private and the CDN off.
+2. Make an access key limited to that bucket, with read, write and delete.
+3. On the server, in a terminal of your own:
 
 ```bash
-docker run --rm -v deploy_backups:/b:ro -v "$HOME/a11yblick-offsite":/out alpine sh -c 'cp -n /b/nightly/*.db.gz /out/'
-# then rsync or rclone ~/a11yblick-offsite to another machine
-# (docker volume ls shows the volume's name if yours differs)
+./deploy/offsite.sh https://<bucket>.<region>.digitaloceanspaces.com
 ```
+
+It asks for the key and the secret, makes the encryption key, shows it once for you to save, writes them to `deploy/.env` (readable by its owner only), restarts the web app and sends the first copy.
+
+**Keep the encryption key in a password manager, with the access key.** If the server is lost, the copies cannot be opened without it, by anyone.
+
+```bash
+dc exec web a11yblick backup --offsite         # take a backup and send it now
+dc exec web a11yblick offsite list             # what is there
+```
+
+A superadmin can also press **Send a copy now** on the Status page. What was written since the last copy is not in it, so it is worth doing after a day with many notes or decisions.
+
+What it does not protect from: someone who controls the server has the access key as well, and could delete the copies in the bucket. A copy you download yourself now and then is out of their reach.
 
 ## 3. Restoring
 
@@ -67,6 +88,13 @@ dc up -d
 ```
 
 A backup taken before an update is restored the same way, from `/backups/a11yblick-<time>.db`.
+
+From the off-site copy, fetch it first; it is opened on the way and is then an ordinary nightly backup:
+
+```bash
+dc run --rm --no-deps web a11yblick offsite get --to /backups          # the newest; --from <name> for another
+dc run --rm --no-deps web a11yblick restore --from /backups/a11yblick-<time>.db.gz
+```
 
 `restore` checks the file before using it, restores the accounts copy taken with it, signs everyone out, withdraws open invitations, turns the public pages off if they were on (turn them on again under Admin → Public summary), and keeps what was there beside it as `…before-restore-<time>` (remove those once you are sure). Notes written since the backup are read from the database being replaced and kept; if that fails, it says so and names the file they are in. It also says when notes in the database being replaced had been changed or were missing before the restore. It refuses to run while the accounts database is in use: stop the web app and the worker first. Everything else that happened after the backup is gone: scans since then will run again on schedule, and anyone disabled, demoted or taken off a site since then has that undone. Look at **Admin → People** before telling people it is back.
 
@@ -106,7 +134,7 @@ The demo site is in the app, as "Demo: Harbor County Library", only while it is 
 | Issues and every element they were found on, with first seen, last seen and fixed dates | Finished "check a page" results, after 7 days |
 | Reviewers' decisions and verdicts | Alerts, 90 days after someone saw them |
 | Every scan's date, counts and score | Sessions, when they end |
-| The audit log | Backups: the newest 14 nights, and the newest 14 taken before updates |
+| The audit log | Backups: the newest 14 nights, and the newest 14 taken before updates; off-site, 12 weeks and 12 months |
 | | A page's picture: replaced each time the page is scanned; removed with the page or the site |
 
 A page's newest result is never pruned, however old: the score is made of those. With this, the working tables stop growing once each site has been scanned ten times.
@@ -137,7 +165,7 @@ Docker keeps and rotates them. Nothing in them is secret, but they do list the a
 ## 9. Moving to another server
 10. Watching it from outside: an uptime monitor
 
-Install on the new server (do not open the setup link), stop it, copy the newest backup pair into its `backups` volume, `restore`, start it, and point DNS at it. Accounts, sites, history and schedules come with the two files; nothing else on the old server matters.
+Install on the new server (do not open the setup link), stop it, copy the newest backup pair into its `backups` volume, `restore`, start it, and point DNS at it. If the old server is gone, take the pair from the off-site copy: put the four `A11YBLICK_OFFSITE_…` lines into the new server's `deploy/.env` from your password manager (`A11YBLICK_OFFSITE_ENCRYPTION` has to be the old key, so do not let `offsite.sh` make a new one), then `offsite get` and `restore` as in section 3. Accounts, sites, history and schedules come with the two files; nothing else on the old server matters.
 
 ## 10. Watching it from outside: an uptime monitor
 
@@ -148,7 +176,7 @@ The app raises its own alerts, but it cannot say that it is down. That takes a s
 | What it says | HTTP code | What it means |
 | --- | --- | --- |
 | `"status":"ok"` | 200 | Everything works. |
-| `"status":"degraded"` | 200 | Scores can be read, and something needs a person. `"degraded":[…]` names it: `scanner` (new scans wait), `backup` (the newest is late, none has worked, or their folder cannot be read) or `disk` (nearly full). |
+| `"status":"degraded"` | 200 | Scores can be read, and something needs a person. `"degraded":[…]` names it: `scanner` (new scans wait), `backup` (the newest is late, none has worked, or their folder cannot be read), `offsite` (the same of the weekly copy in a second place, where one is set up) or `disk` (nearly full). |
 | `"status":"down"` | 503 | The database cannot be read, or the app did not start properly. |
 | nothing, or another code | — | The app, Nginx or Caddy, the certificate, DNS or the server itself. |
 

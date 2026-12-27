@@ -83,6 +83,17 @@ The Status page says so to admins, and there is an alert under **Admin → Syste
 
 Once the cause is gone, `dc exec web a11yblick backup --nightly` takes one at once.
 
+### The off-site copy is late or failed
+
+Only where one is set up. Scans, scores and the nightly backup are not affected. `dc exec web a11yblick doctor | grep off-site` gives the reason, and `dc logs web | grep offsite` the history.
+
+- **AccessDenied, InvalidAccessKeyId or SignatureDoesNotMatch:** the access key was deleted, replaced or mistyped, or may not write. Make a new one for the bucket and run `./deploy/offsite.sh` again; the encryption key is kept.
+- **NoSuchBucket:** the bucket is gone or its address is wrong.
+- **Nothing was sent, the newest nightly backup is old:** the nightly backup is what needs attention, above.
+- **What is there cannot be opened, or is not what was sent:** it was damaged on the way or there. It is tried again every hour; if it stays, make a new bucket.
+
+`dc exec web a11yblick backup --offsite` sends one at once.
+
 ### The sentinel failed
 
 - **Planted issues MISSING or EXTRA:** the scanner is not giving the known answers. Until this is understood, do not rely on changes in scores. Was there an update since the last pass? Go back to the previous version ([operations.md](operations.md), section 4) and report the sentinel's output.

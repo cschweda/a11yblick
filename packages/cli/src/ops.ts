@@ -5,7 +5,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { createGunzip } from "node:zlib";
 import { DatabaseSync } from "node:sqlite";
-import { auth, backupDb, checkCopy, loadMigrations, nightlyFolder, nightlyReport, openDb, siteScore, siteStatus, refuseForeign, workerRunning } from "@a11yblick/db";
+import { auth, backupDb, checkCopy, loadMigrations, nightlyFolder, nightlyReport, OFFSITE_SETTINGS, offsiteReport, openDb, siteScore, siteStatus, refuseForeign, workerRunning } from "@a11yblick/db";
 
 // Operations commands: what the person who keeps an instance running uses.
 // In an installed instance they run inside the web container
@@ -448,6 +448,11 @@ export function doctor(options: { db: string; accounts?: string | undefined; bac
       const said = `nightly backup: ${last.file} (${age(last.at)}, ${size(last.size)}${last.accounts ? ", with accounts" : ", WITHOUT accounts"}); ${nightly.length} kept${why}`;
       out.push(report.state === "ok" ? { ok: true, what: said } : { ok: false, what: said, fix: byHand });
     }
+    if (OFFSITE_SETTINGS.some((name) => process.env[name]?.trim())) {
+      const there = offsiteReport(nightlyFolder(options.backups), now);
+      const said = `off-site copy: ${there.last ? `${there.last.file} (sent ${there.last.finishedAt}, ${size(there.last.bytes)}); ${there.last.kept} kept there` : "none yet"}${there.failure ? `; the last try, at ${there.failure.at}, failed: ${there.failure.reason}` : ""}`;
+      out.push(there.state === "ok" || there.state === "none" ? { ok: true, what: said } : { ok: false, what: said, fix: `The web app sends one every week and tries again after a failure. Send one now: ${compose} exec web a11yblick backup --offsite` });
+    } else out.push({ ok: true, what: "no off-site copy is set up: these backups are on the server they protect", fix: "Unless your provider backs up the whole server, set one up: ./deploy/offsite.sh (docs/operations.md, section 2)" });
     if (beforeUpdates[0]) out.push({ ok: true, what: `backup before the last update: ${beforeUpdates[0].file} (${age(beforeUpdates[0].at)}, ${size(beforeUpdates[0].size)}${beforeUpdates[0].accounts ? ", with accounts" : ", WITHOUT accounts"}); ${beforeUpdates.length} kept` });
   }
 

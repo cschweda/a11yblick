@@ -4,7 +4,7 @@
 // last did, the queue, the last day's scans, the ledger and the disk.
 useHead({ title: "Status · a11yblick" });
 type Level = "ok" | "degraded" | "down";
-interface Status { ok: boolean; level: Level; at: string; version: string; scanning: boolean; parts: { web: string; database: string; worker: string; backup: "working" | "late" | "failing" | "unknown" | "none"; disk: "working" | "low" | "unknown" } }
+interface Status { ok: boolean; level: Level; at: string; version: string; scanning: boolean; parts: { web: string; database: string; worker: string; backup: "working" | "late" | "failing" | "unknown" | "none"; offsite?: "working" | "late" | "failing" | "unknown" | "none"; disk: "working" | "low" | "unknown" } }
 interface Ended { completed: number; failed: number; cancelled: number; pages: number }
 interface SiteChange { name: string; baseUrl: string; at: string; siteId: number | null }
 interface Full {
@@ -23,7 +23,15 @@ interface Full {
   ledger?: { entries: number; newestAt: string | null; checkpointAt: string | null; checkpointsBehind: number };
   memory?: { totalBytes: number; availableBytes: number; swapTotalBytes: number; swapFreeBytes: number; level: "ok" | "low" | "very-low"; lowest: { at: string; availableBytes: number } | null; lowBelowBytes: number; since: string } | null;
   backup?: Backup | null;
+  offsite?: Offsite | null;
   siteChanges?: { added: SiteChange[]; deleted: SiteChange[] };
+}
+interface Offsite {
+  state: "ok" | "failing" | "late" | "none"; sending: boolean;
+  last: { finishedAt: string; bytes: number; kept: number; oldestAt: string } | null;
+  failure: { at: string; reason: string } | null;
+  nextAt: string;
+  schedule: { weekday: number; weeks: number; months: number; staleDays: number; retryMinutes: number };
 }
 interface Backup {
   state: "ok" | "failing" | "late" | "none";
@@ -62,6 +70,9 @@ const wrong = computed(() => [
   s.value.parts.backup === "late" ? "The nightly backup is late." : "",
   s.value.parts.backup === "failing" ? "The last try at a nightly backup failed, and there is none yet." : "",
   s.value.parts.backup === "unknown" ? "The place the nightly backups are kept in cannot be read." : "",
+  s.value.parts.offsite === "late" ? "The weekly copy of the backups in a second place is late." : "",
+  s.value.parts.offsite === "failing" ? "The last try at sending a copy of the backups to a second place failed, and there is none there yet." : "",
+  s.value.parts.offsite === "unknown" ? "How the copy of the backups in a second place stands cannot be read." : "",
   s.value.parts.disk === "low" ? "The server’s disk is nearly full." : "",
   full.value?.queue.stalled ? "A scan stopped making progress and was set aside." : "",
 ].filter(Boolean));
@@ -72,6 +83,7 @@ const parts = computed(() => [
   { name: "Database", what: "Where scores, findings and the scan ledger are kept.", ...running(s.value.parts.database) },
   { name: "Scanner", what: "The worker that reads pages and runs both engines. It reports every few seconds.", ...running(s.value.parts.worker) },
   { name: "Nightly backup", what: "A copy of both databases, taken and checked every night.", ...{ working: { word: "Up to date", dot: "ok" }, late: { word: "Late", dot: "degraded" }, failing: { word: "Failing", dot: "degraded" }, unknown: { word: "Cannot be read", dot: "degraded" }, none: { word: "None yet", dot: "unknown" } }[s.value.parts.backup] },
+  ...(s.value.parts.offsite ? [{ name: "Off-site copy", what: "The backups again, encrypted, in a second place. Sent every week and read back from there.", ...{ working: { word: "Up to date", dot: "ok" }, late: { word: "Late", dot: "degraded" }, failing: { word: "Failing", dot: "degraded" }, unknown: { word: "Cannot be read", dot: "degraded" }, none: { word: "None yet", dot: "unknown" } }[s.value.parts.offsite] }] : []),
   { name: "Disk space", what: "Room on the server for scans, pictures and backups.", ...{ working: { word: "Enough", dot: "ok" }, low: { word: "Low", dot: "degraded" }, unknown: { word: "Not known", dot: "unknown" } }[s.value.parts.disk] },
 ]);
 const changes = computed(() => full.value?.siteChanges && [...full.value.siteChanges.added.map((c) => ({ ...c, what: "Added" })), ...full.value.siteChanges.deleted.map((c) => ({ ...c, what: "Deleted" }))].sort((a, b) => b.at.localeCompare(a.at)));
@@ -81,6 +93,27 @@ const diskUsed = computed(() => { const d = full.value?.database; return d?.disk
 const memory = computed(() => full.value?.memory ?? null);
 const backup = computed(() => full.value?.backup ?? null);
 const BACKUP = { ok: { word: "Up to date", dot: "ok" }, failing: { word: "Last try failed", dot: "degraded" }, late: { word: "Late", dot: "degraded" }, none: { word: "None yet", dot: "unknown" } } as const;
+const offsite = computed(() => full.value?.offsite ?? null);
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const sendProblem = ref("");
+const asking = ref(false);
+async function sendNow() {
+  asking.value = true;
+  sendProblem.value = "";
+  try {
+    await api("/api/admin/backup-copy", { method: "POST", body: {} });
+  } catch (error) {
+    sendProblem.value = (error as Error).message;
+  }
+  await more();
+  asking.value = false;
+}
+// While one is on its way the page looks again sooner than its thirty seconds.
+watch(() => offsite.value?.sending, (sending, _was, stop) => {
+  if (!sending) return;
+  const soon = setInterval(() => void more(), 3000);
+  stop(() => clearInterval(soon));
+});
 const nightlyAt = computed(() => { const t = backup.value?.schedule; return t ? `${t.hour % 12 || 12}:${String(t.minute).padStart(2, "0")} ${t.hour < 12 ? "AM" : "PM"}` : ""; });
 const part = (some: number, all: number) => (all ? Math.round((some / all) * 100) : 0);
 </script>
@@ -106,7 +139,7 @@ const part = (some: number, all: number) => (all ? Math.round((some / all) * 100
         <tbody>
           <tr v-for="(p, nth) in parts" :key="p.name">
             <td class="count num">{{ fmtInt(nth + 1) }}</td>
-            <th scope="row"><a v-if="full?.admin" :href="p.name === 'Nightly backup' && backup ? '#st-backup' : '#st-parts'">{{ p.name }}</a><NuxtLink v-else to="/technical#t-arch">{{ p.name }}</NuxtLink></th>
+            <th scope="row"><a v-if="full?.admin" :href="p.name === 'Nightly backup' && backup ? '#st-backup' : p.name === 'Off-site copy' && offsite ? '#st-offsite' : '#st-parts'">{{ p.name }}</a><NuxtLink v-else to="/technical#t-arch">{{ p.name }}</NuxtLink></th>
             <td>{{ p.what }}</td>
             <td class="nowrap"><span class="statusdot" :class="`statusdot-${p.dot}`"><span class="dot" aria-hidden="true" />{{ p.word }}</span></td>
           </tr>
@@ -123,6 +156,13 @@ const part = (some: number, all: number) => (all ? Math.round((some / all) * 100
       <template v-if="backup.last"> the newest is from <AppTime :at="backup.last.finishedAt" />.</template><template v-else> there is none yet.</template>
       <template v-if="backup.failure"> At <AppTime :at="backup.failure.at" /> it said: {{ backup.failure.reason }}. It is tried again every {{ backup.schedule.retryMinutes }} minutes.</template>
       Scans and scores are not affected. <a href="#st-backup">Details</a>
+    </div>
+
+    <div v-if="offsite && (offsite.state === 'late' || offsite.state === 'failing')" class="notice" role="alert" style="margin-top: 1.5rem">
+      <strong>{{ offsite.state === "late" ? "The off-site copy is late:" : "The last try at an off-site copy failed:" }}</strong>
+      <template v-if="offsite.last"> the newest is from <AppTime :at="offsite.last.finishedAt" />.</template><template v-else> there is none yet.</template>
+      <template v-if="offsite.failure"> At <AppTime :at="offsite.failure.at" /> it said: {{ offsite.failure.reason }}. It is tried again every {{ offsite.schedule.retryMinutes }} minutes.</template>
+      Scans, scores and the nightly backup are not affected. <a href="#st-offsite">Details</a>
     </div>
 
     <template v-if="full">
@@ -242,7 +282,24 @@ const part = (some: number, all: number) => (all ? Math.round((some / all) * 100
         </dl>
         <p v-if="backup.last" style="margin-top: 1rem; max-width: 60rem">The last one holds {{ plural(backup.last.holds.sites, "site") }}, {{ plural(backup.last.holds.scans, "scan") }}, {{ plural(backup.last.holds.pages, "page") }}, {{ plural(backup.last.holds.ledgerEntries, "scan ledger entry", "scan ledger entries") }} and {{ plural(backup.last.holds.accounts, "account") }}, counted in the copy after it was read back from the disk.</p>
         <p v-if="backup.last?.damaged.length" class="tone-caution" style="max-width: 60rem">{{ plural(backup.last.damaged.length, "older copy", "older copies") }} can no longer be opened and {{ backup.last.damaged.length === 1 ? "is" : "are" }} not counted: {{ backup.last.damaged.join(", ") }}</p>
-        <p class="small muted" style="max-width: 60rem">Taken every night at {{ nightlyAt }}, server time, and called late after {{ backup.schedule.staleHours }} hours; a failure raises an alert under Admin, System. These copies are on this server: they undo a mistake or a damaged file. For the loss of the server itself, rely on the hosting provider’s backups. Pictures of pages are not included.</p>
+        <p class="small muted" style="max-width: 60rem">Taken every night at {{ nightlyAt }}, server time, and called late after {{ backup.schedule.staleHours }} hours; a failure raises an alert under Admin, System. These copies are on this server: they undo a mistake or a damaged file. <template v-if="offsite">For the loss of the server itself, there is the <a href="#st-offsite">off-site copy</a>.</template><template v-else>For the loss of the server itself, rely on the hosting provider’s backups, or set up an off-site copy (docs/operations.md, section 2).</template> Pictures of pages are not included.</p>
+      </section>
+
+      <section v-if="offsite" class="section panel" aria-labelledby="st-offsite">
+        <h2 id="st-offsite" tabindex="-1">Off-site copy</h2>
+        <dl class="facts">
+          <div><dt>Last copy</dt><dd style="font-weight: 700"><AppTime v-if="offsite.last" :at="offsite.last.finishedAt" /><span v-else>None yet</span></dd><dd class="small"><span class="statusdot" :class="`statusdot-${BACKUP[offsite.state].dot}`"><span class="dot" aria-hidden="true" />{{ BACKUP[offsite.state].word }}</span></dd></div>
+          <div v-if="offsite.last"><dt>Size</dt><dd class="figure">{{ mb(offsite.last.bytes) }}</dd><dd class="small muted">compressed and encrypted</dd></div>
+          <div v-if="offsite.last"><dt>Kept there</dt><dd class="figure">{{ fmtInt(offsite.last.kept) }}</dd><dd class="small muted">oldest <AppTime :at="offsite.last.oldestAt" /></dd></div>
+          <div><dt>Next copy</dt><dd style="font-weight: 700"><AppTime :at="offsite.nextAt" /></dd></div>
+        </dl>
+        <p class="small muted" style="margin-top: 1rem; max-width: 60rem">Every {{ DAYS[offsite.schedule.weekday] }}, after that night’s backup, the backup is encrypted on this server, sent to storage elsewhere, read back from there and compared with what was sent. The newest of each of the last {{ offsite.schedule.weeks }} weeks and the first of each of the last {{ offsite.schedule.months }} months are kept. It is called late after {{ offsite.schedule.staleDays }} days, and a failure raises an alert under Admin, System. The copies can be opened only with the encryption key, which has to be kept somewhere other than this server.</p>
+        <template v-if="me?.user.role === 'superadmin'">
+          <p class="small muted" style="max-width: 60rem">What was written since the last copy, such as notes and decisions on what waits, is not in it. After a day with many of them, send one now.</p>
+          <UButton type="button" :loading="asking || offsite.sending" @click="sendNow">{{ offsite.sending ? "Sending a copy…" : "Send a copy now" }}</UButton>
+        </template>
+        <p role="status" class="small" style="margin-top: 0.6rem">{{ offsite.sending ? "A backup is being taken and sent. This page says when it has arrived." : "" }}</p>
+        <p v-if="sendProblem" class="error" role="alert">{{ sendProblem }}</p>
       </section>
 
       <section v-if="full.web && full.database && full.worker && full.ledger" class="section panel" aria-labelledby="st-parts">

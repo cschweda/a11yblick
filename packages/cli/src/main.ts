@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Browser } from "playwright";
 import type { PageResult } from "@a11yblick/scan-core";
-import { nightlyFolder, openDb, takeNightly } from "@a11yblick/db";
+import { fetchOffsite, listOffsite, nightlyFolder, offsitePlace, openDb, sendOffsite, takeNightly } from "@a11yblick/db";
 import { dummyModule } from "@a11yblick/module-api";
 import config from "../../../a11yblick.config.ts";
 import { backup, createAdmin, defaultDb, doctor, doctorText, notesCsv, restore, status } from "./ops.ts";
@@ -27,6 +27,10 @@ Usage
   a11yblick status                   every site: score, last and next scan, what is in progress
   a11yblick backup --to <dir>        a consistent copy of the database, taken while running
   a11yblick backup --nightly         the nightly backup, now (the web app takes it by itself)
+  a11yblick backup --offsite         take one now and send it, encrypted, to the second place
+  a11yblick offsite list             the copies in the second place
+  a11yblick offsite get --to <dir>   fetch the newest and open it, ready to restore
+                                     (--from <name> for another)
   a11yblick restore --from <file>    put a backup back; the app must be stopped
   a11yblick doctor                   look the instance over; says what to do about each problem
   a11yblick notes                    every note, of deleted sites too, as CSV: who was told
@@ -265,6 +269,7 @@ async function main(): Promise<number> {
       backups: { type: "string" },
       force: { type: "boolean", default: false },
       nightly: { type: "boolean", default: false },
+      offsite: { type: "boolean", default: false },
     },
   });
   const [command, ...rest] = positionals;
@@ -274,6 +279,29 @@ async function main(): Promise<number> {
   }
   if (command === "status") {
     process.stdout.write(status({ db: values.db ?? defaultDb() }) + "\n");
+    return 0;
+  }
+  if (command === "offsite") {
+    const place = offsitePlace(process.env);
+    if (!place) throw new Error("no second place is set up: ./deploy/offsite.sh does it (docs/operations.md, section 2)");
+    if (rest[0] === "list") {
+      const copies = await listOffsite(place);
+      for (const c of copies) process.stdout.write(`${c.file}  ${c.at.toISOString()}  ${(c.bytes / 1048576).toFixed(1)} MB${c.accountsFile ? "" : "  WITHOUT accounts"}\n`);
+      if (!copies.length) process.stdout.write("There is no copy there.\n");
+      return 0;
+    }
+    if (rest[0] !== "get" || !values.to) throw new Error("usage: a11yblick offsite list, or a11yblick offsite get --to <dir> [--from <name>]");
+    const got = await fetchOffsite({ place, to: values.to, file: values.from });
+    process.stdout.write(`${got.file}\n${got.accountsFile ?? "WITHOUT accounts: none were sent with this copy"}\nTo put it back: stop the app, then a11yblick restore --from ${got.file}\n`);
+    return 0;
+  }
+  if (command === "backup" && values.offsite) {
+    const place = offsitePlace(process.env);
+    if (!place) throw new Error("no second place is set up: ./deploy/offsite.sh does it (docs/operations.md, section 2)");
+    const folder = nightlyFolder(process.env.A11YBLICK_BACKUPS?.trim() || config.paths.container.backups);
+    await takeNightly({ db: values.db ?? defaultDb(), accounts: process.env.A11YBLICK_ACCOUNTS_DB, to: folder });
+    const sent = await sendOffsite({ folder, place });
+    process.stdout.write(`${sent.file} was sent, encrypted, and read back: ${(sent.bytes / 1048576).toFixed(1)} MB${sent.accountsFile ? ", with accounts" : ", WITHOUT accounts"}. ${sent.kept} kept there.\n`);
     return 0;
   }
   if (command === "backup" && values.nightly) {

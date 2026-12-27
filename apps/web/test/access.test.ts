@@ -663,14 +663,20 @@ describe("roles", () => {
       expect((await call(`/api/sites/${siteA}`, { as: person, method: "DELETE", body: { confirm: "Site A, renamed" } })).status).toBe(403);
       for (const path of ["/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/admin/public", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", `/api/admin/questions/score?site=${siteA}`, `/api/admin/questions/score/export?site=${siteA}`]) expect((await call(path, { as: person })).status, path).toBe(403);
       expect((await call("/api/admin/ledger/verify", { as: person, method: "POST", body: {} })).status).toBe(403);
+      expect((await call("/api/admin/backup-copy", { as: person, method: "POST", body: {} })).status).toBe(403);
       expect((await call("/api/admin/invitations", { as: person, method: "POST", body: { email: "x@example.org", role: "admin" } })).status).toBe(403);
       expect((await call(`/api/admin/users/1`, { as: person, method: "POST", body: { role: "viewer" } })).status).toBe(403);
     }
     // An admin reads the ledger, downloads it and checks it; the check is in the audit log.
     expect((await call("/api/admin/evidence", { as: who.admin })).status).toBe(200);
+    // A superadmin may ask for a copy in a second place; there is none on this server, which it says.
+    const copy = await call("/api/admin/backup-copy", { as: who.admin, method: "POST", body: {} });
+    expect(copy.status).toBe(409);
+    expect(await copy.text()).toContain("No second place");
+    expect((await call("/api/admin/backup-copy", { method: "POST", body: {} })).status).toBe(401);
     // The full status: an admin sees the server's own details; anyone else sees counts for their own sites and nothing of the server.
     const forAdmin = (await (await call("/api/status", { as: who.admin })).json()) as Record<string, unknown>;
-    expect(Object.keys(forAdmin).sort()).toEqual(["admin", "at", "backup", "database", "day", "last", "ledger", "level", "memory", "queue", "scans", "scansTotal", "siteChanges", "sites", "version", "waiting", "web", "worker"]);
+    expect(Object.keys(forAdmin).sort()).toEqual(["admin", "at", "backup", "database", "day", "last", "ledger", "level", "memory", "offsite", "queue", "scans", "scansTotal", "siteChanges", "sites", "version", "waiting", "web", "worker"]);
     for (const person of [who.editor, who.viewer]) {
       const said = (await (await call("/api/status", { as: person })).json()) as Record<string, unknown>;
       expect(Object.keys(said).sort()).toEqual(["admin", "at", "day", "last", "level", "queue", "scans", "scansTotal", "sites", "waiting"]);

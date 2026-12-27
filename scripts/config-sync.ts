@@ -100,6 +100,10 @@ const FILES: Record<string, Rule[]> = {
     { what: "nights kept", at: /(The newest )\d+( sound ones are kept)/, value: retention.nightly.kept },
     { what: "nights kept", at: /(Backups: the newest )\d+( nights)/, value: retention.nightly.kept },
     { what: "when a backup is late", at: /(the newest is more than )\d+( hours old)/, value: retention.nightly.staleHours },
+    { what: "when an off-site copy is late", at: /(the newest is more than )\d+( days old)/, value: retention.offsite.staleDays },
+    { what: "off-site weeks kept", at: /(each of the last )\d+( weeks)/, value: retention.offsite.weeks },
+    { what: "off-site months kept", at: /(each of the last )\d+( months are kept)/, value: retention.offsite.months },
+    { what: "off-site copies kept", at: /(off-site, )\d+( weeks and)/, value: retention.offsite.weeks },
   ],
   "apps/web/dev/seed.ts": [{ what: "the demo site's port in the instructions", at: /(DEMO_PORT=)\d+()/, value: ports.demoSite.dev }],
 };
@@ -108,8 +112,9 @@ const FILES: Record<string, Rule[]> = {
 export function envExample(): string {
   const head = [
     "# a11yblick: settings for this install. Copy to .env and fill in.",
-    "# No secret belongs in this file: the app creates its own on first start and",
-    "# keeps them where only the web container can read them.",
+    "# A key for an optional service is a secret: keep this file for its owner alone",
+    "# (chmod 600 .env). What the app itself needs it makes on first start, and",
+    "# keeps where only the web container can read it.",
     "#",
     "# This file is written from a11yblick.config.ts by `pnpm config:sync`.",
     "# To change a default or add a setting, change it there.",

@@ -6,6 +6,19 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.46] - 2026-12-27
+
+### Added
+
+- **A weekly copy of the backups in a second place.** Every Sunday the web app sends the newest nightly backup to a DigitalOcean Spaces bucket, so that the loss of the server is not the loss of its records. It is encrypted on the server with a key the storage service never has, and it counts only after it has been read back and compared with what was sent. The newest of 12 weeks and the first of 12 months are kept. It is off until `./deploy/offsite.sh` has set it up; `docs/operations.md`, section 2, says how.
+- **"Send a copy now"** on the Status page, for superadmins, for a day on which many notes were written or items judged.
+- **`a11yblick offsite list` and `offsite get`** show what is there and bring a copy back, ready to restore.
+- **The Status page, `/health`, `doctor` and the alerts say how the copy stands,** where one is set up. Late means more than 8 days old.
+
+### Security
+
+- `deploy/offsite.sh` makes `deploy/.env` readable by its owner only.
+
 ## [1.0.45] - 2026-12-27
 
 ### Scoring
