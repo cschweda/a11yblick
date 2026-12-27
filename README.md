@@ -90,7 +90,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **Four roles** (Superadmin, Admin, Editor, Auditor), invitations by email, and an audit log of who did what.
 - **Two-step sign-in**, turned on by each person: after the password, a 6-digit code from a free authenticator app such as Google Authenticator. No text message and no outside service. A forgotten password is changed with a link that a superadmin makes; it works once, for a day.
 - **A help desk in place of a person** (optional): every screen names it for access, questions, concerns and bugs, and nobody's name or address is shown as a contact.
-- **Manual approvals**: every question a person judged a pass and every failure marked a false positive, with who, when and why.
+- **Manual approvals**: every question a person judged a pass and every failure marked a false positive, with who, when and why. Images the scanner could not read are shown side by side, to pass together or fail one by one.
 - **A status page** and a status dot on every screen: operational, degraded or outage.
 - **A public summary**, off by default: the chosen sites' scores, how each is made (Alfa alone, axe-core alone, combined) and their history, and nothing else.
 - **A Proof page**: pages broken on purpose beside their repaired twins, what each engine made of them, and real pages that a superadmin picks one by one, each with its figures and a picture of the page as it was scanned. Form contents, email addresses and phone numbers are covered in the picture, and nothing is outlined on it.

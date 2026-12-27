@@ -12,6 +12,8 @@ import type { ContrastTarget } from "./contrast.ts";
 import { engines, ruleKey } from "./engines/index.ts";
 import { merge } from "./merge.ts";
 import { readImages } from "./image-text.ts";
+import { pageClock } from "./page-clock.ts";
+import { pictureUnread } from "./unread-pictures.ts";
 import { FILE_NAME_CHECK, IMAGE_CHECK, IMAGE_TEXT_CHECK, IMAGE_UNREAD_CHECK, imageTextFinding, ownFindings } from "./own.ts";
 import { normalize } from "./normalize.ts";
 import type { Resolution } from "./normalize.ts";
@@ -315,6 +317,7 @@ function withoutPersonalData(result: PageResult): PageResult {
   for (const f of result.focus ?? []) f.nodePath = clean(f.nodePath);
   for (const i of result.imageText?.asked ?? []) i.nodePath = clean(i.nodePath);
   if (result.imageText?.missed) result.imageText.missed = result.imageText.missed.map(clean);
+  for (const p of result.imageText?.pictures ?? []) p.nodePath = clean(p.nodePath);
   for (const m of [...(result.screenshot?.marks ?? []), ...(result.screenshot?.places ?? [])]) m.path = clean(m.path);
   if (result.statusReason) result.statusReason = maskMessage(result.statusReason);
   return result;
@@ -349,11 +352,11 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
   // The abort ends what is not a question to the page: an engine's own work.
   let outOfTime = false;
   const over = new AbortController();
-  const deadline = limits.pageMs === undefined ? undefined : setTimeout(() => {
+  const clock = pageClock(limits.pageMs === undefined ? undefined : limits.pageMs - (performance.now() - started), () => {
     outOfTime = true;
     over.abort();
     void context.close().catch(() => {});
-  }, Math.max(0, limits.pageMs - (performance.now() - started)));
+  });
 
   try {
     result.httpStatus = facts.httpStatus ?? null;
@@ -501,9 +504,11 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
     if (scanning.imageText.read && result.status === "scanned") {
       // Before the pictures, so that the page has seen nothing of them yet (design §5.12).
       const failing = new Set(result.findings.filter((f) => f.check === FILE_NAME_CHECK && f.nodePath).map((f) => f.nodePath!));
+      const from = performance.now();
       // When it breaks off, at least one was not read, and nobody knows of which.
-      const images = await readImages(page, options.contentSelector ?? "", failing).catch(() => ({ asked: [], missed: [], unread: 1 }));
+      const images = await clock.apart(scanning.imageText.budgetMs, () => readImages(page, options.contentSelector ?? "", failing)).catch(() => ({ asked: [], missed: [], unread: 1 }));
       result.imageText = { asked: images.asked.map((i) => i.evidence), missed: images.missed.map((i) => i.place.path), unread: images.unread };
+      timing.imagesMs = Math.round(performance.now() - from);
       asked = [...images.asked, ...images.missed].map((i) => i.place);
       const findings = [...images.asked.map((i) => imageTextFinding(i.at, map, IMAGE_TEXT_CHECK)), ...images.missed.map((i) => imageTextFinding(i.at, map, IMAGE_UNREAD_CHECK))].filter((f) => f !== null);
       if (findings.length) {
@@ -544,11 +549,12 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
       const onPhone = await agent<void>(page, "clearShot").then(() => measureOnPhone(page, missed)).catch(() => []);
       if (onPhone.length) result.contrast = [...(result.contrast ?? []), ...onPhone].sort((a, b) => a.nodePath.localeCompare(b.nodePath));
     }
-    if (options.screenshot && scanning.focus.capture && result.status === "scanned") {
-      const paths = result.findings.filter((f) => f.check === "focus-visible" && f.outcome === "needsReview" && f.nodePath).map((f) => f.nodePath!);
-      if (paths.length) {
-        // Last of all: giving focus can open menus and move the page (design §5.10).
-        const seen = await (async () => {
+    if (options.screenshot && result.status === "scanned") {
+      const unread = result.imageText?.missed ?? [];
+      const paths = scanning.focus.capture ? result.findings.filter((f) => f.check === "focus-visible" && f.outcome === "needsReview" && f.nodePath).map((f) => f.nodePath!) : [];
+      if (unread.length || paths.length) {
+        // Last of all: these scroll the page, and giving focus can open menus and move it (design §5.10).
+        await (async () => {
           await agent<void>(page, "clearShot");
           const view = page.viewportSize();
           if (view && view.width !== scanning.viewport.width) {
@@ -566,9 +572,15 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
             const [left, top] = await page.evaluate(() => [Math.round(window.scrollX), Math.round(window.scrollY)] as const);
             return [...boxes, ...hidden.map((b) => ({ ...b, x: b.x - left, y: b.y - top }))];
           };
-          return seeFocus(page, paths, onScreen).finally(() => closed.close());
-        })().catch(() => []);
-        if (seen.length) result.focus = seen;
+          try {
+            const pictures = unread.length ? await pictureUnread(page, unread, onScreen) : [];
+            if (pictures.length) result.imageText!.pictures = pictures;
+            const seen = paths.length ? await seeFocus(page, paths, onScreen) : [];
+            if (seen.length) result.focus = seen;
+          } finally {
+            await closed.close();
+          }
+        })().catch(() => {});
       }
     }
     // What only the third engine reports is a question for a person: the check is not passed while it is open (design §7.1).
@@ -586,7 +598,7 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
     result.score = null;
     return result;
   } finally {
-    clearTimeout(deadline);
+    clock.stop();
     timing.totalMs = Math.round(performance.now() - started);
     await context.close().catch(() => {});
   }

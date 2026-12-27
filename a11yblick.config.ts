@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.49",
+  version: "1.0.50",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -461,11 +461,16 @@ export const scanning = {
    * images surveyed on seven sites were flyers and newsletters with 11 missing
    * words or more, and photos and software screenshots with 9 or fewer, but for
    * one screenshot of a web page (22).
-   * `maxPerPage`, `imageMs` and `budgetMs` bound the time one page takes;
+   * `maxPerPage`, `imageMs` and `budgetMs` bound the time one page takes. It
+   * is not taken from `limits.pageMs`, and the two together stay below
+   * `crawl.stallMinutes`. On December 27, 2026 a page with 42 photographs took
+   * 25 seconds on a Mac; the server, about ten times slower, had read 12 of
+   * them in the two minutes it then had.
    * `remembered` is how many images' words are kept in memory, so that a
-   * banner on every page is read once.
+   * banner on every page is read once. `picture`: the picture kept of an image
+   * that still could not be read, with this much of the page around it.
    */
-  imageText: { read: true, minSidePx: 200, minAreaPx: 90_000, scale: 2, maxWidthPx: 2_600, maxHeightPx: 3_000, minLetters: 4, minConfidence: 70, missingWords: 15, missingShare: 1 / 3, maxListed: 200, maxPerPage: 40, imageMs: 60_000, budgetMs: 120_000, remembered: 300 },
+  imageText: { read: true, minSidePx: 200, minAreaPx: 90_000, scale: 2, maxWidthPx: 2_600, maxHeightPx: 3_000, minLetters: 4, minConfidence: 70, missingWords: 15, missingShare: 1 / 3, maxListed: 200, maxPerPage: 200, imageMs: 60_000, budgetMs: 6 * 60_000, remembered: 300, picture: { besidePx: 16, belowPx: 180, maxWidthPx: 1000, maxHeightPx: 800, budgetMs: 60_000, maxBytes: 4 * MB } },
   /**
    * A third engine, IBM's Equal Access Checker, beside the score and never in
    * it (design §5.14). `capMs`: the longest it may take on a page. It needs

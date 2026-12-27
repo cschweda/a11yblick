@@ -25,6 +25,8 @@ export { approval, approvals, exportApprovals, howOf } from "./approvals.ts";
 export type { Approval, Approvals, ApprovedPlace, EndedApproval } from "./approvals.ts";
 export { isSymbolOnly, passSymbols, symbolsOnly, withdrawSymbols } from "./symbols.ts";
 export type { SymbolsOnly } from "./symbols.ts";
+export { passUnread, unreadImages, withdrawUnread } from "./unread-pass.ts";
+export type { UnreadImage, UnreadImages } from "./unread-pass.ts";
 export { siteSummaries, siteOverview, scoreHistory, pointsGained, criteriaTable, understandingUrl, issueList, issueDetail, issueRescanPages, issuePages, pageList, pageDetail, scanList, scanDetail, reviewList, reviewGroups, reviewQuestions, setVerdict, measuredEnough, passMeasured, withdrawMeasured, exportIssues, exportOccurrences, exportPages, exportCriteria, exportReport, exportIssueReport, exportReportAll, exportReview, issueGroups, instanceCounts, engineFigures, engineDetail, publicSites, publicSummary, siteRecord } from "./views.ts";
 export type { SiteSummary, SiteOverview, ScorePoint, Gains, Gain, CriterionGain, FixFirst, LevelCount, CriterionRow, IssueFilter, IssueRow, IssueDetail, OccurrenceRow, PageFilter, PageRow, PageDetail, PageFinding, ScanListRow, ScanPageRow, ReviewRow, ReviewGroup, ReviewQuestion, ReviewFilter, Csv, IssueGroup, EngineSplit, InstanceCounts, EngineFigure, EngineFigures, EngineDetailRow, Questions, Standing, PublicChoice, PublicSummary, SiteRecord } from "./views.ts";
 export { checkHelp, faultHelp, faultOf } from "./help.ts";
@@ -47,7 +49,7 @@ export { nightlyDue, nightlyFiles, nightlyFolder, nightlyReport, noteNightlyFail
 export type { NightlyBackup, NightlyReport } from "./nightly.ts";
 export { copyNow, fetchOffsite, listOffsite, noteOffsiteFailure, OFFSITE_SETTINGS, offsiteDue, offsitePlace, offsiteReport, sendOffsite } from "./offsite.ts";
 export type { OffsiteCopy, OffsitePlace, OffsiteReport, OffsiteSent } from "./offsite.ts";
-export { homePictureAt, isHome, readFocus, readHomePicture, saveHomePicture, hasProofPicture, readProofPicture, saveProofPicture, readShot, saveFocus, saveShot, shotOf, shotRoot, tidyShots } from "./shots.ts";
+export { homePictureAt, isHome, readFocus, readUnread, readHomePicture, saveHomePicture, hasProofPicture, readProofPicture, saveProofPicture, readShot, saveFocus, saveUnread, saveShot, shotOf, shotRoot, tidyShots } from "./shots.ts";
 export type { ShotInfo } from "./shots.ts";
 export { ledgerEntries, ledgerHead, ledgerHeadFor, verifyLedger, pruneLedger, ledgerCsvRow, ledgerEntryOf, entryHash, LEDGER_HEADER, LEDGER_YEARS, GENESIS } from "./ledger.ts";
 export type { LedgerRow, LedgerFilter, LedgerCheck, LedgerKind, LedgerScore } from "./ledger.ts";

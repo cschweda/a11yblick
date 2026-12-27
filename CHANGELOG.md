@@ -6,6 +6,20 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.50] - 2026-12-27
+
+### Added
+
+- **Images the scanner could not read can be passed together.** Needs review shows them side by side, each as it looked on its page with the text around it. A person records a failure for any that holds details the page does not have, and passes the rest with one button, under their name. The pass covers exactly the images shown, and can be taken back. An image without a picture is judged by itself. A scan made with this version takes the pictures, so the grid is empty until then.
+
+### Changed
+
+- **The scanner has more time to read the images on a page:** six minutes in place of two, for up to 200 images in place of 40. On a page with some 40 photographs it had run out of time, and asked a person about 30 of them. The time to read images is no longer taken from the five minutes a page has for everything else.
+
+### Scoring
+
+- No rule changes. A page whose images can now all be read has fewer questions open, and may count one more check as passed. One in which the scanner now finds an image full of text has a new question.
+
 ## [1.0.49] - 2026-12-27
 
 ### Changed

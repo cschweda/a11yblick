@@ -410,7 +410,7 @@ describe("a scan database that was tampered with", () => {
 });
 
 describe("signed out", () => {
-  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/public/status", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/status/stream", "/api/sites/1", "/api/sites/1/images", "/api/sites/1/others", "/api/sites/1/shared", "/api/sites/1/notes?about=site:", "/api/sites/1/notes/report", "/api/sites/1/export/notes.csv", "/api/admin/notes.csv", "/api/sites/1/export/images-to-fix.csv", "/api/sites/1/export/screen-reader.csv", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/issues/1/pages", "/api/issues/1/report.csv", "/api/pages/1", "/api/scans/1", "/api/checks/1", "/api/review/1/focus?view=after"];
+  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/review/1/picture", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/public/status", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/status/stream", "/api/sites/1", "/api/sites/1/images", "/api/sites/1/others", "/api/sites/1/shared", "/api/sites/1/notes?about=site:", "/api/sites/1/notes/report", "/api/sites/1/export/notes.csv", "/api/admin/notes.csv", "/api/sites/1/export/images-to-fix.csv", "/api/sites/1/export/screen-reader.csv", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/issues/1/pages", "/api/issues/1/report.csv", "/api/pages/1", "/api/scans/1", "/api/checks/1", "/api/review/1/focus?view=after"];
   it.each(closed)("%s answers 401", async (path) => {
     expect((await call(path)).status).toBe(401);
   });
@@ -507,7 +507,7 @@ describe("roles", () => {
       expect(((await hidden.json()) as { message: string }).message).toBe(((await missing.json()) as { message: string }).message);
       for (const path of ["settings", "issues", "pages", "scanning", "record", "scans", "review", "approvals", "images", "criteria", "export/manual-approvals.csv", "export/issues.csv", "export/images-to-fix.csv"]) expect((await call(`/api/sites/${siteB}/${path}`, { as: person })).status).toBe(404);
       expect((await call(`/api/sites/${siteB}/scan`, { as: person, method: "POST", body: { type: "full" } })).status).toBe(404);
-      for (const all of ["review-measured", "review-symbols", "review-focus", "review-cross"]) expect((await call(`/api/sites/${siteB}/${all}`, { as: person, method: "POST", body: { verdict: "pass" } })).status).toBe(404);
+      for (const all of ["review-measured", "review-symbols", "review-focus", "review-cross", "review-images"]) expect((await call(`/api/sites/${siteB}/${all}`, { as: person, method: "POST", body: { verdict: "pass" } })).status).toBe(404);
     }
   });
 
@@ -609,7 +609,7 @@ describe("roles", () => {
     expect(await (await call(`/api/sites/${siteA}/export/screen-reader.csv`, { as: who.editor })).text()).toContain("read by a screen reader");
     expect(await (await call(`/api/sites/${siteA}/export/images-to-fix.csv`, { as: who.editor })).text()).toContain("page URL");
     expect((await call(`/api/sites/${siteA}/scan`, { as: who.viewer, method: "POST", body: { type: "full" } })).status).toBe(403);
-    for (const all of ["review-measured", "review-symbols", "review-focus"]) {
+    for (const all of ["review-measured", "review-symbols", "review-focus", "review-images"]) {
       expect((await call(`/api/sites/${siteA}/${all}`, { as: who.viewer, method: "POST", body: { verdict: "pass" } })).status).toBe(403);
       expect((await call(`/api/sites/${siteA}/${all}`, { as: who.editor, method: "POST", body: { verdict: "fail" } })).status).toBe(400);
       // It says which items the person was shown, and is refused for any others.

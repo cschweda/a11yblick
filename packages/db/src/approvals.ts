@@ -130,6 +130,7 @@ export const HOW: Record<NonNullable<ReviewRow["basis"]>, string> = {
   focus: "With all others that changed clearly in pictures when they got keyboard focus",
   alike: "With a group of elements built the same way",
   cross: "With a group of elements built the same way, which only the third engine asked about",
+  picture: "With other images that the scanner could not read, seen side by side",
 };
 export const howOf = (a: Pick<Approval, "kind" | "basis">): string => (a.kind === "false-positive" ? "A failure an engine reported, marked a false positive" : a.basis ? HOW[a.basis] : "Judged by itself");
 

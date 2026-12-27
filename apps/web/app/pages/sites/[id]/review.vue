@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { CrossGroup, CrossGroups, FocusGroup, FocusSeenAll, MeasuredEnough, SymbolsOnly, ReviewGroup, ReviewQuestion, ReviewRow } from "@a11yblick/db";
+import type { CrossGroup, CrossGroups, FocusGroup, FocusSeenAll, MeasuredEnough, SymbolsOnly, UnreadImages, ReviewGroup, ReviewQuestion, ReviewRow } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; symbols: SymbolsOnly | null; cross: CrossGroups | null; seen: FocusSeenAll | null; questions: ReviewQuestion[]; rows: (ReviewRow & Partial<ReviewGroup> & { notesOn: number; shot: { at: string; width: number; height: number } | null })[]; pageSize: number; start: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
+const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; unread: UnreadImages | null; symbols: SymbolsOnly | null; cross: CrossGroups | null; seen: FocusSeenAll | null; questions: ReviewQuestion[]; rows: (ReviewRow & Partial<ReviewGroup> & { notesOn: number; shot: { at: string; width: number; height: number } | null })[]; pageSize: number; start: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
 const mayDownload = useMayDownload();
 const csv = computed(() => {
   const query = new URLSearchParams(Object.entries(route.query).flatMap(([k, v]) => (typeof v === "string" && k !== "page" && k !== "skip" ? [[k, v]] : [])));
@@ -120,6 +120,47 @@ async function judgeMeasured(verdict: "pass" | "unreviewed", why?: string) {
   } finally {
     bulk.value = false;
   }
+}
+// The large images the scanner could not read, seen side by side: a failure for one, or a pass for all that are shown.
+const askingImages = ref(false);
+async function setAskingImages(on: boolean) {
+  askingImages.value = on;
+  await nextTick();
+  document.getElementById(on ? "yes-images" : "ask-images")?.focus();
+}
+async function judgeImages(verdict: "pass" | "unreviewed") {
+  bulk.value = true;
+  error.value = "";
+  try {
+    const { items } = await api<{ items: number }>(`/api/sites/${id}/review-images`, { method: "POST", body: { verdict, ...(verdict === "pass" ? { shown: data.value.unread?.shown } : {}) } });
+    said.value = verdict === "pass" ? `Recorded: a pass, for ${plural(items, "image")}.` : `Verdicts withdrawn, for ${plural(items, "image")}.`;
+    await afterImages();
+  } catch (e) {
+    error.value = (e as Error).message;
+  } finally {
+    bulk.value = false;
+  }
+}
+async function failImage(image: number, n: number) {
+  bulk.value = true;
+  error.value = "";
+  try {
+    await api(`/api/review/${image}`, { method: "POST", body: { verdict: "fail", everywhere: false } });
+    said.value = `Recorded: a failure, for image ${n}.`;
+    await afterImages();
+  } catch (e) {
+    error.value = (e as Error).message;
+  } finally {
+    bulk.value = false;
+  }
+}
+async function afterImages() {
+  askingImages.value = false;
+  await refresh();
+  letGo();
+  // The button that was pressed is gone: the keyboard stays in this panel.
+  await nextTick();
+  document.getElementById("images-h")?.focus();
 }
 // Every link and button that shows a symbol and no words, in one verdict.
 const askingSymbols = ref(false);
@@ -287,6 +328,30 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
       </div>
       <p v-if="data.enough.passed.items" class="small muted">Passed this way so far: {{ plural(data.enough.passed.elements, "element") }}, {{ plural(data.enough.passed.items, "item") }}. <UButton size="xs" type="button" color="neutral" variant="outline" :disabled="bulk" @click="judgeMeasured('unreviewed')">Take them all back</UButton></p>
     </section>
+    <section v-if="!narrowed && data.unread && (data.unread.waiting || data.unread.passed)" class="section panel noprint" aria-labelledby="images-h">
+      <h2 id="images-h" tabindex="-1">Pass images the scanner could not read</h2>
+      <template v-if="data.unread.images.length">
+        <p>{{ plural(data.unread.waiting, "large image") }}, each as it looked on its page. The scanner did not read {{ data.unread.waiting === 1 ? "it" : "them" }}, so it cannot say whether {{ data.unread.waiting === 1 ? "it holds" : "they hold" }} words. Look for an image with details that are not on its page: a date, a place, a phone number. Record a failure for that one, then pass the rest together.</p>
+        <p v-if="data.unread.waiting > data.unread.images.length" class="small">The first {{ fmtInt(data.unread.images.length) }} are shown. The next ones follow when these are judged.</p>
+        <ol class="unreadgrid">
+          <li v-for="(i, at) in data.unread.images" :key="i.id">
+            <a :href="`/api/review/${i.id}/picture`" target="_blank" rel="noopener"><img :src="`/api/review/${i.id}/picture?scan=${i.scan}`" :width="i.width" :height="i.height" loading="lazy" decoding="async" :alt="`Image ${at + 1} as it looked on the page. Open it full size, in a new tab.`" /></a>
+            <div class="small"><strong class="num">{{ at + 1 }}.</strong> <PageLink :id="i.pageId" :url="i.url" /></div>
+            <UButton type="button" size="xs" color="neutral" variant="outline" :disabled="bulk" @click="failImage(i.id, at + 1)">Fail<span class="sr-only">: image {{ at + 1 }}</span></UButton>
+          </li>
+        </ol>
+        <UButton v-if="!askingImages" id="ask-images" type="button" size="lg" @click="setAskingImages(true)">{{ data.unread.images.length === 1 ? "Pass this 1 image" : `Pass all ${fmtInt(data.unread.images.length)} images shown` }}</UButton>
+        <div v-else>
+          <p><strong>Record a pass for {{ data.unread.images.length === 1 ? "it" : "all of them" }}, under your name?</strong> A pass says that no words that matter are missing from the page. If a later scan finds another image in one of these places, it comes back here. You can take them all back.</p>
+          <div style="display: flex; flex-wrap: wrap; gap: 0.6rem">
+            <UButton id="yes-images" type="button" :disabled="bulk" @click="judgeImages('pass')">Yes, record the pass</UButton>
+            <UButton type="button" color="neutral" variant="outline" :disabled="bulk" @click="setAskingImages(false)">Cancel</UButton>
+          </div>
+        </div>
+        <p v-if="data.unread.unseen" class="small" style="margin-top: 1rem"><strong>Never passed this way:</strong> {{ plural(data.unread.unseen, "image") }} without a picture. <NuxtLink :to="{ query: { check: 'image-not-read' } }">Look at {{ data.unread.unseen === 1 ? "it" : "these" }} one at a time</NuxtLink></p>
+      </template>
+      <p v-if="data.unread.passed" class="small muted">Passed this way so far: {{ plural(data.unread.passed, "image") }}. <UButton size="xs" type="button" color="neutral" variant="outline" :disabled="bulk" @click="judgeImages('unreviewed')">Take them all back<span class="sr-only">: images the scanner could not read</span></UButton></p>
+    </section>
     <section v-if="!narrowed && data.symbols && (data.symbols.waiting.items || data.symbols.passed.items)" class="section panel noprint" aria-labelledby="symbols-h">
       <h2 id="symbols-h" tabindex="-1">Pass all links and buttons that show only a symbol</h2>
       <template v-if="data.symbols.waiting.items">
@@ -425,7 +490,8 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
               <PageLink v-else :id="r.pageId" :url="r.url" />
               <div class="mono muted" style="overflow-wrap: anywhere">{{ whereOf(r.nodePath, r.notes) }}</div>
               <pre v-if="r.snippet" class="snippet">{{ r.snippet }}</pre>
-              <SeeIt v-if="r.nodePath" :page-id="r.pageId" :place="r.place" :shot="r.shot" :about="about(r)" />
+              <figure v-if="r.picture" class="unreadone"><img :src="`/api/review/${r.id}/picture?scan=${r.lastSeenScan}`" :width="r.picture.width" :height="r.picture.height" loading="lazy" decoding="async" :alt="`The image as it looked on ${r.url}`" /></figure>
+              <SeeIt v-else-if="r.nodePath" :page-id="r.pageId" :place="r.place" :shot="r.shot" :about="about(r)" />
               <div v-if="r.check === 'image-not-read'" class="measured">
                 <p style="margin: 0"><strong>The scanner could not read the text in this image.</strong> Look at the image. Pass it if it holds no text that matters, or if the page says the same in text. If details are missing, type them on the page and scan again.</p>
               </div>
@@ -473,7 +539,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
             </td>
             <td v-else :id="`verdict-${r.id}`" tabindex="-1" style="min-width: 11rem">
               <StateWord :value="r.verdict" />
-              <div v-if="r.reviewer" class="small muted">{{ r.reviewer }}, <AppTime :at="r.reviewedAt" /><template v-if="r.basis === 'measured'">, on its measured contrast</template><template v-else-if="r.basis === 'symbol'">, because it shows only a symbol</template><template v-else-if="r.basis === 'focus'">, with all that changed clearly with keyboard focus</template><template v-else-if="r.basis === 'alike' || r.basis === 'cross'">, together with elements built the same way</template><template v-if="r.note">. Reason: “{{ r.note }}”</template></div>
+              <div v-if="r.reviewer" class="small muted">{{ r.reviewer }}, <AppTime :at="r.reviewedAt" /><template v-if="r.basis === 'measured'">, on its measured contrast</template><template v-else-if="r.basis === 'symbol'">, because it shows only a symbol</template><template v-else-if="r.basis === 'focus'">, with all that changed clearly with keyboard focus</template><template v-else-if="r.basis === 'alike' || r.basis === 'cross'">, together with elements built the same way</template><template v-else-if="r.basis === 'picture'">, seen beside other images the scanner could not read</template><template v-if="r.note">. Reason: “{{ r.note }}”</template></div>
               <p v-if="r.reopened && r.verdict === 'unreviewed'" class="small" style="margin: 0.3rem 0 0"><strong>Asked again.</strong> {{ r.reopened.by }} had passed it together with others, <AppTime :at="r.reopened.at" />. <NuxtLink :to="`/scans/${r.reopened.scan}`">The scan that ended <AppTime :at="r.reopened.on" /></NuxtLink> found something that differs from what that pass rested on.</p>
               <div v-if="data.canEdit" style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem">
                 <template v-if="r.verdict === 'unreviewed'">

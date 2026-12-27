@@ -2,7 +2,7 @@ import config from "../../../a11yblick.config.ts";
 import { createHash } from "node:crypto";
 import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
-import type { FocusEvidence, PageShot, ShotFrame, ShotMark } from "@a11yblick/scan-core";
+import type { FocusEvidence, PageShot, ShotFrame, ShotMark, UnreadPicture } from "@a11yblick/scan-core";
 import type { Db } from "./open.ts";
 import { PAGE_GONE } from "./store.ts";
 
@@ -165,7 +165,7 @@ export function isHome(url: string, baseUrl: string): boolean {
 
 // An element with and without the keyboard's focus (design §5.10): two PNG
 // files beside the page's picture, named after the page and the element.
-const focusFile = (root: string, siteId: number, pageId: number, nodePath: string, view: "before" | "after") =>
+const focusFile = (root: string, siteId: number, pageId: number, nodePath: string, view: "before" | "after" | "image") =>
   join(root, String(siteId), `${pageId}-${createHash("sha256").update(nodePath).digest("hex").slice(0, 16)}-${view}.png`);
 
 /** Keep these, in place of all the page had before. */
@@ -181,6 +181,23 @@ export function saveFocus(root: string, siteId: number, pageId: number, seen: Fo
 export function readFocus(db: Db, root: string, itemId: number, view: "before" | "after"): Buffer | null {
   const item = db.prepare("select site_id, page_id, node_path from review_items where id = ? and focus is not null and node_path is not null").get(itemId) as { site_id: number; page_id: number; node_path: string } | undefined;
   return item ? readPicture(root, focusFile(root, item.site_id, item.page_id, item.node_path, view), config.scanning.focus.maxBytes, "89504e470d0a1a0a") : null;
+}
+
+// A large image that could not be read, as it looked on the page (design
+// §5.12): one PNG file, named the same way.
+
+/** Keep these. Called after `saveFocus`, which clears away what the page had before. */
+export function saveUnread(root: string, siteId: number, pageId: number, pictures: UnreadPicture[]): void {
+  if (pictures.length) mkdirSync(join(root, String(siteId)), { recursive: true, mode: 0o700 });
+  for (const p of pictures) if (p.png.length <= config.scanning.imageText.picture.maxBytes) writeFileSync(focusFile(root, siteId, pageId, p.nodePath, "image"), p.png, { mode: 0o600, flag: "wx" });
+}
+
+export const hasUnread = (root: string, siteId: number, pageId: number, nodePath: string): boolean => lstatSync(focusFile(root, siteId, pageId, nodePath, "image"), { throwIfNoEntry: false })?.isFile() === true;
+
+/** Its bytes, for sending to a browser; read with the same care as a page's picture. */
+export function readUnread(db: Db, root: string, itemId: number): Buffer | null {
+  const item = db.prepare("select site_id, page_id, node_path from review_items where id = ? and picture is not null and node_path is not null").get(itemId) as { site_id: number; page_id: number; node_path: string } | undefined;
+  return item ? readPicture(root, focusFile(root, item.site_id, item.page_id, item.node_path, "image"), config.scanning.imageText.picture.maxBytes, "89504e470d0a1a0a") : null;
 }
 
 /**
@@ -206,7 +223,7 @@ export function tidyShots(db: Db, root: string): number {
       if (name === "home.jpg") continue; // the site is there, so its picture is wanted
       const proof = /^(\d+)-proof\.jpg$/.exec(name);
       if (proof && chosen.get(Number(proof[1]), Number(site.name))) continue;
-      const m = /^(\d+)(?:\.jpg|-[0-9a-f]{16}-(?:before|after)\.png)$/.exec(name);
+      const m = /^(\d+)(?:\.jpg|-[0-9a-f]{16}-(?:before|after|image)\.png)$/.exec(name);
       if (m && keep.get(Number(m[1]), Number(site.name))) continue;
       rmSync(join(dir, name), { force: true });
       removed++;

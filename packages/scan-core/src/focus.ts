@@ -33,7 +33,7 @@ interface Raster {
   height: number;
   rgb: Uint8Array;
 }
-function raster(png: Buffer): Raster {
+export function raster(png: Buffer): Raster {
   const pixels = decodePng(png);
   const rgb = new Uint8Array(pixels.width * pixels.height * 3);
   for (let y = 0, i = 0; y < pixels.height; y++) for (let x = 0; x < pixels.width; x++, i += 3) rgb.set(pixels.at(x, y), i);
@@ -72,7 +72,8 @@ function within(boxes: Box[], width: number, height: number): (x: number, y: num
   }
   return (x, y) => mask[y * width + x] === 1;
 }
-function keep(picture: Raster, boxes: Box[]): Buffer {
+/** The picture as a PNG, with these places painted over. */
+export function keep(picture: Raster, boxes: Box[]): Buffer {
   const covered = within(boxes, picture.width, picture.height);
   const rgb = Uint8Array.from(picture.rgb);
   for (let y = 0, i = 0; y < picture.height; y++) for (let x = 0; x < picture.width; x++, i += 3) if (covered(x, y)) rgb.set(GREY, i);

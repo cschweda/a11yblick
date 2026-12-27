@@ -750,6 +750,12 @@ select.sel, input.inp, textarea.inp { max-width: 100%; }
 .focuspair { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: flex-end; }
 .focuspair figure { margin: 0; max-width: 100%; }
 .focuspair img { display: block; max-width: 100%; height: auto; border: 1px solid var(--rule); }
+.unreadgrid { list-style: none; margin: 1rem 0 1.25rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 1.25rem 1rem; }
+.unreadgrid li { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; min-width: 0; overflow-wrap: anywhere; }
+.unreadgrid a:has(img) { display: block; width: 100%; }
+.unreadgrid img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
+.unreadone { margin: 0.5rem 0 0; }
+.unreadone img { display: block; max-width: min(100%, 28rem); height: auto; border: 1px solid var(--rule); }
 .why { margin-top: 0.2rem; max-width: 34rem; }
 .differ { border-left: 4px solid var(--rule-strong); padding: 0.75rem 1rem; margin-top: 1.25rem; }
 

@@ -20,6 +20,7 @@ const how = (a: Approval) =>
   : a.basis === "focus" ? "Given to many at once: each changed clearly in pictures when it got keyboard focus."
   : a.basis === "alike" ? "Given to a group of elements built the same way."
   : a.basis === "cross" ? "Given to a group of elements built the same way, which only the third engine, IBM’s, asked about."
+  : a.basis === "picture" ? "Given to many at once: images the scanner could not read, seen side by side."
   : a.items > 1 ? "Given to this one element, on each page it was on." : "Given to this one element.";
 const covers = (a: Approval) => `${plural(a.elements, "element")} on ${plural(a.pages, "page")}`;
 </script>

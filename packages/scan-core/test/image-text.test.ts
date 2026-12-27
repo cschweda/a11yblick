@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { afterAll, describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { decodePng } from "../src/png.ts";
 import { compareWords, readImage, stopReader, wordsOf } from "../src/image-text.ts";
 import { scanPages } from "../src/scan.ts";
 import { scorePage } from "../src/score.ts";
@@ -91,6 +96,49 @@ describe("a flyer on a page", () => {
       expect(page!.score).toMatchObject({ score: 85.7, passed: 6, failed: 0, needsReview: 1 });
     } finally {
       settings.imageMs = usual;
+      await browser.close();
+    }
+  }, 60_000);
+
+  it("that cannot be read has a picture kept of it, with private parts painted over", async () => {
+    const settings = config.scanning.imageText as { imageMs: number };
+    const usual = settings.imageMs;
+    const dir = mkdtempSync(join(tmpdir(), "a11yblick-seen-"));
+    const file = join(dir, "page.html");
+    writeFileSync(file, `<!doctype html><html lang="en"><title>t</title><style>body{margin:0;background:#fff}div{height:7000px}img{display:block}</style><main><h1>News</h1><div></div><img src="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#00f"/></svg>')}" width="400" height="300" alt="Blue"><p style="margin:0;font:20px/40px monospace">someone@example.org</p></main></html>`);
+    const browser = await chromium.launch();
+    await stopReader();
+    settings.imageMs = 1;
+    try {
+      const [page] = await scanPages(browser, [pathToFileURL(file).href], { screenshot: true });
+      const [seen] = page!.imageText!.pictures!;
+      expect(seen!.nodePath).toBe(page!.imageText!.missed![0]);
+      const picture = decodePng(seen!.png);
+      // The image with a margin beside it and more below, though it is far below the end of the page's own picture.
+      expect([picture.width, picture.height]).toEqual([seen!.width, seen!.height]);
+      expect(seen!.width).toBeGreaterThanOrEqual(400);
+      expect(seen!.height).toBeGreaterThan(340);
+      const colors = new Set<string>();
+      for (let y = 0; y < picture.height; y++) for (let x = 0; x < picture.width; x++) colors.add(picture.at(x, y).slice(0, 3).join());
+      expect(colors.has("0,0,255")).toBe(true);
+      expect(colors.has("118,118,118")).toBe(true); // the address, painted over
+    } finally {
+      settings.imageMs = usual;
+      await browser.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("reading takes nothing from the time the page itself has", async () => {
+    const at = new URL("../../../corpus/traps/pages/26-image-of-text/flawed.html", import.meta.url).href;
+    const browser = await chromium.launch();
+    const settings = config.scanning.imageText as { budgetMs: number };
+    try {
+      expect(settings.budgetMs + config.scanning.limits.pageMs).toBeLessThan(config.crawl.stallMinutes * 60_000);
+      await stopReader();
+      const [page] = await scanPages(browser, [at]);
+      expect(page!.timing.imagesMs).toBeGreaterThan(0);
+    } finally {
       await browser.close();
     }
   }, 60_000);
