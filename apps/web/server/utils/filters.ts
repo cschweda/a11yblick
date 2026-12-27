@@ -58,8 +58,10 @@ export function reviewFilter(event: H3Event): { filter: ReviewFilter; grouped: b
   const measured = oneOf(q.measured, ["fails", "meets", "none"] as const);
   const focus = oneOf(q.focus, ["none", "faint", "clear"] as const);
   const criterion = /^\d+\.\d+\.\d+$/.test(text(q.criterion, 12)) ? text(q.criterion, 12) : undefined;
+  const check = /^[a-z][a-z0-9_-]{1,80}$/i.test(text(q.check, 81)) ? text(q.check, 81) : undefined;
+  const alike = /^[0-9a-f]{16}$/.test(text(q.alike, 17)) ? text(q.alike, 17) : undefined;
   // Each element once, unless every page is asked for or the list is one page's.
   const grouped = !onPage && q.list !== "every";
-  const filter: ReviewFilter = { verdict, ...(standard === "all" ? {} : { standard }), ...(agreement ? { agreement } : {}), ...(criterion ? { criterion } : {}), ...(measured ? { measured } : {}), ...(focus ? { focus } : {}), ...(onPage ? { pageId: Math.floor(onPage) } : {}), limit: 50, offset: skip };
+  const filter: ReviewFilter = { verdict, ...(standard === "all" ? {} : { standard }), ...(agreement ? { agreement } : {}), ...(criterion ? { criterion } : {}), ...(measured ? { measured } : {}), ...(focus ? { focus } : {}), ...(check ? { check } : {}), ...(alike ? { alike } : {}), ...(onPage ? { pageId: Math.floor(onPage) } : {}), limit: 50, offset: skip };
   return { filter, grouped, standard, onPage };
 }

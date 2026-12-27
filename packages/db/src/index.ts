@@ -17,10 +17,12 @@ export { recordFormula, recordScore, relabelOwners, setPageAside, PAGE_GONE, SET
 export { loadExceptions, loadProof, loadTraps } from "@a11yblick/scan-core/light";
 export { alsoShown, issueShown, lastScanAt, shownIn } from "./views.ts";
 export type { Beyond } from "./sites.ts";
+export { focusSeen, passFocus, withdrawFocus } from "./focus-pass.ts";
+export type { FocusGroup, FocusSeenAll } from "./focus-pass.ts";
 export { isSymbolOnly, passSymbols, symbolsOnly, withdrawSymbols } from "./symbols.ts";
 export type { SymbolsOnly } from "./symbols.ts";
-export { siteSummaries, siteOverview, scoreHistory, pointsGained, criteriaTable, understandingUrl, issueList, issueDetail, issueRescanPages, issuePages, pageList, pageDetail, scanList, scanDetail, reviewList, reviewGroups, setVerdict, measuredEnough, passMeasured, withdrawMeasured, exportIssues, exportOccurrences, exportPages, exportCriteria, exportReport, exportIssueReport, exportReportAll, exportReview, issueGroups, instanceCounts, engineFigures, engineDetail, publicSites, publicSummary, siteRecord } from "./views.ts";
-export type { SiteSummary, SiteOverview, ScorePoint, Gains, Gain, CriterionGain, FixFirst, LevelCount, CriterionRow, IssueFilter, IssueRow, IssueDetail, OccurrenceRow, PageFilter, PageRow, PageDetail, PageFinding, ScanListRow, ScanPageRow, ReviewRow, ReviewGroup, ReviewFilter, Csv, IssueGroup, EngineSplit, InstanceCounts, EngineFigure, EngineFigures, EngineDetailRow, Questions, Standing, PublicChoice, PublicSummary, SiteRecord } from "./views.ts";
+export { siteSummaries, siteOverview, scoreHistory, pointsGained, criteriaTable, understandingUrl, issueList, issueDetail, issueRescanPages, issuePages, pageList, pageDetail, scanList, scanDetail, reviewList, reviewGroups, reviewQuestions, setVerdict, measuredEnough, passMeasured, withdrawMeasured, exportIssues, exportOccurrences, exportPages, exportCriteria, exportReport, exportIssueReport, exportReportAll, exportReview, issueGroups, instanceCounts, engineFigures, engineDetail, publicSites, publicSummary, siteRecord } from "./views.ts";
+export type { SiteSummary, SiteOverview, ScorePoint, Gains, Gain, CriterionGain, FixFirst, LevelCount, CriterionRow, IssueFilter, IssueRow, IssueDetail, OccurrenceRow, PageFilter, PageRow, PageDetail, PageFinding, ScanListRow, ScanPageRow, ReviewRow, ReviewGroup, ReviewQuestion, ReviewFilter, Csv, IssueGroup, EngineSplit, InstanceCounts, EngineFigure, EngineFigures, EngineDetailRow, Questions, Standing, PublicChoice, PublicSummary, SiteRecord } from "./views.ts";
 export { checkHelp, faultHelp, faultOf } from "./help.ts";
 export type { Help } from "./help.ts";
 export { comparisonOf, stored, storedRecord, storedTexts } from "./stored.ts";

@@ -467,7 +467,7 @@ describe("roles", () => {
       expect(((await hidden.json()) as { message: string }).message).toBe(((await missing.json()) as { message: string }).message);
       for (const path of ["settings", "issues", "pages", "scanning", "record", "scans", "review", "images", "criteria", "export/issues.csv", "export/images-to-fix.csv"]) expect((await call(`/api/sites/${siteB}/${path}`, { as: person })).status).toBe(404);
       expect((await call(`/api/sites/${siteB}/scan`, { as: person, method: "POST", body: { type: "full" } })).status).toBe(404);
-      for (const all of ["review-measured", "review-symbols"]) expect((await call(`/api/sites/${siteB}/${all}`, { as: person, method: "POST", body: { verdict: "pass" } })).status).toBe(404);
+      for (const all of ["review-measured", "review-symbols", "review-focus"]) expect((await call(`/api/sites/${siteB}/${all}`, { as: person, method: "POST", body: { verdict: "pass" } })).status).toBe(404);
     }
   });
 
@@ -569,11 +569,15 @@ describe("roles", () => {
     expect(await (await call(`/api/sites/${siteA}/export/screen-reader.csv`, { as: who.editor })).text()).toContain("read by a screen reader");
     expect(await (await call(`/api/sites/${siteA}/export/images-to-fix.csv`, { as: who.editor })).text()).toContain("page URL");
     expect((await call(`/api/sites/${siteA}/scan`, { as: who.viewer, method: "POST", body: { type: "full" } })).status).toBe(403);
-    for (const all of ["review-measured", "review-symbols"]) {
+    for (const all of ["review-measured", "review-symbols", "review-focus"]) {
       expect((await call(`/api/sites/${siteA}/${all}`, { as: who.viewer, method: "POST", body: { verdict: "pass" } })).status).toBe(403);
       expect((await call(`/api/sites/${siteA}/${all}`, { as: who.editor, method: "POST", body: { verdict: "fail" } })).status).toBe(400);
       expect(await (await call(`/api/sites/${siteA}/${all}`, { as: who.editor, method: "POST", body: { verdict: "pass" } })).json()).toEqual({ ok: true, items: 0 });
     }
+    // A group is passed by its key and by how many items the person was shown.
+    const group = async (value: unknown) => (await call(`/api/sites/${siteA}/review-focus`, { as: who.editor, method: "POST", body: { verdict: "pass", group: value } })).status;
+    for (const wrong of [null, {}, { key: "x", items: 1 }, { key: "0123456789abcdef" }]) expect(await group(wrong), JSON.stringify(wrong)).toBe(400);
+    expect(await group({ key: "0123456789abcdef", items: 1 })).toBeGreaterThanOrEqual(400); // there is no such group
     expect((await call(`/api/sites/${siteA}/settings`, { as: who.viewer, method: "PUT", body: { name: "Renamed" } })).status).toBe(403);
     expect((await call(`/api/sites/${siteA}/check`, { as: who.viewer, method: "POST", body: { url: "https://a.example.org/" } })).status).toBe(403);
     expect((await call(`/api/sites/${siteA}/scan`, { as: who.editor, method: "POST", body: { type: "full" } })).status).toBe(200);

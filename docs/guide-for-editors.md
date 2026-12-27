@@ -57,6 +57,8 @@ Both can be withdrawn.
 
 Two different scanning engines test every page. Mostly they agree. When one is unsure, or they cannot tell at all (text over a photograph, for instance, where contrast depends on the picture), the result is not counted as a failure and not as a pass. It goes to **Needs review** for a person to look at and judge **Pass** or **Fail**. Your verdicts are recorded with your name, the date and the time. Until every question about a check is judged a pass, that check counts neither as passed nor as failed. They never turn a failed test into a passed one. But a page or site with anything left in Needs review about WCAG 2.1 A or AA, or anything a person judged a **Fail**, shows 99.9 at most: 100 means nothing is left to do. The moment the last one is judged a **Pass**, the score is 100, with no new scan.
 
+A long list is quicker by question. At the top, **What is waiting, by question** shows how many elements and pages each question is about. Where the answer depends on how a thing is built and not on what it says, many can be passed at once: contrast that measured well enough, links that show only a symbol, and keyboard focus. For keyboard focus, one button passes everything the pictures show changing clearly. The rest are in groups built the same way: look at one on the page, then pass the group. All of them can be taken back.
+
 ## 7. Words used in the app
 
 | Word | Meaning |

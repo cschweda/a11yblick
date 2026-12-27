@@ -63,7 +63,7 @@ function mix(db: Db) {
 const FILTERS: ReviewFilter[] = [{}, { verdict: "all" }, { verdict: "pass" }, { verdict: "fail" }, { standard: "aa", verdict: "all" }, { standard: "other", verdict: "all" }, { agreement: "low-trust-review" }, { criterion: "1.4.3" }, { criterion: "1.4.6", verdict: "all" }, { measured: "fails" }, { measured: "meets" }, { measured: "none" }, { focus: "none" }, { pageId: 1, verdict: "all" }];
 
 /** Values of every field of the filter but the place in the list. A field that is added there and not here fails the typecheck. */
-const FIELDS: { [K in Exclude<keyof ReviewFilter, "limit" | "offset">]-?: ReviewFilter[K][] } = { verdict: ["all", "pass"], agreement: ["low-trust-review"], criterion: ["1.4.3"], standard: ["aa", "other"], measured: ["fails", "none"], focus: ["none"], pageId: [1] };
+const FIELDS: { [K in Exclude<keyof ReviewFilter, "limit" | "offset">]-?: ReviewFilter[K][] } = { verdict: ["all", "pass"], agreement: ["low-trust-review"], criterion: ["1.4.3"], standard: ["aa", "other"], measured: ["fails", "none"], focus: ["none"], pageId: [1], check: ["color-contrast"], alike: ["0123456789abcdef"] };
 const EVERY = Object.entries(FIELDS).reduce<ReviewFilter[]>((all, [field, values]) => all.flatMap((f) => [f, ...values.map((value) => ({ ...f, [field]: value }))]), [{}]);
 
 /** The file and the list on screen, each read to its end. */
@@ -84,7 +84,7 @@ describe("the needs review file", () => {
     const { db, site } = rig();
     mix(db);
     db.prepare("update sites set also_show = ? where id = ?").run('["aaa","other"]', site);
-    expect(EVERY).toHaveLength(432);
+    expect(EVERY).toHaveLength(1728);
     let found = 0;
     for (const filter of EVERY)
       for (const once of [true, false]) {

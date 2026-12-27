@@ -6,6 +6,13 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.44] - 2026-12-27
+
+### Added
+
+- **Needs review is grouped by question.** One row for each question says how many elements and pages wait, and opens them many at once, where that is offered, or one by one.
+- **Keyboard focus can be passed for many elements at once.** One button passes every element whose pictures show a clear change with keyboard focus. Those of which no picture was taken are grouped by how they are built, each group with what was seen of others built the same way, and are passed a group at a time. Elements with no visible change, a faint one or one that is blocked out in the pictures are still judged one at a time. Every item keeps who and when, a later scan that sees less asks again, and all can be taken back at once. No score changes by itself.
+
 ## [1.0.43] - 2026-12-27
 
 ### Changed
