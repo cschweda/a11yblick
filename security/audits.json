@@ -7,7 +7,7 @@
       "number": 7,
       "title": "Seventh red team and blue team audit",
       "audited": "e137d88",
-      "fixed": "ba7aea7",
+      "fixed": "8b0c223",
       "scope": "Everything added since the sixth audit, chiefly the reports that can be shared by link, the permanent notes, the speed changes in 1.0.41, and the pictures of pages; and the sign-in, the roles and the public pages around them. Two halves, worked separately.",
       "method": "Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app, invented databases and small hostile pages. No request was sent to a running instance. Blue team: each finding was checked against the code. For most of them a test was written that failed on the old code and passes on the new. The red team's own picture attacks were run again on the fixed scanner and uncovered nothing. Automated reviews of the fixes then found gaps in those for findings 07 and 10, which were closed, each with a test.",
       "result": "No critical or high findings; five medium, six low and four informational. Ten are fixed, four are mitigated and one, informational, is accepted. Nobody got past a sign-in, a role, the list of what is public or the limits of a shared link. Not covered: the live server, the containers, the proxy the scanner goes out through and the web server in front of them; printing on paper; damaged image files; email; the readings from Voicecap; and a long flood of requests.",
