@@ -76,6 +76,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
             <p class="score" :data-band="scoreBand(site.score)">{{ fmtScore(site.score) }}</p>
             <p v-if="site.score !== null" class="muted" style="margin: 0.5rem 0 0">out of 100<span v-if="site.score === 100">: no counted test failed, and no reported Level A or AA question is unresolved</span></p>
             <ScoreStanding :held="site.held" :waiting="site.waiting" unit="test" :score="site.score" :provisional="site.provisional" :pages-not-read="site.pagesNotRead" :pages-set-aside="site.pagesSetAside" :parts-left-out="site.partsLeftOut" :pages-included="site.pages" noun="web page" />
+            <EmbeddedNote v-if="site.score !== null" :embedded="site.embedded" :failed="site.failed" unit="test" />
             <p v-if="site.score === null" class="muted"><template v-if="site.pagesNotRead">Not scored: {{ site.pagesNotRead }} of {{ site.pages + site.pagesNotRead }} web pages could not be read on the last check.</template><template v-else>No score yet: no web page of this site has been read.</template></p>
           </div>
           <div>
@@ -196,6 +197,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
               <li><strong>Both engines test every web page that is read.</strong> Each has its own rules, and each can settle some requirements that the other cannot.</li>
               <li><strong>Their results are laid side by side.</strong> For each web page and each requirement, what Alfa found is matched with what axe-core found.</li>
               <li><strong>A failure found by either engine counts.</strong> There are two exceptions. The first is a rule that gave a wrong result on the W3C’s own test pages: what such a rule reports, and the other engine does not confirm, is referred to a person and is not counted. The second is a <NuxtLink to="/technical#exceptions">published list</NuxtLink> of cases that the W3C’s own rule passes.</li>
+              <li><strong>Content embedded from another address counts too.</strong> A map, a chart or a video from a supplier is part of the page that visitors meet. Its code comes from its supplier. Where such content alone made tests fail, the site’s card says how many.</li>
               <li><strong>What the engines cannot decide is referred to a person.</strong> The test concerned is not counted as failed. It counts as not yet passed until a person has judged it a pass. A test that neither engine could pass, and that a person then judged a pass, is left out of the figures: a person’s judgment never adds a passed test.</li>
               <li><strong>The score is the tests that passed, as a share of those that passed, failed or wait for a person.</strong></li>
             </ol>

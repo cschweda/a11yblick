@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadRuleMap } from "@a11yblick/scan-core";
 import { afterAll, describe, expect, it } from "vitest";
-import { auth, finishScan, markIssue, notedMatters, noteSubject, openDb, othersReport, saveShot, startScan, storePage, upsertSite } from "../src/index.ts";
+import { auth, embeddedTests, finishScan, issueList, markIssue, notedMatters, noteSubject, openDb, othersReport, publicSummary, saveShot, siteOverview, startScan, storePage, upsertSite } from "../src/index.ts";
 
 // What other companies' content on a site's pages fails (design §10.6): a
 // chart, a map or a video in a frame that only its provider can change.
@@ -130,5 +130,48 @@ describe("what a note is about", () => {
     expect(auth.notesOn(accounts, whose, otherIssue)).toEqual([]);
     expect(auth.notesOn(accounts, whose, otherPage)).toEqual([]);
     expect(notedMatters(after.db, 1, notes(), root).map((m) => [m.kind, m.id, m.state, m.what])).toEqual([["issue", null, null, "Form field has no label"], ["issue", null, null, "Form field has no label"], ["page", null, null, "The page"]]);
+  });
+});
+
+describe("telling failures inside embedded content from the site's own", () => {
+  it("counts the tests that fail, or wait, only because of it, and names whose content it is", () => {
+    const { db, site, scan } = rig();
+    scan({
+      "/embed": [{ frame: "www.youtube.com", n: 2 }],
+      "/both": [{ frame: "www.youtube.com" }, { check: "aria-allowed-attr" }],
+      "/own": [{}],
+      "/asked": [{ frame: "public.data.illinois.gov", outcome: "needsReview" }],
+      "/asked-both": [{ frame: "public.data.illinois.gov", outcome: "needsReview" }, { outcome: "needsReview", check: "aria-allowed-attr" }],
+    });
+    expect(embeddedTests(db, site)).toEqual({ failed: 1, withOwn: 1, waiting: 1, from: ["Tableau", "YouTube"] });
+    // The site's own failure on that page turns out to be none: what is left there is the embed's.
+    const own = (db.prepare("select i.id from issues i join occurrences o on o.issue_id = i.id join pages p on p.id = o.page_id where p.url like '%/both' and i.check_id = 'aria-allowed-attr'").get() as { id: number }).id;
+    markIssue(db, own, "false-positive", "It is allowed there.", "ada@example.org");
+    expect(embeddedTests(db, site)).toMatchObject({ failed: 2, withOwn: 0 });
+    expect(siteOverview(db, site).embedded).toEqual(embeddedTests(db, site));
+  });
+
+  it("is on the public summary as two counts, with no supplier named", () => {
+    const { db, site, scan } = rig();
+    scan({ "/embed": [{ frame: "www.youtube.com" }], "/own": [{}] });
+    const [shown] = publicSummary(db, { owner: "", contactName: "", contactEmail: "", siteIds: [site] }).sites;
+    expect(shown!.embedded).toEqual({ failed: 1, waiting: 0 });
+    expect(shown!.failed).toBe(2);
+    expect(JSON.stringify(shown)).not.toMatch(/youtube/i);
+  });
+
+  it("marks an issue as a third party's only when every element of it is in embedded content", () => {
+    const { db, site, scan } = rig();
+    scan({ "/embed": [{ frame: "www.youtube.com" }], "/own": [{}] });
+    const rows = issueList(db, site).rows;
+    expect(rows.map((r) => r.embedded).sort((a, b) => a.length - b.length)).toEqual([[], [{ host: "www.youtube.com", name: "YouTube" }]]);
+    expect(issueList(db, site, { owner: "third-party" }).total).toBe(1);
+    expect(issueList(db, site, { owner: "third-party" }).rows[0]!.embedded).toHaveLength(1);
+  });
+
+  it("finds none where nothing is embedded", () => {
+    const { db, site, scan } = rig();
+    scan({ "/own": [{}] });
+    expect(embeddedTests(db, site)).toEqual({ failed: 0, withOwn: 0, waiting: 0, from: [] });
   });
 });

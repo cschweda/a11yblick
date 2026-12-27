@@ -10,7 +10,7 @@ export function issueFilter(event: H3Event): IssueFilter {
   const filter: IssueFilter = {};
   const state = oneOf(q.state, ["open", "fixed", "not-reported", "page-gone", "false-positive", "acknowledged", "all"] as const);
   if (state) filter.state = state;
-  const owner = oneOf(q.owner, ["content", "code", "other"] as const);
+  const owner = oneOf(q.owner, ["content", "code", "other", "third-party"] as const);
   if (owner) filter.owner = owner;
   const level = oneOf(q.level, ["A", "AA", "other"] as const);
   if (level) filter.level = level;

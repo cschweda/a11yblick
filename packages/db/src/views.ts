@@ -5,6 +5,8 @@ import type { LedgerFilter } from "./ledger.ts";
 import { levelOf, loadRuleMap, lowTrustWhy, notTestable, ratio, scoredCriteria } from "@a11yblick/scan-core/light";
 import type { PopUp, RuleMap } from "@a11yblick/scan-core";
 import { counting } from "./count.ts";
+import { countEmbedded, embeddedIssues, supplierName } from "./embeds.ts";
+import type { EmbeddedTests } from "./embeds.ts";
 import type { Counting } from "./count.ts";
 import { checkHelp, faultHelp, faultOf, registerAct } from "./help.ts";
 import { imagePages } from "./images.ts";
@@ -287,6 +289,9 @@ export type CoveredScore = SiteScore & { partsLeftOut: number };
 export const scoreShown = (db: Db, siteId: number): SiteScore => once(db, siteId, "score", () => siteScore(db, siteId));
 const coveredScore = (db: Db, siteId: number): CoveredScore => ({ ...scoreShown(db, siteId), partsLeftOut: partsLeftOut(db, siteId) });
 
+/** Of a site's failed and waiting tests, those that content embedded from other addresses alone keeps from passing. */
+export const embeddedTests = (db: Db, siteId: number): EmbeddedTests => countEmbedded(db, siteId, () => latestPages(db, siteId).filter((p) => p.included));
+
 export function siteSummaries(db: Db, visible: number[] | null): SiteSummary[] {
   const rows = db.prepare("select id, name, base_url from sites where deleting_at is null order by name collate nocase").all() as { id: number; name: string; base_url: string }[];
   return rows
@@ -378,6 +383,8 @@ export interface SiteOverview {
   engines: EngineSplit;
   /** what each engine alone reports; beside the score, never in its place */
   engineFigures: EngineFigures;
+  /** of the failed and waiting checks, those only embedded content keeps from passing (§10.6) */
+  embedded: EmbeddedTests;
   /** items waiting for a person, by why they are uncertain */
   reviewByLabel: Record<string, number>;
   /** pages with an image a screen reader may not be able to read (§5.12) */
@@ -548,6 +555,7 @@ export function siteOverview(db: Db, siteId: number, now: Date = new Date()): Si
     agreement: tally("select o.agreement as label, count(*) as n from occurrences o join issues i on i.id = o.issue_id where i.site_id = ? and i.state = 'open' and i.scored = 1 and o.state = 'open' group by o.agreement"),
     engines: engineSplit(db, siteId, pages, counts),
     engineFigures: engineFigures(db, siteId),
+    embedded: countEmbedded(db, siteId, () => pages.filter((p) => p.included)),
     reviewByLabel: tally("select agreement as label, count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed' and " + isAA("criteria") + " group by agreement"),
     images: imagePages(db, siteId),
     openIssues: openByOwner(db, siteId),
@@ -635,7 +643,8 @@ export function criteriaTable(db: Db, siteId: number): CriterionRow[] {
 
 export interface IssueFilter {
   state?: string;
-  owner?: "content" | "code" | "other";
+  /** "third-party": every open element is in content embedded from another address */
+  owner?: "content" | "code" | "other" | "third-party";
   criterion?: string;
   level?: "A" | "AA" | "other";
   label?: string;
@@ -659,6 +668,8 @@ export interface IssueRow {
   level: string | null;
   scored: boolean;
   owner: string | null;
+  /** when every open element is in content embedded from another address: whose, by host and known name; empty otherwise */
+  embedded: { host: string; name: string | null }[];
   severity: string | null;
   state: string;
   label: string | null;
@@ -706,7 +717,7 @@ export function issueList(db: Db, siteId: number, filter: IssueFilter = {}): { t
   const state = filter.state ?? "open";
   if (state === "fixed" || state === "not-reported") where.push(`i.state = 'fixed' and i.by_update = ${state === "fixed" ? 0 : 1}`);
   else if (state !== "all") (where.push("i.state = ?"), args.push(state));
-  if (filter.owner) where.push(filter.owner === "content" ? "i.owner = 'likely content'" : filter.owner === "code" ? "i.owner = 'likely code'" : "(i.owner is null or i.owner not in ('likely content', 'likely code'))");
+  if (filter.owner && filter.owner !== "third-party") where.push(filter.owner === "content" ? "i.owner = 'likely content'" : filter.owner === "code" ? "i.owner = 'likely code'" : "(i.owner is null or i.owner not in ('likely content', 'likely code'))");
   if (filter.label) (where.push("i.label = ?"), args.push(filter.label));
   const scored = filter.scored ?? "yes";
   if (scored !== "all") where.push(scored === "yes" ? "i.scored = 1" : "i.scored = 0");
@@ -714,6 +725,8 @@ export function issueList(db: Db, siteId: number, filter: IssueFilter = {}): { t
   if (filter.engine) where.push(`exists (select 1 from occurrences o where o.issue_id = i.id and o.agreement in (${ENGINE_LABELS[filter.engine].map((l) => `'${l}'`).join(", ")}))`);
 
   const gains = pointsGained(db, siteId);
+  const embedded = embeddedIssues(db, siteId);
+  if (filter.owner === "third-party") where.push(`i.id in (${[...embedded.keys()].join(", ")})`);
   let rows = (
     db
       .prepare(
@@ -759,6 +772,7 @@ export function issueList(db: Db, siteId: number, filter: IssueFilter = {}): { t
       level: levelOf(m, criteria),
       scored: row.scored === 1,
       owner: row.owner,
+      embedded: (embedded.get(row.id) ?? []).map((host) => ({ host, name: supplierName(host) })),
       severity: row.severity,
       state: row.state,
       label: row.label,
@@ -1925,6 +1939,8 @@ export interface PublicSummary {
     partsLeftOut: number;
     /** no test failed and it is still not 100: why, in one word (§7.2). Never what is left */
     held: SiteScore["held"];
+    /** of the failed and waiting tests, how many only content embedded from other addresses keeps from passing: never whose */
+    embedded: { failed: number; waiting: number };
     lastScanAt: string | null;
     /** when the way of scoring last changed, where the site had a score before: older ones are in no figure here */
     scoredSince: string | null;
@@ -2010,6 +2026,7 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
   const sites = (db.prepare("select id, name, base_url from sites where deleting_at is null order by name collate nocase, id").all() as { id: number; name: string; base_url: string }[]).filter((site) => chosen.has(site.id));
   let versions: { alfa?: string; axe?: string } | null = null;
   let newest = "";
+  const embedded = (id: number) => (({ failed, waiting }) => ({ failed, waiting }))(embeddedTests(db, id));
   const own = (f: EngineFigure, apart: NotCounted) => ({ score: f.score, passed: f.passed, failed: f.failed, notCounted: apart });
   const out = sites.map((site) => {
     const score = siteScore(db, site.id);
@@ -2040,6 +2057,7 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
       passed: score.passed,
       failed: score.failed,
       waiting: score.waiting,
+      embedded: embedded(site.id),
       splits: { alfa: own(figures.alfa, apart.alfa), axe: own(figures.axe, apart.axe) },
       picture: taken === null ? null : `/api/public/picture/${site.id}?v=${taken}`,
       provisional: score.provisional,
