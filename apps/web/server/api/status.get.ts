@@ -1,7 +1,7 @@
 import { statfsSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 import config from "../../../../a11yblick.config.ts";
-import { backupReport } from "../utils/backups";
+import { backupReport, copiesReport } from "../utils/backups";
 import { core } from "../utils/core";
 import { health } from "../utils/health";
 import { sessionOf } from "../utils/http";
@@ -34,6 +34,7 @@ export default defineEventHandler(async (event) => {
   let last: { finishedAt: string | null; state: string } | null = null;
   let ledger: { entries: number; newestAt: string | null; checkpointAt: string | null; checkpointsBehind: number } = { entries: 0, newestAt: null, checkpointAt: null, checkpointsBehind: 0 };
   let backup: ReturnType<typeof backupReport> = null;
+  let offsite: ReturnType<typeof copiesReport> = null;
   let sites = 0;
   let scans: { id: number; siteId: number; site: string; state: string; type: string; pagesRead: number; startedAt: string | null; finishedAt: string | null }[] = [];
   try {
@@ -46,9 +47,9 @@ export default defineEventHandler(async (event) => {
     sites = ids.length;
     database.state = "working";
     try {
-      if (admin) backup = backupReport(lib);
+      if (admin) [backup, offsite] = [backupReport(lib), copiesReport(lib)];
     } catch {
-      backup = null; // the parts above it say that it cannot be read
+      backup = offsite = null; // the parts above it say that it cannot be read
     }
     const file = process.env.A11YBLICK_DB;
     if (file) {
@@ -117,5 +118,5 @@ export default defineEventHandler(async (event) => {
   const level = database.state !== "working" ? "down" : whole === "ok" && queue.stalled > 0 ? "degraded" : whole;
   const shared = { level, at: at.toISOString(), admin, sites, queue, day, last, waiting, scans, scansTotal };
   if (!admin) return shared;
-  return { ...shared, version: config.instance.version, web, database, worker, ledger, memory: memoryReport(), backup, siteChanges };
+  return { ...shared, version: config.instance.version, web, database, worker, ledger, memory: memoryReport(), backup, offsite, siteChanges };
 });

@@ -34,7 +34,7 @@ export interface MailerOptions {
 }
 
 /** The kinds the web app raises. In the shared table they are for the screen only. */
-export const OWN_KINDS: ReadonlySet<string> = new Set(["database-changed", "backup-failed", "worker-silent", "memory-low", "memory-very-low"]);
+export const OWN_KINDS: ReadonlySet<string> = new Set(["database-changed", "backup-failed", "offsite-failed", "worker-silent", "memory-low", "memory-very-low"]);
 
 const WORDS = new Map([
   ["scan-failed", "a scan failed"],
@@ -43,6 +43,7 @@ const WORDS = new Map([
   ["unmapped-rules", "an engine used a rule the map does not know"],
   ["database-changed", "the scan database was changed by something other than a11yblick, or cannot be read"],
   ["backup-failed", "the nightly backup failed"],
+  ["offsite-failed", "the weekly copy of the backups in a second place failed"],
   ["worker-silent", "the scanner is not answering"],
   ["memory-low", "the server is low on memory"],
   ["memory-very-low", "the server is very low on memory"],

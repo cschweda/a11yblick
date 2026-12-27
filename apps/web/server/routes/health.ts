@@ -25,6 +25,6 @@ export default defineEventHandler(async (event) => {
     ...(level === "degraded" ? { degraded } : {}),
     version,
     checked_at: at,
-    systems: [system("web", "Web app", parts.web), system("database", "Database", parts.database), system("scanner", "Scanner", scanner), system("backup", "Nightly backup", parts.backup), system("disk", "Disk space", parts.disk)],
+    systems: [system("web", "Web app", parts.web), system("database", "Database", parts.database), system("scanner", "Scanner", scanner), system("backup", "Nightly backup", parts.backup), ...(parts.offsite === "off" ? [] : [system("offsite", "Off-site copy", parts.offsite)]), system("disk", "Disk space", parts.disk)],
   };
 });

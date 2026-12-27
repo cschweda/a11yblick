@@ -33,6 +33,11 @@ services:
       # Optional: what a screen reader said on the pages, from Voicecap.
       A11YBLICK_VOICECAP_URL: ${A11YBLICK_VOICECAP_URL:-}
       A11YBLICK_VOICECAP_TOKEN: ${A11YBLICK_VOICECAP_TOKEN:-}
+      # Optional: the weekly copy of the backups in a second place.
+      A11YBLICK_OFFSITE_URL: ${A11YBLICK_OFFSITE_URL:-}
+      A11YBLICK_OFFSITE_KEY: ${A11YBLICK_OFFSITE_KEY:-}
+      A11YBLICK_OFFSITE_SECRET: ${A11YBLICK_OFFSITE_SECRET:-}
+      A11YBLICK_OFFSITE_ENCRYPTION: ${A11YBLICK_OFFSITE_ENCRYPTION:-}
       TZ: ${TZ:-America/Chicago}
     volumes:
       - data:/data

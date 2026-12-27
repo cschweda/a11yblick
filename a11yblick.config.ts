@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.45",
+  version: "1.0.46",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -802,6 +802,30 @@ export const retention = {
     /** One that takes longer than this is stopped, and counts as failed. */
     timeoutMinutes: 30,
   },
+  /**
+   * The weekly copy in a second place (design §13.3): the newest nightly
+   * backup, encrypted here, in a storage bucket apart from this server. Off
+   * until the bucket and its key are in `.env` (`deploy/offsite.sh` asks).
+   */
+  offsite: {
+    /** When, in the instance's time zone: 0 is Sunday. After that night's backup. */
+    weekday: 0,
+    hour: 2,
+    minute: 30,
+    /** The newest copy of this many weeks is kept, and the first of this many months. */
+    weeks: 12,
+    months: 12,
+    /** Nothing younger than this is removed: cold storage bills a copy for 30 days whatever happens to it. */
+    neverRemoveUnderDays: 30,
+    /** The status page, /health and `doctor` say the copies are late when the newest is older than this. */
+    staleDays: 8,
+    /** After a failure it is tried again this much later. */
+    retryMinutes: 60,
+    /** One that takes longer than this is stopped, and counts as failed. */
+    timeoutMinutes: 60,
+    /** A storage service that says nothing for this long has failed. */
+    silentSeconds: 60,
+  },
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -945,6 +969,18 @@ export const settings: readonly Setting[] = [
     name: "A11YBLICK_VOICECAP_TOKEN",
     example: "",
     about: ["Only if that site asks for one. Only the web container reads it."],
+  },
+  {
+    name: "A11YBLICK_OFFSITE_URL",
+    example: "",
+    about: ["Optional. The weekly copy of the backups in a second place: the address of", "a DigitalOcean Spaces bucket. `./deploy/offsite.sh <address>` fills in this", "and the next three. Only the web container is given them.", "  A11YBLICK_OFFSITE_URL=https://my-bucket.nyc3.digitaloceanspaces.com"],
+  },
+  { name: "A11YBLICK_OFFSITE_KEY", example: "", about: ["An access key for that bucket alone, with read, write and delete."] },
+  { name: "A11YBLICK_OFFSITE_SECRET", example: "", about: ["Its secret."] },
+  {
+    name: "A11YBLICK_OFFSITE_ENCRYPTION",
+    example: "",
+    about: ["The key the copies are encrypted with, 64 characters. Keep it somewhere", "else as well: without it nobody can open them."],
   },
   {
     name: "A11YBLICK_COMPOSE",
