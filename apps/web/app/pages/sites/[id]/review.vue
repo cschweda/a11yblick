@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { MeasuredEnough, SymbolsOnly, ReviewGroup, ReviewRow } from "@a11yblick/db";
+import type { FocusGroup, FocusSeenAll, MeasuredEnough, SymbolsOnly, ReviewGroup, ReviewQuestion, ReviewRow } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; symbols: SymbolsOnly | null; rows: (ReviewRow & Partial<ReviewGroup> & { notesOn: number; shot: { at: string; width: number; height: number } | null })[]; pageSize: number; start: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
+const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; symbols: SymbolsOnly | null; seen: FocusSeenAll | null; questions: ReviewQuestion[]; rows: (ReviewRow & Partial<ReviewGroup> & { notesOn: number; shot: { at: string; width: number; height: number } | null })[]; pageSize: number; start: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
 const mayDownload = useMayDownload();
 const csv = computed(() => {
   const query = new URLSearchParams(Object.entries(route.query).flatMap(([k, v]) => (typeof v === "string" && k !== "page" && k !== "skip" ? [[k, v]] : [])));
@@ -145,6 +145,49 @@ async function judgeSymbols(verdict: "pass" | "unreviewed") {
     bulk.value = false;
   }
 }
+// Every element seen to change clearly with keyboard focus, or one group built the same way.
+const askingFocus = ref("");
+async function setAskingFocus(key: string) {
+  const before = askingFocus.value;
+  askingFocus.value = key;
+  await nextTick();
+  document.getElementById(key ? `yes-focus-${key}` : `ask-focus-${before}`)?.focus();
+}
+async function judgeFocus(verdict: "pass" | "unreviewed", group?: FocusGroup) {
+  bulk.value = true;
+  error.value = "";
+  try {
+    const { items } = await api<{ items: number }>(`/api/sites/${id}/review-focus`, { method: "POST", body: { verdict, ...(group ? { group: { key: group.key, items: group.items } } : {}) } });
+    said.value = verdict === "pass" ? `Recorded: a pass, for ${plural(items, "item")}.` : `Verdicts withdrawn, for ${plural(items, "item")}.`;
+    askingFocus.value = "";
+    await refresh();
+    letGo();
+    await nextTick();
+    document.getElementById("focus-h")?.focus();
+  } catch (e) {
+    error.value = (e as Error).message;
+  } finally {
+    bulk.value = false;
+  }
+}
+const seenLeft = computed(() => {
+  const l = data.value.seen?.left;
+  if (!l) return [];
+  return [
+    { n: l.none.elements, says: "with no visible change", to: { query: { focus: "none" } } },
+    { n: l.faint.elements, says: "with only a faint change", to: { query: { focus: "faint" } } },
+    { n: l.covered.elements, says: "whose change is in a part that is blocked out in the pictures", to: null },
+  ].filter((x) => x.n > 0);
+});
+// Where many can be passed at once, for the questions that have such a panel.
+const manyAt = computed<Record<string, string>>(() => ({
+  ...(data.value.enough && (data.value.enough.waiting.items || data.value.enough.reported.items) ? { "color-contrast": "#enough-h" } : {}),
+  ...(data.value.symbols?.waiting.items ? { "label-in-name": "#symbols-h" } : {}),
+  ...(data.value.seen && (data.value.seen.waiting.items || data.value.seen.groups.length) ? { "focus-visible": "#focus-h" } : {}),
+}));
+// One question or one group was asked for: its list comes first, without the panels.
+const narrowed = computed(() => Boolean(route.query.check || route.query.alike));
+const oneQuestion = computed(() => (typeof route.query.check === "string" ? (data.value.questions.find((q) => q.check === route.query.check)?.title ?? route.query.check) : ""));
 const focusWord = { none: "No visible change when it got focus.", faint: "Something changed when it got focus, but only faintly or in a small part.", clear: "It changed clearly when it got focus." };
 // "on all 42 pages", or nothing for an element on one page.
 const onAll = (r: Partial<ReviewGroup>) => ((r.pagesTotal ?? 1) > 1 ? ` on all ${fmtInt(r.pagesTotal!)} pages` : "");
@@ -164,7 +207,25 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
       <FilterSelect name="measured" label="Measured contrast" all="Any" :options="[{ value: 'fails', label: 'Measured: falls short' }, { value: 'meets', label: 'Measured: meets the ratio' }, { value: 'none', label: 'Not measured' }]" />
       <FilterSelect name="focus" label="Keyboard focus" all="Any" :options="[{ value: 'none', label: 'No visible change' }, { value: 'faint', label: 'A faint change' }, { value: 'clear', label: 'A clear change' }]" />
     </div>
-    <section v-if="data.enough && (data.enough.waiting.items || data.enough.reported.items || data.enough.passed.items)" class="section panel noprint" aria-labelledby="enough-h">
+    <section v-if="!narrowed && data.questions.length" class="section panel noprint" aria-labelledby="questions-h">
+      <h2 id="questions-h">What is waiting, by question</h2>
+      <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+        <table class="t">
+          <caption class="sr-only">Questions that wait for a person</caption>
+          <thead><tr><th scope="col" class="count">No.</th><th scope="col">Question</th><th scope="col" class="num">Elements</th><th scope="col" class="num">Pages</th><th scope="col">Judge them</th></tr></thead>
+          <tbody>
+            <tr v-for="(q, i) in data.questions" :key="q.check">
+              <td class="count num">{{ i + 1 }}</td>
+              <th scope="row">{{ q.title }}<div v-if="q.criteria.length" class="small muted num" style="font-weight: 400">{{ q.criteria.join(", ") }}</div></th>
+              <td class="num">{{ fmtInt(q.elements) }}</td>
+              <td class="num">{{ fmtInt(q.pages) }}</td>
+              <td><a v-if="manyAt[q.check]" :href="manyAt[q.check]">Many at once<span class="sr-only">: {{ q.title }}</span></a><template v-if="manyAt[q.check]"> or </template><NuxtLink :to="{ query: { standard: route.query.standard, check: q.check } }">{{ manyAt[q.check] ? "one by one" : "One by one" }}<span class="sr-only">: {{ q.title }}</span></NuxtLink></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section v-if="!narrowed && data.enough && (data.enough.waiting.items || data.enough.reported.items || data.enough.passed.items)" class="section panel noprint" aria-labelledby="enough-h">
       <h2 id="enough-h" tabindex="-1">Pass all contrast that measured well enough</h2>
       <template v-if="data.enough.waiting.items">
         <p>{{ plural(data.enough.waiting.elements, "element") }}, standing for {{ plural(data.enough.waiting.items, "item") }}: the engines could not tell, the text is on one plain color, and the measured ratio meets WCAG 1.4.3. <NuxtLink :to="{ query: { measured: 'meets' } }">Look through the measurements</NuxtLink></p>
@@ -199,7 +260,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
       </div>
       <p v-if="data.enough.passed.items" class="small muted">Passed this way so far: {{ plural(data.enough.passed.elements, "element") }}, {{ plural(data.enough.passed.items, "item") }}. <UButton size="xs" type="button" color="neutral" variant="outline" :disabled="bulk" @click="judgeMeasured('unreviewed')">Take them all back</UButton></p>
     </section>
-    <section v-if="data.symbols && (data.symbols.waiting.items || data.symbols.passed.items)" class="section panel noprint" aria-labelledby="symbols-h">
+    <section v-if="!narrowed && data.symbols && (data.symbols.waiting.items || data.symbols.passed.items)" class="section panel noprint" aria-labelledby="symbols-h">
       <h2 id="symbols-h" tabindex="-1">Pass all links and buttons that show only a symbol</h2>
       <template v-if="data.symbols.waiting.items">
         <p>{{ plural(data.symbols.waiting.elements, "element") }}, standing for {{ plural(data.symbols.waiting.items, "item") }}. WCAG 2.5.3 asks that the words a control shows are part of the name a screen reader announces. These show a symbol and no words, and each has a name in words. The engine could not tell the symbol from a text.</p>
@@ -215,6 +276,67 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
       </template>
       <p v-if="data.symbols.passed.items" class="small muted">Passed this way so far: {{ plural(data.symbols.passed.elements, "element") }}, {{ plural(data.symbols.passed.items, "item") }}. <UButton size="xs" type="button" color="neutral" variant="outline" :disabled="bulk" @click="judgeSymbols('unreviewed')">Take them all back<span class="sr-only">: what shows only a symbol</span></UButton></p>
     </section>
+    <section v-if="!narrowed && data.seen && (data.seen.waiting.items || data.seen.groups.length || data.seen.passed.items)" class="section panel noprint" aria-labelledby="focus-h">
+      <h2 id="focus-h" tabindex="-1">Pass keyboard focus, many at once</h2>
+      <p>WCAG 2.4.7 asks that a person using the keyboard can see which link, button or field they are on. No engine can tell, so each one is asked about. The scanner gave focus to elements on each page and took a picture of each without and with it.</p>
+      <template v-if="data.seen.waiting.items">
+        <h3>Seen to change clearly</h3>
+        <p>{{ plural(data.seen.waiting.elements, "element") }}, standing for {{ plural(data.seen.waiting.items, "item") }}. <NuxtLink :to="{ query: { focus: 'clear' } }">Look through the pictures</NuxtLink></p>
+        <UButton v-if="askingFocus !== 'clear'" id="ask-focus-clear" type="button" size="lg" @click="setAskingFocus('clear')">{{ data.seen.waiting.elements === 1 ? "Pass this 1 element" : `Pass all ${plural(data.seen.waiting.elements, "element")}` }}</UButton>
+        <div v-else>
+          <p><strong>Record a pass for {{ data.seen.waiting.elements === 1 ? "it" : "all of them" }}, under your name?</strong> If a later scan sees one of them change less, it comes back here. You can take them all back.</p>
+          <div style="display: flex; flex-wrap: wrap; gap: 0.6rem">
+            <UButton id="yes-focus-clear" type="button" :disabled="bulk" @click="judgeFocus('pass')">Yes, record the pass</UButton>
+            <UButton type="button" color="neutral" variant="outline" :disabled="bulk" @click="setAskingFocus('')">Cancel</UButton>
+          </div>
+        </div>
+      </template>
+      <template v-if="data.seen.groups.length">
+        <h3 style="margin-top: 1.25rem">Not in a picture, grouped by how they are built</h3>
+        <p>A scan takes a limited number of these pictures on each page. The elements in a group have the same tag, the same styling and the same kind of place on the page. Open one of the pages, press Tab until you reach the element, and see whether it shows. Then judge the group.</p>
+        <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+          <table class="t">
+            <caption class="sr-only">Groups of elements built the same way</caption>
+            <thead><tr><th scope="col" class="count">No.</th><th scope="col">The first of them</th><th scope="col">Others built the same way</th><th scope="col">Verdict</th></tr></thead>
+            <tbody>
+              <tr v-for="(g, i) in data.seen.groups" :key="g.key">
+                <td class="count num">{{ i + 1 }}</td>
+                <th scope="row" class="wide" style="font-weight: 400"><strong>{{ plural(g.elements, "element") }}, on {{ plural(g.pages, "page") }}</strong><div>For example on <PageLink :id="g.example.pageId" :url="g.example.url" /></div><pre v-if="g.html" class="snippet">{{ g.html }}</pre></th>
+                <td>
+                  <template v-if="g.alike.clear + g.alike.less">{{ plural(g.alike.clear + g.alike.less, "other") }} in pictures: {{ g.alike.less === 0 ? "all changed clearly" : `${fmtInt(g.alike.clear)} changed clearly, ${fmtInt(g.alike.less)} did not` }}.</template>
+                  <template v-else>None in a picture.</template>
+                  <details v-if="g.seenId" class="small" style="margin-top: 0.4rem">
+                    <summary>See one<span class="sr-only"> built like group {{ i + 1 }}</span></summary>
+                    <div class="focuspair" style="margin-top: 0.4rem">
+                      <figure v-for="view in ['before', 'after'] as const" :key="view"><figcaption>{{ view === "before" ? "Without focus" : "With keyboard focus" }}</figcaption><img :src="`/api/review/${g.seenId}/focus?view=${view}`" loading="lazy" :alt="`An element built like group ${i + 1}, ${view === 'before' ? 'without focus' : 'with keyboard focus'}`" /></figure>
+                    </div>
+                  </details>
+                </td>
+                <td style="min-width: 11rem">
+                  <div v-if="askingFocus === g.key">
+                    <p style="margin-top: 0"><strong>Record a pass for {{ g.elements === 1 ? "it" : `all ${fmtInt(g.elements)}` }}, under your name?</strong></p>
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.4rem">
+                      <UButton :id="`yes-focus-${g.key}`" type="button" size="xs" :disabled="bulk" @click="judgeFocus('pass', g)">Yes, record the pass<span class="sr-only"> for group {{ i + 1 }}</span></UButton>
+                      <UButton type="button" size="xs" color="neutral" variant="outline" :disabled="bulk" @click="setAskingFocus('')">Cancel</UButton>
+                    </div>
+                  </div>
+                  <div v-else style="display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center">
+                    <UButton :id="`ask-focus-${g.key}`" type="button" size="xs" color="neutral" variant="outline" @click="setAskingFocus(g.key)">{{ g.elements === 1 ? "Pass it" : `Pass all ${fmtInt(g.elements)}` }}<span class="sr-only">: group {{ i + 1 }}</span></UButton>
+                    <NuxtLink :to="{ query: { alike: g.key } }">{{ g.elements === 1 ? "Look at it" : "One by one" }}<span class="sr-only">: group {{ i + 1 }}</span></NuxtLink>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
+      <div v-if="seenLeft.length" class="small" style="margin-top: 1rem">
+        <p style="margin: 0"><strong>Never passed this way.</strong> Look at these one at a time:</p>
+        <ul class="plainlist"><li v-for="l in seenLeft" :key="l.says">{{ plural(l.n, "element") }} {{ l.says }}<template v-if="l.to">. <NuxtLink :to="l.to">Show {{ l.n === 1 ? "it" : "them" }}<span class="sr-only">: {{ l.says }}</span></NuxtLink></template></li></ul>
+      </div>
+      <p v-if="data.seen.passed.items" class="small muted">Passed this way so far: {{ plural(data.seen.passed.elements, "element") }}, {{ plural(data.seen.passed.items, "item") }}. <UButton size="xs" type="button" color="neutral" variant="outline" :disabled="bulk" @click="judgeFocus('unreviewed')">Take them all back<span class="sr-only">: keyboard focus</span></UButton></p>
+    </section>
+    <p v-if="oneQuestion || route.query.alike" id="only">Showing only {{ oneQuestion ? `“${oneQuestion}”` : "one group of elements built the same way" }}. <NuxtLink :to="{ query: { standard: route.query.standard } }">Show every question</NuxtLink></p>
     <p v-if="mayDownload && data.total" style="margin: 0 0 0.75rem"><UButton :to="csv" external download color="neutral" variant="outline">Download this list (CSV)</UButton></p>
     <p class="small muted" style="padding-bottom: 0.75rem"><span role="status"><template v-if="data.total === 0">Nothing here.</template><template v-else-if="data.grouped">{{ plural(data.total, "element") }} to look at, standing for {{ plural(data.items, "item") }}.</template><template v-else>{{ plural(data.total, "item") }}.</template> {{ said }}</span>
       <template v-if="data.elsewhere"> Not listed: {{ plural(data.elsewhere, "item") }} outside WCAG 2.1 A and AA. <NuxtLink :to="{ query: { ...route.query, standard: 'other', page: undefined, skip: undefined } }">Show those instead</NuxtLink></template>
@@ -289,7 +411,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
             </td>
             <td v-else :id="`verdict-${r.id}`" tabindex="-1" style="min-width: 11rem">
               <StateWord :value="r.verdict" />
-              <div v-if="r.reviewer" class="small muted">{{ r.reviewer }}, <AppTime :at="r.reviewedAt" /><template v-if="r.basis === 'measured'">, on its measured contrast</template><template v-else-if="r.basis === 'symbol'">, because it shows only a symbol</template><template v-if="r.note">. Reason: “{{ r.note }}”</template></div>
+              <div v-if="r.reviewer" class="small muted">{{ r.reviewer }}, <AppTime :at="r.reviewedAt" /><template v-if="r.basis === 'measured'">, on its measured contrast</template><template v-else-if="r.basis === 'symbol'">, because it shows only a symbol</template><template v-else-if="r.basis === 'focus'">, with all that changed clearly with keyboard focus</template><template v-else-if="r.basis === 'alike'">, together with elements built the same way</template><template v-if="r.note">. Reason: “{{ r.note }}”</template></div>
               <div v-if="data.canEdit" style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem">
                 <template v-if="r.verdict === 'unreviewed'">
                   <form v-if="noting === r.id" class="form" @submit.prevent="judge(r, 'pass', reason)">

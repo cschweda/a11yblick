@@ -12,6 +12,7 @@ import type { ImagePages } from "./images.ts";
 import type { Db } from "./open.ts";
 import { once } from "./one-read.ts";
 import { isAA, leftByPage, listed } from "./standard.ts";
+import { focusGroupIds } from "./focus-pass.ts";
 import { judged, PAGE_GONE, reportedFailure, SET_ASIDE, siteScore } from "./store.ts";
 import type { EngineNote, Pair, SiteScore } from "./store.ts";
 import { BEYOND } from "./sites.ts";
@@ -1303,14 +1304,18 @@ export interface ReviewRow {
   reviewer: string | null;
   note: string | null;
   reviewedAt: string | null;
-  /** "measured": passed with every other item whose measured contrast meets the ratio; "symbol": with every other control that shows only a symbol (§5.9) */
-  basis: "measured" | "symbol" | null;
+  /** "measured": passed with every other item whose measured contrast meets the ratio; "symbol": with every other control that shows only a symbol (§5.9); "focus": with every other element seen to change clearly with keyboard focus; "alike": with its group of elements built the same way (§5.10) */
+  basis: "measured" | "symbol" | "focus" | "alike" | null;
   /** what each engine said about it; empty for results from before it was kept */
   notes: EngineNote[];
 }
 
 export interface ReviewFilter {
   verdict?: string;
+  /** one question only */
+  check?: string;
+  /** one group of elements built the same way, of which no picture with keyboard focus was taken (§5.10) */
+  alike?: string;
   agreement?: string;
   criterion?: string;
   /** "aa": about a WCAG 2.1 A or AA criterion; "other": everything else. Left out: both */
@@ -1338,6 +1343,8 @@ function reviewWhere(db: Db, siteId: number, filter: ReviewFilter, named = Boole
   const verdict = filter.verdict ?? "unreviewed";
   if (verdict !== "all") same("verdict", verdict);
   if (filter.agreement) same("agreement", filter.agreement);
+  if (filter.check) same("check_id", filter.check);
+  if (filter.alike) (where.push("r.id in (select value from json_each(?))"), args.push(JSON.stringify(focusGroupIds(db, siteId, filter.alike))));
   if (filter.pageId) (where.push("r.page_id = ?"), args.push(filter.pageId));
   if (filter.standard) where.push(`${filter.standard === "aa" ? "" : "not "}${isAA("r.criteria")}`);
   if (filter.measured) where.push(filter.measured === "none" ? "r.measured_meets is null" : `r.measured_meets = ${filter.measured === "meets" ? 1 : 0}`);
@@ -1374,6 +1381,29 @@ const SAME = ["check_id", "node_path", "snippet", "agreement", "measured", "focu
 const GROUPED = `group by ${SAME.map((column) => `r.${column}`).join(", ")}`;
 const GROUP_ORDER = "order by items desc, r.check_id, id";
 const sameAs = "r.site_id = g.site_id and r.present = 1 and r.check_id = g.check_id and r.node_path is g.node_path and r.snippet is g.snippet and r.agreement = g.agreement and r.measured is g.measured and r.focus_seen is g.focus_seen and r.image_text is g.image_text and r.verdict = g.verdict and r.reviewer is g.reviewer and r.basis is g.basis";
+
+export interface ReviewQuestion {
+  check: string;
+  title: string;
+  criteria: string[];
+  elements: number;
+  items: number;
+  pages: number;
+}
+
+/** What waits, by question, the one on the most elements first. */
+export function reviewQuestions(db: Db, siteId: number, filter: ReviewFilter = {}): ReviewQuestion[] {
+  const { where, args } = reviewWhere(db, siteId, { ...filter, verdict: "unreviewed" });
+  const rows = db
+    .prepare(
+      `select q.check_id, c.name, q.criteria, q.items, q.pages, e.elements from
+         (select r.check_id, min(r.criteria) as criteria, count(*) as items, count(distinct r.page_id) as pages from review_items r where ${where} group by r.check_id) q
+         join (select check_id, count(*) as elements from (select r.check_id from review_items r where ${where} ${GROUPED}) group by check_id) e on e.check_id = q.check_id
+         left join checks c on c.id = q.check_id order by e.elements desc, q.check_id`,
+    )
+    .all(...args, ...args) as { check_id: string; name: string | null; criteria: string; items: number; pages: number; elements: number }[];
+  return rows.map((r) => ({ check: r.check_id, title: titleOf(r.check_id, r.name), criteria: storedTexts(stored(r.criteria)), elements: r.elements, items: r.items, pages: r.pages }));
+}
 
 export interface ReviewGroup extends ReviewRow {
   /** how many items one judgment covers */
