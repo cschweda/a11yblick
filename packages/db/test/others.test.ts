@@ -11,23 +11,23 @@ const VERSIONS = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright
 const root = mkdtempSync(join(tmpdir(), "a11yblick-others-"));
 afterAll(() => rmSync(root, { recursive: true }));
 
-interface Found { frame?: string; check?: string; criteria?: string[]; scored?: boolean; outcome?: "failed" | "needsReview"; n?: number }
+interface Found { frame?: string; check?: string; criteria?: string[]; scored?: boolean; outcome?: "failed" | "needsReview"; n?: number; /** the same element from one scan to the next */ same?: string }
 
 function rig() {
   const db = openDb(":memory:");
   const site = upsertSite(db, { name: "One", baseUrl: "https://one.test/" }).id;
   let n = 0;
-  const scan = (pages: Record<string, Found[]>) => {
+  const scan = (pages: Record<string, Found[]>, end: "completed" | "cancelled" | null = "completed") => {
     const scanId = startScan(db, site, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 1, state: "scanning" });
     for (const [path, found] of Object.entries(pages)) {
       const findings = found.flatMap((f) => Array.from({ length: f.n ?? 1 }, () => {
         const outcome = f.outcome ?? "failed";
-        return { check: f.check ?? "form-label", criteria: f.criteria ?? ["4.1.2"], scored: f.scored ?? true, kind: null, foundBy: ["axe"], fingerprint: `${path}-${++n}`, nodePath: f.frame ? null : `/p[${n}]`, snippet: null, outcome, label: outcome === "failed" ? "axe-only" : "needs-review", rules: [{ engine: "axe", ruleId: "label", outcome, message: `No label ${n}`, ...(f.frame ? { frame: f.frame } : {}) }] };
+        return { check: f.check ?? "form-label", criteria: f.criteria ?? ["4.1.2"], scored: f.scored ?? true, kind: null, foundBy: ["axe"], fingerprint: `${path}-${f.same ?? ++n}`, nodePath: f.frame ? null : `/p[${n}]`, snippet: null, outcome, label: outcome === "failed" ? "axe-only" : "needs-review", rules: [{ engine: "axe", ruleId: "label", outcome, message: `No label ${n}`, ...(f.frame ? { frame: f.frame } : {}) }] };
       }));
       const failed = findings.some((f) => f.scored && f.outcome === "failed") ? 1 : 0;
       storePage(db, site, scanId, { url: `https://one.test${path}`, status: "scanned", statusReason: null, httpStatus: 200, title: "", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [], findings, score: { criteria: [{ criterion: "4.1.2", outcome: failed ? "failed" : "passed" }], passed: 1 - failed, failed, needsReview: 0, notApplicable: 0 } } as never, { map: loadRuleMap(), versionsChanged: false });
     }
-    finishScan(db, scanId, "completed");
+    if (end) finishScan(db, scanId, end);
     return scanId;
   };
   const pageId = (path: string) => (db.prepare("select id from pages where url = ?").get(`https://one.test${path}`) as { id: number }).id;
@@ -167,6 +167,58 @@ describe("telling failures inside embedded content from the site's own", () => {
     expect(rows.map((r) => r.embedded).sort((a, b) => a.length - b.length)).toEqual([[], [{ host: "www.youtube.com", name: "YouTube" }]]);
     expect(issueList(db, site, { owner: "third-party" }).total).toBe(1);
     expect(issueList(db, site, { owner: "third-party" }).rows[0]!.embedded).toHaveLength(1);
+  });
+
+  it("says the same while another scan is under way, or was cancelled: the score is the last completed scan's, and so is this", () => {
+    const { db, site, scan } = rig();
+    const embed: Found = { frame: "www.youtube.com", same: "embed" };
+    const own: Found = { check: "aria-allowed-attr", same: "own" };
+    scan({ "/both": [embed, own], "/embed": [embed] });
+    const before = embeddedTests(db, site);
+    expect(before).toMatchObject({ failed: 1, withOwn: 1 });
+    // The page's own failure is gone, and the other page's embed: neither is in the score until a scan ends.
+    const under = scan({ "/both": [embed], "/embed": [own] }, null);
+    expect(embeddedTests(db, site)).toEqual(before);
+    finishScan(db, under, "cancelled");
+    expect(embeddedTests(db, site)).toEqual(before);
+    scan({ "/both": [embed], "/embed": [own] });
+    expect(embeddedTests(db, site)).toMatchObject({ failed: 1, withOwn: 0 });
+  });
+
+  it("keeps what waited in embedded content known until a scan that no longer finds it is completed", () => {
+    const { db, site, scan } = rig();
+    const asked = (same: string): Found => ({ frame: "www.youtube.com", outcome: "needsReview", same });
+    const items = () => (db.prepare("select count(*) as n from review_items where site_id = ?").get(site) as { n: number }).n;
+    scan({ "/a": [asked("a")], "/b": [asked("b")] });
+    expect(embeddedTests(db, site).waiting).toBe(2);
+    const under = scan({ "/a": [] }, null);
+    expect(embeddedTests(db, site).waiting).toBe(2);
+    finishScan(db, under, "cancelled");
+    // Another page's scan says nothing of this one.
+    scan({ "/b": [asked("b")] });
+    expect(embeddedTests(db, site).waiting).toBe(2);
+    scan({ "/a": [] });
+    expect(embeddedTests(db, site).waiting).toBe(1);
+    expect(items()).toBe(1);
+  });
+
+  it("never calls the site's own content a third party's, though it is in a frame no engine can place", () => {
+    const { db, site, scan } = rig();
+    scan({ "/a": [{ frame: "one.test" }], "/b": [{ frame: "www.one.test" }], "/c": [{ frame: "forms.one.test" }], "/d": [{ frame: "notone.test" }] });
+    expect(embeddedTests(db, site)).toEqual({ failed: 1, withOwn: 0, waiting: 0, from: ["notone.test"] });
+    expect(issueList(db, site).rows.flatMap((r) => r.embedded.map((e) => e.host))).toEqual(["notone.test"]);
+    expect(issueList(db, site, { owner: "third-party" }).total).toBe(1);
+    expect(othersReport(db, site, root).sources.map((s) => s.host)).toEqual(["notone.test"]);
+  });
+
+  it("gives a score that a person's decision made its place on the summary, and the line ends as the score stands", () => {
+    const { db, site, scan } = rig();
+    scan({ "/own": [{}] });
+    const shown = () => publicSummary(db, { owner: "", contactName: "", contactEmail: "", siteIds: [site] }).sites[0]!;
+    db.prepare("update score_history set cause = 'review'").run();
+    expect(shown().trend.map((p) => p.score)).toEqual([shown().score]);
+    db.prepare("update score_history set cause = 'scan', provisional = 1").run();
+    expect(shown().trend.at(-1)!.provisional).toBe(shown().provisional);
   });
 
   it("finds none where nothing is embedded", () => {

@@ -191,6 +191,7 @@ function endScan(db: Db, scanId: number, state: "completed" | "failed" | "cancel
     const scan = db.prepare("select site_id from scans where id = ?").get(scanId) as { site_id: number } | undefined;
     if (scan) {
       relabelOwners(db, scan.site_id);
+      db.prepare("delete from review_items where site_id = ? and present = 0 and verdict = 'unreviewed' and reopened is null and page_id in (select page_id from page_results where scan_id = ?)").run(scan.site_id, scanId);
       reopenPasses(db, scan.site_id, scanId);
       const scored = scoreOf(db, scan.site_id, scorePages(db, scan.site_id));
       writeScore(db, scan.site_id, { cause: "scan", scanId }, scored);
@@ -669,8 +670,9 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
       present.add(Number(result.lastInsertRowid));
     }
   }
-  // Gone from the page: an item nobody judged is dropped; a judged one is
-  // kept, marked absent, in case the same thing comes back.
+  // Gone from the page: marked absent. A judged item is kept, in case the same
+  // thing comes back; one nobody judged is dropped once the scan is completed
+  // (`endScan`), because until then the score still counts it as waiting.
   const rows = db.prepare("select id, verdict, agreement, check_id, node_path from review_items where page_id = ? and present = 1").all(pageId) as { id: number; verdict: string; agreement: string; check_id: string; node_path: string | null }[];
   for (const row of rows) {
     if (present.has(row.id)) continue;
@@ -678,8 +680,7 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
     if (row.agreement === "ibm-only" && !page.crossCheck) continue;
     // The image it is about was not read this time, or may be among those that were not.
     if (row.agreement !== "ibm-only" && (row.check_id === "image-of-text" || row.check_id === "image-not-read") && (!page.imageText || page.imageText.unread > 0 || (row.node_path !== null && missed.has(row.node_path)))) continue;
-    if (row.verdict === "unreviewed") db.prepare("delete from review_items where id = ?").run(row.id);
-    else db.prepare("update review_items set present = 0 where id = ?").run(row.id);
+    db.prepare("update review_items set present = 0 where id = ?").run(row.id);
   }
   // What was open on the page in this scan. The score reads it from the last completed scan, not from the items
   // themselves, which a scan under way is already changing (§7.3).

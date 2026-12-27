@@ -12,7 +12,10 @@ let port = 0;
 beforeAll(async () => {
   server = createServer((request, response) => {
     response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    if (request.url!.startsWith("/chart")) response.end('<!doctype html><html lang="en"><head><title>Chart</title></head><body><main><h1>Chart</h1><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="40" height="40"></main></body></html>');
+    // The site's own page, in a frame that lets nothing in, and in it somebody else's chart.
+    if (request.url === "/nested") response.end(`<!doctype html><html lang="en"><head><title>Nested</title></head><body><main><h1>Nested</h1><iframe title="Wrap" sandbox="allow-scripts allow-same-origin" width="400" height="300" src="/wrap"></iframe></main></body></html>`);
+    else if (request.url === "/wrap") response.end(`<!doctype html><html lang="en"><head><title>Wrap</title></head><body><main><h2>Wrap</h2><iframe title="Chart" width="300" height="200" src="http://localhost:${port}/chart"></iframe></main></body></html>`);
+    else if (request.url!.startsWith("/chart")) response.end('<!doctype html><html lang="en"><head><title>Chart</title></head><body><main><h1>Chart</h1><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="40" height="40"></main></body></html>');
     else response.end(`<!doctype html><html lang="en"><head><title>Report</title></head><body><main><h1>Report</h1><iframe title="Chart" width="300" height="200" src="http://localhost:${port}/chart?key=secret-token"></iframe></main></body></html>`);
   });
   await new Promise<void>((done) => server.listen(0, done));
@@ -33,6 +36,12 @@ describe("a failure inside someone else's frame", () => {
     expect(failed[0]!.nodePath).toBeNull();
     expect(failed[0]!.rules.map((r) => r.frame)).toEqual([`localhost:${port}`]);
     expect(JSON.stringify(failed)).not.toContain("secret-token");
+  });
+
+  it("names the innermost frame's host when one frame is inside another: that is whose content it is", async () => {
+    const result = await scanPage(browser, `http://127.0.0.1:${port}/nested`);
+    const failed = result.findings.filter((f) => f.outcome === "failed" && f.check === "image-alt");
+    expect(failed.flatMap((f) => f.rules.map((r) => r.frame))).toEqual([`localhost:${port}`]);
   });
 
   it("says whose frame is where in the page's picture, by its host alone", async () => {

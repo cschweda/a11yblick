@@ -1,6 +1,6 @@
 import { loadRuleMap } from "@a11yblick/scan-core/light";
 import { checkHelp, faultHelp } from "./help.ts";
-import { supplierName } from "./embeds.ts";
+import { othersHost, supplierName } from "./embeds.ts";
 import type { ReportPicture } from "./images.ts";
 import type { Db } from "./open.ts";
 import { shotOf } from "./shots.ts";
@@ -59,12 +59,13 @@ export function othersReport(db: Db, siteId: number, root: string): OthersReport
       .all(siteId) as { page_id: number; last_seen_scan: number; criteria: string; check_id: string; notes: string | null }[]
   ).filter((r) => urls.has(r.page_id));
 
+  const others = othersHost(db, siteId);
   const own = new Set<number>();
   const hosts = new Map<string, Map<number, { seenIn: number; checks: Map<string, OthersFailure> }>>();
   for (const r of rows) {
     const notes = storedNotes(r.notes);
     const host = notes.find((n) => n.frame)?.frame;
-    if (!host) {
+    if (!host || !others(host)) {
       own.add(r.page_id);
       continue;
     }
@@ -108,7 +109,7 @@ export function othersReport(db: Db, siteId: number, root: string): OthersReport
   const quiet = new Map<string, { id: number; url: string }[]>();
   for (const [id, shot] of shots) {
     const url = urls.get(id)!;
-    for (const host of new Set(shot?.frames.map((f) => f.host))) if (!hosts.has(host) && host !== new URL(url).host) quiet.set(host, [...(quiet.get(host) ?? []), { id, url }]);
+    for (const host of new Set(shot?.frames.map((f) => f.host))) if (!hosts.has(host) && others(host) && host !== new URL(url).host) quiet.set(host, [...(quiet.get(host) ?? []), { id, url }]);
   }
   return {
     pages: new Set([...hosts.values()].flatMap((pages) => [...pages.keys()])).size,

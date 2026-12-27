@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { deleteSite, homePictureAt, markProofPages, readProofPicture, isHome, readFocus, readHomePicture, readShot, requestScan, saveHomePicture, shotOf, shotRoot, siteScore, tidyShots } from "@a11yblick/db";
+import { cancelScan, deleteSite, homePictureAt, markProofPages, readProofPicture, isHome, readFocus, readHomePicture, readShot, requestScan, saveHomePicture, shotOf, shotRoot, siteScore, tidyShots } from "@a11yblick/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { rig } from "./helpers.ts";
 import type { Rig } from "./helpers.ts";
@@ -107,16 +107,107 @@ describe("page pictures", () => {
     expect(files().every((name) => name.endsWith(".jpg"))).toBe(true);
   }, 240_000);
 
-  it("a home page with no picture yet is read again on a night when nothing changed, once", async () => {
+  // The owner's decision, December 27, 2026: every scan, full or partial, takes a new picture of the home page.
+  const aged = () => utimesSync(join(root, String(r.siteId), "home.jpg"), 1, 1);
+  const fresh = (since: number) => (homePictureAt(root, r.siteId) ?? 0) >= since && readHomePicture(root, r.siteId)!.length > 2000;
+  const last = () => r.db.prepare("select state, pages_done from scans order by id desc limit 1").get() as { state: string; pages_done: number };
+
+  it("a night when nothing changed takes a new picture of the home page, and reads no page more for it", async () => {
     const night = async () => {
+      const since = Date.now();
       requestScan(r.db, r.siteId, { type: "incremental", trigger: "schedule", by: "schedule" });
       await r.worker({ shots: root }).drain();
-      return (r.db.prepare("select pages_done from scans order by id desc limit 1").get() as { pages_done: number }).pages_done;
+      expect(fresh(since)).toBe(true);
+      return last().pages_done;
     };
-    rmSync(join(root, String(r.siteId), "home.jpg"));
+    aged();
     const first = await night();
-    expect(homePictureAt(root, r.siteId)).not.toBeNull();
-    expect(await night()).toBe(first - 1);
+    rmSync(join(root, String(r.siteId), "home.jpg"));
+    expect(await night()).toBe(first);
+  }, 240_000);
+
+  it("scanning one other page again takes a new picture of the home page, and leaves the home page's result alone", async () => {
+    const home = () => r.db.prepare("select p.id, p.latest_scanned_result_id as result, p.shot from pages p join sites s on s.id = p.site_id where p.site_id = ? and p.url = s.base_url").get(r.siteId);
+    const before = home();
+    const score = siteScore(r.db, r.siteId).score;
+    aged();
+    const since = Date.now();
+    requestScan(r.db, r.siteId, { type: "urls", urls: [`${r.demo.origin}/hours/`], trigger: "user", by: "test" });
+    await r.worker({ shots: root, concurrency: 1 }).drain();
+    expect(last()).toMatchObject({ state: "completed", pages_done: 1 });
+    expect(fresh(since)).toBe(true);
+    expect(home()).toEqual(before);
+    expect(siteScore(r.db, r.siteId).score).toBe(score);
+  }, 240_000);
+
+  it("a home page the site's settings leave out is not opened for a picture; the scan ends as it would", async () => {
+    aged();
+    r.db.prepare("update sites set scope = ? where id = ?").run(JSON.stringify({ include: ["/hours/"] }), r.siteId);
+    try {
+      requestScan(r.db, r.siteId, { type: "urls", urls: [`${r.demo.origin}/hours/`], trigger: "user", by: "test" });
+      await r.worker({ shots: root }).drain();
+      expect(last().state).toBe("completed");
+      expect(homePictureAt(root, r.siteId)).toBe(1000);
+    } finally {
+      r.db.prepare("update sites set scope = '{}' where id = ?").run(r.siteId);
+    }
+  }, 240_000);
+
+  it("the picture is taken after the scan has ended, so nobody waits for it, and it cannot undo a cancelled scan", async () => {
+    aged();
+    r.events.length = 0;
+    const opened: { path: string; state: string }[] = [];
+    r.db.prepare("update sites set crawl_delay_ms = 1000 where id = ?").run(r.siteId);
+    const worker = r.worker({ shots: root, log: (event: Record<string, unknown>) => { if (event.event === "page") opened.push({ path: new URL(String(event.url)).pathname, state: last().state }); } });
+    try {
+      requestScan(r.db, r.siteId, { type: "urls", urls: [`${r.demo.origin}/hours/`], trigger: "user", by: "test" });
+      const running = worker.drain();
+      const before = homePictureAt(root, r.siteId);
+      while (last().state !== "completed") await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(homePictureAt(root, r.siteId)).toBe(before);
+      const id = (r.db.prepare("select max(id) as id from scans").get() as { id: number }).id;
+      expect(cancelScan(r.db, id)).toBe(false);
+      await running;
+      expect(homePictureAt(root, r.siteId)).toBeGreaterThan(before!);
+      expect(opened.map((o) => o.path)).toEqual(["/hours/"]);
+      expect(last().state).toBe("completed");
+      // Cancelled as its last page is being stored: cancelled it is.
+      const other = r.worker({ shots: root, log: (event: Record<string, unknown>) => { if (event.event === "page") cancelScan(r.db, (r.db.prepare("select max(id) as id from scans").get() as { id: number }).id); } });
+      requestScan(r.db, r.siteId, { type: "urls", urls: [`${r.demo.origin}/hours/`], trigger: "user", by: "test" });
+      await other.drain();
+      expect(last().state).toBe("cancelled");
+    } finally {
+      r.db.prepare("update sites set crawl_delay_ms = 0 where id = ?").run(r.siteId);
+    }
+  }, 240_000);
+
+  it("a home page an admin set aside is not opened for a picture", async () => {
+    aged();
+    const home = r.db.prepare("select p.id from pages p join sites s on s.id = p.site_id where p.site_id = ? and p.url = s.base_url").get(r.siteId) as { id: number };
+    r.db.prepare("update pages set set_aside_at = '2026-12-27T00:00:00.000Z', set_aside_by = 'test', set_aside_reason = 'test' where id = ?").run(home.id);
+    try {
+      requestScan(r.db, r.siteId, { type: "urls", urls: [`${r.demo.origin}/hours/`], trigger: "user", by: "test" });
+      await r.worker({ shots: root }).drain();
+      expect(last().state).toBe("completed");
+      expect(homePictureAt(root, r.siteId)).toBe(1000);
+    } finally {
+      r.db.prepare("update pages set set_aside_at = null, set_aside_by = null, set_aside_reason = null where id = ?").run(home.id);
+    }
+  }, 240_000);
+
+  it("a home page that does not load is tried once, and the scan ends without its picture", async () => {
+    aged();
+    r.events.length = 0;
+    r.db.prepare("update sites set base_url = ? where id = ?").run(`${r.demo.origin}/no-such-home/`, r.siteId);
+    try {
+      requestScan(r.db, r.siteId, { type: "urls", urls: [`${r.demo.origin}/hours/`], trigger: "user", by: "test" });
+      await r.worker({ shots: root }).drain();
+      expect(last().state).toBe("completed");
+      expect(r.events.filter((e) => e.event === "home-picture-not-taken")).toHaveLength(1);
+      expect(homePictureAt(root, r.siteId)).toBe(1000);
+    } finally {
+      r.db.prepare("update sites set base_url = ? where id = ?").run(`${r.demo.origin}/`, r.siteId);
+    }
   }, 240_000);
 
   it("a page chosen for Proof is read again on a night when nothing changed, once, for a clean picture of it", async () => {

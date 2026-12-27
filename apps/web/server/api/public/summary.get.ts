@@ -23,5 +23,5 @@ export default defineEventHandler(async () => {
   if (!settings.enabled) return fail(404, "Not found.");
   const live = lib.liveSiteIds(db);
   const key = JSON.stringify([settings, live]);
-  return summary(key, () => lib.publicSummary(db, settings.allSites ? { ...settings, siteIds: live } : settings, (id) => lib.homePictureAt(shots, id)));
+  return summary(key, () => lib.oneRead(db, () => lib.publicSummary(db, settings.allSites ? { ...settings, siteIds: live } : settings, (id) => lib.homePictureAt(shots, id))));
 });

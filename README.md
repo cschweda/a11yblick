@@ -177,6 +177,104 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 <!-- audits:start (written by pnpm audits:sync from security/audits.json; do not edit by hand) -->
 
 <details open>
+<summary><strong>December 27, 2026: Tenth red team and blue team audit</strong> (0 critical, 0 high, 4 medium, 4 low, 2 informational; 0 open)</summary>
+
+**Summary of this audit.** 10 findings: 9 fixed, 0 mitigated, 1 accepted (10), 0 still open.
+
+**What was found** This audit looked for untrue statements more than for ways in, and it found some. The summary could have named a site’s own content as a third party’s, or given one reason for a group of failures that had two. While a scan was running, a count beside the score could run ahead of the score itself. The step that takes the home page picture, new and not yet released, was the weakest part: a scan cancelled during that step was completed all the same, and its results moved the score.
+
+**What was fixed** The picture is taken once a scan has ended, so it can no longer delay, complete or change one. A home page that an administrator has set aside is left alone. Content under a site’s own name is counted as the site’s own. The counts about embedded content now rest on the same completed scan as the score, and a site’s figures are read together at one moment. Where several reasons hold for a failure that is left out, the summary says so and names none of them as the only one.
+
+**What was accepted, reduced or left open** Nothing found here is open. One limit is accepted: an organization’s second website under a different name is treated as another address, because the app cannot know who owns it, and the sentence shown says only that. Outside this audit, the point left by the ninth still stands: a second step at sign-in is offered to everyone and required of no one.
+
+**The whole app on that date: was it enterprise-grade?** Not by the usual meaning of enterprise-grade. The way results are kept, counted and corrected would bear comparison with what an organization expects of such software, and the public page now holds to the same standard. The conditions around it do not: one person maintains it, no outside party has tested it, and people cannot sign in through their organization’s directory.
+
+**What could honestly be recorded about the websites on that date** The rules of scoring are the same as at the ninth audit, so the scores before and after this one can be set side by side. For each website on the summary, a reader can record the tests passed, failed and waiting, and check the score by dividing. A reader can also record how many failures are only in embedded content; before version 1.0.56 that number is certain only when no scan was under way. It cannot be recorded that a supplier has been told, or that embedded content is exempt from any duty.
+
+**What the project considers unusual** A sentence on a public page was treated as something that can be attacked, like a sign-in form. The two halves of the red team found two of the faults independently of each other, which gives some measure of how much each alone would have missed.
+
+*Written on December 27, 2026. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
+
+**Purpose, evidence and limits of the score**
+
+a11yblick is built to answer one question so that the answer can be checked: what do automated tests, and the people who judged what those tests could not decide, say about these websites under WCAG 2.1 Levels A and AA? Many readers will only ever see the public summary. This audit therefore asked of each sentence and figure there whether it can be false.
+
+- **A score that can be worked out by hand.** The summary gives the tests passed, failed and waiting. The score is those passed, divided by all three together. A test that waits for a person lowers it. ([`packages/db/src/count.ts`](packages/db/src/count.ts))
+- **The same facts at the same moment.** The score, the counts beside it and the note on embedded content rest on the last completed scan. A scan that is running or was cancelled changes none of them. ([`packages/db/src/embeds.ts`](packages/db/src/embeds.ts))
+- **Embedded content counted and set apart.** A failure inside a map, chart or video from another address stays in the score, because visitors meet it. How many tests fail only there is stated beside it. ([`apps/web/app/components/EmbeddedNote.vue`](apps/web/app/components/EmbeddedNote.vue))
+- **Differences between the engines explained.** Each engine’s own result is shown. Where the score leaves out a failure that one of them reported, the summary gives the number and the reason, or says that there are several. ([`packages/db/src/views.ts`](packages/db/src/views.ts))
+- **Detail for those who must correct it.** Behind the sign-in, each failure is listed with its page, its element where one can be named, and what to do. For embedded content a report can be given to the supplier. ([`packages/db/src/others.ts`](packages/db/src/others.ts))
+- **A picture that dates from the scan.** Each completed scan takes a new picture of the home page if it can be opened, so a reader sees which website is meant. ([`apps/worker/src/run-scan.ts`](apps/worker/src/run-scan.ts))
+
+What a score does not show. Automated tests decide only part of WCAG, and 100 means that no automated failure and no open question is left, not that there are no barriers. The note on embedded content says where code comes from. It does not say who is responsible for it, and it excuses nothing.
+
+**What this audit found**
+
+No critical or high findings; four medium, four low and two informational. Nine are fixed and one is accepted. Two of the four medium faults were in the version not yet released. The other two were live and could have put a wrong sentence on the public summary; on the day of the audit neither had done so for any site shown. Not covered: a full disk, the real way out through the proxy, and the live server under attack.
+
+**Overall security assessment, for managers and auditors**
+
+The public summary is the page by which most people will judge the monitored websites and this app, and it stood up well in what it keeps private: nothing was found on it that belongs behind the sign-in. It was less reliable in what it says. Four sentences or counts could have been wrong in circumstances that are uncommon but real, and they are corrected. For the sites shown on the day of the audit, the stored results gave no sign that a reader had been misinformed. The new picture step had been given a part in how a scan ends, which it should never have had; it has lost it. The app remains suited to what it is used for today, with the summary now fit to be read by people who will check it.
+
+*What is especially strong or unusual*
+
+- **Figures that agree with each other.** Tests check that the parts add up to the whole: what an engine reports, less what is left out for each reason, is what the score counts. ([`apps/worker/test/views.test.ts`](apps/worker/test/views.test.ts))
+- **Public fields are listed one by one.** A test holds the exact list of what the summary may carry. A field added by mistake makes it fail before a release. ([`apps/web/test/access.test.ts`](apps/web/test/access.test.ts))
+- **Uncertainty is stated, not hidden.** Where the app cannot give one true reason, it says that there are several, and does not choose the most convenient. ([`packages/db/src/views.ts`](packages/db/src/views.ts))
+- **An unfinished scan changes no score.** Its findings are kept, but the score, and now all that is said about it, waits for a scan that is completed. ([`packages/db/src/store.ts`](packages/db/src/store.ts))
+- **Decisions of an administrator bind every part.** A page that is set aside is not opened for a test, and since this audit not for a picture either. ([`apps/worker/src/crawl.ts`](apps/worker/src/crawl.ts), [`apps/worker/src/run-scan.ts`](apps/worker/src/run-scan.ts))
+- **A history that shows alteration.** Each completed scan adds its score to a record in which every entry depends on the one before it. ([`packages/db/src/ledger.ts`](packages/db/src/ledger.ts))
+
+*Questions a careful reader asks*
+
+- **Has the public summary shown wrong figures?** The scores were not affected by any finding. On the day of the audit the notes on embedded content and the reasons given were right for every site shown. The notes had been public for less than a day; what they said during a scan in that time was not recorded and cannot be checked.
+- **Is embedded content used to make a score look better?** No. It counts in full. The note tells the reader how many tests fail only there, so that the site’s owner knows whom to ask for a correction.
+- **Can somebody move a score by cancelling or repeating scans?** A cancelled scan changes no score. A completed one does, because it reads the pages again. Each scan is recorded with its time and with who or what started it.
+- **Why were faults found in work that was only just finished?** Because it was audited before its release. Two of the four medium findings never reached the public site. The other two had been released earlier, and the usual checks had not caught them.
+- **Who carried out the audit?** The project itself, with AI agents, one of which had not written the code. It is no replacement for a test by an outside party, which has not taken place.
+
+*Safe today, and worth looking into*
+
+| What | How it stands | What would make it better |
+|---|---|---|
+| **A required second step at sign-in** | It is offered to all and required of nobody, as the ninth audit found. | Require it of superadmins and administrators. |
+| **Every sentence on the summary tied to a test** | The figures and most reasons are. Some explanatory sentences are checked by reading only. | Add a test for each sentence that depends on data. |
+| **Other addresses of the same organization** | They are counted as other addresses. | Let an administrator name the addresses that belong to the organization. |
+| **Figures in lists during a scan** | Behind the sign-in, a list of pages can show the score of the last completed scan beside a count of open questions that a running scan has already changed. | Change the whole row together when the scan ends. |
+| **One person, and no outside test** | A single maintainer knows the whole system, and all ten audits were made within the project. | Give a second person access and knowledge, and have the app tested from outside before more people use it. |
+
+- **Audited:** commit `41abb4f`; fixes in `e546104`, committed December 27, 2026 at 23:14 UTC
+- **Scope:** Everything new from 1.0.53 to 1.0.56, 1.0.56 before its release: the public summary with the number of tests that wait and the reasons why an engine’s failures are left out, the naming of third-party embeds, and the new picture of the home page at every scan. The main subject was whether the public summary can say something that is not so.
+- **Method:** Red team, in two halves that did not know of each other’s results: the auditor who had written the code, and an AI agent that had not. Both used invented websites, invented databases and local copies of the app; no request was sent to attack a running instance. The agent’s proofs were run against an untouched copy of the audited version. Blue team: tests were written for the faults, most of them before the correction, and pass on the corrected code. The attacks of both halves were then repeated. Last, the live summary and its database were read, without changing them, to see whether a fault had led to a wrong statement there.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | Medium | **A cancelled scan was completed and moved the score.** A scan of chosen pages also opened the home page for its picture, and during that time nothing looked at whether the scan had been cancelled. In the test the app confirmed the cancellation, then completed the scan, and the score went from 100 to 96. The step was new and had not been released. | The picture is taken after the scan has ended. A cancellation is looked for once more before the end, and once the scan has ended the app no longer accepts one. | Fixed |
+| 02 | Medium | **A site’s own content could be called a third party’s.** When a site shows a page of its own in a frame that the engines cannot look into, failures in it were counted as embedded from another address, and the summary said that the code was not the site’s. This was live since 1.0.55. No site monitored on the day of the audit had an open failure in such a frame. | Content from the site’s own address, with or without “www”, or from an address under its name, is the site’s own. | Fixed |
+| 03 | Medium | **One reason was given where several held.** The summary says why some failures an engine reports are not in the score. Where a person had marked one failure of a test as incorrect while another still waited, only the first was mentioned. In another case it said that a report waited for a person who had already judged it. This was live since 1.0.54, and the reasons shown on the day of the audit were right. | A reason is given only where it is the only one; otherwise the summary says that there are several. Whether a report still waits is read from the decision on that report. | Fixed |
+| 04 | Medium | **A page set aside by an administrator was opened.** An administrator can set a page aside, and the app then promises not to visit it. The picture step visited a home page all the same, and published a picture of it. This had not been released. | A home page that is set aside is not opened, and its old picture stays. | Fixed |
+| 05 | Low | **The count of embedded failures ran ahead of the score.** The score comes from the last completed scan. The count of failures that are only in embedded content came from the present state of each element, which a running scan changes page by page. During a scan, or after a cancelled one, the two could disagree. The count of tests that wait had the same fault. | Both counts describe what stood in the last completed scan. A question that a scan no longer finds is kept until a scan of that page is completed. | Fixed |
+| 06 | Low | **A slow home page held up scans of other pages.** A home page that never finished loading was opened twice, and each attempt could last five minutes. Where a site asks for a pause between pages, its home page was also opened before the page that somebody had asked for. This had not been released. | One attempt, of 30 seconds at most, after the result is there. In the repeated test the page asked for was stored after 1.4 seconds, whatever the home page did. | Fixed |
+| 07 | Low | **One answer could mix two moments.** The figures of a site on the summary were read one after the other. If a scan ended between two of them, one answer could hold the old score and a new count. The test had to force the moment. | All figures of an answer are read from one state of the database. | Fixed |
+| 08 | Low | **A frame inside a frame was named after the outer one.** If a site’s own frame held a supplier’s frame, a failure in the inner one was put down to the outer address. | The innermost frame that has an address says whose content it is. Results stored earlier are corrected at the next scan of the page. | Fixed |
+| 09 | Informational | **The last point of a chart could still be called provisional.** After a page that could not be read was set aside, a site’s score was no longer provisional, but the last point of its history still said so in the data. The chart does not draw it. | The last point says what the present score says. | Fixed |
+| 10 | Informational | **The app cannot know who owns another address.** Content from an organization’s second website, under a different name, is counted as embedded from another address. That is true, but a reader may take it for a supplier’s. | Accepted. The sentence now says that the code comes from that other address, and no longer that it comes from a supplier. | Accepted |
+
+**What was attacked and held:**
+
+- An address made to look like a known service, such as one that only contains its name, was not taken for it.
+- The public summary named no supplier, page address, issue or person.
+- A home page that led to another website gave no picture, and the old one stayed.
+- A home page that replaced itself while its picture was taken gave its own picture or none, never one of the other page.
+- A home page that robots.txt or the site’s settings leave out was not opened, and a pause that robots.txt asks for was kept.
+- Deleting a site while its picture was being taken did no harm.
+- A scanner that was stopped during the picture left a scan that the next one could complete.
+- Sixty requests for the summary at once were answered in 79 milliseconds in all.
+- A summary for a site of 2,500 pages with embedded content took less than a tenth of a second to work out.
+
+</details>
+
+<details>
 <summary><strong>December 27, 2026: Ninth red team and blue team audit</strong> (0 critical, 0 high, 5 medium, 5 low, 3 informational; 1 open)</summary>
 
 **Summary of this audit.** 13 findings: 8 fixed, 1 mitigated (06), 3 accepted (11, 12, 13), 1 still open (10).

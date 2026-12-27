@@ -743,6 +743,9 @@ describe("why a failure one engine reports is not in the score", () => {
     expect(whyNotCounted(asked("needsReview"), "needsReview", false, ["low-trust"])).toBe("person");
     expect(whyNotCounted({ outcome: "failed", issues: [1], asks: [] }, "passed", false, [])).toBe("marked");
     expect(whyNotCounted(asked("failed"), "failed", true, [])).toBeNull();
+    // Several reasons at once: none of them is given for the whole.
+    expect(whyNotCounted({ outcome: "failed", issues: [1], asks: [2] }, "needsReview", true, ["low-trust"])).toBe("other");
+    expect(whyNotCounted(asked("passed"), "passed", false, ["low-trust", "w3c-exception"])).toBe("other");
     // A reason nobody has foreseen is said to be one, never put down to another.
     expect(whyNotCounted({ outcome: "passed", issues: [], asks: [] }, "passed", false, [])).toBe("other");
   });

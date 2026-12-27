@@ -1990,17 +1990,24 @@ export interface NotCounted {
   person: number;
   /** a person marked every failure behind it as incorrect, with a reason */
   marked: number;
-  /** none of these: said as it is, never put down to another reason */
+  /** none of these, or several of them together: said as it is, never put down to one reason */
   other: number;
 }
 
-/** The one reason that holds for a check an engine failed, or null when the score counts it as failed. */
+/**
+ * The one reason that holds for a check an engine failed, or null when the
+ * score counts it as failed. Where several hold together, none is given for
+ * all of them: `other`. `waits`: whether what this engine referred to a person
+ * still waits, whatever else is open about the check.
+ */
 export function whyNotCounted(pair: Pair, counted: string, waits: boolean, kinds: readonly string[]): keyof NotCounted | null {
   if (counted === "failed") return null;
-  if (pair.outcome === "failed") return "marked";
+  const why: (keyof NotCounted)[] = [];
+  if (pair.outcome === "failed") why.push("marked");
   // A question about the same check can come from elsewhere: only a rule not trusted alone sends this engine's failure to a person.
-  if (kinds.includes("low-trust")) return waits ? "waiting" : "person";
-  return kinds.includes("w3c-exception") ? "exception" : "other";
+  if (kinds.includes("low-trust")) why.push(waits ? "waiting" : "person");
+  if (kinds.includes("w3c-exception")) why.push("exception");
+  return why.length === 1 ? why[0]! : "other";
 }
 
 function notCounted(db: Db, siteId: number, failures: KeptFigures["failures"]): Record<"alfa" | "axe", NotCounted> {
@@ -2010,10 +2017,16 @@ function notCounted(db: Db, siteId: number, failures: KeptFigures["failures"]): 
   const pairs = new Map(latestPages(db, siteId).filter((p) => p.included).map((p) => [p.pageId, p.pairs!]));
   // A person's decision changes the answer at any time, so this part is never kept.
   const counts = counting(db, siteId);
+  const referred = db.prepare("select r.verdict, n.body as notes from review_items r left join engine_notes n on n.id = r.note_id where r.id in (select value from json_each(?)) and r.agreement = 'low-trust-review'");
+  /** Whether a report of this engine's own, referred to a person, still waits. Where the items do not say whose they are, the check as a whole answers. */
+  const waitsFor = (engine: "alfa" | "axe", pageId: number, criterion: string, pair: Pair): boolean => {
+    const own = (referred.all(JSON.stringify(pair.asks ?? [])) as { verdict: string; notes: string | null }[]).filter((r) => storedNotes(r.notes).some((n) => n.engine === engine && n.outcome === "failed"));
+    return own.length ? own.some((r) => r.verdict !== "pass") : counts.waits(pageId, criterion, pair);
+  };
   for (const engine of ["alfa", "axe"] as const) {
     for (const { pageId, criterion, kinds } of failures[engine]) {
       const pair = pairs.get(pageId)?.[criterion];
-      const why = pair ? whyNotCounted(pair, counts.of(pageId, criterion, pair), counts.waits(pageId, criterion, pair), kinds) : "other";
+      const why = pair ? whyNotCounted(pair, counts.of(pageId, criterion, pair), kinds.includes("low-trust") && waitsFor(engine, pageId, criterion, pair), kinds) : "other";
       if (why) out[engine][why]++;
     }
   }
@@ -2042,7 +2055,9 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
     const trend = [...given("asc", 1).filter((p) => p.id !== recent[0]?.id), ...recent].map((p) => ({ at: p.at, score: p.score, provisional: p.provisional === 1 }));
     // A person's decision moves the score between scans: the line ends at the score as it is, or it would contradict it.
     const settled = db.prepare("select id, at, score, provisional from score_history where site_id = ? order by id desc limit 1").get(site.id) as { id: number; at: string; score: number | null; provisional: number } | undefined;
-    if (settled && settled.score !== null && trend.length > 0 && settled.score !== trend.at(-1)!.score) trend.push({ at: settled.at, score: settled.score, provisional: settled.provisional === 1 });
+    if (settled && settled.score !== null && settled.score !== trend.at(-1)?.score) trend.push({ at: settled.at, score: settled.score, provisional: settled.provisional === 1 });
+    // Setting an unread page aside, or putting it back, changes how the present score stands and not the figure.
+    if (trend.length > 0) trend.at(-1)!.provisional = score.provisional;
     const changedAt = step ? (db.prepare("select at from score_history where id = ?").get(step) as { at: string }).at : null;
     const last = db.prepare("select finished_at, versions from scans where site_id = ? and state = 'completed' order by id desc limit 1").get(site.id) as { finished_at: string; versions: string } | undefined;
     if (last && last.finished_at > newest) {

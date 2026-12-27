@@ -33,7 +33,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
   <div class="pub">
       <div class="pub-hero">
         <div class="pub-block">
-          <p class="label"><template v-if="s.owner">{{ s.owner }} · </template>Website accessibility, at a glance</p>
+          <p class="label"><span>{{ s.owner || "Website accessibility" }}</span><span>WCAG 2.1 A/AA</span></p>
           <h1 class="display">Automated accessibility scores for our websites</h1>
           <p class="lede">The web pages of each site below are tested, at intervals, against WCAG 2.1, Levels A and AA. Each site receives one score out of 100. A higher score means that a larger share of the tests is confirmed as passed. A score reports automated tests, and does not show that a site is free of barriers. This page is updated as sites are checked.</p>
         </div>
@@ -68,7 +68,6 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
             <div><dt>Times checked</dt><dd>{{ fmtInt(site.scans) }}</dd></div>
             <div><dt>Last checked</dt><dd><AppTime v-if="site.lastScanAt" :at="site.lastScanAt" /><span v-else>Not yet</span></dd></div>
           </dl>
-          <img v-if="site.picture" class="homepic pub-pic" :src="site.picture" :alt="`The home page of ${site.name}`" width="1280" height="800" loading="lazy" />
         </div>
         <div class="pub-grid">
           <div>
@@ -78,6 +77,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
             <ScoreStanding :held="site.held" :waiting="site.waiting" unit="test" :score="site.score" :provisional="site.provisional" :pages-not-read="site.pagesNotRead" :pages-set-aside="site.pagesSetAside" :parts-left-out="site.partsLeftOut" :pages-included="site.pages" noun="web page" />
             <EmbeddedNote v-if="site.score !== null" :embedded="site.embedded" :failed="site.failed" unit="test" />
             <p v-if="site.score === null" class="muted"><template v-if="site.pagesNotRead">Not scored: {{ site.pagesNotRead }} of {{ site.pages + site.pagesNotRead }} web pages could not be read on the last check.</template><template v-else>No score yet: no web page of this site has been read.</template></p>
+            <img v-if="site.picture" class="homepic pub-pic" :src="site.picture" :alt="`The home page of ${site.name}`" width="1280" height="800" loading="lazy" />
           </div>
           <div>
             <p class="label">Change over time</p>
@@ -134,7 +134,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
                 <li v-if="site.splits[e.id].notCounted.person">{{ fmtInt(site.splits[e.id].notCounted.person) }}: referred to a person, who judged {{ site.splits[e.id].notCounted.person === 1 ? "it" : "each" }} a pass. {{ REFERRED }}</li>
                 <li v-if="site.splits[e.id].notCounted.waiting">{{ fmtInt(site.splits[e.id].notCounted.waiting) }}: referred to a person, and waiting. {{ REFERRED }}</li>
                 <li v-if="site.splits[e.id].notCounted.marked">{{ fmtInt(site.splits[e.id].notCounted.marked) }}: a person marked what was reported as incorrect, with a written reason.</li>
-                <li v-if="site.splits[e.id].notCounted.other">{{ fmtInt(site.splits[e.id].notCounted.other) }}: for another reason, which the detailed findings give.</li>
+                <li v-if="site.splits[e.id].notCounted.other">{{ fmtInt(site.splits[e.id].notCounted.other) }}: for several reasons together, or for one not listed here. The detailed findings give them.</li>
               </ul>
             </div>
           </template>
