@@ -8,7 +8,7 @@
 
 **Every score is checked again by a third engine.** [IBM’s accessibility checker](https://www.ibm.com/able/toolkit/tools/) tests each page after the other two. It never makes a test pass or fail. What only it reports holds a page below 100 until a person settles it. How often it agrees, and where it does not, is shown beside the score, and what only it reports goes to a person. IBM also gives it away as a browser extension, so anyone can run it on the same page.
 
-**No AI is used.** Every check is a fixed, published rule: deterministic, rule-based testing by two open-source engines. The program that reads text in images compares letter shapes and has no neural network. No page, finding or address is sent to an AI service or used to train one. Findings are kept in your instance's own private database, behind a sign-in.
+**No AI is used to test pages or decide results.** Every check is a fixed, published rule: deterministic, rule-based testing by two open-source engines. The program that reads text in images compares letter shapes and has no neural network. No page, finding or address is sent to an AI service or used to train one. Findings are kept in your instance's own private database, behind a sign-in.
 
 **Everything you expect from a commercial accessibility monitor — free, open source, on your own server.**
 

@@ -11,6 +11,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import config from "../../../a11yblick.config.ts";
+import { BUILT_LEDE, BUILT_TITLE, built, builtPieces } from "../../web/app/utils/built.ts";
 import { numberRows } from "./tables.ts";
 
 const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
@@ -99,6 +100,7 @@ const NAV: [string, string][] = [
   ["/trust/", "Can I trust this?"],
   ["/questions/", "Questions"],
   ["/technical/", "Technical details"],
+  ["/built/", "How this was built"],
   ["/security/", "Security"],
   ["/whats-new/", "What’s new"],
   ["/scanner/", "The scanner"],
@@ -300,7 +302,7 @@ const home = page(
 <p class="tagline">${esc(W.tagline)}</p>
 <p><strong>${esc(PITCH)}</strong></p>
 <p>It runs two open-source engines, Alfa by Siteimprove and axe-core by Deque, on a schedule and on the organization’s own server. There is no license fee.</p>
-<p><a href="/samples/"><strong>See sample reports</strong></a> · <a href="/trust/">How the score is made</a> · <a href="#install">How to install it</a></p>
+<p><a href="/samples/"><strong>See sample reports</strong></a> · <a href="/trust/">How the score is made</a> · <a href="/built/">How this was built</a> · <a href="#install">How to install it</a></p>
 </div>
 <div class="outline" role="group" aria-label="An example: the first score of a real website">
 <p class="label">Automated WCAG 2.1 AA score · a real website’s first</p>
@@ -835,6 +837,44 @@ ${[sample.ledger.page, sample.ledger.scan]
 `,
 );
 
+// ---------------------------------------------------------- how this was built
+
+// The app's own page (apps/web/app/pages/built.vue), from the same words.
+const words = (text: string) => builtPieces(text).map((p) => (p.href ? `<a href="${esc(p.href.startsWith("/") ? `${p.href}/` : p.href)}"${p.href.startsWith("/") ? "" : ' rel="noopener noreferrer"'}>${esc(p.text)}</a>` : p.strong ? `<strong>${esc(p.text)}</strong>` : esc(p.text))).join("");
+const howBuilt = page(
+  "/built/",
+  `${BUILT_TITLE} · a11yblick`,
+  "Who made each part of a11yblick, what it shares with Siteimprove, what it does not cover, how to check it independently, and the use of AI in writing it.",
+  `
+<div style="padding:3rem 0 1rem">
+<p class="label">Who made it</p>
+<h1 class="display">${BUILT_TITLE}</h1>
+<p class="lede" style="margin-top:1.5rem">${esc(BUILT_LEDE)}</p>
+</div>
+${built(proof, day)
+    .map(
+      (s) => `<section class="plain" id="${s.id}" aria-labelledby="b-${s.id}">
+<div class="split">
+<div><h2 id="b-${s.id}" style="font-size:1.75rem">${esc(s.title)}</h2></div>
+<div>
+${(s.paragraphs ?? []).map((t) => `<p>${words(t)}</p>`).join("\n")}
+${s.table ? `<div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+<table>
+<caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">${esc(s.table.caption)}</caption>
+<thead><tr>${s.table.head.map((t) => `<th scope="col">${esc(t)}</th>`).join("")}</tr></thead>
+<tbody>
+${s.table.rows.map(([part, by, does]) => `<tr><th scope="row">${words(part)}</th><td>${esc(by)}</td><td>${esc(does)}</td></tr>`).join("\n")}
+</tbody></table></div>` : ""}
+${s.list ? `<ul class="list">${s.list.map((t) => `<li>${words(t)}</li>`).join("\n")}</ul>` : ""}
+${s.steps ? `<ol>${s.steps.map((t) => `<li>${words(t)}</li>`).join("\n")}</ol>` : ""}
+${(s.after ?? []).map((t) => `<p style="margin-top:1rem">${words(t)}</p>`).join("\n")}
+</div>
+</div>
+</section>`,
+    )
+    .join("\n")}`,
+);
+
 // ---------------------------------------------------------- technical details
 
 const technical = page(
@@ -1123,8 +1163,9 @@ ${proof.act.ibm ? `<li><strong>IBM’s engine, the cross-check:</strong> ${wrong
   {
     id: "ai",
     q: "Is artificial intelligence used to decide results?",
-    a: `<p>No AI system is used. Each scored result comes from a fixed, published rule. In the latest test of repeatability, ${proof.recorded.identical} of ${proof.recorded.pages} recorded real pages gave exactly the same result in ${proof.recorded.runsEach} scans each.</p>
-<p>One supporting program looks for text in pictures. It is the older engine of Tesseract, which compares letter shapes and has no neural network, and it runs on the same server. It can misread, so it only refers a picture to a person. Until that person has decided, the check counts as not yet passed. No page or finding is sent to an AI service.</p>`,
+    a: `<p>No AI system is used to test pages or decide results. Each scored result comes from a fixed, published rule. In the latest test of repeatability, ${proof.recorded.identical} of ${proof.recorded.pages} recorded real pages gave exactly the same result in ${proof.recorded.runsEach} scans each.</p>
+<p>One supporting program looks for text in pictures. It is the older engine of Tesseract, which compares letter shapes and has no neural network, and it runs on the same server. It can misread, so it only refers a picture to a person. Until that person has decided, the check counts as not yet passed. No page or finding is sent to an AI service.</p>
+<p>The software itself was written by one developer with the help of an AI coding assistant. <a href="/built/#ai">How this was built</a></p>`,
     check: `<a href="${src("corpus/recorded/run.ts")}">The repeatability test</a> is in the source code.`,
   },
   {
@@ -1350,6 +1391,7 @@ const pages: [string, string][] = [
   ["questions/index.html", questions],
   ["samples/index.html", samples],
   ["technical/index.html", technical],
+  ["built/index.html", howBuilt],
   ["security/index.html", security],
   ["scanner/index.html", scanner],
   ["whats-new/index.html", whatsNew],

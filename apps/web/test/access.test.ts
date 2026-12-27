@@ -238,6 +238,11 @@ describe("the public summary", () => {
     expect(unknown.status).toBe(400);
     expect(JSON.stringify(proof)).not.toContain("Site A");
     expect((await call("/technical")).status).toBe(200);
+    const built = await call("/built");
+    expect(built.status).toBe(200);
+    const words = await built.text();
+    expect(words).toContain("with the help of an AI coding assistant");
+    expect(words).not.toContain("Site A");
     const about = await call("/api/public/trust");
     expect(about.status).toBe(200);
     expect(Object.keys((await about.json()) as object).sort()).toEqual(["exceptions", "proof", "version"]);
@@ -415,7 +420,7 @@ describe("signed out", () => {
     expect((await call(path)).status).toBe(401);
   });
 
-  it.each(["/", "/sites/1", "/admin", "/security", "/trust", "/proof", "/technical", "/summary", "/status", "/admin/evidence", "/account", "/issues/1"])("%s goes to sign-in", async (path) => {
+  it.each(["/", "/sites/1", "/admin", "/security", "/trust", "/proof", "/technical", "/built", "/summary", "/status", "/admin/evidence", "/account", "/issues/1"])("%s goes to sign-in", async (path) => {
     const res = await call(path);
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toMatch(/^\/login/);
