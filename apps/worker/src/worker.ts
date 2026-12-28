@@ -222,8 +222,9 @@ export class Worker {
   /** Scans that have had their turn give their place up, if somebody waits for one. */
   private yieldTurns(at: Date): void {
     const { db } = this.options;
-    // One that goes on alone keeps the other place from being used, too.
-    if (this.sites.size < this.maxScans && ![...this.sites.keys()].some((id) => isSuspect(db, id))) return;
+    // One that goes on alone keeps the other place from being used too, while it runs and while it waits.
+    const held = [...this.sites.keys()];
+    if (held.length < this.maxScans && !held.some((id) => isSuspect(db, id)) && !restingScans(db, held).some((s) => s.suspect)) return;
     const turn = (this.options.turnMinutes ?? config.crawl.turnHours * 60) * 60_000;
     for (const [scanId, site] of this.sites) {
       if (site.yields || at.getTime() - site.since < turn) continue;

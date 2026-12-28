@@ -417,6 +417,31 @@ describe("a scan that does not end", { timeout: 120_000 }, () => {
     }
   });
 
+  it("gives way as well when the other place is kept empty for one that goes on alone", async () => {
+    const r = await rig({ delayMs: 400 });
+    try {
+      const other = upsertSite(r.db, { name: "Other", baseUrl: `${r.demo.origin}/hours/`, depthCap: 1 }).id;
+      requestScan(r.db, other, { type: "full", trigger: "user", by: "test" });
+      const first = r.worker({ concurrency: 1 });
+      await first.tick();
+      await first.stop();
+      const alone = (r.db.prepare("select max(id) as id from scans").get() as { id: number }).id;
+      const worker = r.worker({ concurrency: 1, turnMinutes: 0.02 });
+      r.db.prepare("update scans set state = 'paused' where id = ?").run(alone);
+      requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" });
+      await worker.tick();
+      const long = lastScan(r).id;
+      expect(long).not.toBe(alone);
+      // It gave its place up earlier and waits to go on, alone.
+      r.db.prepare("update scans set state = 'queued', beside = 9, waits_since = ? where id = ?").run(new Date().toISOString(), alone);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await worker.tick();
+      expect(r.events.filter((e) => e.event === "scan-yields").map((e) => e.scanId)).toEqual([long]);
+    } finally {
+      await r.close();
+    }
+  });
+
   it("is paused, with an alert, when page after page uses up its time", async () => {
     const r = await rig();
     try {

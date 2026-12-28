@@ -401,6 +401,18 @@ describe("scans that are left, and scans that do not end", () => {
     return takeUpScans(db).find((s) => s.id === id)?.ended ?? null;
   };
 
+  it("a scan that was over when the scanner went down is beside another once, not for good", () => {
+    const { db, ids } = set();
+    holdScan(db, ids[1]!, true);
+    db.prepare("update scans set state = 'completed' where id = ?").run(ids[1]!);
+    for (let i = 0; i < 3; i++) {
+      frontierAdd(db, ids[0]!, `https://s0.test/ok${i}`, { source: "sitemap" });
+      frontierDone(db, ids[0]!, `https://s0.test/ok${i}`);
+      crash(db, ids[0]!);
+    }
+    expect({ ...db.prepare("select crashes, beside from scans where id = ?").get(ids[0]!) }).toEqual({ crashes: 2, beside: 1 });
+  });
+
   it("addresses it only lists, or gives up on, are no progress", () => {
     const { db, ids } = set();
     const [lists, gives] = ids as [number, number];

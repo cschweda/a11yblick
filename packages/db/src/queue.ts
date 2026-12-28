@@ -231,7 +231,7 @@ export const isSuspect = (db: Db, scanId: number): boolean => (db.prepare(`selec
 export function takeUpScans(db: Db): { id: number; pages: number; ended: string | null }[] {
   return transaction(db, () => {
     const alone = (db.prepare("select count(*) as n from scans where at_work = 1").get() as { n: number }).n === 1;
-    return (db.prepare(`select id, site_id, at_work, lost, crashes, beside, lost_at, request_id, pages_found, ${DEALT} as dealt, exists (select 1 from frontier f where f.scan_id = scans.id) as listed from scans where state in ('discovering', 'scanning', 'finalizing', 'stalled') order by id`).all() as { id: number; site_id: number; at_work: number; lost: number; crashes: number; beside: number; lost_at: number; request_id: number | null; pages_found: number; dealt: number; listed: number }[]).map((scan) => {
+    const taken = (db.prepare(`select id, site_id, at_work, lost, crashes, beside, lost_at, request_id, pages_found, ${DEALT} as dealt, exists (select 1 from frontier f where f.scan_id = scans.id) as listed from scans where state in ('discovering', 'scanning', 'finalizing', 'stalled') order by id`).all() as { id: number; site_id: number; at_work: number; lost: number; crashes: number; beside: number; lost_at: number; request_id: number | null; pages_found: number; dealt: number; listed: number }[]).map((scan) => {
       const pages = frontierReleaseAll(db, scan.id, true);
       const crashes = scan.crashes + (alone ? scan.at_work : 0);
       const beside = scan.beside + (alone ? 0 : scan.at_work);
@@ -251,6 +251,9 @@ export function takeUpScans(db: Db): { id: number; pages: number; ended: string 
       }
       return { id: scan.id, pages, ended };
     });
+    // One that was over, or paused, when the scanner went down is not looked at above, and must not count as at work for good.
+    db.exec("update scans set at_work = 0 where at_work <> 0");
+    return taken;
   });
 }
 
