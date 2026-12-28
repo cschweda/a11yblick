@@ -138,9 +138,9 @@ async function add() {
             <dt>Files linked</dt>
             <template v-if="site.files">
               <dd class="figure"><NuxtLink :to="`/sites/${site.id}/files`" class="plain">{{ fmtInt(site.files.count) }}<span class="sr-only"> files linked from the pages of {{ site.name }}</span></NuxtLink></dd>
-              <dd class="small muted">{{ site.files.complete ? "Not in the score" : "So far: not every page has been read for files. Not in the score." }}</dd>
+              <dd class="small muted">{{ filesNote(site.files) }}</dd>
             </template>
-            <dd v-else class="small muted">Not known until the next scan</dd>
+            <dd v-else class="small muted">{{ FILES_NOT_COUNTED }}</dd>
           </div>
         </dl>
         <ScanStatus :status="statusOf(site)" class="sitecard-scans" />

@@ -121,9 +121,9 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
               <dt>Files linked</dt>
               <template v-if="o.files">
                 <dd><NuxtLink :to="`/sites/${id}/files`" class="figure plain">{{ fmtInt(o.files.count) }}</NuxtLink></dd>
-                <dd class="small muted">PDF, Word, Excel and PowerPoint files that the pages visibly link to. Not in the score.<template v-if="!o.files.complete"> Not every page has been read for files yet.</template> <NuxtLink :to="`/sites/${id}/files`">See each file and its page</NuxtLink></dd>
+                <dd class="small muted">PDF, Word, Excel and PowerPoint files that the pages visibly link to. Not in the score.<template v-if="!o.files.complete"> Not every page has been read for files yet.</template><template v-if="o.files.count"> <NuxtLink :to="`/sites/${id}/files`">See each file and its page</NuxtLink></template></dd>
               </template>
-              <dd v-else class="small muted">Not known until the next scan.</dd>
+              <dd v-else class="small muted">{{ FILES_NOT_COUNTED }}</dd>
             </div>
             <div>
               <dt>Marked false positive</dt>

@@ -6,6 +6,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.64] - 2026-12-28
+
+### Fixed
+
+- A site whose pages were all read and link to no file says so on its Files page (for example “0 files linked from the 7 pages read”). It said “No linked files recorded yet”, as if nobody had looked. A site that has not been read for files since files are counted says “Not counted yet. The next full scan counts them.”
+
 ### Changed
 
 - The text of the security page on a11yblick.com stands in two columns, as in the app, so that the page is shorter.

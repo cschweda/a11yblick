@@ -37,7 +37,7 @@ const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
   <div>
     <SiteHead :site="data.site" title="Files" />
     <section class="section panel" aria-labelledby="files-h">
-      <h2 id="files-h">{{ data.files ? `${plural(data.files, "file")} linked from this site’s pages` : "No linked files recorded yet" }}</h2>
+      <h2 id="files-h">{{ filesHeading(data) }}</h2>
       <p>These are the PDF, Word, Excel and PowerPoint files that the site’s pages visibly link to, as each page was last scanned. A link under a tab, or in a section or menu that a visitor can open, counts as visible. When a link is taken off a page, the next scan of that page takes it off this list. A file that no page links to is not listed, even if it is still on a server.</p>
       <p><strong>Files are not in this site’s score.</strong> The score is about web pages.<template v-if="data.grader"> Each file is graded on its own by {{ data.grader }}, which runs automated tests on documents. A grade does not show that a file is free of barriers. <strong>Click a grade to open the full report</strong>, which says what was found in that file and how to fix it.</template><template v-else-if="graded"> The grades below were given earlier by automated tests on documents. No new ones are being given: grading is switched off on this instance.</template><template v-else> The files have not been tested for accessibility here.</template></p>
       <dl v-if="data.files" class="facts" style="margin: 1rem 0 1.25rem">
