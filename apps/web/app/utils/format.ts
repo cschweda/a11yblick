@@ -161,7 +161,7 @@ const ANSWER: Record<string, string> = { failed: "Failed.", cantTell: "Could not
  * from before that, what the agreement label alone can say.
  */
 export function engineReasons(agreement: string, notes: { engine: string; rule: string; outcome: string; message: string }[], check = ""): { engine: string; answer: string; why: string }[] {
-  if (agreement === "own-review") return [{ engine: "Why a person is asked", answer: "", why: check === "closed-part" ? "A script has closed this part of the page, so none of the engines can look inside it. Nothing in it was tested. Whether it can be used by everyone is for a person to find out." : "Neither engine reads the text in an image. a11yblick does, and either found a lot of it that is not on the page or could not read this image. Whether the page says what the image says is for a person to judge." }];
+  if (agreement === "own-review") return [{ engine: "Why a person is asked", answer: "", why: check === "too-wide" ? "None of the engines tests whether a page can be read in a narrow window. a11yblick narrows the page to 320 pixels, and this is wider. A data table, a map or a diagram may be; text, menus and forms may not. Which it is, is for a person to say." : check === "closed-part" ? "A script has closed this part of the page, so none of the engines can look inside it. Nothing in it was tested. Whether it can be used by everyone is for a person to find out." : "Neither engine reads the text in an image. a11yblick does, and either found a lot of it that is not on the page or could not read this image. Whether the page says what the image says is for a person to judge." }];
   if (agreement === "ibm-only") {
     const said = plainReason(notes.find((n) => n.engine === "ibm")?.message ?? "");
     return [

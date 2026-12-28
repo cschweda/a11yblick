@@ -6,6 +6,21 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.57] - 2026-12-27
+
+### Added
+
+- **What does not fit a narrow window is put to a person** (WCAG 1.4.10, Reflow). Each page is narrowed to 320 pixels, which is what enlarging it to 400% does, and each element that is then wider goes to Needs review, with a picture of it at that width. No engine tests this. A data table, a map or a diagram may be wide, so it never fails a page: a person decides.
+- **"Scan this page again" stands in words** under each page's address in Needs review and in a site's list of pages. In Needs review there was no such button; in the list it was a round arrow without a word. When the scan ends, Needs review keeps its rows in place and offers the new result.
+
+### Changed
+
+- **A site's list of pages shows one moment.** While a scan ran, a page's open issues and questions were already the new ones, beside a status and a figure from the last completed scan. The whole row now changes when the scan ends.
+
+### Scoring
+
+- An element wider than a narrow window waits for a person under 1.4.10. Until it is judged, the check counts as not yet passed, so a page or a site that has one scores lower than before. Once it is judged a pass the check is in no figure, because no engine can pass it. Nothing is counted as a pass or a failure of 1.4.10.
+
 ## [1.0.56] - 2026-12-27
 
 ### Changed

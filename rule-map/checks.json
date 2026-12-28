@@ -28,6 +28,12 @@
       "title": "Part of the page that no engine can enter",
       "criteria": ["4.1.2"],
       "why": "A script can close a part of a page (a closed shadow root), as chat boxes and other add-ons do. Neither Alfa, axe-core nor IBM's engine can read it, so what is in it is not tested. It is put to a person under 4.1.2, the criterion for controls that scripts make, though any criterion could be concerned. It only ever goes to Needs review. Decided December 27, 2026."
+    },
+    {
+      "id": "too-wide",
+      "title": "Wider than a narrow window (320 pixels)",
+      "criteria": ["1.4.10"],
+      "why": "WCAG 1.4.10 asks that a page can be read in a window 320 CSS pixels wide without scrolling sideways, but for parts that need two dimensions, such as data tables, maps and diagrams. No engine tests it. The page is narrowed to that width and each element that is still wider is put to a person, who can say whether it is such a part. It only ever goes to Needs review. Decided December 27, 2026."
     }
   ],
   "checks": [

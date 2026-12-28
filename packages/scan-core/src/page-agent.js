@@ -728,6 +728,82 @@
     return { images, text: parts.join(" ").slice(0, 1000000), pdf };
   }
 
+  // ------------------------------------------------------------------- reflow
+
+  const SHOWN = "img, picture, video, audio, canvas, svg, iframe, object, embed, input, select, textarea, button, progress, meter";
+
+  /**
+   * What reaches past the right edge of the window, for a page narrowed
+   * before (design §5.17). Looked for by what a reader sees, text and pictures
+   * and controls, and named by the outermost element that is itself too wide.
+   * Left out: what is not shown, a picture that is only decoration, what
+   * stays in place while the page scrolls, and what a box of its own scrolls
+   * or cuts off. Where the page cannot be scrolled sideways, what is wholly
+   * past the edge is parked there (a menu, say) and is left out too.
+   */
+  function tooWide(most, contentSelector) {
+    const html = document.documentElement;
+    const width = html.clientWidth;
+    window.scrollTo({ left: 0, top: 0, behavior: "instant" });
+    if ((document.scrollingElement || html).scrollWidth <= width + 1) return [];
+    const styles = new Map();
+    const styleOf = (el) => {
+      let s = styles.get(el);
+      if (!s) {
+        const { overflowX, position, direction } = getComputedStyle(el);
+        styles.set(el, (s = { overflowX, position, direction }));
+      }
+      return s;
+    };
+    // What html says of its overflow is the window's; when it says nothing, what body says is.
+    const ofBody = styleOf(html).overflowX === "visible";
+    const windows = ofBody && document.body ? styleOf(document.body).overflowX : styleOf(html).overflowX;
+    const cut = windows === "hidden" || windows === "clip";
+    // A page that runs from right to left grows on the other side.
+    if (styleOf(html).direction === "rtl" || (document.body && styleOf(document.body).direction === "rtl")) throw new Error("a page that runs from right to left");
+    const found = new Map();
+    const piece = (from, left, right) => {
+      if (right <= width + 1 || (cut && left >= width)) return;
+      let widest = null;
+      for (let el = from; el; el = parentOf(el)) {
+        const { overflowX, position } = styleOf(el);
+        if (position === "fixed") return;
+        const its = el.getBoundingClientRect().right;
+        if (el !== html && !(ofBody && el === document.body) && overflowX !== "visible") {
+          right = Math.min(right, its);
+          if (right <= width + 1 || left >= right) return;
+        }
+        if (its > width + 1) widest = el;
+      }
+      const el = widest || from;
+      found.set(el, Math.max(found.get(el) || 0, right));
+    };
+    const seen = (el) => !el.checkVisibility || el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    walk(document, (el) => {
+      if (el.ownerDocument !== document || /^(script|style|noscript|template|title|option)$/.test(el.localName)) return;
+      const inSvg = el.closest("svg");
+      if (inSvg && inSvg !== el) return;
+      if (el.matches(SHOWN)) {
+        const box = el.getBoundingClientRect();
+        if (box.right <= width + 1 || box.width < 1 || box.height < 1 || !seen(el)) return;
+        if ((el.localName === "img" && el.getAttribute("alt") === "") || (/^(img|svg|canvas|picture)$/.test(el.localName) && el.closest('[aria-hidden="true"], [role="presentation"], [role="none"]'))) return;
+        piece(el, box.left, box.right);
+        return;
+      }
+      for (let n = el.firstChild; n; n = n.nextSibling) {
+        if (n.nodeType !== 3 || !/\S/.test(n.nodeValue)) continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        const box = range.getBoundingClientRect();
+        if (box.right <= width + 1 || box.width < 1 || box.height < 1 || !seen(el)) continue;
+        for (const line of range.getClientRects()) piece(el, line.left, line.right);
+      }
+    });
+    const elements = [...found.keys()].sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1)).slice(0, most);
+    const at = describe(elements, contentSelector);
+    return elements.map((el, i) => ({ ...at[i], right: found.get(el), cut }));
+  }
+
   // --------------------------------------------------------------- screenshot
 
   const SHOT_ID = "a11yblick-shot";
@@ -1379,6 +1455,7 @@
     describe,
     pageInfo,
     largeImages,
+    tooWide,
     prepareShot,
     shotStands: (closedNow) => shotStands(closedNow),
     popUp,

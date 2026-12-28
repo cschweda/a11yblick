@@ -2046,6 +2046,15 @@
       ],
       "editorial": null,
       "rules": []
+    },
+    "too-wide": {
+      "title": "Wider than a narrow window (320 pixels)",
+      "act": [],
+      "criteria": [
+        "1.4.10"
+      ],
+      "editorial": null,
+      "rules": []
     }
   },
   "rules": {

@@ -383,6 +383,19 @@ A script can build a part of a page and close it (a closed shadow root). Chat bo
 - **A pass covers what was in the part that day.** What is inside is not stored: only the element that holds it is named, and a mark (a hash) of the contents is kept with the question (`review_items.evidence`) and with the pass. When a completed scan finds another mark, the question is open again and says who had passed it. A pass given for every page covers only the pages with the same mark. What often differs from visit to visit (`id` and `nonce`) is left out of the mark. For an attribute that names an id, as a label does, the mark has where the element it points at is, or that there is none. Everything else in the contents is in it: words to their end, styles written in the part, and attributes (styles since 1.0.53). For a page that could not be searched there is no such mark, so a pass for it covers that visit alone and the next scan asks again.
 - **What the mark does not hold:** a style sheet the part loads from an address or adopts by script. The address is in the mark; what is at the address is not.
 
+### 5.17 Wider than a narrow window (built in 1.0.57)
+
+WCAG 1.4.10 (Reflow) asks that a page can be read in a window 320 CSS pixels wide without scrolling in two directions, but for the parts that need two dimensions to be used or understood. That is what a window of 1,280 pixels shows when it is enlarged to 400%. Neither Alfa, axe-core nor IBM's engine tests it.
+
+- **A person is asked, once for each element** (`too-wide`, a check of a11yblick's own; `packages/scan-core/src/too-wide.ts`, `tooWide` in `page-agent.js`). After everything that decides the page's other results, the page is narrowed to `scanning.reflow.width` and looked at until it stands still. When it is then wider than the window, each outermost element that reaches past the edge goes to Needs review under 1.4.10, with how far what is in it reaches and, where pictures are kept, a picture of it at that width with personal data covered. It never fails anything by itself: whether something is a data table, a map or a diagram, which may be wide, is not for a program to say. While the question waits, the check counts as not yet passed.
+- **A page with nothing to ask is not said to pass 1.4.10.** The check only finds; no figure counts it as a pass, and 1.4.10 stays among the criteria no automated rule covers (`notTestable`).
+- **What is looked for is what a reader sees:** text, pictures and controls. Not asked about: what is not shown, a picture marked as decoration, an element fixed to the window, and what a box of its own scrolls or cuts off. Where the page cannot be scrolled sideways, an element that begins inside the window and is cut off is asked about, and the question says that the rest cannot be read; one that lies wholly past the edge, as a closed menu does, is not.
+- **When it cannot be measured,** because the look did not finish or the page runs from right to left and is wider than the window, the question is asked about the whole page, and a pass covers that visit alone.
+- **A pass covers the element as it is,** while its HTML stays the same and it can still be scrolled to. When a later scan finds that the part past the edge is now cut off, the question is open again.
+- **Its limits:** at most `scanning.reflow.maxAsked` elements of a page, the first ones in it. The inside of a frame is not looked at, only the frame. Content that overlaps, or disappears, at that width without reaching past the edge is not noticed. Neither is content that a box of its own cuts off.
+
+Measured on December 27, 2026, on 94 public pages of 13 sites: four were wider than the window, one more was cut off.
+
 ## 6. Crawling and scanning a site
 
 ### 6.1 Crawler
@@ -1011,7 +1024,7 @@ Each ships as its own release with its own checks. Suggested order, highest valu
 6. **Page groups, pause windows, template sampling.**
 7. **Best practices module** (first module; uses results already collected).
 8. **Public single-page checker:** paste-HTML mode first (rendered with network off, labeled "without your site's live styles"), then URL mode with the guardrails in Appendix A, on its own small server.
-9. **WCAG checks the engines don't do:** keyboard walk (2.1.2, 2.4.3, 2.4.7, 2.4.1), reflow at 320 px (1.4.10), text spacing (1.4.12), dark-scheme pass.
+9. **WCAG checks the engines don't do:** keyboard walk (2.1.2, 2.4.3, 2.4.7, 2.4.1), reflow at 320 px (1.4.10; looked for and put to a person since 1.0.57, §5.17), text spacing (1.4.12), dark-scheme pass.
 10. **Guided human review** checklists and an **evidence report** (dated record of monitoring and fixes; a record of effort, not a claim of conformance).
 11. **Documents module** via a File Accessibility Audit instance's fleet API; then Links, SEO, Readability, Spelling.
 12. MCP server, OIDC SSO, white-labeling, DigitalOcean 1-Click.

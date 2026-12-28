@@ -1,5 +1,5 @@
 {
- "countedOn": "2026-12-27",
+ "countedOn": "2026-12-28",
  "engines": {
   "alfa": "0.121.0",
   "axe": "4.14.1"
@@ -2418,6 +2418,53 @@
     "axe": {
      "score": 100,
      "passed": 5,
+     "failed": 0
+    }
+   },
+   "fails": [],
+   "found": []
+  },
+  {
+   "trap": "39-too-wide",
+   "page": "flawed",
+   "title": "A notice that does not fit a narrow window",
+   "plain": "The notice is 900 pixels wide whatever the window. Someone who enlarges the page to 400%, or reads it on a phone, has to scroll sideways for every line. No engine tests this. The scanner narrows the page and finds the notice, and a person is asked whether it needs its width. Until someone has answered, the page cannot score 100.",
+   "fix": "Let the notice become narrower with the window: give it a largest width instead of a fixed one.",
+   "live": true,
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 0,
+     "waiting": 1
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 5,
+     "failed": 0
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 7,
+     "failed": 0,
+     "waiting": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 6,
      "failed": 0
     }
    },

@@ -90,10 +90,10 @@ export function scoredCriteria(map: RuleMap): CriterionInfo[] {
   return map.criteria.filter((c) => (c.level === "A" || c.level === "AA") && !excluded.has(c.id));
 }
 
-/** Scored criteria no rule in the map covers: "not testable automatically". */
+/** Scored criteria no rule in the map covers: "not testable automatically". A check with no rule only asks a person, or looks again at what a rule passed: it covers nothing by itself. */
 export function notTestable(map: RuleMap): string[] {
   const covered = new Set<string>();
-  for (const check of Object.values(map.checks)) for (const c of check.criteria) covered.add(c);
+  for (const check of Object.values(map.checks)) if (check.rules.length > 0) for (const c of check.criteria) covered.add(c);
   return scoredCriteria(map)
     .filter((c) => !covered.has(c.id))
     .map((c) => c.id);

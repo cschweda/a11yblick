@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { CrossGroup, CrossGroups, FocusGroup, FocusSeenAll, MeasuredEnough, SymbolsOnly, UnreadImages, ReviewGroup, ReviewQuestion, ReviewRow } from "@a11yblick/db";
+import type { Progress, Scanning } from "../../../composables/scan";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; unread: UnreadImages | null; symbols: SymbolsOnly | null; cross: CrossGroups | null; seen: FocusSeenAll | null; questions: ReviewQuestion[]; rows: (ReviewRow & Partial<ReviewGroup> & { notesOn: number; shot: { at: string; width: number; height: number } | null })[]; pageSize: number; start: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
+const { data, refresh, reread } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; scanning: Scanning | null; progress: Progress; alsoShow: string[]; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; unread: UnreadImages | null; symbols: SymbolsOnly | null; cross: CrossGroups | null; seen: FocusSeenAll | null; questions: ReviewQuestion[]; rows: (ReviewRow & Partial<ReviewGroup> & { notesOn: number; shot: { at: string; width: number; height: number } | null })[]; pageSize: number; start: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
 const mayDownload = useMayDownload();
 const csv = computed(() => {
   const query = new URLSearchParams(Object.entries(route.query).flatMap(([k, v]) => (typeof v === "string" && k !== "page" && k !== "skip" ? [[k, v]] : [])));
@@ -29,9 +30,21 @@ const judgedCount = computed(() => Object.keys(judgedHere.value).length);
 const leaves = computed(() => (route.query.verdict ?? "unreviewed") === "unreviewed");
 const numbers = computed(() => countLeft(rows.value, judgedHere.value, data.value.start, leaves.value));
 const pager = computed(() => ({ start: data.value.start, shown: numbers.value.size, total: data.value.total, size: data.value.pageSize, what: `${data.value.grouped ? "elements" : "items"}${leaves.value ? " left to judge" : ""}` }));
+// Each page has a button that scans it again. When that scan ends the rows stay where they are, for the
+// same reason, and a line above the list says that there is a new result and offers it.
+const newer = ref(false);
+const { scanning, scans, asked: look } = useScanning(
+  data,
+  () => {
+    held.value ??= data.value.rows;
+    return reread();
+  },
+  () => (newer.value = true),
+);
 function letGo() {
   held.value = null;
   judgedHere.value = {};
+  newer.value = false;
 }
 watch(() => route.fullPath, letGo);
 async function updateList() {
@@ -271,7 +284,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
       <FilterSelect v-if="data.alsoShow.length" name="standard" label="Standard" fallback="aa" :options="[{ value: 'aa', label: 'WCAG 2.1 A and AA' }, { value: 'other', label: 'AAA, WCAG 2.2, best practices' }, { value: 'all', label: 'Everything' }]" />
       <FilterSelect name="list" label="List" all="Each element once" :options="[{ value: 'every', label: 'Every page separately' }]" />
       <FilterSelect name="verdict" label="Verdict" fallback="unreviewed" :options="[{ value: 'unreviewed', label: 'Not judged yet' }, { value: 'fail', label: 'Judged a failure' }, { value: 'pass', label: 'Judged a pass' }, { value: 'all', label: 'All' }]" />
-      <FilterSelect name="why" label="Why it is uncertain" all="Any reason" :options="[{ value: 'needs-review', label: 'An engine could not tell; none reported a failure' }, { value: 'own-review', label: 'No engine can test it: an image of text, or a closed part' }, { value: 'ibm-only', label: 'Only the third engine reports it' }, { value: 'alfa-failed-axe-unsure', label: 'Alfa failed it; axe-core could not tell' }, { value: 'axe-failed-alfa-unsure', label: 'axe-core failed it; Alfa could not tell' }, { value: 'low-trust-review', label: 'A rule not trusted to decide alone' }]" />
+      <FilterSelect name="why" label="Why it is uncertain" all="Any reason" :options="[{ value: 'needs-review', label: 'An engine could not tell; none reported a failure' }, { value: 'own-review', label: 'No engine can test it: an image of text, a closed part, or a page too wide for a narrow window' }, { value: 'ibm-only', label: 'Only the third engine reports it' }, { value: 'alfa-failed-axe-unsure', label: 'Alfa failed it; axe-core could not tell' }, { value: 'axe-failed-alfa-unsure', label: 'axe-core failed it; Alfa could not tell' }, { value: 'low-trust-review', label: 'A rule not trusted to decide alone' }]" />
       <FilterSelect name="measured" label="Measured contrast" all="Any" :options="[{ value: 'fails', label: 'Measured: falls short' }, { value: 'meets', label: 'Measured: meets the ratio' }, { value: 'none', label: 'Not measured' }]" />
       <FilterSelect name="focus" label="Keyboard focus" all="Any" :options="[{ value: 'none', label: 'No visible change' }, { value: 'faint', label: 'A faint change' }, { value: 'clear', label: 'A clear change' }]" />
     </div>
@@ -469,7 +482,9 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
       <template v-if="data.elsewhere"> Not listed: {{ plural(data.elsewhere, "item") }} outside WCAG 2.1 A and AA. <NuxtLink :to="{ query: { ...route.query, standard: 'other', page: undefined, skip: undefined } }">Show those instead</NuxtLink></template>
     </p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <p v-if="judgedCount" class="small">{{ plural(judgedCount, "element") }} you judged just now {{ judgedCount === 1 ? "is" : "are" }} still shown below. <UButton size="xs" type="button" color="neutral" variant="outline" @click="updateList">Update the list</UButton></p>
+    <ScanNote v-if="scanning" :scanning="scanning" what="This list" />
+    <p v-else-if="newer" role="status" class="small scan-note">A scan has ended. The list below is from before it. <UButton size="xs" type="button" color="neutral" variant="outline" @click="updateList">Show the new result</UButton></p>
+    <p v-if="judgedCount && !newer" class="small">{{ plural(judgedCount, "element") }} you judged just now {{ judgedCount === 1 ? "is" : "are" }} still shown below. <UButton size="xs" type="button" color="neutral" variant="outline" @click="updateList">Update the list</UButton></p>
     <ReviewPager v-if="data.total || rows.length" v-bind="pager" place="above" @again="updateList" />
     <div id="review-list" class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
@@ -483,17 +498,20 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
               <details v-if="(r.pagesTotal ?? 1) > 1">
                 <summary>On {{ fmtInt(r.pagesTotal!) }} pages<span class="sr-only">: {{ r.title }}, {{ r.nodePath }}</span></summary>
                 <ul class="plainlist small" style="margin: 0.4rem 0 0.6rem">
-                  <li v-for="p in r.pages" :key="p.id"><PageLink :id="p.id" :url="p.url" /></li>
+                  <li v-for="p in r.pages" :key="p.id"><PageCell :id="p.id" :url="p.url" :can-scan="data.canEdit" :scanning="scanning" :scans="scans" words :older="newer" @asked="look" /></li>
                   <li v-if="r.pagesTotal! > r.pages!.length" class="muted">and {{ plural(r.pagesTotal! - r.pages!.length, "more page") }}</li>
                 </ul>
               </details>
-              <PageLink v-else :id="r.pageId" :url="r.url" />
+              <PageCell v-else :id="r.pageId" :url="r.url" :can-scan="data.canEdit" :scanning="scanning" :scans="scans" words :older="newer" @asked="look" />
               <div class="mono muted" style="overflow-wrap: anywhere">{{ whereOf(r.nodePath, r.notes) }}</div>
               <pre v-if="r.snippet" class="snippet">{{ r.snippet }}</pre>
-              <figure v-if="r.picture" class="unreadone"><img :src="`/api/review/${r.id}/picture?scan=${r.lastSeenScan}`" :width="r.picture.width" :height="r.picture.height" loading="lazy" decoding="async" :alt="`The image as it looked on ${r.url}`" /></figure>
+              <figure v-if="r.picture" class="unreadone"><img :src="`/api/review/${r.id}/picture?scan=${r.lastSeenScan}`" :width="r.picture.width" :height="r.picture.height" loading="lazy" decoding="async" :alt="r.tooWide ? `How it looks in a window 320 pixels wide, on ${r.url}` : `The image as it looked on ${r.url}`" /><figcaption v-if="r.tooWide" class="small muted">In a window 320 pixels wide. Form contents, email addresses and phone numbers are blocked out.</figcaption></figure>
               <SeeIt v-else-if="r.nodePath" :page-id="r.pageId" :place="r.place" :shot="r.shot" :about="about(r)" />
               <div v-if="r.check === 'image-not-read'" class="measured">
                 <p style="margin: 0"><strong>The scanner could not read the text in this image.</strong> Look at the image. Pass it if it holds no text that matters, or if the page says the same in text. If details are missing, type them on the page and scan again.</p>
+              </div>
+              <div v-if="r.tooWide" class="measured">
+                <p style="margin: 0"><strong>In a window 320 pixels wide, this reaches {{ fmtInt(r.tooWide.right) }} pixels from the left edge.</strong> {{ r.tooWide.cut ? "The page cannot be scrolled sideways, so the part past the edge cannot be read." : "The page has to be scrolled sideways to read all of it." }} WCAG allows this for a data table, a map or a diagram, and not for text, menus or forms.</p>
               </div>
               <div v-if="r.imageText" class="measured">
                 <p>
@@ -540,7 +558,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
             <td v-else :id="`verdict-${r.id}`" tabindex="-1" style="min-width: 11rem">
               <StateWord :value="r.verdict" />
               <div v-if="r.reviewer" class="small muted">{{ r.reviewer }}, <AppTime :at="r.reviewedAt" /><template v-if="r.basis === 'measured'">, on its measured contrast</template><template v-else-if="r.basis === 'symbol'">, because it shows only a symbol</template><template v-else-if="r.basis === 'focus'">, with all that changed clearly with keyboard focus</template><template v-else-if="r.basis === 'alike' || r.basis === 'cross'">, together with elements built the same way</template><template v-else-if="r.basis === 'picture'">, seen beside other images the scanner could not read</template><template v-if="r.note">. Reason: “{{ r.note }}”</template></div>
-              <p v-if="r.reopened && r.verdict === 'unreviewed'" class="small" style="margin: 0.3rem 0 0"><strong>Asked again.</strong> {{ r.reopened.by }} had passed it<template v-if="r.check !== 'closed-part'"> together with others</template>, <AppTime :at="r.reopened.at" />. <NuxtLink :to="`/scans/${r.reopened.scan}`">The scan that ended <AppTime :at="r.reopened.on" /></NuxtLink> found something that differs from what that pass rested on.</p>
+              <p v-if="r.reopened && r.verdict === 'unreviewed'" class="small" style="margin: 0.3rem 0 0"><strong>Asked again.</strong> {{ r.reopened.by }} had passed it<template v-if="r.check !== 'closed-part' && r.check !== 'too-wide'"> together with others</template>, <AppTime :at="r.reopened.at" />. <NuxtLink :to="`/scans/${r.reopened.scan}`">The scan that ended <AppTime :at="r.reopened.on" /></NuxtLink> found something that differs from what that pass rested on.</p>
               <div v-if="data.canEdit" style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem">
                 <template v-if="r.verdict === 'unreviewed'">
                   <form v-if="noting === r.id" class="form" @submit.prevent="judge(r, 'pass', reason)">

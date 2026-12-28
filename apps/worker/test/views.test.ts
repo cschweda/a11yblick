@@ -463,6 +463,8 @@ describe("tables", () => {
     expect(reviewGroups(r.db, r.siteId, { standard: "aa" }).items).toBe(aa);
     // An item about both is A/AA work.
     const both = add(["1.4.3", "1.4.6"]);
+    // As a scan leaves it: the page's result names the question. The page's row counts by that (§7.3).
+    r.db.prepare("update page_results set left_open = json_insert(coalesce(left_open, '[]'), '$[#]', ?) where page_id = ? and scan_id = (select max(scan_id) from page_results where page_id = ?)").run(both, page.id, page.id);
     expect(count()).toEqual({ site: before.site + 1, reasons: before.reasons + 1, page: before.page + 1, instance: before.instance + 1 });
     const detail = pageDetail(r.db, page.id)!;
     expect(detail.review.map((row) => row.id)).toContain(both);

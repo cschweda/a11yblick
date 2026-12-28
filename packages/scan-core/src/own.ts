@@ -80,8 +80,11 @@ export const IMAGE_UNREAD_CHECK = "image-not-read";
 /** A part of the page that is closed to every engine (closed.ts, design §5.16). */
 export const CLOSED_PART_CHECK = "closed-part";
 
-/** The question for a person about one image, or one closed part. It cannot pass or fail anything. */
-export function askPerson(at: Resolution, map: RuleMap, check: typeof IMAGE_TEXT_CHECK | typeof IMAGE_UNREAD_CHECK | typeof CLOSED_PART_CHECK): Finding | null {
+/** An element wider than a window 320 pixels wide (too-wide.ts, design §5.17). */
+export const TOO_WIDE_CHECK = "too-wide";
+
+/** The question for a person about one image, one closed part, or one element that is too wide. It cannot pass or fail anything. */
+export function askPerson(at: Resolution, map: RuleMap, check: typeof IMAGE_TEXT_CHECK | typeof IMAGE_UNREAD_CHECK | typeof CLOSED_PART_CHECK | typeof TOO_WIDE_CHECK): Finding | null {
   const info = map.checks[check];
   if (!info || !at.path || !at.snippet) return null;
   const scored = new Set(scoredCriteria(map).map((c) => c.id));

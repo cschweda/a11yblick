@@ -227,7 +227,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
         try {
           saveShot(db, options.shots, site.id, stored.pageId, scanId, page.screenshot);
           saveFocus(options.shots, site.id, stored.pageId, page.focus ?? []);
-          saveUnread(options.shots, site.id, stored.pageId, page.imageText?.pictures ?? []);
+          saveUnread(options.shots, site.id, stored.pageId, [...(page.imageText?.pictures ?? []), ...(page.tooWide?.pictures ?? [])]);
           if (page.cleanPicture) saveProofPicture(options.shots, site.id, stored.pageId, page.cleanPicture);
         } catch (error) {
           options.log?.({ event: "screenshot-not-kept", scanId, url: row.url, error: error instanceof Error ? error.message : String(error) });

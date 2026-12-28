@@ -14,7 +14,7 @@ import { merge } from "./merge.ts";
 import { readImages } from "./image-text.ts";
 import { pageClock } from "./page-clock.ts";
 import { pictureUnread } from "./unread-pictures.ts";
-import { FILE_NAME_CHECK, IMAGE_CHECK, IMAGE_TEXT_CHECK, IMAGE_UNREAD_CHECK, CLOSED_PART_CHECK, askPerson, ownFindings } from "./own.ts";
+import { FILE_NAME_CHECK, IMAGE_CHECK, IMAGE_TEXT_CHECK, IMAGE_UNREAD_CHECK, CLOSED_PART_CHECK, TOO_WIDE_CHECK, askPerson, ownFindings } from "./own.ts";
 import { normalize } from "./normalize.ts";
 import type { Resolution } from "./normalize.ts";
 import { NETWORK_CAP_MS, QUIET_MS, SCAN_CORE_VERSION, STABILIZE_CAP_MS, TIMER_HORIZON_MS, agent, agentOn, installAgent, render } from "./render.ts";
@@ -26,6 +26,7 @@ import { FORMULA_VERSION, ratio, scorePage } from "./score.ts";
 import config, { scanning } from "../../../a11yblick.config.ts";
 import { checkBoxes, checkNumber, checkPageInfo, checkResolutions, checkPlaces, checkPopUp, checkShot, checkStabilized } from "./answers.ts";
 import { closedParts } from "./closed.ts";
+import { lookForTooWide } from "./too-wide.ts";
 import { maskMessage, maskText, shorten } from "./redact.ts";
 import { startRelay } from "./relay.ts";
 import { LIMITS, detectStatus, loadBlockMarkers } from "./status.ts";
@@ -317,7 +318,7 @@ function withoutPersonalData(result: PageResult): PageResult {
   for (const f of result.focus ?? []) f.nodePath = clean(f.nodePath);
   for (const i of result.imageText?.asked ?? []) i.nodePath = clean(i.nodePath);
   if (result.imageText?.missed) result.imageText.missed = result.imageText.missed.map(clean);
-  for (const p of result.imageText?.pictures ?? []) p.nodePath = clean(p.nodePath);
+  for (const p of [...(result.imageText?.pictures ?? []), ...(result.tooWide?.asked ?? []), ...(result.tooWide?.pictures ?? [])]) p.nodePath = clean(p.nodePath);
   for (const m of [...(result.screenshot?.marks ?? []), ...(result.screenshot?.places ?? [])]) m.path = clean(m.path);
   if (result.statusReason) result.statusReason = maskMessage(result.statusReason);
   return result;
@@ -569,37 +570,66 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
       const onPhone = await agent<void>(page, "clearShot").then(() => measureOnPhone(page, missed)).catch(() => []);
       if (onPhone.length) result.contrast = [...(result.contrast ?? []), ...onPhone].sort((a, b) => a.nodePath.localeCompare(b.nodePath));
     }
+    /** Take pictures with what is private on the screen known, and the parts closed to the page's scripts with it. */
+    const withPrivate = async (work: (onScreen: () => Promise<Box[]>) => Promise<void>) => {
+      await agent<void>(page, "clearShot");
+      const closed = await closedParts(page);
+      try {
+        await work(async () => {
+          // Moved to where the picture shows it, before its place is asked. What starts again at once gets no picture.
+          await agent(page, "holdStill", false);
+          if ((await agent<boolean>(page, "isStill", false)) !== true) throw new Error("the page does not stand still");
+          const boxes = checkBoxes(await agent(page, "privateOnScreen"));
+          const hidden = await closed.boxes();
+          if (!hidden.length) return boxes;
+          const [left, top] = await page.evaluate(() => [Math.round(window.scrollX), Math.round(window.scrollY)] as const);
+          return [...boxes, ...hidden.map((b) => ({ ...b, x: b.x - left, y: b.y - top }))];
+        });
+      } finally {
+        await closed.close();
+      }
+    };
+    if (result.status === "scanned") {
+      // It narrows the page, so it comes after all that reads it as it was (design §5.17).
+      const from = performance.now();
+      await agent<void>(page, "clearShot").catch(() => {});
+      const wide = await lookForTooWide(page, options.contentSelector ?? "");
+      result.tooWide = { asked: wide.map(({ at, right, cut }) => ({ nodePath: at.path!, right, cut })) };
+      const asked = wide.flatMap(({ at, evidence }) => {
+        const question = askPerson(at, map, TOO_WIDE_CHECK);
+        return question ? [{ ...question, evidence }] : [];
+      });
+      if (asked.length) {
+        result.findings = [...result.findings, ...asked];
+        result.score = scorePage(result.findings, map);
+        labelSet([result], map);
+        const paths = wide.filter((w) => w.right !== null).map((w) => w.at.path!);
+        if (options.screenshot && paths.length)
+          await withPrivate(async (onScreen) => {
+            const pictures = await pictureUnread(page, paths, onScreen, true);
+            if (pictures.length) result.tooWide!.pictures = pictures;
+          }).catch(() => {});
+      }
+      timing.tooWideMs = Math.round(performance.now() - from);
+    }
     if (options.screenshot && result.status === "scanned") {
       const unread = result.imageText?.missed ?? [];
       const paths = scanning.focus.capture ? result.findings.filter((f) => f.check === "focus-visible" && f.outcome === "needsReview" && f.nodePath).map((f) => f.nodePath!) : [];
       if (unread.length || paths.length) {
         // Last of all: these scroll the page, and giving focus can open menus and move it (design §5.10).
         await (async () => {
-          await agent<void>(page, "clearShot");
           const view = page.viewportSize();
           if (view && view.width !== scanning.viewport.width) {
+            await agent<void>(page, "clearShot");
             await page.setViewportSize({ ...scanning.viewport });
             await page.waitForTimeout(250);
           }
-          const closed = await closedParts(page);
-          const onScreen = async (): Promise<Box[]> => {
-            // Moved to where the picture shows it, before its place is asked. What starts again at once gets no picture.
-            await agent(page, "holdStill", false);
-            if ((await agent<boolean>(page, "isStill", false)) !== true) throw new Error("the page does not stand still");
-            const boxes = checkBoxes(await agent(page, "privateOnScreen"));
-            const hidden = await closed.boxes();
-            if (!hidden.length) return boxes;
-            const [left, top] = await page.evaluate(() => [Math.round(window.scrollX), Math.round(window.scrollY)] as const);
-            return [...boxes, ...hidden.map((b) => ({ ...b, x: b.x - left, y: b.y - top }))];
-          };
-          try {
+          await withPrivate(async (onScreen) => {
             const pictures = unread.length ? await pictureUnread(page, unread, onScreen) : [];
             if (pictures.length) result.imageText!.pictures = pictures;
             const seen = paths.length ? await seeFocus(page, paths, onScreen) : [];
             if (seen.length) result.focus = seen;
-          } finally {
-            await closed.close();
-          }
+          });
         })().catch(() => {});
       }
     }

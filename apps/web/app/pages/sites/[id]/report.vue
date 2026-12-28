@@ -10,8 +10,8 @@ const r = computed(() => data.value);
 const print = () => window.print();
 const notRead = computed(() => r.value.pages.filter((p) => p.status !== "scanned"));
 const read = computed(() => r.value.pages.filter((p) => p.status === "scanned"));
-const tested = computed(() => r.value.criteria.filter((c) => c.status !== "not testable automatically"));
-const untestable = computed(() => r.value.criteria.filter((c) => c.status === "not testable automatically"));
+const tested = computed(() => r.value.criteria.filter((c) => c.automated || c.status !== "not testable automatically"));
+const untestable = computed(() => r.value.criteria.filter((c) => !c.automated));
 const lastScan = computed(() => r.value.scans.find((s) => s.state === "completed") ?? null);
 const statusLine = (by: Record<string, number>) => Object.entries(by).map(([status, n]) => `${fmtInt(n)} ${status}`).join(", ") || "—";
 </script>
@@ -99,7 +99,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
 
     <section class="section" aria-labelledby="r3-h">
       <h2 id="r3-h">3. Success criteria no software can test</h2>
-      <p class="small">These {{ fmtInt(untestable.length) }} level A and AA criteria have no automated rule in either engine. They are outside this report and need a person.</p>
+      <p class="small">These {{ fmtInt(untestable.length) }} level A and AA criteria have no automated rule in either engine. They need a person. For one of them, 1.4.10 Reflow, the scanner looks for elements that are wider than a window 320 pixels wide and asks a person about each. It decides nothing itself. The others are outside this report.</p>
       <ul class="cols"><li v-for="c in untestable" :key="c.id"><a :href="c.understanding" rel="noreferrer"><span class="num">{{ c.id }}</span> {{ c.title }}</a> ({{ c.level }})</li></ul>
     </section>
 

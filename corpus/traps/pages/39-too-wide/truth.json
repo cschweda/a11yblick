@@ -1,0 +1,38 @@
+{
+  "id": "too-wide",
+  "tests": "A box of text that is 900 pixels wide whatever the window. In a window 320 pixels wide it has to be scrolled sideways to be read (WCAG 1.4.10), which no engine tests. It must go to a person, once, and must count as not yet passed, without failing the page. The repaired copy lets the box shrink, and has a wide table in a box of its own that scrolls.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "criteria": {
+        "1.4.10": "needsReview"
+      },
+      "findings": [
+        {
+          "check": "too-wide",
+          "outcome": "needsReview",
+          "count": 1,
+          "label": "own-review"
+        }
+      ],
+      "none": [
+        {
+          "check": "too-wide",
+          "outcome": "failed"
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "score": 100,
+      "failedCriteria": [],
+      "none": [
+        {
+          "check": "too-wide",
+          "outcome": "needsReview"
+        }
+      ]
+    }
+  }
+}
