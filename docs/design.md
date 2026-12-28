@@ -1027,7 +1027,7 @@ Each ships as its own release with its own checks. Suggested order, highest valu
 8. **Public single-page checker:** paste-HTML mode first (rendered with network off, labeled "without your site's live styles"), then URL mode with the guardrails in Appendix A, on its own small server.
 9. **WCAG checks the engines don't do:** keyboard walk (2.1.2, 2.4.3, 2.4.7, 2.4.1), reflow at 320 px (1.4.10; looked for and put to a person since 1.0.57, §5.17), text spacing (1.4.12), dark-scheme pass.
 10. **Guided human review** checklists and an **evidence report** (dated record of monitoring and fixes; a record of effort, not a claim of conformance).
-11. **Documents module** via a File Accessibility Audit instance's fleet API; then Links, SEO, Readability, Spelling.
+11. **Documents:** the list of files pages link to is built (§17.2); grades for them from a File Accessibility Audit instance come next. Then Links, SEO, Readability, Spelling.
 12. MCP server, OIDC SSO, white-labeling, DigitalOcean 1-Click.
 13. **Lighthouse module** (asked for December 21, 2026; for a later phase, after the open items of the first releases are settled): Lighthouse's own category scores for a site (Performance, SEO, Best Practices, and whatever categories the Lighthouse version in use has by then; check its documentation, do not assume), each shown as Lighthouse's number under Lighthouse's name, beside the accessibility score and below it. Lighthouse's Agentic Browsing category was experimental on that date, needed Chrome 150 or later, and has no score from 0 to 100, only a count of checks passed out of those run (<https://developer.chrome.com/docs/lighthouse/agentic-browsing/scoring>): if it is shown, it is shown as that count, not as a score. They are never combined with each other or with the accessibility score, and there is no index over them (principle 1). Lighthouse's own Accessibility category is not shown: it would be a second accessibility figure.
 
@@ -1051,6 +1051,19 @@ Modules never change the accessibility score; each module's checks include "the 
 - **Not tested is never a pass.** A page that could not be read, on either side, makes the answer "could not be fully checked" (exit 3), not "no new failures" (exit 0). New failures are exit 1.
 
 `ci/action.yml` is the same thing as a GitHub Action. It waits for the preview Netlify reports for that very commit, writes the report to the run's summary and to one comment on the pull request, kept up to date, and only warns unless `block` is "true". It needs no secret and nothing of any instance: it runs on GitHub's machine. `docs/ci.md` says how to use it. Content changed in a CMS passes through no pull request, so the scheduled scans remain the check on content. Still to come: Markdown aside, SARIF; API tokens; deploy hooks; sending results to an instance.
+
+### 17.2 The files pages link to (built in 1.0.60)
+
+Asked for on December 28, 2026: which files are live on a site, and which pages lead to them. A content system's media library cannot say, because it also holds old files and copies that no page uses.
+
+- **What is listed:** PDF, Word, Excel and PowerPoint files, known by the ending of the address (`files.endings`), whatever host they are on. Each time a page is read, in a scan of any kind and also when an incremental scan finds it unchanged, the files it links to replace those noted for it before. A file is on the list for as long as a page visibly links to it: taking the link off the page takes the file off the list at the next scan of that page, whatever stays on the server. A page that could not be read keeps what was noted; a page that is gone links to nothing.
+- **Visibly** means that the link has a box on the page as the scan finds it and is not hidden by `display`, `visibility` or a closed section. Opacity is not asked about, because much of what fades in on scrolling has none until then; a link kept for screen readers alone counts as shown. A file whose every link is in a hidden part is in no figure of the list. It is counted and listed apart, because a visitor may be able to open that part.
+- **What it can miss,** and the screen says so: a file whose address has no such ending, and one a page offers only after a visitor does something. While some pages have not been read for files, the screen says how many.
+- **Date and size** come from the file's server, asked by the worker through the egress proxy, one file at a time (`files.askEveryMs`), without fetching the file, and again after a week. The date is the server's `Last-Modified`. It is called "the date its server gives", because it is not always the day a document was written or posted. The app shows the date and never says which files a law or a rule exempts.
+- **Not found** is said only after the server was asked the way a visitor's browser asks, and answered 404 or 410, or sent a web page in the file's place. Any other refusal is "no clear answer", and is asked about again the next day.
+- **Limits:** at most `files.perSite` files are kept for one site, and the screen says when that is reached. Sites take turns when servers are asked. A server that cannot be reached is asked again the next day and holds up no other file.
+- **Never in the score,** which is about web pages, and never on a public page or in a shared report.
+- **Next: grades.** The web app, never the worker, will send each file's address to a File Accessibility Audit instance and keep the grade beside the file. The grade will not be in the website's score. The access token for that is a secret of the web container (§10.1).
 
 ## 18. Risks
 

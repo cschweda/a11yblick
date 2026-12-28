@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { auth, createSite, deleteSite, finishScan, openDb, saveHomePicture, saveProofPicture, startScan, storePage } from "@a11yblick/db";
+import { recordFiles, auth, createSite, deleteSite, finishScan, openDb, saveHomePicture, saveProofPicture, startScan, storePage } from "@a11yblick/db";
 import { loadRuleMap } from "@a11yblick/scan-core";
 import config from "../../../a11yblick.config.ts";
 import type { Db } from "@a11yblick/db";
@@ -426,7 +426,7 @@ describe("a scan database that was tampered with", () => {
 });
 
 describe("signed out", () => {
-  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/review/1/picture", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/public/status", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/status/stream", "/api/sites/1", "/api/sites/1/images", "/api/sites/1/others", "/api/sites/1/shared", "/api/sites/1/notes?about=site:", "/api/sites/1/notes/report", "/api/sites/1/export/notes.csv", "/api/admin/notes.csv", "/api/sites/1/export/images-to-fix.csv", "/api/sites/1/export/screen-reader.csv", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/issues/1/pages", "/api/issues/1/report.csv", "/api/pages/1", "/api/scans/1", "/api/checks/1", "/api/review/1/focus?view=after"];
+  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/review/1/picture", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/public/status", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/status/stream", "/api/sites/1", "/api/sites/1/images", "/api/sites/1/others", "/api/sites/1/files", "/api/sites/1/files/1", "/api/sites/1/export/files.csv", "/api/sites/1/shared", "/api/sites/1/notes?about=site:", "/api/sites/1/notes/report", "/api/sites/1/export/notes.csv", "/api/admin/notes.csv", "/api/sites/1/export/images-to-fix.csv", "/api/sites/1/export/screen-reader.csv", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/issues/1/pages", "/api/issues/1/report.csv", "/api/pages/1", "/api/scans/1", "/api/checks/1", "/api/review/1/focus?view=after"];
   it.each(closed)("%s answers 401", async (path) => {
     expect((await call(path)).status).toBe(401);
   });
@@ -518,6 +518,22 @@ describe("roles", () => {
     }
   });
 
+  it("shows a site's files, and one file, to those who may see the site, and to nobody through another site", async () => {
+    const page = db.prepare("insert into pages (site_id, url, first_seen, last_seen) values (?, 'https://a.example.org/files-test', '2026-12-28T00:00:00Z', '2026-12-28T00:00:00Z') returning id").get(siteA) as { id: number };
+    recordFiles(db, siteA, page.id, ["https://files.example.org/plan.pdf", "https://files.example.org/form.docx"]);
+    const list = (await (await call(`/api/sites/${siteA}/files?kind=pdf`, { as: who.viewer })).json()) as { files: number; total: number; rows: { id: number; name: string }[] };
+    expect(list).toMatchObject({ files: 2, total: 1, rows: [{ name: "plan.pdf" }] });
+    expect(list).not.toHaveProperty("all");
+    const file = list.rows[0]!.id;
+    expect(await (await call(`/api/sites/${siteA}/files/${file}`, { as: who.viewer })).json()).toMatchObject({ pages: [{ url: "https://a.example.org/files-test" }] });
+    expect((await call(`/api/sites/${siteB}/files/${file}`, { as: who.admin })).status).toBe(404);
+    expect((await call(`/api/sites/${siteA}/files/1e300`, { as: who.admin })).status).toBe(404);
+    expect((await call(`/api/sites/${siteA}/files?sort=constructor&page=1e300`, { as: who.admin })).status).toBe(200);
+    expect((await call(`/api/sites/${siteA}/export/files.csv`, { as: who.viewer })).status).toBe(403);
+    expect(await (await call(`/api/sites/${siteA}/export/files.csv`, { as: who.editor })).text()).toContain("https://files.example.org/form.docx");
+    db.prepare("delete from pages where id = ?").run(page.id);
+  });
+
   it("a site someone was not given looks exactly like one that does not exist", async () => {
     for (const person of [who.editor, who.viewer]) {
       const list = (await (await call("/api/sites", { as: person })).json()) as { sites: { id: number }[]; canAdd: boolean };
@@ -528,7 +544,7 @@ describe("roles", () => {
       expect(hidden.status).toBe(404);
       expect(missing.status).toBe(404);
       expect(((await hidden.json()) as { message: string }).message).toBe(((await missing.json()) as { message: string }).message);
-      for (const path of ["settings", "issues", "pages", "scanning", "record", "scans", "review", "approvals", "images", "criteria", "export/manual-approvals.csv", "export/issues.csv", "export/images-to-fix.csv"]) expect((await call(`/api/sites/${siteB}/${path}`, { as: person })).status).toBe(404);
+      for (const path of ["settings", "issues", "pages", "scanning", "record", "scans", "review", "approvals", "images", "files", "files/1", "export/files.csv", "criteria", "export/manual-approvals.csv", "export/issues.csv", "export/images-to-fix.csv"]) expect((await call(`/api/sites/${siteB}/${path}`, { as: person })).status).toBe(404);
       expect((await call(`/api/sites/${siteB}/scan`, { as: person, method: "POST", body: { type: "full" } })).status).toBe(404);
       for (const all of ["review-measured", "review-symbols", "review-focus", "review-cross", "review-images"]) expect((await call(`/api/sites/${siteB}/${all}`, { as: person, method: "POST", body: { verdict: "pass" } })).status).toBe(404);
     }

@@ -1,4 +1,4 @@
-import { crawl as crawlConfig } from "../../../a11yblick.config.ts";
+import { crawl as crawlConfig, files as filesConfig } from "../../../a11yblick.config.ts";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
@@ -250,11 +250,14 @@ export interface SitemapAnswer {
   status: number;
   location: string | null;
   contentLength: number;
+  /** the headers Content-Type and Last-Modified, as given */
+  type?: string | null;
+  modified?: string | null;
   body: AsyncIterable<Uint8Array>;
   cancel(): void;
 }
 
-export type SitemapTransport = (url: string, signal: AbortSignal) => Promise<SitemapAnswer>;
+export type SitemapTransport = (url: string, signal: AbortSignal, method?: "GET" | "HEAD") => Promise<SitemapAnswer>;
 type Transport = SitemapTransport;
 
 /**
@@ -279,15 +282,17 @@ function pinnedTransport(allowPrivateHosts: boolean, resolve: Resolve): Transpor
       (error: Error) => callback(error, "", 4),
     );
   };
-  return (url, signal) =>
+  return (url, signal, method = "GET") =>
     new Promise<SitemapAnswer>((resolvePromise, reject) => {
       const send = url.startsWith("https:") ? httpsRequest : httpRequest;
-      const request = send(url, { method: "GET", lookup, signal, headers: { "user-agent": USER_AGENT, accept: "application/xml,text/xml,text/plain,*/*", "accept-encoding": "gzip, identity" } }, (response) => {
+      const request = send(url, { method, lookup, signal, headers: { "user-agent": USER_AGENT, accept: "application/xml,text/xml,text/plain,*/*", "accept-encoding": "gzip, identity" } }, (response) => {
         const location = response.headers.location ?? null;
         resolvePromise({
           status: response.statusCode ?? 0,
           location,
           contentLength: Number(response.headers["content-length"] ?? 0),
+          type: response.headers["content-type"] ?? null,
+          modified: response.headers["last-modified"] ?? null,
           body: response,
           cancel: () => response.destroy(),
         });
@@ -299,13 +304,15 @@ function pinnedTransport(allowPrivateHosts: boolean, resolve: Resolve): Transpor
 
 /** A transport over an injected fetch, for tests. */
 function fetchTransport(doFetch: typeof fetch): Transport {
-  return async (url, signal) => {
-    const response = await doFetch(url, { headers: { "user-agent": USER_AGENT }, redirect: "manual", signal });
+  return async (url, signal, method = "GET") => {
+    const response = await doFetch(url, { method, headers: { "user-agent": USER_AGENT }, redirect: "manual", signal });
     const reader = response.body?.getReader();
     return {
       status: response.status,
       location: response.headers.get("location"),
       contentLength: Number(response.headers.get("content-length") ?? 0),
+      type: response.headers.get("content-type"),
+      modified: response.headers.get("last-modified"),
       body: {
         async *[Symbol.asyncIterator]() {
           if (!reader) return;
@@ -322,8 +329,8 @@ function fetchTransport(doFetch: typeof fetch): Transport {
 }
 
 interface FetchGuard {
-  /** bare hosts a sitemap file may be read from */
-  hosts: Set<string>;
+  /** bare hosts a sitemap file may be read from; null: any host */
+  hosts: Set<string> | null;
   allowPrivateHosts: boolean;
   transport: Transport;
   resolve: Resolve;
@@ -336,7 +343,7 @@ interface FetchGuard {
 async function guard(url: string, g: FetchGuard): Promise<void> {
   const u = new URL(url);
   if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error("not an http(s) address");
-  if (!g.hosts.has(bareHost(u.hostname))) throw new Error(`on another host (${u.hostname}); a sitemap file must be on the site's own host`);
+  if (g.hosts && !g.hosts.has(bareHost(u.hostname))) throw new Error(`on another host (${u.hostname}); a sitemap file must be on the site's own host`);
   if (g.allowPrivateHosts) return;
   const host = u.hostname.replace(/^\[|\]$/g, "");
   // An address written out is checked here (the socket does not look it up).
@@ -352,25 +359,28 @@ async function guard(url: string, g: FetchGuard): Promise<void> {
   }
 }
 
+/** Ask for an address, following redirects by hand so that each hop is held to the same rules. Within the time given, and never past the caller's own limit. */
+async function follow(url: string, g: FetchGuard, timeoutMs: number, method: "GET" | "HEAD" = "GET"): Promise<SitemapAnswer> {
+  const signal = g.signal ? AbortSignal.any([AbortSignal.timeout(timeoutMs), g.signal]) : AbortSignal.timeout(timeoutMs);
+  let current = url;
+  for (let hop = 0; ; hop++) {
+    await guard(current, g);
+    const answer = await g.transport(current, signal, method);
+    if (answer.status < 300 || answer.status >= 400) return answer;
+    answer.cancel();
+    if (!answer.location) throw new Error(`HTTP ${answer.status} with no Location`);
+    if (hop >= MAX_REDIRECTS) throw new Error("too many redirects");
+    current = new URL(answer.location, current).toString();
+  }
+}
+
 /**
  * Fetch one sitemap file. Redirects are followed by hand so each hop is held
  * to the same rules, and the body is counted as it arrives so an endless or
  * oversized response is dropped at the limit instead of being read whole.
  */
 async function fetchText(url: string, g: FetchGuard): Promise<string> {
-  // Thirty seconds a file, and never past the caller's own limit.
-  const signal = g.signal ? AbortSignal.any([AbortSignal.timeout(30_000), g.signal]) : AbortSignal.timeout(30_000);
-  let current = url;
-  let answer: SitemapAnswer;
-  for (let hop = 0; ; hop++) {
-    await guard(current, g);
-    answer = await g.transport(current, signal);
-    if (answer.status < 300 || answer.status >= 400) break;
-    answer.cancel();
-    if (!answer.location) throw new Error(`HTTP ${answer.status} with no Location`);
-    if (hop >= MAX_REDIRECTS) throw new Error("too many redirects");
-    current = new URL(answer.location, current).toString();
-  }
+  const answer = await follow(url, g, 30_000);
   if (answer.status < 200 || answer.status >= 300) {
     answer.cancel();
     throw new Error(`HTTP ${answer.status}`);
@@ -400,10 +410,10 @@ async function fetchText(url: string, g: FetchGuard): Promise<string> {
  * file that cannot be read is reported and skipped; it does not stop the
  * others.
  */
-function guardFor(hosts: string[], options: Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup" | "signal">): FetchGuard {
+function guardFor(hosts: string[] | null, options: Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup" | "signal">): FetchGuard {
   return {
     ...(options.signal ? { signal: options.signal } : {}),
-    hosts: new Set(hosts.map(bareHost)),
+    hosts: hosts && new Set(hosts.map(bareHost)),
     allowPrivateHosts: (options.allowPrivateHosts ?? false) || options.transport !== undefined,
     transport: options.transport ?? (options.fetch ? fetchTransport(options.fetch) : pinnedTransport(options.allowPrivateHosts ?? false, options.lookup ?? systemResolve)),
     resolve: options.lookup ?? systemResolve,
@@ -435,6 +445,46 @@ export async function readSiteFile(url: string, options: Pick<ReadSitemapOptions
     const said = /^HTTP (\d{3})/.exec(problem);
     const status = said ? Number(said[1]) : null;
     return { ok: false, status, problem, passing: passes(error, status) };
+  }
+}
+
+export interface FileFacts {
+  /** the file is there; it is not found; a web page is in its place; or there was no clear answer */
+  answer: "file" | "missing" | "page" | "unknown";
+  httpStatus: number | null;
+  size: number | null;
+  /** the date its server gives for it (Last-Modified) */
+  modifiedAt: string | null;
+  problem: string | null;
+}
+
+/**
+ * Ask the server a file is on whether it is there, how large it is and what
+ * date it gives, without fetching it. Files are often kept on another host
+ * than the site's, so any public address may be asked; the rest of the rules
+ * for a site's own files hold.
+ */
+export async function askFile(url: string, options: Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup" | "signal"> = {}): Promise<FileFacts> {
+  const g = guardFor(null, options);
+  const none = { httpStatus: null, size: null, modifiedAt: null };
+  const good = (a: SitemapAnswer) => a.status >= 200 && a.status < 300;
+  try {
+    let answer = await follow(url, g, filesConfig.askTimeoutMs, "HEAD");
+    answer.cancel();
+    // Some servers answer this short question wrongly. No file is called
+    // missing before it has been asked for the way a visitor would.
+    if (!good(answer)) {
+      answer = await follow(url, g, filesConfig.askTimeoutMs);
+      answer.cancel();
+    }
+    if (answer.status === 404 || answer.status === 410) return { ...none, answer: "missing", httpStatus: answer.status, problem: null };
+    if (!good(answer)) return { ...none, answer: "unknown", httpStatus: answer.status, problem: `HTTP ${answer.status}` };
+    if (/^\s*(?:text\/html|application\/xhtml\+xml)\b/i.test(answer.type ?? "")) return { ...none, answer: "page", httpStatus: answer.status, problem: null };
+    const given = Date.parse(answer.modified ?? "");
+    const dated = given <= Date.now() && new Date(given).getUTCFullYear() >= filesConfig.earliestYear;
+    return { answer: "file", httpStatus: answer.status, size: Number.isSafeInteger(answer.contentLength) && answer.contentLength > 0 ? answer.contentLength : null, modifiedAt: dated ? new Date(given).toISOString() : null, problem: null };
+  } catch (error) {
+    return { ...none, answer: "unknown", problem: (error instanceof Error ? error.message : String(error)).slice(0, 200) };
   }
 }
 

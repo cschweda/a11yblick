@@ -11,4 +11,5 @@ export { loadExceptions } from "./exceptions.ts";
 export { loadRuleMap, loadProof, loadTraps, scoredCriteria, notTestable, levelOf, RULE_MAP_DIR } from "./rule-map.ts";
 export { lowTrustWhy } from "./engine-compare.ts";
 export { normalizeUrl, inScope } from "./sitemap.ts";
+export type { FileFacts } from "./sitemap.ts";
 export { isPrivateAddress } from "@a11yblick/net-policy";

@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.59",
+  version: "1.0.60",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -962,6 +962,29 @@ export const voicecap = {
   childMinutes: 10,
 } as const;
 
+/** The files a site's pages link to (design §17.2). Listed for each site, never in the score. */
+export const files = {
+  /** What counts as a file: the ending of its address, by kind. */
+  endings: {
+    pdf: ["pdf"],
+    word: ["doc", "docx", "docm", "dot", "dotx"],
+    excel: ["xls", "xlsx", "xlsm", "xlsb"],
+    powerpoint: ["ppt", "pptx", "pptm", "pps", "ppsx"],
+  },
+  /** Files kept for one site, at most: a site can make up addresses without end. */
+  perSite: 20_000,
+  /** The server a file is on is asked for its date and size this often; sooner when it gave no clear answer. */
+  askAgainDays: 7,
+  unclearAgainDays: 1,
+  /** One file at a time, with this pause between two. */
+  askEveryMs: 250,
+  askTimeoutMs: 20_000,
+  /** Files asked about before the worker looks up to see what else there is to do. */
+  askAtOnce: 40,
+  /** A server that gives an earlier date than this has no date for the file. */
+  earliestYear: 1995,
+} as const;
+
 /**
  * Every setting a person running an instance may put in `deploy/.env`, in
  * the order `deploy/.env.example` lists them. That file is written from this
@@ -1083,5 +1106,5 @@ export const settings: readonly Setting[] = [
  */
 export const otherVariables = "see the comment above" as const;
 
-const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, openScreen, scanning, crawl, accounts, retention, ci, modules, mail, voicecap, settings } as const;
+const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, openScreen, scanning, crawl, accounts, retention, ci, modules, mail, voicecap, files, settings } as const;
 export default config;

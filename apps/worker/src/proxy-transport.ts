@@ -18,6 +18,8 @@ function answer(response: IncomingMessage): SitemapAnswer {
     status: response.statusCode ?? 0,
     location: response.headers.location ?? null,
     contentLength: Number(response.headers["content-length"] ?? 0),
+    type: response.headers["content-type"] ?? null,
+    modified: response.headers["last-modified"] ?? null,
     body: response,
     cancel: () => response.destroy(),
   };
@@ -56,8 +58,8 @@ function secureTunnel(target: URL, way: Way, signal: AbortSignal): Promise<TLSSo
   });
 }
 
-/** One GET inside the tunnel. */
-async function ask(target: URL, way: Way, signal: AbortSignal): Promise<SitemapAnswer> {
+/** One request inside the tunnel. */
+async function ask(target: URL, way: Way, signal: AbortSignal, method: "GET" | "HEAD"): Promise<SitemapAnswer> {
   const secure = await secureTunnel(target, way, signal);
   return new Promise((resolve, reject) => {
     // The request must use the tunnel and nothing else. Node ignores a
@@ -69,7 +71,7 @@ async function ask(target: URL, way: Way, signal: AbortSignal): Promise<SitemapA
     const agent = new HttpsAgent({ keepAlive: false });
     agent.createConnection = () => secure;
     const request = httpsRequest(
-      { host: target.hostname, port: Number(target.port || 443), method: "GET", path: `${target.pathname}${target.search}`, headers: { ...HEADERS, host: target.host }, signal, agent },
+      { host: target.hostname, port: Number(target.port || 443), method, path: `${target.pathname}${target.search}`, headers: { ...HEADERS, host: target.host }, signal, agent },
       (inner) => resolve(answer(inner)),
     );
     request.on("error", reject);
@@ -84,12 +86,12 @@ async function ask(target: URL, way: Way, signal: AbortSignal): Promise<SitemapA
 export function proxyTransport(proxyUrl: string, trust?: { ca: string }): SitemapTransport {
   const proxy = new URL(proxyUrl);
   const way: Way = { proxyHost: proxy.hostname, proxyPort: Number(proxy.port || 3128), ...(trust ? { ca: trust.ca } : {}) };
-  return async (url, signal) => {
+  return async (url, signal, method = "GET") => {
     const target = new URL(url);
     if (target.protocol === "http:") {
       // Plain HTTP: the proxy is sent the whole address.
       return new Promise<SitemapAnswer>((resolve, reject) => {
-        const request = httpRequest({ host: way.proxyHost, port: way.proxyPort, method: "GET", path: target.toString(), headers: { ...HEADERS, host: target.host }, signal }, (response) => {
+        const request = httpRequest({ host: way.proxyHost, port: way.proxyPort, method, path: target.toString(), headers: { ...HEADERS, host: target.host }, signal }, (response) => {
           if (response.headers["x-a11yblick-egress"] === "blocked") {
             response.destroy();
             reject(new Error("refused by the egress proxy"));
@@ -103,7 +105,7 @@ export function proxyTransport(proxyUrl: string, trust?: { ca: string }): Sitema
     // a file twice changes nothing on the site.
     for (let left = crawlConfig.cutConnectionTries; ; left--) {
       try {
-        return await ask(target, way, signal);
+        return await ask(target, way, signal, method);
       } catch (error) {
         if (left <= 1 || signal.aborted || (error as NodeJS.ErrnoException).code !== "ECONNRESET") throw error;
       }

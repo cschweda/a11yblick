@@ -1,7 +1,7 @@
 import { ownReport } from "../../../../utils/voicecap";
 import { core } from "../../../../utils/core";
 import { sendCsv } from "../../../../utils/csv";
-import { approvalFilter, issueFilter, pageFilter, reviewFilter } from "../../../../utils/filters";
+import { approvalFilter, fileFilter, issueFilter, pageFilter, reviewFilter } from "../../../../utils/filters";
 import { heavyHandler } from "../../../../utils/heavy";
 import { fail, record, siteOf } from "../../../../utils/http";
 import { noteSite } from "../../../../utils/notes";
@@ -29,6 +29,8 @@ export default heavyHandler(async (event) => {
             ? lib.exportCriteria(db, siteId)
             : name === "images-to-fix"
               ? lib.exportImages(db, siteId)
+              : name === "files"
+                ? lib.exportFiles(db, siteId, fileFilter(event))
               : name === "manual-approvals"
                 ? lib.exportApprovals(db, siteId, approvalFilter(event))
               : name === "screen-reader"

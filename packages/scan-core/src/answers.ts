@@ -31,6 +31,7 @@ export interface PageInfo {
   html: string;
   contentType: string;
   links: string[];
+  hiddenLinks: string[];
   content: string;
 }
 
@@ -45,6 +46,7 @@ export function checkPageInfo(value: unknown): PageInfo {
     html: text(v.html, 200_000),
     contentType: text(v.contentType, 200),
     links: texts(v.links, 5000, ADDRESS_MAX),
+    hiddenLinks: texts(v.hiddenLinks, 5000, ADDRESS_MAX),
     content: text(v.content, 2_000_000),
   };
 }

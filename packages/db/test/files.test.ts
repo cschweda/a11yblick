@@ -1,0 +1,172 @@
+import { FORMULA_VERSION, loadRuleMap } from "@a11yblick/scan-core";
+import { describe, expect, it } from "vitest";
+import config from "../../../a11yblick.config.ts";
+import { dueFiles, exportFiles, fileDetail, fileKind, fileList, finishScan, keepFileFacts, openDb, recordFiles, startScan, storePage, upsertSite } from "../src/index.ts";
+
+// The files a site's pages link to (design §17.2): which page links to which, as the pages were last read.
+const VERSIONS = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: FORMULA_VERSION } as never;
+const BASE = "https://one.test/";
+const PDF = "https://files.test/uploads/Annual%20Report.pdf";
+const DOC = "https://files.test/uploads/form.docx";
+
+function rig() {
+  const db = openDb(":memory:");
+  const site = upsertSite(db, { name: "One", baseUrl: BASE }).id;
+  const read = (path: string, links: string[] | undefined, status = "scanned") => {
+    const scan = startScan(db, site, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 1, state: "scanning" });
+    const { pageId } = storePage(db, site, scan, { url: BASE + path, status, statusReason: null, httpStatus: 200, title: "", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [], imageText: { asked: [], unread: 0 }, findings: [], ...(links ? { links } : {}), score: status === "scanned" ? { criteria: [{ criterion: "1.1.1", outcome: "passed" }], passed: 1, failed: 0, needsReview: 0, notApplicable: 0 } : null } as never, { map: loadRuleMap(), versionsChanged: false });
+    finishScan(db, scan, "completed");
+    return pageId;
+  };
+  const seen = () => fileList(db, site).rows.map((f) => [f.url, f.pages]);
+  return { db, site, read, seen };
+}
+
+describe("what counts as a file", () => {
+  it("goes by the ending of the address, whatever follows it", () => {
+    expect(fileKind("https://a.test/x.PDF?v=2")).toBe("pdf");
+    expect(["doc", "docx", "xls", "xlsx", "ppt", "pptx"].map((e) => fileKind(`https://a.test/x.${e}`))).toEqual(["word", "word", "excel", "excel", "powerpoint", "powerpoint"]);
+    for (const no of ["https://a.test/pdf", "https://a.test/x.pdf/about", "https://a.test/?file=x.pdf", "https://a.test/x.jpg", "nonsense"]) expect(fileKind(no), no).toBeNull();
+  });
+});
+
+describe("the files pages link to", () => {
+  it("are listed once each, with how many pages link to them", () => {
+    const { read, seen } = rig();
+    read("", [PDF, `${PDF}#page=3`, DOC, `${BASE}about`]);
+    read("about", [PDF]);
+    expect(seen()).toEqual([[PDF, 2], [DOC, 1]]);
+  });
+
+  it("leave the list when no page links to them any more, and keep their first date when they come back", () => {
+    const { db, read, seen, site } = rig();
+    read("", [PDF, DOC]);
+    const first = fileList(db, site).rows.find((f) => f.url === DOC)!.firstSeen;
+    read("", [PDF]);
+    expect(seen()).toEqual([[PDF, 1]]);
+    read("", [PDF, DOC]);
+    expect(fileList(db, site).rows.find((f) => f.url === DOC)!.firstSeen).toBe(first);
+  });
+
+  it("stay when a page could not be read, and go with a page that is gone", () => {
+    const { read, seen } = rig();
+    read("", [PDF]);
+    read("", undefined, "failed");
+    expect(seen()).toEqual([[PDF, 1]]);
+    read("", undefined, "gone");
+    expect(seen()).toEqual([]);
+  });
+
+  it("say on how many of the site's pages the links have been read", () => {
+    const { db, site, read } = rig();
+    read("", [PDF]);
+    const old = read("old", undefined);
+    expect(fileList(db, site)).toMatchObject({ pagesRead: 1, pagesInAll: 2 });
+    recordFiles(db, site, old, []);
+    expect(fileList(db, site)).toMatchObject({ pagesRead: 2, pagesInAll: 2 });
+  });
+
+  it("are on the list only while a page shows the link; those in a hidden part are kept apart", () => {
+    const { db, site, read } = rig();
+    const home = read("", [PDF, DOC]);
+    const about = read("about", [PDF]);
+    recordFiles(db, site, home, [PDF, `${PDF}#page=3`, DOC], [PDF, DOC]);
+    // One of the two links to the PDF is shown, so the page shows it.
+    expect(fileList(db, site)).toMatchObject({ files: 1, hiddenOnly: 1, rows: [{ url: PDF, pages: 2 }] });
+    recordFiles(db, site, about, [PDF], [PDF]);
+    expect(fileList(db, site).rows).toMatchObject([{ url: PDF, pages: 1 }]);
+    expect(fileList(db, site, { hidden: true }).rows).toMatchObject([{ url: DOC, pages: 0, hiddenPages: 1 }]);
+    const pdf = fileList(db, site).rows[0]!.id;
+    expect(fileDetail(db, site, pdf)!.pages).toMatchObject([{ url: BASE, shown: true }, { url: `${BASE}about`, shown: false }]);
+    recordFiles(db, site, home, [DOC]);
+    expect(fileList(db, site).rows.map((f) => f.url)).toEqual([DOC]);
+  });
+
+  it("belong to one site: another site's file is not opened through this one", () => {
+    const { db, site, read } = rig();
+    read("", [PDF]);
+    const id = fileList(db, site).rows[0]!.id;
+    const other = upsertSite(db, { name: "Two", baseUrl: "https://two.test/" }).id;
+    expect(fileDetail(db, site, id)!.pages.map((p) => p.url)).toEqual([BASE]);
+    expect(fileDetail(db, other, id)).toBeNull();
+  });
+
+  it("can be narrowed and sorted", () => {
+    const { db, site, read } = rig();
+    read("", [PDF, DOC]);
+    expect(fileList(db, site, { kind: "word" }).rows.map((f) => f.url)).toEqual([DOC]);
+    expect(fileList(db, site, { q: "annual report" }).rows.map((f) => f.url)).toEqual([PDF]);
+    expect(fileList(db, site, { sort: "name", dir: "desc" }).rows.map((f) => f.name)).toEqual(["form.docx", "Annual Report.pdf"]);
+    expect(fileList(db, site, { sort: "constructor" }).total).toBe(2);
+  });
+});
+
+describe("what a file's server says about it", () => {
+  const NOW = new Date("2027-01-10T12:00:00Z");
+  it("is asked once for a new file, and again when a week is over", () => {
+    const { db, site, read } = rig();
+    read("", [PDF]);
+    const [due] = dueFiles(db, 10, NOW);
+    expect(due!.url).toBe(PDF);
+    keepFileFacts(db, due!.id, { answer: "file", httpStatus: 200, size: 1234, modifiedAt: "2026-12-14T21:15:51.000Z", problem: null }, NOW);
+    expect(dueFiles(db, 10, NOW)).toEqual([]);
+    expect(dueFiles(db, 10, new Date("2027-01-18T12:00:00Z"))).toHaveLength(1);
+    expect(fileList(db, site).rows[0]).toMatchObject({ answer: "file", size: 1234, modifiedAt: "2026-12-14T21:15:51.000Z" });
+  });
+
+  it("is asked again the next day when there was no clear answer", () => {
+    const { db, read } = rig();
+    read("", [PDF]);
+    keepFileFacts(db, dueFiles(db, 1, NOW)[0]!.id, { answer: "unknown", httpStatus: 503, size: null, modifiedAt: null, problem: "HTTP 503" }, NOW);
+    expect(dueFiles(db, 10, new Date("2027-01-11T13:00:00Z"))).toHaveLength(1);
+  });
+
+  it("is not asked for a file no page links to", () => {
+    const { db, read } = rig();
+    read("", [PDF]);
+    read("", []);
+    expect(dueFiles(db, 10, NOW)).toEqual([]);
+  });
+
+  it("puts files without a date last, whichever way the dates run, and lists the broken links", () => {
+    const { db, site, read } = rig();
+    read("", [PDF, DOC, "https://files.test/new.pdf"]);
+    for (const f of dueFiles(db, 10, NOW)) keepFileFacts(db, f.id, f.url === DOC ? { answer: "missing", httpStatus: 404, size: null, modifiedAt: null, problem: null } : { answer: "file", httpStatus: 200, size: 1, modifiedAt: f.url === PDF ? "2020-01-01T00:00:00.000Z" : "2026-01-01T00:00:00.000Z", problem: null }, NOW);
+    expect(fileList(db, site, { sort: "date", dir: "asc" }).rows.map((f) => f.name)).toEqual(["Annual Report.pdf", "new.pdf", "form.docx"]);
+    expect(fileList(db, site, { sort: "date", dir: "desc" }).rows.map((f) => f.name)).toEqual(["new.pdf", "Annual Report.pdf", "form.docx"]);
+    expect(fileList(db, site, { answer: "broken" }).rows.map((f) => f.url)).toEqual([DOC]);
+    expect(fileList(db, site).broken).toBe(1);
+  });
+});
+
+describe("a site that makes up files without end", () => {
+  const many = (from: number, n: number) => Array.from({ length: n }, (_, i) => `https://files.test/${from + i}.pdf`);
+  it("fills its list and no more, and what no page links to makes room", () => {
+    const { db, site, read } = rig();
+    const page = read("", []);
+    const most = config.files.perSite;
+    for (let i = 0; i < most + 500; i += 5000) recordFiles(db, site, page, many(i, 5000));
+    recordFiles(db, site, page, many(0, most + 500));
+    expect(fileList(db, site)).toMatchObject({ files: most, full: true });
+    recordFiles(db, site, page, many(9_000_000, 3));
+    expect(fileList(db, site)).toMatchObject({ files: 3, full: false });
+    expect((db.prepare("select count(*) as n from files").get() as { n: number }).n).toBeLessThanOrEqual(most);
+  });
+  it("does not keep other sites' files waiting", () => {
+    const { db, site, read } = rig();
+    recordFiles(db, site, read("", []), many(0, 100));
+    const other = upsertSite(db, { name: "Two", baseUrl: "https://two.test/" }).id;
+    const page = db.prepare("insert into pages (site_id, url, first_seen, last_seen) values (?, 'https://two.test/', '', '') returning id").get(other) as { id: number };
+    recordFiles(db, other, page.id, [DOC]);
+    expect(dueFiles(db, 2).map((f) => f.url)).toContain(DOC);
+  });
+});
+
+it("downloads one row for each page that links to each file", () => {
+  const { db, site, read } = rig();
+  read("", [PDF]);
+  read("about", [PDF, DOC]);
+  const lines = [...exportFiles(db, site).lines];
+  expect(lines).toHaveLength(4);
+  expect(lines[0]).toContain("linked from");
+});

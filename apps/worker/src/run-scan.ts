@@ -1,5 +1,5 @@
 import config from "../../../a11yblick.config.ts";
-import { alert, finishScan, pruneSite, hasProofPicture, homePictureAt, isHome, saveFocus, saveUnread, saveHomePicture, saveProofPicture, saveShot, frontierClaim, frontierDone, frontierRelease, frontierReleaseAll, frontierSkip, notePage, setScanState, storeModuleRun, storePage, syncChecks, syncPagesFound, versionsChanged } from "@a11yblick/db";
+import { alert, finishScan, recordFiles, transaction, pruneSite, hasProofPicture, homePictureAt, isHome, saveFocus, saveUnread, saveHomePicture, saveProofPicture, saveShot, frontierClaim, frontierDone, frontierRelease, frontierReleaseAll, frontierSkip, notePage, setScanState, storeModuleRun, storePage, syncChecks, syncPagesFound, versionsChanged } from "@a11yblick/db";
 import type { Db, FrontierRow, SiteRow } from "@a11yblick/db";
 import { runModules } from "@a11yblick/module-api";
 import type { Module } from "@a11yblick/module-api";
@@ -165,9 +165,9 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
       if (scan.type === "incremental" && !givenUp) {
         const known = db
           .prepare(
-            "select p.lastmod, p.content_hash, p.latest_status, (select r.created_at from page_results r where r.id = p.latest_scanned_result_id) as scanned_at from pages p where p.site_id = ? and p.url = ?",
+            "select p.id, p.lastmod, p.content_hash, p.latest_status, (select r.created_at from page_results r where r.id = p.latest_scanned_result_id) as scanned_at from pages p where p.site_id = ? and p.url = ?",
           )
-          .get(site.id, row.url) as { lastmod: string | null; content_hash: string | null; latest_status: string | null; scanned_at: string | null } | undefined;
+          .get(site.id, row.url) as { id: number; lastmod: string | null; content_hash: string | null; latest_status: string | null; scanned_at: string | null } | undefined;
         // A page the last attempt could not read is always tried in full: skipped as
         // "unchanged", it would go on being shown as not read when it can be.
         // So is a page chosen for Proof that has no picture yet.
@@ -178,6 +178,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
           if (probe.status === "scanned" && probe.contentHash === known.content_hash) {
             frontierSkip(db, scanId, row.url, "unchanged since its last scan");
             offerLinks(db, scanId, probe.links, rules, (row.depth ?? 0) + 1);
+            transaction(db, () => recordFiles(db, site.id, known.id, probe.links, probe.hiddenLinks));
             syncPagesFound(db, scanId);
             db.prepare("update scans set last_progress_at = ? where id = ?").run(new Date().toISOString(), scanId);
             return;

@@ -8,6 +8,7 @@ import { stored, storedPairs, storedPopUp, storedTexts } from "./stored.ts";
 import { FORMULA_VERSION, levelOf, ratio, scoredCriteria } from "@a11yblick/scan-core/light";
 import { isAA, leftByPage } from "./standard.ts";
 import { imageCount } from "./images.ts";
+import { forgetFiles, recordFiles } from "./files.ts";
 import { ledgerPage, ledgerReview, ledgerScan } from "./ledger.ts";
 import type { LedgerScore } from "./ledger.ts";
 import type { CriterionOutcome, CrossFinding, Finding, PageResult, PageStatus, RuleMap, Versions } from "@a11yblick/scan-core";
@@ -415,10 +416,12 @@ export function storePage(db: Db, siteId: number, scanId: number, page: PageResu
         stored.pageGone++;
       }
       db.prepare("update review_items set present = 0 where page_id = ?").run(pageId);
+      forgetFiles(db, pageId);
     } else if (page.status === "scanned") {
       const issueIdsByCriterion = storeFindings(db, siteId, scanId, pageId, page, options, stored, touched);
       stored.resultId = storeResult(db, scanId, pageId, page, issueIdsByCriterion, at);
       storeReviewItems(db, siteId, scanId, pageId, page);
+      if (page.links) recordFiles(db, siteId, pageId, page.links, page.hiddenLinks, at);
     }
     // failed, blocked, unstable: the attempt is recorded and nothing else
     // moves. Occurrences on the page stay exactly as they were.
