@@ -78,7 +78,7 @@ beforeAll(async () => {
     });
   });
   origin = `http://localhost:${port}`;
-  server = spawn(process.execPath, [join(web, ".output/server/index.mjs")], {
+  server = spawn(process.execPath, ["--import", new URL("../../../corpus/lib/no-netlify.mjs", import.meta.url).href, join(web, ".output/server/index.mjs")], {
     cwd: web,
     env: { PATH: process.env.PATH ?? "", A11YBLICK_APP_DIR: web, A11YBLICK_DB: join(dir, "a11yblick.db"), A11YBLICK_ACCOUNTS_DB: join(dir, "accounts.db"), A11YBLICK_BACKUPS: join(dir, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(port), A11YBLICK_URL: origin, A11YBLICK_HELP_NAME: "Example Desk" },
     stdio: ["ignore", "pipe", "pipe"],
@@ -607,7 +607,7 @@ describe("roles", () => {
     const rebuildOn = async (as: Who) => ((await (await call(`/api/sites/${siteA}`, { as })).json()) as { rebuildOn: boolean }).rebuildOn;
     expect(await rebuildOn(who.admin)).toBe(false);
     expect((await call(`/api/sites/${siteA}/rebuild`, { as: who.admin, method: "POST", body: {} })).status).toBe(400);
-    for (const as of [who.viewer, who.editor]) expect((await put(as, good)).status).toBe(403);
+    for (const as of [who.viewer, who.editor]) for (const answer of [await put(as, good), await call(`/api/sites/${siteA}/rebuild-project`, { as })]) expect(answer.status).toBe(403);
     expect((await put(who.admin, { ...good, hook: "https://evil.test/build_hooks/0123456789abcdef" })).status).toBe(400);
     try {
       expect(await (await put(who.admin, good)).json()).toEqual({ ok: true, on: true });
@@ -615,6 +615,7 @@ describe("roles", () => {
       for (const as of [who.viewer, who.editor]) expect(await rebuildOn(as)).toBe(false);
       for (const as of [who.viewer, who.editor]) for (const method of ["GET", "POST"]) expect((await call(`/api/sites/${siteA}/rebuild`, { as, method, ...(method === "POST" ? { body: {} } : {}) })).status).toBe(403);
       for (const path of [`/api/sites/${siteA}`, `/api/sites/${siteA}/settings`, `/api/sites/${siteA}/rebuild`, `/sites/${siteA}/settings`, `/sites/${siteA}`, "/api/public/summary"]) expect(await (await call(path, { as: who.admin })).text(), path).not.toContain(secret);
+      expect(await (await call(`/api/sites/${siteA}/rebuild`, { as: who.admin })).json()).toEqual({ on: true, last: null, netlify: "building" });
       const log = JSON.stringify(auth.auditLog(accounts, { limit: 20 }));
       expect(log).toContain("site.rebuild-hook-set");
       expect(log).not.toContain(secret);

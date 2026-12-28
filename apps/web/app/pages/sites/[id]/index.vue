@@ -42,8 +42,15 @@ const scan = (type: "full" | "incremental") => act(type, `/api/sites/${id}/scan`
 const rebuild = ref(data.value.rebuild);
 watch(() => data.value.rebuild, (now) => (rebuild.value = now));
 const rebuilding = computed(() => rebuild.value?.state === "building");
+// What Netlify says of the newest build, whoever started it; not known until it was read once.
+const netlify = ref<"building" | "success" | "failed" | "canceled" | null>();
 const readRebuild = async () => {
-  rebuild.value = (await api<{ last: Rebuild | null }>(`/api/sites/${id}/rebuild`)).last;
+  const was = rebuilding.value;
+  const read = await api<{ last: Rebuild | null; netlify: "building" | "success" | "failed" | "canceled" | null }>(`/api/sites/${id}/rebuild`);
+  rebuild.value = read.last;
+  netlify.value = read.netlify;
+  // It has ended: show the scan that was asked for.
+  if (was && !rebuilding.value) await refresh();
 };
 async function startRebuild() {
   await act("rebuild", `/api/sites/${id}/rebuild`, {}, "");
@@ -51,7 +58,10 @@ async function startRebuild() {
   await readRebuild().catch(() => undefined);
 }
 let stopRebuild: (() => void) | undefined;
-onMounted(() => (stopRebuild = keepFresh(() => config.rebuild.everyMs, () => rebuilding.value && !document.hidden, readRebuild)));
+onMounted(() => {
+  if (data.value.rebuildOn) void readRebuild().catch(() => (netlify.value = null));
+  stopRebuild = keepFresh(() => config.rebuild.everyMs, () => data.value.rebuildOn && !document.hidden, readRebuild);
+});
 onBeforeUnmount(() => stopRebuild?.());
 
 const total = computed(() => o.value.score.passed + o.value.score.failed + o.value.score.waiting);
@@ -164,18 +174,19 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
             <div class="actions">
               <UButton v-if="data.isAdmin" :disabled="!!busy" @click="scan('full')">Scan now (full)</UButton>
               <UButton color="neutral" variant="outline" :disabled="!!busy" @click="scan('incremental')">Only what changed (incremental)</UButton>
-              <UButton v-if="data.rebuildOn" color="neutral" variant="outline" :disabled="!!busy || rebuilding || !!status.current" @click="startRebuild">Rebuild the site, then scan what changed</UButton>
+              <span v-if="data.rebuildOn" class="rebuild-ask">
+                <UButton color="neutral" variant="outline" :disabled="!!busy || rebuilding || !!status.current" @click="startRebuild">Rebuild, then scan what changed</UButton>
+                <RebuildBadge :state="netlify" :rebuild="rebuild" />
+              </span>
               <UButton v-if="status.current?.state === 'paused'" color="neutral" variant="outline" :disabled="!!busy" @click="act('resume', `/api/sites/${id}/resume`, {}, 'The scan is going again.')">Resume</UButton>
               <UButton v-if="status.queued" color="neutral" variant="ghost" :disabled="!!busy" @click="act('cq', `/api/sites/${id}/cancel`, { what: 'queued' }, 'The waiting scan was cancelled.')">Cancel the waiting scan</UButton>
               <UButton v-if="status.current && data.isAdmin" color="neutral" variant="ghost" :disabled="!!busy" @click="act('cr', `/api/sites/${id}/cancel`, { what: 'running' }, 'The scan is being cancelled.')">Cancel the running scan</UButton>
             </div>
+            <RebuildRunning v-if="data.rebuildOn && rebuilding && rebuild" :rebuild="rebuild" />
+            <p v-else-if="data.rebuildOn && rebuild?.state === 'done'" class="small muted" style="margin: 0.75rem 0 0">Last rebuilt from here <AppTime :at="rebuild.endedAt ?? rebuild.askedAt" format="short" />, and a scan of what changed was requested.</p>
             <NeedsLevel v-if="!data.isAdmin" can="Starting a full scan" level="Admin" />
-            <p class="hint">A full scan reads every page. An incremental scan reads new pages, pages whose content changed, pages the last scan could not read, and pages whose last result is older than the limit in Settings. It does not notice a change made only outside a page’s main content, such as in a shared header or footer: use a full scan after one. Either way, the score moves only when the scan completes.</p>
-            <div v-if="data.rebuildOn && rebuild" role="status">
-              <p v-if="rebuilding" class="notice-quiet small"><strong>Rebuilding on Netlify{{ rebuild.seen ? "" : ": waiting for the build to start" }}.</strong> Asked for <AppTime :at="rebuild.askedAt" format="short" />. The scan is requested when Netlify reports that the new version is live. This page may be closed.</p>
-              <p v-else-if="rebuild.state === 'failed'" class="sr-only">The last rebuild was not followed by a scan. The details are below.</p>
-              <p v-else class="small muted">Last rebuilt from here <AppTime :at="rebuild.endedAt ?? rebuild.askedAt" format="short" />, and a scan of what changed was requested.</p>
-            </div>
+            <p class="hint" style="margin-top: 1rem">A full scan reads every page. An incremental scan reads new pages, pages whose content changed, pages the last scan could not read, and pages whose last result is older than the limit in Settings. It does not notice a change made only outside a page’s main content, such as in a shared header or footer: use a full scan after one. Either way, the score moves only when the scan completes.</p>
+            <p v-if="data.rebuildOn && rebuild?.state === 'failed'" class="sr-only" role="status">The last rebuild was not followed by a scan. The details are below.</p>
             <RebuildFailed v-if="data.rebuildOn && rebuild?.state === 'failed'" :site="data.site" :rebuild="rebuild" />
             <p v-if="message" class="notice-quiet small" role="status">{{ message }}</p>
             <p v-if="error" class="error small" role="alert">{{ error }}</p>

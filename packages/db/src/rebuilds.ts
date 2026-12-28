@@ -54,17 +54,27 @@ export function rebuildHook(accounts: Db, siteId: number): RebuildHook | null {
   return hook && project ? { hook, project } : null;
 }
 
-/** Enter it. An empty hook keeps the one already there. */
+/** The project, also where only its ID was entered: the ID is no secret, and alone it starts nothing. */
+export const rebuildProject = (accounts: Db, siteId: number): string | null => projectId(String(read(accounts, HOOK + siteId)?.project ?? ""));
+
+/** Enter it. An empty hook keeps the one already there, or keeps the project's ID alone. */
 export function setRebuildHook(accounts: Db, siteId: number, input: { hook: string; project: string }): void {
   const hook = input.hook.trim() ? hookAddress(input.hook) : (rebuildHook(accounts, siteId)?.hook ?? null);
   // The address is not repeated: it may be a true one with a slip in it.
-  if (!hook) throw new Error("That is not the address of a Netlify build hook. It starts with https://api.netlify.com/build_hooks/.");
+  if (!hook && input.hook.trim()) throw new Error("That is not the address of a Netlify build hook. It starts with https://api.netlify.com/build_hooks/.");
   const project = projectId(input.project);
   if (!project) throw new Error("That is not a Netlify project ID. It has 36 characters, in five groups with dashes between them.");
   write(accounts, HOOK + siteId, { hook, project });
 }
 
-/** Take the hook away, and what is known of the last rebuild. */
+/** Take the hook away, and keep the project's ID, so that a new hook is all there is to enter. */
+export function removeRebuildHook(accounts: Db, siteId: number): void {
+  const project = rebuildProject(accounts, siteId);
+  forgetRebuilds(accounts, siteId);
+  if (project) write(accounts, HOOK + siteId, { hook: null, project });
+}
+
+/** Forget all of it. */
 export function forgetRebuilds(accounts: Db, siteId: number): void {
   accounts.prepare("delete from settings where key in (?, ?)").run(HOOK + siteId, STATE + siteId);
 }

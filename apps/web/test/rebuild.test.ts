@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as lib from "@a11yblick/db";
 import { rebuildTicket } from "../app/utils/rebuild-ticket.ts";
 import config from "../../../a11yblick.config.ts";
-import { askBadge, askRebuild, followRebuilds } from "../server/utils/rebuild.ts";
+import { askBadge, askRebuild, badgeNow, findProject, followRebuilds } from "../server/utils/rebuild.ts";
 
 const { auth } = lib;
 const HOOK = "https://api.netlify.com/build_hooks/0123456789abcdef01234567";
@@ -43,6 +43,41 @@ describe("rebuilding a site before its scan", () => {
       expect(() => auth.setRebuildHook(accounts, siteId, { hook, project: PROJECT }), hook).toThrow(/^(?!.*evil)That is not the address/);
     }
     expect(() => auth.setRebuildHook(accounts, siteId, { hook: "", project: "../x" })).toThrow(/project ID/);
+    expect(auth.rebuildHook(accounts, siteId)).toEqual({ hook: HOOK, project: PROJECT });
+  });
+  it("finds the project by the site's address, and never another site's nor for an internal one", async () => {
+    const at = (address: string) => async () => [{ address, family: address.includes(":") ? 6 : 4 }];
+    const says = (body: unknown, status = 200) => (async (url: string | URL) => (calls.push({ url: String(url) }), new Response(JSON.stringify(body), { status }))) as typeof fetch;
+    const it = { id: PROJECT, custom_domain: "www.example.org", ssl_url: "https://www.example.org" };
+    expect(await findProject("https://www.example.org/", says(it), at("75.2.60.5"))).toBe(PROJECT);
+    expect(calls.map((c) => c.url)).toEqual(["https://api.netlify.com/api/v1/sites/www.example.org"]);
+    expect(await findProject("https://www.example.org/", says({ ...it, custom_domain: "other.example.org", ssl_url: null }), at("75.2.60.5"))).toBeNull();
+    expect(await findProject("https://www.example.org/", says({ code: 401 }, 401), at("75.2.60.5"))).toBeNull();
+    expect(await findProject("https://www.example.org/", says({ ...it, id: "../x" }), at("75.2.60.5"))).toBeNull();
+    calls = [];
+    for (const [address, ip] of [["https://www.example.org/part/", "75.2.60.5"], ["https://intranet.example.org/", "10.1.2.3"], ["https://intranet.example.org/", "fd00::1"], ["http://www.example.org/", "75.2.60.5"], ["https://www.example.org:8443/", "75.2.60.5"]] as const) expect(await findProject(address, says(it), at(ip)), address).toBeNull();
+    expect(calls).toEqual([]);
+  });
+  it("asks Netlify once for all who look at the badge within the same few seconds", async () => {
+    const own = "00000000-1111-4222-8333-555555555555";
+    badge = "building";
+    expect(await Promise.all([badgeNow(own, get, 1000), badgeNow(own, get, 2000)])).toEqual(["building", "building"]);
+    expect(calls).toHaveLength(1);
+    badge = "failed";
+    expect(await badgeNow(own, get, 1000 + config.rebuild.everyMs)).toBe("failed");
+    expect(calls).toHaveLength(2);
+  });
+  it("keeps a project ID entered before its webhook, and when the webhook is removed", async () => {
+    auth.removeRebuildHook(accounts, siteId);
+    expect([auth.rebuildHook(accounts, siteId), auth.rebuildProject(accounts, siteId)]).toEqual([null, PROJECT]);
+    await expect(ask()).rejects.toThrow();
+    expect(calls).toEqual([]);
+    auth.forgetRebuilds(accounts, siteId);
+    expect(auth.rebuildProject(accounts, siteId)).toBeNull();
+    auth.setRebuildHook(accounts, siteId, { hook: "", project: PROJECT });
+    expect([auth.rebuildHook(accounts, siteId), auth.rebuildProject(accounts, siteId)]).toEqual([null, PROJECT]);
+    auth.setRebuildHook(accounts, siteId, { hook: HOOK, project: PROJECT });
+    auth.setRebuildHook(accounts, siteId, { hook: "", project: PROJECT });
     expect(auth.rebuildHook(accounts, siteId)).toEqual({ hook: HOOK, project: PROJECT });
   });
   it("scans what changed once the new version is live, and not on the success of the build before", async () => {

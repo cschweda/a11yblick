@@ -1,3 +1,5 @@
+import { lookup } from "node:dns/promises";
+import { BlockList } from "node:net";
 import type * as Library from "@a11yblick/db";
 import config from "../../../../a11yblick.config.ts";
 
@@ -23,6 +25,44 @@ export async function askBadge(project: string, get: typeof fetch = fetch): Prom
   } catch {
     return null;
   }
+}
+
+const inside = new BlockList();
+for (const [net, bits] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.168.0.0", 16]] as const) inside.addSubnet(net, bits, "ipv4");
+for (const [net, bits] of [["::", 127], ["fc00::", 7], ["fe80::", 10]] as const) inside.addSubnet(net, bits, "ipv6");
+
+/**
+ * The Netlify project behind a site's address, or null. Netlify tells it
+ * without a key for some projects and not for others. Not asked for:
+ * - a site at a part of an address (example.org/part/): the answer would be
+ *   the project of the whole address, which can be another site's;
+ * - a site on an internal network, whose name is nobody else's business.
+ */
+export async function findProject(baseUrl: string, get: typeof fetch = fetch, resolve: (host: string) => Promise<{ address: string; family: number }[]> = (host) => lookup(host, { all: true })): Promise<string | null> {
+  try {
+    const { hostname, pathname, protocol, port } = new URL(baseUrl);
+    if (pathname !== "/" || protocol !== "https:" || port) return null;
+    const found = await resolve(hostname);
+    if (!found.length || found.some((a) => inside.check(a.address, a.family === 6 ? "ipv6" : "ipv4"))) return null;
+    const response = await get(`https://api.netlify.com/api/v1/sites/${encodeURIComponent(hostname)}`, { redirect: "error", signal: AbortSignal.timeout(limits.timeoutMs) });
+    if (!response.ok) return null;
+    const { id, custom_domain, ssl_url } = (await response.json()) as Record<string, unknown>;
+    const known = [custom_domain, URL.canParse(String(ssl_url)) ? new URL(String(ssl_url)).hostname : null];
+    return known.includes(hostname) && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(String(id)) ? String(id) : null;
+  } catch {
+    return null;
+  }
+}
+
+const lately = new Map<string, { at: number; badge: Promise<Badge> }>();
+/** The badge for a screen: read once for all who are looking, however many they are. */
+export function badgeNow(project: string, get: typeof fetch = fetch, now: number = Date.now()): Promise<Badge> {
+  const kept = lately.get(project);
+  // A little under the time between two looks, so that each look sees a new one.
+  if (kept && now - kept.at < limits.everyMs * 0.8) return kept.badge;
+  const badge = askBadge(project, get);
+  lately.set(project, { at: now, badge });
+  return badge;
 }
 
 /** Start the build. Returns why it could not be, or null. */

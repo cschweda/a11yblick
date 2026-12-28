@@ -7,7 +7,7 @@ interface Settings {
 }
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, refresh } = await usePageData<{ canEdit: boolean; isAdmin: boolean; isSuper: boolean; fileNames: boolean; neverScanned: boolean; rebuildProject: string | null; settings: Settings; timeZone: string }>(`/api/sites/${id}/settings`);
+const { data, refresh } = await usePageData<{ canEdit: boolean; isAdmin: boolean; isSuper: boolean; fileNames: boolean; neverScanned: boolean; rebuildProject: string | null; rebuildHooked: boolean; settings: Settings; timeZone: string }>(`/api/sites/${id}/settings`);
 const s = data.value.settings;
 const site = computed(() => ({ id, name: data.value.settings.name, baseUrl: data.value.settings.baseUrl }));
 const off = !data.value.isAdmin;
@@ -91,6 +91,15 @@ async function scanNow() {
 const hook = ref("");
 const project = ref(data.value.rebuildProject ?? "");
 const hookSaid = ref("");
+// Not entered yet: Netlify may tell it for this site's address. Nothing is saved until the form is.
+const projectFound = ref(false);
+onMounted(async () => {
+  if (!data.value.isSuper || data.value.rebuildProject) return;
+  const { project: found } = await api<{ project: string | null }>(`/api/sites/${id}/rebuild-project`).catch(() => ({ project: null }));
+  if (!found || project.value) return;
+  project.value = found;
+  projectFound.value = true;
+});
 const hookError = ref("");
 async function saveHook(remove = false) {
   hookSaid.value = "";
@@ -98,9 +107,8 @@ async function saveHook(remove = false) {
   try {
     await api(`/api/sites/${id}/rebuild-hook`, { method: "PUT", body: remove ? { remove } : { hook: hook.value, project: project.value } });
     hook.value = "";
-    if (remove) project.value = "";
-    hookSaid.value = remove ? "Removed. The rebuild button is gone from this site’s overview." : "Saved. The rebuild button is on this site’s overview.";
     await refresh();
+    hookSaid.value = remove ? "The webhook was removed, and the rebuild button is gone from this site’s overview. The project ID was kept." : data.value.rebuildHooked ? "Saved. The rebuild button is on this site’s overview." : "The project ID is saved. The rebuild button appears once a webhook is saved too.";
   } catch (e) {
     hookError.value = (e as Error).message;
   }
@@ -255,13 +263,22 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
         <p class="small muted">For a site that shows new content only after it is rebuilt. With a webhook here, admins get a button on its overview that rebuilds the site and then scans what changed. Without one, there is no button.</p>
       </div>
       <form class="col-8 form" @submit.prevent="saveHook()">
-        <div class="field"><label for="hook">Webhook address</label><input id="hook" v-model="hook" type="password" class="inp full mono" autocomplete="off" spellcheck="false" :required="!data.rebuildProject" aria-describedby="hook-h" /><p id="hook-h" class="hint">{{ data.rebuildProject ? "A webhook is saved. Leave this empty to keep it, or paste a new one to replace it." : "On Netlify: the project’s configuration, then Build hooks. Choose the branch the live site is built from." }} Anyone who has this address can start a build, so it is never shown again.</p></div>
-        <div class="field"><label for="project">Project ID</label><input id="project" v-model="project" class="inp full mono" autocomplete="off" spellcheck="false" required aria-describedby="project-h" /><p id="project-h" class="hint">On Netlify: the project’s configuration, General. It is how a11yblick sees when the rebuild has finished. It is not a secret.</p></div>
+        <!-- Text fields, not password fields: a browser fills a password field, and the field beside it, with the reader's own sign-in. The address is masked by style. -->
+        <div class="field">
+          <label for="hook">Webhook address</label>
+          <input id="hook" v-model="hook" type="text" name="netlify-build-hook" class="inp full mono masked" autocomplete="off" autocapitalize="none" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore="true" :placeholder="data.rebuildHooked ? '•'.repeat(32) : undefined" aria-describedby="hook-h" />
+          <p id="hook-h" class="hint">{{ data.rebuildHooked ? "✓ A webhook is saved: the dots stand for it. Leave this as it is to keep it, or paste a new one to replace it." : "No webhook is saved. On Netlify: Project configuration, Developer settings, Continuous deployment, Build hooks. Choose the branch the live site is built from." }} Anyone who has this address can start a build, so it is never shown again.</p>
+        </div>
+        <div class="field">
+          <label for="project">Project ID</label>
+          <input id="project" v-model="project" type="text" name="netlify-project-id" class="inp full mono" autocomplete="off" autocapitalize="none" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore="true" required aria-describedby="project-h" />
+          <p id="project-h" class="hint"><strong v-if="projectFound && !data.rebuildProject">Filled in from Netlify, by this site’s address, and not saved yet. </strong>On Netlify it is called “App ID” (Manage, below the project’s name) or “Project ID” (Project configuration, General). It is how a11yblick sees when the rebuild has finished. It is not a secret.</p>
+        </div>
         <p v-if="hookError" class="error" role="alert">{{ hookError }}</p>
         <p v-if="hookSaid" class="notice-quiet" role="status">{{ hookSaid }}</p>
         <div style="display: flex; flex-wrap: wrap; gap: 0.75rem">
-          <UButton type="submit">Save the webhook</UButton>
-          <UButton v-if="data.rebuildProject" type="button" color="neutral" variant="outline" @click="saveHook(true)">Remove the webhook</UButton>
+          <UButton type="submit">Save</UButton>
+          <UButton v-if="data.rebuildHooked" type="button" color="neutral" variant="outline" @click="saveHook(true)">Remove the webhook</UButton>
         </div>
       </form>
     </section>
