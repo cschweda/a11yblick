@@ -6,6 +6,14 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.70] - 2026-12-28
+
+### Added
+
+- **Who has access, in one table.** Admin → People opens with every account: name, email address, level, sites, days of access left, last sign-in, and a Revoke button in the row that asks once more. Above it stand the number of people at each level, how many end within 7 days, and how many are revoked or ended. A revoked account can be restored there.
+- **Access that ends by itself.** An editor’s or an auditor’s access ends 30 days after they accept the invitation. A superadmin can choose from 3 to 365 days, or no end. At the end an open session stops and the account signs nobody in; the account and the record of what it did stay, and the access can be renewed. The person sees a notice during the last 7 days. Admins and superadmins have no end date. Accounts that already exist have none until one is set.
+- **Admins manage editors and auditors:** they invite them, change one into the other, set an editor’s sites, and revoke or restore their access, after giving their password and code again. Only a superadmin can invite, change or remove an admin or a superadmin, reset a password, turn off somebody’s two-step sign-in, lift a sign-in lock, or choose how long access lasts.
+
 ## [1.0.69] - 2026-12-28
 
 ### Added

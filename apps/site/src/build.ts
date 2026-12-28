@@ -343,14 +343,14 @@ const files = `<section class="plain" id="files" aria-labelledby="files-h">
 const roles = `<section class="plain" id="roles" aria-labelledby="roles-h">
 <p class="label">Accounts</p>
 <h2 id="roles-h">Four access levels</h2>
-<p class="lede" style="margin-top:1rem">Accounts are by invitation. Each has one of four levels, and the server checks the level at every request. Two-step sign-in is required of superadmins and admins unless a superadmin changes that setting.</p>
+<p class="lede" style="margin-top:1rem">Accounts are by invitation. Each has one of four levels, and the server checks the level at every request. Two-step sign-in is required of superadmins and admins unless a superadmin changes that setting. The access of an editor or an auditor ends by itself 30 days after the invitation is accepted, unless a superadmin chooses another period, from 3 to 365 days, or no end. Admins and superadmins have no end date.</p>
 <div ${WRAP} style="margin-top:1.25rem">
 <table>
 <caption ${CAPTION}>What each access level can see and do</caption>
 <thead><tr><th scope="col">Level</th><th scope="col">Sees</th><th scope="col">Can do</th><th scope="col">Cannot do</th></tr></thead>
 <tbody>
 <tr><th scope="row">Superadmin</th><td>Everything</td><td>Everything, including people and their access, the public summary, settings of the whole app, and deleting a site</td><td>Change or delete an entry in the scan ledger, or a note: the app offers no way to do it</td></tr>
-<tr><th scope="row">Admin</th><td>Every site, and the admin screens</td><td>Add sites, change their settings, start full scans, rebuild a site, and mark a finding as a false positive</td><td>Manage people, the public summary or settings of the whole app, or delete a site</td></tr>
+<tr><th scope="row">Admin</th><td>Every site, and the admin screens</td><td>Add sites, change their settings, start full scans, rebuild a site, mark a finding as a false positive, and invite, change and remove editors and auditors</td><td>Invite, change or remove an admin or a superadmin, reset a password, change the public summary or settings of the whole app, or delete a site</td></tr>
 <tr><th scope="row">Editor</th><td>The sites they are given</td><td>Scan what changed or single pages, decide what waits for a person, write notes, and download and share reports</td><td>Start full scans or rebuilds, change settings, or mark a finding as a false positive</td></tr>
 <tr><th scope="row">Auditor</th><td>Every site: scores, issues, files, settings, evidence and the ledger</td><td>Read, print and download reports</td><td>Change or start anything</td></tr>
 </tbody>

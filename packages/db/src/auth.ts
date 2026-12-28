@@ -21,8 +21,8 @@ export function openAuthDb(path: string): Db {
 
 /**
  * superadmin: everything. admin: every site and its settings, scans, reports
- * and the admin screens, but not people, the public summary, sign-in locks or
- * deleting a site. editor: the sites they are given, to scan and set up.
+ * and the admin screens, and editors and auditors as people; not other admins,
+ * the public summary, passwords, sign-in locks or deleting a site. editor: the sites they are given, to scan and set up.
  * viewer ("Auditor" on screen): every site, to read, print and download, and nothing to change or start.
  */
 export type Role = "superadmin" | "admin" | "editor" | "viewer";
@@ -43,13 +43,19 @@ export interface User {
   time_zone: string | null;
   created_at: string;
   disabled_at: string | null;
+  /** when the access of an editor or an auditor ends; null: no end */
+  access_until: string | null;
   locked_until: string | null;
   /** 1: a code from an authenticator app is asked for after the password */
   two_step: 0 | 1;
 }
 
-const USER_COLUMNS = `id, email, name, ${ROLE_SQL}, theme, time_zone, created_at, disabled_at, (select locked_until from login_state where login_state.email = users.email) as locked_until, exists (select 1 from two_step where user_id = users.id and confirmed_at is not null) as two_step`;
+const USER_COLUMNS = `id, email, name, ${ROLE_SQL}, theme, time_zone, created_at, disabled_at, access_until, (select locked_until from login_state where login_state.email = users.email) as locked_until, exists (select 1 from two_step where user_id = users.id and confirmed_at is not null) as two_step`;
 const iso = (date: Date = new Date()) => date.toISOString();
+/** Has this account's time run out? Asked at every request, so nothing has to run at that moment. */
+export const accessEnded = (user: { access_until: string | null }, now: Date = new Date()): boolean => user.access_until !== null && user.access_until <= iso(now);
+/** Disabled, or past the end of its access: nobody gets in with it, and nothing its owner made works any longer. */
+const shut = (user: { disabled_at: string | null; access_until: string | null }, now: Date): boolean => user.disabled_at !== null || accessEnded(user, now);
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 const newToken = () => randomBytes(32).toString("base64url");
 
@@ -183,10 +189,10 @@ async function prepareUser(input: NewUser): Promise<{ email: string; name: strin
 }
 
 /** Write the account. No pause: callers put it in one transaction with whatever gave the right to make it. */
-function insertUser(db: Db, user: { email: string; name: string; role: Role; hash: string }, siteIds: number[]): User {
+function insertUser(db: Db, user: { email: string; name: string; role: Role; hash: string }, siteIds: number[], accessUntil: string | null = null): User {
   if (db.prepare("select 1 from users where email = ?").get(user.email)) throw new Error("There is already an account with that email address.");
   const at = iso();
-  const id = Number(db.prepare("insert into users (email, name, role, superadmin, password_hash, password_changed_at, created_at) values (?, ?, ?, ?, ?, ?, ?)").run(user.email, user.name, ...stored(user.role), user.hash, at, at).lastInsertRowid);
+  const id = Number(db.prepare("insert into users (email, name, role, superadmin, password_hash, password_changed_at, created_at, access_until) values (?, ?, ?, ?, ?, ?, ?, ?)").run(user.email, user.name, ...stored(user.role), user.hash, at, at, accessUntil).lastInsertRowid);
   for (const siteId of siteIds) db.prepare("insert or ignore into site_access (user_id, site_id) values (?, ?)").run(id, siteId);
   return getUser(db, id)!;
 }
@@ -200,12 +206,14 @@ export function getUser(db: Db, id: number): User | null {
   return (db.prepare(`select ${USER_COLUMNS} from users where id = ?`).get(id) as User | undefined) ?? null;
 }
 
-export function listUsers(db: Db): (User & { siteIds: number[]; sessions: number })[] {
+export function listUsers(db: Db): (User & { siteIds: number[]; sessions: number; last_sign_in: string | null })[] {
   const users = db.prepare(`select ${USER_COLUMNS} from users order by name collate nocase`).all() as unknown as User[];
   return users.map((user) => ({
     ...user,
     siteIds: (db.prepare("select site_id from site_access where user_id = ? order by site_id").all(user.id) as { site_id: number }[]).map((r) => r.site_id),
     sessions: (db.prepare("select count(*) as n from sessions where user_id = ? and expires_at > ?").get(user.id, iso()) as { n: number }).n,
+    // Accepting an invitation signs the person in as well.
+    last_sign_in: (db.prepare("select max(at) as at from audit_log where user_id = ? and action in ('sign-in', 'invitation.accepted')").get(user.id) as { at: string | null }).at,
   }));
 }
 
@@ -215,7 +223,7 @@ export function userCount(db: Db): number {
 
 /** Is this the user's password? For confirming who is asking before a change to the account itself. */
 export async function checkPassword(db: Db, userId: number, password: string): Promise<boolean> {
-  const row = db.prepare("select password_hash from users where id = ? and disabled_at is null").get(userId) as { password_hash: string } | undefined;
+  const row = db.prepare("select password_hash from users where id = ? and disabled_at is null and (access_until is null or access_until > ?)").get(userId, iso()) as { password_hash: string } | undefined;
   return row ? verifyPassword(password, row.password_hash) : false;
 }
 
@@ -388,7 +396,7 @@ function isTimeZone(name: string): boolean {
   }
 }
 
-export function updateUser(db: Db, userId: number, change: { name?: string; role?: Role; theme?: User["theme"]; timeZone?: string | null; disabled?: boolean; siteIds?: number[] }): User {
+export function updateUser(db: Db, userId: number, change: { name?: string; role?: Role; theme?: User["theme"]; timeZone?: string | null; disabled?: boolean; siteIds?: number[]; /** days of access from now; null: no end */ accessDays?: number | null }, now: Date = new Date()): User {
   return transaction(db, () => {
     const before = getUser(db, userId);
     if (!before) throw new Error("No such user.");
@@ -412,12 +420,18 @@ export function updateUser(db: Db, userId: number, change: { name?: string; role
       db.prepare("update users set disabled_at = ? where id = ?").run(change.disabled ? iso() : null, userId);
       if (change.disabled) db.prepare("delete from sessions where user_id = ?").run(userId);
     }
+    // The end of access. Whoever becomes an admin has none; whoever stops being one gets the usual time.
+    const role = change.role ?? before.role;
+    if (!isTemporary(role)) db.prepare("update users set access_until = null where id = ?").run(userId);
+    else if (change.accessDays !== undefined || !isTemporary(before.role)) db.prepare("update users set access_until = ? where id = ?").run(accessEnd(accessDays(role, change.accessDays), now), userId);
     // Invitations and links to choose a new password stand on their maker's
     // authority: when that goes, so do the unused ones, and they do not come
     // back with it.
     const after = getUser(db, userId)!;
+    for (const made of db.prepare(`select id, ${ROLE_SQL} from invitations where created_by = ? and accepted_at is null and revoked_at is null`).all(userId) as { id: number; role: Role }[]) {
+      if (after.disabled_at || !mayManage(after.role, made.role)) db.prepare("update invitations set revoked_at = ? where id = ?").run(iso(), made.id);
+    }
     if (after.disabled_at || after.role !== "superadmin") {
-      db.prepare("update invitations set revoked_at = ? where created_by = ? and accepted_at is null and revoked_at is null").run(iso(), userId);
       db.prepare("update password_resets set ended_at = ? where created_by = ? and ended_at is null").run(iso(), userId);
     }
     if (after.disabled_at) endResets(db, userId, iso());
@@ -441,6 +455,20 @@ export function canSee(db: Db, user: Pick<User, "id" | "role">, siteId: number):
 export function canEdit(db: Db, user: Pick<User, "id" | "role">, siteId: number): boolean {
   return isAdmin(user.role) || (user.role === "editor" && canSee(db, user, siteId));
 }
+
+export const ACCESS: { defaultDays: number; leastDays: number; mostDays: number } = config.accounts.access;
+/** Only these two have an end to their access, and only these two may be managed by an admin. */
+export const isTemporary = (role: Role): boolean => role === "editor" || role === "viewer";
+/** May somebody with this role invite, change or remove somebody with that one? A superadmin anyone, an admin editors and auditors. */
+export const mayManage = (by: Role, role: Role): boolean => by === "superadmin" || (by === "admin" && isTemporary(role));
+/** The days of access for this role, checked. Null: no end. */
+function accessDays(role: Role, days: number | null | undefined): number | null {
+  if (!isTemporary(role) || days === null) return null;
+  const n = days ?? ACCESS.defaultDays;
+  if (!Number.isInteger(n) || n < ACCESS.leastDays || n > ACCESS.mostDays) throw new Error(`Access lasts between ${ACCESS.leastDays} and ${ACCESS.mostDays} days.`);
+  return n;
+}
+const accessEnd = (days: number | null, now: Date): string | null => (days === null ? null : iso(new Date(now.getTime() + days * 86_400_000)));
 
 /** The site ids this user may see; null for "all of them". */
 export function visibleSites(db: Db, user: Pick<User, "id" | "role">): number[] | null {
@@ -509,7 +537,7 @@ export const SESSION = {
 
 export type LoginResult =
   | { ok: true; token: string; csrf: string; user: User; expiresAt: string }
-  | { ok: false; reason: "invalid" | "locked" | "rate-limited" | "busy" | "code-needed" | "wrong-code"; retryAfterSeconds?: number };
+  | { ok: false; reason: "invalid" | "locked" | "rate-limited" | "busy" | "code-needed" | "wrong-code" | "ended"; retryAfterSeconds?: number };
 
 // Verified when the email is unknown, so that a wrong address takes as long
 // as a wrong password.
@@ -623,8 +651,11 @@ export async function login(db: Db, input: { email: string; password: string; ip
   // changed or an account disabled while this sign-in was being checked
   // ends it here, so "every session ends" cannot be outrun.
   return transaction(db, (): LoginResult => {
-    const current = account ? (db.prepare("select password_hash, disabled_at from users where id = ?").get(account.id) as { password_hash: string; disabled_at: string | null } | undefined) : undefined;
-    const right = good && account && current && !current.disabled_at && current.password_hash === account.password_hash;
+    const current = account ? (db.prepare("select password_hash, disabled_at, access_until from users where id = ?").get(account.id) as { password_hash: string; disabled_at: string | null; access_until: string | null } | undefined) : undefined;
+    const known = good && account && current && !current.disabled_at && current.password_hash === account.password_hash;
+    // Said only to whoever knows the password: to anybody else it is a wrong one.
+    const ended = Boolean(known && accessEnded(current, now));
+    const right = known && !ended;
     // The second step, for someone who has turned it on. Only a right password gets this far.
     const asksForCode = right && getUser(db, account.id)!.two_step === 1;
     if (asksForCode && !input.code?.trim()) {
@@ -646,9 +677,9 @@ export async function login(db: Db, input: { email: string; password: string; ip
         audit(db, { userId: account?.id ?? null, actor: email || "unknown", action: "account.locked", detail: { failures: reserved.failures, minutes: reserved.lockMinutes }, ip });
         if (account) db.prepare("insert into notices (at, kind, message) values (?, 'lockout', ?)").run(at, `${email} was locked for ${reserved.lockMinutes} minutes after ${reserved.failures} failed sign-ins in a row.`);
       }
-      audit(db, { userId: account?.id ?? null, actor: email || "unknown", action: "sign-in.failed", ...(right ? { detail: { step: "the password was right, the code was not" } } : {}), ip });
+      audit(db, { userId: account?.id ?? null, actor: email || "unknown", action: "sign-in.failed", ...(right ? { detail: { step: "the password was right, the code was not" } } : ended ? { detail: { step: "the password was right, and the access of this account has ended" } } : {}), ip });
       // The same answer whether the address or the password was wrong.
-      return { ok: false, reason: right ? "wrong-code" : "invalid" };
+      return { ok: false, reason: right ? "wrong-code" : ended ? "ended" : "invalid" };
     }
     if (rehash) db.prepare("update users set password_hash = ? where id = ? and password_hash = ?").run(rehash, account.id, account.password_hash);
     db.prepare("delete from login_state where email = ?").run(email);
@@ -686,7 +717,7 @@ export function sessionAlive(db: Db, session: { id: number; csrf: string; user: 
   if (!row || row.user_id !== session.user.id || row.csrf !== session.csrf) return null;
   if (row.expires_at <= iso(now) || row.last_seen_at < iso(new Date(now.getTime() - SESSION.idleMinutes * 60_000))) return null;
   const user = getUser(db, row.user_id);
-  return user && !user.disabled_at ? user : null;
+  return user && !shut(user, now) ? user : null;
 }
 
 /** The session this token names, if it is still good. Seeing it keeps it alive. */
@@ -700,7 +731,7 @@ export function sessionFor(db: Db, token: string | undefined | null, now: Date =
     return null;
   }
   const user = getUser(db, row.user_id);
-  if (!user || user.disabled_at) {
+  if (!user || shut(user, now)) {
     db.prepare("delete from sessions where id = ?").run(row.id);
     return null;
   }
@@ -744,26 +775,37 @@ export interface InvitationRow {
   expires_at: string;
   accepted_at: string | null;
   revoked_at: string | null;
+  /** days of access, from the day it is accepted; null: no end */
+  access_days: number | null;
 }
 
 /** Make an invitation. The token is returned once, to be put in a link and copied; it is not stored. */
-export function invite(db: Db, input: { email: string; role: Role; siteIds?: number[]; createdBy: number }, now: Date = new Date()): { token: string; invitation: InvitationRow } {
+export function invite(db: Db, input: { email: string; role: Role; siteIds?: number[]; createdBy: number; /** null: no end; left out: the usual time */ accessDays?: number | null }, now: Date = new Date()): { token: string; invitation: InvitationRow } {
   const email = normalEmail(input.email);
   if (!ROLES.includes(input.role)) throw new Error("That is not a role.");
   if (db.prepare("select 1 from users where email = ?").get(email)) throw new Error("There is already an account with that email address.");
+  const days = accessDays(input.role, input.accessDays);
   const token = newToken();
   return transaction(db, () => {
-    // A new invitation replaces any earlier one for the same address.
+    const by = getUser(db, input.createdBy);
+    if (!by || shut(by, now) || !mayManage(by.role, input.role)) throw new Error("Only a superadmin can invite an admin or a superadmin.");
+    // A new invitation replaces any earlier one for the same address, which must be theirs to end.
+    const waiting = db.prepare(`select ${ROLE_SQL} from invitations where email = ? and accepted_at is null and revoked_at is null and expires_at > ?`).all(email, iso(now)) as { role: Role }[];
+    if (waiting.some((w) => !mayManage(by.role, w.role))) throw new Error("A superadmin has already invited this address as an admin or a superadmin.");
     db.prepare("update invitations set revoked_at = ? where email = ? and accepted_at is null and revoked_at is null").run(iso(now), email);
     const id = Number(
-      db.prepare("insert into invitations (token_hash, email, role, superadmin, site_ids, created_by, created_at, expires_at) values (?, ?, ?, ?, ?, ?, ?, ?)").run(sha256(token), email, ...stored(input.role), JSON.stringify(input.siteIds ?? []), input.createdBy, iso(now), iso(new Date(now.getTime() + INVITATION_DAYS * 86_400_000))).lastInsertRowid,
+      db.prepare("insert into invitations (token_hash, email, role, superadmin, site_ids, created_by, created_at, expires_at, access_days) values (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(sha256(token), email, ...stored(input.role), JSON.stringify(input.siteIds ?? []), input.createdBy, iso(now), iso(new Date(now.getTime() + INVITATION_DAYS * 86_400_000)), days).lastInsertRowid,
     );
-    return { token, invitation: db.prepare(`select id, email, ${ROLE_SQL}, site_ids, created_at, expires_at, accepted_at, revoked_at from invitations where id = ?`).get(id) as unknown as InvitationRow };
+    return { token, invitation: db.prepare(`select id, email, ${ROLE_SQL}, site_ids, created_at, expires_at, accepted_at, revoked_at, access_days from invitations where id = ?`).get(id) as unknown as InvitationRow };
   });
 }
 
 export function listInvitations(db: Db): InvitationRow[] {
-  return db.prepare(`select id, email, ${ROLE_SQL}, site_ids, created_at, expires_at, accepted_at, revoked_at from invitations order by id desc limit 200`).all() as unknown as InvitationRow[];
+  return db.prepare(`select id, email, ${ROLE_SQL}, site_ids, created_at, expires_at, accepted_at, revoked_at, access_days from invitations order by id desc limit 200`).all() as unknown as InvitationRow[];
+}
+
+export function getInvitation(db: Db, id: number): InvitationRow | null {
+  return (db.prepare(`select id, email, ${ROLE_SQL}, site_ids, created_at, expires_at, accepted_at, revoked_at, access_days from invitations where id = ?`).get(id) as InvitationRow | undefined) ?? null;
 }
 
 export function revokeInvitation(db: Db, id: number): boolean {
@@ -773,11 +815,11 @@ export function revokeInvitation(db: Db, id: number): boolean {
 /** The invitation a token names, if it can still be used. */
 export function invitationFor(db: Db, token: string | undefined | null, now: Date = new Date()): InvitationRow | null {
   if (!token || token.length > 200) return null;
-  const row = db.prepare(`select id, email, ${ROLE_SQL}, site_ids, created_at, expires_at, accepted_at, revoked_at, created_by from invitations where token_hash = ?`).get(sha256(token)) as (InvitationRow & { created_by: number | null }) | undefined;
+  const row = db.prepare(`select id, email, ${ROLE_SQL}, site_ids, created_at, expires_at, accepted_at, revoked_at, access_days, created_by from invitations where token_hash = ?`).get(sha256(token)) as (InvitationRow & { created_by: number | null }) | undefined;
   if (!row || row.accepted_at || row.revoked_at || row.expires_at <= iso(now)) return null;
-  // Good only while the person who made it is still an admin who can sign in.
+  // Good only while the person who made it can sign in and may still invite somebody with this role.
   const inviter = row.created_by === null ? null : getUser(db, row.created_by);
-  if (!inviter || inviter.disabled_at || inviter.role !== "superadmin") return null;
+  if (!inviter || shut(inviter, now) || !mayManage(inviter.role, row.role)) return null;
   const { created_by: _inviter, ...invitation } = row;
   return invitation;
 }
@@ -793,6 +835,7 @@ export function resetLink(db: Db, input: { userId: number; by: number | null }, 
   const user = getUser(db, input.userId);
   if (!user) throw new Error("No such user.");
   if (user.disabled_at) throw new Error("This account is disabled. Enable it first.");
+  if (accessEnded(user, now)) throw new Error("The access of this account has ended. Give it a new end first.");
   const token = newToken();
   const expiresAt = iso(new Date(now.getTime() + RESET_HOURS * 3_600_000));
   transaction(db, () => {
@@ -810,10 +853,10 @@ export function resetFor(db: Db, token: string | undefined | null, now: Date = n
   // Good only while the person who made it is still a superadmin who can sign in, as an invitation is.
   if (row.created_by !== null) {
     const maker = getUser(db, row.created_by);
-    if (!maker || maker.disabled_at || maker.role !== "superadmin") return null;
+    if (!maker || shut(maker, now) || maker.role !== "superadmin") return null;
   }
   const user = getUser(db, row.user_id);
-  return user && !user.disabled_at ? user : null;
+  return user && !shut(user, now) ? user : null;
 }
 
 /**
@@ -856,7 +899,7 @@ export async function acceptInvitation(db: Db, token: string, input: { name: str
     const invitation = invitationFor(db, token, now);
     if (!invitation || invitation.email !== prepared.email) throw new Error(INVITATION_INVALID);
     db.prepare("update invitations set accepted_at = ? where id = ?").run(iso(now), invitation.id);
-    const user = insertUser(db, { ...prepared, role: invitation.role }, JSON.parse(invitation.site_ids) as number[]);
+    const user = insertUser(db, { ...prepared, role: invitation.role }, JSON.parse(invitation.site_ids) as number[], accessEnd(invitation.access_days, now));
     audit(db, { userId: user.id, actor: user.email, action: "invitation.accepted", target: `user:${user.id}` });
     return user;
   });

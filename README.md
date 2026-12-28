@@ -95,7 +95,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **A check on pull requests**: a GitHub Action compares a change's preview with the live site and reports only the failures that are new. It can be set to block them ([docs/ci.md](docs/ci.md)).
 - **A record for auditors**: a per-site record, a print-and-sign audit report, and an admin screen that answers an auditor's questions from the database.
 - **A tamper-evident scan ledger**: every page result is appended to a hash-chained ledger, kept for seven years by default.
-- **Four roles** (Superadmin, Admin, Editor, Auditor), invitations by email, and an audit log of who did what.
+- **Four roles** (Superadmin, Admin, Editor, Auditor), invitations by email, and an audit log of who did what. The access of editors and auditors ends by itself, after 30 days unless a superadmin chooses 3 to 365 days or no end. One table shows who has access and for how long, with a button to revoke it.
 - **Two-step sign-in**, required of superadmins and admins unless a superadmin decides otherwise, for everyone or for nobody; anyone else can turn it on. After the password, a 6-digit code from a free authenticator app such as Google Authenticator. No text message and no outside service. A forgotten password is changed with a link that a superadmin makes; it works once, for a day.
 - **A help desk in place of a person** (optional): every screen names it for access, questions, concerns and bugs, and nobody's name or address is shown as a contact.
 - **Manual approvals**: every question a person judged a pass and every failure marked a false positive, with who, when and why. Images the scanner could not read are shown side by side, to pass together or fail one by one.

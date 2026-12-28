@@ -4,6 +4,9 @@ const me = useMe();
 const route = useRoute();
 const colorMode = useColorMode();
 const { announcement, start } = useLive();
+const help = useHelp();
+// An editor or an auditor whose access ends within a week is told so on every page.
+const endsSoon = computed(() => Boolean(me.value?.user.accessUntil && Date.parse(me.value.user.accessUntil) - Date.now() < 7 * 86_400_000));
 const siteNames = useState<Record<number, string>>("site-names", () => ({}));
 
 // The theme is the user's own, kept with their account (design §11.1).
@@ -86,6 +89,7 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
       <!-- The summary opens with its own question, and has the box in its text. -->
       <WhatThisIs v-if="(!me && route.path !== '/summary') || route.path === '/trust' || route.path === '/proof' || route.path === '/technical' || route.path === '/built'" />
       <p v-if="me?.user.role === 'superadmin' && !me.held && !me.user.twoStep && route.path !== '/account'" class="notice-quiet" style="margin-top: 1.5rem">Your password alone signs you in, and a superadmin has the widest access there is here. <NuxtLink to="/account#two-step">Turn on two-step sign-in</NuxtLink>: it takes a free app on your phone and about two minutes.</p>
+      <p v-if="me?.user.accessUntil && endsSoon" class="notice-quiet" style="margin-top: 1.5rem">Your access ends <AppTime :at="me.user.accessUntil" />. To have it renewed, {{ help ? `file a ticket with ${help}` : "ask the person who invited you" }}.</p>
       <slot />
     </main>
     <footer class="foot">
