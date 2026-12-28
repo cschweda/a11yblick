@@ -6,6 +6,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.73] - 2026-12-28
+
+### Added
+
+- **When a site was last published,** on the overview of every site that can be rebuilt from here, whoever started that build. The date comes from Netlify, which does not give it for every project; where it does not, the overview says so.
+
 ## [1.0.72] - 2026-12-28
 
 ### Changed

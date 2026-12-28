@@ -45,11 +45,14 @@ const rebuilding = computed(() => rebuild.value?.state === "building");
 const rebuildWaits = computed(() => rebuild.value?.state === "waiting");
 // What Netlify says of the newest build, whoever started it; not known until it was read once.
 const netlify = ref<"building" | "success" | "failed" | "canceled" | null>();
+// When the live version was published, as Netlify gives it.
+const published = ref<{ at: string | null; told: boolean } | null>();
 const readRebuild = async () => {
   const was = rebuilding.value || rebuildWaits.value;
-  const read = await api<{ last: Rebuild | null; netlify: "building" | "success" | "failed" | "canceled" | null }>(`/api/sites/${id}/rebuild`);
+  const read = await api<{ last: Rebuild | null; netlify: "building" | "success" | "failed" | "canceled" | null; published: { at: string | null; told: boolean } | null }>(`/api/sites/${id}/rebuild`);
   rebuild.value = read.last;
   netlify.value = read.netlify;
+  published.value = read.published;
   // It has ended: show the scan that was asked for.
   if (was && !rebuilding.value && !rebuildWaits.value) await refresh();
 };
@@ -65,7 +68,7 @@ async function cancelRebuild() {
 }
 let stopRebuild: (() => void) | undefined;
 onMounted(() => {
-  if (data.value.rebuildOn) void readRebuild().catch(() => (netlify.value = null));
+  if (data.value.rebuildOn) void readRebuild().catch(() => (netlify.value = published.value = null));
   stopRebuild = keepFresh(() => config.rebuild.everyMs, () => data.value.rebuildOn && !document.hidden, readRebuild);
 });
 onBeforeUnmount(() => stopRebuild?.());
@@ -195,6 +198,12 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
               <UButton v-if="status.queuedPages" color="neutral" variant="ghost" :disabled="!!busy" @click="act('cp', `/api/sites/${id}/cancel`, { what: 'queued', request: status.queuedPages.requestId }, 'The waiting list of pages was cancelled.')">Cancel the waiting list of pages ({{ fmtInt(status.queuedPages.pages) }})</UButton>
               <UButton v-if="status.current && data.isAdmin" color="neutral" variant="ghost" :disabled="!!busy" @click="act('cr', `/api/sites/${id}/cancel`, { what: 'running', scan: status.current.scanId }, 'The scan is being cancelled.')">Cancel the running scan</UButton>
             </div>
+            <p v-if="data.rebuildOn" class="small" style="margin: 0.75rem 0 0">
+              <template v-if="published?.at">The live version of this site was published on Netlify <strong><AppTime :at="published.at" /></strong>.</template>
+              <template v-else-if="published">Netlify does not tell this app when the live version of this site was published. The date is in the site’s Netlify account.</template>
+              <template v-else-if="published === null">When the live version of this site was published could not be read from Netlify just now.</template>
+              <template v-else>Reading from Netlify when the live version of this site was published.</template>
+            </p>
             <QueueNote :rebuilds="data.rebuildOn" :after="[busy, status.queued, status.current?.scanId, rebuild?.state]" />
             <RebuildRunning v-if="data.rebuildOn && (rebuilding || rebuildWaits) && rebuild" :rebuild="rebuild" :waiting="rebuildWaits" />
             <p v-else-if="data.rebuildOn && rebuild?.state === 'done'" class="small muted" style="margin: 0.75rem 0 0">Last rebuilt from here <AppTime :at="rebuild.endedAt ?? rebuild.askedAt" format="short" />, and {{ rebuild.scan === "full" ? "a full scan" : "an incremental scan" }} was requested.</p>

@@ -615,7 +615,7 @@ describe("roles", () => {
       for (const as of [who.viewer, who.editor]) expect(await rebuildOn(as)).toBe(false);
       for (const as of [who.viewer, who.editor]) for (const method of ["GET", "POST"]) expect((await call(`/api/sites/${siteA}/rebuild`, { as, method, ...(method === "POST" ? { body: {} } : {}) })).status).toBe(403);
       for (const path of [`/api/sites/${siteA}`, `/api/sites/${siteA}/settings`, `/api/sites/${siteA}/rebuild`, `/sites/${siteA}/settings`, `/sites/${siteA}`, "/api/public/summary"]) expect(await (await call(path, { as: who.admin })).text(), path).not.toContain(secret);
-      expect(await (await call(`/api/sites/${siteA}/rebuild`, { as: who.admin })).json()).toEqual({ on: true, last: null, netlify: "building" });
+      expect(await (await call(`/api/sites/${siteA}/rebuild`, { as: who.admin })).json()).toEqual({ on: true, last: null, netlify: "building", published: { at: "2026-01-02T15:04:05.000Z", told: true } });
       // Everybody who sees the site sees that it is being rebuilt, and not who asked.
       auth.keepRebuild(accounts, siteA, { state: "building", by: "asker@example.org", byName: "Asker", byRole: "admin", askedAt: new Date().toISOString(), scan: "full", seen: true, endedAt: null, why: null, site: null });
       const seen = await (await call("/api/sites", { as: who.viewer })).text();
