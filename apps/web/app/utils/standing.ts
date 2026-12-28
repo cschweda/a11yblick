@@ -75,3 +75,23 @@ export function whyBelowBoth(site: Figures, engines: Omit<Figures, "waiting">[])
     : "The site’s score is worked out test by test, from both engines’ results and the decisions of people. It is not worked out from the two scores.";
   return `${own} ${pooled}${waits ? ` In addition, ${waits}` : ""}${settled < least && waits ? ` Without ${site.waiting === 1 ? "that test" : "those tests"} it would be ${fmtScore(settled)}.` : ""}`;
 }
+
+/** How much of what fails or waits is only inside content embedded from another address (design §10.6), as sentences. */
+export function embeddedWords(embedded: { failed: number; waiting: number }, failed: number, unit = "check"): { fails: string; waits: string } {
+  const such = "content embedded from another address, such as a map, a chart or a video";
+  const n = embedded.failed;
+  const which = n === failed ? (n === 1 ? `The one failed ${unit}` : `All ${fmtInt(n)} failed ${unit}s`) : `${fmtInt(n)} of the ${fmtInt(failed)} failed ${unit}s`;
+  const w = embedded.waiting;
+  return { fails: n ? `${which} failed only inside ${such}.` : "", waits: w ? `${plural(w, unit)} ${w === 1 ? "waits" : "wait"} for a person only because of ${n ? "such content" : such}.` : "" };
+}
+
+/** How the figure is worked out, from the same counts (design §7.2). */
+export function workedOut(site: Figures): string {
+  const all = site.passed + site.failed + site.waiting;
+  const capped = site.score !== null && site.score < 100 && Math.round((site.passed / all) * 1000) / 10 >= 100;
+  return `${fmtInt(site.passed)} of ${plural(all, "test")} ${site.passed === 1 ? "is" : "are"} confirmed as passed, ${fmtInt(site.failed)} failed, and ${fmtInt(site.waiting)} ${site.waiting === 1 ? "waits" : "wait"} for a person.${capped ? ` That share rounds to 100.0. The score is shown as ${fmtScore(site.score)}, because 100 is shown only when nothing is unresolved.` : ""}`;
+}
+
+/** Which way a score has gone, and by how much. */
+export const moved = (change: number | null): { mark: string; word: string } | null =>
+  change === null ? null : change > 0 ? { mark: "▲", word: `Up ${change.toFixed(1)} points` } : change < 0 ? { mark: "▼", word: `Down ${Math.abs(change).toFixed(1)} points` } : { mark: "", word: "No change" };

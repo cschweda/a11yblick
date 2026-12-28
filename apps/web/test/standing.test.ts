@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { everyPageRead, leftOut, noScoreWords, notWhole, whyBelowBoth } from "../app/utils/standing.ts";
+import { embeddedWords, moved, workedOut, everyPageRead, leftOut, noScoreWords, notWhole, whyBelowBoth } from "../app/utils/standing.ts";
 
 // Every sentence of the public summary that depends on the data, held to it.
 const whole = { pagesIncluded: 5, pagesNotRead: 0, pagesSetAside: 0, wholeSite: true, pagesBeyond: 0, robotsLeftOut: 0, partsLeftOut: 0, onlyParts: 0 };
@@ -57,5 +57,27 @@ describe("why a score is below both engines’ own", () => {
   });
   it("claims no more failures than there are", () => {
     expect(whyBelowBoth({ score: 50, passed: 5, failed: 5, waiting: 0 }, [engine(6, 5), engine(9, 5)])).not.toContain("more than either");
+  });
+});
+
+describe("what is only inside embedded content", () => {
+  it("is said of the failed and of the waiting, each by its own count", () => {
+    expect(embeddedWords({ failed: 0, waiting: 0 }, 4)).toEqual({ fails: "", waits: "" });
+    expect(embeddedWords({ failed: 1, waiting: 0 }, 1, "test").fails).toBe("The one failed test failed only inside content embedded from another address, such as a map, a chart or a video.");
+    expect(embeddedWords({ failed: 2, waiting: 0 }, 2).fails).toMatch(/^All 2 failed checks failed only inside/);
+    expect(embeddedWords({ failed: 2, waiting: 1 }, 5, "test")).toEqual({ fails: expect.stringMatching(/^2 of the 5 failed tests failed only inside/), waits: "1 test waits for a person only because of such content." });
+    expect(embeddedWords({ failed: 0, waiting: 3 }, 5).waits).toMatch(/^3 checks wait for a person only because of content embedded from another address/);
+  });
+});
+
+describe("how the figure is worked out", () => {
+  it("gives the counts, and says so when 100.0 is shown as 99.9", () => {
+    expect(workedOut({ score: 90, passed: 9, failed: 1, waiting: 0 })).toBe("9 of 10 tests are confirmed as passed, 1 failed, and 0 wait for a person.");
+    expect(workedOut({ score: 99.9, passed: 9999, failed: 0, waiting: 1 })).toBe("9,999 of 10,000 tests are confirmed as passed, 0 failed, and 1 waits for a person. That share rounds to 100.0. The score is shown as 99.9, because 100 is shown only when nothing is unresolved.");
+    expect(workedOut({ score: 99.9, passed: 999, failed: 1, waiting: 0 })).not.toContain("rounds");
+    expect(workedOut({ score: 100, passed: 10, failed: 0, waiting: 0 })).not.toContain("rounds");
+  });
+  it("says which way it has gone", () => {
+    expect([moved(null), moved(1.25)?.word, moved(-0.3)?.word, moved(0)?.word]).toEqual([null, "Up 1.3 points", "Down 0.3 points", "No change"]);
   });
 });

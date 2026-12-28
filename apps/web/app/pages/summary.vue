@@ -16,11 +16,7 @@ useHead({ title: `${s.value.owner ? `${s.value.owner}: ` : ""}website accessibil
 const engines = [{ id: "alfa", name: "Alfa", maker: "Siteimprove" }, { id: "axe", name: "axe-core", maker: "Deque" }] as const;
 const pages = computed(() => s.value.sites.reduce((n, site) => n + site.pages, 0));
 const latest = computed(() => s.value.sites.map((site) => site.lastScanAt).filter((at): at is string => !!at).sort().at(-1) ?? null);
-const moved = (change: number | null) => (change === null ? null : change > 0 ? { mark: "▲", word: `Up ${change.toFixed(1)} points` } : change < 0 ? { mark: "▼", word: `Down ${Math.abs(change).toFixed(1)} points` } : { mark: "", word: "No change" });
 type Site = PublicSummary["sites"][number];
-const all = (site: Site) => site.passed + site.failed + site.waiting;
-/** The share would round to 100.0, and something is left: the score is shown as 99.9 (design §7.2). */
-const capped = (site: Site) => site.score !== null && site.score < 100 && Math.round((site.passed / all(site)) * 1000) / 10 >= 100;
 const lower = (site: Site) => whyBelowBoth(site, engines.map((e) => site.splits[e.id]));
 const apart = (site: Site, id: "alfa" | "axe") => Object.values(site.splits[id].notCounted).reduce((n, m) => n + m, 0);
 const REFERRED = "A report is referred when the rule behind it gave a wrong result on the W3C’s own test pages and the other engine did not confirm it.";
@@ -124,7 +120,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
               </tbody>
             </table>
           </div>
-          <p><strong>How {{ fmtScore(site.score) }} is worked out:</strong> {{ fmtInt(site.passed) }} of {{ plural(all(site), "test") }} {{ site.passed === 1 ? "is" : "are" }} confirmed as passed, {{ fmtInt(site.failed) }} failed, and {{ fmtInt(site.waiting) }} {{ site.waiting === 1 ? "waits" : "wait" }} for a person.<template v-if="capped(site)"> That share rounds to 100.0. The score is shown as 99.9, because 100 is shown only when nothing is unresolved.</template></p>
+          <p><strong>How {{ fmtScore(site.score) }} is worked out:</strong> {{ workedOut(site) }}</p>
           <p v-if="lower(site)"><strong>Why the score is lower than both engines’ own:</strong> {{ lower(site) }}</p>
           <template v-for="e in engines" :key="e.id">
             <div v-if="apart(site, e.id)" class="pub-apart">
