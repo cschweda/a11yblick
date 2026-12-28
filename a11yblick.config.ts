@@ -973,6 +973,10 @@ export const files = {
   },
   /** Files kept for one site, at most: a site can make up addresses without end. */
   perSite: 20_000,
+  /** Links from pages to files, kept for one site at most: thousands of pages can each link to thousands. */
+  linksPerSite: 250_000,
+  /** Links of any kind read on one page, at most (page-agent.js). */
+  linksPerPage: 5_000,
   /** The server a file is on is asked for its date and size this often; sooner when it gave no clear answer. */
   askAgainDays: 7,
   unclearAgainDays: 1,
@@ -1006,12 +1010,16 @@ export const fileGrades = {
   longestWaitMs: 3_600_000,
   /** After this many waits in a row over one file, it is left until the next day and the others go on. */
   triesOfOne: 3,
+  /** An address longer than this is not sent. */
+  longestAddress: 2_000,
   /** The answer is under a kilobyte. */
   maxBytes: 64 * 1024,
   /** A file is graded again when it has changed, and this long before its report ends. */
   beforeReportEndsDays: 14,
   /** One whose server gives neither date nor size cannot be seen to change: again after this. */
   undatedAgainDays: 90,
+  /** Any file is graded again after this at the latest, whatever end its report gives. */
+  longestDays: 400,
   /** One that cannot be graded is asked about again after this; one that failed for the moment, sooner. */
   refusedAgainDays: 30,
   laterAgainDays: 1,

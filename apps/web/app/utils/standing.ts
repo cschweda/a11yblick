@@ -1,4 +1,4 @@
-import { fmtInt, fmtScore, plural } from "./format";
+import { fmtInt, fmtScore, plural } from "./format.ts";
 
 // The sentences beside a score that depend on the data (design §7.3, §10.5),
 // each made here, from the figures, so that a test can hold each to them.
@@ -9,7 +9,7 @@ export interface Coverage {
   pagesSetAside: number;
   /** a scan has looked for every page of the site */
   wholeSite: boolean;
-  /** addresses found and not read, past the limits of a scan */
+  /** addresses past the limits of a scan, and lists of addresses (sitemaps) that it did not read to their end */
   pagesBeyond: number;
   /** addresses robots.txt keeps scanners out of */
   robotsLeftOut: number;
@@ -25,7 +25,7 @@ export const everyPageRead = (c: Coverage): boolean => c.wholeSite && c.pagesNot
 export function notWhole(c: Coverage, page = "page"): string | null {
   const covers = `This score covers ${plural(c.pagesIncluded, page)}.`;
   if (!c.wholeSite) return `${covers} No scan of the whole site has come to its end yet, so the site may have other ${page}s, and nothing is assumed about them.`;
-  if (c.pagesBeyond) return `${covers} The last scan of the whole site found at least ${plural(c.pagesBeyond, "more address", "more addresses")} and did not read ${c.pagesBeyond === 1 ? "it" : "them"}, because of the limits set on a scan. Nothing is assumed about ${c.pagesBeyond === 1 ? "it" : "them"}.`;
+  if (c.pagesBeyond) return `${covers} The last scan of the whole site left out at least ${plural(c.pagesBeyond, "address", "addresses")} or ${c.pagesBeyond === 1 ? "list" : "lists"} of addresses, which ${c.pagesBeyond === 1 ? "was" : "were"} past the limits set on a scan or did not open. Nothing is assumed about the ${page}s there.`;
   return null;
 }
 

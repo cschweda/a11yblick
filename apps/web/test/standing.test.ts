@@ -12,8 +12,8 @@ describe("“Every web page in scope was read”", () => {
   it("gives way to what the score covers", () => {
     expect(notWhole(whole)).toBeNull();
     expect(notWhole({ ...whole, wholeSite: false, pagesIncluded: 1 }, "web page")).toBe("This score covers 1 web page. No scan of the whole site has come to its end yet, so the site may have other web pages, and nothing is assumed about them.");
-    expect(notWhole({ ...whole, pagesBeyond: 3 }, "web page")).toBe("This score covers 5 web pages. The last scan of the whole site found at least 3 more addresses and did not read them, because of the limits set on a scan. Nothing is assumed about them.");
-    expect(notWhole({ ...whole, pagesBeyond: 1 })).toContain("at least 1 more address and did not read it");
+    expect(notWhole({ ...whole, pagesBeyond: 3 }, "web page")).toBe("This score covers 5 web pages. The last scan of the whole site left out at least 3 addresses or lists of addresses, which were past the limits set on a scan or did not open. Nothing is assumed about the web pages there.");
+    expect(notWhole({ ...whole, pagesBeyond: 1 })).toContain("at least 1 address or list of addresses, which was past the limits");
   });
 });
 

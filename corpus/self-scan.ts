@@ -87,7 +87,7 @@ recordFiles(r.db, r.siteId, page.id, ["https://files.example.org/uploads/annual-
 const files = fileList(r.db, r.siteId, { sort: "name" }).rows;
 keepFileFacts(r.db, files[0]!.id, { answer: "file", httpStatus: 200, size: 1_331_893, modifiedAt: "2026-11-14T21:15:51.000Z", problem: null });
 keepFileFacts(r.db, files[2]!.id, { answer: "missing", httpStatus: 404, size: null, modifiedAt: null, problem: null });
-keepGrade(r.db, files.find((f) => f.name.startsWith("annual"))!.id, { is: "graded", grade: "F", score: 49, reportUrl: "https://files.example.org/report/ab12", expiresAt: "2030-01-01T00:00:00.000Z" });
+keepGrade(r.db, files.find((f) => f.name.startsWith("annual"))!, { is: "graded", grade: "F", score: 49, reportUrl: "https://files.example.org/report/ab12", expiresAt: "2030-01-01T00:00:00.000Z" });
 // And a measured contrast with its place in the page's picture, which can be enlarged.
 r.db
   .prepare(`insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, measured, measured_meets, place, first_seen_scan, last_seen_scan) values (?, 'self-scan-contrast', ?, 'color-contrast', '/html[1]/body[1]/p[1]', '<p>Text</p>', 'needs-review', '["1.4.3"]', ?, 1, '{"x":40,"y":60,"w":300,"h":40}', ?, ?)`)

@@ -2,7 +2,7 @@ import config from "../../../a11yblick.config.ts";
 import { dueFiles, enqueueDue, keepFileFacts, heartbeat, markStalled, nextRequest, pruneInstance, pruneLedger, purgeDeletedSites, tidyShots, startRequest, startScan, workerStarted } from "@a11yblick/db";
 import type { Db } from "@a11yblick/db";
 import type { Module } from "@a11yblick/module-api";
-import { askFile, loadRuleMap, loadTrust, scanVersions } from "@a11yblick/scan-core";
+import { askFile, ProxyAway, loadRuleMap, loadTrust, scanVersions } from "@a11yblick/scan-core";
 import type { RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
 import { Browsers } from "./browsers.ts";
 import type { BrowserSettings } from "./browsers.ts";
@@ -148,11 +148,14 @@ export class Worker {
     this.files = (async () => {
       for (const file of due) {
         if (this.stopping) return;
-        const facts = await askFile(file.url, net ?? {});
         // Nothing was learned about the file when it is the scanner's own proxy
         // that is away or full. Its 502 is about the file's server, and is noted:
         // a file that stayed first in line would hold up all the others.
-        if (/ECONNREFUSED|the egress proxy answered 503/.test(facts.problem ?? "") && this.options.browser.proxy) return;
+        const facts = await askFile(file.url, net ?? {}).catch((error: unknown) => {
+          if (error instanceof ProxyAway) return null;
+          throw error;
+        });
+        if (!facts) return;
         keepFileFacts(db, file.id, facts);
         await new Promise((resolve) => setTimeout(resolve, config.files.askEveryMs));
       }

@@ -27,6 +27,22 @@ export function ownFileReport(address: string | null, env: Env = process.env): s
 /** A row as it is shown: its report only where it is the File Auditor's own. */
 export const withOwnReport = <T extends { grade: Library.FileGrade | null }>(file: T): T => (file.grade ? { ...file, grade: { ...file.grade, reportUrl: ownFileReport(file.grade.reportUrl) } } : file);
 
+/**
+ * May this address be sent, with the token that lets the File Auditor open
+ * any host? The worker reads strangers' pages and can write to the database
+ * the address comes from: only what a scan could have found is sent, a file
+ * at a web address with a name, and no address of a private network.
+ */
+export function mayAsk(address: string): boolean {
+  const url = URL.parse(address);
+  if (!url || address.length > fileGrades.longestAddress || !/^https?:$/.test(url.protocol) || url.port || url.username || url.password) return false;
+  const host = url.hostname.replace(/\.$/, "").toLowerCase();
+  const ending = /\.([a-z0-9]+)$/i.exec(url.pathname)?.[1]?.toLowerCase();
+  // Numbers, in any spelling, have become one of these two forms by now.
+  if (host.startsWith("[") || /^[\d.]+$/.test(host) || !host.includes(".") || /(?:^|\.)(?:localhost|local|internal|lan|home\.arpa)$/.test(host)) return false;
+  return ending !== undefined && Object.values(config.files.endings).some((endings) => (endings as readonly string[]).includes(ending));
+}
+
 async function read(response: Response): Promise<Record<string, unknown> | null> {
   if (!response.body) return null;
   const parts: Uint8Array[] = [];
@@ -75,6 +91,8 @@ export async function askGrade(address: string, options: { env?: Env; fetch?: ty
   }
   // An answer that is not the File Auditor's own comes from what stands before it: it is away.
   if (!response.ok && typeof said?.error !== "string") return { is: "wait", ms: fileGrades.awayMs };
+  // The token was refused: that is no fault of the file.
+  if (response.status === 401 || response.status === 403) return { is: "wait", ms: fileGrades.awayMs };
   if (!response.ok) {
     const why = (said!.error as string).slice(0, 200);
     if (said!.code === "URL_NOT_ALLOWED") return { is: "later", why: "The File Auditor may not open files at this address." };
@@ -93,8 +111,9 @@ export function keepGrades(options: { db: () => Library.Db; lib: Lib; say: (even
   const end = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let quiet = false;
-  // How often in a row one file ended in a wait: it may be the file that brings the File Auditor down, and the rest must not wait for it.
-  let stuck = { id: 0, times: 0 };
+  // How often a file ended in a wait: it may be the file that brings the File Auditor down, and the rest must not wait for it.
+  const stuck = new Map<number, number>();
+  let lastSite = 0;
   const next = (ms: number) => {
     if (end.signal.aborted) return;
     timer = setTimeout(() => void look(), ms);
@@ -102,20 +121,26 @@ export function keepGrades(options: { db: () => Library.Db; lib: Lib; say: (even
   };
   const look = async () => {
     try {
-      const file = lib.gradeDue(db());
+      const file = lib.gradeDue(db(), new Date(), lastSite);
       if (!file) return next(fileGrades.idleMs);
-      const got = await ask(file.url, { signal: end.signal });
+      lastSite = file.siteId;
+      const got: Asked = mayAsk(file.url) ? await ask(file.url, { signal: end.signal }) : { is: "refused", why: "Its address is not one that is sent to the File Auditor." };
       if (end.signal.aborted) return;
       if (got.is === "wait") {
         // Said once, until it answers again.
         if (!quiet) say({ event: "file-grades-wait", forSeconds: Math.round(got.ms / 1000) });
         quiet = true;
-        stuck = { id: file.id, times: stuck.id === file.id ? stuck.times + 1 : 1 };
-        if (stuck.times >= fileGrades.triesOfOne) lib.keepGrade(db(), file.id, { is: "later", why: "The File Auditor gave no answer about it." });
+        const times = (stuck.get(file.id) ?? 0) + 1;
+        stuck.set(file.id, times);
+        if (times >= fileGrades.triesOfOne) {
+          stuck.delete(file.id);
+          lib.keepGrade(db(), file, { is: "later", why: "The File Auditor gave no answer about it." });
+        }
         return next(got.ms);
       }
       quiet = false;
-      lib.keepGrade(db(), file.id, got);
+      stuck.delete(file.id);
+      lib.keepGrade(db(), file, got);
       next(process.env.A11YBLICK_FILE_AUDIT_TOKEN?.trim() ? fileGrades.everyMs : fileGrades.everyMsNoToken);
     } catch (error) {
       say({ event: "file-not-graded", reason: error instanceof Error ? error.message : String(error) });

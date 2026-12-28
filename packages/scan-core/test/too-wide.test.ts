@@ -23,6 +23,10 @@ const PAGES: Record<string, string> = {
   // Cut off, and nobody can scroll to it.
   "/cut": page(`<div style="width:600px">${"word ".repeat(80)}</div>`, "html{overflow-x:hidden}"),
   "/cut-body": page(`<div style="width:600px">${"word ".repeat(80)}</div>`, "body{overflow-x:hidden}"),
+  "/cut-twice": page(`<div style="width:600px">${"word ".repeat(80)}</div>`, "html,body{overflow-x:hidden}"),
+  "/clip-twice": page(`<div style="width:600px">${"word ".repeat(80)}</div>`, "html,body{overflow-x:clip}"),
+  "/clip": page(`<div style="width:600px">${"word ".repeat(80)}</div>`, "body{overflow-x:clip}"),
+  "/clip-fits": page(`<p>${"word ".repeat(80)}</p>`, "html,body{overflow-x:clip}"),
   "/private": page(`<div title="dana@example.org" style="width:600px;background:#fff"><p style="font-size:30px">dana@example.org</p>${"word ".repeat(60)}</div>`),
   // Nothing to ask: each of these is no trouble to a reader.
   "/scrolls-itself": page(`<div style="overflow-x:auto" tabindex="0" role="group" aria-label="Hours">${TABLE}</div>`),
@@ -75,14 +79,14 @@ describe("a page in a window 320 pixels wide", () => {
   });
 
   it("says when the rest is cut off and cannot be scrolled to", async () => {
-    for (const path of ["/cut", "/cut-body"]) {
+    for (const path of ["/cut", "/cut-body", "/cut-twice", "/clip-twice", "/clip"]) {
       const { result, asked } = await scan(path);
       expect(asked).toMatchObject([{ evidence: "cut" }]);
       expect(result.tooWide!.asked).toMatchObject([{ cut: true }]);
     }
   });
 
-  it.concurrent.each(["/fits", "/scrolls-itself", "/parked", "/tooltip", "/empty", "/ornament", "/wide-only"])("asks nothing about %s", async (path) => {
+  it.concurrent.each(["/fits", "/clip-fits", "/scrolls-itself", "/parked", "/tooltip", "/empty", "/ornament", "/wide-only"])("asks nothing about %s", async (path) => {
     const { result, asked } = await scan(path);
     expect(asked).toEqual([]);
     expect(result.tooWide).toEqual({ asked: [] });

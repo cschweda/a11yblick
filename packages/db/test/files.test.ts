@@ -171,6 +171,9 @@ it("downloads one row for each page that links to each file", () => {
   expect(lines[0]).toContain("linked from");
 });
 
+/** A file as it is now, as the one that asks for its grade was given it. */
+const asked = (db: ReturnType<typeof openDb>, id: number) => db.prepare("select id, url, size, modified_at as modifiedAt from files where id = ?").get(id) as { id: number; url: string; size: number | null; modifiedAt: string | null };
+
 describe("the grade of a file", () => {
   const DAY = 86_400_000;
   const NOW = new Date("2027-01-10T12:00:00Z");
@@ -187,10 +190,10 @@ describe("the grade of a file", () => {
 
   it("is asked for once the file is known to be there, and is then kept", () => {
     const { db, id, row } = one();
-    expect(gradeDue(db, NOW)).toEqual({ id, url: PDF });
+    expect(gradeDue(db, NOW)).toEqual({ id, siteId: 1, url: PDF, size: there.size, modifiedAt: there.modifiedAt });
     expect(row().grade).toBeNull();
     expect(fileList(db, 1).toGrade).toBe(1);
-    keepGrade(db, id, graded(49, "F"), NOW);
+    keepGrade(db, asked(db, id), graded(49, "F"), NOW);
     expect(fileList(db, 1).toGrade).toBe(0);
     expect(gradeDue(db, later(300))).toBeNull();
     expect(row().grade).toEqual({ grade: "F", score: 49, reportUrl: "https://audit.test/report/ab12", at: NOW.toISOString(), changedSince: false });
@@ -206,28 +209,28 @@ describe("the grade of a file", () => {
 
   it("is asked for again when the file changed, and says so until then", () => {
     const { db, id, row } = one();
-    keepGrade(db, id, graded(49, "F"), NOW);
+    keepGrade(db, asked(db, id), graded(49, "F"), NOW);
     keepFileFacts(db, id, { ...there, size: 11 }, later(7));
-    expect(gradeDue(db, later(7))).toEqual({ id, url: PDF });
+    expect(gradeDue(db, later(7))).toMatchObject({ id, url: PDF });
     expect(row().grade).toMatchObject({ grade: "F", changedSince: true });
-    keepGrade(db, id, { is: "refused", why: "It is password-protected." }, later(7));
+    keepGrade(db, asked(db, id), { is: "refused", why: "It is password-protected." }, later(7));
     expect(row()).toMatchObject({ grade: null, notGraded: "It is password-protected." });
   });
 
   it("is asked for again before its report ends, and sooner for a file with no date", () => {
     const { db, id } = one();
-    keepGrade(db, id, graded(49, "F"), NOW);
+    keepGrade(db, asked(db, id), graded(49, "F"), NOW);
     expect(gradeDue(db, new Date("2028-01-05T12:00:00Z"))).not.toBeNull();
     const undated = one({ ...there, size: null, modifiedAt: null });
-    keepGrade(undated.db, undated.id, graded(49, "F"), NOW);
+    keepGrade(undated.db, asked(undated.db, undated.id), graded(49, "F"), NOW);
     expect(gradeDue(undated.db, later(60))).toBeNull();
     expect(gradeDue(undated.db, later(91))).not.toBeNull();
   });
 
   it("stays when the file could not be graded today, which is tried again tomorrow", () => {
     const { db, id, row } = one();
-    keepGrade(db, id, graded(49, "F"), NOW);
-    keepGrade(db, id, { is: "later", why: "It took too long." }, later(400));
+    keepGrade(db, asked(db, id), graded(49, "F"), NOW);
+    keepGrade(db, asked(db, id), { is: "later", why: "It took too long." }, later(400));
     expect(row().grade).toMatchObject({ grade: "F" });
     expect(gradeDue(db, later(400))).toBeNull();
     expect(gradeDue(db, later(402))).not.toBeNull();
@@ -238,7 +241,7 @@ describe("the grade of a file", () => {
     read("", [PDF, DOC, "https://files.test/new.pdf"]);
     for (const f of fileList(db, site).rows) {
       keepFileFacts(db, f.id, there, NOW);
-      if (f.url !== PDF) keepGrade(db, f.id, f.url === DOC ? graded(95, "A") : graded(12, "F"), NOW);
+      if (f.url !== PDF) keepGrade(db, asked(db, f.id), f.url === DOC ? graded(95, "A") : graded(12, "F"), NOW);
     }
     expect(fileList(db, site)).toMatchObject({ sort: "grade", dir: "asc", grades: { A: 1, F: 1 }, ungraded: 1 });
     expect(fileList(db, site).rows.map((f) => f.name)).toEqual(["new.pdf", "form.docx", "Annual Report.pdf"]);
@@ -264,4 +267,71 @@ it("counts a site's files for its card, and says when pages are still to be read
   expect(filesLinked(db, site)).toEqual({ count: 2, complete: false });
   recordFiles(db, site, old, [PDF, "https://files.test/hidden.pdf"], ["https://files.test/hidden.pdf"]);
   expect(filesLinked(db, site)).toEqual({ count: 2, complete: true });
+});
+
+describe("what a grade must never do", () => {
+  const NOW = new Date("2026-12-28T12:00:00Z");
+  const F = { is: "graded", grade: "F", score: 12, reportUrl: "https://audit.test/report/x", expiresAt: "2027-12-28T12:00:00.000Z" } as const;
+  const facts = { answer: "file", httpStatus: 200, size: 10, modifiedAt: "2026-12-01T00:00:00.000Z", problem: null } as const;
+  const two = () => {
+    const { db, site, read } = rig();
+    const page = read("", Array.from({ length: 50 }, (_, i) => `https://files.test/${i}.pdf`));
+    const other = upsertSite(db, { name: "Two", baseUrl: "https://two.test/" }).id;
+    const their = db.prepare("insert into pages (site_id, url, first_seen, last_seen) values (?, 'https://two.test/', '', '') returning id").get(other) as { id: number };
+    recordFiles(db, other, their.id, [DOC]);
+    for (const f of dueFiles(db, 100, NOW)) keepFileFacts(db, f.id, facts, NOW);
+    return { db, site, other, page };
+  };
+
+  it("one site's many files, graded or stuck, do not keep another's waiting", () => {
+    const { db, site, other } = two();
+    let last = 0;
+    const served = Array.from({ length: 4 }, () => {
+      const file = gradeDue(db, NOW, last)!;
+      last = file.siteId;
+      // Nothing is kept: as when each ends in a wait.
+      return file.siteId;
+    });
+    expect(served).toEqual([site, other, site, other]);
+  });
+
+  it("the grade of a file that was another when it was asked for is not kept", () => {
+    const { db } = two();
+    const file = gradeDue(db, NOW)!;
+    keepFileFacts(db, file.id, { ...facts, size: 11 }, NOW);
+    expect(keepGrade(db, file, F, NOW)).toBe(false);
+    expect(db.prepare("select grade, grade_due_at from files where id = ?").get(file.id)).toEqual({ grade: null, grade_due_at: null });
+    // Nor when its number has been given to another file meanwhile.
+    expect(keepGrade(db, { ...asked(db, file.id), url: "https://two.test/first.pdf" }, F, NOW)).toBe(false);
+    expect(keepGrade(db, gradeDue(db, NOW)!, F, NOW)).toBe(true);
+  });
+
+  it("a report that never ends does not make its file due again at once, nor never", () => {
+    const { db } = two();
+    const file = gradeDue(db, NOW)!;
+    keepGrade(db, file, { ...F, expiresAt: "+012026-01-01T00:00:00.000Z" }, NOW);
+    const { due } = db.prepare("select grade_due_at as due from files where id = ?").get(file.id) as { due: string };
+    expect(due.slice(0, 4)).toBe("2028");
+  });
+});
+
+it("a download reads the links of a file at a time, and its rows are every link", () => {
+  const { db, site, read } = rig();
+  for (const path of ["b", "a", ""]) read(path, [PDF, DOC]);
+  const { lines } = exportFiles(db, site);
+  expect([...lines].slice(1).map((l) => l.split(",")[3])).toEqual([BASE, `${BASE}a`, `${BASE}b`, BASE, `${BASE}a`, `${BASE}b`]);
+});
+
+it("a page with more links than are read makes the count “at least”", () => {
+  const { db, site, read } = rig();
+  const page = read("", [PDF]);
+  expect(filesLinked(db, site)).toEqual({ count: 1, complete: true });
+  recordFiles(db, site, page, [PDF, ...Array.from({ length: config.files.linksPerPage }, (_, i) => `https://one.test/${i}`)]);
+  expect(filesLinked(db, site)).toEqual({ count: 1, complete: false });
+  expect(fileList(db, site).full).toBe(true);
+  recordFiles(db, site, page, [PDF]);
+  expect(filesLinked(db, site)).toEqual({ count: 1, complete: true });
+  // A page that could not be read may link to more.
+  read("lost", undefined, "blocked");
+  expect(filesLinked(db, site)).toEqual({ count: 1, complete: false });
 });

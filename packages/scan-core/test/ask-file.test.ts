@@ -12,6 +12,9 @@ const server = createServer((request, response) => {
   else if (request.url === "/moved.pdf") send(302, { location: "/a.pdf" });
   else if (request.url === "/round.pdf") send(302, { location: "/round.pdf" });
   else if (request.url === "/no-head.pdf") request.method === "HEAD" ? send(404) : send(200, pdf);
+  else if (request.url === "/html-head.pdf") request.method === "HEAD" ? send(200, { "content-type": "text/html" }) : send(200, pdf);
+  else if (request.url === "/drops-head.pdf") request.method === "HEAD" ? request.socket.destroy() : send(200, pdf);
+  else if (request.url === "/packed.pdf") send(200, { ...pdf, "content-encoding": "gzip" });
   else if (request.url === "/page.pdf") send(200, { "content-type": "text/html; charset=UTF-8", "last-modified": "Mon, 14 Dec 2026 21:15:51 GMT" });
   else if (request.url === "/odd.pdf") send(200, { "content-type": "application/pdf", "last-modified": "Thu, 01 Jan 1970 00:00:00 GMT" });
   else if (request.url === "/closed.pdf") send(403);
@@ -35,7 +38,7 @@ describe("asking a server about a file", () => {
     expect(await ask("/round.pdf")).toMatchObject({ answer: "unknown", problem: "too many redirects" });
   });
   it("asks the ordinary way before it calls a file missing", async () => {
-    expect((await ask("/no-head.pdf")).answer).toBe("file");
+    for (const path of ["/no-head.pdf", "/html-head.pdf", "/drops-head.pdf"]) expect((await ask(path)).answer, path).toBe("file");
     expect(await ask("/none.pdf")).toMatchObject({ answer: "missing", httpStatus: 404 });
   });
   it("tells a web page in the file's place from the file", async () => {
@@ -44,6 +47,9 @@ describe("asking a server about a file", () => {
   it("does not call a refusal a missing file, nor 1970 a date", async () => {
     expect(await ask("/closed.pdf")).toMatchObject({ answer: "unknown", httpStatus: 403 });
     expect((await ask("/odd.pdf")).modifiedAt).toBeNull();
+  });
+  it("does not take the length of a packed copy for the file's size", async () => {
+    expect(await ask("/packed.pdf")).toMatchObject({ answer: "file", size: null });
   });
   it("does not believe a size no file has", async () => {
     const fetch = async () => new Response(null, { status: 200, headers: { "content-type": "application/pdf", "content-length": "99999999999999999999" } });

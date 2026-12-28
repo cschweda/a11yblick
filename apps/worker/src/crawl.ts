@@ -355,6 +355,9 @@ export async function discover(db: Db, scan: { id: number; type: string; urls: s
     const sitemaps = configured.length ? configured : named.length ? named.slice(0, ROBOTS_SITEMAPS) : [new URL("/sitemap.xml", site.base_url).toString()];
     if (own && !sitemaps.includes(own)) sitemaps.unshift(own);
     let listed = 0;
+    // Sitemaps a site names that were not read to their end. How many addresses they hold is not known: each stands for
+    // at least one that was not read, so that the site is not said to be read whole (store.ts, endScan).
+    let cut = !configured.length && named.length > ROBOTS_SITEMAPS ? named.length - ROBOTS_SITEMAPS : 0;
     // One budget of files and of time for the whole discovery, however many
     // sitemaps and indexes there are.
     let filesLeft = SITEMAP_FILES;
@@ -363,6 +366,7 @@ export async function discover(db: Db, scan: { id: number; type: string; urls: s
       if (options.stop?.()) break;
       if (filesLeft <= 0 || budget.aborted) {
         notes.push(`sitemap ${sitemap}: not read; this scan's budget for sitemap files was used up`);
+        cut++;
         continue;
       }
       let result;
@@ -371,6 +375,7 @@ export async function discover(db: Db, scan: { id: number; type: string; urls: s
         result = await readSitemap(sitemap, { baseUrl: site.base_url, hashRouting: rules.hashRouting, max: rules.pageCap ?? DEFAULT_PAGE_CAP, maxFiles: filesLeft, signal: budget, ...(options.stop ? { stop: options.stop } : {}), ...net });
       } catch (error) {
         notes.push(`sitemap ${sitemap}: ${error instanceof Error ? error.message : String(error)}`);
+        cut++;
         continue;
       }
       filesLeft -= Math.max(1, result.files.length + result.problems.length);
@@ -381,13 +386,11 @@ export async function discover(db: Db, scan: { id: number; type: string; urls: s
       // set up and that cannot be read is.
       const guessed = sitemap === own || (!configured.length && !robots.sitemaps.length);
       for (const problem of result.problems) if (!guessed) notes.push(`sitemap ${problem.url}: ${problem.problem}`);
-      if (result.capped) {
-        notes.push(`sitemap ${sitemap} lists more pages than the page cap; the rest were left out`);
-        // How many more is not known: at least one, and the site is not said to be read whole (store.ts, endScan).
-        db.prepare("update scans set beyond = coalesce(beyond, 0) + 1 where id = ?").run(scan.id);
-      }
+      if (result.capped) notes.push(`sitemap ${sitemap} lists more pages than the page cap; the rest were left out`);
+      if (result.capped || result.partial || (!guessed && result.files.length === 0)) cut++;
       if (result.outOfScope) notes.push(`sitemap ${sitemap} lists ${result.outOfScope} address${result.outOfScope === 1 ? "" : "es"} outside the site`);
     }
+    if (cut) db.prepare("update scans set beyond = ? where id = ?").run(cut, scan.id);
     if (listed === 0) notes.push("no sitemap pages were found; the scan follows links from the base page");
     step("Adding the pages already on record, and setting duplicate addresses aside");
     offer(db, scan.id, site.base_url, rules, { source: "base", depth: 0 });

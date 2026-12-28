@@ -4,7 +4,7 @@ import { Agent as HttpsAgent, request as httpsRequest } from "node:https";
 import { connect as tlsConnect } from "node:tls";
 import type { TLSSocket } from "node:tls";
 import { crawl as crawlConfig } from "../../../a11yblick.config.ts";
-import { USER_AGENT } from "@a11yblick/scan-core";
+import { ProxyAway, USER_AGENT } from "@a11yblick/scan-core";
 import type { SitemapAnswer, SitemapTransport } from "@a11yblick/scan-core";
 
 // How the worker's own requests (sitemaps, robots.txt) leave the container:
@@ -12,6 +12,10 @@ import type { SitemapAnswer, SitemapTransport } from "@a11yblick/scan-core";
 // other way out, and the proxy decides what may be reached (design §10.1).
 
 const HEADERS = { "user-agent": USER_AGENT, accept: "application/xml,text/xml,text/plain,*/*", "accept-encoding": "gzip, identity" };
+// The size of a file is its own, not that of a packed copy.
+const headersFor = (method: "GET" | "HEAD") => (method === "HEAD" ? { ...HEADERS, "accept-encoding": "identity" } : HEADERS);
+/** The proxy itself could not be reached: told from an error of the site by where it happened, never by its words. */
+const away = (reject: (error: Error) => void) => (error: Error) => reject((error as NodeJS.ErrnoException).code === "ECONNREFUSED" ? new ProxyAway(error.message) : error);
 
 function answer(response: IncomingMessage): SitemapAnswer {
   return {
@@ -19,6 +23,7 @@ function answer(response: IncomingMessage): SitemapAnswer {
     location: response.headers.location ?? null,
     contentLength: Number(response.headers["content-length"] ?? 0),
     type: response.headers["content-type"] ?? null,
+    packed: /\S/.test((response.headers["content-encoding"] ?? "").replace(/identity/gi, "")),
     modified: response.headers["last-modified"] ?? null,
     body: response,
     cancel: () => response.destroy(),
@@ -37,11 +42,12 @@ function secureTunnel(target: URL, way: Way, signal: AbortSignal): Promise<TLSSo
   return new Promise((resolve, reject) => {
     const authority = `${target.hostname}:${target.port || 443}`;
     const tunnel = httpRequest({ host: way.proxyHost, port: way.proxyPort, method: "CONNECT", path: authority, headers: { host: authority }, signal });
-    tunnel.on("error", reject);
+    tunnel.on("error", away(reject));
     tunnel.on("connect", (response, socket) => {
       if (response.statusCode !== 200) {
         socket.destroy();
-        reject(new Error(response.statusCode === 403 ? "refused by the egress proxy" : `the egress proxy answered ${response.statusCode}`));
+        const said = `the egress proxy answered ${response.statusCode}`;
+        reject(response.statusCode === 503 ? new ProxyAway(said) : new Error(response.statusCode === 403 ? "refused by the egress proxy" : said));
         return;
       }
       const secure = tlsConnect({ socket, servername: target.hostname, ...(way.ca ? { ca: way.ca } : {}) });
@@ -71,7 +77,7 @@ async function ask(target: URL, way: Way, signal: AbortSignal, method: "GET" | "
     const agent = new HttpsAgent({ keepAlive: false });
     agent.createConnection = () => secure;
     const request = httpsRequest(
-      { host: target.hostname, port: Number(target.port || 443), method, path: `${target.pathname}${target.search}`, headers: { ...HEADERS, host: target.host }, signal, agent },
+      { host: target.hostname, port: Number(target.port || 443), method, path: `${target.pathname}${target.search}`, headers: { ...headersFor(method), host: target.host }, signal, agent },
       (inner) => resolve(answer(inner)),
     );
     request.on("error", reject);
@@ -91,13 +97,13 @@ export function proxyTransport(proxyUrl: string, trust?: { ca: string }): Sitema
     if (target.protocol === "http:") {
       // Plain HTTP: the proxy is sent the whole address.
       return new Promise<SitemapAnswer>((resolve, reject) => {
-        const request = httpRequest({ host: way.proxyHost, port: way.proxyPort, method, path: target.toString(), headers: { ...HEADERS, host: target.host }, signal }, (response) => {
+        const request = httpRequest({ host: way.proxyHost, port: way.proxyPort, method, path: target.toString(), headers: { ...headersFor(method), host: target.host }, signal }, (response) => {
           if (response.headers["x-a11yblick-egress"] === "blocked") {
             response.destroy();
             reject(new Error("refused by the egress proxy"));
           } else resolve(answer(response));
         });
-        request.on("error", reject);
+        request.on("error", away(reject));
         request.end();
       });
     }

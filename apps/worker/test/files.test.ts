@@ -60,13 +60,16 @@ describe("the files a scan meets", () => {
       <h3><button aria-expanded="false">Forms</button></h3><div hidden>${f("accordion")}</div>
       <button hidden aria-controls="p4">No way in</button><div id="p4" hidden>${f("no-way-in")}</div>
       <div id="p5" hidden><button aria-controls="p5">Close</button>${f("closed-from-inside")}</div>
+      <details>${f("no-summary")}</details> <details><summary style="display:none">More</summary>${f("lost-summary")}</details>
+      <button popovertarget="p6">More</button><div popover id="p6">${f("popover")}</div>
+      <div><button aria-expanded="false" aria-controls="menu">Menu</button></div><div hidden>${f("after-menu")}</div>
       <img usemap="#m" width="50" height="50" alt="Map" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><map name="m"><area href="/uploads/map.pdf" alt="Area" shape="rect" coords="0,0,50,50"></map>`;
     const names = (hidden: boolean) => fileList(r.db, id, { sort: "name", hidden }).rows.map((x) => x.name.replace(".pdf", ""));
     for (const type of ["full", "incremental"] as const) {
       requestScan(r.db, id, { type, trigger: "user", by: "test" });
       await r.worker().drain();
-      expect(names(false)).toEqual(["accordion", "closed-section", "fades-in", "image", "map", "section-in-tab", "shown", "tab"]);
-      expect(names(true)).toEqual(["closed-from-inside", "empty", "hidden-in-tab", "invisible", "lost-section", "no-way-in", "not-shown"]);
+      expect(names(false)).toEqual(["accordion", "closed-section", "fades-in", "image", "map", "no-summary", "popover", "section-in-tab", "shown", "tab"]);
+      expect(names(true)).toEqual(["after-menu", "closed-from-inside", "empty", "hidden-in-tab", "invisible", "lost-section", "lost-summary", "no-way-in", "not-shown"]);
     }
   });
 
@@ -96,6 +99,17 @@ describe("a file whose server cannot be reached", () => {
     return waiting;
   };
   it("waits until tomorrow, so that it holds up no other", async () => expect(await through(502)).toBe(0));
+  it("is noted when the site's own error speaks of a proxy that is away", async () => {
+    const own = await rig();
+    const page = own.db.prepare("insert into pages (site_id, url, first_seen, last_seen) values (?, 'https://x.test/', '', '') returning id").get(own.siteId) as { id: number };
+    recordFiles(own.db, own.siteId, page.id, ["https://files.test/a.pdf"]);
+    const transport = async () => Promise.reject(new Error("altnames: DNS:ECONNREFUSED.the egress proxy answered 503.test"));
+    const worker = own.worker({ askFiles: true, browser: { sandbox: false, proxy: "http://127.0.0.1:9" }, net: { transport } });
+    await worker.tick();
+    await worker.stop();
+    expect(dueFiles(own.db, 1)).toEqual([]);
+    await own.close();
+  });
   it("is still to be asked when it was the scanner's own proxy that was away", async () => {
     expect(await through(null)).toBe(1);
     expect(await through(503)).toBe(1);

@@ -95,7 +95,7 @@ describe("readSitemap", () => {
     });
     expect(result.urls.map((u) => u.loc)).toEqual(["https://example.org/", "https://example.org/about", "https://www.example.org/news"]);
     expect(result.urls[0]!.lastmod).toBe("2026-01-02");
-    expect(result).toMatchObject({ outOfScope: 1, duplicates: 1, capped: false });
+    expect(result).toMatchObject({ outOfScope: 1, duplicates: 1, capped: false, partial: true });
     expect(result.files).toHaveLength(3);
     expect(result.problems).toEqual([{ url: "https://example.org/missing.xml", problem: "HTTP 404" }]);
   });
@@ -104,6 +104,15 @@ describe("readSitemap", () => {
     const result = await readSitemap("https://example.org/sitemap.xml", { max: 2, lookup: publicLookup, fetch: fakeFetch({ "https://example.org/sitemap.xml": urlset(["https://example.org/1", "https://example.org/2", "https://example.org/3"]) }) });
     expect(result.urls).toHaveLength(2);
     expect(result.capped).toBe(true);
+  });
+
+  it("says when a part of an index was left out, and not when all of it was read", async () => {
+    const read = async (maxFiles: number) => {
+      const parts = Object.fromEntries([1, 2, 3].map((n) => [`https://example.org/${n}.xml`, urlset([`https://example.org/${n}`])]));
+      return readSitemap("https://example.org/sitemap.xml", { maxFiles, lookup: publicLookup, fetch: fakeFetch({ "https://example.org/sitemap.xml": `<sitemapindex>${Object.keys(parts).map((p) => `<sitemap><loc>${p}</loc></sitemap>`).join("")}</sitemapindex>`, ...parts }) });
+    };
+    expect(await read(4)).toMatchObject({ partial: false, problems: [] });
+    expect(await read(3)).toMatchObject({ partial: true });
   });
 
   it("does not loop on an index that lists itself", async () => {
@@ -249,6 +258,7 @@ describe("readSitemap within the caller's limits", () => {
     expect(parts).toBe(3);
     expect(result.urls).toHaveLength(3);
     expect(result.problems.at(-1)!.problem).toBe("not read: the scan was stopped");
+    expect(result.partial).toBe(true);
   });
 
   it("stops inside an index when its time runs out", async () => {
@@ -257,6 +267,7 @@ describe("readSitemap within the caller's limits", () => {
     const result = await readSitemap("https://example.org/sitemap.xml", { fetch: serve(() => (++parts === 2 ? controller.abort() : undefined)), lookup, signal: controller.signal });
     expect(parts).toBe(2);
     expect(result.problems.at(-1)!.problem).toBe("not read: the time allowed for reading sitemaps ran out");
+    expect(result.partial).toBe(true);
   });
 });
 
