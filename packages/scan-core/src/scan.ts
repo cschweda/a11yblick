@@ -700,7 +700,23 @@ async function othersFrames(page: Page): Promise<ShotFrame[]> {
   return out;
 }
 
+/** The page's picture. A very tall page is given a window as tall as its picture, in which the browser need not show the rest (`tallPagePx`). */
 async function takeShot(page: Page, findings: Finding[], maxHeight: number = SHOT_MAX_HEIGHT): Promise<PageShot> {
+  const tall = () => page.evaluate(() => document.documentElement.scrollHeight);
+  const before = await tall();
+  if (before <= scanning.picture.tallPagePx) return shoot(page, findings, maxHeight, true);
+  const { width, height } = scanning.viewport;
+  try {
+    await page.setViewportSize({ width, height: maxHeight });
+    // A part made as tall as the window would fill the picture: such a page is left without one.
+    if (Math.abs((await tall()) - before) > maxHeight / 2) throw new Error("the page grew with its window");
+    return await shoot(page, findings, maxHeight, false);
+  } finally {
+    await page.setViewportSize({ width, height });
+  }
+}
+
+async function shoot(page: Page, findings: Finding[], maxHeight: number, fullPage: boolean): Promise<PageShot> {
   // Scored failures first, then the others; each element once.
   const failed = findings.filter((f) => f.outcome === "failed" && f.nodePath);
   const wanted = [...new Set([...failed.filter((f) => f.scored), ...failed.filter((f) => !f.scored)].map((f) => f.nodePath!))];
@@ -722,7 +738,7 @@ async function takeShot(page: Page, findings: Finding[], maxHeight: number = SHO
   if (!ready.ok) throw new Error("the blocked-out parts could not be put on top of the page");
   const width = Math.min(ready.width, 1920);
   const height = Math.min(ready.height, maxHeight);
-  const jpeg = await page.screenshot({ type: "jpeg", quality: 55, fullPage: true, clip: { x: 0, y: 0, width, height }, animations: paused ? "allow" : "disabled", caret: "hide", timeout: 15_000 });
+  const jpeg = await page.screenshot({ type: "jpeg", quality: 55, fullPage, clip: { x: 0, y: 0, width, height }, animations: paused ? "allow" : "disabled", caret: "hide", timeout: 15_000 });
   // The page's scripts ran while the picture was taken: one that took the blocks away, or moved what is under them, has no picture.
   const after = await closedParts(page);
   const still = await after.boxes().finally(() => after.close());

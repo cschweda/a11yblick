@@ -6,6 +6,16 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.59] - 2026-12-28
+
+### Fixed
+
+- **A very long page is tested to the end.** On a page 185,000 pixels tall, each picture the scanner took of a part outside the window made the browser put the whole page together again: 28 seconds a picture on a Mac, and longer on the server. The time ran out, so images were left unread, the narrow window check did not finish and the page had no picture, and a person was asked about each at every scan. On a page taller than 50,000 pixels those pictures are now taken inside the window. That page takes 32 seconds in place of 175, and has none of those questions left.
+
+### Scoring
+
+- On such a page, checks that waited for a person only because the time ran out are now decided or no longer asked. Pages of 50,000 pixels or less are read as before.
+
 ## [1.0.58] - 2026-12-28
 
 ### Fixed

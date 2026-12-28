@@ -125,7 +125,7 @@ export function checkPlaces(value: unknown, wanted: string[]): ShotPlace[] {
 }
 
 /** The large images a page says it has, and its text. The places are checked as elements are. */
-export function checkImages(value: unknown, most: number): { images: { at: Resolution; name: string; x: number; y: number; w: number; h: number }[]; text: string; pdf: boolean } {
+export function checkImages(value: unknown, most: number): { images: { at: Resolution; name: string; x: number; y: number; w: number; h: number }[]; text: string; pdf: boolean; pageHeight: number } {
   const v = record(value, "its images");
   const list = Array.isArray(v.images) ? v.images.slice(0, most) : [];
   const at = checkResolutions(list, list.length);
@@ -136,6 +136,7 @@ export function checkImages(value: unknown, most: number): { images: { at: Resol
     }),
     text: text(v.text, 1_000_000),
     pdf: v.pdf === true,
+    pageHeight: Math.max(0, checkNumber(v.pageHeight)),
   };
 }
 

@@ -161,3 +161,25 @@ describe("a flyer on a page", () => {
     }
   }, 60_000);
 });
+
+describe("a very tall page", () => {
+  it("has its images read and its picture taken inside the window, and is measured in a narrow one", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "a11yblick-tall-"));
+    const browser = await chromium.launch();
+    try {
+      writeFileSync(join(dir, "flyer.png"), flyer);
+      const page = (cover: string) => `<!doctype html><html lang="en"><head><title>Long</title><style>img{max-width:100%}</style></head><body><main><h1>Long page</h1><p style="height:60000px">Text</p><img src="flyer.png" width="480" height="600" alt="Flyer"><p style="height:9000px">End</p></main>${cover}</body></html>`;
+      writeFileSync(join(dir, "tall.html"), page(""));
+      // Something that stays in front of the window: the image is then read the other way.
+      writeFileSync(join(dir, "covered.html"), page('<div style="position:fixed;inset:0;background:#fff;pointer-events:auto"></div>'));
+      const [open, covered] = await scanPages(browser, ["tall.html", "covered.html"].map((f) => pathToFileURL(join(dir, f)).href), { screenshot: true, concurrency: 2 });
+      expect(open).toMatchObject({ status: "scanned", tooWide: { asked: [] }, imageText: { missed: [], unread: 0 }, screenshot: { height: 6000, cut: true } });
+      expect(open!.imageText!.asked).toHaveLength(1);
+      expect(open!.imageText!.asked[0]!.words).toBeGreaterThanOrEqual(30);
+      expect(covered!.imageText).toMatchObject({ missed: [], unread: 0 });
+    } finally {
+      await browser.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
+});

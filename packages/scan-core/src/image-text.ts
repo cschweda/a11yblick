@@ -111,7 +111,10 @@ export async function readImages(page: Page, contentSelector: string, skip: Set<
         if (performance.now() >= until) throw new Error("out of time");
         const height = Math.min(image.h, settings.maxHeightPx);
         const scale = Math.min(settings.scale, settings.maxWidthPx / image.w);
-        const shot = await session.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: image.x, y: image.y, width: image.w, height, scale } });
+        // To show what is outside the window, the browser puts the whole page together again for each picture. On a
+        // page 185,000 pixels tall that took 28 seconds an image on a Mac. On such a page it is scrolled to instead.
+        const near = found.pageHeight > config.scanning.picture.tallPagePx && (await agent<boolean>(page, "bringImage", image.x, image.y, image.w, height)) === true;
+        const shot = await session.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: !near, clip: { x: image.x, y: image.y, width: image.w, height, scale } });
         const words = await readImage(Buffer.from(shot.data, "base64"));
         const { ask, ...counts } = compareWords(words, `${found.text} ${image.name}`);
         if (ask) out.asked.push({ at: image.at, evidence: { nodePath: image.at.path!, ...counts, pdf: found.pdf }, place: placeOf(image) });
@@ -120,6 +123,7 @@ export async function readImages(page: Page, contentSelector: string, skip: Set<
       }
     }
   } finally {
+    if (found.pageHeight > config.scanning.picture.tallPagePx) await page.evaluate(() => window.scrollTo({ left: 0, top: 0, behavior: "instant" })).catch(() => {});
     await session.detach().catch(() => {});
   }
   return out;
