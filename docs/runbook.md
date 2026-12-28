@@ -67,9 +67,11 @@ It is marked fixed only when a completed scan read that page and no longer found
 
 ### A scan or a rebuild is asked for and does not start
 
-At most two scans and two rebuilds run at once (`crawl.scansAtOnce` and `rebuild.atOnce` in `a11yblick.config.ts`). The others wait and start by themselves. The Status page lists what runs and what waits, and a site's overview says how full the queue is. If nothing runs and something waits, the worker is not at work: see "Scan stalled" above. An admin can cancel a scan that runs, which gives its place to the next. `another-worker` in the worker's log means that a second worker was started on the same database; it waits, and does nothing until the first one ends.
+At most two scans and two rebuilds run at once (`crawl.scansAtOnce` and `rebuild.atOnce` in `a11yblick.config.ts`). The others wait and start by themselves. The Status page lists what runs and what waits, and a site's overview says how full the queue is. If nothing runs and something waits, the worker is not at work: see "Scan stalled" above. An admin can cancel a scan that runs, which gives its place to the next. `another-worker` in the worker's log means that a second worker was started on the same database; it waits, and does nothing until the first one ends. `refused` or `lock-lost` there names the lock file beside the database: stop the worker, remove that file and start again.
 
-A rebuild also waits while its own site is being scanned or built. One that never ends gives its place up after an hour. "Your queue is full" means that one person has ten waiting: they can cancel one, or come back when some have run.
+A scan that pauses by itself with “pages in a row were still not tested” belongs to a site whose pages never finish; look at the site before you resume it. A scan that ended because “the scanner went down 5 times in a row” brought the scanner down each time: look at the site's sitemap and at the worker's log. A scan at work for 12 hours gives its place to those who wait and goes on after them.
+
+A rebuild also waits while its own site is being scanned or built, and a scan while its site is being rebuilt. One that never ends gives its place up after an hour. "Your queue is full" means that one person has ten waiting: they can cancel one, or come back when some have run.
 
 ### Scans take much longer than they did
 
