@@ -172,8 +172,8 @@ async function site(urls: string[], values: { sitemap?: string; base?: string; n
   });
   const file = resolve(values.db ?? "a11yblick.db");
   // This command scans without the queue. A database that a worker holds has one, with a limit that this would get round.
-  const leavePlace = takeWorkerPlace(file);
-  if (!leavePlace) throw new Error("a scanner is at work on this database: ask for the scan in the app, where it takes its place in the queue");
+  const place = takeWorkerPlace(file);
+  if (!place) throw new Error("a scanner is at work on this database: ask for the scan in the app, where it takes its place in the queue");
   const db = openDb(file);
   const browser = await launchBrowser();
   try {
@@ -195,7 +195,7 @@ async function site(urls: string[], values: { sitemap?: string; base?: string; n
   } finally {
     await browser.close();
     db.close();
-    leavePlace();
+    place.leave();
   }
   return 0;
 }

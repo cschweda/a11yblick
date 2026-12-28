@@ -1,6 +1,7 @@
 import config from "../../../a11yblick.config.ts";
 import { totalmem } from "node:os";
 import { openDb, shotRoot, takeWorkerPlace, workerStopped } from "@a11yblick/db";
+import type { WorkerPlace } from "@a11yblick/db";
 import { dummyModule } from "@a11yblick/module-api";
 import { Browsers, sandboxReport } from "./browsers.ts";
 import { proxyTransport } from "./proxy-transport.ts";
@@ -74,12 +75,21 @@ if (sandbox) {
 
 const dbPath = process.env.A11YBLICK_DB ?? config.paths.container.db;
 // One worker for one database: two would run twice as many scans as are allowed.
-let leavePlace = takeWorkerPlace(dbPath);
-if (!leavePlace) log({ event: "another-worker", note: "another worker holds this database; this one waits until that one has ended, and scans nothing" });
-while (!leavePlace) {
-  await new Promise((resolve) => setTimeout(resolve, 2000));
-  leavePlace = takeWorkerPlace(dbPath);
+let place: WorkerPlace | null = null;
+try {
+  place = takeWorkerPlace(dbPath);
+  if (!place) log({ event: "another-worker", note: "another worker holds this database; this one waits until that one has ended, and scans nothing" });
+  while (!place) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    place = takeWorkerPlace(dbPath);
+  }
+} catch (error) {
+  log({ event: "refused", reason: error instanceof Error ? error.message : String(error) });
+  process.exit(1);
 }
+const mine = place;
+// If the lock was taken away from a worker that still runs, that one notices and ends within this time; nothing is begun before.
+await new Promise((resolve) => setTimeout(resolve, 3000));
 const db = openDb(dbPath);
 const worker = new Worker({
   db,
@@ -94,6 +104,13 @@ const worker = new Worker({
 });
 log({ event: "worker-started", concurrency, proxy: proxy ?? null, sandbox });
 
+// The lock deleted or replaced keeps nobody else out, so another worker may be at the same scans: this one ends at once.
+setInterval(() => {
+  if (mine.held()) return;
+  log({ event: "lock-lost", reason: "the scanner's lock was removed or replaced while it ran" });
+  process.exit(1);
+}, 1000).unref();
+
 let stopping = false;
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
@@ -105,7 +122,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     void worker.stop().then(() => {
       workerStopped(db);
       db.close();
-      leavePlace?.();
+      mine.leave();
       process.exit(0);
     });
   });

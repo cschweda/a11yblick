@@ -115,6 +115,18 @@ describe("readSitemap", () => {
     expect(await read(3)).toMatchObject({ partial: true });
   });
 
+  it("reads no more of a file than the protocol allows, notes no more files than it can read, and says so", async () => {
+    const many = "<sitemap><loc>https://example.org/part.xml</loc></sitemap>".repeat(50_001);
+    const asked: string[] = [];
+    const answers = fakeFetch({ "https://example.org/sitemap.xml": `<sitemapindex>${many}</sitemapindex>`, "https://example.org/part.xml": `<sitemapindex>${Array.from({ length: 200 }, (_, n) => `<sitemap><loc>https://example.org/${n}.xml</loc></sitemap>`).join("")}</sitemapindex>` });
+    const result = await readSitemap("https://example.org/sitemap.xml", { maxFiles: 5, lookup: publicLookup, fetch: ((url: string, init: RequestInit) => (asked.push(String(url)), answers(url, init))) as typeof fetch });
+    expect(result.partial).toBe(true);
+    expect(result.problems[0]!.problem).toMatch(/more than 50000 entries/);
+    expect(result.problems.at(-1)!.problem).toMatch(/more than 5 sitemap files/);
+    expect(new Set(asked).size).toBe(5);
+    expect(parseSitemap("https://example.org/a\n".repeat(4), 3)).toMatchObject({ cut: true, entries: { length: 3 } });
+  });
+
   it("does not loop on an index that lists itself", async () => {
     const result = await readSitemap("https://example.org/sitemap.xml", { lookup: publicLookup, fetch: fakeFetch({ "https://example.org/sitemap.xml": `<sitemapindex><sitemap><loc>https://example.org/sitemap.xml</loc></sitemap></sitemapindex>` }) });
     expect(result.urls).toEqual([]);

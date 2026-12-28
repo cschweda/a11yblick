@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { fork } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import config from "../../../a11yblick.config.ts";
-import { activeScan, cancelRequest, cancelScan, enqueueDue, finishScan, markStalled, alerts, nextOccurrence, nextRequest, nextScheduled, openDb, queuedRequest, queuedRescan, activeRescan, frontierAdd, frontierClaim, frontierDone, storePage, requestScan, setSchedules, siteStatus, startScan, startNext, scansRunning, scansWaitingFor, resumeScan, takeWorkerPlace, upsertSite } from "../src/index.ts";
+import { activeScan, cancelRequest, cancelScan, enqueueDue, finishScan, markStalled, alerts, nextOccurrence, nextRequest, nextScheduled, openDb, queuedRequest, queuedRescan, activeRescan, frontierAdd, frontierClaim, frontierDone, storePage, requestScan, setSchedules, siteStatus, startScan, startNext, scansRunning, scansWaitingFor, resumeScan, takeWorkerPlace, takeUpScans, restingScans, holdScan, endCancelled, upsertSite } from "../src/index.ts";
 import type { Db } from "../src/index.ts";
 
 const VERSIONS = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never;
@@ -311,13 +311,97 @@ describe("two scans at once, and no more", () => {
       const leave = takeWorkerPlace(path);
       expect(leave).not.toBeNull();
       expect(takeWorkerPlace(path)).toBeNull();
-      leave!();
+      leave!.leave();
       const next = takeWorkerPlace(path);
       expect(next).not.toBeNull();
-      next!();
+      next!.leave();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("the scanner's lock", () => {
+  it("is one whatever link the database is reached by; one that cannot be used is refused, and one that is taken away is noticed", () => {
+    const dir = mkdtempSync(join(tmpdir(), "a11yblick-lock-"));
+    try {
+      const path = join(dir, "q.db");
+      openDb(path).close();
+      symlinkSync(path, join(dir, "link.db"));
+      const place = takeWorkerPlace(path)!;
+      expect(takeWorkerPlace(join(dir, "link.db"))).toBeNull();
+      expect(place.held()).toBe(true);
+      rmSync(`${path}.worker-lock`, { force: true });
+      expect(place.held()).toBe(false);
+      place.leave();
+      writeFileSync(`${path}.worker-lock`, "x".repeat(5000));
+      expect(() => takeWorkerPlace(path)).toThrow(/cannot be used/);
+      rmSync(`${path}.worker-lock`);
+      writeFileSync(`${path}.worker-lock`, "");
+      chmodSync(`${path}.worker-lock`, 0o444);
+      if (process.getuid?.() !== 0) expect(() => takeWorkerPlace(path)).toThrow(/cannot be used/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("scans that are left, and scans that do not end", () => {
+  const set = (): { db: Db; ids: number[]; sites: number[] } => {
+    const db = openDb(":memory:");
+    const sites = Array.from({ length: 3 }, (_, i) => upsertSite(db, { name: `S${i}`, baseUrl: `https://s${i}.test/` }).id);
+    const ids = sites.map((site, i) => {
+      const id = startScan(db, site, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 0, requestId: requestScan(db, site, { type: "full", trigger: "user", by: "ana" }).request.id });
+      cancelRequest(db, queuedRequest(db, site)!.id);
+      for (const page of ["a", "b"]) frontierAdd(db, id, `https://s${i}.test/${page}`, { source: "sitemap" });
+      return id;
+    });
+    return { db, ids, sites };
+  };
+  const state = (db: Db, id: number) => (db.prepare("select state from scans where id = ?").get(id) as { state: string }).state;
+
+  it("more than two left at work wait for a place each, and none holds a page", () => {
+    const { db, ids } = set();
+    for (const id of ids) frontierClaim(db, id);
+    takeUpScans(db);
+    expect(ids.map((id) => state(db, id))).toEqual(["queued", "queued", "queued"]);
+    expect(db.prepare("select count(*) as n from frontier where state = 'claimed'").get()).toEqual({ n: 0 });
+    expect(restingScans(db)).toHaveLength(3);
+  });
+
+  it("one that brings the scanner down each time is ended; one that gets on is not, however often the scanner stops", () => {
+    const { db, ids } = set();
+    const [bad, good] = ids as [number, number];
+    const most = config.crawl.scanLostAtMost;
+    for (let i = 1; i <= most; i++) {
+      holdScan(db, bad, true);
+      if (i % 2) holdScan(db, good, true);
+      if (i % 2) frontierDone(db, good, i === 1 ? "https://s1.test/a" : "https://s1.test/b");
+      db.prepare("update scans set state = 'scanning' where id in (?, ?) and state = 'queued'").run(bad, good);
+      const ended = takeUpScans(db).filter((s) => s.ended);
+      expect(ended.map((s) => s.id)).toEqual(i === most ? [bad] : []);
+      if (i === 2) expect(restingScans(db).filter((s) => s.suspect).map((s) => s.id)).toEqual([bad]);
+    }
+    expect(state(db, bad)).toBe("failed");
+    expect(alerts(db, { unseenOnly: true }).map((a) => a.kind)).toContain("scan-failed");
+  });
+
+  it("stopping in good order is no crash", () => {
+    const { db, ids } = set();
+    for (let i = 0; i < 9; i++) {
+      holdScan(db, ids[0]!, true);
+      holdScan(db, ids[0]!, false);
+      db.prepare("update scans set state = 'scanning' where id = ?").run(ids[0]!);
+      expect(takeUpScans(db).filter((s) => s.ended)).toEqual([]);
+    }
+  });
+
+  it("one that is cancelled ends without a place", () => {
+    const { db, ids } = set();
+    cancelScan(db, ids[2]!);
+    expect(endCancelled(db, [ids[2]!])).toEqual([]);
+    expect(endCancelled(db)).toEqual([ids[2]]);
+    expect(state(db, ids[2]!)).toBe("cancelled");
   });
 });
 

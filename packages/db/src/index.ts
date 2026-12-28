@@ -4,9 +4,10 @@ export { upsertSite, syncChecks, startScan, finishScan, setScanState, versionsCh
 export type { SiteInput, SiteRow, ScanRow, StartScan, StoredPage, StoreOptions, SiteScore, Pair, EngineNote } from "./store.ts";
 export { storeModuleRun } from "./modules.ts";
 export type { ModuleRunInput } from "./modules.ts";
-export { requestScan, cancelRequest, cancelScan, nextRequest, startRequest, startNext, scansRunning, holdSite, releaseSite, scansWaiting, scansWaitingFor, SCANS_AT_ONCE, queuedRequest, queuedRescan, activeScan, activeRescan, alert, alerts, alertsAfter, newestAlert, markStalled, ACTIVE_STATES } from "./queue.ts";
-export type { ScanType, Trigger, RequestInput, RequestRow, Requested, AlertRow, BusySite } from "./queue.ts";
+export { requestScan, cancelRequest, cancelScan, nextRequest, startRequest, startNext, scansRunning, holdSite, restingScans, isSuspect, takeUpScans, holdScan, yieldScan, endCancelled, releaseSite, scansWaiting, scansWaitingFor, SCANS_AT_ONCE, queuedRequest, queuedRescan, activeScan, activeRescan, alert, alerts, alertsAfter, newestAlert, markStalled, ACTIVE_STATES } from "./queue.ts";
+export type { ScanType, Trigger, RequestInput, RequestRow, Requested, AlertRow, BusySite, RestingScan } from "./queue.ts";
 export { takeWorkerPlace } from "./worker-place.ts";
+export type { WorkerPlace } from "./worker-place.ts";
 export { nextOccurrence, nextScheduled, setSchedules, enqueueDue, validSchedule } from "./schedule.ts";
 export type { Schedule, Schedules, NextScheduled } from "./schedule.ts";
 export { siteStatus } from "./status.ts";

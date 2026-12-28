@@ -1,7 +1,7 @@
 import { crawl as crawlConfig } from "../../../a11yblick.config.ts";
 import { claimSpotCheck, engineNotes, finishSpotCheck } from "@a11yblick/db";
 import type { Db, EngineNote, SiteRow, SpotCheck } from "@a11yblick/db";
-import { labelSet, scanPage } from "@a11yblick/scan-core";
+import { LIMITS, labelSet, scanPage } from "@a11yblick/scan-core";
 import type { PageResult, PopUp, RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
 import type { Browsers } from "./browsers.ts";
 import { readRobots, refusal, rulesFor } from "./crawl.ts";
@@ -124,7 +124,9 @@ export async function runSpotCheck(options: SpotOptions): Promise<SpotCheck | nu
     const refused = refusal(check.url, rulesFor(site, robots));
     if (refused) throw new Error(`not checked: ${refused}`);
     const contentSelector = site.content_selector ?? undefined;
-    const pageOptions: ScanOptions = { ...options.scan, ruleMap: options.map, trust: options.trust, scopeHosts: hostsOf(site.base_url), ...(contentSelector ? { contentSelector } : {}), ...(site.press_first ? { pressFirst: site.press_first } : {}) };
+    const usual = options.scan?.limits ?? LIMITS;
+    const limits = { ...usual, pageMs: Math.min(usual.pageMs ?? Infinity, crawlConfig.spotPageMs) };
+    const pageOptions: ScanOptions = { ...options.scan, limits, ruleMap: options.map, trust: options.trust, scopeHosts: hostsOf(site.base_url), ...(contentSelector ? { contentSelector } : {}), ...(site.press_first ? { pressFirst: site.press_first } : {}) };
     const page = await options.browsers.use((browser) => scanPage(browser, check.url, pageOptions));
     labelSet([page], options.map);
     finishSpotCheck(db, check, { result: summarize(db, check.siteId, page) });

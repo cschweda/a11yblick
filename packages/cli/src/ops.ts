@@ -5,7 +5,8 @@ import { basename, dirname, join, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { createGunzip } from "node:zlib";
 import { DatabaseSync } from "node:sqlite";
-import { auth, backupDb, checkCopy, loadMigrations, nightlyFolder, nightlyReport, OFFSITE_SETTINGS, offsiteReport, openDb, siteScore, siteStatus, refuseForeign, workerRunning } from "@a11yblick/db";
+import { auth, backupDb, checkCopy, loadMigrations, nightlyFolder, nightlyReport, OFFSITE_SETTINGS, offsiteReport, openDb, siteScore, siteStatus, refuseForeign, takeWorkerPlace, workerRunning } from "@a11yblick/db";
+import type { WorkerPlace } from "@a11yblick/db";
 
 // Operations commands: what the person who keeps an instance running uses.
 // In an installed instance they run inside the web container
@@ -262,7 +263,27 @@ function inUse(file: string): boolean {
  * a running one would write over it. What was there is kept beside it, with
  * `.before-restore-<time>` on its name, until someone removes it.
  */
-export async function restore(options: { db: string; from: string; accounts?: string | undefined; accountsFrom?: string | undefined; force?: boolean }): Promise<string[]> {
+export async function restore(options: RestoreOptions): Promise<string[]> {
+  // A worker that says nothing can still be alive, and would go on writing into the file that was put aside: the lock tells.
+  let place: WorkerPlace | null = null;
+  if (existsSync(options.from) && existsSync(options.db)) {
+    try {
+      place = takeWorkerPlace(options.db);
+    } catch (error) {
+      if (!options.force) throw error;
+    }
+    if (!place && !options.force) throw new Error("the worker still holds this database, even if it has said nothing for a while. Stop the app first (docker compose stop web worker).");
+  }
+  try {
+    return await restoreFiles(options);
+  } finally {
+    place?.leave();
+  }
+}
+
+type RestoreOptions = { db: string; from: string; accounts?: string | undefined; accountsFrom?: string | undefined; force?: boolean };
+
+async function restoreFiles(options: RestoreOptions): Promise<string[]> {
   const done: string[] = [];
   if (!existsSync(options.from)) throw new Error(`no backup at ${options.from}`);
   // The accounts copy taken with this backup, unless another was named.

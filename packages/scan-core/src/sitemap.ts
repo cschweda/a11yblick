@@ -106,9 +106,10 @@ function codePoint(n: number, whole: string): string {
  *
  * A sitemap is a file from the internet, so this is one pass with indexOf and
  * no backtracking: a malformed or hostile file costs time in proportion to
- * its size, and an unclosed tag simply ends the scan.
+ * its size, and an unclosed tag simply ends the scan. `cut`: it had more
+ * entries than are read.
  */
-export function parseSitemap(text: string): { kind: "index" | "urlset"; entries: SitemapEntry[] } {
+export function parseSitemap(text: string, most: number = crawlConfig.sitemapMaxEntries): { kind: "index" | "urlset"; entries: SitemapEntry[]; cut?: true } {
   const entries: SitemapEntry[] = [];
   let kind: "index" | "urlset" | null = null;
   let item: { loc: string | null; lastmod: string | null } | null = null;
@@ -171,7 +172,10 @@ export function parseSitemap(text: string): { kind: "index" | "urlset"; entries:
     }
     if (foreign > 0) continue;
     if (closing && name === itemName) {
-      if (item.loc) entries.push({ loc: item.loc, lastmod: item.lastmod });
+      if (item.loc) {
+        if (entries.length >= most) return { kind, entries, cut: true };
+        entries.push({ loc: item.loc, lastmod: item.lastmod });
+      }
       item = null;
       field = null;
       continue;
@@ -191,7 +195,7 @@ export function parseSitemap(text: string): { kind: "index" | "urlset"; entries:
 
   if (!kind) {
     const lines = text.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^https?:\/\//i.test(line));
-    return { kind: "urlset", entries: lines.map((loc) => ({ loc, lastmod: null })) };
+    return { kind: "urlset", entries: lines.slice(0, most).map((loc) => ({ loc, lastmod: null })), ...(lines.length > most ? { cut: true as const } : {}) };
   }
   return { kind, entries };
 }
@@ -513,6 +517,8 @@ export async function readSitemap(sitemapUrl: string, options: ReadSitemapOption
   const seen = new Set<string>();
   const queue = [sitemapUrl];
   const visited = new Set<string>();
+  // An index can name millions of files: only as many are noted as can be read, and one more, which says that there were more.
+  const noted = new Set(queue);
 
   while (queue.length > 0 && !result.capped) {
     const file = queue.shift()!;
@@ -540,10 +546,17 @@ export async function readSitemap(sitemapUrl: string, options: ReadSitemapOption
       continue;
     }
     result.files.push(file);
+    if (parsed.cut) {
+      result.problems.push({ url: file, problem: `more than ${crawlConfig.sitemapMaxEntries} entries; the rest were not read` });
+      result.partial = true;
+    }
     if (parsed.kind === "index") {
       for (const entry of parsed.entries) {
         const next = normalizeUrl(entry.loc, { base: file });
-        if (next) queue.push(next);
+        if (!next || noted.has(next)) continue;
+        noted.add(next);
+        queue.push(next);
+        if (noted.size > maxFiles) break;
       }
       continue;
     }

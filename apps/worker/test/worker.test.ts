@@ -1,6 +1,7 @@
 import { alerts, cancelScan, issueRescanPages, queuedRequest, requestScan, resumeScan, siteScore, siteStatus, upsertSite } from "@a11yblick/db";
 import { DISALLOWED_PAGES, PUBLIC_PAGES, planted } from "@a11yblick/demo-site";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { LIMITS } from "@a11yblick/scan-core";
 import { Slots } from "../src/run-scan.ts";
 import { openByPage, rig } from "./helpers.ts";
 import type { Rig } from "./helpers.ts";
@@ -362,6 +363,46 @@ describe("two scans at once", { timeout: 240_000 }, () => {
       expect(most).toBe(2);
       expect(r.db.prepare("select count(*) as n, count(distinct request_id) as d from scans where state = 'completed'").get()).toEqual({ n: asked, d: asked });
       expect(r.db.prepare("select count(*) as n from scan_requests where state <> 'started'").get()).toEqual({ n: 0 });
+    } finally {
+      await r.close();
+    }
+  });
+});
+
+describe("a scan that does not end", { timeout: 120_000 }, () => {
+  it("gives its place to who waits when its turn is over, and goes on after", async () => {
+    const r = await rig({ delayMs: 150 });
+    try {
+      const other = upsertSite(r.db, { name: "Other", baseUrl: `${r.demo.origin}/hours/`, depthCap: 1 }).id;
+      requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" });
+      const worker = r.worker({ maxScans: 1, concurrency: 1, turnMinutes: 0.03 });
+      await worker.tick();
+      const long = lastScan(r).id;
+      requestScan(r.db, other, { type: "full", trigger: "user", by: "test" });
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      const run = worker.run(200);
+      while (r.db.prepare("select count(*) as n from scans where state = 'completed'").get()!.n !== 2) await new Promise((resolve) => setTimeout(resolve, 100));
+      await worker.stop();
+      await run;
+      const [first, second] = r.db.prepare("select id from scans order by finished_at").all() as { id: number }[];
+      expect(first!.id).not.toBe(long);
+      expect(second!.id).toBe(long);
+      expect(r.events.filter((e) => e.event === "scan-yields").length).toBeGreaterThan(0);
+      expect(r.db.prepare("select count(*) as n, count(distinct page_id) as d from page_attempts where scan_id = ?").get(long)).toMatchObject({ n: scanRow(r, long).pages_done, d: scanRow(r, long).pages_done });
+    } finally {
+      await r.close();
+    }
+  });
+
+  it("is paused, with an alert, when page after page uses up its time", async () => {
+    const r = await rig();
+    try {
+      const urls = Array.from({ length: 30 }, (_, n) => `${r.demo.origin}/hours/?day=${n}`);
+      requestScan(r.db, r.siteId, { type: "urls", urls, trigger: "user", by: "test" });
+      await r.worker({ scan: { limits: { ...LIMITS, pageMs: 1 } } }).drain();
+      expect(lastScan(r).state).toBe("paused");
+      expect(alerts(r.db, { unseenOnly: true }).map((a) => a.kind)).toEqual(["paused-slow"]);
+      expect(lastScan(r).pages_done).toBeLessThan(15);
     } finally {
       await r.close();
     }

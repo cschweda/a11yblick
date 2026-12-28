@@ -641,6 +641,8 @@ export const crawl = {
   sitemapBudgetMs: 5 * 60_000,
   /** One sitemap file, at most. This is the sitemap protocol's own limit. */
   sitemapMaxBytes: 50 * MB,
+  /** Entries read in one sitemap file, at most: the protocol's own limit too. A small packed file can hold millions. */
+  sitemapMaxEntries: 50_000,
   /** Redirects followed when fetching a sitemap or robots.txt. */
   sitemapMaxRedirects: 5,
   /**
@@ -698,6 +700,23 @@ export const crawl = {
    * wait in the queue. No environment variable raises it.
    */
   scansAtOnce: 2,
+  /**
+   * A scan that has been at work this long gives its place to whoever waits,
+   * and goes on after them where it stopped. Well above what the longest
+   * real scan takes (8 hours), so that only a site that is slow on purpose,
+   * or broken, notices.
+   */
+  turnHours: 12,
+  /** After this many pages in a row that used up all the time a page has, the scan pauses and raises an alert. */
+  slowPagesToPause: 10,
+  /**
+   * A scan the scanner went down with this many times in a row, with no
+   * address dealt with in between, is ended as failed. More than
+   * `lostAtMost`, so that a page that is to blame is given up first.
+   */
+  scanLostAtMost: 5,
+  /** All the time a check of one page has: somebody waits for it, and others wait behind it. The slowest real page took 40 seconds. */
+  spotPageMs: 120_000,
   /** Scan requests one person may have waiting, over all sites. A schedule is never refused, and joining a request that waits is always possible. */
   waitingPerPerson: 10,
   /**
