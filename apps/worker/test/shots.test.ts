@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { cancelScan, deleteSite, homePictureAt, markProofPages, readProofPicture, isHome, readFocus, readHomePicture, readShot, requestScan, saveHomePicture, shotOf, shotRoot, siteScore, tidyShots } from "@a11yblick/db";
+import { cancelScan, deleteSite, homePictureAt, markProofPages, readProofPicture, isHome, readFocus, readUnread, readHomePicture, readShot, requestScan, saveHomePicture, shotOf, shotRoot, siteScore, tidyShots } from "@a11yblick/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { rig } from "./helpers.ts";
 import type { Rig } from "./helpers.ts";
@@ -92,11 +92,21 @@ describe("page pictures", () => {
 
   it("an element seen with and without focus: two PNG files for each such item, and no others", () => {
     const items = r.db.prepare("select id, page_id, node_path, focus_seen from review_items where site_id = ? and focus is not null").all(r.siteId) as { id: number; page_id: number; node_path: string; focus_seen: string }[];
-    expect(all().filter((name) => name.endsWith(".png")).length).toBe(new Set(items.map((i) => `${i.page_id} ${i.node_path}`)).size * 2);
+    expect(all().filter((name) => name.endsWith(".png") && !name.endsWith("-image.png")).length).toBe(new Set(items.map((i) => `${i.page_id} ${i.node_path}`)).size * 2);
     for (const item of items) for (const view of ["before", "after"] as const) expect(readFocus(r.db, root, item.id, view)!.subarray(1, 4).toString()).toBe("PNG");
     const other = r.db.prepare("select id from review_items where site_id = ? and focus is null limit 1").get(r.siteId) as { id: number };
     expect(readFocus(r.db, root, other.id, "after")).toBeNull();
     console.log("focus items on the demo site:", items.length);
+  });
+
+  it("an element too wide for a narrow window: one PNG file for each such item, as it looks there", () => {
+    const items = r.db.prepare("select id, picture from review_items where site_id = ? and check_id = 'too-wide'").all(r.siteId) as { id: number; picture: string | null }[];
+    expect(items.length).toBeGreaterThan(0);
+    expect(all().filter((name) => name.endsWith("-image.png")).length).toBe(items.length);
+    for (const item of items) {
+      expect((JSON.parse(item.picture!) as { width: number }).width).toBeLessThanOrEqual(320);
+      expect(readUnread(r.db, root, item.id)!.subarray(1, 4).toString()).toBe("PNG");
+    }
   });
 
   it("scanning again replaces them: still one for each page", async () => {

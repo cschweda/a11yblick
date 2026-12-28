@@ -116,7 +116,9 @@ describe("the page's picture", () => {
     expect(plain.screenshot).toBeUndefined();
     expect(withShot.screenshot).toBeDefined();
     const { screenshot: _shot, ...rest } = withShot;
-    expect(stableView(rest)).toEqual(stableView(plain));
+    // Pictures of what does not fit a narrow window are kept with it: the elements asked about are the same (§5.17).
+    expect(rest.tooWide!.pictures!.map((p) => p.nodePath)).toEqual(plain.tooWide!.asked.map((a) => a.nodePath));
+    expect(stableView({ ...rest, tooWide: { asked: rest.tooWide!.asked } })).toEqual(stableView(plain));
   }, 60_000);
 
   it("takes a small picture of the top of the page when asked, as a visitor sees it: nothing is covered, and nothing is outlined", async () => {
