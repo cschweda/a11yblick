@@ -1012,26 +1012,30 @@ const filesOf = (where: string, a: Audit) => where.split(",").map((w) => w.trim(
 /** The audit's own summary, first in its block. */
 const accountOf = (a: Audit) => `<h2 style="margin-top:0;font-size:1.5rem">Summary of the audit of ${day(a.date)}</h2>
 <p><strong>${standing(a.findings)}</strong></p>
-${ACCOUNT.map(({ part, title }) => `<h3>${title}</h3>\n<p>${esc(a.account[part])}</p>`).join("\n")}
-${a.account.since ? `<h3>Since then</h3>\n<p>${esc(a.account.since)}</p>` : ""}
+<div class="twocol">
+${ACCOUNT.map(({ part, title }) => `<div><h3>${title}</h3>\n<p>${esc(a.account[part])}</p></div>`).join("\n")}
+${a.account.since ? `<div><h3>Since then</h3>\n<p>${esc(a.account.since)}</p></div>` : ""}
+</div>
 <p class="small">Written on ${day(a.account.written)}${a.account.written === a.date ? "" : ", from the record of this audit"}. “Unusual” is the project’s own judgment; it has made no survey of similar software.</p>`;
 /** What the app is built to do, for a reader who doubts it: above anything the audit found. */
 const purposeOf = ({ purpose: p }: Assessment, a: Audit) => `<h2 style="margin-top:1.5rem;font-size:1.5rem">Purpose, evidence and limits of the score</h2>
+<div class="flow2">
 <p>${esc(p.lead)}</p>
 <ul class="list">
 ${p.points.map((s) => `<li><strong>${esc(s.title)}.</strong> ${esc(s.what)} <span class="small" style="overflow-wrap:anywhere">${filesOf(s.where, a)}</span></li>`).join("\n")}
 </ul>
 <p>${esc(p.limit)}</p>
+</div>
 <h2 style="margin-top:2rem;font-size:1.5rem">What this audit found</h2>`;
 /** The audit's assessment of the whole app, for managers and auditors. */
 const assessed = (x: Assessment, a: Audit) => `<h2 style="margin-top:2rem;font-size:1.5rem">Overall security assessment, for managers and auditors</h2>
-<p>${esc(x.summary)}</p>
+<div class="flow2"><p>${esc(x.summary)}</p></div>
 <h3>What is especially strong or unusual</h3>
-<ul class="list">
+<ul class="list flow2">
 ${x.strengths.map((s) => `<li><strong>${esc(s.title)}.</strong> ${esc(s.what)} <span class="small" style="overflow-wrap:anywhere">${filesOf(s.where, a)}</span></li>`).join("\n")}
 </ul>
 <h3>Questions a careful reader asks</h3>
-<ul class="list">
+<ul class="list flow2">
 ${x.concerns.map((c) => `<li><strong>${esc(c.concern)}</strong> ${esc(c.answer)}</li>`).join("\n")}
 </ul>
 <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
@@ -1052,8 +1056,10 @@ const security = page(
 <div style="padding:3rem 0 1rem">
 <p class="label">Red team and blue team</p>
 <h1 class="display">Security audits</h1>
-<p class="lede" style="margin-top:1.5rem">Each week in which the code has changed, the project audits the security of a11yblick, and the results are published here: each finding, its severity and the action taken. These are the project’s own audits; no outside firm has audited the software. Under the project’s rules, no version is released with a critical or high finding open.</p>
+<div class="flow2" style="margin-top:1.5rem">
+<p>Each week in which the code has changed, the project audits the security of a11yblick, and the results are published here: each finding, its severity and the action taken. These are the project’s own audits; no outside firm has audited the software. Under the project’s rules, no version is released with a critical or high finding open.</p>
 <p>In the first part of an audit (the “red team”), the code is examined as an attacker would examine it, and each weakness is recorded. In the second (the “blue team”), each finding is corrected, mitigated or accepted with a reason, and where practicable a test is added that fails on the earlier code. To report a vulnerability, see <a href="${src("SECURITY.md")}">SECURITY.md</a>.</p>
+</div>
 </div>
 ${audits
   .map(
@@ -1062,12 +1068,14 @@ ${audits
 <div class="audit-body">
 ${accountOf(a)}
 ${a.assessment ? purposeOf(a.assessment, a) : ""}
-<p class="lede">${esc(a.result)}</p>
+<div class="flow2">
+<p>${esc(a.result)}</p>
 <ul class="list">
 <li><strong>Audited:</strong> commit <a href="${REPO}/commit/${esc(a.audited)}"><code>${esc(a.audited)}</code></a>${a.fixed ? `; fixes in <a href="${REPO}/commit/${esc(a.fixed)}"><code>${esc(a.fixed)}</code></a>${a.fixedAt ? `, committed ${day(a.fixedAt.slice(0, 10))} at ${a.fixedAt.slice(11, 16)} UTC` : ""}` : ""}</li>
 <li><strong>Scope:</strong> ${esc(a.scope)}</li>
 <li><strong>Method:</strong> ${esc(a.method)}</li>
 </ul>
+</div>
 ${a.assessment ? assessed(a.assessment, a) : ""}
 <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
 <table data-uncounted="numbered">
@@ -1079,7 +1087,7 @@ ${a.findings.map((f) => `<tr><td>${esc(f.id)}</td><td>${esc(f.severity)}</td><th
 </table>
 </div>
 <h2 style="margin-top:2rem;font-size:1.5rem">Attacks that did not succeed</h2>
-<ul class="list">
+<ul class="list flow2">
 ${a.held.map((line) => `<li>${esc(line)}</li>`).join("\n")}
 </ul>
 </div>

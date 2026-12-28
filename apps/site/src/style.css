@@ -208,6 +208,12 @@ details.audit { border-top: 3px solid var(--fg); }
 details.audit:last-of-type { border-bottom: 1px solid var(--rule); }
 details.audit > summary { display: grid; gap: 0.3rem; padding: 1.25rem 0; cursor: pointer; }
 details.audit > summary .label { margin: 0; }
+/* Text on the security page fills the page's width: two columns where there is room for them, one where there is not. */
+.audit-body h2 { max-width: none; }
+.twocol, .flow2 { columns: 26rem 2; column-gap: 3rem; margin-bottom: 1rem; }
+.twocol p, .flow2 p, .flow2 .list, ul.flow2 { max-width: none; }
+.flow2 li, .twocol > div { break-inside: avoid; }
+.flow2 > p { orphans: 3; widows: 3; }
 .audit-title { font-family: var(--display); font-size: clamp(1.5rem, 3vw, 2.25rem); letter-spacing: -0.02em; line-height: 1.05; }
 .audit-tally { font-size: 0.875rem; color: var(--muted); }
 .audit-body { padding-bottom: 2.5rem; }

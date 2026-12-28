@@ -6,6 +6,10 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+### Changed
+
+- The text of the security page on a11yblick.com stands in two columns, as in the app, so that the page is shorter.
+
 ## [1.0.63] - 2026-12-28
 
 This version carries the fixes of the eleventh red team and blue team audit.
