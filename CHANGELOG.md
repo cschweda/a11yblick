@@ -31,13 +31,13 @@ This version carries the fixes of the eleventh red team and blue team audit.
 - The size of a file could be that of a packed copy.
 - The number of files could be given as complete when a page had not been read or had more links than are read.
 - Text cut off at the right edge was missed on pages where both the page and its body cut it.
-- A file was listed as visibly linked when a closed menu button stood just before the hidden part it was in, and as hidden in a fold without a title of its own.
+- A file was listed as visibly linked when a closed button that opens another part stood just before the hidden part it was in, and as hidden in a fold without a title of its own.
 
 ### Security
 
 - A restore no longer lets a sign-in code work again that was used, replaced or withdrawn since the backup, and names the people whose older password or phone is back.
 - The session cookie is bound to the app's own host (`__Host-`).
-- The access token for the File Auditor is sent only with the address of a file that a scan could have found, never with one inside a private network.
+- The access token for the File Auditor is sent only with the address of a file that a scan could have found, never with a bare network number or a local name.
 - Failed second steps from one IPv6 network are written to the audit log once in 15 minutes, not once for each address.
 
 ### Scoring

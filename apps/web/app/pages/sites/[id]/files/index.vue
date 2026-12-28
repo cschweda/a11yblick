@@ -75,7 +75,7 @@ const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
         <FilterSearch label="Name or address contains" />
         <a v-if="mayDownload" :href="csv" style="margin-left: auto">Download CSV</a>
       </div>
-      <p class="small muted" role="status" style="padding-bottom: 0.75rem">{{ plural(data.total, "file") }} match.</p>
+      <p class="small muted" role="status" style="padding-bottom: 0.75rem">{{ plural(data.total, "file") }} {{ data.total === 1 ? "matches" : "match" }}.</p>
       <Pager above :total="data.total" :page-size="data.pageSize" what="files" />
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
