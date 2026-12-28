@@ -342,6 +342,8 @@ a:hover { color: var(--accent); }
 .pagecell-what { min-width: 0; overflow-wrap: anywhere; }
 .pagecell-said { margin: 0.2rem 0 0; font-weight: 400; }
 .pagecell-said:empty { margin: 0; }
+.pagecell-again { margin: 0.35rem 0 0; font-weight: 400; }
+.pagecell-again [aria-disabled="true"] { cursor: default; border-color: var(--rule); color: var(--muted); }
 .iconbtn { flex: none; width: 2rem; height: 2rem; margin-top: -0.3rem; display: grid; place-items: center; background: none; border: 1px solid var(--muted); color: var(--fg); cursor: pointer; }
 .pagelink { overflow-wrap: anywhere; }
 .openpage { display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; margin: -0.3rem 0; vertical-align: middle; color: var(--fg); text-decoration: none; }

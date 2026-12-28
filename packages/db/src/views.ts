@@ -1020,8 +1020,9 @@ export interface PageRow {
   failedCriteria: number;
   /** checks that wait for a person: not failed, and in its score as not yet passed */
   waitingCriteria: number;
-  /** open issues that count toward the score */
+  /** open issues that count toward the score, as of the page's last completed scan */
   openIssues: number;
+  /** questions about A or AA nobody has judged, as of the same scan */
   needsReview: number;
   included: boolean;
   /** when the latest attempt did not read the page: the scanner's reason and when it tried */
@@ -1081,8 +1082,32 @@ function pageRow(page: Latest, counts: Counting, issues: number, review: number,
   };
 }
 
-const OPEN_ISSUES_BY_PAGE = "select o.page_id, count(distinct o.issue_id) as n from occurrences o join issues i on i.id = o.issue_id where i.site_id = ? and i.state = 'open' and i.scored = 1 and o.state = 'open'";
-const reviewByPage = () => `select page_id, count(*) as n from review_items where site_id = ? and present = 1 and verdict = 'unreviewed' and ${isAA("criteria")}`;
+/**
+ * What was open on each page in its last completed scan, less what a person
+ * has settled since: the moment the rest of its row is of. The issues and the
+ * questions themselves are already being changed by a scan under way (§7.3).
+ */
+function openOn(db: Db, siteId: number, onlyPageId?: number): (page: Latest) => { issues: number; review: number } {
+  const settled = new Set((db.prepare("select id from issues where site_id = ? and state in ('false-positive', 'acknowledged')").all(siteId) as { id: number }[]).map((r) => r.id));
+  const review = new Map(
+    (
+      db
+        .prepare(
+          // A result kept before migration 26 has no list of its own questions: they are counted as they stand.
+          `select p.id as page_id, case when r.left_open is null then (select count(*) from review_items where page_id = p.id and present = 1 and verdict = 'unreviewed' and ${isAA("criteria")})
+              else (select count(*) from json_each(case when json_valid(r.left_open) then r.left_open else '[]' end) j join review_items i on i.id = j.value and i.page_id = p.id where i.verdict = 'unreviewed') end as n
+           from pages p join page_results r on r.id = (select r2.id from page_results r2 join scans s on s.id = r2.scan_id where r2.page_id = p.id and s.state = 'completed' order by r2.scan_id desc limit 1)
+           where p.site_id = ?${onlyPageId === undefined ? "" : " and p.id = ?"}`,
+        )
+        .all(...(onlyPageId === undefined ? [siteId] : [siteId, onlyPageId])) as { page_id: number; n: number }[]
+    ).map((r) => [r.page_id, r.n]),
+  );
+  return (page) => {
+    if (!page.included) return { issues: 0, review: 0 };
+    const issues = new Set(Object.values(page.pairs ?? {}).flatMap((pair) => (pair.outcome === "failed" ? pair.issues : [])));
+    return { issues: [...issues].filter((id) => !settled.has(id)).length, review: review.get(page.pageId) ?? 0 };
+  };
+}
 
 /** Pages with something about A or AA left for a person: none of them shows 100 (§7.2). */
 
@@ -1090,18 +1115,19 @@ const reviewByPage = () => `select page_id, count(*) as n from review_items wher
 function onePageRow(db: Db, siteId: number, pageId: number): PageRow | null {
   const page = latestPages(db, siteId, pageId)[0];
   if (!page) return null;
-  const issues = (db.prepare(`${OPEN_ISSUES_BY_PAGE} and o.page_id = ?`).get(siteId, pageId) as { n: number }).n;
-  const review = (db.prepare(`${reviewByPage()} and page_id = ?`).get(siteId, pageId) as { n: number }).n;
-  return pageRow(page, counting(db, siteId), issues, review, db.prepare(`${leftByPage()} and page_id = ?`).get(siteId, pageId) !== undefined);
+  const open = openOn(db, siteId, pageId)(page);
+  return pageRow(page, counting(db, siteId), open.issues, open.review, db.prepare(`${leftByPage()} and page_id = ?`).get(siteId, pageId) !== undefined);
 }
 
 export function pageList(db: Db, siteId: number, filter: PageFilter = {}): { total: number; rows: PageRow[]; all: PageRow[] } {
   const counts = counting(db, siteId);
-  const issues = new Map((db.prepare(`${OPEN_ISSUES_BY_PAGE} group by o.page_id`).all(siteId) as { page_id: number; n: number }[]).map((r) => [r.page_id, r.n]));
-  const review = new Map((db.prepare(`${reviewByPage()} group by page_id`).all(siteId) as { page_id: number; n: number }[]).map((r) => [r.page_id, r.n]));
+  const openHere = openOn(db, siteId);
   const unfinished = db.prepare(leftByPage()).all(siteId) as { page_id: number; covered: number; tests: number }[];
   const left = new Set(unfinished.map((r) => r.page_id));
-  let rows = latestPages(db, siteId).map((page) => pageRow(page, counts, issues.get(page.pageId) ?? 0, review.get(page.pageId) ?? 0, left.has(page.pageId)));
+  let rows = latestPages(db, siteId).map((page) => {
+    const open = openHere(page);
+    return pageRow(page, counts, open.issues, open.review, left.has(page.pageId));
+  });
   // "unread": pages of the site with no result to score from, the ones that make a score provisional (§7.3).
   // A page an admin set aside is not among them: it is listed under "set-aside".
   if (filter.status === "unread") rows = rows.filter((row) => row.status !== null && !row.included && !row.setAside && !PAGE_GONE.has(row.status as never));
