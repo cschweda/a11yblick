@@ -24,6 +24,9 @@ import { endAfter, places, TooMany } from "../utils/turns";
 //    fix, or what other companies' content on it fails. It opens to whoever
 //    holds its link, which cannot be guessed; the route itself looks the
 //    link up, and answers 404 when it does not work.
+// 7. Somebody who must use two-step sign-in and has not set it up (design
+//    §10.2) is signed in, or they could not set it up, but has only their own
+//    account page until they have.
 
 const OPEN_PAGES = [/^\/login\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/, /^\/reset\/[^/]+\/?$/];
 const OPEN_API = [/^\/api\/auth\/(login|setup|invitation|reset)$/];
@@ -33,6 +36,9 @@ const PUBLIC_PAGE = /^\/(summary|trust|proof|technical|built|status)\/?$/;
 const PUBLIC_API = /^\/api\/public\/(summary|trust|proof|status|picture\/(proof\/)?\d+)$/;
 const SHARED_PAGE = /^\/shared\/[\w-]{43}\/?$/;
 const SHARED_API = /^\/api\/shared\/[\w-]{43}(\/picture\/\d+)?$/;
+// What somebody has who must set up two-step sign-in first: their own account, and the status dot in the header.
+const OWN_PAGE = /^\/account\/?$/;
+const OWN_API = /^\/api\/(auth\/(me|two-step|account|confirm|logout)|public\/status)$/;
 const { atOnce, waiting } = config.instance.screensPerAccount;
 const screens = places(atOnce, waiting);
 // The page of a shared report asks for its data on the way: each has places of its own, or two pages could wait for each other.
@@ -130,6 +136,14 @@ export default defineEventHandler(async (event) => {
       // A header a plain cross-site form cannot send.
       return fail(403, "This request did not come from the app.");
     }
+  }
+
+  // Judged by the role of this moment, and after a change's whole body has arrived.
+  const held = !!session && auth.mustSetUpTwoStep(accounts, session.user);
+  event.context.held = held;
+  if (held && !SHARED_PAGE.test(path) && !SHARED_API.test(path)) {
+    if (api && !OWN_API.test(path)) return fail(403, "Set up two-step sign-in first, under Your account.");
+    if (!api && !OWN_PAGE.test(path)) return sendRedirect(event, "/account", 302);
   }
 
   if (session) {

@@ -773,13 +773,18 @@ describe("the public summary", () => {
     expect(summary.sites[0]!.partsLeftOut).toBe(2);
     expect(JSON.stringify(summary)).not.toContain("private-part");
     expect(siteOverview(r.db, r.siteId).score.partsLeftOut).toBe(2);
+    // Limiting scans to some parts leaves out as surely as naming what to leave out.
+    r.db.prepare("update sites set scope = ? where id = ?").run(JSON.stringify({ include: ["/only-this"], exclude: [] }), r.siteId);
+    expect(publicSummary(r.db, choice()).sites[0]).toMatchObject({ partsLeftOut: 0, onlyParts: 1 });
+    expect(JSON.stringify(publicSummary(r.db, choice()))).not.toContain("only-this");
+    expect(siteOverview(r.db, r.siteId).score.onlyParts).toBe(1);
     r.db.prepare("update sites set scope = ? where id = ?").run(before.scope, r.siteId);
   });
 
   it("carries scores and dates and nothing that names a finding, a page or a person", () => {
     const summary = publicSummary(r.db, choice());
     expect(Object.keys(summary).sort()).toEqual(["contact", "engines", "owner", "sites"]);
-    expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "embedded", "failed", "files", "first", "held", "lastScanAt", "name", "pages", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "scans", "score", "scoredSince", "splits", "trend", "waiting"]);
+    expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "embedded", "failed", "files", "first", "held", "lastScanAt", "name", "noScore", "onlyParts", "pages", "pagesBeyond", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "robotsLeftOut", "scans", "score", "scoredSince", "splits", "trend", "waiting", "wholeSite"]);
     // How the score is made: each engine's own figure, as the overview shows it, and nothing more about either.
     const { score, engines } = siteEvidence(r.db, r.siteId)!;
     expect(summary.sites[0]).toMatchObject({ passed: score.passed, failed: score.failed });

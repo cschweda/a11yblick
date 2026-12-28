@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import { loadMigrations, openDb, transaction } from "./open.ts";
 import type { Db } from "./open.ts";
 import { useCode } from "./two-step.ts";
+export type { SignInState } from "./two-step.ts";
 
 // Accounts and access (design §10.2, §10.3). Everything here works on the
 // accounts database, which only the web container can open.
@@ -621,10 +622,11 @@ export async function login(db: Db, input: { email: string; password: string; ip
       // guesses at the code would take the limit on guesses away.
       db.prepare("update login_state set failures = failures - 1, locked_until = case when locked_until is ? then ? else locked_until end where email = ?").run(reserved.lockedUntil, reserved.lockedBefore, email);
       db.prepare("update login_attempts set ok = 1 where id = ?").run(reserved.attempt);
-      // Written down once in a window for each address: every sign-in in two steps passes here, but so does
+      // Written down once in a window for each network (networkOf): every sign-in in two steps passes here, but so does
       // whoever has learned the password and has no code, and its owner should be able to see that.
       const since = iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000));
-      if (!db.prepare("select 1 from audit_log where action = 'sign-in.code-asked' and user_id = ? and ip = ? and at >= ? limit 1").get(account.id, ip, since)) audit(db, { userId: account.id, actor: email, action: "sign-in.code-asked", detail: { step: "the password was right, and no code was given yet" }, ip });
+      const from = db.prepare("select distinct ip from audit_log where action = 'sign-in.code-asked' and user_id = ? and at >= ?").all(account.id, since) as { ip: string | null }[];
+      if (!from.some((row) => networkOf(row.ip ?? "") === network)) audit(db, { userId: account.id, actor: email, action: "sign-in.code-asked", detail: { step: "the password was right, and no code was given yet" }, ip });
       return { ok: false, reason: "code-needed" };
     }
     const used = asksForCode ? useCode(db, account.id, input.code!, now) : null;
@@ -945,4 +947,4 @@ export function endSharedReport(db: Db, siteId: number, id: number, now: Date = 
 
 export { addNote, allNotes, carryNoteEntries, carryNotes, noteEntries, exportNotes, NOTE_MAX, NOTE_OUTCOME_WORDS, NOTE_OUTCOMES, noteCounts, notesNotShown, notesOn, siteNotes, verifyNotes } from "./notes.ts";
 export type { NewNote, Note, NoteAbout, NoteEntry, NoteOutcome, NotesCheck, NoteSite } from "./notes.ts";
-export { beginTwoStep, codeAt, confirmTwoStep, endTwoStep, newBackupCodes, twoStepAddress, twoStepState, useCode } from "./two-step.ts";
+export { beginTwoStep, carrySignInState, codeAt, confirmTwoStep, endTwoStep, mustSetUpTwoStep, newBackupCodes, setTwoStepRequired, signInState, TWO_STEP_REQUIRED, twoStepAddress, twoStepRequired, twoStepState, useCode } from "./two-step.ts";

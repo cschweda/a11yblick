@@ -11,7 +11,7 @@ const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: 
     <SiteHead :site="data.site" title="File" />
     <section class="section panel" aria-labelledby="file-h">
       <h2 id="file-h" style="overflow-wrap: anywhere">{{ data.file.name }}</h2>
-      <p class="mono" style="overflow-wrap: anywhere"><a :href="data.file.url" rel="noopener noreferrer">{{ data.file.url }}</a></p>
+      <p class="mono" style="overflow-wrap: anywhere"><a v-if="webAddress(data.file.url)" :href="data.file.url" rel="noopener noreferrer">{{ data.file.url }}</a><template v-else>{{ data.file.url }}</template></p>
       <p v-if="fileTrouble(data.file)"><strong>{{ fileTrouble(data.file) }}</strong></p>
       <dl class="facts" style="margin: 1rem 0 1.25rem">
         <div><dt>Grade</dt><dd><FileGrade :file="data.file" /></dd></div>

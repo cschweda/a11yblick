@@ -102,7 +102,7 @@ docker compose -f "$(grep ^A11YBLICK_COMPOSE= .env | cut -d= -f2)" logs web | gr
 
 Everyone else comes by invitation: **Admin → People → Invite someone** makes a link for you to send. With email set up (section 8) it is sent for you as well.
 
-Then turn on two-step sign-in under **Your account**: a free authenticator app on your phone, and about two minutes. Keep the backup codes it gives you in a password manager.
+The app then asks you to set up two-step sign-in, and opens nothing else until you have: a free authenticator app on your phone, and about two minutes. It is required of superadmins and admins; **Admin → People** changes that, for everyone or for nobody. Keep the backup codes it gives you in a password manager.
 
 If nobody can sign in any more:
 

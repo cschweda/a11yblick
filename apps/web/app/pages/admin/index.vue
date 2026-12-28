@@ -1,7 +1,8 @@
 <script setup lang="ts">
 interface U { id: number; email: string; name: string; role: "superadmin" | "admin" | "editor" | "viewer"; disabled_at: string | null; locked_until: string | null; two_step: 0 | 1; created_at: string; siteIds: number[]; sessions: number }
+type Required = "admins" | "everyone" | "nobody";
 interface Inv { id: number; email: string; role: string; site_ids: number[]; created_at: string; expires_at: string; status: string }
-const { data, refresh } = await usePageData<{ me: number; users: U[]; invitations: Inv[]; sites: { id: number; name: string }[] }>("/api/admin/users");
+const { data, refresh } = await usePageData<{ me: number; twoStepRequired: Required; users: U[]; invitations: Inv[]; sites: { id: number; name: string }[] }>("/api/admin/users");
 const error = ref("");
 // Whoever has only the open session, and not the password, gives nobody access.
 const who = useTemplateRef<{ sure: <T>(work: () => Promise<T>) => Promise<T> }>("who");
@@ -58,6 +59,22 @@ async function again(inv: Inv) {
 async function revoke(inv: Inv) {
   await api(`/api/admin/invitations/${inv.id}`, { method: "DELETE" }).catch((e) => (error.value = (e as Error).message));
   await refresh();
+}
+
+// Who must use two-step sign-in. Whoever must and has not set it up gets only their own account page until then.
+const required = ref<Required>(data.value.twoStepRequired);
+const REQUIRED_MEANS: Record<Required, string> = { admins: "Superadmins and admins", everyone: "Everyone", nobody: "No one: each person chooses" };
+const without = computed(() => data.value.users.filter((u) => !u.disabled_at && !u.two_step && (required.value === "everyone" || (required.value === "admins" && seesAll(u.role)))));
+async function require() {
+  error.value = "";
+  said.value = "";
+  try {
+    await sure(() => api("/api/admin/two-step", { method: "PUT", body: { required: required.value } }));
+    said.value = `Saved. Two-step sign-in is required of: ${REQUIRED_MEANS[required.value].toLowerCase()}.`;
+    await refresh();
+  } catch (e) {
+    error.value = (e as Error).message;
+  }
 }
 
 const editing = ref<number | null>(null);
@@ -155,6 +172,20 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
           </tbody>
         </table>
       </div>
+    </section>
+
+    <section class="section panel grid12" aria-labelledby="t-h">
+      <div class="col-4">
+        <h2 id="t-h">Two-step sign-in</h2>
+        <p class="small muted">After the password, a code from a free app on the person’s phone. Someone who must use it and has not set it up can sign in, but only their own account page opens until they have.</p>
+      </div>
+      <form class="col-8 form" @submit.prevent="require">
+        <div class="field"><label for="t-who">Who must use it</label>
+          <select id="t-who" v-model="required" class="sel" aria-describedby="t-now"><option v-for="(means, who) in REQUIRED_MEANS" :key="who" :value="who">{{ means }}</option></select>
+          <p id="t-now" class="hint">{{ required === "nobody" ? "An account without it is protected by its password alone." : without.length ? `Not set up yet: ${without.map((u) => u.name).join(", ")}.` : "All of them have set it up." }}</p>
+        </div>
+        <div><UButton type="submit" :disabled="required === data.twoStepRequired">Save</UButton></div>
+      </form>
     </section>
 
     <section class="section panel grid12" aria-labelledby="i-h">

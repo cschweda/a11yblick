@@ -117,3 +117,74 @@ export function endTwoStep(db: Db, userId: number): boolean {
     return on;
   });
 }
+
+/** Who must use two-step sign-in. */
+export const TWO_STEP_REQUIRED = ["admins", "everyone", "nobody"] as const;
+export type TwoStepRequired = (typeof TWO_STEP_REQUIRED)[number];
+const REQUIRED_KEY = "two-step-required";
+
+/** Superadmins and admins, unless a superadmin decided otherwise. What cannot be read is no decision. */
+export function twoStepRequired(db: Db): TwoStepRequired {
+  const kept = (db.prepare("select value from settings where key = ?").get(REQUIRED_KEY) as { value: string } | undefined)?.value;
+  return TWO_STEP_REQUIRED.find((who) => who === kept) ?? "admins";
+}
+
+/** Decide who must use it. False when it was so already. */
+export function setTwoStepRequired(db: Db, who: TwoStepRequired): boolean {
+  if (!TWO_STEP_REQUIRED.includes(who)) throw new Error("Say who must use two-step sign-in: admins, everyone or nobody.");
+  if (twoStepRequired(db) === who) return false;
+  db.prepare("insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value").run(REQUIRED_KEY, who);
+  return true;
+}
+
+/**
+ * Must this person set it up before anything else? Judged on every request,
+ * by the role they have at that moment. They can sign in, or they could never
+ * set it up; until they have, only their own account page opens.
+ */
+export function mustSetUpTwoStep(db: Db, user: { role: string; two_step: 0 | 1 }): boolean {
+  if (user.two_step === 1) return false;
+  const who = twoStepRequired(db);
+  return who === "everyone" || (who === "admins" && (user.role === "superadmin" || user.role === "admin"));
+}
+
+/** What a restore must not take back (packages/cli/src/ops.ts): how each person signs in, as it was just before. */
+export interface SignInState {
+  id: number;
+  email: string;
+  password_hash: string;
+  /** null when two-step sign-in is not on */
+  secret: string | null;
+  /** the backup codes that would still work, as hashes */
+  codes: string[];
+}
+
+export function signInState(db: Db): SignInState[] {
+  const steps = db.prepare("select 1 from sqlite_master where name = 'two_step'").get() !== undefined;
+  const people = db.prepare(steps ? "select u.id, u.email, u.password_hash, t.secret from users u left join two_step t on t.user_id = u.id and t.confirmed_at is not null" : "select id, email, password_hash, null as secret from users").all() as unknown as Omit<SignInState, "codes">[];
+  const left = steps ? db.prepare("select code_hash from backup_codes where user_id = ? and used_at is null") : null;
+  return people.map((p) => ({ ...p, codes: ((left?.all(p.id) ?? []) as { code_hash: string }[]).map((c) => c.code_hash) }));
+}
+
+/**
+ * After a restore: a backup code works only if it still worked just before,
+ * so none that was used, replaced or withdrawn since comes back; and no code
+ * of the app from before this moment is taken. `before` is null when the
+ * accounts that were replaced could not be read: then no backup code works.
+ * Returns whose password, and whose app or phone, is the older one again.
+ */
+export function carrySignInState(before: SignInState[] | null, db: Db, now: Date = new Date()): { passwords: string[]; phones: string[] } {
+  const was = new Map(before?.map((p) => [p.id, p]));
+  const out = { passwords: [] as string[], phones: [] as string[] };
+  const restored = signInState(db);
+  transaction(db, () => {
+    for (const is of restored) {
+      const then = was.get(is.id)?.email === is.email ? was.get(is.id) : undefined;
+      if (then && then.password_hash !== is.password_hash) out.passwords.push(is.email);
+      if (then && is.secret !== null && then.secret !== is.secret) out.phones.push(is.email);
+      for (const code of is.codes) if (!then?.codes.includes(code)) db.prepare("update backup_codes set used_at = ? where user_id = ? and code_hash = ?").run(now.toISOString(), is.id, code);
+      if (is.secret !== null) db.prepare("update two_step set last_step = max(last_step, ?) where user_id = ?").run(stepOf(now) + stepsEitherSide, is.id);
+    }
+  });
+  return out;
+}

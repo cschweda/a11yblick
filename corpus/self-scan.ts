@@ -87,7 +87,7 @@ recordFiles(r.db, r.siteId, page.id, ["https://files.example.org/uploads/annual-
 const files = fileList(r.db, r.siteId, { sort: "name" }).rows;
 keepFileFacts(r.db, files[0]!.id, { answer: "file", httpStatus: 200, size: 1_331_893, modifiedAt: "2026-11-14T21:15:51.000Z", problem: null });
 keepFileFacts(r.db, files[2]!.id, { answer: "missing", httpStatus: 404, size: null, modifiedAt: null, problem: null });
-keepGrade(r.db, files.find((f) => f.name.startsWith("annual"))!.id, { is: "graded", grade: "F", score: 49, reportUrl: "https://files.example.org/report/ab12", expiresAt: "2030-01-01T00:00:00.000Z" });
+keepGrade(r.db, files.find((f) => f.name.startsWith("annual"))!, { is: "graded", grade: "F", score: 49, reportUrl: "https://files.example.org/report/ab12", expiresAt: "2030-01-01T00:00:00.000Z" });
 // And a measured contrast with its place in the page's picture, which can be enlarged.
 r.db
   .prepare(`insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, measured, measured_meets, place, first_seen_scan, last_seen_scan) values (?, 'self-scan-contrast', ?, 'color-contrast', '/html[1]/body[1]/p[1]', '<p>Text</p>', 'needs-review', '["1.4.3"]', ?, 1, '{"x":40,"y":60,"w":300,"h":40}', ?, ?)`)
@@ -101,13 +101,15 @@ const sharedLinks = (["images", "others"] as const).map((report) => `/shared/${a
 const noted = { id: r.siteId, name: "Demo", address: "https://demo.example/", createdAt: "2020-01-01T00:00:00.000Z" };
 for (const about of [["site", ""], ["page", String(page.id)], ["issue", String(issue.id)], ["supplier", "www.youtube.com"]] as const)
   for (const outcome of ["told", "cannot-fix"] as const) auth.addNote(accounts, { site: noted, by: admin, about: noteSubject(r.db, r.siteId, about[0], about[1], shotRoot(r.dbPath))!, outcome, person: "Dana, Example Charts", body: outcome === "told" ? "I wrote to them about it." : "From: dana@example.org\nDate: January 5\n\nWe looked at this and can't change it.\nhttps://example.org/a-very-long-address/that-does-not-break/anywhere/at-all/in-this-line" });
+// This one has no phone to set it up with.
+auth.setTwoStepRequired(accounts, "nobody");
 const session = auth.createSession(accounts, admin.id);
 
 const port = await freePort();
 const origin = `http://localhost:${port}`;
 const server = spawn(process.execPath, [join(web, ".output/server/index.mjs")], {
   cwd: web,
-  env: { PATH: process.env.PATH ?? "", A11YBLICK_APP_DIR: web, A11YBLICK_DB: r.dbPath, A11YBLICK_ACCOUNTS_DB: join(r.dir, "accounts.db"), A11YBLICK_BACKUPS: join(r.dir, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(port), TZ: "America/Chicago", A11YBLICK_FILE_AUDIT_URL: "https://files.example.org" },
+  env: { PATH: process.env.PATH ?? "", A11YBLICK_INSECURE_COOKIE: "1", A11YBLICK_APP_DIR: web, A11YBLICK_DB: r.dbPath, A11YBLICK_ACCOUNTS_DB: join(r.dir, "accounts.db"), A11YBLICK_BACKUPS: join(r.dir, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(port), TZ: "America/Chicago", A11YBLICK_FILE_AUDIT_URL: "https://files.example.org" },
   stdio: ["ignore", "ignore", "inherit"],
 });
 const asked = process.argv.indexOf("--theme");

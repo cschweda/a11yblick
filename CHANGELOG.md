@@ -6,6 +6,44 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.63] - 2026-12-28
+
+This version carries the fixes of the eleventh red team and blue team audit.
+
+### Added
+
+- **Two-step sign-in is required of superadmins and admins.** Someone it is required of who has not set it up reaches only their account screen until they have. A superadmin decides under Admin → People whether it is required of admins, of everyone or of nobody, and sees there who has not set it up.
+- **The public summary says what a score does not cover.** It names, by number, the parts a site's settings limit scans to, the addresses past a scan's limits, and those that the site's robots.txt keeps scanners from. It says when no scan of the whole site has been completed.
+- The README shows the list of files and their grades, and Needs review.
+
+### Changed
+
+- **Every sentence beside a score that depends on data is made in one place and tested,** the reason a score is lower than both engines' included.
+- A long list of files downloads without filling the server's memory, whatever its length.
+
+### Fixed
+
+- "Every web page in scope was read" could be said of a site with pages past its limits, or whose settings limit scans to some parts.
+- A site that had been read could be said to have had no page read.
+- One site's many files could keep another site's from being graded. Sites now take turns.
+- A grade could be kept for a file that had been replaced while it was graded.
+- A file could be called "not found" when its server answered the short question about it with a web page, or not at all.
+- The size of a file could be that of a packed copy.
+- The number of files could be given as complete when a page had not been read or had more links than are read.
+- Text cut off at the right edge was missed on pages where both the page and its body cut it.
+- A file was listed as visibly linked when a closed button that opens another part stood just before the hidden part it was in, and as hidden in a fold without a title of its own.
+
+### Security
+
+- A restore no longer lets a sign-in code work again that was used, replaced or withdrawn since the backup, and names the people whose older password or phone is back.
+- The session cookie is bound to the app's own host (`__Host-`).
+- The access token for the File Auditor is sent only with the address of a file that a scan could have found, never with a bare network number or a local name.
+- Failed second steps from one IPv6 network are written to the audit log once in 15 minutes, not once for each address.
+
+### Scoring
+
+- No formula changes. A site with addresses past the limits of a scan, or without a completed scan of the whole site, shows 99.9 at most where it could show 100. No site had either on the day of release.
+
 ## [1.0.62] - 2026-12-28
 
 ### Added

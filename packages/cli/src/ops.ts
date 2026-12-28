@@ -297,6 +297,9 @@ export async function restore(options: { db: string; from: string; accounts?: st
   let logged: auth.NoteEntry[] = [];
   let sound = true;
   let unread = false;
+  // Codes used since the backup must not work again, and a password changed since is said to be the old one again.
+  // Null until it has been read: then no backup code is trusted.
+  let steps: auth.SignInState[] | null = null;
   const none = Boolean(plainAccounts && options.accounts && !existsSync(options.accounts));
   if (plainAccounts && options.accounts && existsSync(options.accounts)) {
     try {
@@ -312,6 +315,17 @@ export async function restore(options: { db: string; from: string; accounts?: st
       }
     } catch {
       unread = true;
+    }
+    // Read apart from the notes, so that trouble with the one does not lose the other.
+    try {
+      const live = openDb(options.accounts, { migrate: false });
+      try {
+        steps = auth.signInState(live);
+      } finally {
+        live.close();
+      }
+    } catch {
+      steps = null;
     }
   }
   const stamp = stampNow();
@@ -340,6 +354,11 @@ export async function restore(options: { db: string; from: string; accounts?: st
       if (unread) done.push(`NOTES NOT CARRIED OVER: the accounts database that was replaced could not be read. Any notes written since the backup are missing here.${where}`);
       if (none) done.push(`There was no accounts database at ${options.accounts} to read notes from. Any notes written after this backup was taken are missing here: look for them in a newer backup before anyone adds another.`);
       restored.exec("delete from sessions");
+      const older = auth.carrySignInState(steps, restored);
+      const remake = "Make each of them a link for a new password: a11yblick admin reset-password --email <address>.";
+      if (older.passwords.length) done.push(`OLD PASSWORDS: ${older.passwords.join(", ")}. Each was changed after the backup was taken, and the one from before works again. ${remake}`);
+      if (older.phones.length) done.push(`OLD TWO-STEP SIGN-IN: ${older.phones.join(", ")}. It was turned off or set up anew after the backup was taken, and the phone from before works again. If a phone was lost, turn it off: a11yblick admin two-step-off --email <address>.`);
+      if (!steps) done.push(`The accounts that were replaced could not be read, so it is not known whose password was changed since the backup, nor which backup codes were used. No backup code works any more: each person makes new ones under Your account. Where a password was changed because someone else knew it, change it again. ${remake}`);
       restored.prepare("update invitations set revoked_at = ? where accepted_at is null and revoked_at is null").run(new Date().toISOString());
       // A backup from before 1.0.39 has no such links.
       if (restored.prepare("select 1 from sqlite_master where name = 'password_resets'").get()) restored.prepare("update password_resets set ended_at = ? where ended_at is null").run(new Date().toISOString());
@@ -353,7 +372,7 @@ export async function restore(options: { db: string; from: string; accounts?: st
       restored.close();
     }
     done.push(`restored ${options.accounts} from ${accountsFrom}${asideAccounts ? ` (what was there is kept as ${asideAccounts})` : ""}`);
-    done.push("Everyone is signed out and open invitations are withdrawn. Accounts are as they were when the backup was taken: anyone disabled, removed, demoted or taken off a site since then has that undone, and so has two-step sign-in turned on or off since. Check Admin → People before letting people back in.");
+    done.push("Everyone is signed out and open invitations are withdrawn. Accounts are as they were when the backup was taken: anyone disabled, removed, demoted or taken off a site since then has that undone, and so have a password changed and two-step sign-in turned on or off since. Check Admin → People before letting people back in.");
   } else if (options.accounts) done.push(`accounts were left as they are: no accounts copy was taken with this backup`);
   return done;
 }

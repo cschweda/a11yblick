@@ -4,9 +4,11 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Status: version 1.0](https://img.shields.io/badge/status-version%201.0-green) ![Node 24](https://img.shields.io/badge/node-24-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blue)
 
-**a11yblick is an accessibility scanner for websites.** It scans a single web page or crawls a whole website, tests every page against WCAG 2.1 A and AA with two outside engines, Siteimprove’s Alfa and Deque’s axe-core, and reports one score, with every problem it found and how to fix it. It scans web pages and websites, not files: to check an individual file, use [audit.icjia.app](https://audit.icjia.app/).
+**a11yblick is an accessibility scanner for websites.** It scans a single web page or crawls a whole website, tests every page against WCAG 2.1 A and AA with two outside engines, Siteimprove’s Alfa and Deque’s axe-core, and reports one score, with every problem it found and how to fix it. It also lists the PDF, Word, Excel and PowerPoint files those pages link to, with the page each is on, and can have each one graded.
 
 **Every score is checked again by a third engine.** [IBM’s accessibility checker](https://www.ibm.com/able/toolkit/tools/) tests each page after the other two. It never makes a test pass or fail. What only it reports holds a page below 100 until a person settles it. How often it agrees, and where it does not, is shown beside the score, and what only it reports goes to a person. IBM also gives it away as a browser extension, so anyone can run it on the same page.
+
+**It finds the documents on a site, and grades them.** A content system's media library also holds old files and copies that no page uses. a11yblick lists the files that visitors can reach: those its pages visibly link to, each with its page, its size and the date its server gives. Connected to a [File Accessibility Audit](https://audit.icjia.app/) site, which is free and open source too, it shows a grade from A to F for each file, worst first, and a click on the grade opens the full report on that file. Files are never in the website's score.
 
 **No AI is used to test pages or decide results.** Every check is a fixed, published rule: deterministic, rule-based testing by two open-source engines. The program that reads text in images compares letter shapes and has no neural network. No page, finding or address is sent to an AI service or used to train one. Findings are kept in your instance's own private database, behind a sign-in.
 
@@ -47,7 +49,9 @@ The app in its default dark mode, with the demonstration site that ships with it
 | ![The "Can I trust this?" page: counts read from the running instance](.github/assets/screens/trust.png) | ![The public summary: each chosen site's score, its change over time, pages tested and when, open without signing in when an admin turns it on](.github/assets/screens/summary.png) |
 | **Can I trust this?** Live counts from the instance, the two engines explained, and what the test suite measured. | **The public summary** (off until an admin turns it on). Scores, how each is made and their change over time, for people without an account. No finding, page address or issue count is on it. |
 | ![Manual approvals: one row for each decision of a person, with what was approved, the reason, who decided, when, and what it covers](.github/assets/screens/approvals.png) | ![The sign-in page: a box that names Alfa, axe-core and IBM's checker, the fields to sign in, and where to file a ticket](.github/assets/screens/login.png) |
-| **Manual approvals.** What a person approved, who, when and why, for an auditor or a lawyer to read. | **Signing in.** A password, and a code from an authenticator app for everyone who has turned that on. |
+| **Manual approvals.** What a person approved, who, when and why, for an auditor or a lawyer to read. | **Signing in.** A password, and a code from an authenticator app: required of superadmins and admins, and open to everyone. |
+| ![The Files page of a site: how many PDF, Word, Excel and PowerPoint files its pages link to, how many have each grade from A to F, and a list with the grade, the date, the size and the page of each file](.github/assets/screens/files.png) | ![Needs review: the questions that the engines leave open, each to be judged by a person](.github/assets/screens/review.png) |
+| **Files.** The documents the pages link to, each with its grade, its date and the page it is on. A click on a grade opens the full report on that file. Not in the website's score. | **Needs review.** What no engine can decide goes to a person, whose name, date and verdict are kept. Until then it counts as not yet passed. |
 | ![The landing site at a11yblick.com](.github/assets/screens/landing.png) | ![The sample reports on a11yblick.com, with a guided tour](.github/assets/screens/samples.png) |
 | **[a11yblick.com](https://a11yblick.com)**, the public site (`apps/site`, on Netlify). | **[Sample reports](https://a11yblick.com/samples/)** from a real scan of an invented site, with a guided tour. Every row opens. |
 
@@ -59,6 +63,8 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **A site inside another site's folder is its own site**: `https://www.example.gov/parks/` gets its own pages, score and history, and can be left out of the larger site's. A page left out of a site's scope leaves its score at the next scan, and is never called fixed.
 - **Full and incremental scans**: weekly full scans, nightly checks of new and changed pages, rescans of specific URLs, and instant single-page spot checks.
 - **Check one page**: any public web address, scored at once with every finding, without adding a site.
+- **Every file the pages link to**: PDF, Word, Excel and PowerPoint, with the pages each is on, its size and the date its server gives. Only visible links count, a link under a tab or in a menu included: take a link off a page, and the next scan of that page takes the file off the list, whatever stays on the server. Search it, filter it, download it as CSV. Links to files that are gone are pointed out.
+- **A grade for each file** (optional): a File Accessibility Audit site named in the settings grades each file from A to F, and again when the file changes. The grade opens the full report: what is wrong in that file, and how to fix it. The list updates itself while grades come in. The number of files stands beside the score, and no file or grade is ever in it.
 - **Live scan status**: progress, pages per hour, estimated finish, and a fair queue. A rescan of a few pages runs beside a long scan instead of waiting for it.
 - **One honest score**, pooled across pages by WCAG success criterion, with a published formula: the checks passed, as a share of those passed, failed and waiting for a person. Shown with how many pages it covers, what automation can't test, and any items a reviewer removed as false positives.
 - **100 means finished.** A page or a site shows 100 only when no test failed, every page was read, and nothing about WCAG 2.1 A or AA is waiting for a person, the third engine's reports included. A check that waits for a person counts as not yet passed, so the score shows how much is left and rises as questions are settled. It is never reported as a failure. A page not read, or one that opened with a box in front that kept the rest from being fully tested, holds the score at 99.9 at most. The reason stands beside the score.
@@ -70,6 +76,8 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **One check of its own, which can only lower a score**: an image whose description is just its file name ("Mock Trial Flyer.jpg") passes both engines, because it has a description. The W3C lists it as a failure of 1.1.1 ([F30](https://www.w3.org/WAI/WCAG21/Techniques/failures/F30)), so a11yblick fails it, and credits neither engine.
 - **Images full of text, pointed out but never scored**: a flyer posted as a picture, whose details are not on the page. The words are read on your server only to compare them with the page, then thrown away. The signed-in screens count the pages, list them, and give a CSV to send to the people who can edit them.
 - **What a screen reader said, beside the results** (optional): given the address of a Voicecap site, each page shows the day NVDA read it, its first lines and a link to the rest. Always dated, and never in the score.
+- **Third-party content, named as such**: what fails only inside a map, a chart or a video embedded from another address is counted apart, with a report made to send to its supplier.
+- **Reflow at 320 pixels**: what is wider than a small phone, or than the window at 400% zoom, is shown to a person with a picture of it (WCAG 1.4.10).
 - **Template-level fixes**: one layout defect is one issue across all its pages, ranked by how much fixing it would actually raise the score.
 - **Content or code**: every issue labeled for the people who can fix it.
 - **History**: new, fixed, regressed, and "appeared after an engine update."
@@ -88,7 +96,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **A record for auditors**: a per-site record, a print-and-sign audit report, and an admin screen that answers an auditor's questions from the database.
 - **A tamper-evident scan ledger**: every page result is appended to a hash-chained ledger, kept for seven years by default.
 - **Four roles** (Superadmin, Admin, Editor, Auditor), invitations by email, and an audit log of who did what.
-- **Two-step sign-in**, turned on by each person: after the password, a 6-digit code from a free authenticator app such as Google Authenticator. No text message and no outside service. A forgotten password is changed with a link that a superadmin makes; it works once, for a day.
+- **Two-step sign-in**, required of superadmins and admins unless a superadmin decides otherwise, for everyone or for nobody; anyone else can turn it on. After the password, a 6-digit code from a free authenticator app such as Google Authenticator. No text message and no outside service. A forgotten password is changed with a link that a superadmin makes; it works once, for a day.
 - **A help desk in place of a person** (optional): every screen names it for access, questions, concerns and bugs, and nobody's name or address is shown as a contact.
 - **Manual approvals**: every question a person judged a pass and every failure marked a false positive, with who, when and why. Images the scanner could not read are shown side by side, to pass together or fail one by one.
 - **A status page** and a status dot on every screen: operational, degraded or outage.
@@ -177,6 +185,125 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 <!-- audits:start (written by pnpm audits:sync from security/audits.json; do not edit by hand) -->
 
 <details open>
+<summary><strong>December 28, 2026: Eleventh red team and blue team audit</strong> (0 critical, 0 high, 4 medium, 11 low, 9 informational; 0 open)</summary>
+
+**Summary of this audit.** 24 findings: 20 fixed, 2 mitigated (08, 18), 2 accepted (23, 24), 0 still open.
+
+**What was found** No way in was found, and no critical or high fault. The two that matter most to a reader concern the public summary: it could call a site fully read when its settings kept scans to a part of it, or when it had more pages than a scan may read. The list of files, a day old, had faults of a new feature: one site could keep the others waiting for grades, a very long list could strain the server, and in rare cases a file got a wrong status, size or grade. A restored backup silently brought back passwords and codes that were no longer meant to work.
+
+**What was fixed** The summary now names each thing a score does not cover: parts, addresses past the limits, and what robots.txt closes. A site not read whole cannot show 100. Sites take turns for grades, and a grade is tied to the exact file it was given for. After a restore, only backup codes that still worked a moment before are valid, and the people with an older password are named. The point left open by the ninth audit is closed: superadmins and admins must now use two-step sign-in, and a superadmin can extend that to everyone.
+
+**What was accepted, reduced or left open** No finding is open. Two are reduced, not removed: a restore still brings back older passwords, which it names, and a file can be listed whose link stands behind a button that opens nothing. Two are accepted: a shared link stays valid until it is turned off or runs out, and one of the two limits on guessing begins anew when the app restarts. An outside test and a second person who knows the system are still missing.
+
+**How the app was protected on that date** Several barriers stand one behind another. The scanner, which opens unknown websites, holds no key, cannot read the accounts and reaches the internet only through a proxy, which refused every private address it was given. The web app holds the keys and opens no website. Every request passes one gate, and in this audit no spelling of an address got round it. An account needs a password and, for those who manage the app, a code from a phone; guessing was stopped after five tries. The findings lay behind these barriers, mostly in what the app said, and twenty of the twenty-four were removed the same day.
+
+**What could honestly be recorded about the websites on that date** From version 1.0.63 on, a reader can record for each website the score, the tests behind it and also what the score leaves out. The scoring formula did not change. A score of 100 from before that version should be read together with the site’s settings and limits; for the websites monitored on this date no limit had been reached. How many files the pages link to can be recorded as well. A file’s grade is a separate automated result by another program: it is not part of the score, and says nothing about the web pages.
+
+**What the project considers unusual** A true figure beside an incomplete sentence was counted as a fault of medium severity, although no secret was exposed by it. The corrections were themselves reviewed, and one of them was found wanting and corrected again before release.
+
+*Written on December 28, 2026. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
+
+**Purpose, evidence and limits of the score**
+
+a11yblick tests the public web pages of an organization against WCAG 2.1 Levels A and AA, again and again, and keeps what it found in a form that others can check. A manager can see where each website stands. The people who maintain it can see what to correct and on which page. An auditor or a lawyer can see how a figure came about, who decided what, and what was not examined. This audit gave most weight to the last of these.
+
+- **A score with its own boundaries.** Beside each score on the public summary stands what it does not cover: pages not read, parts left out, addresses past the limits, and what robots.txt closes. ([`apps/web/app/utils/standing.ts`](apps/web/app/utils/standing.ts))
+- **One hundred is kept for finished work.** A site shows 100 only if no counted test failed, no question about Level A or AA waits, and the whole site in scope was read. ([`packages/db/src/count.ts`](packages/db/src/count.ts), [`packages/db/src/views.ts`](packages/db/src/views.ts))
+- **Documents found where visitors find them.** The PDF, Word, Excel and PowerPoint files that pages visibly link to are listed with the pages that link to them. A file that is only kept on a server is not listed. ([`packages/db/src/files.ts`](packages/db/src/files.ts))
+- **A grade that can be followed to its reasons.** Where the File Auditor is set up, each file it could read has a grade, and the grade opens the report that says what is wrong in that file. Grades are never mixed into the score of the web pages. ([`apps/web/server/utils/file-grades.ts`](apps/web/server/utils/file-grades.ts))
+- **Questions for a person, with a picture.** What the engines cannot decide, such as content wider than a narrow window, is put to a person. The verdict is kept with a name and a time. ([`packages/scan-core/src/page-agent.js`](packages/scan-core/src/page-agent.js))
+- **A record that outlasts the correction.** Issues that are gone, verdicts, notes on who was told, and each score are kept, so that the course of the work can be shown later. ([`packages/db/src/notes.ts`](packages/db/src/notes.ts), [`packages/db/src/ledger.ts`](packages/db/src/ledger.ts))
+
+What a score does not show. Automated tests cover only a part of WCAG 2.1. A score of 100 is no statement that a person with a disability can use the site, and a grade of A for a file is none that the file can be read with a screen reader. Both need review by a person.
+
+**What this audit found**
+
+No critical or high findings; four medium, eleven low and nine informational. Twenty are fixed, two are mitigated and two are accepted. None is open. Nobody was let in without the right password and code, and no file, page or site was shown to someone without the right to it. Not covered: the containers and the web server in front of the app were read but not attacked, the pages Proof and Can I trust this? were not examined in depth, and the proxy was tested only with forbidden addresses.
+
+**Overall security assessment, for managers and auditors**
+
+After eleven audits the ways into the app are well defended: this one spent much of its effort on accounts, sessions and addresses and came back without a way in. Two-step sign-in, new at the ninth audit, is now a rule for everyone who manages the app. What was found lies elsewhere. A feature of one day’s age had the faults to be expected of it, and the public summary, though its figures were right, did not yet say everything that a careful reader needs in order to weigh them. Both are corrected. For the websites monitored on this date, the stored results show no score that the corrections change. The app can be relied on for what it states. It still depends on one person, and nobody from outside has tested it.
+
+*What is especially strong or unusual*
+
+- **The part at risk has nothing to steal.** The scanner opens pages that nobody has vetted. It holds no password, no key and no access token, and it cannot open the database of accounts. ([`deploy/compose.base.yml`](deploy/compose.base.yml), [`packages/net-policy/src/index.ts`](packages/net-policy/src/index.ts))
+- **One gate for every request.** Whether someone may see a page is decided in one place, before anything else runs. A new page is closed unless it is put on the short list of open ones. ([`apps/web/server/middleware/01.gate.ts`](apps/web/server/middleware/01.gate.ts))
+- **A stolen password is not enough.** Superadmins and admins need a code from a phone as well. Until they have set it up, they reach only their own account page. ([`packages/db/src/two-step.ts`](packages/db/src/two-step.ts))
+- **A restore that keeps its guard.** Going back to a backup signs everyone out, withdraws open invitations, revives no used code and names whose password is an old one. ([`packages/cli/src/ops.ts`](packages/cli/src/ops.ts))
+- **Sentences are tested like figures.** Those beside a score that depend on data are made by one part of the program, and tests go through the cases, the rare ones included. ([`apps/web/app/utils/standing.ts`](apps/web/app/utils/standing.ts), [`apps/web/test/standing.test.ts`](apps/web/test/standing.test.ts))
+- **An outside service is not trusted blindly.** Answers of the File Auditor are checked for form, size and address before anything is kept, although the same organization runs it. ([`apps/web/server/utils/file-grades.ts`](apps/web/server/utils/file-grades.ts))
+
+*Questions a careful reader asks*
+
+- **Has the public summary been wrong about a site?** Its scores were not. No monitored site had pages past the limits or lacked a completed full scan on the day of the audit. None was limited to chosen parts of its address either. The sentences that could have been wrong were wrong in the tests only.
+- **Can someone raise a score by narrowing what is scanned?** Yes, someone who may change the site’s settings can. It can no longer be done unseen: the summary states that there is a limit, and the audit log has who changed the setting, and when.
+- **Is two-step sign-in really required?** Of superadmins and admins, yes, from version 1.0.63. Of editors and viewers only if a superadmin decides so. A superadmin can also withdraw the requirement, which is written to the audit log.
+- **Does a poor document lower a website’s score?** No. Documents are listed and graded apart. A reader who wants the whole picture of a site has to look at both.
+- **Is every document on a site in the list?** Not necessarily. Files are recognized by the ending of their address. One that appears only after a search, or on a page that was not read, is missing. The page of files says so.
+- **Who tested the security?** AI agents working for the project, under its single maintainer. They had not written the code, but they are no independent party. A penetration test from outside has not been made.
+
+*Safe today, and worth looking into*
+
+| What | How it stands | What would make it better |
+|---|---|---|
+| **A test from outside** | All eleven audits were made within the project. | Commission a penetration test before the app is offered to more organizations. |
+| **A second person** | One person maintains the app, the server and the backups. | Give a colleague access and have them restore a backup once, following the written instructions. |
+| **The containers under attack** | Their settings were read in this audit, not attacked. | Repeat the attacks on a complete copy, with the containers and the web server in front. |
+| **Other addresses of the same organization** | Content from them is counted as coming from another address, which is true but can mislead. | Let a superadmin name the addresses that belong together. |
+| **Buttons that name nothing** | What a hidden part’s button opens is inferred from its place when the page does not say it. | Press such buttons during a scan and see what appears. |
+| **A notice when an account changes** | A new password or phone is written to the audit log, but the person is not told. | Send the person an email where the app can send one. |
+
+- **Audited:** commit `d4d0fb1`; fixes in `ede1f89`, committed December 28, 2026 at 16:36 UTC
+- **Scope:** Everything new from 1.0.57 to 1.0.62: the list of files that pages link to and their grades, the search for content that is too wide at 320 pixels, and the changes to the public summary. Also accounts and sign-in as a whole, now that two-step sign-in is in use, and the requirement of it for superadmins and admins before its release. Two-step sign-in itself was first tested in the ninth audit.
+- **Method:** Red team: two AI agents, neither of which had written the code, worked separately, one on files and scanning, one on accounts and the public summary. Both attacked local copies with invented websites, people and files; no request was sent to attack a running instance. Blue team: each fault was corrected, with tests for those that code can show. The attack programs were then run again on the corrected code. An automated review of the corrections found two gaps in one of them, which were closed as well. The live database was read, without changing it, to see whether a monitored site was affected.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | Medium | **A site limited to some parts was said to be read whole.** An editor or admin can limit scans of a site to chosen parts of its address. In the test, limiting a site to its one good page raised its score from 33.3 to 100, and the public summary said that every web page in scope was read, without naming the limit. Parts that are left out were already named; this other setting was not. | The summary says how many parts scans are limited to, and that no figure covers the rest. That the setting was changed is in the audit log, with the name of who changed it. No monitored site was limited in this way on the day of the audit. | Fixed |
+| 02 | Medium | **100 could be shown for a site that was not read whole.** A site with more pages than a scan may read, or of which only chosen pages had been scanned, could show 100 and the sentence that every web page was read. | Such a site shows 99.9 at most, and the summary says how many addresses the last scan of the whole site left out, or that none has been completed. On the day of the audit no monitored site was in either position. | Fixed |
+| 03 | Medium | **One site’s files could hold up the grades of all others.** Files were sent for grading in one line. A thousand files of one site, or a server that made the File Auditor wait, came before a single file of another site. | Sites take turns, and a file that makes the grader wait gives way to the next. In the repeated attack the other site’s file was the second to be asked about. | Fixed |
+| 04 | Medium | **A very long list of files could exhaust the server.** A page can link to a very large number of files. The download of the list held every link in memory at once, and nothing limited how many were stored. | The download reads one file at a time. The number of links kept from one page and for one site is limited, and where a limit was reached the number of files is given as “at least”. | Fixed |
+| 05 | Low | **A wrong reason for a score below both engines’.** The summary explained every score that is lower than each engine’s own by failures that only one of them had found. Sometimes the cause was a test that waits for a person, or a report that is left out. | The sentence is worked out from the figures and names the causes that apply. | Fixed |
+| 06 | Low | **“No web page was read” of a site that had been read.** When the pages of an earlier scan were gone, or every test waited for a person, the summary gave as the reason that no page had been read. | Each of these cases has its own sentence. | Fixed |
+| 07 | Low | **A number of files could be called complete when it was not.** The number of files that pages link to was given as exact although a page had not been read, or had more links than are kept. | The number covers the pages in the score, and is given as “at least” where anything was not read. While a scan runs, a page read again already counts with its new links. | Fixed |
+| 08 | Low | **A restored backup brought back old ways to sign in.** A restore puts the accounts back as they were. A backup code that had been used since worked again, and so did a password that had been changed, and the command did not say so. A review of the first correction found two more cases: codes that had been replaced since, and accounts that could not be read before the restore. | A backup code works only if it still worked just before the restore. If that cannot be known, none does. The command names each person whose older password or older phone is valid again, and says how to replace it. An older password cannot be told from a wanted one, so it is not blocked. | Mitigated |
+| 09 | Low | **The audit log could be filled from one network.** A right password without a right code is written to the audit log once per address. One IPv6 connection has a practically endless number of addresses, and each gave a row of its own. | An IPv6 network counts as one address there. In the repeated test, 60 attempts from one network left one row. | Fixed |
+| 10 | Low | **A grade could be kept for a file that had changed.** If a file was replaced while the File Auditor was working on it, the grade of the old file was stored as that of the new one. | A grade is kept only if the file’s address, size and date are still those it was asked for with. | Fixed |
+| 11 | Low | **A file that exists could be called missing.** The app first asks a server only for a file’s particulars. Where the server answered that short question with a web page, an error or nothing, the file was reported wrongly. | The file itself is then asked for, and the answer to that decides. | Fixed |
+| 12 | Low | **The access token went out with any address in the list.** The web app sends each file’s address to the File Auditor, with an access token. The list is written by the scanner. Somebody who had taken over the scanner could have had the File Auditor asked for addresses inside a private network. The token itself was never sent anywhere else. | An address is sent only if it is an ordinary web address, not too long, and neither a bare network number nor a local name. A public name that leads into a private network is for the File Auditor to refuse. | Fixed |
+| 13 | Low | **Text cut off in a narrow window was missed.** At a width of 320 pixels the app looks for content that is too wide. Where a page and its body both cut what is too wide, it found nothing and asked nobody. | Both are taken into account, and the cut text is put to a person. Text cut by a smaller box inside the page is still not reported; that limit is stated in the design. | Fixed |
+| 14 | Low | **The files page contradicted itself.** The number of files without a grade left out those that were not found, but the list it opens included them. When grading was switched off, the page still said that grades would come. | The number and the list hold the same files, and the text says when grading is off. | Fixed |
+| 15 | Low | **The size of a file could be that of a packed copy.** Some servers compress a file on its way. The size stored was then that of the compressed copy. | The app asks for the file as it is. If the answer is compressed all the same, no size is given. | Fixed |
+| 16 | Informational | **The session cookie was not bound to its host.** The cookie was already unreadable to scripts and sent only over an encrypted connection. Its name did not make the browser refuse one set by another address under the same domain. | Its name now begins with “__Host-”, which makes browsers refuse that. | Fixed |
+| 17 | Informational | **File addresses were shown as links without a last check.** A file’s address is only ever stored from a web link. If the scanner had been taken over, an address that runs a script could have been stored and shown as a link. | Only web addresses become links. In the repeated test, such an address was shown as plain text. | Fixed |
+| 18 | Informational | **Which links count as visible is partly a judgment.** A file is listed when a visitor can reach its link, also inside a menu or section that opens. A closed button just before a hidden part was taken to open it, even when it named another part. | A button that names another part no longer counts, and folds without a visible title are judged rightly. A button that names nothing is still taken to open what follows it, so a file can be listed that no visitor reaches. | Mitigated |
+| 19 | Informational | **A report could claim to be valid for ten thousand years.** The File Auditor says until when a report can be opened. An absurd date was taken as it came, and the file would not have been graded again. | The date is limited to a longest time set in the configuration. | Fixed |
+| 20 | Informational | **A file name could be shown in a misleading order.** Certain invisible characters reverse the text that follows them, so that a name can seem to have another ending. | Each name is set apart from the text around it, and its full address, in which such characters are visible, stands below it. | Fixed |
+| 21 | Informational | **A refused token was blamed on the files.** If the File Auditor refused the app’s access token, each file in turn was marked as not graded. | The app waits and tries again later; no file is marked. | Fixed |
+| 22 | Informational | **The wording of an error decided whose fault it was.** Whether the way out of the network was down, or only one website, was read from the text of an error message. A message that happened to contain the same words would have been misread. It was not shown to be possible. | The two cases have different kinds of error. | Fixed |
+| 23 | Informational | **A shared link outlives the session that made it.** Someone who has taken over an editor’s session can make a link to a shared report, and the link goes on working when the session ends. It carries only what that report carries. | Accepted. Each link is in the audit log, is listed on the site’s own page, and can be turned off there. | Accepted |
+| 24 | Informational | **Some counts of wrong tries are lost at a restart.** The limit for each network address is kept in memory only. A restart of the app begins it anew. | Accepted. The limit for each account is stored and survives a restart, and an outsider cannot restart the app. | Accepted |
+
+**What was attacked and held:**
+
+- The same code sent four times at once let one request in; so did the same backup code.
+- Guessing codes was stopped after five wrong tries, and an unknown address got the same answer as a wrong password.
+- An open session without the password and a code could not invite, promote or remove anyone.
+- More than thirty ways of writing an address, meant to slip past the check for a session, were all refused.
+- Requests from other websites, with a false origin or without the right token, were refused.
+- A person whose role was taken away lost access at once, and the links they had made stopped working.
+- A viewer or editor could not see the files, grades or downloads of a site that is not theirs.
+- The public summary carried the number of files and nothing about which, nor their grades.
+- The access token did not follow when the File Auditor’s address led elsewhere.
+- Fourteen spellings of private and internal addresses were refused by the proxy.
+- False, oversized and broken answers from the File Auditor gave no grade, and a link to a report on another server was not kept.
+- File names with HTML or a spreadsheet formula did nothing in the list or in the download.
+- A page with 5,000 links under 400 closed layers was read in little more than a second.
+- Form values, email addresses and phone numbers stayed covered in the pictures of the narrow window.
+
+</details>
+
+<details>
 <summary><strong>December 27, 2026: Tenth red team and blue team audit</strong> (0 critical, 0 high, 4 medium, 4 low, 2 informational; 0 open)</summary>
 
 **Summary of this audit.** 10 findings: 9 fixed, 0 mitigated, 1 accepted (10), 0 still open.
@@ -192,6 +319,8 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 **What could honestly be recorded about the websites on that date** The rules of scoring are the same as at the ninth audit, so the scores before and after this one can be set side by side. For each website on the summary, a reader can record the tests passed, failed and waiting, and check the score by dividing. A reader can also record how many failures are only in embedded content; before version 1.0.56 that number is certain only when no scan was under way. It cannot be recorded that a supplier has been told, or that embedded content is exempt from any duty.
 
 **What the project considers unusual** A sentence on a public page was treated as something that can be attacked, like a sign-in form. The two halves of the red team found two of the faults independently of each other, which gives some measure of how much each alone would have missed.
+
+**Since then:** The point left by the ninth audit, a second step that was required of no one, was settled in version 1.0.63 on December 28, 2026.
 
 *Written on December 27, 2026. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
 
@@ -275,9 +404,9 @@ The public summary is the page by which most people will judge the monitored web
 </details>
 
 <details>
-<summary><strong>December 27, 2026: Ninth red team and blue team audit</strong> (0 critical, 0 high, 5 medium, 5 low, 3 informational; 1 open)</summary>
+<summary><strong>December 27, 2026: Ninth red team and blue team audit</strong> (0 critical, 0 high, 5 medium, 5 low, 3 informational; 0 open)</summary>
 
-**Summary of this audit.** 13 findings: 8 fixed, 1 mitigated (06), 3 accepted (11, 12, 13), 1 still open (10).
+**Summary of this audit.** 13 findings: 9 fixed, 1 mitigated (06), 3 accepted (11, 12, 13), 0 still open.
 
 **What was found** Two-step sign-in did what it is meant to do: with the right password and no code, the red team was not let in. The weaknesses were around it, in what a person who already has an open session could do. A superadmin who had just been removed could finish a request begun earlier and take the role back. A stolen session of a superadmin was enough to invite another superadmin, who would remain after the session had ended. In Needs review, a pass for a single item could cover something the person had not seen, because a scan had changed it in between.
 
@@ -290,6 +419,8 @@ The public summary is the page by which most people will judge the monitored web
 **What could honestly be recorded about the websites on that date** Nothing in this audit changed how a score is worked out, so the figures of this date can be read as those from version 1.0.45 on. One thing was added to them: from version 1.0.52, a part of a page that no engine can enter counts as a check that waits for a person. A person can record who approved what on each site, and when, from the page of manual approvals. What cannot be recorded is that an approval was right, or that a page without failures has no barriers.
 
 **What the project considers unusual** The way in was tested by an AI agent kept apart from the one that wrote the code, and its attacks were run again on the corrected version. The remaining way to disturb a new password was measured and is described here, with what to do about it.
+
+**Since then:** Finding 10 was fixed in version 1.0.63 on December 28, 2026: superadmins and admins must use two-step sign-in, and a superadmin can require it of everyone.
 
 *Written on December 27, 2026. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
 
@@ -357,7 +488,7 @@ Two-step sign-in withstood the attacks made on it. What it adds is specific: for
 | 07 | Low | **Links made by an intruder outlived the session.** “Sign out everywhere” and a change of password ended every session, but not the invitations and the links for a new password that had been made from one of them. Those worked for up to seven days and one day. | They end together with the sessions, when nobody has used them. The audit log says how many. | Fixed |
 | 08 | Low | **A known password left no trace.** A sign-in with the right password and no code was refused, as it should be, but was written down nowhere. The owner could not learn that somebody else knew the password. | It is in the audit log, with the time and the address, at most once in 15 minutes for each address. The person’s own sign-ins in two steps appear there as well. | Fixed |
 | 09 | Informational | **A password could be changed without a code.** With two-step sign-in on, a code was needed to turn it off but not to change the password. Someone with a session and the password could have shut the owner out until a superadmin helped. Found by reading. | The code is asked for as well. | Fixed |
-| 10 | Medium | **Two-step sign-in is not compulsory.** Each person decides whether to turn it on. An account without it is protected by its password and the limits on guessing, whatever its role. | A superadmin without it is reminded on every screen, and the list of people shows who has it on. To require it is on the list below. | Open |
+| 10 | Medium | **Two-step sign-in is not compulsory.** Each person decides whether to turn it on. An account without it is protected by its password and the limits on guessing, whatever its role. | Not changed at the time of the audit: a superadmin without it was reminded on every screen. Fixed on December 28, 2026, in version 1.0.63: it is required of superadmins and admins, and a superadmin can require it of everyone. | Fixed |
 | 11 | Low | **The secrets behind the codes can be read on the server.** To check a code the app has to know the secret it is made from, so the secret is stored as it is, not as a hash. Whoever can read the accounts database or a backup of it on the server can make codes. They cannot learn a password from it directly. | Accepted. That person already controls the app. The scanner cannot open this database, and the copies kept elsewhere are encrypted. | Accepted |
 | 12 | Informational | **Who controls the server can delete the off-site copies.** The key with which copies are sent can also delete them, because older ones are removed by the app. It protects from the loss of the server, not from someone who has taken it over. | Accepted, and stated in the operations guide. A copy downloaded now and then to another place is out of reach. | Accepted |
 | 13 | Informational | **A code can be passed on by a false sign-in page.** A page that imitates the sign-in page could take the password and the code and use both at once. This holds for every code that a person types. | Accepted for codes. A passkey, which works only at the right address, would prevent it and is on the list below. | Accepted |

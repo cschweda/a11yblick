@@ -1,0 +1,97 @@
+import { fmtInt, fmtScore, plural } from "./format.ts";
+
+// The sentences beside a score that depend on the data (design §7.3, §10.5),
+// each made here, from the figures, so that a test can hold each to them.
+
+export interface Coverage {
+  pagesIncluded: number;
+  pagesNotRead: number;
+  pagesSetAside: number;
+  /** a scan has looked for every page of the site */
+  wholeSite: boolean;
+  /** addresses past the limits of a scan, and lists of addresses (sitemaps) that it did not read to their end */
+  pagesBeyond: number;
+  /** addresses robots.txt keeps scanners out of */
+  robotsLeftOut: number;
+  /** parts of the address the settings leave out, and those they limit scans to */
+  partsLeftOut: number;
+  onlyParts: number;
+}
+
+/** May it be said that every page in scope was read? Only if one looked for them all, and left none it found. */
+export const everyPageRead = (c: Coverage): boolean => c.wholeSite && c.pagesNotRead === 0 && c.pagesBeyond === 0 && c.pagesSetAside === 0;
+
+/** What the figure covers, where every page was not read for a reason other than failing to open. */
+export function notWhole(c: Coverage, page = "page"): string | null {
+  const covers = `This score covers ${plural(c.pagesIncluded, page)}.`;
+  if (!c.wholeSite) return `${covers} No scan of the whole site has come to its end yet, so the site may have other ${page}s, and nothing is assumed about them.`;
+  if (c.pagesBeyond) return `${covers} The last scan of the whole site left out at least ${plural(c.pagesBeyond, "address", "addresses")} or ${c.pagesBeyond === 1 ? "list" : "lists"} of addresses, which ${c.pagesBeyond === 1 ? "was" : "were"} past the limits set on a scan or did not open. Nothing is assumed about the ${page}s there.`;
+  return null;
+}
+
+/** What nobody tried to read, because the site's settings or its robots.txt say so. */
+export function leftOut(c: Coverage): { lead: string; rest: string }[] {
+  const out: { lead: string; rest: string }[] = [];
+  if (c.onlyParts) out.push({ lead: `Limited to ${plural(c.onlyParts, "part")} of this address.`, rest: `The site’s settings keep every scan to ${c.onlyParts === 1 ? "that part" : "those parts"}, so no figure here covers the rest of the site.` });
+  if (c.partsLeftOut) out.push({ lead: `Left out: ${plural(c.partsLeftOut, "part")} of this address.`, rest: `The site’s settings exclude ${c.partsLeftOut === 1 ? "it" : "them"} from every scan, so no figure here covers ${c.partsLeftOut === 1 ? "it" : "them"}.` });
+  if (c.robotsLeftOut) out.push({ lead: `Not read: ${plural(c.robotsLeftOut, "address", "addresses")} that the site’s robots.txt asks automated visitors to leave alone.`, rest: `No figure here covers ${c.robotsLeftOut === 1 ? "it" : "them"}.` });
+  return out;
+}
+
+export type NoScore = "not-scanned" | "unread" | "no-page" | "waiting" | "nothing" | null;
+/** Why a site has no score. */
+export function noScoreWords(why: NoScore, c: Pick<Coverage, "pagesIncluded" | "pagesNotRead">, page = "page", unit = "check"): string {
+  const all = c.pagesIncluded + c.pagesNotRead;
+  switch (why) {
+    case "unread":
+      return `Not scored: ${fmtInt(c.pagesNotRead)} of ${plural(all, page)} could not be read on the last check.`;
+    case "no-page":
+      return `Not scored: the last check found no ${page} of this site to test. The addresses it knew are gone, or lead elsewhere.`;
+    case "waiting":
+      return `No score yet: every ${unit} has a question that no person has judged a pass.`;
+    case "nothing":
+      return `Not scored: no requirement that the engines test applies to the ${page}s that were read.`;
+    default:
+      return `No score yet: no check of this site has come to its end.`;
+  }
+}
+
+interface Figures { score: number | null; passed: number; failed: number; waiting: number }
+/**
+ * Why a site's score is below both engines' own: the first thing a reader asks
+ * about. The tests that wait are given as the reason only when, without them,
+ * it would not be. Null when it is not below both.
+ */
+export function whyBelowBoth(site: Figures, engines: Omit<Figures, "waiting">[]): string | null {
+  const { score } = site;
+  if (score === null || !engines.length || !engines.every((e) => e.score !== null && score < e.score)) return null;
+  const least = Math.min(...engines.map((e) => e.score!));
+  const settled = site.passed + site.failed ? Math.round((site.passed / (site.passed + site.failed)) * 1000) / 10 : 0;
+  const waits = site.waiting ? `the site’s score counts ${site.waiting === 1 ? "the test that waits" : `the ${fmtInt(site.waiting)} tests that wait`} for a person as not yet passed. ${site.waiting === 1 ? "It is not counted as a failure" : "They are not counted as failures"}.` : "";
+  const own = "An engine’s own score covers only the tests that this engine passed or failed.";
+  if (settled >= least && waits) return `${own} ${waits[0]!.toUpperCase()}${waits.slice(1)}`;
+  const pooled = engines.every((e) => site.failed > e.failed)
+    ? `The site’s score counts what either engine found: ${plural(site.failed, "failed test")}, which is more than either engine reported alone.`
+    : "The site’s score is worked out test by test, from both engines’ results and the decisions of people. It is not worked out from the two scores.";
+  return `${own} ${pooled}${waits ? ` In addition, ${waits}` : ""}${settled < least && waits ? ` Without ${site.waiting === 1 ? "that test" : "those tests"} it would be ${fmtScore(settled)}.` : ""}`;
+}
+
+/** How much of what fails or waits is only inside content embedded from another address (design §10.6), as sentences. */
+export function embeddedWords(embedded: { failed: number; waiting: number }, failed: number, unit = "check"): { fails: string; waits: string } {
+  const such = "content embedded from another address, such as a map, a chart or a video";
+  const n = embedded.failed;
+  const which = n === failed ? (n === 1 ? `The one failed ${unit}` : `All ${fmtInt(n)} failed ${unit}s`) : `${fmtInt(n)} of the ${fmtInt(failed)} failed ${unit}s`;
+  const w = embedded.waiting;
+  return { fails: n ? `${which} failed only inside ${such}.` : "", waits: w ? `${plural(w, unit)} ${w === 1 ? "waits" : "wait"} for a person only because of ${n ? "such content" : such}.` : "" };
+}
+
+/** How the figure is worked out, from the same counts (design §7.2). */
+export function workedOut(site: Figures): string {
+  const all = site.passed + site.failed + site.waiting;
+  const capped = site.score !== null && site.score < 100 && Math.round((site.passed / all) * 1000) / 10 >= 100;
+  return `${fmtInt(site.passed)} of ${plural(all, "test")} ${site.passed === 1 ? "is" : "are"} confirmed as passed, ${fmtInt(site.failed)} failed, and ${fmtInt(site.waiting)} ${site.waiting === 1 ? "waits" : "wait"} for a person.${capped ? ` That share rounds to 100.0. The score is shown as ${fmtScore(site.score)}, because 100 is shown only when nothing is unresolved.` : ""}`;
+}
+
+/** Which way a score has gone, and by how much. */
+export const moved = (change: number | null): { mark: string; word: string } | null =>
+  change === null ? null : change > 0 ? { mark: "▲", word: `Up ${change.toFixed(1)} points` } : change < 0 ? { mark: "▼", word: `Down ${Math.abs(change).toFixed(1)} points` } : { mark: "", word: "No change" };

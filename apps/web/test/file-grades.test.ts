@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { askGrade, fileAuditHome, keepGrades, ownFileReport } from "../server/utils/file-grades.ts";
+import { askGrade, fileAuditHome, keepGrades, mayAsk, ownFileReport } from "../server/utils/file-grades.ts";
 
 const env = { A11YBLICK_FILE_AUDIT_URL: "https://audit.test", A11YBLICK_FILE_AUDIT_TOKEN: "s3cret" };
 const good = { filename: "a.pdf", strict: { score: 49, grade: "F" }, reportUrl: "https://audit.test/report/ab12", reportExpiresAt: "2027-12-28T14:32:11.090Z" };
@@ -33,6 +33,14 @@ describe("asking the File Auditor for a grade", () => {
     expect((await answers(502, "<html>Bad gateway</html>")).is).toBe("wait");
     expect((await askGrade("https://files.test/a.pdf", { env, fetch: (async () => Promise.reject(new TypeError("fetch failed"))) as never })).is).toBe("wait");
   });
+  it("takes a refused token for what it is, and not for a word about the file", async () => {
+    expect((await answers(401, { error: "Unauthorized" })).is).toBe("wait");
+    expect((await answers(403, { error: "Forbidden" })).is).toBe("wait");
+  });
+  it("sends no address but that of a file a scan could have found", () => {
+    for (const yes of ["https://files.test/a.pdf", "http://agency.illinois.test/x/My%20Form.DOCX?v=2"]) expect(mayAsk(yes), yes).toBe(true);
+    for (const no of ["http://169.254.169.254/latest/a.pdf", "http://2852039166/a.pdf", "http://0x7f.1/a.pdf", "http://[::1]/a.pdf", "http://localhost/a.pdf", "http://redis/a.pdf", "http://db.internal./a.pdf", "https://a.test:8443/a.pdf", "https://me:pw@a.test/a.pdf", "file:///etc/passwd.pdf", "https://a.test/admin", `https://a.test/${"x".repeat(3000)}.pdf`, "nonsense"]) expect(mayAsk(no), no.slice(0, 60)).toBe(false);
+  });
   it("does not read an answer without end", async () => {
     expect((await answers(200, `{"x":"${"y".repeat(300_000)}"}`)).is).toBe("later");
   });
@@ -46,7 +54,7 @@ describe("keeping grades coming", () => {
       const kept: number[] = [];
       const said: unknown[] = [];
       let busy = true;
-      const lib = { gradeDue: () => due[0] ?? null, keepGrade: (_: unknown, id: number) => (kept.push(id), due.shift()) };
+      const lib = { gradeDue: () => due[0] ?? null, keepGrade: (_: unknown, { id }: { id: number }) => (kept.push(id), due.shift()) };
       const end = keepGrades({ db: () => ({}) as never, lib: lib as never, say: (e) => said.push(e), ask: async () => (busy ? { is: "wait", ms: 120_000 } : { is: "refused", why: "x" }) });
       await vi.advanceTimersByTimeAsync(31_000);
       expect(kept).toEqual([]);
@@ -69,7 +77,7 @@ describe("keeping grades coming", () => {
     try {
       const due = [1, 2];
       const kept: unknown[] = [];
-      const lib = { gradeDue: () => (due[0] ? { id: due[0], url: `https://files.test/${due[0]}.pdf` } : null), keepGrade: (_: unknown, id: number, got: { is: string }) => (kept.push([id, got.is]), due.shift()) };
+      const lib = { gradeDue: () => (due[0] ? { id: due[0], url: `https://files.test/${due[0]}.pdf` } : null), keepGrade: (_: unknown, { id }: { id: number }, got: { is: string }) => (kept.push([id, got.is]), due.shift()) };
       const end = keepGrades({ db: () => ({}) as never, lib: lib as never, say: () => undefined, ask: async (url) => (url.includes("/1.") ? { is: "wait", ms: 60_000 } : { is: "refused", why: "x" }) });
       await vi.advanceTimersByTimeAsync(300_000);
       expect(kept).toEqual([[1, "later"], [2, "refused"]]);

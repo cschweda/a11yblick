@@ -164,6 +164,50 @@ describe("backup and restore", () => {
     expect(newest!.accounts).not.toBeNull();
   });
 
+  const codesLeft = (file: string) => {
+    const db = auth.openAuthDb(file);
+    try {
+      return (db.prepare("select count(*) as n from backup_codes where used_at is null").get() as { n: number }).n;
+    } finally {
+      db.close();
+    }
+  };
+  it("does not let a code that was used since work again, and names whose password is the old one", async () => {
+    const folder = join(dir, "codes");
+    const accountsHere = join(folder, "accounts.db");
+    mkdirSync(folder);
+    const now = new Date();
+    const open = auth.openAuthDb(accountsHere);
+    const { id } = await auth.createUser(open, { email: "bo@example.org", name: "Bo", role: "admin", password: "lantern pebble harbor 77 quilt" });
+    const { secret } = auth.beginTwoStep(open, id, new Date(now.getTime() - 300_000));
+    const codes = auth.confirmTwoStep(open, id, auth.codeAt(secret, new Date(now.getTime() - 300_000)), new Date(now.getTime() - 300_000)) as unknown as string[] | { codes: string[] };
+    const [first, second] = Array.isArray(codes) ? codes : codes.codes;
+    const from = await backup({ db: dbFile, to: folder, accounts: accountsHere });
+    const code = auth.codeAt(secret, now);
+    expect(auth.useCode(open, id, code, now)).toBe("app");
+    expect(auth.useCode(open, id, first!, now)).toBe("backup");
+    open.prepare("update users set password_hash = 'changed since' where id = ?").run(id);
+    open.close();
+    const said = await restore({ db: join(folder, "scans.db"), from, accounts: accountsHere });
+    expect(said.join("\n")).toMatch(/OLD PASSWORDS: bo@example\.org/);
+    expect(said.join("\n")).not.toMatch(/OLD TWO-STEP/);
+    const back = auth.openAuthDb(accountsHere);
+    expect(auth.useCode(back, id, code, now)).toBeNull();
+    expect(auth.useCode(back, id, first!, now)).toBeNull();
+    expect(auth.useCode(back, id, second!, now)).toBe("backup");
+    // Codes replaced since, and a phone changed since: the old codes stay dead, and the person is named.
+    expect(auth.endTwoStep(back, id)).toBe(true);
+    back.close();
+    const again = await restore({ db: join(folder, "scans.db"), from, accounts: accountsHere, force: true });
+    expect(again.join("\n")).toMatch(/OLD TWO-STEP SIGN-IN: bo@example\.org/);
+    const third = codesLeft(accountsHere);
+    expect(third).toBe(0);
+    // Nothing to compare with: no backup code is trusted.
+    rmSync(accountsHere);
+    expect((await restore({ db: join(folder, "scans.db"), from, accounts: accountsHere, force: true })).join("\n")).toMatch(/No backup code works any more/);
+    expect(codesLeft(accountsHere)).toBe(0);
+  });
+
   it("makes the folder and every copy readable by this account of the server alone", async () => {
     const folder = join(dir, "new-backups");
     const was = process.umask(0o022);

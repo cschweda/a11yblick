@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.62",
+  version: "1.0.63",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -260,8 +260,8 @@ export const instance = {
       { name: "Equal Access", by: "IBM", text: "A third check. What only it reports goes to a person to judge.", url: "https://www.ibm.com/able/toolkit/tools/" },
     ],
     scans: "Web pages and whole websites, against WCAG 2.1 A and AA",
-    doesNot: "Not files",
-    instead: "For those, use",
+    doesNot: "Files that pages link to are listed, and are never in the score",
+    instead: "To check one file, use",
     /**
      * The notice that automated testing is only part of a review. It stands
      * wherever a score does. The counts of requirements beside it come from
@@ -302,7 +302,7 @@ export const instance = {
     },
   },
   /** What it does not do, and where to go instead. The sentence ends with the link. */
-  notFiles: { text: "It scans web pages and websites, not files. To check an individual file, use", name: "audit.icjia.app", url: "https://audit.icjia.app/" },
+  notFiles: { text: "It scores web pages and websites. The files that pages link to are listed, and are never in the score. To check one file, use", name: "audit.icjia.app", url: "https://audit.icjia.app/" },
   /** Where the name and mark in the header lead: the project's home page. */
   homepage: "https://a11yblick.com/",
   /**
@@ -973,6 +973,10 @@ export const files = {
   },
   /** Files kept for one site, at most: a site can make up addresses without end. */
   perSite: 20_000,
+  /** Links from pages to files, kept for one site at most: thousands of pages can each link to thousands. */
+  linksPerSite: 250_000,
+  /** Links of any kind read on one page, at most (page-agent.js). */
+  linksPerPage: 5_000,
   /** The server a file is on is asked for its date and size this often; sooner when it gave no clear answer. */
   askAgainDays: 7,
   unclearAgainDays: 1,
@@ -1006,12 +1010,16 @@ export const fileGrades = {
   longestWaitMs: 3_600_000,
   /** After this many waits in a row over one file, it is left until the next day and the others go on. */
   triesOfOne: 3,
+  /** An address longer than this is not sent. */
+  longestAddress: 2_000,
   /** The answer is under a kilobyte. */
   maxBytes: 64 * 1024,
   /** A file is graded again when it has changed, and this long before its report ends. */
   beforeReportEndsDays: 14,
   /** One whose server gives neither date nor size cannot be seen to change: again after this. */
   undatedAgainDays: 90,
+  /** Any file is graded again after this at the latest, whatever end its report gives. */
+  longestDays: 400,
   /** One that cannot be graded is asked about again after this; one that failed for the moment, sooner. */
   refusedAgainDays: 30,
   laterAgainDays: 1,

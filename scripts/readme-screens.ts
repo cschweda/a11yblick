@@ -17,7 +17,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
-import { auth, issueGroups, markIssue, openDb, pageList, requestScan, updateSite, upsertSite } from "@a11yblick/db";
+import { auth, dueFiles, issueGroups, keepFileFacts, keepGrade, markIssue, openDb, pageList, recordFiles, requestScan, updateSite, upsertSite } from "@a11yblick/db";
 import { planted, startDemoSite } from "../apps/demo-site/src/site.ts";
 import { Worker } from "../apps/worker/src/index.ts";
 import { shotRoot } from "../packages/db/src/index.ts";
@@ -52,7 +52,8 @@ try {
     closing.push(() => demo.close());
     // Three links deep reaches every page, and keeps the endless calendar short.
     const site = upsertSite(db, { name: plan.name, baseUrl: `${demo.origin}/`, depthCap: 3 });
-    updateSite(db, site.id, { schedules: { full: { every: "week", weekday: 0, hour: 2 }, incremental: { every: "day", hour: 3 } } });
+    // The demo's calendar goes on for ever: it is left out, as an admin would.
+    updateSite(db, site.id, { exclude: ["/events/calendar*"], schedules: { full: { every: "week", weekday: 0, hour: 2 }, incremental: { every: "day", hour: 3 } } });
     sites.push({ id: site.id, fixed: demo.fixed });
   }
   const worker = new Worker({ db, browser: { sandbox: false }, concurrency: 3, net: { allowPrivateHosts: true }, log: () => {}, shots: shotRoot(dbPath) });
@@ -71,6 +72,21 @@ try {
   markIssue(db, doubted.id, "false-positive", "Checked on the page with NVDA: the picture carries no information.", admin.email);
   auth.setPublicSettings(accounts, { enabled: true, owner: "Harbor County", siteIds: sites.map((s) => s.id) });
 
+  // Files the pages link to, with what their server and a File Auditor would say. All of it is invented.
+  const papers: [name: string, size: number, date: string, score: number | null, on: number[]][] = [
+    ["library-card-application.pdf", 412_000, "2026-11-30", 41, [0, 1, 2]], ["annual-report-2026.pdf", 3_871_000, "2026-12-04", 58, [0]], ["summer-reading-schedule.docx", 88_000, "2026-05-18", 67, [3]],
+    ["meeting-room-policy.pdf", 236_000, "2026-09-02", 74, [1, 4]], ["budget-2027.xlsx", 154_000, "2026-10-21", 83, [2]], ["board-minutes-november.pdf", 198_000, "2026-11-19", 92, [2, 5]],
+    ["volunteer-handbook.docx", 640_000, "2026-03-11", 96, [4]], ["new-branch-plans.pptx", 7_420_000, "2026-08-27", 38, [5]], ["borrowing-rules.pdf", 121_000, "2025-01-15", null, [3]],
+  ];
+  const paper = (name: string) => `https://files.harbor.example.org/uploads/${name}`;
+  pageList(db, first).rows.toSorted((a, b) => a.id - b.id).forEach((p, i) => recordFiles(db, first, p.id, papers.filter(([, , , , on]) => on.includes(i)).map(([name]) => paper(name))));
+  for (const file of dueFiles(db, 100)) {
+    const [, size, date, score] = papers.find(([name]) => paper(name) === file.url) ?? [file.url, 52_000, "2026-06-09", 88]; // or one the demo site links to itself
+    const facts = { size, modifiedAt: `${date}T15:00:00.000Z` };
+    keepFileFacts(db, file.id, score === null ? { answer: "missing", httpStatus: 404, size: null, modifiedAt: null, problem: null } : { answer: "file", httpStatus: 200, ...facts, problem: null });
+    if (score !== null) keepGrade(db, { id: file.id, url: file.url, ...facts }, { is: "graded", score, grade: score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : score >= 60 ? "D" : "F", reportUrl: `https://documents.example.org/report/${file.id}`, expiresAt: "2027-12-01T00:00:00.000Z" });
+  }
+
   // The app, as it is served.
   const web = join(root, "apps/web");
   const probe = createServer().listen(0, "localhost");
@@ -80,7 +96,7 @@ try {
   const origin = `http://localhost:${port}`;
   const server = spawn(process.execPath, [join(web, ".output/server/index.mjs")], {
     cwd: web,
-    env: { PATH: process.env.PATH, A11YBLICK_APP_DIR: web, A11YBLICK_DB: dbPath, A11YBLICK_ACCOUNTS_DB: join(dir, "accounts.db"), A11YBLICK_BACKUPS: join(dir, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(port), A11YBLICK_URL: origin, A11YBLICK_HELP_NAME: "Harbor County Service Desk" },
+    env: { PATH: process.env.PATH, A11YBLICK_INSECURE_COOKIE: "1", A11YBLICK_APP_DIR: web, A11YBLICK_DB: dbPath, A11YBLICK_ACCOUNTS_DB: join(dir, "accounts.db"), A11YBLICK_BACKUPS: join(dir, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(port), A11YBLICK_URL: origin, A11YBLICK_HELP_NAME: "Harbor County Service Desk", A11YBLICK_FILE_AUDIT_URL: "https://documents.example.org" },
     stdio: "ignore",
   });
   closing.push(() => server.kill());
@@ -132,6 +148,8 @@ try {
   await shoot(signedIn, "page", `${origin}/pages/${page.id}`);
   await shoot(signedIn, "approvals", `${origin}/sites/${decided}/approvals`);
   for (const name of ["criteria", "engines", "record", "report"]) await shoot(signedIn, name, `${s}/${name}`);
+  await shoot(signedIn, "files", `${s}/files`, () => signedIn.getByText("PowerPoint", { exact: true }).first().evaluate((e) => e.closest("dl")!.previousElementSibling!.scrollIntoView()));
+  await shoot(signedIn, "review", `${s}/review`, () => signedIn.locator(".filters").first().evaluate((e) => e.scrollIntoView()));
   await shoot(signedIn, "status", `${origin}/status`);
   await shoot(signedIn, "people", `${origin}/admin`);
   await shoot(signedIn, "security", `${origin}/security`);

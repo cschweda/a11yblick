@@ -237,6 +237,8 @@ export interface SitemapResult {
   duplicates: number;
   /** true when `max` cut the list short */
   capped: boolean;
+  /** a part of it that it names itself was not read: too many files, no time left, or a file that did not open */
+  partial: boolean;
   /** files that could not be read, and why; the rest are still used */
   problems: { url: string; problem: string }[];
 }
@@ -253,6 +255,8 @@ export interface SitemapAnswer {
   /** the headers Content-Type and Last-Modified, as given */
   type?: string | null;
   modified?: string | null;
+  /** the body is a packed copy (Content-Encoding), so that its length is not the file's */
+  packed?: boolean;
   body: AsyncIterable<Uint8Array>;
   cancel(): void;
 }
@@ -285,13 +289,14 @@ function pinnedTransport(allowPrivateHosts: boolean, resolve: Resolve): Transpor
   return (url, signal, method = "GET") =>
     new Promise<SitemapAnswer>((resolvePromise, reject) => {
       const send = url.startsWith("https:") ? httpsRequest : httpRequest;
-      const request = send(url, { method, lookup, signal, headers: { "user-agent": USER_AGENT, accept: "application/xml,text/xml,text/plain,*/*", "accept-encoding": "gzip, identity" } }, (response) => {
+      const request = send(url, { method, lookup, signal, headers: { "user-agent": USER_AGENT, accept: "application/xml,text/xml,text/plain,*/*", "accept-encoding": method === "HEAD" ? "identity" : "gzip, identity" } }, (response) => {
         const location = response.headers.location ?? null;
         resolvePromise({
           status: response.statusCode ?? 0,
           location,
           contentLength: Number(response.headers["content-length"] ?? 0),
           type: response.headers["content-type"] ?? null,
+          packed: /\S/.test((response.headers["content-encoding"] ?? "").replace(/identity/gi, "")),
           modified: response.headers["last-modified"] ?? null,
           body: response,
           cancel: () => response.destroy(),
@@ -448,6 +453,9 @@ export async function readSiteFile(url: string, options: Pick<ReadSitemapOptions
   }
 }
 
+/** The scanner's own way out is away or full: nothing was learned about the address that was asked for. */
+export class ProxyAway extends Error {}
+
 export interface FileFacts {
   /** the file is there; it is not found; a web page is in its place; or there was no clear answer */
   answer: "file" | "missing" | "page" | "unknown";
@@ -469,21 +477,26 @@ export async function askFile(url: string, options: Pick<ReadSitemapOptions, "al
   const none = { httpStatus: null, size: null, modifiedAt: null };
   const good = (a: SitemapAnswer) => a.status >= 200 && a.status < 300;
   try {
-    let answer = await follow(url, g, filesConfig.askTimeoutMs, "HEAD");
-    answer.cancel();
-    // Some servers answer this short question wrongly. No file is called
-    // missing before it has been asked for the way a visitor would.
-    if (!good(answer)) {
+    const isPage = (a: SitemapAnswer) => /^\s*(?:text\/html|application\/xhtml\+xml)\b/i.test(a.type ?? "");
+    let answer = await follow(url, g, filesConfig.askTimeoutMs, "HEAD").catch((error: unknown) => {
+      if (error instanceof ProxyAway) throw error;
+      return null;
+    });
+    answer?.cancel();
+    // Some servers answer this short question wrongly, or not at all. No file
+    // is called missing before it has been asked for the way a visitor would.
+    if (!answer || !good(answer) || isPage(answer)) {
       answer = await follow(url, g, filesConfig.askTimeoutMs);
       answer.cancel();
     }
     if (answer.status === 404 || answer.status === 410) return { ...none, answer: "missing", httpStatus: answer.status, problem: null };
     if (!good(answer)) return { ...none, answer: "unknown", httpStatus: answer.status, problem: `HTTP ${answer.status}` };
-    if (/^\s*(?:text\/html|application\/xhtml\+xml)\b/i.test(answer.type ?? "")) return { ...none, answer: "page", httpStatus: answer.status, problem: null };
+    if (isPage(answer)) return { ...none, answer: "page", httpStatus: answer.status, problem: null };
     const given = Date.parse(answer.modified ?? "");
     const dated = given <= Date.now() && new Date(given).getUTCFullYear() >= filesConfig.earliestYear;
-    return { answer: "file", httpStatus: answer.status, size: Number.isSafeInteger(answer.contentLength) && answer.contentLength > 0 ? answer.contentLength : null, modifiedAt: dated ? new Date(given).toISOString() : null, problem: null };
+    return { answer: "file", httpStatus: answer.status, size: !answer.packed && Number.isSafeInteger(answer.contentLength) && answer.contentLength > 0 ? answer.contentLength : null, modifiedAt: dated ? new Date(given).toISOString() : null, problem: null };
   } catch (error) {
+    if (error instanceof ProxyAway) throw error;
     return { ...none, answer: "unknown", problem: (error instanceof Error ? error.message : String(error)).slice(0, 200) };
   }
 }
@@ -496,7 +509,7 @@ export async function readSitemap(sitemapUrl: string, options: ReadSitemapOption
   const g = guardFor([new URL(baseUrl).hostname, new URL(sitemapUrl).hostname], options);
 
   const maxFiles = options.maxFiles ?? 50;
-  const result: SitemapResult = { urls: [], files: [], outOfScope: 0, duplicates: 0, capped: false, problems: [] };
+  const result: SitemapResult = { urls: [], files: [], outOfScope: 0, duplicates: 0, capped: false, partial: false, problems: [] };
   const seen = new Set<string>();
   const queue = [sitemapUrl];
   const visited = new Set<string>();
@@ -507,12 +520,14 @@ export async function readSitemap(sitemapUrl: string, options: ReadSitemapOption
     visited.add(file);
     if (visited.size > maxFiles) {
       result.problems.push({ url: file, problem: `more than ${maxFiles} sitemap files; the rest were not read` });
+      result.partial = true;
       break;
     }
     // The caller's limits are checked before every file, not only between
     // sitemaps: an index of many slow files stops where the limit falls.
     if (options.signal?.aborted || options.stop?.()) {
       result.problems.push({ url: file, problem: options.signal?.aborted ? "not read: the time allowed for reading sitemaps ran out" : "not read: the scan was stopped" });
+      result.partial = true;
       break;
     }
     let parsed: ReturnType<typeof parseSitemap>;
@@ -520,6 +535,8 @@ export async function readSitemap(sitemapUrl: string, options: ReadSitemapOption
       parsed = parseSitemap(await fetchText(file, g));
     } catch (error) {
       result.problems.push({ url: file, problem: error instanceof Error ? error.message : String(error) });
+      // The first is the one that was asked for: whether there ought to be one is the caller's to judge.
+      if (file !== sitemapUrl) result.partial = true;
       continue;
     }
     result.files.push(file);

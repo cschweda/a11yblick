@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Two-step sign-in, on one's own account: setting it up, the backup codes, and turning it off.
 const me = useMe();
-const { data: state, refresh } = await useFetch<{ on: boolean; since: string | null; codesLeft: number }>("/api/auth/two-step");
+const asked = me.value?.held === true;
+const { data: state, refresh } = await useFetch<{ on: boolean; since: string | null; codesLeft: number; required: boolean }>("/api/auth/two-step");
 const password = ref("");
 const code = ref("");
 const app = ref<{ key: string; picture: string } | null>(null);
@@ -44,7 +45,10 @@ async function gotCodes(what: "confirm" | "codes") {
   app.value = null;
   codes.value = made.codes;
   copied.value = false;
-  if (me.value) me.value.user.twoStep = true;
+  if (me.value) {
+    me.value.user.twoStep = true;
+    me.value.held = false;
+  }
   await refresh();
   await show();
 }
@@ -53,7 +57,8 @@ async function off() {
   password.value = "";
   if (me.value) me.value.user.twoStep = false;
   await refresh();
-  said.value = "Two-step sign-in is off. Your password alone signs you in. Delete a11yblick from your authenticator app: its codes no longer work.";
+  if (me.value) me.value.held = state.value?.required === true;
+  said.value = `Two-step sign-in is off. ${state.value?.required ? "You must use it here, so only this page opens until you have set it up again." : "Your password alone signs you in."} Delete a11yblick from your authenticator app: its codes no longer work.`;
 }
 async function copy() {
   await navigator.clipboard.writeText(codes.value.join("\n"));
@@ -65,7 +70,7 @@ async function copy() {
   <section id="two-step" class="section grid12" aria-labelledby="a-two">
     <div class="col-4">
       <h2 id="a-two">Two-step sign-in</h2>
-      <p class="small muted">After your password, you type a code from an app on your phone. Someone who learns your password still cannot sign in.</p>
+      <p class="small muted"><template v-if="state?.required">You must use it with your role here. </template>After your password, you type a code from an app on your phone. Someone who learns your password still cannot sign in.</p>
     </div>
     <div class="col-8 stack">
       <p v-if="said" class="notice-quiet" role="status">{{ said }}</p>
@@ -78,6 +83,7 @@ async function copy() {
         <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem">
           <UButton color="neutral" variant="outline" @click="copy">{{ copied ? "Copied" : "Copy the codes" }}</UButton>
           <UButton @click="codes = []">I have kept them</UButton>
+          <UButton v-if="asked" to="/" color="neutral" variant="outline">Go to the sites</UButton>
         </div>
       </div>
 

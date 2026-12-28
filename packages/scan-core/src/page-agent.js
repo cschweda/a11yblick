@@ -675,7 +675,7 @@
       const found = [];
       if (part.id) {
         const id = CSS.escape(part.id);
-        found.push(...root.querySelectorAll(`[aria-controls~="${id}"]`));
+        found.push(...root.querySelectorAll(`[aria-controls~="${id}"], [popovertarget="${id}"]`));
       }
       if (part.getAttribute("role") === "tabpanel") {
         for (const id of (part.getAttribute("aria-labelledby") || "").split(/\s+/)) {
@@ -684,8 +684,10 @@
         }
       }
       // A fold that names nothing: its button is just before it.
+      // One that names another part opens that part, and not this one.
       const before = part.previousElementSibling;
-      if (before) found.push(...(before.matches('[aria-expanded="false"]') ? [before] : before.querySelectorAll('[aria-expanded="false"]')));
+      const folds = '[aria-expanded="false"]:not([aria-controls])';
+      if (before) found.push(...(before.matches(folds) ? [before] : before.querySelectorAll(folds)));
       const outside = found.filter((control) => !within(part, control));
       ways.set(part, outside);
       return outside;
@@ -697,8 +699,9 @@
       for (let e = el; e; e = above(e)) {
         if (e.localName === "details" && !e.open) {
           const summary = [...e.children].find((c) => c.localName === "summary");
-          if (!summary) return false;
-          if (!within(summary, el)) closed = true;
+          // Without a summary of its own a fold gets one from the browser; a summary nobody can see opens nothing.
+          if (summary ? !visible(summary) && !reachable(summary, depth + 1) : !boxed(e) && !hides(e)) return false;
+          if (!summary || !within(summary, el)) closed = true;
         }
         if (hides(e)) {
           if (!canOpen.has(e)) {
@@ -840,8 +843,10 @@
   function tooWide(most, contentSelector) {
     const html = document.documentElement;
     const width = html.clientWidth;
+    // What is clipped, and not hidden, adds nothing to the width that can be asked for: such a page is looked through.
+    const clips = () => [html, document.body].some((el) => el && getComputedStyle(el).overflowX === "clip");
     window.scrollTo({ left: 0, top: 0, behavior: "instant" });
-    if ((document.scrollingElement || html).scrollWidth <= width + 1) return [];
+    if (Math.max((document.scrollingElement || html).scrollWidth, document.body ? document.body.scrollWidth : 0) <= width + 1 && !clips()) return [];
     const styles = new Map();
     const styleOf = (el) => {
       let s = styles.get(el);
@@ -854,7 +859,10 @@
     // What html says of its overflow is the window's; when it says nothing, what body says is.
     const ofBody = styleOf(html).overflowX === "visible";
     const windows = ofBody && document.body ? styleOf(document.body).overflowX : styleOf(html).overflowX;
-    const cut = windows === "hidden" || windows === "clip";
+    const shuts = (overflow) => overflow === "hidden" || overflow === "clip";
+    // Where html and body both cut, it is body that cuts what is in it: that is as far out of reach as past the window's edge.
+    const twice = !ofBody && document.body && shuts(styleOf(document.body).overflowX) && document.body.getBoundingClientRect().right <= width + 1;
+    const cut = shuts(windows) || Boolean(twice);
     // A page that runs from right to left grows on the other side.
     if (styleOf(html).direction === "rtl" || (document.body && styleOf(document.body).direction === "rtl")) throw new Error("a page that runs from right to left");
     const found = new Map();
@@ -865,7 +873,7 @@
         const { overflowX, position } = styleOf(el);
         if (position === "fixed") return;
         const its = el.getBoundingClientRect().right;
-        if (el !== html && !(ofBody && el === document.body) && overflowX !== "visible") {
+        if (el !== html && !((ofBody || twice) && el === document.body) && overflowX !== "visible") {
           right = Math.min(right, its);
           if (right <= width + 1 || left >= right) return;
         }

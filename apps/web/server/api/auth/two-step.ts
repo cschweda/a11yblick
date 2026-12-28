@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
   const session = sessionOf(event);
   const { accounts, auth } = await core();
   const { id, email } = session.user;
-  if (event.method === "GET") return auth.twoStepState(accounts, id);
+  if (event.method === "GET") return { ...auth.twoStepState(accounts, id), required: auth.mustSetUpTwoStep(accounts, { role: session.user.role, two_step: 0 }) };
   if (event.method !== "POST") return fail(405, "Not allowed.");
   const body = ((await readBody(event)) ?? {}) as Record<string, unknown>;
   const password = text(body.password, 1000);

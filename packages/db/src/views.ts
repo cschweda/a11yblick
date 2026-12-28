@@ -287,10 +287,15 @@ export function partsLeftOut(db: Db, siteId: number): number {
   const row = db.prepare("select scope from sites where id = ?").get(siteId) as { scope: string } | undefined;
   return storedTexts(storedRecord(row?.scope).exclude).length;
 }
-export type CoveredScore = SiteScore & { partsLeftOut: number };
+/** The parts of its address the settings limit every scan to; 0, the whole of it. What is outside them is in no figure either. */
+export function onlyParts(db: Db, siteId: number): number {
+  const row = db.prepare("select scope from sites where id = ?").get(siteId) as { scope: string } | undefined;
+  return storedTexts(storedRecord(row?.scope).include).length;
+}
+export type CoveredScore = SiteScore & { partsLeftOut: number; onlyParts: number };
 /** What siteScore() says, for a screen that shows it in several places. */
 export const scoreShown = (db: Db, siteId: number): SiteScore => once(db, siteId, "score", () => siteScore(db, siteId));
-const coveredScore = (db: Db, siteId: number): CoveredScore => ({ ...scoreShown(db, siteId), partsLeftOut: partsLeftOut(db, siteId) });
+const coveredScore = (db: Db, siteId: number): CoveredScore => ({ ...scoreShown(db, siteId), partsLeftOut: partsLeftOut(db, siteId), onlyParts: onlyParts(db, siteId) });
 
 /** Of a site's failed and waiting tests, those that content embedded from other addresses alone keeps from passing. */
 export const embeddedTests = (db: Db, siteId: number): EmbeddedTests => countEmbedded(db, siteId, () => latestPages(db, siteId).filter((p) => p.included));
@@ -1976,6 +1981,15 @@ export interface PublicSummary {
     pagesSetAside: number;
     /** how many parts of the address its settings leave out of every scan: a count, never which */
     partsLeftOut: number;
+    /** how many parts of the address its settings limit every scan to; 0, the whole of it */
+    onlyParts: number;
+    /** whether a scan has looked for every page of the site; if not, the score is of chosen pages */
+    wholeSite: boolean;
+    /** addresses found and not read, past the limits of a scan; and those robots.txt keeps scanners out of: counts, never which */
+    pagesBeyond: number;
+    robotsLeftOut: number;
+    /** why there is no score, in one word */
+    noScore: SiteScore["noScore"];
     /** no test failed and it is still not 100: why, in one word (§7.2). Never what is left */
     held: SiteScore["held"];
     /** of the failed and waiting tests, how many only content embedded from other addresses keeps from passing: never whose */
@@ -2120,6 +2134,11 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
       pagesNotRead: score.pagesNotRead,
       pagesSetAside: score.pagesSetAside,
       partsLeftOut: partsLeftOut(db, site.id),
+      onlyParts: onlyParts(db, site.id),
+      wholeSite: score.wholeSite,
+      pagesBeyond: score.pagesBeyond,
+      robotsLeftOut: score.robotsLeftOut,
+      noScore: score.noScore,
       held: score.held,
       lastScanAt: last?.finished_at ?? null,
       scoredSince: changedAt,

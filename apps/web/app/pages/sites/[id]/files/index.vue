@@ -39,7 +39,7 @@ const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
     <section class="section panel" aria-labelledby="files-h">
       <h2 id="files-h">{{ data.files ? `${plural(data.files, "file")} linked from this site’s pages` : "No linked files recorded yet" }}</h2>
       <p>These are the PDF, Word, Excel and PowerPoint files that the site’s pages visibly link to, as each page was last scanned. A link under a tab, or in a section or menu that a visitor can open, counts as visible. When a link is taken off a page, the next scan of that page takes it off this list. A file that no page links to is not listed, even if it is still on a server.</p>
-      <p><strong>Files are not in this site’s score.</strong> The score is about web pages.<template v-if="data.grader"> Each file is graded on its own by {{ data.grader }}, which runs automated tests on documents. A grade does not show that a file is free of barriers. <strong>Click a grade to open the full report</strong>, which says what was found in that file and how to fix it.</template><template v-else> The files have not been tested for accessibility here.</template></p>
+      <p><strong>Files are not in this site’s score.</strong> The score is about web pages.<template v-if="data.grader"> Each file is graded on its own by {{ data.grader }}, which runs automated tests on documents. A grade does not show that a file is free of barriers. <strong>Click a grade to open the full report</strong>, which says what was found in that file and how to fix it.</template><template v-else-if="graded"> The grades below were given earlier by automated tests on documents. No new ones are being given: grading is switched off on this instance.</template><template v-else> The files have not been tested for accessibility here.</template></p>
       <dl v-if="data.files" class="facts" style="margin: 1rem 0 1.25rem">
         <div><dt>PDF</dt><dd>{{ fmtInt(data.kinds.pdf) }}</dd></div>
         <div><dt>Word</dt><dd>{{ fmtInt(data.kinds.word) }}</dd></div>
@@ -57,7 +57,7 @@ const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
       </div>
       <p class="sr-only" role="status">{{ said }}</p>
       <p v-if="data.hiddenOnly">{{ plural(data.hiddenOnly, "more file") }} {{ data.hiddenOnly === 1 ? "is" : "are" }} linked only from a hidden part of a page, and the page’s code names no button or tab that opens it. A visitor may still be able to. {{ data.hiddenOnly === 1 ? "It is" : "They are" }} not in the figures above. <NuxtLink :to="{ query: { show: 'hidden' } }">Show {{ data.hiddenOnly === 1 ? "it" : "them" }}</NuxtLink></p>
-      <p v-if="data.full"><strong>This list is full.</strong> It holds {{ fmtInt(data.files + data.hiddenOnly) }} files, the most kept for one site. The site may link to more.</p>
+      <p v-if="data.full"><strong>This list is full.</strong> It holds {{ fmtInt(data.files + data.hiddenOnly) }} files. A limit was reached, on the links read from one page or on those kept for one site, so the site may link to more.</p>
       <p v-if="unread > 0"><strong>This list is not complete yet.</strong> The links on {{ plural(unread, "page") }} of {{ fmtInt(data.pagesInAll) }} have not been read for files. The next full scan reads them.</p>
       <p v-if="data.waiting">The server of {{ plural(data.waiting, "file") }} has not been asked for a date yet. That is done one file at a time, in the background.</p>
       <details>
@@ -75,7 +75,7 @@ const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
         <FilterSearch label="Name or address contains" />
         <a v-if="mayDownload" :href="csv" style="margin-left: auto">Download CSV</a>
       </div>
-      <p class="small muted" role="status" style="padding-bottom: 0.75rem">{{ plural(data.total, "file") }} match.</p>
+      <p class="small muted" role="status" style="padding-bottom: 0.75rem">{{ plural(data.total, "file") }} {{ data.total === 1 ? "matches" : "match" }}.</p>
       <Pager above :total="data.total" :page-size="data.pageSize" what="files" />
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
@@ -94,7 +94,7 @@ const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
           <tbody>
             <tr v-for="(f, nth) in data.rows" :key="f.id">
               <td class="count num">{{ fmtInt(start + nth + 1) }}</td>
-              <th scope="row" class="url"><a :href="f.url" rel="noopener noreferrer">{{ f.name }}</a><div class="small muted mono" style="overflow-wrap: anywhere; font-weight: 400">{{ f.url }}</div><div v-if="fileTrouble(f)" class="small why">{{ fileTrouble(f) }}</div></th>
+              <th scope="row" class="url"><a v-if="webAddress(f.url)" :href="f.url" rel="noopener noreferrer"><bdi>{{ f.name }}</bdi></a><bdi v-else>{{ f.name }}</bdi><div class="small muted mono" style="overflow-wrap: anywhere; font-weight: 400">{{ f.url }}</div><div v-if="fileTrouble(f)" class="small why">{{ fileTrouble(f) }}</div></th>
               <td v-if="data.grader || graded"><FileGrade :file="f" /></td>
               <td>{{ FILE_KIND[f.kind] }}</td>
               <td><FileDate :file="f" /></td>
