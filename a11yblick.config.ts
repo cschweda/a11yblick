@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.60",
+  version: "1.0.61",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -986,6 +986,34 @@ export const files = {
 } as const;
 
 /**
+ * Grades for those files, from a File Accessibility Audit instance. Off until
+ * `A11YBLICK_FILE_AUDIT_URL` is set. Never in the score.
+ */
+export const fileGrades = {
+  firstAfterMs: 30_000,
+  /** Between two files, with a token and without: the File Auditor allows 500 files an hour without one. */
+  everyMs: 1_500,
+  everyMsNoToken: 8_000,
+  /** When no file is waiting. */
+  idleMs: 60_000,
+  /** One file may take this long: a large one is a few minutes' work. */
+  timeoutMs: 240_000,
+  /** The wait when it is busy and does not say for how long, when it does not answer, and at most. */
+  busyMs: 60_000,
+  awayMs: 600_000,
+  longestWaitMs: 3_600_000,
+  /** The answer is under a kilobyte. */
+  maxBytes: 64 * 1024,
+  /** A file is graded again when it has changed, and this long before its report ends. */
+  beforeReportEndsDays: 14,
+  /** One whose server gives neither date nor size cannot be seen to change: again after this. */
+  undatedAgainDays: 90,
+  /** One that cannot be graded is asked about again after this; one that failed for the moment, sooner. */
+  refusedAgainDays: 30,
+  laterAgainDays: 1,
+} as const;
+
+/**
  * Every setting a person running an instance may put in `deploy/.env`, in
  * the order `deploy/.env.example` lists them. That file is written from this
  * list by `pnpm config:sync`; do not edit it by hand.
@@ -1048,6 +1076,16 @@ export const settings: readonly Setting[] = [
     about: ["Only if that site asks for one. Only the web container reads it."],
   },
   {
+    name: "A11YBLICK_FILE_AUDIT_URL",
+    example: "",
+    about: ["Optional. The https address of a File Accessibility Audit site. It then grades", "the PDF, Word, Excel and PowerPoint files that pages link to. The grades are", "shown on each site's Files page and never change a score.", "  A11YBLICK_FILE_AUDIT_URL=https://files.example.org"],
+  },
+  {
+    name: "A11YBLICK_FILE_AUDIT_TOKEN",
+    example: "",
+    about: ["Its API_PRIVILEGED_TOKEN, if you have it: faster, and for files at any public", "address. Only the web container reads it."],
+  },
+  {
     name: "A11YBLICK_OFFSITE_URL",
     example: "",
     about: ["Optional. The weekly copy of the backups in a second place: the address of", "a DigitalOcean Spaces bucket. `./deploy/offsite.sh <address>` fills in this", "and the next three. Only the web container is given them.", "  A11YBLICK_OFFSITE_URL=https://my-bucket.nyc3.digitaloceanspaces.com"],
@@ -1106,5 +1144,5 @@ export const settings: readonly Setting[] = [
  */
 export const otherVariables = "see the comment above" as const;
 
-const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, openScreen, scanning, crawl, accounts, retention, ci, modules, mail, voicecap, files, settings } as const;
+const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, openScreen, scanning, crawl, accounts, retention, ci, modules, mail, voicecap, files, fileGrades, settings } as const;
 export default config;

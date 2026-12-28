@@ -5,6 +5,7 @@ import { opened } from "../utils/core";
 import { mailConfigured, sendMail } from "../utils/mail";
 import { stampPage } from "../utils/nonce";
 import { start } from "../utils/start";
+import { fileAuditHome, keepGrades } from "../utils/file-grades";
 import { watchMemory } from "../utils/memory";
 import { fetchReadings, readElsewhere, voicecapOn } from "../utils/voicecap";
 
@@ -139,7 +140,10 @@ export default defineNitroPlugin(async (nitro) => {
   // Not at once: whoever is waiting for the app to start comes first.
   const firstReading = voicecapOn() ? setTimeout(() => void listen(), config.voicecap.firstAfterSeconds * 1000) : undefined;
   firstReading?.unref();
+  // Grades for the files pages link to, when the instance has a File Auditor.
+  const endGrades = fileAuditHome() ? keepGrades({ db: scanDb, lib, say }) : undefined;
   nitro.hooks.hook("close", () => {
+    endGrades?.();
     clearInterval(watchReadings);
     clearTimeout(firstReading);
     clearInterval(tidy);

@@ -14,6 +14,7 @@ const { data } = await usePageData<{ site: { id: number; name: string }; file: F
       <p class="mono" style="overflow-wrap: anywhere"><a :href="data.file.url" rel="noopener noreferrer">{{ data.file.url }}</a></p>
       <p v-if="fileTrouble(data.file)"><strong>{{ fileTrouble(data.file) }}</strong></p>
       <dl class="facts" style="margin: 1rem 0 1.25rem">
+        <div><dt>Grade</dt><dd><FileGrade :file="data.file" /></dd></div>
         <div><dt>Kind</dt><dd>{{ FILE_KIND[data.file.kind] }}</dd></div>
         <div><dt>Date its server gives</dt><dd><FileDate :file="data.file" /></dd></div>
         <div><dt>Size</dt><dd>{{ fmtSize(data.file.size) }}</dd></div>

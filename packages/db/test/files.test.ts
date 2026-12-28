@@ -1,7 +1,7 @@
 import { FORMULA_VERSION, loadRuleMap } from "@a11yblick/scan-core";
 import { describe, expect, it } from "vitest";
 import config from "../../../a11yblick.config.ts";
-import { dueFiles, exportFiles, fileDetail, fileKind, fileList, finishScan, keepFileFacts, openDb, recordFiles, startScan, storePage, upsertSite } from "../src/index.ts";
+import { dueFiles, exportFiles, fileDetail, fileKind, fileList, filesLinked, finishScan, gradeDue, keepFileFacts, keepGrade, openDb, recordFiles, startScan, storePage, upsertSite } from "../src/index.ts";
 
 // The files a site's pages link to (design §17.2): which page links to which, as the pages were last read.
 const VERSIONS = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: FORMULA_VERSION } as never;
@@ -169,4 +169,97 @@ it("downloads one row for each page that links to each file", () => {
   const lines = [...exportFiles(db, site).lines];
   expect(lines).toHaveLength(4);
   expect(lines[0]).toContain("linked from");
+});
+
+describe("the grade of a file", () => {
+  const DAY = 86_400_000;
+  const NOW = new Date("2027-01-10T12:00:00Z");
+  const later = (days: number) => new Date(NOW.getTime() + days * DAY);
+  const there = { answer: "file", httpStatus: 200, size: 10, modifiedAt: "2026-12-14T00:00:00.000Z", problem: null } as const;
+  const graded = (score: number, grade: string) => ({ is: "graded", score, grade, reportUrl: "https://audit.test/report/ab12", expiresAt: "2028-01-10T12:00:00.000Z" }) as const;
+  const one = (facts: Parameters<typeof keepFileFacts>[2] = there) => {
+    const r = rig();
+    r.read("", [PDF]);
+    const id = fileList(r.db, r.site).rows[0]!.id;
+    keepFileFacts(r.db, id, facts, NOW);
+    return { ...r, id, row: () => fileList(r.db, r.site).rows[0]! };
+  };
+
+  it("is asked for once the file is known to be there, and is then kept", () => {
+    const { db, id, row } = one();
+    expect(gradeDue(db, NOW)).toEqual({ id, url: PDF });
+    expect(row().grade).toBeNull();
+    keepGrade(db, id, graded(49, "F"), NOW);
+    expect(gradeDue(db, later(300))).toBeNull();
+    expect(row().grade).toEqual({ grade: "F", score: 49, reportUrl: "https://audit.test/report/ab12", at: NOW.toISOString(), changedSince: false });
+  });
+
+  it("is never asked for a file that is not found, or that no page shows a link to", () => {
+    expect(gradeDue(one({ answer: "missing", httpStatus: 404, size: null, modifiedAt: null, problem: null }).db, NOW)).toBeNull();
+    const { db, site, read, id } = one();
+    recordFiles(db, site, read("", [PDF]), [PDF], [PDF]);
+    expect(gradeDue(db, NOW)).toBeNull();
+    expect(id).toBeGreaterThan(0);
+  });
+
+  it("is asked for again when the file changed, and says so until then", () => {
+    const { db, id, row } = one();
+    keepGrade(db, id, graded(49, "F"), NOW);
+    keepFileFacts(db, id, { ...there, size: 11 }, later(7));
+    expect(gradeDue(db, later(7))).toEqual({ id, url: PDF });
+    expect(row().grade).toMatchObject({ grade: "F", changedSince: true });
+    keepGrade(db, id, { is: "refused", why: "It is password-protected." }, later(7));
+    expect(row()).toMatchObject({ grade: null, notGraded: "It is password-protected." });
+  });
+
+  it("is asked for again before its report ends, and sooner for a file with no date", () => {
+    const { db, id } = one();
+    keepGrade(db, id, graded(49, "F"), NOW);
+    expect(gradeDue(db, new Date("2028-01-05T12:00:00Z"))).not.toBeNull();
+    const undated = one({ ...there, size: null, modifiedAt: null });
+    keepGrade(undated.db, undated.id, graded(49, "F"), NOW);
+    expect(gradeDue(undated.db, later(60))).toBeNull();
+    expect(gradeDue(undated.db, later(91))).not.toBeNull();
+  });
+
+  it("stays when the file could not be graded today, which is tried again tomorrow", () => {
+    const { db, id, row } = one();
+    keepGrade(db, id, graded(49, "F"), NOW);
+    keepGrade(db, id, { is: "later", why: "It took too long." }, later(400));
+    expect(row().grade).toMatchObject({ grade: "F" });
+    expect(gradeDue(db, later(400))).toBeNull();
+    expect(gradeDue(db, later(402))).not.toBeNull();
+  });
+
+  it("puts the worst first, those without one last, and counts each", () => {
+    const { db, site, read } = rig();
+    read("", [PDF, DOC, "https://files.test/new.pdf"]);
+    for (const f of fileList(db, site).rows) {
+      keepFileFacts(db, f.id, there, NOW);
+      if (f.url !== PDF) keepGrade(db, f.id, f.url === DOC ? graded(95, "A") : graded(12, "F"), NOW);
+    }
+    expect(fileList(db, site)).toMatchObject({ sort: "grade", dir: "asc", grades: { A: 1, F: 1 }, ungraded: 1 });
+    expect(fileList(db, site).rows.map((f) => f.name)).toEqual(["new.pdf", "form.docx", "Annual Report.pdf"]);
+    expect(fileList(db, site, { grade: "F" }).rows.map((f) => f.name)).toEqual(["new.pdf"]);
+    expect(fileList(db, site, { grade: "none" }).rows.map((f) => f.name)).toEqual(["Annual Report.pdf"]);
+    expect([...exportFiles(db, site, { grade: "F" }).lines][1]).toContain("https://audit.test/report/ab12");
+  });
+});
+
+it("each file names a page to find it on: one that shows the link, when there is one", () => {
+  const { db, site, read } = rig();
+  recordFiles(db, site, read("a", []), [PDF], [PDF]);
+  const b = read("b", [PDF]);
+  expect(fileList(db, site).rows[0]!.page).toEqual({ id: b, url: `${BASE}b` });
+});
+
+it("counts a site's files for its card, and says when pages are still to be read for them", () => {
+  const { db, site, read } = rig();
+  expect(filesLinked(db, site)).toBeNull();
+  const old = read("old", undefined);
+  expect(filesLinked(db, site)).toBeNull();
+  read("", [PDF, DOC]);
+  expect(filesLinked(db, site)).toEqual({ count: 2, complete: false });
+  recordFiles(db, site, old, [PDF, "https://files.test/hidden.pdf"], ["https://files.test/hidden.pdf"]);
+  expect(filesLinked(db, site)).toEqual({ count: 2, complete: true });
 });

@@ -1,3 +1,4 @@
+import { ownFileReport } from "../../../../utils/file-grades";
 import { ownReport } from "../../../../utils/voicecap";
 import { core } from "../../../../utils/core";
 import { sendCsv } from "../../../../utils/csv";
@@ -30,7 +31,7 @@ export default heavyHandler(async (event) => {
             : name === "images-to-fix"
               ? lib.exportImages(db, siteId)
               : name === "files"
-                ? lib.exportFiles(db, siteId, fileFilter(event))
+                ? lib.exportFiles(db, siteId, fileFilter(event), new Date(), (address) => ownFileReport(address))
               : name === "manual-approvals"
                 ? lib.exportApprovals(db, siteId, approvalFilter(event))
               : name === "screen-reader"

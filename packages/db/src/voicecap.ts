@@ -164,6 +164,9 @@ export interface SiteReadings {
   of: number;
   /** pages where the reading stopped or did not happen */
   incomplete: number;
+  /** the first pages that no report has, and how many there are */
+  notRead: { id: number; url: string }[];
+  notReadCount: number;
   problemPages: number;
   first: string | null;
   last: string | null;
@@ -177,12 +180,15 @@ export function siteReadings(db: Db, siteId: number): SiteReadings | null {
   const all = pagesOf(db, siteId);
   const read = all.map((p) => p.reading).filter((r) => r !== null);
   if (!read.length) return null;
+  const without = all.filter((p) => p.reading === null);
   const days = read.map((r) => r.readOn).filter((d) => d !== null).sort();
   return {
     screenReader: read[0]!.screenReader,
     pages: read.filter((r) => r.complete).length,
     of: all.length,
     incomplete: read.filter((r) => !r.complete).length,
+    notRead: without.slice(0, 20).map(({ id, url }) => ({ id, url })),
+    notReadCount: without.length,
     problemPages: read.filter((r) => r.problems > 0).length,
     first: days[0] ?? null,
     last: days.at(-1) ?? null,

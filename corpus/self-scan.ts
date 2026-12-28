@@ -17,7 +17,7 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { auth, createSite, fileList, keepFileFacts, keepReading, recordFiles, markIssue, parseReading, requestScan, getSpotCheck, requestPageCheck, requestSpotCheck, shotRoot, updateSite, noteSubject } from "@a11yblick/db";
+import { auth, createSite, fileList, keepFileFacts, keepGrade, keepReading, recordFiles, markIssue, parseReading, requestScan, getSpotCheck, requestPageCheck, requestSpotCheck, shotRoot, updateSite, noteSubject } from "@a11yblick/db";
 import { scanPage } from "@a11yblick/scan-core";
 import { rig } from "../apps/worker/test/helpers.ts";
 import { RESULTS_DIR } from "./lib/out.ts";
@@ -87,6 +87,7 @@ recordFiles(r.db, r.siteId, page.id, ["https://files.example.org/uploads/annual-
 const files = fileList(r.db, r.siteId, { sort: "name" }).rows;
 keepFileFacts(r.db, files[0]!.id, { answer: "file", httpStatus: 200, size: 1_331_893, modifiedAt: "2026-11-14T21:15:51.000Z", problem: null });
 keepFileFacts(r.db, files[2]!.id, { answer: "missing", httpStatus: 404, size: null, modifiedAt: null, problem: null });
+keepGrade(r.db, files.find((f) => f.name.startsWith("annual"))!.id, { is: "graded", grade: "F", score: 49, reportUrl: "https://files.example.org/report/ab12", expiresAt: "2030-01-01T00:00:00.000Z" });
 // And a measured contrast with its place in the page's picture, which can be enlarged.
 r.db
   .prepare(`insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, measured, measured_meets, place, first_seen_scan, last_seen_scan) values (?, 'self-scan-contrast', ?, 'color-contrast', '/html[1]/body[1]/p[1]', '<p>Text</p>', 'needs-review', '["1.4.3"]', ?, 1, '{"x":40,"y":60,"w":300,"h":40}', ?, ?)`)
@@ -106,7 +107,7 @@ const port = await freePort();
 const origin = `http://localhost:${port}`;
 const server = spawn(process.execPath, [join(web, ".output/server/index.mjs")], {
   cwd: web,
-  env: { PATH: process.env.PATH ?? "", A11YBLICK_APP_DIR: web, A11YBLICK_DB: r.dbPath, A11YBLICK_ACCOUNTS_DB: join(r.dir, "accounts.db"), A11YBLICK_BACKUPS: join(r.dir, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(port), TZ: "America/Chicago" },
+  env: { PATH: process.env.PATH ?? "", A11YBLICK_APP_DIR: web, A11YBLICK_DB: r.dbPath, A11YBLICK_ACCOUNTS_DB: join(r.dir, "accounts.db"), A11YBLICK_BACKUPS: join(r.dir, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(port), TZ: "America/Chicago", A11YBLICK_FILE_AUDIT_URL: "https://files.example.org" },
   stdio: ["ignore", "ignore", "inherit"],
 });
 const asked = process.argv.indexOf("--theme");
