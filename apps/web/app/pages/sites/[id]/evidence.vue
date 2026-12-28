@@ -15,7 +15,7 @@ const id = Number(useRoute().params.id);
 const { data } = await usePageData<Evidence>(`/api/sites/${id}/evidence`);
 const e = computed(() => data.value);
 const me = useMe();
-const admin = computed(() => me.value?.user.role === "admin");
+const admin = computed(() => readsAll(me.value?.user.role));
 </script>
 
 <template>

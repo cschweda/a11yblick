@@ -5,12 +5,16 @@ import { readingsOf } from "../../../utils/voicecap";
 
 export default heavyHandler(async (event) => {
   const { site, siteId, canEdit, isAdmin } = await siteOf(event);
-  const { db, lib } = await core();
+  const { db, lib, accounts, auth } = await core();
+  const isExternal = lib.externalTo(db, auth.ownFileServers(accounts));
   return lib.oneRead(db, () => ({
     site: { id: site.id, name: site.name, baseUrl: site.base_url },
     canEdit,
+    rebuildOn: isAdmin && auth.rebuildHook(accounts, siteId) !== null,
+    rebuild: isAdmin ? auth.rebuildOf(accounts, siteId) : null,
     isAdmin,
     overview: lib.siteOverview(db, siteId),
+    externalFiles: isExternal && lib.externalLinked(db, siteId, isExternal),
     status: lib.siteStatus(db, siteId),
     spotChecks: lib.recentSpotChecks(db, siteId, 5),
     cross: lib.crossFigures(db, siteId),

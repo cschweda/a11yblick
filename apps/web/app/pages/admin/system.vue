@@ -3,9 +3,27 @@ interface Sys {
   worker: { heartbeatAt: string; startedAt: string; info: Record<string, unknown> } | null;
   alerts: { id: number; site_id: number | null; kind: string; message: string; created_at: string }[];
   unmapped: unknown[]; autoNamed: unknown[]; conflicts: unknown[]; criteriaDisagreements: unknown[];
-  files: { scanData: number | null; accounts: number | null }; timeZone: string; node: string; emailed: boolean;
+  files: { scanData: number | null; accounts: number | null }; timeZone: string; node: string; emailed: boolean; ownFileServers: string[];
 }
-const { data } = await usePageData<Sys>("/api/admin/system");
+const { data, refresh } = await usePageData<Sys>("/api/admin/system");
+// The servers that hold the organization's own files: one on a line.
+const me = useMe();
+const isSuper = computed(() => me.value?.user.role === "superadmin");
+const servers = ref(data.value.ownFileServers.join("\n"));
+const said = ref("");
+const error = ref("");
+async function saveServers() {
+  said.value = "";
+  error.value = "";
+  try {
+    const kept = await api<{ servers: string[] }>("/api/admin/file-servers", { method: "PUT", body: { servers: servers.value.split(/[\n,]+/) } });
+    servers.value = kept.servers.join("\n");
+    said.value = kept.servers.length ? "Saved. Files on any other server are now marked external." : "Saved. No file is marked external.";
+    await refresh();
+  } catch (e) {
+    error.value = (e as Error).message;
+  }
+}
 const alive = computed(() => !!data.value.worker && Date.now() - new Date(data.value.worker.heartbeatAt).getTime() < 90_000);
 const mb = (n: number | null) => (n === null ? "—" : `${(n / 1048576).toFixed(1)} MB`);
 const line = (x: unknown) => (typeof x === "string" ? x : JSON.stringify(x));
@@ -22,6 +40,22 @@ const line = (x: unknown) => (typeof x === "string" ? x : JSON.stringify(x));
         <div><dt>Time zone</dt><dd>{{ data.timeZone }}</dd><dd class="small muted">Node {{ data.node }}</dd></div>
       </dl>
       <details v-if="data.worker" style="margin-top: 1.25rem"><summary>What the worker reported at start</summary><pre class="snippet" tabindex="0">{{ JSON.stringify(data.worker.info, null, 2) }}</pre></details>
+    </section>
+    <section class="section panel grid12" aria-labelledby="fs-h">
+      <div class="col-4">
+        <h2 id="fs-h">Our file servers</h2>
+        <p class="small muted">A site’s files are often on another server than its pages. Name the servers that hold this organization’s own files, and every file elsewhere is marked “External”. It changes nothing about scans, grades or scores.</p>
+      </div>
+      <form class="col-8 form" @submit.prevent="saveServers">
+        <div class="field"><label for="fs-list">Servers, one on each line</label>
+          <textarea id="fs-list" v-model="servers" :disabled="!isSuper" rows="4" class="inp mono" spellcheck="false" autocapitalize="off" aria-describedby="fs-hint" />
+          <p id="fs-hint" class="hint">For example files.example.org. A name also covers every server under it: example.org covers files.example.org. The addresses of the monitored sites count without being named. While the list is empty, no file is marked.</p>
+        </div>
+        <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <p role="status">{{ said }}</p>
+        <div v-if="isSuper"><UButton type="submit">Save</UButton></div>
+        <NeedsLevel v-else can="Changing this" level="Superadmin" />
+      </form>
     </section>
     <section class="section panel" aria-labelledby="al-h">
       <h2 id="al-h">Alerts</h2>

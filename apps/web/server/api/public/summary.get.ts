@@ -1,7 +1,9 @@
+import config from "../../../../../a11yblick.config.ts";
 import { core } from "../../utils/core";
 import { fail } from "../../utils/http";
 import { helpDesk } from "../../utils/help";
 import { keptAnswer } from "../../utils/kept";
+import { keptSites } from "../../utils/kept-sites";
 
 // The one address that answers without a session (when an admin has turned
 // the public summary on): each chosen site's score (every site's, when the
@@ -9,11 +11,13 @@ import { keptAnswer } from "../../utils/kept";
 // and the score each time it was settled. publicSummary() decides what that
 // is; nothing is added here.
 //
-// Counted at most once every thirty seconds, so the page cannot be used to
-// keep the database busy. The copy is kept under the settings it was made
-// from and the sites that existed: a change to either, or turning the summary
-// off, is seen at once.
-const summary = keptAnswer<unknown>();
+// Made at most once every few seconds, and a site is worked out again only
+// when it may have changed (kept-sites.ts), so the page follows scans and
+// decisions and still cannot be used to keep the database busy. The copy is
+// kept under the settings it was made from and the sites that existed: a
+// change to either, or turning the summary off, is seen at once.
+const summary = keptAnswer<unknown>(config.publicSummary.everyMs / 1000);
+const sites = keptSites();
 
 export default defineEventHandler(async () => {
   const { db, lib, accounts, auth, shots } = await core();
@@ -22,6 +26,7 @@ export default defineEventHandler(async () => {
   const settings = helpDesk() ? { ...saved, contactName: "", contactEmail: "" } : saved;
   if (!settings.enabled) return fail(404, "Not found.");
   const live = lib.liveSiteIds(db);
-  const key = JSON.stringify([settings, live]);
-  return summary(key, () => lib.oneRead(db, () => lib.publicSummary(db, settings.allSites ? { ...settings, siteIds: live } : settings, (id) => lib.homePictureAt(shots, id))));
+  const servers = auth.ownFileServers(accounts);
+  const key = JSON.stringify([settings, live, servers]);
+  return summary(key, () => lib.oneRead(db, () => lib.publicSummary(db, settings.allSites ? { ...settings, siteIds: live } : settings, (id) => lib.homePictureAt(shots, id), { isExternal: lib.externalTo(db, servers), namesFiles: (id) => !settings.filesUnnamed.includes(id), each: (id, make) => sites(db, id, key, make) })));
 });

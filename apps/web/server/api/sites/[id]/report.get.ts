@@ -8,7 +8,7 @@ import { fail, record, siteOf } from "../../../utils/http";
 // app on paper, so it is for those who may change the site, and each one
 // made is in the audit log.
 export default heavyHandler(async (event) => {
-  const { siteId, session } = await siteOf(event, "edit");
+  const { siteId, session } = await siteOf(event);
   const { db, lib } = await core();
   const [report, criteria] = lib.oneRead(db, () => [lib.siteRecord(db, siteId), lib.criteriaTable(db, siteId)] as const);
   if (!report) return fail(404, "Not found.");

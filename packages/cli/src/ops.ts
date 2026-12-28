@@ -366,7 +366,7 @@ export async function restore(options: { db: string; from: string; accounts?: st
       if (links) done.push(`${links} link${links === 1 ? "" : "s"} to a shared report ${links === 1 ? "was" : "were"} turned off, as ${links === 1 ? "it" : "any of them"} may have been turned off since the backup. Make new ones on the site's own screens, and send them again.`);
       if (auth.publicSettings(restored).enabled) {
         auth.setPublicSettings(restored, { enabled: false });
-        done.push("The public summary was on when the backup was taken. It is off now, as it may have been turned off since: turn it on again under Admin → Public summary if it should be.");
+        done.push("The public summary was on when the backup was taken. It is off now, as it may have been turned off since: turn it on again under Admin → Public summary if it should be. First check, in each site’s settings, whether the names of its files may be public: that setting is as it was when the backup was taken.");
       }
     } finally {
       restored.close();

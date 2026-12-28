@@ -6,7 +6,7 @@ import { noteSite } from "../../../utils/notes";
 import { standingOf } from "../../../utils/scanning";
 
 export default heavyHandler(async (event) => {
-  const { site, siteId, canEdit } = await siteOf(event);
+  const { site, siteId, canEdit, isAdmin } = await siteOf(event);
   const { db, lib, shots, accounts, auth } = await core();
   const noted = auth.noteCounts(accounts, noteSite(site));
   const { filter, grouped, standard, onPage } = reviewFilter(event);
@@ -19,5 +19,5 @@ export default heavyHandler(async (event) => {
     const same = shot && shot.scanId === row.lastSeenScan;
     return { ...row, notesOn: noted[`review:${lib.reviewNoteId(row)}`] ?? 0, shot: same ? { at: shot.at, width: shot.width, height: shot.height } : null };
   });
-  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, canEdit, scanning, progress: { ended, completed }, alsoShow: lib.alsoShown(db, siteId), grouped, items: found.total, ...found, rows, standard, elsewhere: standard === "aa" ? lib.reviewList(db, siteId, { ...filter, standard: "other", limit: 1, offset: 0 }).total : 0, enough: canEdit && !onPage ? lib.measuredEnough(db, siteId) : null, seen: canEdit && !onPage ? lib.focusSeen(db, siteId) : null, questions: onPage ? [] : lib.reviewQuestions(db, siteId, standard === "all" ? {} : { standard }), unread: canEdit && !onPage ? lib.unreadImages(db, siteId, shots) : null, symbols: canEdit && !onPage ? lib.symbolsOnly(db, siteId) : null, cross: canEdit && !onPage ? lib.crossGroups(db, siteId) : null, pageSize: 50, start: filter.offset ?? 0 };
+  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, canEdit, isAdmin, scanning, progress: { ended, completed }, alsoShow: lib.alsoShown(db, siteId), grouped, items: found.total, ...found, rows, standard, elsewhere: standard === "aa" ? lib.reviewList(db, siteId, { ...filter, standard: "other", limit: 1, offset: 0 }).total : 0, enough: canEdit && !onPage ? lib.measuredEnough(db, siteId) : null, seen: canEdit && !onPage ? lib.focusSeen(db, siteId) : null, questions: onPage ? [] : lib.reviewQuestions(db, siteId, standard === "all" ? {} : { standard }), unread: canEdit && !onPage ? lib.unreadImages(db, siteId, shots) : null, symbols: canEdit && !onPage ? lib.symbolsOnly(db, siteId) : null, cross: canEdit && !onPage ? lib.crossGroups(db, siteId) : null, pageSize: 50, start: filter.offset ?? 0 };
 });

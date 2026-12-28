@@ -4,7 +4,7 @@ import { fail, pageNum, siteOfRow } from "../../../utils/http";
 import { standingOf } from "../../../utils/scanning";
 
 export default heavyHandler(async (event) => {
-  const { id, site, siteId, canEdit } = await siteOfRow(event, "issues");
+  const { id, site, siteId, canEdit, isAdmin } = await siteOfRow(event, "issues");
   const { db, lib, shots } = await core();
   const { scanning, progress } = standingOf(db, lib, siteId);
   const page = pageNum(getQuery(event).page);
@@ -35,5 +35,5 @@ export default heavyHandler(async (event) => {
   }
   // How many pages a scan would read again to see whether this is fixed.
   const rescanPages = lib.issueRescanPages(db, issue.id)?.urls.length ?? 0;
-  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, canEdit, issue, example, seen, pageSize: 100, where: lib.issuePages(db, [issue.id])[issue.id] ?? [], rescanPages, scanning, progress };
+  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, canEdit, isAdmin, issue, example, seen, pageSize: 100, where: lib.issuePages(db, [issue.id])[issue.id] ?? [], rescanPages, scanning, progress };
 });

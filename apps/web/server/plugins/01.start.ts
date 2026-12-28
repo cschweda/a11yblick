@@ -6,6 +6,7 @@ import { mailConfigured, sendMail } from "../utils/mail";
 import { stampPage } from "../utils/nonce";
 import { start } from "../utils/start";
 import { fileAuditHome, keepGrades } from "../utils/file-grades";
+import { followRebuilds } from "../utils/rebuild";
 import { watchMemory } from "../utils/memory";
 import { fetchReadings, readElsewhere, voicecapOn } from "../utils/voicecap";
 
@@ -142,8 +143,11 @@ export default defineNitroPlugin(async (nitro) => {
   firstReading?.unref();
   // Grades for the files pages link to, when the instance has a File Auditor.
   const endGrades = fileAuditHome() ? keepGrades({ db: scanDb, lib, say }) : undefined;
+  // Sites being rebuilt before their scan, those from before a restart too.
+  const rebuilds = followRebuilds({ accounts, db: scanDb, lib, auth, say });
   nitro.hooks.hook("close", () => {
     endGrades?.();
+    rebuilds.end();
     clearInterval(watchReadings);
     clearTimeout(firstReading);
     clearInterval(tidy);

@@ -17,7 +17,9 @@ import { isAA, leftByPage, listed } from "./standard.ts";
 import { focusGroupIds } from "./focus-pass.ts";
 import { crossGroupIds } from "./cross-pass.ts";
 import { sameAsShown, shownKey } from "./shown.ts";
-import { filesLinked } from "./files.ts";
+import { filesLinked, publicFiles } from "./files.ts";
+import type { PublicFile } from "./files.ts";
+import type { IsExternal } from "./file-servers.ts";
 import { judged, PAGE_GONE, reportedFailure, ruleChanged, ruleStep, SET_ASIDE, siteScore } from "./store.ts";
 import type { EngineNote, Pair, SiteScore } from "./store.ts";
 import { BEYOND } from "./sites.ts";
@@ -1575,7 +1577,7 @@ export { reportedFailure } from "./store.ts";
  * beside the score ("confirmed by review"). It never makes a test passed or
  * failed (§7.4, §8.3); 100 waits until every one is judged a pass (§7.2).
  */
-export function setVerdict(db: Db, itemId: number, verdict: "unreviewed" | "pass" | "fail", reviewer: string, note: string | null = null, options: { everywhere?: boolean; shown?: string | undefined } = {}): { siteId: number; items: number } {
+export function setVerdict(db: Db, itemId: number, verdict: "unreviewed" | "pass" | "fail", reviewer: string, note: string | null = null, options: { everywhere?: boolean; shown?: string | undefined; ownOnly?: boolean } = {}): { siteId: number; items: number } {
   const item = db.prepare("select site_id, verdict, agreement, measured_meets from review_items where id = ?").get(itemId) as { site_id: number; verdict: string; agreement: string; measured_meets: number | null } | undefined;
   if (!item) throw new Error("no such item");
   // An engine reported a failure, and this says that it is wrong: a false positive, which always carries its reason (§8.3).
@@ -1585,7 +1587,10 @@ export function setVerdict(db: Db, itemId: number, verdict: "unreviewed" | "pass
   // One judgment for the same element on every page never writes over another person's.
   if (options.everywhere && verdict !== "unreviewed" && item.verdict !== "unreviewed") throw new Error("Someone has judged this already. Load the page again to see their verdict.");
   const which = options.everywhere ? `id in (select r.id from review_items g join review_items r on ${sameAs} where g.id = ?)` : "id = ?";
+  // An editor changes or takes back their own verdict; another person's is an admin's to change (§10.2).
+  const others = () => options.ownOnly && db.prepare(`select 1 from review_items where ${which.replace("?", "?1")} and verdict <> 'unreviewed' and reviewer is not ?2 limit 1`).get(itemId, reviewer);
   const done = judged(db, item.site_id, verdict === "unreviewed" ? `a verdict in Needs review was taken back` : `a result in Needs review was judged a ${verdict}`, () => {
+    if (others()) throw new Error("Another person gave this verdict. Only they or an admin can change it.");
     if (options.shown !== undefined) sameAsShown(seenOf(db.prepare(`select ${SEEN.join(", ")} from review_items where id = ?`).get(itemId) as Parameters<typeof seenOf>[0]), options.shown);
     return verdict === "unreviewed"
       ? db.prepare(`update review_items set verdict = 'unreviewed', reviewer = null, note = null, reviewed_at = null, basis = null, passed_evidence = null where ${which}`).run(itemId)
@@ -1971,8 +1976,8 @@ export interface PublicSummary {
     /** where the picture of its home page is, when there is one */
     picture: string | null;
     pages: number;
-    /** how many files its pages visibly link to: a count, never which, nor their grades */
-    files: { count: number; complete: boolean } | null;
+    /** the files its pages visibly link to: how many, how many of them are external, and, unless the site’s settings keep them back, the first of them by name and where the whole list is (`list` is null when they do). Never their grades, nor the pages that link to them */
+    files: { count: number; complete: boolean; external: number | null; first: PublicFile[]; list: string | null } | null;
     /** the score covers only the pages that were read: `pagesNotRead` pages have no result (§7.3) */
     provisional: boolean;
     /** pages that could not be read; above zero, the score is provisional */
@@ -2087,18 +2092,28 @@ function notCounted(db: Db, siteId: number, failures: KeptFigures["failures"]): 
 }
 
 /** `pictured`: when the picture of a site's home page was taken, or null when there is none. */
-export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: number) => number | null = () => null): PublicSummary {
+export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: number) => number | null = () => null, options: { isExternal?: IsExternal | null; namesFiles?: (siteId: number) => boolean; each?: <T>(siteId: number, make: () => T) => T } = {}): PublicSummary {
+  /** Works a site out, or gives what was worked out before: the caller knows what has changed. */
+  const each = options.each ?? ((_siteId, make) => make());
+  const files = (siteId: number) => {
+    const linked = filesLinked(db, siteId);
+    if (!linked) return null;
+    // Names only where the caller says that they may be public: an intranet's are not.
+    const named = options.namesFiles?.(siteId) === true;
+    const { files: first, external } = publicFiles(db, siteId, options.isExternal ?? null, named ? config.publicSummary.filesOnCard : 0);
+    return { ...linked, external, first, list: named ? `/api/public/files/${siteId}` : null };
+  };
   const chosen = new Set(choice.siteIds);
   const sites = (db.prepare("select id, name, base_url from sites where deleting_at is null order by name collate nocase, id").all() as { id: number; name: string; base_url: string }[]).filter((site) => chosen.has(site.id));
   let versions: { alfa?: string; axe?: string } | null = null;
   let newest = "";
   const embedded = (id: number) => (({ failed, waiting }) => ({ failed, waiting }))(embeddedTests(db, id));
   const own = (f: EngineFigure, apart: NotCounted) => ({ score: f.score, passed: f.passed, failed: f.failed, notCounted: apart });
-  const out = sites.map((site) => {
+  const lastScan = (siteId: number) => db.prepare("select finished_at, versions from scans where site_id = ? and state = 'completed' order by id desc limit 1").get(siteId) as { finished_at: string; versions: string } | undefined;
+  const worked = (site: { id: number; name: string; base_url: string }) => {
     const score = siteScore(db, site.id);
     const { figures, failures } = keptFigures(db, site.id);
     const apart = notCounted(db, site.id, failures);
-    const taken = pictured(site.id);
     // The newest scores that scans gave, and the first: it is what the change is counted from. Where the way of
     // scoring changed the figure, that is the figure it became: the change shown is the site's own.
     const step = ruleStep(db, site.id);
@@ -2112,11 +2127,7 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
     // Setting an unread page aside, or putting it back, changes how the present score stands and not the figure.
     if (trend.length > 0) trend.at(-1)!.provisional = score.provisional;
     const changedAt = step ? (db.prepare("select at from score_history where id = ?").get(step) as { at: string }).at : null;
-    const last = db.prepare("select finished_at, versions from scans where site_id = ? and state = 'completed' order by id desc limit 1").get(site.id) as { finished_at: string; versions: string } | undefined;
-    if (last && last.finished_at > newest) {
-      newest = last.finished_at;
-      versions = storedVersions(last.versions);
-    }
+    const last = lastScan(site.id);
     const first = trend[0] ?? null;
     return {
       name: site.name,
@@ -2127,10 +2138,9 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
       waiting: score.waiting,
       embedded: embedded(site.id),
       splits: { alfa: own(figures.alfa, apart.alfa), axe: own(figures.axe, apart.axe) },
-      picture: taken === null ? null : `/api/public/picture/${site.id}?v=${taken}`,
       provisional: score.provisional,
       pages: score.pagesIncluded,
-      files: filesLinked(db, site.id),
+      files: files(site.id),
       pagesNotRead: score.pagesNotRead,
       pagesSetAside: score.pagesSetAside,
       partsLeftOut: partsLeftOut(db, site.id),
@@ -2156,6 +2166,15 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
       ).n,
       trend,
     };
+  };
+  const out = sites.map((site) => {
+    const last = lastScan(site.id);
+    if (last && last.finished_at > newest) {
+      newest = last.finished_at;
+      versions = storedVersions(last.versions);
+    }
+    const taken = pictured(site.id);
+    return { ...each(site.id, () => worked(site)), picture: taken === null ? null : `/api/public/picture/${site.id}?v=${taken}` };
   });
   const v = versions as { alfa?: string; axe?: string } | null;
   return { owner: choice.owner, contact: { name: choice.contactName, email: choice.contactEmail }, sites: out, engines: v?.alfa && v.axe ? { alfa: v.alfa, axe: v.axe } : null };

@@ -1,7 +1,7 @@
 import { core } from "../../../utils/core";
 import { mayDecide } from "../../../utils/decisions";
 import { heavyHandler } from "../../../utils/heavy";
-import { attempt, fail, idParam, oneOf, record, sessionOf, siteOf, text } from "../../../utils/http";
+import { adminOf, attempt, fail, idParam, oneOf, record, sessionOf, siteOf, text } from "../../../utils/http";
 
 // A reviewer's decision about an issue (design §8.3), with a reason. "False
 // positive" takes the issue out of the score, is counted beside it, and puts
@@ -13,6 +13,8 @@ export default heavyHandler(async (event) => {
   const row = db.prepare("select site_id, state from issues where id = ?").get(issueId) as { site_id: number; state: string } | undefined;
   if (!row) return fail(404, "Not found.");
   await siteOf(event, "edit", row.site_id);
+  // It can take a failure out of the score: an admin's (design §10.2).
+  adminOf(event);
   const body = ((await readBody(event)) ?? {}) as Record<string, unknown>;
   const state = oneOf(body.state, ["false-positive", "acknowledged", "open"] as const);
   if (!state) return fail(400, "Choose a decision.");

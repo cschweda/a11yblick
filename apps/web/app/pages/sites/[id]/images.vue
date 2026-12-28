@@ -6,6 +6,7 @@ const route = useRoute();
 const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; count: ImagePages; pdfNote: string; total: number; rows: ImageRow[]; pageSize: number }>(`/api/sites/${id}/images`, () => ({ page: route.query.page }));
 const start = useListStart(() => data.value.pageSize);
 const mayDownload = useMayDownload();
+const mayShare = useMayShare();
 const history = computed(() => [...data.value.count.history].reverse().slice(0, 12));
 </script>
 
@@ -25,7 +26,7 @@ const history = computed(() => [...data.value.count.history].reverse().slice(0, 
         <p class="small muted">The text in a large image is read by a program on this server, only to compare it with the page. It is then thrown away; the number of words is all that is kept. The program can misread, so an image can be missed or listed wrongly.<template v-if="data.count.unread"> {{ plural(data.count.unread, "large image") }} could not be read, and {{ data.count.unread === 1 ? "is" : "are" }} not counted here.<template v-if="data.count.toAnswer"> <NuxtLink :to="`/sites/${id}/review?why=own-review`">See {{ data.count.toAnswer === 1 ? "it" : "them" }} in Needs review</NuxtLink>, where a person can answer instead.</template></template></p>
       </template>
     </section>
-    <SharePanel v-if="mayDownload && data.total" :site-id="id" report="images" title="Send these to the people who can fix them">
+    <SharePanel v-if="mayShare && data.total" :site-id="id" report="images" title="Send these to the people who can fix them">
       <p>Makes a web page about this site’s images that anyone with its link can read, with no account. It explains why a picture of text shuts people out and how to fix one, then shows each image: a picture of it, the address of every page it is on, what is wrong and what to do.</p>
     </SharePanel>
     <p v-if="mayDownload && data.total" style="margin: 0 0 0.75rem"><UButton :to="`/api/sites/${id}/export/images-to-fix.csv`" external download color="neutral" variant="outline">Download this list (CSV)</UButton></p>

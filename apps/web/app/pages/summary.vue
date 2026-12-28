@@ -1,15 +1,17 @@
 <script setup lang="ts">
 const help = useHelp();
 import type { PublicSummary } from "@a11yblick/db";
+import config from "../../../../a11yblick.config.ts";
 
 // The public summary (design §10.5): what anyone may see without signing in.
 // Scores and how they have moved, in plain words. No finding is shown here
 // and none is sent to this page.
-const { data, refresh } = await usePageData<PublicSummary>("/api/public/summary");
-// The page keeps itself current: it asks again every minute while it is open.
-let timer: ReturnType<typeof setInterval> | undefined;
-onMounted(() => (timer = setInterval(() => document.visibilityState === "visible" && refresh().catch(() => {}), 60_000)));
-onBeforeUnmount(() => clearInterval(timer));
+const { data, reread } = await usePageData<PublicSummary>("/api/public/summary");
+// The page follows the sites while it is open. What updates by itself can be paused (WCAG 2.2.2).
+const paused = ref(false);
+let stop: (() => void) | undefined;
+onMounted(() => (stop = keepFresh(() => config.publicSummary.everyMs, () => !paused.value && !document.hidden, reread)));
+onBeforeUnmount(() => stop?.());
 const s = computed(() => data.value);
 useHead({ title: `${s.value.owner ? `${s.value.owner}: ` : ""}website accessibility scores`, meta: [{ name: "robots", content: "noindex" }] });
 
@@ -38,6 +40,10 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
         <div><dt>web pages tested in the latest scores</dt><dd class="tile-n">{{ fmtInt(pages) }}</dd></div>
         <div><dt>most recent check</dt><dd class="tile-n"><AppTime :at="latest" format="date" /></dd></div>
       </dl>
+      <div class="actions" style="align-items: center; margin-top: 0.75rem">
+        <p class="small muted" style="margin: 0">{{ paused ? "Updates are paused." : `This page checks for new figures every ${config.publicSummary.everyMs / 1000} seconds.` }}</p>
+        <UButton type="button" color="neutral" variant="outline" size="xs" @click="paused = !paused">{{ paused ? "Resume updates" : "Pause updates" }}</UButton>
+      </div>
         </div>
       </div>
 
@@ -135,6 +141,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
             </div>
           </template>
           </div>
+          <PublicFiles :site="site" />
         </div>
       </section>
 
@@ -201,7 +208,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
           </div>
           <div>
             <h3>How to read a score</h3>
-            <p>A web page is one address on the site, such as its home page or a news article. Files offered for download, such as PDF or Word documents, are not web pages. They are not tested here and are not in any score. “Files linked” is the number of PDF, Word, Excel and PowerPoint files that the site’s web pages visibly link to, as each page was last read.</p>
+            <p>A web page is one address on the site, such as its home page or a news article. Files offered for download, such as PDF or Word documents, are not web pages. They are not tested here and are not in any score. “Files linked” is the number of PDF, Word, Excel and PowerPoint files that the site’s web pages visibly link to, as each page was last read. Each name opens the file.</p>
             <p>Each web page that is read is tested by both engines, each against the WCAG 2.1 Level A and AA requirements that its own rules address. A failure found by either engine counts, subject to the two exceptions under “How the two are combined”. A test with a question that no person has judged a pass waits for a person, unless another result makes it fail. The score is the tests that passed, as a share of those that passed, failed or wait for a person: the share that is confirmed as passed. A score of 100 is shown only when every page in scope has been read, no counted test failed, and no reported Level A or AA question remains unresolved. Otherwise the score is 99.9 at most, however small the share that is left.</p>
             <p>Each web page’s result is written, when it is scanned, to a ledger designed so that a later change can be detected, and is kept for seven years by default. <NuxtLink to="/technical#t-ledger">How that works</NuxtLink></p>
             <p>Automated testing can evaluate only part of the standard. A person must evaluate, for example, whether the description of an image is meaningful, or whether a page can be used with a keyboard alone. A score is evidence of the results of the automated tests on the pages read. It is not a determination that a site conforms to WCAG or complies with a law.</p>

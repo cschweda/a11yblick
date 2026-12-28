@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import { loadMigrations, openDb, transaction } from "./open.ts";
 import type { Db } from "./open.ts";
 import { useCode } from "./two-step.ts";
+import { forgetRebuilds } from "./rebuilds.ts";
 export type { SignInState } from "./two-step.ts";
 
 // Accounts and access (design §10.2, §10.3). Everything here works on the
@@ -22,7 +23,7 @@ export function openAuthDb(path: string): Db {
  * superadmin: everything. admin: every site and its settings, scans, reports
  * and the admin screens, but not people, the public summary, sign-in locks or
  * deleting a site. editor: the sites they are given, to scan and set up.
- * viewer ("Auditor" on screen): the sites they are given, to read.
+ * viewer ("Auditor" on screen): every site, to read, print and download, and nothing to change or start.
  */
 export type Role = "superadmin" | "admin" | "editor" | "viewer";
 export const ROLES: readonly Role[] = ["superadmin", "admin", "editor", "viewer"];
@@ -246,6 +247,8 @@ export interface PublicSettings {
   /** every site, the ones added later too; when false, only `siteIds` */
   allSites: boolean;
   siteIds: number[];
+  /** sites whose files the summary only counts: any other site's are named there, with links */
+  filesUnnamed: number[];
   /** real pages the Proof page shows with their scores (design §10.5): chosen one by one */
   proofPages: ProofChoice[];
 }
@@ -270,6 +273,7 @@ export function publicSettings(db: Db): PublicSettings {
     contactEmail: typeof saved.contactEmail === "string" ? saved.contactEmail : "",
     allSites: saved.allSites === true,
     siteIds: Array.isArray(saved.siteIds) ? saved.siteIds.filter((id): id is number => Number.isInteger(id)) : [],
+    filesUnnamed: Array.isArray(saved.filesUnnamed) ? saved.filesUnnamed.filter((id): id is number => Number.isInteger(id)) : [],
     proofPages: Array.isArray(saved.proofPages) ? saved.proofPages.filter((p) => Number.isInteger(p?.siteId) && typeof p?.url === "string") : [],
   };
 }
@@ -284,6 +288,7 @@ export function setPublicSettings(db: Db, input: Partial<PublicSettings>): strin
     contactEmail: (input.contactEmail ?? before.contactEmail).trim().slice(0, 200),
     allSites: input.allSites ?? before.allSites,
     siteIds: [...new Set(input.siteIds ?? before.siteIds)].filter((id) => Number.isInteger(id) && id > 0).sort((a, b) => a - b),
+    filesUnnamed: [...new Set(input.filesUnnamed ?? before.filesUnnamed)].filter((id) => Number.isInteger(id) && id > 0).sort((a, b) => a - b),
     proofPages: input.proofPages ?? before.proofPages,
   };
   if (next.proofPages.length > PROOF_PAGES_MOST) throw new Error(`The Proof page shows ${PROOF_PAGES_MOST} real pages at most.`);
@@ -424,9 +429,12 @@ export function updateUser(db: Db, userId: number, change: { name?: string; role
   });
 }
 
-/** May this user see this site? Admins see every site. */
+/** Sees every site: an admin, to look after them, and an auditor, to read them and change nothing (design §10.2). An editor sees the sites they are given. */
+export const seesEverySite = (role: Role): boolean => isAdmin(role) || role === "viewer";
+
+/** May this user see this site? */
 export function canSee(db: Db, user: Pick<User, "id" | "role">, siteId: number): boolean {
-  return isAdmin(user.role) || Boolean(db.prepare("select 1 from site_access where user_id = ? and site_id = ?").get(user.id, siteId));
+  return seesEverySite(user.role) || Boolean(db.prepare("select 1 from site_access where user_id = ? and site_id = ?").get(user.id, siteId));
 }
 
 /** May this user change things on this site (settings, scans, review, false positives)? */
@@ -436,7 +444,7 @@ export function canEdit(db: Db, user: Pick<User, "id" | "role">, siteId: number)
 
 /** The site ids this user may see; null for "all of them". */
 export function visibleSites(db: Db, user: Pick<User, "id" | "role">): number[] | null {
-  if (isAdmin(user.role)) return null;
+  if (seesEverySite(user.role)) return null;
   return (db.prepare("select site_id from site_access where user_id = ?").all(user.id) as { site_id: number }[]).map((r) => r.site_id);
 }
 
@@ -452,9 +460,11 @@ export function forgetSite(db: Db, siteId: number): void {
   transaction(db, () => {
     db.prepare("delete from shared_reports where site_id = ?").run(siteId);
     db.prepare("delete from site_access where site_id = ?").run(siteId);
+    forgetRebuilds(db, siteId);
     // Nor on the public summary: a new site given this id would otherwise be public from its first scan.
     const shown = publicSettings(db);
     if (shown.siteIds.includes(siteId)) setPublicSettings(db, { siteIds: shown.siteIds.filter((id) => id !== siteId) });
+    if (shown.filesUnnamed.includes(siteId)) setPublicSettings(db, { filesUnnamed: shown.filesUnnamed.filter((id) => id !== siteId) });
     if (shown.proofPages.some((p) => p.siteId === siteId)) setPublicSettings(db, { proofPages: shown.proofPages.filter((p) => p.siteId !== siteId) });
     // Every invitation, used or not: none is left naming an id that a new site could be given.
     for (const row of db.prepare("select id, site_ids from invitations").all() as { id: number; site_ids: string }[]) {
@@ -470,6 +480,7 @@ export function reconcileSites(db: Db, existing: number[]): number[] {
   const named = new Set<number>((db.prepare("select distinct site_id from site_access").all() as { site_id: number }[]).map((r) => r.site_id));
   for (const r of db.prepare("select distinct site_id from shared_reports").all() as { site_id: number }[]) named.add(r.site_id);
   for (const id of publicSettings(db).siteIds) named.add(id);
+  for (const id of publicSettings(db).filesUnnamed) named.add(id);
   for (const page of publicSettings(db).proofPages) named.add(page.siteId);
   for (const row of db.prepare("select site_ids from invitations where accepted_at is null and revoked_at is null").all() as { site_ids: string }[]) for (const id of JSON.parse(row.site_ids) as number[]) named.add(id);
   const gone = [...named].filter((id) => !known.has(id));
@@ -947,4 +958,7 @@ export function endSharedReport(db: Db, siteId: number, id: number, now: Date = 
 
 export { addNote, allNotes, carryNoteEntries, carryNotes, noteEntries, exportNotes, NOTE_MAX, NOTE_OUTCOME_WORDS, NOTE_OUTCOMES, noteCounts, notesNotShown, notesOn, siteNotes, verifyNotes } from "./notes.ts";
 export type { NewNote, Note, NoteAbout, NoteEntry, NoteOutcome, NotesCheck, NoteSite } from "./notes.ts";
+export { ownFileServers, setOwnFileServers } from "./file-servers.ts";
+export { forgetRebuilds, keepRebuild, rebuildHook, rebuildOf, rebuildsUnderWay, setRebuildHook } from "./rebuilds.ts";
+export type { Rebuild } from "./rebuilds.ts";
 export { beginTwoStep, carrySignInState, codeAt, confirmTwoStep, endTwoStep, mustSetUpTwoStep, newBackupCodes, setTwoStepRequired, signInState, TWO_STEP_REQUIRED, twoStepAddress, twoStepRequired, twoStepState, useCode } from "./two-step.ts";

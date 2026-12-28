@@ -73,12 +73,13 @@ try {
   auth.setPublicSettings(accounts, { enabled: true, owner: "Harbor County", siteIds: sites.map((s) => s.id) });
 
   // Files the pages link to, with what their server and a File Auditor would say. All of it is invented.
+  auth.setOwnFileServers(accounts, ["files.harbor.example.org"]);
   const papers: [name: string, size: number, date: string, score: number | null, on: number[]][] = [
     ["library-card-application.pdf", 412_000, "2026-11-30", 41, [0, 1, 2]], ["annual-report-2026.pdf", 3_871_000, "2026-12-04", 58, [0]], ["summer-reading-schedule.docx", 88_000, "2026-05-18", 67, [3]],
     ["meeting-room-policy.pdf", 236_000, "2026-09-02", 74, [1, 4]], ["budget-2027.xlsx", 154_000, "2026-10-21", 83, [2]], ["board-minutes-november.pdf", 198_000, "2026-11-19", 92, [2, 5]],
-    ["volunteer-handbook.docx", 640_000, "2026-03-11", 96, [4]], ["new-branch-plans.pptx", 7_420_000, "2026-08-27", 38, [5]], ["borrowing-rules.pdf", 121_000, "2025-01-15", null, [3]],
+    ["volunteer-handbook.docx", 640_000, "2026-03-11", 96, [4]], ["new-branch-plans.pptx", 7_420_000, "2026-08-27", 38, [5]], ["borrowing-rules.pdf", 121_000, "2025-01-15", null, [3]], ["State-library-grants-2027.pdf", 2_140_000, "2026-07-14", 52, [1]],
   ];
-  const paper = (name: string) => `https://files.harbor.example.org/uploads/${name}`;
+  const paper = (name: string) => `https://${name.startsWith("State-") ? "budget.example.gov/documents" : "files.harbor.example.org/uploads"}/${name}`;
   pageList(db, first).rows.toSorted((a, b) => a.id - b.id).forEach((p, i) => recordFiles(db, first, p.id, papers.filter(([, , , , on]) => on.includes(i)).map(([name]) => paper(name))));
   for (const file of dueFiles(db, 100)) {
     const [, size, date, score] = papers.find(([name]) => paper(name) === file.url) ?? [file.url, 52_000, "2026-06-09", 88]; // or one the demo site links to itself

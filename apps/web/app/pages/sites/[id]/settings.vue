@@ -7,10 +7,10 @@ interface Settings {
 }
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, refresh } = await usePageData<{ canEdit: boolean; isAdmin: boolean; neverScanned: boolean; settings: Settings; timeZone: string }>(`/api/sites/${id}/settings`);
+const { data, refresh } = await usePageData<{ canEdit: boolean; isAdmin: boolean; isSuper: boolean; fileNames: boolean; neverScanned: boolean; rebuildProject: string | null; settings: Settings; timeZone: string }>(`/api/sites/${id}/settings`);
 const s = data.value.settings;
 const site = computed(() => ({ id, name: data.value.settings.name, baseUrl: data.value.settings.baseUrl }));
-const off = !data.value.canEdit;
+const off = !data.value.isAdmin;
 
 const form = reactive({
   name: s.name,
@@ -28,6 +28,7 @@ const form = reactive({
   robotsReason: s.robotsReason,
   showAaa: s.alsoShow.includes("aaa"),
   showOther: s.alsoShow.includes("other"),
+  fileNames: data.value.fileNames,
 });
 const sched = (x?: Sched) => reactive({ on: !!x, every: x?.every ?? "week", hour: x?.hour ?? 2, weekday: x?.weekday ?? 0, day: x?.day ?? 1 });
 const full = sched(s.schedules.full);
@@ -55,11 +56,11 @@ async function save() {
       body: {
         name: form.name, sitemapUrls: split(form.sitemapUrls), include: split(form.include), exclude: split(form.exclude),
         pageCap: form.pageCap === "" ? null : Number(form.pageCap), depthCap: form.depthCap === "" ? null : Number(form.depthCap),
-        contentSelector: form.contentSelector, pressFirst: form.pressFirst, crawlDelayMs: Number(form.crawlDelayMs), staleDays: Number(form.staleDays), hashRouting: form.hashRouting, schedules, alsoShow: [...(form.showAaa ? ["aaa"] : []), ...(form.showOther ? ["other"] : [])],
+        contentSelector: form.contentSelector, pressFirst: form.pressFirst, crawlDelayMs: Number(form.crawlDelayMs), staleDays: Number(form.staleDays), hashRouting: form.hashRouting, fileNames: form.fileNames, schedules, alsoShow: [...(form.showAaa ? ["aaa"] : []), ...(form.showOther ? ["other"] : [])],
         ...(data.value.isAdmin ? { robotsOverride: form.robotsOverride, robotsReason: form.robotsReason } : {}),
       },
     });
-    saved.value = !changed.length ? "Nothing was changed." : changed.every((c) => c === "also_show") ? "Saved. It applies now, on every screen of this site." : "Saved. Changes to scanning apply from the next scan.";
+    saved.value = !changed.length ? "Nothing was changed." : changed.every((c) => c === "also_show") ? "Saved. It applies now, on every screen of this site." : changed.every((c) => c.startsWith("file names")) ? "Saved. The public summary shows it within seconds." : "Saved. Changes to scanning apply from the next scan.";
     await refresh();
   } catch (e) {
     error.value = (e as Error).message;
@@ -69,7 +70,7 @@ async function save() {
 }
 
 // The first scan: what is filled in is saved, then every page is scanned.
-const first = computed(() => data.value.neverScanned && !off);
+const first = computed(() => data.value.neverScanned && data.value.isAdmin);
 const settingsForm = ref<HTMLFormElement | null>(null);
 async function scanNow() {
   if (busy.value || !settingsForm.value?.reportValidity()) return;
@@ -86,12 +87,33 @@ async function scanNow() {
   }
 }
 
+// Rebuilding on Netlify: saved by itself, because the webhook is never sent back to be saved again.
+const hook = ref("");
+const project = ref(data.value.rebuildProject ?? "");
+const hookSaid = ref("");
+const hookError = ref("");
+async function saveHook(remove = false) {
+  hookSaid.value = "";
+  hookError.value = "";
+  try {
+    await api(`/api/sites/${id}/rebuild-hook`, { method: "PUT", body: remove ? { remove } : { hook: hook.value, project: project.value } });
+    hook.value = "";
+    if (remove) project.value = "";
+    hookSaid.value = remove ? "Removed. The rebuild button is gone from this site’s overview." : "Saved. The rebuild button is on this site’s overview.";
+    await refresh();
+  } catch (e) {
+    hookError.value = (e as Error).message;
+  }
+}
+
 const confirm = ref("");
 const deleteError = ref("");
+// It cannot be undone, so the password is asked for again.
+const who = useTemplateRef<{ sure: <T>(work: () => Promise<T>) => Promise<T> }>("who");
 async function remove() {
   deleteError.value = "";
   try {
-    await api(`/api/sites/${id}`, { method: "DELETE", body: { confirm: confirm.value } });
+    await who.value!.sure(() => api(`/api/sites/${id}`, { method: "DELETE", body: { confirm: confirm.value } }));
     await navigateTo("/");
   } catch (e) {
     deleteError.value = (e as Error).message;
@@ -103,6 +125,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
 <template>
   <div>
     <SiteHead :site="site" title="Settings" />
+    <ConfirmPerson v-if="data.isSuper" ref="who" />
     <section v-if="first" class="firstscan" aria-labelledby="first-h">
       <div>
         <h2 id="first-h">{{ route.query.new ? "The site was added. Scan it now?" : "This site has not been scanned yet" }}</h2>
@@ -111,7 +134,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
       </div>
       <UButton type="button" size="xl" :disabled="busy" @click="scanNow">Scan now</UButton>
     </section>
-    <p v-if="off" class="notice-quiet" style="margin-top: 1.75rem">You can read these settings. Changing them needs the editor role on this site.</p>
+    <NeedsLevel v-if="off" can="You can read these settings. Changing them" level="Admin" style="margin-top: 1.75rem" />
 
     <form ref="settingsForm" @submit.prevent="save">
       <section class="section panel grid12" aria-labelledby="s-site">
@@ -123,6 +146,17 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
             <p class="mono" style="margin: 0"><OpenPage :url="s.baseUrl" whole /></p>
             <p class="hint">The address cannot be changed: results belong to it. For a different address, add a new site.</p>
           </div>
+        </div>
+      </section>
+
+      <section class="section panel grid12" aria-labelledby="s-names">
+        <div class="col-4">
+          <h2 id="s-names">Files on the public summary</h2>
+          <p class="small muted">Anyone can open the public summary without signing in.</p>
+        </div>
+        <div class="col-8 form">
+          <label class="check"><input v-model="form.fileNames" type="checkbox" :disabled="off" aria-describedby="names-h" /> Show detailed file information on public summary</label>
+          <p id="names-h" class="hint">On: the public summary gives the name of each file this site links to, with a link that opens it. Off: it gives only how many files there are, and how many are ours and external. <strong>Turn this off for an intranet,</strong> or for any site whose files are not for the public. People who are signed in see every file either way.</p>
         </div>
       </section>
 
@@ -215,7 +249,24 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
       </section>
     </form>
 
-    <section v-if="data.isAdmin" class="section panel grid12" aria-labelledby="s-delete">
+    <section v-if="data.isSuper" class="section panel grid12" aria-labelledby="s-rebuild">
+      <div class="col-4">
+        <h2 id="s-rebuild">Rebuild on Netlify</h2>
+        <p class="small muted">For a site that shows new content only after it is rebuilt. With a webhook here, admins get a button on its overview that rebuilds the site and then scans what changed. Without one, there is no button.</p>
+      </div>
+      <form class="col-8 form" @submit.prevent="saveHook()">
+        <div class="field"><label for="hook">Webhook address</label><input id="hook" v-model="hook" type="password" class="inp full mono" autocomplete="off" spellcheck="false" :required="!data.rebuildProject" aria-describedby="hook-h" /><p id="hook-h" class="hint">{{ data.rebuildProject ? "A webhook is saved. Leave this empty to keep it, or paste a new one to replace it." : "On Netlify: the project’s configuration, then Build hooks. Choose the branch the live site is built from." }} Anyone who has this address can start a build, so it is never shown again.</p></div>
+        <div class="field"><label for="project">Project ID</label><input id="project" v-model="project" class="inp full mono" autocomplete="off" spellcheck="false" required aria-describedby="project-h" /><p id="project-h" class="hint">On Netlify: the project’s configuration, General. It is how a11yblick sees when the rebuild has finished. It is not a secret.</p></div>
+        <p v-if="hookError" class="error" role="alert">{{ hookError }}</p>
+        <p v-if="hookSaid" class="notice-quiet" role="status">{{ hookSaid }}</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem">
+          <UButton type="submit">Save the webhook</UButton>
+          <UButton v-if="data.rebuildProject" type="button" color="neutral" variant="outline" @click="saveHook(true)">Remove the webhook</UButton>
+        </div>
+      </form>
+    </section>
+
+    <section v-if="data.isSuper" class="section panel grid12" aria-labelledby="s-delete">
       <div class="col-4"><h2 id="s-delete">Delete this site</h2></div>
       <form class="col-8 form" @submit.prevent="remove">
         <p>Deleting removes the site with its pages, results, issues and history. It cannot be undone, except by restoring a backup. Any scan in progress is stopped.</p>

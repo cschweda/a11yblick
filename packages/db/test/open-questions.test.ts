@@ -41,6 +41,21 @@ function rig() {
 }
 
 describe("a check with an open question", () => {
+  it("lets an editor judge, change and take back their own verdict, and nobody else's", () => {
+    const { db, scan, items } = rig();
+    scan([{ criterion: "1.4.3" }, { criterion: "2.4.7" }]);
+    const own = { ownOnly: true };
+    const [mine, theirs] = items().map((i) => i.id) as [number, number];
+    setVerdict(db, mine, "fail", "ed@example.org", null, own);
+    setVerdict(db, mine, "pass", "ed@example.org", null, own);
+    setVerdict(db, theirs, "fail", "ada@example.org");
+    for (const verdict of ["pass", "fail", "unreviewed"] as const) for (const everywhere of [false, true]) expect(() => setVerdict(db, theirs, verdict, "ed@example.org", null, { ...own, everywhere })).toThrow();
+    expect(items().find((i) => i.id === theirs)).toMatchObject({ verdict: "fail", reviewer: "ada@example.org" });
+    setVerdict(db, mine, "unreviewed", "ed@example.org", null, own);
+    // An admin may change anybody's.
+    setVerdict(db, theirs, "pass", "ed@example.org");
+    expect(items().map((i) => i.verdict).sort()).toEqual(["pass", "unreviewed"]);
+  });
   it("counts as not yet passed, and not as failed, until a person judges every question a pass", () => {
     const { db, site, scan, items } = rig();
     scan([{ criterion: "1.4.3" }, { criterion: "1.4.3" }]);

@@ -703,9 +703,17 @@ select.sel, input.inp, textarea.inp { max-width: 100%; }
 .pub-facts { display: flex; flex-wrap: wrap; gap: 0.35rem 1.5rem; margin: 0 0 0 auto; }
 .pub-facts dt { font-size: 0.75rem; color: var(--muted); }
 .pub-facts dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
-.pub-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.85fr) minmax(0, 1.35fr); gap: 1.25rem 2rem; align-items: start; }
+.pub-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.85fr) minmax(0, 1.35fr); grid-template-rows: auto 1fr; gap: 1.25rem 2rem; align-items: start; }
 .pub-grid .label { margin: 0 0 0.35rem; }
 .pub-grid p { margin-top: 0; margin-bottom: 0.4rem; }
+/* The files stand under the change and the engines, beside the picture: there the card has room. */
+.pub-files { grid-column: 2 / -1; border-top: 1px solid var(--panel-rule); padding-top: 1rem; min-width: 0; }
+.pub-grid > div:first-child { grid-row: span 2; }
+.pub-whose { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+.pub-files ol { columns: 20rem 2; column-gap: 2rem; margin: 0.6rem 0 0.75rem; padding-left: 3.25rem; list-style: decimal; font-size: 0.9375rem; }
+.pub-files li { break-inside: avoid; margin: 0; padding: 0.2rem 0; overflow-wrap: anywhere; }
+.pub-files li .statusdot { margin-left: 0.6rem; }
+.pub-files-all { max-height: 26rem; overflow-y: auto; border: 1px solid var(--panel-rule); margin-bottom: 0.75rem; }
 .pub-change { font-family: var(--font-display); font-size: 1.375rem; letter-spacing: -0.02em; line-height: 1.1; }
 .pub .score { font-size: 4rem; overflow-wrap: normal; white-space: nowrap; }
 .pub-site .standing { margin-top: 0.5rem; padding: 0.1rem 0 0.1rem 0.75rem; font-size: 0.9375rem; line-height: 1.45; }
@@ -715,7 +723,7 @@ select.sel, input.inp, textarea.inp { max-width: 100%; }
 .pub-apart { font-size: 0.9375rem; line-height: 1.45; margin-top: 0.5rem; }
 .pub-apart ul { margin: 0; padding-left: 1.1rem; list-style: square; }
 /* The table has five columns: before it would have to scroll, it takes the card's whole width. */
-@media (max-width: 80rem) { .pub-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } .pub-made { grid-column: 1 / -1; } }
+@media (max-width: 80rem) { .pub-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } .pub-grid { grid-template-rows: none; } .pub-made, .pub-files { grid-column: 1 / -1; } .pub-grid > div:first-child { grid-row: auto; } }
 @media (max-width: 62rem) { .pub-hero, .pub-grid { grid-template-columns: minmax(0, 1fr); } .pub-facts { margin-left: 0; } }
 @media (max-width: 34rem) {
   .pub-made table.t th, .pub-made table.t td { padding-left: 0; padding-right: 0.5rem; }

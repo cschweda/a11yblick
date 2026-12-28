@@ -1,11 +1,13 @@
 import type { SiteSettings } from "@a11yblick/db";
 import { core } from "../../../utils/core";
-import { attempt, fail, list, num, record, siteOf, text } from "../../../utils/http";
+import { adminOf, attempt, fail, list, num, record, siteOf, text } from "../../../utils/http";
 
 export default defineEventHandler(async (event) => {
-  const { siteId, isAdmin, site } = await siteOf(event, "edit");
+  // Which pages are scanned, and when, can move a score: an admin's (design §10.2).
+  adminOf(event);
+  const { siteId, site } = await siteOf(event, "edit");
   const body = ((await readBody(event)) ?? {}) as Record<string, unknown>;
-  const { db, lib } = await core();
+  const { db, lib, accounts, auth } = await core();
   const whole = (value: unknown): number | null | undefined => (value === null || value === "" ? null : value === undefined ? undefined : (num(value) ?? Number.NaN));
   const settings: SiteSettings = {};
   if (typeof body.name === "string") settings.name = text(body.name, 200);
@@ -22,13 +24,19 @@ export default defineEventHandler(async (event) => {
   if (typeof body.hashRouting === "boolean") settings.hashRouting = body.hashRouting;
   if (body.schedules && typeof body.schedules === "object") settings.schedules = body.schedules as SiteSettings["schedules"];
   if (typeof body.robotsOverride === "boolean") {
-    // Setting robots.txt aside is for sites the organization owns; an admin does it, and says why.
-    const was = site.robots_override === 1;
+    // Setting robots.txt aside is for sites the organization owns; whoever does it says why.
     const reason = text(body.robotsReason, 500);
-    if ((body.robotsOverride !== was || (body.robotsOverride && reason !== (site.robots_reason ?? ""))) && !isAdmin) return fail(403, "Only an admin can set robots.txt aside.");
     settings.robotsOverride = body.robotsOverride ? { reason } : null;
   }
   const { changed } = await attempt(() => lib.updateSite(db, siteId, settings));
+  // What the public summary may say about its files is kept where the worker cannot write (design §10.5).
+  if (typeof body.fileNames === "boolean") {
+    const { filesUnnamed } = auth.publicSettings(accounts);
+    if (filesUnnamed.includes(siteId) === body.fileNames) {
+      auth.setPublicSettings(accounts, { filesUnnamed: body.fileNames ? filesUnnamed.filter((id) => id !== siteId) : [...filesUnnamed, siteId] });
+      changed.push(body.fileNames ? "file names public" : "file names not public");
+    }
+  }
   if (changed.length) await record(event, "site.settings-changed", `site:${siteId}`, { changed });
   return { ok: true, changed };
 });

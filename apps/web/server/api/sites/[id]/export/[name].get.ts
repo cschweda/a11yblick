@@ -11,7 +11,7 @@ import { noteSite } from "../../../../utils/notes";
 // screen, UTF-8 with a byte-order mark, streamed.
 export default heavyHandler(async (event) => {
   // A report is taken away from the app: for those who may change the site, not for an auditor who reads it.
-  const { site, siteId } = await siteOf(event, "edit");
+  const { site, siteId } = await siteOf(event);
   const { db, lib, accounts, auth } = await core();
   const name = (getRouterParam(event, "name") ?? "").replace(/\.csv$/, "");
   const review = name === "needs-review" ? reviewFilter(event) : null;
@@ -31,7 +31,7 @@ export default heavyHandler(async (event) => {
             : name === "images-to-fix"
               ? lib.exportImages(db, siteId)
               : name === "files"
-                ? lib.exportFiles(db, siteId, fileFilter(event), new Date(), (address) => ownFileReport(address))
+                ? lib.exportFiles(db, siteId, fileFilter(event), new Date(), (address) => ownFileReport(address), lib.externalTo(db, auth.ownFileServers(accounts)))
               : name === "manual-approvals"
                 ? lib.exportApprovals(db, siteId, approvalFilter(event))
               : name === "screen-reader"

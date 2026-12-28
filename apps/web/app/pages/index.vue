@@ -1,10 +1,11 @@
 <script setup lang="ts">
 const help = useHelp();
 const mayDownload = useMayDownload();
+const me = useMe();
 import type { SiteStatus, SiteSummary } from "@a11yblick/db";
 
 useHead({ title: "Sites · a11yblick" });
-const { data, refresh } = await usePageData<{ sites: (SiteSummary & { status: SiteStatus; pictured: number | null })[]; canAdd: boolean; workerHeartbeat: string | null }>("/api/sites");
+const { data, refresh } = await usePageData<{ sites: (SiteSummary & { externalFiles: number | null; status: SiteStatus; pictured: number | null })[]; canAdd: boolean; workerHeartbeat: string | null }>("/api/sites");
 const { statuses } = useLive();
 const names = useState<Record<number, string>>("site-names", () => ({}));
 names.value = Object.fromEntries(data.value.sites.map((s) => [s.id, s.name]));
@@ -77,7 +78,7 @@ async function add() {
     </section>
 
     <p v-if="data.sites.length === 0 && !adding" class="lede" style="padding: 2rem 0">
-      {{ data.canAdd ? "No sites yet. Add one to start scanning." : "You have not been given access to any site yet. " + (help ? `To ask for it, file a ticket with ${help}.` : "Ask an admin.") }}
+      {{ data.canAdd ? "No sites yet. Add one to start scanning." : readsAll(me?.user.role) ? "No sites yet. An admin adds them." : "You have not been given access to any site yet. " + (help ? `To ask for it, file a ticket with ${help}.` : "Ask an admin.") }}
     </p>
 
     <HumanReview v-if="data.sites.length" brief />
@@ -138,7 +139,7 @@ async function add() {
             <dt>Files linked</dt>
             <template v-if="site.files">
               <dd class="figure"><NuxtLink :to="`/sites/${site.id}/files`" class="plain">{{ fmtInt(site.files.count) }}<span class="sr-only"> files linked from the pages of {{ site.name }}</span></NuxtLink></dd>
-              <dd class="small muted">{{ filesNote(site.files) }}</dd>
+              <dd class="small muted">{{ filesNote(site.files, site.externalFiles) }}</dd>
             </template>
             <dd v-else class="small muted">{{ FILES_NOT_COUNTED }}</dd>
           </div>

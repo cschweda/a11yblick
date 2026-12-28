@@ -6,6 +6,32 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.66] - 2026-12-28
+
+### Added
+
+- **Rebuild a site, then scan it.** Some sites show new content only after they are rebuilt. When a superadmin has entered a Netlify build hook and the project ID in a site’s settings, admins have a button on its overview, “Rebuild the site, then scan what changed”. a11yblick waits until Netlify reports that the new version is live, then requests an incremental scan. If the build fails, nothing is scanned, and the overview says why, that the site remains as it was and new content is not live yet, and gives a message to copy into a help desk ticket. The webhook’s address is a secret: it is never shown again, and the scanner cannot read it.
+
+- **The public summary names each site’s files,** and each name opens the file: the first few on the site’s card, and the whole list one click away. Once your own file servers are named, it says how many files are ours and how many are external. Grades are not shown there. **A setting of each site, “Show detailed file information on public summary”, turns this off,** as for an intranet: then only the numbers are public. It is on unless somebody turns it off.
+
+### Changed
+
+- **The public summary follows the sites as they change.** An open page checks for new figures every 5 seconds, and has a button to pause that. A new score, from a scan or from a person’s decision, shows within about 10 seconds. Until now it could take a minute and a half.
+
+- **Only an admin or a superadmin can change a site’s settings.** Which pages are scanned, and when, can move a score.
+- **Only an admin or a superadmin can start a full scan.** Editors still scan what changed, once the whole site has been scanned, and single pages. Auditors start nothing, as before.
+- **Only an admin or a superadmin can acknowledge an issue or mark it a false positive,** which takes a failure out of the score. Editors still pass or fail items under Needs review, write notes, and download and share reports.
+- **An editor can change or take back only their own verdicts.** An admin can change anybody’s, and only an admin can take back all passes of a kind at once.
+- **Only a superadmin can name the organization’s file servers or enter a site’s webhook,** and deleting a site asks for the superadmin’s password again.
+- Where a person’s access level does not allow something, the screen says which level is needed and to file a ticket with the help desk asking for it. Editors and auditors can read a site’s settings, with every field disabled.
+- **An auditor can read every site, print and download every report, and read “Answers for auditors” with the scan ledger.** Until now an auditor read only the sites they were given, and downloaded nothing. An auditor still cannot change or start anything: no scan, rebuild, setting, verdict, note or shared link. The audit log, the list of people and the System screen stay with admins.
+
+## [1.0.65] - 2026-12-28
+
+### Added
+
+- **Files on another organization’s server are marked “External”.** An admin names the servers that hold the organization’s own files (Admin, System). A file on any other server, apart from the addresses of the monitored sites, is marked with a red dot, the word and the name of its server; the organization’s own have a green dot and “Ours”. External files have their own filter, figure and column in the CSV, and are counted apart on the Sites screen and the site’s overview. They stay in the list, because visitors reach them from the site’s pages. Nothing changes about scans, grades or scores.
+
 ## [1.0.64] - 2026-12-28
 
 ### Fixed

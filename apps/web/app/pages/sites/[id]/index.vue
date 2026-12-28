@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import config from "../../../../../../a11yblick.config.ts";
 const mayDownload = useMayDownload();
-import type { SiteOverview, SiteStatus, SpotCheck, SiteReadings, CrossFigures } from "@a11yblick/db";
+import type { Rebuild, SiteOverview, SiteStatus, SpotCheck, SiteReadings, CrossFigures } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
-const { data, refresh } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; canEdit: boolean; isAdmin: boolean; overview: SiteOverview; status: SiteStatus; spotChecks: SpotCheck[]; readings: SiteReadings | null; cross: CrossFigures | null }>(`/api/sites/${id}`, undefined, overviewKey(id));
+const { data, refresh } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; canEdit: boolean; rebuildOn: boolean; rebuild: Rebuild | null; isAdmin: boolean; overview: SiteOverview; externalFiles: number | null; status: SiteStatus; spotChecks: SpotCheck[]; readings: SiteReadings | null; cross: CrossFigures | null }>(`/api/sites/${id}`, undefined, overviewKey(id));
 const { statuses } = useLive();
 const status = computed(() => statuses.value[id] ?? data.value.status);
 const o = computed(() => data.value.overview);
@@ -36,6 +37,22 @@ async function act(what: string, path: string, body: Record<string, unknown>, sa
   }
 }
 const scan = (type: "full" | "incremental") => act(type, `/api/sites/${id}/scan`, { type }, status.value.current ? `A${type === "incremental" ? "n" : ""} ${type} scan will start when the current one ends.` : `A${type === "incremental" ? "n" : ""} ${type} scan has been requested. It starts within a few seconds.`);
+
+// A rebuild is followed by the server; this screen reads how far it is.
+const rebuild = ref(data.value.rebuild);
+watch(() => data.value.rebuild, (now) => (rebuild.value = now));
+const rebuilding = computed(() => rebuild.value?.state === "building");
+const readRebuild = async () => {
+  rebuild.value = (await api<{ last: Rebuild | null }>(`/api/sites/${id}/rebuild`)).last;
+};
+async function startRebuild() {
+  await act("rebuild", `/api/sites/${id}/rebuild`, {}, "");
+  // A request Netlify refused is kept as a failed rebuild, with its ticket.
+  await readRebuild().catch(() => undefined);
+}
+let stopRebuild: (() => void) | undefined;
+onMounted(() => (stopRebuild = keepFresh(() => config.rebuild.everyMs, () => rebuilding.value && !document.hidden, readRebuild)));
+onBeforeUnmount(() => stopRebuild?.());
 
 const total = computed(() => o.value.score.passed + o.value.score.failed + o.value.score.waiting);
 const markers = computed(() => o.value.trend.map((p, i) => (p.versionChange ? i : -1)).filter((i) => i >= 0));
@@ -121,7 +138,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
               <dt>Files linked</dt>
               <template v-if="o.files">
                 <dd><NuxtLink :to="`/sites/${id}/files`" class="figure plain">{{ fmtInt(o.files.count) }}</NuxtLink></dd>
-                <dd class="small muted">PDF, Word, Excel and PowerPoint files that the pages visibly link to. Not in the score.<template v-if="!o.files.complete"> Not every page has been read for files yet.</template><template v-if="o.files.count"> <NuxtLink :to="`/sites/${id}/files`">See each file and its page</NuxtLink></template></dd>
+                <dd class="small muted">PDF, Word, Excel and PowerPoint files that the pages visibly link to<template v-if="data.externalFiles">, {{ fmtInt(data.externalFiles) }} of them external: on another organization’s server</template>. Not in the score.<template v-if="!o.files.complete"> Not every page has been read for files yet.</template><template v-if="o.files.count"> <NuxtLink :to="`/sites/${id}/files`">See each file and its page</NuxtLink></template></dd>
               </template>
               <dd v-else class="small muted">{{ FILES_NOT_COUNTED }}</dd>
             </div>
@@ -141,16 +158,25 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
         <section class="panel" aria-labelledby="scans-h">
           <h2 id="scans-h">Scans</h2>
           <ScanStatus :status="status" detailed />
-          <p v-if="!status.nextScheduled && data.canEdit" class="small" style="margin: 0.35rem 0 0"><NuxtLink :to="`/sites/${id}/settings`">Set a schedule</NuxtLink></p>
-          <template v-if="data.canEdit">
+          <p v-if="!status.nextScheduled && data.isAdmin" class="small" style="margin: 0.35rem 0 0"><NuxtLink :to="`/sites/${id}/settings`">Set a schedule</NuxtLink></p>
+          <NeedsLevel v-if="!data.canEdit" can="Scanning this site" level="Editor" />
+          <template v-else>
             <div class="actions">
-              <UButton :disabled="!!busy" @click="scan('full')">Scan now (full)</UButton>
+              <UButton v-if="data.isAdmin" :disabled="!!busy" @click="scan('full')">Scan now (full)</UButton>
               <UButton color="neutral" variant="outline" :disabled="!!busy" @click="scan('incremental')">Only what changed (incremental)</UButton>
+              <UButton v-if="data.rebuildOn" color="neutral" variant="outline" :disabled="!!busy || rebuilding || !!status.current" @click="startRebuild">Rebuild the site, then scan what changed</UButton>
               <UButton v-if="status.current?.state === 'paused'" color="neutral" variant="outline" :disabled="!!busy" @click="act('resume', `/api/sites/${id}/resume`, {}, 'The scan is going again.')">Resume</UButton>
               <UButton v-if="status.queued" color="neutral" variant="ghost" :disabled="!!busy" @click="act('cq', `/api/sites/${id}/cancel`, { what: 'queued' }, 'The waiting scan was cancelled.')">Cancel the waiting scan</UButton>
               <UButton v-if="status.current && data.isAdmin" color="neutral" variant="ghost" :disabled="!!busy" @click="act('cr', `/api/sites/${id}/cancel`, { what: 'running' }, 'The scan is being cancelled.')">Cancel the running scan</UButton>
             </div>
+            <NeedsLevel v-if="!data.isAdmin" can="Starting a full scan" level="Admin" />
             <p class="hint">A full scan reads every page. An incremental scan reads new pages, pages whose content changed, pages the last scan could not read, and pages whose last result is older than the limit in Settings. It does not notice a change made only outside a page’s main content, such as in a shared header or footer: use a full scan after one. Either way, the score moves only when the scan completes.</p>
+            <div v-if="data.rebuildOn && rebuild" role="status">
+              <p v-if="rebuilding" class="notice-quiet small"><strong>Rebuilding on Netlify{{ rebuild.seen ? "" : ": waiting for the build to start" }}.</strong> Asked for <AppTime :at="rebuild.askedAt" format="short" />. The scan is requested when Netlify reports that the new version is live. This page may be closed.</p>
+              <p v-else-if="rebuild.state === 'failed'" class="sr-only">The last rebuild was not followed by a scan. The details are below.</p>
+              <p v-else class="small muted">Last rebuilt from here <AppTime :at="rebuild.endedAt ?? rebuild.askedAt" format="short" />, and a scan of what changed was requested.</p>
+            </div>
+            <RebuildFailed v-if="data.rebuildOn && rebuild?.state === 'failed'" :site="data.site" :rebuild="rebuild" />
             <p v-if="message" class="notice-quiet small" role="status">{{ message }}</p>
             <p v-if="error" class="error small" role="alert">{{ error }}</p>
           </template>
