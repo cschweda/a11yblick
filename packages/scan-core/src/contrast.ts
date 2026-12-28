@@ -131,11 +131,22 @@ async function measureOne(page: Page, target: ContrastTarget): Promise<ContrastM
       const alpha = (a ?? 0) / 255;
       if (alpha === 0) return null;
       const un = (v: number | undefined) => Math.round((v ?? 0) / alpha);
+      // The words of a menu or a field stand inside its padding. An icon drawn
+      // in the padding (the arrow of a menu) is beside them, not behind them.
+      const inside = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+      if (el.matches("select, input, textarea")) {
+        const px = (value: string) => parseFloat(value) || 0;
+        const left = px(style.paddingLeft) + px(style.borderLeftWidth);
+        const top = px(style.paddingTop) + px(style.borderTopWidth);
+        const width = rect.width - left - px(style.paddingRight) - px(style.borderRightWidth);
+        const height = rect.height - top - px(style.paddingBottom) - px(style.borderBottomWidth);
+        if (width >= 1 && height >= 1) Object.assign(inside, { x: rect.x + left, y: rect.y + top, width, height });
+      }
       return {
         color: [Math.min(255, un(r)), Math.min(255, un(g)), Math.min(255, un(b)), alpha],
         fontPx: parseFloat(style.fontSize) || 16,
         weight: Number(style.fontWeight) || 400,
-        box: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+        box: inside,
       };
     });
     if (!facts) return null;

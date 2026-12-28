@@ -6,6 +6,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.58] - 2026-12-28
+
+### Fixed
+
+- **A menu's contrast is measured where its words are.** For a menu or a field with an icon drawn in it, the scanner could measure the icon beside the words and show a ratio far too low: 1.3 to 1 for white words on near-black, which are 19.8 to 1. The measurement is shown to the person who judges the question. It is never a result, and no score was changed by it.
+
 ## [1.0.57] - 2026-12-27
 
 ### Added

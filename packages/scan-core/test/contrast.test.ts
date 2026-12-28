@@ -58,6 +58,28 @@ describe("a page with a great many of them", () => {
   }, 60_000);
 });
 
+describe("a menu or a field with an icon drawn in it", () => {
+  const icon = (fill: string) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='44'%3E%3Crect width='40' height='44' fill='${fill}'/%3E%3C/svg%3E")`;
+  const measure = async (style: string) => {
+    const page = await browser.newPage();
+    try {
+      await page.setContent(`<style>#it{appearance:none;box-sizing:border-box;width:200px;height:44px;border:0;font:16px Arial;color:#fff;background-color:#0a0a0a}</style><select id="it"><option>Original order</option></select>`);
+      await page.locator("#it").evaluate((el, css) => el.setAttribute("style", css), style);
+      return (await measureContrast(page, [{ nodePath: "it", selector: "#it" }]))[0]!;
+    } finally {
+      await page.close();
+    }
+  };
+
+  it("is measured where its words are, not on the icon beside them", async () => {
+    expect(await measure(`padding:0 48px 0 12px;background-image:${icon("white")};background-repeat:no-repeat;background-position:right center`)).toMatchObject({ background: "#0a0a0a", ratio: 19.79, meets: true, uniform: true });
+  });
+
+  it("is still measured on a picture that lies behind its words", async () => {
+    expect(await measure(`padding:0 48px 0 12px;background-image:${icon("%23dddddd")};background-repeat:repeat`)).toMatchObject({ background: "#dddddd", meets: false });
+  });
+});
+
 describe("the arithmetic", () => {
   it("is WCAG's: black on white is 21, and the thresholds are 4.5 and 3", () => {
     expect(ratioOf([0, 0, 0], [255, 255, 255])).toBeCloseTo(21, 5);
