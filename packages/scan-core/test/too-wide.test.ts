@@ -101,7 +101,8 @@ describe("a page in a window 320 pixels wide", () => {
     expect(asked[0]!.snippet).not.toContain("dana@");
     const [picture] = result.tooWide!.pictures!;
     expect(picture).toMatchObject({ nodePath: asked[0]!.nodePath });
-    expect(picture!.width).toBeLessThanOrEqual(320);
+    // The whole width of the window, whatever part of it the element takes.
+    expect(picture!.width).toBe(320);
     // The address was drawn in black on white: where it stood is one grey.
     const pixels = decodePng(picture!.png);
     const grey = Array.from({ length: pixels.width }, (_, x) => pixels.at(x, 35)).filter(([r, g, b]) => r === 118 && g === 118 && b === 118).length;

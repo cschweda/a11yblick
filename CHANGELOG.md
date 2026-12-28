@@ -6,6 +6,8 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.57] - 2026-12-27
+
 ### Added
 
 - **What does not fit a narrow window is put to a person** (WCAG 1.4.10, Reflow). Each page is narrowed to 320 pixels, which is what enlarging it to 400% does, and each element that is then wider goes to Needs review, with a picture of it at that width. No engine tests this. A data table, a map or a diagram may be wide, so it never fails a page: a person decides.

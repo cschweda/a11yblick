@@ -12,7 +12,7 @@ import type { UnreadPicture } from "./types.ts";
 
 const { besidePx, belowPx, maxWidthPx, maxHeightPx, budgetMs } = config.scanning.imageText.picture;
 
-/** `privateNow` says where the screen shows what may not be kept; `fromLeft` keeps the page at its left edge. Scrolls the page. Never throws: an image that cannot be shown so is left out. */
+/** `privateNow` says where the screen shows what may not be kept; `fromLeft` keeps the page at its left edge, and the picture is as wide as the window. Scrolls the page. Never throws: an image that cannot be shown so is left out. */
 export async function pictureUnread(page: Page, nodePaths: string[], privateNow: () => Promise<Box[]>, fromLeft = false): Promise<UnreadPicture[]> {
   const out: UnreadPicture[] = [];
   const until = performance.now() + budgetMs;
@@ -44,9 +44,9 @@ async function one(page: Page, element: ElementHandle<Element>, privateNow: () =
   const view = page.viewportSize();
   const at = await element.boundingBox();
   if (!view || !at || at.width < 1 || at.height < 1) return null;
-  const x = Math.max(0, Math.floor(at.x - besidePx));
+  const x = fromLeft ? 0 : Math.max(0, Math.floor(at.x - besidePx));
   const y = Math.max(0, Math.floor(at.y - besidePx));
-  const clip = { x, y, width: Math.min(maxWidthPx, Math.ceil(Math.min(view.width, at.x + at.width + besidePx) - x)), height: Math.min(maxHeightPx, Math.ceil(Math.min(view.height, at.y + at.height + belowPx) - y)) };
+  const clip = { x, y, width: Math.min(maxWidthPx, Math.ceil(fromLeft ? view.width : Math.min(view.width, at.x + at.width + besidePx) - x)), height: Math.min(maxHeightPx, Math.ceil(Math.min(view.height, at.y + at.height + belowPx) - y)) };
   if (clip.width < 1 || clip.height < 1) return null;
   // Asked before and after: if the private parts moved meanwhile, it cannot be known what the picture holds.
   const was = await privateNow();
