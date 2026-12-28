@@ -367,6 +367,8 @@ export const instance = {
    * a script must not be able to fill it (security audit of December 25, 2026).
    */
   decisionsPerMinute: 120,
+  /** Scans and rebuilds one account may ask for, cancel or resume in a minute: each is a line in the audit log for years. */
+  asksPerMinute: 60,
   /** CSV downloads one account may have running at once. */
   downloadsPerAccount: 3,
   /** Screens being put together at once for one account, or for one link to a shared report; the next ones wait, and `waiting` is how many may. */
@@ -1195,6 +1197,12 @@ export const rebuild = {
   timeoutMs: 15_000,
   /** The badge must say the same this many times in a row after the build was seen running. */
   steadyReads: 3,
+  /** A rebuild the app went down with, before Netlify had answered, waits again when no build is seen for this long. */
+  unconfirmedMs: 60_000,
+  /** How long somebody who asks waits to be told whether it has started; it goes on either way. */
+  tellWithinMs: 3_000,
+  /** Projects of waiting rebuilds whose status is read at the same time. */
+  readsAtOnce: 10,
   /** Rebuilds that run at once, over all sites. Others wait, and start by themselves. */
   atOnce: 2,
   /** Rebuilds one person may have waiting, over all sites. */

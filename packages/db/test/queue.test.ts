@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import config from "../../../a11yblick.config.ts";
-import { activeScan, cancelRequest, cancelScan, enqueueDue, finishScan, markStalled, alerts, nextOccurrence, nextRequest, nextScheduled, openDb, queuedRequest, queuedRescan, activeRescan, frontierAdd, frontierClaim, frontierDone, storePage, requestScan, setSchedules, siteStatus, startScan, startNext, scansRunning, resumeScan, takeWorkerPlace, upsertSite } from "../src/index.ts";
+import { activeScan, cancelRequest, cancelScan, enqueueDue, finishScan, markStalled, alerts, nextOccurrence, nextRequest, nextScheduled, openDb, queuedRequest, queuedRescan, activeRescan, frontierAdd, frontierClaim, frontierDone, storePage, requestScan, setSchedules, siteStatus, startScan, startNext, scansRunning, scansWaitingFor, resumeScan, takeWorkerPlace, upsertSite } from "../src/index.ts";
 import type { Db } from "../src/index.ts";
 
 const VERSIONS = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never;
@@ -221,6 +221,8 @@ describe("two scans at once, and no more", () => {
     const { db, sites } = many(most + 3);
     for (const site of sites.slice(0, most)) full(db, site);
     expect(() => full(db, sites[most]!)).toThrow(/already have 10 scans waiting/);
+    expect(scansWaitingFor(db, "ana")).toBe(most);
+    expect(scansWaitingFor(db, "an")).toBe(0);
     expect(full(db, sites[0]!).merged).toBe(1);
     full(db, sites[most]!, "ben");
     expect(requestScan(db, sites[most]!, { type: "full", trigger: "user", by: "ana" }).merged).toBe(true);

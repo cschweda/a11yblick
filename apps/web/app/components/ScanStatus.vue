@@ -57,8 +57,9 @@ const problems = computed(() => Object.entries(current.value?.byStatus ?? {}).fi
       </div>
     </template>
     <p v-if="status.queued" class="small" style="margin: 0">
-      <StateWord value="queued" />: {{ status.queued.type === "incremental" ? "an" : "a" }} {{ scanTypeWord(status.queued.type) }} scan{{ status.queued.type === "urls" || !current ? "" : ", after the scan of this site that is under way" }}<template v-if="status.queued.merged > 0"> ({{ plural(status.queued.merged + 1, "request") }} merged)</template>. It starts by itself when there is room: at most {{ config.crawl.scansAtOnce }} scans run at once.
+      <StateWord value="queued" />: {{ status.queued.type === "incremental" ? "an" : "a" }} {{ scanTypeWord(status.queued.type) }} scan{{ status.queued.type === "urls" || !current ? "" : ", after the scan of this site that is under way" }}<template v-if="status.queued.merged > 0"> ({{ plural(status.queued.merged + 1, "request") }} merged)</template>. It starts by itself when there is room: at most {{ config.crawl.scansAtOnce }} scans run at once<template v-if="status.rebuild && !status.rebuild.waiting">, and none of a site while it is rebuilt</template>.
     </p>
+    <p v-if="status.queuedPages" class="small" style="margin: 0"><StateWord value="queued" />: a scan of {{ plural(status.queuedPages.pages, "chosen page") }}.</p>
     <p class="small" :class="{ muted: !!current || !!rebuild }" style="margin: 0">
       <template v-if="status.lastScan">{{ current ? "Last completed scan, before this one:" : "Last scanned" }} <NuxtLink :to="`/scans/${status.lastScan.scanId}`"><AppTime :at="status.lastScan.finishedAt" /></NuxtLink> ({{ scanTypeWord(status.lastScan.type) }}, {{ scanReach(status.lastScan.byStatus, status.lastScan.pages) }}).</template>
       <template v-else>Not scanned yet.</template>

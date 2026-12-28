@@ -14,7 +14,9 @@ export type Session = Auth.Session;
 export type User = Auth.User;
 
 export const fail = (statusCode: number, message: string, data?: Record<string, unknown>): never => {
-  throw createError({ statusCode, statusMessage: message, message, data: { message, ...data } });
+  // What was sent can be in the message: the status line stays a line.
+  const words = message.length > 1000 ? `${message.slice(0, 1000)}…` : message;
+  throw createError({ statusCode, statusMessage: words.slice(0, 200), message: words, data: { message: words, ...data } });
 };
 
 /**

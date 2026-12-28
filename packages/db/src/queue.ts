@@ -72,11 +72,19 @@ export interface Requested {
   request: RequestRow;
   /** true when this was folded into a request already waiting */
   merged: boolean;
+  /** false when it added nothing: the same person had asked for the same already */
+  news: boolean;
   /** the scan this request waits for, if any */
   waitingFor: number | null;
 }
 
-/** Ask for a scan. Never drops one. */
+/** How many of the scans that wait this person has asked for, over all sites. */
+export const scansWaitingFor = (db: Db, by: string): number => (db.prepare("select count(*) as n from scan_requests r where r.state = 'queued' and r.trigger = 'user' and exists (select 1 from json_each(r.requested_by) p where p.value = ?)").get(by) as { n: number }).n;
+
+/** Scans that wait for a place, over all sites: requests, and scans resumed after a pause. */
+export const scansWaiting = (db: Db): number => (db.prepare("select (select count(*) from scan_requests where state = 'queued') + (select count(*) from scans where state = 'queued') as n").get() as { n: number }).n;
+
+/** Ask for a scan. Never drops one that waits. Throws when the person has as many waiting as one may have. */
 export function requestScan(db: Db, siteId: number, input: RequestInput): Requested {
   return transaction(db, () => {
     const at = now();
@@ -101,16 +109,16 @@ export function requestScan(db: Db, siteId: number, input: RequestInput): Reques
       // The most urgent trigger among those merged decides its place in line.
       const trigger = PRIORITY[input.trigger] < PRIORITY[waiting.trigger] ? input.trigger : waiting.trigger;
       db.prepare("update scan_requests set type = ?, urls = ?, requested_by = ?, trigger = ?, merged = merged + 1, updated_at = ? where id = ?").run(type, JSON.stringify(merged), JSON.stringify(by), trigger, at, waiting.id);
-      return { request: db.prepare("select * from scan_requests where id = ?").get(waiting.id) as unknown as RequestRow, merged: true, waitingFor: running?.id ?? null };
+      return { request: db.prepare("select * from scan_requests where id = ?").get(waiting.id) as unknown as RequestRow, merged: true, news: type !== waiting.type || merged.length > before.length || by.length > (JSON.parse(waiting.requested_by) as string[]).length, waitingFor: running?.id ?? null };
     }
     if (input.trigger === "user" && !input.counted) {
-      const own = (db.prepare("select count(*) as n from scan_requests r where r.state = 'queued' and r.trigger = 'user' and exists (select 1 from json_each(r.requested_by) p where p.value = ?)").get(input.by) as { n: number }).n;
-      if (own >= config.crawl.waitingPerPerson) throw new Error(`You already have ${own} scans waiting, which is the most one person may have. Wait for one to start, or cancel one.`);
+      const own = scansWaitingFor(db, input.by);
+      if (own >= config.crawl.waitingPerPerson) throw new Error(`You already have ${own} scans waiting, which is the most one person may have. Come back when some of them have run, or cancel one.`);
     }
     const result = db
       .prepare("insert into scan_requests (site_id, type, urls, trigger, requested_by, state, created_at, updated_at) values (?, ?, ?, ?, ?, 'queued', ?, ?)")
       .run(siteId, input.type, JSON.stringify(urls), input.trigger, JSON.stringify([input.by]), at, at);
-    return { request: db.prepare("select * from scan_requests where id = ?").get(Number(result.lastInsertRowid)) as unknown as RequestRow, merged: false, waitingFor: running?.id ?? null };
+    return { request: db.prepare("select * from scan_requests where id = ?").get(Number(result.lastInsertRowid)) as unknown as RequestRow, merged: false, news: true, waitingFor: running?.id ?? null };
   });
 }
 
@@ -153,8 +161,8 @@ export interface BusySite { siteId: number; pages: boolean }
  */
 export function nextRequest(db: Db, busy: BusySite[] = [], at: Date = new Date()): RequestRow | null {
   const rows = db
-    .prepare("select r.*, (select max(s.started_at) from scans s where s.site_id = r.site_id) as last_started from scan_requests r where r.state = 'queued'")
-    .all() as unknown as (RequestRow & { last_started: string | null })[];
+    .prepare("select r.*, (select max(s.started_at) from scans s where s.site_id = r.site_id) as last_started from scan_requests r join sites on sites.id = r.site_id where r.state = 'queued' and (sites.held_until is null or sites.held_until <= ?)")
+    .all(at.toISOString()) as unknown as (RequestRow & { last_started: string | null })[];
   const active = [...(db.prepare(`select site_id as siteId, type = 'urls' as pages from scans where state in (${ACTIVE})`).all() as { siteId: number; pages: number }[]).map((s) => ({ siteId: s.siteId, pages: s.pages === 1 })), ...busy];
   const long = new Date(at.getTime() - config.crawl.waitedLongHours * 3_600_000).toISOString();
   const waitedLong = (r: RequestRow) => r.created_at <= long;
@@ -183,6 +191,16 @@ export function startNext(db: Db, options: { versions: StartScan["versions"]; mo
     return { scanId, request };
   });
 }
+
+/**
+ * Hold a site's scans while it is rebuilt, until `until` at the latest. In
+ * one transaction with the look whether one is under way, so that a scan and
+ * a rebuild never start past each other: false when a scan is, or the site is
+ * gone. What waits goes on waiting.
+ */
+export const holdSite = (db: Db, siteId: number, until: Date): boolean =>
+  transaction(db, () => !activeScan(db, siteId) && db.prepare("update sites set held_until = ? where id = ? and deleting_at is null").run(until.toISOString(), siteId).changes > 0);
+export const releaseSite = (db: Db, siteId: number): void => void db.prepare("update sites set held_until = null where id = ?").run(siteId);
 
 /** Record that a request became a scan. */
 export function startRequest(db: Db, requestId: number, scanId: number): void {

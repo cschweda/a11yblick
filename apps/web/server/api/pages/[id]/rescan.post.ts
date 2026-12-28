@@ -1,3 +1,4 @@
+import { mayAsk } from "../../../utils/decisions";
 import { core } from "../../../utils/core";
 import { attempt, fail, idParam, record, sessionOf, siteOf } from "../../../utils/http";
 
@@ -12,7 +13,8 @@ export default defineEventHandler(async (event) => {
   if (!page) return fail(404, "Not found.");
   const { siteId, session } = await siteOf(event, "edit", page.site_id);
   if (db.prepare("select 1 from pages where id = ? and set_aside_at is not null").get(page.id)) return fail(400, "This page is set aside, so scans leave it alone. Put it back among the site's pages first.");
+  mayAsk(event);
   const result = await attempt(() => lib.requestScan(db, siteId, { type: "urls", trigger: "user", by: session.user.email, urls: [page.url] }));
-  await record(event, "scan.requested", `site:${siteId}`, { type: "urls", pages: 1, page: page.id });
+  if (result.news) await record(event, "scan.requested", `site:${siteId}`, { type: "urls", pages: 1, page: page.id });
   return { ok: true, request: result.request.id, merged: result.merged, waitingFor: result.waitingFor };
 });

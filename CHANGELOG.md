@@ -6,6 +6,25 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.72] - 2026-12-28
+
+### Changed
+
+- **At most two scans run at once, of every kind together.** Until now lists of pages had places of their own beside the site scans, so that four could run, and more on a server that reads more pages at once. Any others wait in the queue and start by themselves.
+- **At most two rebuilds run at once, over all sites.** Until now each site's was started as soon as it was asked for. Any others wait, in the order asked, and can be cancelled while they wait. A rebuild asked for while its site is being scanned now waits instead of being refused.
+- **A waiting scan that somebody else, or the schedule, also asked for** can be cancelled by an admin only.
+
+### Added
+
+- **How full the queue is, on every site's overview.** One person may have ten scans and ten rebuilds waiting. Then a box says that the queue is full and to come back when some have run, and it goes when there is room. A scheduled scan is never refused.
+- **One scanner for one database.** A second one that is started by mistake waits and scans nothing.
+
+### Fixed
+
+- **A scan that starts and the request it answers are written together,** so that a crash between the two cannot start the scan twice.
+- **Whoever has waited six hours goes first,** so that nobody is kept waiting by others who ask again and again.
+- **The red button keeps its contrast under the mouse.** Its label fell to 4.4:1, just below the 4.5:1 that WCAG AA asks for.
+
 ## [1.0.71] - 2026-12-28
 
 ### Changed

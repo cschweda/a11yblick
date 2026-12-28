@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as lib from "@a11yblick/db";
 import { rebuildTicket } from "../app/utils/rebuild-ticket.ts";
 import config from "../../../a11yblick.config.ts";
-import { askBadge, askRebuild, badgeNow, findProject, followRebuilds } from "../server/utils/rebuild.ts";
+import { forgetBadges, startRebuilds, askBadge, askRebuild, badgeNow, findProject, followRebuilds } from "../server/utils/rebuild.ts";
 
 const { auth } = lib;
 const HOOK = "https://api.netlify.com/build_hooks/0123456789abcdef01234567";
@@ -17,10 +17,13 @@ let clock: number;
 let follow: ReturnType<typeof followRebuilds>;
 const get = (async (url: string | URL, init?: RequestInit) => {
   calls.push({ url: String(url), init });
-  if (init?.method === "POST") return new Response("ok", { status: hookStatus });
+  if (init?.method === "POST") {
+    if (hookStatus === 0) throw new Error("no answer");
+    return new Response("ok", { status: hookStatus });
+  }
   return badge ? new Response("<svg/>", { headers: { "content-disposition": `inline; filename="badge-${badge}.svg"; filename*=UTF-8''badge-${badge}.svg` } }) : new Response("", { status: 404 });
 }) as typeof fetch;
-const ask = (scan?: "full" | "incremental", site = siteId, email = "editor@example.org") => askRebuild({ scan, accounts, db, lib, auth, siteId: site, by: { email, name: "Eddy Example", role: "editor" }, fetch: get });
+const ask = (scan?: "full" | "incremental", site = siteId, email = "editor@example.org") => (forgetBadges(), askRebuild({ scan, accounts, db, lib, auth, siteId: site, by: { email, name: "Eddy Example", role: "editor" }, fetch: get, now: () => Date.now() + clock }));
 const waiting = () => db.prepare("select type, requested_by from scan_requests where site_id = ? and state = 'queued'").all(siteId) as { type: string; requested_by: string }[];
 const posts = () => calls.filter((c) => c.init?.method === "POST").length;
 const look = async (says: string, times = 1) => {
@@ -250,5 +253,106 @@ describe("two rebuilds at once, and no more", () => {
     await ask("incremental", sites[5]!);
     auth.removeRebuildHook(accounts, sites[5]!);
     expect(auth.rebuildOf(accounts, sites[5]!)).toBeNull();
+  });
+
+  it("a build that Netlify starts but answers badly about, or not at all, keeps its place and is followed", async () => {
+    for (const status of [502, 0]) {
+      hookStatus = status;
+      for (const id of sites) auth.setRebuildHook(accounts, id, { hook: HOOK, project: PROJECT });
+      const before = posts();
+      for (const id of sites.slice(0, 6)) await ask("incremental", id);
+      expect(posts() - before).toBe(limit);
+      expect(running()).toBe(limit);
+      for (const id of sites) auth.forgetRebuilds(accounts, id);
+      db.prepare("update sites set held_until = null").run();
+    }
+    hookStatus = 422; // a clear refusal frees the place, and says that nothing changed
+    auth.setRebuildHook(accounts, sites[0]!, { hook: HOOK, project: PROJECT });
+    await expect(ask("incremental", sites[0]!)).rejects.toThrow(/refused/);
+    expect(auth.rebuildOf(accounts, sites[0]!)).toMatchObject({ state: "failed", site: "unchanged" });
+    expect(running()).toBe(0);
+  });
+  it("one that waits goes on waiting however long Netlify does not say how the project stands", async () => {
+    for (const id of sites.slice(0, 4)) await ask("incremental", id);
+    clock = 30 * 60_000;
+    await look("");
+    clock = 50 * 60_000;
+    await look("");
+    expect(waitingBuilds()).toEqual(sites.slice(2, 4));
+  });
+  it("many who ask at once make one pass over the line, and a few questions to Netlify", async () => {
+    for (const id of sites.slice(0, limit)) await ask("incremental", id);
+    calls = [];
+    await Promise.all(Array.from({ length: 500 }, (_, i) => askRebuild({ scan: "full", accounts, db, lib, auth, siteId: sites[2 + (i % 8)]!, by: { email: "a@example.org", name: "A", role: "admin" }, fetch: get }).catch(() => null)));
+    expect(calls.length).toBeLessThan(20);
+    // The line is read a few at a time, and only while there is room.
+    auth.forgetRebuilds(accounts, sites[0]!);
+    calls = [];
+    await Promise.all([startRebuilds({ accounts, db, lib, auth, fetch: get }), startRebuilds({ accounts, db, lib, auth, fetch: get })]);
+    expect(posts()).toBe(1);
+    expect(calls.length).toBeLessThanOrEqual(config.rebuild.readsAtOnce + 1);
+  });
+  it("the app going down before Netlify answered puts the rebuild back in line; one that is seen to run stays", async () => {
+    await ask("incremental", sites[0]!);
+    const claimed = auth.rebuildOf(accounts, sites[0]!)!;
+    auth.keepRebuild(accounts, sites[0]!, { ...claimed, posted: false });
+    await look("success");
+    expect(auth.rebuildOf(accounts, sites[0]!)?.state).toBe("building");
+    clock = config.rebuild.unconfirmedMs + 1000;
+    calls = [];
+    await look("success");
+    expect(posts()).toBe(1); // it waited again, and there was room
+    auth.keepRebuild(accounts, sites[0]!, { ...auth.rebuildOf(accounts, sites[0]!)!, posted: false });
+    clock *= 3;
+    await look("building");
+    await look("success");
+    expect(auth.rebuildOf(accounts, sites[0]!)).toMatchObject({ state: "building", seen: true });
+    expect(posts()).toBe(1);
+  });
+  it("deleting a site makes no room while its build runs, and does not mark a new site with its number", async () => {
+    for (const id of sites.slice(0, 4)) await ask("incremental", id);
+    for (const id of sites.slice(0, 2)) auth.forgetSite(accounts, id);
+    expect(auth.rebuildOf(accounts, sites[0]!)).toBeNull();
+    calls = [];
+    await look("building", 3);
+    expect(posts()).toBe(0);
+    await look("success", config.rebuild.steadyReads);
+    expect(auth.buildsLeft(accounts)).toEqual([]);
+    expect(posts()).toBe(limit);
+  });
+  it("a clock that was ahead does not hold the places for days", async () => {
+    clock = 10 * 86_400_000;
+    for (const id of sites.slice(0, 3)) await ask("incremental", id);
+    clock = 0;
+    await look("");
+    clock = config.rebuild.longestMs + 1000;
+    await look("success");
+    expect(auth.rebuildOf(accounts, sites[0]!)?.state).toBe("failed");
+    expect(auth.rebuildOf(accounts, sites[2]!)?.state).toBe("building");
+  });
+  it("starts nothing for somebody who may no longer rebuild", async () => {
+    const admin = (await auth.createUser(accounts, { email: "gone@example.org", name: "Gone", role: "admin", password: "orchard kettle violin 41 meadow" })).id;
+    await ask("incremental", sites[0]!);
+    await ask("incremental", sites[1]!);
+    await ask("incremental", sites[2]!, "gone@example.org");
+    auth.updateUser(accounts, admin, { disabled: true });
+    await look("building");
+    await look("success", config.rebuild.steadyReads);
+    expect(auth.rebuildOf(accounts, sites[2]!)).toMatchObject({ state: "failed", why: expect.stringMatching(/no longer/) });
+    expect(posts()).toBe(limit);
+  });
+  it("no scan of a site starts while it is built, and one that waits starts after", async () => {
+    const versions = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never;
+    await ask("incremental", sites[0]!);
+    lib.requestScan(db, sites[0]!, { type: "full", trigger: "schedule", by: "schedule" });
+    expect(lib.startNext(db, { versions })).toBeNull();
+    // Not for ever, if the web app never comes back to say so.
+    expect(lib.nextRequest(db, [], new Date(Date.now() + config.rebuild.longestMs + 1000))).not.toBeNull();
+    await look("building");
+    await look("success", config.rebuild.steadyReads);
+    expect(lib.startNext(db, { versions })).not.toBeNull();
+    // Nor the other way round.
+    forgetBadges();
+    expect(await ask("incremental", sites[0]!)).toBe("waiting");
   });
 });

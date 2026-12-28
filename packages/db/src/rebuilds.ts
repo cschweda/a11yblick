@@ -8,6 +8,8 @@ import { transaction } from "./open.ts";
 
 const HOOK = "rebuild-hook:";
 const STATE = "rebuild:";
+// A build still running on Netlify when its site was deleted.
+const LEFT = "rebuild-left:";
 
 export interface RebuildHook {
   /** the secret address that starts a build */
@@ -25,6 +27,8 @@ export interface Rebuild {
   askedAt: string;
   /** when Netlify was asked to build; absent while it waits, and on one kept before rebuilds waited */
   startedAt?: string;
+  /** Netlify has answered the request, or it is not known whether it did; false from the claim until then */
+  posted?: boolean;
   /** the project being built, as it was when the build started: a change of the settings meanwhile does not hide the build */
   project?: string;
   /** the scan that follows; absent on one kept before there was a choice, which was followed by an incremental one */
@@ -105,16 +109,36 @@ export const rebuildsUnderWay = (accounts: Db): { siteId: number; rebuild: Rebui
 /** The sites whose rebuild waits to start, the one asked for first at the front. */
 export const rebuildsWaiting = (accounts: Db): { siteId: number; rebuild: Rebuild }[] => rebuildsThat(accounts, "waiting").sort((a, b) => a.rebuild.askedAt.localeCompare(b.rebuild.askedAt) || a.siteId - b.siteId);
 
-/** Give a waiting rebuild one of the places, in one transaction: false when it no longer waits or no place is free. */
-export function beginRebuild(accounts: Db, siteId: number, askedAt: string, most: number, at: Date = new Date()): boolean {
+/** Places taken: the rebuilds under way, and builds whose site was deleted meanwhile. */
+export const rebuildPlaces = (accounts: Db): number => rebuildsUnderWay(accounts).length + buildsLeft(accounts).length;
+
+/**
+ * Give a waiting rebuild one of the places, in one transaction, and return
+ * the hook to start it with. Null when it no longer waits, no place is free,
+ * or its webhook is gone.
+ */
+export function beginRebuild(accounts: Db, siteId: number, askedAt: string, most: number, at: Date = new Date()): RebuildHook | null {
   return transaction(accounts, () => {
     const kept = rebuildOf(accounts, siteId);
-    if (kept?.state !== "waiting" || kept.askedAt !== askedAt || rebuildsUnderWay(accounts).length >= most) return false;
-    const project = rebuildHook(accounts, siteId)?.project;
-    if (!project) return false;
-    keepRebuild(accounts, siteId, { ...kept, state: "building", startedAt: at.toISOString(), project });
-    return true;
+    const hook = rebuildHook(accounts, siteId);
+    if (!hook || kept?.state !== "waiting" || kept.askedAt !== askedAt || rebuildPlaces(accounts) >= most) return null;
+    keepRebuild(accounts, siteId, { ...kept, state: "building", startedAt: at.toISOString(), project: hook.project, posted: false });
+    return hook;
   });
+}
+
+export interface BuildLeft { key: string; project: string; startedAt: string }
+/** Builds that go on although their site was deleted: each keeps its place until it ends. */
+export const buildsLeft = (accounts: Db): BuildLeft[] =>
+  (accounts.prepare("select key from settings where key glob ?").all(`${LEFT}*`) as { key: string }[]).map(({ key }) => ({ key, project: String(read(accounts, key)?.project ?? ""), startedAt: String(read(accounts, key)?.startedAt ?? "") }));
+export const buildEnded = (accounts: Db, left: BuildLeft): void => void (left.key.startsWith(LEFT) && accounts.prepare("delete from settings where key = ?").run(left.key));
+
+/** The site is deleted: all of it is forgotten, but a build under way keeps its place, under no site's number. */
+export function leaveRebuilds(accounts: Db, siteId: number): void {
+  const last = rebuildOf(accounts, siteId);
+  const project = last?.project ?? rebuildProject(accounts, siteId);
+  forgetRebuilds(accounts, siteId);
+  if (last?.state === "building" && project) write(accounts, `${LEFT}${last.askedAt}:${siteId}`, { project, startedAt: last.startedAt ?? last.askedAt });
 }
 
 /** Cancel a rebuild that waits. False when none did: one that has started runs to its end on Netlify. */

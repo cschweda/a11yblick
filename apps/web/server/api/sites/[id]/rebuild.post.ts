@@ -1,3 +1,4 @@
+import { mayAsk } from "../../../utils/decisions";
 import { core } from "../../../utils/core";
 import { adminOf, attempt, fail, record, siteOf } from "../../../utils/http";
 import { askRebuild } from "../../../utils/rebuild";
@@ -7,6 +8,7 @@ export default defineEventHandler(async (event) => {
   adminOf(event);
   const { siteId, session } = await siteOf(event, "edit");
   const { scan = "incremental", cancel } = ((await readBody(event)) ?? {}) as { scan?: unknown; cancel?: unknown };
+  mayAsk(event);
   if (cancel === true) {
     const { accounts, auth } = await core();
     if (!auth.cancelRebuild(accounts, siteId)) throw fail(400, "No rebuild of this site is waiting. One that has started can be stopped only on Netlify.");

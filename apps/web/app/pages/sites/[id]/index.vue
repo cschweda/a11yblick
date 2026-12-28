@@ -36,7 +36,7 @@ async function act(what: string, path: string, body: Record<string, unknown>, sa
     busy.value = "";
   }
 }
-const scan = (type: "full" | "incremental") => act(type, `/api/sites/${id}/scan`, { type }, status.value.current ? `A${type === "incremental" ? "n" : ""} ${type} scan will start when the current one ends.` : `A${type === "incremental" ? "n" : ""} ${type} scan has been requested. It starts within a few seconds.`);
+const scan = (type: "full" | "incremental") => act(type, `/api/sites/${id}/scan`, { type }, status.value.current ? `A${type === "incremental" ? "n" : ""} ${type} scan will start when the current one ends.` : `A${type === "incremental" ? "n" : ""} ${type} scan has been requested. It starts by itself, as soon as there is room.`);
 
 // A rebuild is followed by the server; this screen reads how far it is.
 const rebuild = ref(data.value.rebuild);
@@ -191,9 +191,11 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
                 <RebuildBadge :state="netlify" :rebuild="rebuild" />
               </span>
               <UButton v-if="status.current?.state === 'paused'" color="neutral" variant="outline" :disabled="!!busy" @click="act('resume', `/api/sites/${id}/resume`, {}, 'The scan is going again.')">Resume</UButton>
-              <UButton v-if="status.queued" color="neutral" variant="ghost" :disabled="!!busy" @click="act('cq', `/api/sites/${id}/cancel`, { what: 'queued' }, 'The waiting scan was cancelled.')">Cancel the waiting scan</UButton>
-              <UButton v-if="status.current && data.isAdmin" color="neutral" variant="ghost" :disabled="!!busy" @click="act('cr', `/api/sites/${id}/cancel`, { what: 'running' }, 'The scan is being cancelled.')">Cancel the running scan</UButton>
+              <UButton v-if="status.queued" color="neutral" variant="ghost" :disabled="!!busy" @click="act('cq', `/api/sites/${id}/cancel`, { what: 'queued', request: status.queued.requestId }, 'The waiting scan was cancelled.')">Cancel the waiting scan</UButton>
+              <UButton v-if="status.queuedPages" color="neutral" variant="ghost" :disabled="!!busy" @click="act('cp', `/api/sites/${id}/cancel`, { what: 'queued', request: status.queuedPages.requestId }, 'The waiting list of pages was cancelled.')">Cancel the waiting list of pages ({{ fmtInt(status.queuedPages.pages) }})</UButton>
+              <UButton v-if="status.current && data.isAdmin" color="neutral" variant="ghost" :disabled="!!busy" @click="act('cr', `/api/sites/${id}/cancel`, { what: 'running', scan: status.current.scanId }, 'The scan is being cancelled.')">Cancel the running scan</UButton>
             </div>
+            <QueueNote :rebuilds="data.rebuildOn" :after="[busy, status.queued, status.current?.scanId, rebuild?.state]" />
             <RebuildRunning v-if="data.rebuildOn && (rebuilding || rebuildWaits) && rebuild" :rebuild="rebuild" :waiting="rebuildWaits" />
             <p v-else-if="data.rebuildOn && rebuild?.state === 'done'" class="small muted" style="margin: 0.75rem 0 0">Last rebuilt from here <AppTime :at="rebuild.endedAt ?? rebuild.askedAt" format="short" />, and {{ rebuild.scan === "full" ? "a full scan" : "an incremental scan" }} was requested.</p>
             <NeedsLevel v-if="!data.isAdmin" can="Starting a full scan" level="Admin" />
