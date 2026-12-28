@@ -20,7 +20,7 @@ const get = (async (url: string | URL, init?: RequestInit) => {
   if (init?.method === "POST") return new Response("ok", { status: hookStatus });
   return badge ? new Response("<svg/>", { headers: { "content-disposition": `inline; filename="badge-${badge}.svg"; filename*=UTF-8''badge-${badge}.svg` } }) : new Response("", { status: 404 });
 }) as typeof fetch;
-const ask = () => askRebuild({ accounts, db, lib, auth, siteId, by: { email: "editor@example.org", name: "Eddy Example", role: "editor" }, fetch: get });
+const ask = (scan?: "full" | "incremental") => askRebuild({ scan, accounts, db, lib, auth, siteId, by: { email: "editor@example.org", name: "Eddy Example", role: "editor" }, fetch: get });
 const waiting = () => db.prepare("select type, requested_by from scan_requests where site_id = ? and state = 'queued'").all(siteId) as { type: string; requested_by: string }[];
 const look = async (says: string, times = 1) => {
   badge = says;
@@ -66,6 +66,12 @@ describe("rebuilding a site before its scan", () => {
     badge = "failed";
     expect(await badgeNow(own, get, 1000 + config.rebuild.everyMs)).toBe("failed");
     expect(calls).toHaveLength(2);
+  });
+  it("asks for a full scan when that was chosen", async () => {
+    await ask("full");
+    await look("building");
+    await look("success", config.rebuild.steadyReads);
+    expect(waiting().map((w) => w.type)).toEqual(["full"]);
   });
   it("keeps a project ID entered before its webhook, and when the webhook is removed", async () => {
     auth.removeRebuildHook(accounts, siteId);

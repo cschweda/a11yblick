@@ -81,7 +81,7 @@ export async function startBuild(hook: string, get: typeof fetch = fetch): Promi
 const REFUSED = "A rebuild of this site is already under way.";
 
 /** Ask for a rebuild. Throws, in words for the reader, when it cannot be. */
-export async function askRebuild(on: { accounts: Library.Db; db: Library.Db; lib: Lib; auth: AuthLib; siteId: number; by: { email: string; name: string; role: Library.Rebuild["byRole"] }; fetch?: typeof fetch }): Promise<void> {
+export async function askRebuild(on: { accounts: Library.Db; db: Library.Db; lib: Lib; auth: AuthLib; siteId: number; by: { email: string; name: string; role: Library.Rebuild["byRole"] }; scan?: "full" | "incremental"; fetch?: typeof fetch }): Promise<void> {
   const { accounts, db, lib, auth, siteId } = on;
   const free = () => {
     if (auth.rebuildOf(accounts, siteId)?.state === "building") throw new Error(REFUSED);
@@ -95,7 +95,7 @@ export async function askRebuild(on: { accounts: Library.Db; db: Library.Db; lib
   if (!badge) throw new Error("Netlify’s status for this project could not be read, so nothing was started. Check the project ID in this site’s settings.");
   if (badge === "building") throw new Error("Netlify is already building this site. Try again when that build has ended.");
   free();
-  const asked = { state: "building", by: on.by.email, byName: on.by.name, byRole: on.by.role, askedAt: new Date().toISOString(), seen: false, endedAt: null, why: null, site: null } as const;
+  const asked = { state: "building", by: on.by.email, byName: on.by.name, byRole: on.by.role, askedAt: new Date().toISOString(), scan: on.scan ?? "incremental", seen: false, endedAt: null, why: null, site: null } as const;
   auth.keepRebuild(accounts, siteId, asked);
   const failed = await startBuild(kept.hook, on.fetch);
   if (failed) {
@@ -133,7 +133,7 @@ export function followRebuilds(on: { accounts: Library.Db; db: () => Library.Db;
           if (badge !== "success") end(badge === "failed" ? "The build failed on Netlify." : "The build was canceled on Netlify.", "unchanged");
           else {
             try {
-              lib.requestScan(on.db(), siteId, { type: "incremental", trigger: "user", by: rebuild.by });
+              lib.requestScan(on.db(), siteId, { type: rebuild.scan ?? "incremental", trigger: "user", by: rebuild.by });
               end(null);
             } catch (error) {
               end(`The scan could not be requested: ${error instanceof Error ? error.message : String(error)}`, "rebuilt");

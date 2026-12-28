@@ -6,6 +6,13 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.68] - 2026-12-28
+
+### Added
+
+- **A choice of scan after a rebuild.** Beside the Rebuild button a dropdown offers “Rebuild, then scan what changed” or “Rebuild, then full scan”. A full scan is the one to choose after a change to something every page shares, such as the header or footer. Until now a rebuild was always followed by an incremental scan.
+- **The Sites page shows a rebuild while it lasts.** The strip at the foot of a site’s card, which shows a scan and its progress, shows the rebuild before it: that the site is being rebuilt on Netlify, for how long already, and which scan follows. It changes to the scan by itself. The site’s Scans page shows it too, and so does the overview for people who may not start a rebuild.
+
 ## [1.0.67] - 2026-12-28
 
 ### Added
