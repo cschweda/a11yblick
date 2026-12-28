@@ -2854,6 +2854,39 @@
         "alfa-sia-r87 68442587274c8666 ×1 unscored"
       ],
       "needsReview": 0
+    },
+    "39-too-wide/flawed": {
+      "status": "scanned",
+      "score": 83.3,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.10": "needsReview",
+        "2.4.2": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 68442587274c8666 ×1 unscored"
+      ],
+      "needsReview": 1
+    },
+    "39-too-wide/twin": {
+      "status": "scanned",
+      "score": 100,
+      "criteria": {
+        "1.3.1": "passed",
+        "1.4.3": "passed",
+        "1.4.12": "passed",
+        "2.4.2": "passed",
+        "2.4.7": "passed",
+        "3.1.1": "passed",
+        "4.1.2": "passed"
+      },
+      "issues": [
+        "alfa-sia-r87 68442587274c8666 ×1 unscored"
+      ],
+      "needsReview": 0
     }
   },
   "recorded": {
@@ -3394,7 +3427,7 @@
     },
     "ada-web-rule": {
       "status": "scanned",
-      "score": 71.4,
+      "score": 66.7,
       "criteria": {
         "1.1.1": "needsReview",
         "1.3.1": "failed",
@@ -3402,6 +3435,7 @@
         "1.4.1": "passed",
         "1.4.3": "needsReview",
         "1.4.4": "passed",
+        "1.4.10": "needsReview",
         "2.4.1": "passed",
         "2.4.2": "passed",
         "2.4.4": "passed",
@@ -3446,7 +3480,7 @@
         "label-in-name 25c1b519d259df36 ×1 scored",
         "label-in-name 7df04619171b000b ×1 scored"
       ],
-      "needsReview": 56
+      "needsReview": 57
     },
     "section508-laws": {
       "status": "scanned",

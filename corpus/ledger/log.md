@@ -198,3 +198,15 @@ Engines: Alfa 0.121.0, axe-core 4.14.1. Rule map 0.1.0.
 - traps › 38-closed-part/flawed: (absent) → {"status":"scanned","score":80,"criteria":{"1.3.1":"passed","1.4.3":"passed","2.4.2":"passed","3.1.1":"passed","4.1.2":"needsReview"},"issues":["alfa-sia-r87 68442587274c8666 ×1 unscored"],"needsReview":1}
 - traps › 38-closed-part/twin: (absent) → {"status":"scanned","score":100,"criteria":{"1.3.1":"passed","1.4.3":"passed","2.4.2":"passed","2.4.7":"passed","3.1.1":"passed","4.1.2":"passed"},"issues":["alfa-sia-r87 68442587274c8666 ×1 unscored"],"needsReview":0}
 
+## 2026-12-28
+
+**Reason:** 1.0.57 asks a person about each element that is wider than a window 320 pixels wide (WCAG 1.4.10, design 5.17). The new trap page and its corrected twin are pinned. On the recorded page ada-web-rule a long web address is cut off at that width: 1.4.10 waits for a person there, so the page goes from 71.4 to 66.7. No failure and no pass changed.
+
+Engines: Alfa 0.121.0, axe-core 4.14.1. Rule map 0.1.0.
+
+- traps › 39-too-wide/flawed: (absent) → {"status":"scanned","score":83.3,"criteria":{"1.3.1":"passed","1.4.3":"passed","1.4.10":"needsReview","2.4.2":"passed","3.1.1":"passed","4.1.2":"passed"},"issues":["alfa-sia-r87 68442587274c8666 ×1 unscored"],"needsReview":1}
+- traps › 39-too-wide/twin: (absent) → {"status":"scanned","score":100,"criteria":{"1.3.1":"passed","1.4.3":"passed","1.4.12":"passed","2.4.2":"passed","2.4.7":"passed","3.1.1":"passed","4.1.2":"passed"},"issues":["alfa-sia-r87 68442587274c8666 ×1 unscored"],"needsReview":0}
+- recorded › ada-web-rule › criteria › 1.4.10: (absent) → "needsReview"
+- recorded › ada-web-rule › needsReview: 56 → 57
+- recorded › ada-web-rule › score: 71.4 → 66.7
+
