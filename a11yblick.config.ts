@@ -1002,6 +1002,8 @@ export const fileGrades = {
   busyMs: 60_000,
   awayMs: 600_000,
   longestWaitMs: 3_600_000,
+  /** After this many waits in a row over one file, it is left until the next day and the others go on. */
+  triesOfOne: 3,
   /** The answer is under a kilobyte. */
   maxBytes: 64 * 1024,
   /** A file is graded again when it has changed, and this long before its report ends. */

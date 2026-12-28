@@ -24,7 +24,7 @@ const { data } = await usePageData<{ site: { id: number; name: string }; file: F
       <p class="small muted">Files are not in this site’s score. <NuxtLink :to="`/sites/${data.site.id}/files`">All files</NuxtLink></p>
     </section>
     <h2>{{ data.file.pages ? `Visibly linked from ${plural(data.file.pages, "page")}` : "No page shows a link to this file" }}</h2>
-    <p v-if="data.file.hiddenPages">{{ plural(data.file.hiddenPages, "page") }} {{ data.file.hiddenPages === 1 ? "has" : "have" }} a link to it only in a part that is not visible when the page opens, such as a closed section or a menu.</p>
+    <p v-if="data.file.hiddenPages">{{ plural(data.file.hiddenPages, "page") }} {{ data.file.hiddenPages === 1 ? "has" : "have" }} a link to it only in a hidden part, with no button or tab in the page’s code that opens it.</p>
     <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
         <caption class="sr-only">Pages that link to this file</caption>

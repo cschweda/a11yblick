@@ -93,6 +93,8 @@ export function keepGrades(options: { db: () => Library.Db; lib: Lib; say: (even
   const end = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let quiet = false;
+  // How often in a row one file ended in a wait: it may be the file that brings the File Auditor down, and the rest must not wait for it.
+  let stuck = { id: 0, times: 0 };
   const next = (ms: number) => {
     if (end.signal.aborted) return;
     timer = setTimeout(() => void look(), ms);
@@ -108,6 +110,8 @@ export function keepGrades(options: { db: () => Library.Db; lib: Lib; say: (even
         // Said once, until it answers again.
         if (!quiet) say({ event: "file-grades-wait", forSeconds: Math.round(got.ms / 1000) });
         quiet = true;
+        stuck = { id: file.id, times: stuck.id === file.id ? stuck.times + 1 : 1 };
+        if (stuck.times >= fileGrades.triesOfOne) lib.keepGrade(db(), file.id, { is: "later", why: "The File Auditor gave no answer about it." });
         return next(got.ms);
       }
       quiet = false;

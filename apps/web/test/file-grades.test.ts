@@ -63,4 +63,19 @@ describe("keeping grades coming", () => {
       vi.useRealTimers();
     }
   });
+
+  it("does not let one file that brings the File Auditor down hold up the rest", async () => {
+    vi.useFakeTimers();
+    try {
+      const due = [1, 2];
+      const kept: unknown[] = [];
+      const lib = { gradeDue: () => (due[0] ? { id: due[0], url: `https://files.test/${due[0]}.pdf` } : null), keepGrade: (_: unknown, id: number, got: { is: string }) => (kept.push([id, got.is]), due.shift()) };
+      const end = keepGrades({ db: () => ({}) as never, lib: lib as never, say: () => undefined, ask: async (url) => (url.includes("/1.") ? { is: "wait", ms: 60_000 } : { is: "refused", why: "x" }) });
+      await vi.advanceTimersByTimeAsync(300_000);
+      expect(kept).toEqual([[1, "later"], [2, "refused"]]);
+      end();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

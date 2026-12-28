@@ -55,14 +55,18 @@ describe("the files a scan meets", () => {
     const f = (n: string) => `<a href="/uploads/${n}.pdf">${n}</a>`;
     links = `${f("shown")} <span style="opacity:0">${f("fades-in")}</span> <a href="/uploads/image.pdf"><img alt="Report" width="40" height="40" style="float:left" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></a>
       <span hidden>${f("not-shown")}</span> <span style="visibility:hidden">${f("invisible")}</span> <a href="/uploads/empty.pdf"></a> <!-- ${f("comment")} -->
-      <details><summary>More</summary>${f("closed-section")}</details>
+      <details><summary>More</summary>${f("closed-section")}</details> <details hidden><summary>More</summary>${f("lost-section")}</details>
+      <div role="tablist"><button role="tab" id="t2" aria-controls="p2">Two</button></div><div role="tabpanel" id="p2" aria-labelledby="t2" style="display:none">${f("tab")} <span hidden>${f("hidden-in-tab")}</span> <button aria-expanded="false" aria-controls="p3">In</button><div id="p3" hidden>${f("section-in-tab")}</div></div>
+      <h3><button aria-expanded="false">Forms</button></h3><div hidden>${f("accordion")}</div>
+      <button hidden aria-controls="p4">No way in</button><div id="p4" hidden>${f("no-way-in")}</div>
+      <div id="p5" hidden><button aria-controls="p5">Close</button>${f("closed-from-inside")}</div>
       <img usemap="#m" width="50" height="50" alt="Map" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><map name="m"><area href="/uploads/map.pdf" alt="Area" shape="rect" coords="0,0,50,50"></map>`;
     const names = (hidden: boolean) => fileList(r.db, id, { sort: "name", hidden }).rows.map((x) => x.name.replace(".pdf", ""));
     for (const type of ["full", "incremental"] as const) {
       requestScan(r.db, id, { type, trigger: "user", by: "test" });
       await r.worker().drain();
-      expect(names(false)).toEqual(["fades-in", "image", "map", "shown"]);
-      expect(names(true)).toEqual(["closed-section", "empty", "invisible", "not-shown"]);
+      expect(names(false)).toEqual(["accordion", "closed-section", "fades-in", "image", "map", "section-in-tab", "shown", "tab"]);
+      expect(names(true)).toEqual(["closed-from-inside", "empty", "hidden-in-tab", "invisible", "lost-section", "no-way-in", "not-shown"]);
     }
   });
 

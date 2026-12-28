@@ -17,6 +17,7 @@ Files and their grades are not in the score, and no score changes with this vers
 
 ### Changed
 
+- **A file linked under a tab, or in a section or menu that a visitor can open, is on the main list.** Version 1.0.60 listed it apart, as linked from a hidden part of the page. A site's next scan corrects its list.
 - **"Read by a screen reader" lists the pages that are not in Voicecap's report,** and says why there can be some.
 - **A site's menu bar stays on one line at any window width.** Overview, Issues, Needs review, Pages, Files, Check a page and Settings stand in it. "More results" and "Records" are menus that hold the rest. On a narrow screen the whole bar is one menu.
 

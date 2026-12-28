@@ -641,7 +641,7 @@
     // Links of the page itself (shadow DOM included, frames not): where a
     // crawler may go next. `href` is the resolved address.
     const links = new Set();
-    // Those among them with a link a visitor can see as the page stands.
+    // Those among them with a link a visitor can see, as the page stands or once a part of it is opened.
     // Opacity is not asked about: much of what fades in as one scrolls has
     // none until then.
     const shown = new Set();
@@ -655,6 +655,62 @@
       if (el.checkVisibility && !el.checkVisibility({ visibilityProperty: true })) return false;
       return boxed(el) || [...el.querySelectorAll("*")].some((inner) => boxed(inner) && (!inner.checkVisibility || inner.checkVisibility({ visibilityProperty: true })));
     };
+    // A part that is closed now and has a control that opens it, such as a
+    // tab, a fold or a menu: what is in it can be seen by any visitor.
+    const above = (el) => el.assignedSlot || el.parentElement || (el.getRootNode() instanceof ShadowRoot ? el.getRootNode().host : null);
+    const within = (part, el) => {
+      for (let e = el; e; e = above(e)) if (e === part) return true;
+      return false;
+    };
+    const hides = (el) => {
+      const style = getComputedStyle(el);
+      if (style.display === "none" || style.contentVisibility === "hidden") return true;
+      const up = above(el);
+      return style.visibility !== "visible" && (!up || getComputedStyle(up).visibility === "visible");
+    };
+    const ways = new Map();
+    const controls = (part) => {
+      if (ways.has(part)) return ways.get(part);
+      const root = part.getRootNode();
+      const found = [];
+      if (part.id) {
+        const id = CSS.escape(part.id);
+        found.push(...root.querySelectorAll(`[aria-controls~="${id}"]`));
+      }
+      if (part.getAttribute("role") === "tabpanel") {
+        for (const id of (part.getAttribute("aria-labelledby") || "").split(/\s+/)) {
+          const tab = id && root.querySelector(`[role="tab"][id="${CSS.escape(id)}"]`);
+          if (tab) found.push(tab);
+        }
+      }
+      // A fold that names nothing: its button is just before it.
+      const before = part.previousElementSibling;
+      if (before) found.push(...(before.matches('[aria-expanded="false"]') ? [before] : before.querySelectorAll('[aria-expanded="false"]')));
+      const outside = found.filter((control) => !within(part, control));
+      ways.set(part, outside);
+      return outside;
+    };
+    const canOpen = new Map();
+    const reachable = (el, depth = 0) => {
+      if (depth > 5) return false;
+      let closed = false;
+      for (let e = el; e; e = above(e)) {
+        if (e.localName === "details" && !e.open) {
+          const summary = [...e.children].find((c) => c.localName === "summary");
+          if (!summary) return false;
+          if (!within(summary, el)) closed = true;
+        }
+        if (hides(e)) {
+          if (!canOpen.has(e)) {
+            canOpen.set(e, false);
+            canOpen.set(e, controls(e).some((control) => visible(control) || reachable(control, depth + 1)));
+          }
+          if (!canOpen.get(e)) return false;
+          closed = true;
+        }
+      }
+      return closed;
+    };
     const collect = (root) => {
       const stack = [];
       for (let c = root.lastElementChild; c; c = c.previousElementSibling) stack.push(c);
@@ -662,7 +718,7 @@
         const el = stack.pop();
         if ((el.localName === "a" || el.localName === "area") && el.hasAttribute("href") && typeof el.href === "string" && /^https?:/i.test(el.href)) {
           links.add(el.href);
-          if (!shown.has(el.href) && visible(el)) shown.add(el.href);
+          if (!shown.has(el.href) && (visible(el) || reachable(el))) shown.add(el.href);
         }
         if (el.shadowRoot) collect(el.shadowRoot);
         for (let c = el.lastElementChild; c; c = c.previousElementSibling) stack.push(c);
