@@ -1,11 +1,11 @@
 <script setup lang="ts">
 const props = defineProps<{ title: string }>();
 const route = useRoute();
-// People and the public summary are a superadmin's.
+// The public summary is a superadmin's.
 const me = useMe();
 useHead({ title: `${props.title} · ${seesAll(me.value?.user.role) ? "Admin · " : ""}a11yblick` });
 const links = [
-  { to: "/admin", label: "People", only: true },
+  { to: "/admin", label: "People", only: false },
   { to: "/admin/audit", label: "Audit log", only: false },
   { to: "/admin/evidence", label: "Answers for auditors", only: false },
   { to: "/admin/public", label: "Public summary", only: true },

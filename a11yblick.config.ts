@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.69",
+  version: "1.0.70",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -780,6 +780,12 @@ export const accounts = {
   passwordResetHours: 24,
   /** An invitation link works for this long. */
   invitationDays: 7,
+  /**
+   * How long an editor or an auditor has access, in days from the day they
+   * accept. A superadmin may choose another number between the two limits, or
+   * no end; an admin gives and renews `defaultDays`. Admins have no end.
+   */
+  access: { defaultDays: 30, leastDays: 3, mostDays: 365 },
   /** A link to a report on one site, made to be sent to people with no account, works for this long unless it is turned off. */
   sharedReportDays: 365,
   /** The longest note, in characters: a long email thread fits. Notes are kept for good. */

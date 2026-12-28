@@ -1086,3 +1086,28 @@ ol.rep-urls { padding-left: 1.75rem; list-style: decimal; }
   .rep-hero .pub-block .label { color: inherit; }
   .rep-item, .rep-cards > .panel, .rep-pair > .panel { break-inside: avoid; }
 }
+
+/* Who has access (Admin, People): every account, its level, the days left and what can be done about it. */
+.who-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.75rem; margin: 1rem 0; }
+.who-counts > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; border-top: 4px solid var(--rule); padding-top: 0.5rem; }
+.who-counts > div[data-role="superadmin"] { border-top-color: var(--accent); }
+.who-counts > div[data-role="admin"] { border-top-color: var(--fg); }
+.who-counts dt { font-size: 0.8125rem; color: var(--muted); }
+.who-counts dd { margin: 0; font-size: 2rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.who-counts > div[data-soon="true"] { border-top-color: var(--caution); }
+.who-counts > div[data-soon="true"] dd { color: var(--caution); }
+.who td, .who th { vertical-align: top; }
+.who-name { font-size: 1.0625rem; }
+.who-level { display: inline-block; border: 1px solid var(--rule); padding: 0.1rem 0.5rem; font-size: 0.8125rem; font-weight: 650; white-space: nowrap; }
+.who-level[data-role="superadmin"] { border-color: var(--accent); border-left-width: 6px; }
+.who-level[data-role="admin"] { border-color: var(--fg); border-left-width: 6px; }
+.who-days { white-space: nowrap; }
+.who-days b { font-size: 1.5rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.who-days[data-soon="true"] { color: var(--caution); }
+.who-out { color: var(--fail); }
+.who-do { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.9rem; }
+.who-revoke { border: 2px solid var(--fail); color: var(--fail); background: transparent; font: inherit; font-size: 0.875rem; font-weight: 700; padding: 0.25rem 0.75rem; min-height: 2rem; cursor: pointer; }
+.who-revoke:hover { background: var(--fail); color: var(--bg); }
+.who-revoke:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.who-sure { background: var(--bg-2); border-left: 6px solid var(--fail); padding: 1rem 1.25rem; }
+.who-sure p { margin: 0 0 0.75rem; max-width: 44rem; }

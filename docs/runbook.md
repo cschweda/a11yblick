@@ -124,7 +124,7 @@ A code works once: wait for the next. If each one is refused, the phone's or the
 
 ### An account may be compromised
 
-**Admin → People → Change → Disable the account**: its sessions end at once. The **Audit log** shows everything it did and from which address.
+**Admin → People → Revoke**, in the person's row: their sessions end at once and they cannot sign in until the access is restored there. An admin can do this for editors and auditors, a superadmin for anyone else. The **Audit log** shows everything it did and from which address.
 
 ## Voicecap readings are old or missing
 

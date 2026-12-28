@@ -364,6 +364,62 @@ describe("invitations", () => {
   });
 });
 
+describe("an end to access", () => {
+  const at = new Date("2026-12-01T10:00:00Z");
+  const later = (days: number) => new Date(at.getTime() + days * 86_400_000);
+  const join = async (db: ReturnType<typeof fresh>, by: number, role: "editor" | "viewer" | "admin", accessDays?: number | null) => {
+    const { token } = invite(db, { email: `${role}@example.org`, role, createdBy: by, ...(accessDays === undefined ? {} : { accessDays }) }, at);
+    return acceptInvitation(db, token, { name: "Nia", password: GOOD }, at);
+  };
+
+  it("is 30 days for an editor or an auditor unless said otherwise, and never for an admin", async () => {
+    for (const [role, days, until] of [["editor", undefined, later(30)], ["viewer", 3, later(3)], ["viewer", null, null], ["admin", 5, null]] as const) {
+      const db = fresh();
+      const ada = await admin(db);
+      expect((await join(db, ada.id, role, days)).access_until, `${role} ${days}`).toBe(until?.toISOString() ?? null);
+      for (const wrong of [2, 366, 3.5, Number.NaN]) expect(() => invite(db, { email: "x@example.org", role: "viewer", createdBy: ada.id, accessDays: wrong }, at)).toThrow(/between 3 and 365/);
+    }
+  });
+
+  it("shuts the open session and the sign-in at that moment, says so only after the right password, and can be renewed", async () => {
+    const db = fresh();
+    const ada = await admin(db);
+    const nia = await join(db, ada.id, "viewer", 3);
+    const near = new Date(later(3).getTime() - 60_000);
+    const open = await login(db, { email: nia.email, password: GOOD, ip: "1.1.1.1" }, near, quick);
+    if (!open.ok) throw new Error(open.reason);
+    expect(sessionFor(db, open.token, near)).not.toBeNull();
+    expect(sessionFor(db, open.token, later(3))).toBeNull();
+    expect(await login(db, { email: nia.email, password: GOOD, ip: "1.1.1.1" }, later(3), quick)).toEqual({ ok: false, reason: "ended" });
+    expect(await login(db, { email: nia.email, password: "not-the-password-1", ip: "1.1.1.1" }, later(3), quick)).toEqual({ ok: false, reason: "invalid" });
+    updateUser(db, nia.id, { accessDays: 10 }, later(3));
+    expect((await login(db, { email: nia.email, password: GOOD, ip: "1.1.1.1" }, later(12), quick)).ok).toBe(true);
+  });
+
+  it("goes when the person becomes an admin, and comes when an admin becomes an editor", async () => {
+    const db = fresh();
+    const ada = await admin(db);
+    const nia = await join(db, ada.id, "editor");
+    expect(updateUser(db, nia.id, { role: "viewer" }, later(5)).access_until).toBe(later(30).toISOString());
+    expect(updateUser(db, nia.id, { role: "admin" }, later(5)).access_until).toBeNull();
+    expect(updateUser(db, nia.id, { role: "editor" }, later(6)).access_until).toBe(later(36).toISOString());
+  });
+
+  it("lets an admin invite editors and auditors alone, and only while they are an admin", async () => {
+    const db = fresh();
+    const ada = await admin(db);
+    const max = await createUser(db, { email: "max@example.org", name: "Max", role: "admin", password: GOOD });
+    for (const role of ["admin", "superadmin"] as const) expect(() => invite(db, { email: "x@example.org", role, createdBy: max.id }, at)).toThrow(/Only a superadmin/);
+    // Nor may an admin end a superadmin's invitation by making another for the same address.
+    invite(db, { email: "boss@example.org", role: "admin", createdBy: ada.id }, at);
+    expect(() => invite(db, { email: "boss@example.org", role: "viewer", createdBy: max.id }, at)).toThrow(/already invited/);
+    const { token } = invite(db, { email: "y@example.org", role: "viewer", createdBy: max.id }, at);
+    expect(invitationFor(db, token, at)).not.toBeNull();
+    updateUser(db, max.id, { role: "editor" });
+    expect(invitationFor(db, token, at)).toBeNull();
+  });
+});
+
 describe("after review", () => {
   it("counts sign-ins that arrive together one after another: the lock cannot be outrun", async () => {
     const db = fresh();

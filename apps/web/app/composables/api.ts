@@ -1,5 +1,5 @@
 export interface Me {
-  user: { id: number; email: string; name: string; role: "superadmin" | "admin" | "editor" | "viewer"; theme: "dark" | "light" | "system"; timeZone?: string | null; twoStep?: boolean };
+  user: { id: number; email: string; name: string; role: "superadmin" | "admin" | "editor" | "viewer"; theme: "dark" | "light" | "system"; timeZone?: string | null; twoStep?: boolean; accessUntil?: string | null };
   csrf: string;
   /** must set up two-step sign-in before anything else opens */
   held?: boolean;

@@ -1,4 +1,5 @@
 import { core } from "../../utils/core";
+import { helpDesk } from "../../utils/help";
 import { clientIp, fail, setSessionCookie, text } from "../../utils/http";
 
 export default defineEventHandler(async (event) => {
@@ -9,6 +10,7 @@ export default defineEventHandler(async (event) => {
     // The password was right. Nobody is signed in yet: the page asks for the code, and sends all three.
     if (result.reason === "code-needed") return { ok: false, codeNeeded: true };
     if (result.reason === "wrong-code") return fail(401, "That code is not right, or was used already. Wait for the next one in your app, and type that.");
+    if (result.reason === "ended") return fail(401, `Your access has ended. To have it renewed, ${helpDesk() ? `file a ticket with ${helpDesk()}` : "ask the person who invited you"}.`);
     if (result.reason === "invalid") return fail(401, "That email address and password do not match an account.");
     if (result.reason === "busy") {
       setResponseHeader(event, "Retry-After", 5);

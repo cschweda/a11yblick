@@ -47,8 +47,9 @@ async function everywhere() {
 <template>
   <div>
     <div style="padding: 2.25rem 0 1.5rem">
-      <p class="label">{{ me?.user.email }} · {{ me?.user.role }}</p>
+      <p class="label">{{ me?.user.email }} · {{ roleWord(me?.user.role ?? "") }}</p>
       <h1>Your account</h1>
+      <p v-if="me?.user.accessUntil" style="margin: 0.75rem 0 0">Your access ends <AppTime :at="me.user.accessUntil" />.</p>
     </div>
     <p v-if="me?.held" class="notice-quiet"><strong>You must use two-step sign-in here.</strong> Until you have set it up, only this page opens. It takes a free app on your phone and about two minutes.</p>
     <TwoStep v-if="first" />
@@ -76,7 +77,7 @@ async function everywhere() {
       </form>
     </section>
     <section class="section grid12" aria-labelledby="a-pass">
-      <div class="col-4"><h2 id="a-pass">Password</h2><p class="small muted">Changing it signs you out everywhere else.<template v-if="me?.user.role === 'superadmin'"> Invitations and links for a new password that you made and nobody has used stop working too.</template></p></div>
+      <div class="col-4"><h2 id="a-pass">Password</h2><p class="small muted">Changing it signs you out everywhere else.<template v-if="seesAll(me?.user.role)"> Invitations and links for a new password that you made and nobody has used stop working too.</template></p></div>
       <form class="col-8 form" @submit.prevent="send('password', { currentPassword: current, code, newPassword: next }, 'Password changed. Your other sessions were signed out.')">
         <div class="field"><label for="current">Current password</label><input id="current" v-model="current" class="inp full" type="password" autocomplete="current-password" required /></div>
         <div v-if="me?.user.twoStep" class="field"><label for="pass-code">Code from the app, or a backup code</label><input id="pass-code" v-model="code" class="inp full" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" required maxlength="40" /></div>
@@ -88,7 +89,7 @@ async function everywhere() {
     <section class="section grid12" aria-labelledby="a-out">
       <div class="col-4"><h2 id="a-out">Sessions</h2></div>
       <div class="col-8 stack">
-        <p>A session ends after 8 hours without use, and after 14 days in any case.<template v-if="me?.user.role === 'superadmin'"> When you sign out everywhere, invitations and links for a new password that you made and nobody has used stop working too.</template></p>
+        <p>A session ends after 8 hours without use, and after 14 days in any case.<template v-if="seesAll(me?.user.role)"> When you sign out everywhere, invitations and links for a new password that you made and nobody has used stop working too.</template></p>
         <div><UButton color="neutral" variant="outline" @click="everywhere">Sign out everywhere</UButton></div>
       </div>
     </section>
