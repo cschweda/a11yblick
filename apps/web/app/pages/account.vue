@@ -1,6 +1,8 @@
 <script setup lang="ts">
 useHead({ title: "Your account · a11yblick" });
 const me = useMe();
+// For whoever must set it up before anything else opens it stands first, and stays there while they do.
+const first = me.value?.held === true;
 const name = ref(me.value?.user.name ?? "");
 const current = ref("");
 const code = ref("");
@@ -48,6 +50,8 @@ async function everywhere() {
       <p class="label">{{ me?.user.email }} · {{ me?.user.role }}</p>
       <h1>Your account</h1>
     </div>
+    <p v-if="me?.held" class="notice-quiet"><strong>You must use two-step sign-in here.</strong> Until you have set it up, only this page opens. It takes a free app on your phone and about two minutes.</p>
+    <TwoStep v-if="first" />
     <p v-if="said" class="notice-quiet" role="status">{{ said }}</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <section class="section grid12" aria-labelledby="a-name">
@@ -80,7 +84,7 @@ async function everywhere() {
         <div><UButton type="submit" :disabled="!!busy">Change the password</UButton></div>
       </form>
     </section>
-    <TwoStep />
+    <TwoStep v-if="!first" />
     <section class="section grid12" aria-labelledby="a-out">
       <div class="col-4"><h2 id="a-out">Sessions</h2></div>
       <div class="col-8 stack">

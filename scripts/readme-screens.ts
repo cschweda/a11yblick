@@ -113,6 +113,7 @@ try {
     if (token) await context.addCookies([{ name: "a11yblick_session", value: token, url: origin }]);
     return context.newPage();
   };
+  auth.setTwoStepRequired(accounts, "nobody");
   const signedIn = await open(auth.createSession(accounts, admin.id).token);
   const visitor = await open();
   const shoot = async (page: typeof visitor, name: string, address: string, before?: () => Promise<void>) => {

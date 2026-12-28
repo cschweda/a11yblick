@@ -101,6 +101,8 @@ const sharedLinks = (["images", "others"] as const).map((report) => `/shared/${a
 const noted = { id: r.siteId, name: "Demo", address: "https://demo.example/", createdAt: "2020-01-01T00:00:00.000Z" };
 for (const about of [["site", ""], ["page", String(page.id)], ["issue", String(issue.id)], ["supplier", "www.youtube.com"]] as const)
   for (const outcome of ["told", "cannot-fix"] as const) auth.addNote(accounts, { site: noted, by: admin, about: noteSubject(r.db, r.siteId, about[0], about[1], shotRoot(r.dbPath))!, outcome, person: "Dana, Example Charts", body: outcome === "told" ? "I wrote to them about it." : "From: dana@example.org\nDate: January 5\n\nWe looked at this and can't change it.\nhttps://example.org/a-very-long-address/that-does-not-break/anywhere/at-all/in-this-line" });
+// This one has no phone to set it up with.
+auth.setTwoStepRequired(accounts, "nobody");
 const session = auth.createSession(accounts, admin.id);
 
 const port = await freePort();

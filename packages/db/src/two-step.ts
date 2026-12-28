@@ -117,3 +117,33 @@ export function endTwoStep(db: Db, userId: number): boolean {
     return on;
   });
 }
+
+/** Who must use two-step sign-in. */
+export const TWO_STEP_REQUIRED = ["admins", "everyone", "nobody"] as const;
+export type TwoStepRequired = (typeof TWO_STEP_REQUIRED)[number];
+const REQUIRED_KEY = "two-step-required";
+
+/** Superadmins and admins, unless a superadmin decided otherwise. What cannot be read is no decision. */
+export function twoStepRequired(db: Db): TwoStepRequired {
+  const kept = (db.prepare("select value from settings where key = ?").get(REQUIRED_KEY) as { value: string } | undefined)?.value;
+  return TWO_STEP_REQUIRED.find((who) => who === kept) ?? "admins";
+}
+
+/** Decide who must use it. False when it was so already. */
+export function setTwoStepRequired(db: Db, who: TwoStepRequired): boolean {
+  if (!TWO_STEP_REQUIRED.includes(who)) throw new Error("Say who must use two-step sign-in: admins, everyone or nobody.");
+  if (twoStepRequired(db) === who) return false;
+  db.prepare("insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value").run(REQUIRED_KEY, who);
+  return true;
+}
+
+/**
+ * Must this person set it up before anything else? Judged on every request,
+ * by the role they have at that moment. They can sign in, or they could never
+ * set it up; until they have, only their own account page opens.
+ */
+export function mustSetUpTwoStep(db: Db, user: { role: string; two_step: 0 | 1 }): boolean {
+  if (user.two_step === 1) return false;
+  const who = twoStepRequired(db);
+  return who === "everyone" || (who === "admins" && (user.role === "superadmin" || user.role === "admin"));
+}

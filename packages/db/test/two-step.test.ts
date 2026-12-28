@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { auditLog, beginTwoStep, codeAt, confirmTwoStep, createUser, endTwoStep, getUser, LOGIN, login, newBackupCodes, openAuthDb, twoStepState, useCode } from "../src/auth.ts";
+import { auditLog, beginTwoStep, codeAt, confirmTwoStep, createUser, endTwoStep, getUser, LOGIN, login, mustSetUpTwoStep, newBackupCodes, openAuthDb, setTwoStepRequired, twoStepRequired, twoStepState, updateUser, useCode } from "../src/auth.ts";
 
 // A code from an authenticator app after the password (design §10.2).
 const GOOD = "violet-harbor-lamp-93";
@@ -158,5 +158,37 @@ describe("new codes, and turning it off", () => {
     await login(db, from("not it"), later(80), quick);
     expect(asked()).toHaveLength(2);
     expect(secret).toBeTruthy();
+  });
+});
+
+describe("who must use it", () => {
+  const person = async (db: ReturnType<typeof openAuthDb>, role: "superadmin" | "admin" | "editor" | "viewer") => (await createUser(db, { email: `${role}@example.org`, name: role, role, password: GOOD })).id;
+  it("is superadmins and admins, unless a superadmin decides otherwise", async () => {
+    const db = openAuthDb(":memory:");
+    const ids = { superadmin: await person(db, "superadmin"), admin: await person(db, "admin"), editor: await person(db, "editor"), viewer: await person(db, "viewer") };
+    const held = () => Object.entries(ids).filter(([, id]) => mustSetUpTwoStep(db, getUser(db, id)!)).map(([role]) => role);
+    expect(twoStepRequired(db)).toBe("admins");
+    expect(held()).toEqual(["superadmin", "admin"]);
+    expect(setTwoStepRequired(db, "everyone")).toBe(true);
+    expect(held()).toEqual(["superadmin", "admin", "editor", "viewer"]);
+    expect(setTwoStepRequired(db, "everyone")).toBe(false); // no change, nothing to record
+    setTwoStepRequired(db, "nobody");
+    expect(held()).toEqual([]);
+    expect(() => setTwoStepRequired(db, "some" as never)).toThrow();
+  });
+  it("is asked of the role somebody has now, and of nobody who has it on", async () => {
+    const { db, user } = await withTwoStep();
+    expect(mustSetUpTwoStep(db, getUser(db, user.id)!)).toBe(false);
+    const id = await person(db, "editor");
+    expect(mustSetUpTwoStep(db, getUser(db, id)!)).toBe(false);
+    updateUser(db, id, { role: "admin" });
+    expect(mustSetUpTwoStep(db, getUser(db, id)!)).toBe(true);
+    endTwoStep(db, user.id);
+    expect(mustSetUpTwoStep(db, getUser(db, user.id)!)).toBe(true);
+  });
+  it("is superadmins and admins when what was kept cannot be read", () => {
+    const db = openAuthDb(":memory:");
+    db.prepare("insert into settings (key, value) values ('two-step-required', 'garbage')").run();
+    expect(twoStepRequired(db)).toBe("admins");
   });
 });

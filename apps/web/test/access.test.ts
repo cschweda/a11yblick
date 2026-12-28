@@ -161,6 +161,24 @@ describe("before anyone has an account", () => {
     expect(auth.userCount(accounts)).toBe(1);
     who.admin = await signIn("admin@example.org", PASSWORD.admin);
   });
+
+  it("gives a superadmin without two-step sign-in their own account page, to set it up, and nothing else", async () => {
+    for (const path of ["/", "/security", "/admin", `/sites/${siteA}`, "/trust"]) {
+      const res = await call(path, { as: who.admin });
+      expect([res.status, res.headers.get("location")], path).toEqual([302, "/account"]);
+    }
+    for (const path of ["/api/sites", `/api/sites/${siteA}`, "/api/admin/users", "/api/admin/ledger", "/api/export/report.csv", "/api/status", "/api/status/stream"]) expect((await call(path, { as: who.admin })).status, path).toBe(403);
+    expect((await call("/api/sites", { as: who.admin, method: "POST", body: { name: "No", baseUrl: "https://no.example.org/" } })).status).toBe(403);
+    expect((await call("/api/admin/two-step", { as: who.admin, method: "PUT", body: { required: "nobody" } })).status).toBe(403);
+    const page = await call("/account", { as: who.admin });
+    expect(page.status).toBe(200);
+    expect(await page.text()).toMatch(/must use two-step sign-in/);
+    expect((await call("/api/auth/me", { as: who.admin })).status).toBe(200);
+    expect((await call("/api/auth/two-step", { as: who.admin })).status).toBe(200);
+    // The tests below sign in as people who are not asked for it.
+    auth.setTwoStepRequired(accounts, "nobody");
+    expect((await call("/api/sites", { as: who.admin })).status).toBe(200);
+  });
 });
 
 describe("compression", () => {
@@ -1278,7 +1296,7 @@ describe("two-step sign-in", () => {
     tess = await signIn("tess@example.org", PASS);
     const second = await signIn("tess@example.org", PASS);
     expect((await call("/api/auth/two-step")).status).toBe(401);
-    expect(await (await call("/api/auth/two-step", { as: tess })).json()).toEqual({ on: false, since: null, codesLeft: 0 });
+    expect(await (await call("/api/auth/two-step", { as: tess })).json()).toEqual({ on: false, since: null, codesLeft: 0, required: false });
     expect((await own(tess, { do: "begin", password: "not it" })).status).toBe(400);
     const begun = (await (await own(tess, { do: "begin", password: PASS })).json()) as { key: string; picture: string };
     secret = begun.key.replaceAll(" ", "");
@@ -1355,6 +1373,37 @@ describe("two-step sign-in", () => {
     for (let n = 0; n < 5; n++) answers.push((await own(wes, { do: "confirm", code: "no-such" })).status);
     expect(answers).toEqual([400, 400, 400, 400, 401]);
     expect((await call("/api/auth/me", { as: wes })).status).toBe(401);
+  });
+});
+
+describe("two-step sign-in that is required", () => {
+  const PASS = "copper willow sextant 64 plume";
+  it("is decided by a superadmin who says again who they are, and holds from the next request", async () => {
+    await auth.createUser(accounts, { email: "lee@example.org", name: "Lee Marsh", role: "editor", password: PASS, siteIds: [siteA] });
+    await auth.createUser(accounts, { email: "max@example.org", name: "Max Dale", role: "admin", password: PASS });
+    const [lee, max, boss] = [await signIn("lee@example.org", PASS), await signIn("max@example.org", PASS), await another("noa")];
+    const decide = (as: Who, required: unknown) => call("/api/admin/two-step", { as, method: "PUT", body: { required } });
+    const { id } = accounts.prepare("select id from users where email = 'noa@example.org'").get() as { id: number };
+    auth.confirmTwoStep(accounts, id, auth.codeAt(auth.beginTwoStep(accounts, id).secret, new Date()));
+    expect((await decide(lee, "everyone")).status).toBe(403);
+    expect((await decide(max, "everyone")).status).toBe(403);
+    expect((await decide(await (async () => { const { token, csrf } = auth.createSession(accounts, id); return { cookie: boss.cookie.replace(/=.*/, `=${token}`), csrf }; })(), "everyone")).status).toBe(403);
+    expect((await decide(boss, "some")).status).toBe(400);
+    try {
+      expect((await decide(boss, "admins")).status).toBe(200);
+      expect((await call("/api/sites", { as: lee })).status).toBe(200);
+      expect((await call("/api/sites", { as: max })).status).toBe(403);
+      expect((await decide(boss, "everyone")).status).toBe(200);
+      expect((await call("/api/sites", { as: lee })).status).toBe(403);
+      // Set up, the person goes on in the same session.
+      const begun = (await (await call("/api/auth/two-step", { as: lee, method: "POST", body: { do: "begin", password: PASS } })).json()) as { key: string };
+      expect((await call("/api/auth/two-step", { as: lee, method: "POST", body: { do: "confirm", code: auth.codeAt(begun.key.replaceAll(" ", ""), new Date()) } })).status).toBe(200);
+      expect((await call("/api/sites", { as: lee })).status).toBe(200);
+      expect(((await (await call("/api/admin/users", { as: boss })).json()) as { twoStepRequired: string }).twoStepRequired).toBe("everyone");
+      expect(JSON.stringify(auth.auditLog(accounts, { limit: 50 }))).toContain("two-step.required");
+    } finally {
+      auth.setTwoStepRequired(accounts, "nobody");
+    }
   });
 });
 

@@ -9,7 +9,7 @@ const siteNames = useState<Record<number, string>>("site-names", () => ({}));
 // The theme is the user's own, kept with their account (design §11.1).
 onMounted(() => {
   if (me.value && colorMode.preference !== me.value.user.theme) colorMode.preference = me.value.user.theme;
-  if (me.value) start(() => siteNames.value);
+  if (me.value && !me.value.held) start(() => siteNames.value);
 });
 
 async function setTheme(event: Event) {
@@ -41,7 +41,7 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
     <a class="skip" href="#main">Skip to content</a>
     <header class="mast">
       <a class="brand" href="/"><svg class="brandmark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="1" y="1" width="6" height="22" fill="currentColor"/><rect x="10" y="10" width="13" height="13" class="brandmark-accent"/></svg>a11yblick</a>
-      <nav aria-label="Main">
+      <nav v-if="!me?.held" aria-label="Main">
         <ul>
           <li v-if="me"><NuxtLink to="/" :aria-current="here('/') ? 'page' : undefined">Sites</NuxtLink></li>
           <li v-else><NuxtLink to="/summary" :aria-current="here('/summary') ? 'page' : undefined">Scores</NuxtLink></li>
@@ -84,7 +84,7 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
     <main id="main" tabindex="-1" style="outline: none">
       <!-- The summary opens with its own question, and has the box in its text. -->
       <WhatThisIs v-if="(!me && route.path !== '/summary') || route.path === '/trust' || route.path === '/proof' || route.path === '/technical' || route.path === '/built'" />
-      <p v-if="me?.user.role === 'superadmin' && !me.user.twoStep && route.path !== '/account'" class="notice-quiet" style="margin-top: 1.5rem">Your password alone signs you in, and a superadmin has the widest access there is here. <NuxtLink to="/account#two-step">Turn on two-step sign-in</NuxtLink>: it takes a free app on your phone and about two minutes.</p>
+      <p v-if="me?.user.role === 'superadmin' && !me.held && !me.user.twoStep && route.path !== '/account'" class="notice-quiet" style="margin-top: 1.5rem">Your password alone signs you in, and a superadmin has the widest access there is here. <NuxtLink to="/account#two-step">Turn on two-step sign-in</NuxtLink>: it takes a free app on your phone and about two minutes.</p>
       <slot />
     </main>
     <footer class="foot">

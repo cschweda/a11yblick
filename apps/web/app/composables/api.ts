@@ -1,6 +1,8 @@
 export interface Me {
   user: { id: number; email: string; name: string; role: "superadmin" | "admin" | "editor" | "viewer"; theme: "dark" | "light" | "system"; timeZone?: string | null; twoStep?: boolean };
   csrf: string;
+  /** must set up two-step sign-in before anything else opens */
+  held?: boolean;
 }
 
 /** Who is signed in. Set on the server from the session; null on the sign-in pages. */

@@ -8,6 +8,7 @@ export default defineEventHandler(async (event) => {
   const now = new Date().toISOString();
   return {
     me: session.user.id,
+    twoStepRequired: auth.twoStepRequired(accounts),
     users: auth.listUsers(accounts),
     invitations: auth.listInvitations(accounts).map((i) => ({ ...i, site_ids: JSON.parse(i.site_ids) as number[], status: i.accepted_at ? "accepted" : i.revoked_at ? "revoked" : i.expires_at <= now ? "expired" : "waiting" })),
     sites,
