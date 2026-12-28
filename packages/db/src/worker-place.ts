@@ -1,4 +1,4 @@
-import { accessSync, closeSync, constants, openSync, realpathSync, statSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, openSync, realpathSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -28,10 +28,16 @@ function truePath(dbPath: string): string {
 export function takeWorkerPlace(dbPath: string): WorkerPlace | null {
   const path = `${truePath(dbPath)}.worker-lock`;
   const wrong = (why: string) => new Error(`the scanner's lock ${path} cannot be used: ${why}. Remove it while no scanner runs, and start again`);
+  let inode: number;
   try {
-    // Made here if need be. A file that can only be read would be "locked" by everybody at once.
-    closeSync(openSync(path, "a", 0o600));
-    accessSync(path, constants.R_OK | constants.W_OK);
+    // Made here if need be. A file that can only be read would be "locked" by everybody at once. The scanner,
+    // which opens unknown pages, can write to this folder: a link it left is not followed, nor a pipe waited for.
+    const { O_RDWR, O_CREAT, O_NOFOLLOW, O_NONBLOCK } = constants;
+    const file = openSync(path, O_RDWR | O_CREAT | O_NOFOLLOW | O_NONBLOCK, 0o600);
+    const facts = fstatSync(file);
+    closeSync(file);
+    if (!facts.isFile()) throw new Error("it is not a file");
+    inode = facts.ino;
   } catch (error) {
     throw wrong(error instanceof Error ? error.message : String(error));
   }
@@ -44,15 +50,17 @@ export function takeWorkerPlace(dbPath: string): WorkerPlace | null {
     if (/locked|busy/i.test(message)) return null;
     throw wrong(message);
   }
-  const inode = statSync(path).ino;
-  return {
-    held: () => {
-      try {
-        return statSync(path).ino === inode;
-      } catch {
-        return false;
-      }
-    },
-    leave: () => lock.close(),
+  const held = () => {
+    try {
+      const now = lstatSync(path);
+      return now.isFile() && now.ino === inode;
+    } catch {
+      return false;
+    }
   };
+  if (!held()) {
+    lock.close();
+    throw wrong("it was replaced while it was opened");
+  }
+  return { held, leave: () => lock.close() };
 }

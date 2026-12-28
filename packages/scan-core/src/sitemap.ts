@@ -194,8 +194,16 @@ export function parseSitemap(text: string, most: number = crawlConfig.sitemapMax
   }
 
   if (!kind) {
-    const lines = text.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^https?:\/\//i.test(line));
-    return { kind: "urlset", entries: lines.slice(0, most).map((loc) => ({ loc, lastmod: null })), ...(lines.length > most ? { cut: true as const } : {}) };
+    // Line by line: a list of all of them first would hold millions before the limit is looked at.
+    for (let from = 0; from < text.length; ) {
+      const end = text.indexOf("\n", from);
+      const line = text.slice(from, end === -1 ? text.length : end).trim();
+      from = end === -1 ? text.length : end + 1;
+      if (!/^https?:\/\//i.test(line)) continue;
+      if (entries.length >= most) return { kind: "urlset", entries, cut: true };
+      entries.push({ loc: line, lastmod: null });
+    }
+    return { kind: "urlset", entries };
   }
   return { kind, entries };
 }

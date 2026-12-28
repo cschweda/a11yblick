@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fork } from "node:child_process";
-import { chmodSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { chmodSync, existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import config from "../../../a11yblick.config.ts";
@@ -340,6 +341,14 @@ describe("the scanner's lock", () => {
       writeFileSync(`${path}.worker-lock`, "");
       chmodSync(`${path}.worker-lock`, 0o444);
       if (process.getuid?.() !== 0) expect(() => takeWorkerPlace(path)).toThrow(/cannot be used/);
+      // Nothing is made or opened through a link, and a pipe keeps nobody waiting.
+      rmSync(`${path}.worker-lock`, { force: true });
+      symlinkSync(join(dir, "elsewhere"), `${path}.worker-lock`);
+      expect(() => takeWorkerPlace(path)).toThrow(/cannot be used/);
+      expect(existsSync(join(dir, "elsewhere"))).toBe(false);
+      rmSync(`${path}.worker-lock`);
+      execFileSync("mkfifo", [`${path}.worker-lock`]);
+      expect(() => takeWorkerPlace(path)).toThrow(/cannot be used/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -384,6 +393,34 @@ describe("scans that are left, and scans that do not end", () => {
     }
     expect(state(db, bad)).toBe("failed");
     expect(alerts(db, { unseenOnly: true }).map((a) => a.kind)).toContain("scan-failed");
+  });
+
+  const crash = (db: Db, id: number): string | null => {
+    holdScan(db, id, true);
+    db.prepare("update scans set state = 'scanning' where id = ?").run(id);
+    return takeUpScans(db).find((s) => s.id === id)?.ended ?? null;
+  };
+
+  it("addresses it only lists, or gives up on, are no progress", () => {
+    const { db, ids } = set();
+    const [lists, gives] = ids as [number, number];
+    for (let i = 1; i <= config.crawl.scanLostAtMost; i++) {
+      frontierAdd(db, lists, `https://s0.test/new${i}`, { source: "sitemap", skip: "disallowed by robots.txt" });
+      frontierAdd(db, gives, `https://s1.test/bad${i}`, { source: "sitemap" });
+      db.prepare("update frontier set state = 'done', lost = ? where scan_id = ? and url = ?").run(config.crawl.lostAtMost, gives, `https://s1.test/bad${i}`);
+      for (const id of [lists, gives]) expect(crash(db, id) !== null, `${id} after ${i}`).toBe(i === config.crawl.scanLostAtMost);
+    }
+  });
+
+  it("one that gets on a little between crashes is ended as well, in the end", () => {
+    const { db, ids } = set();
+    let crashes = 0;
+    for (let ended: string | null = null; !ended && crashes < 200; crashes++) {
+      frontierAdd(db, ids[0]!, `https://s0.test/ok${crashes}`, { source: "sitemap" });
+      frontierDone(db, ids[0]!, `https://s0.test/ok${crashes}`);
+      ended = crash(db, ids[0]!);
+    }
+    expect(crashes).toBe(config.crawl.scanLostInAll);
   });
 
   it("stopping in good order is no crash", () => {

@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.71",
+  version: "1.0.72",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -702,9 +702,9 @@ export const crawl = {
   scansAtOnce: 2,
   /**
    * A scan that has been at work this long gives its place to whoever waits,
-   * and goes on after them where it stopped. Well above what the longest
-   * real scan takes (8 hours), so that only a site that is slow on purpose,
-   * or broken, notices.
+   * and goes on after them where it stopped. The longest full scan takes
+   * about 8 hours now; two early ones took 13 and 14. One that long loses
+   * nothing by it: it only lets others go in between.
    */
   turnHours: 12,
   /** After this many pages in a row that used up all the time a page has, the scan pauses and raises an alert. */
@@ -715,6 +715,8 @@ export const crawl = {
    * `lostAtMost`, so that a page that is to blame is given up first.
    */
   scanLostAtMost: 5,
+  /** And this many times in all, however much was read in between: a site can crash the scanner on every other page. */
+  scanLostInAll: 20,
   /** All the time a check of one page has: somebody waits for it, and others wait behind it. The slowest real page took 40 seconds. */
   spotPageMs: 120_000,
   /** Scan requests one person may have waiting, over all sites. A schedule is never refused, and joining a request that waits is always possible. */

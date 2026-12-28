@@ -207,7 +207,8 @@ export const releaseSite = (db: Db, siteId: number): void => void db.prepare("up
 
 /** A scan left without a worker, or that waits to go on. */
 export interface RestingScan { id: number; siteId: number; type: ScanType; lost: number; waitsSince: string | null; suspect: boolean }
-const DEALT = "(select count(*) from frontier f where f.scan_id = scans.id and f.state not in ('pending', 'claimed'))";
+// Only what the scanner has read to the end is progress: not an address it merely listed and left out, which a site can invent without end, nor one it gave up on.
+const DEALT = `(select count(*) from frontier f where f.scan_id = scans.id and f.lost < ${Math.floor(config.crawl.lostAtMost)} and (f.state = 'done' or (f.state = 'skipped' and f.reason = 'unchanged since its last scan')))`;
 
 /** Scans that may go on and that no worker holds; those a crash points to are marked `suspect`. */
 export const restingScans = (db: Db, held: number[] = []): RestingScan[] =>
@@ -227,12 +228,15 @@ export const isSuspect = (db: Db, scanId: number): boolean => (db.prepare(`selec
  */
 export function takeUpScans(db: Db): { id: number; pages: number; ended: string | null }[] {
   return transaction(db, () =>
-    (db.prepare(`select id, site_id, at_work, lost, lost_at, request_id, pages_found, ${DEALT} as dealt, exists (select 1 from frontier f where f.scan_id = scans.id) as listed from scans where state in ('discovering', 'scanning', 'finalizing', 'stalled') order by id`).all() as { id: number; site_id: number; at_work: number; lost: number; lost_at: number; request_id: number | null; pages_found: number; dealt: number; listed: number }[]).map((scan) => {
+    (db.prepare(`select id, site_id, at_work, lost, crashes, lost_at, request_id, pages_found, ${DEALT} as dealt, exists (select 1 from frontier f where f.scan_id = scans.id) as listed from scans where state in ('discovering', 'scanning', 'finalizing', 'stalled') order by id`).all() as { id: number; site_id: number; at_work: number; lost: number; crashes: number; lost_at: number; request_id: number | null; pages_found: number; dealt: number; listed: number }[]).map((scan) => {
       const pages = frontierReleaseAll(db, scan.id, true);
+      const crashes = scan.crashes + scan.at_work;
       const lost = !scan.at_work ? scan.lost : scan.dealt > scan.lost_at ? 1 : scan.lost + 1;
-      db.prepare("update scans set state = 'queued', at_work = 0, lost = ?, lost_at = ? where id = ?").run(lost, scan.at_work ? scan.dealt : scan.lost_at, scan.id);
+      db.prepare("update scans set state = 'queued', at_work = 0, lost = ?, crashes = ?, lost_at = ? where id = ?").run(lost, crashes, scan.at_work ? scan.dealt : scan.lost_at, scan.id);
       const ended =
-        lost >= config.crawl.scanLostAtMost
+        crashes >= config.crawl.scanLostInAll && lost < config.crawl.scanLostAtMost
+          ? `The scanner went down ${crashes} times while it was on this scan. The scan was ended so that others can go on.`
+          : lost >= config.crawl.scanLostAtMost
           ? `The scanner went down ${lost} times in a row while it was on this scan, and nothing was read in between. The scan was ended so that others can go on.`
           : scan.request_id === null && scan.pages_found > 0 && !scan.listed
             ? "The scan was run from the command line and was cut off. Which pages were left is not known, so it cannot go on."
