@@ -118,6 +118,14 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
               </dd>
             </div>
             <div>
+              <dt>Files linked</dt>
+              <template v-if="o.files">
+                <dd><NuxtLink :to="`/sites/${id}/files`" class="figure plain">{{ fmtInt(o.files.count) }}</NuxtLink></dd>
+                <dd class="small muted">PDF, Word, Excel and PowerPoint files that the pages visibly link to. Not in the score.<template v-if="!o.files.complete"> Not every page has been read for files yet.</template> <NuxtLink :to="`/sites/${id}/files`">See each file and its page</NuxtLink></dd>
+              </template>
+              <dd v-else class="small muted">Not known until the next scan.</dd>
+            </div>
+            <div>
               <dt>Marked false positive</dt>
               <dd><NuxtLink :to="`/sites/${id}/issues?state=false-positive`" class="figure plain">{{ fmtInt(o.falsePositiveIssues) }}</NuxtLink></dd>
               <dd class="small muted">{{ o.falsePositiveIssues === 1 ? "Issue" : "Issues" }} a reviewer took out of the score ({{ plural(o.score.falsePositives, "result") }}). <NuxtLink :to="`/sites/${id}/issues?state=false-positive`">Audit them</NuxtLink></dd>

@@ -2,6 +2,7 @@ import config from "../../../a11yblick.config.ts";
 import { normalizeUrl } from "@a11yblick/scan-core/light";
 import type { FileFacts } from "@a11yblick/scan-core/light";
 import type { Db } from "./open.ts";
+import { PAGE_GONE } from "./store.ts";
 import { csv, latestPages } from "./views.ts";
 import type { Csv } from "./views.ts";
 
@@ -91,11 +92,61 @@ export function dueFiles(db: Db, atMost: number, now: Date = new Date()): { id: 
     .all(before(config.files.askAgainDays), before(config.files.unclearAgainDays), atMost) as { id: number; url: string }[];
 }
 
+/** What is learned about a file. No clear answer teaches nothing: what was known of its size and date stays. */
 export function keepFileFacts(db: Db, id: number, facts: FileFacts, now: Date = new Date()): void {
+  if (facts.answer === "unknown") {
+    db.prepare("update files set checked_at = ?, answer = ?, http_status = ?, problem = ? where id = ?").run(now.toISOString(), facts.answer, facts.httpStatus, facts.problem, id);
+    return;
+  }
+  // Another size or date is another file: its grade is of the one before.
+  if (facts.answer === "file") db.prepare("update files set grade_due_at = null, grade_stale = grade is not null where id = ? and (size is not ? or modified_at is not ?)").run(id, facts.size, facts.modifiedAt);
   db.prepare("update files set checked_at = ?, answer = ?, http_status = ?, size = ?, modified_at = ?, problem = ? where id = ?").run(now.toISOString(), facts.answer, facts.httpStatus, facts.size, facts.modifiedAt, facts.problem, id);
 }
 
+// ------------------------------------------------- the grade of each
+
+/** What a File Accessibility Audit instance said of a file: its grade, that it cannot be graded, or that it could not be this time. */
+export type GradeAnswer = { is: "graded"; grade: string; score: number; reportUrl: string; expiresAt: string } | { is: "refused" | "later"; why: string };
+
+/** The next file to grade: there, visibly linked, and not graded yet or due again. Sites take turns. */
+export function gradeDue(db: Db, now: Date = new Date()): { id: number; url: string } | null {
+  const row = db
+    .prepare(
+      `select f.id, f.url from files f join sites s on s.id = f.site_id
+        where s.deleting_at is null and f.answer = 'file' and (f.grade_due_at is null or f.grade_due_at <= ?)
+          and exists (select 1 from ${LINKS} where l.file_id = f.id and l.shown = 1)
+        order by f.grade_due_at is not null, row_number() over (partition by f.site_id, f.grade_due_at is not null order by f.grade_due_at, f.id), f.id limit 1`,
+    )
+    .get(now.toISOString()) as { id: number; url: string } | undefined;
+  return row ? { ...row } : null;
+}
+
+export function keepGrade(db: Db, id: number, answer: GradeAnswer, now: Date = new Date()): void {
+  const { beforeReportEndsDays, undatedAgainDays, refusedAgainDays, laterAgainDays } = config.fileGrades;
+  const after = (days: number) => now.getTime() + days * DAY;
+  const due = (at: number) => new Date(at).toISOString();
+  if (answer.is === "graded") {
+    const file = db.prepare("select size, modified_at from files where id = ?").get(id) as { size: number | null; modified_at: string | null } | undefined;
+    const ends = Date.parse(answer.expiresAt) - beforeReportEndsDays * DAY;
+    const undated = file?.size === null && file.modified_at === null;
+    // Never sooner than tomorrow, whatever end the report gives.
+    const at = Math.max(undated ? Math.min(ends, after(undatedAgainDays)) : ends, after(laterAgainDays));
+    db.prepare("update files set grade = ?, grade_score = ?, graded_at = ?, report_url = ?, grade_stale = 0, not_graded = null, grade_due_at = ? where id = ?").run(answer.grade, answer.score, now.toISOString(), answer.reportUrl, due(at), id);
+  } else if (answer.is === "refused") db.prepare("update files set grade = null, grade_score = null, graded_at = null, report_url = null, grade_stale = 0, not_graded = ?, grade_due_at = ? where id = ?").run(answer.why, due(after(refusedAgainDays)), id);
+  else db.prepare("update files set not_graded = ?, grade_due_at = ? where id = ?").run(answer.why, due(after(laterAgainDays)), id);
+}
+
 // ------------------------------------------------- the lists
+
+export interface FileGrade {
+  grade: string;
+  score: number;
+  /** the full report of the File Auditor */
+  reportUrl: string | null;
+  at: string;
+  /** the file has changed since: this is of the one before, and it is being graded again */
+  changedSince: boolean;
+}
 
 export interface FileRow {
   id: number;
@@ -115,6 +166,11 @@ export interface FileRow {
   modifiedAt: string | null;
   checkedAt: string | null;
   problem: string | null;
+  /** a page to find it on: one that shows the link, when there is one */
+  page: { id: number; url: string };
+  grade: FileGrade | null;
+  /** why it has no grade, when that is known */
+  notGraded: string | null;
 }
 
 export interface FileFilter {
@@ -123,6 +179,8 @@ export interface FileFilter {
   kind?: FileKind;
   /** "broken": the link leads to no file */
   answer?: "broken" | "unknown";
+  /** one grade, or "none" */
+  grade?: string;
   q?: string;
   sort?: string;
   dir?: "asc" | "desc";
@@ -145,6 +203,12 @@ export interface FileList {
   full: boolean;
   /** files whose server has not been asked yet */
   waiting: number;
+  /** files with each grade, and those with none that are not known to be missing */
+  grades: Record<string, number>;
+  ungraded: number;
+  /** how the list is sorted */
+  sort: string;
+  dir: "asc" | "desc";
   /** pages whose links have been read for files, of the pages in the site's score */
   pagesRead: number;
   pagesInAll: number;
@@ -161,22 +225,27 @@ const SORTS = new Map<string, (f: FileRow) => string | number | null>([
   ["kind", (f) => f.kind],
   ["size", (f) => f.size],
   ["date", (f) => f.modifiedAt],
+  ["grade", (f) => f.grade?.score ?? null],
 ]);
 
 function allFiles(db: Db, siteId: number): FileRow[] {
   const rows = db
-    .prepare(`select f.*, sum(l.shown) as pages, sum(1 - l.shown) as hidden_pages from ${LINKS} join files f on f.id = l.file_id where f.site_id = ? group by f.id`)
-    .all(siteId) as { id: number; url: string; kind: FileKind; pages: number; hidden_pages: number; first_seen_at: string; answer: FileRow["answer"]; http_status: number | null; size: number | null; modified_at: string | null; checked_at: string | null; problem: string | null }[];
-  return rows.map((f) => ({ id: f.id, url: f.url, name: fileName(f.url), kind: f.kind, pages: f.pages, hiddenPages: f.hidden_pages, firstSeen: f.first_seen_at, answer: f.answer, httpStatus: f.http_status, size: f.size, modifiedAt: f.modified_at, checkedAt: f.checked_at, problem: f.problem }));
+    .prepare(`select f.*, sum(l.shown) as pages, sum(1 - l.shown) as hidden_pages, min((1 - l.shown) || p.url) as page_url, p.id as page_id from ${LINKS} join files f on f.id = l.file_id where f.site_id = ? group by f.id`)
+    .all(siteId) as { id: number; url: string; kind: FileKind; pages: number; hidden_pages: number; first_seen_at: string; answer: FileRow["answer"]; http_status: number | null; size: number | null; modified_at: string | null; checked_at: string | null; problem: string | null; page_url: string; page_id: number; grade: string | null; grade_score: number; graded_at: string; report_url: string | null; grade_stale: number; not_graded: string | null }[];
+  // One minimum in a query: SQLite then gives the other columns of the row it is from, so the id is that page's.
+  return rows.map((f) => ({ id: f.id, url: f.url, name: fileName(f.url), kind: f.kind, pages: f.pages, hiddenPages: f.hidden_pages, firstSeen: f.first_seen_at, answer: f.answer, httpStatus: f.http_status, size: f.size, modifiedAt: f.modified_at, checkedAt: f.checked_at, problem: f.problem, page: { id: f.page_id, url: f.page_url.slice(1) }, grade: f.grade === null || isBroken(f) ? null : { grade: f.grade, score: f.grade_score, reportUrl: f.report_url, at: f.graded_at, changedSince: f.grade_stale === 1 }, notGraded: f.not_graded }));
 }
 
 export function fileList(db: Db, siteId: number, filter: FileFilter = {}): FileList {
   const met = allFiles(db, siteId);
   const every = met.filter((f) => f.pages > 0);
   const q = filter.q?.trim().toLowerCase();
-  const rows = (filter.hidden ? met.filter((f) => f.pages === 0) : every).filter((f) => (!filter.kind || f.kind === filter.kind) && (!filter.answer || (filter.answer === "broken" ? isBroken(f) : f.answer === "unknown")) && (!q || f.url.toLowerCase().includes(q) || f.name.toLowerCase().includes(q)));
-  const key = SORTS.get(filter.sort ?? "") ?? SORTS.get("pages")!;
-  const way = (filter.dir ?? (filter.sort === "name" || filter.sort === "kind" || filter.sort === "date" ? "asc" : "desc")) === "desc" ? -1 : 1;
+  const rows = (filter.hidden ? met.filter((f) => f.pages === 0) : every).filter((f) => (!filter.kind || f.kind === filter.kind) && (!filter.answer || (filter.answer === "broken" ? isBroken(f) : f.answer === "unknown")) && (!filter.grade || (f.grade?.grade ?? "none") === filter.grade) && (!q || f.url.toLowerCase().includes(q) || f.name.toLowerCase().includes(q)));
+  // The worst grade first, once there are grades.
+  const sort = filter.sort && SORTS.has(filter.sort) ? filter.sort : every.some((f) => f.grade) ? "grade" : "pages";
+  const dir = filter.dir ?? (sort === "pages" || sort === "size" ? "desc" : "asc");
+  const key = SORTS.get(sort)!;
+  const way = dir === "desc" ? -1 : 1;
   rows.sort((a, b) => {
     const [x, y] = [key(a), key(b)];
     // What is not known comes last, whichever way the list runs.
@@ -186,7 +255,11 @@ export function fileList(db: Db, siteId: number, filter: FileFilter = {}): FileL
   const read = new Set((db.prepare("select id from pages where site_id = ? and links_read_at is not null").all(siteId) as { id: number }[]).map((r) => r.id));
   const pages = latestPages(db, siteId).filter((p) => p.included && !p.setAside);
   const kinds: Record<FileKind, number> = { pdf: 0, word: 0, excel: 0, powerpoint: 0 };
-  for (const f of every) kinds[f.kind]++;
+  const grades: Record<string, number> = {};
+  for (const f of every) {
+    kinds[f.kind]++;
+    if (f.grade) grades[f.grade.grade] = (grades[f.grade.grade] ?? 0) + 1;
+  }
   const limit = Math.min(Math.max(filter.limit ?? 50, 1), 500);
   const offset = Math.max(filter.offset ?? 0, 0);
   return {
@@ -199,9 +272,23 @@ export function fileList(db: Db, siteId: number, filter: FileFilter = {}): FileL
     kinds,
     broken: every.filter(isBroken).length,
     waiting: every.filter((f) => f.answer === null).length,
+    grades,
+    ungraded: every.filter((f) => !f.grade && !isBroken(f)).length,
+    sort,
+    dir,
     pagesRead: pages.filter((p) => read.has(p.pageId)).length,
     pagesInAll: pages.length,
   };
+}
+
+/** How many files a site's pages visibly link to; `complete` when every page in its score has been read for them. Null before any has. */
+export function filesLinked(db: Db, siteId: number): { count: number; complete: boolean } | null {
+  const read = db.prepare("select 1 from pages where site_id = ? and links_read_at is not null limit 1").get(siteId);
+  if (!read) return null;
+  const { count } = db.prepare(`select count(distinct l.file_id) as count from ${LINKS} where p.site_id = ? and l.shown = 1`).get(siteId) as { count: number };
+  const gone = [...PAGE_GONE].map((status) => `'${status}'`).join(", ");
+  const unread = db.prepare(`select 1 from pages where site_id = ? and links_read_at is null and set_aside_at is null and latest_scanned_result_id is not null and latest_status not in (${gone}) limit 1`).get(siteId);
+  return { count, complete: !unread };
 }
 
 /** One file, with every page that links to it; null when it is not one of the site's. */
@@ -216,12 +303,12 @@ const KIND_WORD: Record<FileKind, string> = { pdf: "PDF", word: "Word", excel: "
 const ANSWER_WORD = { file: "the file is there", missing: "not found", page: "opens a web page, not a file", unknown: "no clear answer" } as const;
 
 /** One row for each page that links to each file, so that every link is in it. */
-export function exportFiles(db: Db, siteId: number, filter: FileFilter = {}, now: Date = new Date()): Csv {
+export function exportFiles(db: Db, siteId: number, filter: FileFilter = {}, now: Date = new Date(), own: (report: string) => string | null = (report) => report): Csv {
   const { all } = fileList(db, siteId, filter);
   const linking = new Map<number, { url: string; shown: number }[]>();
   for (const { file_id, ...page } of db.prepare(`select l.file_id, p.url, l.shown from ${LINKS} where p.site_id = ? order by p.url`).all(siteId) as { file_id: number; url: string; shown: number }[]) linking.set(file_id, [...(linking.get(file_id) ?? []), page]);
   function* rows() {
-    for (const f of all) for (const page of linking.get(f.id) ?? []) yield [f.name, KIND_WORD[f.kind], f.url, page.url, page.shown ? "yes" : "no", f.pages, f.modifiedAt ?? "", f.size ?? "", f.answer ? ANSWER_WORD[f.answer] : "not asked yet", f.checkedAt ?? "", f.firstSeen];
+    for (const f of all) for (const page of linking.get(f.id) ?? []) yield [f.name, KIND_WORD[f.kind], f.url, page.url, page.shown ? "yes" : "no", f.pages, f.modifiedAt ?? "", f.size ?? "", f.answer ? ANSWER_WORD[f.answer] : "not asked yet", f.grade?.grade ?? "", f.grade?.score ?? "", f.grade?.at ?? "", (f.grade?.reportUrl && own(f.grade.reportUrl)) ?? "", f.grade?.changedSince ? "the file has changed since it was graded" : (f.grade ? "" : (f.notGraded ?? "")), f.checkedAt ?? "", f.firstSeen];
   }
-  return csv(db, siteId, "files", ["file", "kind", "file address", "linked from", "link visible on that page", "pages that show a link to it", "date its server gives", "size in bytes", "what its server answered", "asked at", "first seen by a scan"], rows(), now);
+  return csv(db, siteId, "files", ["file", "kind", "file address", "linked from", "link visible on that page", "pages that show a link to it", "date its server gives", "size in bytes", "what its server answered", "File Auditor grade", "File Auditor score", "graded at", "File Auditor report", "about the grade", "asked at", "first seen by a scan"], rows(), now);
 }

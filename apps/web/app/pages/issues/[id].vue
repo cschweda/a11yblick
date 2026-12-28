@@ -12,7 +12,7 @@ interface Example {
   height: number;
   mark: { n: number; x: number; y: number; w: number; h: number };
 }
-const { data, refresh, reread } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; issue: IssueDetail; example: Example | null; seen: Record<number, { shot: Pick<Example, "at" | "width" | "height">; place: Omit<Example["mark"], "n"> }>; pageSize: number; where: { id: number; url: string }[]; rescanPages: number; scanning: Scanning | null; progress: Progress }>(`/api/issues/${id}`, () => ({ page: route.query.page }));
+const { data, refresh, reread } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; canEdit: boolean; issue: IssueDetail; example: Example | null; seen: Record<number, { shot: Pick<Example, "at" | "width" | "height">; place: Omit<Example["mark"], "n"> }>; pageSize: number; where: { id: number; url: string }[]; rescanPages: number; scanning: Scanning | null; progress: Progress }>(`/api/issues/${id}`, () => ({ page: route.query.page }));
 const start = useListStart(() => data.value.pageSize);
 const issue = computed(() => data.value.issue);
 // Both engines, side by side: each one's rule for this, and whether it reported it on this site.

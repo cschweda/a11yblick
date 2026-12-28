@@ -16,6 +16,6 @@ export default heavyHandler(async (event) => {
   return lib.oneRead(db, () => {
     const { total, rows, countedAs, standing } = lib.engineDetail(db, siteId, { engine, outcome, ...(criterion ? { criterion } : {}), limit: 50, offset: (page - 1) * 50 });
     const { score, held, waiting } = lib.siteScore(db, siteId);
-    return { score, held, waiting, site: { id: site.id, name: site.name }, engine, outcome, criterion: criterion ?? null, total, rows, countedAs, standing, figures: lib.engineFigures(db, siteId), pageSize: 50 };
+    return { score, held, waiting, site: { id: site.id, name: site.name, baseUrl: site.base_url }, engine, outcome, criterion: criterion ?? null, total, rows, countedAs, standing, figures: lib.engineFigures(db, siteId), pageSize: 50 };
   });
 });

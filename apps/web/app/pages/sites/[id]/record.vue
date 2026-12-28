@@ -37,7 +37,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
 
 <template>
   <div class="record">
-    <SiteHead :site="{ id: r.site.id, name: r.site.name }" title="Record" own-print />
+    <SiteHead :site="{ id: r.site.id, name: r.site.name, baseUrl: r.site.address }" title="Record" own-print />
 
     <div class="noprint" style="display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; padding: 1.25rem 0">
       <UButton type="button" @click="print">Print, or save as PDF</UButton>

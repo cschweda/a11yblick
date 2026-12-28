@@ -15,5 +15,5 @@ export default heavyHandler(async (event) => {
   const groups = grouped ? lib.issueGroups(db, siteId, filter) : null;
   // Each issue with the addresses of the first pages it is on.
   const where = lib.issuePages(db, groups ? groups.groups.flatMap((g) => g.issues.map((i) => i.id)) : rows.map((i) => i.id));
-  return { site: { id: site.id, name: site.name }, canEdit, alsoShow: lib.alsoShown(db, siteId), where, scanning, progress, total: groups ? groups.total : total, rows, groups: groups?.groups ?? null, pageSize: filter.limit, criteria: lib.criteriaNames() };
+  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, canEdit, alsoShow: lib.alsoShown(db, siteId), where, scanning, progress, total: groups ? groups.total : total, rows, groups: groups?.groups ?? null, pageSize: filter.limit, criteria: lib.criteriaNames() };
 });

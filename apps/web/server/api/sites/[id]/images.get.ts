@@ -8,5 +8,5 @@ export default heavyHandler(async (event) => {
   const { site, siteId } = await siteOf(event);
   const { db, lib } = await core();
   const { limit, offset } = pageFilter(event);
-  return { site: { id: site.id, name: site.name }, count: lib.imagePages(db, siteId), pdfNote: lib.PDF_NOTE, pageSize: 50, ...lib.imageRows(db, siteId, { limit, offset }) };
+  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, count: lib.imagePages(db, siteId), pdfNote: lib.PDF_NOTE, pageSize: 50, ...lib.imageRows(db, siteId, { limit, offset }) };
 });

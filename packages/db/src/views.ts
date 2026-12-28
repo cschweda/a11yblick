@@ -17,6 +17,7 @@ import { isAA, leftByPage, listed } from "./standard.ts";
 import { focusGroupIds } from "./focus-pass.ts";
 import { crossGroupIds } from "./cross-pass.ts";
 import { sameAsShown, shownKey } from "./shown.ts";
+import { filesLinked } from "./files.ts";
 import { judged, PAGE_GONE, reportedFailure, ruleChanged, ruleStep, SET_ASIDE, siteScore } from "./store.ts";
 import type { EngineNote, Pair, SiteScore } from "./store.ts";
 import { BEYOND } from "./sites.ts";
@@ -207,6 +208,8 @@ export interface SiteSummary {
   pagesSetAside: number;
   why: string | null;
   pagesIncluded: number;
+  /** files its pages visibly link to (§17.2): not in the score */
+  files: { count: number; complete: boolean } | null;
   openIssues: { content: number; code: number; other: number };
   failing: Failing;
   /** the score each time it was settled, oldest first (the last 20), since the way of scoring last changed */
@@ -299,7 +302,7 @@ export function siteSummaries(db: Db, visible: number[] | null): SiteSummary[] {
     .map((row) => {
       const score = siteScore(db, row.id);
       const trend = (db.prepare("select at, score from (select id, at, score from score_history where site_id = ? and id >= ? order by id desc limit 20) order by id").all(row.id, ruleStep(db, row.id)) as { at: string; score: number | null }[]).map((r) => ({ at: r.at, score: r.score }));
-      return { id: row.id, name: row.name, baseUrl: row.base_url, score: score.score, provisional: score.provisional, pagesNotRead: score.pagesNotRead, pagesSetAside: score.pagesSetAside, why: score.why, held: score.held, waiting: score.waiting, pagesCovered: score.pagesCovered, pagesIncluded: score.pagesIncluded, openIssues: openByOwner(db, row.id), failing: failing(db, row.id), trend };
+      return { id: row.id, name: row.name, baseUrl: row.base_url, score: score.score, provisional: score.provisional, pagesNotRead: score.pagesNotRead, pagesSetAside: score.pagesSetAside, why: score.why, held: score.held, waiting: score.waiting, pagesCovered: score.pagesCovered, pagesIncluded: score.pagesIncluded, files: filesLinked(db, row.id), openIssues: openByOwner(db, row.id), failing: failing(db, row.id), trend };
     });
 }
 
@@ -373,6 +376,8 @@ export interface FixFirst {
 }
 
 export interface SiteOverview {
+  /** files its pages visibly link to (§17.2): not in the score */
+  files: { count: number; complete: boolean } | null;
   score: Omit<CoveredScore, "pagesExcluded"> & { pagesExcluded: number; excluded: { status: string; pages: number }[] };
   /** results older than the stale limit still count, and are said to (§7.3) */
   stale: { days: number; results: number };
@@ -549,6 +554,7 @@ export function siteOverview(db: Db, siteId: number, now: Date = new Date()): Si
 
   const { pagesExcluded, ...rest } = score;
   return {
+    files: filesLinked(db, siteId),
     score: { ...rest, pagesExcluded: pagesExcluded.length, excluded: [...excluded].map(([status, n]) => ({ status, pages: n })).sort((a, b) => b.pages - a.pages) },
     stale: { days: staleDays, results: stale },
     levels,
@@ -1960,6 +1966,8 @@ export interface PublicSummary {
     /** where the picture of its home page is, when there is one */
     picture: string | null;
     pages: number;
+    /** how many files its pages visibly link to: a count, never which, nor their grades */
+    files: { count: number; complete: boolean } | null;
     /** the score covers only the pages that were read: `pagesNotRead` pages have no result (§7.3) */
     provisional: boolean;
     /** pages that could not be read; above zero, the score is provisional */
@@ -2108,6 +2116,7 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
       picture: taken === null ? null : `/api/public/picture/${site.id}?v=${taken}`,
       provisional: score.provisional,
       pages: score.pagesIncluded,
+      files: filesLinked(db, site.id),
       pagesNotRead: score.pagesNotRead,
       pagesSetAside: score.pagesSetAside,
       partsLeftOut: partsLeftOut(db, site.id),

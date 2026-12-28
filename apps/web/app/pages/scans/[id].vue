@@ -3,7 +3,7 @@ import type { ScanListRow, ScanPageRow } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data } = await usePageData<{ site: { id: number; name: string }; scan: ScanListRow; total: number; pages: ScanPageRow[]; pageSize: number }>(`/api/scans/${id}`, () => ({ page: route.query.page, status: route.query.status }));
+const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; scan: ScanListRow; total: number; pages: ScanPageRow[]; pageSize: number }>(`/api/scans/${id}`, () => ({ page: route.query.page, status: route.query.status }));
 const start = useListStart(() => data.value.pageSize);
 const scan = computed(() => data.value.scan);
 const tz = useTimeZone();

@@ -4,7 +4,7 @@ import type { CriterionRow } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data } = await usePageData<{ site: { id: number; name: string }; rows: CriterionRow[] }>(`/api/sites/${id}/criteria`);
+const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; rows: CriterionRow[] }>(`/api/sites/${id}/criteria`);
 const STATUSES = ["failing", "needs review", "passing", "settled by a person", "not applicable", "not testable automatically"] as const;
 const status = computed(() => (typeof route.query.status === "string" ? route.query.status : ""));
 const level = computed(() => (typeof route.query.level === "string" ? route.query.level : ""));

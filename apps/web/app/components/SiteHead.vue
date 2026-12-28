@@ -1,27 +1,29 @@
 <script setup lang="ts">
-const props = defineProps<{ site: { id: number; name: string }; title?: string; /** the screen has a print button of its own */ ownPrint?: boolean }>();
+import type { SiteLink } from "~/utils/site-nav";
+const props = defineProps<{ site: { id: number; name: string; baseUrl: string }; title?: string; /** the screen has a print button of its own */ ownPrint?: boolean }>();
 const route = useRoute();
 const names = useState<Record<number, string>>("site-names", () => ({}));
 names.value = { ...names.value, [props.site.id]: props.site.name };
 const base = computed(() => `/sites/${props.site.id}`);
-const links = computed(() => [
-  { to: base.value, label: "Overview", exact: true },
-  { to: `${base.value}/criteria`, label: "Success criteria" },
-  { to: `${base.value}/issues`, label: "Issues" },
-  { to: `${base.value}/pages`, label: "Pages" },
-  { to: `${base.value}/scans`, label: "Scans" },
-  { to: `${base.value}/review`, label: "Needs review" },
-  { to: `${base.value}/approvals`, label: "Manual approvals" },
-  { to: `${base.value}/images`, label: "Images of text" },
-  { to: `${base.value}/others`, label: "Third-party content" },
-  { to: `${base.value}/files`, label: "Files" },
-  { to: `${base.value}/notes`, label: "Notes" },
-  { to: `${base.value}/record`, label: "Record" },
-  { to: `${base.value}/evidence`, label: "For auditors" },
-  { to: `${base.value}/check`, label: "Check a page" },
-  { to: `${base.value}/settings`, label: "Settings" },
-]);
-const current = (link: { to: string; exact?: boolean }) => (link.exact ? route.path.replace(/\/$/, "") === link.to : route.path.startsWith(link.to));
+const nav = computed(() => siteNav(props.site.id));
+const all = computed(() => nav.value.flatMap((entry) => ("links" in entry ? entry.links : [entry])));
+const current = (link: SiteLink) => (link.exact ? route.path.replace(/\/$/, "") === link.to : route.path === link.to || route.path.startsWith(`${link.to}/`));
+const here = (links: SiteLink[]) => links.find(current)?.label;
+
+// Only one menu is open at a time; Escape, a click elsewhere, leaving it with the keyboard and following a link each close it.
+const bar = ref<HTMLElement | null>(null);
+const open = () => [...(bar.value?.querySelectorAll<HTMLDetailsElement>("details[open]") ?? [])];
+const close = (but?: Node | null) => open().forEach((menu) => (but && menu.contains(but) ? undefined : (menu.open = false)));
+function escape() {
+  const [menu] = open();
+  if (!menu) return;
+  menu.open = false;
+  menu.querySelector("summary")?.focus();
+}
+const outside = (event: Event) => close(event.target as Node);
+onMounted(() => document.addEventListener("click", outside));
+onBeforeUnmount(() => document.removeEventListener("click", outside));
+watch(() => route.fullPath, () => close());
 useHead({ title: `${props.title ? `${props.title} · ` : ""}${props.site.name} · a11yblick` });
 </script>
 
@@ -30,12 +32,27 @@ useHead({ title: `${props.title ? `${props.title} · ` : ""}${props.site.name} �
     <div style="padding: 2.25rem 0 1.5rem">
       <p class="label"><NuxtLink to="/" class="plain">Sites</NuxtLink> / {{ title ? "" : "Site" }}<NuxtLink v-if="title" :to="base" class="plain">{{ site.name }}</NuxtLink></p>
       <h1>{{ title ?? site.name }}</h1>
+      <p class="sitehead-url"><span class="sr-only">The website: </span><OpenPage :url="site.baseUrl" whole /></p>
       <PrintReport v-if="!ownPrint" :site="site.name" :title="title ?? 'Overview'" style="margin-top: 1rem" />
     </div>
-    <nav class="subnav" :aria-label="`${site.name}`">
-      <ul>
-        <li v-for="link in links" :key="link.to"><NuxtLink :to="link.to" :aria-current="current(link) ? 'page' : undefined">{{ link.label }}</NuxtLink></li>
+    <nav ref="bar" class="subnav" :aria-label="`${site.name}`" @keydown.esc="escape" @focusin="close($event.target as Node)">
+      <ul class="subnav-wide">
+        <li v-for="entry in nav" :key="entry.label">
+          <details v-if="'links' in entry" class="menu">
+            <summary :data-current="here(entry.links) ? '' : undefined">{{ entry.label }}{{ here(entry.links) ? `: ${here(entry.links)}` : "" }}</summary>
+            <ul>
+              <li v-for="link in entry.links" :key="link.to"><NuxtLink :to="link.to" :aria-current="current(link) ? 'page' : undefined">{{ link.label }}</NuxtLink></li>
+            </ul>
+          </details>
+          <NuxtLink v-else :to="entry.to" :aria-current="current(entry) ? 'page' : undefined">{{ entry.label }}</NuxtLink>
+        </li>
       </ul>
+      <details class="menu subnav-narrow">
+        <summary data-current>Site menu{{ here(all) ? `: ${here(all)}` : "" }}</summary>
+        <ul>
+          <li v-for="link in all" :key="link.to"><NuxtLink :to="link.to" :aria-current="current(link) ? 'page' : undefined">{{ link.label }}</NuxtLink></li>
+        </ul>
+      </details>
     </nav>
   </div>
 </template>

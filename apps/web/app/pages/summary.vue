@@ -65,6 +65,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
           <p class="mono muted">{{ site.address }}</p>
           <dl class="pub-facts">
             <div><dt>Web pages tested</dt><dd>{{ fmtInt(site.pages) }}</dd></div>
+            <div v-if="site.files"><dt>Files linked<span class="sr-only"> from those pages</span> (not in the score)</dt><dd>{{ site.files.complete ? "" : "At least " }}{{ fmtInt(site.files.count) }}</dd></div>
             <div><dt>Times checked</dt><dd>{{ fmtInt(site.scans) }}</dd></div>
             <div><dt>Last checked</dt><dd><AppTime v-if="site.lastScanAt" :at="site.lastScanAt" /><span v-else>Not yet</span></dd></div>
           </dl>
@@ -205,7 +206,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
           </div>
           <div>
             <h3>How to read a score</h3>
-            <p>A web page is one address on the site, such as its home page or a news article. Files offered for download, such as PDF or Word documents, are not web pages: they are not tested here and are in no figure.</p>
+            <p>A web page is one address on the site, such as its home page or a news article. Files offered for download, such as PDF or Word documents, are not web pages. They are not tested here and are not in any score. “Files linked” is the number of PDF, Word, Excel and PowerPoint files that the site’s web pages visibly link to, as each page was last read.</p>
             <p>Each web page that is read is tested by both engines, each against the WCAG 2.1 Level A and AA requirements that its own rules address. A failure found by either engine counts, subject to the two exceptions under “How the two are combined”. A test with a question that no person has judged a pass waits for a person, unless another result makes it fail. The score is the tests that passed, as a share of those that passed, failed or wait for a person: the share that is confirmed as passed. A score of 100 is shown only when every page in scope has been read, no counted test failed, and no reported Level A or AA question remains unresolved. Otherwise the score is 99.9 at most, however small the share that is left.</p>
             <p>Each web page’s result is written, when it is scanned, to a ledger designed so that a later change can be detected, and is kept for seven years by default. <NuxtLink to="/technical#t-ledger">How that works</NuxtLink></p>
             <p>Automated testing can evaluate only part of the standard. A person must evaluate, for example, whether the description of an image is meaningful, or whether a page can be used with a keyboard alone. A score is evidence of the results of the automated tests on the pages read. It is not a determination that a site conforms to WCAG or complies with a law.</p>

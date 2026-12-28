@@ -5,7 +5,7 @@ import type { Progress, Scanning } from "../../../../composables/scan";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, reread } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; alsoShow: string[]; scanning: Scanning | null; progress: Progress; where: Record<number, { id: number; url: string }[]>; total: number; rows: IssueRow[]; groups: IssueGroup[] | null; pageSize: number; criteria: { id: string; title: string }[] }>(`/api/sites/${id}/issues`, () => ({ ...route.query }));
+const { data, reread } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; canEdit: boolean; alsoShow: string[]; scanning: Scanning | null; progress: Progress; where: Record<number, { id: number; url: string }[]>; total: number; rows: IssueRow[]; groups: IssueGroup[] | null; pageSize: number; criteria: { id: string; title: string }[] }>(`/api/sites/${id}/issues`, () => ({ ...route.query }));
 const start = useListStart(() => data.value.pageSize);
 // Fixed it? Each open issue has a button that scans its pages again; asked
 // for several, they become one scan. The list is read again when it ends.

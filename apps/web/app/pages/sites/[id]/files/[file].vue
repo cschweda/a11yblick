@@ -3,7 +3,7 @@
 import type { FileRow } from "@a11yblick/db";
 
 const { id, file } = useRoute().params;
-const { data } = await usePageData<{ site: { id: number; name: string }; file: FileRow; pages: { id: number; url: string; readAt: string; shown: boolean }[] }>(`/api/sites/${Number(id)}/files/${Number(file)}`);
+const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; file: FileRow; pages: { id: number; url: string; readAt: string; shown: boolean }[] }>(`/api/sites/${Number(id)}/files/${Number(file)}`);
 </script>
 
 <template>
@@ -14,6 +14,7 @@ const { data } = await usePageData<{ site: { id: number; name: string }; file: F
       <p class="mono" style="overflow-wrap: anywhere"><a :href="data.file.url" rel="noopener noreferrer">{{ data.file.url }}</a></p>
       <p v-if="fileTrouble(data.file)"><strong>{{ fileTrouble(data.file) }}</strong></p>
       <dl class="facts" style="margin: 1rem 0 1.25rem">
+        <div><dt>Grade</dt><dd><FileGrade :file="data.file" /></dd></div>
         <div><dt>Kind</dt><dd>{{ FILE_KIND[data.file.kind] }}</dd></div>
         <div><dt>Date its server gives</dt><dd><FileDate :file="data.file" /></dd></div>
         <div><dt>Size</dt><dd>{{ fmtSize(data.file.size) }}</dd></div>
@@ -23,7 +24,7 @@ const { data } = await usePageData<{ site: { id: number; name: string }; file: F
       <p class="small muted">Files are not in this site’s score. <NuxtLink :to="`/sites/${data.site.id}/files`">All files</NuxtLink></p>
     </section>
     <h2>{{ data.file.pages ? `Visibly linked from ${plural(data.file.pages, "page")}` : "No page shows a link to this file" }}</h2>
-    <p v-if="data.file.hiddenPages">{{ plural(data.file.hiddenPages, "page") }} {{ data.file.hiddenPages === 1 ? "has" : "have" }} a link to it only in a part that is not visible when the page opens, such as a closed section or a menu.</p>
+    <p v-if="data.file.hiddenPages">{{ plural(data.file.hiddenPages, "page") }} {{ data.file.hiddenPages === 1 ? "has" : "have" }} a link to it only in a hidden part, with no button or tab in the page’s code that opens it.</p>
     <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
         <caption class="sr-only">Pages that link to this file</caption>

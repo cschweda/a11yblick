@@ -16,5 +16,5 @@ export default heavyHandler(async (event) => {
   const shot = found ? { at: found.at, scanId: found.scanId, width: found.width, height: found.height, cut: found.cut, marks: found.marks, unmarked: found.unmarked } : null;
   const said = lib.pageReading(db, page.id);
   const reading = said && { ...said, reportUrl: ownReport(said.reportUrl) };
-  return { site: { id: site.id, name: site.name }, canEdit, isAdmin, page, shot, scanning, progress, reading };
+  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, canEdit, isAdmin, page, shot, scanning, progress, reading };
 });

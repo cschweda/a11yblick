@@ -53,6 +53,7 @@ describe("what NVDA said, from Voicecap", () => {
     expect(pageReading(db, home)).toMatchObject({ readOn: "2026-11-04", screenReader: "NVDA", reportUrl: where.url, problems: 0 });
     expect(pageReading(db, about)).not.toBeNull();
     expect(pageReading(db, other)).toBeNull();
+    expect(siteReadings(db, siteId)!.notRead).toEqual([{ id: expect.any(Number), url: expect.stringMatching(/^https:/) }]);
     expect(siteReadings(db, siteId)).toMatchObject({ pages: 2, of: 3, problemPages: 0, first: "2026-11-04", last: "2026-11-04" });
     expect(readingsKept(db)).toEqual([{ address: "https://dvfr.example.org/", shared: where.shared }]);
   });
