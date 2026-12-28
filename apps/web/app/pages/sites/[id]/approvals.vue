@@ -5,7 +5,7 @@ import type { Approval, Approvals, ApprovedPlace } from "@a11yblick/db";
 
 const route = useRoute();
 const id = Number(route.params.id);
-const { data } = await usePageData<{ site: { id: number; name: string }; at: string; pageSize: number; one: { act: Approval; total: number; places: ApprovedPlace[] } | null; list: Approvals | null }>(() => {
+const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; at: string; pageSize: number; one: { act: Approval; total: number; places: ApprovedPlace[] } | null; list: Approvals | null }>(() => {
   const query = new URLSearchParams(Object.entries(route.query).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : [])));
   return `/api/sites/${id}/approvals${query.size ? `?${query}` : ""}`;
 });

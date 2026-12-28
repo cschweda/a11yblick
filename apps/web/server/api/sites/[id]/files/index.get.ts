@@ -10,5 +10,5 @@ export default heavyHandler(async (event) => {
   const { db, lib } = await core();
   const filter = fileFilter(event);
   const { all: _, ...list } = lib.fileList(db, siteId, filter);
-  return { site: { id: site.id, name: site.name }, ...list, rows: list.rows.map(withOwnReport), grader: fileAuditHome()?.host ?? null, pageSize: filter.limit };
+  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, ...list, rows: list.rows.map(withOwnReport), grader: fileAuditHome()?.host ?? null, pageSize: filter.limit };
 });

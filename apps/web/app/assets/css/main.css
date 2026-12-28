@@ -367,6 +367,7 @@ a:hover { color: var(--accent); }
 .openpage:hover { color: var(--accent); }
 .openpage svg, .openwhole svg { width: 1rem; height: 1rem; }
 .openwhole { overflow-wrap: anywhere; }
+.sitehead-url { margin: 0.75rem 0 0; font-size: 1.0625rem; }
 .openwhole svg { display: inline; vertical-align: -0.15em; }
 @media print { .openwhole svg { display: none; } }
 .iconbtn:hover { border-color: var(--accent); color: var(--accent); }

@@ -3,7 +3,7 @@ import type { ImagePages, ImageRow } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data } = await usePageData<{ site: { id: number; name: string }; count: ImagePages; pdfNote: string; total: number; rows: ImageRow[]; pageSize: number }>(`/api/sites/${id}/images`, () => ({ page: route.query.page }));
+const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; count: ImagePages; pdfNote: string; total: number; rows: ImageRow[]; pageSize: number }>(`/api/sites/${id}/images`, () => ({ page: route.query.page }));
 const start = useListStart(() => data.value.pageSize);
 const mayDownload = useMayDownload();
 const history = computed(() => [...data.value.count.history].reverse().slice(0, 12));

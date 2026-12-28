@@ -12,6 +12,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 - **Each file has a grade, and the grade opens the full report.** Where the instance names a File Accessibility Audit site (`A11YBLICK_FILE_AUDIT_URL`), it grades every file that a page visibly links to. The Files page shows the grade, worst first, and a click opens the report that says what was found in that file. Each row also names a page the file is on.
 - **The number of files stands beside the score** on the Sites screen, each site's overview and the public summary. On the public summary it is a count only.
+- **Each site's address stands under its name** on every screen of the site, and opens the website in a new tab.
 
 Files and their grades are not in the score, and no score changes with this version.
 

@@ -35,5 +35,5 @@ export default heavyHandler(async (event) => {
   }
   // How many pages a scan would read again to see whether this is fixed.
   const rescanPages = lib.issueRescanPages(db, issue.id)?.urls.length ?? 0;
-  return { site: { id: site.id, name: site.name }, canEdit, issue, example, seen, pageSize: 100, where: lib.issuePages(db, [issue.id])[issue.id] ?? [], rescanPages, scanning, progress };
+  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, canEdit, issue, example, seen, pageSize: 100, where: lib.issuePages(db, [issue.id])[issue.id] ?? [], rescanPages, scanning, progress };
 });

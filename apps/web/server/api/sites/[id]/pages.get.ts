@@ -10,5 +10,5 @@ export default heavyHandler(async (event) => {
   const { scanning, progress } = standingOf(db, lib, siteId);
   const filter = pageFilter(event);
   const { total, rows } = lib.pageList(db, siteId, filter);
-  return { site: { id: site.id, name: site.name }, canEdit, scanning, progress, total, rows, pageSize: filter.limit };
+  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, canEdit, scanning, progress, total, rows, pageSize: filter.limit };
 });

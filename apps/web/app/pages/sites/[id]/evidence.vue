@@ -20,7 +20,7 @@ const admin = computed(() => me.value?.user.role === "admin");
 
 <template>
   <div class="evidence">
-    <SiteHead :site="{ id: e.site.id, name: e.site.name }" title="For auditors" />
+    <SiteHead :site="{ id: e.site.id, name: e.site.name, baseUrl: e.site.address }" title="For auditors" />
 
     <section class="section panel" aria-labelledby="ev-now">
       <h2 id="ev-now">{{ e.site.name }}</h2>

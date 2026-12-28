@@ -10,5 +10,5 @@ export default heavyHandler(async (event) => {
   const status = oneOf(q.status, ["scanned", "unstable", "failed", "blocked", "gone", "redirected-out", "not-html", "skipped"] as const);
   const detail = lib.scanDetail(db, id, { ...(status ? { status } : {}), limit: 100, offset: (page - 1) * 100 });
   if (!detail) return fail(404, "Not found.");
-  return { site: { id: site.id, name: site.name }, ...detail, pageSize: 100 };
+  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, ...detail, pageSize: 100 };
 });

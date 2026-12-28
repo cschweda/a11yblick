@@ -9,7 +9,7 @@ const id = Number(useRoute().params.id);
 const route = useRoute();
 const { data, refresh } = await usePageData<{ canEdit: boolean; isAdmin: boolean; neverScanned: boolean; settings: Settings; timeZone: string }>(`/api/sites/${id}/settings`);
 const s = data.value.settings;
-const site = computed(() => ({ id, name: data.value.settings.name }));
+const site = computed(() => ({ id, name: data.value.settings.name, baseUrl: data.value.settings.baseUrl }));
 const off = !data.value.canEdit;
 
 const form = reactive({

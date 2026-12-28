@@ -11,7 +11,7 @@ export default heavyHandler(async (event) => {
   const { db, lib } = await core();
   const filter = approvalFilter(event);
   const key = text(getQuery(event).act, 20);
-  const head = { site: { id: site.id, name: site.name }, at: new Date().toISOString(), pageSize: filter.limit };
+  const head = { site: { id: site.id, name: site.name, baseUrl: site.base_url }, at: new Date().toISOString(), pageSize: filter.limit };
   if (key) {
     const one = lib.approval(db, siteId, key, filter);
     if (!one) return fail(404, "This approval no longer stands, or was given in another way since.");

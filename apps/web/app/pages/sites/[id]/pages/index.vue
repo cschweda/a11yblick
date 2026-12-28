@@ -5,7 +5,7 @@ import type { Progress, Scanning } from "../../../../composables/scan";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, reread } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; scanning: Scanning | null; progress: Progress; total: number; rows: PageRow[]; pageSize: number }>(`/api/sites/${id}/pages`, () => ({ ...route.query }));
+const { data, reread } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; canEdit: boolean; scanning: Scanning | null; progress: Progress; total: number; rows: PageRow[]; pageSize: number }>(`/api/sites/${id}/pages`, () => ({ ...route.query }));
 const start = useListStart(() => data.value.pageSize);
 const sort = computed(() => (typeof route.query.sort === "string" ? route.query.sort : "failed"));
 const dir = computed<"asc" | "desc">(() => (route.query.dir === "asc" || route.query.dir === "desc" ? route.query.dir : ["url", "status", "score"].includes(sort.value) ? "asc" : "desc"));

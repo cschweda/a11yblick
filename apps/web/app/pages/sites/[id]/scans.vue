@@ -3,7 +3,7 @@ import type { ScanListRow, SiteStatus } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, refresh } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; isAdmin: boolean; total: number; rows: ScanListRow[]; pageSize: number; status: SiteStatus }>(`/api/sites/${id}/scans`, () => ({ page: route.query.page }));
+const { data, refresh } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; canEdit: boolean; isAdmin: boolean; total: number; rows: ScanListRow[]; pageSize: number; status: SiteStatus }>(`/api/sites/${id}/scans`, () => ({ page: route.query.page }));
 const start = useListStart(() => data.value.pageSize);
 const { statuses } = useLive();
 const status = computed(() => statuses.value[id] ?? data.value.status);

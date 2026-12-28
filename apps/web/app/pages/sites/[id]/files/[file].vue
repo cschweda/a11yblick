@@ -3,7 +3,7 @@
 import type { FileRow } from "@a11yblick/db";
 
 const { id, file } = useRoute().params;
-const { data } = await usePageData<{ site: { id: number; name: string }; file: FileRow; pages: { id: number; url: string; readAt: string; shown: boolean }[] }>(`/api/sites/${Number(id)}/files/${Number(file)}`);
+const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; file: FileRow; pages: { id: number; url: string; readAt: string; shown: boolean }[] }>(`/api/sites/${Number(id)}/files/${Number(file)}`);
 </script>
 
 <template>

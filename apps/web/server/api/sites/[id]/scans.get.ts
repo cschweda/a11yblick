@@ -6,5 +6,5 @@ export default defineEventHandler(async (event) => {
   const { db, lib } = await core();
   const page = pageNum(getQuery(event).page);
   const { total, rows } = lib.scanList(db, siteId, { limit: 50, offset: (page - 1) * 50 });
-  return { site: { id: site.id, name: site.name }, canEdit, isAdmin, total, rows, pageSize: 50, status: lib.siteStatus(db, siteId) };
+  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, canEdit, isAdmin, total, rows, pageSize: 50, status: lib.siteStatus(db, siteId) };
 });

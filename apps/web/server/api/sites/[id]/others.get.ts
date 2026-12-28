@@ -6,5 +6,5 @@ import { siteOf } from "../../../utils/http";
 export default heavyHandler(async (event) => {
   const { site, siteId } = await siteOf(event);
   const { db, lib, shots } = await core();
-  return { site: { id: site.id, name: site.name }, ...lib.othersReport(db, siteId, shots) };
+  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, ...lib.othersReport(db, siteId, shots) };
 });

@@ -5,7 +5,7 @@ import type { FileList } from "@a11yblick/db";
 const id = Number(useRoute().params.id);
 const route = useRoute();
 const mayDownload = useMayDownload();
-const { data } = await usePageData<{ site: { id: number; name: string }; pageSize: number; grader: string | null } & Omit<FileList, "all">>(`/api/sites/${id}/files`, () => ({ ...route.query }));
+const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; pageSize: number; grader: string | null } & Omit<FileList, "all">>(`/api/sites/${id}/files`, () => ({ ...route.query }));
 const start = useListStart(() => data.value.pageSize);
 const sort = computed(() => data.value.sort);
 const dir = computed(() => data.value.dir);

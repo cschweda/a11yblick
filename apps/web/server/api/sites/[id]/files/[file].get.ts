@@ -9,5 +9,5 @@ export default heavyHandler(async (event) => {
   const { db, lib } = await core();
   const found = lib.fileDetail(db, siteId, num(getRouterParam(event, "file")) || 0);
   if (!found) return fail(404, "No page of this site links to that file any more.");
-  return { site: { id: site.id, name: site.name }, pages: found.pages, file: withOwnReport(found.file) };
+  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, pages: found.pages, file: withOwnReport(found.file) };
 });

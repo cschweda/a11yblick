@@ -12,7 +12,7 @@ interface Shot {
   unmarked: number;
   marks: { n: number; path: string }[];
 }
-const { data, refresh, reread } = await usePageData<{ site: { id: number; name: string }; canEdit: boolean; isAdmin: boolean; page: PageDetail; shot: Shot | null; scanning: Scanning | null; progress: Progress; reading: (Omit<PageReading, "reportUrl"> & { reportUrl: string | null }) | null }>(`/api/pages/${id}`);
+const { data, refresh, reread } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; canEdit: boolean; isAdmin: boolean; page: PageDetail; shot: Shot | null; scanning: Scanning | null; progress: Progress; reading: (Omit<PageReading, "reportUrl"> & { reportUrl: string | null }) | null }>(`/api/pages/${id}`);
 const numberOf = (path: string | null) => (path ? (data.value.shot?.marks.find((m) => m.path === path)?.n ?? null) : null);
 const page = computed(() => data.value.page);
 const open = computed(() => page.value.findings.filter((f) => f.state === "open"));
