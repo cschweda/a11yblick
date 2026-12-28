@@ -11,7 +11,8 @@ export default defineEventHandler(async (event) => {
     isAdmin,
     isSuper,
     // Whether a webhook is kept, and for which project; never the webhook, which is a secret.
-    rebuildProject: isSuper ? (auth.rebuildHook(accounts, siteId)?.project ?? null) : null,
+    rebuildProject: isSuper ? auth.rebuildProject(accounts, siteId) : null,
+    rebuildHooked: isSuper && auth.rebuildHook(accounts, siteId) !== null,
     // Whether the public summary may name its files.
     fileNames: !auth.publicSettings(accounts).filesUnnamed.includes(siteId),
     // Until its first scan is asked for, the screen puts that first.

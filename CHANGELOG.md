@@ -6,6 +6,21 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.67] - 2026-12-28
+
+### Added
+
+- **A Netlify badge beside the rebuild button.** On a site with a webhook, the overview shows the state of its newest build on Netlify, whoever started it: published, rebuilding, failed or canceled. It is read again every five seconds. While a rebuild started here lasts, a blue box below shows a moving bar and the time so far. The button now reads “Rebuild, then scan what changed”.
+- **A site’s Netlify project ID can be saved before its webhook,** and stays when the webhook is removed. Where none is saved, the form looks for it on Netlify by the site’s address and fills it in; it is saved only with the form. Netlify does not tell it for every project, and then the field stays empty. It is not looked for where a site is only a part of an address, because the answer could be another site’s project, nor for a site on an internal network.
+
+### Changed
+
+- **A saved webhook shows as a row of dots** in the site’s settings. It is still never sent to the browser. The instructions name Netlify’s new screens.
+
+### Fixed
+
+- **Browsers no longer fill the webhook and project ID fields with the reader’s own email address and password.** The webhook’s field was a password field, which browsers fill in by themselves.
+
 ## [1.0.66] - 2026-12-28
 
 ### Added

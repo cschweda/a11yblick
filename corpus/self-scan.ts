@@ -84,7 +84,7 @@ r.db
   .run(r.siteId, page.id, scan.id, scan.id);
 // Files the page links to: one there, one gone, one not asked about yet, one on another organization's server.
 auth.setOwnFileServers(accounts, ["files.example.org"]);
-// A webhook that starts nothing: no rebuild is under way, so Netlify is never asked.
+// A webhook that starts nothing. The badge beside the button is read through lib/no-netlify.mjs, which says that a build is running.
 auth.setRebuildHook(accounts, r.siteId, { hook: "https://api.netlify.com/build_hooks/0123456789abcdef01234567", project: "00000000-1111-4222-8333-444444444444" });
 auth.keepRebuild(accounts, r.siteId, { state: "failed", by: admin.email, byName: "Self Scan", byRole: "superadmin", askedAt: "2026-12-28T18:00:00Z", seen: true, endedAt: "2026-12-28T18:04:00Z", why: "The build failed on Netlify.", site: "unchanged" });
 recordFiles(r.db, r.siteId, page.id, ["https://files.example.org/uploads/annual-report-with-a-very-long-name-that-must-wrap_3033aa649b.pdf", "https://files.example.org/uploads/form.docx", "https://files.example.org/uploads/budget.xlsx", "https://files.example.org/uploads/closed.pdf", "https://budget.example.gov/documents/zz-state-budget-book.pdf", ...Array.from({ length: 12 }, (_, i) => `https://files.example.org/uploads/minutes-${i + 1}.pdf`)], ["https://files.example.org/uploads/closed.pdf"]);
@@ -111,7 +111,7 @@ const session = auth.createSession(accounts, admin.id);
 
 const port = await freePort();
 const origin = `http://localhost:${port}`;
-const server = spawn(process.execPath, [join(web, ".output/server/index.mjs")], {
+const server = spawn(process.execPath, ["--import", new URL("./lib/no-netlify.mjs", import.meta.url).href, join(web, ".output/server/index.mjs")], {
   cwd: web,
   env: { PATH: process.env.PATH ?? "", A11YBLICK_INSECURE_COOKIE: "1", A11YBLICK_APP_DIR: web, A11YBLICK_DB: r.dbPath, A11YBLICK_ACCOUNTS_DB: join(r.dir, "accounts.db"), A11YBLICK_BACKUPS: join(r.dir, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(port), TZ: "America/Chicago", A11YBLICK_FILE_AUDIT_URL: "https://files.example.org" },
   stdio: ["ignore", "ignore", "inherit"],

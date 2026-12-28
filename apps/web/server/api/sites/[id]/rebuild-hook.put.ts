@@ -8,7 +8,7 @@ export default defineEventHandler(async (event) => {
   const body = ((await readBody(event)) ?? {}) as Record<string, unknown>;
   const { accounts, auth } = await core();
   if (body.remove === true) {
-    auth.forgetRebuilds(accounts, siteId);
+    auth.removeRebuildHook(accounts, siteId);
     await record(event, "site.rebuild-hook-removed", `site:${siteId}`);
   } else {
     await attempt(() => auth.setRebuildHook(accounts, siteId, { hook: text(body.hook, 400), project: text(body.project, 100) }));

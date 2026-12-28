@@ -959,6 +959,6 @@ export function endSharedReport(db: Db, siteId: number, id: number, now: Date = 
 export { addNote, allNotes, carryNoteEntries, carryNotes, noteEntries, exportNotes, NOTE_MAX, NOTE_OUTCOME_WORDS, NOTE_OUTCOMES, noteCounts, notesNotShown, notesOn, siteNotes, verifyNotes } from "./notes.ts";
 export type { NewNote, Note, NoteAbout, NoteEntry, NoteOutcome, NotesCheck, NoteSite } from "./notes.ts";
 export { ownFileServers, setOwnFileServers } from "./file-servers.ts";
-export { forgetRebuilds, keepRebuild, rebuildHook, rebuildOf, rebuildsUnderWay, setRebuildHook } from "./rebuilds.ts";
+export { forgetRebuilds, keepRebuild, rebuildHook, rebuildOf, rebuildProject, removeRebuildHook, rebuildsUnderWay, setRebuildHook } from "./rebuilds.ts";
 export type { Rebuild } from "./rebuilds.ts";
 export { beginTwoStep, carrySignInState, codeAt, confirmTwoStep, endTwoStep, mustSetUpTwoStep, newBackupCodes, setTwoStepRequired, signInState, TWO_STEP_REQUIRED, twoStepAddress, twoStepRequired, twoStepState, useCode } from "./two-step.ts";

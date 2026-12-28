@@ -376,6 +376,23 @@ a:hover { color: var(--accent); }
 .turning { animation: turning 1.2s linear infinite; }
 @keyframes turning { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .turning { animation: none; } }
+/* A site's newest build on Netlify, beside the rebuild button; and a bar that moves while a rebuild lasts, since Netlify does not say how far a build is. */
+.rebuild { margin-top: 1rem; }
+.rebuild p { margin: 0.6rem 0 0; }
+.rebuild-badge { display: inline-flex; flex-wrap: wrap; align-items: stretch; max-width: 100%; margin: 0; border: 2px solid var(--fg); background: var(--bg); font-size: 0.9375rem; font-weight: 700; }
+.rebuild-badge > span { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.6rem; }
+.rebuild-badge .rebuild-who { background: var(--fg); color: var(--bg); }
+.rebuild-ask { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; max-width: 100%; }
+.rebuild-badge[data-tone="good"] .rebuild-word { color: var(--pass); }
+.rebuild-badge[data-tone="bad"] .rebuild-word { color: var(--fail); }
+.rebuild-badge[data-tone="run"] .rebuild-word { background: var(--live); }
+.rebuild-ring { flex: none; width: 1rem; height: 1rem; border: 3px solid var(--rule); border-top-color: var(--fg); border-radius: 50%; }
+.rebuild-run { overflow: hidden; height: 0.75rem; border: 1px solid var(--fg); background: var(--bg); }
+.rebuild-run span { display: block; width: 30%; height: 100%; background: var(--fg); animation: rebuild-run 1.8s ease-in-out infinite alternate; }
+@keyframes rebuild-run { to { transform: translateX(234%); } }
+/* A secret that is pasted: shown as dots, without being a password field. */
+.masked { -webkit-text-security: disc; }
+.masked::placeholder { color: var(--fg); opacity: 1; }
 .rescan-btn button { white-space: nowrap; }
 .rescan-btn { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
 .scan-note { margin: 0 0 0.75rem; display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
