@@ -206,6 +206,8 @@ export interface FileList {
   /** files with each grade, and those with none that are not known to be missing */
   grades: Record<string, number>;
   ungraded: number;
+  /** files that are there and are in line for a grade now */
+  toGrade: number;
   /** how the list is sorted */
   sort: string;
   dir: "asc" | "desc";
@@ -273,6 +275,7 @@ export function fileList(db: Db, siteId: number, filter: FileFilter = {}): FileL
     broken: every.filter(isBroken).length,
     waiting: every.filter((f) => f.answer === null).length,
     grades,
+    toGrade: (db.prepare(`select count(*) as n from files f where f.site_id = ? and f.answer = 'file' and f.grade_due_at is null and exists (select 1 from ${LINKS} where l.file_id = f.id and l.shown = 1)`).get(siteId) as { n: number }).n,
     ungraded: every.filter((f) => !f.grade && !isBroken(f)).length,
     sort,
     dir,

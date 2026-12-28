@@ -5,7 +5,7 @@ import type { FileList } from "@a11yblick/db";
 const id = Number(useRoute().params.id);
 const route = useRoute();
 const mayDownload = useMayDownload();
-const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; pageSize: number; grader: string | null } & Omit<FileList, "all">>(`/api/sites/${id}/files`, () => ({ ...route.query }));
+const { data, reread } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; pageSize: number; grader: string | null; everyMs: number } & Omit<FileList, "all">>(`/api/sites/${id}/files`, () => ({ ...route.query }));
 const start = useListStart(() => data.value.pageSize);
 const sort = computed(() => data.value.sort);
 const dir = computed(() => data.value.dir);
@@ -14,6 +14,21 @@ const GRADES = ["A", "B", "C", "D", "F"];
 const csv = computed(() => {
   const query = new URLSearchParams(Object.entries(route.query).filter((e): e is [string, string] => typeof e[1] === "string" && e[0] !== "page"));
   return `/api/sites/${id}/export/files.csv${query.size ? `?${query}` : ""}`;
+});
+// While a scan, dates or grades are under way the screen reads itself again.
+// What updates by itself can be paused (WCAG 2.2.2).
+const { statuses } = useLive();
+const toGrade = computed(() => (data.value.grader ? data.value.toGrade : 0));
+const moving = computed(() => !!statuses.value[id]?.current || data.value.waiting > 0 || toGrade.value > 0);
+const paused = ref(false);
+const said = ref("");
+let stop: (() => void) | undefined;
+onMounted(() => (stop = keepFresh(() => data.value.everyMs, () => moving.value && !paused.value && !document.hidden, reread)));
+onBeforeUnmount(() => stop?.());
+watch(moving, (now, before) => {
+  if (!before || now) return void (said.value = "");
+  said.value = "The list is up to date.";
+  if (!paused.value) void reread().catch(() => undefined);
 });
 const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
 </script>
@@ -36,6 +51,11 @@ const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
         <div v-for="g in GRADES" :key="g"><dt>Grade {{ g }}</dt><dd><NuxtLink v-if="data.grades[g]" :to="{ query: { grade: g } }">{{ fmtInt(data.grades[g]!) }}<span class="sr-only"> files with grade {{ g }}</span></NuxtLink><template v-else>0</template></dd></div>
         <div><dt>No grade</dt><dd><NuxtLink v-if="data.ungraded" :to="{ query: { grade: 'none' } }">{{ fmtInt(data.ungraded) }}<span class="sr-only"> files without a grade</span></NuxtLink><template v-else>0</template></dd></div>
       </dl>
+      <div v-if="moving" class="actions" style="align-items: center; margin: 0 0 1.25rem">
+        <p style="margin: 0"><strong>{{ statuses[id]?.current ? "A scan is under way." : toGrade ? `${plural(toGrade, "file")} still to be graded.` : "Files are being checked." }}</strong> {{ paused ? "Updates are paused." : `This page updates itself every ${data.everyMs / 1000} seconds.` }}</p>
+        <UButton color="neutral" variant="outline" size="sm" @click="paused = !paused">{{ paused ? "Resume updates" : "Pause updates" }}</UButton>
+      </div>
+      <p class="sr-only" role="status">{{ said }}</p>
       <p v-if="data.hiddenOnly">{{ plural(data.hiddenOnly, "more file") }} {{ data.hiddenOnly === 1 ? "is" : "are" }} linked only from a hidden part of a page, and the page’s code names no button or tab that opens it. A visitor may still be able to. {{ data.hiddenOnly === 1 ? "It is" : "They are" }} not in the figures above. <NuxtLink :to="{ query: { show: 'hidden' } }">Show {{ data.hiddenOnly === 1 ? "it" : "them" }}</NuxtLink></p>
       <p v-if="data.full"><strong>This list is full.</strong> It holds {{ fmtInt(data.files + data.hiddenOnly) }} files, the most kept for one site. The site may link to more.</p>
       <p v-if="unread > 0"><strong>This list is not complete yet.</strong> The links on {{ plural(unread, "page") }} of {{ fmtInt(data.pagesInAll) }} have not been read for files. The next full scan reads them.</p>
@@ -79,7 +99,7 @@ const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
               <td>{{ FILE_KIND[f.kind] }}</td>
               <td><FileDate :file="f" /></td>
               <td class="r nowrap">{{ fmtSize(f.size) }}</td>
-              <td class="url"><PageLink :id="f.page.id" :url="f.page.url" /><div class="small"><NuxtLink :to="`/sites/${id}/files/${f.id}`">{{ (f.pages || f.hiddenPages) > 1 ? `All ${fmtInt(f.pages || f.hiddenPages)} pages` : "About this file" }}<span class="sr-only">: {{ f.name }}</span></NuxtLink></div></td>
+              <td class="url"><PageLink :id="f.page.id" :url="f.page.url" /><div class="small" style="margin-top: 0.6rem"><NuxtLink :to="`/sites/${id}/files/${f.id}`">{{ (f.pages || f.hiddenPages) > 1 ? `All ${fmtInt(f.pages || f.hiddenPages)} pages` : "About this file" }}<span class="sr-only">: {{ f.name }}</span></NuxtLink></div></td>
             </tr>
             <tr v-if="data.rows.length === 0"><td :colspan="data.grader || graded ? 7 : 6">No file matches.</td></tr>
           </tbody>

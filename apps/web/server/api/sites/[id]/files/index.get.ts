@@ -1,3 +1,4 @@
+import config from "../../../../../../../a11yblick.config.ts";
 import { core } from "../../../../utils/core";
 import { fileFilter } from "../../../../utils/filters";
 import { heavyHandler } from "../../../../utils/heavy";
@@ -10,5 +11,5 @@ export default heavyHandler(async (event) => {
   const { db, lib } = await core();
   const filter = fileFilter(event);
   const { all: _, ...list } = lib.fileList(db, siteId, filter);
-  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, ...list, rows: list.rows.map(withOwnReport), grader: fileAuditHome()?.host ?? null, pageSize: filter.limit };
+  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, ...list, rows: list.rows.map(withOwnReport), grader: fileAuditHome()?.host ?? null, everyMs: config.fileGrades.screenEveryMs, pageSize: filter.limit };
 });

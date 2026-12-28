@@ -73,8 +73,10 @@ const openSerious = computed(() => stillOpen.value.filter((f) => f.severity === 
           <p class="small muted">Written on {{ day(a.account.written) }}{{ a.account.written === a.date ? "" : ", from the record of this audit" }}. “Unusual” is the project’s own judgment; it has made no survey of similar software.</p>
           <h4>The websites on that date</h4>
           <template v-if="a.sites.length">
-            <p>The scores that stood when this audit’s fixes were completed, from the score history of this installation. Only sites that are still monitored here and that you may see are listed. Scores made by different rules cannot be compared directly.</p>
-            <HumanReview brief />
+            <div class="twocol then">
+              <p>The scores that stood when this audit’s fixes were completed, from the score history of this installation. Only sites that are still monitored here and that you may see are listed. Scores made by different rules cannot be compared directly.</p>
+              <HumanReview brief />
+            </div>
             <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
               <table class="t">
                 <caption class="sr-only">Scores of the websites at the audit of {{ day(a.date) }}</caption>
@@ -97,32 +99,17 @@ const openSerious = computed(() => stillOpen.value.filter((f) => f.severity === 
           <p v-else>No site that you may see had a score here by then.</p>
           <template v-if="a.assessment">
             <h4>Assessment by the auditor on the day, for managers and auditors</h4>
-            <p>{{ a.assessment.summary }}</p>
-            <div class="twocol">
-              <div>
-                <h4>Purpose, evidence and limits of the score</h4>
-                <p>{{ a.assessment.purpose.lead }}</p>
-                <ul class="assess">
-              <li v-for="s in a.assessment.purpose.points" :key="s.title" class="panel">
-                <h5>{{ s.title }}</h5>
-                <p>{{ s.what }}</p>
-                <p class="small mono files"><template v-for="(file, n) in files(s.where)" :key="file">{{ n ? ", " : "" }}<a v-if="isPath(file)" :href="source(file, a.fixed ?? undefined)" rel="noreferrer">{{ file }}</a><template v-else>{{ file }}</template></template></p>
-                <AuditStamp :audit="which(a)" :date="day(a.date)" :at="a.fixedAt" />
-              </li>
-                </ul>
-                <p>{{ a.assessment.purpose.limit }}</p>
-              </div>
-              <div>
-                <h4>What is especially strong or unusual</h4>
-                <ul class="assess">
-              <li v-for="s in a.assessment.strengths" :key="s.title" class="panel">
-                <h5>{{ s.title }}</h5>
-                <p>{{ s.what }}</p>
-                <p class="small mono files"><template v-for="(file, n) in files(s.where)" :key="file">{{ n ? ", " : "" }}<a v-if="isPath(file)" :href="source(file, a.fixed ?? undefined)" rel="noreferrer">{{ file }}</a><template v-else>{{ file }}</template></template></p>
-                <AuditStamp :audit="which(a)" :date="day(a.date)" :at="a.fixedAt" />
-              </li>
-                </ul>
-              </div>
+            <AuditStamp :audit="which(a)" :date="day(a.date)" :at="a.fixedAt" />
+            <div class="flow2 whole"><p>{{ a.assessment.summary }}</p></div>
+            <h4>Purpose, evidence and limits of the score</h4>
+            <div class="flow2">
+              <p>{{ a.assessment.purpose.lead }}</p>
+              <p v-for="s in a.assessment.purpose.points" :key="s.title"><strong>{{ s.title }}.</strong> {{ s.what }} <span class="small mono files"><template v-for="(file, n) in files(s.where)" :key="file">{{ n ? ", " : "" }}<a v-if="isPath(file)" :href="source(file, a.fixed ?? undefined)" rel="noreferrer">{{ file }}</a><template v-else>{{ file }}</template></template></span></p>
+              <p>{{ a.assessment.purpose.limit }}</p>
+            </div>
+            <h4>What is especially strong or unusual</h4>
+            <div class="flow2">
+              <p v-for="s in a.assessment.strengths" :key="s.title"><strong>{{ s.title }}.</strong> {{ s.what }} <span class="small mono files"><template v-for="(file, n) in files(s.where)" :key="file">{{ n ? ", " : "" }}<a v-if="isPath(file)" :href="source(file, a.fixed ?? undefined)" rel="noreferrer">{{ file }}</a><template v-else>{{ file }}</template></template></span></p>
             </div>
             <h4>Questions a careful reader asks</h4>
             <dl class="asked twocol"><div v-for="c in a.assessment.concerns" :key="c.concern"><dt>{{ c.concern }}</dt><dd>{{ c.answer }}</dd></div></dl>
