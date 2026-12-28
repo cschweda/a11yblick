@@ -15,6 +15,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 ### Changed
 
 - **Security page:** an audit's assessment is running text in two columns in place of boxes, dated once at its top. The notice about review by a person stands beside the text on the websites' scores.
+- **Security page:** each audit's summary now says how the app was protected on that date: by the way it is built, by what was found and by what was done about it. This takes the place of the answer on whether it was "enterprise-grade".
 - On the Files page, "About this file" stands clear of the page's address.
 
 ## [1.0.61] - 2026-12-28

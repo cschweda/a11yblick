@@ -7,7 +7,7 @@ export const ACCOUNT: { part: "found" | "fixed" | "left" | "app" | "record" | "u
   { part: "found", title: "What was found" },
   { part: "fixed", title: "What was fixed" },
   { part: "left", title: "What was accepted, reduced or left open" },
-  { part: "app", title: "The whole app on that date: was it enterprise-grade?" },
+  { part: "app", title: "How the app was protected on that date" },
   { part: "record", title: "What could honestly be recorded about the websites on that date" },
   { part: "unusual", title: "What the project considers unusual" },
 ];

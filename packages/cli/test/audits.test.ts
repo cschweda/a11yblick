@@ -61,7 +61,7 @@ describe("the security audits", () => {
     for (const text of [own.map((a) => a.purpose.lead), own.map((a) => a.summary)]) expect(new Set(text).size).toBe(own.length);
   });
 
-  it("each have a summary of their own: what was found, fixed and left, and what the whole app was worth that day", () => {
+  it("each have a summary of their own: what was found, fixed and left, and how the app was protected that day", () => {
     const readme = readmeSection(audits);
     for (const { part } of ACCOUNT) expect(new Set(audits.map((a) => a.account[part])).size, part).toBe(audits.length);
     for (const a of audits) {
@@ -71,7 +71,7 @@ describe("the security audits", () => {
       }
       // What is still open is named in words, not only counted.
       for (const f of a.findings.filter((x) => x.status === "Open")) expect(a.account.left, a.id).toContain(`Finding ${f.id}`);
-      expect(a.account.app, a.id).toMatch(/^(No|Not|Yes)\b/);
+      expect(a.account.app, a.id).not.toMatch(/enterprise/i);
       expect(JSON.stringify(a.account)).not.toMatch(/\bcompliant\b|siteimprove|commercial-grade|unhackable|100% secure/i);
       const { length } = a.findings;
       expect(standing(a.findings)).toMatch(new RegExp(`^${length} findings: `));
