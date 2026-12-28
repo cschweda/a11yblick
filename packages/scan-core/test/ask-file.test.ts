@@ -45,6 +45,10 @@ describe("asking a server about a file", () => {
     expect(await ask("/closed.pdf")).toMatchObject({ answer: "unknown", httpStatus: 403 });
     expect((await ask("/odd.pdf")).modifiedAt).toBeNull();
   });
+  it("does not believe a size no file has", async () => {
+    const fetch = async () => new Response(null, { status: 200, headers: { "content-type": "application/pdf", "content-length": "99999999999999999999" } });
+    expect(await askFile("https://files.test/huge.pdf", { fetch: fetch as never, lookup: async () => ["93.184.216.34"] })).toMatchObject({ answer: "file", size: null });
+  });
   it("does not reach into the server's own network", async () => {
     const before = asked.length;
     expect((await askFile(`${origin}/a.pdf`)).answer).toBe("unknown");

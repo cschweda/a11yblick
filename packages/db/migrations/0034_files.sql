@@ -20,6 +20,8 @@ create table files (
 create table file_links (
   file_id integer not null references files (id) on delete cascade,
   page_id integer not null references pages (id) on delete cascade,
+  -- 0: the page has the link but does not show it
+  shown   integer not null,
   primary key (file_id, page_id)
 ) without rowid;
 create index file_links_by_page on file_links (page_id);

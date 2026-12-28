@@ -1,7 +1,8 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { fileList, requestScan, upsertSite } from "@a11yblick/db";
+import { dueFiles, fileList, recordFiles, requestScan, upsertSite } from "@a11yblick/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { proxyTransport } from "../src/proxy-transport.ts";
 import { rig } from "./helpers.ts";
 import type { Rig } from "./helpers.ts";
 
@@ -50,10 +51,49 @@ describe("the files a scan meets", () => {
     expect(fileList(r.db, id)).toMatchObject({ files: 2, pagesRead: 1 });
   });
 
+  it("are not on the list when the page has the link but does not show it", { timeout: 60_000 }, async () => {
+    const f = (n: string) => `<a href="/uploads/${n}.pdf">${n}</a>`;
+    links = `${f("shown")} <span style="opacity:0">${f("fades-in")}</span> <a href="/uploads/image.pdf"><img alt="Report" width="40" height="40" style="float:left" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></a>
+      <span hidden>${f("not-shown")}</span> <span style="visibility:hidden">${f("invisible")}</span> <a href="/uploads/empty.pdf"></a> <!-- ${f("comment")} -->
+      <details><summary>More</summary>${f("closed-section")}</details>
+      <img usemap="#m" width="50" height="50" alt="Map" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><map name="m"><area href="/uploads/map.pdf" alt="Area" shape="rect" coords="0,0,50,50"></map>`;
+    const names = (hidden: boolean) => fileList(r.db, id, { sort: "name", hidden }).rows.map((x) => x.name.replace(".pdf", ""));
+    for (const type of ["full", "incremental"] as const) {
+      requestScan(r.db, id, { type, trigger: "user", by: "test" });
+      await r.worker().drain();
+      expect(names(false)).toEqual(["fades-in", "image", "map", "shown"]);
+      expect(names(true)).toEqual(["closed-section", "empty", "invisible", "not-shown"]);
+    }
+  });
+
   it("leave the list when the page no longer links to them", { timeout: 60_000 }, async () => {
     links = "No files now.";
     requestScan(r.db, id, { type: "full", trigger: "user", by: "test" });
     await r.worker().drain();
     expect(fileList(r.db, id)).toMatchObject({ files: 0, pagesRead: 1 });
+  });
+});
+
+describe("a file whose server cannot be reached", () => {
+  const through = async (status: number | null) => {
+    const own = await rig();
+    const proxy = createServer().on("connect", (_, socket) => void socket.end(`HTTP/1.1 ${status} No\r\n\r\n`));
+    await new Promise<void>((done) => proxy.listen(0, "127.0.0.1", done));
+    const address = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`;
+    if (status === null) await new Promise((done) => proxy.close(done));
+    const page = own.db.prepare("insert into pages (site_id, url, first_seen, last_seen) values (?, 'https://x.test/', '', '') returning id").get(own.siteId) as { id: number };
+    recordFiles(own.db, own.siteId, page.id, ["https://files.test/a.pdf"]);
+    const worker = own.worker({ askFiles: true, browser: { sandbox: false, proxy: address }, net: { transport: proxyTransport(address) } });
+    await worker.tick();
+    await worker.stop();
+    const waiting = dueFiles(own.db, 1).length;
+    await own.close();
+    proxy.close();
+    return waiting;
+  };
+  it("waits until tomorrow, so that it holds up no other", async () => expect(await through(502)).toBe(0));
+  it("is still to be asked when it was the scanner's own proxy that was away", async () => {
+    expect(await through(null)).toBe(1);
+    expect(await through(503)).toBe(1);
   });
 });

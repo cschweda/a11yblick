@@ -7,7 +7,8 @@ import type { Csv } from "./views.ts";
 
 // The files a site's pages link to (design §17.2): PDF, Word, Excel and
 // PowerPoint, known by the ending of the address. A file is on the list for
-// as long as a page links to it. None of this is in the score, which is
+// as long as a page shows a link to it. One whose every link is in a hidden
+// part of a page (a closed section, a menu) is kept apart. None of this is in the score, which is
 // about web pages.
 
 export type FileKind = "pdf" | "word" | "excel" | "powerpoint";
@@ -32,18 +33,39 @@ export function fileName(url: string): string {
 }
 
 /** The links on a page, as it was just read: the files among them replace those noted for it before. */
-export function recordFiles(db: Db, siteId: number, pageId: number, links: string[], at: string = new Date().toISOString()): void {
-  const files = new Map<string, FileKind>();
+export function recordFiles(db: Db, siteId: number, pageId: number, links: string[], hidden: string[] = [], at: string = new Date().toISOString()): void {
+  const files = new Map<string, { kind: FileKind; shown: boolean }>();
+  const unseen = new Set(hidden);
   for (const link of links) {
     const url = normalizeUrl(link);
     const kind = url && fileKind(url);
-    if (kind) files.set(url, kind);
+    if (kind) files.set(url, { kind, shown: !unseen.has(link) || files.get(url)?.shown === true });
   }
+  // What the page no longer links to goes first: it may be what makes room.
+  const before = new Map((db.prepare("select l.file_id, l.shown, f.url from file_links l join files f on f.id = l.file_id where l.page_id = ?").all(pageId) as { file_id: number; shown: number; url: string }[]).map((r) => [r.url, r]));
+  for (const [url, { file_id }] of before) if (!files.has(url)) db.prepare("delete from file_links where file_id = ? and page_id = ?").run(file_id, pageId);
+
+  const known = db.prepare("select 1 from files where site_id = ? and url = ?");
+  const unknown = () => [...files.keys()].filter((url) => !known.get(siteId, url));
+  const room = () => config.files.perSite - (db.prepare("select count(*) as n from files where site_id = ?").get(siteId) as { n: number }).n;
+  let fresh = unknown();
+  if (fresh.length > 0) {
+    let left = room();
+    if (left < fresh.length) {
+      // Files no page links to any more make room; one this page links to again may be among them.
+      db.prepare("delete from files where site_id = ? and not exists (select 1 from file_links l where l.file_id = files.id)").run(siteId);
+      left = room();
+      fresh = unknown();
+    }
+    for (const url of fresh.slice(Math.max(left, 0))) files.delete(url);
+  }
+
   const keep = db.prepare("insert into files (site_id, url, kind, first_seen_at, last_seen_at) values (?, ?, ?, ?, ?) on conflict(site_id, url) do update set last_seen_at = excluded.last_seen_at returning id");
-  const now = new Set([...files].map(([url, kind]) => (keep.get(siteId, url, kind, at, at) as { id: number }).id));
-  const before = new Set((db.prepare("select file_id from file_links where page_id = ?").all(pageId) as { file_id: number }[]).map((r) => r.file_id));
-  for (const id of before) if (!now.has(id)) db.prepare("delete from file_links where file_id = ? and page_id = ?").run(id, pageId);
-  for (const id of now) if (!before.has(id)) db.prepare("insert into file_links (file_id, page_id) values (?, ?)").run(id, pageId);
+  const link = db.prepare("insert into file_links (file_id, page_id, shown) values (?, ?, ?) on conflict(file_id, page_id) do update set shown = excluded.shown");
+  for (const [url, { kind, shown }] of files) {
+    const { id } = keep.get(siteId, url, kind, at, at) as { id: number };
+    if (before.get(url)?.shown !== Number(shown)) link.run(id, pageId, Number(shown));
+  }
   db.prepare("update pages set links_read_at = ? where id = ?").run(at, pageId);
 }
 
@@ -60,10 +82,11 @@ export function dueFiles(db: Db, atMost: number, now: Date = new Date()): { id: 
   const before = (days: number) => new Date(now.getTime() - days * DAY).toISOString();
   return db
     .prepare(
+      // A site's first, then another's: one with many files does not keep the others waiting.
       `select f.id, f.url from files f join sites s on s.id = f.site_id
         where s.deleting_at is null and (f.checked_at is null or f.checked_at < ? or (f.answer = 'unknown' and f.checked_at < ?))
           and exists (select 1 from file_links l where l.file_id = f.id)
-        order by f.checked_at is not null, f.checked_at, f.id limit ?`,
+        order by f.checked_at is not null, row_number() over (partition by f.site_id, f.checked_at is not null order by f.checked_at, f.id), f.id limit ?`,
     )
     .all(before(config.files.askAgainDays), before(config.files.unclearAgainDays), atMost) as { id: number; url: string }[];
 }
@@ -79,8 +102,10 @@ export interface FileRow {
   url: string;
   name: string;
   kind: FileKind;
-  /** pages of the site that link to it */
+  /** pages of the site that show a link to it */
   pages: number;
+  /** pages that have a link to it only in a part they do not show */
+  hiddenPages: number;
   firstSeen: string;
   /** what its server said: null, not asked yet */
   answer: FileFacts["answer"] | null;
@@ -93,6 +118,8 @@ export interface FileRow {
 }
 
 export interface FileFilter {
+  /** the files no page shows a link to, in place of those one does */
+  hidden?: boolean;
   kind?: FileKind;
   /** "broken": the link leads to no file */
   answer?: "broken" | "unknown";
@@ -107,11 +134,15 @@ export interface FileList {
   total: number;
   rows: FileRow[];
   all: FileRow[];
-  /** files on the whole list, whatever the filter */
+  /** files a page shows a link to, whatever the filter */
   files: number;
+  /** files linked only from hidden parts of pages: in no other figure here */
+  hiddenOnly: number;
   kinds: Record<FileKind, number>;
   /** files not found where the links to them lead */
   broken: number;
+  /** as many as are kept for one site: there may be more */
+  full: boolean;
   /** files whose server has not been asked yet */
   waiting: number;
   /** pages whose links have been read for files, of the pages in the site's score */
@@ -134,15 +165,16 @@ const SORTS = new Map<string, (f: FileRow) => string | number | null>([
 
 function allFiles(db: Db, siteId: number): FileRow[] {
   const rows = db
-    .prepare(`select f.*, count(*) as pages from ${LINKS} join files f on f.id = l.file_id where f.site_id = ? group by f.id`)
-    .all(siteId) as { id: number; url: string; kind: FileKind; pages: number; first_seen_at: string; answer: FileRow["answer"]; http_status: number | null; size: number | null; modified_at: string | null; checked_at: string | null; problem: string | null }[];
-  return rows.map((f) => ({ id: f.id, url: f.url, name: fileName(f.url), kind: f.kind, pages: f.pages, firstSeen: f.first_seen_at, answer: f.answer, httpStatus: f.http_status, size: f.size, modifiedAt: f.modified_at, checkedAt: f.checked_at, problem: f.problem }));
+    .prepare(`select f.*, sum(l.shown) as pages, sum(1 - l.shown) as hidden_pages from ${LINKS} join files f on f.id = l.file_id where f.site_id = ? group by f.id`)
+    .all(siteId) as { id: number; url: string; kind: FileKind; pages: number; hidden_pages: number; first_seen_at: string; answer: FileRow["answer"]; http_status: number | null; size: number | null; modified_at: string | null; checked_at: string | null; problem: string | null }[];
+  return rows.map((f) => ({ id: f.id, url: f.url, name: fileName(f.url), kind: f.kind, pages: f.pages, hiddenPages: f.hidden_pages, firstSeen: f.first_seen_at, answer: f.answer, httpStatus: f.http_status, size: f.size, modifiedAt: f.modified_at, checkedAt: f.checked_at, problem: f.problem }));
 }
 
 export function fileList(db: Db, siteId: number, filter: FileFilter = {}): FileList {
-  const every = allFiles(db, siteId);
+  const met = allFiles(db, siteId);
+  const every = met.filter((f) => f.pages > 0);
   const q = filter.q?.trim().toLowerCase();
-  const rows = every.filter((f) => (!filter.kind || f.kind === filter.kind) && (!filter.answer || (filter.answer === "broken" ? isBroken(f) : f.answer === "unknown")) && (!q || f.url.toLowerCase().includes(q) || f.name.toLowerCase().includes(q)));
+  const rows = (filter.hidden ? met.filter((f) => f.pages === 0) : every).filter((f) => (!filter.kind || f.kind === filter.kind) && (!filter.answer || (filter.answer === "broken" ? isBroken(f) : f.answer === "unknown")) && (!q || f.url.toLowerCase().includes(q) || f.name.toLowerCase().includes(q)));
   const key = SORTS.get(filter.sort ?? "") ?? SORTS.get("pages")!;
   const way = (filter.dir ?? (filter.sort === "name" || filter.sort === "kind" || filter.sort === "date" ? "asc" : "desc")) === "desc" ? -1 : 1;
   rows.sort((a, b) => {
@@ -162,6 +194,8 @@ export function fileList(db: Db, siteId: number, filter: FileFilter = {}): FileL
     rows: rows.slice(offset, offset + limit),
     all: rows,
     files: every.length,
+    hiddenOnly: met.length - every.length,
+    full: met.length >= config.files.perSite,
     kinds,
     broken: every.filter(isBroken).length,
     waiting: every.filter((f) => f.answer === null).length,
@@ -171,11 +205,11 @@ export function fileList(db: Db, siteId: number, filter: FileFilter = {}): FileL
 }
 
 /** One file, with every page that links to it; null when it is not one of the site's. */
-export function fileDetail(db: Db, siteId: number, fileId: number): { file: FileRow; pages: { id: number; url: string; readAt: string }[] } | null {
+export function fileDetail(db: Db, siteId: number, fileId: number): { file: FileRow; pages: { id: number; url: string; readAt: string; shown: boolean }[] } | null {
   const file = allFiles(db, siteId).find((f) => f.id === fileId);
   if (!file) return null;
-  const pages = db.prepare(`select p.id, p.url, p.links_read_at as readAt from ${LINKS} where l.file_id = ? order by p.url`).all(fileId) as { id: number; url: string; readAt: string }[];
-  return { file, pages };
+  const pages = db.prepare(`select p.id, p.url, p.links_read_at as readAt, l.shown from ${LINKS} where l.file_id = ? order by p.url`).all(fileId) as { id: number; url: string; readAt: string; shown: number }[];
+  return { file, pages: pages.map((p) => ({ ...p, shown: p.shown === 1 })) };
 }
 
 const KIND_WORD: Record<FileKind, string> = { pdf: "PDF", word: "Word", excel: "Excel", powerpoint: "PowerPoint" };
@@ -184,10 +218,10 @@ const ANSWER_WORD = { file: "the file is there", missing: "not found", page: "op
 /** One row for each page that links to each file, so that every link is in it. */
 export function exportFiles(db: Db, siteId: number, filter: FileFilter = {}, now: Date = new Date()): Csv {
   const { all } = fileList(db, siteId, filter);
-  const linking = new Map<number, string[]>();
-  for (const { file_id, url } of db.prepare(`select l.file_id, p.url from ${LINKS} where p.site_id = ? order by p.url`).all(siteId) as { file_id: number; url: string }[]) linking.set(file_id, [...(linking.get(file_id) ?? []), url]);
+  const linking = new Map<number, { url: string; shown: number }[]>();
+  for (const { file_id, ...page } of db.prepare(`select l.file_id, p.url, l.shown from ${LINKS} where p.site_id = ? order by p.url`).all(siteId) as { file_id: number; url: string; shown: number }[]) linking.set(file_id, [...(linking.get(file_id) ?? []), page]);
   function* rows() {
-    for (const f of all) for (const page of linking.get(f.id) ?? []) yield [f.name, KIND_WORD[f.kind], f.url, page, f.pages, f.modifiedAt ?? "", f.size ?? "", f.answer ? ANSWER_WORD[f.answer] : "not asked yet", f.checkedAt ?? "", f.firstSeen];
+    for (const f of all) for (const page of linking.get(f.id) ?? []) yield [f.name, KIND_WORD[f.kind], f.url, page.url, page.shown ? "yes" : "no", f.pages, f.modifiedAt ?? "", f.size ?? "", f.answer ? ANSWER_WORD[f.answer] : "not asked yet", f.checkedAt ?? "", f.firstSeen];
   }
-  return csv(db, siteId, "files", ["file", "kind", "file address", "linked from", "pages that link to it", "date its server gives", "size in bytes", "what its server answered", "asked at", "first seen by a scan"], rows(), now);
+  return csv(db, siteId, "files", ["file", "kind", "file address", "linked from", "link visible on that page", "pages that show a link to it", "date its server gives", "size in bytes", "what its server answered", "asked at", "first seen by a scan"], rows(), now);
 }

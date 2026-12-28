@@ -78,5 +78,5 @@ export function fileFilter(event: H3Event): FileFilter & { limit: number; offset
   const answer = oneOf(q.answer, ["broken", "unknown"] as const);
   const dir = oneOf(q.dir, ["asc", "desc"] as const);
   const [search, sort] = [text(q.q, 200), text(q.sort, 20)];
-  return { ...(kind ? { kind } : {}), ...(answer ? { answer } : {}), ...(search ? { q: search } : {}), ...(sort ? { sort } : {}), ...(dir ? { dir } : {}), limit: 50, offset: (pageNum(q.page) - 1) * 50 };
+  return { ...(q.show === "hidden" ? { hidden: true } : {}), ...(kind ? { kind } : {}), ...(answer ? { answer } : {}), ...(search ? { q: search } : {}), ...(sort ? { sort } : {}), ...(dir ? { dir } : {}), limit: 50, offset: (pageNum(q.page) - 1) * 50 };
 }

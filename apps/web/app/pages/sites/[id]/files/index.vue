@@ -21,7 +21,7 @@ const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
     <SiteHead :site="data.site" title="Files" />
     <section class="section panel" aria-labelledby="files-h">
       <h2 id="files-h">{{ data.files ? `${plural(data.files, "file")} linked from this site’s pages` : "No linked files recorded yet" }}</h2>
-      <p>These are the PDF, Word, Excel and PowerPoint files that the site’s pages link to. A file that no scanned page links to is not listed, even if it is still on a server.</p>
+      <p>These are the PDF, Word, Excel and PowerPoint files that the site’s pages visibly link to, as each page was last scanned. When a link is taken off a page, the next scan of that page takes it off this list. A file that no page links to is not listed, even if it is still on a server.</p>
       <p><strong>Files are not in this site’s score.</strong> The score is about web pages. The files have not been tested for accessibility here.</p>
       <dl v-if="data.files" class="facts" style="margin: 1rem 0 1.25rem">
         <div><dt>PDF</dt><dd>{{ fmtInt(data.kinds.pdf) }}</dd></div>
@@ -30,6 +30,8 @@ const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
         <div><dt>PowerPoint</dt><dd>{{ fmtInt(data.kinds.powerpoint) }}</dd></div>
         <div><dt>Files not found</dt><dd :class="countTone(data.broken, 'bad')">{{ fmtInt(data.broken) }}</dd></div>
       </dl>
+      <p v-if="data.hiddenOnly">{{ plural(data.hiddenOnly, "more file") }} {{ data.hiddenOnly === 1 ? "is" : "are" }} linked only from a part of a page that is not visible when the page opens, such as a closed section or a menu. A visitor may be able to open that part. {{ data.hiddenOnly === 1 ? "It is" : "They are" }} not in the figures above. <NuxtLink :to="{ query: { show: 'hidden' } }">Show {{ data.hiddenOnly === 1 ? "it" : "them" }}</NuxtLink></p>
+      <p v-if="data.full"><strong>This list is full.</strong> It holds {{ fmtInt(data.files + data.hiddenOnly) }} files, the most kept for one site. The site may link to more.</p>
       <p v-if="unread > 0"><strong>This list is not complete yet.</strong> The links on {{ plural(unread, "page") }} of {{ fmtInt(data.pagesInAll) }} have not been read for files. The next full scan reads them.</p>
       <p v-if="data.waiting">The server of {{ plural(data.waiting, "file") }} has not been asked for a date yet. That is done one file at a time, in the background.</p>
       <details>
@@ -38,8 +40,9 @@ const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
         <p>A file is known by the ending of its address, such as .pdf. A file whose address has no such ending, or that a page offers only after a visitor presses a button or searches, can be missing from the list.</p>
       </details>
     </section>
-    <template v-if="data.files">
+    <template v-if="data.files || data.hiddenOnly">
       <div class="filters">
+        <FilterSelect name="show" label="Linked" all="Visibly, on at least one page" :options="[{ value: 'hidden', label: 'Only from a hidden part of a page' }]" />
         <FilterSelect name="kind" label="Kind" all="Any" :options="[{ value: 'pdf', label: 'PDF' }, { value: 'word', label: 'Word' }, { value: 'excel', label: 'Excel' }, { value: 'powerpoint', label: 'PowerPoint' }]" />
         <FilterSelect name="answer" label="Link" all="Any" :options="[{ value: 'broken', label: 'File not found' }, { value: 'unknown', label: 'No clear answer from the server' }]" />
         <FilterSearch label="Name or address contains" />
@@ -67,7 +70,7 @@ const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
               <td>{{ FILE_KIND[f.kind] }}</td>
               <td><FileDate :file="f" /></td>
               <td class="r nowrap">{{ fmtSize(f.size) }}</td>
-              <td class="r"><NuxtLink :to="`/sites/${id}/files/${f.id}`">{{ plural(f.pages, "page") }}<span class="sr-only"> that link to {{ f.name }}</span></NuxtLink></td>
+              <td class="r"><NuxtLink :to="`/sites/${id}/files/${f.id}`">{{ plural(f.pages || f.hiddenPages, "page") }}<span class="sr-only"> that link to {{ f.name }}</span></NuxtLink></td>
             </tr>
             <tr v-if="data.rows.length === 0"><td colspan="6">No file matches.</td></tr>
           </tbody>

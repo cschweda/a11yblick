@@ -10,7 +10,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Added
 
-- **Each site has a Files page:** the PDF, Word, Excel and PowerPoint files its pages link to, with every page that links to each, the date and size the file's server gives, and the files that are not found where their links lead. It can be sorted, searched and downloaded (CSV). A file no page links to is not listed. The list fills as pages are scanned, incremental scans included.
+- **Each site has a Files page:** the PDF, Word, Excel and PowerPoint files its pages visibly link to, with every page that links to each, the date and size the file's server gives, and the files that are not found where their links lead. It can be sorted, searched and downloaded (CSV). Taking a link off a page takes the file off the list at the next scan of that page, even if the file stays on the server. A file linked only from a hidden part of a page, such as a closed section, is listed apart. The list fills as pages are scanned, incremental scans included.
 
 Files are not in the score, and no score changes with this version. Their accessibility is not tested yet; grades come in a later version.
 

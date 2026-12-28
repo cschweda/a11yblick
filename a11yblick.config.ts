@@ -971,6 +971,8 @@ export const files = {
     excel: ["xls", "xlsx", "xlsm", "xlsb"],
     powerpoint: ["ppt", "pptx", "pptm", "pps", "ppsx"],
   },
+  /** Files kept for one site, at most: a site can make up addresses without end. */
+  perSite: 20_000,
   /** The server a file is on is asked for its date and size this often; sooner when it gave no clear answer. */
   askAgainDays: 7,
   unclearAgainDays: 1,

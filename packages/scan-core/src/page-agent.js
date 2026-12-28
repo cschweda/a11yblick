@@ -641,12 +641,29 @@
     // Links of the page itself (shadow DOM included, frames not): where a
     // crawler may go next. `href` is the resolved address.
     const links = new Set();
+    // Those among them with a link a visitor can see as the page stands.
+    // Opacity is not asked about: much of what fades in as one scrolls has
+    // none until then.
+    const shown = new Set();
+    const boxed = (el) => [...el.getClientRects()].some((r) => r.width > 0 && r.height > 0);
+    const visible = (el) => {
+      if (el.localName === "area") {
+        // An area has no box of its own: it is where the image that uses its map is.
+        const name = el.closest("map")?.name;
+        return Boolean(name) && [...el.getRootNode().querySelectorAll("img[usemap]")].some((img) => img.useMap === "#" + name && visible(img));
+      }
+      if (el.checkVisibility && !el.checkVisibility({ visibilityProperty: true })) return false;
+      return boxed(el) || [...el.querySelectorAll("*")].some((inner) => boxed(inner) && (!inner.checkVisibility || inner.checkVisibility({ visibilityProperty: true })));
+    };
     const collect = (root) => {
       const stack = [];
       for (let c = root.lastElementChild; c; c = c.previousElementSibling) stack.push(c);
       while (stack.length) {
         const el = stack.pop();
-        if ((el.localName === "a" || el.localName === "area") && el.hasAttribute("href") && typeof el.href === "string" && /^https?:/i.test(el.href)) links.add(el.href);
+        if ((el.localName === "a" || el.localName === "area") && el.hasAttribute("href") && typeof el.href === "string" && /^https?:/i.test(el.href)) {
+          links.add(el.href);
+          if (!shown.has(el.href) && visible(el)) shown.add(el.href);
+        }
         if (el.shadowRoot) collect(el.shadowRoot);
         for (let c = el.lastElementChild; c; c = c.previousElementSibling) stack.push(c);
       }
@@ -691,6 +708,7 @@
       html: document.documentElement ? document.documentElement.outerHTML.slice(0, 200000) : "",
       contentType: (document.contentType || "").slice(0, 200),
       links: [...links].slice(0, 5000),
+      hiddenLinks: [...links].slice(0, 5000).filter((link) => !shown.has(link)),
       content,
     };
   }

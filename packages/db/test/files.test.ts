@@ -1,5 +1,6 @@
 import { FORMULA_VERSION, loadRuleMap } from "@a11yblick/scan-core";
 import { describe, expect, it } from "vitest";
+import config from "../../../a11yblick.config.ts";
 import { dueFiles, exportFiles, fileDetail, fileKind, fileList, finishScan, keepFileFacts, openDb, recordFiles, startScan, storePage, upsertSite } from "../src/index.ts";
 
 // The files a site's pages link to (design §17.2): which page links to which, as the pages were last read.
@@ -65,6 +66,22 @@ describe("the files pages link to", () => {
     expect(fileList(db, site)).toMatchObject({ pagesRead: 2, pagesInAll: 2 });
   });
 
+  it("are on the list only while a page shows the link; those in a hidden part are kept apart", () => {
+    const { db, site, read } = rig();
+    const home = read("", [PDF, DOC]);
+    const about = read("about", [PDF]);
+    recordFiles(db, site, home, [PDF, `${PDF}#page=3`, DOC], [PDF, DOC]);
+    // One of the two links to the PDF is shown, so the page shows it.
+    expect(fileList(db, site)).toMatchObject({ files: 1, hiddenOnly: 1, rows: [{ url: PDF, pages: 2 }] });
+    recordFiles(db, site, about, [PDF], [PDF]);
+    expect(fileList(db, site).rows).toMatchObject([{ url: PDF, pages: 1 }]);
+    expect(fileList(db, site, { hidden: true }).rows).toMatchObject([{ url: DOC, pages: 0, hiddenPages: 1 }]);
+    const pdf = fileList(db, site).rows[0]!.id;
+    expect(fileDetail(db, site, pdf)!.pages).toMatchObject([{ url: BASE, shown: true }, { url: `${BASE}about`, shown: false }]);
+    recordFiles(db, site, home, [DOC]);
+    expect(fileList(db, site).rows.map((f) => f.url)).toEqual([DOC]);
+  });
+
   it("belong to one site: another site's file is not opened through this one", () => {
     const { db, site, read } = rig();
     read("", [PDF]);
@@ -119,6 +136,29 @@ describe("what a file's server says about it", () => {
     expect(fileList(db, site, { sort: "date", dir: "desc" }).rows.map((f) => f.name)).toEqual(["new.pdf", "Annual Report.pdf", "form.docx"]);
     expect(fileList(db, site, { answer: "broken" }).rows.map((f) => f.url)).toEqual([DOC]);
     expect(fileList(db, site).broken).toBe(1);
+  });
+});
+
+describe("a site that makes up files without end", () => {
+  const many = (from: number, n: number) => Array.from({ length: n }, (_, i) => `https://files.test/${from + i}.pdf`);
+  it("fills its list and no more, and what no page links to makes room", () => {
+    const { db, site, read } = rig();
+    const page = read("", []);
+    const most = config.files.perSite;
+    for (let i = 0; i < most + 500; i += 5000) recordFiles(db, site, page, many(i, 5000));
+    recordFiles(db, site, page, many(0, most + 500));
+    expect(fileList(db, site)).toMatchObject({ files: most, full: true });
+    recordFiles(db, site, page, many(9_000_000, 3));
+    expect(fileList(db, site)).toMatchObject({ files: 3, full: false });
+    expect((db.prepare("select count(*) as n from files").get() as { n: number }).n).toBeLessThanOrEqual(most);
+  });
+  it("does not keep other sites' files waiting", () => {
+    const { db, site, read } = rig();
+    recordFiles(db, site, read("", []), many(0, 100));
+    const other = upsertSite(db, { name: "Two", baseUrl: "https://two.test/" }).id;
+    const page = db.prepare("insert into pages (site_id, url, first_seen, last_seen) values (?, 'https://two.test/', '', '') returning id").get(other) as { id: number };
+    recordFiles(db, other, page.id, [DOC]);
+    expect(dueFiles(db, 2).map((f) => f.url)).toContain(DOC);
   });
 });
 

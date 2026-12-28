@@ -393,6 +393,7 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
       result.title = info.title;
       result.elements = info.elements;
       result.links = [...new Set(info.links)].sort();
+      result.hiddenLinks = [...new Set(info.hiddenLinks)].sort();
       // Hash-like tokens a framework generates on every build or request
       // (data-v-7ba5bd90, a nonce) are not a change to the page.
       result.contentHash = createHash("sha256")
@@ -874,6 +875,8 @@ export interface PageProbe {
   httpStatus: number | null;
   contentHash: string | null;
   links: string[];
+  /** those of them the page has but does not show */
+  hiddenLinks: string[];
   /** the top of the page, when `homePicture` asked for it */
   homePicture?: Buffer;
   ms: number;
@@ -887,7 +890,7 @@ export interface PageProbe {
 export async function probePage(browser: Browser, url: string, options: Omit<ScanOptions, "probeOnly"> = {}): Promise<PageProbe> {
   const started = performance.now();
   const page = await scanPage(browser, url, { ...options, probeOnly: true });
-  return { url, status: page.status, statusReason: page.statusReason, httpStatus: page.httpStatus, contentHash: page.contentHash ?? null, links: page.links ?? [], ...(page.homePicture ? { homePicture: page.homePicture } : {}), ms: Math.round(performance.now() - started) };
+  return { url, status: page.status, statusReason: page.statusReason, httpStatus: page.httpStatus, contentHash: page.contentHash ?? null, links: page.links ?? [], hiddenLinks: page.hiddenLinks ?? [], ...(page.homePicture ? { homePicture: page.homePicture } : {}), ms: Math.round(performance.now() - started) };
 }
 
 export type { EngineId };

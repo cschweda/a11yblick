@@ -482,7 +482,7 @@ export async function askFile(url: string, options: Pick<ReadSitemapOptions, "al
     if (/^\s*(?:text\/html|application\/xhtml\+xml)\b/i.test(answer.type ?? "")) return { ...none, answer: "page", httpStatus: answer.status, problem: null };
     const given = Date.parse(answer.modified ?? "");
     const dated = given <= Date.now() && new Date(given).getUTCFullYear() >= filesConfig.earliestYear;
-    return { answer: "file", httpStatus: answer.status, size: answer.contentLength > 0 ? answer.contentLength : null, modifiedAt: dated ? new Date(given).toISOString() : null, problem: null };
+    return { answer: "file", httpStatus: answer.status, size: Number.isSafeInteger(answer.contentLength) && answer.contentLength > 0 ? answer.contentLength : null, modifiedAt: dated ? new Date(given).toISOString() : null, problem: null };
   } catch (error) {
     return { ...none, answer: "unknown", problem: (error instanceof Error ? error.message : String(error)).slice(0, 200) };
   }

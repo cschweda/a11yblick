@@ -421,7 +421,7 @@ export function storePage(db: Db, siteId: number, scanId: number, page: PageResu
       const issueIdsByCriterion = storeFindings(db, siteId, scanId, pageId, page, options, stored, touched);
       stored.resultId = storeResult(db, scanId, pageId, page, issueIdsByCriterion, at);
       storeReviewItems(db, siteId, scanId, pageId, page);
-      if (page.links) recordFiles(db, siteId, pageId, page.links, at);
+      if (page.links) recordFiles(db, siteId, pageId, page.links, page.hiddenLinks, at);
     }
     // failed, blocked, unstable: the attempt is recorded and nothing else
     // moves. Occurrences on the page stay exactly as they were.

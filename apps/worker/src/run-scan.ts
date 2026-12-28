@@ -178,7 +178,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
           if (probe.status === "scanned" && probe.contentHash === known.content_hash) {
             frontierSkip(db, scanId, row.url, "unchanged since its last scan");
             offerLinks(db, scanId, probe.links, rules, (row.depth ?? 0) + 1);
-            transaction(db, () => recordFiles(db, site.id, known.id, probe.links));
+            transaction(db, () => recordFiles(db, site.id, known.id, probe.links, probe.hiddenLinks));
             syncPagesFound(db, scanId);
             db.prepare("update scans set last_progress_at = ? where id = ?").run(new Date().toISOString(), scanId);
             return;

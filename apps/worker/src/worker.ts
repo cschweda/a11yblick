@@ -149,8 +149,10 @@ export class Worker {
       for (const file of due) {
         if (this.stopping) return;
         const facts = await askFile(file.url, net ?? {});
-        // Nothing was learned about the file when it is the scanner's own proxy that is away.
-        if (/ECONNREFUSED|the egress proxy answered 5/.test(facts.problem ?? "") && this.options.browser.proxy) return;
+        // Nothing was learned about the file when it is the scanner's own proxy
+        // that is away or full. Its 502 is about the file's server, and is noted:
+        // a file that stayed first in line would hold up all the others.
+        if (/ECONNREFUSED|the egress proxy answered 503/.test(facts.problem ?? "") && this.options.browser.proxy) return;
         keepFileFacts(db, file.id, facts);
         await new Promise((resolve) => setTimeout(resolve, config.files.askEveryMs));
       }
