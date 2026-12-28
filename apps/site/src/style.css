@@ -310,3 +310,6 @@ pre.snip { margin: 0 0 0.4rem; padding: 0.6rem 0.8rem; font-size: 0.8125rem; whi
 @media print { .human, .human-brief, .human-h { background: none; color: inherit; } }
 :root { --warn-line: #d99a1c; --warn-bg: #241a08; --human-tested: #7eabf6; }
 :root[data-theme="light"] { --warn-line: #8a5300; --warn-bg: #fff4d6; --human-tested: #244698; }
+/* The comparison: seven columns, each wide enough to read; it scrolls in its own box. */
+table.compare { min-width: 70rem; }
+table.compare td:not(.count), table.compare th:not(.count) { min-width: 8.5rem; }

@@ -11,6 +11,10 @@ const names = useState<Record<number, string>>("site-names", () => ({}));
 names.value = Object.fromEntries(data.value.sites.map((s) => [s.id, s.name]));
 const statusOf = (site: { id: number; status: SiteStatus }) => statuses.value[site.id] ?? site.status;
 
+// The order is in the address, so it stays on a reload and can be bookmarked.
+const route = useRoute();
+const ordered = computed(() => sortSites(data.value.sites.map((s) => ({ ...s, scannedAt: statusOf(s).lastScan?.finishedAt ?? null })), siteSortOf(route.query.sort)));
+
 // A scan ending changes scores: fetch the list again when any site goes quiet.
 const running = computed(() => data.value.sites.filter((s) => statusOf(s).current).length);
 watch(running, (now, before) => {
@@ -83,8 +87,9 @@ async function add() {
 
     <HumanReview v-if="data.sites.length" brief />
     <ScoreKey v-if="data.sites.length" style="margin-bottom: 1rem" />
+    <div v-if="data.sites.length > 1" class="filters"><FilterSelect name="sort" label="Sort sites by" fallback="name" :options="[...SITE_SORTS]" /></div>
     <ul v-if="data.sites.length" class="sitecards" aria-label="Sites, with each one's Automated WCAG 2.1 AA score, pages with failures, checks waiting for a person and scan status">
-      <li v-for="site in data.sites" :key="site.id" class="panel sitecard">
+      <li v-for="site in ordered" :key="site.id" class="panel sitecard">
         <NuxtLink v-if="site.pictured" :to="`/sites/${site.id}`" class="sitecard-pic"><img class="homepic" :src="`/api/sites/${site.id}/picture?v=${site.pictured}`" :alt="`Open ${site.name}: a picture of its home page`" width="1280" height="800" loading="lazy" /><span class="small muted sitecard-taken">Picture taken <AppTime :at="new Date(site.pictured).toISOString()" /></span></NuxtLink>
         <div class="sitecard-name">
           <h2><NuxtLink :to="`/sites/${site.id}`">{{ site.name }}</NuxtLink></h2>
