@@ -2,6 +2,390 @@
   "note": "Security audits of a11yblick, newest first. The README, the app's Security page and a11yblick.com/security/ are all written from this file (pnpm audits:sync). \"account\" is each audit in plain words: what was found, what was fixed, what was accepted or is still open, and what the whole app was worth on that day. It is written for that audit alone; \"since\" records a later change. Add an audit at the top; never edit an old one except to record a later fix. \"fixedAt\" is the time of the commit named in \"fixed\".",
   "audits": [
     {
+      "id": "2026-12-28",
+      "date": "2026-12-28",
+      "number": 11,
+      "title": "Eleventh red team and blue team audit",
+      "audited": "d4d0fb1",
+      "fixed": "ede1f89",
+      "fixedAt": "2026-12-28T16:36:30Z",
+      "scope": "Everything new from 1.0.57 to 1.0.62: the list of files that pages link to and their grades, the search for content that is too wide at 320 pixels, and the changes to the public summary. Also accounts and sign-in as a whole, now that two-step sign-in is in use, and the requirement of it for superadmins and admins before its release. Two-step sign-in itself was first tested in the ninth audit.",
+      "method": "Red team: two AI agents, neither of which had written the code, worked separately, one on files and scanning, one on accounts and the public summary. Both attacked local copies with invented websites, people and files; no request was sent to attack a running instance. Blue team: each fault was corrected, with tests for those that code can show. The attack programs were then run again on the corrected code. An automated review of the corrections found two gaps in one of them, which were closed as well. The live database was read, without changing it, to see whether a monitored site was affected.",
+      "result": "No critical or high findings; four medium, eleven low and nine informational. Twenty are fixed, two are mitigated and two are accepted. None is open. Nobody was let in without the right password and code, and no file, page or site was shown to someone without the right to it. Not covered: the containers and the web server in front of the app were read but not attacked, the pages Proof and Can I trust this? were not examined in depth, and the proxy was tested only with forbidden addresses.",
+      "account": {
+        "written": "2026-12-28",
+        "found": "No way in was found, and no critical or high fault. The two that matter most to a reader concern the public summary: it could call a site fully read when its settings kept scans to a part of it, or when it had more pages than a scan may read. The list of files, a day old, had faults of a new feature: one site could keep the others waiting for grades, a very long list could strain the server, and in rare cases a file got a wrong status, size or grade. A restored backup silently brought back passwords and codes that were no longer meant to work.",
+        "fixed": "The summary now names each thing a score does not cover: parts, addresses past the limits, and what robots.txt closes. A site not read whole cannot show 100. Sites take turns for grades, and a grade is tied to the exact file it was given for. After a restore, only backup codes that still worked a moment before are valid, and the people with an older password are named. The point left open by the ninth audit is closed: superadmins and admins must now use two-step sign-in, and a superadmin can extend that to everyone.",
+        "left": "No finding is open. Two are reduced, not removed: a restore still brings back older passwords, which it names, and a file can be listed whose link stands behind a button that opens nothing. Two are accepted: a shared link stays valid until it is turned off or runs out, and one of the two limits on guessing begins anew when the app restarts. An outside test and a second person who knows the system are still missing.",
+        "app": "Several barriers stand one behind another. The scanner, which opens unknown websites, holds no key, cannot read the accounts and reaches the internet only through a proxy, which refused every private address it was given. The web app holds the keys and opens no website. Every request passes one gate, and in this audit no spelling of an address got round it. An account needs a password and, for those who manage the app, a code from a phone; guessing was stopped after five tries. The findings lay behind these barriers, mostly in what the app said, and twenty of the twenty-four were removed the same day.",
+        "record": "From version 1.0.63 on, a reader can record for each website the score, the tests behind it and also what the score leaves out. The scoring formula did not change. A score of 100 from before that version should be read together with the site’s settings and limits; for the websites monitored on this date no limit had been reached. How many files the pages link to can be recorded as well. A file’s grade is a separate automated result by another program: it is not part of the score, and says nothing about the web pages.",
+        "unusual": "A true figure beside an incomplete sentence was counted as a fault of medium severity, although no secret was exposed by it. The corrections were themselves reviewed, and one of them was found wanting and corrected again before release."
+      },
+      "findings": [
+        {
+          "id": "01",
+          "severity": "Medium",
+          "title": "A site limited to some parts was said to be read whole",
+          "finding": "An editor or admin can limit scans of a site to chosen parts of its address. In the test, limiting a site to its one good page raised its score from 33.3 to 100, and the public summary said that every web page in scope was read, without naming the limit. Parts that are left out were already named; this other setting was not.",
+          "mitigation": "The summary says how many parts scans are limited to, and that no figure covers the rest. That the setting was changed is in the audit log, with the name of who changed it. No monitored site was limited in this way on the day of the audit.",
+          "status": "Fixed",
+          "where": "packages/db/src/views.ts, apps/web/app/utils/standing.ts"
+        },
+        {
+          "id": "02",
+          "severity": "Medium",
+          "title": "100 could be shown for a site that was not read whole",
+          "finding": "A site with more pages than a scan may read, or of which only chosen pages had been scanned, could show 100 and the sentence that every web page was read.",
+          "mitigation": "Such a site shows 99.9 at most, and the summary says how many addresses the last scan of the whole site left out, or that none has been completed. On the day of the audit no monitored site was in either position.",
+          "status": "Fixed",
+          "where": "packages/db/src/store.ts, packages/db/src/views.ts"
+        },
+        {
+          "id": "03",
+          "severity": "Medium",
+          "title": "One site’s files could hold up the grades of all others",
+          "finding": "Files were sent for grading in one line. A thousand files of one site, or a server that made the File Auditor wait, came before a single file of another site.",
+          "mitigation": "Sites take turns, and a file that makes the grader wait gives way to the next. In the repeated attack the other site’s file was the second to be asked about.",
+          "status": "Fixed",
+          "where": "packages/db/src/files.ts, apps/web/server/utils/file-grades.ts"
+        },
+        {
+          "id": "04",
+          "severity": "Medium",
+          "title": "A very long list of files could exhaust the server",
+          "finding": "A page can link to a very large number of files. The download of the list held every link in memory at once, and nothing limited how many were stored.",
+          "mitigation": "The download reads one file at a time. The number of links kept from one page and for one site is limited, and where a limit was reached the number of files is given as “at least”.",
+          "status": "Fixed",
+          "where": "packages/db/src/files.ts, a11yblick.config.ts"
+        },
+        {
+          "id": "05",
+          "severity": "Low",
+          "title": "A wrong reason for a score below both engines’",
+          "finding": "The summary explained every score that is lower than each engine’s own by failures that only one of them had found. Sometimes the cause was a test that waits for a person, or a report that is left out.",
+          "mitigation": "The sentence is worked out from the figures and names the causes that apply.",
+          "status": "Fixed",
+          "where": "apps/web/app/utils/standing.ts"
+        },
+        {
+          "id": "06",
+          "severity": "Low",
+          "title": "“No web page was read” of a site that had been read",
+          "finding": "When the pages of an earlier scan were gone, or every test waited for a person, the summary gave as the reason that no page had been read.",
+          "mitigation": "Each of these cases has its own sentence.",
+          "status": "Fixed",
+          "where": "apps/web/app/utils/standing.ts"
+        },
+        {
+          "id": "07",
+          "severity": "Low",
+          "title": "A number of files could be called complete when it was not",
+          "finding": "The number of files that pages link to was given as exact although a page had not been read, or had more links than are kept.",
+          "mitigation": "The number covers the pages in the score, and is given as “at least” where anything was not read. While a scan runs, a page read again already counts with its new links.",
+          "status": "Fixed",
+          "where": "packages/db/src/files.ts"
+        },
+        {
+          "id": "08",
+          "severity": "Low",
+          "title": "A restored backup brought back old ways to sign in",
+          "finding": "A restore puts the accounts back as they were. A backup code that had been used since worked again, and so did a password that had been changed, and the command did not say so. A review of the first correction found two more cases: codes that had been replaced since, and accounts that could not be read before the restore.",
+          "mitigation": "A backup code works only if it still worked just before the restore. If that cannot be known, none does. The command names each person whose older password or older phone is valid again, and says how to replace it. An older password cannot be told from a wanted one, so it is not blocked.",
+          "status": "Mitigated",
+          "where": "packages/db/src/two-step.ts, packages/cli/src/ops.ts"
+        },
+        {
+          "id": "09",
+          "severity": "Low",
+          "title": "The audit log could be filled from one network",
+          "finding": "A right password without a right code is written to the audit log once per address. One IPv6 connection has a practically endless number of addresses, and each gave a row of its own.",
+          "mitigation": "An IPv6 network counts as one address there. In the repeated test, 60 attempts from one network left one row.",
+          "status": "Fixed",
+          "where": "packages/db/src/auth.ts"
+        },
+        {
+          "id": "10",
+          "severity": "Low",
+          "title": "A grade could be kept for a file that had changed",
+          "finding": "If a file was replaced while the File Auditor was working on it, the grade of the old file was stored as that of the new one.",
+          "mitigation": "A grade is kept only if the file’s address, size and date are still those it was asked for with.",
+          "status": "Fixed",
+          "where": "packages/db/src/files.ts"
+        },
+        {
+          "id": "11",
+          "severity": "Low",
+          "title": "A file that exists could be called missing",
+          "finding": "The app first asks a server only for a file’s particulars. Where the server answered that short question with a web page, an error or nothing, the file was reported wrongly.",
+          "mitigation": "The file itself is then asked for, and the answer to that decides.",
+          "status": "Fixed",
+          "where": "packages/scan-core/src/sitemap.ts"
+        },
+        {
+          "id": "12",
+          "severity": "Low",
+          "title": "The access token went out with any address in the list",
+          "finding": "The web app sends each file’s address to the File Auditor, with an access token. The list is written by the scanner. Somebody who had taken over the scanner could have had the File Auditor asked for addresses inside a private network. The token itself was never sent anywhere else.",
+          "mitigation": "An address is sent only if it is an ordinary web address, not too long, and neither a bare network number nor a local name. A public name that leads into a private network is for the File Auditor to refuse.",
+          "status": "Fixed",
+          "where": "apps/web/server/utils/file-grades.ts"
+        },
+        {
+          "id": "13",
+          "severity": "Low",
+          "title": "Text cut off in a narrow window was missed",
+          "finding": "At a width of 320 pixels the app looks for content that is too wide. Where a page and its body both cut what is too wide, it found nothing and asked nobody.",
+          "mitigation": "Both are taken into account, and the cut text is put to a person. Text cut by a smaller box inside the page is still not reported; that limit is stated in the design.",
+          "status": "Fixed",
+          "where": "packages/scan-core/src/page-agent.js"
+        },
+        {
+          "id": "14",
+          "severity": "Low",
+          "title": "The files page contradicted itself",
+          "finding": "The number of files without a grade left out those that were not found, but the list it opens included them. When grading was switched off, the page still said that grades would come.",
+          "mitigation": "The number and the list hold the same files, and the text says when grading is off.",
+          "status": "Fixed",
+          "where": "packages/db/src/files.ts"
+        },
+        {
+          "id": "15",
+          "severity": "Low",
+          "title": "The size of a file could be that of a packed copy",
+          "finding": "Some servers compress a file on its way. The size stored was then that of the compressed copy.",
+          "mitigation": "The app asks for the file as it is. If the answer is compressed all the same, no size is given.",
+          "status": "Fixed",
+          "where": "packages/scan-core/src/sitemap.ts"
+        },
+        {
+          "id": "16",
+          "severity": "Informational",
+          "title": "The session cookie was not bound to its host",
+          "finding": "The cookie was already unreadable to scripts and sent only over an encrypted connection. Its name did not make the browser refuse one set by another address under the same domain.",
+          "mitigation": "Its name now begins with “__Host-”, which makes browsers refuse that.",
+          "status": "Fixed",
+          "where": "apps/web/server/utils/http.ts"
+        },
+        {
+          "id": "17",
+          "severity": "Informational",
+          "title": "File addresses were shown as links without a last check",
+          "finding": "A file’s address is only ever stored from a web link. If the scanner had been taken over, an address that runs a script could have been stored and shown as a link.",
+          "mitigation": "Only web addresses become links. In the repeated test, such an address was shown as plain text.",
+          "status": "Fixed",
+          "where": "apps/web/app/pages/sites/[id]/files/index.vue"
+        },
+        {
+          "id": "18",
+          "severity": "Informational",
+          "title": "Which links count as visible is partly a judgment",
+          "finding": "A file is listed when a visitor can reach its link, also inside a menu or section that opens. A closed button just before a hidden part was taken to open it, even when it named another part.",
+          "mitigation": "A button that names another part no longer counts, and folds without a visible title are judged rightly. A button that names nothing is still taken to open what follows it, so a file can be listed that no visitor reaches.",
+          "status": "Mitigated",
+          "where": "packages/scan-core/src/page-agent.js"
+        },
+        {
+          "id": "19",
+          "severity": "Informational",
+          "title": "A report could claim to be valid for ten thousand years",
+          "finding": "The File Auditor says until when a report can be opened. An absurd date was taken as it came, and the file would not have been graded again.",
+          "mitigation": "The date is limited to a longest time set in the configuration.",
+          "status": "Fixed",
+          "where": "packages/db/src/files.ts"
+        },
+        {
+          "id": "20",
+          "severity": "Informational",
+          "title": "A file name could be shown in a misleading order",
+          "finding": "Certain invisible characters reverse the text that follows them, so that a name can seem to have another ending.",
+          "mitigation": "Each name is set apart from the text around it, and its full address, in which such characters are visible, stands below it.",
+          "status": "Fixed",
+          "where": "apps/web/app/pages/sites/[id]/files/index.vue"
+        },
+        {
+          "id": "21",
+          "severity": "Informational",
+          "title": "A refused token was blamed on the files",
+          "finding": "If the File Auditor refused the app’s access token, each file in turn was marked as not graded.",
+          "mitigation": "The app waits and tries again later; no file is marked.",
+          "status": "Fixed",
+          "where": "apps/web/server/utils/file-grades.ts"
+        },
+        {
+          "id": "22",
+          "severity": "Informational",
+          "title": "The wording of an error decided whose fault it was",
+          "finding": "Whether the way out of the network was down, or only one website, was read from the text of an error message. A message that happened to contain the same words would have been misread. It was not shown to be possible.",
+          "mitigation": "The two cases have different kinds of error.",
+          "status": "Fixed",
+          "where": "apps/worker/src/proxy-transport.ts, packages/scan-core/src/sitemap.ts"
+        },
+        {
+          "id": "23",
+          "severity": "Informational",
+          "title": "A shared link outlives the session that made it",
+          "finding": "Someone who has taken over an editor’s session can make a link to a shared report, and the link goes on working when the session ends. It carries only what that report carries.",
+          "mitigation": "Accepted. Each link is in the audit log, is listed on the site’s own page, and can be turned off there.",
+          "status": "Accepted",
+          "where": "packages/db/src/auth.ts"
+        },
+        {
+          "id": "24",
+          "severity": "Informational",
+          "title": "Some counts of wrong tries are lost at a restart",
+          "finding": "The limit for each network address is kept in memory only. A restart of the app begins it anew.",
+          "mitigation": "Accepted. The limit for each account is stored and survives a restart, and an outsider cannot restart the app.",
+          "status": "Accepted",
+          "where": "packages/db/src/auth.ts"
+        }
+      ],
+      "held": [
+        "The same code sent four times at once let one request in; so did the same backup code.",
+        "Guessing codes was stopped after five wrong tries, and an unknown address got the same answer as a wrong password.",
+        "An open session without the password and a code could not invite, promote or remove anyone.",
+        "More than thirty ways of writing an address, meant to slip past the check for a session, were all refused.",
+        "Requests from other websites, with a false origin or without the right token, were refused.",
+        "A person whose role was taken away lost access at once, and the links they had made stopped working.",
+        "A viewer or editor could not see the files, grades or downloads of a site that is not theirs.",
+        "The public summary carried the number of files and nothing about which, nor their grades.",
+        "The access token did not follow when the File Auditor’s address led elsewhere.",
+        "Fourteen spellings of private and internal addresses were refused by the proxy.",
+        "False, oversized and broken answers from the File Auditor gave no grade, and a link to a report on another server was not kept.",
+        "File names with HTML or a spreadsheet formula did nothing in the list or in the download.",
+        "A page with 5,000 links under 400 closed layers was read in little more than a second.",
+        "Form values, email addresses and phone numbers stayed covered in the pictures of the narrow window."
+      ],
+      "assessment": {
+        "purpose": {
+          "lead": "a11yblick tests the public web pages of an organization against WCAG 2.1 Levels A and AA, again and again, and keeps what it found in a form that others can check. A manager can see where each website stands. The people who maintain it can see what to correct and on which page. An auditor or a lawyer can see how a figure came about, who decided what, and what was not examined. This audit gave most weight to the last of these.",
+          "points": [
+            {
+              "title": "A score with its own boundaries",
+              "what": "Beside each score on the public summary stands what it does not cover: pages not read, parts left out, addresses past the limits, and what robots.txt closes.",
+              "where": "apps/web/app/utils/standing.ts"
+            },
+            {
+              "title": "One hundred is kept for finished work",
+              "what": "A site shows 100 only if no counted test failed, no question about Level A or AA waits, and the whole site in scope was read.",
+              "where": "packages/db/src/count.ts, packages/db/src/views.ts"
+            },
+            {
+              "title": "Documents found where visitors find them",
+              "what": "The PDF, Word, Excel and PowerPoint files that pages visibly link to are listed with the pages that link to them. A file that is only kept on a server is not listed.",
+              "where": "packages/db/src/files.ts"
+            },
+            {
+              "title": "A grade that can be followed to its reasons",
+              "what": "Where the File Auditor is set up, each file it could read has a grade, and the grade opens the report that says what is wrong in that file. Grades are never mixed into the score of the web pages.",
+              "where": "apps/web/server/utils/file-grades.ts"
+            },
+            {
+              "title": "Questions for a person, with a picture",
+              "what": "What the engines cannot decide, such as content wider than a narrow window, is put to a person. The verdict is kept with a name and a time.",
+              "where": "packages/scan-core/src/page-agent.js"
+            },
+            {
+              "title": "A record that outlasts the correction",
+              "what": "Issues that are gone, verdicts, notes on who was told, and each score are kept, so that the course of the work can be shown later.",
+              "where": "packages/db/src/notes.ts, packages/db/src/ledger.ts"
+            }
+          ],
+          "limit": "What a score does not show. Automated tests cover only a part of WCAG 2.1. A score of 100 is no statement that a person with a disability can use the site, and a grade of A for a file is none that the file can be read with a screen reader. Both need review by a person."
+        },
+        "summary": "After eleven audits the ways into the app are well defended: this one spent much of its effort on accounts, sessions and addresses and came back without a way in. Two-step sign-in, new at the ninth audit, is now a rule for everyone who manages the app. What was found lies elsewhere. A feature of one day’s age had the faults to be expected of it, and the public summary, though its figures were right, did not yet say everything that a careful reader needs in order to weigh them. Both are corrected. For the websites monitored on this date, the stored results show no score that the corrections change. The app can be relied on for what it states. It still depends on one person, and nobody from outside has tested it.",
+        "strengths": [
+          {
+            "title": "The part at risk has nothing to steal",
+            "what": "The scanner opens pages that nobody has vetted. It holds no password, no key and no access token, and it cannot open the database of accounts.",
+            "where": "deploy/compose.base.yml, packages/net-policy/src/index.ts"
+          },
+          {
+            "title": "One gate for every request",
+            "what": "Whether someone may see a page is decided in one place, before anything else runs. A new page is closed unless it is put on the short list of open ones.",
+            "where": "apps/web/server/middleware/01.gate.ts"
+          },
+          {
+            "title": "A stolen password is not enough",
+            "what": "Superadmins and admins need a code from a phone as well. Until they have set it up, they reach only their own account page.",
+            "where": "packages/db/src/two-step.ts"
+          },
+          {
+            "title": "A restore that keeps its guard",
+            "what": "Going back to a backup signs everyone out, withdraws open invitations, revives no used code and names whose password is an old one.",
+            "where": "packages/cli/src/ops.ts"
+          },
+          {
+            "title": "Sentences are tested like figures",
+            "what": "Those beside a score that depend on data are made by one part of the program, and tests go through the cases, the rare ones included.",
+            "where": "apps/web/app/utils/standing.ts, apps/web/test/standing.test.ts"
+          },
+          {
+            "title": "An outside service is not trusted blindly",
+            "what": "Answers of the File Auditor are checked for form, size and address before anything is kept, although the same organization runs it.",
+            "where": "apps/web/server/utils/file-grades.ts"
+          }
+        ],
+        "concerns": [
+          {
+            "concern": "Has the public summary been wrong about a site?",
+            "answer": "Its scores were not. No monitored site had pages past the limits or lacked a completed full scan on the day of the audit. None was limited to chosen parts of its address either. The sentences that could have been wrong were wrong in the tests only."
+          },
+          {
+            "concern": "Can someone raise a score by narrowing what is scanned?",
+            "answer": "Yes, someone who may change the site’s settings can. It can no longer be done unseen: the summary states that there is a limit, and the audit log has who changed the setting, and when."
+          },
+          {
+            "concern": "Is two-step sign-in really required?",
+            "answer": "Of superadmins and admins, yes, from version 1.0.63. Of editors and viewers only if a superadmin decides so. A superadmin can also withdraw the requirement, which is written to the audit log."
+          },
+          {
+            "concern": "Does a poor document lower a website’s score?",
+            "answer": "No. Documents are listed and graded apart. A reader who wants the whole picture of a site has to look at both."
+          },
+          {
+            "concern": "Is every document on a site in the list?",
+            "answer": "Not necessarily. Files are recognized by the ending of their address. One that appears only after a search, or on a page that was not read, is missing. The page of files says so."
+          },
+          {
+            "concern": "Who tested the security?",
+            "answer": "AI agents working for the project, under its single maintainer. They had not written the code, but they are no independent party. A penetration test from outside has not been made."
+          }
+        ],
+        "watch": [
+          {
+            "title": "A test from outside",
+            "now": "All eleven audits were made within the project.",
+            "next": "Commission a penetration test before the app is offered to more organizations."
+          },
+          {
+            "title": "A second person",
+            "now": "One person maintains the app, the server and the backups.",
+            "next": "Give a colleague access and have them restore a backup once, following the written instructions."
+          },
+          {
+            "title": "The containers under attack",
+            "now": "Their settings were read in this audit, not attacked.",
+            "next": "Repeat the attacks on a complete copy, with the containers and the web server in front."
+          },
+          {
+            "title": "Other addresses of the same organization",
+            "now": "Content from them is counted as coming from another address, which is true but can mislead.",
+            "next": "Let a superadmin name the addresses that belong together."
+          },
+          {
+            "title": "Buttons that name nothing",
+            "now": "What a hidden part’s button opens is inferred from its place when the page does not say it.",
+            "next": "Press such buttons during a scan and see what appears."
+          },
+          {
+            "title": "A notice when an account changes",
+            "now": "A new password or phone is written to the audit log, but the person is not told.",
+            "next": "Send the person an email where the app can send one."
+          }
+        ]
+      }
+    },
+    {
       "id": "2026-12-27-3",
       "date": "2026-12-27",
       "number": 10,
@@ -19,7 +403,8 @@
         "left": "Nothing found here is open. One limit is accepted: an organization’s second website under a different name is treated as another address, because the app cannot know who owns it, and the sentence shown says only that. Outside this audit, the point left by the ninth still stands: a second step at sign-in is offered to everyone and required of no one.",
         "app": "The protection rests on separation. The part that opens unknown websites holds no key and cannot read the accounts, so a hostile page has little to reach. Nothing on the public summary was found that belongs behind the sign-in. Four medium findings, all about what the app says or does after a scan, were fixed, each with the attack repeated on the corrected code. None was critical or high. One limit was accepted, and it concerns wording, not access.",
         "record": "The rules of scoring are the same as at the ninth audit, so the scores before and after this one can be set side by side. For each website on the summary, a reader can record the tests passed, failed and waiting, and check the score by dividing. A reader can also record how many failures are only in embedded content; before version 1.0.56 that number is certain only when no scan was under way. It cannot be recorded that a supplier has been told, or that embedded content is exempt from any duty.",
-        "unusual": "A sentence on a public page was treated as something that can be attacked, like a sign-in form. The two halves of the red team found two of the faults independently of each other, which gives some measure of how much each alone would have missed."
+        "unusual": "A sentence on a public page was treated as something that can be attacked, like a sign-in form. The two halves of the red team found two of the faults independently of each other, which gives some measure of how much each alone would have missed.",
+        "since": "The point left by the ninth audit, a second step that was required of no one, was settled in version 1.0.63 on December 28, 2026."
       },
       "findings": [
         {
@@ -263,7 +648,8 @@
         "left": "Finding 10 is open: each person chooses whether to turn on two-step sign-in, and the app only reminds superadmins who have not. Someone who knows the old password can still make a link for a new password invalid by changing the password first; the link then says so, and a new one has to be made. Accepted: the secrets behind the codes can be read by whoever controls the server, that person could also delete the off-site copies, and a false sign-in page could pass on a code at the moment it is typed.",
         "app": "Accounts gained their strongest protection on this date: a second step at sign-in. Under attack, the right password without a code opened nothing, a code sent three times at once worked once, and guessing was held to 54 tries in two simulated days against a million possible codes. The four medium faults around it, among them lasting access from a stolen session, were fixed. The second step was not yet compulsory, and that finding was recorded as open. Copies of the backups left the server encrypted, and every altered copy was noticed.",
         "record": "Nothing in this audit changed how a score is worked out, so the figures of this date can be read as those from version 1.0.45 on. One thing was added to them: from version 1.0.52, a part of a page that no engine can enter counts as a check that waits for a person. A person can record who approved what on each site, and when, from the page of manual approvals. What cannot be recorded is that an approval was right, or that a page without failures has no barriers.",
-        "unusual": "The way in was tested by an AI agent kept apart from the one that wrote the code, and its attacks were run again on the corrected version. The remaining way to disturb a new password was measured and is described here, with what to do about it."
+        "unusual": "The way in was tested by an AI agent kept apart from the one that wrote the code, and its attacks were run again on the corrected version. The remaining way to disturb a new password was measured and is described here, with what to do about it.",
+        "since": "Finding 10 was fixed in version 1.0.63 on December 28, 2026: superadmins and admins must use two-step sign-in, and a superadmin can require it of everyone."
       },
       "findings": [
         {
@@ -352,8 +738,8 @@
           "severity": "Medium",
           "title": "Two-step sign-in is not compulsory",
           "finding": "Each person decides whether to turn it on. An account without it is protected by its password and the limits on guessing, whatever its role.",
-          "mitigation": "A superadmin without it is reminded on every screen, and the list of people shows who has it on. To require it is on the list below.",
-          "status": "Open",
+          "mitigation": "Not changed at the time of the audit: a superadmin without it was reminded on every screen. Fixed on December 28, 2026, in version 1.0.63: it is required of superadmins and admins, and a superadmin can require it of everyone.",
+          "status": "Fixed",
           "where": "packages/db/src/two-step.ts"
         },
         {
