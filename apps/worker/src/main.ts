@@ -1,6 +1,6 @@
 import config from "../../../a11yblick.config.ts";
 import { totalmem } from "node:os";
-import { openDb, shotRoot, workerStopped } from "@a11yblick/db";
+import { openDb, shotRoot, takeWorkerPlace, workerStopped } from "@a11yblick/db";
 import { dummyModule } from "@a11yblick/module-api";
 import { Browsers, sandboxReport } from "./browsers.ts";
 import { proxyTransport } from "./proxy-transport.ts";
@@ -73,6 +73,13 @@ if (sandbox) {
 }
 
 const dbPath = process.env.A11YBLICK_DB ?? config.paths.container.db;
+// One worker for one database: two would run twice as many scans as are allowed.
+let leavePlace = takeWorkerPlace(dbPath);
+if (!leavePlace) log({ event: "another-worker", note: "another worker holds this database; this one waits until that one has ended, and scans nothing" });
+while (!leavePlace) {
+  await new Promise((resolve) => setTimeout(resolve, 2000));
+  leavePlace = takeWorkerPlace(dbPath);
+}
 const db = openDb(dbPath);
 const worker = new Worker({
   db,
@@ -98,6 +105,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     void worker.stop().then(() => {
       workerStopped(db);
       db.close();
+      leavePlace?.();
       process.exit(0);
     });
   });

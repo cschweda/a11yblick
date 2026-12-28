@@ -1,4 +1,4 @@
-import { alerts, cancelScan, issueRescanPages, queuedRequest, requestScan, resumeScan, siteScore, siteStatus } from "@a11yblick/db";
+import { alerts, cancelScan, issueRescanPages, queuedRequest, requestScan, resumeScan, siteScore, siteStatus, upsertSite } from "@a11yblick/db";
 import { DISALLOWED_PAGES, PUBLIC_PAGES, planted } from "@a11yblick/demo-site";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Slots } from "../src/run-scan.ts";
@@ -303,8 +303,8 @@ describe("a rescan during a long scan", { timeout: 180_000 }, () => {
       await r.worker().drain();
       const before = siteScore(r.db, r.siteId).score!;
       requestScan(r.db, r.siteId, { type: "full", trigger: "schedule", by: "schedule" });
-      // One page at a time, and room for one long scan only: the rescan has to get past both.
-      const worker = r.worker({ concurrency: 1, maxScans: 1 });
+      // One page at a time: the rescan has to get past the long scan's pages.
+      const worker = r.worker({ concurrency: 1 });
       await worker.tick();
       const long = lastScan(r).id;
       while (Number(scanRow(r, long).pages_done) < 2) await new Promise((resolve) => setTimeout(resolve, 20));
@@ -329,6 +329,39 @@ describe("a rescan during a long scan", { timeout: 180_000 }, () => {
         expect(row.scan_id).toBeGreaterThan(newest.get(row.page_id) ?? 0);
         newest.set(row.page_id, row.scan_id);
       }
+    } finally {
+      await r.close();
+    }
+  });
+});
+
+describe("two scans at once", { timeout: 240_000 }, () => {
+  it("holds for full scans, rescans and a resumed scan together, with room for more pages than that; a killed worker's scans take their places again", async () => {
+    const r = await rig({ delayMs: 60 });
+    try {
+      const more = Array.from({ length: 4 }, (_, i) => upsertSite(r.db, { name: `S${i}`, baseUrl: `${r.demo.origin}${["/hours/", "/events/", "/about/", "/branches/"][i]}`, depthCap: 1 }).id);
+      const sites = [...new Set([r.siteId, ...more])];
+      for (const site of sites) {
+        requestScan(r.db, site, { type: "full", trigger: "user", by: "test" });
+        requestScan(r.db, site, { type: "urls", urls: [`${r.demo.origin}/hours/`], trigger: "user", by: "test" });
+      }
+      const asked = sites.length * 2;
+      const active = () => (r.db.prepare("select count(*) as n from scans where state in ('discovering', 'scanning', 'finalizing', 'stalled')").get() as { n: number }).n;
+      let most = 0;
+      const watch = setInterval(() => (most = Math.max(most, active())), 5);
+      const first = r.worker({ concurrency: 6, maxScans: 6 });
+      await first.tick();
+      expect(active()).toBe(2);
+      // Stopped in the middle, and another one starts: the two go on, and no third beside them.
+      await first.stop();
+      const second = r.worker({ concurrency: 6 });
+      await second.tick();
+      expect(active()).toBeLessThanOrEqual(2);
+      await second.drain();
+      clearInterval(watch);
+      expect(most).toBe(2);
+      expect(r.db.prepare("select count(*) as n, count(distinct request_id) as d from scans where state = 'completed'").get()).toEqual({ n: asked, d: asked });
+      expect(r.db.prepare("select count(*) as n from scan_requests where state <> 'started'").get()).toEqual({ n: 0 });
     } finally {
       await r.close();
     }

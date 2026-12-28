@@ -691,6 +691,18 @@ export const crawl = {
   issuePagesShown: 3,
   /** Addresses listed under an element in Needs review that is on several pages. */
   reviewPagesShown: 100,
+  /**
+   * Scans that run at once, whatever their kind and whoever asked. Any others
+   * wait in the queue. No environment variable raises it.
+   */
+  scansAtOnce: 2,
+  /** Scan requests one person may have waiting, over all sites. A schedule is never refused, and joining a request that waits is always possible. */
+  waitingPerPerson: 10,
+  /**
+   * A request that has waited this long goes before every newer one, whoever
+   * asked for those: nobody can keep a scan waiting for ever by asking for others.
+   */
+  waitedLongHours: 6,
   /** A rescan of at most this many pages goes ahead of a long scan's pages; a longer list takes turns with it. */
   rescanFirstPages: 25,
   /** Lists of pages asked for while one waits become one, up to this size; past it the answer is to ask for a full scan. */
@@ -1183,6 +1195,10 @@ export const rebuild = {
   timeoutMs: 15_000,
   /** The badge must say the same this many times in a row after the build was seen running. */
   steadyReads: 3,
+  /** Rebuilds that run at once, over all sites. Others wait, and start by themselves. */
+  atOnce: 2,
+  /** Rebuilds one person may have waiting, over all sites. */
+  waitingPerPerson: 10,
   /** A build may wait its turn on Netlify for this long, and may take this long in all. */
   startWithinMs: 900_000,
   longestMs: 3_600_000,

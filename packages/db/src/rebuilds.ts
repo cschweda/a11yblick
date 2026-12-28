@@ -1,4 +1,5 @@
 import type { Db } from "./open.ts";
+import { transaction } from "./open.ts";
 
 // Rebuilding a site before it is scanned (design §17.3). A site built ahead
 // of time shows new content only after a build. Whoever holds the address of
@@ -15,12 +16,17 @@ export interface RebuildHook {
   project: string;
 }
 export interface Rebuild {
-  state: "building" | "done" | "failed";
+  /** `waiting`: asked for, and it starts by itself when there is room */
+  state: "waiting" | "building" | "done" | "failed" | "cancelled";
   /** who asked: their email address, name and role at the time */
   by: string;
   byName: string;
   byRole: "superadmin" | "admin" | "editor" | "viewer";
   askedAt: string;
+  /** when Netlify was asked to build; absent while it waits, and on one kept before rebuilds waited */
+  startedAt?: string;
+  /** the project being built, as it was when the build started: a change of the settings meanwhile does not hide the build */
+  project?: string;
   /** the scan that follows; absent on one kept before there was a choice, which was followed by an incremental one */
   scan?: "full" | "incremental";
   /** the build has been seen under way */
@@ -69,10 +75,18 @@ export function setRebuildHook(accounts: Db, siteId: number, input: { hook: stri
   write(accounts, HOOK + siteId, { hook, project });
 }
 
-/** Take the hook away, and keep the project's ID, so that a new hook is all there is to enter. */
+/**
+ * Take the hook away, and keep the project's ID, so that a new hook is all
+ * there is to enter. A rebuild that waits goes with it. One under way goes on
+ * at Netlify whatever is entered here, so it is still followed to its end and
+ * keeps its place: otherwise taking hooks away would make room for more
+ * builds than may run at once.
+ */
 export function removeRebuildHook(accounts: Db, siteId: number): void {
   const project = rebuildProject(accounts, siteId);
+  const last = rebuildOf(accounts, siteId);
   forgetRebuilds(accounts, siteId);
+  if (last?.state === "building") keepRebuild(accounts, siteId, last);
   if (project) write(accounts, HOOK + siteId, { hook: null, project });
 }
 
@@ -86,8 +100,35 @@ export const rebuildOf = (accounts: Db, siteId: number): Rebuild | null => read(
 export const keepRebuild = (accounts: Db, siteId: number, rebuild: Rebuild): void => write(accounts, STATE + siteId, rebuild);
 
 /** The sites whose rebuild has not ended: kept, so that a restart of the web app loses none. */
-export function rebuildsUnderWay(accounts: Db): { siteId: number; rebuild: Rebuild }[] {
+export const rebuildsUnderWay = (accounts: Db): { siteId: number; rebuild: Rebuild }[] => rebuildsThat(accounts, "building");
+
+/** The sites whose rebuild waits to start, the one asked for first at the front. */
+export const rebuildsWaiting = (accounts: Db): { siteId: number; rebuild: Rebuild }[] => rebuildsThat(accounts, "waiting").sort((a, b) => a.rebuild.askedAt.localeCompare(b.rebuild.askedAt) || a.siteId - b.siteId);
+
+/** Give a waiting rebuild one of the places, in one transaction: false when it no longer waits or no place is free. */
+export function beginRebuild(accounts: Db, siteId: number, askedAt: string, most: number, at: Date = new Date()): boolean {
+  return transaction(accounts, () => {
+    const kept = rebuildOf(accounts, siteId);
+    if (kept?.state !== "waiting" || kept.askedAt !== askedAt || rebuildsUnderWay(accounts).length >= most) return false;
+    const project = rebuildHook(accounts, siteId)?.project;
+    if (!project) return false;
+    keepRebuild(accounts, siteId, { ...kept, state: "building", startedAt: at.toISOString(), project });
+    return true;
+  });
+}
+
+/** Cancel a rebuild that waits. False when none did: one that has started runs to its end on Netlify. */
+export function cancelRebuild(accounts: Db, siteId: number, at: Date = new Date()): boolean {
+  return transaction(accounts, () => {
+    const kept = rebuildOf(accounts, siteId);
+    if (kept?.state !== "waiting") return false;
+    keepRebuild(accounts, siteId, { ...kept, state: "cancelled", endedAt: at.toISOString() });
+    return true;
+  });
+}
+
+function rebuildsThat(accounts: Db, state: Rebuild["state"]): { siteId: number; rebuild: Rebuild }[] {
   return (accounts.prepare("select key from settings where key glob ?").all(`${STATE}*`) as { key: string }[])
     .map(({ key }) => ({ siteId: Number(key.slice(STATE.length)), rebuild: read(accounts, key) as Rebuild | null }))
-    .filter((r): r is { siteId: number; rebuild: Rebuild } => r.rebuild?.state === "building");
+    .filter((r): r is { siteId: number; rebuild: Rebuild } => r.rebuild?.state === state);
 }

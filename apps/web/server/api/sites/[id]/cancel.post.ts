@@ -11,8 +11,9 @@ export default defineEventHandler(async (event) => {
     const queued = lib.queuedRequest(db, siteId);
     if (!queued) return fail(400, "Nothing is waiting.");
     const requesters = lib.storedTexts(lib.stored(queued.requested_by));
-    if (!isAdmin && !requesters.includes(session.user.email)) return fail(403, "Only the person who asked for it, or an admin, can cancel a waiting scan.");
-    lib.cancelRequest(db, queued.id);
+    // Requests merge: one that others, or the schedule, asked for as well is not one person's to end.
+    if (!isAdmin && !(requesters.length > 0 && requesters.every((who) => who === session.user.email))) return fail(403, requesters.includes(session.user.email) ? "Somebody else, or the schedule, has asked for this scan too. Only an admin can cancel it." : "Only the person who asked for it, or an admin, can cancel a waiting scan.");
+    if (!lib.cancelRequest(db, queued.id)) return fail(400, "That scan has just started. An admin can cancel it.");
     await record(event, "scan.request-cancelled", `site:${siteId}`, { request: queued.id });
     return { ok: true };
   }

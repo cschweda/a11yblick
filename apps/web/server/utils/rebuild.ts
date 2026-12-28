@@ -80,27 +80,79 @@ export async function startBuild(hook: string, get: typeof fetch = fetch): Promi
 
 const REFUSED = "A rebuild of this site is already under way.";
 
-/** Ask for a rebuild. Throws, in words for the reader, when it cannot be. */
-export async function askRebuild(on: { accounts: Library.Db; db: Library.Db; lib: Lib; auth: AuthLib; siteId: number; by: { email: string; name: string; role: Library.Rebuild["byRole"] }; scan?: "full" | "incremental"; fetch?: typeof fetch }): Promise<void> {
-  const { accounts, db, lib, auth, siteId } = on;
-  const free = () => {
-    if (auth.rebuildOf(accounts, siteId)?.state === "building") throw new Error(REFUSED);
-    // Pages that change half way through a scan would give a score of no one version.
-    if (lib.activeScan(db, siteId)) throw new Error("A scan of this site is under way. Rebuild it when the scan has ended.");
+interface RebuildWork { accounts: Library.Db; db: Library.Db; lib: Lib; auth: AuthLib; fetch?: typeof fetch; now?: () => number }
+
+/**
+ * Ask for a rebuild. It is kept before anything is started, so nothing loses
+ * it, and starts at once when there is room or else by itself later. A second
+ * request while one waits is the same rebuild; the wider scan wins. Throws,
+ * in words for the reader, when it cannot be. Says whether it waits.
+ */
+export async function askRebuild(on: RebuildWork & { siteId: number; by: { email: string; name: string; role: Library.Rebuild["byRole"] }; scan?: "full" | "incremental" }): Promise<"waiting" | "building"> {
+  const { accounts, auth, siteId } = on;
+  const joined = () => {
+    const last = auth.rebuildOf(accounts, siteId);
+    if (last?.state === "building") throw new Error(REFUSED);
+    if (last?.state !== "waiting") return false;
+    if (on.scan === "full" && last.scan !== "full") auth.keepRebuild(accounts, siteId, { ...last, scan: "full" });
+    return true;
   };
   const kept = auth.rebuildHook(accounts, siteId);
   if (!kept) throw new Error("This site has no webhook in its settings.");
-  free();
-  const badge = await askBadge(kept.project, on.fetch);
-  if (!badge) throw new Error("Netlify’s status for this project could not be read, so nothing was started. Check the project ID in this site’s settings.");
-  if (badge === "building") throw new Error("Netlify is already building this site. Try again when that build has ended.");
-  free();
-  const asked = { state: "building", by: on.by.email, byName: on.by.name, byRole: on.by.role, askedAt: new Date().toISOString(), scan: on.scan ?? "incremental", seen: false, endedAt: null, why: null, site: null } as const;
-  auth.keepRebuild(accounts, siteId, asked);
-  const failed = await startBuild(kept.hook, on.fetch);
-  if (failed) {
-    auth.keepRebuild(accounts, siteId, { ...asked, state: "failed", endedAt: new Date().toISOString(), ...failed });
-    throw new Error(failed.why);
+  if (joined()) return "waiting";
+  if (!(await askBadge(kept.project, on.fetch))) throw new Error("Netlify’s status for this project could not be read, so nothing was started. Check the project ID in this site’s settings.");
+  if (joined()) return "waiting";
+  if (auth.rebuildsWaiting(accounts).filter((r) => r.rebuild.by === on.by.email).length >= limits.waitingPerPerson) throw new Error(`You already have ${limits.waitingPerPerson} rebuilds waiting, which is the most one person may have. Wait for one to start, or cancel one.`);
+  if (!auth.rebuildHook(accounts, siteId)) throw new Error("This site has no webhook in its settings.");
+  const askedAt = new Date((on.now ?? Date.now)()).toISOString();
+  auth.keepRebuild(accounts, siteId, { state: "waiting", by: on.by.email, byName: on.by.name, byRole: on.by.role, askedAt, scan: on.scan ?? "incremental", seen: false, endedAt: null, why: null, site: null });
+  await startRebuilds(on);
+  const now = auth.rebuildOf(accounts, siteId);
+  if (now?.askedAt === askedAt && now.state === "failed") throw new Error(now.why ?? "The rebuild could not be started.");
+  return now?.state === "building" ? "building" : "waiting";
+}
+
+// Since when a waiting rebuild's status has not been readable, by site and request.
+const unread = new Map<string, number>();
+
+/**
+ * Start the rebuilds that wait, oldest first, while fewer than
+ * `rebuild.atOnce` run. One is passed over, and stays in line, while its own
+ * site is being scanned (pages that change half way through a scan would
+ * give a score of no one version) or already built on Netlify.
+ */
+export async function startRebuilds(on: RebuildWork): Promise<void> {
+  const { accounts, db, lib, auth } = on;
+  const now = on.now ?? Date.now;
+  for (const { siteId, rebuild } of auth.rebuildsWaiting(accounts)) {
+    if (auth.rebuildsUnderWay(accounts).length >= limits.atOnce) return;
+    const kept = auth.rebuildHook(accounts, siteId);
+    if (!kept || lib.activeScan(db, siteId)) continue;
+    const badge = await askBadge(kept.project, on.fetch);
+    const key = `${siteId} ${rebuild.askedAt}`;
+    const mine = () => {
+      const still = auth.rebuildOf(accounts, siteId);
+      return still?.askedAt === rebuild.askedAt ? still : null;
+    };
+    const fail = (why: string, site: Library.Rebuild["site"]) => {
+      const still = mine();
+      // Its webhook, or the site, may have been taken away meanwhile: nothing is written back.
+      if (still && (still.state === "waiting" || still.state === "building")) auth.keepRebuild(accounts, siteId, { ...still, state: "failed", endedAt: new Date(now()).toISOString(), why, site });
+    };
+    if (badge === null) {
+      if (!unread.has(key)) unread.set(key, now());
+      if (now() - unread.get(key)! > limits.startWithinMs) {
+        unread.delete(key);
+        fail("Netlify’s status for this project could not be read, so the rebuild was not started.", "unchanged");
+      }
+      continue;
+    }
+    unread.delete(key);
+    if (badge === "building" || lib.activeScan(db, siteId)) continue;
+    // From the count to the claim there is no pause: however many ask at once, no more than the limit get a place.
+    if (!auth.beginRebuild(accounts, siteId, rebuild.askedAt, limits.atOnce, new Date(now()))) continue;
+    const failed = await startBuild(kept.hook, on.fetch);
+    if (failed) fail(failed.why, failed.site);
   }
 }
 
@@ -112,8 +164,8 @@ export function followRebuilds(on: { accounts: Library.Db; db: () => Library.Db;
   const steady = new Map<number, number>();
   const look = async () => {
     for (const { siteId, rebuild } of auth.rebuildsUnderWay(accounts)) {
-      const kept = auth.rebuildHook(accounts, siteId);
-      const badge = kept && (await askBadge(kept.project, on.fetch));
+      const project = rebuild.project ?? auth.rebuildProject(accounts, siteId);
+      const badge = project && (await askBadge(project, on.fetch));
       // Taken away, or ended, while Netlify was asked.
       const still = auth.rebuildOf(accounts, siteId);
       if (still?.state !== "building" || still.askedAt !== rebuild.askedAt) continue;
@@ -122,7 +174,7 @@ export function followRebuilds(on: { accounts: Library.Db; db: () => Library.Db;
         auth.keepRebuild(accounts, siteId, { ...rebuild, state: why ? "failed" : "done", endedAt: new Date(now()).toISOString(), why, site });
         say({ event: "rebuild-ended", site: siteId, ...(why ? { why } : {}) });
       };
-      const age = now() - Date.parse(rebuild.askedAt);
+      const age = now() - Date.parse(rebuild.startedAt ?? rebuild.askedAt);
       if (badge === "building") {
         steady.delete(siteId);
         if (!rebuild.seen) auth.keepRebuild(accounts, siteId, { ...rebuild, seen: true });
@@ -133,7 +185,7 @@ export function followRebuilds(on: { accounts: Library.Db; db: () => Library.Db;
           if (badge !== "success") end(badge === "failed" ? "The build failed on Netlify." : "The build was canceled on Netlify.", "unchanged");
           else {
             try {
-              lib.requestScan(on.db(), siteId, { type: rebuild.scan ?? "incremental", trigger: "user", by: rebuild.by });
+              lib.requestScan(on.db(), siteId, { type: rebuild.scan ?? "incremental", trigger: "user", by: rebuild.by, counted: true });
               end(null);
             } catch (error) {
               end(`The scan could not be requested: ${error instanceof Error ? error.message : String(error)}`, "rebuilt");
@@ -145,6 +197,7 @@ export function followRebuilds(on: { accounts: Library.Db; db: () => Library.Db;
       if (!rebuild.seen && badge !== "building" && age > limits.startWithinMs) end("Netlify did not show a build starting.", "unknown");
       else if (age > limits.longestMs) end("Netlify did not show the build ending in time.", "unknown");
     }
+    await startRebuilds({ accounts, db: on.db(), lib, auth, now, ...(on.fetch ? { fetch: on.fetch } : {}) });
   };
   let stopped = false;
   let timer: ReturnType<typeof setTimeout>;

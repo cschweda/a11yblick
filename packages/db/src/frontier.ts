@@ -144,7 +144,7 @@ export function resumeScan(db: Db, scanId: number): boolean {
     }
     delete counts.blocked;
     const at = new Date().toISOString();
-    db.prepare("update scans set state = 'scanning', pause_reason = null, status_counts = ?, pages_done = pages_done - ?, last_progress_at = ? where id = ?").run(JSON.stringify(counts), blocked.length, at, scanId);
+    db.prepare("update scans set state = 'queued', pause_reason = null, status_counts = ?, pages_done = pages_done - ?, last_progress_at = ? where id = ?").run(JSON.stringify(counts), blocked.length, at, scanId);
     return true;
   });
 }

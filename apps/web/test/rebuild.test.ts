@@ -20,8 +20,9 @@ const get = (async (url: string | URL, init?: RequestInit) => {
   if (init?.method === "POST") return new Response("ok", { status: hookStatus });
   return badge ? new Response("<svg/>", { headers: { "content-disposition": `inline; filename="badge-${badge}.svg"; filename*=UTF-8''badge-${badge}.svg` } }) : new Response("", { status: 404 });
 }) as typeof fetch;
-const ask = (scan?: "full" | "incremental") => askRebuild({ scan, accounts, db, lib, auth, siteId, by: { email: "editor@example.org", name: "Eddy Example", role: "editor" }, fetch: get });
+const ask = (scan?: "full" | "incremental", site = siteId, email = "editor@example.org") => askRebuild({ scan, accounts, db, lib, auth, siteId: site, by: { email, name: "Eddy Example", role: "editor" }, fetch: get });
 const waiting = () => db.prepare("select type, requested_by from scan_requests where site_id = ? and state = 'queued'").all(siteId) as { type: string; requested_by: string }[];
+const posts = () => calls.filter((c) => c.init?.method === "POST").length;
 const look = async (says: string, times = 1) => {
   badge = says;
   for (let i = 0; i < times; i++) await follow.look();
@@ -123,18 +124,25 @@ describe("rebuilding a site before its scan", () => {
   });
   it("starts nothing beside another build, a rebuild or a scan, nor where the badge cannot be read", async () => {
     badge = "building";
-    await expect(ask()).rejects.toThrow(/already building/);
+    expect(await ask()).toBe("waiting");
+    expect(posts()).toBe(0);
+    expect(auth.cancelRebuild(accounts, siteId)).toBe(true);
     badge = "";
     await expect(ask()).rejects.toThrow(/project ID/);
     badge = "success";
     const both = await Promise.allSettled([ask(), ask()]);
-    expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(both.map((r) => r.status)).toEqual(["fulfilled", "fulfilled"]); // the second joined the first
+    expect(posts()).toBe(1);
     auth.forgetRebuilds(accounts, siteId);
     await expect(ask()).rejects.toThrow(/no webhook/);
     auth.setRebuildHook(accounts, siteId, { hook: HOOK, project: PROJECT });
     db.prepare("insert into scans (site_id, type, state, trigger, started_at, versions, rule_map_version, formula_version, engine_versions) values (?, 'full', 'scanning', 'user', '2026-12-28T00:00:00Z', '{}', '1', '1', 'x')").run(siteId);
-    await expect(ask()).rejects.toThrow(/scan of this site is under way/);
-    expect(calls.filter((c) => c.init?.method === "POST")).toHaveLength(1);
+    expect(await ask()).toBe("waiting");
+    expect(posts()).toBe(1);
+    // It starts by itself when the scan is over.
+    db.prepare("update scans set state = 'cancelled'").run();
+    await look("success");
+    expect(posts()).toBe(2);
   });
   it("says why Netlify refused, without the address, and may be asked again", async () => {
     hookStatus = 404;
@@ -164,5 +172,83 @@ describe("rebuilding a site before its scan", () => {
   it("knows no word but the badge's own", async () => {
     badge = "surprise";
     expect(await askBadge(PROJECT, get)).toBeNull();
+  });
+});
+
+describe("two rebuilds at once, and no more", () => {
+  const limit = config.rebuild.atOnce;
+  let sites: number[];
+  beforeEach(() => {
+    sites = Array.from({ length: 12 }, (_, i) => {
+      const id = lib.createSite(db, { name: `S${i}`, baseUrl: `https://s${i}.example.org/` }).id;
+      auth.setRebuildHook(accounts, id, { hook: `${HOOK}${i}`, project: PROJECT });
+      return id;
+    });
+  });
+  const running = () => auth.rebuildsUnderWay(accounts).length;
+  const waitingBuilds = () => auth.rebuildsWaiting(accounts).map((r) => r.siteId);
+
+  it("however many ask at the same moment, two start and the others wait in the order asked", async () => {
+    expect(limit).toBe(2);
+    const answers = await Promise.all(sites.flatMap((id) => [ask("incremental", id, `${id}@example.org`), ask("full", id, `${id}@example.org`)].map((p) => p.catch(() => "refused"))));
+    expect(running()).toBe(limit);
+    expect(posts()).toBe(limit);
+    expect(waitingBuilds()).toHaveLength(sites.length - limit);
+    expect(answers).toHaveLength(24);
+    // The badge is one for all here: each round of an end lets the next two in, until none waits.
+    for (let round = 0; round < 6; round++) {
+      await look("building");
+      expect(running()).toBeLessThanOrEqual(limit);
+      await look("success", config.rebuild.steadyReads);
+      expect(running()).toBeLessThanOrEqual(limit);
+    }
+    expect(waitingBuilds()).toEqual([]);
+    expect(posts()).toBe(sites.length);
+    expect(new Set(calls.filter((c) => c.init?.method === "POST").map((c) => c.url)).size).toBe(sites.length);
+  });
+  it("one person may have only so many waiting", async () => {
+    const most = config.rebuild.waitingPerPerson;
+    const last = lib.createSite(db, { name: "Last", baseUrl: "https://last.example.org/" }).id;
+    auth.setRebuildHook(accounts, last, { hook: HOOK, project: PROJECT });
+    for (const id of sites.slice(0, limit + most)) await ask("incremental", id);
+    expect(waitingBuilds()).toHaveLength(most);
+    await expect(ask("incremental", last)).rejects.toThrow(/already have 10 rebuilds waiting/);
+    expect(auth.rebuildOf(accounts, last)).toBeNull();
+  });
+  it("one that waits outlives a restart, joins a second request, and ends only when it is cancelled", async () => {
+    for (const id of sites.slice(0, 4)) await ask("incremental", id);
+    expect(waitingBuilds()).toEqual(sites.slice(2, 4));
+    expect(await ask("full", sites[2]!)).toBe("waiting");
+    expect(auth.rebuildOf(accounts, sites[2]!)).toMatchObject({ state: "waiting", scan: "full" });
+    follow.end();
+    follow = followRebuilds({ accounts, db: () => db, lib, auth, say: () => undefined, fetch: get, now: () => Date.now() + clock });
+    await look("success");
+    expect(waitingBuilds()).toEqual(sites.slice(2, 4));
+    expect(auth.cancelRebuild(accounts, sites[2]!)).toBe(true);
+    expect(auth.cancelRebuild(accounts, sites[2]!)).toBe(false);
+    expect(auth.cancelRebuild(accounts, sites[0]!)).toBe(false); // it runs on Netlify
+    expect(posts()).toBe(limit);
+    await look("building");
+    await look("success", config.rebuild.steadyReads);
+    expect(auth.rebuildOf(accounts, sites[3]!)?.state).toBe("building");
+    expect(auth.rebuildOf(accounts, sites[2]!)?.state).toBe("cancelled");
+  });
+  it("taking a webhook away, or naming another project, makes no room while its build runs", async () => {
+    for (const id of sites.slice(0, 3)) await ask("incremental", id);
+    auth.removeRebuildHook(accounts, sites[0]!);
+    auth.setRebuildHook(accounts, sites[1]!, { hook: "", project: "11111111-1111-4222-8333-444444444444" });
+    calls = [];
+    await look("building", 2);
+    expect(running()).toBe(limit);
+    expect(posts()).toBe(0);
+    // Both are still followed by the project that is being built.
+    expect(calls.filter((c) => c.url.includes("11111111"))).toEqual([]);
+    await look("success", config.rebuild.steadyReads);
+    expect(auth.rebuildOf(accounts, sites[2]!)?.state).toBe("building");
+    // One that only waits goes with its webhook.
+    await ask("incremental", sites[4]!);
+    await ask("incremental", sites[5]!);
+    auth.removeRebuildHook(accounts, sites[5]!);
+    expect(auth.rebuildOf(accounts, sites[5]!)).toBeNull();
   });
 });

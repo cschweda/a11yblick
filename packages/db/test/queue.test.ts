@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { fork } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import config from "../../../a11yblick.config.ts";
-import { activeScan, cancelRequest, cancelScan, enqueueDue, finishScan, markStalled, alerts, nextOccurrence, nextRequest, nextScheduled, openDb, queuedRequest, queuedRescan, activeRescan, frontierAdd, frontierClaim, frontierDone, storePage, requestScan, setSchedules, siteStatus, startRequest, startScan, upsertSite } from "../src/index.ts";
+import { activeScan, cancelRequest, cancelScan, enqueueDue, finishScan, markStalled, alerts, nextOccurrence, nextRequest, nextScheduled, openDb, queuedRequest, queuedRescan, activeRescan, frontierAdd, frontierClaim, frontierDone, storePage, requestScan, setSchedules, siteStatus, startScan, startNext, scansRunning, resumeScan, takeWorkerPlace, upsertSite } from "../src/index.ts";
 import type { Db } from "../src/index.ts";
 
 const VERSIONS = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never;
@@ -11,13 +15,7 @@ function fresh(): { db: Db; site: number; other: number } {
 }
 
 /** What the worker does with the next request. */
-function start(db: Db): number | null {
-  const request = nextRequest(db);
-  if (!request) return null;
-  const scanId = startScan(db, request.site_id, { type: request.type, trigger: request.trigger, versions: VERSIONS, pagesFound: 0, state: "discovering", requestId: request.id });
-  startRequest(db, request.id, scanId);
-  return scanId;
-}
+const start = (db: Db, at?: Date): number | null => startNext(db, { versions: VERSIONS, ...(at ? { at } : {}) })?.scanId ?? null;
 
 describe("queue rules (design §6.3)", () => {
   it("a requested scan starts when nothing is running", () => {
@@ -185,7 +183,139 @@ describe("queue rules (design §6.3)", () => {
     requestScan(db, third, { type: "full", trigger: "schedule", by: "schedule" });
     cancelRequest(db, queuedRequest(db, other)!.id);
     expect(nextRequest(db)!.site_id).toBe(third); // never scanned, ahead of the site scanned a moment ago
-    expect(nextRequest(db, [third])!.site_id).toBe(site);
+    expect(nextRequest(db, [{ siteId: third, pages: false }])!.site_id).toBe(site);
+  });
+});
+
+describe("two scans at once, and no more", () => {
+  const many = (n: number, db: Db = openDb(":memory:")) => ({ db, sites: Array.from({ length: n }, (_, i) => upsertSite(db, { name: `S${i}`, baseUrl: `https://s${i}.test/` }).id) });
+  const waiting = (db: Db) => (db.prepare("select count(*) as n from scan_requests where state = 'queued'").get() as { n: number }).n;
+  const full = (db: Db, site: number, by = "ana") => requestScan(db, site, { type: "full", trigger: "user", by }).request;
+  const pages = (db: Db, site: number) => requestScan(db, site, { type: "urls", urls: ["https://s.test/a"], trigger: "user", by: "ben" }).request;
+
+  it("is the limit in the settings", () => expect(config.crawl.scansAtOnce).toBe(2));
+
+  it("any number may wait; two run, whatever their kind, and nobody can ask for a higher limit", () => {
+    const { db, sites } = many(30);
+    sites.forEach((site, i) => void (full(db, site, `p${i}`), requestScan(db, site, { type: "urls", urls: ["https://s.test/a"], trigger: "user", by: `p${i}` })));
+    expect(waiting(db)).toBe(60);
+    const running = [start(db), start(db)];
+    expect(running).not.toContain(null);
+    expect(start(db)).toBeNull();
+    expect(startNext(db, { versions: VERSIONS, most: 50 })).toBeNull();
+    expect(scansRunning(db)).toBe(2);
+    expect(waiting(db)).toBe(58);
+    // One ends, one starts, until none waits: each request became exactly one scan.
+    for (let id = running.shift(); id; id = running.shift()) {
+      finishScan(db, id, "completed");
+      const next = start(db);
+      if (next) running.push(next);
+      expect(scansRunning(db)).toBeLessThanOrEqual(2);
+    }
+    expect(waiting(db)).toBe(0);
+    expect(db.prepare("select count(*) as n, count(distinct request_id) as d from scans").get()).toEqual({ n: 60, d: 60 });
+  });
+
+  it("one person may have only so many waiting; others, a schedule and joining what waits are never refused for it", () => {
+    const most = config.crawl.waitingPerPerson;
+    const { db, sites } = many(most + 3);
+    for (const site of sites.slice(0, most)) full(db, site);
+    expect(() => full(db, sites[most]!)).toThrow(/already have 10 scans waiting/);
+    expect(full(db, sites[0]!).merged).toBe(1);
+    full(db, sites[most]!, "ben");
+    expect(requestScan(db, sites[most]!, { type: "full", trigger: "user", by: "ana" }).merged).toBe(true);
+    requestScan(db, sites[most + 1]!, { type: "full", trigger: "schedule", by: "schedule" });
+    requestScan(db, sites[most + 2]!, { type: "full", trigger: "user", by: "ana", counted: true });
+    expect(waiting(db)).toBe(most + 3);
+  });
+
+  it("a stalled scan keeps its place; a paused one gives it up, and waits for one when it is resumed", () => {
+    const { db, sites } = many(4);
+    for (const site of sites) full(db, site);
+    const [a, b] = [start(db)!, start(db)!];
+    db.prepare("update scans set state = 'stalled' where id = ?").run(a);
+    expect(start(db)).toBeNull();
+    db.prepare("update scans set state = 'paused' where id = ?").run(b);
+    expect(start(db)).not.toBeNull();
+    expect(resumeScan(db, b)).toBe(true);
+    expect(db.prepare("select state from scans where id = ?").get(b)).toMatchObject({ state: "queued" });
+    expect(scansRunning(db)).toBe(2);
+    expect(start(db)).toBeNull();
+    // One that waits for its place after a pause can be cancelled like one that is paused.
+    expect(cancelScan(db, b)).toBe(true);
+    expect(db.prepare("select state from scans where id = ?").get(b)).toMatchObject({ state: "cancelled" });
+  });
+
+  it("a crash between the scan and the mark on its request leaves neither", () => {
+    const { db, sites } = many(1);
+    full(db, sites[0]!);
+    db.exec("create trigger crash before update of state on scan_requests begin select raise(abort, 'crash'); end");
+    expect(() => start(db)).toThrow(/crash/);
+    expect(db.prepare("select count(*) as n from scans").get()).toEqual({ n: 0 });
+    expect(waiting(db)).toBe(1);
+    db.exec("drop trigger crash");
+    expect(start(db)).not.toBeNull();
+    expect(start(db)).toBeNull();
+  });
+
+  it("who has waited long goes first, so nobody is kept waiting by others asking again and again", () => {
+    const { db, sites } = many(3);
+    const [old, busy, third] = sites as [number, number, number];
+    requestScan(db, old, { type: "incremental", trigger: "schedule", by: "schedule" });
+    const later = new Date(Date.now() + config.crawl.waitedLongHours * 3_600_000 + 60_000);
+    pages(db, busy);
+    full(db, third);
+    expect(nextRequest(db)!.site_id).toBe(busy);
+    db.prepare("update scan_requests set created_at = ? where site_id <> ?").run(later.toISOString(), old);
+    expect(nextRequest(db, [], later)!.site_id).toBe(old);
+    // Nor by rescans of its own site, one after another.
+    pages(db, old);
+    db.prepare("update scan_requests set created_at = ? where type = 'urls'").run(later.toISOString());
+    const rescan = startScan(db, old, { type: "urls", trigger: "user", versions: VERSIONS, pagesFound: 0 });
+    finishScan(db, rescan, "completed");
+    expect(nextRequest(db, [{ siteId: old, pages: true }, { siteId: busy, pages: true }], later)).toMatchObject({ site_id: third });
+    expect(nextRequest(db, [], later)).toMatchObject({ site_id: old, type: "incremental" });
+  });
+
+  it("the queue is in the file: closed without warning and opened again, all of it is there", () => {
+    const dir = mkdtempSync(join(tmpdir(), "a11yblick-queue-"));
+    try {
+      const path = join(dir, "q.db");
+      const { db, sites } = many(12, openDb(path));
+      sites.forEach((site, i) => full(db, site, `p${i}`));
+      start(db);
+      start(db);
+      const again = openDb(path); // the first connection was never closed, as after a kill
+      expect(waiting(again)).toBe(10);
+      expect(start(again)).toBeNull();
+      expect(scansRunning(again)).toBe(2);
+      again.close();
+      db.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("one worker for one database: a second waits, and has the place when the first is killed", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "a11yblick-place-"));
+    try {
+      const path = join(dir, "q.db");
+      const first = fork(new URL("./hold-place.ts", import.meta.url), [path], { stdio: "ignore" });
+      expect(await new Promise((resolve) => first.once("message", resolve))).toBe(true);
+      expect(takeWorkerPlace(path)).toBeNull();
+      const gone = new Promise((resolve) => first.once("exit", resolve));
+      first.kill("SIGKILL");
+      await gone;
+      const leave = takeWorkerPlace(path);
+      expect(leave).not.toBeNull();
+      expect(takeWorkerPlace(path)).toBeNull();
+      leave!();
+      const next = takeWorkerPlace(path);
+      expect(next).not.toBeNull();
+      next!();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

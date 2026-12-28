@@ -1,6 +1,6 @@
 import config from "../../../a11yblick.config.ts";
-import { dueFiles, enqueueDue, keepFileFacts, heartbeat, markStalled, nextRequest, pruneInstance, pruneLedger, purgeDeletedSites, tidyShots, startRequest, startScan, workerStarted } from "@a11yblick/db";
-import type { Db } from "@a11yblick/db";
+import { SCANS_AT_ONCE, nextRequest, dueFiles, enqueueDue, keepFileFacts, heartbeat, markStalled, pruneInstance, pruneLedger, purgeDeletedSites, tidyShots, startNext, workerStarted } from "@a11yblick/db";
+import type { BusySite, Db } from "@a11yblick/db";
 import type { Module } from "@a11yblick/module-api";
 import { askFile, ProxyAway, loadRuleMap, loadTrust, scanVersions } from "@a11yblick/scan-core";
 import type { RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
@@ -21,7 +21,7 @@ export interface WorkerOptions {
   browser: BrowserSettings;
   /** pages scanned at once, across all sites */
   concurrency?: number;
-  /** full and incremental scans in progress at once, and as many rescans beside them; default: 2, or the concurrency if that is higher */
+  /** scans in progress at once, of every kind together: `crawl.scansAtOnce`, or fewer, never more */
   maxScans?: number;
   recycleEvery?: number;
   modules?: Module[];
@@ -76,16 +76,16 @@ export class Worker {
   }
 
   private get maxScans(): number {
-    return this.options.maxScans ?? Math.max(2, this.slots.size);
+    return Math.min(this.options.maxScans ?? SCANS_AT_ONCE, SCANS_AT_ONCE);
   }
 
   private log(event: Record<string, unknown>): void {
     (this.options.log ?? ((e) => process.stdout.write(JSON.stringify({ at: new Date().toISOString(), ...e }) + "\n")))(event);
   }
 
-  /** The sites with a scan of this kind in progress: rescans of a few pages have places of their own, so they never wait for a long scan (design §6.3). */
-  private busy(kind: "site" | "pages"): number[] {
-    return [...this.sites.values()].filter((s) => s.pages === (kind === "pages")).map((s) => s.siteId);
+  /** The scans that hold a place, one that is over but still takes its last picture among them. */
+  private busy(): BusySite[] {
+    return [...this.sites.values()];
   }
 
   private begin(scanId: number, siteId: number, type: string): void {
@@ -164,16 +164,16 @@ export class Worker {
       .finally(() => (this.files = null));
   }
 
-  /** Waiting requests of one kind, in order of priority and fairness (§6.3), while there is room. */
-  private async startWaiting(kind: "pages" | "site"): Promise<void> {
+  /** Waiting requests, in the order of §6.3, while there is room. */
+  private async startWaiting(): Promise<void> {
     const { db } = this.options;
-    while (this.busy(kind).length < this.maxScans) {
-      const request = nextRequest(db, kind === "pages" ? this.busy("pages") : [...this.busy("site"), ...this.busy("pages")], kind);
-      if (!request) break;
-      const versions = await this.browsers.use(async (browser) => scanVersions(browser, this.map, this.trust));
-      const urls = JSON.parse(request.urls) as string[];
-      const scanId = startScan(db, request.site_id, { type: request.type, trigger: request.trigger, versions, pagesFound: 0, state: "discovering", requestId: request.id, requestedBy: JSON.parse(request.requested_by) as string[], ...(request.type === "urls" ? { urls } : {}) });
-      startRequest(db, request.id, scanId);
+    if (this.sites.size >= this.maxScans || !nextRequest(db, this.busy())) return;
+    const versions = await this.browsers.use(async (browser) => scanVersions(browser, this.map, this.trust));
+    // What waits is looked at again after that pause, and taken as it is now.
+    while (this.sites.size < this.maxScans && !this.stopping) {
+      const started = startNext(db, { versions, most: this.maxScans, busy: this.busy() });
+      if (!started) return;
+      const { scanId, request } = started;
       this.log({ event: "scan-started", scanId, siteId: request.site_id, type: request.type, trigger: request.trigger });
       this.begin(scanId, request.site_id, request.type);
     }
@@ -219,14 +219,14 @@ export class Worker {
     // Scans nobody is running: left by a worker that stopped or was killed,
     // or resumed by an admin after a pause. A stalled scan this worker does
     // not hold is one of these too.
-    const adrift = db.prepare("select id, site_id, type from scans where state in ('discovering', 'scanning', 'finalizing', 'stalled') order by id").all() as { id: number; site_id: number; type: string }[];
+    const adrift = db.prepare("select id, site_id, type from scans where state in ('queued', 'discovering', 'scanning', 'finalizing', 'stalled') order by id").all() as { id: number; site_id: number; type: string }[];
     for (const scan of adrift) {
-      if (this.running.has(scan.id) || this.busy(scan.type === "urls" ? "pages" : "site").length >= this.maxScans) continue;
+      if (this.running.has(scan.id) || this.sites.size >= this.maxScans) continue;
       this.log({ event: "scan-picked-up", scanId: scan.id });
       this.begin(scan.id, scan.site_id, scan.type);
     }
 
-    for (const kind of ["pages", "site"] as const) await this.startWaiting(kind);
+    await this.startWaiting();
     return this.running.size;
   }
 
