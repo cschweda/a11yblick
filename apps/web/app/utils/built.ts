@@ -68,7 +68,7 @@ export function built(p: BuiltCounts, day: (iso: string) => string): BuiltSectio
         "a11yblick is not a copy of Siteimprove’s product, and is not affiliated with Siteimprove. The two have not been tested side by side. Their results can differ, because Siteimprove’s product may use another version of Alfa, other settings, or checks beyond it.",
         "a11yblick does not include:",
       ],
-      list: ["Tests of PDF, Word and other files.", "Scans of pages that need a sign-in.", "Tests of search-engine optimization, spelling, readability or performance.", "A support contract."],
+      list: ["Its own tests of PDF, Word and other files. It lists the files that pages link to, and can have a separate program, the File Accessibility Audit, grade them. No grade is in the score.", "Scans of pages that need a sign-in.", "Tests of search-engine optimization.", "Tests of content quality, such as spelling and readability, or of performance. Both are planned, and neither is built yet.", "A support contract."],
     },
     {
       id: "check",

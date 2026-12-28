@@ -6,6 +6,14 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.69] - 2026-12-28
+
+### Added
+
+- **The Sites page can be sorted.** A “Sort sites by” list above the sites offers name (A to Z, or Z to A), most recently scanned, longest since a scan, highest score and lowest score. It starts with name, A to Z. The choice is kept in the page’s address. Sites without a score, or never scanned, stand last in the orders by score or by scan.
+- **a11yblick.com: how it compares.** A new page sets a11yblick beside five similar products, with each statement about them linked to its maker’s own pages.
+- **a11yblick.com: recent audits, linked files, access levels and plans.** The front page now shows the newest security audits in numbers, how linked files are listed and graded outside the score, and what each of the four access levels can do. It also says that audits of content quality and of performance are planned, and that neither is built yet.
+
 ## [1.0.68] - 2026-12-28
 
 ### Added

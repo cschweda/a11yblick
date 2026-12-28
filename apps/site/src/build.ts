@@ -100,6 +100,7 @@ const NAV: [string, string][] = [
   ["/trust/", "Can I trust this?"],
   ["/questions/", "Questions"],
   ["/technical/", "Technical details"],
+  ["/compare/", "How it compares"],
   ["/built/", "How this was built"],
   ["/security/", "Security"],
   ["/whats-new/", "What’s new"],
@@ -290,6 +291,167 @@ function latest(markdown: string, count: number): { on: string; items: string[] 
 }
 const news = latest(readFileSync(`${ROOT}CHANGELOG.md`, "utf8"), 3);
 
+interface Finding { id: string; severity: string; title: string; finding: string; mitigation: string; status: string; where: string }
+interface Assessment { purpose: { lead: string; points: { title: string; what: string; where: string }[]; limit: string }; summary: string; strengths: { title: string; what: string; where: string }[]; concerns: { concern: string; answer: string }[]; watch: { title: string; now: string; next: string }[] }
+interface Audit { id: string; date: string; number: number; title: string; audited: string; fixed: string | null; fixedAt?: string; account: Account; scope: string; method: string; result: string; findings: Finding[]; held: string[]; assessment?: Assessment }
+const audits = [...(JSON.parse(readFileSync(`${ROOT}security/audits.json`, "utf8")) as { audits: Audit[] }).audits].sort((a, b) => b.date.localeCompare(a.date) || b.number - a.number);
+const countOf = (a: Audit, severity: string) => a.findings.filter((f) => f.severity === severity).length;
+const openOf = (a: Audit) => a.findings.filter((f) => f.status === "Open").length;
+
+const WRAP = 'class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen"';
+const CAPTION = 'class="label" style="text-align:left;padding:0.75rem 0 0.25rem"';
+const SEVERITIES = ["Critical", "High", "Medium", "Low", "Informational"] as const;
+/** The newest audits, in numbers; every word of them is on the Security page. */
+const recentAudits = `<section class="plain" id="audits" aria-labelledby="audits-h">
+<p class="label">Security</p>
+<h2 id="audits-h">Recent security audits</h2>
+<p class="lede" style="margin-top:1rem">The project has audited its own security ${audits.length} times since ${day(audits.at(-1)!.date)}. ${audits.reduce((n, a) => n + openOf(a), 0) === 0 ? "No finding is open." : `${plural(audits.reduce((n, a) => n + openOf(a), 0), "finding")} open.`} No outside firm has audited the software.</p>
+<div ${WRAP} style="margin-top:1.25rem">
+<table data-uncounted="numbered">
+<caption ${CAPTION}>The ${Math.min(5, audits.length)} newest audits, and the findings of each by severity</caption>
+<thead><tr><th scope="col">Audit</th><th scope="col">Date</th>${SEVERITIES.map((x) => `<th scope="col">${x}</th>`).join("")}<th scope="col">Still open</th></tr></thead>
+<tbody>
+${audits.slice(0, 5).map((a) => `<tr><th scope="row">${a.number}</th><td>${day(a.date)}</td>${SEVERITIES.map((x) => `<td>${countOf(a, x)}</td>`).join("")}<td>${openOf(a)}</td></tr>`).join("\n")}
+</tbody>
+</table>
+</div>
+<div class="split" style="margin-top:2rem">
+<div><h3>The newest audit, ${day(audits[0]!.date)}</h3></div>
+<div>
+<p><strong>Examined.</strong> ${esc(audits[0]!.scope)}</p>
+<p><strong>Result.</strong> ${esc(audits[0]!.result)}</p>
+<p><a href="/security/"><strong>Every audit, with each finding and the action taken</strong></a></p>
+</div>
+</div>
+</section>`;
+
+const files = `<section class="plain" id="files" aria-labelledby="files-h">
+<div class="split">
+<div><p class="label">Files</p><h2 id="files-h" style="font-size:1.75rem">Linked files are listed and graded, and are never in the score</h2></div>
+<div>
+<p>The score is about web pages only. Beside it, a11yblick keeps a list of the PDF, Word, Excel and PowerPoint files that a site’s pages visibly link to.</p>
+<ul class="list">
+<li><strong>The list</strong> gives each file’s name, the pages that link to it, and the date and size its server gives. A file that is no longer found is marked.</li>
+<li><strong>The grade</strong> comes from a separate open-source program, the File Accessibility Audit, where an instance of it is connected. Each file that can be graded gets a letter grade and a score out of 100, with a link to the full report. A file that cannot be graded shows the reason.</li>
+<li><strong>Whose file it is.</strong> A file on the organization’s own servers is told apart from one on another organization’s server, which only that organization can correct.</li>
+</ul>
+<p>No grade and no number of files changes a site’s score. A file is known by the ending of its address, so a file without such an ending is not listed. To check one file, use <a href="${NOT_FILES.url}" rel="noopener noreferrer">${esc(NOT_FILES.name)}</a>.</p>
+</div>
+</div>
+</section>`;
+
+const roles = `<section class="plain" id="roles" aria-labelledby="roles-h">
+<p class="label">Accounts</p>
+<h2 id="roles-h">Four access levels</h2>
+<p class="lede" style="margin-top:1rem">Accounts are by invitation. Each has one of four levels, and the server checks the level at every request. Two-step sign-in is required of superadmins and admins unless a superadmin changes that setting.</p>
+<div ${WRAP} style="margin-top:1.25rem">
+<table>
+<caption ${CAPTION}>What each access level can see and do</caption>
+<thead><tr><th scope="col">Level</th><th scope="col">Sees</th><th scope="col">Can do</th><th scope="col">Cannot do</th></tr></thead>
+<tbody>
+<tr><th scope="row">Superadmin</th><td>Everything</td><td>Everything, including people and their access, the public summary, settings of the whole app, and deleting a site</td><td>Change or delete an entry in the scan ledger, or a note: the app offers no way to do it</td></tr>
+<tr><th scope="row">Admin</th><td>Every site, and the admin screens</td><td>Add sites, change their settings, start full scans, rebuild a site, and mark a finding as a false positive</td><td>Manage people, the public summary or settings of the whole app, or delete a site</td></tr>
+<tr><th scope="row">Editor</th><td>The sites they are given</td><td>Scan what changed or single pages, decide what waits for a person, write notes, and download and share reports</td><td>Start full scans or rebuilds, change settings, or mark a finding as a false positive</td></tr>
+<tr><th scope="row">Auditor</th><td>Every site: scores, issues, files, settings, evidence and the ledger</td><td>Read, print and download reports</td><td>Change or start anything</td></tr>
+</tbody>
+</table>
+</div>
+</section>`;
+
+const planned = `<section class="plain" id="planned" aria-labelledby="planned-h">
+<div class="split">
+<div><p class="label">In progress</p><h2 id="planned-h" style="font-size:1.75rem">Planned, and not built yet</h2></div>
+<div>
+<p>a11yblick is still being developed. Two further audits are planned for every monitored site. <strong>Neither exists today,</strong> and no date is set for either.</p>
+<ul class="list">
+<li><strong>Content quality audit (planned).</strong> The reading level of the text, likely misspellings, links that lead nowhere, and pages that have not changed for a long time, each with the pages concerned.</li>
+<li><strong>Performance audit (planned).</strong> How fast pages load, as measured by Google’s open-source Lighthouse and shown under Lighthouse’s name.</li>
+</ul>
+<p>Neither will change the accessibility score, which remains about WCAG 2.1 A and AA only.</p>
+</div>
+</div>
+</section>`;
+
+// How it compares. Every statement about another product is from its maker's
+// own pages, read on COMPARED and linked under the table. What they do not
+// say is "Not stated", never "No".
+const COMPARED = "2026-12-28";
+const NS = "Not stated";
+const PRODUCTS = [
+  { name: "a11yblick", by: "One developer, open source" },
+  { name: "Siteimprove", by: "" },
+  { name: "Axe Monitor", by: "By Deque" },
+  { name: "Silktide", by: "" },
+  { name: "Pope Tech", by: "" },
+  { name: "Pa11y Dashboard", by: "The Pa11y project, open source" },
+];
+const COMPARISON: [string, string, string, string, string, string, string][] = [
+  ["Testing engine", "Alfa and axe-core on every page, with IBM’s Equal Access as a cross-check", "Alfa", "axe-core", "Its own catalog of checks", "WAVE", "HTML_CodeSniffer by default; the Pa11y tool it uses also supports axe-core"],
+  ["Repeated scans", "Scheduled; finds the pages of a site from its sitemap or links", "Yes: monitors sites as they change", "Site-wide scanning, with progress over time", "Yes, on a schedule", "Weekly, monthly or quarterly", "On a schedule, for the addresses entered"],
+  ["PDF files", "Listed. Graded by a separate program where one is connected. Never in the score", "Yes", "Yes", "Yes", "Optional add-on", NS],
+  ["Pages that need a sign-in", "No", "Yes", NS, NS, "Yes, from the Business Plus plan", NS],
+  ["Content quality, such as spelling or broken links", "Planned, not built", "Yes", NS, "Yes", "Broken links: “Coming Soon”", NS],
+  ["Page speed", "Planned, not built", "Yes, in its website report", NS, "Yes", NS, NS],
+  ["Access levels", "Four: superadmin, admin, editor, auditor", NS, NS, "Role-based permissions", "Yes: for example view only, scan and review, admin", "A read-only setting for the whole dashboard"],
+  ["Testing or training by the maker’s own experts", "No", "Yes", "Yes, as services", "Training", "Training and consultation, by plan", NS],
+  ["Can run on the organization’s own server", "Yes; there is no hosted version", NS, NS, NS, NS, "Yes"],
+  ["Source code", "Public, MIT license", "The engine is public; the product: not stated", "The engine is public; the product: not stated", NS, NS, "Public, GPL 3.0 license"],
+  ["Price", "No license fee. The organization provides the server and staff time", NS, NS, "By quote", "Free for 25 pages; paid plans from $25 a month, billed annually", "No license fee. The organization provides the server and staff time"],
+];
+const SOURCES: [string, [string, string][]][] = [
+  ["Siteimprove", [["Accessibility", "https://www.siteimprove.com/platform/accessibility/"], ["Platform", "https://www.siteimprove.com/platform/"], ["Website report", "https://www.siteimprove.com/digital-insights-report/"], ["About Alfa", "https://alfa.siteimprove.com/code-checker/faq"]]],
+  ["Deque", [["Axe Monitor", "https://www.deque.com/axe/monitor/"], ["Axe-core", "https://www.deque.com/axe/axe-core/"]]],
+  ["Silktide", [["Governance", "https://silktide.com/governance/"], ["Pricing", "https://silktide.com/pricing/"]]],
+  ["Pope Tech", [["Features", "https://www.pope.tech/websites/features"], ["Pricing", "https://www.pope.tech/websites/pricing"]]],
+  ["Pa11y", [["Pa11y Dashboard", "https://github.com/pa11y/pa11y-dashboard"], ["Pa11y Webservice", "https://github.com/pa11y/pa11y-webservice"], ["Pa11y", "https://github.com/pa11y/pa11y"]]],
+];
+const compare = page(
+  "/compare/",
+  "How a11yblick compares with similar products · a11yblick",
+  "a11yblick beside Siteimprove, Axe Monitor, Silktide, Pope Tech and Pa11y Dashboard: what each maker says its product does, with sources.",
+  `
+<div style="padding:3rem 0 1rem">
+<p class="label">Similar products</p>
+<h1 class="display">How it compares</h1>
+<p class="lede" style="margin-top:1.5rem">a11yblick is narrower than a commercial platform such as Siteimprove or Silktide. It tests web pages against WCAG 2.1 A and AA, keeps the evidence, and runs on the organization’s own server without a license fee. It does not scan pages that need a sign-in, and has no support contract.</p>
+</div>
+<section class="plain" aria-labelledby="cmp-h">
+<h2 id="cmp-h" style="font-size:1.75rem">What each maker says its product does</h2>
+<p>Read on ${day(COMPARED)}, on the makers’ own pages listed below the table. “Not stated” means that those pages do not say; it does not mean that the product lacks the function. The products were not tested side by side, and the table ranks none of them. It is a selection: other products exist.</p>
+<div ${WRAP} style="margin-top:1.25rem">
+<table class="compare">
+<caption ${CAPTION}>a11yblick and five similar products, ${day(COMPARED)}</caption>
+<thead><tr><th scope="col">Function</th>${PRODUCTS.map((p) => `<th scope="col">${esc(p.name)}${p.by ? `<br><span class="muted" style="font-weight:400">${esc(p.by)}</span>` : ""}</th>`).join("")}</tr></thead>
+<tbody>
+${COMPARISON.map(([what, ...cells]) => `<tr><th scope="row">${esc(what)}</th>${cells.map((c) => `<td${c === NS ? ' class="muted"' : ""}>${esc(c)}</td>`).join("")}</tr>`).join("\n")}
+</tbody>
+</table>
+</div>
+</section>
+<section class="plain" aria-labelledby="src-h">
+<div class="split">
+<div><h2 id="src-h" style="font-size:1.75rem">Sources, and how to check</h2></div>
+<div>
+<ul class="list">
+${SOURCES.map(([who, links]) => `<li><strong>${esc(who)}:</strong> ${links.map(([t, u]) => `<a href="${u}" rel="noopener noreferrer">${esc(t)}</a>`).join(", ")}</li>`).join("\n")}
+</ul>
+<p>Products and prices change. Before a decision, ask each maker. To report an error in this table, <a href="${REPO}/issues">open an issue</a>.</p>
+<p>Scores from different products are not comparable, because each calculates its score differently. <a href="/built/#check">How to compare results on one page</a></p>
+<p>a11yblick is not affiliated with any of these companies or projects. The product names are the trademarks of their owners.</p>
+</div>
+</div>
+</section>`,
+);
+const compared = `<section class="plain" id="compared" aria-labelledby="compared-h">
+<div class="split">
+<div><p class="label">Similar products</p><h2 id="compared-h" style="font-size:1.75rem">How it compares</h2></div>
+<div>
+<p>A table sets a11yblick beside Siteimprove, Axe Monitor, Silktide, Pope Tech and Pa11y Dashboard, function by function. Each statement about another product is from its maker’s own pages, which are linked. It also shows what a11yblick does not do.</p>
+<p><a href="/compare/"><strong>See the comparison table</strong></a></p>
+</div>
+</div>
+</section>`;
+
 const home = page(
   "/",
   "a11yblick: an accessibility scanner for websites, free and open source",
@@ -327,7 +489,7 @@ ${what(false)}
 
 ${HUMAN}
 
-<div class="note"><span class="tag">Version ${esc(config.instance.version)}</span><p>The current release, in use on one server to monitor live websites. Version 1.0 was released in December 2026. The software has not yet completed two weeks of unattended operation, and its results have not yet been compared with a full evaluation of real pages by a person. <a href="/whats-new/">What’s new</a></p></div>
+<div class="note"><span class="tag">In progress · version ${esc(config.instance.version)}</span><p>a11yblick is still being developed. This is the current release, in use on one server to monitor live websites. Version 1.0 was released in December 2026. The software has not yet completed two weeks of unattended operation, and its results have not yet been compared with a full evaluation of real pages by a person. <a href="/whats-new/">What’s new</a></p></div>
 
 <section class="plain" aria-labelledby="new-h">
 <div class="split">
@@ -355,15 +517,20 @@ ${news.items.map((item) => `<li>${inline(item)}</li>`).join("\n")}
 <tr><th scope="row">Progress over time</th><td>Every score is kept, with the date and the cause of each change.</td></tr>
 <tr><th scope="row">Work lists</th><td>Findings grouped by success criterion, marked content or code, with the fix, and a CSV of every page and element.</td></tr>
 <tr><th scope="row">Evidence for auditors and counsel</th><td>A hash-chained ledger of page results, kept for seven years by default, which can be verified on demand; a printable record for each site.</td></tr>
-<tr><th scope="row">Accounts and oversight</th><td>Accounts by invitation, roles, sign-in limits, and an audit log of changes.</td></tr>
-<tr><th scope="row">Security</th><td>The project’s own security audits, published with every finding and the action taken. No outside firm has audited it.</td></tr>
+<tr><th scope="row">Linked files</th><td>A list of the PDF, Word, Excel and PowerPoint files that pages link to, each graded where a File Accessibility Audit instance is connected. Never in the score. <a href="#files">Files</a></td></tr>
+<tr><th scope="row">Accounts and oversight</th><td>Accounts by invitation, <a href="#roles">four access levels</a>, two-step sign-in, sign-in limits, and an audit log of changes.</td></tr>
+<tr><th scope="row">Security</th><td>The project’s own security audits, published with every finding and the action taken. No outside firm has audited it. <a href="#audits">Recent audits</a></td></tr>
 <tr><th scope="row">Custody of data</th><td>Findings are kept on the organization’s own server and are not sent to the developer or to the engines’ publishers.</td></tr>
 <tr><th scope="row">Price</th><td>No license fee; the source is under the MIT license. The organization provides the server and the staff time.</td></tr>
 </tbody>
 </table>
 </div>
-<p style="margin-top:1rem">a11yblick does not include search-engine, spelling or marketing tools, or a support contract. No automated tool tests all of WCAG. Questions that the engines raise and cannot settle are listed for a person to review.</p>
+<p style="margin-top:1rem">a11yblick does not include search-engine or marketing tools, or a support contract. Audits of content quality and of performance are <a href="#planned">planned, and not built yet</a>. No automated tool tests all of WCAG. Questions that the engines raise and cannot settle are listed for a person to review.</p>
 </section>
+
+${planned}
+
+${compared}
 
 <section class="plain" aria-labelledby="what-h">
 <p class="label">What it does</p>
@@ -379,6 +546,12 @@ ${news.items.map((item) => `<li>${inline(item)}</li>`).join("\n")}
 </div>
 ${shot("overview-real.png", "The overview of the site Accessibility File Auditor in a11yblick: a score of 100.0 in green, the 12 pages and 131 checks it is made of, no result waiting for review, and one part of the address left out by the site’s settings.", "The overview of a real site, <a href=\"https://audit.icjia.app/\">audit.icjia.app</a>, as it stood on December 27, 2026. The score is a number, set large, with what it is made of written underneath.")}
 </section>
+
+${files}
+
+${roles}
+
+${recentAudits}
 
 <section aria-labelledby="engines-h">
 <p class="label">Two engines</p>
@@ -1000,13 +1173,6 @@ ${exceptions.map((e) => `<h3>${esc(e.title)}</h3>
 
 // -------------------------------------------------------------------- security
 
-interface Finding { id: string; severity: string; title: string; finding: string; mitigation: string; status: string; where: string }
-interface Assessment { purpose: { lead: string; points: { title: string; what: string; where: string }[]; limit: string }; summary: string; strengths: { title: string; what: string; where: string }[]; concerns: { concern: string; answer: string }[]; watch: { title: string; now: string; next: string }[] }
-interface Audit { id: string; date: string; number: number; title: string; audited: string; fixed: string | null; fixedAt?: string; account: Account; scope: string; method: string; result: string; findings: Finding[]; held: string[]; assessment?: Assessment }
-const audits = [...(JSON.parse(readFileSync(`${ROOT}security/audits.json`, "utf8")) as { audits: Audit[] }).audits].sort((a, b) => b.date.localeCompare(a.date) || b.number - a.number);
-const countOf = (a: Audit, severity: string) => a.findings.filter((f) => f.severity === severity).length;
-const openOf = (a: Audit) => a.findings.filter((f) => f.status === "Open").length;
-
 /** The files behind a finding or a strength, as links to the source it was fixed in. */
 const filesOf = (where: string, a: Audit) => where.split(",").map((w) => w.trim()).filter(Boolean).map((w) => (isFile(w) ? `<a href="${src(w, a.fixed ?? undefined)}"><code>${esc(w)}</code></a>` : `<code>${esc(w)}</code>`)).join(", ");
 /** The audit's own summary, first in its block. */
@@ -1400,6 +1566,7 @@ const pages: [string, string][] = [
   ["samples/index.html", samples],
   ["technical/index.html", technical],
   ["built/index.html", howBuilt],
+  ["compare/index.html", compare],
   ["security/index.html", security],
   ["scanner/index.html", scanner],
   ["whats-new/index.html", whatsNew],
