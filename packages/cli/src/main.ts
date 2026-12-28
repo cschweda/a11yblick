@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Browser } from "playwright";
 import type { PageResult } from "@a11yblick/scan-core";
-import { copyNow, fetchOffsite, listOffsite, nightlyFolder, offsitePlace, openDb, takeNightly } from "@a11yblick/db";
+import { copyNow, fetchOffsite, listOffsite, nightlyFolder, offsitePlace, openDb, takeNightly, takeWorkerPlace } from "@a11yblick/db";
 import { dummyModule } from "@a11yblick/module-api";
 import config from "../../../a11yblick.config.ts";
 import { backup, createAdmin, defaultDb, doctor, doctorText, notesCsv, restore, passwordLink, status, twoStepOff } from "./ops.ts";
@@ -170,7 +170,11 @@ async function site(urls: string[], values: { sitemap?: string; base?: string; n
     if (id !== "dummy") throw new Error(`unknown module "${id}" (only "dummy" exists)`);
     return dummyModule;
   });
-  const db = openDb(resolve(values.db ?? "a11yblick.db"));
+  const file = resolve(values.db ?? "a11yblick.db");
+  // This command scans without the queue. A database that a worker holds has one, with a limit that this would get round.
+  const place = takeWorkerPlace(file);
+  if (!place) throw new Error("a scanner is at work on this database: ask for the scan in the app, where it takes its place in the queue");
+  const db = openDb(file);
   const browser = await launchBrowser();
   try {
     const result = await scanSite(db, browser, {
@@ -191,6 +195,7 @@ async function site(urls: string[], values: { sitemap?: string; base?: string; n
   } finally {
     await browser.close();
     db.close();
+    place.leave();
   }
   return 0;
 }

@@ -58,6 +58,7 @@
   --fail: #b3261e;
   --caution: #764700;
 
+  --accent-over: color-mix(in srgb, var(--accent) 85%, black);
   --ui-primary: var(--accent);
   --ui-bg: var(--bg);
   --ui-bg-muted: var(--bg-2);
@@ -100,6 +101,7 @@
   --fail: #ff8f85;
   --caution: #f0b548;
 
+  --accent-over: color-mix(in srgb, var(--accent) 85%, white);
   --ui-primary: var(--accent);
   --ui-bg: var(--bg);
   --ui-bg-muted: var(--bg-2);
@@ -455,6 +457,11 @@ table.t .url { overflow-wrap: anywhere; min-width: 14rem; }
 .tag-strong { border-color: var(--fg); }
 
 .notice { border-left: 3px solid var(--data); padding: 0.25rem 0 0.25rem 1rem; max-width: 68ch; }
+/* The library fades a solid button under the mouse, which takes its label below 4.5:1. */
+:is(button, a).bg-primary:is(:hover, :active):not(:disabled, [aria-disabled="true"]) { background-color: var(--accent-over); }
+.queue-note { display: grid; gap: 0.5rem; margin-top: 0.75rem; }
+.queue-note p { margin: 0; }
+.queue-full { border: 1px solid var(--caution); border-left-width: 6px; padding: 0.75rem 1rem; max-width: 68ch; display: grid; gap: 0.25rem; }
 .notice-quiet { border-left: 3px solid var(--rule); padding: 0.25rem 0 0.25rem 1rem; max-width: 68ch; }
 .error { border-left: 3px solid var(--fail); padding: 0.25rem 0 0.25rem 1rem; font-weight: 550; }
 

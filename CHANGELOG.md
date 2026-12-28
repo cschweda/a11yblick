@@ -6,6 +6,35 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.72] - 2026-12-28
+
+### Changed
+
+- **At most two scans run at once, of every kind together.** Until now lists of pages had places of their own beside the site scans, so that four could run, and more on a server that reads more pages at once. Any others wait in the queue and start by themselves.
+- **At most two rebuilds run at once, over all sites.** Until now each site's was started as soon as it was asked for. Any others wait, in the order asked, and can be cancelled while they wait. A rebuild asked for while its site is being scanned now waits instead of being refused.
+- **A waiting scan that somebody else, or the schedule, also asked for** can be cancelled by an admin only.
+
+### Added
+
+- **How full the queue is, on every site's overview.** One person may have ten scans and ten rebuilds waiting. Then a box says that the queue is full and to come back when some have run, and it goes when there is room. A scheduled scan is never refused.
+- **One scanner for one database.** A second one that is started by mistake waits and scans nothing, and a backup is not restored while a scanner is still alive.
+- **A limit on asking:** sixty requests a minute for each person, for scans, rebuilds and cancelling together.
+- **The twelfth security audit,** of the scan and rebuild buttons, the queue and the scanner. Two high findings, both corrected or reduced in this release.
+
+### Fixed
+
+- **A site can no longer stop the whole scanner.** A small, malicious sitemap could bring the scanner down again and again, and every other site's scan with it. Such lists are now read only as far as the sitemap standard goes, and a scan that brings the scanner down five times in a row, or twenty times in all, is ended, with an alert.
+- **A site can no longer hold a place for weeks.** Ten pages in a row that never finish pause the scan, with an alert. A scan that has been at work for twelve hours gives its place to those who wait and goes on after them, where it stopped.
+- **More than two scans left by a crash or a restored backup** no longer block each other: two go on and the others wait.
+- **A scan never starts while its site is being rebuilt,** and a rebuild no longer starts for someone who has since lost the right to ask for it.
+- **A rebuild that Netlify started but answered badly keeps its place,** so that a third cannot start beside it. One that was cut off before Netlify was asked waits again instead of being lost.
+- **Cancelling cancels the scan that was on the screen,** not one that has taken its place since, and opens no further page.
+- **A slow answer from Netlify no longer slows the screens,** and the same button pressed many times no longer fills the audit log.
+- **A scan from the command line that was cut off** is marked as failed; it was called completed.
+- **A scan that starts and the request it answers are written together,** so that a crash between the two cannot start the scan twice.
+- **Whoever has waited six hours goes first,** so that nobody is kept waiting by others who ask again and again.
+- **The red button keeps its contrast under the mouse.** Its label fell to 4.4:1, just below the 4.5:1 that WCAG AA asks for.
+
 ## [1.0.71] - 2026-12-28
 
 ### Changed

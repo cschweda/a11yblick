@@ -1,6 +1,9 @@
 import config from "../../../a11yblick.config.ts";
 import type { Db } from "./open.ts";
 import { transaction } from "./open.ts";
+import { finishScan, startScan } from "./store.ts";
+import { frontierReleaseAll } from "./frontier.ts";
+import type { StartScan } from "./store.ts";
 
 // The scan queue (design §6.3). The web app and the CLI ask for scans here;
 // the worker takes them from here. The rules:
@@ -20,6 +23,11 @@ import { transaction } from "./open.ts";
 //   6. A waiting request can be cancelled; so can a running scan. A cancelled
 //      scan's results stay viewable and never reach the score.
 //
+//   7. At most `crawl.scansAtOnce` scans run at once, of every kind together,
+//      and any number wait. A request leaves the queue in two ways only: it
+//      becomes a scan, or somebody cancels it (deleting its site does). It is
+//      a row in the database, so a restart, a crash or an update loses none.
+//
 // What keeps two scans of one site from disagreeing about a page is in
 // frontier.ts: a page is never read by a scan after a later scan has read it.
 
@@ -32,6 +40,8 @@ export interface RequestInput {
   trigger: Trigger;
   /** who asked: a user's email or id, or "schedule" */
   by: string;
+  /** it follows a rebuild, which was counted against its asker's limit when it was asked for */
+  counted?: boolean;
 }
 
 export interface RequestRow {
@@ -63,11 +73,19 @@ export interface Requested {
   request: RequestRow;
   /** true when this was folded into a request already waiting */
   merged: boolean;
+  /** false when it added nothing: the same person had asked for the same already */
+  news: boolean;
   /** the scan this request waits for, if any */
   waitingFor: number | null;
 }
 
-/** Ask for a scan. Never drops one. */
+/** How many of the scans that wait this person has asked for, over all sites. */
+export const scansWaitingFor = (db: Db, by: string): number => (db.prepare("select count(*) as n from scan_requests r where r.state = 'queued' and r.trigger = 'user' and exists (select 1 from json_each(r.requested_by) p where p.value = ?)").get(by) as { n: number }).n;
+
+/** Scans that wait for a place, over all sites: requests, and scans resumed after a pause. */
+export const scansWaiting = (db: Db): number => (db.prepare("select (select count(*) from scan_requests where state = 'queued') + (select count(*) from scans where state = 'queued') as n").get() as { n: number }).n;
+
+/** Ask for a scan. Never drops one that waits. Throws when the person has as many waiting as one may have. */
 export function requestScan(db: Db, siteId: number, input: RequestInput): Requested {
   return transaction(db, () => {
     const at = now();
@@ -92,12 +110,16 @@ export function requestScan(db: Db, siteId: number, input: RequestInput): Reques
       // The most urgent trigger among those merged decides its place in line.
       const trigger = PRIORITY[input.trigger] < PRIORITY[waiting.trigger] ? input.trigger : waiting.trigger;
       db.prepare("update scan_requests set type = ?, urls = ?, requested_by = ?, trigger = ?, merged = merged + 1, updated_at = ? where id = ?").run(type, JSON.stringify(merged), JSON.stringify(by), trigger, at, waiting.id);
-      return { request: db.prepare("select * from scan_requests where id = ?").get(waiting.id) as unknown as RequestRow, merged: true, waitingFor: running?.id ?? null };
+      return { request: db.prepare("select * from scan_requests where id = ?").get(waiting.id) as unknown as RequestRow, merged: true, news: type !== waiting.type || merged.length > before.length || by.length > (JSON.parse(waiting.requested_by) as string[]).length, waitingFor: running?.id ?? null };
+    }
+    if (input.trigger === "user" && !input.counted) {
+      const own = scansWaitingFor(db, input.by);
+      if (own >= config.crawl.waitingPerPerson) throw new Error(`You already have ${own} scans waiting, which is the most one person may have. Come back when some of them have run, or cancel one.`);
     }
     const result = db
       .prepare("insert into scan_requests (site_id, type, urls, trigger, requested_by, state, created_at, updated_at) values (?, ?, ?, ?, ?, 'queued', ?, ?)")
       .run(siteId, input.type, JSON.stringify(urls), input.trigger, JSON.stringify([input.by]), at, at);
-    return { request: db.prepare("select * from scan_requests where id = ?").get(Number(result.lastInsertRowid)) as unknown as RequestRow, merged: false, waitingFor: running?.id ?? null };
+    return { request: db.prepare("select * from scan_requests where id = ?").get(Number(result.lastInsertRowid)) as unknown as RequestRow, merged: false, news: true, waitingFor: running?.id ?? null };
   });
 }
 
@@ -108,36 +130,143 @@ export function cancelRequest(db: Db, requestId: number): boolean {
 
 /**
  * Ask a running scan to stop. The worker stops at the next page; a scan no
- * worker holds (paused, stalled) is closed here. False when it had ended.
+ * worker holds (paused, or resumed and waiting for a place) is closed here. False when it had ended.
  */
 export function cancelScan(db: Db, scanId: number): boolean {
   return transaction(db, () => {
     const scan = db.prepare("select state from scans where id = ?").get(scanId) as { state: string } | undefined;
     if (!scan || !(ACTIVE_STATES as readonly string[]).includes(scan.state)) return false;
-    if (scan.state === "paused") db.prepare("update scans set state = 'cancelled', cancel_requested = 1, finished_at = ?, current_url = null where id = ?").run(now(), scanId);
+    if (scan.state === "paused" || scan.state === "queued") db.prepare("update scans set state = 'cancelled', cancel_requested = 1, finished_at = ?, current_url = null where id = ?").run(now(), scanId);
     else db.prepare("update scans set cancel_requested = 1 where id = ?").run(scanId);
     return true;
   });
 }
 
+/** Scans at work: not one that is paused, nor one that was resumed and waits for a place. */
+export const scansRunning = (db: Db): number => (db.prepare("select count(*) as n from scans where state in ('discovering', 'scanning', 'finalizing', 'stalled')").get() as { n: number }).n;
+
+/** The most scans that run at once (rule 7). */
+export const SCANS_AT_ONCE: number = config.crawl.scansAtOnce;
+
+/** A site with a scan in progress, and whether that is a list of pages. */
+export interface BusySite { siteId: number; pages: boolean }
+
 /**
  * The next request that may start: nothing of its kind is in progress for its
- * site (rules 1 and 2), and it is first by priority (a person before a
- * schedule), then by how long its site has gone without a scan starting (so
- * one busy site cannot hold the line), then by age. `busy` names sites to
- * pass over; `kind` asks for rescans alone, or for the others alone.
+ * site (rules 1 and 2). One that has waited `waitedLongHours` comes first,
+ * the oldest of them before the rest. Then lists of pages, as somebody is
+ * waiting to see a fix; then by priority (a person before a schedule), by how
+ * long the site has gone without a scan starting (so one busy site cannot
+ * hold the line), and by age. `busy` names scans the database already calls
+ * over, but that still hold their place; `before` leaves out requests made
+ * since then.
  */
-export function nextRequest(db: Db, busy: number[] = [], kind?: "site" | "pages"): RequestRow | null {
+export function nextRequest(db: Db, busy: BusySite[] = [], at: Date = new Date(), before = "9"): RequestRow | null {
+  // Without the lists of pages: each can be two megabytes, and this is asked every two seconds.
   const rows = db
-    .prepare(
-      `select r.*, (select max(s.started_at) from scans s where s.site_id = r.site_id) as last_started
-       from scan_requests r
-       where r.state = 'queued' and not exists (select 1 from scans s where s.site_id = r.site_id and s.state in (${ACTIVE}) and (r.type <> 'urls' or s.type = 'urls'))`,
-    )
-    .all() as unknown as (RequestRow & { last_started: string | null })[];
-  const free = rows.filter((r) => !busy.includes(r.site_id) && (kind === undefined || (r.type === "urls") === (kind === "pages")));
-  free.sort((a, b) => PRIORITY[a.trigger] - PRIORITY[b.trigger] || (a.last_started ?? "").localeCompare(b.last_started ?? "") || a.id - b.id);
-  return free[0] ?? null;
+    .prepare("select r.id, r.site_id, r.type, r.trigger, r.created_at, (select max(s.started_at) from scans s where s.site_id = r.site_id) as last_started from scan_requests r join sites on sites.id = r.site_id where r.state = 'queued' and (sites.held_until is null or sites.held_until <= ?) and r.created_at < ?")
+    .all(at.toISOString(), before) as unknown as (Pick<RequestRow, "id" | "site_id" | "type" | "trigger" | "created_at"> & { last_started: string | null })[];
+  const active = [...(db.prepare(`select site_id as siteId, type = 'urls' as pages from scans where state in (${ACTIVE})`).all() as { siteId: number; pages: number }[]).map((s) => ({ siteId: s.siteId, pages: s.pages === 1 })), ...busy];
+  const long = new Date(at.getTime() - config.crawl.waitedLongHours * 3_600_000).toISOString();
+  const waitedLong = (r: { created_at: string }) => r.created_at <= long;
+  // A long wait that only the site's own rescans prolong: no further one of them starts before it.
+  const heldUp = new Set(rows.filter((r) => r.type !== "urls" && waitedLong(r) && !active.some((s) => s.siteId === r.site_id && !s.pages)).map((r) => r.site_id));
+  const free = rows.filter((r) => (r.type === "urls" ? !heldUp.has(r.site_id) && !active.some((s) => s.siteId === r.site_id && s.pages) : !active.some((s) => s.siteId === r.site_id)));
+  const rank = (r: { created_at: string; type: ScanType }) => (waitedLong(r) ? 0 : r.type === "urls" ? 1 : 2);
+  free.sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? a.created_at.localeCompare(b.created_at) : PRIORITY[a.trigger] - PRIORITY[b.trigger] || (a.last_started ?? "").localeCompare(b.last_started ?? "")) || a.id - b.id);
+  return free[0] ? (db.prepare("select * from scan_requests where id = ?").get(free[0].id) as unknown as RequestRow) : null;
+}
+
+/**
+ * Turn the next request into a scan, if there is room. All of it in one
+ * transaction, from the count to the mark on the request: a request that is
+ * cancelled, widened or given more pages a moment before is taken as it then
+ * stands, a crash leaves it either waiting or started and never both, and
+ * two callers cannot take the same place.
+ */
+export function startNext(db: Db, options: { versions: StartScan["versions"]; most?: number; busy?: BusySite[]; at?: Date; before?: string }): { scanId: number; request: RequestRow } | null {
+  return transaction(db, () => {
+    if (scansRunning(db) >= Math.min(options.most ?? SCANS_AT_ONCE, SCANS_AT_ONCE)) return null;
+    const request = nextRequest(db, options.busy, options.at, options.before);
+    if (!request) return null;
+    const scanId = startScan(db, request.site_id, { type: request.type, trigger: request.trigger, versions: options.versions, pagesFound: 0, state: "discovering", requestId: request.id, requestedBy: JSON.parse(request.requested_by) as string[], ...(request.type === "urls" ? { urls: JSON.parse(request.urls) as string[] } : {}) });
+    startRequest(db, request.id, scanId);
+    return { scanId, request };
+  });
+}
+
+/**
+ * Hold a site's scans while it is rebuilt, until `until` at the latest. In
+ * one transaction with the look whether one is under way, so that a scan and
+ * a rebuild never start past each other: false when a scan is, or the site is
+ * gone. What waits goes on waiting.
+ */
+export const holdSite = (db: Db, siteId: number, until: Date): boolean =>
+  transaction(db, () => !activeScan(db, siteId) && db.prepare("update sites set held_until = ? where id = ? and deleting_at is null").run(until.toISOString(), siteId).changes > 0);
+export const releaseSite = (db: Db, siteId: number): void => void db.prepare("update sites set held_until = null where id = ?").run(siteId);
+
+/** A scan left without a worker, or that waits to go on. */
+export interface RestingScan { id: number; siteId: number; type: ScanType; lost: number; waitsSince: string | null; suspect: boolean }
+// Only what the scanner has read to the end is progress: not an address it merely listed and left out, which a site can invent without end, nor one it gave up on.
+const DEALT = `(select count(*) from frontier f where f.scan_id = scans.id and f.lost < ${Math.floor(config.crawl.lostAtMost)} and (f.state = 'done' or (f.state = 'skipped' and f.reason = 'unchanged since its last scan')))`;
+
+const SUSPECT = `(beside >= ${Math.floor(config.crawl.scanLostBeside)} or (lost >= 2 and ${DEALT} <= lost_at))`;
+
+/** Scans that may go on and that no worker holds; those a crash points to are marked `suspect`. */
+export const restingScans = (db: Db, held: number[] = []): RestingScan[] =>
+  (db.prepare(`select id, site_id, type, lost, waits_since, ${SUSPECT} as suspect from scans where state in ('queued', 'discovering', 'scanning', 'finalizing', 'stalled') order by id`).all() as { id: number; site_id: number; type: ScanType; lost: number; waits_since: string | null; suspect: number }[])
+    .filter((s) => !held.includes(s.id))
+    .map((s) => ({ id: s.id, siteId: s.site_id, type: s.type, lost: s.lost, waitsSince: s.waits_since, suspect: s.suspect === 1 }));
+
+/** Has the scanner gone down with this scan at work twice and nothing been read since, or several times beside another? Then it goes on alone. */
+export const isSuspect = (db: Db, scanId: number): boolean => (db.prepare(`select ${SUSPECT} as suspect from scans where id = ?`).get(scanId) as { suspect: number } | undefined)?.suspect === 1;
+
+/**
+ * A worker starts, and is the only one: no scan is at work. What one was on
+ * is given back, so that no scan waits for a page nobody is reading, and each
+ * waits for a place. One that a crash left is counted, and ended when that
+ * has happened too often in a row with nothing done in between: it would
+ * bring the scanner down for ever, and every other scan with it.
+ */
+export function takeUpScans(db: Db): { id: number; pages: number; ended: string | null }[] {
+  return transaction(db, () => {
+    const alone = (db.prepare("select count(*) as n from scans where at_work = 1").get() as { n: number }).n === 1;
+    const taken = (db.prepare(`select id, site_id, at_work, lost, crashes, beside, lost_at, request_id, pages_found, ${DEALT} as dealt, exists (select 1 from frontier f where f.scan_id = scans.id) as listed from scans where state in ('discovering', 'scanning', 'finalizing', 'stalled') order by id`).all() as { id: number; site_id: number; at_work: number; lost: number; crashes: number; beside: number; lost_at: number; request_id: number | null; pages_found: number; dealt: number; listed: number }[]).map((scan) => {
+      const pages = frontierReleaseAll(db, scan.id, true);
+      const crashes = scan.crashes + (alone ? scan.at_work : 0);
+      const beside = scan.beside + (alone ? 0 : scan.at_work);
+      const lost = !scan.at_work ? scan.lost : scan.dealt > scan.lost_at ? 1 : scan.lost + 1;
+      db.prepare("update scans set state = 'queued', at_work = 0, lost = ?, crashes = ?, beside = ?, lost_at = ? where id = ?").run(lost, crashes, beside, scan.at_work ? scan.dealt : scan.lost_at, scan.id);
+      const ended =
+        crashes >= config.crawl.scanLostInAll && lost < config.crawl.scanLostAtMost
+          ? `The scanner went down ${crashes} times while it was on this scan and no other. The scan was ended so that others can go on.`
+          : lost >= config.crawl.scanLostAtMost
+          ? `The scanner went down ${lost} times in a row while it was on this scan, and nothing was read in between. The scan was ended so that others can go on.`
+          : scan.request_id === null && scan.pages_found > 0 && !scan.listed
+            ? "The scan was run from the command line and was cut off. Which pages were left is not known, so it cannot go on."
+            : null;
+      if (ended) {
+        finishScan(db, scan.id, "failed");
+        alert(db, { siteId: scan.site_id, scanId: scan.id, kind: "scan-failed", message: ended });
+      }
+      return { id: scan.id, pages, ended };
+    });
+    // One that was over, or paused, when the scanner went down is not looked at above, and must not count as at work for good.
+    db.exec("update scans set at_work = 0 where at_work <> 0");
+    return taken;
+  });
+}
+
+/** A worker has taken this scan, or let go of it in good order. */
+export const holdScan = (db: Db, scanId: number, atWork: boolean): void => void db.prepare("update scans set at_work = ?, waits_since = case when ? then null else waits_since end where id = ?").run(Number(atWork), Number(atWork), scanId);
+/** It has had its turn: it goes on after those who wait now. */
+export const yieldScan = (db: Db, scanId: number, at: Date = new Date()): void => void db.prepare("update scans set state = 'queued', waits_since = ?, current_url = null where id = ? and state in ('discovering', 'scanning', 'stalled')").run(at.toISOString(), scanId);
+
+/** Scans someone has cancelled and no worker holds are over: they need no place for that. */
+export function endCancelled(db: Db, held: number[] = []): number[] {
+  const ids = (db.prepare("select id from scans where state in ('queued', 'discovering', 'scanning', 'finalizing', 'stalled') and cancel_requested = 1").all() as { id: number }[]).map((s) => s.id).filter((id) => !held.includes(id));
+  for (const id of ids) finishScan(db, id, "cancelled");
+  return ids;
 }
 
 /** Record that a request became a scan. */

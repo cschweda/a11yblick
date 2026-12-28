@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import config from "../../../../../a11yblick.config.ts";
 import type { EngineDetailRow, PageDetail, PageReading } from "@a11yblick/db";
 import type { Progress, Scanning } from "../../composables/scan";
 
@@ -104,7 +105,7 @@ async function rescan() {
   became.value = null;
   try {
     const answer = await api<{ merged: boolean; waitingFor: number | null }>(`/api/pages/${id}/rescan`, { method: "POST" });
-    asked.value = answer.waitingFor ? "Asked for. It is scanned when the pages being scanned again now are done." : "Asked for. The page is scanned in a moment, even if a long scan of the site is running.";
+    asked.value = answer.waitingFor ? "Asked for. It is scanned when the pages being scanned again now are done." : `Asked for. The page is scanned as soon as there is room: at most ${config.crawl.scansAtOnce} scans run at once.`;
     noted();
     await look();
   } catch (e) {

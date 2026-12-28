@@ -6,7 +6,8 @@ export default defineEventHandler(async (event) => {
   // Which pages are scanned, and when, can move a score: an admin's (design §10.2).
   adminOf(event);
   const { siteId, site } = await siteOf(event, "edit");
-  const body = ((await readBody(event)) ?? {}) as Record<string, unknown>;
+  const given: unknown = await readBody(event);
+  const body = (given && typeof given === "object" ? given : {}) as Record<string, unknown>;
   const { db, lib, accounts, auth } = await core();
   const whole = (value: unknown): number | null | undefined => (value === null || value === "" ? null : value === undefined ? undefined : (num(value) ?? Number.NaN));
   const settings: SiteSettings = {};

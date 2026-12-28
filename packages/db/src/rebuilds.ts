@@ -1,4 +1,5 @@
 import type { Db } from "./open.ts";
+import { transaction } from "./open.ts";
 
 // Rebuilding a site before it is scanned (design §17.3). A site built ahead
 // of time shows new content only after a build. Whoever holds the address of
@@ -7,6 +8,8 @@ import type { Db } from "./open.ts";
 
 const HOOK = "rebuild-hook:";
 const STATE = "rebuild:";
+// A build still running on Netlify when its site was deleted.
+const LEFT = "rebuild-left:";
 
 export interface RebuildHook {
   /** the secret address that starts a build */
@@ -15,12 +18,19 @@ export interface RebuildHook {
   project: string;
 }
 export interface Rebuild {
-  state: "building" | "done" | "failed";
+  /** `waiting`: asked for, and it starts by itself when there is room */
+  state: "waiting" | "building" | "done" | "failed" | "cancelled";
   /** who asked: their email address, name and role at the time */
   by: string;
   byName: string;
   byRole: "superadmin" | "admin" | "editor" | "viewer";
   askedAt: string;
+  /** when Netlify was asked to build; absent while it waits, and on one kept before rebuilds waited */
+  startedAt?: string;
+  /** Netlify has answered the request, or it is not known whether it did; false from the claim until then */
+  posted?: boolean;
+  /** the project being built, as it was when the build started: a change of the settings meanwhile does not hide the build */
+  project?: string;
   /** the scan that follows; absent on one kept before there was a choice, which was followed by an incremental one */
   scan?: "full" | "incremental";
   /** the build has been seen under way */
@@ -69,10 +79,18 @@ export function setRebuildHook(accounts: Db, siteId: number, input: { hook: stri
   write(accounts, HOOK + siteId, { hook, project });
 }
 
-/** Take the hook away, and keep the project's ID, so that a new hook is all there is to enter. */
+/**
+ * Take the hook away, and keep the project's ID, so that a new hook is all
+ * there is to enter. A rebuild that waits goes with it. One under way goes on
+ * at Netlify whatever is entered here, so it is still followed to its end and
+ * keeps its place: otherwise taking hooks away would make room for more
+ * builds than may run at once.
+ */
 export function removeRebuildHook(accounts: Db, siteId: number): void {
   const project = rebuildProject(accounts, siteId);
+  const last = rebuildOf(accounts, siteId);
   forgetRebuilds(accounts, siteId);
+  if (last?.state === "building") keepRebuild(accounts, siteId, last);
   if (project) write(accounts, HOOK + siteId, { hook: null, project });
 }
 
@@ -86,8 +104,55 @@ export const rebuildOf = (accounts: Db, siteId: number): Rebuild | null => read(
 export const keepRebuild = (accounts: Db, siteId: number, rebuild: Rebuild): void => write(accounts, STATE + siteId, rebuild);
 
 /** The sites whose rebuild has not ended: kept, so that a restart of the web app loses none. */
-export function rebuildsUnderWay(accounts: Db): { siteId: number; rebuild: Rebuild }[] {
+export const rebuildsUnderWay = (accounts: Db): { siteId: number; rebuild: Rebuild }[] => rebuildsThat(accounts, "building");
+
+/** The sites whose rebuild waits to start, the one asked for first at the front. */
+export const rebuildsWaiting = (accounts: Db): { siteId: number; rebuild: Rebuild }[] => rebuildsThat(accounts, "waiting").sort((a, b) => a.rebuild.askedAt.localeCompare(b.rebuild.askedAt) || a.siteId - b.siteId);
+
+/** Places taken: the rebuilds under way, and builds whose site was deleted meanwhile. */
+export const rebuildPlaces = (accounts: Db): number => rebuildsUnderWay(accounts).length + buildsLeft(accounts).length;
+
+/**
+ * Give a waiting rebuild one of the places, in one transaction, and return
+ * the hook to start it with. Null when it no longer waits, no place is free,
+ * or its webhook is gone.
+ */
+export function beginRebuild(accounts: Db, siteId: number, askedAt: string, most: number, at: Date = new Date()): RebuildHook | null {
+  return transaction(accounts, () => {
+    const kept = rebuildOf(accounts, siteId);
+    const hook = rebuildHook(accounts, siteId);
+    if (!hook || kept?.state !== "waiting" || kept.askedAt !== askedAt || rebuildPlaces(accounts) >= most) return null;
+    keepRebuild(accounts, siteId, { ...kept, state: "building", startedAt: at.toISOString(), project: hook.project, posted: false });
+    return hook;
+  });
+}
+
+export interface BuildLeft { key: string; project: string; startedAt: string }
+/** Builds that go on although their site was deleted: each keeps its place until it ends. */
+export const buildsLeft = (accounts: Db): BuildLeft[] =>
+  (accounts.prepare("select key from settings where key glob ?").all(`${LEFT}*`) as { key: string }[]).map(({ key }) => ({ key, project: String(read(accounts, key)?.project ?? ""), startedAt: String(read(accounts, key)?.startedAt ?? "") }));
+export const buildEnded = (accounts: Db, left: BuildLeft): void => void (left.key.startsWith(LEFT) && accounts.prepare("delete from settings where key = ?").run(left.key));
+
+/** The site is deleted: all of it is forgotten, but a build under way keeps its place, under no site's number. */
+export function leaveRebuilds(accounts: Db, siteId: number): void {
+  const last = rebuildOf(accounts, siteId);
+  const project = last?.project ?? rebuildProject(accounts, siteId);
+  forgetRebuilds(accounts, siteId);
+  if (last?.state === "building" && project) write(accounts, `${LEFT}${last.askedAt}:${siteId}`, { project, startedAt: last.startedAt ?? last.askedAt });
+}
+
+/** Cancel a rebuild that waits. False when none did: one that has started runs to its end on Netlify. */
+export function cancelRebuild(accounts: Db, siteId: number, at: Date = new Date()): boolean {
+  return transaction(accounts, () => {
+    const kept = rebuildOf(accounts, siteId);
+    if (kept?.state !== "waiting") return false;
+    keepRebuild(accounts, siteId, { ...kept, state: "cancelled", endedAt: at.toISOString() });
+    return true;
+  });
+}
+
+function rebuildsThat(accounts: Db, state: Rebuild["state"]): { siteId: number; rebuild: Rebuild }[] {
   return (accounts.prepare("select key from settings where key glob ?").all(`${STATE}*`) as { key: string }[])
     .map(({ key }) => ({ siteId: Number(key.slice(STATE.length)), rebuild: read(accounts, key) as Rebuild | null }))
-    .filter((r): r is { siteId: number; rebuild: Rebuild } => r.rebuild?.state === "building");
+    .filter((r): r is { siteId: number; rebuild: Rebuild } => r.rebuild?.state === state);
 }

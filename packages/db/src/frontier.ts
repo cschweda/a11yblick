@@ -44,11 +44,11 @@ export function frontierAdd(db: Db, scanId: number, url: string, facts: { depth?
 export function frontierClaim(db: Db, scanId: number, onHeld?: () => void): FrontierRow | null {
   return transaction(db, () => {
     const others = db
-      .prepare("select id, state from scans where site_id = (select site_id from scans where id = ?) and id <> ? and (state in ('discovering', 'scanning', 'finalizing', 'stalled') or (id > ? and state in ('completed', 'paused')))")
+      .prepare("select id, state from scans where site_id = (select site_id from scans where id = ?) and id <> ? and (state in ('discovering', 'scanning', 'finalizing', 'stalled') or (id > ? and state in ('completed', 'paused', 'queued')))")
       .all(scanId, scanId, scanId) as { id: number; state: string }[];
     const held: string[] = [];
     for (const other of others) {
-      const over = other.state === "completed" || other.state === "paused";
+      const over = other.state === "completed" || other.state === "paused" || other.state === "queued"; // not at work: it reads its own pages later, last
       if (over) {
         db.prepare(
           "update frontier set state = 'skipped', reason = ? where scan_id = ? and state = 'pending' and url in (select p.url from page_attempts a join pages p on p.id = a.page_id where a.scan_id = ?)",
@@ -144,7 +144,7 @@ export function resumeScan(db: Db, scanId: number): boolean {
     }
     delete counts.blocked;
     const at = new Date().toISOString();
-    db.prepare("update scans set state = 'scanning', pause_reason = null, status_counts = ?, pages_done = pages_done - ?, last_progress_at = ? where id = ?").run(JSON.stringify(counts), blocked.length, at, scanId);
+    db.prepare("update scans set state = 'queued', pause_reason = null, waits_since = null, status_counts = ?, pages_done = pages_done - ?, last_progress_at = ? where id = ?").run(JSON.stringify(counts), blocked.length, at, scanId);
     return true;
   });
 }

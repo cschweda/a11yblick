@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import { loadMigrations, openDb, transaction } from "./open.ts";
 import type { Db } from "./open.ts";
 import { useCode } from "./two-step.ts";
-import { forgetRebuilds } from "./rebuilds.ts";
+import { leaveRebuilds } from "./rebuilds.ts";
 export type { SignInState } from "./two-step.ts";
 
 // Accounts and access (design §10.2, §10.3). Everything here works on the
@@ -56,6 +56,12 @@ const iso = (date: Date = new Date()) => date.toISOString();
 export const accessEnded = (user: { access_until: string | null }, now: Date = new Date()): boolean => user.access_until !== null && user.access_until <= iso(now);
 /** Disabled, or past the end of its access: nobody gets in with it, and nothing its owner made works any longer. */
 const shut = (user: { disabled_at: string | null; access_until: string | null }, now: Date): boolean => user.disabled_at !== null || accessEnded(user, now);
+
+/** Has this person, known by email address, lost what an admin may do since they asked for something? */
+export function noLongerAdmin(db: Db, email: string, now: Date = new Date()): boolean {
+  const user = db.prepare(`select ${ROLE_SQL}, disabled_at, access_until from users where email = ?`).get(email) as { role: string; disabled_at: string | null; access_until: string | null } | undefined;
+  return user !== undefined && (shut(user, now) || (user.role !== "admin" && user.role !== "superadmin"));
+}
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 const newToken = () => randomBytes(32).toString("base64url");
 
@@ -488,7 +494,7 @@ export function forgetSite(db: Db, siteId: number): void {
   transaction(db, () => {
     db.prepare("delete from shared_reports where site_id = ?").run(siteId);
     db.prepare("delete from site_access where site_id = ?").run(siteId);
-    forgetRebuilds(db, siteId);
+    leaveRebuilds(db, siteId);
     // Nor on the public summary: a new site given this id would otherwise be public from its first scan.
     const shown = publicSettings(db);
     if (shown.siteIds.includes(siteId)) setPublicSettings(db, { siteIds: shown.siteIds.filter((id) => id !== siteId) });
@@ -1002,6 +1008,6 @@ export function endSharedReport(db: Db, siteId: number, id: number, now: Date = 
 export { addNote, allNotes, carryNoteEntries, carryNotes, noteEntries, exportNotes, NOTE_MAX, NOTE_OUTCOME_WORDS, NOTE_OUTCOMES, noteCounts, notesNotShown, notesOn, siteNotes, verifyNotes } from "./notes.ts";
 export type { NewNote, Note, NoteAbout, NoteEntry, NoteOutcome, NotesCheck, NoteSite } from "./notes.ts";
 export { ownFileServers, setOwnFileServers } from "./file-servers.ts";
-export { forgetRebuilds, keepRebuild, rebuildHook, rebuildOf, rebuildProject, removeRebuildHook, rebuildsUnderWay, setRebuildHook } from "./rebuilds.ts";
-export type { Rebuild } from "./rebuilds.ts";
+export { beginRebuild, buildEnded, buildsLeft, rebuildPlaces, cancelRebuild, rebuildsWaiting, forgetRebuilds, keepRebuild, rebuildHook, rebuildOf, rebuildProject, removeRebuildHook, rebuildsUnderWay, setRebuildHook } from "./rebuilds.ts";
+export type { BuildLeft, Rebuild } from "./rebuilds.ts";
 export { beginTwoStep, carrySignInState, codeAt, confirmTwoStep, endTwoStep, mustSetUpTwoStep, newBackupCodes, setTwoStepRequired, signInState, TWO_STEP_REQUIRED, twoStepAddress, twoStepRequired, twoStepState, useCode } from "./two-step.ts";

@@ -1,6 +1,7 @@
-import { alerts, cancelScan, issueRescanPages, queuedRequest, requestScan, resumeScan, siteScore, siteStatus } from "@a11yblick/db";
+import { alerts, cancelScan, issueRescanPages, queuedRequest, requestScan, resumeScan, siteScore, siteStatus, upsertSite } from "@a11yblick/db";
 import { DISALLOWED_PAGES, PUBLIC_PAGES, planted } from "@a11yblick/demo-site";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { LIMITS } from "@a11yblick/scan-core";
 import { Slots } from "../src/run-scan.ts";
 import { openByPage, rig } from "./helpers.ts";
 import type { Rig } from "./helpers.ts";
@@ -303,8 +304,8 @@ describe("a rescan during a long scan", { timeout: 180_000 }, () => {
       await r.worker().drain();
       const before = siteScore(r.db, r.siteId).score!;
       requestScan(r.db, r.siteId, { type: "full", trigger: "schedule", by: "schedule" });
-      // One page at a time, and room for one long scan only: the rescan has to get past both.
-      const worker = r.worker({ concurrency: 1, maxScans: 1 });
+      // One page at a time: the rescan has to get past the long scan's pages.
+      const worker = r.worker({ concurrency: 1 });
       await worker.tick();
       const long = lastScan(r).id;
       while (Number(scanRow(r, long).pages_done) < 2) await new Promise((resolve) => setTimeout(resolve, 20));
@@ -329,6 +330,127 @@ describe("a rescan during a long scan", { timeout: 180_000 }, () => {
         expect(row.scan_id).toBeGreaterThan(newest.get(row.page_id) ?? 0);
         newest.set(row.page_id, row.scan_id);
       }
+    } finally {
+      await r.close();
+    }
+  });
+});
+
+describe("two scans at once", { timeout: 240_000 }, () => {
+  it("holds for full scans, rescans and a resumed scan together, with room for more pages than that; a killed worker's scans take their places again", async () => {
+    const r = await rig({ delayMs: 60 });
+    try {
+      const more = Array.from({ length: 4 }, (_, i) => upsertSite(r.db, { name: `S${i}`, baseUrl: `${r.demo.origin}${["/hours/", "/events/", "/about/", "/branches/"][i]}`, depthCap: 1 }).id);
+      const sites = [...new Set([r.siteId, ...more])];
+      for (const site of sites) {
+        requestScan(r.db, site, { type: "full", trigger: "user", by: "test" });
+        requestScan(r.db, site, { type: "urls", urls: [`${r.demo.origin}/hours/`], trigger: "user", by: "test" });
+      }
+      const asked = sites.length * 2;
+      const active = () => (r.db.prepare("select count(*) as n from scans where state in ('discovering', 'scanning', 'finalizing', 'stalled')").get() as { n: number }).n;
+      let most = 0;
+      const watch = setInterval(() => (most = Math.max(most, active())), 5);
+      const first = r.worker({ concurrency: 6, maxScans: 6 });
+      await first.tick();
+      expect(active()).toBe(2);
+      // Stopped in the middle, and another one starts: the two go on, and no third beside them.
+      await first.stop();
+      const second = r.worker({ concurrency: 6 });
+      await second.tick();
+      expect(active()).toBeLessThanOrEqual(2);
+      await second.drain();
+      clearInterval(watch);
+      expect(most).toBe(2);
+      expect(r.db.prepare("select count(*) as n, count(distinct request_id) as d from scans where state = 'completed'").get()).toEqual({ n: asked, d: asked });
+      expect(r.db.prepare("select count(*) as n from scan_requests where state <> 'started'").get()).toEqual({ n: 0 });
+    } finally {
+      await r.close();
+    }
+  });
+});
+
+describe("a scan that does not end", { timeout: 120_000 }, () => {
+  it("gives its place to who waits when its turn is over, and goes on after", async () => {
+    const r = await rig({ delayMs: 150 });
+    try {
+      const other = upsertSite(r.db, { name: "Other", baseUrl: `${r.demo.origin}/hours/`, depthCap: 1 }).id;
+      requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" });
+      const worker = r.worker({ maxScans: 1, concurrency: 1, turnMinutes: 0.03 });
+      await worker.tick();
+      const long = lastScan(r).id;
+      requestScan(r.db, other, { type: "full", trigger: "user", by: "test" });
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      const run = worker.run(200);
+      while (r.db.prepare("select count(*) as n from scans where state = 'completed'").get()!.n !== 2) await new Promise((resolve) => setTimeout(resolve, 100));
+      await worker.stop();
+      await run;
+      const [first, second] = r.db.prepare("select id from scans order by finished_at").all() as { id: number }[];
+      expect(first!.id).not.toBe(long);
+      expect(second!.id).toBe(long);
+      expect(r.events.filter((e) => e.event === "scan-yields").length).toBeGreaterThan(0);
+      expect(r.db.prepare("select count(*) as n, count(distinct page_id) as d from page_attempts where scan_id = ?").get(long)).toMatchObject({ n: scanRow(r, long).pages_done, d: scanRow(r, long).pages_done });
+    } finally {
+      await r.close();
+    }
+  });
+
+  it("goes on alone when the scanner went down with it, and still gives way when its turn is over", async () => {
+    const r = await rig({ delayMs: 150 });
+    try {
+      const other = upsertSite(r.db, { name: "Other", baseUrl: `${r.demo.origin}/hours/`, depthCap: 1 }).id;
+      requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" });
+      const worker = r.worker({ concurrency: 1, turnMinutes: 0.03 });
+      await worker.tick();
+      const long = lastScan(r).id;
+      r.db.prepare("update scans set beside = 9 where id = ?").run(long);
+      requestScan(r.db, other, { type: "full", trigger: "user", by: "test" });
+      await worker.tick();
+      expect(r.db.prepare("select count(*) as n from scans").get()!.n).toBe(1);
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      const run = worker.run(200);
+      while (r.db.prepare("select count(*) as n from scans where state = 'completed'").get()!.n !== 2) await new Promise((resolve) => setTimeout(resolve, 100));
+      await worker.stop();
+      await run;
+      expect((r.db.prepare("select id from scans order by finished_at limit 1").get() as { id: number }).id).not.toBe(long);
+    } finally {
+      await r.close();
+    }
+  });
+
+  it("gives way as well when the other place is kept empty for one that goes on alone", async () => {
+    const r = await rig({ delayMs: 400 });
+    try {
+      const other = upsertSite(r.db, { name: "Other", baseUrl: `${r.demo.origin}/hours/`, depthCap: 1 }).id;
+      requestScan(r.db, other, { type: "full", trigger: "user", by: "test" });
+      const first = r.worker({ concurrency: 1 });
+      await first.tick();
+      await first.stop();
+      const alone = (r.db.prepare("select max(id) as id from scans").get() as { id: number }).id;
+      const worker = r.worker({ concurrency: 1, turnMinutes: 0.02 });
+      r.db.prepare("update scans set state = 'paused' where id = ?").run(alone);
+      requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" });
+      await worker.tick();
+      const long = lastScan(r).id;
+      expect(long).not.toBe(alone);
+      // It gave its place up earlier and waits to go on, alone.
+      r.db.prepare("update scans set state = 'queued', beside = 9, waits_since = ? where id = ?").run(new Date().toISOString(), alone);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await worker.tick();
+      expect(r.events.filter((e) => e.event === "scan-yields").map((e) => e.scanId)).toEqual([long]);
+    } finally {
+      await r.close();
+    }
+  });
+
+  it("is paused, with an alert, when page after page uses up its time", async () => {
+    const r = await rig();
+    try {
+      const urls = Array.from({ length: 30 }, (_, n) => `${r.demo.origin}/hours/?day=${n}`);
+      requestScan(r.db, r.siteId, { type: "urls", urls, trigger: "user", by: "test" });
+      await r.worker({ scan: { limits: { ...LIMITS, pageMs: 1 } } }).drain();
+      expect(lastScan(r).state).toBe("paused");
+      expect(alerts(r.db, { unseenOnly: true }).map((a) => a.kind)).toEqual(["paused-slow"]);
+      expect(lastScan(r).pages_done).toBeLessThan(15);
     } finally {
       await r.close();
     }

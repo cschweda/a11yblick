@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.71",
+  version: "1.0.72",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -367,6 +367,8 @@ export const instance = {
    * a script must not be able to fill it (security audit of December 25, 2026).
    */
   decisionsPerMinute: 120,
+  /** Scans and rebuilds one account may ask for, cancel or resume in a minute: each is a line in the audit log for years. */
+  asksPerMinute: 60,
   /** CSV downloads one account may have running at once. */
   downloadsPerAccount: 3,
   /** Screens being put together at once for one account, or for one link to a shared report; the next ones wait, and `waiting` is how many may. */
@@ -639,6 +641,8 @@ export const crawl = {
   sitemapBudgetMs: 5 * 60_000,
   /** One sitemap file, at most. This is the sitemap protocol's own limit. */
   sitemapMaxBytes: 50 * MB,
+  /** Entries read in one sitemap file, at most: the protocol's own limit too. A small packed file can hold millions. */
+  sitemapMaxEntries: 50_000,
   /** Redirects followed when fetching a sitemap or robots.txt. */
   sitemapMaxRedirects: 5,
   /**
@@ -691,6 +695,39 @@ export const crawl = {
   issuePagesShown: 3,
   /** Addresses listed under an element in Needs review that is on several pages. */
   reviewPagesShown: 100,
+  /**
+   * Scans that run at once, whatever their kind and whoever asked. Any others
+   * wait in the queue. No environment variable raises it.
+   */
+  scansAtOnce: 2,
+  /**
+   * A scan that has been at work this long gives its place to whoever waits,
+   * and goes on after them where it stopped. The longest full scan takes
+   * about 8 hours now; two early ones took 13 and 14. One that long loses
+   * nothing by it: it only lets others go in between.
+   */
+  turnHours: 12,
+  /** After this many pages in a row that used up all the time a page has, the scan pauses and raises an alert. */
+  slowPagesToPause: 10,
+  /**
+   * A scan the scanner went down with this many times in a row, with no
+   * address dealt with in between, is ended as failed. More than
+   * `lostAtMost`, so that a page that is to blame is given up first.
+   */
+  scanLostAtMost: 5,
+  /** And this many times in all while no other scan was at work, however much was read in between: a site can crash the scanner on every other page. */
+  scanLostInAll: 20,
+  /** After this many crashes with another scan at work beside it, each goes on alone, so that the one to blame is known. */
+  scanLostBeside: 3,
+  /** All the time a check of one page has: somebody waits for it, and others wait behind it. The slowest real page took 40 seconds. */
+  spotPageMs: 120_000,
+  /** Scan requests one person may have waiting, over all sites. A schedule is never refused, and joining a request that waits is always possible. */
+  waitingPerPerson: 10,
+  /**
+   * A request that has waited this long goes before every newer one, whoever
+   * asked for those: nobody can keep a scan waiting for ever by asking for others.
+   */
+  waitedLongHours: 6,
   /** A rescan of at most this many pages goes ahead of a long scan's pages; a longer list takes turns with it. */
   rescanFirstPages: 25,
   /** Lists of pages asked for while one waits become one, up to this size; past it the answer is to ask for a full scan. */
@@ -1183,6 +1220,16 @@ export const rebuild = {
   timeoutMs: 15_000,
   /** The badge must say the same this many times in a row after the build was seen running. */
   steadyReads: 3,
+  /** A rebuild the app went down with, before Netlify had answered, waits again when no build is seen for this long. */
+  unconfirmedMs: 60_000,
+  /** How long somebody who asks waits to be told whether it has started; it goes on either way. */
+  tellWithinMs: 3_000,
+  /** Projects of waiting rebuilds whose status is read at the same time. */
+  readsAtOnce: 10,
+  /** Rebuilds that run at once, over all sites. Others wait, and start by themselves. */
+  atOnce: 2,
+  /** Rebuilds one person may have waiting, over all sites. */
+  waitingPerPerson: 10,
   /** A build may wait its turn on Netlify for this long, and may take this long in all. */
   startWithinMs: 900_000,
   longestMs: 3_600_000,

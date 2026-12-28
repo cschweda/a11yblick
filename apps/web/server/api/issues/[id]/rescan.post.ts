@@ -1,3 +1,4 @@
+import { mayAsk } from "../../../utils/decisions";
 import { core } from "../../../utils/core";
 import { attempt, fail, record, siteOfRow } from "../../../utils/http";
 
@@ -12,7 +13,8 @@ export default defineEventHandler(async (event) => {
   const pages = lib.issueRescanPages(db, id);
   if (!pages) return fail(404, "Not found.");
   if (pages.urls.length === 0) return fail(400, "This issue is not open on any page a scan can read, so there is nothing to scan again.");
+  mayAsk(event);
   const result = await attempt(() => lib.requestScan(db, siteId, { type: "urls", trigger: "user", by: session.user.email, urls: pages.urls }));
-  await record(event, "scan.requested", `site:${siteId}`, { type: "urls", pages: pages.urls.length, issue: id });
+  if (result.news) await record(event, "scan.requested", `site:${siteId}`, { type: "urls", pages: pages.urls.length, issue: id });
   return { ok: true, request: result.request.id, merged: result.merged, waitingFor: result.waitingFor, pages: pages.urls.length };
 });

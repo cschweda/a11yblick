@@ -65,7 +65,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **Check one page**: any public web address, scored at once with every finding, without adding a site.
 - **Every file the pages link to**: PDF, Word, Excel and PowerPoint, with the pages each is on, its size and the date its server gives. Only visible links count, a link under a tab or in a menu included: take a link off a page, and the next scan of that page takes the file off the list, whatever stays on the server. Search it, filter it, download it as CSV. Links to files that are gone are pointed out.
 - **A grade for each file** (optional): a File Accessibility Audit site named in the settings grades each file from A to F, and again when the file changes. The grade opens the full report: what is wrong in that file, and how to fix it. The list updates itself while grades come in. The number of files stands beside the score, and no file or grade is ever in it. The public summary names each site’s files, with links and without grades; a setting of each site, for an intranet for example, leaves only their number there.
-- **Live scan status**: progress, pages per hour, estimated finish, and a fair queue. A rescan of a few pages runs beside a long scan instead of waiting for it.
+- **Live scan status**: progress, pages per hour, estimated finish, and a queue that is kept in the database. At most two scans run at once, and at most two rebuilds; any others wait their turn, survive a restart, and end only by starting or by being cancelled. A site that is slow on purpose, or that brings the scanner down, cannot hold up the others for good: its scan is paused, ended, or gives way. A rescan of a few pages goes ahead of longer scans that wait.
 - **One honest score**, pooled across pages by WCAG success criterion, with a published formula: the checks passed, as a share of those passed, failed and waiting for a person. Shown with how many pages it covers, what automation can't test, and any items a reviewer removed as false positives.
 - **100 means finished.** A page or a site shows 100 only when no test failed, every page was read, and nothing about WCAG 2.1 A or AA is waiting for a person, the third engine's reports included. A check that waits for a person counts as not yet passed, so the score shows how much is left and rises as questions are settled. It is never reported as a failure. A page not read, or one that opened with a box in front that kept the rest from being fully tested, holds the score at 99.9 at most. The reason stands beside the score.
 - **Never a false "fixed."** An issue is fixed only when its pages were successfully rescanned and it's gone. If a11yblick's own tests changed in between, or a box in front of the page covered or uncovered it, that may be the reason, so it is called "no longer reported", not fixed. Pages that time out, are blocked by a firewall, or weren't scanned prove nothing — and firewall challenge pages are never scored.
@@ -185,6 +185,120 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 <!-- audits:start (written by pnpm audits:sync from security/audits.json; do not edit by hand) -->
 
 <details open>
+<summary><strong>December 28, 2026: Twelfth red team and blue team audit</strong> (0 critical, 2 high, 7 medium, 12 low, 4 informational; 0 open)</summary>
+
+**Summary of this audit.** 25 findings: 19 fixed, 4 mitigated (02, 19, 21, 22), 2 accepted (12, 25), 0 still open.
+
+**What was found** Two faults were serious, and both were older than the queue under test. A website built for the purpose could bring the scanner down as often as it started, and two slow ones could occupy it for weeks. Neither exposed any data or changed a score; they would have stopped the work, and nobody would have been told. The limit on rebuilds, a few hours old, could be passed when Netlify answered badly. The one on scans held, unless someone with access to the server started a second scanner.
+
+**What was fixed** Each scan now has to earn its place: it is ended when it keeps bringing the scanner down, paused when page after page never finishes, and gives way after twelve hours when others wait. The lock for a single scanner can no longer be sidestepped in the ways that were tried. A rebuild keeps its place until its fate is known. Asking is limited to sixty times a minute and ten waiting requests for each person.
+
+**What was accepted, reduced or left open** Nothing found here is open. Four points are reduced: a slow website can hold a place for up to twelve hours, a page in progress is finished after a cancel, a check of a hostile page takes two minutes, and a huge sitemap still causes short pauses. Two are accepted: a build that never ends gives way after an hour, and an admin may rebuild one site many times in a row. Builds that others start at Netlify are outside the app’s reach.
+
+**How the app was protected on that date** The faults of this day could stop the app but not open it. None of the attacks on the buttons gave anyone a right they did not have, and the address that starts a build was not found in any screen, answer or log that was searched. What waits is kept in the database, so forced stops by the dozen lost no scan. The weak side was endurance: the scanner trusted websites to come to an end. It no longer does. The app still runs on one small server, and whoever controls that server controls the app.
+
+**What could honestly be recorded about the websites on that date** These findings concern whether scans run, not what they report. The scoring formula is unchanged. The live history showed at most two scans at once up to this day. For any monitored website, the date of its last completed scan can be recorded, and a scan that was paused, ended or cancelled does not change its score. From 1.0.72 on, a sitemap longer than its standard allows is named as not fully read, and such a site cannot show 100.
+
+**What the project considers unusual** The state before the change was measured and is reported as a finding, although no attacker was needed to see it. When the attack programs were run again, the new limit on asking was switched off, so that it could not hide whether the faults behind it were gone.
+
+*Written on December 28, 2026. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
+
+**Purpose, evidence and limits of the score**
+
+a11yblick exists to examine public websites against WCAG 2.1 Levels A and AA regularly and without being reminded, and to keep the evidence. Its value to a manager or an auditor rests on that regularity: a score is worth little if the scan behind it did not run and nobody noticed. This audit asked whether the machine that does the work can be stopped, overloaded or occupied, by a person at a button or by a website under test.
+
+- **Every request is kept until it is answered.** A scan that waits is a record in the database. It leaves the queue by becoming a scan or by being cancelled, which is logged, or with its website when that is deleted. ([`packages/db/src/queue.ts`](packages/db/src/queue.ts))
+- **Regular scans cannot be crowded out.** A scheduled scan is never refused, however many requests people have waiting, and whoever has waited six hours goes first. ([`packages/db/src/queue.ts`](packages/db/src/queue.ts), [`a11yblick.config.ts`](a11yblick.config.ts))
+- **It says when it is waiting, and for what.** The overview of each site shows what runs and how much waits, and explains a full queue before a button is pressed. ([`apps/web/app/components/QueueNote.vue`](apps/web/app/components/QueueNote.vue))
+- **Unfinished work does not count.** A scan changes a score only when it is completed. One that was paused, cancelled or ended early leaves the score as it was. ([`packages/db/src/store.ts`](packages/db/src/store.ts))
+- **Correct, rebuild, check.** Where a website is built at Netlify, an admin can have it rebuilt and scanned with one button, so that a correction is tested and not the old page. ([`apps/web/server/utils/rebuild.ts`](apps/web/server/utils/rebuild.ts))
+- **Trouble is reported, not hidden.** A scan that fails, stalls or is paused raises an alert, and a page that could not be read is listed with its reason. ([`apps/web/server/utils/alert-mail.ts`](apps/web/server/utils/alert-mail.ts), [`apps/worker/src/run-scan.ts`](apps/worker/src/run-scan.ts))
+
+What a score does not show. That scans run reliably says nothing about how much they can detect. Automated tests cover a part of WCAG 2.1, and whether a person with a disability can use a website has to be judged by people.
+
+**What this audit found**
+
+No critical findings; two high, seven medium, twelve low and four informational. Nineteen are fixed, four are mitigated and two are accepted. None is open. With one scanner at work, no attack made a third scan run beside two, and no waiting request for a scan was lost. The one high finding that is mitigated and not fixed: a website that is slow on purpose can still hold one place for up to twelve hours. Not covered: the containers and their memory limits, the proxy, a full disk, and the real Netlify.
+
+**Overall security assessment, for managers and auditors**
+
+This audit looked at endurance and not at secrecy, and found the app less mature there. Its accounts and data had been attacked in eleven earlier rounds; that a website under test might wear the scanner down on purpose had been tried only page by page. Two serious gaps came to light, and neither remains as it was: one is closed, the other cut from weeks to hours. The queue itself, though new, did well. For the websites monitored today, which are the organization’s own and not hostile, the practical risk was small, and no sign was found that it had ever happened. With these corrections, a scan that does not end is dealt with by the app itself, and someone is told when it fails or is paused.
+
+*What is especially strong or unusual*
+
+- **A limit that is part of the act.** Counting, choosing and starting are one step in the database. Two requests at the same instant cannot both take the last place. ([`packages/db/src/queue.ts`](packages/db/src/queue.ts), [`packages/db/src/rebuilds.ts`](packages/db/src/rebuilds.ts))
+- **The limit has one source.** The number stands in one file. No request, option or setting of the server raises it. ([`a11yblick.config.ts`](a11yblick.config.ts))
+- **A crash leaves nothing to clear up.** The operating system releases the scanner’s lock when it ends, and the next one takes up where it stopped. ([`packages/db/src/worker-place.ts`](packages/db/src/worker-place.ts))
+- **Blame is found by the app itself.** After two crashes in a row, the scans in question go on one at a time, so that a single bad website does not take the others with it. ([`apps/worker/src/worker.ts`](apps/worker/src/worker.ts))
+- **Asking for a build reveals nothing.** The secret address that starts a build stays in the web app’s own database, which the scanner cannot open. ([`packages/db/src/rebuilds.ts`](packages/db/src/rebuilds.ts), [`deploy/compose.base.yml`](deploy/compose.base.yml))
+- **The attacks are kept as tests.** The queue, the lock, the crash loop and the scan without end each have automatic tests that run on every change. ([`packages/db/test/queue.test.ts`](packages/db/test/queue.test.ts), [`apps/worker/test/worker.test.ts`](apps/worker/test/worker.test.ts))
+
+*Questions a careful reader asks*
+
+- **Can anyone make a third scan or rebuild run?** In the app, no way was found after the corrections. Someone who controls the server itself could change the program. At Netlify, others can start builds too, and a build that never ends stops being counted after an hour.
+- **Can a waiting scan disappear?** Not by a crash, a restart or an update. It can be cancelled, by an admin or by the person who alone asked for it, and that is written to the audit log with a name.
+- **Did either serious fault affect a monitored website?** No sign of it was found. The live record was read, without changing it: of 146 scans all were completed, none had brought the scanner down, and one page in all had run out of time.
+- **What happens when many people press the button at once?** Two scans run and the others wait. Each person may have ten waiting, and a second request for the same scan joins the first.
+- **How independent is this audit?** It was made inside the project, by AI agents under its maintainer. They were told to break the app and had not written it, but that does not replace a test by an outside firm.
+
+*Safe today, and worth looking into*
+
+| What | How it stands | What would make it better |
+|---|---|---|
+| **The real container** | The attacks ran on a developer’s computer, without the containers and their memory limits. | Repeat the sitemap attack and the forced stops on a complete copy of the server. |
+| **Twelve hours is generous** | A slow website can hold one of two places for that long. | Shorten the time when full scans of the largest website have become quicker. They take about eight hours. |
+| **A full disk** | What the queue does when the disk is full was not tried. The status page warns before that. | Fill a copy’s disk during a scan and see that nothing is lost. |
+| **Netlify’s status picture** | The app learns from it whether a build has ended. It does not say which build it means. | Consider an access token of narrow scope, if Netlify offers one. |
+| **The knowledge of one person** | A single maintainer runs the server and decides about each release. | Have a colleague carry out the runbook’s steps for a stuck queue once. |
+
+- **Audited:** commit `c790dd7`; fixes in `1473e7e`, committed December 28, 2026 at 23:01 UTC
+- **Scope:** The buttons that start scans and rebuilds, the queue behind them and the scanner itself. The questions: can the server be overloaded, can a third scan or rebuild be made to run beside two, can one be kept going without end, and can a request that waits be lost or got round? The limit of two at once was built just before this audit, for 1.0.72, and what came before it was measured first.
+- **Method:** Red team: two AI agents, neither of which had written the code, worked separately, one on the buttons and rebuilds, one on the queue and the scanner. They attacked local copies with invented websites and people, and a stand-in took the place of Netlify; nothing was sent to a running instance or to Netlify. They pressed buttons by the ten thousand, stopped programs at random moments, ran two servers and two scanners at once, and built websites meant to trap a scanner. Blue team: the faults were corrected, with new tests, and most of the attack programs were run again on the corrected code. An automated review of the corrections found six gaps in them, which were closed as well. The live database was read to see whether a monitored website had been affected.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | High | **A small sitemap could bring the scanner down for ever.** A website can list its pages in sitemap files. A hostile site whose packed files hold millions of entries used up the scanner’s memory. The scanner started again, took up the same scan and went down again: five times in a minute in the test, with no end in sight and no alert, while the scan of another site got no further. | At most 50,000 entries of one file are read, the limit of the sitemap standard, and no more files are noted than can be read. A scan that brings the scanner down goes on alone after the second time and is ended after the fifth in a row or the twentieth in all, with an alert. Another site’s scan that was at work at the same time is told apart and goes on. In the repeated attack the scanner did not go down, and both sites were scanned within a minute. | Fixed |
+| 02 | High | **Two sites slow on purpose could hold both places for weeks.** A page that never finishes is given up after five minutes, but a scan had no limit of its own. Two sites with 5,000 such pages each would have kept every other site waiting for 17 days or more, by calculation, and nobody would have been told. | After ten such pages in a row the scan is paused, with an alert. A scan that has been at work for twelve hours while others wait gives its place up and goes on after them. A site that is slow in another way can still hold a place for those twelve hours; an admin can cancel its scan at any time. | Mitigated |
+| 03 | Medium | **More ran at once than was intended.** Measured on version 1.0.71 before the attack: four scans at once on a server set for two pages at a time, and eight on one set for six. Rebuilds had no common limit: twelve asked for were started together. | Two scans and two rebuilds at once, over all sites. Each limit is checked in the same step that starts one, and the others wait in the database. | Fixed |
+| 04 | Medium | **A third rebuild could start when Netlify answered badly.** If Netlify started a build but answered with an error, or not at all, the app took it as not started and gave its place to the next. Eight ran at once in the test, and the screen said that the website remained as it was. | Only a clear refusal counts as one. After any other answer the rebuild keeps its place until Netlify’s status shows what became of it. | Fixed |
+| 05 | Medium | **A waiting rebuild could be ended by one unreadable answer.** When Netlify’s status could not be read, a rebuild that had not begun was marked as failed instead of waiting on. | It waits until the status can be read. In the repeated attack it was still waiting after ninety minutes. | Fixed |
+| 06 | Medium | **A slow Netlify slowed the app, and one person could send it thousands of questions.** With Netlify answering slowly, a press of the button took up to 42 seconds. One admin’s repeated requests caused 60,819 requests to the stand-in for Netlify within ten seconds. | The waiting line is worked through once at a time and is shared by everyone who asks, and each person may ask sixty times a minute. The same press took four seconds. | Fixed |
+| 07 | Medium | **Three scans left by a crash could block one another.** If more than two scans were under way when the scanner stopped, which an older version allowed and a backup of it can bring back, two could wait for a page of the third while the third waited for a place. Nothing moved, and no alert was raised. | When the scanner starts, every page in progress is given back and every scan waits for a place. A cancelled scan that no scanner holds ends without one. | Fixed |
+| 08 | Medium | **The lock that allows only one scanner could be got round.** By someone with access to the server’s data folder: by deleting the lock file, by opening the database through a link, or with a lock file that can only be read. Two scanners then worked side by side, with four scans between them. | The lock follows the database’s real path, a file that cannot be locked is refused, and a scanner whose lock is taken away ends before the next one begins. In the test it ended three seconds before. | Fixed |
+| 09 | Medium | **A backup could be restored under a scanner that was still alive.** The command looked only at when the scanner had last reported. One that had been silent for a minute went on writing into the file that had been put aside. | The command needs the scanner’s lock and refuses while any scanner holds it. | Fixed |
+| 10 | Low | **A crash at the wrong moment lost a rebuild.** If the app was stopped between giving a rebuild its place and asking Netlify, the rebuild was lost and the place stayed taken for 15 minutes. | A rebuild that was never confirmed waits again. After repeated forced stops none was lost and none was built twice. | Fixed |
+| 11 | Low | **Deleting a website freed the place of its rebuild.** A superadmin who deleted a site while it was being built made room for another, although the build went on at Netlify. | The place stays taken until that build ends. | Fixed |
+| 12 | Low | **A build that never ends gives its place up after an hour.** Builds that never report an end are followed for an hour. Then the next may start, so that more than two can be running at Netlify. | Left so on purpose: two builds that hang would otherwise stop everyone’s. Builds run on Netlify’s servers and put no load on this one, and no more than two are followed at a time. | Accepted |
+| 13 | Low | **A clock set back could block both places for rebuilds.** A start time that lay in the future was never seen as over. | Such a time is recognized and put right. | Fixed |
+| 14 | Low | **A webhook changed at the moment of starting.** The rebuild could go to the old address while the new project was watched. | The address and the project are taken together, in the step that gives the rebuild its place. | Fixed |
+| 15 | Low | **Cancelling could hit another scan than the one meant.** The request did not say which scan was meant, so that one which had taken its place a moment before could be cancelled. An editor could not always cancel a rescan of their own. | A request to cancel names the scan. Someone below admin can cancel only a waiting scan that they alone asked for. | Fixed |
+| 16 | Low | **A scan could start while its website was being rebuilt.** The pages would then have changed half way through the scan. | No scan of a site starts while it is being rebuilt from the app. | Fixed |
+| 17 | Low | **A waiting rebuild outlived the right to ask for it.** A rebuild asked for by someone who was later demoted or removed still started. | The right is checked again when the rebuild’s turn comes. | Fixed |
+| 18 | Low | **The audit log could be filled by one button.** One person’s repeated requests wrote 18,046 lines in ten seconds. | A request that changes nothing is not written, and there is a limit of sixty a minute. The same attack, with that limit switched off, wrote one line. | Fixed |
+| 19 | Low | **A cancelled scan went on for up to two more pages.** Pages that were waiting for their turn were still opened after the scan had been cancelled. | No further page is opened. A page in progress is still finished, which can take some minutes on a very slow site. | Mitigated |
+| 20 | Low | **A cut-off scan from the command line was called completed.** A scan started by command and stopped after three of nine pages was later marked as completed. | It is marked as failed, with the reason. | Fixed |
+| 21 | Low | **A check of one page could hold up those of others.** These checks run one at a time, and one of a page that never finishes took five minutes. One person may have three waiting. | Such a check now has two minutes, and the time for reading images. | Mitigated |
+| 22 | Informational | **Very large sitemaps slowed other scans.** While the scanner unpacked them it did nothing else for up to five seconds at a time. | Much less of such a file is read. The longest pause in the repeated attack was two seconds. | Mitigated |
+| 23 | Informational | **Every waiting list of pages was read at each look.** With 700 very long lists waiting, the scanner ran out of the memory it was given. | The lists are read only when their turn comes. The same 700 took 12 MB. | Fixed |
+| 24 | Informational | **Small faults with unusual input.** A bare number sent as settings gave a server error, an overlong address was repeated back in the answer, and a rebuild was started for a site that a restored database no longer had. | Each is answered or refused as it should be. 574 unusual requests gave no server error. | Fixed |
+| 25 | Informational | **One website can be rebuilt again and again.** Nothing limits how often an admin rebuilds the same site, one after another. | Left so. Only admins and superadmins can do it, one rebuild of a site runs at a time, and each is in the audit log with a name. | Accepted |
+
+**What was attacked and held:**
+
+- 1,200 simultaneous requests to rebuild led to two builds, and 131,668 requests to two web servers at once to never more than two.
+- The scanner was stopped by force 84 times over two runs: at most two scans were at work, and each request became one scan or was cancelled.
+- Three programs that all tried to start scans from one queue never had more than two under way.
+- In 300 attempts to cancel a rebuild at the moment it starts, none that was cancelled was built.
+- The limit of ten waiting requests held when one person used two sessions at once.
+- Twenty kinds of hostile page, such as endless loops, endless redirects and pages that keep growing, were each given up at the time limit.
+- Requests without a session, from another website, or by someone without the right role were refused.
+- 4,000 simultaneous requests were answered within about a second, and the app’s own health report kept answering.
+- A backup taken in the middle of five scans was restored, and all five were completed once.
+- With 5,000 requests waiting, choosing the next took at most 18 thousandths of a second.
+
+</details>
+
+<details>
 <summary><strong>December 28, 2026: Eleventh red team and blue team audit</strong> (0 critical, 0 high, 4 medium, 11 low, 9 informational; 0 open)</summary>
 
 **Summary of this audit.** 24 findings: 20 fixed, 2 mitigated (08, 18), 2 accepted (23, 24), 0 still open.

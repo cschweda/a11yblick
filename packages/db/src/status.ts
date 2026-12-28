@@ -1,7 +1,7 @@
 import { stored, storedCounts, storedTexts } from "./stored.ts";
 import config from "../../../a11yblick.config.ts";
 import type { Db } from "./open.ts";
-import { ACTIVE_STATES, queuedRequest } from "./queue.ts";
+import { ACTIVE_STATES, queuedRequest, queuedRescan } from "./queue.ts";
 import { nextScheduled } from "./schedule.ts";
 import type { NextScheduled } from "./schedule.ts";
 
@@ -54,8 +54,10 @@ export interface SiteStatus {
   current: ScanProgress | null;
   /** what is next in line */
   queued: { requestId: number; type: string; trigger: string; requestedBy: string[]; merged: number; since: string } | null;
+  /** the list of pages that waits as well, when a scan of the site waits before it */
+  queuedPages: { requestId: number; requestedBy: string[]; pages: number } | null;
   /** a rebuild under way before its scan (design §17.3); added by the web app, which alone keeps it */
-  rebuild?: { askedAt: string; seen: boolean; scan: "full" | "incremental" } | null;
+  rebuild?: { waiting: boolean; askedAt: string; startedAt: string; seen: boolean; scan: "full" | "incremental" } | null;
 }
 
 interface ScanStatusRow {
@@ -90,6 +92,7 @@ export function siteStatus(db: Db, siteId: number, at: Date = new Date()): SiteS
   const problem = db.prepare("select * from scans where site_id = ? and state in ('failed', 'cancelled') order by finished_at desc, id desc limit 1").get(siteId) as ScanStatusRow | undefined;
   const running = db.prepare(`select * from scans where site_id = ? and state in (${active}) order by type = 'urls', id desc limit 1`).get(siteId) as ScanStatusRow | undefined;
   const waiting = queuedRequest(db, siteId);
+  const lists = waiting && waiting.type !== "urls" ? queuedRescan(db, siteId) : null;
 
   let current: ScanProgress | null = null;
   if (running) {
@@ -138,5 +141,6 @@ export function siteStatus(db: Db, siteId: number, at: Date = new Date()): SiteS
     nextScheduled: nextScheduled(db, siteId),
     current,
     queued: waiting ? { requestId: waiting.id, type: waiting.type, trigger: waiting.trigger, requestedBy: storedTexts(stored(waiting.requested_by)), merged: waiting.merged, since: waiting.created_at } : null,
+    queuedPages: lists ? { requestId: lists.id, requestedBy: storedTexts(stored(lists.requested_by)), pages: storedTexts(stored(lists.urls)).length } : null,
   };
 }

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { recordFiles, auth, createSite, deleteSite, finishScan, openDb, saveHomePicture, saveProofPicture, startScan, storePage } from "@a11yblick/db";
+import { cancelRequest, recordFiles, auth, createSite, deleteSite, finishScan, openDb, saveHomePicture, saveProofPicture, startScan, storePage } from "@a11yblick/db";
 import { loadRuleMap } from "@a11yblick/scan-core";
 import config from "../../../a11yblick.config.ts";
 import type { Db } from "@a11yblick/db";
@@ -957,6 +957,31 @@ describe("roles", () => {
     expect(auth.auditLog(accounts, { limit: 20 }).map((row) => row.action)).toContain("ledger.verified");
     expect((await call(`/api/sites/${siteA}/settings`, { as: who.editor, method: "PUT", body: { robotsOverride: true, robotsReason: "ours" } })).status).toBe(403);
     expect((await call(`/api/sites/${siteA}/cancel`, { as: who.editor, method: "POST", body: { what: "running" } })).status).toBe(403);
+  });
+
+  it("what waits is cancelled by its number, by the one who asked for it alone or an admin; and nobody asks without end", async () => {
+    const site = createSite(db, { name: "Queued", baseUrl: "https://queued.example.org/" }).id;
+    const post = (as: Who, what: string, body: unknown) => call(`/api/sites/${site}/${what}`, { as, method: "POST", body });
+    const waiting = () => (db.prepare("select id, type from scan_requests where site_id = ? and state = 'queued' order by id").all(site) as { id: number; type: string }[]);
+    expect((await post(who.admin, "scan", { type: "full" })).status).toBe(200);
+    expect((await post(who.admin, "scan", { type: "urls", urls: ["https://queued.example.org/a"] })).status).toBe(200);
+    const [full, pages] = waiting() as unknown as [{ id: number }, { id: number }];
+    expect((await post(who.admin, "cancel", { what: "queued" })).status).toBe(400);
+    expect((await post(who.admin, "cancel", { what: 12345, scan: 1 })).status).toBe(400);
+    expect((await post(who.admin, "cancel", { what: "queued", request: pages.id })).status).toBe(200);
+    expect(waiting()).toMatchObject([{ id: full.id, type: "full" }]);
+    const queue = (await (await call("/api/queue", { as: who.admin })).json()) as { scans: Record<string, number>; rebuilds: Record<string, number> };
+    expect(Object.keys(queue).sort()).toEqual(["rebuilds", "scans"]);
+    expect(queue.scans.yours).toBeGreaterThanOrEqual(1);
+    expect((await call("/api/queue", {})).status).toBe(401);
+    // Joining what waits already adds nothing, and is not a line in the audit log each time.
+    const lines = () => auth.auditLog(accounts, { limit: 500 }).filter((row) => row.action === "scan.requested" && row.target === `site:${site}`).length;
+    const before = lines();
+    const answers = await Promise.all(Array.from({ length: 80 }, () => post(who.admin, "scan", { type: "full" }).then((r) => r.status)));
+    expect(answers).toContain(429);
+    expect(answers.filter((status) => status === 200).length).toBeLessThanOrEqual(60);
+    expect(lines()).toBe(before);
+    cancelRequest(db, full.id);
   });
 
   it("beside a score stand the links to what is left to do", async () => {

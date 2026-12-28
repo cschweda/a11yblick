@@ -132,6 +132,8 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
       toldAt = Date.now();
       db.prepare("update scans set last_progress_at = ? where id = ?").run(new Date().toISOString(), scanId);
     };
+    // Pages in a row that used up all the time a page has.
+    let slow = 0;
     const failures = new Map<string, number>();
     const proxyFailures = new Map<string, number>();
     // Rules an engine reported that the map has no entry for: shown to an admin, never scored (design §5.5).
@@ -234,6 +236,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
           options.log?.({ event: "screenshot-not-kept", scanId, url: row.url, error: error instanceof Error ? error.message : String(error) });
         }
       }
+      slow = page.status === "failed" && page.statusReason?.startsWith("timed out: the page was still not tested") ? slow + 1 : 0;
       notePage(db, site.id, row.url, { lastmod: row.lastmod, depth: row.depth });
       frontierDone(db, scanId, row.url);
       db.prepare("update scans set state = 'scanning' where id = ? and state = 'stalled'").run(scanId);
@@ -245,7 +248,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
       // A full or incremental scan running beside this one leaves the page to
       // it (frontierClaim), so the links on it are handed over.
       if (scan.type === "urls" && page.status === "scanned") {
-        const beside = db.prepare("select f.scan_id, f.depth from frontier f join scans s on s.id = f.scan_id where f.url = ? and s.site_id = ? and s.id < ? and s.type <> 'urls' and s.state in ('discovering', 'scanning', 'stalled', 'paused')").all(row.url, site.id, scanId) as { scan_id: number; depth: number | null }[];
+        const beside = db.prepare("select f.scan_id, f.depth from frontier f join scans s on s.id = f.scan_id where f.url = ? and s.site_id = ? and s.id < ? and s.type <> 'urls' and s.state in ('discovering', 'scanning', 'stalled', 'paused', 'queued')").all(row.url, site.id, scanId) as { scan_id: number; depth: number | null }[];
         for (const other of beside) {
           offerLinks(db, other.scan_id, links, rules, (other.depth ?? 0) + 1);
           syncPagesFound(db, other.scan_id);
@@ -267,6 +270,8 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
       log({ event: "page", scanId, url: row.url, status: page.status, ms: page.timing.totalMs });
     };
 
+    const slowNow = (): string | null =>
+      slow >= config.crawl.slowPagesToPause ? `${slow} pages in a row were still not tested when their time ran out (${Math.round((pageOptions.limits?.pageMs ?? LIMITS.pageMs ?? 0) / 1000)} seconds each). The scan is paused so that others can go on; find out why the site is so slow, then resume or cancel it.` : null;
     const blockedNow = (): string | null => {
       const fresh = read();
       const counts = JSON.parse(fresh.status_counts) as Record<string, number>;
@@ -309,11 +314,12 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
           end = "interrupted";
           return;
         }
-        const why = blockedNow();
+        const blocked = blockedNow();
+        const why = blocked ?? slowNow();
         if (why) {
           end = "paused";
           setScanState(db, scanId, "paused", { pauseReason: why });
-          alert(db, { siteId: site.id, scanId, kind: "paused-blocked", message: why });
+          alert(db, { siteId: site.id, scanId, kind: blocked ? "paused-blocked" : "paused-slow", message: why });
           return;
         }
         let held = false;
@@ -333,6 +339,8 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
         }
         try {
           await inTurn(async () => {
+            // It can have waited minutes for its turn: a scan that is over by now opens no further page.
+            if (end || read().cancel_requested || options.stopping?.()) return frontierRelease(db, scanId, row.url);
             db.prepare("update scans set current_url = ? where id = ?").run(row.url, scanId);
             await visit(row);
           });

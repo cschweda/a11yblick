@@ -34,7 +34,7 @@ async function ask() {
 const said = computed(() => {
   if (place.value === "running") return "Scanning now…";
   if (place.value === "waiting" && props.scanning?.rescan?.scanId) return "Asked for. It starts when the pages being scanned again now are done.";
-  if (underway.value) return "Asked for. It starts in a moment.";
+  if (underway.value) return "Asked for. It starts as soon as there is room.";
   if (!state.value) return "";
   return props.older ? "Scanned again. “Show the new result”, above the list, brings it here." : "Scanned again. This is the new result.";
 });

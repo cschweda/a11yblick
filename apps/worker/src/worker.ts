@@ -1,6 +1,6 @@
 import config from "../../../a11yblick.config.ts";
-import { dueFiles, enqueueDue, keepFileFacts, heartbeat, markStalled, nextRequest, pruneInstance, pruneLedger, purgeDeletedSites, tidyShots, startRequest, startScan, workerStarted } from "@a11yblick/db";
-import type { Db } from "@a11yblick/db";
+import { SCANS_AT_ONCE, endCancelled, holdScan, isSuspect, nextRequest, restingScans, takeUpScans, yieldScan, dueFiles, enqueueDue, keepFileFacts, heartbeat, markStalled, pruneInstance, pruneLedger, purgeDeletedSites, tidyShots, startNext, workerStarted } from "@a11yblick/db";
+import type { BusySite, Db, RestingScan } from "@a11yblick/db";
 import type { Module } from "@a11yblick/module-api";
 import { askFile, ProxyAway, loadRuleMap, loadTrust, scanVersions } from "@a11yblick/scan-core";
 import type { RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
@@ -21,7 +21,9 @@ export interface WorkerOptions {
   browser: BrowserSettings;
   /** pages scanned at once, across all sites */
   concurrency?: number;
-  /** full and incremental scans in progress at once, and as many rescans beside them; default: 2, or the concurrency if that is higher */
+  /** minutes a scan keeps its place while others wait; default: `crawl.turnHours` */
+  turnMinutes?: number;
+  /** scans in progress at once, of every kind together: `crawl.scansAtOnce`, or fewer, never more */
   maxScans?: number;
   recycleEvery?: number;
   modules?: Module[];
@@ -45,6 +47,12 @@ export interface WorkerOptions {
   browsers?: Browsers;
 }
 
+interface HeldScan extends BusySite {
+  since: number;
+  /** it has been told to give its place up */
+  yields: boolean;
+}
+
 export class Worker {
   readonly browsers: Browsers;
   private readonly slots: Slots;
@@ -52,7 +60,7 @@ export class Worker {
   private readonly map: RuleMap;
   private readonly trust: TrustTable;
   private readonly running = new Map<number, Promise<ScanEnd>>();
-  private readonly sites = new Map<number, { siteId: number; pages: boolean }>();
+  private readonly sites = new Map<number, HeldScan>();
   private readonly pace = new Map<number, SitePace>();
   private stopping = false;
   private first = true;
@@ -76,20 +84,22 @@ export class Worker {
   }
 
   private get maxScans(): number {
-    return this.options.maxScans ?? Math.max(2, this.slots.size);
+    return Math.min(this.options.maxScans ?? SCANS_AT_ONCE, SCANS_AT_ONCE);
   }
 
   private log(event: Record<string, unknown>): void {
     (this.options.log ?? ((e) => process.stdout.write(JSON.stringify({ at: new Date().toISOString(), ...e }) + "\n")))(event);
   }
 
-  /** The sites with a scan of this kind in progress: rescans of a few pages have places of their own, so they never wait for a long scan (design §6.3). */
-  private busy(kind: "site" | "pages"): number[] {
-    return [...this.sites.values()].filter((s) => s.pages === (kind === "pages")).map((s) => s.siteId);
+  /** The scans that hold a place, one that is over but still takes its last picture among them. */
+  private busy(): BusySite[] {
+    return [...this.sites.values()];
   }
 
   private begin(scanId: number, siteId: number, type: string): void {
-    this.sites.set(scanId, { siteId, pages: type === "urls" });
+    const site: HeldScan = { siteId, pages: type === "urls", since: Date.now(), yields: false };
+    this.sites.set(scanId, site);
+    holdScan(this.options.db, scanId, true);
     const run = runScan(
       {
         db: this.options.db,
@@ -98,7 +108,7 @@ export class Worker {
         pace: this.pace,
         map: this.map,
         trust: this.trust,
-        stopping: () => this.stopping,
+        stopping: () => this.stopping || site.yields,
         log: (event) => this.log(event),
         ...(this.options.modules ? { modules: this.options.modules } : {}),
         ...(this.options.net ? { net: this.options.net } : {}),
@@ -113,6 +123,8 @@ export class Worker {
     ).then(
       (end) => {
         this.ended.push({ scanId, end });
+        if (end === "interrupted" && site.yields && !this.stopping) yieldScan(this.options.db, scanId);
+        holdScan(this.options.db, scanId, false);
         this.log({ event: "scan-ended", scanId, end });
         return end;
       },
@@ -164,18 +176,62 @@ export class Worker {
       .finally(() => (this.files = null));
   }
 
-  /** Waiting requests of one kind, in order of priority and fairness (§6.3), while there is room. */
-  private async startWaiting(kind: "pages" | "site"): Promise<void> {
+  /** Take a scan that has no worker: left by one that stopped or was killed, resumed after a pause, or that gave its place to others. */
+  private takeUp(scan: RestingScan): void {
+    this.log({ event: "scan-picked-up", scanId: scan.id });
+    this.begin(scan.id, scan.siteId, scan.type);
+  }
+
+  /**
+   * Fill the places there are, in the order of §6.3: scans that were already
+   * under way, then what waits. A scan that gave its place up goes on when
+   * everybody who waited at that moment has had a turn.
+   */
+  private async fill(): Promise<void> {
     const { db } = this.options;
-    while (this.busy(kind).length < this.maxScans) {
-      const request = nextRequest(db, kind === "pages" ? this.busy("pages") : [...this.busy("site"), ...this.busy("pages")], kind);
-      if (!request) break;
-      const versions = await this.browsers.use(async (browser) => scanVersions(browser, this.map, this.trust));
-      const urls = JSON.parse(request.urls) as string[];
-      const scanId = startScan(db, request.site_id, { type: request.type, trigger: request.trigger, versions, pagesFound: 0, state: "discovering", requestId: request.id, requestedBy: JSON.parse(request.requested_by) as string[], ...(request.type === "urls" ? { urls } : {}) });
-      startRequest(db, request.id, scanId);
+    let versions: Awaited<ReturnType<typeof scanVersions>> | null = null;
+    while (this.sites.size < this.maxScans && !this.stopping) {
+      // The scanner went down more than once with these at work. Each goes on alone, so that the one to blame is known by the next time.
+      if ([...this.sites.keys()].some((id) => isSuspect(db, id))) return;
+      const resting = restingScans(db, [...this.sites.keys()]);
+      const fresh = resting.filter((s) => s.waitsSince === null);
+      const first = fresh.filter((s) => s.suspect).sort((x, y) => x.lost - y.lost)[0] ?? fresh[0];
+      if (first) {
+        if (first.suspect && this.sites.size > 0) return;
+        this.takeUp(first);
+        continue;
+      }
+      const yielded = resting.sort((x, y) => x.waitsSince!.localeCompare(y.waitsSince!))[0];
+      if (!nextRequest(db, this.busy(), new Date(), yielded?.waitsSince ?? undefined)) {
+        if (!yielded || (yielded.suspect && this.sites.size > 0)) return;
+        this.takeUp(yielded);
+        continue;
+      }
+      if (!versions) {
+        versions = await this.browsers.use(async (browser) => scanVersions(browser, this.map, this.trust));
+        continue; // what waits is looked at again after that pause, and taken as it is now
+      }
+      const started = startNext(db, { versions, most: this.maxScans, busy: this.busy(), ...(yielded ? { before: yielded.waitsSince! } : {}) });
+      if (!started) return;
+      const { scanId, request } = started;
       this.log({ event: "scan-started", scanId, siteId: request.site_id, type: request.type, trigger: request.trigger });
       this.begin(scanId, request.site_id, request.type);
+    }
+  }
+
+  /** Scans that have had their turn give their place up, if somebody waits for one. */
+  private yieldTurns(at: Date): void {
+    const { db } = this.options;
+    // One that goes on alone keeps the other place from being used too, while it runs and while it waits.
+    const held = [...this.sites.keys()];
+    if (held.length < this.maxScans && !held.some((id) => isSuspect(db, id)) && !restingScans(db, held).some((s) => s.suspect)) return;
+    const turn = (this.options.turnMinutes ?? config.crawl.turnHours * 60) * 60_000;
+    for (const [scanId, site] of this.sites) {
+      if (site.yields || at.getTime() - site.since < turn) continue;
+      if (!nextRequest(db, this.busy()) && restingScans(db, [...this.sites.keys()]).length === 0) return;
+      site.yields = true;
+      this.log({ event: "scan-yields", scanId });
+      return; // one at a time: one place is what somebody waits for
     }
   }
 
@@ -197,6 +253,10 @@ export class Worker {
     const { db } = this.options;
     if (this.first) {
       this.first = false;
+      for (const scan of takeUpScans(db)) {
+        if (scan.pages) this.log({ event: "resumed", scanId: scan.id, pagesRetried: scan.pages });
+        if (scan.ended) this.log({ event: "scan-given-up", scanId: scan.id, reason: scan.ended });
+      }
       workerStarted(db, { concurrency: this.slots.size, maxScans: this.maxScans, proxy: Boolean(this.options.browser.proxy), sandbox: this.options.browser.sandbox, node: process.version });
     } else heartbeat(db);
     if (this.stopping) return this.running.size;
@@ -216,17 +276,9 @@ export class Worker {
     for (const due of enqueueDue(db, at)) this.log({ event: "schedule-due", ...due });
     for (const scanId of markStalled(db, this.options.stallMinutes ?? config.crawl.stallMinutes, at)) this.log({ event: "stalled", scanId });
 
-    // Scans nobody is running: left by a worker that stopped or was killed,
-    // or resumed by an admin after a pause. A stalled scan this worker does
-    // not hold is one of these too.
-    const adrift = db.prepare("select id, site_id, type from scans where state in ('discovering', 'scanning', 'finalizing', 'stalled') order by id").all() as { id: number; site_id: number; type: string }[];
-    for (const scan of adrift) {
-      if (this.running.has(scan.id) || this.busy(scan.type === "urls" ? "pages" : "site").length >= this.maxScans) continue;
-      this.log({ event: "scan-picked-up", scanId: scan.id });
-      this.begin(scan.id, scan.site_id, scan.type);
-    }
-
-    for (const kind of ["pages", "site"] as const) await this.startWaiting(kind);
+    for (const scanId of endCancelled(db, [...this.running.keys()])) this.log({ event: "scan-ended", scanId, end: "cancelled" });
+    this.yieldTurns(at);
+    await this.fill();
     return this.running.size;
   }
 
