@@ -5,7 +5,7 @@ import type { FileList } from "@a11yblick/db";
 const id = Number(useRoute().params.id);
 const route = useRoute();
 const mayDownload = useMayDownload();
-const { data, reread } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; pageSize: number; grader: string | null; everyMs: number } & Omit<FileList, "all">>(`/api/sites/${id}/files`, () => ({ ...route.query }));
+const { data, reread } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; pageSize: number; grader: string | null; everyMs: number; owner: string } & Omit<FileList, "all">>(`/api/sites/${id}/files`, () => ({ ...route.query }));
 const start = useListStart(() => data.value.pageSize);
 const sort = computed(() => data.value.sort);
 const dir = computed(() => data.value.dir);
@@ -58,7 +58,7 @@ const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
       </div>
       <p class="sr-only" role="status">{{ said }}</p>
       <p v-if="data.hiddenOnly">{{ plural(data.hiddenOnly, "more file") }} {{ data.hiddenOnly === 1 ? "is" : "are" }} linked only from a hidden part of a page, and the page’s code names no button or tab that opens it. A visitor may still be able to. {{ data.hiddenOnly === 1 ? "It is" : "They are" }} not in the figures above. <NuxtLink :to="{ query: { show: 'hidden' } }">Show {{ data.hiddenOnly === 1 ? "it" : "them" }}</NuxtLink></p>
-      <p v-if="data.external"><strong>External</strong> means that the file is on another organization’s server, so only that organization can correct it. {{ plural(data.files - data.external, "file") }} {{ data.files - data.external === 1 ? "is" : "are" }} <strong>ours</strong>, on this organization’s own servers: the address of a monitored site, or a server that an admin has named.</p>
+      <p v-if="data.external"><strong>External</strong> means that the file is on another organization’s server, so only that organization can correct it. {{ plural(data.files - data.external, "file") }} {{ data.files - data.external === 1 ? "is" : "are" }} <strong>local</strong>, on this organization’s own servers: the address of a monitored site, or a server that an admin has named.</p>
       <p v-if="data.full"><strong>This list is full.</strong> It holds {{ fmtInt(data.files + data.hiddenOnly) }} files. A limit was reached, on the links read from one page or on those kept for one site, so the site may link to more.</p>
       <p v-if="unread > 0"><strong>This list is not complete yet.</strong> The links on {{ plural(unread, "page") }} of {{ fmtInt(data.pagesInAll) }} have not been read for files. The next full scan reads them.</p>
       <p v-if="data.waiting">The server of {{ plural(data.waiting, "file") }} has not been asked for a date yet. That is done one file at a time, in the background.</p>
@@ -72,7 +72,7 @@ const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
       <div class="filters">
         <FilterSelect name="show" label="Linked" all="Visibly, on at least one page" :options="[{ value: 'hidden', label: 'Only from a hidden part of a page' }]" />
         <FilterSelect name="kind" label="Kind" all="Any" :options="[{ value: 'pdf', label: 'PDF' }, { value: 'word', label: 'Word' }, { value: 'excel', label: 'Excel' }, { value: 'powerpoint', label: 'PowerPoint' }]" />
-        <FilterSelect v-if="data.external !== null" name="whose" label="Server" all="Any" :options="[{ value: 'own', label: 'Ours' }, { value: 'external', label: 'External' }]" />
+        <FilterSelect v-if="data.external !== null" name="whose" label="Server" all="Any" :options="[{ value: 'own', label: 'Local' }, { value: 'external', label: 'External' }]" />
         <FilterSelect name="answer" label="Link" all="Any" :options="[{ value: 'broken', label: 'File not found' }, { value: 'unknown', label: 'No clear answer from the server' }]" />
         <FilterSelect v-if="data.grader || graded" name="grade" label="Grade" all="Any" :options="[...GRADES.map((g) => ({ value: g, label: g })), { value: 'none', label: 'None' }]" />
         <FilterSearch label="Name or address contains" />
@@ -97,7 +97,7 @@ const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
           <tbody>
             <tr v-for="(f, nth) in data.rows" :key="f.id">
               <td class="count num">{{ fmtInt(start + nth + 1) }}</td>
-              <th scope="row" class="url"><a v-if="webAddress(f.url)" :href="f.url" rel="noopener noreferrer"><bdi>{{ f.name }}</bdi></a><bdi v-else>{{ f.name }}</bdi><div class="small muted mono" style="overflow-wrap: anywhere; font-weight: 400">{{ f.url }}</div><FileOwner :file="f" /><div v-if="fileTrouble(f)" class="small why">{{ fileTrouble(f) }}</div></th>
+              <th scope="row" class="url"><a v-if="webAddress(f.url)" :href="f.url" rel="noopener noreferrer"><bdi>{{ f.name }}</bdi></a><bdi v-else>{{ f.name }}</bdi><div class="small muted mono" style="overflow-wrap: anywhere; font-weight: 400">{{ f.url }}</div><FileOwner :file="f" :owner="data.owner" /><div v-if="fileTrouble(f)" class="small why">{{ fileTrouble(f) }}</div></th>
               <td v-if="data.grader || graded"><FileGrade :file="f" /></td>
               <td>{{ FILE_KIND[f.kind] }}</td>
               <td><FileDate :file="f" /></td>

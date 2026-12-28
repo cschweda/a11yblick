@@ -141,7 +141,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
             </div>
           </template>
           </div>
-          <PublicFiles :site="site" />
+          <PublicFiles :site="site" :owner="s.owner" />
         </div>
       </section>
 

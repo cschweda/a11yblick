@@ -6,6 +6,16 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.71] - 2026-12-28
+
+### Changed
+
+- **Files are marked “Local” or “External”.** “Local” takes the place of “Ours”, which did not say whose. It means that the file is on the organization’s own servers. The filter, the public summary, the settings and Admin → System (“Local file servers”) use the same word, and the column in the files CSV is now “local or external”.
+
+### Added
+
+- **What “Local” and “External” mean, on the word itself.** Pointing at the word, reaching it with the Tab key or tapping it opens a short explanation: whether the server is controlled by the organization, which is named, or not. The Esc key closes it.
+
 ## [1.0.70] - 2026-12-28
 
 ### Added

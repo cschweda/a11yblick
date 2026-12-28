@@ -732,7 +732,12 @@ select.sel, input.inp, textarea.inp { max-width: 100%; }
 .pub-whose { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
 .pub-files ol { columns: 20rem 2; column-gap: 2rem; margin: 0.6rem 0 0.75rem; padding-left: 3.25rem; list-style: decimal; font-size: 0.9375rem; }
 .pub-files li { break-inside: avoid; margin: 0; padding: 0.2rem 0; overflow-wrap: anywhere; }
-.pub-files li .statusdot { margin-left: 0.6rem; }
+.pub-files li .filewhere { margin-left: 0.6rem; }
+.filewhere-btn { min-height: 1.5rem; padding: 0; background: none; border: 0; color: inherit; font: inherit; font-weight: 650; cursor: help; }
+.filewhere-btn:hover { text-decoration: none; }
+.filewhere-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.filewhere-word { border-bottom: 1px dotted currentColor; }
+.filewhere-word[data-open="true"] { border-bottom-style: solid; }
 .pub-files-all { max-height: 26rem; overflow-y: auto; border: 1px solid var(--panel-rule); margin-bottom: 0.75rem; }
 .pub-change { font-family: var(--font-display); font-size: 1.375rem; letter-spacing: -0.02em; line-height: 1.1; }
 .pub .score { font-size: 4rem; overflow-wrap: normal; white-space: nowrap; }
