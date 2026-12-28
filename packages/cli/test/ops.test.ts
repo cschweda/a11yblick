@@ -164,6 +164,14 @@ describe("backup and restore", () => {
     expect(newest!.accounts).not.toBeNull();
   });
 
+  const codesLeft = (file: string) => {
+    const db = auth.openAuthDb(file);
+    try {
+      return (db.prepare("select count(*) as n from backup_codes where used_at is null").get() as { n: number }).n;
+    } finally {
+      db.close();
+    }
+  };
   it("does not let a code that was used since work again, and names whose password is the old one", async () => {
     const folder = join(dir, "codes");
     const accountsHere = join(folder, "accounts.db");
@@ -182,11 +190,22 @@ describe("backup and restore", () => {
     open.close();
     const said = await restore({ db: join(folder, "scans.db"), from, accounts: accountsHere });
     expect(said.join("\n")).toMatch(/OLD PASSWORDS: bo@example\.org/);
+    expect(said.join("\n")).not.toMatch(/OLD TWO-STEP/);
     const back = auth.openAuthDb(accountsHere);
     expect(auth.useCode(back, id, code, now)).toBeNull();
     expect(auth.useCode(back, id, first!, now)).toBeNull();
     expect(auth.useCode(back, id, second!, now)).toBe("backup");
+    // Codes replaced since, and a phone changed since: the old codes stay dead, and the person is named.
+    expect(auth.endTwoStep(back, id)).toBe(true);
     back.close();
+    const again = await restore({ db: join(folder, "scans.db"), from, accounts: accountsHere, force: true });
+    expect(again.join("\n")).toMatch(/OLD TWO-STEP SIGN-IN: bo@example\.org/);
+    const third = codesLeft(accountsHere);
+    expect(third).toBe(0);
+    // Nothing to compare with: no backup code is trusted.
+    rmSync(accountsHere);
+    expect((await restore({ db: join(folder, "scans.db"), from, accounts: accountsHere, force: true })).join("\n")).toMatch(/No backup code works any more/);
+    expect(codesLeft(accountsHere)).toBe(0);
   });
 
   it("makes the folder and every copy readable by this account of the server alone", async () => {

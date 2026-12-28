@@ -335,3 +335,12 @@ it("a page with more links than are read makes the count “at least”", () => 
   read("lost", undefined, "blocked");
   expect(filesLinked(db, site)).toEqual({ count: 1, complete: false });
 });
+
+it("lists as without a grade the files it counts so: one that is not found is counted apart", () => {
+  const { db, site, read } = rig();
+  read("", [PDF, DOC]);
+  const now = new Date("2026-12-28T12:00:00Z");
+  for (const f of dueFiles(db, 5, now)) keepFileFacts(db, f.id, { answer: f.url === DOC ? "missing" : "file", httpStatus: 200, size: 1, modifiedAt: null, problem: null } as never, now);
+  expect(fileList(db, site)).toMatchObject({ ungraded: 1, broken: 1 });
+  expect(fileList(db, site, { grade: "none" }).rows.map((f) => f.url)).toEqual([PDF]);
+});

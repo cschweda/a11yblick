@@ -260,8 +260,8 @@ export const instance = {
       { name: "Equal Access", by: "IBM", text: "A third check. What only it reports goes to a person to judge.", url: "https://www.ibm.com/able/toolkit/tools/" },
     ],
     scans: "Web pages and whole websites, against WCAG 2.1 A and AA",
-    doesNot: "Not files",
-    instead: "For those, use",
+    doesNot: "Files that pages link to are listed, and are never in the score",
+    instead: "To check one file, use",
     /**
      * The notice that automated testing is only part of a review. It stands
      * wherever a score does. The counts of requirements beside it come from
@@ -302,7 +302,7 @@ export const instance = {
     },
   },
   /** What it does not do, and where to go instead. The sentence ends with the link. */
-  notFiles: { text: "It scans web pages and websites, not files. To check an individual file, use", name: "audit.icjia.app", url: "https://audit.icjia.app/" },
+  notFiles: { text: "It scores web pages and websites. The files that pages link to are listed, and are never in the score. To check one file, use", name: "audit.icjia.app", url: "https://audit.icjia.app/" },
   /** Where the name and mark in the header lead: the project's home page. */
   homepage: "https://a11yblick.com/",
   /**

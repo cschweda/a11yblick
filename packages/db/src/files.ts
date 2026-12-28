@@ -269,7 +269,7 @@ export function fileList(db: Db, siteId: number, filter: FileFilter = {}): FileL
   const met = allFiles(db, siteId);
   const every = met.filter((f) => f.pages > 0);
   const q = filter.q?.trim().toLowerCase();
-  const rows = (filter.hidden ? met.filter((f) => f.pages === 0) : every).filter((f) => (!filter.kind || f.kind === filter.kind) && (!filter.answer || (filter.answer === "broken" ? isBroken(f) : f.answer === "unknown")) && (!filter.grade || (f.grade?.grade ?? "none") === filter.grade) && (!q || f.url.toLowerCase().includes(q) || f.name.toLowerCase().includes(q)));
+  const rows = (filter.hidden ? met.filter((f) => f.pages === 0) : every).filter((f) => (!filter.kind || f.kind === filter.kind) && (!filter.answer || (filter.answer === "broken" ? isBroken(f) : f.answer === "unknown")) && (!filter.grade || (filter.grade === "none" ? !f.grade && !isBroken(f) : f.grade?.grade === filter.grade)) && (!q || f.url.toLowerCase().includes(q) || f.name.toLowerCase().includes(q)));
   // The worst grade first, once there are grades.
   const sort = filter.sort && SORTS.has(filter.sort) ? filter.sort : every.some((f) => f.grade) ? "grade" : "pages";
   const dir = filter.dir ?? (sort === "pages" || sort === "size" ? "desc" : "asc");

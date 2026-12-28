@@ -148,39 +148,43 @@ export function mustSetUpTwoStep(db: Db, user: { role: string; two_step: 0 | 1 }
   return who === "everyone" || (who === "admins" && (user.role === "superadmin" || user.role === "admin"));
 }
 
-/** What a restore must not take back (packages/cli/src/ops.ts): the codes already used, and that a password was changed. */
+/** What a restore must not take back (packages/cli/src/ops.ts): how each person signs in, as it was just before. */
 export interface SignInState {
   id: number;
   email: string;
   password_hash: string;
+  /** null when two-step sign-in is not on */
   secret: string | null;
-  last_step: number;
-  /** the backup codes that have been used, as hashes, and when */
-  used: { code_hash: string; used_at: string }[];
+  /** the backup codes that would still work, as hashes */
+  codes: string[];
 }
 
 export function signInState(db: Db): SignInState[] {
   const steps = db.prepare("select 1 from sqlite_master where name = 'two_step'").get() !== undefined;
-  const people = db.prepare(steps ? "select u.id, u.email, u.password_hash, t.secret, coalesce(t.last_step, 0) as last_step from users u left join two_step t on t.user_id = u.id" : "select id, email, password_hash, null as secret, 0 as last_step from users").all() as unknown as Omit<SignInState, "used">[];
-  const used = steps ? db.prepare("select code_hash, used_at from backup_codes where user_id = ? and used_at is not null") : null;
-  return people.map((p) => ({ ...p, used: (used?.all(p.id) ?? []) as unknown as SignInState["used"] }));
+  const people = db.prepare(steps ? "select u.id, u.email, u.password_hash, t.secret from users u left join two_step t on t.user_id = u.id and t.confirmed_at is not null" : "select id, email, password_hash, null as secret from users").all() as unknown as Omit<SignInState, "codes">[];
+  const left = steps ? db.prepare("select code_hash from backup_codes where user_id = ? and used_at is null") : null;
+  return people.map((p) => ({ ...p, codes: ((left?.all(p.id) ?? []) as { code_hash: string }[]).map((c) => c.code_hash) }));
 }
 
 /**
- * Put it into the accounts a backup brought back: a code that was used stays
- * used. Returns whose password is again the one from before the backup.
+ * After a restore: a backup code works only if it still worked just before,
+ * so none that was used, replaced or withdrawn since comes back; and no code
+ * of the app from before this moment is taken. `before` is null when the
+ * accounts that were replaced could not be read: then no backup code works.
+ * Returns whose password, and whose app or phone, is the older one again.
  */
-export function carrySignInState(before: SignInState[], db: Db): string[] {
-  const now = new Map(signInState(db).map((p) => [p.id, p]));
-  const older: string[] = [];
+export function carrySignInState(before: SignInState[] | null, db: Db, now: Date = new Date()): { passwords: string[]; phones: string[] } {
+  const was = new Map(before?.map((p) => [p.id, p]));
+  const out = { passwords: [] as string[], phones: [] as string[] };
+  const restored = signInState(db);
   transaction(db, () => {
-    for (const was of before) {
-      const is = now.get(was.id);
-      if (!is || is.email !== was.email) continue;
-      if (is.password_hash !== was.password_hash) older.push(is.email);
-      if (is.secret !== null && is.secret === was.secret) db.prepare("update two_step set last_step = max(last_step, ?) where user_id = ?").run(was.last_step, is.id);
-      if (is.secret !== null) for (const code of was.used) db.prepare("update backup_codes set used_at = ? where user_id = ? and code_hash = ? and used_at is null").run(code.used_at, is.id, code.code_hash);
+    for (const is of restored) {
+      const then = was.get(is.id)?.email === is.email ? was.get(is.id) : undefined;
+      if (then && then.password_hash !== is.password_hash) out.passwords.push(is.email);
+      if (then && is.secret !== null && then.secret !== is.secret) out.phones.push(is.email);
+      for (const code of is.codes) if (!then?.codes.includes(code)) db.prepare("update backup_codes set used_at = ? where user_id = ? and code_hash = ?").run(now.toISOString(), is.id, code);
+      if (is.secret !== null) db.prepare("update two_step set last_step = max(last_step, ?) where user_id = ?").run(stepOf(now) + stepsEitherSide, is.id);
     }
   });
-  return older;
+  return out;
 }

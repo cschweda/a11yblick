@@ -52,7 +52,8 @@ try {
     closing.push(() => demo.close());
     // Three links deep reaches every page, and keeps the endless calendar short.
     const site = upsertSite(db, { name: plan.name, baseUrl: `${demo.origin}/`, depthCap: 3 });
-    updateSite(db, site.id, { schedules: { full: { every: "week", weekday: 0, hour: 2 }, incremental: { every: "day", hour: 3 } } });
+    // The demo's calendar goes on for ever: it is left out, as an admin would.
+    updateSite(db, site.id, { exclude: ["/events/calendar*"], schedules: { full: { every: "week", weekday: 0, hour: 2 }, incremental: { every: "day", hour: 3 } } });
     sites.push({ id: site.id, fixed: demo.fixed });
   }
   const worker = new Worker({ db, browser: { sandbox: false }, concurrency: 3, net: { allowPrivateHosts: true }, log: () => {}, shots: shotRoot(dbPath) });
@@ -80,7 +81,7 @@ try {
   const paper = (name: string) => `https://files.harbor.example.org/uploads/${name}`;
   pageList(db, first).rows.toSorted((a, b) => a.id - b.id).forEach((p, i) => recordFiles(db, first, p.id, papers.filter(([, , , , on]) => on.includes(i)).map(([name]) => paper(name))));
   for (const file of dueFiles(db, 100)) {
-    const [, size, date, score] = papers.find(([name]) => paper(name) === file.url)!;
+    const [, size, date, score] = papers.find(([name]) => paper(name) === file.url) ?? [file.url, 52_000, "2026-06-09", 88]; // or one the demo site links to itself
     const facts = { size, modifiedAt: `${date}T15:00:00.000Z` };
     keepFileFacts(db, file.id, score === null ? { answer: "missing", httpStatus: 404, size: null, modifiedAt: null, problem: null } : { answer: "file", httpStatus: 200, ...facts, problem: null });
     if (score !== null) keepGrade(db, { id: file.id, url: file.url, ...facts }, { is: "graded", score, grade: score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : score >= 60 ? "D" : "F", reportUrl: `https://documents.example.org/report/${file.id}`, expiresAt: "2027-12-01T00:00:00.000Z" });
@@ -128,7 +129,6 @@ try {
     if (token) await context.addCookies([{ name: "a11yblick_session", value: token, url: origin }]);
     return context.newPage();
   };
-  auth.setTwoStepRequired(accounts, "nobody");
   const signedIn = await open(auth.createSession(accounts, admin.id).token);
   const visitor = await open();
   const shoot = async (page: typeof visitor, name: string, address: string, before?: () => Promise<void>) => {
@@ -148,8 +148,8 @@ try {
   await shoot(signedIn, "page", `${origin}/pages/${page.id}`);
   await shoot(signedIn, "approvals", `${origin}/sites/${decided}/approvals`);
   for (const name of ["criteria", "engines", "record", "report"]) await shoot(signedIn, name, `${s}/${name}`);
-  await shoot(signedIn, "files", `${s}/files`);
-  await shoot(signedIn, "review", `${s}/review`);
+  await shoot(signedIn, "files", `${s}/files`, () => signedIn.getByText("PowerPoint", { exact: true }).first().evaluate((e) => e.closest("dl")!.previousElementSibling!.scrollIntoView()));
+  await shoot(signedIn, "review", `${s}/review`, () => signedIn.locator(".filters").first().evaluate((e) => e.scrollIntoView()));
   await shoot(signedIn, "status", `${origin}/status`);
   await shoot(signedIn, "people", `${origin}/admin`);
   await shoot(signedIn, "security", `${origin}/security`);

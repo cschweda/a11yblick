@@ -35,7 +35,7 @@ This version carries the fixes of the eleventh red team and blue team audit.
 
 ### Security
 
-- A restore no longer lets a sign-in code that was already used work again, and names the people whose older password is back.
+- A restore no longer lets a sign-in code work again that was used, replaced or withdrawn since the backup, and names the people whose older password or phone is back.
 - The session cookie is bound to the app's own host (`__Host-`).
 - The access token for the File Auditor is sent only with the address of a file that a scan could have found, never with one inside a private network.
 - Failed second steps from one IPv6 network are written to the audit log once in 15 minutes, not once for each address.
