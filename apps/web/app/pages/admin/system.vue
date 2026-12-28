@@ -43,8 +43,8 @@ const line = (x: unknown) => (typeof x === "string" ? x : JSON.stringify(x));
     </section>
     <section class="section panel grid12" aria-labelledby="fs-h">
       <div class="col-4">
-        <h2 id="fs-h">Our file servers</h2>
-        <p class="small muted">A site’s files are often on another server than its pages. Name the servers that hold this organization’s own files, and every file elsewhere is marked “External”. It changes nothing about scans, grades or scores.</p>
+        <h2 id="fs-h">Local file servers</h2>
+        <p class="small muted">A site’s files are often on another server than its pages. Name the servers that hold this organization’s own files, and every file on them is marked “Local”, every other file “External”. It changes nothing about scans, grades or scores.</p>
       </div>
       <form class="col-8 form" @submit.prevent="saveServers">
         <div class="field"><label for="fs-list">Servers, one on each line</label>

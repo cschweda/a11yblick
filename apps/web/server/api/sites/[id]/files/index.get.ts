@@ -11,5 +11,5 @@ export default heavyHandler(async (event) => {
   const { db, lib, accounts, auth } = await core();
   const filter = fileFilter(event);
   const { all: _, ...list } = lib.fileList(db, siteId, filter, lib.externalTo(db, auth.ownFileServers(accounts)));
-  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, ...list, rows: list.rows.map(withOwnReport), grader: fileAuditHome()?.host ?? null, everyMs: config.fileGrades.screenEveryMs, pageSize: filter.limit };
+  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, owner: auth.publicSettings(accounts).owner, ...list, rows: list.rows.map(withOwnReport), grader: fileAuditHome()?.host ?? null, everyMs: config.fileGrades.screenEveryMs, pageSize: filter.limit };
 });

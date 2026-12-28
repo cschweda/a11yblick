@@ -164,7 +164,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
         </div>
         <div class="col-8 form">
           <label class="check"><input v-model="form.fileNames" type="checkbox" :disabled="off" aria-describedby="names-h" /> Show detailed file information on public summary</label>
-          <p id="names-h" class="hint">On: the public summary gives the name of each file this site links to, with a link that opens it. Off: it gives only how many files there are, and how many are ours and external. <strong>Turn this off for an intranet,</strong> or for any site whose files are not for the public. People who are signed in see every file either way.</p>
+          <p id="names-h" class="hint">On: the public summary gives the name of each file this site links to, with a link that opens it. Off: it gives only how many files there are, and how many are local and how many external. <strong>Turn this off for an intranet,</strong> or for any site whose files are not for the public. People who are signed in see every file either way.</p>
         </div>
       </section>
 

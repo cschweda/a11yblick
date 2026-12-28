@@ -328,3 +328,10 @@ export function webAddress(url: string | null | undefined): string | null {
 
 /** The addresses typed into a box, one to a line. "11: https://…" is "11:https://…": the number says which site's page is meant. */
 export const chosenPages = (typed: string): string[] => typed.replace(/(^|\s)(\d{1,9})[ \t]*:[ \t]*(?=https?:)/g, "$1$2:").split(/\s+/).filter(Boolean);
+
+/** What "Local" and "External" mean of a file, or of several. `owner`: whose sites these are, as the public summary names them. */
+export const fileWhere = (external: boolean, owner = "", many = false): string => {
+  const who = owner.trim() ? `this organization (${owner.trim()})` : "this organization";
+  const files = many ? "These files are" : "This file is";
+  return external ? `${files} on ${many ? "external servers" : "an external server"}, not controlled by ${who}. Only whoever runs ${many ? "those servers" : "that server"} can correct ${many ? "them" : "it"} there.` : `${files} on ${many ? "local servers" : "a local server"}, controlled by ${who}.`;
+};

@@ -4,7 +4,7 @@
 import type { PublicFile, PublicSummary } from "@a11yblick/db";
 import config from "../../../../a11yblick.config.ts";
 
-const props = defineProps<{ site: PublicSummary["sites"][number] }>();
+const props = defineProps<{ site: PublicSummary["sites"][number]; owner: string }>();
 const files = computed(() => props.site.files);
 const whole = ref<PublicFile[] | null>(null);
 const open = ref(false);
@@ -36,11 +36,11 @@ watch(() => JSON.stringify(files.value), () => {
     <template v-else>
       <p class="pub-change">{{ files.complete ? "" : "At least " }}{{ plural(files.count, "file") }}</p>
       <template v-if="files.count">
-        <p v-if="files.external !== null" class="pub-whose"><span class="statusdot statusdot-ok"><span class="dot" aria-hidden="true" />{{ fmtInt(files.count - files.external) }} ours</span> <span class="statusdot statusdot-down"><span class="dot" aria-hidden="true" />{{ fmtInt(files.external) }} external</span></p>
-        <p class="small muted"><template v-if="files.external !== null">“Ours” is a file on this organization’s own servers. “External” is a file on another organization’s server, which only that organization can correct. </template>Files are not in the score.<template v-if="!files.list"> The names of this site’s files are not published.</template></p>
+        <p v-if="files.external !== null" class="pub-whose"><FileWhere :external="false" many :owner="owner" :label="`${fmtInt(files.count - files.external)} local`" /> <FileWhere external many :owner="owner" :label="`${fmtInt(files.external)} external`" /></p>
+        <p class="small muted"><template v-if="files.external !== null">“Local” is a file on this organization’s own servers. “External” is a file on another organization’s server, which only that organization can correct. </template>Files are not in the score.<template v-if="!files.list"> The names of this site’s files are not published.</template></p>
         <div v-if="files.list" :id="listId" :class="{ 'pub-files-all': open }" v-bind="open ? { tabindex: 0, role: 'group', 'aria-label': `All files: ${site.name}` } : {}">
           <ol>
-            <li v-for="f in shown" :key="f.url"><a v-if="webAddress(f.url)" :href="f.url" rel="noopener noreferrer"><bdi>{{ f.name }}</bdi></a><bdi v-else>{{ f.name }}</bdi><span v-if="f.external !== null" class="statusdot small" :class="f.external ? 'statusdot-down' : 'statusdot-ok'"><span class="dot" aria-hidden="true" />{{ f.external ? "External" : "Ours" }}</span></li>
+            <li v-for="f in shown" :key="f.url"><a v-if="webAddress(f.url)" :href="f.url" rel="noopener noreferrer"><bdi>{{ f.name }}</bdi></a><bdi v-else>{{ f.name }}</bdi><FileWhere v-if="f.external !== null" class="small" :external="f.external" :owner="owner" :about="f.name" /></li>
           </ol>
         </div>
         <p v-if="open && shown.length < files.count" class="small">The first {{ fmtInt(config.publicSummary.filesMost) }} by name are listed.</p>

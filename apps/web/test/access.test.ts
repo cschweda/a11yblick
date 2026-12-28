@@ -550,7 +550,7 @@ describe("roles", () => {
       expect(await names("external")).toContain("theirs.pdf");
       expect(await names("external")).not.toContain("ours.pdf");
       expect(await names("own")).toContain("ours.pdf");
-      expect(await (await call("/admin/system", { as: who.admin })).text()).toContain("Our file servers");
+      expect(await (await call("/admin/system", { as: who.admin })).text()).toContain("Local file servers");
     } finally {
       expect((await put(who.admin, [])).status).toBe(200);
       recordFiles(db, siteA, page.id, []);

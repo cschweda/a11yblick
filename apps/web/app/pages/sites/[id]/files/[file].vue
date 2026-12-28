@@ -3,7 +3,7 @@
 import type { FileRow } from "@a11yblick/db";
 
 const { id, file } = useRoute().params;
-const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; file: FileRow; pages: { id: number; url: string; readAt: string; shown: boolean }[] }>(`/api/sites/${Number(id)}/files/${Number(file)}`);
+const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; owner: string; file: FileRow; pages: { id: number; url: string; readAt: string; shown: boolean }[] }>(`/api/sites/${Number(id)}/files/${Number(file)}`);
 </script>
 
 <template>
@@ -16,7 +16,7 @@ const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: 
       <dl class="facts" style="margin: 1rem 0 1.25rem">
         <div><dt>Grade</dt><dd><FileGrade :file="data.file" /></dd></div>
         <div><dt>Kind</dt><dd>{{ FILE_KIND[data.file.kind] }}</dd></div>
-        <div v-if="data.file.external !== null"><dt>Server</dt><dd><FileOwner :file="data.file" /></dd></div>
+        <div v-if="data.file.external !== null"><dt>Server</dt><dd><FileOwner :file="data.file" :owner="data.owner" /></dd></div>
         <div><dt>Date its server gives</dt><dd><FileDate :file="data.file" /></dd></div>
         <div><dt>Size</dt><dd>{{ fmtSize(data.file.size) }}</dd></div>
         <div><dt>First seen by a scan</dt><dd><AppTime :at="data.file.firstSeen" format="date" /></dd></div>
