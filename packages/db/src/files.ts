@@ -333,11 +333,29 @@ export function filesLinked(db: Db, siteId: number): { count: number; complete: 
   return { count, complete: !unread && !pagesNotRead && !pagesBeyond && wholeSite };
 }
 
-/** Of the files filesLinked() counts, those on servers that are not the organization's. */
-export function externalLinked(db: Db, siteId: number, isExternal: IsExternal): number {
+/** The files filesLinked() counts. */
+function linkedAddresses(db: Db, siteId: number): string[] {
   const pages = JSON.stringify(latestPages(db, siteId).filter((p) => p.included && !p.setAside).map((p) => p.pageId));
-  const urls = db.prepare("select distinct f.id, f.url from file_links l join files f on f.id = l.file_id where l.shown = 1 and l.page_id in (select value from json_each(?))").all(pages) as { url: string }[];
-  return urls.filter((f) => isExternal(f.url)).length;
+  return (db.prepare("select distinct f.id, f.url from file_links l join files f on f.id = l.file_id where l.shown = 1 and l.page_id in (select value from json_each(?))").all(pages) as { url: string }[]).map((f) => f.url);
+}
+
+/** Of the files filesLinked() counts, those on servers that are not the organization's. */
+export const externalLinked = (db: Db, siteId: number, isExternal: IsExternal): number => linkedAddresses(db, siteId).filter(isExternal).length;
+
+/** A file as anyone may see it on the public summary (design §10.5): its name, its address and whose server it is on. No grade, and no page. */
+export interface PublicFile {
+  name: string;
+  url: string;
+  /** null while nobody has said which servers are the organization's */
+  external: boolean | null;
+}
+
+/** The files filesLinked() counts, by name, `most` at most; and how many of them all are external. */
+export function publicFiles(db: Db, siteId: number, isExternal: IsExternal | null, most: number): { files: PublicFile[]; external: number | null } {
+  const files = linkedAddresses(db, siteId).map((url) => ({ name: fileName(url), url, external: isExternal && isExternal(url) }));
+  const order = new Intl.Collator("en", { numeric: true });
+  files.sort((a, b) => order.compare(a.name, b.name) || (a.url < b.url ? -1 : 1));
+  return { files: files.slice(0, Math.max(0, most)), external: isExternal && files.filter((f) => f.external).length };
 }
 
 /** One file, with every page that links to it; null when it is not one of the site's. */

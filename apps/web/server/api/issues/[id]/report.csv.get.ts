@@ -6,7 +6,7 @@ import { fail, record, siteOfRow } from "../../../utils/http";
 // One issue as a list to work through: every element still to fix, on every
 // page, with the rows and columns of the site's full report.
 export default heavyHandler(async (event) => {
-  const { id, siteId } = await siteOfRow(event, "issues", "edit");
+  const { id, siteId } = await siteOfRow(event, "issues");
   const { db, lib } = await core();
   const file = lib.exportIssueReport(db, id);
   if (!file) return fail(404, "Not found.");

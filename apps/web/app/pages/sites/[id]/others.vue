@@ -4,7 +4,7 @@ import type { OthersReport } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
 const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: string } } & OthersReport>(`/api/sites/${id}/others`);
-const mayShare = useMayDownload();
+const mayShare = useMayShare();
 </script>
 
 <template>

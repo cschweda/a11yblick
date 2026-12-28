@@ -22,7 +22,7 @@ const answers = (m: NotedMatter) => m.notes.filter((n) => n.outcome !== "told" &
       <p v-if="data.total === 0">A note can be added here about the site as a whole, and on the screen of any page, issue, entry in Needs review or third-party supplier.</p>
       <p v-if="data.notShown"><strong>{{ plural(data.notShown, "more note") }}</strong> {{ data.notShown === 1 ? "carries" : "carry" }} the number or the address of this site and {{ data.notShown === 1 ? "is" : "are" }} not shown here, because {{ data.notShown === 1 ? "it was" : "they were" }} written before this site was added or under another entry for it. An administrator can download every note.</p>
       <p v-if="mayDownload && data.total" class="noprint"><UButton :to="`/api/sites/${id}/export/notes.csv`" external download color="neutral" variant="outline">Download these notes (CSV)</UButton></p>
-      <p v-if="me && seesAll(me.user.role)" class="small muted noprint"><a href="/api/admin/notes.csv" download>Download every note of every site (CSV)</a>, those of deleted sites included.</p>
+      <p v-if="me && readsAll(me.user.role)" class="small muted noprint"><a href="/api/admin/notes.csv" download>Download every note of every site (CSV)</a>, those of deleted sites included.</p>
     </section>
 
     <article v-for="m in data.matters" :key="`${m.kind}:${m.id}`" class="section panel matter" :aria-labelledby="`m-${m.notes[0]!.seq}`">

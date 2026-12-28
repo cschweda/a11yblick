@@ -557,6 +557,71 @@ describe("roles", () => {
       db.prepare("delete from pages where id = ?").run(page.id);
     }
   });
+  it("names a site's files on the public summary, with links, until an admin turns that off: then their number alone", async () => {
+    const filed = createSite(db, { name: "Files Site", baseUrl: "https://withfiles.example.org/" }).id;
+    const url = "https://withfiles.example.org/";
+    const scan = startScan(db, filed, { type: "full", trigger: "user", versions: { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never, pagesFound: 1, state: "scanning" });
+    storePage(db, filed, scan, { url, status: "scanned", statusReason: null, httpStatus: 200, title: "", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [], findings: [], score: { criteria: [{ criterion: "1.1.1", outcome: "passed" }], passed: 1, failed: 0, needsReview: 0, notApplicable: 0 } } as never, { map: loadRuleMap(), versionsChanged: false });
+    finishScan(db, scan, "completed");
+    const put = (as: Who, body: unknown) => call(`/api/sites/${filed}/settings`, { as, method: "PUT", body });
+    const { id: page } = db.prepare("select id from pages where site_id = ?").get(filed) as { id: number };
+    expect((await call("/api/admin/public", { as: who.admin, method: "PUT", body: { enabled: true, sites: [filed] } })).status).toBe(200);
+    recordFiles(db, filed, page, ["https://v3.cms.example.net/mileage-ours.pdf", "https://elsewhere.test/mileage-theirs.pdf"]);
+    expect((await call("/api/admin/file-servers", { as: who.admin, method: "PUT", body: { servers: ["cms.example.net"] } })).status).toBe(200);
+    type Files = { count: number; external: number | null; first: { name: string; url: string; external: boolean | null }[]; list: string | null };
+    const files = async () => ((await (await call("/api/public/summary")).json()) as { sites: { files: Files }[] }).sites[0]!.files;
+    try {
+      const before = await files();
+      expect(before).toMatchObject({ external: 1, list: `/api/public/files/${filed}` });
+      expect(before.first).toContainEqual({ name: "mileage-ours.pdf", url: "https://v3.cms.example.net/mileage-ours.pdf", external: false });
+      const list = (await (await call(before.list!)).json()) as { files: Record<string, unknown>[] };
+      expect(list.files).toHaveLength(before.count);
+      for (const f of list.files) expect(Object.keys(f).sort()).toEqual(["external", "name", "url"]);
+      expect(await (await call("/summary")).text()).toContain('href="https://elsewhere.test/mileage-theirs.pdf"');
+      expect((await call(`/api/public/files/${siteB}`)).status).toBe(404);
+
+      for (const as of [who.viewer, who.editor]) expect((await put(as, { fileNames: false })).status).toBe(403);
+      expect(await (await put(who.admin, { fileNames: false })).json()).toMatchObject({ changed: ["file names not public"] });
+      expect(await files()).toMatchObject({ count: before.count, external: 1, first: [], list: null });
+      expect((await call(before.list!)).status).toBe(404);
+      for (const path of ["/summary", "/api/public/summary"]) expect(await (await call(path)).text(), path).not.toMatch(/mileage-/);
+      // Signed in, the files are there either way.
+      expect(await (await call(`/api/sites/${filed}/files`, { as: who.viewer })).text()).toContain("mileage-ours.pdf");
+      expect(((await (await call(`/api/sites/${filed}/settings`, { as: who.viewer })).json()) as { fileNames: boolean }).fileNames).toBe(false);
+      expect(JSON.stringify(auth.auditLog(accounts, { limit: 20 }))).toContain("file names not public");
+      expect(await (await put(who.admin, { fileNames: true })).json()).toMatchObject({ changed: ["file names public"] });
+      expect((await files()).first.length).toBeGreaterThan(0);
+      // Off the summary, the list is closed too.
+      await call("/api/admin/public", { as: who.admin, method: "PUT", body: { enabled: false } });
+      expect((await call(before.list!)).status).toBe(401);
+    } finally {
+      await call("/api/admin/file-servers", { as: who.admin, method: "PUT", body: { servers: [] } });
+      await call("/api/admin/public", { as: who.admin, method: "PUT", body: { enabled: true, sites: [siteA] } });
+      deleteSite(db, filed);
+    }
+  });
+  it("lets an admin enter a site's webhook, shows it to nobody, and gives the button to admins only", async () => {
+    const secret = "fedcba9876543210fedcba98";
+    const put = (as: Who, body: unknown) => call(`/api/sites/${siteA}/rebuild-hook`, { as, method: "PUT", body });
+    const good = { hook: `https://api.netlify.com/build_hooks/${secret}`, project: "00000000-1111-4222-8333-444444444444" };
+    const rebuildOn = async (as: Who) => ((await (await call(`/api/sites/${siteA}`, { as })).json()) as { rebuildOn: boolean }).rebuildOn;
+    expect(await rebuildOn(who.admin)).toBe(false);
+    expect((await call(`/api/sites/${siteA}/rebuild`, { as: who.admin, method: "POST", body: {} })).status).toBe(400);
+    for (const as of [who.viewer, who.editor]) expect((await put(as, good)).status).toBe(403);
+    expect((await put(who.admin, { ...good, hook: "https://evil.test/build_hooks/0123456789abcdef" })).status).toBe(400);
+    try {
+      expect(await (await put(who.admin, good)).json()).toEqual({ ok: true, on: true });
+      expect(await rebuildOn(who.admin)).toBe(true);
+      for (const as of [who.viewer, who.editor]) expect(await rebuildOn(as)).toBe(false);
+      for (const as of [who.viewer, who.editor]) for (const method of ["GET", "POST"]) expect((await call(`/api/sites/${siteA}/rebuild`, { as, method, ...(method === "POST" ? { body: {} } : {}) })).status).toBe(403);
+      for (const path of [`/api/sites/${siteA}`, `/api/sites/${siteA}/settings`, `/api/sites/${siteA}/rebuild`, `/sites/${siteA}/settings`, `/sites/${siteA}`, "/api/public/summary"]) expect(await (await call(path, { as: who.admin })).text(), path).not.toContain(secret);
+      const log = JSON.stringify(auth.auditLog(accounts, { limit: 20 }));
+      expect(log).toContain("site.rebuild-hook-set");
+      expect(log).not.toContain(secret);
+    } finally {
+      expect(await (await put(who.admin, { remove: true })).json()).toEqual({ ok: true, on: false });
+    }
+  });
   it("shows a site's files, and one file, to those who may see the site, and to nobody through another site", async () => {
     const page = db.prepare("insert into pages (site_id, url, first_seen, last_seen) values (?, 'https://a.example.org/files-test', '2026-12-28T00:00:00Z', '2026-12-28T00:00:00Z') returning id").get(siteA) as { id: number };
     recordFiles(db, siteA, page.id, ["https://files.example.org/plan.pdf", "https://files.example.org/form.docx"]);
@@ -568,13 +633,30 @@ describe("roles", () => {
     expect((await call(`/api/sites/${siteB}/files/${file}`, { as: who.admin })).status).toBe(404);
     expect((await call(`/api/sites/${siteA}/files/1e300`, { as: who.admin })).status).toBe(404);
     expect((await call(`/api/sites/${siteA}/files?sort=constructor&page=1e300`, { as: who.admin })).status).toBe(200);
-    expect((await call(`/api/sites/${siteA}/export/files.csv`, { as: who.viewer })).status).toBe(403);
+    expect((await call(`/api/sites/${siteA}/export/files.csv`, { as: who.viewer })).status).toBe(200);
     expect(await (await call(`/api/sites/${siteA}/export/files.csv`, { as: who.editor })).text()).toContain("https://files.example.org/form.docx");
     db.prepare("delete from pages where id = ?").run(page.id);
   });
 
-  it("a site someone was not given looks exactly like one that does not exist", async () => {
-    for (const person of [who.editor, who.viewer]) {
+  it("an auditor reads every site and every report, and nothing they send changes or starts anything", async () => {
+    const list = (await (await call("/api/sites", { as: who.viewer })).json()) as { sites: { id: number }[]; canAdd: boolean };
+    expect(list.sites.map((s) => s.id)).toEqual(expect.arrayContaining([siteA, siteB]));
+    expect(list.canAdd).toBe(false);
+    for (const site of [siteA, siteB]) for (const path of ["", "/settings", "/issues", "/pages", "/record", "/scans", "/review", "/approvals", "/files", "/criteria", "/evidence", "/report", "/export/report.csv", "/export/files.csv", "/export/notes.csv"]) expect((await call(`/api/sites/${site}${path}`, { as: who.viewer })).status, path).toBe(200);
+    // Every route there is that is not only read, found from its file, so that a new one is tried too.
+    const root = join(import.meta.dirname, "../server/api");
+    const routes = (readdirSync(root, { recursive: true }) as string[]).filter((f) => /\.(post|put|patch|delete)\.ts$/.test(f) && !f.startsWith("auth/"));
+    expect(routes.length).toBeGreaterThan(25);
+    // Checking the ledger's hashes is reading it.
+    for (const file of routes.filter((f) => f !== "admin/ledger/verify.post.ts")) {
+      const [, path, method] = /^(.*?)(?:\/index)?\.(\w+)\.ts$/.exec(file)!;
+      const at = `/api/${path!.replace("sites/[id]", `sites/${siteA}`).replace(/\[\w+\]/g, "1")}`;
+      expect([403, 404], `${method} ${at}`).toContain((await call(at, { as: who.viewer, method: method!.toUpperCase(), body: {} })).status);
+    }
+  });
+
+  it("a site an editor was not given looks exactly like one that does not exist", async () => {
+    for (const person of [who.editor]) {
       const list = (await (await call("/api/sites", { as: person })).json()) as { sites: { id: number }[]; canAdd: boolean };
       expect(list.sites.map((s) => s.id)).toEqual([siteA]);
       expect(list.canAdd).toBe(false);
@@ -625,7 +707,7 @@ describe("roles", () => {
     expect(await set(who.admin, { enabled: false })).toBe(200);
     expect((await picture(url)).status).toBe(401);
     expect((await call("/api/public/proof")).status).toBe(401);
-    expect(await real(who.viewer)).toEqual([]); // who may not see that site
+    expect(await real(who.editor)).toEqual([]); // who may not see that site
     expect(await set(who.admin, { proofPages: [] })).toBe(200);
 
     // The same page in a second site: the site is named in public, so which one is asked and never guessed.
@@ -703,8 +785,8 @@ describe("roles", () => {
   it("a viewer reads; only an editor or admin changes", async () => {
     expect((await call(`/api/sites/${siteA}`, { as: who.viewer })).status).toBe(200);
     expect(await (await call(`/api/sites/${siteA}/images`, { as: who.viewer })).json()).toMatchObject({ count: { pages: 0 }, total: 0, rows: [] });
-    expect((await call(`/api/sites/${siteA}/export/images-to-fix.csv`, { as: who.viewer })).status).toBe(403);
-    expect((await call(`/api/sites/${siteA}/export/screen-reader.csv`, { as: who.viewer })).status).toBe(403);
+    expect((await call(`/api/sites/${siteA}/export/images-to-fix.csv`, { as: who.viewer })).status).toBe(200);
+    expect((await call(`/api/sites/${siteA}/export/screen-reader.csv`, { as: who.viewer })).status).toBe(200);
     expect(await (await call(`/api/sites/${siteA}/export/screen-reader.csv`, { as: who.editor })).text()).toContain("read by a screen reader");
     expect(await (await call(`/api/sites/${siteA}/export/images-to-fix.csv`, { as: who.editor })).text()).toContain("page URL");
     expect((await call(`/api/sites/${siteA}/scan`, { as: who.viewer, method: "POST", body: { type: "full" } })).status).toBe(403);
@@ -721,7 +803,8 @@ describe("roles", () => {
     const at = "2026-12-20T01:02:03.000Z";
     for (const site of [siteA, siteB]) db.prepare("insert into score_history (site_id, cause, at, score, passed, failed, needs_review, pages_included, pages_excluded, false_positives, formula_version) values (?, 'review', ?, 100, 1, 0, 0, 1, 0, 0, '2')").run(site, at);
     const beside = async (as: Who) => ((await (await call("/api/security", { as })).json()) as { audits: { sites: { id: number }[] }[] }).audits.at(-1)!.sites.map((s) => s.id).sort();
-    expect(await beside(who.viewer)).toEqual([siteA]);
+    expect(await beside(who.editor)).toEqual([siteA]);
+    expect(await beside(who.viewer)).toEqual([siteA, siteB].sort());
     expect(await beside(who.admin)).toEqual([siteA, siteB].sort());
     db.prepare("delete from score_history where at = ?").run(at);
     const cross = async (as: Who, body: unknown) => (await call(`/api/sites/${siteA}/review-cross`, { as, method: "POST", body })).status;
@@ -729,24 +812,44 @@ describe("roles", () => {
     expect(await cross(who.editor, { verdict: "pass", shown: "0123456789abcdef" })).toBe(400); // which group?
     expect(await cross(who.editor, { verdict: "pass", group: "0123456789abcdef" })).toBe(400); // shown what?
     expect(await cross(who.editor, { verdict: "pass", group: "0123456789abcdef", shown: "0123456789abcdef" })).toBeGreaterThanOrEqual(400); // there is none
-    expect(await cross(who.editor, { verdict: "unreviewed" })).toBe(200);
+    expect(await cross(who.admin, { verdict: "unreviewed" })).toBe(200);
     // What was approved, by whom and when: an auditor's login reads it, and only those who may change the site take it away.
     expect(await (await call(`/api/sites/${siteA}/approvals`, { as: who.viewer })).json()).toMatchObject({ one: null, list: { total: 0, rows: [], ended: [] } });
     expect((await call(`/api/sites/${siteA}/approvals?act=p1`, { as: who.viewer })).status).toBe(404);
-    expect((await call(`/api/sites/${siteA}/export/manual-approvals.csv`, { as: who.viewer })).status).toBe(403);
+    expect((await call(`/api/sites/${siteA}/export/manual-approvals.csv`, { as: who.viewer })).status).toBe(200);
     expect(await (await call(`/api/sites/${siteA}/export/manual-approvals.csv`, { as: who.editor })).text()).toContain("how it was given");
     const group = async (value: unknown) => (await call(`/api/sites/${siteA}/review-focus`, { as: who.editor, method: "POST", body: { verdict: "pass", shown: "0123456789abcdef", group: value } })).status;
     for (const wrong of [null, {}, "x", { key: "0123456789abcdef" }]) expect(await group(wrong), JSON.stringify(wrong)).toBe(400);
     expect(await group("0123456789abcdef")).toBeGreaterThanOrEqual(400); // there is no such group
-    expect((await call(`/api/sites/${siteA}/settings`, { as: who.viewer, method: "PUT", body: { name: "Renamed" } })).status).toBe(403);
+    // Taking back every pass of a kind takes back other people's.
+    for (const all of ["review-measured", "review-images", "review-symbols", "review-focus", "review-cross"]) expect((await call(`/api/sites/${siteA}/${all}`, { as: who.editor, method: "POST", body: { verdict: "unreviewed" } })).status, all).toBe(403);
+    for (const all of ["review-measured", "review-images", "review-symbols", "review-focus", "review-cross"]) for (const verdict of ["pass", "unreviewed"]) expect((await call(`/api/sites/${siteA}/${all}`, { as: who.viewer, method: "POST", body: { verdict, shown: "0123456789abcdef", group: "0123456789abcdef" } })).status, all).toBe(403);
+    expect(await (await call(`/sites/${siteA}/review`, { as: who.viewer })).text()).toContain("ask for Editor access");
+    for (const as of [who.viewer, who.editor]) {
+      expect(await (await call(`/sites/${siteA}/settings`, { as })).text()).toContain("ask for Admin access");
+      expect((await call(`/api/sites/${siteA}/settings`, { as, method: "PUT", body: { name: "Renamed" } })).status).toBe(403);
+    }
     expect((await call(`/api/sites/${siteA}/check`, { as: who.viewer, method: "POST", body: { url: "https://a.example.org/" } })).status).toBe(403);
-    expect((await call(`/api/sites/${siteA}/scan`, { as: who.editor, method: "POST", body: { type: "full" } })).status).toBe(200);
+    // A full scan, now or on a schedule, is an admin's; so is the first scan, which reads every page whatever it is called.
+    const scanAs = async (as: Who, type: string) => (await call(`/api/sites/${siteA}/scan`, { as, method: "POST", body: { type } })).status;
+    const plan = async (as: Who, schedules: unknown) => (await call(`/api/sites/${siteA}/settings`, { as, method: "PUT", body: { schedules } })).status;
+    const kept = db.prepare("select schedules from sites where id = ?").get(siteA) as { schedules: string };
+    for (const as of [who.viewer, who.editor]) expect(await scanAs(as, "full")).toBe(403);
+    expect(await scanAs(who.viewer, "incremental")).toBe(403);
+    // No setting is an editor's, whatever it is.
+    for (const as of [who.viewer, who.editor]) expect(await plan(as, { incremental: { every: "day", hour: 2 } })).toBe(403);
+    expect(await plan(who.admin, { full: { every: "week", hour: 3, weekday: 6 } })).toBe(200);
+    db.prepare("update sites set schedules = ? where id = ?").run(kept.schedules, siteA);
+    const whole = db.prepare("select count(*) as n from scans where site_id = ? and type = 'full' and state = 'completed'").get(siteA) as { n: number };
+    expect(await scanAs(who.editor, "incremental")).toBe(whole.n ? 200 : 403);
+    expect(await scanAs(who.admin, "full")).toBe(200);
     // A scan that waits has no scan of its own yet: Status counts it and names it, to those who may see the site.
     const queue = (await (await call("/api/status", { as: who.editor })).json()) as { queue: { queued: number }; waiting: { siteId: number }[] };
     expect(queue.queue.queued).toBe(1);
     expect(queue.waiting.map((w) => w.siteId)).toEqual([siteA]);
-    expect((await call(`/api/sites/${siteA}/settings`, { as: who.editor, method: "PUT", body: { name: "Site A, renamed" } })).status).toBe(200);
+    expect((await call(`/api/sites/${siteA}/settings`, { as: who.admin, method: "PUT", body: { name: "Site A, renamed" } })).status).toBe(200);
     expect(db.prepare("select name from sites where id = ?").get(siteA)).toEqual({ name: "Site A, renamed" });
+    expect((await call(`/api/sites/${siteA}/scan`, { as: who.editor, method: "POST", body: { type: "urls", urls: ["https://a.example.org/"] } })).status).toBe(200);
   });
 
   it("a screen's data and the small question agree on how the site's scans stand, and the record leaves the pages out", async () => {
@@ -770,27 +873,30 @@ describe("roles", () => {
       expect(answer.status).toBe(404);
       expect(await answer.text()).toContain("not a failure of the standard");
     }
+    for (const as of [who.viewer, who.editor]) expect((await call(`/api/issues/${issue}/mark`, { as, method: "POST", body: { state: "false-positive", reason: "The engine is wrong here." } })).status).toBe(403);
     const screen = await call(`/issues/${issue}`, { as: who.viewer, headers: { accept: "text/html" } });
     expect(screen.status).toBe(404);
     expect(await screen.text()).toContain("Not part of WCAG 2.1 AA.");
     const put = (as: Who, alsoShow: string[]) => call(`/api/sites/${siteA}/settings`, { as, method: "PUT", body: { alsoShow } });
     expect((await put(who.viewer, ["aaa"])).status).toBe(403);
-    expect((await put(who.editor, ["everything"])).status).toBe(400);
-    expect((await put(who.editor, ["aaa"])).status).toBe(200);
+    expect((await put(who.admin, ["everything"])).status).toBe(400);
+    expect((await put(who.admin, ["aaa"])).status).toBe(200);
     expect(await list()).toContain(issue);
     expect((await call(`/api/issues/${issue}`, { as: who.viewer })).status).toBe(200);
-    expect((await put(who.editor, [])).status).toBe(200);
+    expect((await put(who.admin, [])).status).toBe(200);
     expect(await list()).not.toContain(issue);
     db.prepare("delete from issues where id = ?").run(issue);
     db.prepare("delete from scans where id = ?").run(scan);
   });
 
-  it("only an admin adds or deletes sites, sets robots.txt aside, or sees admin screens", async () => {
+  it("no editor or auditor adds or deletes sites, sets robots.txt aside, or sees admin screens", async () => {
     for (const person of [who.editor, who.viewer]) {
       expect((await call("/api/sites", { as: person, method: "POST", body: { name: "New", baseUrl: "https://new.example.org/" } })).status).toBe(403);
       expect((await call(`/api/sites/${siteA}`, { as: person, method: "DELETE", body: { confirm: "Site A, renamed" } })).status).toBe(403);
-      for (const path of ["/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/admin/public", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", `/api/admin/questions/score?site=${siteA}`, `/api/admin/questions/score/export?site=${siteA}`]) expect((await call(path, { as: person })).status, path).toBe(403);
-      expect((await call("/api/admin/ledger/verify", { as: person, method: "POST", body: {} })).status).toBe(403);
+      for (const path of ["/api/admin/users", "/api/admin/audit", "/api/admin/system", "/api/admin/public"]) expect((await call(path, { as: person })).status, path).toBe(403);
+      // The evidence and the ledger are for whoever audits.
+      for (const path of ["/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/admin/notes.csv", `/api/admin/questions/score?site=${siteA}`, `/api/admin/questions/score/export?site=${siteA}`]) expect((await call(path, { as: person })).status, path).toBe(person === who.viewer ? 200 : 403);
+      expect((await call("/api/admin/ledger/verify", { as: person, method: "POST", body: {} })).status).toBe(person === who.viewer ? 200 : 403);
       expect((await call("/api/admin/backup-copy", { as: person, method: "POST", body: {} })).status).toBe(403);
       expect((await call("/api/admin/invitations", { as: person, method: "POST", body: { email: "x@example.org", role: "admin" } })).status).toBe(403);
       expect((await call(`/api/admin/users/1`, { as: person, method: "POST", body: { role: "viewer" } })).status).toBe(403);
@@ -810,7 +916,8 @@ describe("roles", () => {
       expect(Object.keys(said).sort()).toEqual(["admin", "at", "day", "last", "level", "queue", "scans", "scansTotal", "sites", "waiting"]);
       // The scans listed under the counts are of sites this person may see, and of no other.
       for (const scan of [...(said.scans as { siteId: number }[]), ...(said.waiting as { siteId: number }[])]) expect((await call(`/api/sites/${scan.siteId}`, { as: person })).status).toBe(200);
-      expect(said.sites as number).toBeLessThan(forAdmin.sites as number);
+      if (person === who.viewer) expect(said.sites).toBe(forAdmin.sites);
+      else expect(said.sites as number).toBeLessThan(forAdmin.sites as number);
     }
     expect((await call(`/api/admin/evidence?site=${siteA}`, { as: who.admin })).status).toBe(200);
     expect((await call("/api/admin/ledger?kind=page&from=2026-01-01", { as: who.admin })).status).toBe(200);
@@ -828,12 +935,12 @@ describe("roles", () => {
     expect([newest.start, newest.total >= newest.rows.length]).toEqual([0, true]);
     const older = (await (await call(`/api/admin/audit?before=${newest.rows[2]!.id}`, { as: who.admin })).json()) as typeof newest;
     expect([older.start, older.total >= newest.total, older.rows[0]!.id]).toEqual([3 + (older.total - newest.total), true, newest.rows[3]!.id]);
-    // The same answers on the site's own page: for an auditor given that site, and for nobody who was not.
+    // The same answers on the site's own page: for an auditor, and not for an editor who was not given it.
     const page = (await (await call(`/api/sites/${siteA}/evidence`, { as: who.viewer })).json()) as { answers: { rows: unknown[] }[] };
     expect(page.answers).toHaveLength(10);
-    expect((await call(`/api/sites/${siteB}/evidence`, { as: who.viewer })).status).toBe(404);
+    expect((await call(`/api/sites/${siteB}/evidence`, { as: who.editor })).status).toBe(404);
     expect((await call(`/api/sites/${siteA}/picture`, { as: who.viewer })).status).toBe(200);
-    expect((await call(`/api/sites/${siteB}/picture`, { as: who.viewer })).status).toBe(404);
+    expect((await call(`/api/sites/${siteB}/picture`, { as: who.editor })).status).toBe(404);
     // The bar's two links are told apart: the account link never carries a name such as "admin".
     expect(await (await call("/", { as: who.admin, headers: { accept: "text/html" } })).text()).toMatch(/<a[^>]*href="\/account"[^>]*>Your account<\/a>/);
     const file = await call("/api/admin/ledger/export", { as: who.admin });
@@ -881,11 +988,11 @@ describe("roles", () => {
   it("an editor names the button to press first, a viewer cannot, and it is in the audit log", async () => {
     const at = `/api/sites/${siteA}/settings`;
     expect((await call(at, { as: who.viewer, method: "PUT", body: { pressFirst: "Close" } })).status).toBe(403);
-    expect(await (await call(at, { as: who.editor, method: "PUT", body: { pressFirst: " No  thanks " } })).json()).toMatchObject({ changed: ["press_first"] });
+    expect(await (await call(at, { as: who.admin, method: "PUT", body: { pressFirst: " No  thanks " } })).json()).toMatchObject({ changed: ["press_first"] });
     expect(((await (await call(at, { as: who.viewer })).json()) as { settings: { pressFirst: string } }).settings.pressFirst).toBe("No thanks");
     expect(auth.auditLog(accounts, { limit: 5 }).some((row) => row.action === "site.settings-changed" && JSON.stringify(row).includes("press_first"))).toBe(true);
     expect((await call(`/api/sites/${siteA}/pages?status=covered`, { as: who.viewer })).status).toBe(200);
-    await call(at, { as: who.editor, method: "PUT", body: { pressFirst: "" } });
+    await call(at, { as: who.admin, method: "PUT", body: { pressFirst: "" } });
   });
 
   it("takes a backup by itself when it has none, and tells an admin how that stands", async () => {
@@ -902,21 +1009,19 @@ describe("roles", () => {
     expect(JSON.stringify(backup)).not.toContain(dir);
   });
 
-  it("four roles: an auditor downloads nothing, and an admin does everything but people, the public summary and deleting a site", async () => {
-    // An auditor (the viewer role) reads on screen and takes nothing away; an editor may download.
+  it("four roles: an auditor downloads what they read, and an admin does everything but people, the public summary, and deleting a site", async () => {
     expect((await call(`/api/sites/${siteA}/issues`, { as: who.viewer })).status).toBe(200);
     for (const file of ["report", "issues", "pages", "success-criteria", "needs-review"]) {
-      expect((await call(`/api/sites/${siteA}/export/${file}.csv`, { as: who.viewer })).status).toBe(403);
+      expect((await call(`/api/sites/${siteA}/export/${file}.csv`, { as: who.viewer })).status).toBe(200);
       expect((await call(`/api/sites/${siteA}/export/${file}.csv`, { as: who.editor })).status).toBe(200);
     }
-    // The audit report is taken away on paper: the same rule.
-    expect((await call(`/api/sites/${siteA}/report`, { as: who.viewer })).status).toBe(403);
+    expect((await call(`/api/sites/${siteA}/report`, { as: who.viewer })).status).toBe(200);
     const report = await call(`/api/sites/${siteA}/report`, { as: who.editor });
     expect(report.status).toBe(200);
     const onPaper = (await report.json()) as { preparedBy: object; criteria: unknown[]; pages: unknown[] };
     expect(Object.keys(onPaper.preparedBy).sort()).toEqual(["email", "name"]);
     expect(Array.isArray(onPaper.criteria) && Array.isArray(onPaper.pages)).toBe(true);
-    expect((await call("/api/export/report.csv", { as: who.viewer })).status).toBe(403);
+    expect((await call("/api/export/report.csv", { as: who.viewer })).status).toBe(200);
     expect((await call("/api/export/report.csv", { as: who.editor })).status).toBe(200);
 
     // The first account is a superadmin; it makes an admin.
@@ -931,11 +1036,16 @@ describe("roles", () => {
 
     // An admin: every site, adding sites, scans, settings, downloads and the admin screens that only read.
     for (const path of [`/api/sites/${siteA}`, `/api/sites/${siteB}`, `/api/sites/${siteA}/export/report.csv`, "/api/admin/audit", "/api/admin/system", "/api/admin/evidence", "/api/admin/ledger"]) expect((await call(path, { as: manager })).status, path).toBe(200);
-    const added = await call("/api/sites", { as: manager, method: "POST", body: { name: "Site D", baseUrl: "https://d.example.org/" } });
+    const site = { method: "POST", body: { name: "Site D", baseUrl: "https://d.example.org/" } };
+    for (const as of [who.viewer, who.editor]) expect((await call("/api/sites", { as, ...site })).status).toBe(403);
+    const added = await call("/api/sites", { as: manager, ...site });
     expect(added.status).toBe(200);
     const { id } = (await added.json()) as { id: number };
     expect((await call(`/api/sites/${id}/settings`, { as: manager, method: "PUT", body: { name: "Site D, renamed" } })).status).toBe(200);
-    // Not people, not the public summary, not deleting a site.
+    // Not people, not the public summary, not deleting a site, not a webhook, nor what holds for the whole app.
+    expect((await call(`/api/sites/${id}/rebuild-hook`, { as: manager, method: "PUT", body: { hook: "https://api.netlify.com/build_hooks/0123456789abcdef01234567", project: "00000000-1111-4222-8333-444444444444" } })).status).toBe(403);
+    expect((await call("/api/admin/file-servers", { as: manager, method: "PUT", body: { servers: [] } })).status).toBe(403);
+    expect(await (await call("/admin/system", { as: manager })).text()).toContain("ask for Superadmin access");
     for (const path of ["/api/admin/users", "/api/admin/public"]) expect((await call(path, { as: manager })).status, path).toBe(403);
     expect((await call("/api/admin/invitations", { as: manager, method: "POST", body: { email: "x@example.org", role: "viewer" } })).status).toBe(403);
     expect((await call(`/api/admin/users/${users.find((u) => u.email === "manager@example.org")!.id}`, { as: manager, method: "POST", body: { role: "superadmin" } })).status).toBe(403);
@@ -981,7 +1091,7 @@ describe("roles", () => {
     for (const id of [siteB, 987_654, gone, going, "0", "-1", "1.5", "abc", "1e999", "%20", `${siteA}x`]) {
       for (const person of [undefined, who.viewer, who.editor, who.admin]) {
         const expected = await said(`/api/sites/${id}`, person);
-        if (id === siteB && person === who.admin) expect(expected.status).toBe(200);
+        if (id === siteB && (person === who.admin || person === who.viewer)) expect(expected.status).toBe(200);
         else expect(expected.status, String(id)).toBe(person ? 404 : 401);
         expect(await said(`/api/sites/${id}/check`, person), String(id)).toEqual(expected);
       }
@@ -1007,6 +1117,11 @@ describe("roles", () => {
     expect(made.status).toBe(200);
     const { id } = (await made.json()) as { id: number };
     expect((await call(`/api/sites/${id}`, { as: who.admin, method: "DELETE", body: { confirm: "site c" } })).status).toBe(400);
+    // A superadmin's session alone is not enough to delete a site: the password again.
+    const root = await signIn("admin@example.org", PASSWORD.admin);
+    const refused = await call(`/api/sites/${id}`, { as: root, method: "DELETE", body: { confirm: "Site C" } });
+    expect([refused.status, JSON.stringify(await refused.json()).includes('"confirm":true')]).toEqual([403, true]);
+    expect(await again(who.admin, PASSWORD.admin)).toBe(200);
     expect((await call(`/api/sites/${id}`, { as: who.admin, method: "DELETE", body: { confirm: "Site C" } })).status).toBe(200);
     expect((await call(`/api/sites/${id}`, { as: who.admin })).status).toBe(404);
     // Nobody can be given a site that is being deleted, and its number is never used for another site.
@@ -1058,7 +1173,7 @@ describe("roles", () => {
     expect(actions).toContain("admin@example.org site.added");
     expect(actions).toContain("admin@example.org site.deleted");
     expect(actions).toContain("editor@example.org scan.requested");
-    expect(actions).toContain("editor@example.org site.settings-changed");
+    expect(actions).toContain("admin@example.org site.settings-changed");
     expect(actions).toContain("admin@example.org invitation.created");
   });
 });
@@ -1096,8 +1211,8 @@ describe("notes", () => {
     expect(notes).toHaveLength(1);
   });
 
-  it("are downloaded by those who may change the site, and all of them by an admin", async () => {
-    expect((await call(`/api/sites/${siteA}/export/notes.csv`, { as: who.viewer })).status).toBe(403);
+  it("are downloaded by those who may see the site, and all of them by an auditor or an admin", async () => {
+    expect((await call(`/api/sites/${siteA}/export/notes.csv`, { as: who.viewer })).status).toBe(200);
     expect(await (await call(`/api/sites/${siteA}/export/notes.csv`, { as: who.editor })).text()).toContain("We will not fix this.");
     expect((await call("/api/admin/notes.csv", { as: who.editor })).status).toBe(403);
     expect(await (await call("/api/admin/notes.csv", { as: who.admin })).text()).toContain("We will not fix this.");

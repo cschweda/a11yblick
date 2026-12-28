@@ -11,7 +11,7 @@ import { noteSite } from "../../../../utils/notes";
 // screen, UTF-8 with a byte-order mark, streamed.
 export default heavyHandler(async (event) => {
   // A report is taken away from the app: for those who may change the site, not for an auditor who reads it.
-  const { site, siteId } = await siteOf(event, "edit");
+  const { site, siteId } = await siteOf(event);
   const { db, lib, accounts, auth } = await core();
   const name = (getRouterParam(event, "name") ?? "").replace(/\.csv$/, "");
   const review = name === "needs-review" ? reviewFilter(event) : null;

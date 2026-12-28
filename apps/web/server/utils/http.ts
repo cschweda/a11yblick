@@ -67,6 +67,13 @@ export function adminOf(event: H3Event): Session {
   return session;
 }
 
+/** Who may read the evidence of every site: an admin, or an auditor. Never for a route that changes anything. */
+export function readerOf(event: H3Event): Session {
+  const session = sessionOf(event);
+  if (session.user.role !== "viewer" && !ADMINS.has(session.user.role)) return fail(403, "Only an auditor or an admin can read this.");
+  return session;
+}
+
 /** Someone who may change at least what they are given: an editor or an admin. Not an Auditor login. */
 export function editorOf(event: H3Event): Session {
   const session = sessionOf(event);

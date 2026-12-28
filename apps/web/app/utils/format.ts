@@ -268,6 +268,8 @@ export function whyNotRead(status: string | null | undefined, reason: string | n
 /** A role, as it is called on screen. */
 export const roleWord = (role: string): string => ({ superadmin: "Superadmin", admin: "Admin", editor: "Editor", viewer: "Auditor" })[role] ?? role;
 /** Sees every site: an admin or a superadmin. */
+/** Reads every site: an admin, and an auditor, who can change nothing. */
+export const readsAll = (role: string | undefined): boolean => seesAll(role) || role === "viewer";
 export const seesAll = (role: string | undefined): boolean => role === "admin" || role === "superadmin";
 
 /**

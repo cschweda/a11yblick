@@ -4,7 +4,8 @@ import { acceptInvitation, auditLog, beginTwoStep, codeAt, confirmTwoStep, creat
 // A forgotten password (design §10.2): a link that works once, for one person.
 const OLD = "violet-harbor-lamp-93";
 const NEW = "copper willow sextant 64 plume";
-const NOW = new Date("2026-12-27T18:00:00.000Z");
+// The time it is: what ends links and sessions goes by the clock, and a fixed day would be over one day.
+const NOW = new Date();
 const hours = (n: number) => new Date(NOW.getTime() + n * 3_600_000);
 const enter = (db: ReturnType<typeof openAuthDb>, password: string) => login(db, { email: "bo@example.org", password, ip: "192.0.2.1" }, NOW, { delay: false });
 

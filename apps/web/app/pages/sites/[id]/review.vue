@@ -4,8 +4,9 @@ import type { Progress, Scanning } from "../../../composables/scan";
 
 const id = Number(useRoute().params.id);
 const route = useRoute();
-const { data, refresh, reread } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; canEdit: boolean; scanning: Scanning | null; progress: Progress; alsoShow: string[]; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; unread: UnreadImages | null; symbols: SymbolsOnly | null; cross: CrossGroups | null; seen: FocusSeenAll | null; questions: ReviewQuestion[]; rows: (ReviewRow & Partial<ReviewGroup> & { notesOn: number; shot: { at: string; width: number; height: number } | null })[]; pageSize: number; start: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
+const { data, refresh, reread } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; canEdit: boolean; isAdmin: boolean; scanning: Scanning | null; progress: Progress; alsoShow: string[]; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; unread: UnreadImages | null; symbols: SymbolsOnly | null; cross: CrossGroups | null; seen: FocusSeenAll | null; questions: ReviewQuestion[]; rows: (ReviewRow & Partial<ReviewGroup> & { notesOn: number; shot: { at: string; width: number; height: number } | null })[]; pageSize: number; start: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
 const mayDownload = useMayDownload();
+const me = useMe();
 const csv = computed(() => {
   const query = new URLSearchParams(Object.entries(route.query).flatMap(([k, v]) => (typeof v === "string" && k !== "page" && k !== "skip" ? [[k, v]] : [])));
   return `/api/sites/${id}/export/needs-review.csv${query.size ? `?${query}` : ""}`;
@@ -279,6 +280,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
   <div>
     <SiteHead :site="data.site" title="Needs review" />
     <p class="lede" style="padding-top: 1.75rem">What the automated tests leave to a person: an engine could not tell, or a failure was reported only by a rule or engine that is not trusted to decide alone. Your verdicts are recorded under your name. They never turn a failed check into a passed one. While a question about WCAG 2.1 A or AA waits here, or was judged a failure, its check is not counted as failed. It counts as not yet passed, so the site’s score rises as the questions are settled as passed. When every question about a check that an engine passed is judged a pass, the check is counted as passed.</p>
+    <NeedsLevel v-if="!data.canEdit" class="noprint" can="Passing or failing what is listed here" level="Editor" />
     <p v-if="data.grouped" class="muted" style="max-width: 60rem">An element that is the same on several pages is listed once, and one verdict covers every page it is on. It is the same only if its place, its HTML and what was measured of it are.</p>
     <div class="filters">
       <FilterSelect v-if="data.alsoShow.length" name="standard" label="Standard" fallback="aa" :options="[{ value: 'aa', label: 'WCAG 2.1 A and AA' }, { value: 'other', label: 'AAA, WCAG 2.2, best practices' }, { value: 'all', label: 'Everything' }]" />
@@ -339,7 +341,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
         <p style="margin: 0"><strong>Never passed this way.</strong> Look at these one at a time:</p>
         <ul class="plainlist"><li v-for="l in left" :key="l.says">{{ plural(l.n, "element") }} {{ l.says }}<template v-if="l.to">. <NuxtLink :to="l.to">Show {{ l.n === 1 ? "it" : "them" }}<span class="sr-only">: {{ l.says }}</span></NuxtLink></template></li></ul>
       </div>
-      <p v-if="data.enough.passed.items" class="small muted">Passed this way so far: {{ plural(data.enough.passed.elements, "element") }}, {{ plural(data.enough.passed.items, "item") }}. <UButton size="xs" type="button" color="neutral" variant="outline" :disabled="bulk" @click="judgeMeasured('unreviewed')">Take them all back</UButton></p>
+      <p v-if="data.enough.passed.items" class="small muted">Passed this way so far: {{ plural(data.enough.passed.elements, "element") }}, {{ plural(data.enough.passed.items, "item") }}. <UButton v-if="data.isAdmin" size="xs" type="button" color="neutral" variant="outline" :disabled="bulk" @click="judgeMeasured('unreviewed')">Take them all back</UButton></p>
     </section>
     <section v-if="!narrowed && data.unread && (data.unread.waiting || data.unread.passed)" class="section panel noprint" aria-labelledby="images-h">
       <h2 id="images-h" tabindex="-1">Pass images the scanner could not read</h2>
@@ -363,7 +365,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
         </div>
         <p v-if="data.unread.unseen" class="small" style="margin-top: 1rem"><strong>Never passed this way:</strong> {{ plural(data.unread.unseen, "image") }} without a picture. <NuxtLink :to="{ query: { check: 'image-not-read' } }">Look at {{ data.unread.unseen === 1 ? "it" : "these" }} one at a time</NuxtLink></p>
       </template>
-      <p v-if="data.unread.passed" class="small muted">Passed this way so far: {{ plural(data.unread.passed, "image") }}. <UButton size="xs" type="button" color="neutral" variant="outline" :disabled="bulk" @click="judgeImages('unreviewed')">Take them all back<span class="sr-only">: images the scanner could not read</span></UButton></p>
+      <p v-if="data.unread.passed" class="small muted">Passed this way so far: {{ plural(data.unread.passed, "image") }}. <UButton v-if="data.isAdmin" size="xs" type="button" color="neutral" variant="outline" :disabled="bulk" @click="judgeImages('unreviewed')">Take them all back<span class="sr-only">: images the scanner could not read</span></UButton></p>
     </section>
     <section v-if="!narrowed && data.symbols && (data.symbols.waiting.items || data.symbols.passed.items)" class="section panel noprint" aria-labelledby="symbols-h">
       <h2 id="symbols-h" tabindex="-1">Pass all links and buttons that show only a symbol</h2>
@@ -379,7 +381,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
           </div>
         </div>
       </template>
-      <p v-if="data.symbols.passed.items" class="small muted">Passed this way so far: {{ plural(data.symbols.passed.elements, "element") }}, {{ plural(data.symbols.passed.items, "item") }}. <UButton size="xs" type="button" color="neutral" variant="outline" :disabled="bulk" @click="judgeSymbols('unreviewed')">Take them all back<span class="sr-only">: what shows only a symbol</span></UButton></p>
+      <p v-if="data.symbols.passed.items" class="small muted">Passed this way so far: {{ plural(data.symbols.passed.elements, "element") }}, {{ plural(data.symbols.passed.items, "item") }}. <UButton v-if="data.isAdmin" size="xs" type="button" color="neutral" variant="outline" :disabled="bulk" @click="judgeSymbols('unreviewed')">Take them all back<span class="sr-only">: what shows only a symbol</span></UButton></p>
     </section>
     <section v-if="!narrowed && data.seen && (data.seen.waiting.items || data.seen.groups.length || data.seen.passed.items)" class="section panel noprint" aria-labelledby="focus-h">
       <h2 id="focus-h" tabindex="-1">Pass keyboard focus, many at once</h2>
@@ -440,7 +442,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
         <p style="margin: 0"><strong>Never passed this way.</strong> Look at these one at a time:</p>
         <ul class="plainlist"><li v-for="l in seenLeft" :key="l.says">{{ plural(l.n, "element") }} {{ l.says }}<template v-if="l.to">. <NuxtLink :to="l.to">Show {{ l.n === 1 ? "it" : "them" }}<span class="sr-only">: {{ l.says }}</span></NuxtLink></template></li></ul>
       </div>
-      <p v-if="data.seen.passed.items" class="small muted">Passed this way so far: {{ plural(data.seen.passed.elements, "element") }}, {{ plural(data.seen.passed.items, "item") }}. <UButton size="xs" type="button" color="neutral" variant="outline" :disabled="bulk" @click="judgeFocus('unreviewed')">Take them all back<span class="sr-only">: keyboard focus</span></UButton></p>
+      <p v-if="data.seen.passed.items" class="small muted">Passed this way so far: {{ plural(data.seen.passed.elements, "element") }}, {{ plural(data.seen.passed.items, "item") }}. <UButton v-if="data.isAdmin" size="xs" type="button" color="neutral" variant="outline" :disabled="bulk" @click="judgeFocus('unreviewed')">Take them all back<span class="sr-only">: keyboard focus</span></UButton></p>
     </section>
     <section v-if="!narrowed && data.cross && (data.cross.groups.length || data.cross.passed.items)" class="section panel noprint" aria-labelledby="cross-h">
       <h2 id="cross-h" tabindex="-1">Pass a group that only the third engine asks about</h2>
@@ -474,7 +476,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
           </table>
         </div>
       </template>
-      <p v-if="data.cross.passed.items" class="small muted">Passed this way so far: {{ plural(data.cross.passed.elements, "element") }}, {{ plural(data.cross.passed.items, "item") }}. <UButton size="xs" type="button" color="neutral" variant="outline" :disabled="bulk" @click="judgeCross('unreviewed')">Take them all back<span class="sr-only">: what only the third engine asks about</span></UButton></p>
+      <p v-if="data.cross.passed.items" class="small muted">Passed this way so far: {{ plural(data.cross.passed.elements, "element") }}, {{ plural(data.cross.passed.items, "item") }}. <UButton v-if="data.isAdmin" size="xs" type="button" color="neutral" variant="outline" :disabled="bulk" @click="judgeCross('unreviewed')">Take them all back<span class="sr-only">: what only the third engine asks about</span></UButton></p>
     </section>
     <p v-if="oneQuestion || route.query.alike" id="only">Showing only {{ oneQuestion ? `“${oneQuestion}”` : "one group of elements built the same way" }}. <NuxtLink :to="{ query: { standard: route.query.standard } }">Show every question</NuxtLink></p>
     <p v-if="mayDownload && data.total" style="margin: 0 0 0.75rem"><UButton :to="csv" external download color="neutral" variant="outline">Download this list (CSV)</UButton></p>
@@ -573,7 +575,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
                   <UButton v-else size="xs" color="neutral" variant="outline" :disabled="busy === r.id" @click="short(r) ? askReason(r) : judge(r, 'pass')">{{ busy === r.id ? "Recording…" : short(r) ? "Pass with a reason" : "Pass" }}{{ onAll(r) }}<span class="sr-only">: {{ about(r) }}</span></UButton>
                   <UButton size="xs" color="neutral" variant="outline" :disabled="busy === r.id" @click="judge(r, 'fail')">Fail{{ onAll(r) }}<span class="sr-only">: {{ about(r) }}</span></UButton>
                 </template>
-                <UButton v-else size="xs" color="neutral" variant="ghost" :disabled="busy === r.id" @click="judge(r, 'unreviewed')">Withdraw{{ onAll(r) }}<span class="sr-only"> the verdict: {{ about(r) }}</span></UButton>
+                <UButton v-else-if="data.isAdmin || r.reviewer === me?.user.email" size="xs" color="neutral" variant="ghost" :disabled="busy === r.id" @click="judge(r, 'unreviewed')">Withdraw{{ onAll(r) }}<span class="sr-only"> the verdict: {{ about(r) }}</span></UButton>
               </div>
             </td>
           </tr>

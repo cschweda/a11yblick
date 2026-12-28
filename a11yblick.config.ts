@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.65",
+  version: "1.0.66",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -989,6 +989,17 @@ export const files = {
   earliestYear: 1995,
 } as const;
 
+/** The public summary (`/summary`): how often it is made again, and what it says about files. */
+export const publicSummary = {
+  /** An open page asks this often, and an answer is worked out no more often than this. */
+  everyMs: 5_000,
+  /** A site is worked out again only after this many times as long as that took, unless its score has changed: a large one takes a second or more. */
+  restTimes: 20,
+  /** Files named on a site's card, and in its whole list at most. */
+  filesOnCard: 8,
+  filesMost: 5_000,
+} as const;
+
 /**
  * Grades for those files, from a File Accessibility Audit instance. Off until
  * `A11YBLICK_FILE_AUDIT_URL` is set. Never in the score.
@@ -1156,5 +1167,20 @@ export const settings: readonly Setting[] = [
  */
 export const otherVariables = "see the comment above" as const;
 
-const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, openScreen, scanning, crawl, accounts, retention, ci, modules, mail, voicecap, files, fileGrades, settings } as const;
+/**
+ * Rebuilding a site on Netlify before it is scanned (design §17.3), for a
+ * site whose settings hold a build hook.
+ */
+export const rebuild = {
+  /** How often the project's status badge is read while a rebuild is under way, and how long one answer may take. */
+  everyMs: 5_000,
+  timeoutMs: 15_000,
+  /** The badge must say the same this many times in a row after the build was seen running. */
+  steadyReads: 3,
+  /** A build may wait its turn on Netlify for this long, and may take this long in all. */
+  startWithinMs: 900_000,
+  longestMs: 3_600_000,
+} as const;
+
+const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, openScreen, scanning, crawl, accounts, retention, ci, modules, mail, voicecap, files, publicSummary, fileGrades, rebuild, settings } as const;
 export default config;

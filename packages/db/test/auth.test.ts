@@ -7,6 +7,7 @@ import {
   beginSetup,
   canEdit,
   canSee,
+  visibleSites,
   completeSetup,
   createUser,
   endAllSessions,
@@ -238,9 +239,9 @@ describe("many sign-ins at once (security audit 3, finding 4)", () => {
 describe("the public summary's settings", () => {
   it("are off until set, keep only whole site ids, and say what changed", () => {
     const db = fresh();
-    expect(publicSettings(db)).toEqual({ enabled: false, owner: "", contactName: "", contactEmail: "", allSites: false, siteIds: [], proofPages: [] });
+    expect(publicSettings(db)).toEqual({ enabled: false, owner: "", contactName: "", contactEmail: "", allSites: false, siteIds: [], filesUnnamed: [], proofPages: [] });
     expect(setPublicSettings(db, { enabled: true, owner: " Example Agency ", contactName: "Ada", contactEmail: "ada@example.org", siteIds: [3, 1, 3, 0, 2.5] })).toEqual(["enabled", "owner", "contactName", "contactEmail", "site 1 shown", "site 3 shown"]);
-    expect(publicSettings(db)).toEqual({ enabled: true, owner: "Example Agency", contactName: "Ada", contactEmail: "ada@example.org", allSites: false, siteIds: [1, 3], proofPages: [] });
+    expect(publicSettings(db)).toEqual({ enabled: true, owner: "Example Agency", contactName: "Ada", contactEmail: "ada@example.org", allSites: false, siteIds: [1, 3], filesUnnamed: [], proofPages: [] });
     expect(setPublicSettings(db, { allSites: true })).toEqual(["allSites"]);
     expect(publicSettings(db).allSites).toBe(true);
     setPublicSettings(db, { allSites: false });
@@ -256,11 +257,13 @@ describe("the public summary's settings", () => {
 
   it("drop a site that has been deleted, so a new site with its number is not public", () => {
     const db = fresh();
-    setPublicSettings(db, { enabled: true, siteIds: [4, 5] });
+    setPublicSettings(db, { enabled: true, siteIds: [4, 5], filesUnnamed: [4, 6] });
     forgetSite(db, 4);
+    expect(publicSettings(db).filesUnnamed).toEqual([6]);
     expect(publicSettings(db).siteIds).toEqual([5]);
     expect(reconcileSites(db, [])).toContain(5);
     expect(publicSettings(db).siteIds).toEqual([]);
+    expect(publicSettings(db).filesUnnamed).toEqual([]);
   });
 });
 
@@ -311,14 +314,15 @@ describe("sessions", () => {
 });
 
 describe("roles and site access", () => {
-  it("admins see and change every site; editors and viewers only theirs; viewers change nothing", async () => {
+  it("admins see and change every site; editors only theirs; auditors see every site and change none", async () => {
     const db = fresh();
     const ada = await admin(db);
     const ed = await createUser(db, { email: "ed@example.org", name: "Ed", role: "editor", password: GOOD, siteIds: [1] });
     const vi = await createUser(db, { email: "vi@example.org", name: "Vi", role: "viewer", password: GOOD, siteIds: [1] });
     expect([canSee(db, ada, 2), canEdit(db, ada, 2)]).toEqual([true, true]);
     expect([canSee(db, ed, 1), canEdit(db, ed, 1), canSee(db, ed, 2), canEdit(db, ed, 2)]).toEqual([true, true, false, false]);
-    expect([canSee(db, vi, 1), canEdit(db, vi, 1), canSee(db, vi, 2)]).toEqual([true, false, false]);
+    expect([canSee(db, vi, 1), canEdit(db, vi, 1), canSee(db, vi, 2), canEdit(db, vi, 2), visibleSites(db, vi)]).toEqual([true, false, true, false, null]);
+    expect(visibleSites(db, ed)).toEqual([1]);
   });
 
   it("never leaves the instance without an admin", async () => {
@@ -427,7 +431,8 @@ describe("after review", () => {
     const second = acceptInvitation(db, two.token, { name: "Two", password: GOOD });
     forgetSite(db, 7);
     const user = await second;
-    expect([canSee(db, user, 7), canSee(db, user, 8)]).toEqual([false, true]);
+    // An auditor sees every site there is; the access list, which a role change would bring back, has no trace of it.
+    expect(db.prepare("select site_id from site_access where user_id = ?").all(user.id)).toEqual([{ site_id: 8 }]);
     // Two people with the same link: one account.
     const three = invite(db, { email: "three@example.org", role: "viewer", createdBy: ada.id });
     const both = await Promise.allSettled([acceptInvitation(db, three.token, { name: "A", password: GOOD }), acceptInvitation(db, three.token, { name: "B", password: GOOD })]);

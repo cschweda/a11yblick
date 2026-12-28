@@ -1,11 +1,11 @@
 import { core } from "../../../../utils/core";
 import { sendCsv } from "../../../../utils/csv";
 import { heavyHandler } from "../../../../utils/heavy";
-import { adminOf, fail, num, record } from "../../../../utils/http";
+import { fail, num, readerOf, record } from "../../../../utils/http";
 
 // Every row of the answer to one of the auditor's questions, as a file.
 export default heavyHandler(async (event) => {
-  adminOf(event);
+  readerOf(event);
   const { db, lib } = await core();
   const siteId = num(getQuery(event).site);
   const id = getRouterParam(event, "id") ?? "";

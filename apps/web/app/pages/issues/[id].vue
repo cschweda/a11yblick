@@ -12,7 +12,7 @@ interface Example {
   height: number;
   mark: { n: number; x: number; y: number; w: number; h: number };
 }
-const { data, refresh, reread } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; canEdit: boolean; issue: IssueDetail; example: Example | null; seen: Record<number, { shot: Pick<Example, "at" | "width" | "height">; place: Omit<Example["mark"], "n"> }>; pageSize: number; where: { id: number; url: string }[]; rescanPages: number; scanning: Scanning | null; progress: Progress }>(`/api/issues/${id}`, () => ({ page: route.query.page }));
+const { data, refresh, reread } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; canEdit: boolean; isAdmin: boolean; issue: IssueDetail; example: Example | null; seen: Record<number, { shot: Pick<Example, "at" | "width" | "height">; place: Omit<Example["mark"], "n"> }>; pageSize: number; where: { id: number; url: string }[]; rescanPages: number; scanning: Scanning | null; progress: Progress }>(`/api/issues/${id}`, () => ({ page: route.query.page }));
 const start = useListStart(() => data.value.pageSize);
 const issue = computed(() => data.value.issue);
 // Both engines, side by side: each one's rule for this, and whether it reported it on this site.
@@ -161,7 +161,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
       </div>
     </div>
 
-    <section v-if="data.canEdit && issue.state !== 'fixed' && issue.state !== 'not-reported' && issue.state !== 'page-gone'" class="section panel noprint" aria-labelledby="decide-h">
+    <section v-if="data.isAdmin && issue.state !== 'fixed' && issue.state !== 'not-reported' && issue.state !== 'page-gone'" class="section panel noprint" aria-labelledby="decide-h">
       <h2 id="decide-h">Your decision</h2>
       <template v-if="issue.state === 'open'">
         <p class="muted">Fixing the page is the only thing that marks an issue fixed. If the engines are wrong about it, or it is known and waiting, say so here; every decision is recorded with your name.</p>
@@ -183,6 +183,8 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
         <UButton color="neutral" variant="outline" :disabled="busy" @click="mark('open')">Withdraw the decision and reopen</UButton>
       </template>
     </section>
+
+    <NeedsLevel v-if="!data.isAdmin" class="noprint" can="Acknowledging an issue or marking it a false positive" level="Admin" />
 
     <NotesPanel :site-id="data.site.id" :about="`issue:${id}`" :what="issue.title" />
 

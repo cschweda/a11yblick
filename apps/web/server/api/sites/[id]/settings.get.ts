@@ -2,13 +2,18 @@ import { core } from "../../../utils/core";
 import { siteOf } from "../../../utils/http";
 
 export default defineEventHandler(async (event) => {
-  const { site, siteId, canEdit, isAdmin } = await siteOf(event);
-  const { db, lib } = await core();
+  const { site, siteId, canEdit, isAdmin, isSuper } = await siteOf(event);
+  const { db, lib, accounts, auth } = await core();
   const scope = lib.storedRecord(site.scope);
   const texts = (text: string | null) => lib.storedTexts(lib.stored(text));
   return {
     canEdit,
     isAdmin,
+    isSuper,
+    // Whether a webhook is kept, and for which project; never the webhook, which is a secret.
+    rebuildProject: isSuper ? (auth.rebuildHook(accounts, siteId)?.project ?? null) : null,
+    // Whether the public summary may name its files.
+    fileNames: !auth.publicSettings(accounts).filesUnnamed.includes(siteId),
     // Until its first scan is asked for, the screen puts that first.
     neverScanned: !db.prepare("select 1 from scans where site_id = ? union all select 1 from scan_requests where site_id = ? limit 1").get(siteId, siteId),
     settings: {

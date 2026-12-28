@@ -10,6 +10,8 @@ export default heavyHandler(async (event) => {
   return lib.oneRead(db, () => ({
     site: { id: site.id, name: site.name, baseUrl: site.base_url },
     canEdit,
+    rebuildOn: isAdmin && auth.rebuildHook(accounts, siteId) !== null,
+    rebuild: isAdmin ? auth.rebuildOf(accounts, siteId) : null,
     isAdmin,
     overview: lib.siteOverview(db, siteId),
     externalFiles: isExternal && lib.externalLinked(db, siteId, isExternal),

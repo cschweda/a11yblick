@@ -63,8 +63,9 @@ export { exportImages, imagePages, imageReport, imageRows, PDF_NOTE } from "./im
 export { oneRead } from "./one-read.ts";
 export { externalTo } from "./file-servers.ts";
 export type { IsExternal } from "./file-servers.ts";
-export { dueFiles, exportFiles, externalLinked, fileDetail, fileKind, fileList, fileName, filesLinked, gradeDue, keepFileFacts, keepGrade, recordFiles } from "./files.ts";
-export type { FileFilter, FileGrade, FileKind, GradeAnswer, FileList, FileRow } from "./files.ts";
+export type { Rebuild } from "./rebuilds.ts";
+export { dueFiles, exportFiles, externalLinked, fileDetail, fileKind, fileList, fileName, filesLinked, gradeDue, keepFileFacts, keepGrade, publicFiles, recordFiles } from "./files.ts";
+export type { FileFilter, FileGrade, FileKind, GradeAnswer, FileList, PublicFile, FileRow } from "./files.ts";
 export { othersReport } from "./others.ts";
 export type { EmbeddedTests } from "./embeds.ts";
 export type { OthersFailure, OthersPage, OthersReport } from "./others.ts";

@@ -46,7 +46,7 @@ If an issue you fixed comes back later, it is labelled **Came back**. That usual
 
 ## 5. When the scanner is wrong
 
-It sometimes is. Open the issue and, under **Your decision**:
+It sometimes is. Marking that is an admin's, because it takes a failure out of the score. As an editor, write a note on the issue saying why, and tell an admin. An admin opens the issue and, under **Your decision**:
 
 - **Mark it a false positive** if the page is right and the scanner is mistaken. Say why in a sentence. The issue leaves the score, and is counted on the overview as a decision made by a person, with your name, so anyone can check it later.
 - **Acknowledge it** if it is real but cannot be fixed yet. Nothing about the score changes; it is just marked as known.

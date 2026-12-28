@@ -7,6 +7,8 @@ interface Sys {
 }
 const { data, refresh } = await usePageData<Sys>("/api/admin/system");
 // The servers that hold the organization's own files: one on a line.
+const me = useMe();
+const isSuper = computed(() => me.value?.user.role === "superadmin");
 const servers = ref(data.value.ownFileServers.join("\n"));
 const said = ref("");
 const error = ref("");
@@ -46,12 +48,13 @@ const line = (x: unknown) => (typeof x === "string" ? x : JSON.stringify(x));
       </div>
       <form class="col-8 form" @submit.prevent="saveServers">
         <div class="field"><label for="fs-list">Servers, one on each line</label>
-          <textarea id="fs-list" v-model="servers" rows="4" class="inp mono" spellcheck="false" autocapitalize="off" aria-describedby="fs-hint" />
+          <textarea id="fs-list" v-model="servers" :disabled="!isSuper" rows="4" class="inp mono" spellcheck="false" autocapitalize="off" aria-describedby="fs-hint" />
           <p id="fs-hint" class="hint">For example files.example.org. A name also covers every server under it: example.org covers files.example.org. The addresses of the monitored sites count without being named. While the list is empty, no file is marked.</p>
         </div>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <p role="status">{{ said }}</p>
-        <div><UButton type="submit">Save</UButton></div>
+        <div v-if="isSuper"><UButton type="submit">Save</UButton></div>
+        <NeedsLevel v-else can="Changing this" level="Superadmin" />
       </form>
     </section>
     <section class="section panel" aria-labelledby="al-h">

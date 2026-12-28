@@ -1,10 +1,10 @@
 import { core } from "../../utils/core";
-import { adminOf, fail, record } from "../../utils/http";
+import { fail, record, superOf } from "../../utils/http";
 
 // The servers that hold the organization's own files (design §17.2). It
 // changes how files are marked, and nothing about scans, grades or scores.
 export default defineEventHandler(async (event) => {
-  adminOf(event);
+  superOf(event);
   const body = ((await readBody(event)) ?? {}) as Record<string, unknown>;
   const { accounts, auth } = await core();
   const servers = body.servers;

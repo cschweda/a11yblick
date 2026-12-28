@@ -1,0 +1,81 @@
+import type { Db } from "./open.ts";
+
+// Rebuilding a site before it is scanned (design §17.3). A site built ahead
+// of time shows new content only after a build. Whoever holds the address of
+// a build hook can start one: it is a secret, kept in the accounts database,
+// which the worker cannot open, and is never sent to a browser.
+
+const HOOK = "rebuild-hook:";
+const STATE = "rebuild:";
+
+export interface RebuildHook {
+  /** the secret address that starts a build */
+  hook: string;
+  /** Netlify's id of the project, which its public status badge goes by */
+  project: string;
+}
+export interface Rebuild {
+  state: "building" | "done" | "failed";
+  /** who asked: their email address, name and role at the time */
+  by: string;
+  byName: string;
+  byRole: "superadmin" | "admin" | "editor" | "viewer";
+  askedAt: string;
+  /** the build has been seen under way */
+  seen: boolean;
+  endedAt: string | null;
+  /** why it ended without a scan */
+  why: string | null;
+  /** the site after a rebuild that ended without a scan: as it was, perhaps as it was, or rebuilt and only the scan is missing */
+  site: "unchanged" | "unknown" | "rebuilt" | null;
+}
+
+const read = (accounts: Db, key: string): Record<string, unknown> | null => {
+  const row = accounts.prepare("select value from settings where key = ?").get(key) as { value: string } | undefined;
+  try {
+    const value = JSON.parse(row?.value ?? "null") as unknown;
+    return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+};
+const write = (accounts: Db, key: string, value: unknown): void =>
+  void accounts.prepare("insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value").run(key, JSON.stringify(value));
+
+/** A Netlify build hook's address, without anything after it; null when it is not one. No other address is ever asked. */
+export const hookAddress = (input: string): string | null => /^https:\/\/api\.netlify\.com\/build_hooks\/[A-Za-z0-9]{10,64}(?=$|\?)/.exec(input.trim())?.[0] ?? null;
+export const projectId = (input: string): string | null => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.exec(input.trim().toLowerCase())?.[0] ?? null;
+
+/** What starts a site's build; null when nothing was entered. */
+export function rebuildHook(accounts: Db, siteId: number): RebuildHook | null {
+  const kept = read(accounts, HOOK + siteId);
+  const hook = hookAddress(String(kept?.hook ?? ""));
+  const project = projectId(String(kept?.project ?? ""));
+  return hook && project ? { hook, project } : null;
+}
+
+/** Enter it. An empty hook keeps the one already there. */
+export function setRebuildHook(accounts: Db, siteId: number, input: { hook: string; project: string }): void {
+  const hook = input.hook.trim() ? hookAddress(input.hook) : (rebuildHook(accounts, siteId)?.hook ?? null);
+  // The address is not repeated: it may be a true one with a slip in it.
+  if (!hook) throw new Error("That is not the address of a Netlify build hook. It starts with https://api.netlify.com/build_hooks/.");
+  const project = projectId(input.project);
+  if (!project) throw new Error("That is not a Netlify project ID. It has 36 characters, in five groups with dashes between them.");
+  write(accounts, HOOK + siteId, { hook, project });
+}
+
+/** Take the hook away, and what is known of the last rebuild. */
+export function forgetRebuilds(accounts: Db, siteId: number): void {
+  accounts.prepare("delete from settings where key in (?, ?)").run(HOOK + siteId, STATE + siteId);
+}
+
+/** The last rebuild asked for here; null when there was none. */
+export const rebuildOf = (accounts: Db, siteId: number): Rebuild | null => read(accounts, STATE + siteId) as Rebuild | null;
+export const keepRebuild = (accounts: Db, siteId: number, rebuild: Rebuild): void => write(accounts, STATE + siteId, rebuild);
+
+/** The sites whose rebuild has not ended: kept, so that a restart of the web app loses none. */
+export function rebuildsUnderWay(accounts: Db): { siteId: number; rebuild: Rebuild }[] {
+  return (accounts.prepare("select key from settings where key glob ?").all(`${STATE}*`) as { key: string }[])
+    .map(({ key }) => ({ siteId: Number(key.slice(STATE.length)), rebuild: read(accounts, key) as Rebuild | null }))
+    .filter((r): r is { siteId: number; rebuild: Rebuild } => r.rebuild?.state === "building");
+}

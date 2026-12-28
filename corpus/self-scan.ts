@@ -84,7 +84,10 @@ r.db
   .run(r.siteId, page.id, scan.id, scan.id);
 // Files the page links to: one there, one gone, one not asked about yet, one on another organization's server.
 auth.setOwnFileServers(accounts, ["files.example.org"]);
-recordFiles(r.db, r.siteId, page.id, ["https://files.example.org/uploads/annual-report-with-a-very-long-name-that-must-wrap_3033aa649b.pdf", "https://files.example.org/uploads/form.docx", "https://files.example.org/uploads/budget.xlsx", "https://files.example.org/uploads/closed.pdf", "https://budget.example.gov/documents/zz-state-budget-book.pdf"], ["https://files.example.org/uploads/closed.pdf"]);
+// A webhook that starts nothing: no rebuild is under way, so Netlify is never asked.
+auth.setRebuildHook(accounts, r.siteId, { hook: "https://api.netlify.com/build_hooks/0123456789abcdef01234567", project: "00000000-1111-4222-8333-444444444444" });
+auth.keepRebuild(accounts, r.siteId, { state: "failed", by: admin.email, byName: "Self Scan", byRole: "superadmin", askedAt: "2026-12-28T18:00:00Z", seen: true, endedAt: "2026-12-28T18:04:00Z", why: "The build failed on Netlify.", site: "unchanged" });
+recordFiles(r.db, r.siteId, page.id, ["https://files.example.org/uploads/annual-report-with-a-very-long-name-that-must-wrap_3033aa649b.pdf", "https://files.example.org/uploads/form.docx", "https://files.example.org/uploads/budget.xlsx", "https://files.example.org/uploads/closed.pdf", "https://budget.example.gov/documents/zz-state-budget-book.pdf", ...Array.from({ length: 12 }, (_, i) => `https://files.example.org/uploads/minutes-${i + 1}.pdf`)], ["https://files.example.org/uploads/closed.pdf"]);
 const files = fileList(r.db, r.siteId, { sort: "name" }).rows;
 keepFileFacts(r.db, files[0]!.id, { answer: "file", httpStatus: 200, size: 1_331_893, modifiedAt: "2026-11-14T21:15:51.000Z", problem: null });
 keepFileFacts(r.db, files[2]!.id, { answer: "missing", httpStatus: 404, size: null, modifiedAt: null, problem: null });

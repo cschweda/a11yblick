@@ -1,5 +1,5 @@
 import { core } from "../../../utils/core";
-import { mayDecide } from "../../../utils/decisions";
+import { mayDecide, mayTakeAllBack } from "../../../utils/decisions";
 import { heavyHandler } from "../../../utils/heavy";
 import { shownIn } from "../../../utils/shown-in";
 import { attempt, fail, oneOf, record, sessionOf, siteOf } from "../../../utils/http";
@@ -13,6 +13,7 @@ export default heavyHandler(async (event) => {
   const body = ((await readBody(event)) ?? {}) as Record<string, unknown>;
   const verdict = oneOf(body.verdict, ["pass", "unreviewed"] as const);
   if (!verdict) return fail(400, "Say whether to pass them or take the passes back.");
+  mayTakeAllBack(event, verdict);
   const shown = verdict === "pass" ? shownIn(body) : "";
   const group = typeof body.group === "string" && /^[0-9a-f]{16}$/.test(body.group) ? body.group : "";
   if (verdict === "pass" && !group) return fail(400, "Say which group.");

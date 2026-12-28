@@ -11,7 +11,7 @@ export default heavyHandler(async (event) => {
   const itemId = idParam(event);
   const row = db.prepare("select site_id from review_items where id = ?").get(itemId) as { site_id: number } | undefined;
   if (!row) return fail(404, "Not found.");
-  await siteOf(event, "edit", row.site_id);
+  const { isAdmin } = await siteOf(event, "edit", row.site_id);
   const body = ((await readBody(event)) ?? {}) as Record<string, unknown>;
   const verdict = oneOf(body.verdict, ["pass", "fail", "unreviewed"] as const);
   if (!verdict) return fail(400, "Choose pass or fail.");
@@ -20,7 +20,7 @@ export default heavyHandler(async (event) => {
   // A pass is for what the person saw: a scan may have found something else there since.
   const shown = verdict === "pass" ? shownIn(body) : undefined;
   mayDecide(event);
-  const { items } = await attempt(() => lib.setVerdict(db, itemId, verdict, session.user.email, text(body.note, 1000), { everywhere, shown }));
+  const { items } = await attempt(() => lib.setVerdict(db, itemId, verdict, session.user.email, text(body.note, 1000), { everywhere, shown, ownOnly: !isAdmin }));
   await record(event, "review.verdict", `review:${itemId}`, { site: row.site_id, verdict, ...(everywhere ? { items } : {}) });
   return { ok: true, items };
 });

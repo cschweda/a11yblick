@@ -11,9 +11,9 @@ const said = ref("");
 const siteName = (id: number) => data.value.sites.find((s) => s.id === id)?.name ?? `Site ${id}`;
 
 const ROLE_MEANS: Record<U["role"], string> = {
-  viewer: "Auditor: reads everything on screen for the sites they are given. No scans, no settings, no downloads.",
-  editor: "Editor: on the sites they are given, also scans, reviews, downloads reports and changes settings.",
-  admin: "Admin: every site, adding sites, and the admin screens. Not people, the public summary, or deleting a site.",
+  viewer: "Auditor: reads every site: scores, issues, files and their grades, settings, evidence and the ledger. Prints and downloads reports. Changes and starts nothing.",
+  editor: "Editor: on the sites they are given, also scans what changed or single pages, passes or fails items under Needs review, writes notes, and downloads and shares reports. No full scans, no rebuilds, no settings, no false positives on issues.",
+  admin: "Admin: every site, adding sites, their settings, full scans, rebuilds, false positives, and the admin screens. Not people, the public summary, settings of the whole app, webhooks, or deleting a site.",
   superadmin: "Superadmin: everything.",
 };
 const invite = reactive({ email: "", role: "viewer", siteIds: [] as number[] });
@@ -132,7 +132,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
                 <td class="count num">{{ fmtInt(nth + 1) }}</td>
                 <th scope="row">{{ u.name }}<div class="small muted" style="font-weight: 400">{{ u.email }}</div></th>
                 <td>{{ roleWord(u.role) }}</td>
-                <td class="small">{{ seesAll(u.role) ? "All sites" : u.siteIds.map(siteName).join(", ") || "None yet" }}</td>
+                <td class="small">{{ readsAll(u.role) ? "All sites" : u.siteIds.map(siteName).join(", ") || "None yet" }}</td>
                 <td class="small">
                   {{ u.disabled_at ? "Disabled" : "Active" }}<template v-if="u.sessions"> · {{ plural(u.sessions, "session") }}</template>
                   <div>Two-step sign-in {{ u.two_step ? "on" : "off" }}</div>
@@ -147,7 +147,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
                     <div class="field"><label :for="`r-${u.id}`">Role</label>
                       <select :id="`r-${u.id}`" v-model="edit.role" class="sel"><option value="viewer">Auditor</option><option value="editor">Editor</option><option value="admin">Admin</option><option value="superadmin">Superadmin</option></select></div>
                     <p class="hint" style="max-width: 34rem">{{ ROLE_MEANS[edit.role] }}</p>
-                    <fieldset v-if="!seesAll(edit.role)"><legend class="label">Sites</legend>
+                    <fieldset v-if="!readsAll(edit.role)"><legend class="label">Sites</legend>
                       <label v-for="s in data.sites" :key="s.id" class="check"><input v-model="edit.siteIds" type="checkbox" :value="s.id" /> {{ s.name }}</label>
                       <p v-if="data.sites.length === 0" class="small muted">There are no sites yet.</p>
                     </fieldset>
@@ -198,7 +198,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
           <div class="field"><label for="i-email">Email address</label><input id="i-email" v-model="invite.email" class="inp full" type="email" required autocapitalize="none" /></div>
           <div class="field"><label for="i-role">Role</label><select id="i-role" v-model="invite.role" class="sel"><option value="viewer">Auditor</option><option value="editor">Editor</option><option value="admin">Admin</option><option value="superadmin">Superadmin</option></select></div>
           <p class="hint" style="max-width: 34rem">{{ ROLE_MEANS[invite.role as U["role"]] }}</p>
-          <fieldset v-if="!seesAll(invite.role) && data.sites.length"><legend class="label">Sites</legend>
+          <fieldset v-if="!readsAll(invite.role) && data.sites.length"><legend class="label">Sites</legend>
             <label v-for="s in data.sites" :key="s.id" class="check"><input v-model="invite.siteIds" type="checkbox" :value="s.id" /> {{ s.name }}</label>
           </fieldset>
           <div><UButton type="submit">Make the invitation link</UButton></div>
