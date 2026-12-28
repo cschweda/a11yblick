@@ -6,6 +6,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.65] - 2026-12-28
+
+### Added
+
+- **Files on another organization’s server are marked “External”.** An admin names the servers that hold the organization’s own files (Admin, System). A file on any other server, apart from the addresses of the monitored sites, is marked with a red dot, the word and the name of its server; the organization’s own have a green dot and “Ours”. External files have their own filter, figure and column in the CSV, and are counted apart on the Sites screen and the site’s overview. They stay in the list, because visitors reach them from the site’s pages. Nothing changes about scans, grades or scores.
+
 ## [1.0.64] - 2026-12-28
 
 ### Fixed

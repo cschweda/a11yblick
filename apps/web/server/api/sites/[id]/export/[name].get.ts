@@ -31,7 +31,7 @@ export default heavyHandler(async (event) => {
             : name === "images-to-fix"
               ? lib.exportImages(db, siteId)
               : name === "files"
-                ? lib.exportFiles(db, siteId, fileFilter(event), new Date(), (address) => ownFileReport(address))
+                ? lib.exportFiles(db, siteId, fileFilter(event), new Date(), (address) => ownFileReport(address), lib.externalTo(db, auth.ownFileServers(accounts)))
               : name === "manual-approvals"
                 ? lib.exportApprovals(db, siteId, approvalFilter(event))
               : name === "screen-reader"

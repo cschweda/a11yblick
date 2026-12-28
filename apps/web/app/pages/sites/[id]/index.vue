@@ -3,7 +3,7 @@ const mayDownload = useMayDownload();
 import type { SiteOverview, SiteStatus, SpotCheck, SiteReadings, CrossFigures } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
-const { data, refresh } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; canEdit: boolean; isAdmin: boolean; overview: SiteOverview; status: SiteStatus; spotChecks: SpotCheck[]; readings: SiteReadings | null; cross: CrossFigures | null }>(`/api/sites/${id}`, undefined, overviewKey(id));
+const { data, refresh } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; canEdit: boolean; isAdmin: boolean; overview: SiteOverview; externalFiles: number | null; status: SiteStatus; spotChecks: SpotCheck[]; readings: SiteReadings | null; cross: CrossFigures | null }>(`/api/sites/${id}`, undefined, overviewKey(id));
 const { statuses } = useLive();
 const status = computed(() => statuses.value[id] ?? data.value.status);
 const o = computed(() => data.value.overview);
@@ -121,7 +121,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
               <dt>Files linked</dt>
               <template v-if="o.files">
                 <dd><NuxtLink :to="`/sites/${id}/files`" class="figure plain">{{ fmtInt(o.files.count) }}</NuxtLink></dd>
-                <dd class="small muted">PDF, Word, Excel and PowerPoint files that the pages visibly link to. Not in the score.<template v-if="!o.files.complete"> Not every page has been read for files yet.</template><template v-if="o.files.count"> <NuxtLink :to="`/sites/${id}/files`">See each file and its page</NuxtLink></template></dd>
+                <dd class="small muted">PDF, Word, Excel and PowerPoint files that the pages visibly link to<template v-if="data.externalFiles">, {{ fmtInt(data.externalFiles) }} of them external: on another organization’s server</template>. Not in the score.<template v-if="!o.files.complete"> Not every page has been read for files yet.</template><template v-if="o.files.count"> <NuxtLink :to="`/sites/${id}/files`">See each file and its page</NuxtLink></template></dd>
               </template>
               <dd v-else class="small muted">{{ FILES_NOT_COUNTED }}</dd>
             </div>

@@ -536,6 +536,27 @@ describe("roles", () => {
     }
   });
 
+  it("lets admins name the servers that hold the organization's files, on the record, and marks files elsewhere external", async () => {
+    const put = (as: Who, servers: unknown) => call("/api/admin/file-servers", { as, method: "PUT", body: { servers } });
+    for (const as of [who.viewer, who.editor]) expect((await put(as, ["cms.example.net"])).status).toBe(403);
+    expect((await put(who.admin, ["gov"])).status).toBe(400);
+    expect((await put(who.admin, "cms.example.net")).status).toBe(400);
+    const page = db.prepare("insert into pages (site_id, url, first_seen, last_seen) values (?, 'https://a.example.org/whose-files', '2026-12-28T00:00:00Z', '2026-12-28T00:00:00Z') returning id").get(siteA) as { id: number };
+    recordFiles(db, siteA, page.id, ["https://v3.cms.example.net/ours.pdf", "https://elsewhere.test/theirs.pdf"]);
+    try {
+      expect(await (await put(who.admin, ["cms.example.net"])).json()).toMatchObject({ servers: ["cms.example.net"] });
+      expect(JSON.stringify(auth.auditLog(accounts, { limit: 20 }))).toContain("files.own-servers");
+      const names = async (whose: string) => ((await (await call(`/api/sites/${siteA}/files?whose=${whose}`, { as: who.viewer })).json()) as { rows: { name: string }[] }).rows.map((f) => f.name);
+      expect(await names("external")).toContain("theirs.pdf");
+      expect(await names("external")).not.toContain("ours.pdf");
+      expect(await names("own")).toContain("ours.pdf");
+      expect(await (await call("/admin/system", { as: who.admin })).text()).toContain("Our file servers");
+    } finally {
+      expect((await put(who.admin, [])).status).toBe(200);
+      recordFiles(db, siteA, page.id, []);
+      db.prepare("delete from pages where id = ?").run(page.id);
+    }
+  });
   it("shows a site's files, and one file, to those who may see the site, and to nobody through another site", async () => {
     const page = db.prepare("insert into pages (site_id, url, first_seen, last_seen) values (?, 'https://a.example.org/files-test', '2026-12-28T00:00:00Z', '2026-12-28T00:00:00Z') returning id").get(siteA) as { id: number };
     recordFiles(db, siteA, page.id, ["https://files.example.org/plan.pdf", "https://files.example.org/form.docx"]);

@@ -27,10 +27,14 @@ export function filesHeading(list: { files: number; pagesRead: number; pagesInAl
 }
 
 /** What stands under a site's number of files. */
-export function filesNote(files: { count: number; complete: boolean }): string {
-  if (!files.complete) return "So far: not every page has been read for files. Not in the score.";
-  return files.count === 0 ? "No page visibly links to a file." : "Not in the score";
+export function filesNote(files: { count: number; complete: boolean }, external: number | null = null): string {
+  const others = external ? `${fmtInt(external)} external. ` : "";
+  if (!files.complete) return `${others}So far: not every page has been read for files. Not in the score.`;
+  return files.count === 0 ? "No page visibly links to a file." : others ? `${others}Not in the score.` : "Not in the score";
 }
+
+/** The server an address is on. */
+export const serverOf = (url: string): string => URL.parse(url)?.host ?? "";
 
 /** Instead of a number, for a site none of whose pages has been read for files. */
 export const FILES_NOT_COUNTED = "Not counted yet. The next full scan counts them.";

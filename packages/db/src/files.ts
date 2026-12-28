@@ -2,6 +2,7 @@ import config from "../../../a11yblick.config.ts";
 import { normalizeUrl } from "@a11yblick/scan-core/light";
 import type { FileFacts } from "@a11yblick/scan-core/light";
 import type { Db } from "./open.ts";
+import type { IsExternal } from "./file-servers.ts";
 import { PAGE_GONE } from "./store.ts";
 import { csv, latestPages, scoreShown } from "./views.ts";
 import type { Csv } from "./views.ts";
@@ -198,6 +199,8 @@ export interface FileRow {
   grade: FileGrade | null;
   /** why it has no grade, when that is known */
   notGraded: string | null;
+  /** on a server that is not the organization's; null while nobody has said which are (file-servers.ts) */
+  external: boolean | null;
 }
 
 export interface FileFilter {
@@ -208,6 +211,8 @@ export interface FileFilter {
   answer?: "broken" | "unknown";
   /** one grade, or "none" */
   grade?: string;
+  /** on the organization's own servers, or on others */
+  whose?: "own" | "external";
   q?: string;
   sort?: string;
   dir?: "asc" | "desc";
@@ -224,6 +229,8 @@ export interface FileList {
   /** files linked only from hidden parts of pages: in no other figure here */
   hiddenOnly: number;
   kinds: Record<FileKind, number>;
+  /** files on servers that are not the organization's; null while nobody has said which are */
+  external: number | null;
   /** files not found where the links to them lead */
   broken: number;
   /** as many as are kept for one site or read on one page: there may be more */
@@ -257,19 +264,19 @@ const SORTS = new Map<string, (f: FileRow) => string | number | null>([
   ["grade", (f) => f.grade?.score ?? null],
 ]);
 
-function allFiles(db: Db, siteId: number): FileRow[] {
+function allFiles(db: Db, siteId: number, isExternal: IsExternal | null): FileRow[] {
   const rows = db
     .prepare(`select f.*, sum(l.shown) as pages, sum(1 - l.shown) as hidden_pages, min((1 - l.shown) || p.url) as page_url, p.id as page_id from ${LINKS} join files f on f.id = l.file_id where f.site_id = ? group by f.id`)
     .all(siteId) as { id: number; url: string; kind: FileKind; pages: number; hidden_pages: number; first_seen_at: string; answer: FileRow["answer"]; http_status: number | null; size: number | null; modified_at: string | null; checked_at: string | null; problem: string | null; page_url: string; page_id: number; grade: string | null; grade_score: number; graded_at: string; report_url: string | null; grade_stale: number; not_graded: string | null }[];
   // One minimum in a query: SQLite then gives the other columns of the row it is from, so the id is that page's.
-  return rows.map((f) => ({ id: f.id, url: f.url, name: fileName(f.url), kind: f.kind, pages: f.pages, hiddenPages: f.hidden_pages, firstSeen: f.first_seen_at, answer: f.answer, httpStatus: f.http_status, size: f.size, modifiedAt: f.modified_at, checkedAt: f.checked_at, problem: f.problem, page: { id: f.page_id, url: f.page_url.slice(1) }, grade: f.grade === null || isBroken(f) ? null : { grade: f.grade, score: f.grade_score, reportUrl: f.report_url, at: f.graded_at, changedSince: f.grade_stale === 1 }, notGraded: f.not_graded }));
+  return rows.map((f) => ({ id: f.id, url: f.url, name: fileName(f.url), kind: f.kind, pages: f.pages, hiddenPages: f.hidden_pages, firstSeen: f.first_seen_at, answer: f.answer, httpStatus: f.http_status, size: f.size, modifiedAt: f.modified_at, checkedAt: f.checked_at, problem: f.problem, page: { id: f.page_id, url: f.page_url.slice(1) }, grade: f.grade === null || isBroken(f) ? null : { grade: f.grade, score: f.grade_score, reportUrl: f.report_url, at: f.graded_at, changedSince: f.grade_stale === 1 }, notGraded: f.not_graded, external: isExternal && isExternal(f.url) }));
 }
 
-export function fileList(db: Db, siteId: number, filter: FileFilter = {}): FileList {
-  const met = allFiles(db, siteId);
+export function fileList(db: Db, siteId: number, filter: FileFilter = {}, isExternal: IsExternal | null = null): FileList {
+  const met = allFiles(db, siteId, isExternal);
   const every = met.filter((f) => f.pages > 0);
   const q = filter.q?.trim().toLowerCase();
-  const rows = (filter.hidden ? met.filter((f) => f.pages === 0) : every).filter((f) => (!filter.kind || f.kind === filter.kind) && (!filter.answer || (filter.answer === "broken" ? isBroken(f) : f.answer === "unknown")) && (!filter.grade || (filter.grade === "none" ? !f.grade && !isBroken(f) : f.grade?.grade === filter.grade)) && (!q || f.url.toLowerCase().includes(q) || f.name.toLowerCase().includes(q)));
+  const rows = (filter.hidden ? met.filter((f) => f.pages === 0) : every).filter((f) => (!filter.kind || f.kind === filter.kind) && (!filter.whose || !isExternal || f.external === (filter.whose === "external")) && (!filter.answer || (filter.answer === "broken" ? isBroken(f) : f.answer === "unknown")) && (!filter.grade || (filter.grade === "none" ? !f.grade && !isBroken(f) : f.grade?.grade === filter.grade)) && (!q || f.url.toLowerCase().includes(q) || f.name.toLowerCase().includes(q)));
   // The worst grade first, once there are grades.
   const sort = filter.sort && SORTS.has(filter.sort) ? filter.sort : every.some((f) => f.grade) ? "grade" : "pages";
   const dir = filter.dir ?? (sort === "pages" || sort === "size" ? "desc" : "asc");
@@ -299,6 +306,7 @@ export function fileList(db: Db, siteId: number, filter: FileFilter = {}): FileL
     hiddenOnly: met.length - every.length,
     full: met.length >= config.files.perSite || db.prepare("select 1 from pages where site_id = ? and links_cut = 1 limit 1").get(siteId) !== undefined,
     kinds,
+    external: isExternal && every.filter((f) => f.external).length,
     broken: every.filter(isBroken).length,
     waiting: every.filter((f) => f.answer === null).length,
     grades,
@@ -325,9 +333,16 @@ export function filesLinked(db: Db, siteId: number): { count: number; complete: 
   return { count, complete: !unread && !pagesNotRead && !pagesBeyond && wholeSite };
 }
 
+/** Of the files filesLinked() counts, those on servers that are not the organization's. */
+export function externalLinked(db: Db, siteId: number, isExternal: IsExternal): number {
+  const pages = JSON.stringify(latestPages(db, siteId).filter((p) => p.included && !p.setAside).map((p) => p.pageId));
+  const urls = db.prepare("select distinct f.id, f.url from file_links l join files f on f.id = l.file_id where l.shown = 1 and l.page_id in (select value from json_each(?))").all(pages) as { url: string }[];
+  return urls.filter((f) => isExternal(f.url)).length;
+}
+
 /** One file, with every page that links to it; null when it is not one of the site's. */
-export function fileDetail(db: Db, siteId: number, fileId: number): { file: FileRow; pages: { id: number; url: string; readAt: string; shown: boolean }[] } | null {
-  const file = allFiles(db, siteId).find((f) => f.id === fileId);
+export function fileDetail(db: Db, siteId: number, fileId: number, isExternal: IsExternal | null = null): { file: FileRow; pages: { id: number; url: string; readAt: string; shown: boolean }[] } | null {
+  const file = allFiles(db, siteId, isExternal).find((f) => f.id === fileId);
   if (!file) return null;
   const pages = db.prepare(`select p.id, p.url, p.links_read_at as readAt, l.shown from ${LINKS} where l.file_id = ? order by p.url`).all(fileId) as { id: number; url: string; readAt: string; shown: number }[];
   return { file, pages: pages.map((p) => ({ ...p, shown: p.shown === 1 })) };
@@ -337,12 +352,12 @@ const KIND_WORD: Record<FileKind, string> = { pdf: "PDF", word: "Word", excel: "
 const ANSWER_WORD = { file: "the file is there", missing: "not found", page: "opens a web page, not a file", unknown: "no clear answer" } as const;
 
 /** One row for each page that links to each file, so that every link is in it. */
-export function exportFiles(db: Db, siteId: number, filter: FileFilter = {}, now: Date = new Date(), own: (report: string) => string | null = (report) => report): Csv {
-  const { all } = fileList(db, siteId, filter);
+export function exportFiles(db: Db, siteId: number, filter: FileFilter = {}, now: Date = new Date(), own: (report: string) => string | null = (report) => report, isExternal: IsExternal | null = null): Csv {
+  const { all } = fileList(db, siteId, filter, isExternal);
   // Read a file at a time, as the download goes out: all the links of a large site at once would fill the memory.
   const linking = db.prepare(`select p.url, l.shown from ${LINKS} where l.file_id = ? order by p.url`);
   function* rows() {
-    for (const f of all) for (const page of linking.all(f.id) as { url: string; shown: number }[]) yield [f.name, KIND_WORD[f.kind], f.url, page.url, page.shown ? "yes" : "no", f.pages, f.modifiedAt ?? "", f.size ?? "", f.answer ? ANSWER_WORD[f.answer] : "not asked yet", f.grade?.grade ?? "", f.grade?.score ?? "", f.grade?.at ?? "", (f.grade?.reportUrl && own(f.grade.reportUrl)) ?? "", f.grade?.changedSince ? "the file has changed since it was graded" : (f.grade ? "" : (f.notGraded ?? "")), f.checkedAt ?? "", f.firstSeen];
+    for (const f of all) for (const page of linking.all(f.id) as { url: string; shown: number }[]) yield [f.name, KIND_WORD[f.kind], f.url, page.url, page.shown ? "yes" : "no", f.pages, f.modifiedAt ?? "", f.size ?? "", f.answer ? ANSWER_WORD[f.answer] : "not asked yet", f.grade?.grade ?? "", f.grade?.score ?? "", f.grade?.at ?? "", (f.grade?.reportUrl && own(f.grade.reportUrl)) ?? "", f.grade?.changedSince ? "the file has changed since it was graded" : (f.grade ? "" : (f.notGraded ?? "")), f.checkedAt ?? "", f.firstSeen, f.external === null ? "" : f.external ? "external" : "ours"];
   }
-  return csv(db, siteId, "files", ["file", "kind", "file address", "linked from", "link visible on that page", "pages that show a link to it", "date its server gives", "size in bytes", "what its server answered", "File Auditor grade", "File Auditor score", "graded at", "File Auditor report", "about the grade", "asked at", "first seen by a scan"], rows(), now);
+  return csv(db, siteId, "files", ["file", "kind", "file address", "linked from", "link visible on that page", "pages that show a link to it", "date its server gives", "size in bytes", "what its server answered", "File Auditor grade", "File Auditor score", "graded at", "File Auditor report", "about the grade", "asked at", "first seen by a scan", "whose server"], rows(), now);
 }
