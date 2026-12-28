@@ -4,17 +4,19 @@ import type { SiteStatus } from "@a11yblick/db";
 // A site's scan status, in sentences (design §6.4): when it was last
 // scanned, when it will be scanned next, and, while a scan is waiting or
 // running, that it is, how far it has got and how long it has left.
-const props = defineProps<{ status: SiteStatus; detailed?: boolean }>();
+const props = defineProps<{ status: SiteStatus; detailed?: boolean; /** the rebuild is shown elsewhere on the screen */ noRebuild?: boolean }>();
 const tz = useTimeZone();
 const current = computed(() => props.status.current);
 // Under way, and not paused or stalled: the strip has a colour of its own while it lasts.
 const live = computed(() => ["discovering", "scanning", "finalizing"].includes(current.value?.state ?? ""));
+const rebuild = computed(() => (props.noRebuild ? null : props.status.rebuild));
 const percent = computed(() => (current.value && current.value.pagesFound > 0 ? Math.min(100, Math.round((current.value.pagesDone / current.value.pagesFound) * 100)) : 0));
 const problems = computed(() => Object.entries(current.value?.byStatus ?? {}).filter(([status, n]) => status !== "scanned" && n > 0));
 </script>
 
 <template>
-  <div class="stack" :class="{ 'scan-live': live }" style="--gap: 0.35rem">
+  <div class="stack" :class="{ 'scan-live': live || rebuild }" style="--gap: 0.35rem">
+    <RebuildRunning v-if="rebuild" :rebuild="rebuild" strip />
     <template v-if="current">
       <p class="scan-kind">{{ scanKind(current.type) }}</p>
       <p style="margin: 0; font-weight: 600">
@@ -56,7 +58,7 @@ const problems = computed(() => Object.entries(current.value?.byStatus ?? {}).fi
     <p v-if="status.queued" class="small" style="margin: 0">
       <StateWord value="queued" />: {{ status.queued.type === "incremental" ? "an" : "a" }} {{ scanTypeWord(status.queued.type) }} scan{{ !current ? "" : status.queued.type === "urls" && current.type !== "urls" ? " will start in a moment, beside this one" : " will start when this one ends" }}<template v-if="status.queued.merged > 0"> ({{ plural(status.queued.merged + 1, "request") }} merged)</template>.
     </p>
-    <p class="small" :class="{ muted: !!current }" style="margin: 0">
+    <p class="small" :class="{ muted: !!current || !!rebuild }" style="margin: 0">
       <template v-if="status.lastScan">{{ current ? "Last completed scan, before this one:" : "Last scanned" }} <NuxtLink :to="`/scans/${status.lastScan.scanId}`"><AppTime :at="status.lastScan.finishedAt" /></NuxtLink> ({{ scanTypeWord(status.lastScan.type) }}, {{ scanReach(status.lastScan.byStatus, status.lastScan.pages) }}).</template>
       <template v-else>Not scanned yet.</template>
     </p>

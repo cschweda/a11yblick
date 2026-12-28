@@ -54,6 +54,8 @@ export interface SiteStatus {
   current: ScanProgress | null;
   /** what is next in line */
   queued: { requestId: number; type: string; trigger: string; requestedBy: string[]; merged: number; since: string } | null;
+  /** a rebuild under way before its scan (design §17.3); added by the web app, which alone keeps it */
+  rebuild?: { askedAt: string; seen: boolean; scan: "full" | "incremental" } | null;
 }
 
 interface ScanStatusRow {

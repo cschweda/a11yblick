@@ -19,12 +19,12 @@ export function useLive() {
       const status = JSON.parse((event as MessageEvent<string>).data) as SiteStatus;
       statuses.value = { ...statuses.value, [status.siteId]: status };
       const name = names()[status.siteId] ?? "A site";
-      const state = status.current?.state ?? (status.queued ? "queued" : "idle");
+      const state = status.current?.state ?? (status.rebuild ? "rebuilding" : status.queued ? "queued" : "idle");
       const before = lastState.get(status.siteId);
       lastState.set(status.siteId, state);
       const now = Date.now();
       if (before !== undefined && before !== state) {
-        announcement.value = state === "idle" ? `${name}: the scan has ended.` : `${name}: scan ${scanStateWord(state)}.`;
+        announcement.value = state === "idle" ? before === "rebuilding" ? `${name}: the rebuild has ended.` : `${name}: the scan has ended.` : state === "rebuilding" ? `${name}: rebuilding on Netlify.` : `${name}: scan ${scanStateWord(state)}.`;
         lastSaid = now;
       } else if (status.current && now - lastSaid > 30_000) {
         announcement.value = `${name}: ${fmtInt(status.current.pagesDone)} of ${fmtInt(status.current.pagesFound)} pages scanned.`;

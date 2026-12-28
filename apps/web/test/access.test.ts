@@ -606,7 +606,7 @@ describe("roles", () => {
     const good = { hook: `https://api.netlify.com/build_hooks/${secret}`, project: "00000000-1111-4222-8333-444444444444" };
     const rebuildOn = async (as: Who) => ((await (await call(`/api/sites/${siteA}`, { as })).json()) as { rebuildOn: boolean }).rebuildOn;
     expect(await rebuildOn(who.admin)).toBe(false);
-    expect((await call(`/api/sites/${siteA}/rebuild`, { as: who.admin, method: "POST", body: {} })).status).toBe(400);
+    for (const body of [{}, { scan: "urls" }]) expect((await call(`/api/sites/${siteA}/rebuild`, { as: who.admin, method: "POST", body })).status).toBe(400);
     for (const as of [who.viewer, who.editor]) for (const answer of [await put(as, good), await call(`/api/sites/${siteA}/rebuild-project`, { as })]) expect(answer.status).toBe(403);
     expect((await put(who.admin, { ...good, hook: "https://evil.test/build_hooks/0123456789abcdef" })).status).toBe(400);
     try {
@@ -616,6 +616,11 @@ describe("roles", () => {
       for (const as of [who.viewer, who.editor]) for (const method of ["GET", "POST"]) expect((await call(`/api/sites/${siteA}/rebuild`, { as, method, ...(method === "POST" ? { body: {} } : {}) })).status).toBe(403);
       for (const path of [`/api/sites/${siteA}`, `/api/sites/${siteA}/settings`, `/api/sites/${siteA}/rebuild`, `/sites/${siteA}/settings`, `/sites/${siteA}`, "/api/public/summary"]) expect(await (await call(path, { as: who.admin })).text(), path).not.toContain(secret);
       expect(await (await call(`/api/sites/${siteA}/rebuild`, { as: who.admin })).json()).toEqual({ on: true, last: null, netlify: "building" });
+      // Everybody who sees the site sees that it is being rebuilt, and not who asked.
+      auth.keepRebuild(accounts, siteA, { state: "building", by: "asker@example.org", byName: "Asker", byRole: "admin", askedAt: new Date().toISOString(), scan: "full", seen: true, endedAt: null, why: null, site: null });
+      const seen = await (await call("/api/sites", { as: who.viewer })).text();
+      expect((JSON.parse(seen) as { sites: { id: number; status: { rebuild: unknown } }[] }).sites.find((s) => s.id === siteA)!.status.rebuild).toMatchObject({ seen: true, scan: "full" });
+      expect(seen).not.toContain("asker@example.org");
       const log = JSON.stringify(auth.auditLog(accounts, { limit: 20 }));
       expect(log).toContain("site.rebuild-hook-set");
       expect(log).not.toContain(secret);

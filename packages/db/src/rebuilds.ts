@@ -21,6 +21,8 @@ export interface Rebuild {
   byName: string;
   byRole: "superadmin" | "admin" | "editor" | "viewer";
   askedAt: string;
+  /** the scan that follows; absent on one kept before there was a choice, which was followed by an incremental one */
+  scan?: "full" | "incremental";
   /** the build has been seen under way */
   seen: boolean;
   endedAt: string | null;

@@ -260,7 +260,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
     <section v-if="data.isSuper" class="section panel grid12" aria-labelledby="s-rebuild">
       <div class="col-4">
         <h2 id="s-rebuild">Rebuild on Netlify</h2>
-        <p class="small muted">For a site that shows new content only after it is rebuilt. With a webhook here, admins get a button on its overview that rebuilds the site and then scans what changed. Without one, there is no button.</p>
+        <p class="small muted">For a site that shows new content only after it is rebuilt. With a webhook here, admins get a button on its overview that rebuilds the site and then scans it: what changed, or every page. Without one, there is no button.</p>
       </div>
       <form class="col-8 form" @submit.prevent="saveHook()">
         <!-- Text fields, not password fields: a browser fills a password field, and the field beside it, with the reader's own sign-in. The address is masked by style. -->

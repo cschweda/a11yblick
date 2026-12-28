@@ -1,6 +1,7 @@
 import { core } from "../../utils/core";
 import config from "../../../../../a11yblick.config.ts";
 import { fail, sessionOf } from "../../utils/http";
+import { statusWithRebuild } from "../../utils/site-status";
 
 // Live scan status (design §6.4), as server-sent events: each visible
 // site's status, sent when it changes, looked at every two seconds. The
@@ -29,7 +30,7 @@ export default defineEventHandler(async (event) => {
     const visible = auth.visibleSites(accounts, user);
     const ids = (db.prepare("select id from sites where deleting_at is null").all() as { id: number }[]).map((r) => r.id).filter((id) => visible === null || visible.includes(id));
     for (const id of ids) {
-      const status = lib.siteStatus(db, id);
+      const status = statusWithRebuild({ lib, auth, accounts, db }, id);
       // The estimate moves every second; what is compared leaves it out.
       const key = JSON.stringify({ ...status, current: status.current ? { ...status.current, secondsLeft: null, estimatedFinish: null } : null });
       if (last.get(id) === key) continue;
