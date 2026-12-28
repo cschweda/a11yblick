@@ -12,8 +12,8 @@ import type { UnreadPicture } from "./types.ts";
 
 const { besidePx, belowPx, maxWidthPx, maxHeightPx, budgetMs } = config.scanning.imageText.picture;
 
-/** `privateNow` says where the screen shows what may not be kept. Scrolls the page. Never throws: an image that cannot be shown so is left out. */
-export async function pictureUnread(page: Page, nodePaths: string[], privateNow: () => Promise<Box[]>): Promise<UnreadPicture[]> {
+/** `privateNow` says where the screen shows what may not be kept; `fromLeft` keeps the page at its left edge. Scrolls the page. Never throws: an image that cannot be shown so is left out. */
+export async function pictureUnread(page: Page, nodePaths: string[], privateNow: () => Promise<Box[]>, fromLeft = false): Promise<UnreadPicture[]> {
   const out: UnreadPicture[] = [];
   const until = performance.now() + budgetMs;
   for (const nodePath of new Set(nodePaths)) {
@@ -21,7 +21,7 @@ export async function pictureUnread(page: Page, nodePaths: string[], privateNow:
     const element = (await page.$(`xpath=${nodePath}`).catch(() => null)) as ElementHandle<Element> | null;
     if (!element) continue;
     try {
-      const picture = await one(page, element, privateNow);
+      const picture = await one(page, element, privateNow, fromLeft);
       if (picture) out.push({ nodePath, ...picture });
     } catch {
       // Detached, or a picture that could not be taken: the person is asked without one.
@@ -32,13 +32,15 @@ export async function pictureUnread(page: Page, nodePaths: string[], privateNow:
   return out;
 }
 
-async function one(page: Page, element: ElementHandle<Element>, privateNow: () => Promise<Box[]>): Promise<Omit<UnreadPicture, "nodePath"> | null> {
-  await element.evaluate((el, below) => {
+async function one(page: Page, element: ElementHandle<Element>, privateNow: () => Promise<Box[]>, fromLeft: boolean): Promise<Omit<UnreadPicture, "nodePath"> | null> {
+  await element.evaluate((el, { below, fromLeft }) => {
     el.scrollIntoView({ block: "start", inline: "nearest", behavior: "instant" });
     // Under a bar that stays at the top it would be covered: down to the middle, with the text below it still in view.
     const r = el.getBoundingClientRect();
     window.scrollBy({ top: r.top - Math.max(0, (window.innerHeight - r.height - below) / 2), behavior: "instant" });
-  }, belowPx);
+    // As a visitor meets it, before scrolling sideways.
+    if (fromLeft) window.scrollTo({ left: 0, top: window.scrollY, behavior: "instant" });
+  }, { below: belowPx, fromLeft });
   const view = page.viewportSize();
   const at = await element.boundingBox();
   if (!view || !at || at.width < 1 || at.height < 1) return null;

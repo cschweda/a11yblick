@@ -181,6 +181,7 @@ export interface Timing {
   /** reading the words in large images (design §5.12) */
   imagesMs?: number;
   closedMs?: number;
+  tooWideMs?: number;
   totalMs: number;
 }
 
@@ -315,6 +316,8 @@ export interface PageResult {
   timing: Timing;
   /** absent when the scan did not look; images a person is asked about; `missed`: where the large ones are that could not be read, each asked about too; `unread`: how many more there are, when nobody knows which; `pictures`: of those in `missed`, when pictures are kept */
   imageText?: { asked: ImageTextEvidence[]; missed?: string[]; unread: number; pictures?: UnreadPicture[] };
+  /** absent when the scan did not look: the elements wider than a window 320 pixels wide (design §5.17), and pictures of them there, when pictures are kept */
+  tooWide?: { asked: { nodePath: string; right: number | null; cut: boolean }[]; pictures?: UnreadPicture[] };
   /** engine passes run: 1, or 2 after a re-stabilize */
   attempts: number;
   stable: boolean;

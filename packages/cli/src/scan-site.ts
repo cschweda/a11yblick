@@ -119,7 +119,7 @@ export async function scanSite(db: Db, browser: Browser, options: ScanSiteOption
       if (options.shots && page.screenshot) {
         saveShot(db, options.shots, site.id, stored.pageId, scanId, page.screenshot);
         saveFocus(options.shots, site.id, stored.pageId, page.focus ?? []);
-        saveUnread(options.shots, site.id, stored.pageId, page.imageText?.pictures ?? []);
+        saveUnread(options.shots, site.id, stored.pageId, [...(page.imageText?.pictures ?? []), ...(page.tooWide?.pictures ?? [])]);
       }
       result.pages++;
       result.byStatus[page.status] = (result.byStatus[page.status] ?? 0) + 1;

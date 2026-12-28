@@ -139,6 +139,24 @@ export function checkImages(value: unknown, most: number): { images: { at: Resol
   };
 }
 
+/** An element wider than a narrow window (design §5.17). `right`: how far it reaches, in pixels from the left; null when that is not known. `cut`: the page cannot be scrolled to the rest. */
+export interface TooWide {
+  at: Resolution;
+  right: number | null;
+  cut: boolean;
+}
+export function checkTooWide(value: unknown, most: number): TooWide[] {
+  if (!Array.isArray(value)) return bad("what is too wide");
+  const list = value.slice(0, most);
+  const at = checkResolutions(list, list.length);
+  return list.map((one, i) => {
+    const v = record(one, "an element");
+    // One without a place could not be asked about, and would be passed over in silence.
+    if (!at[i]!.path || !at[i]!.snippet) return bad("where one is");
+    return { at: at[i]!, right: Math.max(0, Math.ceil(checkNumber(v.right))), cut: v.cut === true };
+  });
+}
+
 export function checkShot(value: unknown, maxMarks: number): { ok: boolean; marks: ShotMark[]; hidden: number; width: number; height: number } {
   const v = record(value, "its picture");
   const marks = Array.isArray(v.marks) ? v.marks.slice(0, maxMarks) : [];

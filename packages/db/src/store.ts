@@ -638,7 +638,10 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
     const focus = look ? json({ seen: look.seen, pixels: look.pixels, strong: look.strong, hidden: look.hidden, cursor: look.cursor, width: look.width, height: look.height }) : null;
     const read = finding.check === "image-of-text" ? page.imageText?.asked.find((i) => i.nodePath === finding.nodePath) : undefined;
     const imageText = read ? json({ words: read.words, missing: read.missing, pdf: read.pdf }) : null;
-    const kept = finding.check === "image-not-read" ? page.imageText?.pictures?.find((p) => p.nodePath === finding.nodePath) : undefined;
+    const kept = (finding.check === "image-not-read" ? page.imageText?.pictures : finding.check === "too-wide" ? page.tooWide?.pictures : undefined)?.find((p) => p.nodePath === finding.nodePath);
+    // The same for an element too wide for a narrow window, as it looks there, and how far it reaches (§5.17).
+    const wide = finding.check === "too-wide" ? page.tooWide?.asked.find((w) => w.nodePath === finding.nodePath) : undefined;
+    const tooWide = wide && wide.right !== null ? json({ right: wide.right, cut: wide.cut }) : null;
     const picture = kept ? json({ width: kept.width, height: kept.height, mark: pictureMark(kept.png) }) : null;
     const at = finding.nodePath ? places.get(finding.nodePath) : undefined;
     const place = at ? json({ x: at.x, y: at.y, w: at.w, h: at.h }) : null;
@@ -659,14 +662,14 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
         || (existing.basis === "cross" && !crossStands(finding.label, existing.passed_snippet ?? existing.snippet, finding.snippet))
         // And for an image passed with others shown beside it, when it is another image now.
         || (existing.basis === "picture" && !pictureStands(finding.label, existing.passed_snippet ?? existing.snippet, finding.snippet))
-        // And for a part no engine can enter, when something else is in it now (§5.16).
+        // And for a part no engine can enter, when something else is in it now (§5.16), or an element that can no longer be scrolled to (§5.17).
         || (existing.passed_evidence !== null && existing.passed_evidence !== (finding.evidence ?? null));
-      db.prepare("update review_items set present = 1, snippet = ?, agreement = ?, criteria = ?, measured = ?, measured_meets = ?, focus = ?, focus_seen = ?, image_text = ?, place = ?, picture = ?, evidence = ?, note_id = ?, last_seen_scan = ?, reopen_scan = ? where id = ?").run(finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, imageText, place, picture, finding.evidence ?? null, noteId(db, finding), scanId, against ? scanId : null, existing.id);
+      db.prepare("update review_items set present = 1, snippet = ?, agreement = ?, criteria = ?, measured = ?, measured_meets = ?, focus = ?, focus_seen = ?, image_text = ?, place = ?, picture = ?, evidence = ?, too_wide = ?, note_id = ?, last_seen_scan = ?, reopen_scan = ? where id = ?").run(finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, imageText, place, picture, finding.evidence ?? null, tooWide, noteId(db, finding), scanId, against ? scanId : null, existing.id);
       present.add(existing.id);
     } else {
       const result = db
-        .prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, measured, measured_meets, focus, focus_seen, image_text, place, picture, evidence, note_id, first_seen_scan, last_seen_scan) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .run(siteId, finding.fingerprint!, pageId, finding.check, finding.nodePath, finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, imageText, place, picture, finding.evidence ?? null, noteId(db, finding), scanId, scanId);
+        .prepare("insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, measured, measured_meets, focus, focus_seen, image_text, place, picture, evidence, too_wide, note_id, first_seen_scan, last_seen_scan) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(siteId, finding.fingerprint!, pageId, finding.check, finding.nodePath, finding.snippet, finding.label, json(finding.criteria), measured, meets, focus, look?.seen ?? null, imageText, place, picture, finding.evidence ?? null, tooWide, noteId(db, finding), scanId, scanId);
       present.add(Number(result.lastInsertRowid));
     }
   }

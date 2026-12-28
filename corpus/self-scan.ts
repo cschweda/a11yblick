@@ -78,6 +78,10 @@ auth.setPublicSettings(accounts, { enabled: true, owner: "Harbor County", contac
 r.db
   .prepare(`insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, image_text, first_seen_scan, last_seen_scan) values (?, 'self-scan-flyer', ?, 'image-of-text', '/html[1]/body[1]/img[1]', '<img src="flyer.png" alt="Flyer">', 'own-review', '["1.1.1"]', '{"words":40,"missing":30,"pdf":true}', ?, ?)`)
   .run(r.siteId, page.id, scan.id, scan.id);
+// And an element too wide for a narrow window.
+r.db
+  .prepare(`insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, evidence, too_wide, first_seen_scan, last_seen_scan) values (?, 'self-scan-wide', ?, 'too-wide', '/html[1]/body[1]/table[1]', '<table>', 'own-review', '["1.4.10"]', 'scroll', '{"right":622,"cut":false}', ?, ?)`)
+  .run(r.siteId, page.id, scan.id, scan.id);
 // And a measured contrast with its place in the page's picture, which can be enlarged.
 r.db
   .prepare(`insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, measured, measured_meets, place, first_seen_scan, last_seen_scan) values (?, 'self-scan-contrast', ?, 'color-contrast', '/html[1]/body[1]/p[1]', '<p>Text</p>', 'needs-review', '["1.4.3"]', ?, 1, '{"x":40,"y":60,"w":300,"h":40}', ?, ?)`)

@@ -78,9 +78,10 @@ const asked: Record<string, Asked> = {
     ask(db, siteId) {
       const table = criteriaTable(db, siteId);
       const count = (status: string) => table.filter((c) => c.status === status).length;
+      const untested = table.filter((c) => !c.automated).length;
       const order = ["failing", "needs review", "passing", "settled by a person", "not applicable", "not testable automatically"];
       return {
-        answer: `Of the ${table.length} level A and AA success criteria, automated tests found failures of ${count("failing")}. ${n(count("not testable automatically"), "criterion", "criteria")} cannot be tested by a machine at all, and a person must check ${count("not testable automatically") === 1 ? "it" : "them"}.`,
+        answer: `Of the ${table.length} level A and AA success criteria, automated tests found failures of ${count("failing")}. No automated rule covers ${n(untested, "criterion", "criteria")}, and a person must check ${untested === 1 ? "it" : "them"}.`,
         brief: ["criterion", "name", "level", "result", "pages failing", "open issues"],
         header: ["criterion", "name", "level", "result", "pages failing", "pages passing", "pages waiting for a person", "pages settled by a person", "open issues", "W3C explanation"],
         rows: [...table].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || b.pagesFailing - a.pagesFailing).map((c) => [c.id, c.title, c.level, c.status, c.pagesFailing, c.pagesPassing, c.pagesWaiting, c.pagesSettled, c.issues, c.understanding]),

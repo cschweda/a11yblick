@@ -32,6 +32,10 @@ const HELP: Record<string, { wrong: string; fix: string }> = {
     wrong: "A script has closed this part of the page, as chat boxes and other add-ons sometimes do. None of the engines can look inside it, so nothing in it has been tested. That is not a failure. If the element shown is the whole page, the page was too large to be searched for such parts.",
     fix: "Try it by hand: reach every control in it with the Tab key, check that the focus can be seen, and listen to it with a screen reader. If it works, pass it. If it does not, fail it, and ask whoever supplies it for an accessible version.",
   },
+  "too-wide": {
+    wrong: "In a window 320 pixels wide, this is wider than the window. That is what a person sees who enlarges the page to 400% on an ordinary screen, or reads it on a small phone. They have to scroll sideways to read it, or the part past the edge is cut off. WCAG 1.4.10 allows that only for what needs its width to be understood, such as a data table, a map or a diagram. If the element shown is the whole page, the check did not finish, or the page runs from right to left, which the check cannot measure.",
+    fix: "Open the page in a window 1,280 pixels wide and enlarge it to 400%. If it is a data table, a map or a diagram, and the text around it fits the window, pass it. If it is text, a heading, a menu or a form, it is a failure: let it wrap, give it a width of 100% at most, and let long words break (overflow-wrap: break-word). A wide table is easier to use in a box of its own that scrolls.",
+  },
   "input-image-alt": {
     wrong: "An image used as a button has no text alternative, so the button has no name.",
     fix: "Add an alt attribute to the image button that says what the button does, such as \"Search\".",

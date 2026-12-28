@@ -274,7 +274,7 @@ export const instance = {
       testedTitle: "Addressed by automated tests",
       tested: "Examples: whether an image has a text alternative, whether a form field has a label, whether text has enough contrast. Most of these requirements are tested only in part.",
       untestedTitle: "Not addressed by automated tests",
-      untested: "Examples: whether the reading order makes sense, whether keyboard focus moves in a logical order, whether an error message explains the error.",
+      untested: "Examples: whether the reading order makes sense, whether keyboard focus moves in a logical order, whether an error message explains the error. For one of them, 1.4.10 Reflow, a11yblick looks for elements that are wider than a window 320 pixels wide and refers each to a person. It decides nothing itself.",
       judgment: "A person must also evaluate what automated tests cover only in part: for example, whether a text alternative describes the image, whether captions are accurate, and whether every function works with a keyboard and a screen reader.",
       reader: {
         title: "Review with a screen reader",
@@ -473,6 +473,14 @@ export const scanning = {
    * that still could not be read, with this much of the page around it.
    */
   imageText: { read: true, minSidePx: 200, minAreaPx: 90_000, scale: 2, maxWidthPx: 2_600, maxHeightPx: 3_000, minLetters: 4, minConfidence: 70, missingWords: 15, missingShare: 1 / 3, maxListed: 200, maxPerPage: 200, imageMs: 60_000, budgetMs: 6 * 60_000, remembered: 300, picture: { besidePx: 16, belowPx: 180, maxWidthPx: 1000, maxHeightPx: 800, budgetMs: 60_000, maxBytes: 4 * MB } },
+  /**
+   * Whether a page can be read in a narrow window (design §5.17, WCAG
+   * 1.4.10). `width` is the criterion's own: 320 CSS pixels, a window of
+   * 1,280 enlarged to 400%. The page is looked at every `stillMs` until two
+   * looks in a row are the same, `looks` times at most. A person is asked
+   * about `maxAsked` elements of one page at most, the first ones in it.
+   */
+  reflow: { width: 320, stillMs: 250, looks: 8, maxAsked: 20 },
   /**
    * A third engine, IBM's Equal Access Checker, beside the score and never in
    * it (design §5.14). `capMs`: the longest it may take on a page. It needs

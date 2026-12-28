@@ -505,10 +505,13 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
               <PageCell v-else :id="r.pageId" :url="r.url" :can-scan="data.canEdit" :scanning="scanning" :scans="scans" words :older="newer" @asked="look" />
               <div class="mono muted" style="overflow-wrap: anywhere">{{ whereOf(r.nodePath, r.notes) }}</div>
               <pre v-if="r.snippet" class="snippet">{{ r.snippet }}</pre>
-              <figure v-if="r.picture" class="unreadone"><img :src="`/api/review/${r.id}/picture?scan=${r.lastSeenScan}`" :width="r.picture.width" :height="r.picture.height" loading="lazy" decoding="async" :alt="`The image as it looked on ${r.url}`" /></figure>
+              <figure v-if="r.picture" class="unreadone"><img :src="`/api/review/${r.id}/picture?scan=${r.lastSeenScan}`" :width="r.picture.width" :height="r.picture.height" loading="lazy" decoding="async" :alt="r.tooWide ? `How it looks in a window 320 pixels wide, on ${r.url}` : `The image as it looked on ${r.url}`" /><figcaption v-if="r.tooWide" class="small muted">In a window 320 pixels wide. Form contents, email addresses and phone numbers are blocked out.</figcaption></figure>
               <SeeIt v-else-if="r.nodePath" :page-id="r.pageId" :place="r.place" :shot="r.shot" :about="about(r)" />
               <div v-if="r.check === 'image-not-read'" class="measured">
                 <p style="margin: 0"><strong>The scanner could not read the text in this image.</strong> Look at the image. Pass it if it holds no text that matters, or if the page says the same in text. If details are missing, type them on the page and scan again.</p>
+              </div>
+              <div v-if="r.tooWide" class="measured">
+                <p style="margin: 0"><strong>In a window 320 pixels wide, this reaches {{ fmtInt(r.tooWide.right) }} pixels from the left edge.</strong> {{ r.tooWide.cut ? "The page cannot be scrolled sideways, so the part past the edge cannot be read." : "The page has to be scrolled sideways to read all of it." }} WCAG allows this for a data table, a map or a diagram, and not for text, menus or forms.</p>
               </div>
               <div v-if="r.imageText" class="measured">
                 <p>
@@ -555,7 +558,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
             <td v-else :id="`verdict-${r.id}`" tabindex="-1" style="min-width: 11rem">
               <StateWord :value="r.verdict" />
               <div v-if="r.reviewer" class="small muted">{{ r.reviewer }}, <AppTime :at="r.reviewedAt" /><template v-if="r.basis === 'measured'">, on its measured contrast</template><template v-else-if="r.basis === 'symbol'">, because it shows only a symbol</template><template v-else-if="r.basis === 'focus'">, with all that changed clearly with keyboard focus</template><template v-else-if="r.basis === 'alike' || r.basis === 'cross'">, together with elements built the same way</template><template v-else-if="r.basis === 'picture'">, seen beside other images the scanner could not read</template><template v-if="r.note">. Reason: “{{ r.note }}”</template></div>
-              <p v-if="r.reopened && r.verdict === 'unreviewed'" class="small" style="margin: 0.3rem 0 0"><strong>Asked again.</strong> {{ r.reopened.by }} had passed it<template v-if="r.check !== 'closed-part'"> together with others</template>, <AppTime :at="r.reopened.at" />. <NuxtLink :to="`/scans/${r.reopened.scan}`">The scan that ended <AppTime :at="r.reopened.on" /></NuxtLink> found something that differs from what that pass rested on.</p>
+              <p v-if="r.reopened && r.verdict === 'unreviewed'" class="small" style="margin: 0.3rem 0 0"><strong>Asked again.</strong> {{ r.reopened.by }} had passed it<template v-if="r.check !== 'closed-part' && r.check !== 'too-wide'"> together with others</template>, <AppTime :at="r.reopened.at" />. <NuxtLink :to="`/scans/${r.reopened.scan}`">The scan that ended <AppTime :at="r.reopened.on" /></NuxtLink> found something that differs from what that pass rested on.</p>
               <div v-if="data.canEdit" style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem">
                 <template v-if="r.verdict === 'unreviewed'">
                   <form v-if="noting === r.id" class="form" @submit.prevent="judge(r, 'pass', reason)">
