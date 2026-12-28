@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.58",
+  version: "1.0.59",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -562,6 +562,13 @@ export const scanning = {
   picture: {
     /** A page taller than this is cut off in its picture. */
     maxHeightPx: 6_000,
+    /**
+     * On a page taller than this, pictures are taken inside the window. To
+     * show what is outside it, the browser puts the whole page together
+     * again, which on a page 185,000 pixels tall took 28 seconds a picture
+     * on a Mac (December 28, 2026) and used up the time of what came after.
+     */
+    tallPagePx: 50_000,
     /** Failing elements outlined and numbered in one picture, at most. */
     maxMarks: 60,
     /** After the animations of a page are stopped for its picture, it has this long to start them again; then they are stopped where they are. */

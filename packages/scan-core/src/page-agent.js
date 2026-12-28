@@ -725,7 +725,29 @@
     }, (root) => { if (root.ownerDocument === document || root === document) read(root); });
     const area = document.querySelector("main, [role=main]") || document.body;
     const pdf = !!area && [...area.querySelectorAll("a[href]")].some((a) => /\.pdf(?:$|[?#])/i.test(a.getAttribute("href") || ""));
-    return { images, text: parts.join(" ").slice(0, 1000000), pdf };
+    return { images, text: parts.join(" ").slice(0, 1000000), pdf, pageHeight: document.documentElement.scrollHeight };
+  }
+
+  /**
+   * Scroll a large image into the window, for its picture. True only when it
+   * is then where it was on the page, whole, with nothing in front of it: the
+   * picture is then the one a window as tall as the page would show.
+   */
+  function bringImage(x, y, w, h) {
+    window.scrollTo({ left: 0, top: Math.max(0, y - (window.innerHeight - h) / 2), behavior: "instant" });
+    const left = x - window.scrollX;
+    const top = y - window.scrollY;
+    if (left < 0 || top < 0 || left + w > window.innerWidth || top + h > window.innerHeight) return false;
+    let image = null;
+    for (const across of [0.02, 0.5, 0.98]) {
+      for (const down of [0.02, 0.25, 0.5, 0.75, 0.98]) {
+        const el = document.elementFromPoint(left + w * across, top + h * down);
+        if (!el || el.localName !== "img" || (image && el !== image)) return false;
+        image = el;
+      }
+    }
+    const box = image.getBoundingClientRect();
+    return Math.abs(box.left - left) < 0.5 && Math.abs(box.top - top) < 0.5 && Math.abs(box.width - w) < 0.5 && box.height > h - 0.5;
   }
 
   // ------------------------------------------------------------------- reflow
@@ -1455,6 +1477,7 @@
     describe,
     pageInfo,
     largeImages,
+    bringImage,
     tooWide,
     prepareShot,
     shotStands: (closedNow) => shotStands(closedNow),
