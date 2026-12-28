@@ -1,6 +1,6 @@
 import { FORMULA_VERSION, loadRuleMap } from "@a11yblick/scan-core";
 import { describe, expect, it } from "vitest";
-import { answerQuestion, finishScan, ledgerEntries, openDb, pageList, publicSummary, recordFormula, reviewList, scoreHistory, setPageAside, setVerdict, siteScore, siteSummaries, startScan, storePage, upsertSite, verifyLedger } from "../src/index.ts";
+import { answerQuestion, finishScan, frontierAdd, ledgerEntries, openDb, pageList, publicSummary, recordFormula, reviewList, scoreHistory, setPageAside, setVerdict, siteScore, siteSummaries, startScan, storePage, upsertSite, verifyLedger } from "../src/index.ts";
 
 // 100 means finished (design §7.2, formula 3): no test failed, every page was
 // read, and nothing about WCAG 2.1 A or AA waits for a person.
@@ -111,5 +111,29 @@ describe("100 means finished", () => {
     const answer = answerQuestion(db, site, "score")!;
     expect(answer.answer).toContain("cannot be compared");
     expect(answer.rows.map((r) => r[5])).toEqual(["a scan", "a change in how the score is worked out", "a scan", "a scan"]);
+  });
+});
+
+describe("a site that was not read whole", () => {
+  it("does not reach 100 while only chosen pages were scanned, or addresses lie past the limits of a scan", () => {
+    const db = openDb(":memory:");
+    const site = upsertSite(db, { name: "One", baseUrl: "https://one.test/" }).id;
+    const scan = (type: "full" | "urls", state: "completed" | "cancelled", skipped: [string, string][] = []) => {
+      const id = startScan(db, site, { type, trigger: "user", versions: VERSIONS, pagesFound: 1, state: "scanning" });
+      storePage(db, site, id, { url: "https://one.test/", status: "scanned", statusReason: null, httpStatus: 200, title: "", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [], findings: [], score: { criteria: [{ criterion: "1.1.1", outcome: "passed" }], passed: 1, failed: 0, needsReview: 0, notApplicable: 0 } } as never, { map: loadRuleMap(), versionsChanged: false });
+      for (const [path, skip] of skipped) frontierAdd(db, id, `https://one.test${path}`, { source: "sitemap", skip });
+      finishScan(db, id, state);
+    };
+    scan("full", "cancelled");
+    scan("urls", "completed");
+    expect(siteScore(db, site)).toMatchObject({ score: 99.9, held: "part", wholeSite: false });
+    scan("full", "completed", [["/a", "beyond the page cap"], ["/b", "beyond the depth cap"], ["/c", "crawl budget: too many variants of one address"], ["/d", "disallowed by robots.txt"], ["/e", "outside the site"]]);
+    expect(siteScore(db, site)).toMatchObject({ score: 99.9, held: "limits", wholeSite: true, pagesBeyond: 3, robotsLeftOut: 1 });
+    // A check of chosen pages afterwards says nothing new about the rest.
+    scan("urls", "completed");
+    expect(siteScore(db, site)).toMatchObject({ held: "limits", pagesBeyond: 3 });
+    // What the settings and robots.txt leave out is somebody's decision: it is said, and nothing waits for it.
+    scan("full", "completed", [["/d", "disallowed by robots.txt"]]);
+    expect(siteScore(db, site)).toMatchObject({ score: 100, held: null, pagesBeyond: 0, robotsLeftOut: 1 });
   });
 });

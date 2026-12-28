@@ -186,6 +186,12 @@ function endScan(db: Db, scanId: number, state: "completed" | "failed" | "cancel
   // Before this scan counts: what the figure was under the rule as it is now.
   if (state === "completed" && siteId !== undefined) ruleStepNow(db, siteId);
   db.prepare("update scans set state = ?, finished_at = ?, current_url = null where id = ?").run(state, now(), scanId);
+  // What it found and did not read, before the score says that every page was read.
+  if (state === "completed")
+    db.prepare(`update scans set
+        beyond = coalesce(beyond, 0) + (select count(*) from frontier f where f.scan_id = scans.id and f.state = 'skipped' and (f.reason like 'beyond the %' or f.reason like 'crawl budget%')),
+        robots_out = (select count(*) from frontier f where f.scan_id = scans.id and f.state = 'skipped' and f.reason = 'disallowed by robots.txt')
+      where id = ? and type <> 'urls'`).run(scanId);
   // A completed scan settles the score; that moment goes into its history, and the same score into the ledger.
   let settled: SiteScore | null = null;
   if (state === "completed") {
@@ -801,7 +807,15 @@ export interface SiteScore {
    * (§7.2): pages not read, pages set aside unread, or results that wait for
    * a person or that a person confirmed as failures.
    */
-  held: "unread" | "aside" | "covered" | "review" | "tests" | null;
+  held: "unread" | "part" | "limits" | "aside" | "covered" | "review" | "tests" | null;
+  /** a scan has looked for every page of the site and come to its end; until one has, the figure is of the pages somebody chose */
+  wholeSite: boolean;
+  /** addresses the last such scan found and did not read, because they are past its limits */
+  pagesBeyond: number;
+  /** addresses it found that robots.txt keeps scanners out of */
+  robotsLeftOut: number;
+  /** why there is no score, in one word */
+  noScore: "not-scanned" | "unread" | "no-page" | "waiting" | "nothing" | null;
   /** pages that opened with a box in front, so that what is behind it was not fully tested (§5.15) */
   pagesCovered: number;
 }
@@ -852,10 +866,16 @@ function scorePages(db: Db, siteId: number): ScorePage[] {
     .all(siteId) as unknown as ScorePage[];
 }
 
+/** What the last completed scan of the whole site came to know of what it did not read. */
+function lookedFor(db: Db, siteId: number): Pick<SiteScore, "wholeSite" | "pagesBeyond" | "robotsLeftOut"> {
+  const last = db.prepare("select beyond, robots_out from scans where site_id = ? and state = 'completed' and type <> 'urls' order by id desc limit 1").get(siteId) as { beyond: number | null; robots_out: number | null } | undefined;
+  return { wholeSite: last !== undefined, pagesBeyond: last?.beyond ?? 0, robotsLeftOut: last?.robots_out ?? 0 };
+}
+
 /** The score of these pages, with the verdicts and false positives as they are now. */
 function scoreOf(db: Db, siteId: number, pages: ScorePage[]): Scored {
   const counts = counting(db, siteId);
-  const out: SiteScore = { score: null, passed: 0, failed: 0, needsReview: 0, waiting: 0, pagesIncluded: 0, pagesExcluded: [], pagesNotRead: 0, pagesSetAside: 0, falsePositives: 0, provisional: false, why: null, held: null, pagesCovered: 0 };
+  const out: SiteScore = { score: null, passed: 0, failed: 0, needsReview: 0, waiting: 0, pagesIncluded: 0, pagesExcluded: [], pagesNotRead: 0, pagesSetAside: 0, falsePositives: 0, provisional: false, why: null, held: null, pagesCovered: 0, noScore: null, ...lookedFor(db, siteId) };
   const included = new Set<number>();
   const read = new Set<number>();
   for (const page of pages) {
@@ -892,6 +912,7 @@ function scoreOf(db: Db, siteId: number, pages: ScorePage[]): Scored {
   const unread = `${out.pagesNotRead} of ${of} ${of === 1 ? "page" : "pages"} could not be read`;
   if (partial && config.scoring.whenPagesUnread === "none") {
     out.why = `Not scored: ${unread}. A score is given only when every page was read.`;
+    out.noScore = "unread";
   } else if (total > 0) {
     if (out.failed === 0) {
       // A box in front comes before what waits for a person: until it is closed, the list is not complete.
@@ -899,7 +920,7 @@ function scoreOf(db: Db, siteId: number, pages: ScorePage[]): Scored {
         const pages = (db.prepare(leftByPage()).all(siteId) as { page_id: number; review: number; tests: number }[]).filter((r) => included.has(r.page_id));
         return pages.some((r) => r.review) ? "review" : pages.length ? "tests" : null;
       };
-      out.held = out.pagesNotRead > 0 ? "unread" : out.pagesSetAside > 0 ? "aside" : out.pagesCovered > 0 ? "covered" : left();
+      out.held = out.pagesNotRead > 0 ? "unread" : !out.wholeSite ? "part" : out.pagesBeyond > 0 ? "limits" : out.pagesSetAside > 0 ? "aside" : out.pagesCovered > 0 ? "covered" : left();
     }
     out.score = ratio(out.passed, out.failed, out.waiting, out.held !== null);
     if (!partial && out.pagesSetAside > 0) out.why = `${out.pagesSetAside} ${out.pagesSetAside === 1 ? "page was" : "pages were"} set aside by an admin and ${out.pagesSetAside === 1 ? "is" : "are"} not in this figure.`;
@@ -908,7 +929,10 @@ function scoreOf(db: Db, siteId: number, pages: ScorePage[]): Scored {
       out.why = `Provisional: ${unread}, so this figure covers only the ${out.pagesIncluded} that ${out.pagesIncluded === 1 ? "was" : "were"}. It becomes the site's score when every page has been read.`;
     }
   }
-  else out.why = pages.every((p) => p.latest_status === null) ? "nothing scanned yet" : out.pagesIncluded === 0 ? "no page could be scanned" : out.needsReview > 0 ? "every check has a question that no person has judged a pass" : "nothing applicable on the scanned pages";
+  else {
+    out.noScore = pages.every((p) => p.latest_status === null) ? "not-scanned" : out.pagesIncluded === 0 ? (out.pagesNotRead > 0 ? "unread" : "no-page") : out.needsReview > 0 ? "waiting" : "nothing";
+    out.why = { "not-scanned": "nothing scanned yet", unread: "no page could be scanned", "no-page": "no page could be scanned", waiting: "every check has a question that no person has judged a pass", nothing: "nothing applicable on the scanned pages" }[out.noScore];
+  }
   return { score: out, read };
 }
 

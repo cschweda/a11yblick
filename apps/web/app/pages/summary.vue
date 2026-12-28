@@ -21,8 +21,7 @@ type Site = PublicSummary["sites"][number];
 const all = (site: Site) => site.passed + site.failed + site.waiting;
 /** The share would round to 100.0, and something is left: the score is shown as 99.9 (design §7.2). */
 const capped = (site: Site) => site.score !== null && site.score < 100 && Math.round((site.passed / all(site)) * 1000) / 10 >= 100;
-/** The score is below both engines' own, which leave out what waits for a person: the first thing a reader asks about. */
-const belowBoth = (site: Site) => site.score !== null && site.waiting > 0 && engines.every((e) => site.splits[e.id].score !== null && site.score! < site.splits[e.id].score!);
+const lower = (site: Site) => whyBelowBoth(site, engines.map((e) => site.splits[e.id]));
 const apart = (site: Site, id: "alfa" | "axe") => Object.values(site.splits[id].notCounted).reduce((n, m) => n + m, 0);
 const REFERRED = "A report is referred when the rule behind it gave a wrong result on the W3C’s own test pages and the other engine did not confirm it.";
 const tz = useTimeZone();
@@ -75,9 +74,9 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
             <p class="label">Automated WCAG 2.1 AA score</p>
             <p class="score" :data-band="scoreBand(site.score)">{{ fmtScore(site.score) }}</p>
             <p v-if="site.score !== null" class="muted" style="margin: 0.5rem 0 0">out of 100<span v-if="site.score === 100">: no counted test failed, and no reported Level A or AA question is unresolved</span></p>
-            <ScoreStanding :held="site.held" :waiting="site.waiting" unit="test" :score="site.score" :provisional="site.provisional" :pages-not-read="site.pagesNotRead" :pages-set-aside="site.pagesSetAside" :parts-left-out="site.partsLeftOut" :pages-included="site.pages" noun="web page" />
+            <ScoreStanding :held="site.held" :waiting="site.waiting" unit="test" :score="site.score" :provisional="site.provisional" :pages-not-read="site.pagesNotRead" :pages-set-aside="site.pagesSetAside" :parts-left-out="site.partsLeftOut" :only-parts="site.onlyParts" :whole-site="site.wholeSite" :pages-beyond="site.pagesBeyond" :robots-left-out="site.robotsLeftOut" :pages-included="site.pages" noun="web page" />
             <EmbeddedNote v-if="site.score !== null" :embedded="site.embedded" :failed="site.failed" unit="test" />
-            <p v-if="site.score === null" class="muted"><template v-if="site.pagesNotRead">Not scored: {{ site.pagesNotRead }} of {{ site.pages + site.pagesNotRead }} web pages could not be read on the last check.</template><template v-else>No score yet: no web page of this site has been read.</template></p>
+            <p v-if="site.score === null" class="muted">{{ noScoreWords(site.noScore, { pagesIncluded: site.pages, pagesNotRead: site.pagesNotRead }, "web page", "test") }}</p>
             <img v-if="site.picture" class="homepic pub-pic" :src="site.picture" :alt="`The home page of ${site.name}`" width="1280" height="800" loading="lazy" />
           </div>
           <div>
@@ -126,7 +125,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
             </table>
           </div>
           <p><strong>How {{ fmtScore(site.score) }} is worked out:</strong> {{ fmtInt(site.passed) }} of {{ plural(all(site), "test") }} {{ site.passed === 1 ? "is" : "are" }} confirmed as passed, {{ fmtInt(site.failed) }} failed, and {{ fmtInt(site.waiting) }} {{ site.waiting === 1 ? "waits" : "wait" }} for a person.<template v-if="capped(site)"> That share rounds to 100.0. The score is shown as 99.9, because 100 is shown only when nothing is unresolved.</template></p>
-          <p v-if="belowBoth(site)"><strong>Why the score is lower than both engines’ own:</strong> an engine’s own score covers only the tests that this engine passed or failed. The site’s score also counts {{ site.waiting === 1 ? "the test that waits" : `the ${fmtInt(site.waiting)} tests that wait` }} for a person as not yet passed. {{ site.waiting === 1 ? "It is not counted as a failure" : "They are not counted as failures" }}.</p>
+          <p v-if="lower(site)"><strong>Why the score is lower than both engines’ own:</strong> {{ lower(site) }}</p>
           <template v-for="e in engines" :key="e.id">
             <div v-if="apart(site, e.id)" class="pub-apart">
               <p><strong>Why <template v-if="apart(site, e.id) < site.splits[e.id].failed">{{ fmtInt(apart(site, e.id)) }} of </template>the {{ plural(site.splits[e.id].failed, "test") }} that {{ e.name }} failed {{ apart(site, e.id) === 1 ? "is" : "are" }} not counted as failed:</strong></p>

@@ -2,7 +2,7 @@
 // Why a score with no failed test is not 100 (design §7.2): 100 is kept for
 // a site with nothing left to do. Says what kind of thing is left, in words.
 // A yes-or-no property that is not given is false in Vue: links are shown unless a page says otherwise.
-withDefaults(defineProps<{ held: "unread" | "aside" | "covered" | "review" | "tests" | null; /** checks that wait for a person */ waiting?: number; /** what a check is called: "test" on the public summary */ unit?: string; siteId?: number; link?: boolean }>(), { link: true, unit: "check" });
+withDefaults(defineProps<{ held: "unread" | "part" | "limits" | "aside" | "covered" | "review" | "tests" | null; /** checks that wait for a person */ waiting?: number; /** what a check is called: "test" on the public summary */ unit?: string; siteId?: number; link?: boolean }>(), { link: true, unit: "check" });
 </script>
 
 <template>
@@ -12,6 +12,8 @@ withDefaults(defineProps<{ held: "unread" | "aside" | "covered" | "review" | "te
     <template v-else-if="held === 'review'">at least one question about Level A or AA is waiting for a person to decide, or a person decided that it is a failure. A test that waits for a person counts as not yet passed.</template>
     <template v-else-if="held === 'tests'">on at least one page a test did not finish: large images were not read for text, or the third engine gave no answer. That is not a failure. Every scan that reads the page tries it again.</template>
     <template v-else-if="held === 'covered'">at least one page opened with a box in front of it that switched off the rest of the page, so that page was not fully tested.</template>
+    <template v-else-if="held === 'part'">no scan of the whole site has come to its end yet.</template>
+    <template v-else-if="held === 'limits'">the last scan of the whole site found addresses that it did not read, because of the limits set on a scan.</template>
     <template v-else>not every page could be read.</template>
     A score of 100 is shown only when nothing remains unresolved.
     <NuxtLink v-if="held === 'review' && siteId && link !== false" :to="`/sites/${siteId}/review`">See what is waiting</NuxtLink>

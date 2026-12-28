@@ -381,7 +381,11 @@ export async function discover(db: Db, scan: { id: number; type: string; urls: s
       // set up and that cannot be read is.
       const guessed = sitemap === own || (!configured.length && !robots.sitemaps.length);
       for (const problem of result.problems) if (!guessed) notes.push(`sitemap ${problem.url}: ${problem.problem}`);
-      if (result.capped) notes.push(`sitemap ${sitemap} lists more pages than the page cap; the rest were left out`);
+      if (result.capped) {
+        notes.push(`sitemap ${sitemap} lists more pages than the page cap; the rest were left out`);
+        // How many more is not known: at least one, and the site is not said to be read whole (store.ts, endScan).
+        db.prepare("update scans set beyond = coalesce(beyond, 0) + 1 where id = ?").run(scan.id);
+      }
       if (result.outOfScope) notes.push(`sitemap ${sitemap} lists ${result.outOfScope} address${result.outOfScope === 1 ? "" : "es"} outside the site`);
     }
     if (listed === 0) notes.push("no sitemap pages were found; the scan follows links from the base page");
