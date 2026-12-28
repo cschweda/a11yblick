@@ -715,8 +715,10 @@ export const crawl = {
    * `lostAtMost`, so that a page that is to blame is given up first.
    */
   scanLostAtMost: 5,
-  /** And this many times in all, however much was read in between: a site can crash the scanner on every other page. */
+  /** And this many times in all while no other scan was at work, however much was read in between: a site can crash the scanner on every other page. */
   scanLostInAll: 20,
+  /** After this many crashes with another scan at work beside it, each goes on alone, so that the one to blame is known. */
+  scanLostBeside: 3,
   /** All the time a check of one page has: somebody waits for it, and others wait behind it. The slowest real page took 40 seconds. */
   spotPageMs: 120_000,
   /** Scan requests one person may have waiting, over all sites. A schedule is never refused, and joining a request that waits is always possible. */

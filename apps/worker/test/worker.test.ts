@@ -394,6 +394,29 @@ describe("a scan that does not end", { timeout: 120_000 }, () => {
     }
   });
 
+  it("goes on alone when the scanner went down with it, and still gives way when its turn is over", async () => {
+    const r = await rig({ delayMs: 150 });
+    try {
+      const other = upsertSite(r.db, { name: "Other", baseUrl: `${r.demo.origin}/hours/`, depthCap: 1 }).id;
+      requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" });
+      const worker = r.worker({ concurrency: 1, turnMinutes: 0.03 });
+      await worker.tick();
+      const long = lastScan(r).id;
+      r.db.prepare("update scans set beside = 9 where id = ?").run(long);
+      requestScan(r.db, other, { type: "full", trigger: "user", by: "test" });
+      await worker.tick();
+      expect(r.db.prepare("select count(*) as n from scans").get()!.n).toBe(1);
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      const run = worker.run(200);
+      while (r.db.prepare("select count(*) as n from scans where state = 'completed'").get()!.n !== 2) await new Promise((resolve) => setTimeout(resolve, 100));
+      await worker.stop();
+      await run;
+      expect((r.db.prepare("select id from scans order by finished_at limit 1").get() as { id: number }).id).not.toBe(long);
+    } finally {
+      await r.close();
+    }
+  });
+
   it("is paused, with an alert, when page after page uses up its time", async () => {
     const r = await rig();
     try {

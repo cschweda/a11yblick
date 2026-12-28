@@ -194,19 +194,16 @@ export class Worker {
       // The scanner went down more than once with these at work. Each goes on alone, so that the one to blame is known by the next time.
       if ([...this.sites.keys()].some((id) => isSuspect(db, id))) return;
       const resting = restingScans(db, [...this.sites.keys()]);
-      const suspects = resting.filter((s) => s.suspect).sort((x, y) => x.lost - y.lost);
-      if (suspects[0]) {
-        if (this.sites.size === 0) this.takeUp(suspects[0]);
-        return;
-      }
-      const first = resting.find((s) => s.waitsSince === null);
+      const fresh = resting.filter((s) => s.waitsSince === null);
+      const first = fresh.filter((s) => s.suspect).sort((x, y) => x.lost - y.lost)[0] ?? fresh[0];
       if (first) {
+        if (first.suspect && this.sites.size > 0) return;
         this.takeUp(first);
         continue;
       }
       const yielded = resting.sort((x, y) => x.waitsSince!.localeCompare(y.waitsSince!))[0];
       if (!nextRequest(db, this.busy(), new Date(), yielded?.waitsSince ?? undefined)) {
-        if (!yielded) return;
+        if (!yielded || (yielded.suspect && this.sites.size > 0)) return;
         this.takeUp(yielded);
         continue;
       }
@@ -225,7 +222,8 @@ export class Worker {
   /** Scans that have had their turn give their place up, if somebody waits for one. */
   private yieldTurns(at: Date): void {
     const { db } = this.options;
-    if (this.sites.size < this.maxScans) return;
+    // One that goes on alone keeps the other place from being used, too.
+    if (this.sites.size < this.maxScans && ![...this.sites.keys()].some((id) => isSuspect(db, id))) return;
     const turn = (this.options.turnMinutes ?? config.crawl.turnHours * 60) * 60_000;
     for (const [scanId, site] of this.sites) {
       if (site.yields || at.getTime() - site.since < turn) continue;

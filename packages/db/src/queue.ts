@@ -210,14 +210,16 @@ export interface RestingScan { id: number; siteId: number; type: ScanType; lost:
 // Only what the scanner has read to the end is progress: not an address it merely listed and left out, which a site can invent without end, nor one it gave up on.
 const DEALT = `(select count(*) from frontier f where f.scan_id = scans.id and f.lost < ${Math.floor(config.crawl.lostAtMost)} and (f.state = 'done' or (f.state = 'skipped' and f.reason = 'unchanged since its last scan')))`;
 
+const SUSPECT = `(beside >= ${Math.floor(config.crawl.scanLostBeside)} or (lost >= 2 and ${DEALT} <= lost_at))`;
+
 /** Scans that may go on and that no worker holds; those a crash points to are marked `suspect`. */
 export const restingScans = (db: Db, held: number[] = []): RestingScan[] =>
-  (db.prepare(`select id, site_id, type, lost, waits_since, lost >= 2 and ${DEALT} <= lost_at as suspect from scans where state in ('queued', 'discovering', 'scanning', 'finalizing', 'stalled') order by id`).all() as { id: number; site_id: number; type: ScanType; lost: number; waits_since: string | null; suspect: number }[])
+  (db.prepare(`select id, site_id, type, lost, waits_since, ${SUSPECT} as suspect from scans where state in ('queued', 'discovering', 'scanning', 'finalizing', 'stalled') order by id`).all() as { id: number; site_id: number; type: ScanType; lost: number; waits_since: string | null; suspect: number }[])
     .filter((s) => !held.includes(s.id))
     .map((s) => ({ id: s.id, siteId: s.site_id, type: s.type, lost: s.lost, waitsSince: s.waits_since, suspect: s.suspect === 1 }));
 
-/** Has the scanner gone down at least twice with this scan at work, and nothing been dealt with since? */
-export const isSuspect = (db: Db, scanId: number): boolean => (db.prepare(`select lost >= 2 and ${DEALT} <= lost_at as suspect from scans where id = ?`).get(scanId) as { suspect: number } | undefined)?.suspect === 1;
+/** Has the scanner gone down with this scan at work twice and nothing been read since, or several times beside another? Then it goes on alone. */
+export const isSuspect = (db: Db, scanId: number): boolean => (db.prepare(`select ${SUSPECT} as suspect from scans where id = ?`).get(scanId) as { suspect: number } | undefined)?.suspect === 1;
 
 /**
  * A worker starts, and is the only one: no scan is at work. What one was on
@@ -227,15 +229,17 @@ export const isSuspect = (db: Db, scanId: number): boolean => (db.prepare(`selec
  * bring the scanner down for ever, and every other scan with it.
  */
 export function takeUpScans(db: Db): { id: number; pages: number; ended: string | null }[] {
-  return transaction(db, () =>
-    (db.prepare(`select id, site_id, at_work, lost, crashes, lost_at, request_id, pages_found, ${DEALT} as dealt, exists (select 1 from frontier f where f.scan_id = scans.id) as listed from scans where state in ('discovering', 'scanning', 'finalizing', 'stalled') order by id`).all() as { id: number; site_id: number; at_work: number; lost: number; crashes: number; lost_at: number; request_id: number | null; pages_found: number; dealt: number; listed: number }[]).map((scan) => {
+  return transaction(db, () => {
+    const alone = (db.prepare("select count(*) as n from scans where at_work = 1").get() as { n: number }).n === 1;
+    return (db.prepare(`select id, site_id, at_work, lost, crashes, beside, lost_at, request_id, pages_found, ${DEALT} as dealt, exists (select 1 from frontier f where f.scan_id = scans.id) as listed from scans where state in ('discovering', 'scanning', 'finalizing', 'stalled') order by id`).all() as { id: number; site_id: number; at_work: number; lost: number; crashes: number; beside: number; lost_at: number; request_id: number | null; pages_found: number; dealt: number; listed: number }[]).map((scan) => {
       const pages = frontierReleaseAll(db, scan.id, true);
-      const crashes = scan.crashes + scan.at_work;
+      const crashes = scan.crashes + (alone ? scan.at_work : 0);
+      const beside = scan.beside + (alone ? 0 : scan.at_work);
       const lost = !scan.at_work ? scan.lost : scan.dealt > scan.lost_at ? 1 : scan.lost + 1;
-      db.prepare("update scans set state = 'queued', at_work = 0, lost = ?, crashes = ?, lost_at = ? where id = ?").run(lost, crashes, scan.at_work ? scan.dealt : scan.lost_at, scan.id);
+      db.prepare("update scans set state = 'queued', at_work = 0, lost = ?, crashes = ?, beside = ?, lost_at = ? where id = ?").run(lost, crashes, beside, scan.at_work ? scan.dealt : scan.lost_at, scan.id);
       const ended =
         crashes >= config.crawl.scanLostInAll && lost < config.crawl.scanLostAtMost
-          ? `The scanner went down ${crashes} times while it was on this scan. The scan was ended so that others can go on.`
+          ? `The scanner went down ${crashes} times while it was on this scan and no other. The scan was ended so that others can go on.`
           : lost >= config.crawl.scanLostAtMost
           ? `The scanner went down ${lost} times in a row while it was on this scan, and nothing was read in between. The scan was ended so that others can go on.`
           : scan.request_id === null && scan.pages_found > 0 && !scan.listed
@@ -246,8 +250,8 @@ export function takeUpScans(db: Db): { id: number; pages: number; ended: string 
         alert(db, { siteId: scan.site_id, scanId: scan.id, kind: "scan-failed", message: ended });
       }
       return { id: scan.id, pages, ended };
-    }),
-  );
+    });
+  });
 }
 
 /** A worker has taken this scan, or let go of it in good order. */

@@ -9,8 +9,10 @@ alter table sites add column held_until text;
 alter table scans add column at_work integer not null default 0;
 alter table scans add column lost integer not null default 0;
 alter table scans add column lost_at integer not null default 0;
--- crashes: all of them, with or without progress in between.
+-- crashes: all while it was the only scan at work, whatever was read in
+-- between; beside: those while another was at work too, which may be to blame.
 alter table scans add column crashes integer not null default 0;
+alter table scans add column beside integer not null default 0;
 -- Since when a scan that gave its place to others waits to go on (null: it
 -- goes before every request, as after a pause or a restart).
 alter table scans add column waits_since text;

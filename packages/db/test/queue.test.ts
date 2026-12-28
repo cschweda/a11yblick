@@ -412,6 +412,26 @@ describe("scans that are left, and scans that do not end", () => {
     }
   });
 
+  it("a healthy scan beside one that crashes the scanner again and again is told apart, and is not ended for it", () => {
+    const { db, ids } = set();
+    const [bad, good] = ids as [number, number];
+    const ended: number[] = [];
+    const separate = config.crawl.scanLostBeside;
+    // Both read a page before each crash, so neither can be told from the other by that.
+    for (let i = 0; i < separate + config.crawl.scanLostInAll; i++) {
+      const alone = i >= separate;
+      if (alone) expect(restingScans(db).filter((s) => s.suspect).map((s) => s.id)).toEqual([bad, good]);
+      for (const id of alone ? [bad] : [bad, good]) {
+        frontierAdd(db, id, `https://x.test/${id}/${i}`, { source: "sitemap" });
+        frontierDone(db, id, `https://x.test/${id}/${i}`);
+        holdScan(db, id, true);
+      }
+      ended.push(...takeUpScans(db).flatMap((s) => (s.ended ? [s.id] : [])));
+      db.prepare("update scans set state = 'scanning' where state = 'queued'").run();
+    }
+    expect(ended).toEqual([bad]);
+  });
+
   it("one that gets on a little between crashes is ended as well, in the end", () => {
     const { db, ids } = set();
     let crashes = 0;
