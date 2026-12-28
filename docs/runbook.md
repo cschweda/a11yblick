@@ -110,7 +110,7 @@ Five wrong passwords in a row lock that account for 15 minutes, and longer each 
 
 ### Someone lost the phone they sign in with
 
-They sign in with their password and one of their backup codes, then turn two-step sign-in off and on again under **Your account** with the new phone. Without backup codes, a superadmin turns it off for them: **Admin → People → Change → Turn off two-step sign-in**. If that is the only superadmin:
+They sign in with their password and one of their backup codes, then turn two-step sign-in off and on again under **Your account** with the new phone. (Where it is required, the app opens nothing else until it is on again.) Without backup codes, a superadmin turns it off for them: **Admin → People → Change → Turn off two-step sign-in**. If that is the only superadmin:
 
 ```bash
 dc exec web a11yblick admin two-step-off --email <their address>
