@@ -82,6 +82,7 @@ const worker = new Worker({
   ...(process.env.A11YBLICK_SCREENSHOTS === "0" ? {} : { shots: shotRoot(dbPath) }),
   ...(Number(process.env.A11YBLICK_KEEP_SCANS) >= 1 ? { keepScans: Math.floor(Number(process.env.A11YBLICK_KEEP_SCANS)) } : {}),
   net: { ...(proxy ? { transport: proxyTransport(proxy) } : {}), ...(process.env.A11YBLICK_ALLOW_PRIVATE === "1" ? { allowPrivateHosts: true } : {}) },
+  askFiles: true,
   log,
 });
 log({ event: "worker-started", concurrency, proxy: proxy ?? null, sandbox });

@@ -1,5 +1,5 @@
 import type { H3Event } from "h3";
-import type { IssueFilter, PageFilter, ReviewFilter } from "@a11yblick/db";
+import type { FileFilter, IssueFilter, PageFilter, ReviewFilter } from "@a11yblick/db";
 import { num, oneOf, pageNum, text } from "./http";
 
 // A table's filter and sort, read from the address. The same reading serves
@@ -70,4 +70,13 @@ export function approvalFilter(event: H3Event): { by?: string; limit: number; of
   const q = getQuery(event);
   const by = text(q.by, 200);
   return { ...(by ? { by } : {}), limit: 50, offset: (pageNum(q.page) - 1) * 50 };
+}
+
+export function fileFilter(event: H3Event): FileFilter & { limit: number; offset: number } {
+  const q = getQuery(event);
+  const kind = oneOf(q.kind, ["pdf", "word", "excel", "powerpoint"] as const);
+  const answer = oneOf(q.answer, ["broken", "unknown"] as const);
+  const dir = oneOf(q.dir, ["asc", "desc"] as const);
+  const [search, sort] = [text(q.q, 200), text(q.sort, 20)];
+  return { ...(kind ? { kind } : {}), ...(answer ? { answer } : {}), ...(search ? { q: search } : {}), ...(sort ? { sort } : {}), ...(dir ? { dir } : {}), limit: 50, offset: (pageNum(q.page) - 1) * 50 };
 }

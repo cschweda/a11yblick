@@ -1,8 +1,8 @@
 import config from "../../../a11yblick.config.ts";
-import { enqueueDue, heartbeat, markStalled, nextRequest, pruneInstance, pruneLedger, purgeDeletedSites, tidyShots, startRequest, startScan, workerStarted } from "@a11yblick/db";
+import { dueFiles, enqueueDue, keepFileFacts, heartbeat, markStalled, nextRequest, pruneInstance, pruneLedger, purgeDeletedSites, tidyShots, startRequest, startScan, workerStarted } from "@a11yblick/db";
 import type { Db } from "@a11yblick/db";
 import type { Module } from "@a11yblick/module-api";
-import { loadRuleMap, loadTrust, scanVersions } from "@a11yblick/scan-core";
+import { askFile, loadRuleMap, loadTrust, scanVersions } from "@a11yblick/scan-core";
 import type { RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
 import { Browsers } from "./browsers.ts";
 import type { BrowserSettings } from "./browsers.ts";
@@ -36,6 +36,8 @@ export interface WorkerOptions {
   shots?: string;
   /** page-by-page detail is kept for this many of a site's most recent scans */
   keepScans?: number;
+  /** ask the servers of the files pages link to for their dates and sizes (design §17.2) */
+  askFiles?: boolean;
   ruleMap?: RuleMap;
   trust?: TrustTable;
   log?: (event: Record<string, unknown>) => void;
@@ -55,6 +57,7 @@ export class Worker {
   private stopping = false;
   private first = true;
   private spot: Promise<unknown> | null = null;
+  private files: Promise<unknown> | null = null;
   /** the database's own mark of what others have written to it, when it was last looked at */
   private seen: number | null = null;
   /** a check of one page has ended, and another may be waiting for its place */
@@ -136,6 +139,26 @@ export class Worker {
       .finally(() => (this.spot = null));
   }
 
+  /** Ask about the files that are due, a few at a time, one after another. */
+  private startFiles(at: Date): void {
+    if (this.files || !this.options.askFiles) return;
+    const { db, net } = this.options;
+    const due = dueFiles(db, config.files.askAtOnce, at);
+    if (due.length === 0) return;
+    this.files = (async () => {
+      for (const file of due) {
+        if (this.stopping) return;
+        const facts = await askFile(file.url, net ?? {});
+        // Nothing was learned about the file when it is the scanner's own proxy that is away.
+        if (/ECONNREFUSED|the egress proxy answered 5/.test(facts.problem ?? "") && this.options.browser.proxy) return;
+        keepFileFacts(db, file.id, facts);
+        await new Promise((resolve) => setTimeout(resolve, config.files.askEveryMs));
+      }
+    })()
+      .catch((error: unknown) => void this.log({ event: "files-not-asked", reason: error instanceof Error ? error.message : String(error) }))
+      .finally(() => (this.files = null));
+  }
+
   /** Waiting requests of one kind, in order of priority and fairness (§6.3), while there is room. */
   private async startWaiting(kind: "pages" | "site"): Promise<void> {
     const { db } = this.options;
@@ -183,6 +206,7 @@ export class Worker {
       if (this.options.shots) tidyShots(db, this.options.shots);
     }
     this.startSpot();
+    this.startFiles(at);
 
     for (const due of enqueueDue(db, at)) this.log({ event: "schedule-due", ...due });
     for (const scanId of markStalled(db, this.options.stallMinutes ?? config.crawl.stallMinutes, at)) this.log({ event: "stalled", scanId });
@@ -249,7 +273,7 @@ export class Worker {
   /** Finish the pages in progress and stop. Scans stay as they are, to be picked up again. */
   async stop(): Promise<void> {
     this.stopping = true;
-    await Promise.all([...this.running.values(), this.spot]);
+    await Promise.all([...this.running.values(), this.spot, this.files]);
     await this.browsers.close();
   }
 }
