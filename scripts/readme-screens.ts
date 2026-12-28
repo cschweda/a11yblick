@@ -80,7 +80,7 @@ try {
   const origin = `http://localhost:${port}`;
   const server = spawn(process.execPath, [join(web, ".output/server/index.mjs")], {
     cwd: web,
-    env: { PATH: process.env.PATH, A11YBLICK_APP_DIR: web, A11YBLICK_DB: dbPath, A11YBLICK_ACCOUNTS_DB: join(dir, "accounts.db"), A11YBLICK_BACKUPS: join(dir, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(port), A11YBLICK_URL: origin, A11YBLICK_HELP_NAME: "Harbor County Service Desk" },
+    env: { PATH: process.env.PATH, A11YBLICK_INSECURE_COOKIE: "1", A11YBLICK_APP_DIR: web, A11YBLICK_DB: dbPath, A11YBLICK_ACCOUNTS_DB: join(dir, "accounts.db"), A11YBLICK_BACKUPS: join(dir, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(port), A11YBLICK_URL: origin, A11YBLICK_HELP_NAME: "Harbor County Service Desk" },
     stdio: "ignore",
   });
   closing.push(() => server.kill());

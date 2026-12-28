@@ -157,6 +157,9 @@ describe("new codes, and turning it off", () => {
     expect(asked()).toHaveLength(2);
     await login(db, from("not it"), later(80), quick);
     expect(asked()).toHaveLength(2);
+    // One IPv6 customer has more addresses than the log has room: its network counts once.
+    for (const last of ["1", "2", "3"]) await login(db, { ...from(GOOD), ip: `2001:db8:1:2::${last}` }, later(81), quick);
+    expect(asked()).toHaveLength(3);
     expect(secret).toBeTruthy();
   });
 });

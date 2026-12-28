@@ -1462,7 +1462,7 @@ describe("a forgotten password", () => {
     expect((await call("/api/auth/reset", { method: "POST", body: { token, password: "short" } })).status).toBe(400);
     const changed = await call("/api/auth/reset", { method: "POST", body: { token, password: NEXT } });
     expect(await changed.json()).toEqual({ ok: true });
-    expect(changed.headers.getSetCookie().every((cookie) => /a11yblick_session=;/.test(cookie))).toBe(true);
+    expect(changed.headers.getSetCookie().every((cookie) => /^__Host-a11yblick_session=;.*Path=\/;.*Secure/i.test(cookie))).toBe(true);
     expect((await call("/api/auth/me", { as: uma })).status).toBe(401);
     expect((await call("/api/auth/reset", { method: "POST", body: { token, password: "walnut trolley 93 glacier moth" } })).status).toBe(400);
     await signIn("uma@example.org", NEXT);

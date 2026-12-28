@@ -3,7 +3,12 @@ import type { H3Event } from "h3";
 import type { auth as Auth } from "@a11yblick/db";
 import { core } from "./core";
 
-export const COOKIE = "a11yblick_session";
+const SECURE = process.env.A11YBLICK_INSECURE_COOKIE !== "1";
+/**
+ * With `__Host-` before its name, a browser takes this cookie only from this
+ * very host, over TLS: another site under the same domain cannot plant one.
+ */
+export const COOKIE = `${SECURE ? "__Host-" : ""}a11yblick_session`;
 
 export type Session = Auth.Session;
 export type User = Auth.User;
@@ -36,7 +41,7 @@ export function setSessionCookie(event: H3Event, token: string, expiresAt: strin
   setCookie(event, COOKIE, token, {
     httpOnly: true,
     // Browsers accept a Secure cookie from localhost; in production the app is only reached over TLS.
-    secure: process.env.A11YBLICK_INSECURE_COOKIE !== "1",
+    secure: SECURE,
     sameSite: "lax",
     path: "/",
     expires: new Date(expiresAt),
@@ -44,7 +49,7 @@ export function setSessionCookie(event: H3Event, token: string, expiresAt: strin
 }
 
 export function clearSessionCookie(event: H3Event): void {
-  deleteCookie(event, COOKIE, { path: "/" });
+  deleteCookie(event, COOKIE, { path: "/", secure: SECURE });
 }
 
 export function sessionOf(event: H3Event): Session {

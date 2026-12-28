@@ -164,6 +164,31 @@ describe("backup and restore", () => {
     expect(newest!.accounts).not.toBeNull();
   });
 
+  it("does not let a code that was used since work again, and names whose password is the old one", async () => {
+    const folder = join(dir, "codes");
+    const accountsHere = join(folder, "accounts.db");
+    mkdirSync(folder);
+    const now = new Date();
+    const open = auth.openAuthDb(accountsHere);
+    const { id } = await auth.createUser(open, { email: "bo@example.org", name: "Bo", role: "admin", password: "lantern pebble harbor 77 quilt" });
+    const { secret } = auth.beginTwoStep(open, id, new Date(now.getTime() - 300_000));
+    const codes = auth.confirmTwoStep(open, id, auth.codeAt(secret, new Date(now.getTime() - 300_000)), new Date(now.getTime() - 300_000)) as unknown as string[] | { codes: string[] };
+    const [first, second] = Array.isArray(codes) ? codes : codes.codes;
+    const from = await backup({ db: dbFile, to: folder, accounts: accountsHere });
+    const code = auth.codeAt(secret, now);
+    expect(auth.useCode(open, id, code, now)).toBe("app");
+    expect(auth.useCode(open, id, first!, now)).toBe("backup");
+    open.prepare("update users set password_hash = 'changed since' where id = ?").run(id);
+    open.close();
+    const said = await restore({ db: join(folder, "scans.db"), from, accounts: accountsHere });
+    expect(said.join("\n")).toMatch(/OLD PASSWORDS: bo@example\.org/);
+    const back = auth.openAuthDb(accountsHere);
+    expect(auth.useCode(back, id, code, now)).toBeNull();
+    expect(auth.useCode(back, id, first!, now)).toBeNull();
+    expect(auth.useCode(back, id, second!, now)).toBe("backup");
+    back.close();
+  });
+
   it("makes the folder and every copy readable by this account of the server alone", async () => {
     const folder = join(dir, "new-backups");
     const was = process.umask(0o022);
