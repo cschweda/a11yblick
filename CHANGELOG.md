@@ -6,6 +6,17 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.62] - 2026-12-28
+
+### Added
+
+- **The Files page updates itself** every 5 seconds while a scan is under way or files are being checked or graded, says how many are still to be graded, and stops when nothing is left. A button pauses it.
+
+### Changed
+
+- **Security page:** an audit's assessment is running text in two columns in place of boxes, dated once at its top. The notice about review by a person stands beside the text on the websites' scores.
+- On the Files page, "About this file" stands clear of the page's address.
+
 ## [1.0.61] - 2026-12-28
 
 ### Added

@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.61",
+  version: "1.0.62",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -994,6 +994,8 @@ export const fileGrades = {
   /** Between two files, with a token and without: the File Auditor allows 500 files an hour without one. */
   everyMs: 1_500,
   everyMsNoToken: 8_000,
+  /** How often the Files screen reads itself again while grades, dates or a scan are under way. */
+  screenEveryMs: 5_000,
   /** When no file is waiting. */
   idleMs: 60_000,
   /** One file may take this long: a large one is a few minutes' work. */

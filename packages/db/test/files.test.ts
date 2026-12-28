@@ -189,7 +189,9 @@ describe("the grade of a file", () => {
     const { db, id, row } = one();
     expect(gradeDue(db, NOW)).toEqual({ id, url: PDF });
     expect(row().grade).toBeNull();
+    expect(fileList(db, 1).toGrade).toBe(1);
     keepGrade(db, id, graded(49, "F"), NOW);
+    expect(fileList(db, 1).toGrade).toBe(0);
     expect(gradeDue(db, later(300))).toBeNull();
     expect(row().grade).toEqual({ grade: "F", score: 49, reportUrl: "https://audit.test/report/ab12", at: NOW.toISOString(), changedSince: false });
   });
