@@ -82,8 +82,9 @@ r.db
 r.db
   .prepare(`insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, evidence, too_wide, first_seen_scan, last_seen_scan) values (?, 'self-scan-wide', ?, 'too-wide', '/html[1]/body[1]/table[1]', '<table>', 'own-review', '["1.4.10"]', 'scroll', '{"right":622,"cut":false}', ?, ?)`)
   .run(r.siteId, page.id, scan.id, scan.id);
-// Files the page links to: one there, one gone, one not asked about yet.
-recordFiles(r.db, r.siteId, page.id, ["https://files.example.org/uploads/annual-report-with-a-very-long-name-that-must-wrap_3033aa649b.pdf", "https://files.example.org/uploads/form.docx", "https://files.example.org/uploads/budget.xlsx", "https://files.example.org/uploads/closed.pdf"], ["https://files.example.org/uploads/closed.pdf"]);
+// Files the page links to: one there, one gone, one not asked about yet, one on another organization's server.
+auth.setOwnFileServers(accounts, ["files.example.org"]);
+recordFiles(r.db, r.siteId, page.id, ["https://files.example.org/uploads/annual-report-with-a-very-long-name-that-must-wrap_3033aa649b.pdf", "https://files.example.org/uploads/form.docx", "https://files.example.org/uploads/budget.xlsx", "https://files.example.org/uploads/closed.pdf", "https://budget.example.gov/documents/zz-state-budget-book.pdf"], ["https://files.example.org/uploads/closed.pdf"]);
 const files = fileList(r.db, r.siteId, { sort: "name" }).rows;
 keepFileFacts(r.db, files[0]!.id, { answer: "file", httpStatus: 200, size: 1_331_893, modifiedAt: "2026-11-14T21:15:51.000Z", problem: null });
 keepFileFacts(r.db, files[2]!.id, { answer: "missing", httpStatus: 404, size: null, modifiedAt: null, problem: null });
