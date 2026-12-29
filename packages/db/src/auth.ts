@@ -562,6 +562,7 @@ export function reconcileSites(db: Db, existing: number[]): number[] {
 export const LOGIN = {
   perIp: config.accounts.signIn.perAddress as number,
   perWideNetwork: config.accounts.signIn.perWideNetwork as number,
+  codeAsksMost: config.accounts.signIn.codeAsksMost as number,
   checksAtOnce: config.accounts.signIn.checksAtOnce as number,
   windowMinutes: config.accounts.signIn.windowMinutes as number,
   lockAfter: config.accounts.signIn.lockAfter as number,
@@ -644,7 +645,9 @@ export async function login(db: Db, input: { email: string; password: string; ip
     const fromIp = (db.prepare("select count(*) as n from login_attempts where ip = ? and ok = 0 and at >= ?").get(network, iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000))) as { n: number }).n;
     const wide = network.endsWith("::/64") ? `${network.split(":").slice(0, 3).join(":")}:` : null;
     const fromWide = wide ? (db.prepare("select count(*) as n from login_attempts where substr(ip, 1, ?) = ? and ip like '%::/64' and ok = 0 and at >= ?").get(wide.length, wide, iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000))) as { n: number }).n : 0;
-    if (fromIp >= LOGIN.perIp || fromWide >= LOGIN.perWideNetwork) {
+    // Right passwords without a code (ok = 2) are no failures. Without an end to them, whoever knows one could keep the server at checking it.
+    const asked = (db.prepare("select count(*) as n from login_attempts where (ip = ? or (substr(ip, 1, ?) = ? and ip like '%::/64')) and email = ? and ok = 2 and at >= ?").get(network, wide?.length ?? 0, wide, email, iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000))) as { n: number }).n;
+    if (fromIp >= LOGIN.perIp || fromWide >= LOGIN.perWideNetwork || asked >= LOGIN.codeAsksMost) {
       // Written once for an address in a window, not once for each request:
       // otherwise the limit would itself be a way to fill the log.
       const since = iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000));
@@ -707,7 +710,7 @@ export async function login(db: Db, input: { email: string; password: string; ip
       // was, and not cleared, or typing the password again between two
       // guesses at the code would take the limit on guesses away.
       db.prepare("update login_state set failures = failures - 1, locked_until = case when locked_until is ? then ? else locked_until end where email = ?").run(reserved.lockedUntil, reserved.lockedBefore, email);
-      db.prepare("update login_attempts set ok = 1 where id = ?").run(reserved.attempt);
+      db.prepare("update login_attempts set ok = 2 where id = ?").run(reserved.attempt);
       // Written down once in a window for each network (networkOf): every sign-in in two steps passes here, but so does
       // whoever has learned the password and has no code, and its owner should be able to see that.
       const since = iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000));

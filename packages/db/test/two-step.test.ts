@@ -127,6 +127,20 @@ describe("signing in with it", () => {
     const { db } = await withTwoStep();
     for (let n = 0; n < LOGIN.perIp + 2; n++) expect(await login(db, from(GOOD), later(60 + n), quick)).toEqual({ ok: false, reason: "code-needed" });
   });
+  it("asks one network for the code of one account only so often: each time costs the server a whole check of the password", async () => {
+    const { db, secret } = await withTwoStep();
+    const mine = config.accounts.signIn.codeAsksMost;
+    for (let n = 0; n < mine; n++) expect(await login(db, from(GOOD), later(60 + n), quick)).toEqual({ ok: false, reason: "code-needed" });
+    expect(await login(db, from(GOOD), later(60 + mine), quick)).toMatchObject({ ok: false, reason: "rate-limited" });
+    // Its owner, somewhere else, is not kept out by it, and nobody is locked.
+    expect((await login(db, { ...from(GOOD, codeAt(secret, later(61 + mine))), ip: "198.51.100.7" }, later(61 + mine), quick)).ok).toBe(true);
+    // An address that only begins with the same digits is another one; a customer's many IPv6 networks are one.
+    expect(await login(db, { ...from(GOOD), ip: "192.0.2.10" }, later(61 + mine), quick)).toEqual({ ok: false, reason: "code-needed" });
+    for (let n = 0; n < mine; n++) await login(db, { ...from(GOOD), ip: `2001:db8:1:${n.toString(16)}::5` }, later(62 + mine), quick);
+    expect(await login(db, { ...from(GOOD), ip: "2001:db8:1:ffff::5" }, later(62 + mine), quick)).toMatchObject({ ok: false, reason: "rate-limited" });
+    const after = later(62 + mine + LOGIN.windowMinutes * 60);
+    expect(await login(db, from(GOOD), after, quick)).toEqual({ ok: false, reason: "code-needed" });
+  });
 });
 
 describe("new codes, and taking it off somebody", () => {

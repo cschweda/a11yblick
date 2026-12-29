@@ -19,7 +19,7 @@ export default defineEventHandler(async (event) => {
     }
     const minutes = Math.max(1, Math.ceil((result.retryAfterSeconds ?? 60) / 60));
     setResponseHeader(event, "Retry-After", result.retryAfterSeconds ?? 60);
-    return fail(429, result.reason === "locked" ? `Too many failed sign-ins for this address. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.` : `Too many failed sign-ins from this network. Try again in ${minutes} minutes.`);
+    return fail(429, result.reason === "locked" ? `Too many failed sign-ins for this address. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.` : `Too many sign-in attempts from this network. Try again in ${minutes} minutes.`);
   }
   setSessionCookie(event, result.token, result.expiresAt);
   return { ok: true };

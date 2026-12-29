@@ -785,6 +785,12 @@ export const accounts = {
      * 65,536 of the /64 networks that the limit above counts).
      */
     perWideNetwork: 100,
+    /**
+     * Right passwords without a code, for one account from one network in the
+     * window, before it must wait. They are no failures and lock nobody, but
+     * each costs a whole check of the password.
+     */
+    codeAsksMost: 40,
     /** Passwords being checked, or waiting to be, at once. A sign-in past this is asked to try again, and is not counted. */
     checksAtOnce: 32,
     /** The window, for the limit above. */
