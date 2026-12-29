@@ -15,10 +15,12 @@ import type { FocusEvidence, PageResult } from "../src/types.ts";
 
 const at = (y: number) => `position:absolute;left:40px;top:${y}px;`;
 const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Focus</title>
-<style>body{margin:0;font:16px/20px Arial,sans-serif;color:#000;background:#fff;height:2400px}a,button{color:#000}
-.quiet:focus{outline:none} #faint:focus{outline:none;background:#e0e0e0 !important} #ring:focus{outline:3px solid #000}
+<style>body{margin:0;font:16px/20px Arial,sans-serif;color:#000;background:#fff;height:4400px}a,button{color:#000}
+.quiet:focus{outline:none} #faint:focus{outline:none;background:#e0e0e0 !important} #tall:focus{outline:1px solid #000} #tall-faint:focus{box-shadow:0 0 0 2px #ddd} #ring:focus{outline:3px solid #000}
 #tabbed:focus{outline:none} .using-keyboard #tabbed:focus{outline:3px solid #000}
 #mail:focus{outline:none;text-decoration:none} #menu{border:0} #menu:focus{outline:none} #menu:focus + p{display:block !important}
+#card:focus-within,#two:focus-within{outline:3px solid #000} .box{width:600px;height:120px;border:1px solid #ccc} .box button{position:absolute;left:250px;top:45px}
+.box #cover{position:static;margin:45px 0 0 250px} #cover::after{content:"";position:absolute;inset:0} #cover:focus-visible::after{box-shadow:inset 0 0 0 3px #000}
 input{border:2px solid #777;background:#000;color:#fff} input:focus{outline:none;border-color:#00f}</style></head>
 <body><main><h1 style="${at(10)}">Focus</h1>
 <button type="button" id="none" class="quiet" style="${at(80)}">Nothing shows</button>
@@ -32,12 +34,17 @@ input{border:2px solid #777;background:#000;color:#fff} input:focus{outline:none
 <div style="${at(700)}transform:scale(2);transform-origin:0 0"><input id="big" aria-label="Scaled" type="text" value="Dana Whitfield, 12 Elm Street" style="width:200px;height:20px"></div>
 <div style="${at(800)}zoom:1.7"><input id="zoomed" aria-label="Zoomed" type="text" value="Dana Whitfield, 12 Elm Street" style="width:200px;height:20px"></div>
 <div style="${at(900)}transform:rotate(6deg)"><input id="turned" aria-label="Turned" type="text" value="Dana Whitfield, 12 Elm Street" style="width:200px;height:20px"></div>
+<div id="card" class="box" style="${at(1100)}"><button type="button" id="in-card" class="quiet">Its card shows it</button></div>
+<div id="two" class="box" style="${at(1300)}"><button type="button" id="in-two" class="quiet">One of two</button><button type="button" class="quiet" style="left:420px">The other</button></div>
+<div class="box" style="${at(1500)}position:absolute"><button type="button" id="cover" class="quiet">Its cover shows it</button></div>
+<div id="tall" tabindex="0" role="group" aria-label="Tall" style="${at(2400)}width:1100px;height:900px">Larger than the picture</div>
+<div id="tall-faint" class="quiet" tabindex="0" role="group" aria-label="Tall, hardly shown" style="${at(3400)}width:1100px;height:900px">Larger than the picture</div>
 <button type="button" id="far" class="quiet" style="${at(2200)}">Far down</button>
 <script>addEventListener("keydown",(e)=>{if(e.key==="Tab")document.body.classList.add("using-keyboard")});
 const c=document.getElementById("clock");let n=0;const tick=()=>{if(document.body.classList.contains("using-keyboard")){c.style.color=(n++%2)?"#f00":"#00f"}setTimeout(tick,40)};tick();</script>
 </main></body></html>`;
 
-const IDS = ["none", "ring", "faint", "tabbed", "moving", "mail", "name", "menu", "far", "big", "zoomed", "turned"];
+const IDS = ["none", "ring", "faint", "tabbed", "moving", "mail", "name", "menu", "far", "big", "zoomed", "turned", "in-card", "in-two", "cover", "tall", "tall-faint"];
 const pathOf = (id: string) => `//*[@id="${id}"]`;
 
 let server: Server;
@@ -95,6 +102,23 @@ describe("keyboard focus, seen", () => {
 
   it("uses the Tab key first, for a page that shows focus only then", () => {
     expect(of("tabbed")).toMatchObject({ seen: "clear" });
+  });
+
+  it("sees an outline drawn around the card a button sits in, not on the button itself", () => {
+    expect(of("in-card")).toMatchObject({ seen: "clear", hidden: false });
+    expect(of("cover")).toMatchObject({ seen: "clear", hidden: false });
+    // The picture shows the whole card, so that a person can see it too.
+    expect(of("in-card").width).toBeGreaterThan(600);
+    expect(of("in-card").height).toBeGreaterThan(120);
+  });
+
+  it("does not take an outline around several controls for a sign of which one has focus", () => {
+    expect(of("in-two")).toMatchObject({ seen: "none" });
+  });
+
+  it("knows an outline around something larger than the picture, whose far edges are not in it", () => {
+    expect(of("tall")).toMatchObject({ seen: "clear", hidden: false });
+    expect(of("tall-faint")).toMatchObject({ seen: "faint" });
   });
 
   it("does not take what moves by itself for a sign of focus", () => {
