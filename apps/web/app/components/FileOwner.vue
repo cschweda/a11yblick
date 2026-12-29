@@ -6,5 +6,5 @@ defineProps<{ file: Pick<FileRow, "url" | "external" | "name">; owner: string }>
 </script>
 
 <template>
-  <div v-if="file.external !== null" class="small" style="margin-top: 0.25rem"><FileWhere :external="file.external" :owner="owner" :about="file.name" /><span v-if="file.external" class="muted" style="font-weight: 400; overflow-wrap: anywhere"> {{ serverOf(file.url) }}</span></div>
+  <div v-if="file.external !== null" class="small" style="margin-top: 0.25rem"><FileWhere :external="file.external" :owner="owner" :about="file.name" /><template v-if="file.external">{{ " " }}<span class="muted" style="font-weight: 400; overflow-wrap: anywhere">{{ serverOf(file.url) }}</span></template></div>
 </template>

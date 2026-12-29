@@ -6,6 +6,11 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A Netlify webhook that another site already has is refused**, unless both sites are built by the same project. Pasted twice, it would have made one site’s Rebuild button rebuild the other site.
+- A space stands between “External” and the server’s name in the list of files.
+
 ## [1.0.85] - 2026-12-29
 
 ### Added

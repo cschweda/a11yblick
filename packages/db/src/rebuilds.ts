@@ -76,8 +76,14 @@ export function setRebuildHook(accounts: Db, siteId: number, input: { hook: stri
   if (!hook && input.hook.trim()) throw new Error("That is not the address of a Netlify build hook. It starts with https://api.netlify.com/build_hooks/.");
   const project = projectId(input.project);
   if (!project) throw new Error("That is not a Netlify project ID. It has 36 characters, in five groups with dashes between them.");
+  // One project's hook pasted into two sites would make one of their buttons rebuild the other site.
+  if (input.hook.trim() && hooksKept(accounts).some((k) => k.siteId !== siteId && k.hook === hook && k.project !== project)) throw new Error("Another site here already has this webhook, with a different project ID. Each Netlify project has its own: copy the one from this site’s project. If this is the right one, correct the other site first.");
   write(accounts, HOOK + siteId, { hook, project });
 }
+
+/** Every site's hook, with the project it is said to build. */
+const hooksKept = (accounts: Db) =>
+  (accounts.prepare("select key from settings where key glob ?").all(`${HOOK}*`) as { key: string }[]).map(({ key }) => ({ siteId: Number(key.slice(HOOK.length)), hook: rebuildHook(accounts, Number(key.slice(HOOK.length)))?.hook ?? null, project: rebuildProject(accounts, Number(key.slice(HOOK.length))) }));
 
 /**
  * Take the hook away, and keep the project's ID, so that a new hook is all
