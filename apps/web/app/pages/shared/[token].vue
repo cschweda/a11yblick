@@ -33,7 +33,7 @@ const listed = computed(() => new Intl.ListFormat("en-US").format(names.value));
         <template v-else>
           <h1>{{ names.length === 0 ? "The automated tests record no failure in third-party content" : names.length <= 3 ? `Content from ${listed} is not fully accessible` : `Content from ${names.length} other suppliers is not fully accessible` }}</h1>
           <p class="lede">Parts of {{ r.site.name }} come from other suppliers and are shown inside its pages.<template v-if="names.length"> Some of that content fails requirements of WCAG 2.1, Levels A and AA.</template></p>
-          <p v-if="names.length" class="lede"><strong>The people who run {{ r.site.name }} cannot fix it. Only the supplier can.</strong> While a failure remains, the page it is on cannot reach a score of 100.</p>
+          <p v-if="names.length" class="lede"><strong>It cannot be fixed on {{ r.site.name }} itself. Only whoever made or supplies the content can fix it.</strong> While a failure remains, the page it is on cannot reach a score of 100.</p>
         </template>
       </div>
       <div class="pub-outline">

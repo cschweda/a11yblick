@@ -12,11 +12,13 @@ const from = (id: number) => (props.pictures ? `${props.pictures}/${id}` : undef
 
 <template>
   <div>
-    <article v-for="s in sources" :key="s.host" class="panel rep-item" :aria-labelledby="`from-${s.host}`">
+    <article v-for="s in sources" :key="s.host" class="panel panel-third rep-item" :aria-labelledby="`from-${s.host}`">
       <h3 :id="`from-${s.host}`" class="pub-h">Content from {{ nameOf(s) }}</h3>
-      <p><strong>{{ times(s.elements) }} in this content {{ s.elements === 1 ? "fails" : "fail" }} the tests, on {{ plural(s.pages.length, "page") }} of {{ site }}.</strong> The content is supplied by <span class="mono">{{ s.host }}</span> and shown inside {{ s.pages.length === 1 ? "the page" : "these pages" }}. Only {{ nameOf(s) }} can correct it.</p>
+      <p class="tone-third small"><strong>Third-party content: {{ s.kind.toLowerCase() }}</strong></p>
+      <p><strong>{{ times(s.elements) }} in this content {{ s.elements === 1 ? "fails" : "fail" }} the tests, on {{ plural(s.pages.length, "page") }} of {{ site }}.</strong> The content is supplied by <span class="mono">{{ s.host }}</span> and shown inside {{ s.pages.length === 1 ? "the page" : "these pages" }}. Only whoever made or supplies it can fix it: nothing in {{ site }}’s own content or code can.</p>
       <section v-for="p in s.pages" :key="p.id" class="rep-page" :aria-label="`${nameOf(s)} on ${p.url}`">
         <h4>On this page</h4>
+        <p v-if="p.title" style="margin-bottom: 0">{{ p.title }}</p>
         <p class="rep-urls"><a :href="webAddress(p.url) ?? undefined" rel="noopener noreferrer">{{ p.url }}</a></p>
         <template v-if="p.picture">
           <ShotView :page-id="p.picture.pageId" :width="p.picture.width" :height="p.picture.height" :version="p.picture.at" :focus="p.picture" :from="from(p.picture.pageId)" outline entire :alt="`The content from ${nameOf(s)}, outlined in blue, in a picture of the page.`" />
@@ -25,7 +27,7 @@ const from = (id: number) => (props.pictures ? `${props.pictures}/${id}` : undef
         <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
           <table class="t">
             <caption class="sr-only">What the content from {{ nameOf(s) }} fails on {{ p.url }}</caption>
-            <thead><tr><th scope="col" class="count">No.</th><th scope="col">What fails</th><th scope="col">Elements</th><th scope="col">WCAG 2.1</th><th scope="col">What {{ nameOf(s) }} has to do</th></tr></thead>
+            <thead><tr><th scope="col" class="count">No.</th><th scope="col">What fails</th><th scope="col">Elements</th><th scope="col">WCAG 2.1</th><th scope="col">What has to change in this content</th></tr></thead>
             <tbody>
               <tr v-for="(f, nth) in p.failures" :key="f.check">
                 <td class="count num">{{ fmtInt(nth + 1) }}</td>

@@ -10,8 +10,9 @@ export function issueFilter(event: H3Event): IssueFilter {
   const filter: IssueFilter = {};
   const state = oneOf(q.state, ["open", "fixed", "not-reported", "page-gone", "false-positive", "acknowledged", "all"] as const);
   if (state) filter.state = state;
-  const owner = oneOf(q.owner, ["content", "code", "other", "third-party"] as const);
-  if (owner) filter.owner = owner;
+  // What only a supplier can fix is not mixed in with what the site can: it is asked for.
+  const owner = oneOf(q.owner, ["own", "content", "code", "other", "third-party", "all"] as const) ?? "own";
+  if (owner !== "all") filter.owner = owner;
   const level = oneOf(q.level, ["A", "AA", "other"] as const);
   if (level) filter.level = level;
   const label = oneOf(q.label, ["new", "engine-update", "regressed"] as const);

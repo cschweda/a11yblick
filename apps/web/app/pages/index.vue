@@ -92,7 +92,7 @@ async function add() {
     <HumanReview v-if="data.sites.length" brief />
     <ScoreKey v-if="data.sites.length" style="margin-bottom: 1rem" />
     <div v-if="data.sites.length > 1" class="filters"><FilterSelect name="sort" label="Sort sites by" fallback="name" :options="[...SITE_SORTS]" /></div>
-    <ul v-if="data.sites.length" class="sitecards" aria-label="Sites, with each one's Automated WCAG 2.1 AA score, pages with failures, checks waiting for a person and scan status">
+    <ul v-if="data.sites.length" class="sitecards" aria-label="Sites, with each one's Automated WCAG 2.1 AA score, pages with failures, third-party content issues, checks waiting for a person and scan status">
       <li v-for="site in ordered" :key="site.id" class="panel sitecard">
         <NuxtLink v-if="site.pictured" :to="`/sites/${site.id}`" class="sitecard-pic"><img class="homepic" :src="`/api/sites/${site.id}/picture?v=${site.pictured}`" :alt="`Open ${site.name}: a picture of its home page`" width="1280" height="800" loading="lazy" /><span class="small muted sitecard-taken">Picture taken <AppTime :at="new Date(site.pictured).toISOString()" /></span></NuxtLink>
         <div class="sitecard-name">
@@ -121,13 +121,18 @@ async function add() {
           <div>
             <dt>Pages with failures</dt>
             <template v-if="site.pagesIncluded">
-              <dd class="figure" :class="!site.failing.pages && (site.waiting || site.held) ? '' : countTone(site.failing.pages, 'bad')"><NuxtLink :to="`/sites/${site.id}/issues`" class="plain">{{ fmtInt(site.failing.pages) }}<span class="sr-only"> pages with failures, {{ site.name }}</span></NuxtLink></dd>
+              <dd class="figure" :class="!site.failing.pages && (site.waiting || site.held || site.failing.thirdParty.pages) ? '' : countTone(site.failing.pages, 'bad')"><NuxtLink :to="`/sites/${site.id}/issues`" class="plain">{{ fmtInt(site.failing.pages) }}<span class="sr-only"> pages with failures, {{ site.name }}</span></NuxtLink></dd>
               <dd v-if="site.failing.elements" class="small">{{ plural(site.failing.elements, "element") }} to fix, in {{ plural(site.failing.groups, "group") }}</dd>
               <dd v-if="site.failing.elements" class="small muted">
                 <NuxtLink :to="`/sites/${site.id}/issues?owner=content`">{{ fmtInt(site.failing.content) }} in content<span class="sr-only">, {{ site.name }}</span></NuxtLink> · <NuxtLink :to="`/sites/${site.id}/issues?owner=code`">{{ fmtInt(site.failing.code) }} in code<span class="sr-only">, {{ site.name }}</span></NuxtLink><template v-if="site.failing.other"> · <NuxtLink :to="`/sites/${site.id}/issues?owner=other`">{{ fmtInt(site.failing.other) }} not sorted<span class="sr-only"> into content or code, {{ site.name }}</span></NuxtLink></template>
               </dd>
               <dd v-if="site.failing.elements || site.failing.fixed.elements || site.failing.fixed.notReported" class="small muted"><FixedSoFar :fixed="site.failing.fixed" /></dd>
             </template>
+            <dd v-else class="small muted">Not known until a scan completes</dd>
+          </div>
+          <div>
+            <dt>Third-party content issues</dt>
+            <ThirdPartyCell v-if="site.pagesIncluded" :found="site.failing.thirdParty" :site-id="site.id" :site="site.name" />
             <dd v-else class="small muted">Not known until a scan completes</dd>
           </div>
           <div>
@@ -156,6 +161,7 @@ async function add() {
         <ScanStatus :status="statusOf(site)" class="sitecard-scans" />
       </li>
     </ul>
-    <p v-if="data.sites.length && mayDownload" class="small" style="padding-top: 1rem"><a href="/api/export/report.csv">Download the report for every site (CSV)</a>: each open issue on each page, with its success criterion, what is wrong and how to fix it.</p>
+    <p v-if="data.sites.length && mayDownload" class="small" style="padding-top: 1rem"><a href="/api/export/report.csv">Download the report for every site (CSV)</a>: each open issue on each page, with its success criterion, what is wrong, how to fix it and who can.</p>
+    <p v-if="data.sites.length" class="small"><NuxtLink to="/third-party">Third-party content on every site</NuxtLink>: maps, charts, videos and forms from other addresses, which the sites cannot fix themselves.</p>
   </div>
 </template>

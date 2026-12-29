@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadRuleMap } from "@a11yblick/scan-core";
 import { afterAll, describe, expect, it } from "vitest";
-import { auth, embeddedTests, finishScan, issueList, markIssue, notedMatters, noteSubject, openDb, othersReport, publicSummary, saveShot, siteOverview, startScan, storePage, upsertSite } from "../src/index.ts";
+import { inflateRawSync } from "node:zlib";
+import { auth, embeddedTests, exportOthers, exportReport, othersLetter, finishScan, issueList, markIssue, notedMatters, noteSubject, openDb, othersReport, publicSummary, saveShot, siteOverview, siteSummaries, startScan, storePage, upsertSite } from "../src/index.ts";
 
 // What other companies' content on a site's pages fails (design §10.6): a
 // chart, a map or a video in a frame that only its provider can change.
@@ -25,7 +26,7 @@ function rig() {
         return { check: f.check ?? "form-label", criteria: f.criteria ?? ["4.1.2"], scored: f.scored ?? true, kind: null, foundBy: ["axe"], fingerprint: `${path}-${f.same ?? ++n}`, nodePath: f.frame ? null : `/p[${n}]`, snippet: null, outcome, label: outcome === "failed" ? "axe-only" : "needs-review", rules: [{ engine: "axe", ruleId: "label", outcome, message: `No label ${n}`, ...(f.frame ? { frame: f.frame } : {}) }] };
       }));
       const failed = findings.some((f) => f.scored && f.outcome === "failed") ? 1 : 0;
-      storePage(db, site, scanId, { url: `https://one.test${path}`, status: "scanned", statusReason: null, httpStatus: 200, title: "", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [], findings, score: { criteria: [{ criterion: "4.1.2", outcome: failed ? "failed" : "passed" }], passed: 1 - failed, failed, needsReview: 0, notApplicable: 0 } } as never, { map: loadRuleMap(), versionsChanged: false });
+      storePage(db, site, scanId, { url: `https://one.test${path}`, status: "scanned", statusReason: null, httpStatus: 200, title: `Page ${path} <b> ada@example.org`, timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [], findings, score: { criteria: [{ criterion: "4.1.2", outcome: failed ? "failed" : "passed" }], passed: 1 - failed, failed, needsReview: 0, notApplicable: 0 } } as never, { map: loadRuleMap(), versionsChanged: false });
     }
     if (end) finishScan(db, scanId, end);
     return scanId;
@@ -72,9 +73,103 @@ describe("the report of what other companies' content fails", () => {
     saveShot(db, root, site, pageId("/b"), scanId, shot([{ host: "storymaps.arcgis.com", x: 5, y: 6, w: 300, h: 200 }]));
     const report = othersReport(db, site, root);
     expect(report.sources[0]!.pages[0]!.picture).toMatchObject({ pageId: pageId("/a"), x: 5, y: 6, w: 300, h: 200, width: 1280 });
-    expect(report.noFailure).toEqual([{ host: "storymaps.arcgis.com", name: "ArcGIS", pages: [{ id: pageId("/b"), url: "https://one.test/b" }] }]);
+    expect(report.noFailure).toMatchObject([{ host: "storymaps.arcgis.com", name: "ArcGIS", kind: "Map", pages: [{ id: pageId("/b"), url: "https://one.test/b" }] }]);
     saveShot(db, root, site, pageId("/a"), scanId + 1, shot([{ host: "www.youtube.com", x: 5, y: 6, w: 300, h: 200 }]));
     expect(othersReport(db, site, root).sources[0]!.pages[0]!.picture).toBeNull();
+  });
+});
+
+describe("what is left to fix, the site's own and other companies'", () => {
+  it("counts each by itself, and the two together are all that fails", () => {
+    const { db, site, scan } = rig();
+    scan({
+      "/a": [{ frame: "www.youtube.com", n: 2 }, { check: "color-contrast", criteria: ["1.4.3"] }],
+      "/b": [{ frame: "charts.example" }, { frame: "charts.example", scored: false }],
+      "/c": [{ n: 3 }],
+      // The site's own frame, which is the site's to answer for.
+      "/d": [{ frame: "maps.one.test" }],
+    });
+    const { failing } = siteOverview(db, site);
+    expect(failing).toMatchObject({ pages: 3, elements: 5, content: expect.any(Number) });
+    expect(failing.content + failing.code + failing.other).toBe(5);
+    expect(failing.thirdParty).toEqual({ pages: 2, elements: 3, from: ["charts.example", "YouTube"] });
+    expect(siteSummaries(db, null)[0]!.failing).toEqual(failing);
+    // The score is not touched: the page with only somebody else's failure still fails.
+    expect(siteOverview(db, site).score.failed).toBe(4);
+  });
+
+  it("leaves out what was judged a false positive, and is empty when nothing is embedded", () => {
+    const { db, site, scan } = rig();
+    scan({ "/a": [{ frame: "b.example", same: "x" }] });
+    markIssue(db, (db.prepare("select id from issues").get() as { id: number }).id, "false-positive", "The label is there.", "ada@example.org");
+    expect(siteOverview(db, site).failing).toMatchObject({ pages: 0, elements: 0, thirdParty: { pages: 0, elements: 0, from: [] } });
+  });
+
+  it("does not list other companies' groups as the site's own content or code", () => {
+    const { db, site, scan } = rig();
+    scan({ "/a": [{ frame: "www.youtube.com" }], "/b": [{}] });
+    const n = (owner?: "content" | "code" | "other" | "third-party") => issueList(db, site, owner ? { owner } : {}).total;
+    expect(n("third-party")).toBe(1);
+    expect(n("content") + n("code") + n("other") + n("third-party")).toBe(n());
+    expect((["own"] as const).map((owner) => issueList(db, site, { owner }).total)).toEqual([1]);
+    expect(siteOverview(db, site).fixFirst.map((f) => f.issueId)).toEqual(issueList(db, site, { owner: "own" }).all.map((i) => i.id));
+  });
+
+  it("goes in a file of its own, and is named in the full report", () => {
+    const { db, site, scan, pageId } = rig();
+    const scanId = scan({ "/a": [{ frame: "www.youtube.com", n: 2 }, { check: "color-contrast", criteria: ["1.4.3"] }], "/b": [] });
+    saveShot(db, root, site, pageId("/b"), scanId, { jpeg: Buffer.from("ffd8ff00", "hex"), width: 1280, height: 900, cut: false, unmarked: 0, marks: [], frames: [{ host: "storymaps.arcgis.com", x: 5, y: 6, w: 300, h: 200 }] } as never);
+    upsertSite(db, { name: "Two", baseUrl: "https://two.test/" });
+    const lines = [...exportOthers(db, [site], root).lines];
+    expect(lines).toHaveLength(3);
+    expect(lines[1]).toMatch(/https:\/\/one\.test\/a,Page \/a <b> [^,]*,Video,YouTube,www\.youtube\.com,fails,.*,2,.*Only whoever made or supplies the content,yes,/);
+    expect(lines[2]).toMatch(/https:\/\/one\.test\/b,Page \/b <b> [^,]*,Map,ArcGIS,storymaps\.arcgis\.com,no failure recorded/);
+    expect([...exportOthers(db, [], root).lines]).toHaveLength(1);
+    const report = [...exportReport(db, site).lines];
+    expect(report.filter((l) => l.includes("third party: YouTube"))).toHaveLength(2);
+    expect([...exportReport(db, site, { owner: "own" }).lines]).toHaveLength(2);
+  });
+});
+
+describe("the report to e-mail", () => {
+  /** The parts of a Word file, read from its own list of them. */
+  const parts = (file: Buffer) => {
+    const end = file.length - 22;
+    const out: Record<string, string> = {};
+    for (let i = 0, at = file.readUInt32LE(end + 16); i < file.readUInt16LE(end + 10); i++) {
+      const name = file.toString("utf8", at + 46, at + 46 + file.readUInt16LE(at + 28));
+      const from = file.readUInt32LE(at + 42) + 30 + Buffer.byteLength(name);
+      out[name] = inflateRawSync(file.subarray(from, from + file.readUInt32LE(at + 20))).toString();
+      at += 46 + Buffer.byteLength(name);
+    }
+    return out;
+  };
+  const to = { timeZone: "America/Chicago", scannedAt: "2026-12-29T12:00:00.000Z", now: new Date("2026-12-30T03:00:00.000Z") };
+
+  it("has each page's address, title, type of content and issues, and nothing the site can fix", () => {
+    const { db, site, scan } = rig();
+    scan({ "/a": [{ frame: "www.youtube.com", n: 2 }, { check: "color-contrast", criteria: ["1.4.3"] }], "/b": [{ frame: "charts.example" }], "/c": [{}] });
+    const file = othersLetter(db, site, root, to)!;
+    expect(file.filename).toBe("third-party-content-one-2026-12-30.docx");
+    const word = parts(file.data);
+    const said = word["word/document.xml"]!;
+    for (const text of ["https://one.test/a", "Page /a &lt;b&gt;", "Video, supplied by YouTube (www.youtube.com)", "Embedded content, supplied by charts.example", "Form field has no label", "4.1.2 Name, Role, Value", "December 29, 2026"]) expect(said).toContain(text);
+    expect(said).not.toContain("https://one.test/c");
+    expect(said).not.toMatch(/1\.4\.3|ada@example\.org/);
+    // Word asks its reader about these on opening a file.
+    expect(said).not.toMatch(/instrText|fldChar|fldSimple/);
+    expect(Object.values(word).join("")).not.toContain("updateFields");
+    expect(word["word/_rels/document.xml.rels"]).toContain('Target="https://one.test/a" TargetMode="External"');
+  });
+
+  it("can be about one supplier, and is not made when there is nothing to say", () => {
+    const { db, site, scan } = rig();
+    scan({ "/a": [{ frame: "www.youtube.com" }], "/b": [{ frame: "charts.example" }] });
+    const one = othersLetter(db, site, root, { ...to, host: "charts.example" })!;
+    expect(one.filename).toBe("third-party-content-one-charts-example-2026-12-30.docx");
+    expect(parts(one.data)["word/document.xml"]).not.toContain("YouTube");
+    expect(othersLetter(db, site, root, { ...to, host: "nobody.example" })).toBeNull();
+    expect(othersLetter(db, 999, root, to)).toBeNull();
   });
 });
 

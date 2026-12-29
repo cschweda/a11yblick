@@ -11,7 +11,7 @@ const waits = computed(() => words.value.waits);
 <template>
   <p v-if="fails || waits" class="standing" data-kind="embedded">
     <strong>Third-party embeds with {{ fails ? "issues" : "open questions" }}.</strong> {{ fails }} {{ waits }}<template v-if="embedded.from?.length"> It comes from {{ embedded.from.join(", ") }}.</template>
-    It counts in the score, because visitors meet it on the page. Its code comes from that other address, not from this site.
+    It counts in the score, because visitors meet it on the page. Its code comes from that other address, not from this site, and only whoever made or supplies it can fix it.
     <NuxtLink v-if="siteId && fails" :to="`/sites/${siteId}/others`">See what fails, and on which pages</NuxtLink>
   </p>
 </template>

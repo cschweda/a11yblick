@@ -4,7 +4,8 @@ import type { SiteStatus } from "@a11yblick/db";
 // The bar at the top of the Sites screen: which scans and rebuilds run now,
 // and what waits. It is always there, so that nothing below it moves when a
 // scan starts. The layout's live region says what starts and ends, so this
-// has none of its own.
+// has none of its own. A rebuild is one started from here: one that a push
+// to GitHub or Netlify itself starts is not known to this app.
 const props = defineProps<{ sites: { id: number; name: string; status: SiteStatus }[]; /** this person sees some of the sites only */ some?: boolean }>();
 const now = computed(() => activityOf(props.sites));
 const live = computed(() => now.value.scans.length + now.value.rebuilds.length > 0);
@@ -26,7 +27,7 @@ const kind = (type: string) => scanKind(type).split(":")[0]!;
 <template>
   <section class="running" :class="{ 'scan-live': live }" aria-labelledby="running-h">
     <h2 id="running-h" class="sr-only">Running now</h2>
-    <p v-if="!live" class="running-none">No scan is running, and no rebuild that was started from a11yblick{{ some ? ", on the sites you can see" : "" }}.</p>
+    <p v-if="!live" class="running-none">No scan is running{{ some ? " on the sites you can see" : "" }}. No Netlify rebuild is running.</p>
     <div v-else class="running-cols">
       <div v-if="now.scans.length">
         <h3>{{ plural(now.scans.length, "scan") }} running</h3>
