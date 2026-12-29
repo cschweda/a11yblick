@@ -577,7 +577,8 @@ export const SESSION = {
 };
 
 export type LoginResult =
-  | { ok: true; token: string; csrf: string; user: User; expiresAt: string }
+  /** `newNetwork`: the account has not been signed in to from this network lately. */
+  | { ok: true; token: string; csrf: string; user: User; expiresAt: string; newNetwork: boolean }
   | { ok: false; reason: "invalid" | "locked" | "rate-limited" | "busy" | "code-needed" | "wrong-code" | "ended" | "setup-over"; retryAfterSeconds?: number };
 
 // Verified when the email is unknown, so that a wrong address takes as long
@@ -600,6 +601,13 @@ export function networkOf(ip: string): string {
   const right = tail ? tail.split(":") : [];
   const groups = tail === undefined ? left : [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
   return `${groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(":")}::/64`;
+}
+
+/** Whether this person has signed in, or set up two-step sign-in, from this network lately. An attempt that failed does not count. */
+function usedFrom(db: Db, userId: number, network: string, now: Date): boolean {
+  const since = iso(new Date(now.getTime() - config.accounts.signIn.networkKnownDays * 86_400_000));
+  const from = db.prepare("select distinct ip from audit_log where user_id = ? and action in ('sign-in', 'two-step.on', 'two-step.another-phone') and at >= ?").all(userId, since) as { ip: string | null }[];
+  return from.some((row) => networkOf(row.ip ?? "") === network);
 }
 
 /** Passwords being checked now, or waiting to be: each takes memory and a processor for as long as it lasts. */
@@ -739,9 +747,10 @@ export async function login(db: Db, input: { email: string; password: string; ip
     if (rehash) db.prepare("update users set password_hash = ? where id = ? and password_hash = ?").run(rehash, account.id, account.password_hash);
     db.prepare("delete from login_state where email = ?").run(email);
     db.prepare("update login_attempts set ok = 1 where id = ?").run(reserved.attempt);
+    const newNetwork = !usedFrom(db, account.id, network, now);
     const session = createSession(db, account.id, { ip, userAgent: input.userAgent ?? null }, now);
     audit(db, { userId: account.id, actor: email, action: "sign-in", ...(used ? { detail: { with: used === "app" ? "password and a code from the app" : "password and a backup code" } } : {}), ip });
-    return { ok: true, ...session, user: getUser(db, account.id)! };
+    return { ok: true, ...session, user: getUser(db, account.id)!, newNetwork };
   });
 }
 

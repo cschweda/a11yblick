@@ -791,6 +791,11 @@ export const accounts = {
      * each costs a whole check of the password.
      */
     codeAsksMost: 40,
+    /**
+     * An account's owner is sent an email when it is signed in to from a
+     * network it has not used in this many days. Only where email is set up.
+     */
+    networkKnownDays: 90,
     /** Passwords being checked, or waiting to be, at once. A sign-in past this is asked to try again, and is not counted. */
     checksAtOnce: 32,
     /** The window, for the limit above. */
@@ -1249,7 +1254,7 @@ export const settings: readonly Setting[] = [
   {
     name: "A11YBLICK_RESEND_KEY",
     example: "",
-    about: ["Optional. A Resend API key (resend.com): invitations, and alerts to the", "superadmins, are then emailed as well as shown. Empty: no email is sent. Only the web container reads it."],
+    about: ["Optional. A Resend API key (resend.com): invitations, and alerts to the", "superadmins, are then emailed as well as shown, and each person hears of a sign-in to their account from a new network. Empty: no email is sent. Only the web container reads it."],
   },
   {
     name: "A11YBLICK_MAIL_FROM",

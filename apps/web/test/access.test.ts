@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -1906,4 +1906,42 @@ describe("a forgotten password", () => {
     expect(log).toContain("user.password-link");
     expect(log).not.toContain(token);
   });
+});
+
+describe("a sign-in from a network the account has not used", () => {
+  it("is emailed to its owner once, without a link, and written in the audit log", async () => {
+    const other = mkdtempSync(join(tmpdir(), "a11yblick-mail-"));
+    const box = join(other, "mail");
+    writeFileSync(box, "");
+    const password = "violet-harbor-lamp-93";
+    const own = auth.openAuthDb(join(other, "accounts.db"));
+    await auth.createUser(own, { email: "ada@example.org", name: "Ada Quill", role: "superadmin", password });
+    const at = Number(new URL(origin).port) + 2;
+    const second = spawn(process.execPath, ["--import", new URL("../../../corpus/lib/mail-kept.mjs", import.meta.url).href, join(web, ".output/server/index.mjs")], {
+      cwd: web,
+      env: { PATH: process.env.PATH ?? "", A11YBLICK_APP_DIR: web, A11YBLICK_DB: join(other, "a11yblick.db"), A11YBLICK_ACCOUNTS_DB: join(other, "accounts.db"), A11YBLICK_BACKUPS: join(other, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(at), A11YBLICK_RESEND_KEY: "not-a-key", A11YBLICK_MAIL_FROM: "a11yblick <noreply@example.org>", A11YBLICK_HELP_NAME: "Example Desk", TEST_MAIL: box },
+      stdio: "ignore",
+    });
+    const mails = () => readFileSync(box, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as { to: string[]; subject: string; text: string }).filter((m) => m.subject.includes("new network"));
+    const signIn = async (ip: string, word = password) => (await fetch(`http://localhost:${at}/api/auth/login`, { method: "POST", headers: { "content-type": "application/json", origin: `http://localhost:${at}`, "x-a11yblick": "1", "x-forwarded-for": ip, "user-agent": "evil words" }, body: JSON.stringify({ email: "ada@example.org", password: word }) })).status;
+    try {
+      let up = false;
+      for (let i = 0; i < 200 && !up; i++) if (!(up = await fetch(`http://localhost:${at}/health`).then((r) => r.ok, () => false))) await new Promise((done) => setTimeout(done, 100));
+      expect(await signIn("198.51.100.9", "not the password")).toBe(401);
+      for (const ip of ["198.51.100.7", "198.51.100.7", "198.51.100.8"]) expect(await signIn(ip)).toBe(200);
+      for (let i = 0; i < 50 && mails().length < 2; i++) await new Promise((done) => setTimeout(done, 100));
+      expect(mails().map((m) => [m.to, m.text.match(/198\.51\.100\.\d+/)?.[0]])).toEqual([[["ada@example.org"], "198.51.100.7"], [["ada@example.org"], "198.51.100.8"]]);
+      for (const m of mails()) expect(m.text).not.toMatch(/https?:|evil/);
+      const noted = own.prepare("select ip, detail from audit_log where action = 'sign-in.new-network' order by id").all() as { ip: string; detail: string }[];
+      expect(noted.map((n) => [n.ip, JSON.parse(n.detail)])).toEqual([["198.51.100.7", { emailed: true }], ["198.51.100.8", { emailed: true }]]);
+    } finally {
+      const gone = new Promise((done) => second.once("exit", done));
+      if (second.exitCode === null && second.signalCode === null) {
+        second.kill();
+        await gone;
+      }
+      own.close();
+      rmSync(other, { recursive: true, force: true });
+    }
+  }, 40_000);
 });

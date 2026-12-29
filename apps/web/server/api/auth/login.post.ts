@@ -1,5 +1,8 @@
+import config from "../../../../../a11yblick.config.ts";
 import { core } from "../../utils/core";
 import { helpDesk } from "../../utils/help";
+import { mailConfigured, sendMail } from "../../utils/mail";
+import { tellOfSignIn } from "../../utils/sign-in-mail";
 import { clientIp, fail, setSessionCookie, text } from "../../utils/http";
 
 export default defineEventHandler(async (event) => {
@@ -22,5 +25,14 @@ export default defineEventHandler(async (event) => {
     return fail(429, result.reason === "locked" ? `Too many failed sign-ins for this address. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.` : `Too many sign-in attempts from this network. Try again in ${minutes} minutes.`);
   }
   setSessionCookie(event, result.token, result.expiresAt);
+  if (result.newNetwork && mailConfigured()) {
+    const { user } = result;
+    const ip = clientIp(event);
+    // Nobody waits for it. The audit log says whether it went out.
+    void tellOfSignIn(
+      { to: user.email, ip, at: new Date(), timeZone: user.time_zone ?? process.env.TZ ?? config.instance.timeZone, help: helpDesk() },
+      { send: (mail) => sendMail(mail), note: (emailed) => auth.audit(accounts, { userId: user.id, actor: user.email, action: "sign-in.new-network", target: `user:${user.id}`, detail: { emailed }, ip }) },
+    );
+  }
   return { ok: true };
 });

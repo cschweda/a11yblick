@@ -6,6 +6,10 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+### Added
+
+- **An email when an account is signed in to from a new network,** one it has not used in 90 days. It goes to the account's owner, says when and from which address, and what to do if it was somebody else. It has no link in it. Only where email is set up.
+
 ## [1.0.88] - 2026-12-29
 
 ### Security
