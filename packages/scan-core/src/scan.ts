@@ -108,7 +108,7 @@ interface Stabilized {
  * did would depend on how fast the machine was.
  */
 async function stabilize(page: Page, network: Network): Promise<Stabilized> {
-  const deadline = performance.now() + NETWORK_CAP_MS;
+  let deadline = performance.now() + NETWORK_CAP_MS;
   const total: Stabilized = { stable: false, waitedMs: 0, mutations: 0, pendingRequests: 0 };
   let passes = 0;
   const quiesce = async (scroll: boolean) => {
@@ -128,10 +128,105 @@ async function stabilize(page: Page, network: Network): Promise<Stabilized> {
     }
   };
   await quiesce(true);
+  // What arrived in a frame can still be asking for its own parts.
+  if ((await scrollFrames(page)) > 0) {
+    deadline = performance.now() + NETWORK_CAP_MS;
+    await quiesce(false);
+  }
   await page.clock.fastForward(TIMER_HORIZON_MS);
   await quiesce(false);
   total.pendingRequests = network.pending();
   return total;
+}
+
+/**
+ * Scrolls through the frames of the page, and the frames in them (design
+ * §5.1). A story map, a dashboard or a list of videos loads its parts as they
+ * come into view, and the page's own scrolling moves nothing inside a frame:
+ * without this the engines saw the first screen of such content and the rest
+ * passed for sound. One at a time, each brought into view first: a browser
+ * calls nothing in a frame visible while the frame itself is not. What a frame
+ * answers is not used, so one that lies changes nothing, and each has a time
+ * of its own.
+ */
+async function scrollFrames(page: Page): Promise<number> {
+  const { max, minSidePx, rounds, quietMs, frameMs, budgetMs } = scanning.innerFrames;
+  const end = performance.now() + budgetMs;
+  const tall = page.viewportSize()?.height ?? 1024;
+  const inTime = async (work: Promise<unknown>, ms: number) => {
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)));
+    await Promise.race([work.then(() => {}, () => {}), late]);
+    clearTimeout(timer);
+  };
+  /** The frame and those around it, from the outside in. */
+  const around = (f: Frame): Frame[] => (f.parentFrame() ? [...around(f.parentFrame()!), f] : []);
+  const show = async (f: Frame, block: "start" | "end") => {
+    for (const each of around(f)) {
+      const holder = await each.frameElement();
+      await holder.evaluate((el, block) => (el as Element).scrollIntoView({ block, inline: "nearest", behavior: "instant" }), block).finally(() => holder.dispose());
+    }
+  };
+  const done = new Set<Frame>();
+  for (let round = 0; round < rounds; round++) {
+    const fresh = page.frames().filter((f) => f !== page.mainFrame() && !done.has(f)).slice(0, max - done.size);
+    if (fresh.length === 0) break;
+    for (const f of fresh) {
+      const left = Math.min(frameMs, end - performance.now());
+      if (left <= 0) return done.size;
+      done.add(f);
+      await inTime(
+        (async () => {
+          const until = performance.now() + left;
+          const look = (block: "start" | "end") => show(f, block).then(() => f.evaluate(scrollInside, { minSidePx, quietMs, capMs: until - performance.now(), tall, bottom: block === "end" }));
+          // One taller than the window shows its last part only from its lower edge.
+          if (await look("start")) await look("end");
+        })(),
+        left,
+      );
+    }
+  }
+  if (done.size > 0) for (const f of [page.mainFrame(), ...done]) await inTime(f.evaluate(() => window.scrollTo({ left: 0, top: 0, behavior: "instant" })), 500);
+  return done.size;
+}
+
+/**
+ * Runs in the frame. Down through its window and through any large box in it
+ * that scrolls, until nothing more arrives; it stays at the end. `bottom`: only
+ * the end of it. Answers whether it is taller than `tall`, the page's window.
+ */
+async function scrollInside({ minSidePx, quietMs, capMs, tall, bottom }: { minSidePx: number; quietMs: number; capMs: number; tall: number; bottom: boolean }): Promise<boolean> {
+  if (window.innerWidth < minSidePx || window.innerHeight < minSidePx) return false;
+  const end = performance.now() + capMs;
+  let changed = performance.now();
+  const watch = new MutationObserver(() => (changed = performance.now()));
+  watch.observe(document, { subtree: true, childList: true });
+  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const through = async (box: Element, from = 0) => {
+    const step = Math.max(200, Math.min(box.clientHeight, tall) * 0.8);
+    for (let i = 0, y = from; i < 60 && y < box.scrollHeight + step && performance.now() < end; i++, y += step) {
+      box.scrollTo({ left: 0, top: y, behavior: "instant" });
+      await pause(60);
+    }
+    // What the last step asked for is still to come.
+    changed = performance.now();
+  };
+  const root = document.scrollingElement ?? document.documentElement;
+  const boxes = [...document.querySelectorAll("body *")].filter((el) => el.scrollHeight > el.clientHeight + 100 && el.clientHeight > window.innerHeight / 2 && /auto|scroll/.test(getComputedStyle(el).overflowY)).slice(0, 5);
+  if (bottom) root.scrollTo({ left: 0, top: root.scrollHeight, behavior: "instant" });
+  else for (const box of boxes) await through(box);
+  const scrolls = root.scrollHeight > root.clientHeight + 1;
+  let was = 0;
+  for (let i = 0; i < 4 && !bottom && scrolls && root.scrollHeight > was && performance.now() < end; i++) {
+    // Again, from where it ended, only when what came in made it longer.
+    const from = was;
+    was = root.scrollHeight;
+    await through(root, from);
+    while (performance.now() - changed < quietMs && performance.now() < end) await pause(50);
+  }
+  while (performance.now() - changed < (scrolls || boxes.length > 0 ? quietMs : quietMs / 3) && performance.now() < end) await pause(50);
+  watch.disconnect();
+  return window.innerHeight > tall;
 }
 
 /** A button's whole name, however the person typing it wrote its apostrophes, quotation marks, capitals and spaces. */

@@ -429,7 +429,7 @@ export const scanning = {
    * changes with it. It is stamped on each scan (from 2 on), so a failure
    * that such a change takes away is not called fixed (design §8.3).
    */
-  revision: 1,
+  revision: 2, // 2: frames are scrolled through as well
   /** The button a site's settings name, in a box in front of a page (design §5.15): how long to try to press it, and how long the page then gets to answer. */
   popUp: { pressMs: 5_000, settleMs: 500 },
   /** Every page is rendered at this size. Contrast, reflow and what is visible depend on it. */
@@ -517,6 +517,15 @@ export const scanning = {
    * the limit is for a page that never stops adding some.
    */
   scrollPasses: 4,
+  /**
+   * The frames in a page are scrolled through as well, and the frames in
+   * them: a story map or a dashboard loads its parts as its reader reaches
+   * them. At most so many frames of a page, none smaller than `minSidePx`;
+   * `rounds`: how often frames that arrived meanwhile are looked for;
+   * `quietMs` and `frameMs`: how long one must be still, and the longest it
+   * is given; `budgetMs`: the longest all of them take.
+   */
+  innerFrames: { max: 20, minSidePx: 50, rounds: 4, quietMs: 750, frameMs: 10_000, budgetMs: 40_000 },
   /**
    * How far the page's clock is moved forward, once, before the engines run.
    * A timer the page set for later (a script that patches attributes two

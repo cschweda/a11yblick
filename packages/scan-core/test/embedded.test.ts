@@ -16,6 +16,12 @@ beforeAll(async () => {
     if (request.url === "/nested") response.end(`<!doctype html><html lang="en"><head><title>Nested</title></head><body><main><h1>Nested</h1><iframe title="Wrap" sandbox="allow-scripts allow-same-origin" width="400" height="300" src="/wrap"></iframe></main></body></html>`);
     else if (request.url === "/wrap") response.end(`<!doctype html><html lang="en"><head><title>Wrap</title></head><body><main><h2>Wrap</h2><iframe title="Chart" width="300" height="200" src="http://localhost:${port}/chart"></iframe></main></body></html>`);
     else if (request.url!.startsWith("/chart")) response.end('<!doctype html><html lang="en"><head><title>Chart</title></head><body><main><h1>Chart</h1><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="40" height="40"></main></body></html>');
+    // A story: what is further down it comes when its reader gets there, and one part is a frame of its own.
+    else if (request.url === "/tells") response.end(`<!doctype html><html lang="en"><head><title>Tells</title></head><body><main><h1>Tells</h1><iframe title="Story" width="600" height="400" src="http://localhost:${port}/story"></iframe></main></body></html>`);
+    else if (request.url === "/story") response.end(`<!doctype html><html lang="en"><head><title>Story</title></head><body><main><h1>Story</h1><div style="height:3000px"></div><div id="map" style="height:300px"></div></main><script>
+      new IntersectionObserver((seen, o) => { if (!seen.some((s) => s.isIntersecting)) return; o.disconnect(); setTimeout(() => { document.getElementById("map").innerHTML = '<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="40" height="40"><iframe title="Map" width="300" height="200" src="http://localhost:${port}/map"></iframe>'; }, 200); }).observe(document.getElementById("map"));
+    </script></body></html>`);
+    else if (request.url === "/map") response.end('<!doctype html><html lang="en"><head><title>Map</title></head><body><main><h1>Map</h1><div style="height:900px"></div><div id="more" style="height:50px"></div></main><script>new IntersectionObserver((seen) => { if (seen.some((s) => s.isIntersecting)) document.getElementById("more").innerHTML = "<input>"; }).observe(document.getElementById("more"));</script></body></html>');
     else response.end(`<!doctype html><html lang="en"><head><title>Report</title></head><body><main><h1>Report</h1><iframe title="Chart" width="300" height="200" src="http://localhost:${port}/chart?key=secret-token"></iframe></main></body></html>`);
   });
   await new Promise<void>((done) => server.listen(0, done));
@@ -42,6 +48,13 @@ describe("a failure inside someone else's frame", () => {
     const result = await scanPage(browser, `http://127.0.0.1:${port}/nested`);
     const failed = result.findings.filter((f) => f.outcome === "failed" && f.check === "image-alt");
     expect(failed.flatMap((f) => f.rules.map((r) => r.frame))).toEqual([`localhost:${port}`]);
+  });
+
+  it("reaches what loads only when the frame, or a frame inside it, is scrolled", async () => {
+    const result = await scanPage(browser, `http://127.0.0.1:${port}/tells`);
+    const failed = result.findings.filter((f) => f.outcome === "failed" && f.scored).map((f) => f.check);
+    expect(failed).toContain("image-alt");
+    expect(failed).toContain("form-label");
   });
 
   it("says whose frame is where in the page's picture, by its host alone", async () => {

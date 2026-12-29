@@ -6,6 +6,14 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+### Fixed
+
+- **What loads only when an embedded map, story or dashboard is scrolled was not tested.** The scanner scrolled the page, which moves nothing inside a frame from another address. It now scrolls through each frame and the frames in it, up to a limit, before the tests run. A story map that takes its parts away again once they are scrolled past still shows a scan only what is left in it.
+
+### Scoring
+
+- Pages with embedded content can have failures, or checks for a person, that no scan had reached. Scans are stamped "scanning 2" (`scanning.revision`), so that nothing which goes away with the change is called fixed.
+
 ## [1.0.77] - 2026-12-29
 
 ### Changed
