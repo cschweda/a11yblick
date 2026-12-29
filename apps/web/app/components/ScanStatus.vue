@@ -64,6 +64,10 @@ const problems = computed(() => Object.entries(current.value?.byStatus ?? {}).fi
       <template v-if="status.lastScan">{{ current ? "Last completed scan, before this one:" : "Last scanned" }} <NuxtLink :to="`/scans/${status.lastScan.scanId}`"><AppTime :at="status.lastScan.finishedAt" /></NuxtLink> ({{ scanTypeWord(status.lastScan.type) }}, {{ scanReach(status.lastScan.byStatus, status.lastScan.pages) }}).</template>
       <template v-else>Not scanned yet.</template>
     </p>
+    <!-- A nightly incremental scan often follows a full one within minutes, and stood here alone. -->
+    <p v-if="status.lastFull" class="small muted" style="margin: 0">
+      Last full scan <NuxtLink :to="`/scans/${status.lastFull.scanId}`"><AppTime :at="status.lastFull.finishedAt" /></NuxtLink> ({{ scanReach(status.lastFull.byStatus, status.lastFull.pages) }}).
+    </p>
     <p v-if="status.lastProblem" class="small" style="margin: 0">The most recent scan {{ scanStateWord(status.lastProblem.state) }}<template v-if="status.lastProblem.finishedAt"> on <AppTime :at="status.lastProblem.finishedAt" format="short" /></template>; the score is from the scan before it.</p>
     <p class="small muted" style="margin: 0">
       <template v-if="status.nextScheduled">Next scheduled scan: <AppTime :at="status.nextScheduled.at" /> ({{ scanTypeWord(status.nextScheduled.type) }}).</template>

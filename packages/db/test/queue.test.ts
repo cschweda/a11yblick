@@ -516,6 +516,21 @@ describe("schedules", () => {
 });
 
 describe("site status (design §6.4)", () => {
+  it("still names the last full scan when a scan of another kind has completed since", () => {
+    const { db, site } = fresh();
+    const run = (type: "full" | "incremental", pages: number, at: string) => {
+      const id = startScan(db, site, { type, trigger: "schedule", versions: VERSIONS, pagesFound: pages });
+      db.prepare("update scans set pages_done = ? where id = ?").run(pages, id);
+      finishScan(db, id, "completed");
+      db.prepare("update scans set finished_at = ? where id = ?").run(at, id);
+      return id;
+    };
+    const full = run("full", 2528, "2026-12-29T09:49:38.000Z");
+    expect(siteStatus(db, site)).toMatchObject({ lastScan: { scanId: full }, lastFull: null });
+    const nightly = run("incremental", 117, "2026-12-29T11:39:00.000Z");
+    expect(siteStatus(db, site)).toMatchObject({ lastScan: { scanId: nightly, type: "incremental" }, lastFull: { scanId: full, type: "full", pages: 2528 } });
+  });
+
   it("says when the site was last scanned, when it is next, and how the scan in progress is going", () => {
     const { db, site } = fresh();
     expect(siteStatus(db, site)).toMatchObject({ lastScan: null, nextScheduled: null, current: null, queued: null });

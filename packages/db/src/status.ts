@@ -48,6 +48,8 @@ export interface SiteStatus {
   siteId: number;
   /** the last scan that completed */
   lastScan: { scanId: number; type: string; finishedAt: string; pages: number; byStatus: Record<string, number> } | null;
+  /** the last scan of every page that completed, when the last scan was another kind */
+  lastFull: SiteStatus["lastScan"];
   /** the last scan that ended any other way, if it is more recent */
   lastProblem: { scanId: number; state: string; finishedAt: string | null } | null;
   nextScheduled: NextScheduled | null;
@@ -88,9 +90,13 @@ function rate(row: ScanStatusRow, until: Date): number | null {
   return row.pages_done / hours;
 }
 
+const ended = (scan: ScanStatusRow | undefined): SiteStatus["lastScan"] =>
+  scan?.finished_at ? { scanId: scan.id, type: scan.type, finishedAt: scan.finished_at, pages: scan.pages_done, byStatus: storedCounts(scan.status_counts) } : null;
+
 export function siteStatus(db: Db, siteId: number, at: Date = new Date()): SiteStatus {
   const active = ACTIVE_STATES.map((s) => `'${s}'`).join(", ");
   const last = db.prepare("select * from scans where site_id = ? and state = 'completed' order by finished_at desc, id desc limit 1").get(siteId) as ScanStatusRow | undefined;
+  const full = db.prepare("select * from scans where site_id = ? and state = 'completed' and type = 'full' and pages_done > 0 order by finished_at desc, id desc limit 1").get(siteId) as ScanStatusRow | undefined;
   const problem = db.prepare("select * from scans where site_id = ? and state in ('failed', 'cancelled') order by finished_at desc, id desc limit 1").get(siteId) as ScanStatusRow | undefined;
   const running = db.prepare(`select * from scans where site_id = ? and state in (${active}) order by type = 'urls', id desc limit 1`).get(siteId) as ScanStatusRow | undefined;
   const pages = running && running.type !== "urls" ? (db.prepare(`select * from scans where site_id = ? and type = 'urls' and state in (${active}) order by id desc limit 1`).get(siteId) as ScanStatusRow | undefined) : undefined;
@@ -102,7 +108,6 @@ export function siteStatus(db: Db, siteId: number, at: Date = new Date()): SiteS
     let pagesPerHour = running.state === "scanning" || running.state === "stalled" || running.state === "paused" ? rate(running, new Date(running.state === "scanning" ? at : (running.last_progress_at ?? at))) : null;
     let rateFrom: ScanProgress["rateFrom"] = pagesPerHour === null ? null : "this-scan";
     if (pagesPerHour === null) {
-      const full = db.prepare("select * from scans where site_id = ? and state = 'completed' and type = 'full' and pages_done > 0 order by id desc limit 1").get(siteId) as ScanStatusRow | undefined;
       if (full?.finished_at) {
         const hours = (new Date(full.finished_at).getTime() - new Date(full.scanning_started_at ?? full.started_at).getTime()) / 3_600_000;
         if (hours > 0) {
@@ -139,7 +144,8 @@ export function siteStatus(db: Db, siteId: number, at: Date = new Date()): SiteS
 
   return {
     siteId,
-    lastScan: last?.finished_at ? { scanId: last.id, type: last.type, finishedAt: last.finished_at, pages: last.pages_done, byStatus: storedCounts(last.status_counts) } : null,
+    lastScan: ended(last),
+    lastFull: full?.id === last?.id ? null : ended(full),
     lastProblem: problem && (!last || (problem.finished_at ?? "") > (last.finished_at ?? "")) ? { scanId: problem.id, state: problem.state, finishedAt: problem.finished_at } : null,
     nextScheduled: nextScheduled(db, siteId),
     current,
