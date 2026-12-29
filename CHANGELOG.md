@@ -6,6 +6,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.75] - 2026-12-29
+
+### Added
+
+- **The last full scan,** in a line of its own on each site's card and overview, whenever a scan of another kind has completed since. A nightly incremental scan that ran right after a full one left only "incremental" to be seen there; the full scan was on the Scans page alone.
+
 ## [1.0.74] - 2026-12-28
 
 ### Added
