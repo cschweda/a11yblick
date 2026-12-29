@@ -6,6 +6,13 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.76] - 2026-12-29
+
+### Fixed
+
+- **Keyboard focus shown around a card was reported as "No visible change".** The scanner looked only at the button or link itself, and a page can draw the outline around the card it sits in. When the element shows no clear change, the scanner now also looks at the box around it that is drawn differently, and the pictures show all of it. An outline around several controls is not counted, because it does not show which of them has the focus. As before, this is evidence for the person who judges, and no score changes.
+- **A clear outline around something larger than the picture was called faint,** a long table for example, because the edges outside the picture were counted as missing.
+
 ## [1.0.75] - 2026-12-29
 
 ### Added

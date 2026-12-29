@@ -107,8 +107,66 @@ export async function seeFocus(page: Page, nodePaths: string[], privateNow: () =
   return out.sort((a, b) => a.nodePath.localeCompare(b.nodePath));
 }
 
-async function seeOne(page: Page, element: ElementHandle<HTMLElement>, privateNow: () => Promise<Box[]>): Promise<Omit<FocusEvidence, "nodePath"> | null> {
-  const place = () => element.evaluate((el) => ({ left: window.scrollX, top: window.scrollY, r: (({ x, y, width, height }) => ({ x, y, width, height }))(el.getBoundingClientRect()) }));
+type Seen = Omit<FocusEvidence, "nodePath">;
+
+/**
+ * The element as it is; and, when that shows no clear change, what is drawn
+ * around it. A page can show focus on the card a button sits in, too far from
+ * the button to be in its picture.
+ */
+async function seeOne(page: Page, element: ElementHandle<HTMLElement>, privateNow: () => Promise<Box[]>): Promise<Seen | null> {
+  const looks = await element.evaluateHandle(looksAround);
+  let frame: ElementHandle<Element> | null = null;
+  try {
+    const own = await seeIn(page, element, element, privateNow);
+    if (!own || own.seen === "clear") return own;
+    frame = (await looks.evaluateHandle((l) => l.changed())).asElement() as ElementHandle<Element> | null;
+    const wider = frame ? await seeIn(page, element, frame, privateNow).catch(() => null) : null;
+    return wider && (wider.seen === "clear" || (wider.seen === "faint" && own.seen === "none")) ? wider : own;
+  } finally {
+    await frame?.dispose().catch(() => {});
+    await looks.dispose().catch(() => {});
+  }
+}
+
+/**
+ * Runs in the page. Notes how the boxes around an element are drawn, and says
+ * afterwards which of them is drawn differently: the nearest one, and only if
+ * no other control is in it, because an outline around several does not show
+ * which of them has the focus. An element's own ::before or ::after can be
+ * laid over the box that it is placed in; then it is that box.
+ */
+function looksAround(el: HTMLElement): { changed: () => Element | null } {
+  // What is around it, but for the page itself; 12 is deeper than any card.
+  const boxes: Element[] = [];
+  for (let up = el.parentElement; up && up !== document.body && up !== document.documentElement && boxes.length < 12; up = up.parentElement) boxes.push(up);
+  const drawn = (of: Element, pseudo?: string): string => {
+    const c = getComputedStyle(of, pseudo);
+    const line = (style: string, width: string, color: string) => (style === "none" || width === "0px" ? "" : `${style} ${width} ${color}`);
+    const sides = (["top", "right", "bottom", "left"] as const).map((s) => line(c.getPropertyValue(`border-${s}-style`), c.getPropertyValue(`border-${s}-width`), c.getPropertyValue(`border-${s}-color`)));
+    return JSON.stringify([pseudo ? c.content : "", line(c.outlineStyle, c.outlineWidth, c.outlineColor), c.boxShadow, c.backgroundColor, c.backgroundImage, ...sides]);
+  };
+  const over = ["::before", "::after"];
+  const was = boxes.map((b) => [drawn(b), ...over.map((p) => drawn(b, p))].join());
+  const wasOver = over.map((p) => drawn(el, p));
+  const alone = (box: Element) =>
+    ![...box.querySelectorAll<HTMLElement>("a[href],area[href],button,input,select,textarea,summary,iframe,audio[controls],video[controls],[contenteditable],[tabindex]")].some((o) => o !== el && !el.contains(o) && !o.contains(el) && o.tabIndex >= 0 && !o.matches(":disabled,[type=hidden]"));
+  return {
+    changed: () => {
+      let found: Element | undefined;
+      over.forEach((p, i) => {
+        if (found || drawn(el, p) === wasOver[i] || getComputedStyle(el, p).position !== "absolute" || getComputedStyle(el).position !== "static") return;
+        found = boxes.find((b) => getComputedStyle(b).position !== "static");
+      });
+      found ??= boxes.find((b, i) => [drawn(b), ...over.map((p) => drawn(b, p))].join() !== was[i]);
+      return found && alone(found) ? found : null;
+    },
+  };
+}
+
+/** The place where `frame` is, without the element's focus and with it. */
+async function seeIn(page: Page, element: ElementHandle<HTMLElement>, frame: ElementHandle<Element>, privateNow: () => Promise<Box[]>): Promise<Seen | null> {
+  const place = () => frame.evaluate((el) => ({ left: window.scrollX, top: window.scrollY, r: (({ x, y, width, height }) => ({ x, y, width, height }))(el.getBoundingClientRect()) }));
   await element.evaluate((el) => {
     if (document.activeElement instanceof HTMLElement || document.activeElement instanceof SVGElement) document.activeElement.blur();
     el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
@@ -150,7 +208,12 @@ async function seeOne(page: Page, element: ElementHandle<HTMLElement>, privateNo
   // The page scrolled: the two pictures are not of the same place.
   if (!after || to.left !== from.left || to.top !== from.top) return null;
 
-  const around = 2 * (Math.min(from.r.width, clip.width) + Math.min(from.r.height, clip.height));
+  // A line around it, as far as the picture shows it: a table taller than the picture has its lower edge outside.
+  const long = (start: number, size: number, from: number, all: number) => Math.min(start + size, from + all) - Math.max(start, from);
+  const [wide, high] = [long(from.r.x, from.r.width, clip.x, clip.width), long(from.r.y, from.r.height, clip.y, clip.height)];
+  const shown = (edge: number, start: number, size: number) => (edge >= start && edge <= start + size ? 1 : 0);
+  const line = wide * (shown(from.r.y, clip.y, clip.height) + shown(from.r.y + from.r.height, clip.y, clip.height)) + high * (shown(from.r.x, clip.x, clip.width) + shown(from.r.x + from.r.width, clip.x, clip.width));
+  const around = line || 2 * (wide + high);
   const isCovered = within([...before.boxes, ...after.boxes], before.picture.width, before.picture.height);
   const { seen, pixels, strong, hidden } = compare(before.picture, still, after.picture, around, isCovered);
   return { seen, pixels, strong, hidden, cursor: focused.cursor, width: clip.width, height: clip.height, before: keep(before.picture, before.boxes), after: keep(after.picture, after.boxes) };
