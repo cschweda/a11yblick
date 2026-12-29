@@ -53,7 +53,7 @@ export async function confirmPerson(event: H3Event, given: { password: string; c
   }
 }
 
-/** The code that was sent, for somebody who has two-step sign-in on: then the password alone does not do. */
+/** The code that was sent, for everybody who has set up two-step sign-in: then the password alone does not do. */
 export async function codeIfOn(event: H3Event, given: unknown): Promise<string | undefined> {
   const { accounts, auth } = await core();
   return auth.twoStepState(accounts, sessionOf(event).user.id).on ? text(given, 100) : undefined;

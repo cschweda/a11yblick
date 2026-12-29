@@ -24,9 +24,9 @@ import { endAfter, places, TooMany } from "../utils/turns";
 //    fix, or what other companies' content on it fails. It opens to whoever
 //    holds its link, which cannot be guessed; the route itself looks the
 //    link up, and answers 404 when it does not work.
-// 7. Somebody who must use two-step sign-in and has not set it up (design
-//    §10.2) is signed in, or they could not set it up, but has only their own
-//    account page until they have.
+// 7. Two-step sign-in is required of everyone (design §10.2). Somebody who
+//    has not set it up is signed in, or they could not set it up, but has
+//    only their own account page until they have.
 
 const OPEN_PAGES = [/^\/login\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/, /^\/reset\/[^/]+\/?$/];
 const OPEN_API = [/^\/api\/auth\/(login|setup|invitation|reset)$/];
@@ -36,7 +36,7 @@ const PUBLIC_PAGE = /^\/(summary|trust|proof|verification|technical|built|status
 const PUBLIC_API = /^\/api\/public\/(summary|trust|proof|verification|status|files\/\d+|picture\/(proof\/)?\d+)$/;
 const SHARED_PAGE = /^\/shared\/[\w-]{43}\/?$/;
 const SHARED_API = /^\/api\/shared\/[\w-]{43}(\/picture\/\d+)?$/;
-// What somebody has who must set up two-step sign-in first: their own account, and the status dot in the header.
+// What somebody has who has not set up two-step sign-in yet: their own account, and the status dot in the header.
 const OWN_PAGE = /^\/account\/?$/;
 const OWN_API = /^\/api\/(auth\/(me|two-step|account|confirm|logout)|public\/status)$/;
 const { atOnce, waiting } = config.instance.screensPerAccount;
@@ -139,7 +139,7 @@ export default defineEventHandler(async (event) => {
   }
 
   // Judged by the role of this moment, and after a change's whole body has arrived.
-  const held = !!session && auth.mustSetUpTwoStep(accounts, session.user);
+  const held = !!session && auth.mustSetUpTwoStep(session.user);
   event.context.held = held;
   if (held && !SHARED_PAGE.test(path) && !SHARED_API.test(path)) {
     if (api && !OWN_API.test(path)) return fail(403, "Set up two-step sign-in first, under Your account.");

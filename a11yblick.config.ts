@@ -803,7 +803,7 @@ export const accounts = {
     /** Added before answering, per failure in a row, to 5 seconds at most. */
     delayStepMs: 500,
   },
-  /** Two-step sign-in: a code from an authenticator app after the password. */
+  /** Two-step sign-in: a code from an authenticator app after the password. Everyone must use it; there is no setting for that. */
   twoStep: {
     /**
      * Codes accepted before and after the current one, each 30 seconds: for a
@@ -812,6 +812,22 @@ export const accounts = {
     stepsEitherSide: 1,
     /** Setting it up must be finished within this long; after that it is begun again. */
     setupMinutes: 15,
+    /**
+     * How long an account without it can be signed in to with its password
+     * alone, to set it up: from the day the account is made, the day a
+     * superadmin turns it off for somebody who has lost the phone, or the day
+     * a link for a new password is used. After that a new link is needed.
+     * Otherwise whoever learns the password of a forgotten account could
+     * register a phone of their own (security audit of December 29, 2026).
+     */
+    setupHours: 72,
+    /**
+     * Wrong codes after the right password, within `wrongCodesDays`, after
+     * which that password stops working and a new one has to be chosen with a
+     * link. The lock on failed sign-ins only slows a guesser who never stops.
+     */
+    wrongCodesMost: 100,
+    wrongCodesDays: 30,
     /** Backup codes given when it is turned on, each good for one sign-in. */
     backupCodes: 10,
   },

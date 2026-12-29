@@ -46,16 +46,47 @@ const call = async (path: string, options: { as?: Who; method?: string; body?: u
   return !options.stay && options.as && /^\/sites\/(?!\d+(\/|$))/.test(to) ? call(to, { ...options, stay: true }) : res;
 };
 
-async function signIn(email: string, password: string): Promise<Who> {
-  const res = await call("/api/auth/login", { method: "POST", body: { email, password } });
-  expect(res.status).toBe(200);
+/**
+ * A code this person's phone would show now. Everyone must have one, so whoever has none is given it here, straight in the database:
+ * how it is set up through the app has tests of its own. No code works twice; for the tests about other things the last one is forgotten.
+ */
+const secrets = new Map<number, string>();
+function phone(id: number): string {
+  if (!auth.twoStepState(accounts, id).on) {
+    const { secret } = auth.beginTwoStep(accounts, id);
+    auth.confirmTwoStep(accounts, id, auth.codeAt(secret, new Date()));
+    secrets.set(id, secret);
+  }
+  accounts.prepare("update two_step set last_step = 0 where user_id = ?").run(id);
+  return auth.codeAt(secrets.get(id)!, new Date());
+}
+const idOf = (email: string) => (accounts.prepare("select id from users where email = ?").get(email) as { id: number }).id;
+const holderOf = (as: Who) => (accounts.prepare("select user_id as id from sessions where token_hash = ?").get(createHash("sha256").update(as.cookie.split("=")[1]!).digest("hex")) as { id: number }).id;
+/** Signed in as everybody has to be: with the password and a code. */
+const signIn = (email: string, password: string) => enterWith({ email, password, code: phone(idOf(email)) });
+/** Signed in with the password alone, by somebody who has not set up the second step: their own account page opens, and nothing else. */
+const signInAlone = (email: string, password: string) => enterWith({ email, password });
+async function enterWith(body: Record<string, string>): Promise<Who> {
+  const res = await call("/api/auth/login", { method: "POST", body });
+  expect(res.status, await res.clone().text()).toBe(200);
   const cookie = res.headers.getSetCookie()[0]!.split(";")[0]!;
   const me = (await (await call("/api/auth/me", { as: { cookie, csrf: "" } })).json()) as { csrf: string };
   return { cookie, csrf: me.csrf };
 }
 
 /** Says again who they are, as before a change to other people's accounts. */
-const again = async (as: Who, password: string, code?: string) => (await call("/api/auth/confirm", { as, method: "POST", body: { password, code } })).status;
+const again = async (as: Who, password: string, code: string | null = phone(holderOf(as))) => (await call("/api/auth/confirm", { as, method: "POST", body: { password, code } })).status;
+/** Sets up the second step through the app, as a person does. The session that began it is over then: this is the one that takes its place. */
+async function setUp(as: Who, password: string): Promise<Who & { secret: string; codes: string[] }> {
+  const begun = (await (await call("/api/auth/two-step", { as, method: "POST", body: { do: "begin", password } })).json()) as { key: string };
+  const secret = begun.key.replaceAll(" ", "");
+  const id = holderOf(as);
+  const on = await call("/api/auth/two-step", { as, method: "POST", body: { do: "confirm", code: auth.codeAt(secret, new Date()) } });
+  expect(on.status).toBe(200);
+  secrets.set(id, secret);
+  const said = (await on.json()) as { codes: string[]; csrf: string };
+  return { cookie: on.headers.getSetCookie()[0]!.split(";")[0]!, csrf: said.csrf, secret, codes: said.codes };
+}
 /** A superadmin of their own, for a test after one in which the first has used up their tries. */
 async function another(name: string): Promise<Who> {
   const password = "copper willow sextant 64 plume";
@@ -162,7 +193,7 @@ describe("before anyone has an account", () => {
     expect(res.headers.getSetCookie()[0]).toMatch(/SameSite=Lax/i);
     expect((await call("/api/auth/setup", { method: "POST", body: { token: setupToken, email: "b@example.org", name: "B", password: PASSWORD.editor } })).status).toBe(400);
     expect(auth.userCount(accounts)).toBe(1);
-    who.admin = await signIn("admin@example.org", PASSWORD.admin);
+    who.admin = await signInAlone("admin@example.org", PASSWORD.admin);
   });
 
   it("gives a superadmin without two-step sign-in their own account page, to set it up, and nothing else", async () => {
@@ -172,15 +203,16 @@ describe("before anyone has an account", () => {
     }
     for (const path of ["/api/sites", `/api/sites/${siteA}`, "/api/admin/users", "/api/admin/ledger", "/api/export/report.csv", "/api/status", "/api/status/stream"]) expect((await call(path, { as: who.admin })).status, path).toBe(403);
     expect((await call("/api/sites", { as: who.admin, method: "POST", body: { name: "No", baseUrl: "https://no.example.org/" } })).status).toBe(403);
-    expect((await call("/api/admin/two-step", { as: who.admin, method: "PUT", body: { required: "nobody" } })).status).toBe(403);
     const page = await call("/account", { as: who.admin });
     expect(page.status).toBe(200);
-    expect(await page.text()).toMatch(/must use two-step sign-in/);
+    expect(await page.text()).toMatch(/Everyone must use two-step sign-in/);
     expect((await call("/api/auth/me", { as: who.admin })).status).toBe(200);
     expect((await call("/api/auth/two-step", { as: who.admin })).status).toBe(200);
-    // The tests below sign in as people who are not asked for it.
-    auth.setTwoStepRequired(accounts, "nobody");
+    // Set up, everything opens, in a session that takes the place of this one.
+    const before = who.admin;
+    who.admin = await setUp(before, PASSWORD.admin);
     expect((await call("/api/sites", { as: who.admin })).status).toBe(200);
+    expect((await call("/api/auth/me", { as: before })).status).toBe(401);
   });
 });
 
@@ -1191,14 +1223,13 @@ describe("roles", () => {
     const boss = list.users.find((u) => u.email === "admin@example.org")!;
     const temp = list.users.find((u) => u.email === "temp@example.org")!;
     expect(list.isSuper).toBe(false);
-    expect(boss).toMatchObject({ mine: false, two_step: null, daysLeft: null });
+    expect(boss).toMatchObject({ mine: false, two_step: null, two_step_by: null, daysLeft: null });
     expect(temp).toMatchObject({ mine: true, daysLeft: 30 });
     expect(temp.last_sign_in).not.toBeNull();
     const to = (id: number, body: Record<string, unknown>) => call(`/api/admin/users/${id}`, { as: manager, method: "POST", body });
     for (const body of [{ disabled: true }, { role: "viewer" }, { signOut: true }, { unlock: true }, { twoStepOff: true }, { name: "x" }]) expect((await to(boss.id, body)).status, JSON.stringify(body)).toBe(403);
     for (const body of [{ role: "admin" }, { role: "superadmin" }, { twoStepOff: true }, { unlock: true }, { accessDays: 3 }, { accessDays: null }]) expect((await to(temp.id, body)).status, JSON.stringify(body)).toBe(403);
     expect((await call(`/api/admin/users/${temp.id}/reset`, { as: manager, method: "POST", body: {} })).status).toBe(403);
-    expect((await call("/api/admin/two-step", { as: manager, method: "PUT", body: { required: "nobody" } })).status).toBe(403);
     expect((await to(temp.id, { role: "editor", siteIds: [siteA] })).status).toBe(200);
     const tempSession = await signIn("temp@example.org", "velvet anchor maple 27 comet");
     expect((await to(temp.id, { disabled: true })).status).toBe(200);
@@ -1213,7 +1244,7 @@ describe("roles", () => {
     const last = await signIn("temp@example.org", "velvet anchor maple 27 comet");
     accounts.prepare("update users set access_until = '2026-01-01T00:00:00.000Z' where id = ?").run(temp.id);
     expect((await call("/api/sites", { as: last })).status).toBe(401);
-    const refused = await call("/api/auth/login", { method: "POST", body: { email: "temp@example.org", password: "velvet anchor maple 27 comet" } });
+    const refused = await call("/api/auth/login", { method: "POST", body: { email: "temp@example.org", password: "velvet anchor maple 27 comet", code: phone(temp.id) } });
     expect(refused.status).toBe(401);
     expect(await refused.text()).toContain("Your access has ended");
     expect((await call(`/api/admin/users/${users.find((u) => u.email === "manager@example.org")!.id}`, { as: manager, method: "POST", body: { role: "superadmin" } })).status).toBe(403);
@@ -1541,8 +1572,8 @@ describe("sessions", () => {
 
   it("changing the password needs the current one, and signs the other sessions out", async () => {
     const second = await signIn("editor@example.org", PASSWORD.editor);
-    expect((await call("/api/auth/account", { as: who.editor, method: "POST", body: { currentPassword: "wrong wrong wrong", newPassword: "saddle orbit pumpkin 58 ferry" } })).status).toBe(400);
-    expect((await call("/api/auth/account", { as: who.editor, method: "POST", body: { currentPassword: PASSWORD.editor, newPassword: "saddle orbit pumpkin 58 ferry" } })).status).toBe(200);
+    expect((await call("/api/auth/account", { as: who.editor, method: "POST", body: { currentPassword: "wrong wrong wrong", newPassword: "saddle orbit pumpkin 58 ferry", code: "123456" } })).status).toBe(400);
+    expect((await call("/api/auth/account", { as: who.editor, method: "POST", body: { currentPassword: PASSWORD.editor, newPassword: "saddle orbit pumpkin 58 ferry", code: phone(holderOf(who.editor)) } })).status).toBe(200);
     expect((await call("/api/auth/me", { as: who.editor })).status).toBe(200);
     expect((await call("/api/auth/me", { as: second })).status).toBe(401);
   });
@@ -1555,7 +1586,7 @@ describe("sessions", () => {
   it("a session is not a way to guess the password: five wrong tries end every session", async () => {
     const one = await signIn("editor@example.org", "saddle orbit pumpkin 58 ferry");
     const two = await signIn("editor@example.org", "saddle orbit pumpkin 58 ferry");
-    const guess = (n: number) => call("/api/auth/account", { as: one, method: "POST", body: { currentPassword: `not it ${n}`, newPassword: "walnut trolley 93 glacier moth" } });
+    const guess = (n: number) => call("/api/auth/account", { as: one, method: "POST", body: { currentPassword: `not it ${n}`, newPassword: "walnut trolley 93 glacier moth", code: "123456" } });
     for (let n = 1; n <= 4; n++) expect((await guess(n)).status).toBe(400);
     expect((await guess(5)).status).toBe(401);
     expect((await call("/api/auth/me", { as: one })).status).toBe(401);
@@ -1568,14 +1599,14 @@ describe("sessions", () => {
 
   it("wrong tries sent all at once are counted as surely as one after another", async () => {
     const extra = await signIn("admin@example.org", PASSWORD.admin);
-    const answers = await Promise.all(Array.from({ length: 9 }, (_, n) => call("/api/auth/account", { as: extra, method: "POST", body: { currentPassword: `guess ${n}`, newPassword: "walnut trolley 93 glacier moth" } }).then((r) => r.status)));
+    const answers = await Promise.all(Array.from({ length: 9 }, (_, n) => call("/api/auth/account", { as: extra, method: "POST", body: { currentPassword: `guess ${n}`, newPassword: "walnut trolley 93 glacier moth", code: "123456" } }).then((r) => r.status)));
     expect(answers.filter((status) => status === 400).length).toBeLessThanOrEqual(4);
     // The rest are refused: signed out (401), or arriving after the session ended (403).
     expect(answers.filter((status) => ![400, 401, 403].includes(status))).toEqual([]);
     expect((await call("/api/auth/me", { as: extra })).status).toBe(401);
     // The right password is no use either until the tries have run out with time.
     const again = await signIn("admin@example.org", PASSWORD.admin);
-    expect((await call("/api/auth/account", { as: again, method: "POST", body: { currentPassword: PASSWORD.admin, newPassword: "walnut trolley 93 glacier moth" } })).status).toBe(401);
+    expect((await call("/api/auth/account", { as: again, method: "POST", body: { currentPassword: PASSWORD.admin, newPassword: "walnut trolley 93 glacier moth", code: phone(holderOf(again)) } })).status).toBe(401);
   });
 });
 
@@ -1630,10 +1661,10 @@ describe("two-step sign-in", () => {
 
   it("is set up with the password and a first code, and signs the other sessions out", async () => {
     id = (await auth.createUser(accounts, { email: "tess@example.org", name: "Tess Vale", role: "viewer", password: PASS, siteIds: [siteA] })).id;
-    tess = await signIn("tess@example.org", PASS);
-    const second = await signIn("tess@example.org", PASS);
+    tess = await signInAlone("tess@example.org", PASS);
+    const second = await signInAlone("tess@example.org", PASS);
     expect((await call("/api/auth/two-step")).status).toBe(401);
-    expect(await (await call("/api/auth/two-step", { as: tess })).json()).toEqual({ on: false, since: null, codesLeft: 0, required: false });
+    expect(await (await call("/api/auth/two-step", { as: tess })).json()).toEqual({ on: false, since: null, codesLeft: 0 });
     expect((await own(tess, { do: "begin", password: "not it" })).status).toBe(400);
     const begun = (await (await own(tess, { do: "begin", password: PASS })).json()) as { key: string; picture: string };
     secret = begun.key.replaceAll(" ", "");
@@ -1643,13 +1674,20 @@ describe("two-step sign-in", () => {
     expect((await own(tess, { do: "confirm", code: "12345" })).status).toBe(400);
     const on = await own(tess, { do: "confirm", code: nextCode(secret, last) });
     expect(on.status).toBe(200);
-    codes = ((await on.json()) as { codes: string[] }).codes;
+    const said = (await on.json()) as { codes: string[]; csrf: string };
+    codes = said.codes;
     expect(codes).toHaveLength(10);
-    expect((await call("/api/auth/me", { as: tess })).status).toBe(200);
-    expect((await call("/api/auth/me", { as: second })).status).toBe(401);
+    // Every session opened with the password alone is over, the one it was done in as well: a copy of its cookie must not become good for everything.
+    const copied = tess;
+    tess = { cookie: on.headers.getSetCookie()[0]!.split(";")[0]!, csrf: said.csrf };
+    expect(tess.cookie).not.toBe(copied.cookie);
+    expect((await call("/api/sites", { as: tess })).status).toBe(200);
+    for (const old of [copied, second]) expect((await call("/api/auth/me", { as: old })).status).toBe(401);
     // The secret is never given again.
     expect(JSON.stringify(await (await call("/api/auth/two-step", { as: tess })).json())).not.toContain(secret);
+    // Begun again it is for another phone, and that needs a code of the one there is.
     expect((await own(tess, { do: "begin", password: PASS })).status).toBe(400);
+    expect((await own(tess, { do: "begin", password: PASS, code: "no-such-code" })).status).toBe(400);
   });
 
   it("the password alone gives no session, and a code or a backup code does", async () => {
@@ -1668,11 +1706,27 @@ describe("two-step sign-in", () => {
     expect((await enter({ code: codes[0] })).status).toBe(401);
   });
 
-  it("is turned off by its owner with both, and by a superadmin for somebody else", async () => {
-    expect((await own(tess, { do: "off", password: PASS, code: "" })).status).toBe(400);
-    expect((await own(tess, { do: "off", password: PASS, code: codes[0] })).status).toBe(400); // used already
+  it("is moved to another phone by its owner, turned off by nobody, and taken off by a superadmin for somebody who lost theirs", async () => {
+    expect((await own(tess, { do: "codes", password: PASS, code: "" })).status).toBe(400);
+    expect((await own(tess, { do: "codes", password: PASS, code: codes[0] })).status).toBe(400); // used already
+    // There is no turning it off, with everything that would once have done it.
+    expect((await own(tess, { do: "off", password: PASS, code: codes[1] })).status).toBe(400);
+    expect(auth.twoStepState(accounts, id).on).toBe(true);
+    // Another phone: the old one goes on working until the new one has shown a code.
+    const begun = (await (await own(tess, { do: "begin", password: PASS, code: codes[4] })).json()) as { key: string };
+    const newSecret = begun.key.replaceAll(" ", "");
+    expect((await enter({ code: auth.codeAt(newSecret, new Date()) })).status).toBe(401);
+    expect((await enter({ code: codes[5] })).headers.getSetCookie()).toHaveLength(1);
+    const moved = await own(tess, { do: "confirm", code: auth.codeAt(newSecret, new Date()) });
+    expect(moved.status).toBe(200);
+    const said = (await moved.json()) as { codes: string[]; csrf: string };
+    const old = tess;
+    tess = { cookie: moved.headers.getSetCookie()[0]!.split(";")[0]!, csrf: said.csrf };
+    expect((await call("/api/auth/me", { as: old })).status).toBe(401);
+    expect((await enter({ code: codes[6] })).status).toBe(401); // the old backup codes went with the old phone
+    codes = said.codes;
     const fresh = ((await (await own(tess, { do: "codes", password: PASS, code: codes[2] })).json()) as { codes: string[] }).codes;
-    expect((await own(tess, { do: "off", password: PASS, code: codes[3] })).status).toBe(400); // the old set is over
+    expect((await own(tess, { do: "codes", password: PASS, code: codes[3] })).status).toBe(400); // the old set is over
     const admin = await another("rae");
     const me = ((await (await call("/api/auth/me", { as: admin })).json()) as { user: { id: number } }).user.id;
     expect((await call(`/api/admin/users/${id}`, { as: await signIn("rae@example.org", "copper willow sextant 64 plume"), method: "POST", body: { twoStepOff: true } })).status).toBe(403); // their other session has not said who it is
@@ -1681,19 +1735,20 @@ describe("two-step sign-in", () => {
     expect((await call(`/api/admin/users/${id}`, { as: admin, method: "POST", body: { twoStepOff: true } })).status).toBe(200);
     expect((await call("/api/auth/me", { as: tess })).status).toBe(401);
     expect(await (await enter({})).json()).toEqual({ ok: true });
+    // Which is their own account page, and nothing else.
+    expect((await call("/api/sites", { as: await signInAlone("tess@example.org", PASS) })).status).toBe(403);
     const log = JSON.stringify(auth.auditLog(accounts, { limit: 200 }));
-    for (const action of ["two-step.on", "two-step.new-backup-codes", "user.two-step-off", "account.code-check-failed"]) expect(log).toContain(action);
-    for (const kept of [secret, ...codes, ...fresh]) expect(log).not.toContain(kept);
+    for (const action of ["two-step.on", "two-step.another-phone", "two-step.new-backup-codes", "user.two-step-off", "account.code-check-failed"]) expect(log).toContain(action);
+    for (const kept of [secret, newSecret, ...codes, ...fresh]) expect(log).not.toContain(kept);
   });
 
   it("a session is not a way to guess the code, not even by someone who knows the password", async () => {
     // The person is new, so that no wrong try is left over.
     const eve = (await auth.createUser(accounts, { email: "vic@example.org", name: "Vic Lane", role: "viewer", password: PASS, siteIds: [siteA] })).id;
     const one = await signIn("vic@example.org", PASS);
-    auth.confirmTwoStep(accounts, eve, auth.codeAt(auth.beginTwoStep(accounts, eve).secret, new Date()));
     const answers: number[] = [];
     for (let n = 0; n < 5; n++) {
-      answers.push((await own(one, { do: "off", password: PASS, code: "no-such-code" })).status);
+      answers.push((await own(one, { do: "codes", password: PASS, code: "no-such-code" })).status);
       // The right password alone, in between: refused for the new one, and it clears nothing.
       if (n < 4) expect((await call("/api/auth/account", { as: one, method: "POST", body: { currentPassword: PASS, newPassword: "short" } })).status).toBe(400);
     }
@@ -1704,7 +1759,7 @@ describe("two-step sign-in", () => {
 
   it("nor is it a way to guess the first code of a set-up somebody left open", async () => {
     await auth.createUser(accounts, { email: "wes@example.org", name: "Wes Hill", role: "viewer", password: PASS, siteIds: [siteA] });
-    const wes = await signIn("wes@example.org", PASS);
+    const wes = await signInAlone("wes@example.org", PASS);
     expect((await own(wes, { do: "begin", password: PASS })).status).toBe(200);
     const answers: number[] = [];
     for (let n = 0; n < 5; n++) answers.push((await own(wes, { do: "confirm", code: "no-such" })).status);
@@ -1715,32 +1770,77 @@ describe("two-step sign-in", () => {
 
 describe("two-step sign-in that is required", () => {
   const PASS = "copper willow sextant 64 plume";
-  it("is decided by a superadmin who says again who they are, and holds from the next request", async () => {
-    await auth.createUser(accounts, { email: "lee@example.org", name: "Lee Marsh", role: "editor", password: PASS, siteIds: [siteA] });
-    await auth.createUser(accounts, { email: "max@example.org", name: "Max Dale", role: "admin", password: PASS });
-    const [lee, max, boss] = [await signIn("lee@example.org", PASS), await signIn("max@example.org", PASS), await another("noa")];
-    const decide = (as: Who, required: unknown) => call("/api/admin/two-step", { as, method: "PUT", body: { required } });
-    const { id } = accounts.prepare("select id from users where email = 'noa@example.org'").get() as { id: number };
-    auth.confirmTwoStep(accounts, id, auth.codeAt(auth.beginTwoStep(accounts, id).secret, new Date()));
-    expect((await decide(lee, "everyone")).status).toBe(403);
-    expect((await decide(max, "everyone")).status).toBe(403);
-    expect((await decide(await (async () => { const { token, csrf } = auth.createSession(accounts, id); return { cookie: boss.cookie.replace(/=.*/, `=${token}`), csrf }; })(), "everyone")).status).toBe(403);
-    expect((await decide(boss, "some")).status).toBe(400);
-    try {
-      expect((await decide(boss, "admins")).status).toBe(200);
-      expect((await call("/api/sites", { as: lee })).status).toBe(200);
-      expect((await call("/api/sites", { as: max })).status).toBe(403);
-      expect((await decide(boss, "everyone")).status).toBe(200);
-      expect((await call("/api/sites", { as: lee })).status).toBe(403);
-      // Set up, the person goes on in the same session.
-      const begun = (await (await call("/api/auth/two-step", { as: lee, method: "POST", body: { do: "begin", password: PASS } })).json()) as { key: string };
-      expect((await call("/api/auth/two-step", { as: lee, method: "POST", body: { do: "confirm", code: auth.codeAt(begun.key.replaceAll(" ", ""), new Date()) } })).status).toBe(200);
-      expect((await call("/api/sites", { as: lee })).status).toBe(200);
-      expect(((await (await call("/api/admin/users", { as: boss })).json()) as { twoStepRequired: string }).twoStepRequired).toBe("everyone");
-      expect(JSON.stringify(auth.auditLog(accounts, { limit: 50 }))).toContain("two-step.required");
-    } finally {
-      auth.setTwoStepRequired(accounts, "nobody");
+  // Every screen and every address of the API there is, read from the files, so that a new one is asked as well.
+  const files = (at: string, base = at): string[] => readdirSync(at, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(at, e.name), base) : [join(at, e.name).slice(base.length)]));
+  const real = (path: string) => path.replace(/^\/(invite|reset)\/\[token\]/, "/$1/nope").replace("[token]", "A".repeat(43)).replace("[kind]", "issues").replace("export/[name]", "export/issues.csv").replace(/\[(id|file|page|link)\]/g, "1");
+  const screens = [...files(join(web, "app/pages")).map((f) => f.replace(/\.vue$/, "").replace(/\/index$/, "") || "/"), "/sites/[id]/issues/[id]", "/sites/[id]/pages/[id]", "/sites/[id]/scans/[id]"];
+  const api = [...new Set(files(join(web, "server/api")).map((f) => `/api${f.replace(/\.ts$/, "").replace(/\.(get|post|put|delete|patch)$/, "").replace(/\/index$/, "")}`))];
+  /** What opens for this one: the pattern of each address that does not refuse. Signing out is left out, or it would be the last thing asked. */
+  const opens = async (as?: Who): Promise<string[]> => {
+    const open = new Set<string>();
+    const ask = [...screens.flatMap((p) => [[p, "GET"], [p, "HEAD"]]), ...api.filter((p) => p !== "/api/auth/logout").flatMap((p) => ["GET", "HEAD", "POST", "PUT", "DELETE"].map((m) => [p, m]))] as [string, string][];
+    for (let i = 0; i < ask.length; i += 8) {
+      await Promise.all(
+        ask.slice(i, i + 8).map(async ([pattern, method]) => {
+          const res = await call(real(pattern), { ...(as ? { as } : {}), method, stay: true, ...(["GET", "HEAD"].includes(method) ? {} : { body: {} }) });
+          const to = res.headers.get("location") ?? "";
+          // Let in is everything but: sent away, told to sign in, told to set it up first. A 404 of the app's own is let in as well.
+          const sent = res.status === 302 && (to.startsWith("/login") || to === "/account" || to === "/summary");
+          if (!sent && res.status !== 401 && !(res.status === 403 && res.statusText.startsWith("Set up two-step"))) open.add(pattern);
+          await res.body?.cancel();
+        }),
+      );
     }
+    return [...open].sort();
+  };
+  const SHARED = ["/api/shared/[token]", "/api/shared/[token]/picture/[page]", "/shared/[token]"];
+
+  it("lets nobody in with a password alone, in any role: only their own account page opens, of every address there is", async () => {
+    expect(screens.length).toBeGreaterThan(40);
+    expect(api.length).toBeGreaterThan(80);
+    const own = ["/account", "/api/auth/account", "/api/auth/confirm", "/api/auth/me", "/api/auth/two-step", "/api/public/status", ...SHARED].sort();
+    for (const role of ["superadmin", "admin", "editor", "viewer"] as const) {
+      await auth.createUser(accounts, { email: `lee-${role}@example.org`, name: "Lee Marsh", role, password: PASS, siteIds: [siteA] });
+      const lee = await signInAlone(`lee-${role}@example.org`, PASS);
+      expect(await opens(lee), role).toEqual(own);
+      const page = await (await call("/account", { as: lee })).text();
+      expect(page).not.toMatch(/Site A|Site B/);
+      // And with the second step, in the session that takes its place, the sites are there.
+      expect((await call("/api/sites", { as: await setUp(await signInAlone(`lee-${role}@example.org`, PASS), PASS) })).status, role).toBe(200);
+    }
+  }, 120_000);
+
+  it("lets a visitor in to the sign-in pages and to a report somebody shared, of every address there is", async () => {
+    const visitor = ["/login", "/setup", "/invite/[token]", "/reset/[token]", "/api/auth/login", "/api/auth/setup", "/api/auth/invitation", "/api/auth/reset", ...SHARED].sort();
+    // Too many of these would be sign-ins from one network: the limit itself answers 429, which is not in.
+    expect(await opens()).toEqual(visitor);
+    const publicPages = ["/summary", "/trust", "/proof", "/verification", "/technical", "/built", "/status", ...api.filter((p) => p.startsWith("/api/public/"))];
+    auth.setPublicSettings(accounts, { enabled: true, owner: "Harbor County", siteIds: [] });
+    try {
+      expect(await opens()).toEqual([...visitor, ...publicPages].sort());
+    } finally {
+      auth.setPublicSettings(accounts, { enabled: false });
+    }
+  }, 120_000);
+
+  it("ends the time there is to set it up: the password alone then opens nothing, and says what to do", async () => {
+    const lee = await auth.createUser(accounts, { email: "lee@example.org", name: "Lee Marsh", role: "editor", password: PASS, siteIds: [siteA] });
+    const open = await signInAlone("lee@example.org", PASS);
+    accounts.prepare("update users set two_step_by = ? where id = ?").run(new Date(Date.now() - 1000).toISOString(), lee.id);
+    expect((await call("/api/auth/two-step", { as: open, method: "POST", body: { do: "begin", password: PASS } })).status).toBe(403); // no session, so no token of one
+    expect((await call("/api/auth/me", { as: open })).status).toBe(401);
+    const refused = await call("/api/auth/login", { method: "POST", body: { email: "lee@example.org", password: PASS } });
+    expect(refused.status).toBe(401);
+    expect(refused.headers.getSetCookie()).toEqual([]);
+    expect(await refused.text()).toMatch(/The time to set up two-step sign-in for this account is over.*File a ticket with Example Desk/);
+  });
+
+  it("cannot be made optional: what once decided it is gone", async () => {
+    const boss = await another("noa");
+    for (const required of ["nobody", "admins"]) expect((await call("/api/admin/two-step", { as: boss, method: "PUT", body: { required } })).status).toBe(404);
+    accounts.prepare("insert or replace into settings (key, value) values ('two-step-required', 'nobody')").run();
+    expect((await call("/api/sites", { as: await signInAlone("lee-viewer@example.org", PASS).catch(() => ({ cookie: "", csrf: "" })) })).status).toBe(401);
+    accounts.prepare("delete from settings where key = 'two-step-required'").run();
   });
 });
 
@@ -1768,9 +1868,8 @@ describe("the password of somebody with two-step sign-in", () => {
   it("is changed, and other people's accounts are, with a code as well", async () => {
     const PASS = "copper willow sextant 64 plume";
     const ivy = await another("ivy");
-    const { id } = accounts.prepare("select id from users where email = 'ivy@example.org'").get() as { id: number };
-    const codes = auth.confirmTwoStep(accounts, id, auth.codeAt(auth.beginTwoStep(accounts, id).secret, new Date()))!;
-    expect(await again(ivy, PASS)).toBe(400);
+    const codes = auth.newBackupCodes(accounts, idOf("ivy@example.org"));
+    expect(await again(ivy, PASS, null)).toBe(400);
     expect(await again(ivy, PASS, codes[0])).toBe(200);
     const change = (code?: string) => call("/api/auth/account", { as: ivy, method: "POST", body: { currentPassword: PASS, newPassword: "walnut trolley 93 glacier moth", code } });
     expect((await change()).status).toBe(400);

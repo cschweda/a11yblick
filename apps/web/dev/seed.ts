@@ -30,7 +30,7 @@ const email = process.env.A11YBLICK_DEV_EMAIL ?? "admin@example.org";
 if (auth.userCount(accounts) === 0) {
   const password = process.env.A11YBLICK_DEV_PASSWORD ?? randomBytes(12).toString("base64url");
   await auth.createUser(accounts, { email, name: "Dev Admin", role: "superadmin", password });
-  auth.setTwoStepRequired(accounts, "nobody");
+  // Two-step sign-in is set up at the first sign-in, as everywhere: there is no way to leave it out.
   console.log(`admin: ${email}${process.env.A11YBLICK_DEV_PASSWORD ? "" : `  password: ${password}`}`);
 } else console.log("accounts exist already; none made");
 

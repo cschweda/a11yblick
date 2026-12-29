@@ -25,7 +25,7 @@ export default defineEventHandler(async (event) => {
     // Asked again every time: the session may have ended, and the person's
     // role or sites may have changed, since the stream was opened.
     const user = auth.sessionAlive(accounts, session);
-    if (!user || auth.mustSetUpTwoStep(accounts, user)) return void stream.close();
+    if (!user || auth.mustSetUpTwoStep(user)) return void stream.close();
     // And the database is looked at again: it may have been changed meanwhile (see core.ts).
     const { db } = await core();
     const visible = auth.visibleSites(accounts, user);

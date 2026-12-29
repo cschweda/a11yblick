@@ -750,6 +750,7 @@ select.sel, input.inp, textarea.inp { max-width: 100%; }
 .pub-scores { max-height: 32rem; overflow: auto; margin-bottom: 0.5rem; }
 .pub-scores table.t :is(th, td) { padding-top: 0.35rem; padding-bottom: 0.35rem; }
 .pub-scores tbody th { font-weight: 400; }
+@media (max-width: 40rem) { .pub-scores tbody th, .pub-scores tbody th time { white-space: normal; } .pub-scores table.t :is(th, td) { padding-left: 0.35rem; padding-right: 0.5rem; } }
 .pub-folds .pub-fold { border-top: 1px solid var(--panel-rule); }
 .pub-line { display: grid; grid-template-columns: 1rem minmax(12rem, 17rem) minmax(0, 1fr); gap: 0.15rem 0.75rem; align-items: baseline; padding: 0.6rem 0; font-size: 0.9375rem; line-height: 1.45; }
 .pub-line :is(h2, h3) { grid-column: 2; margin: 0; font-size: 1rem; font-weight: 650; letter-spacing: 0; }

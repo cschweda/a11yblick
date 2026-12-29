@@ -33,6 +33,14 @@ export function useLive() {
         lastSaid = now;
       }
     });
+    // The server closes the stream when the session ends, and then refuses a new one. What is on the screen is
+    // for people who are signed in, so an open tab does not go on showing it (security audit of December 29, 2026).
+    source.addEventListener("error", () => {
+      if (source?.readyState !== EventSource.CLOSED) return; // it tries again by itself
+      void $fetch("/api/auth/me").catch((error: { statusCode?: number }) => {
+        if (error.statusCode === 401) window.location.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+      });
+    });
     source.addEventListener("order", (event) => (order.value = JSON.parse((event as MessageEvent<string>).data) as WaitingScan[]));
     source.addEventListener("gone", (event) => {
       const { siteId } = JSON.parse((event as MessageEvent<string>).data) as { siteId: number };

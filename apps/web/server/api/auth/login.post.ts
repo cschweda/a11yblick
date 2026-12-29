@@ -11,6 +11,7 @@ export default defineEventHandler(async (event) => {
     if (result.reason === "code-needed") return { ok: false, codeNeeded: true };
     if (result.reason === "wrong-code") return fail(401, "That code is not right, or was used already. Wait for the next one in your app, and type that.");
     if (result.reason === "ended") return fail(401, `Your access has ended. To have it renewed, ${helpDesk() ? `file a ticket with ${helpDesk()}` : "ask the person who invited you"}.`);
+    if (result.reason === "setup-over") return fail(401, `The time to set up two-step sign-in for this account is over, so the password alone no longer signs in. ${helpDesk() ? `File a ticket with ${helpDesk()}` : "Ask a superadmin"} for a link to choose a new password. You can set it up after that.`);
     if (result.reason === "invalid") return fail(401, "That email address and password do not match an account.");
     if (result.reason === "busy") {
       setResponseHeader(event, "Retry-After", 5);
