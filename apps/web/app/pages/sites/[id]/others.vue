@@ -4,6 +4,8 @@ import type { ElsewhereItem, OthersReport } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
 const { data, refresh } = await usePageData<{ site: { id: number; name: string; baseUrl: string } ; elsewhere: (ElsewhereItem & { pictureAt: string | null })[]; canEdit: boolean } & OthersReport>(`/api/sites/${id}/others`);
+// What fails at its own address is said at the top too: "no failure" there is only about what the pages show inside them.
+const failing = computed(() => data.value.elsewhere.filter((c) => c.ours !== false && !c.verified && c.failures.length > 0).length);
 const mayShare = useMayShare();
 const mayDownload = useMayDownload();
 const untitled = computed(() => new Set([...data.value.sources, ...data.value.noFailure].flatMap((s) => s.pages.filter((p) => p.title === null).map((p) => p.id))).size);
@@ -13,9 +15,10 @@ const untitled = computed(() => new Set([...data.value.sources, ...data.value.no
   <div>
     <SiteHead :site="data.site" title="Third-party content" />
     <section class="section panel panel-third" aria-labelledby="oth-h">
-      <h2 id="oth-h"><template v-if="data.pages">{{ plural(data.pages, "page") }} cannot reach 100 because of content from other suppliers</template><template v-else>The automated tests record no failure in content from other suppliers</template></h2>
+      <h2 id="oth-h"><template v-if="data.pages">{{ plural(data.pages, "page") }} cannot reach 100 because of content from other suppliers</template><template v-else>The automated tests record no failure in content shown inside this site’s pages</template></h2>
       <ThirdPartyWhose />
       <p>The scanner knows such content by the address it comes from. <NuxtLink to="/third-party">Third-party content on every site</NuxtLink> is listed together.</p>
+      <p v-if="failing"><strong>{{ plural(failing, "item") }} that the site links to or shows {{ failing === 1 ? "fails" : "fail" }} at {{ failing === 1 ? "its" : "their" }} own address.</strong> <a href="#else-h">See {{ failing === 1 ? "it" : "them" }} below</a>. Those failures are not in this site’s score.</p>
       <p v-if="data.elsewhere.length">A story map, a dashboard, a video or a form that the site links to or shows is also <a href="#else-h">listed by itself</a>, for its author to check. Other websites that the site links to are neither listed nor tested.</p>
       <p v-else>Other websites that the site links to are not tested. <NuxtLink to="/check">Check one page</NuxtLink> can test a page by its address.</p>
       <p class="small muted">Scans record where such content is on a page since version 1.0.39. A page scanned before then shows no picture of it here, and content with no failure is not listed for it.</p>
