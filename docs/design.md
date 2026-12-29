@@ -1092,7 +1092,7 @@ Each ships as its own release with its own checks. Suggested order, highest valu
 1. **CI/CD:** `a11yblick ci` (baseline-based "fail on new"), Markdown and SARIF output, GitHub Action, API tokens, deploy hooks, optional upload of CI results to an instance.
 2. **Developer fix packs** with source hints and the local verify loop; **content task lists**.
 3. **Pages behind logins:** form-login recipes, stored session state, cookies, HTTP Basic auth; secrets served per scan by web (§10.1); screenshots off by default for these sites. Wanted for an intranet (asked for December 28, 2026, by the owner; no date set): a user name and password entered in the site’s settings, never shown again. To settle first: the scanner runs untrusted page code and keeps no secrets (§10.1), so it is given a sign-in for one scan only, for an account that can read and change nothing; links that sign out or change something are never followed; and nothing of such a site is public by default: not its home page picture (§10.5), its file names, or its files’ addresses sent for grading (§17.2).
-4. **Account hardening and email:** two-step sign-in is built, and required of everyone (§10.2); SMTP for invitations and digests, email-domain and IP allowlists.
+4. **Account hardening and email:** two-step sign-in is built, and required of everyone (§10.2); passkeys beside the codes, which a false sign-in page cannot pass on; an e-mail when an account is used from a new network; SMTP for invitations and digests, email-domain and IP allowlists.
 5. **Installer:** `npx create-a11yblick` and bootstrap script.
 6. **Page groups, pause windows, template sampling.**
 7. **Best practices module** (first module; uses results already collected).

@@ -91,6 +91,258 @@
   ],
   "audits": [
     {
+      "id": "2026-12-29",
+      "date": "2026-12-29",
+      "number": 13,
+      "title": "Thirteenth red team and blue team audit: sign-in",
+      "audited": "d8ebe075",
+      "fixed": "5e28696c",
+      "fixedAt": "2026-12-29T22:42:01Z",
+      "scope": "Sign-in and nothing else: the password, the second step, sessions, invitations, links for a new password, and the gate that every request passes. The question was put by the owner: can any internal page be seen without a password and a code? What the public pages are meant to show was not under test.",
+      "method": "Red team: four attack programs, written with the code at hand, asked a local copy for every screen and every address of the app, read from the files of the program, so that none could be forgotten; then in thousands of disguised spellings; then attacked the codes; then watched a browser window whose session had ended. Blue team: the faults were corrected, with new tests, and the four programs were run again on the corrected code. After that an AI agent that had not written the code attacked the corrected version separately, and found one more point, which was corrected as well. The running instance was not attacked. Its accounts and its audit log were read, without changing them.",
+      "result": "No critical findings; one high, two medium, four low and three informational. Six are fixed, one is mitigated and three are accepted. None is open. Without a sign-in nothing internal opened, before or after the corrections. With a password alone, the screens of an editor and an auditor opened before them, and nothing but the person’s own account page after them. Not covered: the server itself and its containers, a real false sign-in page, and the authenticator apps.",
+      "brief": [
+        "Without a sign-in, no attack opened an internal page. The one high finding was a rule and not a break-in: an editor or an auditor could sign in with a password alone, and then read the websites they may see. Two-step sign-in is now required of everyone, and no setting turns it off. Two medium findings, an account left unfinished and a cookie copied too early, are fixed as well.",
+        "After the corrections a password alone opens a person’s own account page and nothing else. A test now asks every screen and every address of the app at each change. On the running instance every account already had two-step sign-in, and its log showed no sign of guessing.",
+        "No scan or formula changed, and no score with them. Before the correction, an editor’s password alone would have been enough to judge open questions, which can raise a score. The running instance had no editor account on this date."
+      ],
+      "account": {
+        "written": "2026-12-29",
+        "found": "The door held, but not everyone had to use both locks. Requests without a sign-in, 26,144 in the first run together with those of half signed-in people, opened nothing internal. Editors and auditors, however, could work with a password only, because the second step was required of the two higher levels alone. An account that nobody had finished setting up stayed open to whoever had its password, for as long as it existed. A cookie copied before the second step was set up remained good after it.",
+        "fixed": "The second step is a condition of having an account, in every role, and the setting that could waive it was removed from the program. There are 72 hours to set it up. Doing so ends every session of that person and begins a new one. A password that is followed by a hundred wrong codes within thirty days stops working. An open window leaves for the sign-in page when its session ends. Asking for the code step again and again is limited.",
+        "left": "One finding is reduced: someone who knows a password can still try codes, with a chance of about 3 in 10,000 before that password ends. Three are accepted, because they belong to codes from an app as such: the server has to keep the secret behind them in readable form, a false sign-in page can pass a code on while it is valid, and whoever types a right password learns that it is right.",
+        "app": "On this date the strongest part was the single gate: 5,610 disguised spellings of addresses got nobody past it. Codes could not be used twice, not even by 25 sign-ins sent at the same moment. The weak part was a rule of the day before, which asked for the second step at the higher two levels and left the lower two with one lock. It was corrected on the same day it was questioned. The secrets behind the codes are as safe as the database file of the accounts, which the scanner cannot open and whoever controls the server can.",
+        "record": "Nothing in this audit touches how the websites were tested, and no judgment by an editor’s account stands in the running instance’s record, because it had no such account. The formula, the engines and the stored results are the same before and after it, so scores from versions 1.0.81 to 1.0.88 can be compared. An auditor can add that, from version 1.0.88 on, every decision in the app was made in a session opened with a password and a code. For earlier decisions the audit log shows how the person had signed in, from the day the second step existed.",
+        "unusual": "The list of doors was not written by hand. The attack read the program’s own files and tried each screen and address it found, in fifteen states of being signed in, and the same method now runs as a test. A screen added next year is asked without anyone having to remember it."
+      },
+      "findings": [
+        {
+          "id": "01",
+          "severity": "High",
+          "title": "Editors and auditors needed only a password",
+          "finding": "Two-step sign-in was required of superadmins and admins. An editor or an auditor could leave it off, and a password alone then opened between 51 and 58 screens and addresses, with the results of every website that person may see. An auditor may see all of them. An editor could also judge open questions, which can raise a score. Nothing in a session of that kind showed that a step was missing.",
+          "mitigation": "It is required of everyone, in every role. Until a person has set it up, only their own account page opens. In the repeated attack a password alone opened that page, and nothing with a website in it, for each of the four roles.",
+          "status": "Fixed",
+          "where": "apps/web/server/middleware/01.gate.ts, packages/db/src/two-step.ts"
+        },
+        {
+          "id": "02",
+          "severity": "Medium",
+          "title": "An account that nobody had finished setting up could be taken over",
+          "finding": "Someone it was required of who had not set it up yet could do so at any later time with the password alone. Whoever learned that password could add a phone of their own. In the test this worked on accounts a year old, a superadmin’s included.",
+          "mitigation": "There are 72 hours to set it up, counted from the day the account is made. After that the password alone does not sign in, and a superadmin makes a link for a new one. Admin → People shows who has not finished.",
+          "status": "Fixed",
+          "where": "packages/db/src/auth.ts, packages/db/migrations-auth/0012_two_step_for_all.sql"
+        },
+        {
+          "id": "03",
+          "severity": "Medium",
+          "title": "A cookie copied before the second step stayed good after it",
+          "finding": "When a person set up two-step sign-in, the session in which they did so went on. A copy of its cookie, taken while only the password had been typed, then opened everything that person may open.",
+          "mitigation": "Setting it up ends every session of that person, this one included, and puts a new one in its place. The copied cookie was refused in the repeated attack.",
+          "status": "Fixed",
+          "where": "apps/web/server/api/auth/two-step.ts"
+        },
+        {
+          "id": "04",
+          "severity": "Low",
+          "title": "Guessing codes was slowed and never stopped",
+          "finding": "Someone who knew a password could try 726 codes in thirty days in spite of the locks: a chance of about 0.2 percent in a month, and 2.6 percent in a year. Superadmins were told of each lock, but nothing ended it.",
+          "mitigation": "After 100 wrong codes in thirty days, each typed after the right password, that password stops working, and superadmins are told. The chance up to that point is about 0.03 percent.",
+          "status": "Mitigated",
+          "where": "packages/db/src/two-step.ts, packages/db/src/auth.ts"
+        },
+        {
+          "id": "05",
+          "severity": "Low",
+          "title": "It could be switched off",
+          "finding": "One superadmin could waive two-step sign-in for the whole instance, and people could turn off their own. Both needed a password and a code, but afterwards the password alone was enough.",
+          "mitigation": "The setting and the button are gone from the program, not only from the screen. A person who changes phones sets up the new one, and the old one works until then. A superadmin can still take it off somebody who lost theirs, on the record; that person must set it up again before anything opens.",
+          "status": "Fixed",
+          "where": "packages/db/src/two-step.ts, apps/web/app/components/TwoStep.vue"
+        },
+        {
+          "id": "06",
+          "severity": "Low",
+          "title": "An open window went on showing the results after its session had ended",
+          "finding": "A window left open kept what it showed when the session ran out or was ended by an admin, until something in it was pressed. New data did not arrive, and the Back button after signing out showed nothing.",
+          "mitigation": "The window asks as soon as its live connection is closed, and goes to the sign-in page. In the test it had left within nine seconds.",
+          "status": "Fixed",
+          "where": "apps/web/app/composables/live.ts"
+        },
+        {
+          "id": "07",
+          "severity": "Low",
+          "title": "A right password could be sent without end",
+          "finding": "A right password without a code counts as no failure, so that a person who signs in properly is not punished for it. Each one costs the server a complete check of the password, and nothing limited them. Found by the independent attacker by reading the code.",
+          "mitigation": "One network may do it 40 times in 15 minutes for one account. The owner of the account can still sign in from elsewhere.",
+          "status": "Fixed",
+          "where": "packages/db/src/auth.ts, a11yblick.config.ts"
+        },
+        {
+          "id": "08",
+          "severity": "Informational",
+          "title": "The secret behind the codes is kept in readable form",
+          "finding": "The server has to work out the same code as the phone, so it cannot keep the secret as a hash. Whoever can read the database file of the accounts, or a backup of it, can make codes. They do not learn a password from it.",
+          "mitigation": "Left as it is. The scanner cannot open that file, and the copy kept in a second place is encrypted. Passwords are kept as Argon2id hashes.",
+          "status": "Accepted",
+          "where": "packages/db/src/two-step.ts, deploy/compose.base.yml"
+        },
+        {
+          "id": "09",
+          "severity": "Informational",
+          "title": "A code can be passed on by a false sign-in page",
+          "finding": "A page that imitates the sign-in page can send on a password and a code while the code is valid. This is true of every service that uses codes from an app.",
+          "mitigation": "Left as it is for now. Passkeys would prevent it, and are on the list of later work.",
+          "status": "Accepted",
+          "where": "docs/design.md"
+        },
+        {
+          "id": "10",
+          "severity": "Informational",
+          "title": "Being asked for the code confirms the password",
+          "finding": "Whoever types a right password is asked for a code, and so learns that it was right. A wrong password and an unknown address are answered alike.",
+          "mitigation": "Left as it is: the page has to ask. The audit log has an entry whenever a right password came without a code, once in 15 minutes for each network.",
+          "status": "Accepted",
+          "where": "packages/db/src/auth.ts"
+        }
+      ],
+      "held": [
+        "26,144 requests for every screen and every address of the app, in fifteen states of being signed in and with three to seven kinds of request each, brought no internal page to a visitor. After the corrections 25,920 were sent again.",
+        "5,610 disguised requests, with doubled or encoded slashes, steps up the folder tree, capital letters and forged headers, got past the gate in no case, and caused no server error.",
+        "A cookie made up, changed in one letter, or replaced by what the database holds opened nothing. Neither did one that had been signed out, had run out, or belonged to a disabled person.",
+        "The same code sent by 25 sign-ins at the same moment signed in one of them. The same was true of a backup code.",
+        "Codes that were too old or too early, another person’s codes, the secret itself and codes in unusual digits were refused.",
+        "A right code with a wrong password was refused, and the code was not used up by it.",
+        "After five wrong codes the account was locked, although each came from another network address.",
+        "In an open session, a new password, another phone, new backup codes and an invitation were each refused without a code.",
+        "A link for a new password signed nobody in, and the code was still asked for after it.",
+        "The live connection of a session that had ended was closed within about two seconds.",
+        "An unknown address and a wrong password got the same answer.",
+        "The independent attacker made 50 checks on the corrected version, and reached no internal page, address, name, score or picture."
+      ],
+      "assessment": {
+        "purpose": {
+          "lead": "a11yblick holds two kinds of information. The scores that an organization chooses to publish are open to all. Everything behind them, such as which page fails which test, who judged it and what was answered, is for the people who work on it. The app is only useful as evidence when the second kind can be read and changed by nobody else. This audit tested that one property and set the other parts of the program aside.",
+          "points": [
+            {
+              "title": "A decision has a name that means something",
+              "what": "Every judgment by a person is recorded with an account, a date and a time. From this version on, such an account cannot be used with a password alone.",
+              "where": "packages/db/src/auth.ts"
+            },
+            {
+              "title": "Reading is protected as strictly as changing",
+              "what": "An auditor can change nothing, and still needs both steps, because what an auditor reads is not public.",
+              "where": "apps/web/server/middleware/01.gate.ts"
+            },
+            {
+              "title": "What is public is a list, not a gap",
+              "what": "The pages open to all are named one by one, and a test compares the contents of the public summary field by field.",
+              "where": "apps/web/test/access.test.ts"
+            },
+            {
+              "title": "Access ends without anyone having to act",
+              "what": "The access of editors and auditors ends after 30 days unless a superadmin chooses otherwise, and a session after 8 hours without use.",
+              "where": "a11yblick.config.ts"
+            },
+            {
+              "title": "The log says how somebody signed in",
+              "what": "Each sign-in is recorded with whether a code from the app or a backup code was used, so that an unusual one can be found later.",
+              "where": "packages/db/src/auth.ts"
+            },
+            {
+              "title": "No outside service takes part",
+              "what": "Codes are worked out on the phone and on the organization’s own server. No text message is sent and no other company learns of a sign-in.",
+              "where": "packages/db/src/two-step.ts"
+            }
+          ],
+          "limit": "What a score does not show. A protected record of automated tests is still a record of automated tests. They examine a part of WCAG 2.1, and a person has to judge whether people with disabilities can use a website."
+        },
+        "summary": "The question was narrow and the answer is clear. Before this audit the app could not be entered without an account, but two of its four kinds of account were protected by a password alone, and the protection of the others could be waived. Both followed from a rule and a setting, not from an error in the program. Both are gone. What remains are the limits that all codes from an authenticator app have, and the trust placed in the server and in the people who run it. For the running instance the practical risk had been small: every account on it already used both steps, and its log held two failed sign-ins in all and no lock. The value of this round lies in what follows from now on, because the check of every door is repeated by a machine whenever the program changes.",
+        "strengths": [
+          {
+            "title": "One gate for everything",
+            "what": "Every request passes the same file, and what is not named there as open is closed. A new screen is therefore closed until someone decides otherwise.",
+            "where": "apps/web/server/middleware/01.gate.ts"
+          },
+          {
+            "title": "The doors are counted by the test itself",
+            "what": "It reads the folder of screens and addresses, so a forgotten one cannot be missing from it.",
+            "where": "apps/web/test/access.test.ts"
+          },
+          {
+            "title": "A code is good once",
+            "what": "The moment of the last code used is kept, and a code from that moment or before is refused, also when many arrive together.",
+            "where": "packages/db/src/two-step.ts"
+          },
+          {
+            "title": "Nothing in the cookie is kept",
+            "what": "The database holds only a hash of a session’s key. Reading the database does not give a working cookie.",
+            "where": "packages/db/src/auth.ts"
+          },
+          {
+            "title": "Guessing has an end",
+            "what": "Locks make it slow, and after a hundred wrong codes the password in question is worthless.",
+            "where": "a11yblick.config.ts"
+          },
+          {
+            "title": "The person who changes something is asked again",
+            "what": "Before another person’s account is changed, the password and a code are needed once more, also in an open session.",
+            "where": "apps/web/server/utils/confirm.ts"
+          }
+        ],
+        "concerns": [
+          {
+            "concern": "Can a page with results be opened without signing in?",
+            "answer": "In this audit, none could, apart from the pages the organization has chosen to publish and reports that a person has shared by a link."
+          },
+          {
+            "concern": "Can a superadmin make an exception for one person?",
+            "answer": "No setting allows it. A superadmin can take a lost phone off an account. That person then reaches only their own account page until a new one is set up."
+          },
+          {
+            "concern": "What happens to somebody who loses the phone?",
+            "answer": "Ten backup codes, each good once, are given when it is set up. Without them a superadmin helps, and the audit log records it. For the last superadmin there is a command on the server."
+          },
+          {
+            "concern": "Was the high finding ever used by someone?",
+            "answer": "No sign of it was found. On this date the running instance had no editor or auditor account, and every account had both steps."
+          },
+          {
+            "concern": "Who tested it?",
+            "answer": "AI agents under the project’s maintainer. One of them had not written the code and worked separately. No outside firm has tested the app so far."
+          }
+        ],
+        "watch": [
+          {
+            "title": "Passkeys",
+            "now": "A code can be typed into a false page by mistake.",
+            "next": "Offer passkeys, which work only on the true address, beside the codes."
+          },
+          {
+            "title": "Notice of a new sign-in",
+            "now": "A person is not told when their account is used from somewhere new. An admin can see it in the audit log.",
+            "next": "Send an e-mail when an account is used from a new network, where the instance has e-mail set up."
+          },
+          {
+            "title": "The unfinished 72 hours",
+            "now": "Within that time a password alone can still add a phone.",
+            "next": "Shorten it if people are found to need less."
+          },
+          {
+            "title": "A test from outside",
+            "now": "All thirteen audits were made within the project.",
+            "next": "Commission a penetration test by a firm before the app is relied on beyond its first users."
+          },
+          {
+            "title": "The person at the server",
+            "now": "Whoever controls the server can read the accounts database and reset any account, and one person does.",
+            "next": "Name a second person, and agree how the use of that power is written down."
+          }
+        ]
+      }
+    },
+    {
       "id": "2026-12-28-2",
       "date": "2026-12-28",
       "number": 12,

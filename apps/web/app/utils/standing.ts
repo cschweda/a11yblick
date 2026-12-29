@@ -95,3 +95,20 @@ export function workedOut(site: Figures): string {
 /** Which way a score has gone, and by how much. */
 export const moved = (change: number | null): { mark: string; word: string } | null =>
   change === null ? null : change > 0 ? { mark: "▲", word: `Up ${change.toFixed(1)} points` } : change < 0 ? { mark: "▼", word: `Down ${Math.abs(change).toFixed(1)} points` } : { mark: "", word: "No change" };
+
+/** Third-party content on the public summary: what fails in content shown on the site's pages, in the score, and the items on other services, not in it. */
+export interface ThirdParty { embedded: { failed: number }; elsewhere: { items: number; confirmed: number; tested: number; failing: number } }
+/** At the top of a site's card: how much of each there is. Empty when there is none. */
+export const thirdPartyFigure = ({ embedded, elsewhere }: ThirdParty): string => [elsewhere.items ? plural(elsewhere.items, "item") : "", embedded.failed ? plural(embedded.failed, "failed test") : ""].filter(Boolean).join(", ");
+/** The same in a sentence or two, with the figures of the site's card in the app (ThirdPartyCell.vue). */
+export function thirdPartyWords({ embedded, elsewhere: { items, confirmed, tested, failing } }: ThirdParty): string {
+  const open = items - confirmed;
+  const notScanned = open - tested;
+  const author = (n: number) => (n === 1 ? "its author" : "their authors");
+  const whose = [confirmed ? `${fmtInt(confirmed)} confirmed by ${author(confirmed)}` : "", open ? `${confirmed ? `${fmtInt(open)} ` : ""}for ${author(open)} to check` : ""].filter(Boolean).join(", ");
+  const auto = [failing ? `${fmtInt(failing)} ${failing === 1 ? "fails" : "fail"}` : "", notScanned ? `${fmtInt(notScanned)} not scanned` : ""].filter(Boolean).join(", ");
+  return [
+    embedded.failed ? `${plural(embedded.failed, "test")} ${embedded.failed === 1 ? "fails" : "fail"} only in third-party content shown on these pages (in the score).` : "",
+    items ? `${plural(items, "item")} on other services (not in the score): ${whose}.${auto ? ` Automated test: ${auto}.` : ""}` : "",
+  ].filter(Boolean).join(" ");
+}

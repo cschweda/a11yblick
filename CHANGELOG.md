@@ -25,6 +25,9 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Changed
 
+- **The public summary shows third-party content by that name, in its purple, and at the top of the site’s card.** Its figures were in a closed line further down, under another name than in the app. They are the same figures as on the site’s card in the app: how many items are on other services, how many fail or could not be scanned, and how many their authors have confirmed.
+- **“Back to top” is a block of the accent color with a large arrow, in the bar at the foot of the window,** and so always in sight on a page longer than the window. It stood at the very end of such pages, where it was easily missed. a11yblick.com has it too.
+- The notice about review by a person no longer stands at the top of the Sites screen. Each site’s own screens have it, and the foot of every screen says the same in a sentence.
 - On a phone, the table of scans on the public summary shows the score beside the date, without scrolling sideways.
 - The README describes what was added in the last days, and its pictures show the app as it is now.
 

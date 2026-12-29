@@ -20,6 +20,7 @@ const reload = () => window.location.reload();
       <li v-else-if="committedAt">Last commit <a v-if="commit" :href="`${repository}/commit/${commit}`"><AppTime :at="committedAt" /></a><AppTime v-else :at="committedAt" /></li>
       <li><StatusDot /></li>
       <li v-for="l in links" :key="l.label"><NuxtLink :to="l.href">{{ l.label }}</NuxtLink></li>
+      <BackToTop bar />
     </ul>
   </nav>
 </template>

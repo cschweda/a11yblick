@@ -121,6 +121,7 @@ const BAR = `<nav class="bottombar" aria-label="${BAR_LABEL}" data-version="${es
 <li id="bar-commit">Last commit <a href="${REPO}/commit/${newest[0]}"><time datetime="${esc(newest[1])}">${newestAt}</time></a></li>
 <li><a class="statusdot" id="bar-status" href="${config.instance.homepageApp}status"><span class="dot" aria-hidden="true"></span><span class="sr-only">Status: </span><span id="bar-word">${STATUS_WORDS.unknown}</span></a></li>
 ${barLinks("/", REPO).map((l) => `<li><a href="${l.href}">${l.label}</a></li>`).join("\n")}
+<li class="totop"><a href="#top"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 1h20v4H2zM12 7l10 10h-6.5v6h-7v-6H2z" /></svg><span><span class="sr-only">Back to </span>top</span></a></li>
 </ul>
 </nav>`;
 

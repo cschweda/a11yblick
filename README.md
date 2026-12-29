@@ -220,6 +220,34 @@ Before release, the corrected comparison was run on the live record without chan
 ### Red team and blue team audits
 
 <details open>
+<summary><strong>December 29, 2026: Thirteenth red team and blue team audit: sign-in</strong> (0 critical, 1 high, 2 medium, 4 low, 3 informational; 0 open)</summary>
+
+10 findings: 6 fixed, 1 mitigated (04), 3 accepted (08, 09, 10), 0 still open.
+
+**Found and done.** Without a sign-in, no attack opened an internal page. The one high finding was a rule and not a break-in: an editor or an auditor could sign in with a password alone, and then read the websites they may see. Two-step sign-in is now required of everyone, and no setting turns it off. Two medium findings, an account left unfinished and a cookie copied too early, are fixed as well.
+
+**How the app stood.** After the corrections a password alone opens a person’s own account page and nothing else. A test now asks every screen and every address of the app at each change. On the running instance every account already had two-step sign-in, and its log showed no sign of guessing.
+
+**The websites’ scores.** No scan or formula changed, and no score with them. Before the correction, an editor’s password alone would have been enough to judge open questions, which can raise a score. The running instance had no editor account on this date.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | High | **Editors and auditors needed only a password.** Two-step sign-in was required of superadmins and admins. An editor or an auditor could leave it off, and a password alone then opened between 51 and 58 screens and addresses, with the results of every website that person may see. An auditor may see all of them. An editor could also judge open questions, which can raise a score. Nothing in a session of that kind showed that a step was missing. | It is required of everyone, in every role. Until a person has set it up, only their own account page opens. In the repeated attack a password alone opened that page, and nothing with a website in it, for each of the four roles. | Fixed |
+| 02 | Medium | **An account that nobody had finished setting up could be taken over.** Someone it was required of who had not set it up yet could do so at any later time with the password alone. Whoever learned that password could add a phone of their own. In the test this worked on accounts a year old, a superadmin’s included. | There are 72 hours to set it up, counted from the day the account is made. After that the password alone does not sign in, and a superadmin makes a link for a new one. Admin → People shows who has not finished. | Fixed |
+| 03 | Medium | **A cookie copied before the second step stayed good after it.** When a person set up two-step sign-in, the session in which they did so went on. A copy of its cookie, taken while only the password had been typed, then opened everything that person may open. | Setting it up ends every session of that person, this one included, and puts a new one in its place. The copied cookie was refused in the repeated attack. | Fixed |
+| 04 | Low | **Guessing codes was slowed and never stopped.** Someone who knew a password could try 726 codes in thirty days in spite of the locks: a chance of about 0.2 percent in a month, and 2.6 percent in a year. Superadmins were told of each lock, but nothing ended it. | After 100 wrong codes in thirty days, each typed after the right password, that password stops working, and superadmins are told. The chance up to that point is about 0.03 percent. | Mitigated |
+| 05 | Low | **It could be switched off.** One superadmin could waive two-step sign-in for the whole instance, and people could turn off their own. Both needed a password and a code, but afterwards the password alone was enough. | The setting and the button are gone from the program, not only from the screen. A person who changes phones sets up the new one, and the old one works until then. A superadmin can still take it off somebody who lost theirs, on the record; that person must set it up again before anything opens. | Fixed |
+| 06 | Low | **An open window went on showing the results after its session had ended.** A window left open kept what it showed when the session ran out or was ended by an admin, until something in it was pressed. New data did not arrive, and the Back button after signing out showed nothing. | The window asks as soon as its live connection is closed, and goes to the sign-in page. In the test it had left within nine seconds. | Fixed |
+| 07 | Low | **A right password could be sent without end.** A right password without a code counts as no failure, so that a person who signs in properly is not punished for it. Each one costs the server a complete check of the password, and nothing limited them. Found by the independent attacker by reading the code. | One network may do it 40 times in 15 minutes for one account. The owner of the account can still sign in from elsewhere. | Fixed |
+| 08 | Informational | **The secret behind the codes is kept in readable form.** The server has to work out the same code as the phone, so it cannot keep the secret as a hash. Whoever can read the database file of the accounts, or a backup of it, can make codes. They do not learn a password from it. | Left as it is. The scanner cannot open that file, and the copy kept in a second place is encrypted. Passwords are kept as Argon2id hashes. | Accepted |
+| 09 | Informational | **A code can be passed on by a false sign-in page.** A page that imitates the sign-in page can send on a password and a code while the code is valid. This is true of every service that uses codes from an app. | Left as it is for now. Passkeys would prevent it, and are on the list of later work. | Accepted |
+| 10 | Informational | **Being asked for the code confirms the password.** Whoever types a right password is asked for a code, and so learns that it was right. A wrong password and an unknown address are answered alike. | Left as it is: the page has to ask. The audit log has an entry whenever a right password came without a code, once in 15 minutes for each network. | Accepted |
+
+Audited: commit `d8ebe075`; fixes in `5e28696c`, committed December 29, 2026 at 22:42 UTC. Scope, method, the attacks that did not succeed and the full assessment: [a11yblick.com/security](https://a11yblick.com/security/).
+
+</details>
+
+<details>
 <summary><strong>December 28, 2026: Twelfth red team and blue team audit</strong> (0 critical, 2 high, 7 medium, 12 low, 4 informational; 0 open)</summary>
 
 25 findings: 19 fixed, 4 mitigated (02, 19, 21, 22), 2 accepted (12, 25), 0 still open.

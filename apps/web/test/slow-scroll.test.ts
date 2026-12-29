@@ -13,7 +13,9 @@ describe("the way back to the top", () => {
     expect(steps[1]!).toBeLessThan(0.01);
   });
 
-  it("is at the end of every kind of page", () => {
-    for (const file of [...readdirSync(`${app}layouts`).map((f) => `layouts/${f}`), "error.vue"]) expect(readFileSync(app + file, "utf8"), file).toContain("<BackToTop />");
+  it("is in the bar at the foot of the window, which every layout has, and on the page for an error", () => {
+    for (const file of readdirSync(`${app}layouts`)) expect(readFileSync(`${app}layouts/${file}`, "utf8"), file).toContain("<BottomBar />");
+    expect(readFileSync(`${app}components/BottomBar.vue`, "utf8")).toContain("<BackToTop bar />");
+    expect(readFileSync(`${app}error.vue`, "utf8")).toContain("<BackToTop />");
   });
 });
