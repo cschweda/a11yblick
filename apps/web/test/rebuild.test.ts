@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as lib from "@a11yblick/db";
 import { rebuildTicket } from "../app/utils/rebuild-ticket.ts";
 import config from "../../../a11yblick.config.ts";
-import { forgetBadges, startRebuilds, askBadge, askRebuild, badgeNow, findProject, followRebuilds } from "../server/utils/rebuild.ts";
+import { forgetBadges, startRebuilds, askBadge, askRebuild, badgeNow, publishedNow, findProject, followRebuilds } from "../server/utils/rebuild.ts";
 
 const { auth } = lib;
 const HOOK = "https://api.netlify.com/build_hooks/0123456789abcdef01234567";
@@ -70,6 +70,28 @@ describe("rebuilding a site before its scan", () => {
     badge = "failed";
     expect(await badgeNow(own, get, 1000 + config.rebuild.everyMs)).toBe("failed");
     expect(calls).toHaveLength(2);
+  });
+  it("reads when the live version was published, and tells a refusal from no answer", async () => {
+    const at = "2026-12-28T16:44:05.658Z";
+    let n = 0;
+    const says = (body: unknown, status = 200) => (async (url: string | URL) => (calls.push({ url: String(url) }), new Response(JSON.stringify(body), { status }))) as typeof fetch;
+    const read = (body: unknown, status?: number) => publishedNow(`00000000-1111-4222-8333-${String(++n).padStart(12, "0")}`, null, says(body, status));
+    expect(await read({ published_deploy: { published_at: at, secret: "x" } })).toEqual({ at, told: true });
+    expect(calls[0]!.url).toBe("https://api.netlify.com/api/v1/sites/00000000-1111-4222-8333-000000000001");
+    expect(await read({ code: 401 }, 401)).toEqual({ at: null, told: false });
+    for (const body of [{}, { published_deploy: null }, { published_deploy: { published_at: "soon" } }, { published_deploy: { published_at: 5 } }, null, "x"]) expect(await read(body)).toBeNull();
+    expect(await read({}, 503)).toBeNull();
+    expect(await publishedNow(PROJECT, null, (async () => { throw new Error("away"); }) as typeof fetch)).toBeNull();
+  });
+  it("reads that date once for all who look, and again as soon as the newest build has another state", async () => {
+    const own = "00000000-1111-4222-8333-666666666666";
+    const says = (async (url: string | URL) => (calls.push({ url: String(url) }), new Response("{}"))) as typeof fetch;
+    await Promise.all([publishedNow(own, "building", says, 1000), publishedNow(own, "building", says, 2000)]);
+    expect(calls).toHaveLength(1);
+    await publishedNow(own, "success", says, 3000);
+    expect(calls).toHaveLength(2);
+    await publishedNow(own, "success", says, 3000 + config.rebuild.publishedMs);
+    expect(calls).toHaveLength(3);
   });
   it("asks for a full scan when that was chosen", async () => {
     await ask("full");

@@ -315,6 +315,8 @@ This audit looked at endurance and not at secrecy, and found the app less mature
 
 **What the project considers unusual** A true figure beside an incomplete sentence was counted as a fault of medium severity, although no secret was exposed by it. The corrections were themselves reviewed, and one of them was found wanting and corrected again before release.
 
+**Since then:** Correction of December 28, 2026: finding 24 and the summary above say that the limit on sign-ins for each network address is lost at a restart. That is wrong. It is stored in the accounts database, as the limit for each account is, and both survive a restart. What a restart does clear is the count of wrong passwords and codes given by a person who is already signed in and confirms a change to the account (apps/web/server/utils/confirm.ts). An outsider cannot restart the app.
+
 *Written on December 28, 2026. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
 
 **Purpose, evidence and limits of the score**

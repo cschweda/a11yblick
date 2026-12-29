@@ -52,6 +52,8 @@ export interface SiteStatus {
   lastProblem: { scanId: number; state: string; finishedAt: string | null } | null;
   nextScheduled: NextScheduled | null;
   current: ScanProgress | null;
+  /** the scan of chosen pages that is under way as well, beside `current` */
+  beside: Pick<ScanProgress, "scanId" | "type" | "state" | "startedAt" | "pagesFound" | "pagesDone" | "secondsLeft"> | null;
   /** what is next in line */
   queued: { requestId: number; type: string; trigger: string; requestedBy: string[]; merged: number; since: string } | null;
   /** the list of pages that waits as well, when a scan of the site waits before it */
@@ -91,6 +93,7 @@ export function siteStatus(db: Db, siteId: number, at: Date = new Date()): SiteS
   const last = db.prepare("select * from scans where site_id = ? and state = 'completed' order by finished_at desc, id desc limit 1").get(siteId) as ScanStatusRow | undefined;
   const problem = db.prepare("select * from scans where site_id = ? and state in ('failed', 'cancelled') order by finished_at desc, id desc limit 1").get(siteId) as ScanStatusRow | undefined;
   const running = db.prepare(`select * from scans where site_id = ? and state in (${active}) order by type = 'urls', id desc limit 1`).get(siteId) as ScanStatusRow | undefined;
+  const pages = running && running.type !== "urls" ? (db.prepare(`select * from scans where site_id = ? and type = 'urls' and state in (${active}) order by id desc limit 1`).get(siteId) as ScanStatusRow | undefined) : undefined;
   const waiting = queuedRequest(db, siteId);
   const lists = waiting && waiting.type !== "urls" ? queuedRescan(db, siteId) : null;
 
@@ -140,6 +143,7 @@ export function siteStatus(db: Db, siteId: number, at: Date = new Date()): SiteS
     lastProblem: problem && (!last || (problem.finished_at ?? "") > (last.finished_at ?? "")) ? { scanId: problem.id, state: problem.state, finishedAt: problem.finished_at } : null,
     nextScheduled: nextScheduled(db, siteId),
     current,
+    beside: pages ? { scanId: pages.id, type: pages.type, state: pages.state, startedAt: pages.started_at, pagesFound: pages.pages_found, pagesDone: pages.pages_done, secondsLeft: null } : null,
     queued: waiting ? { requestId: waiting.id, type: waiting.type, trigger: waiting.trigger, requestedBy: storedTexts(stored(waiting.requested_by)), merged: waiting.merged, since: waiting.created_at } : null,
     queuedPages: lists ? { requestId: lists.id, requestedBy: storedTexts(stored(lists.requested_by)), pages: storedTexts(stored(lists.urls)).length } : null,
   };

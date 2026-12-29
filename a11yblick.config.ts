@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.72",
+  version: "1.0.74",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -1226,6 +1226,8 @@ export const rebuild = {
   tellWithinMs: 3_000,
   /** Projects of waiting rebuilds whose status is read at the same time. */
   readsAtOnce: 10,
+  /** How long the date Netlify gave for the live version is shown before it is asked for again. */
+  publishedMs: 60_000,
   /** Rebuilds that run at once, over all sites. Others wait, and start by themselves. */
   atOnce: 2,
   /** Rebuilds one person may have waiting, over all sites. */

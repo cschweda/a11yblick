@@ -20,7 +20,7 @@ const scan = computed(() => (props.rebuild.scan === "full" ? "A full scan" : "An
   <div class="rebuild" :class="strip ? 'rebuild-strip' : 'scan-live'">
     <div v-if="!waiting" class="rebuild-run" aria-hidden="true"><span /></div>
     <p v-if="waiting"><strong>Rebuild waiting to start</strong></p>
-    <p v-else><strong>{{ rebuild.seen ? "Rebuilding on Netlify" : "Waiting for Netlify to start the rebuild" }}</strong><template v-if="now">: <span class="num">{{ Math.floor(seconds / 60) }}:{{ String(seconds % 60).padStart(2, "0") }}</span> so far</template></p>
+    <p v-else><strong>{{ rebuild.seen ? "Rebuilding on Netlify" : "Waiting for Netlify to start the rebuild" }}</strong><template v-if="now">: <span class="num">{{ fmtClock(seconds) }}</span> so far</template></p>
     <p class="small">
       <template v-if="waiting">It starts by itself, in the order asked, when fewer than {{ config.rebuild.atOnce }} rebuilds are running, no scan of this site is under way or paused, and Netlify answers and is not building it already. {{ scan }} follows.<template v-if="!strip"> Asked for <AppTime :at="rebuild.askedAt" format="short" />. This page may be closed.</template></template>
       <template v-else-if="strip">{{ scan }} follows when the new version is live.</template>

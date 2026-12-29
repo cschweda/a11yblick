@@ -54,7 +54,7 @@ export async function findProject(baseUrl: string, get: typeof fetch = fetch, re
   }
 }
 
-export const forgetBadges = (): void => lately.clear();
+export const forgetBadges = (): void => (lately.clear(), dates.clear());
 const lately = new Map<string, { at: number; badge: Promise<Badge> }>();
 /** The badge for a screen: read once for all who are looking, however many they are. */
 export function badgeNow(project: string, get: typeof fetch = fetch, now: number = Date.now()): Promise<Badge> {
@@ -64,6 +64,34 @@ export function badgeNow(project: string, get: typeof fetch = fetch, now: number
   const badge = askBadge(project, get);
   lately.set(project, { at: now, badge });
   return badge;
+}
+
+/** When the version that is live was published. `told` is false where Netlify gives that only to the account's owner; null: no usable answer just now. */
+export type Published = { at: string; told: true } | { at: null; told: false } | null;
+const dates = new Map<string, { at: number; badge: Badge; published: Promise<Published> }>();
+/** Read once for all who look, and again after a while or when the newest build has another state. */
+export function publishedNow(project: string, badge: Badge, get: typeof fetch = fetch, now: number = Date.now()): Promise<Published> {
+  const kept = dates.get(project);
+  if (kept && kept.badge === badge && now - kept.at < limits.publishedMs) return kept.published;
+  const published = askPublished(project, get);
+  dates.set(project, { at: now, badge, published });
+  return published;
+}
+
+async function askPublished(project: string, get: typeof fetch): Promise<Published> {
+  try {
+    const response = await get(`https://api.netlify.com/api/v1/sites/${project}`, { redirect: "error", signal: AbortSignal.timeout(limits.timeoutMs) });
+    if (response.status === 401 || response.status === 403) {
+      void response.body?.cancel().catch(() => undefined);
+      return { at: null, told: false };
+    }
+    if (!response.ok) return null;
+    const at = ((await response.json()) as { published_deploy?: { published_at?: unknown } } | null)?.published_deploy?.published_at;
+    // Only the date is kept of the answer.
+    return typeof at === "string" && /^\d{4}-\d\d-\d\dT/.test(at) && !Number.isNaN(Date.parse(at)) ? { at: new Date(at).toISOString(), told: true } : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
