@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.88",
+  version: "1.0.89",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -1024,6 +1024,25 @@ export interface Setting {
 }
 
 /**
+ * The words an installation may want to choose for itself. These are the ones
+ * used unless it does. To change them, set the variable named beside each in
+ * `deploy/.env` and run `./rebuild.sh --no-pull`. An update leaves that file
+ * alone. A change made here instead may conflict with the next update.
+ */
+export const notices = {
+  /**
+   * Said after "file a ticket with ...", wherever the app sends people to
+   * the help desk (`A11YBLICK_HELP_NAME`): on screens, in refusals, at the
+   * top of CSV files and in the Word report. `A11YBLICK_HELP_NOTE`.
+   */
+  help: "Please do not contact the web developer directly.",
+  /** The last line above the table in every CSV file. `A11YBLICK_CSV_NOTE`. */
+  csv: "Automated tests find some accessibility problems, not all of them.",
+  /** The longest of either, in characters. Always one line. */
+  mostChars: 300,
+} as const;
+
+/**
  * What a screen reader said on the pages, from the reports Voicecap
  * publishes. Shown beside a page's results, never in the score. Off until
  * `A11YBLICK_VOICECAP_URL` is set.
@@ -1267,6 +1286,16 @@ export const settings: readonly Setting[] = [
     about: ["Optional. The help desk where people ask for access and report questions,", "concerns and bugs. Every screen then names it, without its address, and no", "person's name or address is given as a contact, on a screen or in an email.", "  A11YBLICK_HELP_NAME=Example Service Desk"],
   },
   {
+    name: "A11YBLICK_HELP_NOTE",
+    example: "",
+    about: ["Optional. The sentence after \"file a ticket with ...\", on screens, in CSV files and in the", `Word report. Used only with A11YBLICK_HELP_NAME. Empty: \"${notices.help}\"`, "  A11YBLICK_HELP_NOTE=Please do not telephone the web team."],
+  },
+  {
+    name: "A11YBLICK_CSV_NOTE",
+    example: "",
+    about: ["Optional. The disclaimer at the top of every CSV file.", `Empty: \"${notices.csv}\"`],
+  },
+  {
     name: "A11YBLICK_VOICECAP_URL",
     example: "",
     about: ["Optional. The https address of a Voicecap site: what NVDA said on each page", "is then shown beside its results, with the date. It never changes a score."],
@@ -1385,5 +1414,5 @@ export const recordCheck = {
   timeoutMinutes: 15,
 } as const;
 
-const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, openScreen, scanning, crawl, accounts, retention, ci, modules, mail, voicecap, files, elsewhere, publicSummary, recordCheck, fileGrades, rebuild, settings } as const;
+const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, openScreen, scanning, crawl, accounts, retention, ci, modules, mail, voicecap, notices, files, elsewhere, publicSummary, recordCheck, fileGrades, rebuild, settings } as const;
 export default config;

@@ -7,6 +7,9 @@ import {
   engineFigures,
   exportCriteria,
   exportIssueReport,
+  exportPageReport,
+  exportScan,
+  exportScans,
   exportIssues,
   exportOccurrences,
   exportPages,
@@ -611,6 +614,31 @@ describe("the report CSV", () => {
     } finally {
       r.db.exec("rollback");
     }
+  });
+
+  it("lists one page's open elements, and no other page's", () => {
+    const pages = r.db.prepare("select id, url from pages where site_id = ?").all(r.siteId) as { id: number; url: string }[];
+    const shown = [...exportReport(r.db, r.siteId, { state: "open", scored: "all" }).lines].slice(1);
+    let listed = 0;
+    for (const page of pages) {
+      const file = exportPageReport(r.db, r.siteId, page.id, new Date("2026-12-18T12:00:00Z"))!;
+      expect(file.filename).toBe(`a11yblick-harbor-county-library-page-${page.id}-2026-12-18.csv`);
+      const rows = [...file.lines].slice(1).filter((row) => !row.includes("NOTHING IS LISTED"));
+      expect(rows.every((row) => row.includes(`,${page.url},`))).toBe(true);
+      listed += rows.length;
+    }
+    expect(listed).toBeGreaterThan(0);
+    expect(listed).toBe(shown.length);
+    expect(exportPageReport(r.db, r.siteId + 1, pages[0]!.id)).toBeNull();
+  });
+
+  it("lists the scans, and the pages of one scan", () => {
+    const { total, rows } = scanList(r.db, r.siteId);
+    expect([...exportScans(r.db, r.siteId).lines]).toHaveLength(total + 1);
+    const scan = rows[0]!;
+    const file = [...exportScan(r.db, r.siteId, scan.id)!.lines];
+    expect(file).toHaveLength(scan.pagesDone + 1);
+    expect(exportScan(r.db, r.siteId + 1, scan.id)).toBeNull();
   });
 
   it("lists one issue's open elements, all of them and nothing else", () => {

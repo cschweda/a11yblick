@@ -33,7 +33,7 @@ const result = computed(() => (check.value?.state === "done" ? (check.value.resu
         <div><UButton type="submit" size="lg" :disabled="busy">Check the page</UButton></div>
         <p role="status" class="small muted">{{ progress }}</p>
       </form>
-      <p v-else class="col-7 notice-quiet">Checking a page needs the editor role on this site.</p>
+      <div v-else class="col-7"><NeedsLevel can="Checking a page" level="Editor" /></div>
     </section>
 
     <section v-if="check && check.state === 'failed'" class="section panel">

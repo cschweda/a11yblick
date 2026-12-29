@@ -25,7 +25,7 @@ const link = (engine: string, outcome: string) => ({ path: `${sitePath(id)}/engi
 
 <template>
   <div>
-    <SiteHead :site="data.site" title="Each engine’s own results" />
+    <SiteHead :site="data.site" title="Each engine’s own results" :files="[{ to: `/api/sites/${data.site.id}/export/report.csv`, label: 'Download every open issue' }]" />
     <p class="lede" style="padding-top: 1.75rem">What one engine reported by itself, check by check, beside what the other said and what the score counts. A check is one success criterion on one page.</p>
 
     <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">

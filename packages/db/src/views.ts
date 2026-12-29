@@ -2429,7 +2429,7 @@ const placeOf = (nodePath: string | null, notes: EngineNote[]) => {
 const saidOf = (notes: EngineNote[]) => notes.filter((n) => n.message).map((n) => `${sourceWord(n.engine)} ${n.rule}: ${n.message}`).join(" | ");
 
 /** The report's rows for one site: one per element on a page, each carrying everything needed to act on it. */
-function* reportRows(db: Db, siteId: number, filter: IssueFilter, only?: number): Generator<unknown[]> {
+function* reportRows(db: Db, siteId: number, filter: IssueFilter, only?: number, onPage?: number): Generator<unknown[]> {
   const m = map();
   const site = db.prepare("select name, base_url from sites where id = ?").get(siteId) as { name: string; base_url: string } | undefined;
   if (!site) return;
@@ -2442,11 +2442,13 @@ function* reportRows(db: Db, siteId: number, filter: IssueFilter, only?: number)
   // One issue alone, or a list of open issues, is a list of what is still to
   // fix: open elements only, not those fixed or on a page that has gone.
   const where = only === undefined && (filter.state ?? "open") !== "open" ? "o.issue_id = ?" : "o.issue_id = ? and o.state = 'open'";
+  const here = onPage === undefined ? null : new Set((db.prepare("select distinct issue_id as id from occurrences where page_id = ? and state = 'open'").all(onPage) as { id: number }[]).map((o) => o.id));
+  const place = onPage === undefined ? where : `${where} and o.page_id = ${Number(onPage)}`;
   for (const issue of issueList(db, siteId, filter).all) {
-    if (only !== undefined && issue.id !== only) continue;
+    if ((only !== undefined && issue.id !== only) || (here && !here.has(issue.id))) continue;
     const help = faultHelp(issue.check, m.checks[issue.check]?.title ?? issue.title);
     const criteria = issue.criteria.map((c) => (names.has(c) ? `${c} ${names.get(c)}` : c));
-    for (const o of occurrencesFor(db, where, issue.id)) {
+    for (const o of occurrencesFor(db, place, issue.id)) {
       yield [site.name, site.base_url, o.url, issue.criteria, criteria, issue.level ?? "", issue.scored ? "yes" : "no", issue.id, issue.title, issue.check, help.wrong, help.fix, whose(issue.owner, o.notes), issue.severity ?? "", placeOf(o.nodePath, o.notes), o.snippet ?? "", sourcesOf(o), o.agreement, o.state, issue.label ?? "", o.firstSeen, o.lastSeen, help.url, saidOf(o.notes)];
     }
   }
@@ -2466,6 +2468,37 @@ export function exportIssueReport(db: Db, issueId: number, now: Date = new Date(
   const issue = db.prepare("select site_id from issues where id = ?").get(issueId) as { site_id: number } | undefined;
   if (!issue) return null;
   return csv(db, issue.site_id, `issue-${issueId}`, REPORT_HEADER, reportRows(db, issue.site_id, { state: "all", scored: "all", hiddenToo: true }, issueId), now);
+}
+
+/** The same report for one page of this site: every element still open on it. */
+export function exportPageReport(db: Db, siteId: number, pageId: number, now: Date = new Date()): Csv | null {
+  if (!db.prepare("select 1 from pages where id = ? and site_id = ?").get(pageId, siteId)) return null;
+  return csv(db, siteId, `page-${pageId}`, REPORT_HEADER, reportRows(db, siteId, { state: "open", scored: "all" }, undefined, pageId), now);
+}
+
+/** Every scan of a site, the newest first. */
+export function exportScans(db: Db, siteId: number, now: Date = new Date()): Csv {
+  function* rows() {
+    for (let offset = 0; ; offset += 200) {
+      const part = scanList(db, siteId, { limit: 200, offset }).rows;
+      for (const s of part) yield [s.id, s.startedAt, s.finishedAt ?? "", s.type, s.state, s.pagesFound, s.pagesDone, s.pagesRead, s.state === "completed" ? (s.score ?? "") : "", s.trigger === "schedule" ? "the schedule" : s.requestedBy, s.engines, s.ruleMap, s.formula, s.notes];
+      if (part.length < 200) return;
+    }
+  }
+  return csv(db, siteId, "scans", ["scan", "started (UTC)", "finished (UTC)", "kind", "state", "pages found", "pages tried", "pages read and tested", "score after", "asked for by", "engines", "rule map", "score formula", "notes"], rows(), now);
+}
+
+/** One scan of this site: the pages it tried, those it could not read first. */
+export function exportScan(db: Db, siteId: number, scanId: number, status?: string, now: Date = new Date()): Csv | null {
+  if (!db.prepare("select 1 from scans where id = ? and site_id = ?").get(scanId, siteId)) return null;
+  function* rows() {
+    for (let offset = 0; ; offset += PART) {
+      const part = scanDetail(db, scanId, { ...(status ? { status } : {}), limit: PART, offset })!.pages;
+      for (const p of part) yield [p.url, p.status, p.reason ?? "", p.httpStatus ?? "", p.at, p.failed ?? "", p.needsReview ?? ""];
+      if (part.length < PART) return;
+    }
+  }
+  return csv(db, siteId, `scan-${scanId}`, ["page URL", "status", "why it was not read", "what its server answered", "tried at (UTC)", "failed checks", "questions for a person"], rows(), now);
 }
 
 /** The same report for several sites in one file (`null`: every site). Open issues, scored or not. */

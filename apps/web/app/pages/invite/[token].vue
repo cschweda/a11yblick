@@ -2,7 +2,7 @@
 definePageMeta({ layout: "bare" });
 useHead({ title: "Accept an invitation · a11yblick" });
 const token = String(useRoute().params.token ?? "");
-const { data: invitation } = await useFetch<{ valid: boolean; email?: string; role?: string; accessDays?: number | null }>("/api/auth/invitation", { query: { token } });
+const { data: invitation } = await useFetch<{ valid: boolean; email?: string; role?: string; title?: string | null; accessDays?: number | null }>("/api/auth/invitation", { query: { token } });
 const help = useHelp();
 const form = reactive({ name: "", password: "" });
 const error = ref("");
@@ -32,7 +32,7 @@ async function submit() {
     </div>
     <div class="col-5">
       <form v-if="invitation?.valid" class="form" novalidate @submit.prevent="submit">
-        <p>You have been invited as <strong>{{ invitation.email }}</strong>, with the role <strong>{{ roleWord(invitation.role ?? "") }}</strong>.<template v-if="invitation.accessDays"> Your access lasts {{ plural(invitation.accessDays, "day") }} from today.</template></p>
+        <p>You have been invited as <strong>{{ invitation.email }}</strong>, <template v-if="invitation.title">as <strong>{{ invitation.title }}</strong>. Access: {{ accessWord(invitation.role ?? "") }}.</template><template v-else>with the role <strong>{{ roleWord(invitation.role ?? "") }}</strong>.</template><template v-if="invitation.accessDays"> Your access lasts {{ plural(invitation.accessDays, "day") }} from today.</template></p>
         <p v-if="error" ref="errorBox" class="error" role="alert" tabindex="-1">{{ error }}</p>
         <div class="field">
           <label for="name">Your name</label>

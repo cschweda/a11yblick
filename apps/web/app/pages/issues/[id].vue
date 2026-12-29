@@ -68,7 +68,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
 
 <template>
   <div>
-    <SiteHead :site="data.site" :title="issue.title" />
+    <SiteHead :site="data.site" :title="issue.title" :files="[{ to: `/api/issues/${id}/report.csv`, label: 'Download every element to fix' }]" />
 
     <div class="panels panels-lead">
       <section class="panel stack" aria-label="The issue">
@@ -98,7 +98,6 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
             <h2>Fixed it?</h2>
             <div class="rescan-row">
               <RescanButton primary :path="`/api/issues/${id}/rescan`" :label="data.rescanPages === 1 ? 'Scan its page again' : `Scan its ${fmtInt(data.rescanPages)} pages again`" @asked="asked" />
-              <UButton v-if="mayDownload" :to="`/api/issues/${id}/report.csv`" external download color="neutral" variant="outline">Download the full CSV</UButton>
             </div>
             <p v-if="mayDownload" class="small muted">The CSV lists every element still to fix, on every page: its address, where the element is, its HTML, what is wrong and how to fix it. Fix them, then scan the pages again.</p>
             <p class="small muted">The scan reads {{ data.rescanPages === 1 ? "the page this issue is on" : `the ${fmtInt(data.rescanPages)} pages this issue is on` }} again now, without waiting for the schedule. An element that is gone is marked fixed and the site’s score moves with it, up or down; the scan and the score it left are kept in <NuxtLink :to="`${sitePath(data.site.id)}/record`">the site’s record</NuxtLink>. To scan one page, use its button under Where it occurs.</p>

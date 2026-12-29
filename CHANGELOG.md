@@ -6,9 +6,20 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.89] - 2026-12-29
+
 ### Added
 
 - **An email when an account is signed in to from a new network,** one it has not used in 90 days. It goes to the account's owner, says when and from which address, and what to do if it was somebody else. It has no link in it. Only where email is set up.
+- **A title for each person,** such as “Chief Information Officer”, typed in the invitation or under Admin → People. The person sees it in place of the name of their level, with what their access opens. It changes nothing they can do, and Admin → People shows both.
+- **Wherever an access level does not allow something, the screen says so and where to ask:** a ticket with the help desk, not a message to the web developer. More screens say it now, and every refusal by the server does. Such a notice, and each setting that can be read and not changed, has a color of its own (teal) and a lock.
+- **Every CSV file says at its top that it is from a11yblick, the date and time of the download, and where to ask:** a ticket with the help desk, not the web developer. The table begins under an empty line. The file’s name has the date and the time.
+- **An installation can use its own words** for the sentence about whom not to contact (`A11YBLICK_HELP_NOTE`) and for the disclaimer at the top of CSV files (`A11YBLICK_CSV_NOTE`), in `deploy/.env`. The usual words are in `a11yblick.config.ts`.
+
+### Changed
+
+- **Every download is the same solid button** with an arrow and the kind of file (CSV or Word). Many were plain links. It stands at the top of every screen that shows results, under the heading.
+- **Four new files:** the open issues of one page, the list of scans, the pages of one scan, and the pages that link to one file.
 
 ## [1.0.88] - 2026-12-29
 

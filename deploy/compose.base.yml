@@ -32,6 +32,8 @@ services:
       A11YBLICK_MAIL_FROM: ${A11YBLICK_MAIL_FROM:-}
       # Optional: a help desk to ask, in place of a person.
       A11YBLICK_HELP_NAME: ${A11YBLICK_HELP_NAME:-}
+      A11YBLICK_HELP_NOTE: ${A11YBLICK_HELP_NOTE:-}
+      A11YBLICK_CSV_NOTE: ${A11YBLICK_CSV_NOTE:-}
       # Optional: what a screen reader said on the pages, from Voicecap.
       A11YBLICK_VOICECAP_URL: ${A11YBLICK_VOICECAP_URL:-}
       A11YBLICK_VOICECAP_TOKEN: ${A11YBLICK_VOICECAP_TOKEN:-}

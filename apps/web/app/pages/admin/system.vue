@@ -46,7 +46,7 @@ const line = (x: unknown) => (typeof x === "string" ? x : JSON.stringify(x));
         <h2 id="fs-h">Local file servers</h2>
         <p class="small muted">A site’s files are often on another server than its pages. Name the servers that hold this organization’s own files, and every file on them is marked “Local”, every other file “External”. It changes nothing about scans, grades or scores.</p>
       </div>
-      <form class="col-8 form" @submit.prevent="saveServers">
+      <form class="col-8 form" :class="{ locked: !isSuper }" @submit.prevent="saveServers">
         <div class="field"><label for="fs-list">Servers, one on each line</label>
           <textarea id="fs-list" v-model="servers" :disabled="!isSuper" rows="4" class="inp mono" spellcheck="false" autocapitalize="off" aria-describedby="fs-hint" />
           <p id="fs-hint" class="hint">For example files.example.org. A name also covers every server under it: example.org covers files.example.org. The addresses of the monitored sites count without being named. While the list is empty, no file is marked.</p>

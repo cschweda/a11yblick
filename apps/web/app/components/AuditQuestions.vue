@@ -33,7 +33,7 @@ onMounted(() => first && ask(first));
         <p v-else style="font-weight: 700">{{ answers[q.id]!.answer }}</p>
       </div>
       <template v-if="answers[q.id]?.total">
-        <p><a :href="`/api/admin/questions/${q.id}/export?site=${siteId}`">Download {{ answers[q.id]!.total === 1 ? "the row" : `all ${fmtInt(answers[q.id]!.total)} rows` }} (CSV)<span class="sr-only">: {{ q.question }}</span></a><span v-if="answers[q.id]!.total > answers[q.id]!.rows.length" class="small muted"> · the first {{ answers[q.id]!.rows.length }} are shown</span></p>
+        <p><DownloadButton small :to="`/api/admin/questions/${q.id}/export?site=${siteId}`" :label="`Download ${answers[q.id]!.total === 1 ? 'the row' : `all ${fmtInt(answers[q.id]!.total)} rows`}`" :about="q.question" /><span v-if="answers[q.id]!.total > answers[q.id]!.rows.length" class="small muted"> · the first {{ answers[q.id]!.rows.length }} are shown</span></p>
         <AnswerTable :answer="answers[q.id]!" :site-id="siteId" />
       </template>
     </details>

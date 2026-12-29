@@ -47,8 +47,9 @@ async function everywhere() {
 <template>
   <div>
     <div style="padding: 2.25rem 0 1.5rem">
-      <p class="label">{{ me?.user.email }} · {{ roleWord(me?.user.role ?? "") }}</p>
+      <p class="label">{{ me?.user.email }} · {{ me?.user.title || roleWord(me?.user.role ?? "") }}</p>
       <h1>Your account</h1>
+      <p v-if="me?.user.title" style="margin: 0.75rem 0 0">Access: {{ accessWord(me.user.role) }}.</p>
       <p v-if="me?.user.accessUntil" style="margin: 0.75rem 0 0">Your access ends <AppTime :at="me.user.accessUntil" />.</p>
     </div>
     <p v-if="me?.held" class="notice-quiet"><strong>Everyone must use two-step sign-in here.</strong> Until you have set it up, only this page opens. It takes a free app on your phone and about two minutes.<template v-if="me.setUpBy"> Finish by <AppTime :at="me.setUpBy" />: after that you need a new link to get in.</template></p>

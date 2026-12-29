@@ -11,6 +11,13 @@ export function helpDesk(env: NodeJS.ProcessEnv = process.env): string | null {
   return env.A11YBLICK_HELP_NAME?.trim().slice(0, 60) || null;
 }
 
+/** An installation's own words, on one line, or those of a11yblick.config.ts. */
+const words = (own: string | undefined, usual: string): string => (own ?? "").replace(/[\s\p{Cc}]+/gu, " ").trim().slice(0, config.notices.mostChars) || usual;
+/** What is said after "file a ticket with ...". */
+export const helpNote = (env: NodeJS.ProcessEnv = process.env): string => words(env.A11YBLICK_HELP_NOTE, config.notices.help);
+/** The disclaimer at the top of every CSV file. */
+export const csvNote = (env: NodeJS.ProcessEnv = process.env): string => words(env.A11YBLICK_CSV_NOTE, config.notices.csv);
+
 /** Where people open this instance, without a slash at the end. */
 export function appAddress(env: NodeJS.ProcessEnv = process.env): string {
   return (env.A11YBLICK_URL ?? (env.A11YBLICK_DOMAIN ? `https://${env.A11YBLICK_DOMAIN}` : `http://localhost:${env.NITRO_PORT ?? env.PORT ?? config.ports.web.dev}`)).replace(/\/$/, "");
