@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // On a site's card of the public summary: the files its pages link to. The
-// first few by name, and the whole list when somebody asks for it.
+// first few by name, and the whole list when somebody asks for it. How many
+// there are is on the line that opens this (summary.vue).
 import type { PublicFile, PublicSummary } from "@a11yblick/db";
 import config from "../../../../a11yblick.config.ts";
 
@@ -30,12 +31,7 @@ watch(() => JSON.stringify(files.value), () => {
 </script>
 
 <template>
-  <div class="pub-files">
-    <h3 class="label">Files linked from these pages<span class="sr-only">: {{ site.name }}</span></h3>
-    <p v-if="!files" class="muted">{{ FILES_NOT_COUNTED }}</p>
-    <template v-else>
-      <p class="pub-change">{{ files.complete ? "" : "At least " }}{{ plural(files.count, "file") }}</p>
-      <template v-if="files.count">
+  <div v-if="files" class="pub-files">
         <p v-if="files.external !== null" class="pub-whose"><FileWhere :external="false" many :owner="owner" :label="`${fmtInt(files.count - files.external)} local`" /> <FileWhere external many :owner="owner" :label="`${fmtInt(files.external)} external`" /></p>
         <p class="small muted"><template v-if="files.external !== null">“Local” is a file on this organization’s own servers. “External” is a file on another organization’s server, which only that organization can correct. </template>Files are not in the score.<template v-if="!files.list"> The names of this site’s files are not published.</template></p>
         <div v-if="files.list" :id="listId" :class="{ 'pub-files-all': open }" v-bind="open ? { tabindex: 0, role: 'group', 'aria-label': `All files: ${site.name}` } : {}">
@@ -46,8 +42,5 @@ watch(() => JSON.stringify(files.value), () => {
         <p v-if="open && shown.length < files.count" class="small">The first {{ fmtInt(config.publicSummary.filesMost) }} by name are listed.</p>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <UButton v-if="many" type="button" size="sm" color="neutral" variant="outline" :aria-expanded="open" :aria-controls="listId" @click="toggle">{{ open ? "Show fewer files" : `Show all ${fmtInt(files.count)} files` }}<span class="sr-only">: {{ site.name }}</span></UButton>
-      </template>
-      <p v-else class="muted">{{ files.complete ? "No page visibly links to a PDF, Word, Excel or PowerPoint file." : "None found so far: not every page has been read for files." }}</p>
-    </template>
   </div>
 </template>

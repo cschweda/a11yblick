@@ -2021,11 +2021,24 @@ export interface PublicSummary {
     first: { score: number; at: string } | null;
     change: number | null;
     scans: number;
-    trend: { at: string; score: number; provisional: boolean }[];
+    trend: PublicScore[];
   }[];
   engines: { alfa: string; axe: string } | null;
   /** the last comparison of all stored results with the ledger (§9.1): counts for the whole instance */
   record: PublicRecord | null;
+}
+/** One score in a site's history: when, what gave it, and the counts it is made of. */
+export interface PublicScore {
+  at: string;
+  score: number;
+  provisional: boolean;
+  /** the kind of scan; or a person's decision between scans; or a change in the way of scoring, worked out from the results there were */
+  by: "full" | "incremental" | "urls" | "decision" | "rule";
+  pages: number;
+  passed: number;
+  failed: number;
+  /** null where it was not kept with the score */
+  waiting: number | null;
 }
 export type PublicRecord = Pick<RecordCheck, "at" | "ok" | "pages" | "same" | "before" | "differing"> & { /** the daily comparison has not been made for two days */ late: boolean };
 
@@ -2135,13 +2148,15 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
     // The newest scores that scans gave, and the first: it is what the change is counted from. Where the way of
     // scoring changed the figure, that is the figure it became: the change shown is the site's own.
     const step = ruleStep(db, site.id);
-    const given = (order: "asc" | "desc", n: number) =>
-      (db.prepare(`select id, at, score, provisional from score_history where site_id = ? and id >= ? and (cause = 'scan' or id = ?) and score is not null order by id ${order} limit ?`).all(site.id, step, step, n) as { id: number; at: string; score: number; provisional: number }[]);
+    type Row = Omit<PublicScore, "by" | "provisional"> & { id: number; provisional: number; cause: string; type: string | null };
+    const kept = "h.id, h.at, h.score, h.provisional, h.cause, h.pages_included as pages, h.passed, h.failed, h.waiting, s.type from score_history h left join scans s on s.id = h.scan_id";
+    const point = ({ id, type, cause, provisional, ...p }: Row): PublicScore => ({ ...p, provisional: provisional === 1, by: cause !== "scan" ? (id === step ? "rule" : "decision") : type === "full" || type === "incremental" ? type : "urls" });
+    const given = (order: "asc" | "desc", n: number) => db.prepare(`select ${kept} where h.site_id = ? and h.id >= ? and (h.cause = 'scan' or h.id = ?) and h.score is not null order by h.id ${order} limit ?`).all(site.id, step, step, n) as unknown as Row[];
     const recent = given("desc", 199).reverse();
-    const trend = [...given("asc", 1).filter((p) => p.id !== recent[0]?.id), ...recent].map((p) => ({ at: p.at, score: p.score, provisional: p.provisional === 1 }));
+    const trend = [...given("asc", 1).filter((p) => p.id !== recent[0]?.id), ...recent].map(point);
     // A person's decision moves the score between scans: the line ends at the score as it is, or it would contradict it.
-    const settled = db.prepare("select id, at, score, provisional from score_history where site_id = ? order by id desc limit 1").get(site.id) as { id: number; at: string; score: number | null; provisional: number } | undefined;
-    if (settled && settled.score !== null && settled.score !== trend.at(-1)?.score) trend.push({ at: settled.at, score: settled.score, provisional: settled.provisional === 1 });
+    const settled = db.prepare(`select ${kept} where h.site_id = ? order by h.id desc limit 1`).get(site.id) as unknown as (Omit<Row, "score"> & { score: number | null }) | undefined;
+    if (settled && settled.score !== null && settled.score !== trend.at(-1)?.score) trend.push(point({ ...settled, score: settled.score }));
     // Setting an unread page aside, or putting it back, changes how the present score stands and not the figure.
     if (trend.length > 0) trend.at(-1)!.provisional = score.provisional;
     const changedAt = step ? (db.prepare("select at from score_history where id = ?").get(step) as { at: string }).at : null;
