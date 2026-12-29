@@ -4,7 +4,7 @@ import { siteOf } from "../../../utils/http";
 
 // What other companies' content on the site's pages fails (design §10.6).
 export default heavyHandler(async (event) => {
-  const { site, siteId } = await siteOf(event);
+  const { site, siteId, canEdit } = await siteOf(event);
   const { db, lib, shots } = await core();
-  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, ...lib.othersReport(db, siteId, shots) };
+  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, ...lib.othersReport(db, siteId, shots), elsewhere: lib.elsewhereList(db, siteId), canEdit };
 });

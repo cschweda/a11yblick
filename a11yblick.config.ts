@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.77",
+  version: "1.0.78",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -1014,6 +1014,59 @@ export const voicecap = {
   childMinutes: 10,
 } as const;
 
+/** One kind of address that leads to an item of content on another service. */
+export interface ContentService {
+  /** the service's host, and every host under it */
+  host: string;
+  /** what the path looks like, as a regular expression */
+  path: string;
+  name: string;
+  kind: string;
+  /** parts of the query that say which item it is: without them it is none, and nothing else of the query is kept */
+  needs?: readonly string[];
+  /** the part after # says which item it is */
+  hash?: boolean;
+  /** the one address an item with several is known by; $1 is what the path's group matched */
+  as?: string;
+}
+const YOUTUBE = "https://www.youtube.com/watch?v=$1";
+/**
+ * Content published on another service that pages link to or show (design
+ * §10.9), tested at its own address, one item at a time and only while no
+ * scan runs. A service that is not here is another website: its pages are
+ * not opened.
+ */
+export const elsewhere = {
+  services: [
+    { host: "storymaps.arcgis.com", path: "^/(?:stories|collections|briefings)/\\w+", name: "ArcGIS", kind: "Story map" },
+    { host: "experience.arcgis.com", path: "^/experience/\\w+", name: "ArcGIS", kind: "Map" },
+    { host: "survey123.arcgis.com", path: "^/share/\\w+", name: "ArcGIS", kind: "Form" },
+    { host: "arcgis.com", path: "^/apps/(?:dashboards|instant|webappviewer|mapviewer)/.+", needs: ["id"], name: "ArcGIS", kind: "Map" },
+    { host: "arcgis.com", path: "^/apps/(?:opsdashboard/|dashboards/)", hash: true, name: "ArcGIS", kind: "Data dashboard" },
+    { host: "arcgis.com", path: "^/apps/(?:MapSeries|MapJournal|Cascade|webappviewer|View)/", needs: ["appid"], name: "ArcGIS", kind: "Map" },
+    { host: "public.tableau.com", path: "^/(?:views/[^/]+/[^/]+|app/profile/[^/]+/viz/.+)", name: "Tableau Public", kind: "Data dashboard" },
+    // The State of Illinois' own Tableau server.
+    { host: "public.data.illinois.gov", path: "^/(?:t/[^/]+/)?views/[^/]+/[^/]+", name: "Tableau", kind: "Data dashboard" },
+    { host: "app.powerbi.com", path: "^/view$", needs: ["r"], name: "Power BI", kind: "Data dashboard" },
+    { host: "app.powerbigov.us", path: "^/view$", needs: ["r"], name: "Power BI", kind: "Data dashboard" },
+    { host: "youtube.com", path: "^/watch$", needs: ["v"], as: "https://www.youtube.com/watch", name: "YouTube", kind: "Video" },
+    { host: "youtube.com", path: "^/(?:embed|shorts|live)/(?!videoseries)([\\w-]{11})(?:/|$)", as: YOUTUBE, name: "YouTube", kind: "Video" },
+    { host: "youtube-nocookie.com", path: "^/embed/(?!videoseries)([\\w-]{11})(?:/|$)", as: YOUTUBE, name: "YouTube", kind: "Video" },
+    { host: "youtu.be", path: "^/([\\w-]{11})(?:/|$)", as: YOUTUBE, name: "YouTube", kind: "Video" },
+    { host: "vimeo.com", path: "^/(?:video/)?(\\d+)(?:/|$)", as: "https://vimeo.com/$1", name: "Vimeo", kind: "Video" },
+    { host: "constantcontactpages.com", path: "^/\\w+/.+", name: "Constant Contact", kind: "Email sign-up form" },
+    { host: "docs.google.com", path: "^/(?:document|forms|presentation|spreadsheets)/d/.+", name: "Google Docs", kind: "Document or form" },
+    { host: "issuu.com", path: "^/[^/]+/docs/[^/]+", name: "Issuu", kind: "Publication" },
+  ] as readonly ContentService[],
+  /** Items kept for one site, at most. */
+  perSite: 2_000,
+  /** Each is tested again after so many days; sooner when the last try could not test it. */
+  testAgainDays: 7,
+  tryAgainDays: 1,
+  /** The pause between two tests: these are other people's servers. */
+  pauseMs: 10_000,
+} as const;
+
 /** The files a site's pages link to (design §17.2). Listed for each site, never in the score. */
 export const files = {
   /** What counts as a file: the ending of its address, by kind. */
@@ -1246,5 +1299,5 @@ export const rebuild = {
   longestMs: 3_600_000,
 } as const;
 
-const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, openScreen, scanning, crawl, accounts, retention, ci, modules, mail, voicecap, files, publicSummary, fileGrades, rebuild, settings } as const;
+const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, openScreen, scanning, crawl, accounts, retention, ci, modules, mail, voicecap, files, elsewhere, publicSummary, fileGrades, rebuild, settings } as const;
 export default config;

@@ -3,12 +3,14 @@
 // from what the sites themselves can fix (design §10.6).
 interface Embed { host: string; name: string | null; kind: string }
 interface On { id: number; url: string; title: string | null }
-interface Data { sites: { id: number; name: string; scanned: boolean; fails: (Embed & { elements: number; pages: (On & { issues: { title: string; elements: number; criteria: string[] }[] })[] })[]; noFailure: (Embed & { pages: On[] })[] }[] }
+interface Apart extends Embed { id: number; url: string; title: string | null; elements: number; issues: { title: string; elements: number; criteria: string[] }[]; pages: On[] }
+interface Data { sites: { id: number; name: string; scanned: boolean; elsewhere: Apart[]; fails: (Embed & { elements: number; pages: (On & { issues: { title: string; elements: number; criteria: string[] }[] })[] })[]; noFailure: (Embed & { pages: On[] })[] }[] }
 const { data } = await usePageData<Data>("/api/third-party");
 useHead({ title: "Third-party content" });
 const mayDownload = useMayDownload();
 const failing = computed(() => data.value.sites.flatMap((site) => site.fails.flatMap((s) => s.pages.map((p) => ({ site, from: s, page: p, elements: p.issues.reduce((n, i) => n + i.elements, 0) })))));
 const quiet = computed(() => data.value.sites.flatMap((site) => site.noFailure.map((q) => ({ site, from: q }))));
+const apart = computed(() => data.value.sites.flatMap((site) => site.elsewhere.map((c) => ({ site, c }))));
 const elements = computed(() => failing.value.reduce((n, r) => n + r.elements, 0));
 const sitesWith = computed(() => new Set(failing.value.map((r) => r.site.id)).size);
 const unread = computed(() => data.value.sites.filter((s) => !s.scanned));
@@ -39,6 +41,28 @@ const unread = computed(() => data.value.sites.filter((s) => !s.scanned));
               <td>{{ r.from.name ?? r.from.host }}<div v-if="r.from.name" class="small mono">{{ r.from.host }}</div></td>
               <td class="wide"><div v-for="i in r.page.issues" :key="i.title">{{ i.title }} <span class="small muted">({{ i.criteria.join(", ") }}; {{ plural(i.elements, "element") }})</span></div></td>
               <td class="r num tone-third">{{ fmtInt(r.elements) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section v-if="apart.length" class="panel panel-third" aria-labelledby="tpe-h">
+      <h2 id="tpe-h">Content published on another service that fails at its own address</h2>
+      <p>These were opened and tested at their own address. The sites link to them or show them. These failures are not in any site’s score.</p>
+      <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+        <table class="t">
+          <caption class="sr-only">Failures in content published on another service, by site</caption>
+          <thead><tr><th scope="col" class="count">No.</th><th scope="col">Content</th><th scope="col">Site</th><th scope="col">Type of content</th><th scope="col">Who supplies it</th><th scope="col">What fails</th><th scope="col" class="r">Elements</th><th scope="col" class="r">Pages that lead to it</th></tr></thead>
+          <tbody>
+            <tr v-for="(r, nth) in apart" :key="`${r.site.id} ${r.c.id}`">
+              <td class="count num">{{ fmtInt(nth + 1) }}</td>
+              <th scope="row" class="rep-urls" style="font-weight: 400"><div v-if="r.c.title">{{ r.c.title }}</div><a :href="webAddress(r.c.url) ?? undefined" rel="noopener noreferrer">{{ r.c.url }}</a></th>
+              <td><NuxtLink :to="`/sites/${r.site.id}/others`">{{ r.site.name }}<span class="sr-only">: its third-party content in full</span></NuxtLink></td>
+              <td class="tone-third">{{ r.c.kind }}</td>
+              <td>{{ r.c.name }}</td>
+              <td class="wide"><div v-for="i in r.c.issues" :key="i.title">{{ i.title }} <span class="small muted">({{ i.criteria.join(", ") }}; {{ plural(i.elements, "element") }})</span></div></td>
+              <td class="r num tone-third">{{ fmtInt(r.c.elements) }}</td>
+              <td class="r num">{{ fmtInt(r.c.pages.length) }}</td>
             </tr>
           </tbody>
         </table>

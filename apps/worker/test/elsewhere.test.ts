@@ -1,0 +1,65 @@
+import { recordElsewhere, requestScan, elsewhereList } from "@a11yblick/db";
+import { chromium } from "playwright";
+import type { Browser } from "playwright";
+import { loadRuleMap, loadTrust } from "@a11yblick/scan-core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { testElsewhere } from "../src/elsewhere.ts";
+import { rig } from "./helpers.ts";
+import type { Rig } from "./helpers.ts";
+
+// The worker's part of design §10.9, with the service answered by the test:
+// nothing here leaves this machine.
+const STORY = "https://storymaps.arcgis.com/stories/8607e513363e49f5b02a6e7d8a82432a";
+let r: Rig;
+let browser: Browser;
+let robots = "";
+let opened: string[] = [];
+beforeAll(async () => {
+  r = await rig();
+  browser = await chromium.launch();
+});
+afterAll(async () => {
+  await browser.close();
+  await r.close();
+});
+const answered = () =>
+  new Proxy(browser, {
+    get(target, key) {
+      if (key !== "newContext") return typeof (target as never)[key] === "function" ? ((target as never)[key] as (...a: unknown[]) => unknown).bind(target) : (target as never)[key];
+      return async (options: never) => {
+        const context = await target.newContext(options);
+        await context.route("**/*", (route) => {
+          opened.push(route.request().url());
+          return route.fulfill({ contentType: "text/html", body: '<!doctype html><html lang="en"><title>A story</title><main><h1>A story</h1><input></main></html>' });
+        });
+        return context;
+      };
+    },
+  });
+const options = () => ({ db: r.db, browsers: { use: (work: (b: Browser) => unknown) => work(answered()) } as never, map: loadRuleMap(), trust: loadTrust(), log: () => {}, net: { allowPrivateHosts: true, fetch: (async () => new Response(robots, { headers: { "content-type": "text/plain" } })) as typeof fetch } });
+
+describe("content on another service", () => {
+  it("is what a scan noted, and is opened at its own address", { timeout: 60_000 }, async () => {
+    requestScan(r.db, r.siteId, { type: "full", trigger: "user", by: "test" });
+    await r.worker().drain();
+    expect(elsewhereList(r.db, r.siteId)).toEqual([]);
+    expect(await testElsewhere(options())).toBeNull();
+    const page = (r.db.prepare("select id from pages where site_id = ? order by id limit 1").get(r.siteId) as { id: number }).id;
+    recordElsewhere(r.db, r.siteId, page, [STORY]);
+    const issues = () => (r.db.prepare("select count(*) as n from issues").get() as { n: number }).n;
+    const before = issues();
+    expect(await testElsewhere(options())).toBe(STORY);
+    expect(elsewhereList(r.db, r.siteId)[0]).toMatchObject({ title: "A story", problem: null, failures: [{ check: "form-label", elements: 1 }] });
+    expect(opened).toContain(STORY);
+    expect(issues()).toBe(before);
+  });
+
+  it("is not opened where the service's robots.txt says no", { timeout: 60_000 }, async () => {
+    r.db.exec("update elsewhere set asked_at = null");
+    opened = [];
+    robots = "User-agent: *\nDisallow: /";
+    await testElsewhere(options());
+    expect(opened).toEqual([]);
+    expect(elsewhereList(r.db, r.siteId)[0]!.problem).toMatch(/robots\.txt/);
+  });
+});

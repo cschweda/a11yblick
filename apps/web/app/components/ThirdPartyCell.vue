@@ -8,10 +8,11 @@ defineProps<{ found: SiteSummary["failing"]["thirdParty"]; siteId: number; site:
 </script>
 
 <template>
-  <dd class="figure" :class="found.elements ? 'tone-third' : ''"><NuxtLink :to="`/sites/${siteId}/others`" class="plain">{{ fmtInt(found.elements) }}<span class="sr-only"> third-party content {{ found.elements === 1 ? "issue" : "issues" }}, {{ site }}</span></NuxtLink></dd>
+  <dd class="figure" :class="found.elements || found.elsewhere ? 'tone-third' : ''"><NuxtLink :to="`/sites/${siteId}/others`" class="plain">{{ fmtInt(found.elements) }}<span class="sr-only"> third-party content {{ found.elements === 1 ? "issue" : "issues" }}, {{ site }}</span></NuxtLink></dd>
   <template v-if="found.elements">
     <dd class="small">On {{ plural(found.pages, "page") }}, from {{ found.from.slice(0, 3).join(", ") }}<template v-if="found.from.length > 3"> and {{ fmtInt(found.from.length - 3) }} more</template></dd>
     <dd class="small muted">Not in the site’s own code. Only whoever made or supplies this content can fix it. It counts in the score.</dd>
   </template>
-  <dd v-else class="small muted">None found</dd>
+  <dd v-else class="small muted">None found in content shown on the site’s pages</dd>
+  <dd v-if="found.elsewhere" class="small">{{ plural(found.elsewhere, "item") }} published on another service {{ found.elsewhere === 1 ? "fails" : "fail" }} at {{ found.elsewhere === 1 ? "its" : "their" }} own address <span class="muted">(not in the score)</span></dd>
 </template>

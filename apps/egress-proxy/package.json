@@ -1,6 +1,6 @@
 {
   "name": "@a11yblick/egress-proxy",
-  "version": "1.0.77",
+  "version": "1.0.78",
   "private": true,
   "license": "MIT",
   "type": "module",

@@ -65,7 +65,7 @@ const listed = computed(() => new Intl.ListFormat("en-US").format(names.value));
       </section>
       <section class="section" aria-labelledby="what-not-h">
         <h2 id="what-not-h">What this report covers</h2>
-        <p>It covers content shown inside this site’s pages. A page on a supplier’s own website that this site only links to, such as a sign-up form that opens at another address, is not tested and is not in this report.</p>
+        <p>It covers content shown inside this site’s pages. A page on a supplier’s own website that this site only links to, such as a sign-up form that opens at another address, is not in this report.</p>
         <p>The failures were found by an automated test program, axe-core, as part of the scans of this site. The program’s own words are given with each.</p>
       </section>
     </template>

@@ -104,9 +104,11 @@ export interface ThirdParty {
   elements: number;
   /** whose content it is: a known name, or the host */
   from: string[];
+  /** content on another service that fails at its own address (design §10.9): not in the score, and in none of these figures */
+  elsewhere: number;
 }
 /** The open, scored failures in content embedded from other addresses, and the occurrences they are. */
-export function thirdPartyFailures(db: Db, siteId: number): ThirdParty & { ids: number[] } {
+export function thirdPartyFailures(db: Db, siteId: number): Omit<ThirdParty, "elsewhere"> & { ids: number[] } {
   const others = othersHost(db, siteId);
   const rows = (
     db
