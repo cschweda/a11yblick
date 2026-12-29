@@ -1,4 +1,4 @@
-import type { SiteStatus } from "@a11yblick/db";
+import type { SiteStatus, WaitingScan } from "@a11yblick/db";
 
 // Live scan status (design §6.4), over one server-sent-event connection for
 // the whole app. Screens read `statuses`; a polite live region in the layout
@@ -6,6 +6,8 @@ import type { SiteStatus } from "@a11yblick/db";
 // scan starts or ends.
 
 const statuses = ref<Record<number, SiteStatus>>({});
+/** what waits to be scanned, the next one first; null until the stream has said */
+const order = ref<WaitingScan[] | null>(null);
 const announcement = ref("");
 let source: EventSource | null = null;
 let lastSaid = 0;
@@ -31,6 +33,7 @@ export function useLive() {
         lastSaid = now;
       }
     });
+    source.addEventListener("order", (event) => (order.value = JSON.parse((event as MessageEvent<string>).data) as WaitingScan[]));
     source.addEventListener("gone", (event) => {
       const { siteId } = JSON.parse((event as MessageEvent<string>).data) as { siteId: number };
       const rest = { ...statuses.value };
@@ -38,5 +41,5 @@ export function useLive() {
       statuses.value = rest;
     });
   };
-  return { statuses, announcement, start };
+  return { statuses, order, announcement, start };
 }

@@ -2,11 +2,11 @@
 const help = useHelp();
 const mayDownload = useMayDownload();
 const me = useMe();
-import type { SiteStatus, SiteSummary } from "@a11yblick/db";
+import type { SiteStatus, SiteSummary, WaitingScan } from "@a11yblick/db";
 
 useHead({ title: "Sites · a11yblick" });
-const { data, refresh } = await usePageData<{ sites: (SiteSummary & { externalFiles: number | null; status: SiteStatus; pictured: number | null })[]; canAdd: boolean; workerHeartbeat: string | null }>("/api/sites");
-const { statuses } = useLive();
+const { data, refresh } = await usePageData<{ sites: (SiteSummary & { externalFiles: number | null; status: SiteStatus; pictured: number | null })[]; waiting: WaitingScan[]; canAdd: boolean; workerHeartbeat: string | null }>("/api/sites");
+const { statuses, order } = useLive();
 const names = useState<Record<number, string>>("site-names", () => ({}));
 names.value = Object.fromEntries(data.value.sites.map((s) => [s.id, s.name]));
 const statusOf = (site: { id: number; status: SiteStatus }) => statuses.value[site.id] ?? site.status;
@@ -63,7 +63,7 @@ async function add() {
       <UButton v-if="data.canAdd && !adding" size="lg" @click="adding = true">Add a site</UButton>
     </div>
 
-    <RunningNow v-if="data.sites.length" :sites="shown" :some="!readsAll(me?.user.role)" />
+    <RunningNow v-if="data.sites.length" :sites="shown" :order="order ?? data.waiting" :some="!readsAll(me?.user.role)" />
 
     <section v-if="adding" class="section" aria-labelledby="add-h" style="border-top: 2px solid var(--rule-strong)">
       <h2 id="add-h">Add a site</h2>

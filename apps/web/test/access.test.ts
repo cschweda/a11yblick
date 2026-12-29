@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { cancelRequest, recordFiles, auth, createSite, deleteSite, finishScan, openDb, saveHomePicture, saveProofPicture, startScan, storePage } from "@a11yblick/db";
+import { cancelRequest, recordFiles, auth, createSite, deleteSite, finishScan, openDb, requestScan, saveHomePicture, saveProofPicture, startScan, storePage } from "@a11yblick/db";
 import { loadRuleMap } from "@a11yblick/scan-core";
 import config from "../../../a11yblick.config.ts";
 import type { Db } from "@a11yblick/db";
@@ -669,6 +669,30 @@ describe("roles", () => {
       const [, path, method] = /^(.*?)(?:\/index)?\.(\w+)\.ts$/.exec(file)!;
       const at = `/api/${path!.replace("sites/[id]", `sites/${siteA}`).replace(/\[\w+\]/g, "1")}`;
       expect([403, 404], `${method} ${at}`).toContain((await call(at, { as: who.viewer, method: method!.toUpperCase(), body: {} })).status);
+    }
+  });
+
+  it("the order of what waits names only the sites a person may see, in the list and in the live stream", async () => {
+    const asked = [siteA, siteB].map((site) => requestScan(db, site, { type: "full", trigger: "user", by: "ana" }).request.id);
+    const streamed = async (as: Who) => {
+      const stop = new AbortController();
+      const res = await fetch(`${origin}/api/status/stream`, { headers: { cookie: as.cookie }, signal: stop.signal });
+      let text = "";
+      for await (const part of res.body!.pipeThrough(new TextDecoderStream())) {
+        text += part;
+        const found = /event: order\ndata: (.*)\n/.exec(text);
+        if (found) return stop.abort(), (JSON.parse(found[1]!) as { siteId: number }[]).map((w) => w.siteId);
+      }
+      return null;
+    };
+    try {
+      const listed = async (as: Who) => ((await (await call("/api/sites", { as })).json()) as { waiting: { siteId: number }[] }).waiting.map((w) => w.siteId);
+      expect((await listed(who.admin)).toSorted()).toEqual([siteA, siteB].toSorted());
+      expect(await listed(who.editor)).toEqual([siteA]);
+      expect(await streamed(who.admin)).toEqual(await listed(who.admin));
+      expect(await streamed(who.editor)).toEqual([siteA]);
+    } finally {
+      for (const id of asked) cancelRequest(db, id);
     }
   });
 

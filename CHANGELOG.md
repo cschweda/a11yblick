@@ -6,6 +6,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.82] - 2026-12-29
+
+### Changed
+
+- **The scans that wait are named in the order they will run,** at the top of the Sites screen, where they stood in the order of the alphabet. The order is the scanner’s own. Among scans that people asked for, the site that has gone longest without one comes first, not the one asked for first.
+
 ## [1.0.81] - 2026-12-29
 
 ### Scoring
