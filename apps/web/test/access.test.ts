@@ -671,7 +671,7 @@ describe("roles", () => {
       expect(hidden.status).toBe(404);
       expect(missing.status).toBe(404);
       expect(((await hidden.json()) as { message: string }).message).toBe(((await missing.json()) as { message: string }).message);
-      for (const path of ["settings", "issues", "pages", "scanning", "record", "scans", "review", "approvals", "images", "files", "files/1", "export/files.csv", "criteria", "export/manual-approvals.csv", "export/issues.csv", "export/images-to-fix.csv"]) expect((await call(`/api/sites/${siteB}/${path}`, { as: person })).status).toBe(404);
+      for (const path of ["settings", "issues", "pages", "scanning", "record", "scans", "review", "approvals", "images", "files", "files/1", "export/files.csv", "criteria", "export/manual-approvals.csv", "export/issues.csv", "export/images-to-fix.csv", "others", "others.docx", "export/third-party-content.csv"]) expect((await call(`/api/sites/${siteB}/${path}`, { as: person })).status).toBe(404);
       expect((await call(`/api/sites/${siteB}/scan`, { as: person, method: "POST", body: { type: "full" } })).status).toBe(404);
       for (const all of ["review-measured", "review-symbols", "review-focus", "review-cross", "review-images"]) expect((await call(`/api/sites/${siteB}/${all}`, { as: person, method: "POST", body: { verdict: "pass" } })).status).toBe(404);
     }
@@ -1054,6 +1054,11 @@ describe("roles", () => {
     expect(Array.isArray(onPaper.criteria) && Array.isArray(onPaper.pages)).toBe(true);
     expect((await call("/api/export/report.csv", { as: who.viewer })).status).toBe(200);
     expect((await call("/api/export/report.csv", { as: who.editor })).status).toBe(200);
+    // Third-party content on every site: those this account may see, and nobody signed out.
+    const seen = (await (await call("/api/third-party", { as: who.editor })).json()) as { sites: { id: number }[] };
+    expect(seen.sites.map((s) => s.id)).toEqual([siteA]);
+    expect((await call("/api/export/third-party-content.csv", { as: who.editor })).status).toBe(200);
+    for (const path of ["/api/third-party", "/api/export/third-party-content.csv"]) expect((await call(path)).status).toBe(401);
 
     // The first account is a superadmin; it makes an admin.
     const made = await call("/api/admin/invitations", { as: who.admin, method: "POST", body: { email: "manager@example.org", role: "admin" } });

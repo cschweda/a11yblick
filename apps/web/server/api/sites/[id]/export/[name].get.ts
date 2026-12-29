@@ -12,7 +12,7 @@ import { noteSite } from "../../../../utils/notes";
 export default heavyHandler(async (event) => {
   // A report is taken away from the app: for those who may change the site, not for an auditor who reads it.
   const { site, siteId } = await siteOf(event);
-  const { db, lib, accounts, auth } = await core();
+  const { db, lib, accounts, auth, shots } = await core();
   const name = (getRouterParam(event, "name") ?? "").replace(/\.csv$/, "");
   const review = name === "needs-review" ? reviewFilter(event) : null;
   const file = review
@@ -30,6 +30,8 @@ export default heavyHandler(async (event) => {
             ? lib.exportCriteria(db, siteId)
             : name === "images-to-fix"
               ? lib.exportImages(db, siteId)
+              : name === "third-party-content"
+                ? lib.exportOthers(db, [siteId], shots, site.name)
               : name === "files"
                 ? lib.exportFiles(db, siteId, fileFilter(event), new Date(), (address) => ownFileReport(address), lib.externalTo(db, auth.ownFileServers(accounts)))
               : name === "manual-approvals"

@@ -92,13 +92,14 @@ const asked: Record<string, Asked> = {
     question: "What is wrong now, and how is it fixed?",
     ask(db, siteId) {
       const { all } = issueList(db, siteId);
+      const others = all.filter((i) => i.embedded.length).length;
       return {
-        answer: all.length ? `${n(all.length, "issue")} open, on ${n(pageList(db, siteId).all.filter((p) => p.openIssues > 0).length, "page")}. Those whose repair would raise the score most come first.` : "No A or AA failure found by automated testing is open.",
+        answer: all.length ? `${n(all.length, "issue")} open, on ${n(pageList(db, siteId).all.filter((p) => p.openIssues > 0).length, "page")}. Those whose repair would raise the score most come first.${others ? ` ${n(others, "issue")} of these ${others === 1 ? "is" : "are"} only inside content embedded from another address, such as a map or a chart. Only whoever made or supplies that content can fix ${others === 1 ? "it" : "them"}.` : ""}` : "No A or AA failure found by automated testing is open.",
         brief: ["issue", "what is wrong", "how to fix it", "criteria", "pages", "places"],
         header: ["issue", "what is wrong", "how to fix it", "criteria", "level", "severity", "whose", "pages", "places", "first seen (UTC)", "last seen (UTC)"],
         rows: all.map((i) => {
           const help = faultHelp(i.check, i.title);
-          return [i.id, help.wrong || i.title, help.fix, aa(i.criteria), i.level, i.severity, i.owner, i.pages, i.openOccurrences, i.firstSeen, i.lastSeen];
+          return [i.id, help.wrong || i.title, help.fix, aa(i.criteria), i.level, i.severity, i.embedded.length ? `third party: ${i.embedded.map((e) => e.name ?? e.host).join(", ")}` : i.owner, i.pages, i.openOccurrences, i.firstSeen, i.lastSeen];
         }),
       };
     },

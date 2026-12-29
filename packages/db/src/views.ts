@@ -5,8 +5,8 @@ import type { LedgerFilter } from "./ledger.ts";
 import { levelOf, loadRuleMap, lowTrustWhy, notTestable, ratio, scoredCriteria } from "@a11yblick/scan-core/light";
 import type { PopUp, RuleMap } from "@a11yblick/scan-core";
 import { counting } from "./count.ts";
-import { countEmbedded, embeddedIssues, supplierName } from "./embeds.ts";
-import type { EmbeddedTests } from "./embeds.ts";
+import { countEmbedded, embeddedIssues, othersHost, supplierName, thirdPartyFailures } from "./embeds.ts";
+import type { EmbeddedTests, ThirdParty } from "./embeds.ts";
 import type { Counting } from "./count.ts";
 import { checkHelp, faultHelp, faultOf, registerAct } from "./help.ts";
 import { imagePages } from "./images.ts";
@@ -232,6 +232,9 @@ function openByOwner(db: Db, siteId: number): { content: number; code: number; o
  * What the open, scored issues amount to. An issue is one problem in one
  * way of writing the page's code, so their number says little: one problem
  * on 27 pages can be 3 issues, or 1. Pages and elements say how much there is.
+ * These figures are of the site's own pages. What fails inside content
+ * embedded from another address, which only its supplier can repair, is
+ * counted by itself in `thirdParty`. The score counts both.
  */
 export interface Failing {
   pages: number;
@@ -244,6 +247,7 @@ export interface Failing {
   content: number;
   code: number;
   other: number;
+  thirdParty: ThirdParty;
   /**
    * Found fixed by a scan that read the page again. An element whose problem
    * is still open on its page under another issue was rewritten, not fixed,
@@ -259,12 +263,13 @@ export interface Failing {
 }
 
 function failing(db: Db, siteId: number): Failing {
+  const { ids, ...thirdParty } = thirdPartyFailures(db, siteId);
   const row = db
     .prepare(`select count(distinct o.page_id) as pages, count(*) as elements, count(distinct i.id) as groups, count(distinct i.check_id) as problems,
                 count(*) filter (where i.owner = 'likely content') as content, count(*) filter (where i.owner = 'likely code') as code
               from occurrences o join issues i on i.id = o.issue_id
-             where i.site_id = ? and i.scored = 1 and i.state = 'open' and o.state = 'open'`)
-    .get(siteId) as Omit<Failing, "other" | "fixed">;
+             where i.site_id = ? and i.scored = 1 and i.state = 'open' and o.state = 'open' and o.id not in (select value from json_each(?))`)
+    .get(siteId, JSON.stringify(ids)) as Omit<Failing, "other" | "fixed" | "thirdParty">;
   const fixed = db
     // Each list is made once and looked things up in. Asking of every element
     // whether another is still open reads the whole page again each time, and
@@ -280,7 +285,7 @@ function failing(db: Db, siteId: number): Failing {
                      (select count(*) from (select page_id from done where by_update = 0 except select page_id from still except select page_id from done where by_update = 1)) as pages,
                      (select count(distinct issue_id) from done where state = 'fixed') as groups`)
     .get(siteId, siteId) as Failing["fixed"];
-  return { ...row, other: row.elements - row.content - row.code, fixed: { ...fixed } };
+  return { ...row, other: row.elements - row.content - row.code, thirdParty, fixed: { ...fixed } };
 }
 
 /** The sites this user may see (`null`: all of them), for the Sites screen. */
@@ -520,7 +525,10 @@ export function siteOverview(db: Db, siteId: number, now: Date = new Date()): Si
        from issues i left join checks c on c.id = i.check_id where i.site_id = ? and i.state = 'open' and i.scored = 1`,
     )
     .all(siteId) as { id: number; check_id: string; name: string | null; criteria: string; owner: string | null; pages: number }[];
+  // What only a supplier can repair is not something to fix first: it is listed by itself.
+  const embeddedAlone = embeddedIssues(db, siteId);
   const fixFirst: FixFirst[] = open
+    .filter((row) => !embeddedAlone.has(row.id))
     .map((row) => {
       const criteria = storedTexts(stored(row.criteria));
       const alone = gains.byIssue.get(row.id)?.alone ?? 0;
@@ -659,8 +667,8 @@ export function criteriaTable(db: Db, siteId: number): CriterionRow[] {
 
 export interface IssueFilter {
   state?: string;
-  /** "third-party": every open element is in content embedded from another address */
-  owner?: "content" | "code" | "other" | "third-party";
+  /** "third-party": every open element is in content embedded from another address. "own": the rest, which the site can fix */
+  owner?: "own" | "content" | "code" | "other" | "third-party";
   criterion?: string;
   level?: "A" | "AA" | "other";
   label?: string;
@@ -733,7 +741,7 @@ export function issueList(db: Db, siteId: number, filter: IssueFilter = {}): { t
   const state = filter.state ?? "open";
   if (state === "fixed" || state === "not-reported") where.push(`i.state = 'fixed' and i.by_update = ${state === "fixed" ? 0 : 1}`);
   else if (state !== "all") (where.push("i.state = ?"), args.push(state));
-  if (filter.owner && filter.owner !== "third-party") where.push(filter.owner === "content" ? "i.owner = 'likely content'" : filter.owner === "code" ? "i.owner = 'likely code'" : "(i.owner is null or i.owner not in ('likely content', 'likely code'))");
+  if (filter.owner && filter.owner !== "third-party" && filter.owner !== "own") where.push(filter.owner === "content" ? "i.owner = 'likely content'" : filter.owner === "code" ? "i.owner = 'likely code'" : "(i.owner is null or i.owner not in ('likely content', 'likely code'))");
   if (filter.label) (where.push("i.label = ?"), args.push(filter.label));
   const scored = filter.scored ?? "yes";
   if (scored !== "all") where.push(scored === "yes" ? "i.scored = 1" : "i.scored = 0");
@@ -742,7 +750,8 @@ export function issueList(db: Db, siteId: number, filter: IssueFilter = {}): { t
 
   const gains = pointsGained(db, siteId);
   const embedded = embeddedIssues(db, siteId);
-  if (filter.owner === "third-party") where.push(`i.id in (${[...embedded.keys()].join(", ")})`);
+  // Whose it is, is one answer: a supplier's group is not also the site's content or code.
+  if (filter.owner) where.push(`i.id ${filter.owner === "third-party" ? "" : "not "}in (${[...embedded.keys()].join(", ")})`);
   let rows = (
     db
       .prepare(
@@ -2319,6 +2328,8 @@ export function csvFile(whose: string, name: string, header: string[], rows: Ite
 }
 
 const ownerWord = (owner: string | null) => owner ?? "";
+/** Said in every file of what fails inside content from another address. */
+const thirdParty = (from: string) => `third party: ${from}. Only whoever made or supplies this content can fix it`;
 const foundByWord = (found: IssueRow["foundBy"]) => ({ both: "Alfa and axe-core", alfa: "Alfa", axe: "axe-core", own: "a11yblick's own check", mixed: "Alfa on some elements, axe-core on others" })[found];
 
 /** Rows of a file read at a time. */
@@ -2356,7 +2367,7 @@ export function exportIssues(db: Db, siteId: number, filter: IssueFilter = {}, n
     for (const row of all) {
       const help = faultHelp(row.check, m.checks[row.check]?.title ?? row.title);
       const first = example.get(row.id) as { url: string; node_path: string | null; snippet: string | null } | undefined;
-      yield [row.id, ownerWord(row.owner), row.title, row.criteria, row.level ?? "", m.checks[row.check]?.rules ?? [], foundByWord(row.foundBy), row.enginesAgree ? "yes" : "no", row.severity ?? "", row.state, row.label ?? "", row.pages, row.openOccurrences, row.pointsAlone, row.firstSeen, row.lastSeen, help.wrong, help.fix, first?.node_path ?? "", first?.url ?? "", first?.snippet ?? "", help.url];
+      yield [row.id, row.embedded.length ? thirdParty(row.embedded.map((e) => e.name ?? e.host).join(", ")) : ownerWord(row.owner), row.title, row.criteria, row.level ?? "", m.checks[row.check]?.rules ?? [], foundByWord(row.foundBy), row.enginesAgree ? "yes" : "no", row.severity ?? "", row.state, row.label ?? "", row.pages, row.openOccurrences, row.pointsAlone, row.firstSeen, row.lastSeen, help.wrong, help.fix, first?.node_path ?? "", first?.url ?? "", first?.snippet ?? "", help.url];
     }
   }
   return csv(db, siteId, "issues", ["id", "owner", "check", "criteria", "level", "rule ids", "found by", "engines agree", "severity", "state", "label", "pages affected", "open occurrences", "points gained alone (simulated)", "first seen", "last seen", "what's wrong", "how to fix", "element path", "example URL", "example HTML (redacted)", "help URL"], rows(), now);
@@ -2387,6 +2398,11 @@ function* reportRows(db: Db, siteId: number, filter: IssueFilter, only?: number)
   const site = db.prepare("select name, base_url from sites where id = ?").get(siteId) as { name: string; base_url: string } | undefined;
   if (!site) return;
   const names = new Map(scoredCriteria(m).map((c) => [c.id, c.title]));
+  const others = othersHost(db, siteId);
+  const whose = (owner: string | null, notes: EngineNote[]) => {
+    const frame = notes.find((n) => n.frame)?.frame;
+    return frame && others(frame) ? thirdParty(supplierName(frame) ?? frame) : ownerWord(owner);
+  };
   // One issue alone, or a list of open issues, is a list of what is still to
   // fix: open elements only, not those fixed or on a page that has gone.
   const where = only === undefined && (filter.state ?? "open") !== "open" ? "o.issue_id = ?" : "o.issue_id = ? and o.state = 'open'";
@@ -2395,7 +2411,7 @@ function* reportRows(db: Db, siteId: number, filter: IssueFilter, only?: number)
     const help = faultHelp(issue.check, m.checks[issue.check]?.title ?? issue.title);
     const criteria = issue.criteria.map((c) => (names.has(c) ? `${c} ${names.get(c)}` : c));
     for (const o of occurrencesFor(db, where, issue.id)) {
-      yield [site.name, site.base_url, o.url, issue.criteria, criteria, issue.level ?? "", issue.scored ? "yes" : "no", issue.id, issue.title, issue.check, help.wrong, help.fix, ownerWord(issue.owner), issue.severity ?? "", placeOf(o.nodePath, o.notes), o.snippet ?? "", sourcesOf(o), o.agreement, o.state, issue.label ?? "", o.firstSeen, o.lastSeen, help.url, saidOf(o.notes)];
+      yield [site.name, site.base_url, o.url, issue.criteria, criteria, issue.level ?? "", issue.scored ? "yes" : "no", issue.id, issue.title, issue.check, help.wrong, help.fix, whose(issue.owner, o.notes), issue.severity ?? "", placeOf(o.nodePath, o.notes), o.snippet ?? "", sourcesOf(o), o.agreement, o.state, issue.label ?? "", o.firstSeen, o.lastSeen, help.url, saidOf(o.notes)];
     }
   }
 }

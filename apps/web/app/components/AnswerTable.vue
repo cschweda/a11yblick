@@ -11,7 +11,7 @@ const to = (column: string, cell: Cell) => {
   if (cell === null) return null;
   if (column === "issue") return `/issues/${cell}`;
   if (column === "scan" || column === "shown by scan") return `/scans/${cell}`;
-  if (column === "criterion") return { path: `/sites/${props.siteId}/issues`, query: { criterion: String(cell) } };
+  if (column === "criterion") return { path: `/sites/${props.siteId}/issues`, query: { criterion: String(cell), owner: "all" } };
   if (column === "page") return { path: `/sites/${props.siteId}/pages`, query: { q: String(cell) } };
   return null;
 };

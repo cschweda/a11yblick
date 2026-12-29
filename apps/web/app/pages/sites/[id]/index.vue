@@ -115,7 +115,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
           <EmbeddedNote v-if="o.score.score !== null" :embedded="o.embedded" :failed="o.score.failed" :site-id="id" />
           <p v-if="o.score.score === null" class="lede" style="margin-top: 1.25rem">{{ o.score.why ?? "There is no score yet." }}</p>
           <p v-else class="muted" style="margin-top: 1.25rem">
-            Out of 100. Of <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(total) }} checks</NuxtLink>, each of one success criterion on one page, <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(o.score.passed) }} passed</NuxtLink>, <NuxtLink :to="`/sites/${id}/issues`" class="num">{{ fmtInt(o.score.failed) }} failed</NuxtLink> and <NuxtLink :to="{ path: `/sites/${id}/engines`, query: { engine: 'score', outcome: 'cantTell' } }" class="num">{{ fmtInt(o.score.waiting) }} {{ o.score.waiting === 1 ? "waits" : "wait" }} for a person</NuxtLink>, across <NuxtLink :to="`/sites/${id}/pages?status=scanned`">{{ plural(o.score.pagesIncluded, "scanned page") }}</NuxtLink>.
+            Out of 100. Of <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(total) }} checks</NuxtLink>, each of one success criterion on one page, <NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(o.score.passed) }} passed</NuxtLink>, <NuxtLink :to="`/sites/${id}/issues?owner=all`" class="num">{{ fmtInt(o.score.failed) }} failed</NuxtLink> and <NuxtLink :to="{ path: `/sites/${id}/engines`, query: { engine: 'score', outcome: 'cantTell' } }" class="num">{{ fmtInt(o.score.waiting) }} {{ o.score.waiting === 1 ? "waits" : "wait" }} for a person</NuxtLink>, across <NuxtLink :to="`/sites/${id}/pages?status=scanned`">{{ plural(o.score.pagesIncluded, "scanned page") }}</NuxtLink>.
           </p>
           <p v-if="settledWords(o.score)" class="muted">{{ settledWords(o.score) }}</p>
           <p v-if="o.score.score !== null && o.engineFigures.alfa.score !== o.engineFigures.axe.score" class="differ"><strong>The engines differ.</strong> axe-core alone: {{ fmtScore(o.engineFigures.axe.score) }}. Alfa alone: {{ fmtScore(o.engineFigures.alfa.score) }}. <NuxtLink :to="{ path: `/sites/${id}/engines`, query: { engine: o.engineFigures.alfa.failed >= o.engineFigures.axe.failed ? 'alfa' : 'axe', outcome: 'failed' } }">See each check, what the other engine said, and what the score counts it as</NuxtLink>.</p>
@@ -163,8 +163,8 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
             </div>
             <div>
               <dt>Marked false positive</dt>
-              <dd><NuxtLink :to="`/sites/${id}/issues?state=false-positive`" class="figure plain">{{ fmtInt(o.falsePositiveIssues) }}</NuxtLink></dd>
-              <dd class="small muted">{{ o.falsePositiveIssues === 1 ? "Issue" : "Issues" }} a reviewer took out of the score ({{ plural(o.score.falsePositives, "result") }}). <NuxtLink :to="`/sites/${id}/issues?state=false-positive`">Audit them</NuxtLink></dd>
+              <dd><NuxtLink :to="`/sites/${id}/issues?owner=all&state=false-positive`" class="figure plain">{{ fmtInt(o.falsePositiveIssues) }}</NuxtLink></dd>
+              <dd class="small muted">{{ o.falsePositiveIssues === 1 ? "Issue" : "Issues" }} a reviewer took out of the score ({{ plural(o.score.falsePositives, "result") }}). <NuxtLink :to="`/sites/${id}/issues?owner=all&state=false-positive`">Audit them</NuxtLink></dd>
             </div>
             <div>
               <dt>Confirmed by a person</dt>
@@ -222,12 +222,12 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
 
     <section class="panel" aria-labelledby="fix-h">
       <h2 id="fix-h">What is left to fix</h2>
-      <template v-if="o.failing.elements || o.failing.fixed.elements || o.failing.fixed.notReported">
+      <template v-if="o.failing.elements || o.failing.thirdParty.elements || o.failing.fixed.elements || o.failing.fixed.notReported">
         <dl class="facts" style="margin-bottom: 1rem">
           <div>
             <dt>Pages with failures</dt>
             <dd class="figure" :class="countTone(o.failing.pages, 'bad')">{{ fmtInt(o.failing.pages) }}</dd>
-            <dd class="small muted">Pages with at least one failure of WCAG 2.1 A or AA. {{ o.failing.fixed.pages ? `${plural(o.failing.fixed.pages, "page")} had failures and ${o.failing.fixed.pages === 1 ? "has" : "have"} none now.` : "No page has been cleared yet." }}</dd>
+            <dd class="small muted">Pages where the site’s own content or code has at least one failure of WCAG 2.1 A or AA. {{ o.failing.fixed.pages ? `${plural(o.failing.fixed.pages, "page")} had failures and ${o.failing.fixed.pages === 1 ? "has" : "have"} none now.` : "No page has been cleared yet." }}</dd>
           </div>
           <div>
             <dt>Elements to fix</dt>
@@ -239,12 +239,16 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
             <dd class="figure">{{ fmtInt(o.failing.groups) }}</dd>
             <dd class="small muted">The same elements, sorted: one group is one problem, written one way in the page’s code. {{ plural(o.failing.problems, "kind") }} of problem in all. {{ o.failing.fixed.groups ? `${plural(o.failing.fixed.groups, "group")} finished.` : "No group is finished yet." }}</dd>
           </div>
+          <div>
+            <dt>Third-party content issues</dt>
+            <ThirdPartyCell :found="o.failing.thirdParty" :site-id="id" :site="data.site.name" />
+          </div>
         </dl>
         <p class="small muted" style="max-width: 70ch">Something in the site’s template, such as its footer, is one repair for every page in its group. Something in the content, such as an image, is repaired one element at a time. Something counts as fixed only when a scan has read its page again and no longer found it.</p>
       </template>
       <h3>Fix first</h3>
-      <p class="muted">Each row is one group, in the order of what fixing all of it would add to the score. Where several groups fail the same criterion on the same pages, the gain comes only when all of them are fixed, and is shown beside them.</p>
-      <p v-if="o.fixFirst.length === 0" class="lede">{{ o.score.score === null ? "Nothing to show until a scan completes." : "No open issue is holding the score down." }}</p>
+      <p class="muted">Each row is one group in the site’s own content or code, in the order of what fixing all of it would add to the score. Where several groups fail the same criterion on the same pages, the gain comes only when all of them are fixed, and is shown beside them.</p>
+      <p v-if="o.fixFirst.length === 0" class="lede">{{ o.score.score === null ? "Nothing to show until a scan completes." : (o.failing.thirdParty.elements ? "No open issue in the site’s own content or code is holding the score down. What is left is in third-party content." : "No open issue is holding the score down.") }}</p>
       <div v-else class="tablewrap">
         <table class="t">
           <thead>
@@ -272,7 +276,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
           </tbody>
         </table>
       </div>
-      <p style="margin-top: 1rem"><NuxtLink :to="`/sites/${id}/issues`">All issues</NuxtLink></p>
+      <p style="margin-top: 1rem"><NuxtLink :to="`/sites/${id}/issues`">All issues the site can fix</NuxtLink><template v-if="o.failing.thirdParty.elements"> · <NuxtLink :to="`/sites/${id}/others`">Third-party content, which it cannot</NuxtLink></template></p>
     </section>
 
     <div class="panels">
@@ -284,10 +288,10 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
             <div class="bar bar-outcomes" aria-hidden="true">
               <span class="a" :style="{ width: `${levelShare(o.levels[level]).passed}%` }" /><span class="c" :style="{ width: `${levelShare(o.levels[level]).failed}%` }" /><span class="b" :style="{ width: `${levelShare(o.levels[level]).review}%` }" />
             </div>
-            <p class="small" style="margin-top: 0.4rem"><NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(o.levels[level].passed) }} passed</NuxtLink> · <NuxtLink :to="`/sites/${id}/issues?level=${level}`" class="num">{{ fmtInt(o.levels[level].failed) }} failed</NuxtLink> · <NuxtLink :to="`/sites/${id}/review`" class="num">{{ fmtInt(o.levels[level].waiting) }} waiting for a person</NuxtLink></p>
+            <p class="small" style="margin-top: 0.4rem"><NuxtLink :to="`/sites/${id}/criteria`" class="num">{{ fmtInt(o.levels[level].passed) }} passed</NuxtLink> · <NuxtLink :to="`/sites/${id}/issues?owner=all&level=${level}`" class="num">{{ fmtInt(o.levels[level].failed) }} failed</NuxtLink> · <NuxtLink :to="`/sites/${id}/review`" class="num">{{ fmtInt(o.levels[level].waiting) }} waiting for a person</NuxtLink></p>
           </div>
           <p><NuxtLink :to="`/sites/${id}/criteria`">Every success criterion</NuxtLink> · <NuxtLink :to="`/sites/${id}/issues`">Issues by success criterion</NuxtLink></p>
-          <p v-if="mayDownload" class="small"><a :href="`/api/sites/${id}/export/report.csv`">Download the full report (CSV)</a>: every open issue, page and element, with its success criterion and how to fix it.</p>
+          <p v-if="mayDownload" class="small"><a :href="`/api/sites/${id}/export/report.csv`">Download the full report (CSV)</a>: every open issue in the site’s own content and code, on every page, with its success criterion and how to fix it.<template v-if="o.failing.thirdParty.elements"> <a :href="`/api/sites/${id}/export/third-party-content.csv`">Third-party content (CSV)</a> is a file of its own.</template></p>
         </section>
         <section class="panel" aria-labelledby="moved-h">
           <h2 id="moved-h">Recently fixed</h2>
@@ -322,10 +326,10 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
               <tbody>
                 <tr v-for="row in engineRows.rows" :key="row.label">
                   <th scope="row">
-                    <NuxtLink v-if="row.engine" :to="`/sites/${id}/issues?engine=${row.engine}`">{{ row.label }}</NuxtLink><span v-else>{{ row.label }}</span>
+                    <NuxtLink v-if="row.engine" :to="`/sites/${id}/issues?owner=all&engine=${row.engine}`">{{ row.label }}</NuxtLink><span v-else>{{ row.label }}</span>
                     <div class="small muted" style="font-weight: 400">{{ row.note }}</div>
                   </th>
-                  <td class="r"><NuxtLink :to="row.engine ? `/sites/${id}/issues?engine=${row.engine}` : `/sites/${id}/issues`">{{ fmtInt(row.n) }}<span class="sr-only"> failed checks: {{ row.label }}</span></NuxtLink></td>
+                  <td class="r"><NuxtLink :to="row.engine ? `/sites/${id}/issues?owner=all&engine=${row.engine}` : `/sites/${id}/issues?owner=all`">{{ fmtInt(row.n) }}<span class="sr-only"> failed checks: {{ row.label }}</span></NuxtLink></td>
                   <td class="r share">{{ row.share.toFixed(0) }}%<span class="sharebar" aria-hidden="true"><span :data-engine="row.engine || 'both'" :style="{ width: `${row.share}%` }" /></span></td>
                 </tr>
               </tbody>

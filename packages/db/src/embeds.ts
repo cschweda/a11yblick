@@ -9,26 +9,29 @@ import { storedNotes } from "./stored.ts";
 // by the frame's host, the one thing a scan keeps of it. Read from what was
 // found: nothing here changes a result or a score.
 
-/** Names people know, for the hosts they come from. A host that is not here is shown as it is. */
-const NAMES: [suffix: string, name: string][] = [
-  ["youtube.com", "YouTube"],
-  ["youtube-nocookie.com", "YouTube"],
-  ["vimeo.com", "Vimeo"],
-  ["arcgis.com", "ArcGIS"],
-  ["public.tableau.com", "Tableau Public"],
+/** Names people know, for the hosts they come from, and what each usually supplies. A host that is not here is shown as it is. */
+const NAMES: [suffix: string, name: string, kind: string][] = [
+  ["youtube.com", "YouTube", "Video"],
+  ["youtube-nocookie.com", "YouTube", "Video"],
+  ["vimeo.com", "Vimeo", "Video"],
+  ["arcgis.com", "ArcGIS", "Map"],
+  ["public.tableau.com", "Tableau Public", "Data dashboard"],
   // The State of Illinois' own Tableau server: it says so in its answers.
-  ["public.data.illinois.gov", "Tableau"],
-  ["constantcontact.com", "Constant Contact"],
-  ["constantcontactpages.com", "Constant Contact"],
-  ["list-manage.com", "Mailchimp"],
-  ["app.powerbi.com", "Power BI"],
-  ["app.powerbigov.us", "Power BI"],
-  ["docs.google.com", "Google Docs"],
-  ["calendar.google.com", "Google Calendar"],
-  ["facebook.com", "Facebook"],
-  ["issuu.com", "Issuu"],
+  ["public.data.illinois.gov", "Tableau", "Data dashboard"],
+  ["constantcontact.com", "Constant Contact", "Email sign-up form"],
+  ["constantcontactpages.com", "Constant Contact", "Email sign-up form"],
+  ["list-manage.com", "Mailchimp", "Email sign-up form"],
+  ["app.powerbi.com", "Power BI", "Data dashboard"],
+  ["app.powerbigov.us", "Power BI", "Data dashboard"],
+  ["docs.google.com", "Google Docs", "Document or form"],
+  ["calendar.google.com", "Google Calendar", "Calendar"],
+  ["facebook.com", "Facebook", "Social media feed"],
+  ["issuu.com", "Issuu", "Publication"],
 ];
-export const supplierName = (host: string): string | null => NAMES.find(([suffix]) => host === suffix || host.endsWith(`.${suffix}`))?.[1] ?? null;
+const known = (host: string) => NAMES.find(([suffix]) => host === suffix || host.endsWith(`.${suffix}`));
+export const supplierName = (host: string): string | null => known(host)?.[1] ?? null;
+/** What this supplier usually supplies: a scan keeps where content is from, not what it is. */
+export const contentKind = (host: string): string => known(host)?.[2] ?? "Embedded content";
 
 /** The host of the frame a result is inside, or null when it is in the page itself. */
 export const frameOf = (notes: string | null | undefined): string | null => storedNotes(notes).find((n) => n.frame)?.frame ?? null;
@@ -93,6 +96,28 @@ export function countEmbedded(db: Db, siteId: number, read: () => readonly { pag
   }
   out.from = [...from].sort((a, b) => a.localeCompare(b, "en"));
   return out;
+}
+
+export interface ThirdParty {
+  /** pages with at least one such failure; a page can have failures of its own as well */
+  pages: number;
+  elements: number;
+  /** whose content it is: a known name, or the host */
+  from: string[];
+}
+/** The open, scored failures in content embedded from other addresses, and the occurrences they are. */
+export function thirdPartyFailures(db: Db, siteId: number): ThirdParty & { ids: number[] } {
+  const others = othersHost(db, siteId);
+  const rows = (
+    db
+      .prepare(`select o.id, o.page_id, n.body as notes from occurrences o join issues i on i.id = o.issue_id join engine_notes n on n.id = o.note_id
+        where i.site_id = ? and i.scored = 1 and i.state = 'open' and o.state = 'open' and n.body like '%"frame"%'`)
+      .all(siteId) as { id: number; page_id: number; notes: string | null }[]
+  ).flatMap((r) => {
+    const host = frameOf(r.notes);
+    return host && others(host) ? [{ id: r.id, page: r.page_id, from: supplierName(host) ?? host }] : [];
+  });
+  return { pages: new Set(rows.map((r) => r.page)).size, elements: rows.length, from: [...new Set(rows.map((r) => r.from))].sort((a, b) => a.localeCompare(b, "en")), ids: rows.map((r) => r.id) };
 }
 
 /** For each issue of a site whose every open element is in embedded content: the hosts it is from. */

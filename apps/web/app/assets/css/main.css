@@ -57,6 +57,8 @@
   --pass: #17692d;
   --fail: #b3261e;
   --caution: #764700;
+  /* Content from another supplier, which the site cannot fix: neither a failure of its own nor a question. */
+  --third: #5b21b6;
 
   --accent-over: color-mix(in srgb, var(--accent) 85%, black);
   --ui-primary: var(--accent);
@@ -100,6 +102,7 @@
   --pass: #6fd68a;
   --fail: #ff8f85;
   --caution: #f0b548;
+  --third: #c4a5ff;
 
   --accent-over: color-mix(in srgb, var(--accent) 85%, white);
   --ui-primary: var(--accent);
@@ -450,8 +453,11 @@ table.t .url { overflow-wrap: anywhere; min-width: 14rem; }
 .state[data-tone="bad"], .tone-bad, .tone-bad a { color: var(--fail); }
 .state[data-tone="good"], .tone-good, .tone-good a { color: var(--pass); }
 .state[data-tone="caution"], .tone-caution, .tone-caution a { color: var(--caution); }
+.tone-third, .tone-third a { color: var(--third); }
+.standing[data-kind="embedded"] { border-left-color: var(--third); }
+.standing[data-kind="embedded"] > strong { color: var(--third); }
 .state[data-tone] { font-weight: 600; }
-@media print { .state[data-tone], .tone-bad, .tone-good, .tone-caution, .tone-bad a, .tone-good a, .tone-caution a { color: inherit; } }
+@media print { .state[data-tone], .tone-bad, .tone-good, .tone-caution, .tone-bad a, .tone-good a, .tone-caution a, .tone-third, .tone-third a { color: inherit; } }
 .state::before { content: attr(data-mark); display: inline-block; width: 1.25em; }
 .tag { display: inline-block; border: 1px solid var(--rule); padding: 0 0.4rem; font-size: 0.75rem; line-height: 1.5; letter-spacing: 0.04em; white-space: nowrap; }
 .tag-strong { border-color: var(--fg); }
@@ -872,6 +878,7 @@ select.sel, input.inp, textarea.inp { max-width: 100%; }
 .subnav + .panel, .filters + .panel { margin-top: 1.5rem; }
 .panel.section, .panel.section:first-of-type { border-top: 3px solid var(--rule-strong); margin-top: 1.5rem; }
 .panel.section + .panel.section { margin-top: 0; }
+.panel.panel-third, .panel.section.panel-third, .panel.section.panel-third:first-of-type { border-top-color: var(--third); }
 .panel > :last-child, .panelstack > :last-child { margin-bottom: 0; }
 .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin: 0 0 1.25rem; align-items: start; }
 .panels-lead { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); margin-top: 1.5rem; }
@@ -893,6 +900,8 @@ table.t caption:not(.sr-only) { padding-left: 1rem; }
 table.t tbody:last-child tr:last-child > * { border-bottom: 0; }
 table.t tbody tr:hover td, table.t tbody tr:hover th { background: var(--panel-hover); }
 .panel a:hover, .tablewrap a:hover { color: var(--fg); }
+/* A link drawn as the main button has the button's text colour, not that of a link in text. */
+a.bg-primary, .panel a.bg-primary:is(:link, :visited, :hover) { color: var(--on-accent); }
 .panel .tablewrap { border: 0; border-top: 1px solid var(--panel-rule); border-bottom: 1px solid var(--panel-rule); }
 .panel table.t th:first-child, .panel table.t td:first-child { padding-left: 0.5rem; }
 .panel table.t th:last-child, .panel table.t td:last-child { padding-right: 0.5rem; }
@@ -919,9 +928,13 @@ table.t tr.break .muted { font-weight: 400; margin-left: 0.5rem; }
 .sitecard-name { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1.5rem; padding: 1rem 1.25rem 0.9rem; background: var(--bg-2); border-bottom: 1px solid var(--panel-rule); }
 .sitecard-name h2 { font-size: 1.75rem; margin: 0; overflow-wrap: anywhere; }
 .sitecard-name p { margin: 0; overflow-wrap: anywhere; }
-.sitecard-figures { display: grid; grid-template-columns: 1.25fr 1.05fr 1.2fr 1.1fr 0.85fr 0.95fr; margin: 0; }
+/* Seven cells: four, then three. */
+.sitecard-figures { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); margin: 0; }
+.sitecard-figures > div { grid-column: span 3; }
+.sitecard-figures > div:nth-child(n + 5) { grid-column: span 4; border-top: 1px solid var(--panel-rule); }
 .sitecard-figures > div { padding: 0.9rem 1.25rem 1rem; min-width: 0; }
 .sitecard-figures > div + div { border-left: 1px solid var(--panel-rule); }
+.sitecard-figures > div:nth-child(5) { border-left: 0; }
 .sitecard-figures dt { font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin-bottom: 0.5rem; }
 .sitecard-figures dd { margin: 0; }
 .sitecard-figures dd + dd { margin-top: 0.4rem; }
@@ -951,13 +964,16 @@ table.t tr.break .muted { font-weight: 400; margin-left: 0.5rem; }
 .sitecard-scans > .bar { flex: 1 1 10rem; background: var(--rule); }
 @media (max-width: 74rem) {
   .sitecard-figures { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .sitecard-figures > div:nth-child(n) { grid-column: auto; }
+  .sitecard-figures > div:nth-child(even) { border-left: 1px solid var(--panel-rule); }
   .sitecard-figures > div:nth-child(odd) { border-left: 0; }
   .sitecard-figures > div:nth-child(n + 3) { border-top: 1px solid var(--panel-rule); }
   .sitecard-figures > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @media (max-width: 30rem) {
   .sitecard-figures { grid-template-columns: minmax(0, 1fr); }
-  .sitecard-figures > div + div { border-left: 0; border-top: 1px solid var(--panel-rule); }
+  .sitecard-figures > div:nth-child(n + 2) { border-left: 0; border-top: 1px solid var(--panel-rule); }
+  .sitecard-figures > div:last-child:nth-child(odd) { grid-column: auto; }
   .panel .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 1rem; }
   .panel .facts dt, .panel .facts dd { overflow-wrap: anywhere; letter-spacing: 0.06em; }
   .panel .facts dd { letter-spacing: 0; }
@@ -1054,7 +1070,7 @@ table.t tr.break .muted { font-weight: 400; margin-left: 0.5rem; }
   table.t tr > :first-child, .panel table.t tr > :first-child { padding-left: 0; }
   table.t tr > :last-child, .panel table.t tr > :last-child { padding-right: 0; }
   /* White paper takes the light theme's colours, whichever theme is on screen. */
-  .dark { --pass: #17692d; --fail: #b3261e; --caution: #764700; --line: #000000; --data: #244698; --alfa: #812258; --axe: #1c7e7e; }
+  .dark { --pass: #17692d; --fail: #b3261e; --caution: #764700; --third: #5b21b6; --line: #000000; --data: #244698; --alfa: #812258; --axe: #1c7e7e; }
 }
 
 /* The notice that automated testing is only part of a review: wherever a score stands. */

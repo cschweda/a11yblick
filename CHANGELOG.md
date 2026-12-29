@@ -6,6 +6,22 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.77] - 2026-12-29
+
+### Changed
+
+- **"No scan is running. No Netlify rebuild is running."** is what the top of the Sites screen says when nothing is. As before, it knows of rebuilds that were started from a11yblick.
+- **Third-party content issues have a cell of their own,** on each site's card and overview. What fails inside a map, a chart, a video or a form from another address was counted under "Pages with failures", as if the site's own staff could repair it. "Pages with failures", "Elements to fix" and the groups now count only the site's own content and code. The new cell says how many elements fail in third-party content, on how many pages and whose it is, and opens the report about it. A page with both kinds is in both. **No score changes:** visitors meet that content on the page, so it still counts, and the cell says so.
+- **The issues list and the reports show what the site can fix, and nothing else, unless asked.** "Whose" on the issues list starts at "The site's own"; third-party content can be chosen, alone or with the rest. "Fix first" and the site's full CSV leave it out too. In the CSV for every site, "whose" names the supplier and says who can fix it.
+- **Who can fix third-party content is said in the same words everywhere:** only whoever made or supplies it. It used to say that only the supplier could, which left out a map or a chart that the organization made with a supplier's tool.
+
+### Added
+
+- **A page for third-party content on every site,** opened from the Sites screen: each failure in such content with its page, its site and its supplier, and the content in which no failure was recorded. It can be downloaded (CSV), as can each site's own list.
+- **A report on third-party content to attach to an e-mail,** for each site or for one supplier's content: a Word document with each page's address and title, the type of content, its supplier, each issue and what has to change, for an author or the head of a unit who has never seen this app.
+- **Third-party content has a color of its own, purple,** apart from red (a failure of the site's own) and amber (a person has to look). A word always stands with it.
+- **Scans record each page's title,** with any e-mail address or phone number in it covered.
+
 ## [1.0.76] - 2026-12-29
 
 ### Fixed
