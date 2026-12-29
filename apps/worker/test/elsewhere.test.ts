@@ -1,4 +1,8 @@
-import { recordElsewhere, requestScan, elsewhereList } from "@a11yblick/db";
+import { contentPictureAt, readContentPicture, recordElsewhere, requestScan, elsewhereList } from "@a11yblick/db";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { jpegSize } from "../../../packages/db/src/docx.ts";
 import { chromium } from "playwright";
 import type { Browser } from "playwright";
 import { loadRuleMap, loadTrust } from "@a11yblick/scan-core";
@@ -21,6 +25,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser.close();
   await r.close();
+  rmSync(root, { recursive: true });
 });
 const answered = () =>
   new Proxy(browser, {
@@ -36,7 +41,8 @@ const answered = () =>
       };
     },
   });
-const options = () => ({ db: r.db, browsers: { use: (work: (b: Browser) => unknown) => work(answered()) } as never, map: loadRuleMap(), trust: loadTrust(), log: () => {}, net: { allowPrivateHosts: true, fetch: (async () => new Response(robots, { headers: { "content-type": "text/plain" } })) as typeof fetch } });
+const root = mkdtempSync(join(tmpdir(), "elsewhere-"));
+const options = () => ({ db: r.db, shots: root, browsers: { use: (work: (b: Browser) => unknown) => work(answered()) } as never, map: loadRuleMap(), trust: loadTrust(), log: () => {}, net: { allowPrivateHosts: true, fetch: (async () => new Response(robots, { headers: { "content-type": "text/plain" } })) as typeof fetch } });
 
 describe("content on another service", () => {
   it("is what a scan noted, and is opened at its own address", { timeout: 60_000 }, async () => {
@@ -51,6 +57,9 @@ describe("content on another service", () => {
     expect(await testElsewhere(options())).toBe(STORY);
     expect(elsewhereList(r.db, r.siteId)[0]).toMatchObject({ title: "A story", problem: null, failures: [{ check: "form-label", elements: 1 }] });
     expect(opened).toContain(STORY);
+    const id = elsewhereList(r.db, r.siteId)[0]!.id;
+    expect(contentPictureAt(root, r.siteId, id)).not.toBeNull();
+    expect(jpegSize(readContentPicture(r.db, root, r.siteId, id)!)).toMatchObject({ width: 1280 });
     expect(issues()).toBe(before);
   });
 

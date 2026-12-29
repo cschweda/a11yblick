@@ -1,3 +1,4 @@
+import { elsewhereList, elsewhereName } from "./elsewhere.ts";
 import { createHash } from "node:crypto";
 import { loadRuleMap } from "@a11yblick/scan-core/light";
 import { checkHelp, faultHelp } from "./help.ts";
@@ -32,6 +33,11 @@ const faultTitle = (check: string) => faultHelp(check, ruleTitle(check)).title;
 export function noteSubject(db: Db, siteId: number, kind: NoteAbout, id: string, root: string): Subject | null {
   if (kind === "site") return { kind, id: "", what: "The site as a whole", check: null, pageUrl: null, foundAt: null };
   if (kind === "supplier") {
+    if (id.includes("/")) {
+      // One item published on another service (design §10.9): known by its own address.
+      const item = elsewhereList(db, siteId).find((c) => c.url === id);
+      return item ? { kind, id, what: `${elsewhereName(item)}, ${item.url}`, check: null, pageUrl: null, foundAt: null } : null;
+    }
     const report = othersReport(db, siteId, root);
     const source = report.sources.find((s) => s.host === id) ?? report.noFailure.find((s) => s.host === id);
     return source ? { kind, id, what: `Content supplied by ${source.name ? `${source.name} (${source.host})` : source.host}`, check: null, pageUrl: null, foundAt: null } : null;

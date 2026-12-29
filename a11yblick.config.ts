@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.82",
+  version: "1.0.83",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -1041,8 +1041,11 @@ const YOUTUBE = "https://www.youtube.com/watch?v=$1";
  * not opened.
  */
 export const elsewhere = {
-  /** The longest the test of one item may take. Nobody waits for it, and a long story map needs minutes on a small server. */
-  pageMs: 600_000,
+  /**
+   * The longest the test of one item may take. Short, by the owner's decision of December 29, 2026: the list is
+   * for the author, who has to check each item in any case, and the test is an extra.
+   */
+  pageMs: 120_000,
   services: [
     { host: "storymaps.arcgis.com", path: "^/(?:stories|collections|briefings)/\\w+", name: "ArcGIS", kind: "Story map" },
     { host: "experience.arcgis.com", path: "^/experience/\\w+", name: "ArcGIS", kind: "Map" },
@@ -1066,11 +1069,39 @@ export const elsewhere = {
   ] as readonly ContentService[],
   /** Items kept for one site, at most. */
   perSite: 2_000,
-  /** Each is tested again after so many days; sooner when the last try could not test it. It is listed all the while: finding it matters more than testing it. */
+  /** Each is opened again after so many days, whether or not it could be tested. */
   testAgainDays: 7,
-  tryAgainDays: 1,
   /** How many of them a site's card names; the rest are on the site's own list. */
   onCard: 3,
+  /** The picture of the top of an item, and how many of them one report holds: more make a file that cannot be e-mailed. */
+  picture: { heightPx: 900, maxBytes: 3 * MB, perReport: 60 },
+  /**
+   * What the report tells the author of an item to check it with: first the
+   * supplier's own guidance, by the name of the service, then extensions for
+   * a browser, which test what is open on the author's own screen, however
+   * slow it is. Each address was opened on December 29, 2026.
+   */
+  checking: {
+    guides: {
+      ArcGIS: [
+        { text: "Esri: accessibility guidance and checklist for ArcGIS StoryMaps", url: "https://doc.esri.com/en/arcgis-storymaps/latest/learn/accessibility-guidance.html" },
+        { text: "Esri: accessibility conformance reports, by product", url: "https://www.esri.com/en-us/legal/accessibility/conformance-reports" },
+      ],
+      Tableau: [
+        { text: "Tableau: build dashboards for accessibility", url: "https://help.tableau.com/current/pro/desktop/en-us/accessibility_dashboards.htm" },
+        { text: "Tableau: build data views for accessibility", url: "https://help.tableau.com/current/pro/desktop/en-us/accessibility_overview.htm" },
+      ],
+      "Power BI": [{ text: "Microsoft: design Power BI reports for accessibility", url: "https://learn.microsoft.com/en-us/power-bi/create-reports/desktop-accessibility-creating-reports" }],
+      YouTube: [{ text: "YouTube: add subtitles and captions", url: "https://support.google.com/youtube/answer/2734796" }],
+      Vimeo: [{ text: "Vimeo: add captions or subtitles to a video", url: "https://help.vimeo.com/hc/en-us/articles/21956884955537" }],
+      "Google Docs": [{ text: "Google: make a document, presentation, sheet or video more accessible", url: "https://support.google.com/docs/answer/6199477" }],
+    } as Readonly<Record<string, readonly { text: string; url: string }[]>>,
+    extensions: [
+      { name: "Siteimprove Accessibility Checker", for: "Chrome, Edge and Firefox", url: "https://www.siteimprove.com/why-siteimprove/integrations/browser-extensions/" },
+      { name: "WAVE", for: "Chrome, Edge and Firefox", url: "https://wave.webaim.org/extension/" },
+      { name: "Accessibility Insights for Web", for: "Chrome and Edge", url: "https://accessibilityinsights.io/docs/web/overview/" },
+    ],
+  },
   /** The pause between two tests: these are other people's servers. */
   pauseMs: 10_000,
 } as const;

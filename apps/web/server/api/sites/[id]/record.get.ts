@@ -13,5 +13,5 @@ export default heavyHandler(async (event) => {
   if (!found) return fail(404, "Not found.");
   // Each open finding with the addresses of the first pages it is on.
   const where = lib.issuePages(db, found.findings.flatMap((g) => g.issues.map((i) => i.id)));
-  return { ...found, where, canEdit, scanning, progress: { ended, completed } };
+  return { ...found, content: lib.elsewhereOnRecord(db, siteId), where, canEdit, scanning, progress: { ended, completed } };
 });

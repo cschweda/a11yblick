@@ -3,7 +3,7 @@
 import type { ElsewhereItem, OthersReport } from "@a11yblick/db";
 
 const id = Number(useRoute().params.id);
-const { data, refresh } = await usePageData<{ site: { id: number; name: string; baseUrl: string } ; elsewhere: ElsewhereItem[]; canEdit: boolean } & OthersReport>(`/api/sites/${id}/others`);
+const { data, refresh } = await usePageData<{ site: { id: number; name: string; baseUrl: string } ; elsewhere: (ElsewhereItem & { pictureAt: string | null })[]; canEdit: boolean } & OthersReport>(`/api/sites/${id}/others`);
 const mayShare = useMayShare();
 const mayDownload = useMayDownload();
 const untitled = computed(() => new Set([...data.value.sources, ...data.value.noFailure].flatMap((s) => s.pages.filter((p) => p.title === null).map((p) => p.id))).size);
@@ -16,13 +16,13 @@ const untitled = computed(() => new Set([...data.value.sources, ...data.value.no
       <h2 id="oth-h"><template v-if="data.pages">{{ plural(data.pages, "page") }} cannot reach 100 because of content from other suppliers</template><template v-else>The automated tests record no failure in content from other suppliers</template></h2>
       <ThirdPartyWhose />
       <p>The scanner knows such content by the address it comes from. <NuxtLink to="/third-party">Third-party content on every site</NuxtLink> is listed together.</p>
-      <p v-if="data.elsewhere.length">A story map, a dashboard, a video or a form that the site links to or shows is also <a href="#else-h">listed by itself</a>, and tested at its own address where that is possible. Other websites that the site links to are neither listed nor tested.</p>
+      <p v-if="data.elsewhere.length">A story map, a dashboard, a video or a form that the site links to or shows is also <a href="#else-h">listed by itself</a>, for its author to check. Other websites that the site links to are neither listed nor tested.</p>
       <p v-else>Other websites that the site links to are not tested. <NuxtLink to="/check">Check one page</NuxtLink> can test a page by its address.</p>
       <p class="small muted">Scans record where such content is on a page since version 1.0.39. A page scanned before then shows no picture of it here, and content with no failure is not listed for it.</p>
     </section>
     <section v-if="mayDownload && (data.sources.length || data.noFailure.length || data.elsewhere.some((c) => c.ours !== false))" class="section panel panel-third noprint" aria-labelledby="mail-h">
       <h2 id="mail-h">A report to e-mail</h2>
-      <p>A Word document to attach to an e-mail to the author or the head of the unit. For each page it has the address, the title, the type of content, its supplier, each issue and what has to change. It explains itself to a reader who has never seen this app.</p>
+      <p>A Word document to attach to an e-mail to the author or the head of the unit. For each page it has the address, the title, the type of content, its supplier, each issue and what has to change. For content on another service it also has a picture, and what to check it with. It explains itself to a reader who has never seen this app.</p>
       <p class="actions"><UButton :to="`/api/sites/${id}/others.docx`" external download>Download the report (Word)</UButton> <UButton :to="`/api/sites/${id}/export/third-party-content.csv`" external download color="neutral" variant="outline">Download the list (CSV)</UButton></p>
       <p v-if="data.sources.length + data.noFailure.length > 1" class="small">Only the content from: <template v-for="(s, nth) in [...data.sources, ...data.noFailure]" :key="s.host">{{ nth ? " · " : "" }}<a :href="`/api/sites/${id}/others.docx?from=${encodeURIComponent(s.host)}`" download>{{ s.name ?? s.host }}<span class="sr-only"> (Word)</span></a></template></p>
       <p v-if="untitled" class="small muted">Page titles are recorded since version 1.0.77. {{ plural(untitled, "page") }} here {{ untitled === 1 ? "has" : "have" }} none until the next scan reads {{ untitled === 1 ? "it" : "them" }}.</p>

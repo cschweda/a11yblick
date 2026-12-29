@@ -92,7 +92,7 @@ describe("what is left to fix, the site's own and other companies'", () => {
     const { failing } = siteOverview(db, site);
     expect(failing).toMatchObject({ pages: 3, elements: 5, content: expect.any(Number) });
     expect(failing.content + failing.code + failing.other).toBe(5);
-    expect(failing.thirdParty).toEqual({ pages: 2, elements: 3, from: ["charts.example", "YouTube"], elsewhere: { items: 0, failing: 0, notScanned: 0, first: [] } });
+    expect(failing.thirdParty).toEqual({ pages: 2, elements: 3, from: ["charts.example", "YouTube"], elsewhere: { waiting: 0, passed: 0, failing: 0, notScanned: 0, first: [] } });
     expect(siteSummaries(db, null)[0]!.failing).toEqual(failing);
     // The score is not touched: the page with only somebody else's failure still fails.
     expect(siteOverview(db, site).score.failed).toBe(4);
@@ -124,7 +124,7 @@ describe("what is left to fix, the site's own and other companies'", () => {
     expect(lines).toHaveLength(3);
     expect(lines[1]).toMatch(/https:\/\/one\.test\/a,Page \/a <b> [^,]*,Video,YouTube,www\.youtube\.com,fails,.*,2,.*Only whoever made or supplies the content,yes,/);
     expect(lines[2]).toMatch(/https:\/\/one\.test\/b,Page \/b <b> [^,]*,Map,ArcGIS,storymaps\.arcgis\.com,no failure recorded/);
-    expect([...exportOthers(db, [], root).lines]).toHaveLength(1);
+    expect([...exportOthers(db, [], root).lines]).toEqual([expect.any(String), expect.stringContaining("NOTHING IS LISTED")]);
     const report = [...exportReport(db, site).lines];
     expect(report.filter((l) => l.includes("third party: YouTube"))).toHaveLength(2);
     expect([...exportReport(db, site, { owner: "own" }).lines]).toHaveLength(2);

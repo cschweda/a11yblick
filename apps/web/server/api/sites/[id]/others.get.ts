@@ -6,5 +6,5 @@ import { siteOf } from "../../../utils/http";
 export default heavyHandler(async (event) => {
   const { site, siteId, canEdit } = await siteOf(event);
   const { db, lib, shots } = await core();
-  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, ...lib.othersReport(db, siteId, shots), elsewhere: lib.elsewhereList(db, siteId), canEdit };
+  return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, ...lib.othersReport(db, siteId, shots), elsewhere: lib.elsewhereList(db, siteId).map((c) => ({ ...c, pictureAt: lib.contentPictureAt(shots, siteId, c.id) })), canEdit };
 });

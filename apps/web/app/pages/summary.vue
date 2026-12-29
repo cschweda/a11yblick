@@ -144,8 +144,8 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
           <div v-if="site.elsewhere.items" class="pub-files">
             <h3 class="label">Content on other services<span class="sr-only">: {{ site.name }}</span></h3>
             <p class="pub-change">{{ plural(site.elsewhere.items, "item") }}</p>
-            <p>These pages link to, or show, story maps, dashboards, videos or forms that are published on another service. <template v-if="site.elsewhere.tested === 0">None has been tested at its own address.</template><template v-else>Tested at their own address: {{ fmtInt(site.elsewhere.tested) }}. <strong>With failures of WCAG 2.1 A or AA there: {{ fmtInt(site.elsewhere.failing) }}.</strong></template><template v-if="site.elsewhere.items > site.elsewhere.tested"> Not scanned, and for a person to check: {{ fmtInt(site.elsewhere.items - site.elsewhere.tested) }}.</template></p>
-            <p class="small muted">Such a failure is not in this site’s score, which covers the site’s own pages and what is shown on them. Only whoever made or supplies the content can correct it.</p>
+            <p>These pages link to, or show, story maps, dashboards, videos or forms that are published on another service. The author of each has to confirm that it meets WCAG 2.1 A and AA. <strong>Confirmed so far: {{ fmtInt(site.elsewhere.confirmed) }}.</strong><template v-if="site.elsewhere.items > site.elsewhere.confirmed"> Of the others, {{ fmtInt(site.elsewhere.tested) }} could be tested at their own address, and {{ fmtInt(site.elsewhere.failing) }} of those {{ site.elsewhere.failing === 1 ? "has" : "have" }} failures of WCAG 2.1 A or AA there.</template></p>
+            <p class="small muted">None of this is in this site’s score, which covers the site’s own pages and what is shown on them. Only whoever made or supplies the content can correct it.</p>
           </div>
         </div>
       </section>

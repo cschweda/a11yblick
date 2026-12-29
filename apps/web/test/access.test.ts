@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { cancelRequest, recordFiles, auth, createSite, deleteSite, finishScan, openDb, requestScan, saveHomePicture, saveProofPicture, startScan, storePage } from "@a11yblick/db";
+import { cancelRequest, recordElsewhere, recordFiles, auth, createSite, deleteSite, finishScan, openDb, requestScan, saveHomePicture, saveProofPicture, startScan, storePage } from "@a11yblick/db";
 import { loadRuleMap } from "@a11yblick/scan-core";
 import config from "../../../a11yblick.config.ts";
 import type { Db } from "@a11yblick/db";
@@ -1349,6 +1349,39 @@ describe("notes", () => {
     const { link } = (await (await call(`/api/sites/${siteA}/shared`, { as: who.editor, method: "POST", body: { report: "others" } })).json()) as { link: string };
     const token = link.split("/").at(-1)!;
     for (const path of [`/shared/${token}`, `/api/shared/${token}`, "/summary", "/api/public/summary"]) expect(await (await call(path)).text(), path).not.toContain("will not fix");
+  });
+});
+
+// After the tests that count notes and ledger entries: its scan, its page and its permanent notes stay.
+describe("content on another service, passed by hand", () => {
+  it("needs its author's address and a note, may be taken back, and keeps every note", async () => {
+    const tell = (as: Parameters<typeof call>[1] extends { as?: infer W } | undefined ? W : never, body: unknown) => call(`/api/sites/${siteA}/elsewhere`, { as, method: "POST", body });
+    // Passed by hand: only with the author's address and a note, and the note stays when the pass is taken back.
+    // Listed only where a page that was scanned leads to it.
+    const url = "https://a.example.org/leads-elsewhere";
+    const scan = startScan(db, siteA, { type: "full", trigger: "user", versions: { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never, pagesFound: 1, state: "scanning" });
+    storePage(db, siteA, scan, { url, status: "scanned", statusReason: null, httpStatus: 200, title: "", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [], findings: [], score: { criteria: [{ criterion: "1.1.1", outcome: "passed" }], passed: 1, failed: 0, needsReview: 0, notApplicable: 0 } } as never, { map: loadRuleMap(), versionsChanged: false });
+    finishScan(db, scan, "completed");
+    const page = (db.prepare("select id from pages where site_id = ? and url = ?").get(siteA, url) as { id: number }).id;
+    recordElsewhere(db, siteA, page, ["https://storymaps.arcgis.com/stories/8607e513363e49f5b02a6e7d8a82432a"]);
+    const read = async (as: Who) => ((await (await call(`/api/sites/${siteA}/others`, { as })).json()) as { elsewhere: { id: number; url: string; verified: { author: string; by: string } | null }[] }).elsewhere[0]!;
+    const { id, url: content } = await read(who.viewer);
+    const word = { id, say: "verified", author: "maker@example.org", said: "It meets WCAG 2.1 A and AA." };
+    expect((await tell(who.viewer, word)).status).toBe(403);
+    expect((await tell(who.editor, { ...word, author: "" })).status).toBe(400);
+    expect((await tell(who.editor, { ...word, said: " " })).status).toBe(400);
+    expect((await read(who.viewer)).verified).toBeNull();
+    expect((await tell(who.editor, word)).status).toBe(200);
+    expect((await tell(who.editor, { ...word, said: "Checked again after the spring update." })).status).toBe(200);
+    expect((await read(who.viewer)).verified).toMatchObject({ author: "maker@example.org" });
+    for (const path of ["record", "approvals"]) expect(await (await call(`/api/sites/${siteA}/${path}`, { as: who.viewer })).text(), path).toContain("Checked again after the spring update.");
+    expect((await tell(who.editor, { id, say: "not-verified" })).status).toBe(200);
+    expect((await read(who.viewer)).verified).toBeNull();
+    const notes = ((await (await call(`/api/sites/${siteA}/notes?about=${encodeURIComponent(`supplier:${content}`)}`, { as: who.viewer })).json()) as { notes: { person: string; body: string }[] }).notes;
+    expect(notes.map((n) => n.person)).toEqual(["maker@example.org", "maker@example.org"]);
+    expect(notes[1]!.body).toContain("Checked again after the spring update.");
+    expect((await call(`/api/sites/${siteA}/content-picture?content=${id}`, { as: who.viewer })).status).toBe(404);
+    expect((await call(`/api/sites/${siteA}/content-picture?content=${id}`)).status).toBe(401);
   });
 });
 

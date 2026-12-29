@@ -86,7 +86,7 @@ describe("the overview and the one score", () => {
     expect(site!.openIssues.content + site!.openIssues.code + site!.openIssues.other).toBe(issueList(r.db, r.siteId).total);
     // What is affected, not how many groups it was sorted into: pages and elements, each once.
     const rows = r.db.prepare("select o.page_id, i.check_id, i.owner from occurrences o join issues i on i.id = o.issue_id where i.site_id = ? and i.scored = 1 and i.state = 'open' and o.state = 'open'").all(r.siteId) as { page_id: number; check_id: string; owner: string }[];
-    expect(site!.failing).toEqual({ pages: new Set(rows.map((o) => o.page_id)).size, elements: rows.length, groups: issueList(r.db, r.siteId).total, problems: new Set(rows.map((o) => o.check_id)).size, content: rows.filter((o) => o.owner === "likely content").length, code: rows.filter((o) => o.owner === "likely code").length, other: rows.filter((o) => !["likely content", "likely code"].includes(o.owner)).length, thirdParty: { pages: 0, elements: 0, from: [], elsewhere: { items: 0, failing: 0, notScanned: 0, first: [] } }, fixed: { pages: 0, elements: 0, groups: 0, notReported: 0 } });
+    expect(site!.failing).toEqual({ pages: new Set(rows.map((o) => o.page_id)).size, elements: rows.length, groups: issueList(r.db, r.siteId).total, problems: new Set(rows.map((o) => o.check_id)).size, content: rows.filter((o) => o.owner === "likely content").length, code: rows.filter((o) => o.owner === "likely code").length, other: rows.filter((o) => !["likely content", "likely code"].includes(o.owner)).length, thirdParty: { pages: 0, elements: 0, from: [], elsewhere: { waiting: 0, passed: 0, failing: 0, notScanned: 0, first: [] } }, fixed: { pages: 0, elements: 0, groups: 0, notReported: 0 } });
     expect(siteOverview(r.db, r.siteId).failing).toEqual(site!.failing);
     expect(site!.failing.pages).toBe(14); // the footer's defect alone is on every page
     expect(site!.failing.elements).toBeGreaterThan(issueList(r.db, r.siteId).total);
@@ -492,7 +492,7 @@ describe("CSV exports", () => {
     expect(text(exportPages(r.db, r.siteId).lines).trimEnd().split("\r\n").length).toBe(pageList(r.db, r.siteId).total + 1);
     expect(text(exportCriteria(r.db, r.siteId).lines).trimEnd().split("\r\n").length).toBe(scoredCriteria(loadRuleMap()).length + 1);
     const occurrences = text(exportOccurrences(r.db, r.siteId).lines);
-    expect(occurrences.split("\r\n")[0]).toBe("\uFEFFissue id,check,page URL,element path,HTML (redacted),found by,engines,state,first seen,last seen");
+    expect(occurrences.split("\r\n")[0]).toBe("\uFEFFissue id,check,page URL,element path,HTML (redacted),found by,engines,state,first seen,last seen,about this file");
   });
 
   it("does not let a page's markup run as a spreadsheet formula", () => {
@@ -569,7 +569,7 @@ describe("the report CSV", () => {
     const report = exportReport(r.db, r.siteId, {}, new Date("2026-12-18T12:00:00Z"));
     expect(report.filename).toBe("a11yblick-harbor-county-library-report-2026-12-18.csv");
     const lines = text(report.lines).trimEnd().split("\r\n");
-    expect(lines[0]).toBe("\uFEFFsite,site address,page URL,WCAG success criteria,criterion names,level,counts toward the score,issue id,issue,check,what's wrong,how to fix,whose,severity,element path,HTML (redacted),found by,engines,state,label,first seen on this page,last seen on this page,help URL,what the engines said");
+    expect(lines[0]).toBe("\uFEFFsite,site address,page URL,WCAG success criteria,criterion names,level,counts toward the score,issue id,issue,check,what's wrong,how to fix,whose,severity,element path,HTML (redacted),found by,engines,state,label,first seen on this page,last seen on this page,help URL,what the engines said,about this file");
     const open = issueList(r.db, r.siteId, { limit: 500 }).all.reduce((n, i) => n + i.openOccurrences, 0);
     expect([...exportReport(r.db, r.siteId).lines]).toHaveLength(open + 1);
     expect(open).toBeGreaterThan(0);
@@ -630,8 +630,8 @@ describe("the report CSV", () => {
     const one = text(exportReport(r.db, r.siteId, { scored: "all" }).lines).trimEnd().split("\r\n");
     expect(all.length).toBe(one.length);
     expect(exportReportAll(r.db, null, new Date("2026-12-18T12:00:00Z")).filename).toBe("a11yblick-all-sites-report-2026-12-18.csv");
-    expect(text(exportReportAll(r.db, []).lines).trimEnd().split("\r\n")).toHaveLength(1);
-    expect(text(exportReportAll(r.db, [r.siteId + 999]).lines).trimEnd().split("\r\n")).toHaveLength(1);
+    expect(text(exportReportAll(r.db, []).lines).trimEnd().split("\r\n")).toEqual([expect.any(String), expect.stringContaining("NOTHING IS LISTED")]);
+    expect(text(exportReportAll(r.db, [r.siteId + 999]).lines).trimEnd().split("\r\n")).toEqual([expect.any(String), expect.stringContaining("NOTHING IS LISTED")]);
   });
 });
 
@@ -710,7 +710,7 @@ describe("the needs review CSV", () => {
     const filter = { verdict: "unreviewed", standard: "aa" } as const;
     const once = [...exportReview(r.db, r.siteId, filter, true, new Date("2026-12-18T12:00:00Z")).lines];
     expect(exportReview(r.db, r.siteId, filter, true, new Date("2026-12-18T12:00:00Z")).filename).toBe("a11yblick-harbor-county-library-needs-review-2026-12-18.csv");
-    expect(once[0]).toBe("\uFEFFsite,page URL,pages it is on,other pages (the first few),WCAG success criteria,check,issue,why it is uncertain,what's wrong if it fails,how to fix,element path,HTML (redacted),measured contrast,keyboard focus,what the engines said,verdict,reviewer,note,help URL\r\n");
+    expect(once[0]).toBe("\uFEFFsite,page URL,pages it is on,other pages (the first few),WCAG success criteria,check,issue,why it is uncertain,what's wrong if it fails,how to fix,element path,HTML (redacted),measured contrast,keyboard focus,what the engines said,verdict,reviewer,note,help URL,about this file\r\n");
     expect(once).toHaveLength(reviewGroups(r.db, r.siteId, filter).total + 1);
     expect([...exportReview(r.db, r.siteId, filter, false).lines]).toHaveLength(reviewList(r.db, r.siteId, filter).total + 1);
     expect(once.length).toBeGreaterThan(1);

@@ -31,7 +31,9 @@ function store(db: Db, site: number, scanId: number, n: number) {
     findings: Array.from({ length: 24 }, (_, i) => [finding("needsReview", i), finding("failed", i)]).flat(),
   } as never, { map: loadRuleMap(), versionsChanged: false });
 }
-const lines = (file: Csv | null) => [...file!.lines].slice(1);
+/** The rows, without the row of a file in which nothing is listed, and without what the first says of the file, which carries the time it was made. */
+const lines = (file: Csv | null) => rowsOf([...file!.lines]);
+const rowsOf = (all: string[]) => all.slice(1).filter((line) => !line.includes("NOTHING IS LISTED")).map((line) => line.replace(/"This file was made by a11yblick.*"\r\n$/s, "\r\n"));
 /** A file read up to its `n`th row, then the rest after `then`. */
 function interrupted(file: Csv, n: number, then: () => void): string[] {
   const it = file.lines[Symbol.iterator]();
@@ -40,7 +42,7 @@ function interrupted(file: Csv, n: number, then: () => void): string[] {
     got.push(next.value);
     if (got.length === n + 1) then();
   }
-  return got.slice(1);
+  return rowsOf(got);
 }
 /** page and element of a row of the needs review file */
 const place = (line: string) => /^One,([^,]+),.*?(\/a\[\d+\])/.exec(line)!.slice(1).join(" ");
@@ -105,7 +107,7 @@ describe("the needs review file", () => {
     }
   });
 
-  it("is a header alone for a site with nothing in it", () => {
+  it("has no row for a site with nothing in it", () => {
     const { db } = rig();
     const empty = upsertSite(db, { name: "Empty", baseUrl: "https://empty.test/" }).id;
     for (const once of [true, false]) expect(lines(exportReview(db, empty, {}, once))).toEqual([]);

@@ -182,7 +182,7 @@ export class Worker {
   private startElsewhere(): void {
     if (this.elsewhere || this.spot || this.sites.size > 0 || !this.options.askFiles) return;
     const { db } = this.options;
-    this.elsewhere = testElsewhere({ db, browsers: this.browsers, map: this.map, trust: this.trust, log: (event) => this.log(event), scan: { ...this.options.scan, ...(this.options.browser.proxy ? { proxy: this.options.browser.proxy } : {}) }, ...(this.options.net ? { net: this.options.net } : {}) })
+    this.elsewhere = testElsewhere({ db, ...(this.options.shots ? { shots: this.options.shots } : {}), browsers: this.browsers, map: this.map, trust: this.trust, log: (event) => this.log(event), scan: { ...this.options.scan, ...(this.options.browser.proxy ? { proxy: this.options.browser.proxy } : {}) }, ...(this.options.net ? { net: this.options.net } : {}) })
       .then((url) => (url ? new Promise<void>((resolve) => setTimeout(resolve, config.elsewhere.pauseMs).unref()) : undefined))
       .catch((error: unknown) => void this.log({ event: "elsewhere-failed", reason: error instanceof Error ? error.message : String(error) }))
       .finally(() => (this.elsewhere = null));

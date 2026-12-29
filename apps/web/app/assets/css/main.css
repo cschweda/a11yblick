@@ -440,6 +440,7 @@ table.t .url { overflow-wrap: anywhere; min-width: 14rem; }
 .state[data-tone="good"], .tone-good, .tone-good a { color: var(--pass); }
 .state[data-tone="caution"], .tone-caution, .tone-caution a { color: var(--caution); }
 .tone-third, .tone-third a { color: var(--third); }
+.contentpic { display: block; margin-top: 0.5rem; width: 240px; max-width: 100%; height: auto; border: 1px solid var(--rule); }
 /* Items on other services, by name, in a site's card. */
 .apart { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.35rem; overflow-wrap: anywhere; }
 .apart li { margin: 0; }

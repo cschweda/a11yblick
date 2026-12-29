@@ -1,12 +1,13 @@
+import config from "../../../a11yblick.config.ts";
 import { loadRuleMap } from "@a11yblick/scan-core/light";
 import { docx } from "./docx.ts";
-import type { Block } from "./docx.ts";
+import type { Block, Run } from "./docx.ts";
 import { checkHelp, faultHelp } from "./help.ts";
 import { elsewhereList, elsewhereName, elsewhereResult } from "./elsewhere.ts";
 import { contentKind, othersHost, supplierName } from "./embeds.ts";
 import type { ReportPicture } from "./images.ts";
 import type { Db } from "./open.ts";
-import { shotOf } from "./shots.ts";
+import { contentPictureAt, readContentPicture, shotOf } from "./shots.ts";
 import { storedNotes, storedTexts, stored } from "./stored.ts";
 import { csvFile, latestPages, understandingUrl } from "./views.ts";
 import type { Csv } from "./views.ts";
@@ -140,10 +141,10 @@ export function exportOthers(db: Db, siteIds: readonly number[], root: string, n
       for (const s of sources)
         for (const p of s.pages)
           for (const f of p.failures)
-            yield [site.name, site.base_url, p.url, p.title ?? "", s.kind, s.name ?? "", s.host, "fails", f.title, f.wrong, f.criteria.map((c) => `${c.id} ${c.title} (${c.level})`), f.elements, f.fix, "Only whoever made or supplies the content", "yes", f.said.join(" | "), "", "", ""];
-      for (const q of noFailure) for (const p of q.pages) yield [site.name, site.base_url, p.url, p.title ?? "", q.kind, q.name ?? "", q.host, "no failure recorded by the automated tests", "", "", "", 0, "", "Only whoever made or supplies the content", "", "", "", "", ""];
+            yield [site.name, site.base_url, p.url, p.title ?? "", s.kind, s.name ?? "", s.host, "fails", f.title, f.wrong, f.criteria.map((c) => `${c.id} ${c.title} (${c.level})`), f.elements, f.fix, "Only whoever made or supplies the content", "yes", f.said.join(" | "), "", "", "", "", "", "", "", ""];
+      for (const q of noFailure) for (const p of q.pages) yield [site.name, site.base_url, p.url, p.title ?? "", q.kind, q.name ?? "", q.host, "no failure recorded by the automated tests", "", "", "", 0, "", "Only whoever made or supplies the content", "", "", "", "", "", "", "", "", "", ""];
       for (const c of elsewhereList(db, site.id)) {
-        const tail = (said: string) => ["no: tested at its own address", said, c.url, c.testedAt ?? "", whose[String(c.ours) as "null"]];
+        const tail = (said: string) => ["no: tested at its own address", said, c.url, c.testedAt ?? "", whose[String(c.ours) as "null"], c.ours === false ? "" : c.verified ? "yes" : "not yet: its author has to verify it", c.verified?.author ?? "", c.verified?.said ?? "", c.verified?.by ?? "", c.verified?.at ?? ""];
         const result = c.ours === false ? "listed only: not published for this organization" : c.testedAt ? "no failure recorded by the automated tests" : c.problem ? `could not be scanned, needs a manual check (${c.problem})` : "not scanned yet, needs a manual check";
         for (const p of c.pages) {
           const head = [site.name, site.base_url, p.url, p.title ?? "", c.kind, c.name, c.host];
@@ -153,7 +154,7 @@ export function exportOthers(db: Db, siteIds: readonly number[], root: string, n
       }
     }
   }
-  return csvFile(name ?? "all-sites", "third-party-content", ["site", "site address", "page URL", "page title", "type of content", "supplier", "content loaded from", "result", "issue", "what's wrong", "WCAG success criteria", "elements", "what has to change", "who can fix it", "counts toward the score", "what the engines said", "address of content published elsewhere", "content tested on", "published for this organization"], rows(), now);
+  return csvFile(name ?? "all-sites", "third-party-content", ["site", "site address", "page URL", "page title", "type of content", "supplier", "content loaded from", "result", "issue", "what's wrong", "WCAG success criteria", "elements", "what has to change", "who can fix it", "counts toward the score", "what the engines said", "address of content published elsewhere", "content tested on", "published for this organization", "confirmed by its author", "author", "what the author confirmed", "passed by", "passed on"], rows(), now);
 }
 
 const n = (count: number, one: string, many = `${one}s`) => `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
@@ -166,6 +167,8 @@ const failTable = (failures: OthersFailure[]): Block => ({
   },
 });
 
+const HOW = "How to check this content";
+
 /**
  * The same as a Word document, to attach to an e-mail: for the person who
  * made or chose the content, who may know nothing of this app. For the whole
@@ -175,19 +178,32 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
   const site = db.prepare("select name, base_url from sites where id = ?").get(siteId) as { name: string; base_url: string } | undefined;
   const all = othersReport(db, siteId, root);
   const wanted = (s: { host: string }) => options.content === undefined && (options.host === undefined || s.host === options.host);
-  const apart = elsewhereList(db, siteId).filter((c) => c.ours !== false && (options.content === undefined ? wanted(c) : c.id === options.content));
+  const known = elsewhereList(db, siteId).filter((c) => c.ours !== false && (options.content === undefined ? wanted(c) : c.id === options.content));
+  // What its author has confirmed is settled, and is only listed.
+  const settled = known.filter((c) => c.verified);
+  const apart = known.filter((c) => !c.verified);
   const failing = apart.filter((c) => elsewhereResult(c) === "fails");
   const byHand = apart.filter((c) => elsewhereResult(c) === "not scanned");
   const sources = all.sources.filter(wanted);
   // Content that fails at its own address, or could not be scanned there, is not also listed as content without a failure.
-  const quiet = all.noFailure.filter(wanted).map((q) => ({ ...q, pages: q.pages.filter((p) => ![...failing, ...byHand].some((c) => c.host === q.host && c.pages.some((on) => on.id === p.id))) })).filter((q) => q.pages.length > 0);
-  if (!site || sources.length + quiet.length + apart.length === 0) return null;
+  const quiet = all.noFailure.filter(wanted).map((q) => ({ ...q, pages: q.pages.filter((p) => ![...failing, ...byHand, ...settled].some((c) => c.host === q.host && c.pages.some((on) => on.id === p.id))) })).filter((q) => q.pages.length > 0);
+  if (!site || sources.length + quiet.length + known.length === 0) return null;
   const fails = sources.length + failing.length > 0;
   const now = options.now ?? new Date();
   const day = (at: Date) => new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: options.timeZone }).format(at);
   const who = (s: { name: string | null; host: string }) => s.name ?? s.host;
   const pages = sources.flatMap((s) => s.pages.map((page) => ({ s, page }))).sort((a, b) => (a.page.url < b.page.url ? -1 : a.page.url > b.page.url ? 1 : 0));
   const on = (c: (typeof apart)[number]) => [{ bold: `On this website, from ${n(c.pages.length, "page")}: ` }, ...c.pages.slice(0, 10).flatMap((p, i) => [...(i ? ["; "] : []), { link: p.url }]), ...(c.pages.length > 10 ? [`; and ${n(c.pages.length - 10, "more page")}`] : []), "."];
+  let pictured = 0;
+  /** The top of an item as it looked when it was opened, or a word on why there is none. */
+  const picture = (c: (typeof apart)[number], name: string): Block[] => {
+    const at = contentPictureAt(root, siteId, c.id);
+    if (at && pictured >= config.elsewhere.picture.perReport) return [{ p: ["Its picture is left out to keep this file small. The report on this item alone has it."] }];
+    const jpeg = at ? readContentPicture(db, root, siteId, c.id) : null;
+    if (!at || !jpeg) return [{ p: ["There is no picture of it."] }];
+    pictured++;
+    return [{ picture: jpeg, alt: `The top of “${name}” as it looked on ${day(new Date(at))}` }, { p: [`The top of it, as it looked on ${day(new Date(at))}. E-mail addresses, telephone numbers and form fields are covered in grey.`] }];
+  };
   const title = `Third-party content on ${site.name}: accessibility report`;
   const blocks: Block[] = [
     { h: 1, text: title },
@@ -197,7 +213,26 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
     { p: ["Some pages of this website show or link to content that is at another address, such as a story map, a chart, a video or a form. ", "This report lists that content, with its address and the pages that lead to it, and says of each item whether automated tests could be made and what they found. ", fails ? "Some of it fails requirements of the Web Content Accessibility Guidelines (WCAG) 2.1, Level A and AA. Such failures can keep people with disabilities from using it." : "The automated tests recorded no failure in what they could test."] },
     { p: [{ bold: `This content cannot be ${fails ? "fixed" : "changed"} on the website itself. ` }, `Its code comes from the other address. Only whoever made the content, or the company whose tool it was made with, can ${fails ? "fix" : "change"} it.`] },
   ];
-  blocks.push({ p: [{ bold: "Checking it is for its author. " }, "Whoever made the content, or placed it on the website, is asked to check it, whether or not the automated tests found a failure, with the accessibility checks and the guidance of the tool it was made with."] });
+  const services = new Set([...apart.map((c) => c.name), ...[...sources, ...quiet].flatMap((q) => q.name ?? [])]);
+  const guides = [...new Map(Object.entries(config.elsewhere.checking.guides).filter(([name]) => [...services].some((has) => has.startsWith(name))).flatMap(([, list]) => list.map((g) => [g.url, g]))).values()];
+  blocks.push(
+    { p: [{ bold: "Its author has to verify it. " }, "Whoever made the content, or placed it on the website, is asked to verify that it meets WCAG 2.1, Level A and AA, whether or not the automated tests found a failure, and to say so to the person who sent this report. Until then the item stays on this list."] },
+    { h: 2, text: HOW },
+    { p: ["These are in the order of what is most use. None of them alone shows that content is accessible."] },
+    {
+      list: [
+        [{ bold: "Use the supplier’s own guidance and checks. " }, "Begin with the tool the content was made with.", ...guides.flatMap((g) => [" ", { link: g.url, text: g.text } as Run, "."])],
+        [{ bold: "Run a free extension in a web browser. " }, "Open the content at its own address, wait until it has loaded, and start the extension. It tests what is open on the screen, so a slow map or dashboard can be tested too. Any one of these will do: ", ...config.elsewhere.checking.extensions.flatMap((x, i): Run[] => [...(i ? ["; "] : []), { link: x.url, text: x.name }, ` (${x.for})`]), ". An extension may not see what is drawn as a picture, such as the inside of a map."],
+        [{ bold: "Check by hand what no program can. " }, "With the keyboard alone, everything can be reached and operated, and it can be seen where the keyboard is. A person who uses a screen reader can follow it. Images, maps and charts have a description that says what they show. Text stands out from its background, and nothing is told by color alone. Videos have correct captions."],
+        [{ bold: "Ask the supplier for its Accessibility Conformance Report. " }, "It describes the tool, not the content that was made with it."],
+        [{ bold: "If it cannot be checked or corrected, give the same information in another form, " }, "such as a table or plain text on the page itself, so that nobody depends on the map, the chart or the video."],
+      ],
+    },
+    { h: 2, text: "What to send back" },
+    { p: ["When the content has been checked, answer the person who sent this report. For each item, say:"] },
+    { list: [["the name or the address of the item;"], ["who checked it, on what date, and with which tools;"], ["whether it meets WCAG 2.1, Level A and AA, or what is still to be corrected and by when."]] },
+    { p: ["The answer is then recorded with the item: who confirmed it, what was said, and the date."] },
+  );
   if (fails)
     blocks.push(
       { h: 2, text: "What can be done" },
@@ -229,6 +264,7 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
         { p: [{ bold: "Type of content: " }, `${c.kind}, on ${c.name} (${c.host})`] },
         { p: [{ bold: "Tested: " }, `${day(new Date(c.testedAt!))}.`] },
         { p: on(c) },
+        ...picture(c, elsewhereName(c)),
         { p: [{ bold: "Issues: " }, `${n(c.failures.length, "kind")}, in ${n(c.elements, "element")}`] },
         failTable(c.failures),
       ),
@@ -237,16 +273,7 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
   if (byHand.length)
     blocks.push(
       { h: 2, text: "Content that needs a manual check" },
-      { p: ["The pages of this website link to or show the content below, and the automated tests have no result for it. Some services are too slow for an automated test, or do not allow one. ", { bold: "Nothing is known about whether it is accessible. " }, "Whoever made it, or placed the link, should check it by hand:"] },
-      {
-        list: [
-          ["Use it with the keyboard alone: everything can be reached and operated, and it can be seen where the keyboard is."],
-          ["Images, maps and charts have a description in text that says what they show."],
-          ["Text stands out clearly from its background, and nothing is told by color alone."],
-          ["Videos have correct captions, and what is only seen is also said."],
-          ["A person who uses a screen reader can follow it."],
-        ],
-      },
+      { p: ["The pages of this website link to or show the content below, and the automated tests have no result for it. Some services are too slow for an automated test, or do not allow one. ", { bold: "Nothing is known about whether it is accessible." }, ` See “${HOW}” above.`] },
     );
   byHand.forEach((c, at) =>
     blocks.push(
@@ -255,6 +282,7 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
       { p: [{ bold: "Type of content: " }, `${c.kind}, on ${c.name} (${c.host})`] },
       { p: [{ bold: "Automated scan: " }, c.problem ? `could not be completed (${c.problem.replace(/\.$/, "")}).` : "not done yet."] },
       { p: on(c) },
+      ...picture(c, elsewhereName(c)),
     ),
   );
   const clean = apart.filter((c) => elsewhereResult(c) === "no failure");
@@ -262,7 +290,20 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
     blocks.push(
       { h: 2, text: "Content tested at its own address, with no failure recorded" },
       { p: ["This does not show that the content is accessible, because automated tests cover only part of WCAG. Whether a video has correct captions, for example, is for a person to check."] },
-      { table: { header: ["Content", "Type of content", "Supplier"], widths: [5160, 2100, 2100], rows: clean.map((c) => [[...(c.title ? [`${c.title}: `] : []), { link: c.url }], [c.kind], [c.name]]) } },
+      ...clean.flatMap((c, at): Block[] => [
+        { h: 3, text: `${at + 1}. ${elsewhereName(c)}` },
+        { p: [{ bold: "Address of the content: " }, { link: c.url }] },
+        { p: [{ bold: "Type of content: " }, `${c.kind}, on ${c.name} (${c.host})`] },
+        { p: [{ bold: "Tested: " }, `${day(new Date(c.testedAt!))}.`] },
+        { p: on(c) },
+        ...picture(c, elsewhereName(c)),
+      ]),
+    );
+  if (settled.length)
+    blocks.push(
+      { h: 2, text: "Content its author has confirmed" },
+      { p: ["The author of each item below confirmed that it meets WCAG 2.1, Level A and AA. That is the author’s word, not a result of the automated tests. Nothing is asked about these."] },
+      { table: { header: ["Content", "Type of content", "Recorded on"], widths: [5160, 2100, 2100], rows: settled.map((c) => [[`${elsewhereName(c)}: `, { link: c.url }], [`${c.kind}, on ${c.name}`], [day(new Date(c.verified!.at))]]) } },
     );
   if (quiet.length)
     blocks.push(
@@ -275,5 +316,5 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
     { p: ["a11yblick opened each address in a web browser and tested it with two independent programs, Alfa and axe-core. The type of content is what its supplier is known for: the tests record the address that content comes from. Automated tests are only part of an accessibility review. A person has to check the rest."] },
   );
   const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "site";
-  return { filename: `third-party-content-${slug(site.name)}${options.content !== undefined ? `-${slug(apart[0]!.title ?? apart[0]!.name).slice(0, 60)}` : options.host === undefined ? "" : `-${slug(who({ host: options.host, name: supplierName(options.host) }))}`}-${now.toISOString().slice(0, 10)}.docx`, data: docx(title, blocks) };
+  return { filename: `third-party-content-${slug(site.name)}${options.content !== undefined ? `-${slug(known[0]!.title ?? known[0]!.name).slice(0, 60)}` : options.host === undefined ? "" : `-${slug(who({ host: options.host, name: supplierName(options.host) }))}`}-${now.toISOString().slice(0, 10)}.docx`, data: docx(title, blocks) };
 }

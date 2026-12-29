@@ -51,7 +51,7 @@ export { nightlyDue, nightlyFiles, nightlyFolder, nightlyReport, noteNightlyFail
 export type { NightlyBackup, NightlyReport } from "./nightly.ts";
 export { copyNow, fetchOffsite, listOffsite, noteOffsiteFailure, OFFSITE_SETTINGS, offsiteDue, offsitePlace, offsiteReport, sendOffsite } from "./offsite.ts";
 export type { OffsiteCopy, OffsitePlace, OffsiteReport, OffsiteSent } from "./offsite.ts";
-export { homePictureAt, isHome, readFocus, readUnread, readHomePicture, saveHomePicture, hasProofPicture, readProofPicture, saveProofPicture, readShot, saveFocus, saveUnread, saveShot, shotOf, shotRoot, tidyShots } from "./shots.ts";
+export { contentPictureAt, readContentPicture, saveContentPicture, homePictureAt, isHome, readFocus, readUnread, readHomePicture, saveHomePicture, hasProofPicture, readProofPicture, saveProofPicture, readShot, saveFocus, saveUnread, saveShot, shotOf, shotRoot, tidyShots } from "./shots.ts";
 export type { ShotInfo } from "./shots.ts";
 export { checkRecord } from "./record.ts";
 export { compareWithLedger, ledgerEntries, ledgerHead, ledgerHeadFor, verifyLedger, pruneLedger, ledgerCsvRow, ledgerEntryOf, entryHash, LEDGER_HEADER, LEDGER_YEARS, GENESIS } from "./ledger.ts";
@@ -69,7 +69,7 @@ export type { IsExternal } from "./file-servers.ts";
 export type { Rebuild } from "./rebuilds.ts";
 export { dueFiles, exportFiles, externalLinked, fileDetail, fileKind, fileList, fileName, filesLinked, gradeDue, keepFileFacts, keepGrade, publicFiles, recordFiles } from "./files.ts";
 export type { FileFilter, FileGrade, FileKind, GradeAnswer, FileList, PublicFile, FileRow } from "./files.ts";
-export { claimElsewhere, contentAt, decideElsewhere, elsewhereList, elsewhereName, elsewhereResult, keepElsewhere, recordElsewhere, testElsewhereAgain } from "./elsewhere.ts";
+export { claimElsewhere, contentAt, decideElsewhere, elsewhereList, elsewhereName, elsewhereOnRecord, elsewhereResult, keepElsewhere, recordElsewhere, testElsewhereAgain, verifyElsewhere, VERIFIED_MAX } from "./elsewhere.ts";
 export type { ElsewhereItem, ElsewhereResult } from "./elsewhere.ts";
 export { exportOthers, othersLetter, othersReport } from "./others.ts";
 export type { EmbeddedTests } from "./embeds.ts";
