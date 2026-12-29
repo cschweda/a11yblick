@@ -6,7 +6,7 @@ import { levelOf, loadRuleMap, lowTrustWhy, notTestable, ratio, scoredCriteria }
 import type { PopUp, RuleMap } from "@a11yblick/scan-core";
 import { counting } from "./count.ts";
 import type { RecordCheck } from "./auth.ts";
-import { elsewhereCounts, elsewhereFailing } from "./elsewhere.ts";
+import { elsewhereCounts, elsewhereShown } from "./elsewhere.ts";
 import { countEmbedded, embeddedIssues, othersHost, supplierName, thirdPartyFailures } from "./embeds.ts";
 import type { EmbeddedTests, ThirdParty } from "./embeds.ts";
 import type { Counting } from "./count.ts";
@@ -266,7 +266,7 @@ export interface Failing {
 
 function failing(db: Db, siteId: number): Failing {
   const { ids, ...embedded } = thirdPartyFailures(db, siteId);
-  const thirdParty = { ...embedded, elsewhere: elsewhereFailing(db, siteId) };
+  const thirdParty = { ...embedded, elsewhere: elsewhereShown(db, siteId) };
   const row = db
     .prepare(`select count(distinct o.page_id) as pages, count(*) as elements, count(distinct i.id) as groups, count(distinct i.check_id) as problems,
                 count(*) filter (where i.owner = 'likely content') as content, count(*) filter (where i.owner = 'likely code') as code

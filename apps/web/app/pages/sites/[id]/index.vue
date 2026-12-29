@@ -222,7 +222,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
 
     <section class="panel" aria-labelledby="fix-h">
       <h2 id="fix-h">What is left to fix</h2>
-      <template v-if="o.failing.elements || o.failing.thirdParty.elements || o.failing.fixed.elements || o.failing.fixed.notReported">
+      <template v-if="o.failing.elements || o.failing.thirdParty.elements || o.failing.thirdParty.elsewhere.failing.length || o.failing.thirdParty.elsewhere.untested || o.failing.fixed.elements || o.failing.fixed.notReported">
         <dl class="facts" style="margin-bottom: 1rem">
           <div>
             <dt>Pages with failures</dt>

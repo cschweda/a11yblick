@@ -12,6 +12,9 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 - **The scans that wait are named in the order they will run,** at the top of the Sites screen, where they stood in the order of the alphabet. The order is the scanner’s own. Among scans that people asked for, the site that has gone longest without one comes first, not the one asked for first.
 
+- **A site’s card names each item on another service that fails,** such as a story map or a video, with a link to it, how the site leads to it and how many of its elements fail. Until now it gave only their number, under a large 0 for the content shown on the site’s own pages. It also says how many items have not been tested yet.
+- **An item on another service that could not be tested is tried again after 6 hours,** not after a day.
+
 ## [1.0.81] - 2026-12-29
 
 ### Scoring

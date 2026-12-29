@@ -92,7 +92,7 @@ describe("what is left to fix, the site's own and other companies'", () => {
     const { failing } = siteOverview(db, site);
     expect(failing).toMatchObject({ pages: 3, elements: 5, content: expect.any(Number) });
     expect(failing.content + failing.code + failing.other).toBe(5);
-    expect(failing.thirdParty).toEqual({ pages: 2, elements: 3, from: ["charts.example", "YouTube"], elsewhere: 0 });
+    expect(failing.thirdParty).toEqual({ pages: 2, elements: 3, from: ["charts.example", "YouTube"], elsewhere: { failing: [], untested: 0 } });
     expect(siteSummaries(db, null)[0]!.failing).toEqual(failing);
     // The score is not touched: the page with only somebody else's failure still fails.
     expect(siteOverview(db, site).score.failed).toBe(4);

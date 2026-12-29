@@ -1066,9 +1066,9 @@ export const elsewhere = {
   ] as readonly ContentService[],
   /** Items kept for one site, at most. */
   perSite: 2_000,
-  /** Each is tested again after so many days; sooner when the last try could not test it. */
+  /** Each is tested again after so many days, or after so many hours when the last try could not test it. */
   testAgainDays: 7,
-  tryAgainDays: 1,
+  tryAgainHours: 6,
   /** The pause between two tests: these are other people's servers. */
   pauseMs: 10_000,
 } as const;

@@ -1,3 +1,4 @@
+import config from "../../../a11yblick.config.ts";
 import { loadRuleMap } from "@a11yblick/scan-core";
 import { describe, expect, it } from "vitest";
 import { claimElsewhere, contentAt, decideElsewhere, elsewhereList, exportOthers, finishScan, keepElsewhere, openDb, othersLetter, publicSummary, siteSummaries, startScan, storePage, testElsewhereAgain, upsertSite } from "../src/index.ts";
@@ -87,14 +88,33 @@ describe("content published elsewhere", () => {
     expect(claimElsewhere(db, new Date("2027-01-01T00:00:00Z"))!.url).toBe(VIDEO);
     keepElsewhere(db, story!, tested(3));
     const cell = () => siteSummaries(db, null)[0]!.failing.thirdParty.elsewhere;
-    expect(cell()).toBe(1);
+    expect(cell()).toEqual({ failing: [{ id: story!.id, url: STORY, name: "Introduction to R3", kind: "Story map", service: "ArcGIS", elements: 3, how: "link" }], untested: 1 });
     decideElsewhere(db, site, story!.id, false, "ada@example.org");
-    expect(cell()).toBe(0);
+    expect(cell()).toEqual({ failing: [], untested: 1 });
     expect(elsewhereList(db, site).find((c) => c.id === story!.id)).toMatchObject({ ours: false, decidedBy: "ada@example.org" });
     testElsewhereAgain(db, site, video!.id);
     expect(claimElsewhere(db, new Date("2027-01-01T01:00:00Z"))!.url).toBe(VIDEO);
     expect(claimElsewhere(db, OLD)!.url).toBe(VIDEO);
     expect(() => decideElsewhere(db, site + 1, story!.id, true, "x")).toThrow("There is no such content");
+  });
+
+  it("is named by its kind and its own number when its title is only the name of the service", () => {
+    const { db, site, scan } = rig();
+    scan({ "/a": { links: [VIDEO], embeds: [VIDEO] } });
+    keepElsewhere(db, elsewhereList(db, site)[0]!, tested(4, { title: "YouTube" }));
+    const id = new URL(VIDEO).searchParams.get("v");
+    expect(siteSummaries(db, null)[0]!.failing.thirdParty.elsewhere.failing).toMatchObject([{ name: `Video on YouTube (${id})`, how: "both" }]);
+  });
+
+  it("is tried again after some hours when it could not be tested", () => {
+    const { db, scan } = rig();
+    scan({ "/a": { links: [STORY] } });
+    const at = new Date("2027-01-01T00:00:00Z");
+    const later = (hours: number) => new Date(at.getTime() + hours * 3_600_000);
+    const item = claimElsewhere(db, at)!;
+    keepElsewhere(db, item, { error: "timed out" }, at);
+    expect(claimElsewhere(db, later(config.elsewhere.tryAgainHours - 1))).toBeNull();
+    expect(claimElsewhere(db, later(config.elsewhere.tryAgainHours + 1))!.id).toBe(item.id);
   });
 
   it("never moves the score, and only counts of it are public", () => {
