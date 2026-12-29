@@ -6,6 +6,20 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.78] - 2026-12-29
+
+### Added
+
+- **Content published on another service is tested at its own address.** A story map, a dashboard, a video or a form that a site links to or shows in a frame is listed on the site's Third-party content page and on the page for all sites, in purple, with what fails, the pages that lead to it, and a Word report for its author. Each is opened between scans, about once a week, and the service's robots.txt is obeyed. An editor or an admin can say whether this organization published it; what it did not publish is no longer tested. None of it is in a score or on a public page. Other websites that a site links to are not opened.
+
+### Fixed
+
+- **What loads only when an embedded map, story or dashboard is scrolled was not tested.** The scanner scrolled the page, which moves nothing inside a frame from another address. It now scrolls through each frame and the frames in it, up to a limit, before the tests run. A story map that takes its parts away again once they are scrolled past still shows a scan only what is left in it.
+
+### Scoring
+
+- Pages with embedded content can have failures, or checks for a person, that no scan had reached. Scans are stamped "scanning 2" (`scanning.revision`), so that nothing which goes away with the change is called fixed.
+
 ## [1.0.77] - 2026-12-29
 
 ### Changed

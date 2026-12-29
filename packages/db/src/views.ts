@@ -5,6 +5,7 @@ import type { LedgerFilter } from "./ledger.ts";
 import { levelOf, loadRuleMap, lowTrustWhy, notTestable, ratio, scoredCriteria } from "@a11yblick/scan-core/light";
 import type { PopUp, RuleMap } from "@a11yblick/scan-core";
 import { counting } from "./count.ts";
+import { elsewhereFailing } from "./elsewhere.ts";
 import { countEmbedded, embeddedIssues, othersHost, supplierName, thirdPartyFailures } from "./embeds.ts";
 import type { EmbeddedTests, ThirdParty } from "./embeds.ts";
 import type { Counting } from "./count.ts";
@@ -263,7 +264,8 @@ export interface Failing {
 }
 
 function failing(db: Db, siteId: number): Failing {
-  const { ids, ...thirdParty } = thirdPartyFailures(db, siteId);
+  const { ids, ...embedded } = thirdPartyFailures(db, siteId);
+  const thirdParty = { ...embedded, elsewhere: elsewhereFailing(db, siteId) };
   const row = db
     .prepare(`select count(distinct o.page_id) as pages, count(*) as elements, count(distinct i.id) as groups, count(distinct i.check_id) as problems,
                 count(*) filter (where i.owner = 'likely content') as content, count(*) filter (where i.owner = 'likely code') as code

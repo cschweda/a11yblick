@@ -338,6 +338,8 @@ export interface PageResult {
   elements: number | null;
   /** addresses the page links to, resolved and sorted (set once the page has rendered) */
   links?: string[];
+  /** addresses of the frames in the page, resolved and sorted (set with `links`) */
+  embeds?: string[];
   /** those of them the page has but does not show: every link to them is in a hidden part of it */
   hiddenLinks?: string[];
   /** hash of the markup of the content area: changes when the page's content does */

@@ -1,5 +1,5 @@
 import config from "../../../a11yblick.config.ts";
-import { alert, finishScan, recordFiles, transaction, pruneSite, hasProofPicture, homePictureAt, isHome, saveFocus, saveUnread, saveHomePicture, saveProofPicture, saveShot, frontierClaim, frontierDone, frontierRelease, frontierReleaseAll, frontierSkip, notePage, setScanState, storeModuleRun, storePage, syncChecks, syncPagesFound, versionsChanged } from "@a11yblick/db";
+import { alert, finishScan, recordElsewhere, recordFiles, transaction, pruneSite, hasProofPicture, homePictureAt, isHome, saveFocus, saveUnread, saveHomePicture, saveProofPicture, saveShot, frontierClaim, frontierDone, frontierRelease, frontierReleaseAll, frontierSkip, notePage, setScanState, storeModuleRun, storePage, syncChecks, syncPagesFound, versionsChanged } from "@a11yblick/db";
 import type { Db, FrontierRow, SiteRow } from "@a11yblick/db";
 import { runModules } from "@a11yblick/module-api";
 import type { Module } from "@a11yblick/module-api";
@@ -180,7 +180,10 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
           if (probe.status === "scanned" && probe.contentHash === known.content_hash) {
             frontierSkip(db, scanId, row.url, "unchanged since its last scan");
             offerLinks(db, scanId, probe.links, rules, (row.depth ?? 0) + 1);
-            transaction(db, () => recordFiles(db, site.id, known.id, probe.links, probe.hiddenLinks));
+            transaction(db, () => {
+              recordFiles(db, site.id, known.id, probe.links, probe.hiddenLinks);
+              recordElsewhere(db, site.id, known.id, probe.links, probe.hiddenLinks, probe.embeds);
+            });
             syncPagesFound(db, scanId);
             db.prepare("update scans set last_progress_at = ? where id = ?").run(new Date().toISOString(), scanId);
             return;

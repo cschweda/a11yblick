@@ -107,7 +107,7 @@ export interface SpotOptions {
 type Rules = Pick<SiteRow, "base_url" | "scope" | "page_cap" | "depth_cap" | "hash_routing" | "robots_override" | "robots_reason" | "content_selector" | "press_first">;
 
 /** A page that belongs to no site is checked as its server's only page: robots.txt is obeyed, and there is nobody to set it aside. */
-const noSite = (url: string): Rules => ({ base_url: new URL("/", url).toString(), scope: "{}", page_cap: null, depth_cap: null, hash_routing: 0, robots_override: 0, robots_reason: null, content_selector: null, press_first: null });
+export const noSite = (url: string): Rules => ({ base_url: new URL("/", url).toString(), scope: "{}", page_cap: null, depth_cap: null, hash_routing: 0, robots_override: 0, robots_reason: null, content_selector: null, press_first: null });
 
 /** Take the oldest waiting spot check, if there is one, and run it. Resolves when it is done. */
 export async function runSpotCheck(options: SpotOptions): Promise<SpotCheck | null> {

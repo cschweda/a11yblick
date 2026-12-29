@@ -8,6 +8,7 @@ import { Browsers } from "./browsers.ts";
 import type { BrowserSettings } from "./browsers.ts";
 import type { DiscoverOptions } from "./crawl.ts";
 import { Slots, runScan } from "./run-scan.ts";
+import { testElsewhere } from "./elsewhere.ts";
 import { runSpotCheck } from "./spot-check.ts";
 import type { ScanEnd, SitePace } from "./run-scan.ts";
 
@@ -66,6 +67,7 @@ export class Worker {
   private first = true;
   private spot: Promise<unknown> | null = null;
   private files: Promise<unknown> | null = null;
+  private elsewhere: Promise<unknown> | null = null;
   /** the database's own mark of what others have written to it, when it was last looked at */
   private seen: number | null = null;
   /** a check of one page has ended, and another may be waiting for its place */
@@ -176,6 +178,16 @@ export class Worker {
       .finally(() => (this.files = null));
   }
 
+  /** Content on other services, one item at a time, and only while no scan has a place: it is nobody's to wait for. */
+  private startElsewhere(): void {
+    if (this.elsewhere || this.spot || this.sites.size > 0 || !this.options.askFiles) return;
+    const { db } = this.options;
+    this.elsewhere = testElsewhere({ db, browsers: this.browsers, map: this.map, trust: this.trust, log: (event) => this.log(event), scan: { ...this.options.scan, ...(this.options.browser.proxy ? { proxy: this.options.browser.proxy } : {}) }, ...(this.options.net ? { net: this.options.net } : {}) })
+      .then((url) => (url ? new Promise<void>((resolve) => setTimeout(resolve, config.elsewhere.pauseMs).unref()) : undefined))
+      .catch((error: unknown) => void this.log({ event: "elsewhere-failed", reason: error instanceof Error ? error.message : String(error) }))
+      .finally(() => (this.elsewhere = null));
+  }
+
   /** Take a scan that has no worker: left by one that stopped or was killed, resumed after a pause, or that gave its place to others. */
   private takeUp(scan: RestingScan): void {
     this.log({ event: "scan-picked-up", scanId: scan.id });
@@ -279,6 +291,7 @@ export class Worker {
     for (const scanId of endCancelled(db, [...this.running.keys()])) this.log({ event: "scan-ended", scanId, end: "cancelled" });
     this.yieldTurns(at);
     await this.fill();
+    this.startElsewhere();
     return this.running.size;
   }
 

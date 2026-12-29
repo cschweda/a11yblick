@@ -672,9 +672,19 @@ describe("roles", () => {
       expect(missing.status).toBe(404);
       expect(((await hidden.json()) as { message: string }).message).toBe(((await missing.json()) as { message: string }).message);
       for (const path of ["settings", "issues", "pages", "scanning", "record", "scans", "review", "approvals", "images", "files", "files/1", "export/files.csv", "criteria", "export/manual-approvals.csv", "export/issues.csv", "export/images-to-fix.csv", "others", "others.docx", "export/third-party-content.csv"]) expect((await call(`/api/sites/${siteB}/${path}`, { as: person })).status).toBe(404);
+      expect((await call(`/api/sites/${siteB}/elsewhere`, { as: person, method: "POST", body: { id: 1, say: "ours" } })).status).toBe(404);
       expect((await call(`/api/sites/${siteB}/scan`, { as: person, method: "POST", body: { type: "full" } })).status).toBe(404);
       for (const all of ["review-measured", "review-symbols", "review-focus", "review-cross", "review-images"]) expect((await call(`/api/sites/${siteB}/${all}`, { as: person, method: "POST", body: { verdict: "pass" } })).status).toBe(404);
     }
+  });
+
+  it("whose content on another service is, an editor may say and an auditor may not", async () => {
+    const tell = (as: Parameters<typeof call>[1] extends { as?: infer W } | undefined ? W : never, body: unknown) => call(`/api/sites/${siteA}/elsewhere`, { as, method: "POST", body });
+    expect((await tell(who.viewer, { id: 1, say: "ours" })).status).toBe(403);
+    expect((await tell(who.editor, { id: 1, say: "delete" })).status).toBe(400);
+    expect((await tell(who.editor, { id: 987654, say: "ours" })).status).toBe(400);
+    const list = (await (await call(`/api/sites/${siteA}/others`, { as: who.viewer })).json()) as { canEdit: boolean; elsewhere: unknown[] };
+    expect(list).toMatchObject({ canEdit: false, elsewhere: [] });
   });
 
   it("a real page is on Proof only while the summary is public, and only by a superadmin's choice", async () => {
