@@ -12,6 +12,7 @@ export default defineEventHandler(async (event) => {
   const whole = (value: unknown): number | null | undefined => (value === null || value === "" ? null : value === undefined ? undefined : (num(value) ?? Number.NaN));
   const settings: SiteSettings = {};
   if (typeof body.name === "string") settings.name = text(body.name, 200);
+  if (typeof body.slug === "string" && body.slug !== (site.slug ?? "")) settings.slug = text(body.slug, 100);
   if (Array.isArray(body.sitemapUrls)) settings.sitemapUrls = list(body.sitemapUrls);
   if (Array.isArray(body.include)) settings.include = list(body.include);
   if (Array.isArray(body.exclude)) settings.exclude = list(body.exclude);

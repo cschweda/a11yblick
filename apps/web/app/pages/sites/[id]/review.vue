@@ -2,7 +2,7 @@
 import type { CrossGroup, CrossGroups, FocusGroup, FocusSeenAll, MeasuredEnough, SymbolsOnly, UnreadImages, ReviewGroup, ReviewQuestion, ReviewRow } from "@a11yblick/db";
 import type { Progress, Scanning } from "../../../composables/scan";
 
-const id = Number(useRoute().params.id);
+const id = useSiteId();
 const route = useRoute();
 const { data, refresh, reread } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; canEdit: boolean; isAdmin: boolean; scanning: Scanning | null; progress: Progress; alsoShow: string[]; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; unread: UnreadImages | null; symbols: SymbolsOnly | null; cross: CrossGroups | null; seen: FocusSeenAll | null; questions: ReviewQuestion[]; rows: (ReviewRow & Partial<ReviewGroup> & { notesOn: number; shot: { at: string; width: number; height: number } | null })[]; pageSize: number; start: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
 const mayDownload = useMayDownload();
@@ -447,7 +447,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
     <section v-if="!narrowed && data.cross && (data.cross.groups.length || data.cross.passed.items)" class="section panel noprint" aria-labelledby="cross-h">
       <h2 id="cross-h" tabindex="-1">Pass a group that only the third engine asks about</h2>
       <template v-if="data.cross.groups.length">
-        <p>IBM’s checker asks the same question about each of these, and neither Alfa nor axe-core reports a failure. The elements in a group have the same tag, the same styling and the same kind of place on the page. Look at the first, and at others if you wish, then judge the group. Your name, the date and the time are kept on each, and shown under <NuxtLink :to="`/sites/${id}/approvals`">Manual approvals</NuxtLink>. If a later scan finds one of them built differently, it comes back here.</p>
+        <p>IBM’s checker asks the same question about each of these, and neither Alfa nor axe-core reports a failure. The elements in a group have the same tag, the same styling and the same kind of place on the page. Look at the first, and at others if you wish, then judge the group. Your name, the date and the time are kept on each, and shown under <NuxtLink :to="`${sitePath(id)}/approvals`">Manual approvals</NuxtLink>. If a later scan finds one of them built differently, it comes back here.</p>
         <p v-if="data.cross.total > data.cross.groups.length" class="small">The {{ fmtInt(data.cross.groups.length) }} largest of {{ fmtInt(data.cross.total) }} groups are listed. The next ones follow as these are judged.</p>
         <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
           <table class="t">

@@ -3,11 +3,11 @@
 // who was told and when, and what they answered (design §10.7).
 import type { auth, NotedMatter } from "@a11yblick/db";
 
-const id = Number(useRoute().params.id);
+const id = useSiteId();
 const { data, refresh } = await usePageData<{ site: { id: number; name: string; address: string }; at: string; canEdit: boolean; total: number; notShown: number; check: auth.NotesCheck; last: auth.Note | null; matters: NotedMatter[] }>(`/api/sites/${id}/notes/report`);
 const mayDownload = useMayDownload();
 const me = useMe();
-const link = (m: NotedMatter) => (m.id === null ? null : m.kind === "page" ? `/pages/${m.id}` : m.kind === "issue" ? `/issues/${m.id}` : m.kind === "supplier" ? `/sites/${id}/others` : null);
+const link = (m: NotedMatter) => (m.id === null ? null : m.kind === "page" ? `/pages/${m.id}` : m.kind === "issue" ? `/issues/${m.id}` : m.kind === "supplier" ? `${sitePath(id)}/others` : null);
 const told = (m: NotedMatter) => m.notes.find((n) => n.outcome === "told");
 const answers = (m: NotedMatter) => m.notes.filter((n) => n.outcome !== "told" && n.outcome !== "other").length;
 </script>

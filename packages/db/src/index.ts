@@ -42,6 +42,7 @@ export { exportReadings, keepReading, pageKey, pageReading, parseReading, readin
 export type { PageReading, Reading, ReadPage, SiteReadings } from "./voicecap.ts";
 export { getSite, siteIds, liveSiteIds, createSite, updateSite, deleteSite, purgeDeletedSites } from "./sites.ts";
 export type { SiteSettings } from "./sites.ts";
+export { nameSites, siteNames, slugFrom } from "./site-names.ts";
 export { requestSpotCheck, getSpotCheck, recentSpotChecks, claimSpotCheck, finishSpotCheck, SPOT_CHECKS_AT_ONCE, requestPageCheck, recentPageChecks, PAGE_CHECKS_PER_HOUR } from "./spot.ts";
 export type { SpotCheck } from "./spot.ts";
 export * as auth from "./auth.ts";

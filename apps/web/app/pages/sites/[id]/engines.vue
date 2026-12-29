@@ -3,7 +3,7 @@ import type { EngineDetailRow, EngineFigures, Standing } from "@a11yblick/db";
 
 // One engine's own figure, opened up: every check behind it, what the other
 // engine said about the same check, and what the score counts it as.
-const id = Number(useRoute().params.id);
+const id = useSiteId();
 const route = useRoute();
 const { data } = await usePageData<{ score: number | null; waiting: number; held: "unread" | "part" | "limits" | "aside" | "covered" | "review" | "tests" | null; site: { id: number; name: string; baseUrl: string }; engine: "alfa" | "axe" | "score"; outcome: "failed" | "passed" | "cantTell" | "settled"; criterion: string | null; total: number; rows: EngineDetailRow[]; countedAs: Record<string, number>; standing: Standing; figures: EngineFigures; pageSize: number }>(`/api/sites/${id}/engines`, () => ({ ...route.query }));
 const start = useListStart(() => data.value.pageSize);
@@ -20,7 +20,7 @@ const view = (v: View) => {
 const counted = (key: string) => data.value.countedAs[key] ?? 0;
 // Nothing an engine reported here is a failure in the score, or still waits for a person.
 const settled = computed(() => !counted("failed") && !data.value.standing.waiting && !data.value.standing.judgedFail);
-const link = (engine: string, outcome: string) => ({ path: `/sites/${id}/engines`, query: { engine, outcome } });
+const link = (engine: string, outcome: string) => ({ path: `${sitePath(id)}/engines`, query: { engine, outcome } });
 </script>
 
 <template>

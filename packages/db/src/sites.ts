@@ -4,6 +4,7 @@ import type { Db } from "./open.ts";
 import { ACTIVE_STATES } from "./queue.ts";
 import { setSchedules, validSchedule } from "./schedule.ts";
 import type { Schedules } from "./schedule.ts";
+import { slugFor } from "./site-names.ts";
 import { upsertSite } from "./store.ts";
 import type { SiteRow } from "./store.ts";
 
@@ -55,6 +56,8 @@ export function createSite(db: Db, input: { name: string; baseUrl: string }): Si
 
 export interface SiteSettings {
   name?: string;
+  /** the short name in the address of its screens */
+  slug?: string;
   sitemapUrls?: string[];
   include?: string[];
   exclude?: string[];
@@ -119,6 +122,7 @@ export function updateSite(db: Db, siteId: number, settings: SiteSettings): { si
       if (name.length > 120) throw new Error("The name is too long (120 characters at most).");
       db.prepare("update sites set name = ? where id = ?").run(name, siteId);
     }
+    if (settings.slug !== undefined) db.prepare("update sites set slug = ? where id = ?").run(slugFor(db, siteId, settings.slug), siteId);
     upsertSite(db, {
       name: before.name,
       baseUrl: before.base_url,

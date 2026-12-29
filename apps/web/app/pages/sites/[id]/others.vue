@@ -2,7 +2,7 @@
 // Content on the site's pages that comes from somebody else (design §10.6).
 import type { ElsewhereItem, OthersReport } from "@a11yblick/db";
 
-const id = Number(useRoute().params.id);
+const id = useSiteId();
 const { data, refresh } = await usePageData<{ site: { id: number; name: string; baseUrl: string } ; elsewhere: (ElsewhereItem & { pictureAt: string | null })[]; canEdit: boolean } & OthersReport>(`/api/sites/${id}/others`);
 // What fails at its own address is said at the top too: "no failure" there is only about what the pages show inside them.
 const failing = computed(() => data.value.elsewhere.filter((c) => c.ours !== false && !c.verified && c.failures.length > 0).length);

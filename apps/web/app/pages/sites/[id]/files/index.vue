@@ -2,7 +2,7 @@
 // The files the site's pages link to (design §17.2).
 import type { FileList } from "@a11yblick/db";
 
-const id = Number(useRoute().params.id);
+const id = useSiteId();
 const route = useRoute();
 const mayDownload = useMayDownload();
 const { data, reread } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; pageSize: number; grader: string | null; everyMs: number; owner: string } & Omit<FileList, "all">>(`/api/sites/${id}/files`, () => ({ ...route.query }));
@@ -102,7 +102,7 @@ const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
               <td>{{ FILE_KIND[f.kind] }}</td>
               <td><FileDate :file="f" /></td>
               <td class="r nowrap">{{ fmtSize(f.size) }}</td>
-              <td class="url"><PageLink :id="f.page.id" :url="f.page.url" /><div class="small" style="margin-top: 0.6rem"><NuxtLink :to="`/sites/${id}/files/${f.id}`">{{ (f.pages || f.hiddenPages) > 1 ? `All ${fmtInt(f.pages || f.hiddenPages)} pages` : "About this file" }}<span class="sr-only">: {{ f.name }}</span></NuxtLink></div></td>
+              <td class="url"><PageLink :id="f.page.id" :url="f.page.url" /><div class="small" style="margin-top: 0.6rem"><NuxtLink :to="`${sitePath(id)}/files/${f.id}`">{{ (f.pages || f.hiddenPages) > 1 ? `All ${fmtInt(f.pages || f.hiddenPages)} pages` : "About this file" }}<span class="sr-only">: {{ f.name }}</span></NuxtLink></div></td>
             </tr>
             <tr v-if="data.rows.length === 0"><td :colspan="data.grader || graded ? 7 : 6">No file matches.</td></tr>
           </tbody>

@@ -63,7 +63,7 @@ const line = (x: unknown) => (typeof x === "string" ? x : JSON.stringify(x));
       <p v-if="data.alerts.length === 0" class="muted">None.</p>
       <ul v-else style="list-style: none; padding: 0">
         <li v-for="a in data.alerts" :key="a.id" style="padding: 0.6rem 0; border-bottom: 1px solid var(--rule)">
-          {{ a.message }}<div class="small muted"><AppTime :at="a.created_at" /> · <span class="mono">{{ a.kind }}</span><template v-if="a.site_id"> · <NuxtLink :to="`/sites/${a.site_id}/scans`">the site's scans</NuxtLink></template></div>
+          {{ a.message }}<div class="small muted"><AppTime :at="a.created_at" /> · <span class="mono">{{ a.kind }}</span><template v-if="a.site_id"> · <NuxtLink :to="`${sitePath(a.site_id)}/scans`">the site's scans</NuxtLink></template></div>
         </li>
       </ul>
     </section>

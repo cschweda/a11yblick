@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { H3Event } from "h3";
 import config from "../../../../a11yblick.config.ts";
-import { opened } from "../utils/core";
+import { core, opened } from "../utils/core";
 import { COOKIE, fail, sameText } from "../utils/http";
 import { endAfter, places, TooMany } from "../utils/turns";
 
@@ -148,6 +148,8 @@ export default defineEventHandler(async (event) => {
 
   if (session) {
     if (OPEN_PAGES.slice(0, 2).some((p) => p.test(path))) return sendRedirect(event, "/", 302);
+    // What stands in the address of each site's screens. Without the scan database there are none, and a screen that needs no site still opens.
+    if (!api && !held) event.context.siteNames = await core().then(({ db, lib }) => lib.siteNames(db, auth.visibleSites(accounts, session.user))).catch(() => ({}));
     // Putting a screen together holds the server while it is done. A few tabs
     // opened at once wait for each other; a flood of them is turned away.
     if (!api) return place(event, screens, session.user.id, "Too many screens are being opened at once from your account. Try again in a moment.");

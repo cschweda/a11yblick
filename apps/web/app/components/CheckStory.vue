@@ -5,7 +5,7 @@ import type { EngineDetailRow, Questions } from "@a11yblick/db";
 // (who, when, why), what to do next, and how to fix it if it is a failure.
 const props = defineProps<{ siteId?: number; pageId?: number; criterion: string; differences: EngineDetailRow["differences"]; questions?: Questions; issues?: EngineDetailRow["issues"]; same?: string }>();
 const q = computed(() => props.questions);
-const review = (verdict: string) => ({ path: `/sites/${props.siteId}/review`, query: { onpage: props.pageId, criterion: props.criterion, verdict } });
+const review = (verdict: string) => ({ path: `${sitePath(props.siteId)}/review`, query: { onpage: props.pageId, criterion: props.criterion, verdict } });
 const judged = computed(() => (q.value ? q.value.pass + q.value.fail : 0));
 </script>
 

@@ -2,7 +2,8 @@
 // One file, and every page of the site that links to it (design §17.2).
 import type { FileRow } from "@a11yblick/db";
 
-const { id, file } = useRoute().params;
+const id = useSiteId();
+const { file } = useRoute().params;
 const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; owner: string; file: FileRow; pages: { id: number; url: string; readAt: string; shown: boolean }[] }>(`/api/sites/${Number(id)}/files/${Number(file)}`);
 </script>
 
@@ -22,7 +23,7 @@ const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: 
         <div><dt>First seen by a scan</dt><dd><AppTime :at="data.file.firstSeen" format="date" /></dd></div>
         <div v-if="data.file.checkedAt"><dt>Its server was asked</dt><dd><AppTime :at="data.file.checkedAt" format="short" /></dd></div>
       </dl>
-      <p class="small muted">Files are not in this site’s score. <NuxtLink :to="`/sites/${data.site.id}/files`">All files</NuxtLink></p>
+      <p class="small muted">Files are not in this site’s score. <NuxtLink :to="`${sitePath(data.site.id)}/files`">All files</NuxtLink></p>
     </section>
     <h2>{{ data.file.pages ? `Visibly linked from ${plural(data.file.pages, "page")}` : "No page shows a link to this file" }}</h2>
     <p v-if="data.file.hiddenPages">{{ plural(data.file.hiddenPages, "page") }} {{ data.file.hiddenPages === 1 ? "has" : "have" }} a link to it only in a hidden part, with no button or tab in the page’s code that opens it.</p>

@@ -195,14 +195,14 @@ const titleOf = (url: string) => {
 
       <div v-if="data.isAdmin && setAside" class="rescan">
         <UButton :disabled="busy" @click="aside(false)">Put this page back</UButton>
-        <p class="small muted">Do this once the page is fixed. It becomes one of the site’s pages again and the next scan visits it; until a scan reads it, the site’s score is provisional. <NuxtLink :to="{ path: `/sites/${data.site.id}/check`, query: { url: page.url } }">Check first whether it can be read now</NuxtLink>, without changing the record.</p>
+        <p class="small muted">Do this once the page is fixed. It becomes one of the site’s pages again and the next scan visits it; until a scan reads it, the site’s score is provisional. <NuxtLink :to="{ path: `${sitePath(data.site.id)}/check`, query: { url: page.url } }">Check first whether it can be read now</NuxtLink>, without changing the record.</p>
       </div>
       <p v-if="asideSaid" role="status" class="small">{{ asideSaid }}</p>
       <p v-if="asideError && setAside" role="alert" class="error">{{ asideError }}</p>
 
       <div v-if="data.canEdit && !setAside && !wasRead" class="rescan">
         <UButton :disabled="busy || inRescan" @click="rescan">Scan this page again</UButton>
-        <p class="small muted">Reads this one page again and updates its result, its issues and the site’s score. <NuxtLink :to="{ path: `/sites/${data.site.id}/check`, query: { url: page.url } }">Or check it without changing the record</NuxtLink>.</p>
+        <p class="small muted">Reads this one page again and updates its result, its issues and the site’s score. <NuxtLink :to="{ path: `${sitePath(data.site.id)}/check`, query: { url: page.url } }">Or check it without changing the record</NuxtLink>.</p>
         <ScanNote :scanning="scanning" what="This page" />
         <p v-if="said" role="status" class="small">{{ said }}</p>
         <p v-if="error" role="alert" class="error">{{ error }}</p>
@@ -229,7 +229,7 @@ const titleOf = (url: string) => {
         <p v-if="said" role="status" class="small">{{ said }}</p>
         <p v-if="error" role="alert" class="error">{{ error }}</p>
       </template>
-      <p class="small muted" style="margin-top: 0.75rem"><template v-if="data.canEdit && !setAside">A new scan opens the page as it is now and updates its result, its issues and the site’s score. <NuxtLink :to="{ path: `/sites/${data.site.id}/check`, query: { url: page.url } }">Or check it without changing the record</NuxtLink>. </template><template v-else>An editor or an admin can have this page scanned again. </template>WAVE is a free checker by WebAIM with an engine of its own. Opening it tells WebAIM this address, and it can only see a page that is public. Compare its “Errors” and “Contrast Errors” with what fails here.</p>
+      <p class="small muted" style="margin-top: 0.75rem"><template v-if="data.canEdit && !setAside">A new scan opens the page as it is now and updates its result, its issues and the site’s score. <NuxtLink :to="{ path: `${sitePath(data.site.id)}/check`, query: { url: page.url } }">Or check it without changing the record</NuxtLink>. </template><template v-else>An editor or an admin can have this page scanned again. </template>WAVE is a free checker by WebAIM with an engine of its own. Opening it tells WebAIM this address, and it can only see a page that is public. Compare its “Errors” and “Contrast Errors” with what fails here.</p>
     </section>
 
     <section v-if="wasRead" class="section panel verdict" data-kind="fail" aria-labelledby="failed-h">
@@ -241,7 +241,7 @@ const titleOf = (url: string) => {
           <tbody>
             <tr v-for="(c, nth) in failing" :key="c.id">
               <td class="count num">{{ fmtInt(nth + 1) }}</td>
-              <th scope="row"><NuxtLink :to="`/sites/${data.site.id}/criteria#sc-${c.id}`"><span class="num">{{ c.id }}</span> {{ c.title }}</NuxtLink></th>
+              <th scope="row"><NuxtLink :to="`${sitePath(data.site.id)}/criteria#sc-${c.id}`"><span class="num">{{ c.id }}</span> {{ c.title }}</NuxtLink></th>
               <td>{{ c.level }}</td>
               <td class="wide">
                 <ul class="plainlist">
@@ -295,7 +295,7 @@ const titleOf = (url: string) => {
       <template v-else>
         <p class="muted" style="max-width: 60rem">At least one engine tested these on this page, and no failure is counted in the score. A pass here is a pass of what a machine can test, not of everything the criterion asks.</p>
         <ul class="passlist">
-          <li v-for="c in passing" :key="c.id"><span aria-hidden="true">✓ </span><NuxtLink :to="`/sites/${data.site.id}/criteria#sc-${c.id}`"><span class="num">{{ c.id }}</span> {{ c.title }}</NuxtLink> <span class="muted small">{{ c.level }}</span><span v-if="c.outcome !== 'passed'" class="small muted"> · a reported failure was set aside as a false positive</span></li>
+          <li v-for="c in passing" :key="c.id"><span aria-hidden="true">✓ </span><NuxtLink :to="`${sitePath(data.site.id)}/criteria#sc-${c.id}`"><span class="num">{{ c.id }}</span> {{ c.title }}</NuxtLink> <span class="muted small">{{ c.level }}</span><span v-if="c.outcome !== 'passed'" class="small muted"> · a reported failure was set aside as a false positive</span></li>
         </ul>
       </template>
     </section>
@@ -332,14 +332,14 @@ const titleOf = (url: string) => {
 
     <section v-if="page.review.length" class="section panel" aria-labelledby="rev-h">
       <h2 id="rev-h">Needs review</h2>
-      <p class="muted">Results about WCAG 2.1 A and AA on this page that are left to a person. An engine could not tell, or a failure was reported only by a rule or engine that is not trusted to decide alone. <NuxtLink :to="{ path: `/sites/${data.site.id}/review`, query: { onpage: page.id, verdict: 'all' } }">Judge them, or see how to fix each</NuxtLink></p>
+      <p class="muted">Results about WCAG 2.1 A and AA on this page that are left to a person. An engine could not tell, or a failure was reported only by a rule or engine that is not trusted to decide alone. <NuxtLink :to="{ path: `${sitePath(data.site.id)}/review`, query: { onpage: page.id, verdict: 'all' } }">Judge them, or see how to fix each</NuxtLink></p>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <thead><tr><th scope="col" class="count">No.</th><th scope="col">Check</th><th scope="col">Element</th><th scope="col">Why it is uncertain</th><th scope="col">Verdict</th></tr></thead>
           <tbody>
             <tr v-for="(r, nth) in page.review" :key="r.id">
               <td class="count num">{{ fmtInt(nth + 1) }}</td>
-              <th scope="row"><NuxtLink :to="{ path: `/sites/${data.site.id}/review`, query: { onpage: page.id } }">{{ r.title }}</NuxtLink></th>
+              <th scope="row"><NuxtLink :to="{ path: `${sitePath(data.site.id)}/review`, query: { onpage: page.id } }">{{ r.title }}</NuxtLink></th>
               <td class="wide"><span class="mono" style="overflow-wrap: anywhere">{{ whereOf(r.nodePath, r.notes) }}</span></td>
               <td><EngineWhy :agreement="r.agreement" :check="r.check" :notes="r.notes" :about="`${agreementWord(r.agreement)}, for ${r.title}`" /></td>
               <td><StateWord :value="r.verdict" /><div v-if="r.reviewer" class="small muted">{{ r.reviewer }}, <AppTime :at="r.reviewedAt" /><template v-if="r.note">. Reason: “{{ r.note }}”</template></div></td>
@@ -349,7 +349,7 @@ const titleOf = (url: string) => {
       </div>
     </section>
 
-    <p v-if="page.reviewOther.length" class="small muted">Also uncertain on this page, and outside WCAG 2.1 A and AA: {{ plural(page.reviewOther.length, "item") }} about AAA, WCAG 2.2 or best practices. <NuxtLink :to="{ path: `/sites/${data.site.id}/review`, query: { onpage: page.id, standard: 'other' } }">See them</NuxtLink></p>
+    <p v-if="page.reviewOther.length" class="small muted">Also uncertain on this page, and outside WCAG 2.1 A and AA: {{ plural(page.reviewOther.length, "item") }} about AAA, WCAG 2.2 or best practices. <NuxtLink :to="{ path: `${sitePath(data.site.id)}/review`, query: { onpage: page.id, standard: 'other' } }">See them</NuxtLink></p>
 
     <section v-if="unsure.length" class="section panel" aria-labelledby="crit-h">
       <h2 id="crit-h">Not yet passed <span class="num">({{ fmtInt(unsure.length) }})</span></h2>
@@ -360,7 +360,7 @@ const titleOf = (url: string) => {
           <tbody>
             <tr v-for="(c, nth) in unsure" :key="c.id">
               <td class="count num">{{ fmtInt(nth + 1) }}</td>
-              <th scope="row"><NuxtLink :to="`/sites/${data.site.id}/criteria#sc-${c.id}`"><span class="num">{{ c.id }}</span> {{ c.title }}</NuxtLink></th>
+              <th scope="row"><NuxtLink :to="`${sitePath(data.site.id)}/criteria#sc-${c.id}`"><span class="num">{{ c.id }}</span> {{ c.title }}</NuxtLink></th>
               <td>{{ c.level }}</td>
               <td><CountedAs :value="c.outcome" :questions="questionsOn(c.id)" /></td>
             </tr>

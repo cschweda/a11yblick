@@ -3,7 +3,7 @@ const mayDownload = useMayDownload();
 import type { PageRow } from "@a11yblick/db";
 import type { Progress, Scanning } from "../../../../composables/scan";
 
-const id = Number(useRoute().params.id);
+const id = useSiteId();
 const route = useRoute();
 const { data, reread } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; canEdit: boolean; scanning: Scanning | null; progress: Progress; total: number; rows: PageRow[]; pageSize: number }>(`/api/sites/${id}/pages`, () => ({ ...route.query }));
 const start = useListStart(() => data.value.pageSize);
@@ -56,7 +56,7 @@ const STATUSES = ["scanned", "unstable", "failed", "blocked", "gone", "redirecte
             <td><StateWord :value="p.status" /><div v-if="p.setAside" class="small"><strong>Set aside</strong> <AppTime :at="p.setAside.at" format="short" /><template v-if="p.setAside.reason">: {{ p.setAside.reason }}</template></div><div v-if="p.status && p.status !== 'scanned' && p.included" class="small muted">Scored from its last good scan</div><div v-if="p.status !== 'scanned'" class="small why">{{ whyNotRead(p.status, p.reason, p.httpStatus) }} <NuxtLink :to="`/pages/${p.id}#history`">Its history<span class="sr-only">: {{ p.url }}</span></NuxtLink></div></td>
             <td class="r" :class="countTone(p.failedCriteria, 'bad')"><NuxtLink :to="`/pages/${p.id}`">{{ fmtInt(p.failedCriteria) }}<span class="sr-only"> criteria failing: {{ p.url }}</span></NuxtLink></td>
             <td class="r" :class="countTone(p.openIssues, 'bad')"><NuxtLink :to="`/pages/${p.id}`">{{ fmtInt(p.openIssues) }}<span class="sr-only"> open issues: {{ p.url }}</span></NuxtLink></td>
-            <td class="r" :class="countTone(p.needsReview, 'caution')"><NuxtLink :to="{ path: `/sites/${id}/review`, query: { onpage: p.id } }">{{ fmtInt(p.needsReview) }}<span class="sr-only"> to review: {{ p.url }}</span></NuxtLink></td>
+            <td class="r" :class="countTone(p.needsReview, 'caution')"><NuxtLink :to="{ path: `${sitePath(id)}/review`, query: { onpage: p.id } }">{{ fmtInt(p.needsReview) }}<span class="sr-only"> to review: {{ p.url }}</span></NuxtLink></td>
             <td class="r">{{ fmtScore(p.pageScore) }}</td>
             <td><AppTime :at="p.lastScanned" format="short" /></td>
           </tr>

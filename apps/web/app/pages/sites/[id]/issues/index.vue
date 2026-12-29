@@ -3,7 +3,7 @@ const mayDownload = useMayDownload();
 import type { IssueGroup, IssueRow } from "@a11yblick/db";
 import type { Progress, Scanning } from "../../../../composables/scan";
 
-const id = Number(useRoute().params.id);
+const id = useSiteId();
 const route = useRoute();
 const { data, reread } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; canEdit: boolean; alsoShow: string[]; scanning: Scanning | null; progress: Progress; where: Record<number, { id: number; url: string }[]>; total: number; rows: IssueRow[]; groups: IssueGroup[] | null; pageSize: number; criteria: { id: string; title: string }[] }>(`/api/sites/${id}/issues`, () => ({ ...route.query }));
 const start = useListStart(() => data.value.pageSize);
@@ -42,7 +42,7 @@ const csv = (name: string) => {
       <span class="muted" role="status">{{ plural(data.total, "issue") }} match.</span>
       <span v-if="mayDownload" style="display: flex; flex-wrap: wrap; gap: 0.5rem"><UButton :to="csv('report')" external download color="neutral" variant="outline">Download the full CSV</UButton><UButton :to="csv('issues')" external download color="neutral" variant="outline">One row per issue (CSV)</UButton></span>
     </div>
-    <p v-if="!route.query.owner || route.query.owner === 'own'" style="max-width: 70ch; margin: 0 0 0.75rem">This list has only what can be fixed in the site’s own content and code. What fails inside a map, a chart, a video or a form from another address is listed under <NuxtLink :to="`/sites/${id}/others`">Third-party content</NuxtLink>.</p>
+    <p v-if="!route.query.owner || route.query.owner === 'own'" style="max-width: 70ch; margin: 0 0 0.75rem">This list has only what can be fixed in the site’s own content and code. What fails inside a map, a chart, a video or a form from another address is listed under <NuxtLink :to="`${sitePath(id)}/others`">Third-party content</NuxtLink>.</p>
     <p class="small muted" style="max-width: 70ch; margin: 0 0 0.75rem">Each issue below is a group: elements with the same problem, written the same way in the page’s code. One problem can therefore be listed more than once, and one group can be on many pages. The pages and elements say how much there is to fix. Under them is what a scan has already found fixed.</p>
     <p v-if="mayDownload" class="small muted" style="max-width: 70ch; margin: 0 0 0.75rem">The full CSV has a row for every element: its page, its HTML, the success criterion, what is wrong, what the engines said and how to fix it. Each row makes sense by itself, so the file can be given to a developer or an AI assistant as it is. Both files follow the filters above.</p>
 

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 interface Sched { every: "day" | "week" | "month"; hour: number; weekday?: number; day?: number }
 interface Settings {
-  name: string; baseUrl: string; sitemapUrls: string[]; include: string[]; exclude: string[]; pageCap: number | null; depthCap: number | null;
+  name: string; slug: string; baseUrl: string; sitemapUrls: string[]; include: string[]; exclude: string[]; pageCap: number | null; depthCap: number | null;
   contentSelector: string | null; pressFirst: string | null; crawlDelayMs: number; hashRouting: boolean; staleDays: number; robotsOverride: boolean; robotsReason: string; alsoShow: string[];
   schedules: { full?: Sched; incremental?: Sched };
 }
-const id = Number(useRoute().params.id);
+const id = useSiteId();
 const route = useRoute();
 const { data, refresh } = await usePageData<{ canEdit: boolean; isAdmin: boolean; isSuper: boolean; fileNames: boolean; neverScanned: boolean; rebuildProject: string | null; rebuildHooked: boolean; settings: Settings; timeZone: string }>(`/api/sites/${id}/settings`);
 const s = data.value.settings;
@@ -14,6 +14,7 @@ const off = !data.value.isAdmin;
 
 const form = reactive({
   name: s.name,
+  slug: s.slug,
   sitemapUrls: s.sitemapUrls.join("\n"),
   include: s.include.join("\n"),
   exclude: s.exclude.join("\n"),
@@ -39,7 +40,12 @@ const out = (x: ReturnType<typeof sched>): Sched | undefined => (x.on ? { every:
 const split = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean);
 
 const error = ref("");
-const saved = ref("");
+// Kept while the screen moves to its new address.
+const saved = useState(`settings-saved-${id}`, () => "");
+onBeforeUnmount(() => {
+  if (!moving) saved.value = "";
+});
+let moving = false;
 const busy = ref(false);
 async function save() {
   busy.value = true;
@@ -54,14 +60,20 @@ async function save() {
     const { changed } = await api<{ changed: string[] }>(`/api/sites/${id}/settings`, {
       method: "PUT",
       body: {
-        name: form.name, sitemapUrls: split(form.sitemapUrls), include: split(form.include), exclude: split(form.exclude),
+        name: form.name, slug: form.slug, sitemapUrls: split(form.sitemapUrls), include: split(form.include), exclude: split(form.exclude),
         pageCap: form.pageCap === "" ? null : Number(form.pageCap), depthCap: form.depthCap === "" ? null : Number(form.depthCap),
         contentSelector: form.contentSelector, pressFirst: form.pressFirst, crawlDelayMs: Number(form.crawlDelayMs), staleDays: Number(form.staleDays), hashRouting: form.hashRouting, fileNames: form.fileNames, schedules, alsoShow: [...(form.showAaa ? ["aaa"] : []), ...(form.showOther ? ["other"] : [])],
         ...(data.value.isAdmin ? { robotsOverride: form.robotsOverride, robotsReason: form.robotsReason } : {}),
       },
     });
-    saved.value = !changed.length ? "Nothing was changed." : changed.every((c) => c === "also_show") ? "Saved. It applies now, on every screen of this site." : changed.every((c) => c.startsWith("file names")) ? "Saved. The public summary shows it within seconds." : "Saved. Changes to scanning apply from the next scan.";
+    saved.value = !changed.length ? "Nothing was changed." : changed.includes("slug") ? `Saved. The addresses of this site’s screens have the new short name.${changed.length > 1 ? " Changes to scanning apply from the next scan." : ""}` : changed.every((c) => c === "also_show") ? "Saved. It applies now, on every screen of this site." : changed.every((c) => c.startsWith("file names")) ? "Saved. The public summary shows it within seconds." : "Saved. Changes to scanning apply from the next scan.";
     await refresh();
+    form.slug = data.value.settings.slug;
+    if (changed.includes("slug")) {
+      await readSiteNames();
+      moving = true;
+      await navigateTo({ path: `${sitePath(id)}/settings`, query: route.query }, { replace: true });
+    }
   } catch (e) {
     error.value = (e as Error).message;
   } finally {
@@ -79,7 +91,7 @@ async function scanNow() {
   busy.value = true;
   try {
     await api(`/api/sites/${id}/scan`, { method: "POST", body: { type: "full" } });
-    await navigateTo(`/sites/${id}`);
+    await navigateTo(sitePath(id));
   } catch (e) {
     error.value = (e as Error).message;
   } finally {
@@ -149,6 +161,11 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
         <div class="col-4"><h2 id="s-site">The site</h2></div>
         <div class="col-8 form">
           <div class="field"><label for="name">Name</label><input id="name" v-model="form.name" class="inp full" required maxlength="200" :disabled="off" /></div>
+          <div class="field">
+            <label for="slug">Short name, in the address of its screens</label>
+            <input id="slug" v-model="form.slug" class="inp mono" required maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="slug-hint" :disabled="off" />
+            <p id="slug-hint" class="hint">The screens of this site are at <span class="mono" style="overflow-wrap: anywhere">{{ `${sitePath(id)}/…` }}</span>. Small letters, digits and dashes. After a change, a bookmark with the old short name no longer works; one with the site’s number, <span class="mono">/sites/{{ id }}</span>, always does.</p>
+          </div>
           <div class="field">
             <span class="legend">Address</span>
             <p class="mono" style="margin: 0"><OpenPage :url="s.baseUrl" whole /></p>

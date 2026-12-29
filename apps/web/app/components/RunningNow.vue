@@ -33,7 +33,7 @@ const kind = (type: string) => scanKind(type).split(":")[0]!;
         <h3>{{ plural(now.scans.length, "scan") }} running</h3>
         <ul>
           <li v-for="scan in now.scans" :key="scan.scanId">
-            <p><NuxtLink :to="`/sites/${scan.siteId}`">{{ scan.name }}</NuxtLink> <span class="small">{{ kind(scan.type) }}</span></p>
+            <p><NuxtLink :to="sitePath(scan.siteId)">{{ scan.name }}</NuxtLink> <span class="small">{{ kind(scan.type) }}</span></p>
             <div v-if="scan.percent !== null" class="bar" role="progressbar" :aria-valuenow="scan.percent" aria-valuemin="0" aria-valuemax="100" :aria-label="`${scan.name}, ${kind(scan.type).toLowerCase()}: ${scan.percent} percent`"><span class="c" :style="{ width: `${scan.percent}%` }" /></div>
             <p class="small num">
               <template v-if="scan.state === 'discovering'">Preparing<template v-if="scan.pagesFound">: {{ plural(scan.pagesFound, "page") }} found so far</template></template>
@@ -46,7 +46,7 @@ const kind = (type: string) => scanKind(type).split(":")[0]!;
         <h3>{{ plural(now.rebuilds.length, "rebuild") }} running</h3>
         <ul>
           <li v-for="build in now.rebuilds" :key="build.siteId">
-            <p><NuxtLink :to="`/sites/${build.siteId}`">{{ build.name }}</NuxtLink></p>
+            <p><NuxtLink :to="sitePath(build.siteId)">{{ build.name }}</NuxtLink></p>
             <p class="running-build">
               <span class="rebuild-badge" data-tone="run"><span class="rebuild-who">Netlify</span><span class="rebuild-word"><span class="rebuild-ring turning" aria-hidden="true" />{{ build.seen ? "Rebuilding" : "Waiting to start" }}</span></span>
               <span v-if="clock" class="small num">{{ fmtClock(Math.max(0, Math.round((clock - Date.parse(build.startedAt)) / 1000))) }} so far</span>
@@ -55,6 +55,6 @@ const kind = (type: string) => scanKind(type).split(":")[0]!;
         </ul>
       </div>
     </div>
-    <p v-for="line in waiting" :key="line.what" class="small running-wait">{{ line.what }}: <template v-for="(site, i) in line.sites" :key="i">{{ i ? ", " : "" }}<NuxtLink :to="`/sites/${site.siteId}`">{{ site.name }}</NuxtLink></template></p>
+    <p v-for="line in waiting" :key="line.what" class="small running-wait">{{ line.what }}: <template v-for="(site, i) in line.sites" :key="i">{{ i ? ", " : "" }}<NuxtLink :to="sitePath(site.siteId)">{{ site.name }}</NuxtLink></template></p>
   </section>
 </template>

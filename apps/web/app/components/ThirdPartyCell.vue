@@ -8,7 +8,7 @@ import type { SiteSummary } from "@a11yblick/db";
 
 const props = defineProps<{ found: SiteSummary["failing"]["thirdParty"]; siteId: number; site: string }>();
 const apart = computed(() => props.found.elsewhere);
-const list = computed(() => `/sites/${props.siteId}/others`);
+const list = computed(() => `${sitePath(props.siteId)}/others`);
 const HOW = { link: "linked", embed: "shown on a page", both: "linked, and shown on a page" } as const;
 type Item = SiteSummary["failing"]["thirdParty"]["elsewhere"]["first"][number];
 const what = (c: Item) => (c.name.startsWith(c.kind) ? "" : `${c.service} ${c.kind.toLowerCase()}, `) + HOW[c.how];

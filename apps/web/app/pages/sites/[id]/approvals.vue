@@ -4,7 +4,7 @@
 import type { Approval, Approvals, ApprovedPlace, ElsewhereItem } from "@a11yblick/db";
 
 const route = useRoute();
-const id = Number(route.params.id);
+const id = useSiteId();
 const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; at: string; pageSize: number; one: { act: Approval; total: number; places: ApprovedPlace[] } | null; list: Approvals | null; content: (ElsewhereItem & { called: string })[] }>(() => {
   const query = new URLSearchParams(Object.entries(route.query).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : [])));
   return `/api/sites/${id}/approvals${query.size ? `?${query}` : ""}`;
@@ -63,7 +63,7 @@ const covers = (a: Approval) => `${plural(a.elements, "element")} on ${plural(a.
         <h2 id="approvals-h">{{ data.list.total ? `${plural(data.list.total, "approval")}, covering ${plural(data.list.items, "item")}` : "No manual approval stands" }}</h2>
         <div class="twocol">
           <p style="margin-top: 0">An approval is a person’s decision that something the engines questioned or reported is not a failure. It is either a question in Needs review judged a pass, or a reported failure marked as a false positive. Each row is one decision, with the account that made it and the date and time set by the server.</p>
-          <p style="margin-top: 0">The list shows the approvals that stand on <AppTime :at="data.at" />. One that a person took back is not listed; administrators find it in the audit log. Pages set aside and results judged a failure are listed under <NuxtLink :to="`/sites/${id}/evidence`">For auditors</NuxtLink>.</p>
+          <p style="margin-top: 0">The list shows the approvals that stand on <AppTime :at="data.at" />. One that a person took back is not listed; administrators find it in the audit log. Pages set aside and results judged a failure are listed under <NuxtLink :to="`${sitePath(id)}/evidence`">For auditors</NuxtLink>.</p>
         </div>
         <p v-if="mayDownload && data.list.total" class="noprint" style="margin-bottom: 0"><UButton :to="csv" external download color="neutral" variant="outline">Download every element approved (CSV)</UButton></p>
       </section>
@@ -91,7 +91,7 @@ const covers = (a: Approval) => `${plural(a.elements, "element")} on ${plural(a.
       <ContentRecord :site-id="id" :items="data.content" />
       <section v-if="data.list.endedTotal" class="section panel" aria-labelledby="ended-h">
         <h2 id="ended-h" style="font-size: 1.375rem">Ended by a later scan</h2>
-        <p>An approval given to many at once holds only while the elements stay as they were. A completed scan found a difference in these, so the question is open again and waits in <NuxtLink :to="`/sites/${id}/review`">Needs review</NuxtLink>.<template v-if="data.list.endedTotal > data.list.ended.length"> The newest {{ fmtInt(data.list.ended.length) }} of {{ fmtInt(data.list.endedTotal) }} are listed.</template></p>
+        <p>An approval given to many at once holds only while the elements stay as they were. A completed scan found a difference in these, so the question is open again and waits in <NuxtLink :to="`${sitePath(id)}/review`">Needs review</NuxtLink>.<template v-if="data.list.endedTotal > data.list.ended.length"> The newest {{ fmtInt(data.list.ended.length) }} of {{ fmtInt(data.list.endedTotal) }} are listed.</template></p>
         <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
           <table class="t">
             <caption class="sr-only">Approvals ended by a later scan</caption>
