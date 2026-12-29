@@ -169,6 +169,26 @@ const failTable = (failures: OthersFailure[]): Block => ({
 
 const HOW = "How to check this content";
 
+const CAPTIONS = config.elsewhere.checking.captions;
+/** The same for every YouTube video: that captions are there does not mean that a person wrote or read them. */
+const YOUTUBE: Block[] = [
+  { h: 2, text: "YouTube videos: check the captions" },
+  { p: [{ bold: "A YouTube video can have captions that nobody has read. " }, "Captions are the words of a video shown as text, for people who cannot hear it. YouTube can make them by itself, with speech recognition, and publish them with the video without anyone being asked. Whoever put the video on YouTube may not know that they are there."] },
+  { p: [{ bold: "Automatic captions are not enough. " }, "They can get names, numbers, abbreviations and technical words wrong, and a wrong word can change the meaning. According to the W3C, which publishes WCAG, automatic captions are not sufficient unless a person has confirmed that they are fully accurate (", { link: CAPTIONS.why.url, text: CAPTIONS.why.text }, "). YouTube itself says to always review them (", { link: CAPTIONS.automatic.url, text: CAPTIONS.automatic.text }, "). WCAG 2.1 asks for captions at Level A (1.2.2)."] },
+  { p: [{ bold: "How to see which kind a video has. " }, "Play the video on YouTube, open its settings (the gear) and then the subtitles. “English (auto-generated)” means that YouTube made them."] },
+  { p: [{ bold: "How to correct them. " }, "This needs the YouTube account that the video belongs to."] },
+  {
+    list: [
+      ["Sign in to YouTube Studio (studio.youtube.com) and choose “Subtitles” in the menu on the left."],
+      ["Choose the video, and then “Edit” beside its language. For automatic captions, choose “Duplicate and edit”."],
+      ["Play the video from beginning to end and correct every line: words, names, numbers, punctuation, and who is speaking where that is not clear. Add sounds that matter, such as [applause]."],
+      ["Choose “Publish”. The corrected captions are then the video’s own. YouTube describes the steps in full: ", { link: CAPTIONS.edit.url, text: CAPTIONS.edit.text }, "."],
+    ],
+  },
+  { p: [{ bold: "Check what is only shown, too. " }, "Text, charts and actions on the screen that nobody says aloud do not reach a person who cannot see them. WCAG 2.1 asks for an audio description of them at Level AA (1.2.5). A video that already says everything that matters does not need one (", { link: CAPTIONS.description.url, text: CAPTIONS.description.text }, ")."] },
+  { p: ["The automated tests in this report cannot tell whether captions are correct, or whether anything is only shown."] },
+];
+
 /**
  * The same as a Word document, to attach to an e-mail: for the person who
  * made or chose the content, who may know nothing of this app. For the whole
@@ -230,6 +250,7 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
         [{ bold: "If it cannot be checked or corrected, give the same information in another form, " }, "such as a table or plain text on the page itself, so that nobody depends on the map, the chart or the video."],
       ],
     },
+    ...([...services].includes("YouTube") ? YOUTUBE : []),
     { h: 2, text: "What to send back" },
     { p: [`When the content has been checked, ${options.help ? `file a ticket with ${options.help}` : "answer the person who sent this report"}. For each item, say:`] },
     { list: [["the name or the address of the item;"], ["who checked it, with their e-mail address, on what date, and with which tools;"], ["whether it meets WCAG 2.1, Level A and AA, or what is still to be corrected and by when."]] },

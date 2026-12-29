@@ -1096,6 +1096,13 @@ export const elsewhere = {
       Vimeo: [{ text: "Vimeo: add captions or subtitles to a video", url: "https://help.vimeo.com/hc/en-us/articles/21956884955537" }],
       "Google Docs": [{ text: "Google: make a document, presentation, sheet or video more accessible", url: "https://support.google.com/docs/answer/6199477" }],
     } as Readonly<Record<string, readonly { text: string; url: string }[]>>,
+    /** For the report's section on YouTube's automatic captions. Opened on December 29, 2026. */
+    captions: {
+      why: { text: "W3C: captions", url: "https://www.w3.org/WAI/media/av/captions/" },
+      automatic: { text: "YouTube: use automatic captioning", url: "https://support.google.com/youtube/answer/6373554" },
+      edit: { text: "YouTube: edit or remove captions", url: "https://support.google.com/youtube/answer/2734705" },
+      description: { text: "W3C: description of visual information", url: "https://www.w3.org/WAI/media/av/description/" },
+    },
     extensions: [
       { name: "Siteimprove Accessibility Checker", for: "Chrome, Edge and Firefox", url: "https://www.siteimprove.com/why-siteimprove/integrations/browser-extensions/" },
       { name: "WAVE", for: "Chrome, Edge and Firefox", url: "https://wave.webaim.org/extension/" },

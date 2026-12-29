@@ -176,6 +176,9 @@ describe("the report to e-mail", () => {
     expect(said).toContain("please file a ticket with County help desk");
     expect(said).toContain("Please do not contact the web developer directly.");
     expect(said).not.toContain("the person who sent this report");
+    // Every YouTube video may have captions that nobody has read; a report without one does not speak of it.
+    for (const text of ["YouTube videos: check the captions", "auto-generated", "Duplicate and edit", "https://www.w3.org/WAI/media/av/captions/"]) expect(Object.values(parts(othersLetter(db, site, root, to)!.data)).join("")).toContain(text);
+    expect(read({ host: "charts.example" })).not.toContain("check the captions");
     // An instance with no help desk sends nobody to one.
     expect(read({})).toContain("answer the person who sent this report");
     expect(read({})).not.toContain("file a ticket");
