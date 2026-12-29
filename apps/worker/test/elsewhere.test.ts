@@ -62,4 +62,14 @@ describe("content on another service", () => {
     expect(opened).toEqual([]);
     expect(elsewhereList(r.db, r.siteId)[0]!.problem).toMatch(/robots\.txt/);
   });
+
+  it("is tested by the scanner itself once no scan runs", { timeout: 30_000 }, async () => {
+    r.db.exec("update elsewhere set asked_at = null, problem = null");
+    const worker = r.worker({ askFiles: true, net: { allowPrivateHosts: true, fetch: (async () => new Response("User-agent: *\nDisallow: /")) as typeof fetch } });
+    for (let i = 0; i < 40 && !elsewhereList(r.db, r.siteId)[0]!.problem; i++) {
+      await worker.tick();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    expect(elsewhereList(r.db, r.siteId)[0]!.problem).toMatch(/robots\.txt/);
+  });
 });

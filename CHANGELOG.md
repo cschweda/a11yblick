@@ -6,6 +6,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.80] - 2026-12-29
+
+### Fixed
+
+- **Content on other services was listed and never tested.** Since 1.0.78 the scanner noted the story maps, dashboards, videos and forms that a site leads to, but its own check for whether it was busy always said yes at the moment it was asked, so the tests did not begin. What was listed is now tested without a new scan of the site. No score is concerned.
+
 ## [1.0.79] - 2026-12-29
 
 ### Added
