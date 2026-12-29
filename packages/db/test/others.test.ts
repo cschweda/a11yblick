@@ -162,6 +162,28 @@ describe("the report to e-mail", () => {
     expect(word["word/_rels/document.xml.rels"]).toContain('Target="https://one.test/a" TargetMode="External"');
   });
 
+  it("begins a page for each table, and says where the app is and where questions go", () => {
+    const { db, site, scan } = rig();
+    scan({ "/a": [{ frame: "www.youtube.com", n: 2 }], "/b": [{ frame: "charts.example" }], "/c": [{}] });
+    const read = (more: object) => parts(othersLetter(db, site, root, { ...to, ...more })!.data)["word/document.xml"]!;
+    const said = read({ app: "https://app.example.org/", help: "County help desk" });
+    const before = said.split(/<w:tbl>/).slice(0, -1).map((part) => part.split("</w:tbl>").at(-1)!);
+    expect(before.length).toBeGreaterThanOrEqual(2);
+    // Nothing but the line that names it, or its heading and a sentence, stands between the break and the table.
+    for (const part of before) expect(part.slice(part.lastIndexOf("<w:pageBreakBefore/>")).split("<w:p>").length, part.slice(-300)).toBeLessThanOrEqual(2);
+    expect(before.every((part) => part.includes("<w:pageBreakBefore/>"))).toBe(true);
+    expect(said).toContain("https://app.example.org/");
+    expect(said).toContain("please file a ticket with County help desk");
+    expect(said).toContain("Please do not contact the web developer directly.");
+    expect(said).not.toContain("the person who sent this report");
+    // Every YouTube video may have captions that nobody has read; a report without one does not speak of it.
+    for (const text of ["YouTube videos: check the captions", "auto-generated", "Duplicate and edit", "https://www.w3.org/WAI/media/av/captions/"]) expect(Object.values(parts(othersLetter(db, site, root, to)!.data)).join("")).toContain(text);
+    expect(read({ host: "charts.example" })).not.toContain("check the captions");
+    // An instance with no help desk sends nobody to one.
+    expect(read({})).toContain("answer the person who sent this report");
+    expect(read({})).not.toContain("file a ticket");
+  });
+
   it("can be about one supplier, and is not made when there is nothing to say", () => {
     const { db, site, scan } = rig();
     scan({ "/a": [{ frame: "www.youtube.com" }], "/b": [{ frame: "charts.example" }] });

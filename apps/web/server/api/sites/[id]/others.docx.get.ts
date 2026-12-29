@@ -1,6 +1,7 @@
 import { instance } from "../../../../../../a11yblick.config.ts";
 import { core } from "../../../utils/core";
 import { heavyHandler } from "../../../utils/heavy";
+import { appAddress, helpDesk } from "../../../utils/help";
 import { fail, num, record, siteOf, text } from "../../../utils/http";
 
 // The report on third-party content as a Word document, to attach to an
@@ -10,7 +11,7 @@ export default heavyHandler(async (event) => {
   const { db, lib, shots } = await core();
   const host = text(getQuery(event).from, 253) || undefined;
   const content = num(getQuery(event).content);
-  const file = lib.othersLetter(db, siteId, shots, { host, content, scannedAt: lib.lastScanAt(db, siteId), timeZone: instance.timeZone });
+  const file = lib.othersLetter(db, siteId, shots, { host, content, scannedAt: lib.lastScanAt(db, siteId), timeZone: instance.timeZone, app: `${appAddress()}/`, help: helpDesk() });
   if (!file) return fail(404, "There is no such content on this site.");
   await record(event, "export", `site:${siteId}`, { file: "third-party-content.docx" });
   setResponseHeaders(event, { "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Content-Disposition": `attachment; filename="${file.filename}"` });

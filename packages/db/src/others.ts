@@ -169,12 +169,33 @@ const failTable = (failures: OthersFailure[]): Block => ({
 
 const HOW = "How to check this content";
 
+const CAPTIONS = config.elsewhere.checking.captions;
+/** The same for every YouTube video: that captions are there does not mean that a person wrote or read them. */
+const YOUTUBE: Block[] = [
+  { h: 2, text: "YouTube videos: check the captions" },
+  { p: [{ bold: "A YouTube video can have captions that nobody has read. " }, "Captions are the words of a video shown as text, for people who cannot hear it. YouTube can make them by itself, with speech recognition, and publish them with the video without anyone being asked. Whoever put the video on YouTube may not know that they are there."] },
+  { p: [{ bold: "Automatic captions are not enough. " }, "They can get names, numbers, abbreviations and technical words wrong, and a wrong word can change the meaning. According to the W3C, which publishes WCAG, automatic captions are not sufficient unless a person has confirmed that they are fully accurate (", { link: CAPTIONS.why.url, text: CAPTIONS.why.text }, "). YouTube itself says to always review them (", { link: CAPTIONS.automatic.url, text: CAPTIONS.automatic.text }, "). WCAG 2.1 asks for captions at Level A (1.2.2)."] },
+  { p: [{ bold: "How to see which kind a video has. " }, "Play the video on YouTube, open its settings (the gear) and then the subtitles. “English (auto-generated)” means that YouTube made them."] },
+  { p: [{ bold: "How to correct them. " }, "This needs the YouTube account that the video belongs to."] },
+  {
+    numbered: true,
+    list: [
+      ["Sign in to YouTube Studio (studio.youtube.com) and choose “Subtitles” in the menu on the left."],
+      ["Choose the video, and then “Edit” beside its language. For automatic captions, choose “Duplicate and edit”."],
+      ["Play the video from beginning to end and correct every line: words, names, numbers, punctuation, and who is speaking where that is not clear. Add sounds that matter, such as [applause]."],
+      ["Choose “Publish”. The corrected captions are then the video’s own. YouTube describes the steps in full: ", { link: CAPTIONS.edit.url, text: CAPTIONS.edit.text }, "."],
+    ],
+  },
+  { p: [{ bold: "Check what is only shown, too. " }, "Text, charts and actions on the screen that nobody says aloud do not reach a person who cannot see them. WCAG 2.1 asks for an audio description of them at Level AA (1.2.5). A video that already says everything that matters does not need one (", { link: CAPTIONS.description.url, text: CAPTIONS.description.text }, ")."] },
+  { p: ["The automated tests in this report cannot tell whether captions are correct, or whether anything is only shown."] },
+];
+
 /**
  * The same as a Word document, to attach to an e-mail: for the person who
  * made or chose the content, who may know nothing of this app. For the whole
  * site, or one supplier's content. Null when there is no such content.
  */
-export function othersLetter(db: Db, siteId: number, root: string, options: { host?: string; /** one item published elsewhere, and nothing else */ content?: number; scannedAt?: string | null; timeZone: string; now?: Date }): { filename: string; data: Buffer } | null {
+export function othersLetter(db: Db, siteId: number, root: string, options: { host?: string; /** one item published elsewhere, and nothing else */ content?: number; scannedAt?: string | null; timeZone: string; now?: Date; /** where this instance is opened */ app?: string; /** the help desk the instance names */ help?: string | null }): { filename: string; data: Buffer } | null {
   const site = db.prepare("select name, base_url from sites where id = ?").get(siteId) as { name: string; base_url: string } | undefined;
   const all = othersReport(db, siteId, root);
   const wanted = (s: { host: string }) => options.content === undefined && (options.host === undefined || s.host === options.host);
@@ -202,13 +223,15 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
     const jpeg = at ? readContentPicture(db, root, siteId, c.id) : null;
     if (!at || !jpeg) return [{ p: ["There is no picture of it."] }];
     pictured++;
-    return [{ picture: jpeg, alt: `The top of “${name}” as it looked on ${day(new Date(at))}` }, { p: [`The top of it, as it looked on ${day(new Date(at))}. E-mail addresses, telephone numbers and form fields are covered in grey.`] }];
+    return [{ picture: jpeg, alt: `Picture of the top of “${name}” as it looked on ${day(new Date(at))}, to recognize it by. The content itself is at the address given above.` }, { p: [`The top of it, as it looked on ${day(new Date(at))}. E-mail addresses, telephone numbers and form fields are covered in grey.`] }];
   };
   const title = `Third-party content on ${site.name}: accessibility report`;
   const blocks: Block[] = [
     { h: 1, text: title },
     { p: [{ bold: "Website: " }, `${site.name}, `, { link: site.base_url }] },
     { p: [{ bold: "Report made: " }, day(now), ...(options.scannedAt ? [". ", { bold: "Last scan of the website: " }, day(new Date(options.scannedAt))] : []), "."] },
+    ...(options.app ? [{ p: [{ bold: "Made with: " }, "a11yblick, ", { link: options.app }, ". Signing in needs an account."] }] : []),
+    ...(options.help ? [{ h: 2 as const, text: "Questions about this report" }, { p: [`If you have questions about any content in this report, please file a ticket with ${options.help}. `, { bold: "Please do not contact the web developer directly." }] }] : []),
     { h: 2, text: "What this report is about" },
     { p: ["Some pages of this website show or link to content that is at another address, such as a story map, a chart, a video or a form. ", "This report lists that content, with its address and the pages that lead to it, and says of each item whether automated tests could be made and what they found. ", fails ? "Some of it fails requirements of the Web Content Accessibility Guidelines (WCAG) 2.1, Level A and AA. Such failures can keep people with disabilities from using it." : "The automated tests recorded no failure in what they could test."] },
     { p: [{ bold: `This content cannot be ${fails ? "fixed" : "changed"} on the website itself. ` }, `Its code comes from the other address. Only whoever made the content, or the company whose tool it was made with, can ${fails ? "fix" : "change"} it.`] },
@@ -216,10 +239,11 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
   const services = new Set([...apart.map((c) => c.name), ...[...sources, ...quiet].flatMap((q) => q.name ?? [])]);
   const guides = [...new Map(Object.entries(config.elsewhere.checking.guides).filter(([name]) => [...services].some((has) => has.startsWith(name))).flatMap(([, list]) => list.map((g) => [g.url, g]))).values()];
   blocks.push(
-    { p: [{ bold: "Its author has to verify it. " }, "Whoever made the content, or placed it on the website, is asked to verify that it meets WCAG 2.1, Level A and AA, whether or not the automated tests found a failure, and to say so to the person who sent this report. Until then the item stays on this list."] },
+    { p: [{ bold: "Its author has to verify it. " }, `Whoever made the content, or placed it on the website, is asked to verify that it meets WCAG 2.1, Level A and AA, whether or not the automated tests found a failure, and to say so ${options.help ? `in a ticket with ${options.help}` : "to the person who sent this report"}. Until then the item stays on this list.`] },
     { h: 2, text: HOW },
     { p: ["These are in the order of what is most use. None of them alone shows that content is accessible."] },
     {
+      numbered: true,
       list: [
         [{ bold: "Use the supplier’s own guidance and checks. " }, "Begin with the tool the content was made with.", ...guides.flatMap((g) => [" ", { link: g.url, text: g.text } as Run, "."])],
         [{ bold: "Run a free extension in a web browser. " }, "Open the content at its own address, wait until it has loaded, and start the extension. It tests what is open on the screen, so a slow map or dashboard can be tested too. Any one of these will do: ", ...config.elsewhere.checking.extensions.flatMap((x, i): Run[] => [...(i ? ["; "] : []), { link: x.url, text: x.name }, ` (${x.for})`]), ". An extension may not see what is drawn as a picture, such as the inside of a map."],
@@ -228,9 +252,10 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
         [{ bold: "If it cannot be checked or corrected, give the same information in another form, " }, "such as a table or plain text on the page itself, so that nobody depends on the map, the chart or the video."],
       ],
     },
+    ...([...services].includes("YouTube") ? YOUTUBE : []),
     { h: 2, text: "What to send back" },
-    { p: ["When the content has been checked, answer the person who sent this report. For each item, say:"] },
-    { list: [["the name or the address of the item;"], ["who checked it, on what date, and with which tools;"], ["whether it meets WCAG 2.1, Level A and AA, or what is still to be corrected and by when."]] },
+    { p: [`When the content has been checked, ${options.help ? `file a ticket with ${options.help}` : "answer the person who sent this report"}. For each item, say:`] },
+    { list: [["the name or the address of the item;"], ["who checked it, with their e-mail address, on what date, and with which tools;"], ["whether it meets WCAG 2.1, Level A and AA, or what is still to be corrected and by when."]] },
     { p: ["The answer is then recorded with the item: who confirmed it, what was said, and the date."] },
   );
   if (fails)
@@ -251,7 +276,8 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
       { p: [{ bold: "Page address: " }, { link: page.url }] },
       { p: [{ bold: "Page title: " }, page.title ?? "Not recorded yet. The next scan of the page records it."] },
       { p: [{ bold: "Type of content: " }, `${s.kind}, supplied by ${who(s)}${s.name ? ` (${s.host})` : ""}`] },
-      { p: [{ bold: "Issues: " }, `${n(page.failures.length, "kind")}, in ${n(page.failures.reduce((sum, f) => sum + f.elements, 0), "element")}`] },
+      // Its table begins a page, under a line that says whose it is.
+      { p: [{ bold: `Issues in ${at + 1}. ${page.title ?? page.url}: ` }, `${n(page.failures.length, "kind")}, in ${n(page.failures.reduce((sum, f) => sum + f.elements, 0), "element")}`], newPage: true },
       failTable(page.failures),
     );
   });
@@ -265,7 +291,7 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
         { p: [{ bold: "Tested: " }, `${day(new Date(c.testedAt!))}.`] },
         { p: on(c) },
         ...picture(c, elsewhereName(c)),
-        { p: [{ bold: "Issues: " }, `${n(c.failures.length, "kind")}, in ${n(c.elements, "element")}`] },
+        { p: [{ bold: `Issues in ${at + 1}. ${elsewhereName(c)}: ` }, `${n(c.failures.length, "kind")}, in ${n(c.elements, "element")}`], newPage: true },
         failTable(c.failures),
       ),
     );
@@ -301,13 +327,13 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
     );
   if (settled.length)
     blocks.push(
-      { h: 2, text: "Content its author has confirmed" },
+      { h: 2, text: "Content its author has confirmed", newPage: true },
       { p: ["The author of each item below confirmed that it meets WCAG 2.1, Level A and AA. That is the author’s word, not a result of the automated tests. Nothing is asked about these."] },
       { table: { header: ["Content", "Type of content", "Recorded on"], widths: [5160, 2100, 2100], rows: settled.map((c) => [[`${elsewhereName(c)}: `, { link: c.url }], [`${c.kind}, on ${c.name}`], [day(new Date(c.verified!.at))]]) } },
     );
   if (quiet.length)
     blocks.push(
-      { h: 2, text: "Content with no failure recorded" },
+      { h: 2, text: "Content with no failure recorded", newPage: true },
       { p: ["This does not show that the content is accessible, because automated tests cover only part of WCAG. Its supplier can be asked for an Accessibility Conformance Report."] },
       { table: { header: ["Page", "Type of content", "Supplier"], widths: [5160, 2100, 2100], rows: quiet.flatMap((q) => q.pages.map((p) => [[...(p.title ? [`${p.title}: `] : []), { link: p.url }], [q.kind], [who(q)]])) } },
     );

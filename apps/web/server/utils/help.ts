@@ -1,3 +1,5 @@
+import config from "../../../../a11yblick.config.ts";
+
 /**
  * The help desk people are sent to, by name, when the instance names one
  * (A11YBLICK_HELP_NAME). Its address is never shown: anyone could file a
@@ -7,4 +9,9 @@
  */
 export function helpDesk(env: NodeJS.ProcessEnv = process.env): string | null {
   return env.A11YBLICK_HELP_NAME?.trim().slice(0, 60) || null;
+}
+
+/** Where people open this instance, without a slash at the end. */
+export function appAddress(env: NodeJS.ProcessEnv = process.env): string {
+  return (env.A11YBLICK_URL ?? (env.A11YBLICK_DOMAIN ? `https://${env.A11YBLICK_DOMAIN}` : `http://localhost:${env.NITRO_PORT ?? env.PORT ?? config.ports.web.dev}`)).replace(/\/$/, "");
 }

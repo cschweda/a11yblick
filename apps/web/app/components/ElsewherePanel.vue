@@ -49,14 +49,14 @@ async function tell(c: ElsewhereItem, say: "ours" | "not-ours" | "undecided" | "
     <p>Content like this is often changed. Each new answer is added as a note, with its date and the name of whoever wrote it down. The notes before it stay.</p>
     <p v-if="byHand">{{ plural(byHand, "item") }} could not be scanned, or {{ byHand === 1 ? "has" : "have" }} not been yet. Some services are too slow for an automated test, or do not allow one. Nothing is known then about whether the content is accessible.</p>
     <p>If this organization published the content, its author can correct what the tool allows. The rest is for the company that supplies the tool. What the service puts around the content, such as its own menus, is tested with it.</p>
-    <p v-if="canEdit && open">For {{ plural(open, "item") }} nobody has said yet whether this organization published it. An item marked as not published by it is no longer tested, and is left out of the counts and the report.</p>
+    <p v-if="canEdit && open">For {{ plural(open, "item") }} the question “Did this organization publish it?” has no answer yet. Until it has one, an item is treated like one the organization published: it is tested, counted and in the report. Choose No for content that others made, such as a news channel’s video: it is then no longer tested, and is left out of the counts and the report.</p>
     <p class="small muted">Automated tests cover only part of WCAG. They cannot tell whether a video’s captions are correct. Some story maps load a map or a video only while it is in view, so a part of one can go untested.</p>
     <p role="status" class="small">{{ said }}</p>
     <p v-if="error" role="alert" class="tone-bad">{{ error }}</p>
     <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
         <caption class="sr-only">Content published on another service</caption>
-        <thead><tr><th scope="col" class="count">No.</th><th scope="col">Content</th><th scope="col">Type</th><th scope="col">Automated test</th><th scope="col">Confirmed by its author</th><th scope="col">On this site</th><th scope="col">Published by this organization</th></tr></thead>
+        <thead><tr><th scope="col" class="count">No.</th><th scope="col">Content</th><th scope="col">Type</th><th scope="col">Automated test</th><th scope="col">Confirmed by its author</th><th scope="col">On this site</th><th scope="col">Did this organization publish it?</th></tr></thead>
         <tbody>
           <tr v-for="(c, nth) in items" :key="c.id">
             <td class="count num">{{ fmtInt(nth + 1) }}</td>
@@ -94,7 +94,7 @@ async function tell(c: ElsewhereItem, say: "ours" | "not-ours" | "undecided" | "
             </td>
             <td class="rep-urls"><details><summary>{{ plural(c.pages.length, "page") }}<span class="sr-only"> that lead to {{ titled(c) }}</span></summary><div v-for="p in c.pages.slice(0, 20)" :key="p.id" class="small"><a :href="webAddress(p.url) ?? undefined" rel="noopener noreferrer">{{ p.url }}</a> ({{ HOW[p.how] }})</div><div v-if="c.pages.length > 20" class="small muted">and {{ plural(c.pages.length - 20, "more page") }}, in the CSV</div></details></td>
             <td>
-              <div>{{ c.ours === null ? "Nobody has said" : c.ours ? "Yes" : "No" }}</div>
+              <div>{{ c.ours === null ? "Not answered yet" : c.ours ? "Yes" : "No" }}</div>
               <div v-if="c.decidedAt" class="small muted">{{ c.decidedBy }}, {{ fmtDate(c.decidedAt, zone, "date") }}</div>
               <div v-if="canEdit" class="actions">
                 <template v-if="c.ours === null"><UButton size="xs" color="neutral" variant="outline" :disabled="busy === c.id" @click="tell(c, 'ours')">Yes<span class="sr-only">, this organization published {{ titled(c) }}</span></UButton> <UButton size="xs" color="neutral" variant="outline" :disabled="busy === c.id" @click="tell(c, 'not-ours')">No<span class="sr-only">, this organization did not publish {{ titled(c) }}</span></UButton></template>

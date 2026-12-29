@@ -3,6 +3,7 @@ import { AlertMailer, ChangeWatch, SilenceWatch } from "../utils/alert-mail";
 import { keepBackups } from "../utils/backups";
 import { opened } from "../utils/core";
 import { mailConfigured, sendMail } from "../utils/mail";
+import { appAddress } from "../utils/help";
 import { keepRecordChecked } from "../utils/record-check";
 import { stampPage } from "../utils/nonce";
 import { start } from "../utils/start";
@@ -68,7 +69,7 @@ export default defineNitroPlugin(async (nitro) => {
   };
   if (ours) doJobs();
 
-  const base = (process.env.A11YBLICK_URL ?? (process.env.A11YBLICK_DOMAIN ? `https://${process.env.A11YBLICK_DOMAIN}` : `http://localhost:${process.env.NITRO_PORT ?? process.env.PORT ?? config.ports.web.dev}`)).replace(/\/$/, "");
+  const base = appAddress();
   const token = auth.beginSetup(accounts);
   if (token) {
     process.stdout.write(
