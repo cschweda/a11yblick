@@ -67,6 +67,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
           <dl class="pub-facts">
             <div><dt>Web pages tested</dt><dd>{{ fmtInt(site.pages) }}</dd></div>
             <div v-if="site.files"><dt>Files linked<span class="sr-only"> from those pages</span> (not in the score)</dt><dd>{{ site.files.complete ? "" : "At least " }}{{ fmtInt(site.files.count) }}</dd></div>
+            <div v-if="site.elsewhere.items"><dt>Items on other services<span class="sr-only"> that those pages lead to</span> (not in the score)</dt><dd>{{ fmtInt(site.elsewhere.items) }}</dd></div>
             <div><dt>Times checked</dt><dd>{{ fmtInt(site.scans) }}</dd></div>
             <div><dt>Last checked</dt><dd><AppTime v-if="site.lastScanAt" :at="site.lastScanAt" /><span v-else>Not yet</span></dd></div>
           </dl>
@@ -142,10 +143,22 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
           </template>
           </div>
           <PublicFiles :site="site" :owner="s.owner" />
+          <div v-if="site.elsewhere.items" class="pub-files">
+            <h3 class="label">Content on other services<span class="sr-only">: {{ site.name }}</span></h3>
+            <p class="pub-change">{{ plural(site.elsewhere.items, "item") }}</p>
+            <p>These pages link to, or show, story maps, dashboards, videos or forms that are published on another service. <template v-if="site.elsewhere.tested === 0">None has been tested at its own address yet.</template><template v-else>Tested at their own address: {{ fmtInt(site.elsewhere.tested) }}. <strong>With failures of WCAG 2.1 A or AA there: {{ fmtInt(site.elsewhere.failing) }}.</strong></template></p>
+            <p class="small muted">Such a failure is not in this site’s score, which covers the site’s own pages and what is shown on them. Only whoever made or supplies the content can correct it.</p>
+          </div>
         </div>
       </section>
 
       <HumanReview v-if="s.sites.length" />
+
+      <section v-if="s.sites.length" class="section panel" aria-labelledby="ver-h">
+        <h2 id="ver-h" class="pub-h">Whether the scores are what the scans found</h2>
+        <RecordNote :record="s.record" />
+        <p>No score is typed in. Once a day, the stored result of every page behind the scores is compared with the log that was written when the page was scanned. <NuxtLink to="/verification">Score verification</NuxtLink> explains this, and reports attempts to show that the scores are wrong.</p>
+      </section>
 
       <section v-if="s.sites.length" class="section" aria-labelledby="own-h">
         <p class="label">Independent verification</p>

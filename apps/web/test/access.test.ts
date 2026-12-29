@@ -246,7 +246,7 @@ describe("the public summary", () => {
     expect(open.status).toBe(200);
     const body = (await open.json()) as { sites: Record<string, unknown>[]; contact: unknown };
     expect(body.sites.map((s) => s.name)).toEqual(["Site A"]);
-    expect(Object.keys(body.sites[0]!).sort()).toEqual(["address", "change", "embedded", "failed", "files", "first", "held", "lastScanAt", "name", "noScore", "onlyParts", "pages", "pagesBeyond", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "robotsLeftOut", "scans", "score", "scoredSince", "splits", "trend", "waiting", "wholeSite"]);
+    expect(Object.keys(body.sites[0]!).sort()).toEqual(["address", "change", "elsewhere", "embedded", "failed", "files", "first", "held", "lastScanAt", "name", "noScore", "onlyParts", "pages", "pagesBeyond", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "robotsLeftOut", "scans", "score", "scoredSince", "splits", "trend", "waiting", "wholeSite"]);
     // This instance names a help desk: the person saved as the contact is given nowhere, and the desk is.
     expect(body.contact).toEqual({ name: "", email: "" });
     const shownToAll = await (await call("/summary")).text();
@@ -266,6 +266,17 @@ describe("the public summary", () => {
     const unknown = await call("/api/admin/public", { as: who.admin, method: "PUT", body: { proofPages: ["https://nowhere.example.org/"] } });
     expect(unknown.status).toBe(400);
     expect(JSON.stringify(proof)).not.toContain("Site A");
+    // Score verification: what was done to the scanner, and counts of the last comparison. What concerns people's passes needs a sign-in.
+    expect((await call("/verification")).status).toBe(200);
+    const verified = (await (await call("/api/public/verification")).json()) as { report: object };
+    expect(Object.keys(verified).sort()).toEqual(["record", "report"]);
+    expect(Object.keys(verified.report).sort()).toEqual(["breakages", "by", "outside"]);
+    expect(await (await call("/verification")).text()).not.toMatch(/Site A|Passes given by a person/);
+    expect((await call("/api/verification")).status).toBe(401);
+    const forReader = await call("/api/verification", { as: who.admin });
+    expect(forReader.status, await forReader.clone().text()).toBe(200);
+    const signedIn = (await forReader.json()) as { passes: Record<string, number> };
+    expect(Object.keys(signedIn.passes).sort()).toEqual(["focusClear", "focusFaint", "judged", "measured", "measuredBelow", "people", "total"]);
     expect((await call("/technical")).status).toBe(200);
     const built = await call("/built");
     expect(built.status).toBe(200);
@@ -449,7 +460,7 @@ describe("signed out", () => {
     expect((await call(path)).status).toBe(401);
   });
 
-  it.each(["/", "/sites/1", "/admin", "/security", "/trust", "/proof", "/technical", "/built", "/summary", "/status", "/admin/evidence", "/account", "/issues/1"])("%s goes to sign-in", async (path) => {
+  it.each(["/", "/sites/1", "/admin", "/security", "/trust", "/proof", "/verification", "/technical", "/built", "/summary", "/status", "/admin/evidence", "/account", "/issues/1"])("%s goes to sign-in", async (path) => {
     const res = await call(path);
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toMatch(/^\/login/);
@@ -963,7 +974,13 @@ describe("roles", () => {
     expect(file.headers.get("content-type")).toMatch(/text\/csv/);
     expect((await file.text()).split("\r\n")[0]).toContain("Hash of the entry before");
     const verified = await call("/api/admin/ledger/verify", { as: who.admin, method: "POST", body: {} });
-    expect(await verified.json()).toMatchObject({ ok: true, brokenAt: null });
+    // The ledger is whole. A test above stored a page after its scan had ended, which the scanner never does: that scan’s results are pointed out, and no other.
+    const found = (await verified.json()) as { ok: boolean; brokenAt: unknown; compared: { ok: boolean; differ: { why: string }[] } };
+    expect(found).toMatchObject({ ok: true, brokenAt: null, compared: { ok: false, differing: 2 } });
+    expect(new Set(found.compared.differ.map((d) => d.why))).toEqual(new Set(["no scan recorded this result"]));
+    // What was found is on the public summary from then on, in counts.
+    const record = ((await (await call("/api/public/summary")).json()) as { record?: Record<string, unknown> }).record;
+    if (record) expect(Object.keys(record).sort()).toEqual(["at", "before", "differing", "late", "ok", "pages", "same"]);
     expect(auth.auditLog(accounts, { limit: 20 }).map((row) => row.action)).toContain("ledger.verified");
     expect((await call(`/api/sites/${siteA}/settings`, { as: who.editor, method: "PUT", body: { robotsOverride: true, robotsReason: "ours" } })).status).toBe(403);
     expect((await call(`/api/sites/${siteA}/cancel`, { as: who.editor, method: "POST", body: { what: "running" } })).status).toBe(403);

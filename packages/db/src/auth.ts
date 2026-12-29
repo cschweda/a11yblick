@@ -368,6 +368,36 @@ export function ledgerCheckpoints(db: Db): { seq: number; hash: string; at: stri
   return db.prepare("select seq, hash, at from ledger_checkpoints order by seq").all() as unknown as { seq: number; hash: string; at: string }[];
 }
 
+/** The last comparison of the scores with the ledger, and of the ledger with its checkpoints (record-main.ts). */
+export interface RecordCheck {
+  at: string;
+  ok: boolean;
+  /** entries in the ledger, and whether they follow from one another and agree with the checkpoints */
+  entries: number;
+  ledgerOk: boolean;
+  /** page results the scores are made of; those that are what their scan recorded; those older than the ledger; those that differ */
+  pages: number;
+  same: number;
+  before: number;
+  differing: number;
+  /** the fewest `before` so far: results from before the ledger can become fewer, never more */
+  leastBefore: number;
+  /** whether what differs has been raised as an alert */
+  alerted: boolean;
+}
+const RECORD_KEY = "record-check";
+export function recordCheck(db: Db): RecordCheck | null {
+  const row = db.prepare("select value from settings where key = ?").get(RECORD_KEY) as { value: string } | undefined;
+  try {
+    return row ? (JSON.parse(row.value) as RecordCheck) : null;
+  } catch {
+    return null;
+  }
+}
+export function keepRecordCheck(db: Db, check: RecordCheck): void {
+  db.prepare("insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value").run(RECORD_KEY, JSON.stringify(check));
+}
+
 export function noticesSeen(db: Db): void {
   db.prepare("update notices set seen_at = ? where seen_at is null").run(iso());
 }

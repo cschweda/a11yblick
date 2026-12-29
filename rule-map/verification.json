@@ -1,0 +1,344 @@
+{
+  "by": "the AI coding assistant that also helps to write a11yblick",
+  "outside": {
+    "on": "2026-12-29",
+    "pages": 58,
+    "sites": 13,
+    "drawnFrom": 4156,
+    "checkers": [
+      {
+        "name": "HTML_CodeSniffer",
+        "version": "2.5.1",
+        "by": "Squiz",
+        "url": "https://github.com/squizlabs/HTML_CodeSniffer",
+        "clean": 36
+      },
+      {
+        "name": "QualWeb",
+        "version": "0.10.0",
+        "by": "the University of Lisbon",
+        "url": "https://github.com/qualweb/qualweb",
+        "clean": 6
+      }
+    ],
+    "claims": [
+      {
+        "claim": "Text whose color is set, with no background color set behind it",
+        "by": "QualWeb",
+        "pages": 12,
+        "outcome": "confirmed",
+        "confirmed": 4,
+        "found": "Confirmed on 4 of the 12 pages. The W3C lists it as a failure (technique F24), because a reader’s own color settings can make such text unreadable. Neither engine used by a11yblick reports it. On the other 8 pages a background color is set further out on the page. The website concerned was corrected the same day."
+      },
+      {
+        "claim": "Not enough contrast between text and background",
+        "by": "both",
+        "pages": 11,
+        "outcome": "refuted",
+        "confirmed": 0,
+        "found": "Measured again, text by text, on the 9 pages that QualWeb named: 1,372 texts, none below the limit, and 1 that could not be measured. What HTML_CodeSniffer named is a decorative line between links, hidden from screen readers, to which the requirement does not apply."
+      },
+      {
+        "claim": "Keyboard focus is taken away again by a script",
+        "by": "QualWeb",
+        "pages": 17,
+        "outcome": "refuted",
+        "confirmed": 0,
+        "found": "The Tab key was pressed 453 times on the 17 pages. The focus stayed where it was each time."
+      },
+      {
+        "claim": "Zooming is limited",
+        "by": "QualWeb",
+        "pages": 10,
+        "outcome": "refuted",
+        "confirmed": 0,
+        "found": "The pages allow zooming to 500 percent. The requirement is 200."
+      },
+      {
+        "claim": "A link has no name",
+        "by": "QualWeb",
+        "pages": 4,
+        "outcome": "refuted",
+        "confirmed": 0,
+        "found": "Each link on these pages has text, or a name for screen readers."
+      },
+      {
+        "claim": "A menu contains something other than menu items",
+        "by": "QualWeb",
+        "pages": 8,
+        "outcome": "refuted",
+        "confirmed": 0,
+        "found": "The elements between the menu and its items are marked as having no role, which the ARIA standard allows."
+      },
+      {
+        "claim": "A linked image has no description",
+        "by": "HTML_CodeSniffer",
+        "pages": 12,
+        "outcome": "refuted",
+        "confirmed": 0,
+        "found": "The link has a name of its own, or a link with text stands beside it. The image adds nothing to it."
+      },
+      {
+        "claim": "An empty heading",
+        "by": "HTML_CodeSniffer",
+        "pages": 4,
+        "outcome": "refuted",
+        "confirmed": 0,
+        "found": "It is in a dialog that is closed, and is shown to nobody."
+      },
+      {
+        "claim": "A list without items in it",
+        "by": "QualWeb",
+        "pages": 7,
+        "outcome": "refuted",
+        "confirmed": 0,
+        "found": "It is an empty container for messages that appear later. It holds nothing that a reader could miss."
+      },
+      {
+        "claim": "Font sizes, table captions and scopes, the place of a label, a form without a submit button",
+        "by": "both",
+        "pages": 0,
+        "outcome": "technique",
+        "confirmed": 0,
+        "found": "These are ways of meeting a requirement that the W3C recommends. Leaving one out is not by itself a failure of the requirement."
+      },
+      {
+        "claim": "A name on a block of code that has no role",
+        "by": "QualWeb",
+        "pages": 3,
+        "outcome": "open",
+        "confirmed": 0,
+        "found": "The ARIA standard does not allow a name there. Whether it fails a WCAG requirement is not settled here."
+      },
+      {
+        "claim": "A hidden element that the keyboard can reach, and the first stop on the page that is not a link",
+        "by": "QualWeb",
+        "pages": 1,
+        "outcome": "open",
+        "confirmed": 0,
+        "found": "It is a marker that keeps the focus inside an open dialog. a11yblick refers it to a person, who judged it a pass."
+      }
+    ]
+  },
+  "breakages": {
+    "on": "2026-12-29",
+    "pages": 6,
+    "rows": [
+      {
+        "name": "an image without its text alternative",
+        "criterion": "1.1.1",
+        "failed": 6,
+        "asked": 0,
+        "repaired": 0,
+        "missed": 0
+      },
+      {
+        "name": "an image whose alternative is a file name",
+        "criterion": "1.1.1",
+        "failed": 6,
+        "asked": 0,
+        "repaired": 0,
+        "missed": 0
+      },
+      {
+        "name": "an image described wrongly",
+        "criterion": "1.1.1",
+        "failed": 0,
+        "asked": 1,
+        "repaired": 0,
+        "missed": 5
+      },
+      {
+        "name": "a form field without a label",
+        "criterion": "4.1.2",
+        "failed": 6,
+        "asked": 0,
+        "repaired": 0,
+        "missed": 0
+      },
+      {
+        "name": "a button without a name",
+        "criterion": "4.1.2",
+        "failed": 6,
+        "asked": 0,
+        "repaired": 0,
+        "missed": 0
+      },
+      {
+        "name": "a link without text",
+        "criterion": "2.4.4",
+        "failed": 6,
+        "asked": 0,
+        "repaired": 0,
+        "missed": 0
+      },
+      {
+        "name": "pale gray text on white",
+        "criterion": "1.4.3",
+        "failed": 6,
+        "asked": 0,
+        "repaired": 0,
+        "missed": 0
+      },
+      {
+        "name": "text just below the limit (4.4 to 1)",
+        "criterion": "1.4.3",
+        "failed": 6,
+        "asked": 0,
+        "repaired": 0,
+        "missed": 0
+      },
+      {
+        "name": "the page's language removed",
+        "criterion": "3.1.1",
+        "failed": 6,
+        "asked": 0,
+        "repaired": 0,
+        "missed": 0
+      },
+      {
+        "name": "the page's title removed",
+        "criterion": "2.4.2",
+        "failed": 6,
+        "asked": 0,
+        "repaired": 0,
+        "missed": 0
+      },
+      {
+        "name": "a frame without a title",
+        "criterion": "4.1.2",
+        "failed": 6,
+        "asked": 0,
+        "repaired": 0,
+        "missed": 0
+      },
+      {
+        "name": "a made-up ARIA role",
+        "criterion": "4.1.2",
+        "failed": 5,
+        "asked": 0,
+        "repaired": 1,
+        "missed": 0
+      },
+      {
+        "name": "a button inside a hidden part",
+        "criterion": "4.1.2",
+        "failed": 5,
+        "asked": 0,
+        "repaired": 1,
+        "missed": 0
+      },
+      {
+        "name": "a list with wrong markup",
+        "criterion": "1.3.1",
+        "failed": 6,
+        "asked": 0,
+        "repaired": 0,
+        "missed": 0
+      },
+      {
+        "name": "a table whose header cells point nowhere",
+        "criterion": "1.3.1",
+        "failed": 6,
+        "asked": 0,
+        "repaired": 0,
+        "missed": 0
+      },
+      {
+        "name": "zooming switched off",
+        "criterion": "1.4.4",
+        "failed": 6,
+        "asked": 0,
+        "repaired": 0,
+        "missed": 0
+      },
+      {
+        "name": "links in text marked by color alone",
+        "criterion": "1.4.1",
+        "failed": 4,
+        "asked": 0,
+        "repaired": 0,
+        "missed": 2
+      },
+      {
+        "name": "the focus outline removed everywhere",
+        "criterion": "2.4.7",
+        "failed": 0,
+        "asked": 6,
+        "repaired": 0,
+        "missed": 0
+      },
+      {
+        "name": "text spacing locked",
+        "criterion": "1.4.12",
+        "failed": 6,
+        "asked": 0,
+        "repaired": 0,
+        "missed": 0
+      },
+      {
+        "name": "a video without captions",
+        "criterion": "1.2.2",
+        "failed": 0,
+        "asked": 6,
+        "repaired": 0,
+        "missed": 0
+      },
+      {
+        "name": "a heading that is only big bold text",
+        "criterion": "1.3.1",
+        "failed": 0,
+        "asked": 1,
+        "repaired": 0,
+        "missed": 5
+      },
+      {
+        "name": "a control that works with a mouse only",
+        "criterion": "2.1.1",
+        "failed": 0,
+        "asked": 0,
+        "repaired": 0,
+        "missed": 6
+      },
+      {
+        "name": "reading order that differs from what is seen",
+        "criterion": "1.3.2",
+        "failed": 0,
+        "asked": 0,
+        "repaired": 0,
+        "missed": 6
+      },
+      {
+        "name": "an error said by color alone",
+        "criterion": "3.3.1",
+        "failed": 0,
+        "asked": 1,
+        "repaired": 0,
+        "missed": 5
+      },
+      {
+        "name": "a Spanish passage not marked as Spanish",
+        "criterion": "3.1.2",
+        "failed": 0,
+        "asked": 0,
+        "repaired": 0,
+        "missed": 6
+      },
+      {
+        "name": "content too wide for a narrow screen",
+        "criterion": "1.4.10",
+        "failed": 0,
+        "asked": 6,
+        "repaired": 0,
+        "missed": 0
+      }
+    ]
+  },
+  "spotCheck": {
+    "on": "2026-12-29",
+    "looked": 24,
+    "odd": 9,
+    "random": 15,
+    "wrong": 0
+  }
+}

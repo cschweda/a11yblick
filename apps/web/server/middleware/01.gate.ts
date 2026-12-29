@@ -17,7 +17,7 @@ import { endAfter, places, TooMany } from "../utils/turns";
 //    or 401 (the API).
 // 5. One exception an admin can turn on (design §10.5): the public pages.
 //    The summary carries each chosen site's score and its history and
-//    nothing else; "Can I trust this?", "Proof", "Technical details" and "How this was built" carry what
+//    nothing else; "Can I trust this?", "Proof", "Score verification", "Technical details" and "How this was built" carry what
 //    the software is and how it was tested, and nothing of this instance's
 //    data. Off, none of them exists for a visitor.
 // 6. A report someone chose to share (design §10.6): one site's images to
@@ -32,8 +32,8 @@ const OPEN_PAGES = [/^\/login\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/, /^\/
 const OPEN_API = [/^\/api\/auth\/(login|setup|invitation|reset)$/];
 // The public pages: the summary, the status, and those that say how it is measured.
 // The Security page is not among them.
-const PUBLIC_PAGE = /^\/(summary|trust|proof|technical|built|status)\/?$/;
-const PUBLIC_API = /^\/api\/public\/(summary|trust|proof|status|files\/\d+|picture\/(proof\/)?\d+)$/;
+const PUBLIC_PAGE = /^\/(summary|trust|proof|verification|technical|built|status)\/?$/;
+const PUBLIC_API = /^\/api\/public\/(summary|trust|proof|verification|status|files\/\d+|picture\/(proof\/)?\d+)$/;
 const SHARED_PAGE = /^\/shared\/[\w-]{43}\/?$/;
 const SHARED_API = /^\/api\/shared\/[\w-]{43}(\/picture\/\d+)?$/;
 // What somebody has who must set up two-step sign-in first: their own account, and the status dot in the header.

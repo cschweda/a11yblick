@@ -6,6 +6,17 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.79] - 2026-12-29
+
+### Added
+
+- **Score verification,** a page that reports attempts to show that the scores are wrong, and what came of them. Real pages were broken on purpose and scanned, and every kind of fault that was not noticed is listed first. Two free checkers that have no part in a11yblick were run on pages that score 100, and each kind of failure they reported was examined: one was confirmed. Signed in, it also says what the passes that people gave rest on, with a spot check. It is public with the public summary, without the part about people's passes. The faults can be repeated with `node corpus/verification/breakages.ts <address…>`.
+- **Security fixes between audits are documented.** The Security page, the README and a11yblick.com list them apart from the red team and blue team audits: each finding, what was done and where it stands. The first entry is the comparison below, with the seven weaknesses found in its first version before release.
+- **Shorter summaries of the security audits.** Each audit opens with three short paragraphs, then its findings. Scope, method and the full assessment are folded below them, and are no longer repeated in the README.
+- **The scores are compared with the scan ledger once a day.** The ledger could not be changed without it showing, but nothing compared it with the results that the scores are made of: whoever could write to the database could turn a failure into a pass, and no check would have said so. Every stored page result is now compared with the entry its scan wrote. A difference raises an alert, and the public summary says so. "Check every entry now" under Answers for auditors does it at once and names the pages.
+- **"Check this score yourself"** on each page's screen: scan the page again now, or open it in WebAIM's WAVE.
+- **The public summary gives each site's content on other services** (story maps, dashboards, videos, forms): how many items its pages lead to, how many were tested at their own address and how many fail there. Counts, never which, and not in the score. It also says whether the stored results are what the scans recorded.
+
 ## [1.0.78] - 2026-12-29
 
 ### Added

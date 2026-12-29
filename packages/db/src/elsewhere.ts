@@ -205,3 +205,10 @@ export function elsewhereFailing(db: Db, siteId: number): number {
   if (!db.prepare("select 1 from elsewhere where site_id = ? and ours is not 0 and failures <> '[]' limit 1").get(siteId)) return 0;
   return elsewhereList(db, siteId).filter((c) => c.ours !== false && c.elements > 0).length;
 }
+
+/** For the public summary: how much of it there is, how much could be tested and how much fails. Counts, never which. */
+export function elsewhereCounts(db: Db, siteId: number): { items: number; tested: number; failing: number } {
+  const own = elsewhereList(db, siteId).filter((c) => c.ours !== false);
+  const tested = own.filter((c) => c.testedAt !== null);
+  return { items: own.length, tested: tested.length, failing: tested.filter((c) => c.elements > 0).length };
+}

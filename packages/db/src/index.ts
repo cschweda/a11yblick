@@ -16,7 +16,7 @@ export { frontierAdd, frontierClaim, frontierDone, frontierSkip, frontierRelease
 export type { FrontierRow, FrontierSource, FrontierCounts } from "./frontier.ts";
 export { notePage } from "./store.ts";
 export { recordFormula, recordScore, relabelOwners, setPageAside, PAGE_GONE, SET_ASIDE } from "./store.ts";
-export { loadExceptions, loadProof, loadTraps } from "@a11yblick/scan-core/light";
+export { loadExceptions, loadProof, loadTraps, loadVerification } from "@a11yblick/scan-core/light";
 export { alsoShown, issueShown, lastScanAt, shownIn } from "./views.ts";
 export type { Beyond } from "./sites.ts";
 export { focusSeen, passFocus, rememberAlike, withdrawFocus } from "./focus-pass.ts";
@@ -29,8 +29,8 @@ export { isSymbolOnly, passSymbols, symbolsOnly, withdrawSymbols } from "./symbo
 export type { SymbolsOnly } from "./symbols.ts";
 export { passUnread, unreadImages, withdrawUnread } from "./unread-pass.ts";
 export type { UnreadImage, UnreadImages } from "./unread-pass.ts";
-export { siteSummaries, siteOverview, scoreHistory, pointsGained, criteriaTable, understandingUrl, issueList, issueDetail, issueRescanPages, issuePages, pageList, pageDetail, scanList, scanDetail, reviewList, reviewGroups, reviewQuestions, setVerdict, measuredEnough, passMeasured, withdrawMeasured, exportIssues, exportOccurrences, exportPages, exportCriteria, exportReport, exportIssueReport, exportReportAll, exportReview, issueGroups, instanceCounts, engineFigures, engineDetail, publicSites, publicSummary, siteRecord, whyNotCounted, embeddedTests } from "./views.ts";
-export type { SiteSummary, SiteOverview, ScorePoint, Gains, Gain, CriterionGain, FixFirst, LevelCount, CriterionRow, IssueFilter, IssueRow, IssueDetail, OccurrenceRow, PageFilter, PageRow, PageDetail, PageFinding, ScanListRow, ScanPageRow, ReviewRow, ReviewGroup, ReviewQuestion, ReviewFilter, Csv, IssueGroup, EngineSplit, InstanceCounts, EngineFigure, EngineFigures, EngineDetailRow, Questions, Standing, PublicChoice, PublicSummary, NotCounted, SiteRecord } from "./views.ts";
+export { siteSummaries, siteOverview, scoreHistory, pointsGained, criteriaTable, understandingUrl, issueList, issueDetail, issueRescanPages, issuePages, pageList, pageDetail, scanList, scanDetail, reviewList, reviewGroups, reviewQuestions, setVerdict, measuredEnough, passMeasured, withdrawMeasured, exportIssues, exportOccurrences, exportPages, exportCriteria, exportReport, exportIssueReport, exportReportAll, exportReview, issueGroups, instanceCounts, engineFigures, engineDetail, publicSites, publicSummary, publicRecord, passCounts, siteRecord, whyNotCounted, embeddedTests } from "./views.ts";
+export type { SiteSummary, SiteOverview, ScorePoint, Gains, Gain, CriterionGain, FixFirst, LevelCount, CriterionRow, IssueFilter, IssueRow, IssueDetail, OccurrenceRow, PageFilter, PageRow, PageDetail, PageFinding, ScanListRow, ScanPageRow, ReviewRow, ReviewGroup, ReviewQuestion, ReviewFilter, Csv, IssueGroup, EngineSplit, InstanceCounts, EngineFigure, EngineFigures, EngineDetailRow, Questions, Standing, PublicChoice, PublicSummary, PublicRecord, PassCounts, NotCounted, SiteRecord } from "./views.ts";
 export { checkHelp, faultHelp, faultOf } from "./help.ts";
 export type { Help } from "./help.ts";
 export { comparisonOf, stored, storedRecord, storedTexts } from "./stored.ts";
@@ -53,8 +53,9 @@ export { copyNow, fetchOffsite, listOffsite, noteOffsiteFailure, OFFSITE_SETTING
 export type { OffsiteCopy, OffsitePlace, OffsiteReport, OffsiteSent } from "./offsite.ts";
 export { homePictureAt, isHome, readFocus, readUnread, readHomePicture, saveHomePicture, hasProofPicture, readProofPicture, saveProofPicture, readShot, saveFocus, saveUnread, saveShot, shotOf, shotRoot, tidyShots } from "./shots.ts";
 export type { ShotInfo } from "./shots.ts";
-export { ledgerEntries, ledgerHead, ledgerHeadFor, verifyLedger, pruneLedger, ledgerCsvRow, ledgerEntryOf, entryHash, LEDGER_HEADER, LEDGER_YEARS, GENESIS } from "./ledger.ts";
-export type { LedgerRow, LedgerFilter, LedgerCheck, LedgerKind, LedgerScore } from "./ledger.ts";
+export { checkRecord } from "./record.ts";
+export { compareWithLedger, ledgerEntries, ledgerHead, ledgerHeadFor, verifyLedger, pruneLedger, ledgerCsvRow, ledgerEntryOf, entryHash, LEDGER_HEADER, LEDGER_YEARS, GENESIS } from "./ledger.ts";
+export type { LedgerComparison, LedgerRow, LedgerFilter, LedgerCheck, LedgerKind, LedgerScore } from "./ledger.ts";
 export { QUESTIONS, answerQuestion, exportAnswer } from "./questions.ts";
 export type { Answer } from "./questions.ts";
 export { criteriaNames, siteEvidence, exportLedger } from "./views.ts";

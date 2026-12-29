@@ -97,15 +97,21 @@ describe("content published elsewhere", () => {
     expect(() => decideElsewhere(db, site + 1, story!.id, true, "x")).toThrow("There is no such content");
   });
 
-  it("never moves the score, and nothing of it is public", () => {
+  it("never moves the score, and only counts of it are public", () => {
     const { db, site, scan } = rig();
     scan({ "/a": { links: [STORY] } });
     const score = () => siteSummaries(db, null)[0]!.score;
     const shown = () => JSON.stringify(publicSummary(db, { owner: "", contactName: "", contactEmail: "", siteIds: [site] }));
+    const counts = () => publicSummary(db, { owner: "", contactName: "", contactEmail: "", siteIds: [site] }).sites[0]!.elsewhere;
     const before = [JSON.stringify(score()), shown()];
+    expect(counts()).toEqual({ items: 1, tested: 0, failing: 0 });
     keepElsewhere(db, claimElsewhere(db)!, tested(9));
-    expect([JSON.stringify(score()), shown()]).toEqual(before);
-    expect(before[1]).not.toContain("arcgis");
+    expect(counts()).toEqual({ items: 1, tested: 1, failing: 1 });
+    expect([JSON.stringify(score()), shown().replace('"tested":1,"failing":1', '"tested":0,"failing":0')]).toEqual(before);
+    expect(shown()).not.toMatch(/arcgis|Introduction to R3/);
+    decideElsewhere(db, site, elsewhereList(db, site)[0]!.id, false, "ada@example.org");
+    expect(counts()).toEqual({ items: 0, tested: 0, failing: 0 });
+    decideElsewhere(db, site, elsewhereList(db, site)[0]!.id, null, "ada@example.org");
     expect(elsewhereList(db, site)[0]!.elements).toBe(9);
   });
 

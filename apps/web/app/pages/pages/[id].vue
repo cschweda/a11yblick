@@ -200,7 +200,7 @@ const titleOf = (url: string) => {
       <p v-if="asideSaid" role="status" class="small">{{ asideSaid }}</p>
       <p v-if="asideError && setAside" role="alert" class="error">{{ asideError }}</p>
 
-      <div v-if="data.canEdit && !setAside" class="rescan">
+      <div v-if="data.canEdit && !setAside && !wasRead" class="rescan">
         <UButton :disabled="busy || inRescan" @click="rescan">Scan this page again</UButton>
         <p class="small muted">Reads this one page again and updates its result, its issues and the site’s score. <NuxtLink :to="{ path: `/sites/${data.site.id}/check`, query: { url: page.url } }">Or check it without changing the record</NuxtLink>.</p>
         <ScanNote :scanning="scanning" what="This page" />
@@ -215,6 +215,21 @@ const titleOf = (url: string) => {
         <UButton type="submit" color="neutral" variant="outline" :disabled="busy">Set this page aside</UButton>
         <p v-if="asideError" id="aside-error" role="alert" class="error">{{ asideError }}</p>
       </form>
+    </section>
+
+    <section v-if="wasRead" class="section panel noprint" aria-labelledby="self-h">
+      <h2 id="self-h">Check this score yourself</h2>
+      <p>No score is typed in. This page’s results can be tested again in two ways, and the results compared. <NuxtLink to="/verification">How the scores are verified</NuxtLink></p>
+      <div class="actions" style="align-items: center">
+        <UButton v-if="data.canEdit && !setAside" :disabled="busy || inRescan" @click="rescan">Scan this page again</UButton>
+        <WaveLink :url="page.url" :about="page.url" />
+      </div>
+      <template v-if="data.canEdit && !setAside">
+        <ScanNote :scanning="scanning" what="This page" />
+        <p v-if="said" role="status" class="small">{{ said }}</p>
+        <p v-if="error" role="alert" class="error">{{ error }}</p>
+      </template>
+      <p class="small muted" style="margin-top: 0.75rem"><template v-if="data.canEdit && !setAside">A new scan opens the page as it is now and updates its result, its issues and the site’s score. <NuxtLink :to="{ path: `/sites/${data.site.id}/check`, query: { url: page.url } }">Or check it without changing the record</NuxtLink>. </template><template v-else>An editor or an admin can have this page scanned again. </template>WAVE is a free checker by WebAIM with an engine of its own. Opening it tells WebAIM this address, and it can only see a page that is public. Compare its “Errors” and “Contrast Errors” with what fails here.</p>
     </section>
 
     <section v-if="wasRead" class="section panel verdict" data-kind="fail" aria-labelledby="failed-h">
@@ -242,7 +257,6 @@ const titleOf = (url: string) => {
 
     <section v-if="wasRead" class="section panel" aria-labelledby="found-h">
       <h2 id="found-h">What to fix on this page</h2>
-      <p class="noprint"><WaveLink :url="page.url" :about="page.url" /> <span class="small muted">Opens WAVE, a free checker by WebAIM. It tells WebAIM this address, and it can only see a page that is public.</span></p>
       <p v-if="open.length === 0" class="muted">The automated tests have no open failure on this page.<template v-if="page.row.needsReview">{{ " " }}{{ plural(page.row.needsReview, "question") }} about A or AA {{ page.row.needsReview === 1 ? "waits" : "wait" }} for a person: see Needs review, below.</template></p>
       <div v-if="open.length" class="rescan" style="margin: 0 0 1.25rem">
         <UButton color="neutral" variant="outline" @click="copyFindings">Copy this page’s findings</UButton>

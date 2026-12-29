@@ -1,13 +1,14 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ACCOUNT, standing } from "../../../security/account.ts";
-import { inStep, loadAudits, readmeSection, tally } from "../../../scripts/audits-sync.ts";
+import { ACCOUNT, BRIEF, standing } from "../../../security/account.ts";
+import { inStep, loadAudits, loadBetween, readmeSection, tally } from "../../../scripts/audits-sync.ts";
 
 // security/audits.json is the one record of the security audits. The README,
 // the app's Security page and a11yblick.com/security/ are written from it.
 
 describe("the security audits", () => {
   const audits = loadAudits();
+  const between = loadBetween();
 
   it("are in the README as they are in the file", () => {
     expect(inStep(), "run `pnpm audits:sync` and commit the README").toBe(true);
@@ -17,7 +18,7 @@ describe("the security audits", () => {
     expect(audits.length).toBeGreaterThan(0);
     const dates = audits.map((a) => a.date);
     expect(dates).toEqual([...dates].sort().reverse());
-    const section = readmeSection(audits);
+    const section = readmeSection(audits, between);
     expect(section.match(/<details open>/g)).toHaveLength(1);
     expect(section.match(/<details/g)).toHaveLength(audits.length);
     expect(section.indexOf("<details open>")).toBe(section.indexOf("<details"));
@@ -45,8 +46,6 @@ describe("the security audits", () => {
       expect(a!.purpose.points.length, id).toBeGreaterThanOrEqual(5);
       // Persuasive only as long as it also says what a score does not show.
       expect(a!.purpose.limit.length, id).toBeGreaterThan(80);
-      const readme = readmeSection(audits);
-      expect(readme.indexOf(a!.purpose.lead), id).toBeLessThan(readme.indexOf(audits.find((x) => x.id === id)!.result));
       expect(a!.strengths.length, id).toBeGreaterThanOrEqual(5);
       expect(a!.concerns.length, id).toBeGreaterThanOrEqual(3);
       // An assessment with nothing left to look into is not one.
@@ -62,12 +61,10 @@ describe("the security audits", () => {
   });
 
   it("each have a summary of their own: what was found, fixed and left, and how the app was protected that day", () => {
-    const readme = readmeSection(audits);
     for (const { part } of ACCOUNT) expect(new Set(audits.map((a) => a.account[part])).size, part).toBe(audits.length);
     for (const a of audits) {
       for (const { part } of ACCOUNT) {
         expect(a.account[part].length, `${a.id} ${part}`).toBeGreaterThan(90);
-        expect(readme).toContain(a.account[part]);
       }
       // What is still open is named in words, not only counted.
       for (const f of a.findings.filter((x) => x.status === "Open")) expect(a.account.left, a.id).toContain(`Finding ${f.id}`);
@@ -81,8 +78,36 @@ describe("the security audits", () => {
     expect(new Set(sentences).size).toBe(sentences.length);
   });
 
+  it("open with three short paragraphs, written for each audit, and leave the rest to the full record", () => {
+    const readme = readmeSection(audits, between);
+    for (const a of audits) {
+      expect(a.brief, a.id).toHaveLength(BRIEF.length);
+      expect(a.brief.join(" ").split(/\s+/).length, a.id).toBeLessThanOrEqual(170);
+      for (const text of a.brief) expect(readme).toContain(text);
+      expect(readme).not.toContain(a.account.app);
+      expect(a.brief.join(" ")).not.toMatch(/\bcompliant\b|siteimprove|commercial-grade|enterprise|unhackable|100% secure/i);
+    }
+    const all = audits.flatMap((a) => a.brief);
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it("list apart what was found between audits, with what was done and where it stands", () => {
+    const readme = readmeSection(audits, between);
+    for (const b of between) {
+      expect(b.fixed, b.id).toMatch(/^[0-9a-f]{7,40}$/);
+      expect(b.brief.join(" ").split(/\s+/).length, b.id).toBeLessThanOrEqual(170);
+      expect(new Set(b.findings.map((f) => f.id)).size).toBe(b.findings.length);
+      for (const f of b.findings) {
+        expect(["Critical", "High", "Medium", "Low", "Informational"], f.id).toContain(f.severity);
+        expect(["Fixed", "Mitigated", "Accepted", "Open"], f.id).toContain(f.status);
+        for (const text of [f.finding, f.mitigation]) expect(readme).toContain(text);
+        for (const file of f.where.split(", ")) expect(existsSync(new URL(`../../../${file}`, import.meta.url)), file).toBe(true);
+      }
+    }
+  });
+
   it("leave no critical or high finding open", () => {
-    for (const audit of audits) for (const f of audit.findings) if (f.severity === "Critical" || f.severity === "High") expect(f.status, `${audit.id} ${f.id}`).not.toBe("Open");
+    for (const audit of [...audits, ...between]) for (const f of audit.findings) if (f.severity === "Critical" || f.severity === "High") expect(f.status, `${audit.id} ${f.id}`).not.toBe("Open");
     expect(tally(audits[0]!).open).toBe(audits[0]!.findings.filter((f) => f.status === "Open").length);
   });
 });

@@ -84,6 +84,15 @@ export function loadTraps(dir: string = RULE_MAP_DIR): Record<string, unknown> |
   }
 }
 
+/** The last score verification (design §15.6): written by corpus/verification, and by hand where a person or a model looked. */
+export function loadVerification(dir: string = RULE_MAP_DIR): Record<string, unknown> | null {
+  try {
+    return JSON.parse(readFileSync(`${dir}/verification.json`, "utf8")) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
 /** WCAG 2.1 Level A and AA criteria that can move the score. */
 export function scoredCriteria(map: RuleMap): CriterionInfo[] {
   const excluded = new Set(map.excluded);

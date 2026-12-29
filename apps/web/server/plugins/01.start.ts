@@ -3,6 +3,7 @@ import { AlertMailer, ChangeWatch, SilenceWatch } from "../utils/alert-mail";
 import { keepBackups } from "../utils/backups";
 import { opened } from "../utils/core";
 import { mailConfigured, sendMail } from "../utils/mail";
+import { keepRecordChecked } from "../utils/record-check";
 import { stampPage } from "../utils/nonce";
 import { start } from "../utils/start";
 import { fileAuditHome, keepGrades } from "../utils/file-grades";
@@ -97,6 +98,7 @@ export default defineNitroPlugin(async (nitro) => {
   };
   watchMemory(raise);
   const endBackups = keepBackups({ lib, ...files, raise, say });
+  const endRecord = keepRecordChecked({ auth, accounts, files, raise, say });
   // A scanner gone quiet, and every new alert by email to the superadmins.
   const silence = new SilenceWatch();
   const mailer = new AlertMailer({
@@ -153,6 +155,7 @@ export default defineNitroPlugin(async (nitro) => {
     clearInterval(tidy);
     clearInterval(watchAlerts);
     endBackups();
+    endRecord();
   });
 
   // Everything above is in place: from here on /health may say so.

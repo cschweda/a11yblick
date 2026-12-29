@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { LedgerCheck, SiteEvidence } from "@a11yblick/db";
+import type { LedgerCheck, LedgerComparison, SiteEvidence } from "@a11yblick/db";
 
 // Answers for auditors: the questions an auditor, a manager or counsel asks,
 // each answered from the database as it is asked. Nothing here is typed.
@@ -28,14 +28,14 @@ const csv = computed(() => `/api/admin/ledger/export?${new URLSearchParams(Objec
 const shown = ref<number | null>(null);
 
 // The ledger, verified.
-const check = ref<(LedgerCheck & { at: string }) | null>(null);
+const check = ref<(LedgerCheck & { at: string; compared: LedgerComparison }) | null>(null);
 const checking = ref(false);
 const checkError = ref("");
 async function verify() {
   checking.value = true;
   checkError.value = "";
   try {
-    check.value = await api<LedgerCheck & { at: string }>("/api/admin/ledger/verify", { method: "POST", body: {} });
+    check.value = await api<LedgerCheck & { at: string; compared: LedgerComparison }>("/api/admin/ledger/verify", { method: "POST", body: {} });
   } catch (err) {
     checkError.value = (err as Error).message;
   } finally {
@@ -145,6 +145,10 @@ const kindWord = (kind: string) => ({ page: "Page result", scan: "Scan ended", r
           <div role="status" aria-live="polite" style="margin-top: 1rem">
             <p v-if="check && check.ok" class="notice"><strong>The ledger is intact.</strong> All {{ fmtInt(check.entries) }} entries follow from one another, and {{ plural(check.checkpoints, "checkpoint") }} kept apart from it agree. Checked <AppTime :at="check.at" />; this check is in the audit log.</p>
             <p v-else-if="check" class="error"><strong>The ledger does not verify.</strong> <template v-if="check.brokenAt">Entry {{ check.brokenAt.seq }}: {{ check.brokenAt.why }}. </template><template v-if="check.checkpointMismatch">Entry {{ check.checkpointMismatch.seq }}: {{ check.checkpointMismatch.why }}. </template>Restore from a backup taken before this, and find out how it happened.</p>
+            <template v-if="check">
+              <p v-if="check.compared.ok" class="notice"><strong>The scores rest on what the scans recorded.</strong> {{ fmtInt(check.compared.same) }} of {{ fmtInt(check.compared.pages) }} stored page results were compared with their entry and agree.<template v-if="check.compared.before"> {{ fmtInt(check.compared.before) }} are from before the ledger began.</template></p>
+              <div v-else class="error"><p><strong>{{ plural(check.compared.differing, "stored page result") }} {{ check.compared.differing === 1 ? "is" : "are" }} not what the scan recorded.</strong> The scores cannot be relied on until this is explained. The first of them:</p><ul><li v-for="d in check.compared.differ" :key="d.url">{{ d.url }} (scan {{ d.scanId }}): {{ d.why }}{{ d.criteria.length ? `, ${d.criteria.join(", ")}` : "" }}</li></ul></div>
+            </template>
           </div>
           <p v-if="checkError" class="error" role="alert">{{ checkError }}</p>
         </div>
