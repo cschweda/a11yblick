@@ -54,7 +54,6 @@ function startAgain() {
 <template>
   <div class="grid12">
     <div class="col-7">
-      <p class="label">Website accessibility monitor</p>
       <h1>Sign in</h1>
     </div>
     <div class="col-5">

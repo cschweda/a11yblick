@@ -313,3 +313,21 @@ pre.snip { margin: 0 0 0.4rem; padding: 0.6rem 0.8rem; font-size: 0.8125rem; whi
 /* The comparison: seven columns, each wide enough to read; it scrolls in its own box. */
 table.compare { min-width: 70rem; }
 table.compare td:not(.count), table.compare th:not(.count) { min-width: 8.5rem; }
+
+/* The bar at the foot of the window, the same as the app’s (apps/web/app/assets/css/main.css). The room kept below what scrolls is so that it never covers what has the focus; in a low window, or an enlarged one, it stays at the end of the page. */
+.bottombar { margin-top: auto; padding: 0.4rem 0; border-top: 3px solid var(--fg); background: var(--bg); color: var(--fg); font-size: 0.875rem; }
+.bottombar ul { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.5rem; list-style: none; margin: 0; padding: 0; }
+.bottombar li { margin: 0; padding: 0.2rem 0; }
+@media (max-width: 40rem) { .bottombar { font-size: 0.8125rem; } .bottombar ul { column-gap: 0.9rem; } }
+.page:has(> .bottombar) { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+.page:has(> .bottombar) > * { min-width: 0; flex: none; }
+@media (min-height: 30rem) {
+  .bottombar { position: sticky; bottom: 0; z-index: 5; }
+  html:has(.bottombar) { scroll-padding-bottom: 6rem; }
+}
+@media print { .bottombar { display: none; } .page:has(> .bottombar) { display: block; min-height: 0; } }
+.statusdot { display: inline-flex; align-items: center; gap: 0.45rem; white-space: nowrap; font-weight: 650; }
+.statusdot .dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: #8a8a86; flex: none; }
+.statusdot[data-level="ok"] .dot { background: #2fae5f; }
+.statusdot[data-level="degraded"] .dot { background: #d99a1c; }
+.statusdot[data-level="down"] .dot { background: #e0402f; }

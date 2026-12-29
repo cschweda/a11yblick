@@ -12,6 +12,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import config from "../../../a11yblick.config.ts";
 import { CURRENT_FORMULA, FORMULAS, FORMULA_EXAMPLES, FORMULA_EXAMPLE_NOTE, FORMULA_WHY, formulaDay } from "../../web/app/utils/formulas.ts";
+import { BAR_LABEL, STATUS_WORDS, barLinks } from "../../web/app/utils/bar.ts";
 import { BUILT_LEDE, BUILT_TITLE, built, builtPieces } from "../../web/app/utils/built.ts";
 import { numberRows } from "./tables.ts";
 
@@ -124,6 +125,18 @@ ${W.engines.map((engine) => `<li><strong><a href="${engine.url}" rel="noopener n
 </ul>
 </aside>`;
 
+// The bar at the foot of every window, the same as the app's (apps/web/app/utils/bar.ts). static/bar.js keeps the version and the status up to date.
+const newest = execFileSync("git", ["log", "-1", "--format=%H %cI"], { cwd: ROOT, encoding: "utf8" }).trim().split(" ") as [string, string];
+const newestAt = new Date(newest[1]).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago", timeZoneName: "short" });
+const BAR = `<nav class="bottombar" aria-label="${BAR_LABEL}" data-version="${esc(config.instance.version)}">
+<ul>
+<li>a11yblick <span id="bar-version">${esc(config.instance.version)}</span></li>
+<li id="bar-commit">Last commit <a href="${REPO}/commit/${newest[0]}"><time datetime="${esc(newest[1])}">${newestAt}</time></a></li>
+<li><a class="statusdot" id="bar-status" href="${config.instance.homepageApp}status"><span class="dot" aria-hidden="true"></span><span class="sr-only">Status: </span><span id="bar-word">${STATUS_WORDS.unknown}</span></a></li>
+${barLinks("/", REPO).map((l) => `<li><a href="${l.href}">${l.label}</a></li>`).join("\n")}
+</ul>
+</nav>`;
+
 function page(path: string, title: string, description: string, body: string, under: string = path): string {
   // The name at the left is the way home, so the row leaves "Home" to the folded menu.
   const nav = NAV.map(([href, label]) => `<li${href === "/" ? ' class="home"' : ""}><a href="${href}"${href === under ? (under === path ? ' aria-current="page"' : ' aria-current="true"') : ""}>${label}</a></li>`).join("");
@@ -144,7 +157,7 @@ function page(path: string, title: string, description: string, body: string, un
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/archivo-black-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
-<script src="/theme.js"></script>${path === "/samples/" ? '<script src="/tour.js"></script>' : ""}
+<script src="/theme.js"></script><script src="/bar.js" defer></script>${path === "/samples/" ? '<script src="/tour.js"></script>' : ""}
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -161,8 +174,9 @@ ${body}
 <footer>
 <p><strong>Questions, concerns, bugs, or access:</strong> file a ticket with ${esc(HELP)}. Please do not email the administrator.</p>
 <p>Automated tests detect some accessibility faults, not all of them. The score reports the results of automated tests on the pages that were scanned. It is not a determination that a site conforms to WCAG or complies with any law. A person must evaluate what automated tests cannot.</p>
-<p>a11yblick is open source under the MIT license. Alfa is by Siteimprove (MIT); axe-core is by Deque (MPL 2.0); the Equal Access Checker is by IBM (Apache 2.0). a11yblick is not affiliated with any of them. This site sets no cookies and loads nothing from anyone else.</p>
+<p>a11yblick is open source under the MIT license. Alfa is by Siteimprove (MIT); axe-core is by Deque (MPL 2.0); the Equal Access Checker is by IBM (Apache 2.0). a11yblick is not affiliated with any of them. This site sets no cookies and loads nothing from anyone else. The version and the status at the foot of the window are those of the project’s own installation, passed on by this site.</p>
 </footer>
+${BAR}
 </div>
 </body>
 </html>
