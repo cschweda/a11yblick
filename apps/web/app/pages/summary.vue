@@ -23,11 +23,61 @@ const lower = (site: Site) => whyBelowBoth(site, engines.map((e) => site.splits[
 const apart = (site: Site, id: "alfa" | "axe") => Object.values(site.splits[id].notCounted).reduce((n, m) => n + m, 0);
 const REFERRED = "A report is referred when the rule behind it gave a wrong result on the W3C’s own test pages and the other engine did not confirm it.";
 const tz = useTimeZone();
+// The way of scoring changed on one day for most sites: said once, above the cards, when it is the same for all.
+const since = computed(() => {
+  const days = new Set(s.value.sites.map((site) => (site.scoredSince ? fmtDate(site.scoredSince, tz.value, "date") : "")));
+  return days.size === 1 && s.value.sites.length > 1 ? (s.value.sites[0]!.scoredSince ?? null) : null;
+});
+const worked = (site: Site) => `${fmtInt(site.passed)} of ${plural(site.passed + site.failed + site.waiting, "test")} confirmed as passed, ${fmtInt(site.failed)} failed, ${fmtInt(site.waiting)} waiting for a person`;
+const scoresSay = (site: Site) => {
+  const all = site.trend.map((p) => p.score);
+  return `${plural(all.length, "score")}, newest ${fmtDate(site.trend.at(-1)!.at, tz.value, "date")}${all.length > 1 ? `; lowest ${Math.min(...all).toFixed(1)}, highest ${Math.max(...all).toFixed(1)}` : ""}`;
+};
+const filesSay = (site: Site) =>
+  !site.files ? FILES_NOT_COUNTED
+  : site.files.count ? `${site.files.complete ? "" : "At least "}${plural(site.files.count, "file")}${site.files.external !== null ? `, ${fmtInt(site.files.external)} of them on other organizations’ servers` : ""}. Not in the score.`
+  : site.files.complete ? "None: no page visibly links to a PDF, Word, Excel or PowerPoint file." : "None found so far: not every page has been read for files.";
+const otherSays = (site: Site) => `${plural(site.elsewhere.items, "item")}, ${fmtInt(site.elsewhere.confirmed)} confirmed by the author${site.elsewhere.failing ? `; ${fmtInt(site.elsewhere.failing)} of the others ${site.elsewhere.failing === 1 ? "has" : "have"} failures there` : ""}. Not in the score.`;
+
+// What is folded can be opened all at once, opens for a link that leads into it, and is on paper whatever is open.
+const root = useTemplateRef<HTMLElement>("root");
+const folds = () => [...(root.value?.querySelectorAll<HTMLDetailsElement>("details.pub-fold") ?? [])];
+const every = ref(false);
+const openAll = () => {
+  every.value = !every.value;
+  for (const fold of folds()) fold.open = every.value;
+};
+const openTo = () => {
+  const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
+  const fold = target?.closest<HTMLDetailsElement>("details.pub-fold");
+  if (!fold || fold.open) return;
+  fold.open = true;
+  target!.scrollIntoView();
+};
+let forPaper: HTMLDetailsElement[] = [];
+const beforePrint = () => {
+  forPaper = folds().filter((fold) => !fold.open);
+  for (const fold of forPaper) fold.open = true;
+};
+const afterPrint = () => {
+  for (const fold of forPaper.splice(0)) fold.open = false;
+};
+onMounted(() => {
+  openTo();
+  window.addEventListener("hashchange", openTo);
+  window.addEventListener("beforeprint", beforePrint);
+  window.addEventListener("afterprint", afterPrint);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener("hashchange", openTo);
+  window.removeEventListener("beforeprint", beforePrint);
+  window.removeEventListener("afterprint", afterPrint);
+});
 const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, tz.value, "date") === fmtDate(b, tz.value, "date");
 </script>
 
 <template>
-  <div class="pub">
+  <div ref="root" class="pub">
       <div class="pub-hero">
         <div class="pub-block">
           <p class="label"><span>{{ s.owner || "Website accessibility" }}</span><span>WCAG 2.1 A/AA</span></p>
@@ -51,21 +101,19 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
 
       <!-- Said once for every card below, so that no card has to repeat it. -->
       <div v-if="s.sites.length" class="pub-read">
-        <p>One WCAG 2.1 A or AA requirement on one web page is one test. Each engine’s own score is the tests it passed, as a share of those it passed or failed: what it could not decide is left out. The combined score, which is the site’s score, also counts the tests that wait for a person, as not yet passed. A site can therefore score below 100 when both engines show 100. It is not an average of <span class="eng" data-engine="alfa">Alfa</span>’s and <span class="eng" data-engine="axe">axe-core</span>’s. It brings both engines’ results together, test by test, so it can be higher or lower than either one. <a href="#made-h">How the two are combined</a></p>
-        <div>
-          <ScoreKey />
-          <p style="margin-top: 0.6rem">In each chart, a dot is a score that a check of the site gave, oldest to newest. The last dot is the score now, which a person’s decision can change between checks.</p>
-        </div>
+        <div class="pub-key"><ScoreKey /><UButton type="button" color="neutral" variant="outline" size="sm" @click="openAll">{{ every ? "Close all details" : "Open all details" }}</UButton></div>
+        <PubFold top title="How to read these scores" says="What one test is, how each engine’s score differs from the site’s, and what the charts show">
+          <p>One WCAG 2.1 A or AA requirement on one web page is one test. Each engine’s own score is the tests it passed, as a share of those it passed or failed: what it could not decide is left out. The combined score, which is the site’s score, also counts the tests that wait for a person, as not yet passed. A site can therefore score below 100 when both engines show 100. It is not an average of <span class="eng" data-engine="alfa">Alfa</span>’s and <span class="eng" data-engine="axe">axe-core</span>’s. It brings both engines’ results together, test by test, so it can be higher or lower than either one. <a href="#made-h" @click="nextTick(openTo)">How the two are combined</a></p>
+          <p>In each chart, a dot is a score that a check of the site gave, oldest to newest. The last dot is the score now, which a person’s decision can change between checks.</p>
+          <p v-if="since">The way of scoring changed on <AppTime :at="since" format="date" />. Earlier scores are not shown, because they cannot be compared with these.</p>
+        </PubFold>
       </div>
-      <HumanReview v-if="s.sites.length" brief to="#human" />
       <section v-for="site in s.sites" :key="site.address" class="pub-site panel" :aria-label="site.name">
         <div class="pub-name">
           <h2>{{ site.name }}</h2>
           <p class="mono muted">{{ site.address }}</p>
           <dl class="pub-facts">
             <div><dt>Web pages tested</dt><dd>{{ fmtInt(site.pages) }}</dd></div>
-            <div v-if="site.files"><dt>Files linked<span class="sr-only"> from those pages</span> (not in the score)</dt><dd>{{ site.files.complete ? "" : "At least " }}{{ fmtInt(site.files.count) }}</dd></div>
-            <div v-if="site.elsewhere.items"><dt>Items on other services<span class="sr-only"> that those pages lead to</span> (not in the score)</dt><dd>{{ fmtInt(site.elsewhere.items) }}</dd></div>
             <div><dt>Times checked</dt><dd>{{ fmtInt(site.scans) }}</dd></div>
             <div><dt>Last checked</dt><dd><AppTime v-if="site.lastScanAt" :at="site.lastScanAt" /><span v-else>Not yet</span></dd></div>
           </dl>
@@ -78,14 +126,13 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
             <ScoreStanding :held="site.held" :waiting="site.waiting" unit="test" :score="site.score" :provisional="site.provisional" :pages-not-read="site.pagesNotRead" :pages-set-aside="site.pagesSetAside" :parts-left-out="site.partsLeftOut" :only-parts="site.onlyParts" :whole-site="site.wholeSite" :pages-beyond="site.pagesBeyond" :robots-left-out="site.robotsLeftOut" :pages-included="site.pages" noun="web page" />
             <EmbeddedNote v-if="site.score !== null" :embedded="site.embedded" :failed="site.failed" unit="test" />
             <p v-if="site.score === null" class="muted">{{ noScoreWords(site.noScore, { pagesIncluded: site.pages, pagesNotRead: site.pagesNotRead }, "web page", "test") }}</p>
-            <img v-if="site.picture" class="homepic pub-pic" :src="site.picture" :alt="`The home page of ${site.name}`" width="1280" height="800" loading="lazy" />
           </div>
           <div>
             <p class="label">Change over time</p>
             <template v-if="site.first && moved(site.change)">
               <p class="pub-change"><span v-if="moved(site.change)!.mark" aria-hidden="true">{{ moved(site.change)!.mark }}&nbsp;</span>{{ moved(site.change)!.word }}</p>
               <p class="muted">from {{ site.first.score.toFixed(1) }} on <AppTime :at="site.first.at" :format="sameDay(site.first.at, site.trend.at(-1)?.at) ? 'full' : 'date'" /> to {{ fmtScore(site.score) }} now.</p>
-              <TrendLine :points="site.trend" :height="56" figures :label="`${site.name}: score`" />
+              <TrendLine :points="site.trend" table-elsewhere :height="56" figures :label="`${site.name}: score`" />
             </template>
             <template v-else-if="site.trend.length === 1">
               <p class="pub-change">One score so far</p>
@@ -99,10 +146,14 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
               <p class="pub-change">Not known now</p>
               <p class="muted">The site has no score at the moment, so there is nothing to compare its earlier scores with.</p>
             </template>
-            <p v-if="site.scoredSince" class="small muted">The way of scoring changed on <AppTime :at="site.scoredSince" format="date" />. Earlier scores are not shown, because they cannot be compared with these.</p>
+            <p v-if="site.scoredSince && !since" class="small muted">The way of scoring changed on <AppTime :at="site.scoredSince" format="date" />. Earlier scores are not shown, because they cannot be compared with these.</p>
           </div>
-          <div v-if="site.score !== null" class="pub-made">
-          <h3 class="label">How the score is made<span class="sr-only">: {{ site.name }}</span></h3>
+          <div v-if="site.picture">
+            <img v-if="site.picture" class="homepic pub-pic" :src="site.picture" :alt="`The home page of ${site.name}`" width="1280" height="800" loading="lazy" />
+          </div>
+        </div>
+        <div class="pub-folds">
+          <PubFold v-if="site.score !== null" title="How the score is made" :of="site.name" :says="worked(site)" class="pub-made">
           <div class="tablewrap" tabindex="0" role="group" :aria-label="`Table: how the score of ${site.name} is made`">
             <table class="t" data-uncounted="figures">
               <caption class="sr-only">{{ site.name }}: what each engine reports alone, and the combined score</caption>
@@ -139,14 +190,13 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
               </ul>
             </div>
           </template>
-          </div>
-          <PublicFiles :site="site" :owner="s.owner" />
-          <div v-if="site.elsewhere.items" class="pub-files">
-            <h3 class="label">Content on other services<span class="sr-only">: {{ site.name }}</span></h3>
-            <p class="pub-change">{{ plural(site.elsewhere.items, "item") }}</p>
+          </PubFold>
+          <PubFold v-if="site.trend.length" title="Every scan and its result" :of="site.name" :says="scoresSay(site)"><PublicScores :name="site.name" :scores="site.trend" :since="site.scoredSince" /></PubFold>
+          <PubFold title="Files linked from these pages" :of="site.name" :says="filesSay(site)" :plain="!site.files?.count"><PublicFiles :site="site" :owner="s.owner" /></PubFold>
+          <PubFold v-if="site.elsewhere.items" title="Content on other services" :of="site.name" :says="otherSays(site)">
             <p>These pages link to, or show, story maps, dashboards, videos or forms that are published on another service. The author of each has to confirm that it meets WCAG 2.1 A and AA. <strong>Confirmed so far: {{ fmtInt(site.elsewhere.confirmed) }}.</strong><template v-if="site.elsewhere.items > site.elsewhere.confirmed"> Of the others, {{ fmtInt(site.elsewhere.tested) }} could be tested at their own address, and {{ fmtInt(site.elsewhere.failing) }} of those {{ site.elsewhere.failing === 1 ? "has" : "have" }} failures of WCAG 2.1 A or AA there.</template></p>
             <p class="small muted">None of this is in this site’s score, which covers the site’s own pages and what is shown on them. Only whoever made or supplies the content can correct it.</p>
-          </div>
+          </PubFold>
         </div>
       </section>
 
@@ -158,9 +208,8 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
         <p>No score is typed in. Once a day, the stored result of every page behind the scores is compared with the log that was written when the page was scanned. <NuxtLink to="/verification">Score verification</NuxtLink> explains this, and reports attempts to show that the scores are wrong.</p>
       </section>
 
-      <section v-if="s.sites.length" class="section" aria-labelledby="own-h">
-        <p class="label">Independent verification</p>
-        <h2 id="own-h" class="pub-h">How to verify a score independently</h2>
+      <details v-if="s.sites.length" class="section pub-fold pub-long">
+        <summary><h2 id="own-h" class="pub-h">How to verify a score independently</h2><span class="muted">Two free checkers that anyone can run on these pages, and how to compare what they show</span></summary>
         <div class="pub-two">
           <div>
             <h3>With IBM’s checker</h3>
@@ -179,11 +228,10 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
             <p>Put its address into <a href="https://wave.webaim.org/" rel="noopener noreferrer">WAVE</a>. Google’s <a href="https://pagespeed.web.dev/" rel="noopener noreferrer">PageSpeed Insights</a> runs some of axe-core’s rules, so it is not a separate opinion of that engine.</p>
           </div>
         </div>
-      </section>
+      </details>
 
-      <section class="section" aria-labelledby="how-h">
-        <p class="label">How these sites are checked</p>
-        <h2 id="how-h" class="pub-h">The standard, and the two engines that test against it</h2>
+      <details class="section pub-fold pub-long">
+        <summary><h2 id="how-h" class="pub-h">The standard, and the two engines that test against it</h2><span class="muted">WCAG 2.1 AA, Alfa and axe-core; how the two are combined; how to read a score</span></summary>
         <div class="pair">
           <div>
             <h3>WCAG 2.1 AA</h3>
@@ -225,7 +273,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
             <p>Automated testing can evaluate only part of the standard. A person must evaluate, for example, whether the description of an image is meaningful, or whether a page can be used with a keyboard alone. A score is evidence of the results of the automated tests on the pages read. It is not a determination that a site conforms to WCAG or complies with a law.</p>
           </div>
         </div>
-      </section>
+      </details>
 
       <section v-if="help || s.contact.name || s.contact.email" class="section" aria-labelledby="more-h">
         <div class="counted" style="margin-bottom: 0">

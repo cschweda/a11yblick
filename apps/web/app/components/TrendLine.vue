@@ -6,7 +6,7 @@
 // mark the points where the engines, the rule map or the formula changed, so
 // a step there is read as the tools moving, not the site (design §7.6).
 interface Point { at: string; score: number | null }
-const props = defineProps<{ points: Point[]; markers?: number[]; height?: number; label?: string; figures?: boolean }>();
+const props = defineProps<{ points: Point[]; markers?: number[]; height?: number; label?: string; figures?: boolean; /** the table of all the scores stands somewhere else */ tableElsewhere?: boolean }>();
 const tz = useTimeZone();
 const W = 300;
 const H = computed(() => props.height ?? 60);
@@ -71,7 +71,7 @@ function point(event: PointerEvent) {
       <span>Highest <strong>{{ Math.max(...known.map((p) => p.score)).toFixed(1) }}</strong></span>
       <span>Now <strong>{{ last!.score.toFixed(1) }}</strong></span>
     </p>
-    <details v-if="figures && known.length > 1" class="trend-all small noprint">
+    <details v-if="figures && !tableElsewhere && known.length > 1" class="trend-all small noprint">
       <summary>Every score and its date</summary>
       <div class="trend-table" tabindex="0" role="group" aria-label="Table: scrolls when it is long">
         <table class="t">

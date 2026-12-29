@@ -6,6 +6,14 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.87] - 2026-12-29
+
+### Changed
+
+- **The public summary is easier to take in, and has everything it had.** Each site’s card shows its score, what qualifies the score, the change over time and the home page. How the score is made, every scan and its result, the files linked and the content on other services are each one line with the main figures, which opens to the rest. So are the two long explanations at the end. “Open all details” opens everything at once, and a printed copy always has all of it.
+- **Every scan and its result, across the whole card.** The table of scores on the public summary was in a narrow column that cut off the scores. It now has the card’s full width, and each row has what gave the score (a full or an incremental scan, or a person’s decision), the web pages, the tests passed, failed and waiting, and the change since the row before. These counts are public with it.
+- The notice about review by a person stands once on the public summary, in full, below the cards. The short one above them is gone.
+
 ## [1.0.86] - 2026-12-29
 
 ### Added

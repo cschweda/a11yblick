@@ -790,7 +790,7 @@ describe("the public summary", () => {
     expect(summary.sites[0]).toMatchObject({ passed: score.passed, failed: score.failed });
     expect(Object.keys(summary.sites[0]!.splits).sort()).toEqual(["alfa", "axe"]);
     for (const engine of ["alfa", "axe"] as const) expect(summary.sites[0]!.splits[engine]).toEqual({ score: engines[engine].score, passed: engines[engine].passed, failed: engines[engine].failed, notCounted: { exception: expect.any(Number), waiting: expect.any(Number), person: expect.any(Number), marked: expect.any(Number), other: 0 } });
-    for (const point of summary.sites[0]!.trend) expect(Object.keys(point).sort()).toEqual(["at", "provisional", "score"]);
+    for (const point of summary.sites[0]!.trend) expect(Object.keys(point).sort()).toEqual(["at", "by", "failed", "pages", "passed", "provisional", "score", "waiting"]);
     const text = JSON.stringify(summary);
     const paths = (r.db.prepare("select url from pages where site_id = ?").all(r.siteId) as { url: string }[]).map((p) => new URL(p.url).pathname).filter((path) => path.length > 1);
     expect(paths.length).toBeGreaterThan(0);
@@ -840,7 +840,8 @@ describe("the public summary", () => {
     r.db.prepare("update score_history set score = 1.5 where site_id = ? and score is not null").run(r.siteId);
     const { lastInsertRowid } = r.db.prepare("insert into score_history (site_id, cause, note, at, score, passed, failed, needs_review, pages_included, pages_excluded, false_positives) values (?, 'review', 'a verdict', '2030-01-01T00:00:00.000Z', ?, 1, 0, 0, 1, 0, 0)").run(r.siteId, now.score);
     const moved = site();
-    expect(moved.trend.at(-1)).toEqual({ at: "2030-01-01T00:00:00.000Z", score: now.score, provisional: false });
+    expect(moved.trend.at(-1)).toMatchObject({ at: "2030-01-01T00:00:00.000Z", score: now.score, provisional: false, by: "decision", pages: expect.any(Number), passed: expect.any(Number) });
+    expect(moved.trend[0]!.by).toMatch(/^(full|incremental|urls)$/);
     expect(moved.change).toBe(Math.round((moved.trend.at(-1)!.score - moved.trend[0]!.score) * 10) / 10);
     r.db.prepare("delete from score_history where id = ?").run(lastInsertRowid);
     for (const k of kept) r.db.prepare("update score_history set score = ? where id = ?").run(k.score, k.id);
