@@ -37,6 +37,9 @@ try {
   const admin = await auth.createUser(accounts, { email: "ada@example.org", name: "Ada Quill", role: "superadmin", password });
   // With two-step sign-in on, as a superadmin's should be: no reminder of it stands on the screens.
   auth.confirmTwoStep(accounts, admin.id, auth.codeAt(auth.beginTwoStep(accounts, admin.id).secret, new Date()));
+  const reader = await auth.createUser(accounts, { email: "ira@example.org", name: "Ira Vale", role: "viewer", password });
+  accounts.prepare("update users set title = ? where id = ?").run("Chief Information Officer", reader.id);
+  auth.confirmTwoStep(accounts, reader.id, auth.codeAt(auth.beginTwoStep(accounts, reader.id).secret, new Date()));
   const faults = planted().map((p) => (p.check === "link-name" ? "link-name" : `${p.page} ${p.check}`));
   const every = [...new Set(faults)];
   const own = every.filter((fault) => fault !== "link-name"); // one page's; the other is in every footer
@@ -155,6 +158,8 @@ try {
   await shoot(signedIn, "people", `${origin}/admin`);
   await shoot(signedIn, "security", `${origin}/security`);
   await shoot(signedIn, "trust", `${origin}/trust`);
+  await shoot(await open(auth.createSession(accounts, reader.id).token), "locked", `${s}/settings`);
+  await shoot(visitor, "verification", `${origin}/verification`);
   await shoot(visitor, "login", `${origin}/login`);
   await shoot(visitor, "summary", `${origin}/summary`);
   await shoot(visitor, "landing", `${siteOrigin}/`);
