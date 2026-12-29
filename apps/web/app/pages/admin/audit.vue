@@ -6,7 +6,7 @@ const { data } = await usePageData<{ total: number; start: number; rows: Row[]; 
 const where = (target: string | null): string | null => {
   const [kind, n] = (target ?? "").split(":");
   if (!kind || !/^\d+$/.test(n ?? "")) return kind === "invitation" || kind === "user" ? "/admin" : null;
-  return ({ site: `/sites/${n}`, scan: `/scans/${n}`, issue: `/issues/${n}`, page: `/pages/${n}`, user: "/admin", invitation: "/admin" } as Record<string, string>)[kind] ?? null;
+  return ({ site: sitePath(n), scan: `/scans/${n}`, issue: `/issues/${n}`, page: `/pages/${n}`, user: "/admin", invitation: "/admin" } as Record<string, string>)[kind] ?? null;
 };
 const detail = (d: Record<string, unknown>) => Object.entries(d).filter(([, v]) => v !== undefined && v !== null && v !== "").map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`).join(" · ");
 </script>

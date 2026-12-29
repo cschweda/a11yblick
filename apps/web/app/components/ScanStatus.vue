@@ -40,7 +40,7 @@ const problems = computed(() => Object.entries(current.value?.byStatus ?? {}).fi
         </template>
         <template v-if="current.estimatedFinish"> · expected to finish <AppTime :at="current.estimatedFinish" format="short" /></template>
         <template v-if="problems.length">
-          · <span v-for="([status, n], i) in problems" :key="status">{{ i ? ", " : "" }}<NuxtLink :to="{ path: `/sites/${props.status.siteId}/pages`, query: { status } }">{{ fmtInt(n) }} {{ stateOf(status).word.toLowerCase() }}</NuxtLink></span>
+          · <span v-for="([status, n], i) in problems" :key="status">{{ i ? ", " : "" }}<NuxtLink :to="{ path: `${sitePath(props.status.siteId)}/pages`, query: { status } }">{{ fmtInt(n) }} {{ stateOf(status).word.toLowerCase() }}</NuxtLink></span>
         </template>
       </p>
       <p v-if="detailed && current.currentUrl" class="small muted mono" style="margin: 0.2rem 0 0; overflow-wrap: anywhere"><OpenPage :url="current.currentUrl" whole /></p>

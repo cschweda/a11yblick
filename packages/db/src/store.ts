@@ -1,3 +1,4 @@
+import { freeSlug } from "./site-names.ts";
 import { counting } from "./count.ts";
 import { crossStands } from "./cross-pass.ts";
 import { alikeFallen, focusStands } from "./focus-pass.ts";
@@ -48,6 +49,8 @@ export interface SiteRow {
   id: number;
   name: string;
   base_url: string;
+  /** its short name, in the address of its screens; null until the app has started once since it could have one */
+  slug: string | null;
   sitemap_urls: string;
   content_selector: string | null;
   press_first: string | null;
@@ -75,10 +78,11 @@ export function upsertSite(db: Db, input: SiteInput): SiteRow {
     const last = db.prepare("select max((select last from site_ids where id = 1), (select coalesce(max(id), 0) from sites)) as last").get() as { last: number | null };
     const id = (last.last ?? 0) + 1;
     db.prepare("insert into site_ids (id, last) values (1, ?) on conflict (id) do update set last = excluded.last").run(id);
-    db.prepare("insert into sites (id, name, base_url, sitemap_urls, content_selector, page_cap, enabled_modules, created_at) values (?, ?, ?, ?, ?, ?, ?, ?)").run(
+    db.prepare("insert into sites (id, name, base_url, slug, sitemap_urls, content_selector, page_cap, enabled_modules, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
       id,
       input.name,
       input.baseUrl,
+      freeSlug(db, input.baseUrl),
       json(input.sitemapUrls ?? []),
       input.contentSelector ?? null,
       input.pageCap ?? null,

@@ -55,7 +55,7 @@ async function add() {
 <template>
   <section :class="plain ? 'notes-plain' : addOnly ? 'section panel noprint' : 'section panel'" :aria-label="`Notes: ${what}`">
     <h2 v-if="!plain">{{ addOnly ?? "Notes" }}</h2>
-    <p v-if="!plain" class="muted noprint" style="max-width: 60rem">Who was told, and what they answered. Paste an email or a chat message here, as many as there are. Each is stamped with the date and time it is added, and with your name. Notes never change the score and are never on a public page. <NuxtLink v-if="!addOnly" :to="`/sites/${siteId}/notes`">All notes on this site</NuxtLink></p>
+    <p v-if="!plain" class="muted noprint" style="max-width: 60rem">Who was told, and what they answered. Paste an email or a chat message here, as many as there are. Each is stamped with the date and time it is added, and with your name. Notes never change the score and are never on a public page. <NuxtLink v-if="!addOnly" :to="`${sitePath(siteId)}/notes`">All notes on this site</NuxtLink></p>
     <NotesTable v-if="notes?.length && !addOnly" :notes="notes" :what="what" :address="address" />
     <p v-else-if="notes && !addOnly" class="small muted">No notes yet.</p>
     <p role="status" class="small">{{ said }}</p>

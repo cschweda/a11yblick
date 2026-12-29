@@ -41,7 +41,7 @@ const view = (v: View) => {
           <tbody>
             <tr v-for="(r, nth) in shown" :key="r.criterion">
               <td class="count num">{{ fmtInt(nth + 1) }}</td>
-              <th scope="row"><NuxtLink v-if="siteId" :to="`/sites/${siteId}/criteria#sc-${r.criterion}`"><span class="num">{{ r.criterion }}</span> {{ r.title }}</NuxtLink><template v-else><span class="num">{{ r.criterion }}</span> {{ r.title }}</template></th>
+              <th scope="row"><NuxtLink v-if="siteId" :to="`${sitePath(siteId)}/criteria#sc-${r.criterion}`"><span class="num">{{ r.criterion }}</span> {{ r.title }}</NuxtLink><template v-else><span class="num">{{ r.criterion }}</span> {{ r.title }}</template></th>
               <td>{{ view(r.alfa) }}</td>
               <td>{{ view(r.axe) }}</td>
               <td><CountedAs :value="r.reconciled" :questions="r.questions" /></td>

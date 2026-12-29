@@ -38,7 +38,7 @@ const unread = computed(() => data.value.sites.filter((s) => !s.scanned));
             <tr v-for="(r, nth) in failing" :key="`${r.page.id} ${r.from.host}`">
               <td class="count num">{{ fmtInt(nth + 1) }}</td>
               <th scope="row" class="rep-urls" style="font-weight: 400"><div v-if="r.page.title">{{ r.page.title }}</div><a :href="webAddress(r.page.url) ?? undefined" rel="noopener noreferrer">{{ r.page.url }}</a></th>
-              <td><NuxtLink :to="`/sites/${r.site.id}/others`">{{ r.site.name }}<span class="sr-only">: its third-party content in full</span></NuxtLink></td>
+              <td><NuxtLink :to="`${sitePath(r.site.id)}/others`">{{ r.site.name }}<span class="sr-only">: its third-party content in full</span></NuxtLink></td>
               <td class="tone-third">{{ r.from.kind }}</td>
               <td>{{ r.from.name ?? r.from.host }}<div v-if="r.from.name" class="small mono">{{ r.from.host }}</div></td>
               <td class="wide"><div v-for="i in r.page.issues" :key="i.title">{{ i.title }} <span class="small muted">({{ i.criteria.join(", ") }}; {{ plural(i.elements, "element") }})</span></div></td>
@@ -60,7 +60,7 @@ const unread = computed(() => data.value.sites.filter((s) => !s.scanned));
             <tr v-for="(r, nth) in apart" :key="`${r.site.id} ${r.c.id}`">
               <td class="count num">{{ fmtInt(nth + 1) }}</td>
               <th scope="row" class="rep-urls" style="font-weight: 400"><div v-if="r.c.title">{{ r.c.title }}</div><a :href="webAddress(r.c.url) ?? undefined" rel="noopener noreferrer">{{ r.c.url }}</a></th>
-              <td><NuxtLink :to="`/sites/${r.site.id}/others`">{{ r.site.name }}<span class="sr-only">: its third-party content in full</span></NuxtLink></td>
+              <td><NuxtLink :to="`${sitePath(r.site.id)}/others`">{{ r.site.name }}<span class="sr-only">: its third-party content in full</span></NuxtLink></td>
               <td class="tone-third">{{ r.c.kind }}</td>
               <td>{{ r.c.name }}</td>
               <td class="wide"><strong v-if="r.c.result === 'not scanned'">{{ r.c.tried ? "Could not be scanned" : "Not scanned yet" }}</strong><template v-else-if="r.c.result === 'no failure'">No failure recorded</template><div v-for="i in r.c.issues" :key="i.title">{{ i.title }} <span class="small muted">({{ i.criteria.join(", ") }}; {{ plural(i.elements, "element") }})</span></div></td>
@@ -83,7 +83,7 @@ const unread = computed(() => data.value.sites.filter((s) => !s.scanned));
             <tr v-for="(r, nth) in quiet" :key="`${r.site.id} ${r.from.host}`">
               <td class="count num">{{ fmtInt(nth + 1) }}</td>
               <th scope="row">{{ r.from.name ?? r.from.host }}<div v-if="r.from.name" class="small mono" style="font-weight: 400">{{ r.from.host }}</div></th>
-              <td><NuxtLink :to="`/sites/${r.site.id}/others`">{{ r.site.name }}</NuxtLink></td>
+              <td><NuxtLink :to="`${sitePath(r.site.id)}/others`">{{ r.site.name }}</NuxtLink></td>
               <td class="rep-urls"><div v-for="p in r.from.pages.slice(0, 5)" :key="p.id"><a :href="webAddress(p.url) ?? undefined" rel="noopener noreferrer">{{ p.url }}</a></div><div v-if="r.from.pages.length > 5" class="small muted">and {{ plural(r.from.pages.length - 5, "more page") }}, in the CSV and on the site’s own list</div></td>
             </tr>
           </tbody>

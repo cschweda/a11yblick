@@ -3,7 +3,7 @@ import type { CriterionRow, SiteRecord } from "@a11yblick/db";
 
 // The audit report: a top sheet to sign, then every test, every page and
 // every figure, laid out for paper. Made for the person who hands it over.
-const id = Number(useRoute().params.id);
+const id = useSiteId();
 type Report = SiteRecord & { criteria: CriterionRow[]; ledger: { seq: number; hash: string; at: string } | null; preparedBy: { name: string; email: string } };
 const { data } = await usePageData<Report>(`/api/sites/${id}/report`);
 const r = computed(() => data.value);
@@ -69,9 +69,9 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
           <caption class="sr-only">The combined score and what each engine reports alone</caption>
           <thead><tr><th scope="col">Measured by</th><th scope="col" class="r">Score</th><th scope="col" class="r">Checks</th><th scope="col" class="r">Passed</th><th scope="col" class="r">Failed</th><th scope="col" class="r">Waiting for a person</th></tr></thead>
           <tbody>
-            <tr><th scope="row"><NuxtLink :to="`/sites/${r.site.id}/criteria`">Combined: the Automated WCAG 2.1 AA score</NuxtLink></th><td class="r">{{ fmtScore(r.score.score) }}</td><td class="r">{{ fmtInt(r.score.passed + r.score.failed + r.score.waiting) }}</td><td class="r">{{ fmtInt(r.score.passed) }}</td><td class="r">{{ fmtInt(r.score.failed) }}</td><td class="r">{{ fmtInt(r.score.waiting) }}</td></tr>
-            <tr><th scope="row"><NuxtLink :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: 'alfa', outcome: 'failed' } }">Alfa alone</NuxtLink></th><td class="r">{{ fmtScore(r.engines.alfa.score) }}</td><td class="r">{{ fmtInt(r.engines.alfa.checks) }}</td><td class="r">{{ fmtInt(r.engines.alfa.passed) }}</td><td class="r">{{ fmtInt(r.engines.alfa.failed) }}</td><td class="r"><span aria-hidden="true">—</span><span class="sr-only">Not part of an engine’s own figure</span></td></tr>
-            <tr><th scope="row"><NuxtLink :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: 'axe', outcome: 'failed' } }">axe-core alone</NuxtLink></th><td class="r">{{ fmtScore(r.engines.axe.score) }}</td><td class="r">{{ fmtInt(r.engines.axe.checks) }}</td><td class="r">{{ fmtInt(r.engines.axe.passed) }}</td><td class="r">{{ fmtInt(r.engines.axe.failed) }}</td><td class="r"><span aria-hidden="true">—</span><span class="sr-only">Not part of an engine’s own figure</span></td></tr>
+            <tr><th scope="row"><NuxtLink :to="`${sitePath(r.site.id)}/criteria`">Combined: the Automated WCAG 2.1 AA score</NuxtLink></th><td class="r">{{ fmtScore(r.score.score) }}</td><td class="r">{{ fmtInt(r.score.passed + r.score.failed + r.score.waiting) }}</td><td class="r">{{ fmtInt(r.score.passed) }}</td><td class="r">{{ fmtInt(r.score.failed) }}</td><td class="r">{{ fmtInt(r.score.waiting) }}</td></tr>
+            <tr><th scope="row"><NuxtLink :to="{ path: `${sitePath(r.site.id)}/engines`, query: { engine: 'alfa', outcome: 'failed' } }">Alfa alone</NuxtLink></th><td class="r">{{ fmtScore(r.engines.alfa.score) }}</td><td class="r">{{ fmtInt(r.engines.alfa.checks) }}</td><td class="r">{{ fmtInt(r.engines.alfa.passed) }}</td><td class="r">{{ fmtInt(r.engines.alfa.failed) }}</td><td class="r"><span aria-hidden="true">—</span><span class="sr-only">Not part of an engine’s own figure</span></td></tr>
+            <tr><th scope="row"><NuxtLink :to="{ path: `${sitePath(r.site.id)}/engines`, query: { engine: 'axe', outcome: 'failed' } }">axe-core alone</NuxtLink></th><td class="r">{{ fmtScore(r.engines.axe.score) }}</td><td class="r">{{ fmtInt(r.engines.axe.checks) }}</td><td class="r">{{ fmtInt(r.engines.axe.passed) }}</td><td class="r">{{ fmtInt(r.engines.axe.failed) }}</td><td class="r"><span aria-hidden="true">—</span><span class="sr-only">Not part of an engine’s own figure</span></td></tr>
           </tbody>
         </table>
       </div>
@@ -89,7 +89,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
           <tbody>
             <tr v-for="(c, nth) in tested" :key="c.id">
               <td class="count num">{{ fmtInt(nth + 1) }}</td>
-              <th scope="row"><NuxtLink :to="`/sites/${r.site.id}/criteria#sc-${c.id}`"><span class="num">{{ c.id }}</span> {{ c.title }}</NuxtLink></th><td>{{ c.level }}</td><td>{{ c.status }}</td>
+              <th scope="row"><NuxtLink :to="`${sitePath(r.site.id)}/criteria#sc-${c.id}`"><span class="num">{{ c.id }}</span> {{ c.title }}</NuxtLink></th><td>{{ c.level }}</td><td>{{ c.status }}</td>
               <td class="r">{{ fmtInt(c.pagesFailing) }}</td><td class="r">{{ fmtInt(c.pagesPassing) }}</td><td class="r">{{ fmtInt(c.pagesWaiting) }}</td><td class="r">{{ fmtInt(c.pagesSettled) }}</td><td class="r">{{ fmtInt(c.issues) }}</td>
             </tr>
           </tbody>

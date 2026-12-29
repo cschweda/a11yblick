@@ -22,8 +22,8 @@ const names = computed(() => (props.popUp?.buttons ?? []).map((b) => `“${b}”
       <strong>{{ many === 1 ? "1 page opens with a box in front of it" : `${fmtInt(many)} pages open with a box in front of them` }}</strong>, such as a welcome message. While the box is open, the rest of the page is switched off, so the tests could not fully read it. This score may be missing problems there, and a problem reported there may be caused by the box.
     </p>
     <p v-if="siteId && link !== false">
-      To test {{ many === 1 ? "the whole page" : "the whole pages" }}, <NuxtLink :to="`/sites/${siteId}/settings#press`">name the button that closes the box</NuxtLink>, then scan again.
-      <NuxtLink :to="{ path: `/sites/${siteId}/pages`, query: { status: 'covered' } }">See {{ many === 1 ? "the page" : "the pages" }}</NuxtLink>
+      To test {{ many === 1 ? "the whole page" : "the whole pages" }}, <NuxtLink :to="`${sitePath(siteId)}/settings#press`">name the button that closes the box</NuxtLink>, then scan again.
+      <NuxtLink :to="{ path: `${sitePath(siteId)}/pages`, query: { status: 'covered' } }">See {{ many === 1 ? "the page" : "the pages" }}</NuxtLink>
     </p>
   </div>
   <div v-else-if="popUp?.behind" class="standing" data-kind="provisional">
@@ -33,7 +33,7 @@ const names = computed(() => (props.popUp?.buttons ?? []).map((b) => `“${b}”
       While the box is open, the rest of the page ({{ plural(popUp.behind, "element") }}) is switched off, so the tests could not fully read it. Problems there may be missing from this result, and a problem reported there may be caused by the box.
     </p>
     <p v-if="names">{{ popUp.buttons.length === 1 ? "The box has one button" : "The box has these buttons" }}: {{ names }}.</p>
-    <p v-if="siteId">To test the whole page, <NuxtLink :to="`/sites/${siteId}/settings#press`">name the button that closes the box</NuxtLink>, then scan the page again.</p>
+    <p v-if="siteId">To test the whole page, <NuxtLink :to="`${sitePath(siteId)}/settings#press`">name the button that closes the box</NuxtLink>, then scan the page again.</p>
   </div>
   <p v-else-if="popUp?.pressed" class="small muted">This page opened with a box in front of it. As the site’s settings ask, a11yblick pressed “{{ popUp.pressed }}” first and then tested the page. The box itself was not tested.</p>
 </template>

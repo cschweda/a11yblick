@@ -16,7 +16,7 @@ withDefaults(defineProps<{ held: "unread" | "part" | "limits" | "aside" | "cover
     <template v-else-if="held === 'limits'">the last scan of the whole site found addresses that it did not read, because of the limits set on a scan.</template>
     <template v-else>not every page could be read.</template>
     A score of 100 is shown only when nothing remains unresolved.
-    <NuxtLink v-if="held === 'review' && siteId && link !== false" :to="`/sites/${siteId}/review`">See what is waiting</NuxtLink>
-    <NuxtLink v-if="held === 'tests' && siteId && link" :to="{ path: `/sites/${siteId}/pages`, query: { status: 'unfinished' } }">See which pages</NuxtLink>
+    <NuxtLink v-if="held === 'review' && siteId && link !== false" :to="`${sitePath(siteId)}/review`">See what is waiting</NuxtLink>
+    <NuxtLink v-if="held === 'tests' && siteId && link" :to="{ path: `${sitePath(siteId)}/pages`, query: { status: 'unfinished' } }">See which pages</NuxtLink>
   </p>
 </template>

@@ -52,6 +52,17 @@ export default defineNuxtConfig({
   // Read by pages: the address of the project's own site, linked in the bar at the end of every screen, the version a printed sheet names, and the commit it was built from.
   runtimeConfig: { public: { version: config.instance.version, commit: newestCommit("%H"), committedAt: newestCommit("%cI"), what: config.instance.what, notFiles: config.instance.notFiles, homepage: config.instance.homepage, repository: config.instance.repository, sourceBranch: config.instance.sourceBranch } },
   typescript: { strict: true },
+  // One issue, one page and one scan stand under their site too (/sites/library/issues/12), so that every address says
+  // which site it is about. The addresses without it lead there (app/middleware/site.global.ts).
+  hooks: {
+    "pages:extend"(pages) {
+      for (const kind of ["issues", "pages", "scans"]) {
+        const one = pages.find((page) => page.path === `/${kind}/:id()`);
+        if (!one) throw new Error(`no screen for one of the ${kind}`);
+        pages.push({ ...one, name: `sites-${kind}-one`, path: `/sites/:site()/${kind}/:id()` });
+      }
+    },
+  },
   // Dev server: this machine only.
   devServer: { host: "localhost", port: config.ports.web.dev },
 });

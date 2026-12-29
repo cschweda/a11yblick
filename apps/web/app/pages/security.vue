@@ -108,7 +108,7 @@ const openSerious = computed(() => stillOpen.value.filter((f) => f.severity === 
                 <tbody>
                   <tr v-for="(s, n) in a.sites" :key="s.id">
                     <td class="count num">{{ n + 1 }}</td>
-                    <th scope="row"><NuxtLink :to="`/sites/${s.id}`">{{ s.name }}</NuxtLink></th>
+                    <th scope="row"><NuxtLink :to="sitePath(s.id)">{{ s.name }}</NuxtLink></th>
                     <td class="num">{{ s.score === null ? "Not scored" : fmtScore(s.score) }}</td>
                     <td class="num">{{ fmtInt(s.failed) }}</td>
                     <td class="num">{{ waited(s) === null ? "Not counted then" : fmtInt(waited(s)!) }}</td>

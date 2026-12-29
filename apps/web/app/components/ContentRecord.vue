@@ -11,7 +11,7 @@ const waiting = computed(() => props.items.length - passed.value.length);
 <template>
   <section v-if="items.length" class="section panel panel-third" aria-labelledby="content-h">
     <h2 id="content-h">Content on other services</h2>
-    <p>The site links to, or shows, {{ plural(items.length, "item") }} published on another service, such as a story map, a dashboard or a video. {{ passed.length ? `${fmtInt(passed.length)} ${passed.length === 1 ? "was" : "were"} passed by hand, on the word of ${passed.length === 1 ? "its author" : "their authors"}` : "None was passed by hand" }}, and {{ fmtInt(waiting) }} {{ waiting === 1 ? "waits" : "wait" }} for that. A pass records what the author confirmed. It is not a result of a test, and none of this is in the score. <NuxtLink :to="`/sites/${siteId}/others#else-h`" class="noprint">Every item</NuxtLink></p>
+    <p>The site links to, or shows, {{ plural(items.length, "item") }} published on another service, such as a story map, a dashboard or a video. {{ passed.length ? `${fmtInt(passed.length)} ${passed.length === 1 ? "was" : "were"} passed by hand, on the word of ${passed.length === 1 ? "its author" : "their authors"}` : "None was passed by hand" }}, and {{ fmtInt(waiting) }} {{ waiting === 1 ? "waits" : "wait" }} for that. A pass records what the author confirmed. It is not a result of a test, and none of this is in the score. <NuxtLink :to="`${sitePath(siteId)}/others#else-h`" class="noprint">Every item</NuxtLink></p>
     <div v-if="passed.length" class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
         <caption class="sr-only">Content on other services passed by hand on its author’s word</caption>

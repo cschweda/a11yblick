@@ -216,7 +216,7 @@ const part = (some: number, all: number) => (all ? Math.round((some / all) * 100
               <tbody>
                 <tr v-for="(c, nth) in changes" :key="`${c.what}-${c.at}-${c.baseUrl}`">
                   <td class="count num">{{ fmtInt(nth + 1) }}</td>
-                  <th scope="row"><NuxtLink v-if="c.siteId" :to="`/sites/${c.siteId}`">{{ c.name }}</NuxtLink><template v-else>{{ c.name }}</template></th>
+                  <th scope="row"><NuxtLink v-if="c.siteId" :to="sitePath(c.siteId)">{{ c.name }}</NuxtLink><template v-else>{{ c.name }}</template></th>
                   <td>{{ c.baseUrl }}</td>
                   <td>{{ c.what }}</td>
                   <td><AppTime :at="c.at" /></td>
@@ -239,8 +239,8 @@ const part = (some: number, all: number) => (all ? Math.round((some / all) * 100
             <tbody>
               <tr v-for="(w, nth) in full.waiting" :key="`w-${w.siteId}`">
                 <td class="count num">{{ fmtInt(nth + 1) }}</td>
-                <th scope="row"><NuxtLink :to="`/sites/${w.siteId}/scans`">Next scan<span class="sr-only">: {{ w.site }}</span></NuxtLink></th>
-                <td><NuxtLink :to="`/sites/${w.siteId}`">{{ w.site }}</NuxtLink></td>
+                <th scope="row"><NuxtLink :to="`${sitePath(w.siteId)}/scans`">Next scan<span class="sr-only">: {{ w.site }}</span></NuxtLink></th>
+                <td><NuxtLink :to="sitePath(w.siteId)">{{ w.site }}</NuxtLink></td>
                 <td>{{ scanTypeWord(w.type) }}</td>
                 <td><StateWord value="queued" /></td>
                 <td class="r">—</td>
@@ -250,7 +250,7 @@ const part = (some: number, all: number) => (all ? Math.round((some / all) * 100
               <tr v-for="(scan, nth) in full.scans" :key="scan.id">
                 <td class="count num">{{ fmtInt(full.waiting.length + nth + 1) }}</td>
                 <th scope="row"><NuxtLink :to="`/scans/${scan.id}`">Scan {{ scan.id }}</NuxtLink></th>
-                <td><NuxtLink :to="`/sites/${scan.siteId}`">{{ scan.site }}</NuxtLink></td>
+                <td><NuxtLink :to="sitePath(scan.siteId)">{{ scan.site }}</NuxtLink></td>
                 <td>{{ scanTypeWord(scan.type) }}</td>
                 <td><StateWord :value="scan.state" /></td>
                 <td class="r">{{ fmtInt(scan.pagesRead) }}</td>

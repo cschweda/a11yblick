@@ -4,7 +4,7 @@ import type { Progress, Scanning } from "../../../composables/scan";
 
 // A site's record: one page to print, save as a PDF or read aloud in a
 // meeting. Everything on it is the site as it stands when the page is opened.
-const id = Number(useRoute().params.id);
+const id = useSiteId();
 const { data, reread } = await usePageData<SiteRecord & { content: (ElsewhereItem & { called: string })[]; where: Record<number, { id: number; url: string }[]>; canEdit: boolean; scanning: Scanning | null; progress: Progress }>(`/api/sites/${id}/record`);
 // A page can be scanned again from the list below. The record is long, so
 // while a scan runs only that is asked, and the record is read when it ends.
@@ -41,7 +41,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
 
     <div class="noprint" style="display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; padding: 1.25rem 0">
       <UButton type="button" @click="print">Print, or save as PDF</UButton>
-      <NuxtLink v-if="mayDownload" :to="`/sites/${r.site.id}/report`">Audit report, to print and sign</NuxtLink>
+      <NuxtLink v-if="mayDownload" :to="`${sitePath(r.site.id)}/report`">Audit report, to print and sign</NuxtLink>
       <span class="small muted">A record of this site’s automated accessibility checks, for auditors, counsel and managers. It lists findings: share it deliberately.</span>
     </div>
 
@@ -58,8 +58,8 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
           <p class="score" :data-band="scoreBand(r.score.score)">{{ fmtScore(r.score.score) }}</p>
           <ScoreStanding :held="r.score.held" :waiting="r.score.waiting" :score="r.score.score" :provisional="r.score.provisional" :pages-not-read="r.score.pagesNotRead" :pages-set-aside="r.score.pagesSetAside" :parts-left-out="r.score.partsLeftOut" :only-parts="r.score.onlyParts" :whole-site="r.score.wholeSite" :pages-beyond="r.score.pagesBeyond" :robots-left-out="r.score.robotsLeftOut" :pages-covered="r.score.pagesCovered" :pages-included="r.score.pagesIncluded" :site-id="r.site.id" />
           <p v-if="r.score.score === null && r.score.why" class="lede"><strong>{{ r.score.why }}</strong></p>
-          <p class="muted">Out of 100. <NuxtLink :to="`/sites/${r.site.id}/criteria`">{{ fmtInt(r.score.passed + r.score.failed + r.score.waiting) }} checks</NuxtLink> of a success criterion on a page: {{ fmtInt(r.score.passed) }} passed, <NuxtLink :to="`/sites/${r.site.id}/issues?owner=all`">{{ fmtInt(r.score.failed) }} failed</NuxtLink>, <NuxtLink :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: 'score', outcome: 'cantTell' } }">{{ fmtInt(r.score.waiting) }} waiting for a person</NuxtLink>, on <NuxtLink :to="{ path: `/sites/${r.site.id}/pages`, query: { status: 'scanned' } }">{{ plural(r.score.pagesIncluded, "page") }}</NuxtLink><template v-if="notRead"> of {{ fmtInt(r.pages.length) }}. <NuxtLink to="#pages-h"><strong>{{ plural(notRead, "page was", "pages were") }} not read</strong></NuxtLink> and {{ notRead === 1 ? "is" : "are" }} in no figure here: see why, below</template>.<template v-if="settledWords(r.score)">{{ " " }}{{ settledWords(r.score) }}</template></p>
-          <p v-if="differ" class="differ"><strong>The engines differ.</strong> axe-core alone: {{ fmtScore(r.engines.axe.score) }}. Alfa alone: {{ fmtScore(r.engines.alfa.score) }}. <NuxtLink :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: differ, outcome: 'failed' } }">See each check {{ differ === "alfa" ? "Alfa" : "axe-core" }} failed, what the other engine said, and what the score counts it as</NuxtLink>.</p>
+          <p class="muted">Out of 100. <NuxtLink :to="`${sitePath(r.site.id)}/criteria`">{{ fmtInt(r.score.passed + r.score.failed + r.score.waiting) }} checks</NuxtLink> of a success criterion on a page: {{ fmtInt(r.score.passed) }} passed, <NuxtLink :to="`${sitePath(r.site.id)}/issues?owner=all`">{{ fmtInt(r.score.failed) }} failed</NuxtLink>, <NuxtLink :to="{ path: `${sitePath(r.site.id)}/engines`, query: { engine: 'score', outcome: 'cantTell' } }">{{ fmtInt(r.score.waiting) }} waiting for a person</NuxtLink>, on <NuxtLink :to="{ path: `${sitePath(r.site.id)}/pages`, query: { status: 'scanned' } }">{{ plural(r.score.pagesIncluded, "page") }}</NuxtLink><template v-if="notRead"> of {{ fmtInt(r.pages.length) }}. <NuxtLink to="#pages-h"><strong>{{ plural(notRead, "page was", "pages were") }} not read</strong></NuxtLink> and {{ notRead === 1 ? "is" : "are" }} in no figure here: see why, below</template>.<template v-if="settledWords(r.score)">{{ " " }}{{ settledWords(r.score) }}</template></p>
+          <p v-if="differ" class="differ"><strong>The engines differ.</strong> axe-core alone: {{ fmtScore(r.engines.axe.score) }}. Alfa alone: {{ fmtScore(r.engines.alfa.score) }}. <NuxtLink :to="{ path: `${sitePath(r.site.id)}/engines`, query: { engine: differ, outcome: 'failed' } }">See each check {{ differ === "alfa" ? "Alfa" : "axe-core" }} failed, what the other engine said, and what the score counts it as</NuxtLink>.</p>
         </div>
         <div class="col-7">
           <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
@@ -70,10 +70,10 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
                 <tr v-for="row in rows" :key="row.name">
                   <th scope="row" class="wide"><span :style="{ fontWeight: row.strong ? 800 : 600 }">{{ row.name }}</span><div class="small muted" style="font-weight: 400">{{ row.note }}</div></th>
                   <td class="r"><span :class="row.strong ? 'score-s' : 'figure'" :data-band="row.strong ? scoreBand(row.score) : undefined">{{ fmtScore(row.score) }}</span></td>
-                  <td class="r"><NuxtLink :to="row.engine ? { path: `/sites/${r.site.id}/engines`, query: { engine: row.engine, outcome: 'failed' } } : `/sites/${r.site.id}/criteria`">{{ fmtInt(row.passed + row.failed + (row.waiting ?? 0)) }}<span class="sr-only"> checks: open them</span></NuxtLink></td>
-                  <td class="r"><NuxtLink v-if="row.engine" :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: row.engine, outcome: 'passed' } }">{{ fmtInt(row.passed) }}<span class="sr-only"> passed: see them</span></NuxtLink><NuxtLink v-else :to="`/sites/${r.site.id}/criteria`">{{ fmtInt(row.passed) }}<span class="sr-only"> passed: by success criterion</span></NuxtLink></td>
-                  <td class="r"><NuxtLink v-if="row.engine" :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: row.engine, outcome: 'failed' } }">{{ fmtInt(row.failed) }}<span class="sr-only"> failed: see them and why</span></NuxtLink><NuxtLink v-else :to="`/sites/${r.site.id}/issues?owner=all`">{{ fmtInt(row.failed) }}<span class="sr-only"> failed: the issues</span></NuxtLink></td>
-                  <td class="r"><NuxtLink v-if="row.waiting !== null" :to="{ path: `/sites/${r.site.id}/engines`, query: { engine: 'score', outcome: 'cantTell' } }">{{ fmtInt(row.waiting) }}<span class="sr-only"> waiting for a person: see them</span></NuxtLink><template v-else><span aria-hidden="true">—</span><span class="sr-only">Not part of an engine’s own figure</span></template></td>
+                  <td class="r"><NuxtLink :to="row.engine ? { path: `${sitePath(r.site.id)}/engines`, query: { engine: row.engine, outcome: 'failed' } } : `${sitePath(r.site.id)}/criteria`">{{ fmtInt(row.passed + row.failed + (row.waiting ?? 0)) }}<span class="sr-only"> checks: open them</span></NuxtLink></td>
+                  <td class="r"><NuxtLink v-if="row.engine" :to="{ path: `${sitePath(r.site.id)}/engines`, query: { engine: row.engine, outcome: 'passed' } }">{{ fmtInt(row.passed) }}<span class="sr-only"> passed: see them</span></NuxtLink><NuxtLink v-else :to="`${sitePath(r.site.id)}/criteria`">{{ fmtInt(row.passed) }}<span class="sr-only"> passed: by success criterion</span></NuxtLink></td>
+                  <td class="r"><NuxtLink v-if="row.engine" :to="{ path: `${sitePath(r.site.id)}/engines`, query: { engine: row.engine, outcome: 'failed' } }">{{ fmtInt(row.failed) }}<span class="sr-only"> failed: see them and why</span></NuxtLink><NuxtLink v-else :to="`${sitePath(r.site.id)}/issues?owner=all`">{{ fmtInt(row.failed) }}<span class="sr-only"> failed: the issues</span></NuxtLink></td>
+                  <td class="r"><NuxtLink v-if="row.waiting !== null" :to="{ path: `${sitePath(r.site.id)}/engines`, query: { engine: 'score', outcome: 'cantTell' } }">{{ fmtInt(row.waiting) }}<span class="sr-only"> waiting for a person: see them</span></NuxtLink><template v-else><span aria-hidden="true">—</span><span class="sr-only">Not part of an engine’s own figure</span></template></td>
                 </tr>
               </tbody>
             </table>
@@ -127,7 +127,7 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
               <td><AppTime :at="page.lastScanned" format="date" /></td>
               <td class="r" :class="countTone(page.failedCriteria, 'bad')"><NuxtLink :to="`/pages/${page.id}`">{{ fmtInt(page.failedCriteria) }}<span class="sr-only"> criteria failing on this page</span></NuxtLink></td>
               <td class="r" :class="countTone(page.openIssues, 'bad')"><NuxtLink :to="`/pages/${page.id}`">{{ fmtInt(page.openIssues) }}<span class="sr-only"> open issues on this page</span></NuxtLink></td>
-              <td class="r" :class="countTone(page.needsReview, 'caution')"><NuxtLink :to="{ path: `/sites/${r.site.id}/review`, query: { onpage: page.id } }">{{ fmtInt(page.needsReview) }}<span class="sr-only"> to review on this page</span></NuxtLink></td>
+              <td class="r" :class="countTone(page.needsReview, 'caution')"><NuxtLink :to="{ path: `${sitePath(r.site.id)}/review`, query: { onpage: page.id } }">{{ fmtInt(page.needsReview) }}<span class="sr-only"> to review on this page</span></NuxtLink></td>
             </tr>
           </tbody>
         </table>

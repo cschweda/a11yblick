@@ -19,6 +19,7 @@ export default defineEventHandler(async (event) => {
     neverScanned: !db.prepare("select 1 from scans where site_id = ? union all select 1 from scan_requests where site_id = ? limit 1").get(siteId, siteId),
     settings: {
       name: site.name,
+      slug: site.slug ?? "",
       baseUrl: site.base_url,
       sitemapUrls: texts(site.sitemap_urls),
       include: lib.storedTexts(scope.include),

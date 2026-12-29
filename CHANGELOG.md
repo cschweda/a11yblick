@@ -6,6 +6,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.86] - 2026-12-29
+
+### Added
+
+- **The address of every screen says which site it is about.** Each site has a short name, taken from its web address (`https://parks.example.gov/` is `parks`), and its screens stand under it: `/sites/parks/settings` where it was `/sites/4/settings`. One issue, one page and one scan stand under their site too: `/sites/parks/issues/123`. An admin can change the short name in the site’s settings. Addresses with a number still work and lead to the new ones. Scores, notes and records belong to the site’s number, which never changes.
+
 ## [1.0.85] - 2026-12-29
 
 ### Added

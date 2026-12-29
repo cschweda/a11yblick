@@ -23,7 +23,7 @@ const share = computed(() => (shared.value ? Math.floor((props.cross.same / shar
       </div>
       <div>
         <dt>Only IBM reports</dt>
-        <dd class="figure" :class="countTone(cross.toReview, 'warn')"><NuxtLink v-if="cross.toReview" :to="`/sites/${siteId}/review?why=ibm-only`" class="plain">{{ fmtInt(cross.toReview) }}<span class="sr-only"> elements only IBM reports</span></NuxtLink><template v-else>0</template></dd>
+        <dd class="figure" :class="countTone(cross.toReview, 'warn')"><NuxtLink v-if="cross.toReview" :to="`${sitePath(siteId)}/review?why=ibm-only`" class="plain">{{ fmtInt(cross.toReview) }}<span class="sr-only"> elements only IBM reports</span></NuxtLink><template v-else>0</template></dd>
         <dd class="small muted">{{ cross.toReview ? `${cross.toReview === 1 ? "Element" : "Elements"}, on ${plural(cross.reviewPages, "page")}, waiting in Needs review for a person to judge.` : "Nothing is waiting for a person because of it." }}</dd>
       </div>
     </dl>

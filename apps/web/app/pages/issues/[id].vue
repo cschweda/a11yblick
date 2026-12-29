@@ -101,7 +101,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
               <UButton v-if="mayDownload" :to="`/api/issues/${id}/report.csv`" external download color="neutral" variant="outline">Download the full CSV</UButton>
             </div>
             <p v-if="mayDownload" class="small muted">The CSV lists every element still to fix, on every page: its address, where the element is, its HTML, what is wrong and how to fix it. Fix them, then scan the pages again.</p>
-            <p class="small muted">The scan reads {{ data.rescanPages === 1 ? "the page this issue is on" : `the ${fmtInt(data.rescanPages)} pages this issue is on` }} again now, without waiting for the schedule. An element that is gone is marked fixed and the site’s score moves with it, up or down; the scan and the score it left are kept in <NuxtLink :to="`/sites/${data.site.id}/record`">the site’s record</NuxtLink>. To scan one page, use its button under Where it occurs.</p>
+            <p class="small muted">The scan reads {{ data.rescanPages === 1 ? "the page this issue is on" : `the ${fmtInt(data.rescanPages)} pages this issue is on` }} again now, without waiting for the schedule. An element that is gone is marked fixed and the site’s score moves with it, up or down; the scan and the score it left are kept in <NuxtLink :to="`${sitePath(data.site.id)}/record`">the site’s record</NuxtLink>. To scan one page, use its button under Where it occurs.</p>
           </div>
           <ScanNote :scanning="scanning" :done="rescanned" what="This page" />
           <p v-if="(issue.state === 'false-positive' || issue.state === 'acknowledged') && issue.reason" class="notice">

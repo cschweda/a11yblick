@@ -32,7 +32,8 @@ interface Who {
 }
 const who: Record<"admin" | "editor" | "viewer", Who> = { admin: { cookie: "", csrf: "" }, editor: { cookie: "", csrf: "" }, viewer: { cookie: "", csrf: "" } };
 
-const call = (path: string, options: { as?: Who; method?: string; body?: unknown; headers?: Record<string, string>; origin?: string | null } = {}) => {
+/** The address of a screen with a number in it leads on to the one with the site's short name, and that is the screen to look at (`stay` stays at the first). */
+const call = async (path: string, options: { as?: Who; method?: string; body?: unknown; headers?: Record<string, string>; origin?: string | null; stay?: boolean } = {}): Promise<Response> => {
   const method = options.method ?? "GET";
   const headers: Record<string, string> = { ...(options.body !== undefined ? { "content-type": "application/json" } : {}) };
   if (method !== "GET" && options.origin !== null) headers.origin = options.origin ?? origin;
@@ -40,7 +41,9 @@ const call = (path: string, options: { as?: Who; method?: string; body?: unknown
     headers.cookie = options.as.cookie;
     if (method !== "GET") headers["x-csrf-token"] = options.as.csrf;
   } else if (method !== "GET") headers["x-a11yblick"] = "1";
-  return fetch(`${origin}${path}`, { method, headers: { ...headers, ...options.headers }, redirect: "manual", ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}) });
+  const res = await fetch(`${origin}${path}`, { method, headers: { ...headers, ...options.headers }, redirect: "manual", ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}) });
+  const to = res.headers.get("location") ?? "";
+  return !options.stay && options.as && /^\/sites\/(?!\d+(\/|$))/.test(to) ? call(to, { ...options, stay: true }) : res;
 };
 
 async function signIn(email: string, password: string): Promise<Who> {
@@ -1035,14 +1038,52 @@ describe("roles", () => {
     cancelRequest(db, full.id);
   });
 
+  it("every screen of a site has the site's short name in its address, and never another site's", async () => {
+    const site = createSite(db, { name: "Named", baseUrl: "https://named.example.org/" }).id;
+    const scan = startScan(db, site, { type: "full", trigger: "user", versions: { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "4" } as never, pagesFound: 1, state: "scanning" });
+    finishScan(db, scan, "cancelled");
+    const leads = async (path: string, as: Who = who.admin) => {
+      const res = await call(path, { as, stay: true });
+      return [res.status, res.headers.get("location")];
+    };
+    expect(await leads(`/sites/${site}`)).toEqual([302, "/sites/named"]);
+    expect(await leads(`/sites/${site}/issues?owner=all&state=open`)).toEqual([302, "/sites/named/issues?owner=all&state=open"]);
+    expect(await leads("/sites/named/issues")).toEqual([200, null]);
+    // One scan, by its number alone or under the wrong site: under its own.
+    for (const path of [`/scans/${scan}`, `/sites/a/scans/${scan}`, `/sites/${site}/scans/${scan}`]) expect(await leads(path), path).toEqual([302, `/sites/named/scans/${scan}`]);
+    expect(await leads(`/sites/named/scans/${scan}`)).toEqual([200, null]);
+    // The links on the screen have it too.
+    const html = await (await call("/sites/named", { as: who.admin })).text();
+    expect(html).toContain('href="/sites/named/settings"');
+    expect(html).not.toContain(`href="/sites/${site}`);
+    // An admin changes it; the old one is then nobody's, and the number still leads there.
+    const name = (slug: string, as: Who) => call(`/api/sites/${site}/settings`, { as, method: "PUT", body: { slug } });
+    expect((await name("other", who.editor)).status).toBe(403);
+    for (const wrong of ["12", "../admin", "a"]) expect((await name(wrong, who.admin)).status, wrong).toBe(400);
+    expect((await name("renamed", who.admin)).status).toBe(200);
+    expect(await leads(`/sites/${site}/review`)).toEqual([302, "/sites/renamed/review"]);
+    expect((await leads("/sites/named"))[0]).toBe(404);
+    db.prepare("update sites set deleting_at = '2026-01-01' where id = ?").run(site);
+    for (const path of ["/sites/renamed", `/sites/${site}`, `/scans/${scan}`]) expect((await leads(path))[0], path).toBe(404);
+  });
+
+  it("tells nobody the names of sites they may not see", async () => {
+    const names = async (as: Who) => Object.keys((await (await call("/api/sites/names", { as })).json()) as object).map(Number);
+    const seen = async (as: Who) => ((await (await call("/api/sites", { as })).json()) as { sites: { id: number }[] }).sites.map((x) => x.id);
+    for (const as of [who.admin, who.editor, who.viewer]) expect((await names(as)).sort()).toEqual((await seen(as)).sort());
+    expect((await call("/api/sites/names")).status).toBe(401);
+    expect((await call("/api/where/scans/1")).status).toBe(401);
+    expect((await call("/api/where/users/1", { as: who.admin })).status).toBe(404);
+  });
+
   it("beside a score stand the links to what is left to do", async () => {
     const site = createSite(db, { name: "Boxed", baseUrl: "https://boxed.example.org/" }).id;
     const scan = startScan(db, site, { type: "full", trigger: "user", versions: { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "4" } as never, pagesFound: 1, state: "scanning" });
     storePage(db, site, scan, { url: "https://boxed.example.org/", status: "scanned", statusReason: null, httpStatus: 200, title: "", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [], findings: [], popUp: { behind: 9, buttons: ["Close"], pressed: null }, score: { criteria: [{ criterion: "1.1.1", outcome: "passed" }], passed: 1, failed: 0, needsReview: 0, notApplicable: 0 } } as never, { map: loadRuleMap(), versionsChanged: false });
     finishScan(db, scan, "completed");
     const html = await (await call(`/sites/${site}`, { as: who.admin, headers: { accept: "text/html" } })).text();
-    expect(html).toContain(`/sites/${site}/settings#press`);
-    expect(html).toContain(`/sites/${site}/pages?status=covered`);
+    expect(html).toContain("/sites/boxed/settings#press");
+    expect(html).toContain("/sites/boxed/pages?status=covered");
     db.prepare("update sites set deleting_at = '2026-01-01' where id = ?").run(site);
   });
 

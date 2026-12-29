@@ -47,6 +47,7 @@ export default defineNitroPlugin(async (nitro) => {
       const forgotten = auth.reconcileSites(accounts, lib.siteIds(scanDb()));
       if (forgotten.length) say({ event: "access-withdrawn", reason: "sites no longer exist", siteIds: forgotten });
     }],
+    ["sites without a short name", () => lib.nameSites(scanDb())],
     ["scores under a new rule", () => lib.recordFormula(scanDb())],
     ["what group passes rest on", () => lib.rememberAlike(scanDb())],
     // Chosen before the scanner took pictures of them, or in a restored backup.

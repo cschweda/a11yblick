@@ -11,7 +11,7 @@ type Evidence = Pick<SiteEvidence, "site" | "score" | "engines" | "firstScanAt" 
   noted: number;
   cross: CrossFigures | null;
 };
-const id = Number(useRoute().params.id);
+const id = useSiteId();
 const { data } = await usePageData<Evidence>(`/api/sites/${id}/evidence`);
 const e = computed(() => data.value);
 const me = useMe();
@@ -48,7 +48,7 @@ const admin = computed(() => readsAll(me.value?.user.role));
 
     <section class="section panel" aria-labelledby="ev-notes">
       <h2 id="ev-notes" style="font-size: 1.375rem">Who was told about the problems found, and what did they answer?</h2>
-      <p>{{ data.noted ? `${plural(data.noted, "note")} on this site ${data.noted === 1 ? "records" : "record"} it, each with its date, time and author.` : "No notes have been written on this site." }} <NuxtLink :to="`/sites/${data.site.id}/notes`">The notes on this site</NuxtLink></p>
+      <p>{{ data.noted ? `${plural(data.noted, "note")} on this site ${data.noted === 1 ? "records" : "record"} it, each with its date, time and author.` : "No notes have been written on this site." }} <NuxtLink :to="`${sitePath(data.site.id)}/notes`">The notes on this site</NuxtLink></p>
     </section>
 
     <section class="section panel" aria-labelledby="ev-proof">

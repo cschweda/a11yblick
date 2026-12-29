@@ -2,7 +2,7 @@
 import type { SpotCheck } from "@a11yblick/db";
 import type CheckResult from "../../../components/CheckResult.vue";
 
-const id = Number(useRoute().params.id);
+const id = useSiteId();
 const route = useRoute();
 type Shown = { site: { id: number; name: string; baseUrl: string }; canEdit: boolean; spotChecks: SpotCheck[] };
 // Coming from the overview, what it has loaded holds all of this: it is used, and so kept for the way back.

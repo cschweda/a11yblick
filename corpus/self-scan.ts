@@ -17,7 +17,7 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { auth, claimElsewhere, createSite, decideElsewhere, elsewhereList, keepElsewhere, recordElsewhere, fileList, keepFileFacts, keepGrade, keepReading, recordFiles, markIssue, parseReading, requestScan, getSpotCheck, requestPageCheck, requestSpotCheck, shotRoot, startScan, updateSite, noteSubject } from "@a11yblick/db";
+import { auth, claimElsewhere, createSite, decideElsewhere, elsewhereList, keepElsewhere, recordElsewhere, fileList, keepFileFacts, keepGrade, keepReading, recordFiles, markIssue, parseReading, requestScan, getSpotCheck, requestPageCheck, requestSpotCheck, shotRoot, startScan, updateSite, noteSubject, siteNames } from "@a11yblick/db";
 import { scanPage } from "@a11yblick/scan-core";
 import { rig } from "../apps/worker/test/helpers.ts";
 import { RESULTS_DIR } from "./lib/out.ts";
@@ -148,12 +148,13 @@ try {
     if (i > 100) throw new Error("the web app did not start");
     await new Promise((done) => setTimeout(done, 100));
   }
-  const s = `/sites/${r.siteId}`;
-  const signedIn = ["/", s, `${s}/criteria`, `${s}/issues`, `${s}/issues?state=all&scored=all`, `${s}/pages`, `${s}/scans`, `${s}/review`, `${s}/review?verdict=all`, `${s}/approvals`, `${s}/images`, `${s}/others`, `${s}/files`, `${s}/files?show=hidden`, `${s}/files/${files[0]!.id}`, `${s}/notes`, `${s}/settings`, `/sites/${fresh.id}/settings?new=1`, `${s}/check`, `/issues/${issue.id}`, `/issues/${other.id}`, `/pages/${page.id}`, `/scans/${scan.id}`, "/admin", "/admin/audit", "/admin/system", "/technical", "/security", "/status", "/admin/evidence", `/admin/evidence?site=${r.siteId}`, `/admin/evidence?site=${r.siteId}&ask=criteria`, `/admin/evidence?site=${r.siteId}&ask=open`, "/trust", "/verification", `${s}/issues?group=none`, `${s}/record`, `${s}/evidence`, "/admin/public", "/account", "/third-party", "/check", `/check?id=${single.id}`];
+  // Under its short name, as every link in the app leads there: an address with a number only leads on to it.
+  const s = `/sites/${siteNames(r.db, null)[r.siteId]}`;
+  const signedIn = ["/", s, `${s}/criteria`, `${s}/issues`, `${s}/issues?state=all&scored=all`, `${s}/pages`, `${s}/scans`, `${s}/review`, `${s}/review?verdict=all`, `${s}/approvals`, `${s}/images`, `${s}/others`, `${s}/files`, `${s}/files?show=hidden`, `${s}/files/${files[0]!.id}`, `${s}/notes`, `${s}/settings`, `/sites/${fresh.id}/settings?new=1`, `${s}/check`, `${s}/issues/${issue.id}`, `${s}/issues/${other.id}`, `${s}/pages/${page.id}`, `${s}/scans/${scan.id}`, "/admin", "/admin/audit", "/admin/system", "/technical", "/security", "/status", "/admin/evidence", `/admin/evidence?site=${r.siteId}`, `/admin/evidence?site=${r.siteId}&ask=criteria`, `/admin/evidence?site=${r.siteId}&ask=open`, "/trust", "/verification", `${s}/issues?group=none`, `${s}/record`, `${s}/evidence`, "/admin/public", "/account", "/third-party", "/check", `/check?id=${single.id}`];
   const signedOut = ["/login", "/invite/not-a-real-invitation", "/summary", "/trust", "/proof", "/verification", "/technical", "/built", "/status", ...sharedLinks];
   // The screens that change when a site is set to show what is outside WCAG 2.1 A and AA (design §7.7).
   const beyond = r.db.prepare("select id from issues where scored = 0 order by id limit 1").get() as { id: number } | undefined;
-  const alsoShown = [`${s}/issues?state=all&scored=all`, `${s}/review`, `${s}/settings`, ...(beyond ? [`/issues/${beyond.id}`] : [])];
+  const alsoShown = [`${s}/issues?state=all&scored=all`, `${s}/review`, `${s}/settings`, ...(beyond ? [`${s}/issues/${beyond.id}`] : [])];
   report.screens = signedIn.length + signedOut.length + alsoShown.length;
   browser = await chromium.launch();
   const cookies = [{ name: "a11yblick_session", value: session.token, url: origin }];

@@ -7,10 +7,11 @@ export interface SiteLink {
 }
 export type SiteNavEntry = SiteLink | { label: string; links: SiteLink[] };
 
-export function siteNav(id: number): SiteNavEntry[] {
-  const at = (path: string, label: string): SiteLink => ({ to: `/sites/${id}/${path}`, label });
+/** `base` is where the site’s screens are: sitePath(id). */
+export function siteNav(base: string): SiteNavEntry[] {
+  const at = (path: string, label: string): SiteLink => ({ to: `${base}/${path}`, label });
   return [
-    { to: `/sites/${id}`, label: "Overview", exact: true },
+    { to: base, label: "Overview", exact: true },
     at("issues", "Issues"),
     at("review", "Needs review"),
     at("pages", "Pages"),
