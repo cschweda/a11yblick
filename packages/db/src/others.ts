@@ -178,6 +178,7 @@ const YOUTUBE: Block[] = [
   { p: [{ bold: "How to see which kind a video has. " }, "Play the video on YouTube, open its settings (the gear) and then the subtitles. “English (auto-generated)” means that YouTube made them."] },
   { p: [{ bold: "How to correct them. " }, "This needs the YouTube account that the video belongs to."] },
   {
+    numbered: true,
     list: [
       ["Sign in to YouTube Studio (studio.youtube.com) and choose “Subtitles” in the menu on the left."],
       ["Choose the video, and then “Edit” beside its language. For automatic captions, choose “Duplicate and edit”."],
@@ -222,7 +223,7 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
     const jpeg = at ? readContentPicture(db, root, siteId, c.id) : null;
     if (!at || !jpeg) return [{ p: ["There is no picture of it."] }];
     pictured++;
-    return [{ picture: jpeg, alt: `The top of “${name}” as it looked on ${day(new Date(at))}` }, { p: [`The top of it, as it looked on ${day(new Date(at))}. E-mail addresses, telephone numbers and form fields are covered in grey.`] }];
+    return [{ picture: jpeg, alt: `Picture of the top of “${name}” as it looked on ${day(new Date(at))}, to recognize it by. The content itself is at the address given above.` }, { p: [`The top of it, as it looked on ${day(new Date(at))}. E-mail addresses, telephone numbers and form fields are covered in grey.`] }];
   };
   const title = `Third-party content on ${site.name}: accessibility report`;
   const blocks: Block[] = [
@@ -242,6 +243,7 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
     { h: 2, text: HOW },
     { p: ["These are in the order of what is most use. None of them alone shows that content is accessible."] },
     {
+      numbered: true,
       list: [
         [{ bold: "Use the supplier’s own guidance and checks. " }, "Begin with the tool the content was made with.", ...guides.flatMap((g) => [" ", { link: g.url, text: g.text } as Run, "."])],
         [{ bold: "Run a free extension in a web browser. " }, "Open the content at its own address, wait until it has loaded, and start the extension. It tests what is open on the screen, so a slow map or dashboard can be tested too. Any one of these will do: ", ...config.elsewhere.checking.extensions.flatMap((x, i): Run[] => [...(i ? ["; "] : []), { link: x.url, text: x.name }, ` (${x.for})`]), ". An extension may not see what is drawn as a picture, such as the inside of a map."],

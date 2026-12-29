@@ -30,18 +30,20 @@ const tested = (failed: number, over: Record<string, unknown> = {}) => ({ page: 
   { check: "empty-heading", criteria: [], scored: false, outcome: "failed", rules: [] },
 ], ...over } }) as never;
 
-/** What a Word file says, and the addresses it links to. */
-function documentText(file: Buffer): string {
+/** The parts of a Word file, by name; pictures left out. */
+function wordParts(file: Buffer): Record<string, string> {
   const end = file.length - 22;
-  let out = "";
+  const out: Record<string, string> = {};
   for (let i = 0, at = file.readUInt32LE(end + 16); i < file.readUInt16LE(end + 10); i++) {
     const name = file.toString("utf8", at + 46, at + 46 + file.readUInt16LE(at + 28));
     const from = file.readUInt32LE(at + 42) + 30 + Buffer.byteLength(name);
-    if (/document\.xml/.test(name)) out += inflateRawSync(file.subarray(from, from + file.readUInt32LE(at + 20))).toString().replace(/<\/w:p>/g, "\n").replace(/<w:[^>]*>|<\/w:[^>]*>/g, "");
+    if (!name.endsWith(".jpg")) out[name] = inflateRawSync(file.subarray(from, from + file.readUInt32LE(at + 20))).toString();
     at += 46 + Buffer.byteLength(name);
   }
   return out;
 }
+/** What a Word file says. */
+const documentText = (file: Buffer) => wordParts(file)["word/document.xml"]!.replace(/<\/w:p>/g, "\n").replace(/<w:[^>]*>|<\/w:[^>]*>/g, "");
 
 describe("the address of content on another service", () => {
   it("knows one item of content however it is linked or embedded", () => {
@@ -192,6 +194,44 @@ describe("content published elsewhere", () => {
     db.exec("delete from elsewhere");
     expect(tidyShots(db, root)).toBe(1);
     rmSync(root, { recursive: true });
+  });
+
+  it("is reported in a Word file that people who use assistive technology can read", () => {
+    const { db, site, scan } = rig();
+    const videos = ["aaaaaaaaaaa", "bbbbbbbbbbb"].map((v) => `https://www.youtube.com/watch?v=${v}`);
+    scan({ "/a": { links: [STORY, ...videos] } });
+    const root = mkdtempSync(join(tmpdir(), "content-"));
+    const item = (url: string) => elsewhereList(db, site).find((c) => c.url === url)!;
+    for (const c of elsewhereList(db, site)) saveContentPicture(db, root, c.id, Buffer.from("ffd8ffe000040000ffc0000b080384050001011100ffd9", "hex"));
+    keepElsewhere(db, item(STORY), tested(2));
+    verifyElsewhere(db, site, item(videos[0]!).id, { author: "ada@example.org", said: "Checked." }, "bo@example.org");
+    const part = wordParts(othersLetter(db, site, root, { timeZone: "America/Chicago" })!.data);
+    rmSync(root, { recursive: true });
+    const body = part["word/document.xml"]!;
+    // A title and a language (2.4.2, 3.1.1).
+    expect(part["docProps/core.xml"]).toMatch(/<dc:title>[^<]+<.*<dc:language>en-US</);
+    expect(part["word/styles.xml"]).toContain('<w:lang w:val="en-US"/>');
+    // One first heading, no level left out, none empty (1.3.1, 2.4.6).
+    const headings = [...body.matchAll(/<w:pStyle w:val="Heading(\d)"\/>.*?<w:t [^>]*>([^<]*)</g)].map((m) => [Number(m[1]), m[2]!.trim()] as const);
+    expect(headings.length).toBeGreaterThan(8);
+    expect(headings.filter(([level]) => level === 1)).toHaveLength(1);
+    headings.forEach(([level, words], n) => expect(words !== "" && level <= (headings[n - 1]?.[0] ?? 0) + 1, words).toBe(true));
+    // Every picture is described, and in line with the text (1.1.1, 1.3.2).
+    const pictures = [...body.matchAll(/<wp:docPr [^>]*>/g)].map((m) => m[0]);
+    expect(pictures).toHaveLength(2);
+    for (const p of pictures) expect(p).toMatch(/descr="Picture of the top of “[^"]+”/);
+    expect(body).not.toContain("wp:anchor");
+    // Every table has a row of headings, and no merged cells (1.3.1).
+    const tables = body.split("<w:tbl>").slice(1);
+    expect(tables).toHaveLength(2);
+    for (const t of tables) expect(t.slice(0, t.indexOf("</w:tr>"))).toContain("<w:tblHeader/>");
+    expect(body).not.toMatch(/gridSpan|vMerge/);
+    // Lists are lists; what is done in order is numbered, each list from 1.
+    expect([...new Set([...body.matchAll(/<w:numId w:val="(\d)"/g)].map((m) => m[1]))].sort()).toEqual(["1", "2", "3"]);
+    expect(part["word/numbering.xml"]!.match(/startOverride w:val="1"/g)).toHaveLength(2);
+    // Every link says something (2.4.4), and Word's own checker can be used.
+    for (const [, inner] of body.matchAll(/<w:hyperlink [^>]*>(.*?)<\/w:hyperlink>/g)) expect(inner!.replace(/<[^>]*>/g, "").trim()).not.toBe("");
+    expect(part["word/settings.xml"]).toMatch(/compatibilityMode"[^>]*w:val="15"/);
   });
 
   it("never moves the score, and only counts of it are public", () => {
