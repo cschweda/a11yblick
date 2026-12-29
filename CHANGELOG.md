@@ -6,6 +6,10 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+### Changed
+
+- **The question about content on other services is plainer.** The column asks “Did this organization publish it?”, and an item without an answer says “Not answered yet” in place of “Nobody has said”. The text above the list says what each answer does.
+
 ## [1.0.83] - 2026-12-29
 
 ### Added
