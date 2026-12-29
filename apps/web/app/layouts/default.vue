@@ -97,6 +97,7 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
       <HelpDesk />
       <p><template v-if="me"><NuxtLink to="/verification">Score verification</NuxtLink> · </template><NuxtLink v-if="me" to="/built">How this was built</NuxtLink><a v-else :href="`${homepage}built/`">How this was built</a> · <a :href="homepage">About a11yblick</a></p>
     </footer>
+    <BackToTop />
     <BottomBar />
     <div class="sr-only" role="status" aria-live="polite">{{ announcement }}</div>
   </div>

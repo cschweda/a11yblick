@@ -10,7 +10,7 @@ useHead({ title: notFound.value ? "Not found · a11yblick" : "Something went wro
 <template>
     <div class="page">
       <header class="mast"><a class="brand" href="/">a11yblick</a></header>
-      <main id="main" style="padding: 4rem 0">
+      <main id="main" tabindex="-1" style="outline: none; padding: 4rem 0">
         <p class="label">{{ error.statusCode ?? "Error" }}</p>
         <h1>{{ beyond ? "Not part of WCAG 2.1 AA." : notFound ? "There is nothing at this address." : "Something went wrong." }}</h1>
         <p class="lede" style="margin-top: 1.5rem">
@@ -19,5 +19,6 @@ useHead({ title: notFound.value ? "Not found · a11yblick" : "Something went wro
         <p><a href="/">Go to Sites</a></p>
         <HelpDesk />
       </main>
+      <BackToTop />
     </div>
 </template>

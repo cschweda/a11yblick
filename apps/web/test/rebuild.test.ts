@@ -49,6 +49,17 @@ describe("rebuilding a site before its scan", () => {
     expect(() => auth.setRebuildHook(accounts, siteId, { hook: "", project: "../x" })).toThrow(/project ID/);
     expect(auth.rebuildHook(accounts, siteId)).toEqual({ hook: HOOK, project: PROJECT });
   });
+  it("refuses a webhook that another site has for another project, and does not repeat it", () => {
+    const other = lib.createSite(db, { name: "Second", baseUrl: "https://second.example.org/" }).id;
+    const theirs = "11111111-1111-4222-8333-444444444444";
+    expect(() => auth.setRebuildHook(accounts, other, { hook: HOOK, project: theirs })).toThrow(/^(?!.*build_hooks)Another site here already has this webhook/);
+    expect(auth.rebuildHook(accounts, other)).toBeNull();
+    auth.setRebuildHook(accounts, other, { hook: `${HOOK}9`, project: theirs });
+    // Saved again without a change, its own is no other site's; and one project may build two sites.
+    auth.setRebuildHook(accounts, siteId, { hook: HOOK, project: PROJECT });
+    auth.setRebuildHook(accounts, other, { hook: HOOK, project: PROJECT });
+    expect(auth.rebuildHook(accounts, other)).toEqual({ hook: HOOK, project: PROJECT });
+  });
   it("finds the project by the site's address, and never another site's nor for an internal one", async () => {
     const at = (address: string) => async () => [{ address, family: address.includes(":") ? 6 : 4 }];
     const says = (body: unknown, status = 200) => (async (url: string | URL) => (calls.push({ url: String(url) }), new Response(JSON.stringify(body), { status }))) as typeof fetch;
