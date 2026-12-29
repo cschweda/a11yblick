@@ -6,6 +6,27 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.88] - 2026-12-29
+
+### Security
+
+- **Two-step sign-in is required of everyone:** superadmins, admins, editors and auditors. Until now it was required of superadmins and admins, and a superadmin could change that for everyone or for nobody. There is no such setting any more. Until a person has set it up, only their own account page opens.
+- **There are 72 hours to set it up.** After that the password alone no longer signs in, and a superadmin makes a link for a new one. Whoever learned the password of an account that nobody had finished setting up could have added a phone of their own, however long afterwards. The 72 hours begin with the invitation accepted, or with the use of such a link. Accounts that exist at the update have 72 hours from then.
+- **Setting it up ends every session of that person,** the one it was done in as well, and puts a new one in its place. A copy of the cookie made before that went on working.
+- **A password stops working after 100 wrong codes in 30 days,** each typed after the right password. Somebody else then has that password. Superadmins are told.
+- **A screen left open goes to the sign-in page when its session ends.** It went on showing what it showed until something was pressed.
+- **The thirteenth security audit,** of sign-in alone. Every screen and every address of the app was tried without a sign-in and with a password only. The same is now a test that runs on every change, and a new screen that opens fails it.
+
+### Added
+
+- **“Set up another phone”** on the account page takes the place of “Turn it off”. The old phone works until the new one has shown a code.
+- Admin → People shows who has not set up two-step sign-in yet, and how long they have.
+
+### Changed
+
+- On a phone, the table of scans on the public summary shows the score beside the date, without scrolling sideways.
+- The README describes what was added in the last days, and its pictures show the app as it is now.
+
 ## [1.0.87] - 2026-12-29
 
 ### Changed
