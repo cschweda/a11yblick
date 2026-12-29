@@ -1,13 +1,22 @@
 <script setup lang="ts">
 // The bar at the end of every screen: which version this is, when its code
 // was last changed, whether it is working, and where its changes, its
-// security audits and its source are.
+// security audits and its source are. `brief`: for the sign-in page and its
+// like, where it stays at the foot of the window.
+defineProps<{ brief?: boolean }>();
 const me = useMe();
 const { version, commit, committedAt, homepage, repository } = useRuntimeConfig().public;
 </script>
 
 <template>
-  <nav class="bottombar" aria-label="About this app">
+  <nav v-if="brief" class="bottombar bottombar-stays" aria-label="About this app">
+    <ul>
+      <li>a11yblick {{ version }}</li>
+      <li><a :href="`${homepage}whats-new/`">Changelog</a></li>
+      <li><a :href="repository">GitHub</a></li>
+    </ul>
+  </nav>
+  <nav v-else class="bottombar" aria-label="About this app">
     <ul>
       <li>a11yblick {{ version }}</li>
       <li v-if="committedAt">Last commit <a v-if="commit" :href="`${repository}/commit/${commit}`"><AppTime :at="committedAt" /></a><AppTime v-else :at="committedAt" /></li>

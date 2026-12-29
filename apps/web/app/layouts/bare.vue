@@ -7,5 +7,6 @@
       <slot />
       <HelpDesk />
     </main>
+    <BottomBar brief />
   </div>
 </template>

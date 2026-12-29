@@ -22,6 +22,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Added
 
+- **A bar at the foot of the sign-in page** with the version and links to the changelog and the source on GitHub. It is also on the pages for an invitation, a new password and the first setup.
 - **The formulas are explained.** “Formula 6” beside a score opens a list of every version of the rule that calculates the score: what each says, why it was changed, why the number is shown, and the same results under each. It is on the Technical page and on a11yblick.com. The heading “Scoring rule” on the Security page has a short explanation.
 - Two trap pages, one for each of these faults, on the Proof page.
 - Both faults are among those planted in real pages for the score verification.
