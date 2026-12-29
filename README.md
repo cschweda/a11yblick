@@ -182,80 +182,47 @@ Three tests were first set for v1: ICJIA's sites monitored for four straight wee
 
 ## Security audits
 
-a11yblick is audited by a red team (attack it) and a blue team (fix what was found) each week in which its code has changed; `pnpm audits:due` says whether one is owed. Every audit is listed here, newest first, with each finding and what was done about it. From the sixth on, each also carries an assessment of the whole app for managers and auditors: what is strong, what a careful reader asks, and what is safe today but worth looking into. The same record is on the Security page of a running instance and at [a11yblick.com/security](https://a11yblick.com/security/). To report a problem, see [SECURITY.md](SECURITY.md).
+a11yblick is audited by a red team (attack it) and a blue team (fix what was found) each week in which its code has changed; `pnpm audits:due` says whether one is owed. Every audit is listed here, newest first, with a short summary, each finding, what was done about it and where it stands. Faults found and corrected between audits are listed separately, above them. The full record of each audit is on the Security page of a running instance and at [a11yblick.com/security](https://a11yblick.com/security/). To report a problem, see [SECURITY.md](SECURITY.md).
 
 <!-- audits:start (written by pnpm audits:sync from security/audits.json; do not edit by hand) -->
+
+### Security fixes between audits
+
+Faults found outside a red team and blue team audit, for example by an automated review of new code.
+
+**December 29, 2026: Checking stored results against the scan ledger** (version 1.0.79, commit `fd1d21c1`, committed December 29, 2026 at 15:28 UTC)
+
+8 findings: 7 fixed, 1 mitigated (01), 0 accepted, 0 still open.
+
+While the scores were being verified, a test on a copy of the database showed a gap that twelve audits had not reported. The ledger proved that its own entries were unchanged, but nothing compared them with the stored results that the scores are made of. From version 1.0.79, every stored page result is compared with the ledger once a day.
+
+An automated security review of the first version of that comparison found five weaknesses, and the project found two more. They are listed as findings 02 to 08. All seven were corrected before release, so no released version contained them.
+
+Before release, the corrected comparison was run on the live record without changing it. No result differed. Nine of 5,017 page results are older than the ledger and could not be compared.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | Medium | **A stored result could be changed without notice.** Someone able to write to the scan database could turn a stored failure into a pass. The score rose, and the check of the ledger still reported that all was well. In versions up to 1.0.78 this gap was present. No sign was found that it had been used. | Every stored page result is compared with the ledger once a day and whenever an admin asks. A difference raises an alert and is stated on the public summary. Two limits remain. The answers that people give are not compared. And whoever controls the whole server, or takes over the scanner, could write a false result and a matching ledger entry together. | Mitigated |
+| 02 | Medium | **A result in an unknown form could count as equal.** The first version compared a stored outcome as it was written. An outcome written in the form that the ledger uses would have matched, although the score leaves such an outcome out. | The comparison reads a result with the same code as the score. What the score cannot read counts as a difference. | Fixed |
+| 03 | Medium | **The comparison and the score could look at different results.** The first version compared the newest stored row. The score uses the newest completed scan. A second row could therefore have been compared in place of the one that was shown. | Both now choose the result in the same way, by the newest completed scan. | Fixed |
+| 04 | Medium | **A false date could exempt a result.** Results from before the ledger began cannot be compared. The first version recognized them by the date in the result itself, which could be changed. | Only a page that the ledger has no completed result for, with a scan older than the ledger’s first, is exempt. The number of such results may fall. A rise counts as a difference, except after old ledger entries have been removed at the end of their retention period. | Fixed |
+| 05 | Medium | **A comparison that failed was silent.** A result that could not be read stopped the first version, and nobody was told. The last good result would have stayed on the public summary. | What cannot be read counts as a difference. A comparison that cannot be completed raises an alert, and the public summary says when the last one is more than two days old. | Fixed |
+| 06 | Low | **A check by hand could suppress the alert.** If an admin had started the comparison by hand and it had found a difference, the daily one would have treated the difference as already reported. | Whether an alert was raised is recorded separately. A difference raises one alert, whoever started the comparison. | Fixed |
+| 07 | Medium | **A deleted result was not missed.** The first version started from the stored results. If the newest one had been deleted, or its scan marked as cancelled, an older and better one would have been shown and found in order. | The comparison now starts from the ledger, which says which result should be shown. A deleted result, a deleted page and a scan cancelled afterwards are each reported. | Fixed |
+| 08 | Low | **Scans of two websites could be confused.** After a website is deleted, the number of its last scan can be given to a new scan. The comparison knew a scan by its number only. | A scan is known by its website and its number. | Fixed |
+
+### Red team and blue team audits
 
 <details open>
 <summary><strong>December 28, 2026: Twelfth red team and blue team audit</strong> (0 critical, 2 high, 7 medium, 12 low, 4 informational; 0 open)</summary>
 
-**Summary of this audit.** 25 findings: 19 fixed, 4 mitigated (02, 19, 21, 22), 2 accepted (12, 25), 0 still open.
+25 findings: 19 fixed, 4 mitigated (02, 19, 21, 22), 2 accepted (12, 25), 0 still open.
 
-**What was found** Two faults were serious, and both were older than the queue under test. A website built for the purpose could bring the scanner down as often as it started, and two slow ones could occupy it for weeks. Neither exposed any data or changed a score; they would have stopped the work, and nobody would have been told. The limit on rebuilds, a few hours old, could be passed when Netlify answered badly. The one on scans held, unless someone with access to the server started a second scanner.
+**Found and done.** This audit attacked the buttons that start scans and rebuilds, and the queue behind them. The two high findings concerned endurance: a hostile website could bring the scanner down again and again, or hold it for weeks. The first is fixed. The second is reduced: a slow website can hold one of two places for up to twelve hours.
 
-**What was fixed** Each scan now has to earn its place: it is ended when it keeps bringing the scanner down, paused when page after page never finishes, and gives way after twelve hours when others wait. The lock for a single scanner can no longer be sidestepped in the ways that were tried. A rebuild keeps its place until its fate is known. Asking is limited to sixty times a minute and ten waiting requests for each person.
+**How the app stood.** No attack gave anyone a right they did not have, exposed data or changed a score, and forced stops lost no waiting scan. The app runs on one small server, and whoever controls that server controls the app.
 
-**What was accepted, reduced or left open** Nothing found here is open. Four points are reduced: a slow website can hold a place for up to twelve hours, a page in progress is finished after a cancel, a check of a hostile page takes two minutes, and a huge sitemap still causes short pauses. Two are accepted: a build that never ends gives way after an hour, and an admin may rebuild one site many times in a row. Builds that others start at Netlify are outside the app’s reach.
-
-**How the app was protected on that date** The faults of this day could stop the app but not open it. None of the attacks on the buttons gave anyone a right they did not have, and the address that starts a build was not found in any screen, answer or log that was searched. What waits is kept in the database, so forced stops by the dozen lost no scan. The weak side was endurance: the scanner trusted websites to come to an end. It no longer does. The app still runs on one small server, and whoever controls that server controls the app.
-
-**What could honestly be recorded about the websites on that date** These findings concern whether scans run, not what they report. The scoring formula is unchanged. The live history showed at most two scans at once up to this day. For any monitored website, the date of its last completed scan can be recorded, and a scan that was paused, ended or cancelled does not change its score. From 1.0.72 on, a sitemap longer than its standard allows is named as not fully read, and such a site cannot show 100.
-
-**What the project considers unusual** The state before the change was measured and is reported as a finding, although no attacker was needed to see it. When the attack programs were run again, the new limit on asking was switched off, so that it could not hide whether the faults behind it were gone.
-
-*Written on December 28, 2026. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
-
-**Purpose, evidence and limits of the score**
-
-a11yblick exists to examine public websites against WCAG 2.1 Levels A and AA regularly and without being reminded, and to keep the evidence. Its value to a manager or an auditor rests on that regularity: a score is worth little if the scan behind it did not run and nobody noticed. This audit asked whether the machine that does the work can be stopped, overloaded or occupied, by a person at a button or by a website under test.
-
-- **Every request is kept until it is answered.** A scan that waits is a record in the database. It leaves the queue by becoming a scan or by being cancelled, which is logged, or with its website when that is deleted. ([`packages/db/src/queue.ts`](packages/db/src/queue.ts))
-- **Regular scans cannot be crowded out.** A scheduled scan is never refused, however many requests people have waiting, and whoever has waited six hours goes first. ([`packages/db/src/queue.ts`](packages/db/src/queue.ts), [`a11yblick.config.ts`](a11yblick.config.ts))
-- **It says when it is waiting, and for what.** The overview of each site shows what runs and how much waits, and explains a full queue before a button is pressed. ([`apps/web/app/components/QueueNote.vue`](apps/web/app/components/QueueNote.vue))
-- **Unfinished work does not count.** A scan changes a score only when it is completed. One that was paused, cancelled or ended early leaves the score as it was. ([`packages/db/src/store.ts`](packages/db/src/store.ts))
-- **Correct, rebuild, check.** Where a website is built at Netlify, an admin can have it rebuilt and scanned with one button, so that a correction is tested and not the old page. ([`apps/web/server/utils/rebuild.ts`](apps/web/server/utils/rebuild.ts))
-- **Trouble is reported, not hidden.** A scan that fails, stalls or is paused raises an alert, and a page that could not be read is listed with its reason. ([`apps/web/server/utils/alert-mail.ts`](apps/web/server/utils/alert-mail.ts), [`apps/worker/src/run-scan.ts`](apps/worker/src/run-scan.ts))
-
-What a score does not show. That scans run reliably says nothing about how much they can detect. Automated tests cover a part of WCAG 2.1, and whether a person with a disability can use a website has to be judged by people.
-
-**What this audit found**
-
-No critical findings; two high, seven medium, twelve low and four informational. Nineteen are fixed, four are mitigated and two are accepted. None is open. With one scanner at work, no attack made a third scan run beside two, and no waiting request for a scan was lost. The one high finding that is mitigated and not fixed: a website that is slow on purpose can still hold one place for up to twelve hours. Not covered: the containers and their memory limits, the proxy, a full disk, and the real Netlify.
-
-**Overall security assessment, for managers and auditors**
-
-This audit looked at endurance and not at secrecy, and found the app less mature there. Its accounts and data had been attacked in eleven earlier rounds; that a website under test might wear the scanner down on purpose had been tried only page by page. Two serious gaps came to light, and neither remains as it was: one is closed, the other cut from weeks to hours. The queue itself, though new, did well. For the websites monitored today, which are the organization’s own and not hostile, the practical risk was small, and no sign was found that it had ever happened. With these corrections, a scan that does not end is dealt with by the app itself, and someone is told when it fails or is paused.
-
-*What is especially strong or unusual*
-
-- **A limit that is part of the act.** Counting, choosing and starting are one step in the database. Two requests at the same instant cannot both take the last place. ([`packages/db/src/queue.ts`](packages/db/src/queue.ts), [`packages/db/src/rebuilds.ts`](packages/db/src/rebuilds.ts))
-- **The limit has one source.** The number stands in one file. No request, option or setting of the server raises it. ([`a11yblick.config.ts`](a11yblick.config.ts))
-- **A crash leaves nothing to clear up.** The operating system releases the scanner’s lock when it ends, and the next one takes up where it stopped. ([`packages/db/src/worker-place.ts`](packages/db/src/worker-place.ts))
-- **Blame is found by the app itself.** After two crashes in a row, the scans in question go on one at a time, so that a single bad website does not take the others with it. ([`apps/worker/src/worker.ts`](apps/worker/src/worker.ts))
-- **Asking for a build reveals nothing.** The secret address that starts a build stays in the web app’s own database, which the scanner cannot open. ([`packages/db/src/rebuilds.ts`](packages/db/src/rebuilds.ts), [`deploy/compose.base.yml`](deploy/compose.base.yml))
-- **The attacks are kept as tests.** The queue, the lock, the crash loop and the scan without end each have automatic tests that run on every change. ([`packages/db/test/queue.test.ts`](packages/db/test/queue.test.ts), [`apps/worker/test/worker.test.ts`](apps/worker/test/worker.test.ts))
-
-*Questions a careful reader asks*
-
-- **Can anyone make a third scan or rebuild run?** In the app, no way was found after the corrections. Someone who controls the server itself could change the program. At Netlify, others can start builds too, and a build that never ends stops being counted after an hour.
-- **Can a waiting scan disappear?** Not by a crash, a restart or an update. It can be cancelled, by an admin or by the person who alone asked for it, and that is written to the audit log with a name.
-- **Did either serious fault affect a monitored website?** No sign of it was found. The live record was read, without changing it: of 146 scans all were completed, none had brought the scanner down, and one page in all had run out of time.
-- **What happens when many people press the button at once?** Two scans run and the others wait. Each person may have ten waiting, and a second request for the same scan joins the first.
-- **How independent is this audit?** It was made inside the project, by AI agents under its maintainer. They were told to break the app and had not written it, but that does not replace a test by an outside firm.
-
-*Safe today, and worth looking into*
-
-| What | How it stands | What would make it better |
-|---|---|---|
-| **The real container** | The attacks ran on a developer’s computer, without the containers and their memory limits. | Repeat the sitemap attack and the forced stops on a complete copy of the server. |
-| **Twelve hours is generous** | A slow website can hold one of two places for that long. | Shorten the time when full scans of the largest website have become quicker. They take about eight hours. |
-| **A full disk** | What the queue does when the disk is full was not tried. The status page warns before that. | Fill a copy’s disk during a scan and see that nothing is lost. |
-| **Netlify’s status picture** | The app learns from it whether a build has ended. It does not say which build it means. | Consider an access token of narrow scope, if Netlify offers one. |
-| **The knowledge of one person** | A single maintainer runs the server and decides about each release. | Have a colleague carry out the runbook’s steps for a stuck queue once. |
-
-- **Audited:** commit `c790dd7`; fixes in `1473e7e`, committed December 28, 2026 at 23:01 UTC
-- **Scope:** The buttons that start scans and rebuilds, the queue behind them and the scanner itself. The questions: can the server be overloaded, can a third scan or rebuild be made to run beside two, can one be kept going without end, and can a request that waits be lost or got round? The limit of two at once was built just before this audit, for 1.0.72, and what came before it was measured first.
-- **Method:** Red team: two AI agents, neither of which had written the code, worked separately, one on the buttons and rebuilds, one on the queue and the scanner. They attacked local copies with invented websites and people, and a stand-in took the place of Netlify; nothing was sent to a running instance or to Netlify. They pressed buttons by the ten thousand, stopped programs at random moments, ran two servers and two scanners at once, and built websites meant to trap a scanner. Blue team: the faults were corrected, with new tests, and most of the attack programs were run again on the corrected code. An automated review of the corrections found six gaps in them, which were closed as well. The live database was read to see whether a monitored website had been affected.
+**The websites’ scores.** The findings concern whether scans run, not what they report. For each website, the date of its last completed scan can be recorded. A scan that was paused, ended or cancelled does not change a score.
 
 | # | Severity | Finding | Mitigation | Status |
 |---|---|---|---|---|
@@ -285,95 +252,20 @@ This audit looked at endurance and not at secrecy, and found the app less mature
 | 24 | Informational | **Small faults with unusual input.** A bare number sent as settings gave a server error, an overlong address was repeated back in the answer, and a rebuild was started for a site that a restored database no longer had. | Each is answered or refused as it should be. 574 unusual requests gave no server error. | Fixed |
 | 25 | Informational | **One website can be rebuilt again and again.** Nothing limits how often an admin rebuilds the same site, one after another. | Left so. Only admins and superadmins can do it, one rebuild of a site runs at a time, and each is in the audit log with a name. | Accepted |
 
-**What was attacked and held:**
-
-- 1,200 simultaneous requests to rebuild led to two builds, and 131,668 requests to two web servers at once to never more than two.
-- The scanner was stopped by force 84 times over two runs: at most two scans were at work, and each request became one scan or was cancelled.
-- Three programs that all tried to start scans from one queue never had more than two under way.
-- In 300 attempts to cancel a rebuild at the moment it starts, none that was cancelled was built.
-- The limit of ten waiting requests held when one person used two sessions at once.
-- Twenty kinds of hostile page, such as endless loops, endless redirects and pages that keep growing, were each given up at the time limit.
-- Requests without a session, from another website, or by someone without the right role were refused.
-- 4,000 simultaneous requests were answered within about a second, and the app’s own health report kept answering.
-- A backup taken in the middle of five scans was restored, and all five were completed once.
-- With 5,000 requests waiting, choosing the next took at most 18 thousandths of a second.
+Audited: commit `c790dd7`; fixes in `1473e7e`, committed December 28, 2026 at 23:01 UTC. Scope, method, the attacks that did not succeed and the full assessment: [a11yblick.com/security](https://a11yblick.com/security/).
 
 </details>
 
 <details>
 <summary><strong>December 28, 2026: Eleventh red team and blue team audit</strong> (0 critical, 0 high, 4 medium, 11 low, 9 informational; 0 open)</summary>
 
-**Summary of this audit.** 24 findings: 20 fixed, 2 mitigated (08, 18), 2 accepted (23, 24), 0 still open.
+24 findings: 20 fixed, 2 mitigated (08, 18), 2 accepted (23, 24), 0 still open.
 
-**What was found** No way in was found, and no critical or high fault. The two that matter most to a reader concern the public summary: it could call a site fully read when its settings kept scans to a part of it, or when it had more pages than a scan may read. The list of files, a day old, had faults of a new feature: one site could keep the others waiting for grades, a very long list could strain the server, and in rare cases a file got a wrong status, size or grade. A restored backup silently brought back passwords and codes that were no longer meant to work.
+**Found and done.** No critical or high fault was found. The medium findings that matter most to a reader concerned the public summary, which could call a website fully read when its settings or limits had left pages out. It now names what a score does not cover, and such a website cannot show 100.
 
-**What was fixed** The summary now names each thing a score does not cover: parts, addresses past the limits, and what robots.txt closes. A site not read whole cannot show 100. Sites take turns for grades, and a grade is tied to the exact file it was given for. After a restore, only backup codes that still worked a moment before are valid, and the people with an older password are named. The point left open by the ninth audit is closed: superadmins and admins must now use two-step sign-in, and a superadmin can extend that to everyone.
+**How the app stood.** The scanner holds no keys, cannot read the accounts and reached no private address. From this version on, superadmins and admins must use two-step sign-in. An outside test was still missing.
 
-**What was accepted, reduced or left open** No finding is open. Two are reduced, not removed: a restore still brings back older passwords, which it names, and a file can be listed whose link stands behind a button that opens nothing. Two are accepted: a shared link stays valid until it is turned off or runs out, and one of the two limits on guessing begins anew when the app restarts. An outside test and a second person who knows the system are still missing.
-
-**How the app was protected on that date** Several barriers stand one behind another. The scanner, which opens unknown websites, holds no key, cannot read the accounts and reaches the internet only through a proxy, which refused every private address it was given. The web app holds the keys and opens no website. Every request passes one gate, and in this audit no spelling of an address got round it. An account needs a password and, for those who manage the app, a code from a phone; guessing was stopped after five tries. The findings lay behind these barriers, mostly in what the app said, and twenty of the twenty-four were removed the same day.
-
-**What could honestly be recorded about the websites on that date** From version 1.0.63 on, a reader can record for each website the score, the tests behind it and also what the score leaves out. The scoring formula did not change. A score of 100 from before that version should be read together with the site’s settings and limits; for the websites monitored on this date no limit had been reached. How many files the pages link to can be recorded as well. A file’s grade is a separate automated result by another program: it is not part of the score, and says nothing about the web pages.
-
-**What the project considers unusual** A true figure beside an incomplete sentence was counted as a fault of medium severity, although no secret was exposed by it. The corrections were themselves reviewed, and one of them was found wanting and corrected again before release.
-
-**Since then:** Correction of December 28, 2026: finding 24 and the summary above say that the limit on sign-ins for each network address is lost at a restart. That is wrong. It is stored in the accounts database, as the limit for each account is, and both survive a restart. What a restart does clear is the count of wrong passwords and codes given by a person who is already signed in and confirms a change to the account (apps/web/server/utils/confirm.ts). An outsider cannot restart the app.
-
-*Written on December 28, 2026. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
-
-**Purpose, evidence and limits of the score**
-
-a11yblick tests the public web pages of an organization against WCAG 2.1 Levels A and AA, again and again, and keeps what it found in a form that others can check. A manager can see where each website stands. The people who maintain it can see what to correct and on which page. An auditor or a lawyer can see how a figure came about, who decided what, and what was not examined. This audit gave most weight to the last of these.
-
-- **A score with its own boundaries.** Beside each score on the public summary stands what it does not cover: pages not read, parts left out, addresses past the limits, and what robots.txt closes. ([`apps/web/app/utils/standing.ts`](apps/web/app/utils/standing.ts))
-- **One hundred is kept for finished work.** A site shows 100 only if no counted test failed, no question about Level A or AA waits, and the whole site in scope was read. ([`packages/db/src/count.ts`](packages/db/src/count.ts), [`packages/db/src/views.ts`](packages/db/src/views.ts))
-- **Documents found where visitors find them.** The PDF, Word, Excel and PowerPoint files that pages visibly link to are listed with the pages that link to them. A file that is only kept on a server is not listed. ([`packages/db/src/files.ts`](packages/db/src/files.ts))
-- **A grade that can be followed to its reasons.** Where the File Auditor is set up, each file it could read has a grade, and the grade opens the report that says what is wrong in that file. Grades are never mixed into the score of the web pages. ([`apps/web/server/utils/file-grades.ts`](apps/web/server/utils/file-grades.ts))
-- **Questions for a person, with a picture.** What the engines cannot decide, such as content wider than a narrow window, is put to a person. The verdict is kept with a name and a time. ([`packages/scan-core/src/page-agent.js`](packages/scan-core/src/page-agent.js))
-- **A record that outlasts the correction.** Issues that are gone, verdicts, notes on who was told, and each score are kept, so that the course of the work can be shown later. ([`packages/db/src/notes.ts`](packages/db/src/notes.ts), [`packages/db/src/ledger.ts`](packages/db/src/ledger.ts))
-
-What a score does not show. Automated tests cover only a part of WCAG 2.1. A score of 100 is no statement that a person with a disability can use the site, and a grade of A for a file is none that the file can be read with a screen reader. Both need review by a person.
-
-**What this audit found**
-
-No critical or high findings; four medium, eleven low and nine informational. Twenty are fixed, two are mitigated and two are accepted. None is open. Nobody was let in without the right password and code, and no file, page or site was shown to someone without the right to it. Not covered: the containers and the web server in front of the app were read but not attacked, the pages Proof and Can I trust this? were not examined in depth, and the proxy was tested only with forbidden addresses.
-
-**Overall security assessment, for managers and auditors**
-
-After eleven audits the ways into the app are well defended: this one spent much of its effort on accounts, sessions and addresses and came back without a way in. Two-step sign-in, new at the ninth audit, is now a rule for everyone who manages the app. What was found lies elsewhere. A feature of one day’s age had the faults to be expected of it, and the public summary, though its figures were right, did not yet say everything that a careful reader needs in order to weigh them. Both are corrected. For the websites monitored on this date, the stored results show no score that the corrections change. The app can be relied on for what it states. It still depends on one person, and nobody from outside has tested it.
-
-*What is especially strong or unusual*
-
-- **The part at risk has nothing to steal.** The scanner opens pages that nobody has vetted. It holds no password, no key and no access token, and it cannot open the database of accounts. ([`deploy/compose.base.yml`](deploy/compose.base.yml), [`packages/net-policy/src/index.ts`](packages/net-policy/src/index.ts))
-- **One gate for every request.** Whether someone may see a page is decided in one place, before anything else runs. A new page is closed unless it is put on the short list of open ones. ([`apps/web/server/middleware/01.gate.ts`](apps/web/server/middleware/01.gate.ts))
-- **A stolen password is not enough.** Superadmins and admins need a code from a phone as well. Until they have set it up, they reach only their own account page. ([`packages/db/src/two-step.ts`](packages/db/src/two-step.ts))
-- **A restore that keeps its guard.** Going back to a backup signs everyone out, withdraws open invitations, revives no used code and names whose password is an old one. ([`packages/cli/src/ops.ts`](packages/cli/src/ops.ts))
-- **Sentences are tested like figures.** Those beside a score that depend on data are made by one part of the program, and tests go through the cases, the rare ones included. ([`apps/web/app/utils/standing.ts`](apps/web/app/utils/standing.ts), [`apps/web/test/standing.test.ts`](apps/web/test/standing.test.ts))
-- **An outside service is not trusted blindly.** Answers of the File Auditor are checked for form, size and address before anything is kept, although the same organization runs it. ([`apps/web/server/utils/file-grades.ts`](apps/web/server/utils/file-grades.ts))
-
-*Questions a careful reader asks*
-
-- **Has the public summary been wrong about a site?** Its scores were not. No monitored site had pages past the limits or lacked a completed full scan on the day of the audit. None was limited to chosen parts of its address either. The sentences that could have been wrong were wrong in the tests only.
-- **Can someone raise a score by narrowing what is scanned?** Yes, someone who may change the site’s settings can. It can no longer be done unseen: the summary states that there is a limit, and the audit log has who changed the setting, and when.
-- **Is two-step sign-in really required?** Of superadmins and admins, yes, from version 1.0.63. Of editors and viewers only if a superadmin decides so. A superadmin can also withdraw the requirement, which is written to the audit log.
-- **Does a poor document lower a website’s score?** No. Documents are listed and graded apart. A reader who wants the whole picture of a site has to look at both.
-- **Is every document on a site in the list?** Not necessarily. Files are recognized by the ending of their address. One that appears only after a search, or on a page that was not read, is missing. The page of files says so.
-- **Who tested the security?** AI agents working for the project, under its single maintainer. They had not written the code, but they are no independent party. A penetration test from outside has not been made.
-
-*Safe today, and worth looking into*
-
-| What | How it stands | What would make it better |
-|---|---|---|
-| **A test from outside** | All eleven audits were made within the project. | Commission a penetration test before the app is offered to more organizations. |
-| **A second person** | One person maintains the app, the server and the backups. | Give a colleague access and have them restore a backup once, following the written instructions. |
-| **The containers under attack** | Their settings were read in this audit, not attacked. | Repeat the attacks on a complete copy, with the containers and the web server in front. |
-| **Other addresses of the same organization** | Content from them is counted as coming from another address, which is true but can mislead. | Let a superadmin name the addresses that belong together. |
-| **Buttons that name nothing** | What a hidden part’s button opens is inferred from its place when the page does not say it. | Press such buttons during a scan and see what appears. |
-| **A notice when an account changes** | A new password or phone is written to the audit log, but the person is not told. | Send the person an email where the app can send one. |
-
-- **Audited:** commit `d4d0fb1`; fixes in `ede1f89`, committed December 28, 2026 at 16:36 UTC
-- **Scope:** Everything new from 1.0.57 to 1.0.62: the list of files that pages link to and their grades, the search for content that is too wide at 320 pixels, and the changes to the public summary. Also accounts and sign-in as a whole, now that two-step sign-in is in use, and the requirement of it for superadmins and admins before its release. Two-step sign-in itself was first tested in the ninth audit.
-- **Method:** Red team: two AI agents, neither of which had written the code, worked separately, one on files and scanning, one on accounts and the public summary. Both attacked local copies with invented websites, people and files; no request was sent to attack a running instance. Blue team: each fault was corrected, with tests for those that code can show. The attack programs were then run again on the corrected code. An automated review of the corrections found two gaps in one of them, which were closed as well. The live database was read, without changing it, to see whether a monitored site was affected.
+**The websites’ scores.** A score of 100 from before version 1.0.63 should be read together with the website’s settings and limits. For the websites monitored on this date, no limit had been reached. Correction: finding 24 says that the limit on sign-ins for each network address is lost at a restart. It is not.
 
 | # | Severity | Finding | Mitigation | Status |
 |---|---|---|---|---|
@@ -402,97 +294,20 @@ After eleven audits the ways into the app are well defended: this one spent much
 | 23 | Informational | **A shared link outlives the session that made it.** Someone who has taken over an editor’s session can make a link to a shared report, and the link goes on working when the session ends. It carries only what that report carries. | Accepted. Each link is in the audit log, is listed on the site’s own page, and can be turned off there. | Accepted |
 | 24 | Informational | **Some counts of wrong tries are lost at a restart.** The limit for each network address is kept in memory only. A restart of the app begins it anew. | Accepted. The limit for each account is stored and survives a restart, and an outsider cannot restart the app. | Accepted |
 
-**What was attacked and held:**
-
-- The same code sent four times at once let one request in; so did the same backup code.
-- Guessing codes was stopped after five wrong tries, and an unknown address got the same answer as a wrong password.
-- An open session without the password and a code could not invite, promote or remove anyone.
-- More than thirty ways of writing an address, meant to slip past the check for a session, were all refused.
-- Requests from other websites, with a false origin or without the right token, were refused.
-- A person whose role was taken away lost access at once, and the links they had made stopped working.
-- A viewer or editor could not see the files, grades or downloads of a site that is not theirs.
-- The public summary carried the number of files and nothing about which, nor their grades.
-- The access token did not follow when the File Auditor’s address led elsewhere.
-- Fourteen spellings of private and internal addresses were refused by the proxy.
-- False, oversized and broken answers from the File Auditor gave no grade, and a link to a report on another server was not kept.
-- File names with HTML or a spreadsheet formula did nothing in the list or in the download.
-- A page with 5,000 links under 400 closed layers was read in little more than a second.
-- Form values, email addresses and phone numbers stayed covered in the pictures of the narrow window.
+Audited: commit `d4d0fb1`; fixes in `ede1f89`, committed December 28, 2026 at 16:36 UTC. Scope, method, the attacks that did not succeed and the full assessment: [a11yblick.com/security](https://a11yblick.com/security/).
 
 </details>
 
 <details>
 <summary><strong>December 27, 2026: Tenth red team and blue team audit</strong> (0 critical, 0 high, 4 medium, 4 low, 2 informational; 0 open)</summary>
 
-**Summary of this audit.** 10 findings: 9 fixed, 0 mitigated, 1 accepted (10), 0 still open.
+10 findings: 9 fixed, 0 mitigated, 1 accepted (10), 0 still open.
 
-**What was found** This audit looked for untrue statements more than for ways in, and it found some. The summary could have named a site’s own content as a third party’s, or given one reason for a group of failures that had two. While a scan was running, a count beside the score could run ahead of the score itself. The step that takes the home page picture, new and not yet released, was the weakest part: a scan cancelled during that step was completed all the same, and its results moved the score.
+**Found and done.** This audit looked mainly for untrue statements on the public summary. It could have counted a website’s own content as a third party’s, and a cancelled scan could still have moved a score. Nine of ten findings were fixed. One limit was accepted: the app cannot know that two differently named websites have the same owner.
 
-**What was fixed** The picture is taken once a scan has ended, so it can no longer delay, complete or change one. A home page that an administrator has set aside is left alone. Content under a site’s own name is counted as the site’s own. The counts about embedded content now rest on the same completed scan as the score, and a site’s figures are read together at one moment. Where several reasons hold for a failure that is left out, the summary says so and names none of them as the only one.
+**How the app stood.** Nothing that belongs behind the sign-in was found on the public summary. The part that opens unknown websites holds no keys and cannot read the accounts.
 
-**What was accepted, reduced or left open** Nothing found here is open. One limit is accepted: an organization’s second website under a different name is treated as another address, because the app cannot know who owns it, and the sentence shown says only that. Outside this audit, the point left by the ninth still stands: a second step at sign-in is offered to everyone and required of no one.
-
-**How the app was protected on that date** The protection rests on separation. The part that opens unknown websites holds no key and cannot read the accounts, so a hostile page has little to reach. Nothing on the public summary was found that belongs behind the sign-in. Four medium findings, all about what the app says or does after a scan, were fixed, each with the attack repeated on the corrected code. None was critical or high. One limit was accepted, and it concerns wording, not access.
-
-**What could honestly be recorded about the websites on that date** The rules of scoring are the same as at the ninth audit, so the scores before and after this one can be set side by side. For each website on the summary, a reader can record the tests passed, failed and waiting, and check the score by dividing. A reader can also record how many failures are only in embedded content; before version 1.0.56 that number is certain only when no scan was under way. It cannot be recorded that a supplier has been told, or that embedded content is exempt from any duty.
-
-**What the project considers unusual** A sentence on a public page was treated as something that can be attacked, like a sign-in form. The two halves of the red team found two of the faults independently of each other, which gives some measure of how much each alone would have missed.
-
-**Since then:** The point left by the ninth audit, a second step that was required of no one, was settled in version 1.0.63 on December 28, 2026.
-
-*Written on December 27, 2026. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
-
-**Purpose, evidence and limits of the score**
-
-a11yblick is built to answer one question so that the answer can be checked: what do automated tests, and the people who judged what those tests could not decide, say about these websites under WCAG 2.1 Levels A and AA? Many readers will only ever see the public summary. This audit therefore asked of each sentence and figure there whether it can be false.
-
-- **A score that can be worked out by hand.** The summary gives the tests passed, failed and waiting. The score is those passed, divided by all three together. A test that waits for a person lowers it. ([`packages/db/src/count.ts`](packages/db/src/count.ts))
-- **The same facts at the same moment.** The score, the counts beside it and the note on embedded content rest on the last completed scan. A scan that is running or was cancelled changes none of them. ([`packages/db/src/embeds.ts`](packages/db/src/embeds.ts))
-- **Embedded content counted and set apart.** A failure inside a map, chart or video from another address stays in the score, because visitors meet it. How many tests fail only there is stated beside it. ([`apps/web/app/components/EmbeddedNote.vue`](apps/web/app/components/EmbeddedNote.vue))
-- **Differences between the engines explained.** Each engine’s own result is shown. Where the score leaves out a failure that one of them reported, the summary gives the number and the reason, or says that there are several. ([`packages/db/src/views.ts`](packages/db/src/views.ts))
-- **Detail for those who must correct it.** Behind the sign-in, each failure is listed with its page, its element where one can be named, and what to do. For embedded content a report can be given to the supplier. ([`packages/db/src/others.ts`](packages/db/src/others.ts))
-- **A picture that dates from the scan.** Each completed scan takes a new picture of the home page if it can be opened, so a reader sees which website is meant. ([`apps/worker/src/run-scan.ts`](apps/worker/src/run-scan.ts))
-
-What a score does not show. Automated tests decide only part of WCAG, and 100 means that no automated failure and no open question is left, not that there are no barriers. The note on embedded content says where code comes from. It does not say who is responsible for it, and it excuses nothing.
-
-**What this audit found**
-
-No critical or high findings; four medium, four low and two informational. Nine are fixed and one is accepted. Two of the four medium faults were in the version not yet released. The other two were live and could have put a wrong sentence on the public summary; on the day of the audit neither had done so for any site shown. Not covered: a full disk, the real way out through the proxy, and the live server under attack.
-
-**Overall security assessment, for managers and auditors**
-
-The public summary is the page by which most people will judge the monitored websites and this app, and it stood up well in what it keeps private: nothing was found on it that belongs behind the sign-in. It was less reliable in what it says. Four sentences or counts could have been wrong in circumstances that are uncommon but real, and they are corrected. For the sites shown on the day of the audit, the stored results gave no sign that a reader had been misinformed. The new picture step had been given a part in how a scan ends, which it should never have had; it has lost it. The app remains suited to what it is used for today, with the summary now fit to be read by people who will check it.
-
-*What is especially strong or unusual*
-
-- **Figures that agree with each other.** Tests check that the parts add up to the whole: what an engine reports, less what is left out for each reason, is what the score counts. ([`apps/worker/test/views.test.ts`](apps/worker/test/views.test.ts))
-- **Public fields are listed one by one.** A test holds the exact list of what the summary may carry. A field added by mistake makes it fail before a release. ([`apps/web/test/access.test.ts`](apps/web/test/access.test.ts))
-- **Uncertainty is stated, not hidden.** Where the app cannot give one true reason, it says that there are several, and does not choose the most convenient. ([`packages/db/src/views.ts`](packages/db/src/views.ts))
-- **An unfinished scan changes no score.** Its findings are kept, but the score, and now all that is said about it, waits for a scan that is completed. ([`packages/db/src/store.ts`](packages/db/src/store.ts))
-- **Decisions of an administrator bind every part.** A page that is set aside is not opened for a test, and since this audit not for a picture either. ([`apps/worker/src/crawl.ts`](apps/worker/src/crawl.ts), [`apps/worker/src/run-scan.ts`](apps/worker/src/run-scan.ts))
-- **A history that shows alteration.** Each completed scan adds its score to a record in which every entry depends on the one before it. ([`packages/db/src/ledger.ts`](packages/db/src/ledger.ts))
-
-*Questions a careful reader asks*
-
-- **Has the public summary shown wrong figures?** The scores were not affected by any finding. On the day of the audit the notes on embedded content and the reasons given were right for every site shown. The notes had been public for less than a day; what they said during a scan in that time was not recorded and cannot be checked.
-- **Is embedded content used to make a score look better?** No. It counts in full. The note tells the reader how many tests fail only there, so that the site’s owner knows whom to ask for a correction.
-- **Can somebody move a score by cancelling or repeating scans?** A cancelled scan changes no score. A completed one does, because it reads the pages again. Each scan is recorded with its time and with who or what started it.
-- **Why were faults found in work that was only just finished?** Because it was audited before its release. Two of the four medium findings never reached the public site. The other two had been released earlier, and the usual checks had not caught them.
-- **Who carried out the audit?** The project itself, with AI agents, one of which had not written the code. It is no replacement for a test by an outside party, which has not taken place.
-
-*Safe today, and worth looking into*
-
-| What | How it stands | What would make it better |
-|---|---|---|
-| **A required second step at sign-in** | It is offered to all and required of nobody, as the ninth audit found. | Require it of superadmins and administrators. |
-| **Every sentence on the summary tied to a test** | The figures and most reasons are. Some explanatory sentences are checked by reading only. | Add a test for each sentence that depends on data. |
-| **Other addresses of the same organization** | They are counted as other addresses. | Let an administrator name the addresses that belong to the organization. |
-| **Figures in lists during a scan** | Behind the sign-in, a list of pages can show the score of the last completed scan beside a count of open questions that a running scan has already changed. | Change the whole row together when the scan ends. |
-| **One person, and no outside test** | A single maintainer knows the whole system, and all ten audits were made within the project. | Give a second person access and knowledge, and have the app tested from outside before more people use it. |
-
-- **Audited:** commit `41abb4f`; fixes in `e546104`, committed December 27, 2026 at 23:14 UTC
-- **Scope:** Everything new from 1.0.53 to 1.0.56, 1.0.56 before its release: the public summary with the number of tests that wait and the reasons why an engine’s failures are left out, the naming of third-party embeds, and the new picture of the home page at every scan. The main subject was whether the public summary can say something that is not so.
-- **Method:** Red team, in two halves that did not know of each other’s results: the auditor who had written the code, and an AI agent that had not. Both used invented websites, invented databases and local copies of the app; no request was sent to attack a running instance. The agent’s proofs were run against an untouched copy of the audited version. Blue team: tests were written for the faults, most of them before the correction, and pass on the corrected code. The attacks of both halves were then repeated. Last, the live summary and its database were read, without changing them, to see whether a fault had led to a wrong statement there.
+**The websites’ scores.** The scoring rules did not change, so scores before and after this audit can be compared. How many failures lie only in embedded content can be recorded; before version 1.0.56, that number is certain only if no scan was running.
 
 | # | Severity | Finding | Mitigation | Status |
 |---|---|---|---|---|
@@ -507,93 +322,20 @@ The public summary is the page by which most people will judge the monitored web
 | 09 | Informational | **The last point of a chart could still be called provisional.** After a page that could not be read was set aside, a site’s score was no longer provisional, but the last point of its history still said so in the data. The chart does not draw it. | The last point says what the present score says. | Fixed |
 | 10 | Informational | **The app cannot know who owns another address.** Content from an organization’s second website, under a different name, is counted as embedded from another address. That is true, but a reader may take it for a supplier’s. | Accepted. The sentence now says that the code comes from that other address, and no longer that it comes from a supplier. | Accepted |
 
-**What was attacked and held:**
-
-- An address made to look like a known service, such as one that only contains its name, was not taken for it.
-- The public summary named no supplier, page address, issue or person.
-- A home page that led to another website gave no picture, and the old one stayed.
-- A home page that replaced itself while its picture was taken gave its own picture or none, never one of the other page.
-- A home page that robots.txt or the site’s settings leave out was not opened, and a pause that robots.txt asks for was kept.
-- Deleting a site while its picture was being taken did no harm.
-- A scanner that was stopped during the picture left a scan that the next one could complete.
-- Sixty requests for the summary at once were answered in 79 milliseconds in all.
-- A summary for a site of 2,500 pages with embedded content took less than a tenth of a second to work out.
+Audited: commit `41abb4f`; fixes in `e546104`, committed December 27, 2026 at 23:14 UTC. Scope, method, the attacks that did not succeed and the full assessment: [a11yblick.com/security](https://a11yblick.com/security/).
 
 </details>
 
 <details>
 <summary><strong>December 27, 2026: Ninth red team and blue team audit</strong> (0 critical, 0 high, 5 medium, 5 low, 3 informational; 0 open)</summary>
 
-**Summary of this audit.** 13 findings: 9 fixed, 1 mitigated (06), 3 accepted (11, 12, 13), 0 still open.
+13 findings: 9 fixed, 1 mitigated (06), 3 accepted (11, 12, 13), 0 still open.
 
-**What was found** Two-step sign-in did what it is meant to do: with the right password and no code, the red team was not let in. The weaknesses were around it, in what a person who already has an open session could do. A superadmin who had just been removed could finish a request begun earlier and take the role back. A stolen session of a superadmin was enough to invite another superadmin, who would remain after the session had ended. In Needs review, a pass for a single item could cover something the person had not seen, because a scan had changed it in between.
+**Found and done.** Two-step sign-in held: the right password without a code opened nothing. The weaknesses lay around it. A stolen session of a superadmin was enough to create lasting access. That now needs the password again, and a code where two-step sign-in is on.
 
-**What was fixed** A superadmin now types the password again, and a code where two-step sign-in is on, before changing anyone’s access. A request that changes something is judged by the rights its sender has when it has fully arrived. When all sessions of a person end, the unused links they made end too. A right password without a code is written to the audit log. A pass for one item is refused if the item is no longer what the person was shown.
+**How the app stood.** The second step was not yet compulsory. That finding stayed open until version 1.0.63, a day later. Whoever controls the server can still read the secrets behind the codes, which was accepted.
 
-**What was accepted, reduced or left open** Finding 10 is open: each person chooses whether to turn on two-step sign-in, and the app only reminds superadmins who have not. Someone who knows the old password can still make a link for a new password invalid by changing the password first; the link then says so, and a new one has to be made. Accepted: the secrets behind the codes can be read by whoever controls the server, that person could also delete the off-site copies, and a false sign-in page could pass on a code at the moment it is typed.
-
-**How the app was protected on that date** Accounts gained their strongest protection on this date: a second step at sign-in. Under attack, the right password without a code opened nothing, a code sent three times at once worked once, and guessing was held to 54 tries in two simulated days against a million possible codes. The four medium faults around it, among them lasting access from a stolen session, were fixed. The second step was not yet compulsory, and that finding was recorded as open. Copies of the backups left the server encrypted, and every altered copy was noticed.
-
-**What could honestly be recorded about the websites on that date** Nothing in this audit changed how a score is worked out, so the figures of this date can be read as those from version 1.0.45 on. One thing was added to them: from version 1.0.52, a part of a page that no engine can enter counts as a check that waits for a person. A person can record who approved what on each site, and when, from the page of manual approvals. What cannot be recorded is that an approval was right, or that a page without failures has no barriers.
-
-**What the project considers unusual** The way in was tested by an AI agent kept apart from the one that wrote the code, and its attacks were run again on the corrected version. The remaining way to disturb a new password was measured and is described here, with what to do about it.
-
-**Since then:** Finding 10 was fixed in version 1.0.63 on December 28, 2026: superadmins and admins must use two-step sign-in, and a superadmin can require it of everyone.
-
-*Written on December 27, 2026. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
-
-**Purpose, evidence and limits of the score**
-
-a11yblick is built so that a statement about the accessibility of a website can be traced to its source. It tests pages against WCAG 2.1 Levels A and AA with two published engines, keeps what they found, and records which person decided the questions that software cannot. A record of that kind is worth no more than the certainty about who made it, which is why this audit looked at the way in.
-
-- **Decisions that can be attributed.** Each approval and each failure set aside carries the name of the account, the time and, where one is required, the reason. The page of manual approvals lists them for each site and can be downloaded. ([`packages/db/src/approvals.ts`](packages/db/src/approvals.ts))
-- **Accounts that are harder to misuse.** A person can require a code from their phone after the password. A change to anyone’s access asks for the password again. A name in the record is therefore more likely to be that of the person who acted. ([`packages/db/src/two-step.ts`](packages/db/src/two-step.ts), [`apps/web/server/utils/confirm.ts`](apps/web/server/utils/confirm.ts))
-- **A question instead of silence.** Where no engine can look into a part of a page, the app says so and asks a person. Until someone has judged it, the check counts as not yet passed. ([`packages/scan-core/src/closed.ts`](packages/scan-core/src/closed.ts))
-- **An approval tied to its evidence.** A pass covers what the person was shown. If a scan has changed the item since, the pass is refused; if a later completed scan finds something else in a closed part, the pass ends. ([`packages/db/src/views.ts`](packages/db/src/views.ts), [`packages/db/src/store.ts`](packages/db/src/store.ts))
-- **Two independent engines, shown separately.** The score combines both. What each reports alone stands beside it, so that a reader can see where they disagree. ([`packages/db/src/count.ts`](packages/db/src/count.ts))
-- **Records that survive the server.** Once a week an encrypted copy of both databases goes to a separate storage service and is read back before it counts. ([`packages/db/src/offsite.ts`](packages/db/src/offsite.ts))
-
-What a score does not show. It covers what automated tests can decide and what a person has decided about their open questions. It does not cover barriers that neither noticed. A record of who approved an item shows that the person took responsibility, not that the judgment was correct. No score states that a website conforms to WCAG or meets a legal duty.
-
-**What this audit found**
-
-No critical or high findings; five medium, five low and three informational. Eight are fixed, one is mitigated, three are accepted and one is open: two-step sign-in is not compulsory. Nobody got in without an account, and nobody got past the second step where it was on. Not covered: the live server, the web server in front of the app, real authenticator apps and phones, email in transit, the real storage service, and browsers other than the one used.
-
-**Overall security assessment, for managers and auditors**
-
-Two-step sign-in withstood the attacks made on it. What it adds is specific: for an account that uses it, a password that is guessed, reused or stolen is no longer enough to sign in. What it cannot do is protect a session that is already open, and that is where the findings of weight were. They are fixed. The app now asks again who is there before access is given to anyone, and forgets what an ended session had begun. The off-site copies withstood a storage service that lied. The main gap is one of policy and not of code: the second step protects only those who have turned it on. The app is fit for its present purpose, a private monitor for a small number of known people. It should not be opened to a wider group before the second step can be required and an outside party has tested it.
-
-*What is especially strong or unusual*
-
-- **The second step cannot be guessed by patience.** A wrong code counts as a failed sign-in, and typing the right password in between does not reset the count. A used code is refused, also when it is sent several times at once. ([`packages/db/src/auth.ts`](packages/db/src/auth.ts), [`packages/db/src/two-step.ts`](packages/db/src/two-step.ts))
-- **A forgotten password is no way round it.** A link for a new password signs nobody in and leaves two-step sign-in on. It works once, for a day, and is stored only as a hash. ([`packages/db/src/auth.ts`](packages/db/src/auth.ts))
-- **Rights are read when they are used.** A request that changes something is judged after its last byte has arrived, and again after a wait. Someone removed in the meantime is refused. ([`apps/web/server/middleware/01.gate.ts`](apps/web/server/middleware/01.gate.ts), [`apps/web/server/utils/heavy.ts`](apps/web/server/utils/heavy.ts))
-- **A copy counts only after it was read back.** Each off-site copy is fetched again, opened with the key and compared. Older copies are removed only after that, and none that is less than thirty days old. ([`packages/db/src/offsite.ts`](packages/db/src/offsite.ts))
-- **The scanner has no part in any of this.** The part that opens websites has no access to accounts, codes, sessions or keys. Taking it over would not give a way to sign in. ([`deploy/compose.base.yml`](deploy/compose.base.yml))
-- **Changes to accounts leave a trace.** Turning the second step on or off, new backup codes, links, wrong codes and a right password without a code are each in the audit log, without the secret itself. ([`packages/db/src/auth.ts`](packages/db/src/auth.ts))
-
-*Questions a careful reader asks*
-
-- **What did two-step sign-in change?** For an account that uses it, someone who has learned the password cannot sign in with it alone, and the attempt is on record. It changes nothing for an account that does not use it, nor for a session that is already open on an unlocked computer.
-- **Can someone who has left still get in?** Not after their account is disabled. Their sessions end at once, and so do unused links they made or that were made for them. The way this audit found round that, a request begun earlier, is closed.
-- **Can an approval be given in someone else’s name?** Only by using their account. A superadmin can take over an account by making a link for a new password, but not past a second step without first turning it off. Both are in the audit log under the superadmin’s name.
-- **Who tested the sign-in, and were they independent?** An AI agent that had not written the code, working from the source on a local copy. That is separate work, but not an outside audit: it was commissioned by the project and checked by it. No outside party has tested the app.
-- **What if a person loses the phone?** Ten backup codes are given when the second step is turned on, and each works once. Without them, a superadmin can turn the second step off for that person, or it can be done on the server. Either is on record.
-
-*Safe today, and worth looking into*
-
-| What | How it stands | What would make it better |
-|---|---|---|
-| **A second step that is required** | Finding 10: each person chooses. Superadmins without it are reminded. | Let a superadmin require it by role, superadmins and admins first. |
-| **Passkeys, or the organization’s own sign-in** | A typed code can be passed on by a false page. | Offer passkeys, or sign-in through the organization’s directory. |
-| **A notice to the person whose account changes** | A new password, a link or the end of the second step is in the audit log. The person is not told by email. | Send a short email for each, where the instance has email set up. |
-| **Off-site copies that cannot be deleted from the server** | The key on the server can delete them. | Use storage that keeps each copy for a fixed time, or download one each month. |
-| **Closed parts inside frames** | They are not searched for, and a page does not say so. | Look into frames of the site’s own address, and name the others as not searched. |
-| **One maintainer, no outside test** | Nine audits, all by the project itself. | Name a second person with access, and commission a penetration test before wider use. |
-
-- **Audited:** commit `55589cc`; fixes in `ca4ce3d`, committed December 27, 2026 at 20:22 UTC
-- **Scope:** Everything new from 1.0.46 to 1.0.52, with two-step sign-in and the choice of a new password by link as the main subject. Also: accounts, sessions and invitations around them, the weekly off-site copy, the page of manual approvals, passes for groups of images and of elements, and the question about parts of a page that no engine can enter.
-- **Method:** Red team: accounts were attacked by an AI agent that had not written the code, was given only the source and the design, and did not know of the other half’s results. The rest was attacked separately. Each lead was tried on the auditor’s own machine, against a copy of the built app with invented people, and against an invented storage service that lies. No request was sent to a running instance. An automated review of the new code gave three more leads. Blue team: tests were written for the faults and pass on the corrected code; most were first seen to fail. The red team’s own attacks were then repeated on the corrected app.
+**The websites’ scores.** Nothing here changed how a score is worked out. Who approved what on each website, and when, can be recorded from the page of manual approvals. That an approval was right cannot.
 
 | # | Severity | Finding | Mitigation | Status |
 |---|---|---|---|---|
@@ -611,100 +353,20 @@ Two-step sign-in withstood the attacks made on it. What it adds is specific: for
 | 12 | Informational | **Who controls the server can delete the off-site copies.** The key with which copies are sent can also delete them, because older ones are removed by the app. It protects from the loss of the server, not from someone who has taken it over. | Accepted, and stated in the operations guide. A copy downloaded now and then to another place is out of reach. | Accepted |
 | 13 | Informational | **A code can be passed on by a false sign-in page.** A page that imitates the sign-in page could take the password and the code and use both at once. This holds for every code that a person types. | Accepted for codes. A passkey, which works only at the right address, would prevent it and is on the list below. | Accepted |
 
-**What was attacked and held:**
-
-- The right password without a code let nobody in, and neither did a wrong code.
-- A code from the app, and a backup code, sent three times at once, let in one.
-- Someone who knew the password got 54 guesses at the code in a simulated 48 hours, where a million codes are possible.
-- Someone without the password was not told that a code would be asked for.
-- A link for a new password, used three times at once, worked once.
-- A link for a new password did not get past two-step sign-in.
-- Links stopped working when they expired, when the person was disabled, and when their maker lost the role, and did not come back.
-- A viewer and an editor were refused every change to an account.
-- No password, secret, code or link was found in the audit log.
-- An editor of one site reached no item, picture, approval or group of another.
-- The page of approvals wrote a formula from a web page into its file as plain text.
-- A storage service that changed, cut short, swapped or hid a copy was noticed each time, and no older copy was removed.
-- A redirect by the storage service was not followed, and no message held a key.
-- No copy could be opened with another encryption key, and none held readable data.
+Audited: commit `55589cc`; fixes in `ca4ce3d`, committed December 27, 2026 at 20:22 UTC. Scope, method, the attacks that did not succeed and the full assessment: [a11yblick.com/security](https://a11yblick.com/security/).
 
 </details>
 
 <details>
 <summary><strong>December 27, 2026: Eighth red team and blue team audit</strong> (0 critical, 1 high, 7 medium, 8 low, 3 informational; 0 open)</summary>
 
-**Summary of this audit.** 19 findings: 15 fixed, 1 mitigated (08), 3 accepted (16, 18, 19), 0 still open.
+19 findings: 15 fixed, 1 mitigated (08), 3 accepted (16, 18, 19), 0 still open.
 
-**What was found** The audit looked mainly at the new way of scoring, in which a check that waits for a person counts as not yet passed. The most serious finding concerned trust in the figures: a change of the scoring rule could have been recorded as if a website had changed. Several others were of the same kind. A person could pass items that had not been on their screen, a group pass could stand although a later scan contradicted it, a scan still running could move a score, and two counts that should agree did not. One finding of weight concerned a hostile page, which could make Needs review too large to open.
+**Found and done.** This audit examined the new scoring rule, under which a check that waits for a person counts as not yet passed. The one high finding: a change of the rule could have been recorded as a change of a website. It was fixed before the audit closed, as was a fault that let a person pass items they had not been shown.
 
-**What was fixed** Every step between two scoring rules is now recorded as a change of the rule, before any scan counts under the new one. A pass covers only the items the person was shown and is refused if the list has changed since. A group pass ends when a completed scan contradicts it. The number that waits is the same on every screen, and a ledger entry holds what is needed to work its score out again. Backups that were never made, or cannot be read, are reported as what they are.
+**How the app stood.** No verdict could turn a failed check into a passed one, and the score agreed on every screen in 2,450 random states. At that time a password was still the only step at sign-in.
 
-**What was accepted, reduced or left open** The size of Needs review is limited, but the app still reads every waiting item to build it. Three points were accepted: a reader of the public summary can work out how many checks wait, a cancelled scan can leave a question beside a 100, and the sign-in page shows the version of the code. Not tested: the live server, a real return to an earlier version, a full disk, and any browser but one.
-
-**How the app was protected on that date** Results were protected by the way they are kept. The score agreed on every screen in 2,450 random states, the chain of recorded scores verified after an update, and no verdict could turn a failed check into a passed one. The one high finding, a change of rule that could look like a change of a website, was fixed before the audit closed. Roles were enforced on the server and every such attempt was refused. At that time a password was still the only step at sign-in.
-
-**What could honestly be recorded about the websites on that date** From version 1.0.45, a site’s score is the share of its automated A and AA checks that is confirmed as passed. For this date a person can record that share, the failures the engines reported, how many checks waited for a person, and when each site was last scanned. Nobody can record from it that a site meets WCAG, because automated tests cover only part of it. A score from before this version was made by another rule and should not be compared with a later one directly.
-
-**What the project considers unusual** The app treats a change of its own method as an event to be disclosed, in the site’s history and in a chained ledger. It also withdraws a person’s approval when the evidence for it changes, and says whose approval it was.
-
-**Since then:** Since version 1.0.46, released later the same day, an encrypted copy of the backups goes to a separate storage service each week. Since version 1.0.48, each person can turn on two-step sign-in, with a code from an authenticator app after the password. It is not compulsory. The ninth audit tested it. Since version 1.0.52 a closed part of a page is put to a person, which settles finding 14 of the sixth audit. From the same version, the small picture of the top of a site’s home page is no longer covered: it shows what any visitor sees, by the owner’s decision. Pictures in reports are covered as before. The other limits named here stand.
-
-*Written on December 27, 2026. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
-
-**Purpose, evidence and limits of the score**
-
-a11yblick measures how the pages of a website fare in automated tests of the Web Content Accessibility Guidelines (WCAG) 2.1, Levels A and AA, and keeps the evidence behind each figure. It is built for a reader who does not take a score on trust: an auditor, a manager or a lawyer who asks what was tested, what is still unknown, and whether the figure can be worked out again.
-
-- **A score that states what is still unknown.** The score is the share of checks that is confirmed as passed. A check with an open question counts as not yet passed, and the number of such checks stands beside the score for people who are signed in. It is never described as a failure. ([`packages/db/src/count.ts`](packages/db/src/count.ts), [`packages/db/src/store.ts`](packages/db/src/store.ts))
-- **A figure that can be recalculated.** Each new ledger entry of a score holds the checks passed, failed and waiting, what held the score below 100, and the version of the formula. A reader can repeat the calculation from the entry. ([`packages/db/src/ledger.ts`](packages/db/src/ledger.ts), [`packages/scan-core/src/score.ts`](packages/scan-core/src/score.ts))
-- **A change of method is marked as one.** When the formula changes, each site with a score gets an entry that says so. Trends begin at that entry, and the earlier figures stay in the history as they were given. ([`packages/db/src/store.ts`](packages/db/src/store.ts), [`packages/db/src/views.ts`](packages/db/src/views.ts))
-- **A number that leads to its pages.** From the score a reader can go to the checks that failed, passed, wait or were settled by a person, then to the page and the element, and to how it is corrected. ([`apps/web/app/pages/sites/[id]/engines.vue`](apps/web/app/pages/sites/%5Bid%5D/engines.vue), [`packages/db/src/help.ts`](packages/db/src/help.ts))
-- **Human decisions carry a name and a date.** A verdict or a false positive is kept with who gave it and when. A false positive also needs a written reason. A pass for many covers the items that were on the screen, and is withdrawn when a later completed scan contradicts it. ([`packages/db/src/shown.ts`](packages/db/src/shown.ts), [`packages/db/src/focus-pass.ts`](packages/db/src/focus-pass.ts))
-- **Known misses are published.** The software is run against pages with planted defects and against the W3C's test cases. The results include the defects it does not find. ([`rule-map/traps.json`](rule-map/traps.json), [`rule-map/proof.json`](rule-map/proof.json))
-
-What a score does not show. Automated tests address only part of WCAG 2.1 Levels A and AA. A score of 100 means that no automated test failed and that no question raised by them is open; it does not mean that a site has no barriers, that it conforms to WCAG, or that it satisfies any law. Evaluation by a person, including with assistive technology, remains necessary.
-
-**What this audit found**
-
-No critical findings; one high, seven medium, eight low and three informational. Fifteen are fixed, one is mitigated and three are accepted. The high finding was found and fixed before the version was released. Nobody got past a sign-in, a role or the list of what is public. Not covered: the live server, the building and limits of the containers, a real update being undone, the web server in front of the app, a disk that is full, scans of real websites, and browsers other than the one used.
-
-**Overall security assessment, for managers and auditors**
-
-This audit concerned the figures themselves more than access to them. Its most serious finding would have let a change in the method pass for a change in a website, which is the kind of error that costs a measuring instrument its credibility. It was found before release and corrected. The other findings of weight had the same character: two numbers that should have agreed and did not, or a decision that covered more than the person had seen. No way into the app was found, and nobody could read what they had not been given. The app is in sound condition for its purpose, a private monitor for a small number of known users. The risks that remain lie mainly in how it is run: sign-in has no second step, backups stay on the same server, one person maintains the code, and no outside party has tested it.
-
-*What is especially strong or unusual*
-
-- **One place that decides how a check counts.** Every screen, download and public figure asks the same code whether a check passed, failed or waits. That is why the random test could compare them all. ([`packages/db/src/count.ts`](packages/db/src/count.ts))
-- **A ledger that admits no quiet correction.** Each entry is sealed with the one before it, and the seals are also noted in a database the scanner cannot open. This version added to new entries and left the old ones untouched. ([`packages/db/src/ledger.ts`](packages/db/src/ledger.ts), [`packages/db/src/auth.ts`](packages/db/src/auth.ts))
-- **A pass is not permanent.** A pass given on a measurement or on how an element is built falls when a completed scan no longer supports it, and the item says who had given it. ([`packages/db/src/store.ts`](packages/db/src/store.ts), [`packages/db/src/focus-pass.ts`](packages/db/src/focus-pass.ts))
-- **A health answer that tells an outage from a warning.** An outside monitor learns in one word whether scores can be read, and by name what else needs attention. The answer holds nothing about any site. ([`apps/web/server/routes/health.ts`](apps/web/server/routes/health.ts), [`apps/web/server/utils/verdict.ts`](apps/web/server/utils/verdict.ts))
-- **An update that can go back.** The update command takes a backup first, waits for the new version to answer, and otherwise starts the earlier one again. ([`rebuild.sh`](rebuild.sh))
-- **Little within reach of a hostile page.** The part that opens websites holds no keys, cannot read the accounts, and reaches the internet only through a proxy that refuses internal addresses. ([`deploy/compose.base.yml`](deploy/compose.base.yml), [`apps/egress-proxy/src/proxy.ts`](apps/egress-proxy/src/proxy.ts))
-- **Lists that cannot grow without anyone noticing.** Tests name the exact fields of each public answer, so an addition fails the tests until it is approved. ([`apps/web/test/access.test.ts`](apps/web/test/access.test.ts), [`apps/worker/test/views.test.ts`](apps/worker/test/views.test.ts))
-
-*Questions a careful reader asks*
-
-- **The scores fell with this version. Did the websites get worse?** No. The method changed on December 27, 2026: checks that wait for a person now count as not yet passed, where they had been left out. The findings and failures are the same. Figures from before and after that day cannot be compared, and each site's history says so at that point.
-- **Can a person raise a score by passing everything?** A person with the right to edit a site can judge its open questions, and a wrong pass raises the score. A pass cannot turn a failed check into a passed one. Each is kept under a name with the time, can be listed, and can be taken back. The app cannot establish that the person looked carefully; a sample of the verdicts can be checked by someone else.
-- **Why believe an audit that the project made of itself?** Only as far as it can be checked. The findings, including the high one, are published with the code that corrects them and the tests that now guard it. It is no substitute for an independent audit, and none has been made.
-- **What happens if the server fails?** An outside monitor can notice it by the health address. The nightly backups are on the same server, so the loss of the server itself is covered only by the hosting provider's own backups.
-- **Is anything about a site public that should not be?** The public summary is off until an admin turns it on, and shows only the chosen sites. It gives no page with a problem and no list of failures. As finding 16 says, the number of waiting checks can be calculated from what it does give.
-
-*Safe today, and worth looking into*
-
-| What | How it stands | What would make it better |
-|---|---|---|
-| **A second step at sign-in** | An email address and a password, with a lock after repeated failures. | Add two-step sign-in or the organization's single sign-on, superadmins first. |
-| **Backups in a second place** | Nightly copies on the same server, and the hosting provider's own backups of it. | Send each nightly copy to storage elsewhere. |
-| **A sample of passes, looked at by someone else** | One person can judge every question of a site. | Offer a second look at a random sample of passes, with the result on record. |
-| **Very long lists of questions** | Needs review reads every waiting item of a site to group them. With 40,000 it takes about half a second. | Group them when they are stored, if a site ever has many more. |
-| **Closed parts of a page** | Finding 14 of the sixth audit is still open: a closed part of a page is not tested, and the score does not say so. | Refer such a page to a person, so that it counts as not yet passed. |
-| **The update command, tried in full** | Its return to the earlier version was read and not carried out in this audit. | Rehearse a failed update on a test server. |
-| **A second maintainer, and an outside test** | One maintainer, and eight audits by the project itself. | Name a stand-in, and commission an independent penetration test before wider use. |
-
-- **Audited:** commit `b19e2c6`; fixes in `b0f270b`, committed December 27, 2026 at 15:37 UTC
-- **Scope:** Everything new in 1.0.44 and 1.0.45: the formula that counts waiting checks as not yet passed, the passes for many items at once, the health address, the Status page, and the bar at the end of every screen. Two halves, worked separately: the scores and their record, and the web app.
-- **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app and invented databases, among them 2,450 random states of a site in which every screen's figures were compared. No request was sent to a running instance. Blue team: each finding was checked against the code. Tests were written for the faults in the scores and passes, failed on the old code and pass on the new. The red team's own attempts were then repeated on the fixed app. That repeat, the new tests and an automated review of the fixes found further faults of the same kinds, which were fixed too.
+**The websites’ scores.** From version 1.0.45, a score is the share of a website’s automated A and AA checks confirmed as passed. A score from before that version was made by another rule and should not be compared with a later one directly.
 
 | # | Severity | Finding | Mitigation | Status |
 |---|---|---|---|---|
@@ -728,97 +390,20 @@ This audit concerned the figures themselves more than access to them. Its most s
 | 18 | Informational | **A cancelled scan can leave a question beside a 100.** A question found by a scan that was then cancelled is listed under Needs review, while the score is still that of the last completed scan. A site can so show 100 and one question at the same time. | Accepted. Hiding the question could lose it. The next completed scan that reads the page counts it. | Accepted |
 | 19 | Informational | **The sign-in page holds the exact version of the code.** The commit from which the app was built, and its time, can be read in the source of the sign-in page. | Accepted. The code is public and the version was already shown. Protection does not rest on hiding it. | Accepted |
 
-**What was attacked and held:**
-
-- The score was the same on every screen that shows it, in 2,450 random states of a site.
-- No site or page showed 100 with a failed or waiting check, an unread page or an unfinished check.
-- Entries already in the ledger were unchanged by the update, and the chain verified.
-- A pass for many never replaced a verdict that a person had given, and never reached another site.
-- A viewer, an editor of another site, a request from another website and a request without its token were each refused.
-- No verdict turned a failed check into a passed one.
-- The names of sites added and deleted, and the details of the server, were given to admins only.
-- The health address named no site, path, size or error, and answered HEAD as well as GET.
-- About 7,500 health requests a second left others waiting about 6 thousandths of a second.
-- Text placed in the version details could not run as a script on any screen.
+Audited: commit `b19e2c6`; fixes in `b0f270b`, committed December 27, 2026 at 15:37 UTC. Scope, method, the attacks that did not succeed and the full assessment: [a11yblick.com/security](https://a11yblick.com/security/).
 
 </details>
 
 <details>
 <summary><strong>December 26, 2026: Seventh red team and blue team audit</strong> (0 critical, 0 high, 5 medium, 6 low, 4 informational; 0 open)</summary>
 
-**Summary of this audit.** 15 findings: 10 fixed, 4 mitigated (05, 07, 08, 10), 1 accepted (15), 0 still open.
+15 findings: 10 fixed, 4 mitigated (05, 07, 08, 10), 1 accepted (15), 0 still open.
 
-**What was found** The audit concerned two new kinds of evidence: permanent notes about who was told of a problem, and reports shared by link. It found no way past a sign-in or a role. It did find that the evidence could be wrong. A note could appear under a different problem, could be signed with a colleague’s name, because people can change their own, and could be left out by a restore without a word. Moving text on a page could uncover an address or a number in a stored picture. One account could fill the disk with notes.
+**Found and done.** This audit concerned permanent notes and reports shared by link. It found no way past a sign-in or a role, but the evidence itself could be wrong: a note could appear under another problem or bear a colleague’s name. Both were fixed. Four of fifteen findings are reduced and not removed, and one is accepted.
 
-**What was fixed** A note is now tied to what the problem is and to the address of its page. The writer’s email address, which they cannot change, stands beside the name wherever a note is shown. A restore does not run while the app is in use, unless it is forced, and it says so when the two records of notes differ. What moves on a page is stopped before anything is covered, and no picture is kept if something may still have moved. Two reports now check the kind of address in every link.
+**How the app stood.** Nothing in the app can alter or delete a note, and a shared link opened its own report and nothing more. Someone who controls the whole server can still interfere with what is on it.
 
-**What was accepted, reduced or left open** Four findings are reduced and not removed. The rate at which notes can be added is limited, but the notes report slows as the record grows. The removal of the newest notes is noticed unless someone who controls the server also alters the audit log. A scanner that had been taken over could still hide a site’s notes, and the report now says how many are not shown. Shared reports are limited in how many are made at once, not in size. Accepted: a shared link may stand in the web server’s own log.
-
-**How the app was protected on that date** The new record of notes was built so that nothing in the app can alter or delete an entry, and the database itself refused each attempt. A shared link opened its own report and nothing more, and stopped when it was turned off. No finding was critical or high. Four were reduced and not removed, chiefly because someone who controls the whole server can still interfere with what is on it.
-
-**What could honestly be recorded about the websites on that date** A score of 99.9 on this date meant that no more could be claimed: something was still to be settled, and the score did not say how much. Checks that waited were counted apart and left out of the calculation, so the number that waited has to be recorded beside the score. A note showed what its writer entered and when. It did not show that a message had been received or that its content was right.
-
-**What the project considers unusual** A note cannot be edited or deleted by anyone through the app, its author and the superadmins included, and each note is sealed with the one before it. The seal also stands in the audit log, so the two records check each other.
-
-**Since then:** Since version 1.0.45 the app has a health address made for an outside monitor. Since version 1.0.46 an encrypted copy of the backups goes to a separate storage service each week.
-
-*Written on December 27, 2026, from the record of this audit. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
-
-**Purpose, evidence and limits of the score**
-
-a11yblick keeps a dated, inspectable record of how the pages of a website perform in automated accessibility tests against the Web Content Accessibility Guidelines (WCAG) 2.1, Levels A and AA. It is intended for organizations that must show what was tested, what failed, what was done about it and what remains. The figures it reports can be traced to individual pages, and the rules that produce them are published with the source code, so that a reader who doubts a figure can examine how it was reached.
-
-- **Each failure leads to its evidence.** A reported failure names the page, the element, the WCAG requirement and the engine that reported it, and states how such a failure is corrected. Where the element could be shown, it is outlined in a picture of the page. ([`packages/db/src/views.ts`](packages/db/src/views.ts), [`packages/scan-core/src/scan.ts`](packages/scan-core/src/scan.ts))
-- **The method does not depend on a single test supplier.** Two engines from separate publishers test each page, and a failure found by either is counted, with published exceptions. A third engine is a cross-check that cannot make a test pass or fail. What it alone reports about Level A or AA is referred to a person. ([`packages/scan-core/src/merge.ts`](packages/scan-core/src/merge.ts), [`packages/scan-core/src/cross-check.ts`](packages/scan-core/src/cross-check.ts), [`rule-map/exceptions.json`](rule-map/exceptions.json))
-- **Uncertain results are kept apart.** A test that the engines could not decide is counted neither as passed nor as failed until a person has judged it. While such a question about Level A or AA is open, the score cannot exceed 99.9. ([`packages/db/src/count.ts`](packages/db/src/count.ts), [`packages/db/src/standard.ts`](packages/db/src/standard.ts))
-- **What others were told is on record.** Where a problem can be corrected only by an outside party, a user can record who was told, when it was recorded and what was answered. The app provides no means of changing or deleting such a note. The time is set by the server, and the writer's account address is kept with the note. ([`packages/db/src/notes.ts`](packages/db/src/notes.ts), [`packages/db/migrations-auth/0007_notes.sql`](packages/db/migrations-auth/0007_notes.sql))
-- **Changes to the measure are explained.** The versions of the testing engines are recorded with each scan. A release whose results differ on the project's fixed set of test pages does not pass its own checks until the reason has been written down. ([`corpus/gates.ts`](corpus/gates.ts), [`corpus/ledger/log.md`](corpus/ledger/log.md))
-- **The error rate of the tests is published.** The software is run against the W3C's published test cases and against pages with known defects. The defects it does not detect are listed with those it does. ([`rule-map/proof.json`](rule-map/proof.json), [`rule-map/traps.json`](rule-map/traps.json))
-
-What a score does not show. Automated tests cover part of WCAG 2.1 Levels A and AA; the remainder requires evaluation by a person, including with assistive technology. A score describes the results of specified tests on the pages that could be read, at the times recorded. It does not establish that a website conforms to WCAG or that it satisfies any law, and it is not legal advice.
-
-**What this audit found**
-
-No critical or high findings; five medium, six low and four informational. Ten are fixed, four are mitigated and one, informational, is accepted. Nobody got past a sign-in, a role, the list of what is public or the limits of a shared link. Not covered: the live server, the containers, the proxy the scanner goes out through and the web server in front of them; printing on paper; damaged image files; email; the readings from Voicecap; and a long flood of requests.
-
-**Overall security assessment, for managers and auditors**
-
-This audit found no way into the app and no way to read what a person was not given. Its five medium findings concern the reliability of two kinds of evidence: the notes and the pictures. Three were weaknesses in how notes were attributed, matched or restored, one allowed notes to fill the disk, and one could leave an address readable in a picture. Four of the five are fixed, and the disk is protected by a limit. For its purpose, a private monitor of public websites used by a small number of known people, a11yblick is in sound condition. The largest remaining risks are outside this code: sign-in has no second step, copies of the backups are not sent elsewhere automatically, and one person maintains it.
-
-*What is especially strong or unusual*
-
-- **Two databases, so that one break-in is not two.** Accounts, notes, shared links and the ledger's checkpoints are in a database that the scanner cannot open. In this audit, an attacker assumed to control the scanner could affect which notes a screen showed, but could not alter or remove one. ([`deploy/compose.base.yml`](deploy/compose.base.yml), [`packages/db/src/auth.ts`](packages/db/src/auth.ts))
-- **Notes that the database itself protects.** The refusal to change or delete a note is a rule of the database, and not only of the screens. Each note is also sealed with the one before it. ([`packages/db/migrations-auth/0007_notes.sql`](packages/db/migrations-auth/0007_notes.sql), [`packages/db/src/notes.ts`](packages/db/src/notes.ts))
-- **Shared links that give little away.** A link is a random value of 256 bits, of which the app keeps only a hash. It opens one report on one site and can be turned off at once. The fields it returns are listed in a test, so that a new one cannot be added unnoticed. ([`apps/web/server/utils/shared.ts`](apps/web/server/utils/shared.ts), [`apps/web/test/access.test.ts`](apps/web/test/access.test.ts))
-- **If in doubt, no picture.** When the app cannot establish that private parts of a page are covered, it keeps no picture. The page is still tested and scored. ([`packages/scan-core/src/scan.ts`](packages/scan-core/src/scan.ts), [`packages/scan-core/src/page-agent.js`](packages/scan-core/src/page-agent.js))
-- **One gate for every request.** Each request passes the same check of session, origin and role before any screen or answer is prepared. An address that is not on the short list of open ones is refused without a session. ([`apps/web/server/middleware/01.gate.ts`](apps/web/server/middleware/01.gate.ts))
-- **A guarded way out to the internet.** The scanner reaches websites only through a small proxy that refuses private and internal addresses. ([`apps/egress-proxy/src/proxy.ts`](apps/egress-proxy/src/proxy.ts), [`packages/net-policy/src/index.ts`](packages/net-policy/src/index.ts))
-- **Findings become tests.** The tests written for past findings run before each release, so a fault that was corrected is caught if it returns. ([`packages/scan-core/test/hostile-picture.test.ts`](packages/scan-core/test/hostile-picture.test.ts), [`packages/cli/test/ops.test.ts`](packages/cli/test/ops.test.ts))
-
-*Questions a careful reader asks*
-
-- **Can the notes be relied on as a record of what was said?** They show that a named account recorded certain words at a certain time, and that the words have not been changed through the app since. They do not prove that a message was sent or received: the original email is the evidence of that and should be kept. Someone with full control of the server could rewrite the record, which only a copy held elsewhere would show.
-- **Can a shared link reach the wrong person?** Yes. A link opens for whoever holds it, and it can be forwarded. It shows one report about pages of a website, with form contents, email addresses and phone numbers covered where they are recognised. Every working link is listed with who made it, and can be turned off.
-- **The project audits itself. What is that worth?** It finds faults, as this audit did, and publishes them with what was done. It is not independent. An outside penetration test has not been carried out.
-- **Does the organization depend on one person?** For changes to the software, at present yes. The app runs without daily attention, its source is open, and there is a written guide for a stand-in, but no stand-in has been named.
-- **Could personal data be stored by accident?** It is possible. Email addresses and phone numbers are recognised by pattern, and text inside a photograph is not covered, so what a public page shows there can be kept in its picture. Finding 01 was a fault of this kind.
-
-*Safe today, and worth looking into*
-
-| What | How it stands | What would make it better |
-|---|---|---|
-| **A second step at sign-in** | An email address and a password, with a lock after repeated failures. | Add two-step sign-in or the organization's single sign-on, first for superadmins. |
-| **A copy of the records elsewhere** | Nightly backups are kept on the same server. The latest seal of the notes and of the ledger can be written down by hand. | Send backups to a second place automatically. That would also settle most questions about tampering. |
-| **Older pictures** | Pictures taken before this version may have the fault in finding 01. Each is replaced when its page is next scanned. | Run a full scan of every site after the update. |
-| **Links made by people who have left** | A shared link goes on working when its maker's account is disabled, because its readers still need it. It ends after a year. | Look through a person's links when their account is closed. |
-| **A growing record of notes** | Every note is read and checked each time a site's report is opened. | Check only what is new, once there are many thousands. |
-| **Closed parts of a page** | Finding 14 of the sixth audit is still open: a closed part of a page is not tested, and the score does not say so. | Refer such a page to a person, so that it stops at 99.9. |
-| **Someone to notice an outage** | The status page is on the same server as the app. | Have an outside service ask the health address. |
-| **A second maintainer, and an outside test** | One maintainer, and seven audits by the project itself. | Name a stand-in, and commission an independent penetration test before wider use. |
-
-- **Audited:** commit `e137d88`; fixes in `8b0c223`, committed December 27, 2026 at 00:09 UTC
-- **Scope:** Everything added since the sixth audit, chiefly the reports that can be shared by link, the permanent notes, the speed changes in 1.0.41, and the pictures of pages; and the sign-in, the roles and the public pages around them. Two halves, worked separately.
-- **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app, invented databases and small hostile pages. No request was sent to a running instance. Blue team: each finding was checked against the code. For most of them a test was written that failed on the old code and passes on the new. The red team's own picture attacks were run again on the fixed scanner and uncovered nothing. Automated reviews of the fixes then found gaps in those for findings 07 and 10, which were closed, each with a test.
+**The websites’ scores.** On this date the checks that waited for a person were left out of the score, so their number has to be recorded beside it. A note shows what its writer entered and when, not that a message was received.
 
 | # | Severity | Finding | Mitigation | Status |
 |---|---|---|---|---|
@@ -838,98 +423,20 @@ This audit found no way into the app and no way to read what a person was not gi
 | 14 | Informational | **Two reports did not check the kind of address in a link.** Page addresses in the shared reports were made into links without the check used elsewhere in the app. Browsers would have refused to run a harmful one, and the scanner stores only web addresses. | The same check is used in both reports. | Fixed |
 | 15 | Informational | **A shared link may be written in the web server's log.** The app keeps only a hash of a shared link. The web server in front of it may write the address of each request to its own log, and the link is in that address. | Accepted. Whoever can read that log controls the server, and can read the results directly. A link gives one report, ends after a year, and can be turned off at any time. | Accepted |
 
-**What was attacked and held:**
-
-- No page or answer meant for one role or site was given to another.
-- A shared link gave its own report and the pictures in it, and nothing else: no score, note, name or other site.
-- A link that had been turned off or had run out opened nothing.
-- The app has no way to change or delete a note, and the database refused every attempt that left its rules in place.
-- A date, a name or a number sent along with a note was ignored.
-- Text from a scanned page could not run as a script on any screen.
-- Requests made from another website on behalf of someone signed in were refused.
-- No note, email address or shared link could be read from the public pages.
-- The faster code in 1.0.41 gave the same results as the code before it on thousands of invented cases.
-- No package that the app runs on had a known security advisory.
+Audited: commit `e137d88`; fixes in `8b0c223`, committed December 27, 2026 at 00:09 UTC. Scope, method, the attacks that did not succeed and the full assessment: [a11yblick.com/security](https://a11yblick.com/security/).
 
 </details>
 
 <details>
 <summary><strong>December 25, 2026: Sixth red team and blue team audit</strong> (0 critical, 2 high, 8 medium, 6 low, 3 informational; 0 open)</summary>
 
-**Summary of this audit.** 19 findings: 14 fixed, 2 mitigated (01, 17), 3 accepted (15, 16, 19), 0 still open.
+19 findings: 14 fixed, 2 mitigated (01, 17), 3 accepted (15, 16, 19), 0 still open.
 
-**What was found** This audit had two high findings. A small page could end the scanner’s process through the picture taken of it, and an update could have started the app without its protections; one of the two was in a version not yet released. The findings of medium weight fell into two groups. In the first, a score could be wrong: an unfinished check could still give 100, a scan that never finished could move a score, and a person’s verdict on an image could disappear. In the second, pictures on the public Proof page could be costly to ask for, or stay public after the page was withdrawn.
+**Found and done.** Of the two high findings, one was fixed: an update could have started the app without its protections. The other, a page that could end the scanner’s process, is reduced. Findings of medium weight included a 100 that was shown although a check had not finished.
 
-**What was fixed** An update cannot start without its protections. 100 is refused while any check is unfinished, and only a completed scan moves a score. Verdicts on images are kept. A picture leaves the public page with the page it belongs to. An editor can no longer push a site’s earlier scores out of its public history, or make the ledger grow without limit.
+**How the app stood.** Neither high finding put anybody’s data at risk. Nobody got past the sign-in or a role, and every altered entry in the record of scores was reported. An update still trusts the service that hosts the code.
 
-**What was accepted, reduced or left open** Finding 14 is still open: a closed part of a page, which neither engine can enter, is not tested, and the score does not say so. The high finding about pictures is reduced and not removed, because one part of a page’s size cannot be measured from outside it. Three were accepted, the most important being that an update trusts the service that hosts the code. Reviewers’ email addresses still stand in some ledger entries, on purpose.
-
-**How the app was protected on that date** The design limited what the findings could lead to. The part that opens unknown websites holds no keys and cannot read the accounts, so the two high findings threatened its availability and the safety of an update, not anybody’s data. One was fixed and the other reduced before the audit closed. Nobody got past the sign-in, its lock or a role, and an altered entry in the record of scores was reported each time.
-
-**What could honestly be recorded about the websites on that date** Up to this audit, 100 meant that the engines had reported no failure. It could stand beside questions that nobody had answered, and in some cases beside a check that had not finished. From version 1.0.31, 100 is withheld in both cases. A 100 from before that version should be recorded as “no failure reported by automated tests”, and as nothing more.
-
-**What the project considers unusual** The app holds back its best result: 100 is shown only when nothing is unread, unfinished or undecided. It also publishes a fault it has not repaired, with its number, in this record.
-
-**Since then:** The open finding, number 14, was fixed in version 1.0.52: a closed part of a page is put to a person, and the check counts as not yet passed until then. A health address made for an outside monitor came with version 1.0.45, and a weekly encrypted copy of the backups in a separate storage service with version 1.0.46.
-
-*Written on December 27, 2026, from the record of this audit. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
-
-**Purpose, evidence and limits of the score**
-
-a11yblick measures how far the pages of a website pass automated tests for the Web Content Accessibility Guidelines (WCAG) 2.1, Levels A and AA, and reports the result as one score. It is designed so that the score can be examined by someone who does not rely on the statements of its developer. The source code, the testing rules, the results of the software's own accuracy tests and the findings of its security audits are public. The records behind each score are kept by the organization that runs it.
-
-- **Two independent methods of testing.** Two testing engines, published by separate organizations, examine every page. A failure reported by either engine is counted, subject to exceptions that are listed in the public source with the reason for each. A third engine is used as a cross-check. It cannot change a test to passed or failed, and anything that it alone reports about Level A or AA is referred to a person. ([`packages/scan-core/src/merge.ts`](packages/scan-core/src/merge.ts), [`rule-map/exceptions.json`](rule-map/exceptions.json), [`rule-map/trust.json`](rule-map/trust.json), [`packages/scan-core/src/cross-check.ts`](packages/scan-core/src/cross-check.ts))
-- **Accuracy measured against known answers.** Before release, each version is tested on the test cases published by the World Wide Web Consortium (W3C) and on pages containing known defects. Results that the engines missed or reported in error are published with those they reported correctly. A change in the recorded results of these tests must be explained in writing before the release checks will pass. ([`corpus/gates.ts`](corpus/gates.ts), [`corpus/ledger/log.md`](corpus/ledger/log.md), [`rule-map/proof.json`](rule-map/proof.json))
-- **A record that can be examined later.** For each page scanned, the result, the date and the versions of the testing engines are entered in a ledger. By default, entries are kept for seven years. Each entry is cryptographically linked to the entry before it, so that an alteration can be detected on verification. An administrator can export the ledger for independent review. A person with full control of the server could replace both the ledger and its checkpoints; a copy held elsewhere would reveal this. ([`packages/db/src/ledger.ts`](packages/db/src/ledger.ts), [`a11yblick.config.ts`](a11yblick.config.ts))
-- **Results are not overstated.** A page that could not be read is recorded as not read, and no result is inferred for it. If an earlier scan read the page, the earlier result remains in the score until the page is read again. A failure is recorded as fixed only when a later scan has read the page, using the same tests, and the failure is no longer present. A score of 100 is shown only when no counted test failed, every page in scope has been read by a completed scan, and no reported Level A or AA question remains unresolved. ([`packages/db/src/store.ts`](packages/db/src/store.ts), [`packages/db/src/standard.ts`](packages/db/src/standard.ts))
-- **Human decisions are attributed.** A result that the engines cannot determine is counted neither as passed nor as failed, and is referred to a person. The decision is recorded with the reviewer's identity and the date. A reviewer may reject a reported failure as incorrect only by giving a written reason. If every failure behind a test is rejected, that test is counted as passed, and the number of such decisions is shown with the score to signed-in users. ([`packages/db/src/store.ts`](packages/db/src/store.ts), [`packages/db/src/views.ts`](packages/db/src/views.ts))
-- **Custody of the records.** The software and its records are held on a server chosen by the organization that runs it. The software sends no usage data to its developer and no findings to an artificial intelligence service. If email is turned on, messages such as alerts pass through an outside mail service. The software is provided under an open-source license, without a subscription, so access to the records does not depend on a contract with a supplier. ([`deploy/compose.base.yml`](deploy/compose.base.yml), [`apps/web/server/utils/mail.ts`](apps/web/server/utils/mail.ts), [`docs/if-the-maintainer-is-unavailable.md`](docs/if-the-maintainer-is-unavailable.md))
-
-Limits of the score. Automated tests can evaluate only part of WCAG 2.1 Levels A and AA. a11yblick identifies the requirements that must be evaluated by a person. A score is evidence of the results of specified tests, on specified pages, on a specified date. It is not a determination that a website conforms to WCAG or satisfies any law, and it is not legal advice.
-
-**What this audit found**
-
-Two high, eight medium, six low and three informational findings. Thirteen are fixed, two are mitigated, three are accepted, and one, low, is open. One of the two high findings was in a version that had not been released. Nobody got past a sign-in, a role or the list of what is public. Not covered: the live server, the containers and the web server in front of them, a real restore, email, the readings from Voicecap, the reading of sitemaps, and timing on the server's own system.
-
-**Overall security assessment, for managers and auditors**
-
-a11yblick is safe to run for its purpose: a private monitor of public websites, on one server, with a small number of known users. It holds no visitors' data and no personal records beyond its users' names, email addresses and activity. The part that opens other people's websites is treated as hostile and holds no keys, and what the public can see is a short list that is tested field by field. Its main gaps are in who can sign in and in how it is looked after, not in its design: there is no second step at sign-in, and one person maintains it.
-
-*What is especially strong or unusual*
-
-- **The part that opens websites holds no secrets.** Pages from other websites run in a separate container, without passwords, keys or the accounts database. Someone who took it over could not sign in or read who the users are. ([`deploy/compose.base.yml`](deploy/compose.base.yml), [`packages/db/src/auth.ts`](packages/db/src/auth.ts))
-- **One guarded way out.** The scanner has no direct connection to the internet. Everything goes through a small proxy that refuses private and internal addresses. The proxy uses no outside packages, so there is no supplier to trust for it. ([`apps/egress-proxy/src/proxy.ts`](apps/egress-proxy/src/proxy.ts), [`packages/net-policy/src/index.ts`](packages/net-policy/src/index.ts))
-- **A score history that shows tampering.** Every score goes into a ledger where each entry is sealed with the one before it. Checkpoints are kept in a second database the scanner cannot open. A changed or missing entry shows when the ledger is verified. ([`packages/db/src/ledger.ts`](packages/db/src/ledger.ts), [`packages/db/migrations/0008_ledger.sql`](packages/db/migrations/0008_ledger.sql))
-- **A database from elsewhere is not trusted.** The app compares the structure of its database with its own before it uses it, and refuses one with parts it did not make. ([`packages/db/src/open.ts`](packages/db/src/open.ts))
-- **Personal data is removed before anything is stored.** Form contents, email addresses and phone numbers are masked in stored code and covered in pictures. Recognising them is by pattern, so a rare form can be missed. ([`packages/scan-core/src/redact.ts`](packages/scan-core/src/redact.ts), [`packages/scan-core/src/page-agent.js`](packages/scan-core/src/page-agent.js))
-- **A page's answers are checked outside the page.** What comes back from a scanned page is held to limits of size and shape before it is used, so a page cannot flood or confuse the scanner that way. ([`packages/scan-core/src/answers.ts`](packages/scan-core/src/answers.ts), [`packages/scan-core/src/hand-over.ts`](packages/scan-core/src/hand-over.ts))
-- **Backups are read back.** A backup is opened and checked after it is written. A restore signs everyone out and turns the public pages off until an admin turns them on. ([`packages/cli/src/ops.ts`](packages/cli/src/ops.ts))
-- **Its own faults are published.** Every audit, with every finding and what was done, is on a public page and in the source. An automatic test refuses a release that leaves a critical or high finding open. ([`security/audits.json`](security/audits.json), [`packages/cli/test/audits.test.ts`](packages/cli/test/audits.test.ts))
-
-*Questions a careful reader asks*
-
-- **One person built this. What if they leave?** The source is open, under a licence that lets anyone run and change it. It uses one server and ordinary parts. A one-page guide says how to keep it running without reading code, and it keeps scanning by itself. Nobody else is yet named to take over, which is a real gap.
-- **Nobody independent has tested its security.** That is so. These audits are the project's own work, by a red team and a blue team on the same side. They are published in full so that others can check them, but they do not replace an outside penetration test.
-- **Could someone quietly improve a score?** Not through the app without a trace: a score comes from a scan, and a person's decision that changes it is recorded. Someone with full control of the server could rewrite both the ledger and its checkpoints. Only a copy kept elsewhere would show that.
-- **What would a break-in expose?** Results about public websites, and the names, email addresses and activity of its users. Passwords are kept only as slow, salted hashes. The server's own files hold the settings, among them any email password.
-
-*Safe today, and worth looking into*
-
-| What | How it stands | What would make it better |
-|---|---|---|
-| **A second step at sign-in** | Sign-in is by email and password, with a lock after wrong tries. There are no public accounts. | Add two-step sign-in or the organization's single sign-on. This is the largest gap. |
-| **A second person** | One maintainer, with written guides for a stand-in. | Name a stand-in who can sign in to the server, and have them carry out a restore once. |
-| **Backups on the same server** | A backup is made every night, on the server itself. Copying it elsewhere is done by hand. | Send a copy to another place automatically. The copy would also protect the ledger's evidence. |
-| **Nothing outside watches it** | It has a status page and its own checks, which cannot report that the whole server is down. | Point an outside monitor at the health address. |
-| **Data is not encrypted by the app** | The databases, pictures and backups are ordinary files on the server. | Use an encrypted disk, and encrypt backups before they leave the server. |
-| **Signed releases and a list of parts** | Updates are started by hand and trust the code host. | Sign each release, check it before installing, and publish a list of the packages it contains. |
-| **One process reads many pages** | Pages scanned at the same time share a process, so a page that stops it interrupts its neighbours. They are tried again. | Give each page a process of its own. |
-| **Parts of a page no engine can see** | Finding 14: a closed part of a page is not tested, and the score does not say so. | List it for a person to check, so that such a page stops at 99.9. |
-| **An outside test** | Six audits by the project itself. | Commission an independent penetration test before the app is relied on more widely. |
-
-- **Audited:** commit `48471b8`; fixes in `587dabc`, committed December 25, 2026 at 15:35 UTC
-- **Scope:** Everything added since the fifth audit, chiefly the rule that 100 means nothing is left to do, the W3C's exceptions, pages that change while they are tested, failures no longer reported, and the public pictures of real pages; and the scanner and the web app around them. Two halves, worked separately.
-- **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app and small hostile pages. No request was sent to a running instance. Blue team: a fix for each finding that is not marked accepted or open. Most of the fixes have a new test of their own, and all of the project's tests were run again. Two of the attack pages were run again against the fixed code. Automated reviews of the fixes then found gaps in those for findings 01, 11 and 12. Those that can be closed are closed, each with a test; finding 01 says what is left.
+**The websites’ scores.** From version 1.0.31, 100 is withheld while anything is unanswered or unfinished. An earlier 100 should be recorded as “no failure reported by automated tests”, and as nothing more.
 
 | # | Severity | Finding | Mitigation | Status |
 |---|---|---|---|---|
@@ -953,43 +460,20 @@ a11yblick is safe to run for its purpose: a private monitor of public websites, 
 | 18 | Informational | **The project's own rules did not list two public counts.** The public summary shows how many pages could not be read or were set aside. The rule that lists what is public did not name those counts. | The rule names them. | Fixed |
 | 19 | Informational | **A picture can be replaced while it is being sent.** If a scan replaces a picture at the moment someone asks for it, that one request can fail. | None. Asking again gives the new picture. | Accepted |
 
-**What was attacked and held:**
-
-- Nobody got past the sign-in, its lock after wrong passwords, or a role.
-- Requests made from another website on behalf of someone signed in were refused.
-- No finding, page address or issue count could be read from the public pages, beyond the real pages a superadmin chose for Proof.
-- A picture's file could not be swapped for a link to another file, a folder or a pipe.
-- A site's text could not turn into a formula in a downloaded spreadsheet.
-- The W3C's exceptions could not be used to hide a failure that is still on the page.
-- An entry in the ledger could not be changed without the verification reporting it.
-- No package in use had a known security advisory.
+Audited: commit `48471b8`; fixes in `587dabc`, committed December 25, 2026 at 15:35 UTC. Scope, method, the attacks that did not succeed and the full assessment: [a11yblick.com/security](https://a11yblick.com/security/).
 
 </details>
 
 <details>
 <summary><strong>December 24, 2026: Fifth red team and blue team audit</strong> (0 critical, 1 high, 5 medium, 3 low, 3 informational; 0 open)</summary>
 
-**Summary of this audit.** 12 findings: 11 fixed, 0 mitigated, 1 accepted (12), 0 still open.
+12 findings: 11 fixed, 0 mitigated, 1 accepted (12), 0 still open.
 
-**What was found** The one high finding was a matter of time: a page of 45 KB could stop the scanner for more than a minute, because the search for email addresses and phone numbers slowed sharply on very long words. Four of the five medium findings were of the same family, where something small sent from outside cost the app a great deal of time or memory. The fifth was a gap in the check for a scan database that had been tampered with, which the audit before had introduced.
+**Found and done.** The one high finding was a small page that could stop the scanner for more than a minute. Four of the five medium ones were alike: something small from outside cost the app much time or memory. Eleven findings were fixed and one informational point was accepted.
 
-**What was fixed** The search for addresses and numbers now takes one pass whatever the text, and gave the same result as before on 60,000 random texts. What a page hands over is measured before it is accepted. Reports from the screen reader service are read by a separate process with a memory limit. The definition of every table in the scan database must be one the app itself makes; anything else is refused.
+**How the app stood.** No hostile page could change a score, a finding or the record of scores. The weakness was availability. The containers and the web server in front of them were not tested.
 
-**What was accepted, reduced or left open** One informational point was accepted: who may see a one-page check is written where the scanner could change it. No finding is open. Not tested: the containers, the web server in front of them, the update script, and the ledger download under load.
-
-**How the app was protected on that date** In every attempt made, nothing a hostile page did could change a score, a finding or the record of scores, even with a third engine newly added. Private addresses were refused by whatever route they were tried, and links for new accounts worked once. The weakness was availability: a small page could stop the scanner for over a minute. That high finding and the five medium ones were fixed.
-
-**What could honestly be recorded about the websites on that date** The engines’ failures on this date can be recorded with confidence, since every attempt to falsify them failed. A 100 meant only that no failure had been reported. Images whose description was a file name had been counted as failures only since earlier the same day, so a score that fell then does not show that the website got worse.
-
-**What the project considers unusual** A third testing engine is run only to question the first two. It can hold a score back and can never raise one. The gap in the earlier fix is recorded here as plainly as any other.
-
-*Written on December 27, 2026, from the record of this audit. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
-
-One high finding: a small hostile page could stop the scanner for more than a minute at a time. Five medium, three low and three informational findings. Eleven are fixed; one, informational, is accepted. Nobody got past a sign-in, a role or the list of what is public, and the third engine could not be made to change a score. Not covered: the containers and the web server in front of them, the update script, and the live status and the ledger download under load.
-
-- **Audited:** commit `b644bb1`; fixes in `308db4f`, committed December 24, 2026 at 22:34 UTC
-- **Scope:** Everything added since the fourth audit: Check one page, the readings from Voicecap, the third engine, the counts of what has been fixed, images full of text, and the real pages on Proof; and the whole of the scanner, the web app and its operations around them. Two halves, worked separately.
-- **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app, a hostile Voicecap server and small hostile pages. No request was sent to a running instance. Blue team: a fix for each finding but the one accepted, with a test for most of them, then the red team's own attempts on the web app repeated against the fixed code; that repeat found one more value that broke a screen, which is fixed too. Automated reviews of the fixes found further gaps in them, chiefly in how an answer leaves a page and in giving up a page that brings the scanner down. Those are closed. The W3C's test cases then caught a fault in one of the fixes before it was released: a page that sent the browser on to another address could have been given that page's results. The browser is now asked which document it shows, and only the one that was opened is read.
+**The websites’ scores.** The failures that the engines reported on this date can be recorded with confidence, since every attempt to falsify them failed. A 100 meant only that no failure had been reported.
 
 | # | Severity | Finding | Mitigation | Status |
 |---|---|---|---|---|
@@ -1006,43 +490,20 @@ One high finding: a small hostile page could stop the scanner for more than a mi
 | 11 | Informational | **A restore could turn the public pages back on.** If the public pages were on when a backup was taken and had been turned off since, a restore turned them on again and did not say so. | A restore leaves them off and says so. | Fixed |
 | 12 | Informational | **Who may see a one-page check is written where the scanner can change it.** A check that belongs to no site is shown only to the person who asked for it. Their email address is kept in the scan database, so a scanner that had been taken over could show a check to someone else. Found by reading only. | Accepted. A scanner that has been taken over can already write false results, and it cannot read accounts or sign-ins. Checks are deleted after a week. | Accepted |
 
-**What was attacked and held:**
-
-- The third engine could not change a score, a finding or the ledger, or cause anything to be recorded as fixed, whatever a page did to it.
-- The fourth audit's high finding was tried again: a page scanned beside a hostile one kept its score and its issues.
-- Names that lead to private addresses, and slow name servers, got a page nowhere.
-- Check one page: twenty hostile addresses were refused; of forty requests at once three were taken, and of 190 in an hour thirty. Another person's check was not to be seen, by an admin either.
-- Voicecap: a redirect was not followed, the token went only to the address that was set, and HTML in what was read did nothing.
-- The public summary and Proof gave the fields they are meant to and no other. Thirteen ways round to private pages were refused.
-- Accounts: a setup link and an invitation each used eight times at once worked once. Many wrong passwords at once were stopped.
-- By reading only: the ledger cannot be shortened or rewritten without its check saying so, and the pull-request check gives its browser no token.
+Audited: commit `b644bb1`; fixes in `308db4f`, committed December 24, 2026 at 22:34 UTC. Scope, method, the attacks that did not succeed and the full assessment: [a11yblick.com/security](https://a11yblick.com/security/).
 
 </details>
 
 <details>
 <summary><strong>December 24, 2026: Fourth red team and blue team audit</strong> (0 critical, 1 high, 6 medium, 4 low, 3 informational; 0 open)</summary>
 
-**Summary of this audit.** 14 findings: 14 fixed, 0 mitigated, 0 accepted, 0 still open.
+14 findings: 14 fixed, 0 mitigated, 0 accepted, 0 still open.
 
-**What was found** The high finding struck at the purpose of the app. One hostile page could use up the scanner’s connections, a page tested beside it was then incomplete, and a failure on that second page was recorded as fixed when it was not. Six medium findings followed from asking what a scanned page, or a scanner that had been taken over, could send back: accounts copied into a backup through a link, requests and stored text without limit, forged answers from the scanner’s helper, and an address or phone number kept as part of a name.
+**Found and done.** The high finding struck at the purpose of the app: a hostile page could cause a failure on another page to be recorded as fixed when it was not. It was corrected, with a test that fails on the earlier code. All fourteen findings were fixed.
 
-**What was fixed** All fourteen findings were fixed. Each page has its own share of connections, and a page that was refused one is recorded as failed and closes no issue. A backup refuses anything that is not a plain file and checks what it copied. What comes from a page has limits on its size and is checked for its form. Addresses and numbers are masked in names as well as in text.
+**How the app stood.** Around that fault the protections held: no role could exceed its rights, and sixteen spellings of private addresses led nowhere. The containers were not tested.
 
-**What was accepted, reduced or left open** No finding was accepted or left open. Several things were not tested and were said not to be: the containers, a page that forges a clean result for itself, embedded frames that forge an engine’s answers, a browser that hangs, and the timing of sign-in.
-
-**How the app was protected on that date** This audit found the most serious fault of the early versions: a page could use up the scanner’s connections, and a failure elsewhere was then recorded as repaired. It was fixed, with a test that fails on the earlier code. Around it the protections held. Thirteen kinds of request from other sites were refused, no role could exceed its rights, and sixteen spellings of private addresses led nowhere.
-
-**What could honestly be recorded about the websites on that date** What was reported as failing can be recorded as failing. What was reported as fixed before this audit deserves more care: under the conditions of finding 01 a repair could have been recorded that had not happened. A later scan that read the page settles the point. A 100 on this date also took no account of images described only by a file name, because that check did not exist yet.
-
-**What the project considers unusual** Failure to read a page is never treated as good news: an issue stays open unless the page was properly read and the fault is gone. This audit found the exception to that rule, and closed it.
-
-*Written on December 27, 2026, from the record of this audit. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
-
-One high finding: a hostile page could make the scanner record another page's failure as fixed. Six medium, four low and three informational findings. All fourteen are fixed. Held: requests from other sites, access between roles, the public pages, addresses of private networks, and formulas in CSV files. Not covered: the containers and the Linux sandbox, a page that forges its own clean result, frames that forge an engine's answers, a hung browser, and the timing of sign-in.
-
-- **Audited:** commit `e0ddd75`; fixes in `fce0a22`, committed December 24, 2026 at 17:28 UTC
-- **Scope:** The whole repository at version 1.0.18 with the changes made since: alert emails, the CSV of Needs review, and http addresses on https sites. Two halves, worked separately: the web app with its operations (accounts, downloads, backup, restore, the command line, the pull-request check), and the scanner with everything a scanned page can send it.
-- **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, against a copy of the built app and against small hostile pages. No request was sent to a running instance. Blue team: a test that fails on the old code for the findings that could be given one, then the fix, then the red team's own attempts repeated against the fixed code. An automated review of the first fixes found five gaps in them; those are closed, and what is written here is the result.
+**The websites’ scores.** What was reported as failing can be recorded as failing. What was reported as fixed before this audit deserves more care, and a later scan that read the page settles the point.
 
 | # | Severity | Finding | Mitigation | Status |
 |---|---|---|---|---|
@@ -1061,44 +522,20 @@ One high finding: a hostile page could make the scanner record another page's fa
 | 13 | Informational | **The pull-request check ran the browser without its sandbox.** The check opens a pull request's pages on the build machine, and did so with the browser's sandbox off. | The sandbox is used wherever the machine allows it, and the log says so where it does not. The instructions say to use GitHub's own runners and never pull_request_target. | Fixed |
 | 14 | Informational | **The host of an embedded frame was stored as it came.** The host name shown for a failure inside a frame was neither masked nor limited. | It is masked and has at most 253 characters, the longest a host name can be. | Fixed |
 
-**What was attacked and held:**
-
-- Requests from other sites: thirteen kinds were tried against a signed-in person, and all were refused.
-- Roles: an auditor could not download, rescan or decide; an admin who is not a superadmin could not do what is a superadmin's.
-- The public pages gave the fields they are meant to and no other.
-- Side files of the databases replaced by links: every attempt failed.
-- Sixty bulk verdicts at once, over 40,000 items: the longest anyone else waited was 80 milliseconds.
-- A formula in a CSV cell was made plain text, and hostile text in a pull-request report did nothing.
-- Private addresses: sixteen spellings, a name with a public and a private address, and port 22 were refused.
-- A page of 2,000 images with 400 attributes each, and one with 20,000 email addresses, were given up at their limits, and the scanner went on.
-- By reading only: database queries take their values apart from their text, alert emails are limited, the scanner's proxy connects to the address it checked, compressed sitemaps have a size limit, and measurements of contrast and focus never score.
+Audited: commit `e0ddd75`; fixes in `fce0a22`, committed December 24, 2026 at 17:28 UTC. Scope, method, the attacks that did not succeed and the full assessment: [a11yblick.com/security](https://a11yblick.com/security/).
 
 </details>
 
 <details>
 <summary><strong>December 22, 2026: Third red team and blue team audit</strong> (0 critical, 0 high, 2 medium, 3 low, 2 informational; 0 open)</summary>
 
-**Summary of this audit.** 7 findings: 7 fixed, 0 mitigated, 0 accepted, 0 still open.
+7 findings: 7 fixed, 0 mitigated, 0 accepted, 0 still open.
 
-**What was found** The two medium findings were about one user of a shared resource harming the rest. A very large page could still hold the scanner past its time limit, although the second audit had set that limit, because one long calculation could not be interrupted. And one signed-in person could hold up the app for everyone by asking for many large reports at once: 60 requests kept others waiting for up to 38 seconds. The smaller findings included a backup that other accounts on the server could read.
+**Found and done.** There was no critical or high finding. The two medium ones were about one user or page holding up everyone else: a very large page could hold the scanner past its time limit, and one person could slow the app with many large reports. All seven findings were fixed.
 
-**What was fixed** All seven findings were fixed. The long calculation runs in a thread of its own that can be stopped, with a limit on its memory. Large requests take turns, with a limit for each account. Issue numbers no longer show in the time an answer takes, attempts to sign in are limited across related networks, and backups are readable by their owner only.
+**How the app stood.** Access control was the strongest part. Fifteen kinds of request for a website the person had not been given were answered as if it did not exist. Five areas were read and not attacked.
 
-**What was accepted, reduced or left open** No finding was accepted or left open. Five areas were examined by reading the code and not by attack: setup links, the restoring of accounts, the serving of page pictures, the build’s permissions, and the landing site’s rules for content.
-
-**How the app was protected on that date** Access control was the strongest part. Fifteen kinds of request against a website the person had not been given were each answered as if it did not exist, and a role made smaller counted from the next request. Text from scanned pages stayed text, on screen and in spreadsheets. No finding was critical or high, and all seven were fixed.
-
-**What could honestly be recorded about the websites on that date** The scores of this date rest on two engines and on the pages they could read. The faults found here could delay a scan or leave a very large page unread. None was found that would have turned a failure into a pass. 100 meant that no failure had been reported, whatever still waited for a person.
-
-**What the project considers unusual** A person who asks for a site they were not given cannot learn that it exists. The audit went further and measured whether the time of an answer gave it away; for issue numbers it did, and that was corrected.
-
-*Written on December 27, 2026, from the record of this audit. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
-
-No critical or high finding. Two medium, three low and two informational findings, all fixed. Held: access between sites and roles, sign-out and role changes taking effect at once, invitations, the address a sign-in leads to, page text shown in the app and in CSV files, and the public pages. The containers were run in a local Docker VM (arm64) with the memory limits of the live server: the scanner found all 20 issues planted in the demo site, and the flood of finding 02 left the web app at 315 of its 512 MB.
-
-- **Audited:** commit `1be91c9`; fixes in `f4d3d5c`, committed December 22, 2026 at 20:50 UTC
-- **Scope:** The whole repository at version 1.0.4 with the dependency updates of 1.0.5. Most attention went to what changed since the second audit, to whether its fixes hold, and to what one signed-in account can do to everyone else.
-- **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, with large invented pages for the scanner and a copy of the built app holding an invented site of 4,000 pages. No request was sent to a running instance. Blue team: a fix for each finding, and the attempts on 01 to 04 repeated against the fixed code. Findings 01, 02, 04 and 05 have tests of their own. A second review, of the fixes themselves, found four gaps in those for 02 and 04; they are closed, and what is written here is the result.
+**The websites’ scores.** The faults could delay a scan or leave a very large page unread. None was found that would have turned a failure into a pass.
 
 | # | Severity | Finding | Mitigation | Status |
 |---|---|---|---|---|
@@ -1110,44 +547,20 @@ No critical or high finding. Two medium, three low and two informational finding
 | 06 | Informational | **A stored page address became a link whatever it was.** A page's address was made a link without a look at its scheme. The crawler stores only web addresses, but a scanner that had been taken over could write a `javascript:` one. The app's content security policy should stop such a script from running. | Only http and https addresses become links; any other is shown as text. | Fixed |
 | 07 | Informational | **The scanner had no processor limit, though the design said it had.** The design promises processor and memory limits for the scanner's container. It had only the memory limit. The web app and the egress proxy had no limit on processes. | The scanner has half of a container's usual share, so the web app comes first when the server is busy; a share and not a ceiling, so that an idle server is used in full. The other two containers have a limit on processes. The design says what is there. | Fixed |
 
-**What was attacked and held:**
-
-- Access between sites: an editor and an auditor of one site tried fifteen kinds of request against another (site, record, report, settings, downloads, pictures, scans, decisions, deletion). Each was answered as if the site did not exist, and the admin screens were refused.
-- Roles: an auditor could not download, scan, decide or change settings on their own site; an admin could not list or invite people, make themselves a superadmin, or change the public summary.
-- Taking access away: a role made smaller and an account disabled both counted from the next request.
-- Invitations: one link used three times at once made one account, and only a hash of the link is stored.
-- Where a sign-in leads: twelve hostile addresses all stayed inside the app.
-- Text from scanned pages: a script tag in a stored snippet was shown as text, and a spreadsheet formula was made plain text in the CSV file.
-- A page with 5,000 failing elements: it was scanned in 9 seconds and held nothing up.
-- The public summary, read again and timed: it is answered from its copy in about a millisecond.
-- Read only: setup links, restoring accounts, the serving of page pictures, the build's permissions and its pinned actions, and the landing site's content security policy.
+Audited: commit `1be91c9`; fixes in `f4d3d5c`, committed December 22, 2026 at 20:50 UTC. Scope, method, the attacks that did not succeed and the full assessment: [a11yblick.com/security](https://a11yblick.com/security/).
 
 </details>
 
 <details>
 <summary><strong>December 21, 2026: Second red team and blue team audit</strong> (0 critical, 0 high, 2 medium, 4 low, 3 informational; 0 open)</summary>
 
-**Summary of this audit.** 9 findings: 9 fixed, 0 mitigated, 0 accepted, 0 still open.
+9 findings: 9 fixed, 0 mitigated, 0 accepted, 0 still open.
 
-**What was found** The second audit asked what a hostile website could do to the scanner. One page with an endless loop could hold it for good, and so stop the scans of every site. A site that invents links could fill the database and slow the scanner. Among the smaller findings, an email address written in an encoded form was kept in stored text, and some build tools had published weaknesses.
+**Found and done.** This audit asked what a hostile website could do to the scanner. A page with an endless loop could hold it for good, and a website that invents links could fill the database. All nine findings were fixed, and so were the two that the first audit had left open.
 
-**What was fixed** All nine findings were fixed, and so were the two that the first audit had left open. Everything done with one page now has a limit of five minutes, after which the page is recorded as failed and never as repaired. The list of links has a limit. Encoded addresses are masked, live connections are limited, and the build tools were updated.
+**How the app stood.** The sign-in, the role checks, the scanner’s restricted way out and the chained record of scores were in place and were attacked. The containers had not yet run on a server.
 
-**What was accepted, reduced or left open** No finding was accepted or left open. The new container images had been run only on the maintainer’s own computer, and not yet on a server.
-
-**How the app was protected on that date** On the day of version 1.0.0 the main barriers were in place and were attacked: the sign-in gate, a role check on every route, the rules for the scanner’s way out, and a chained record of scores verified against checkpoints that the scanner cannot open. No finding was critical or high, and all nine were fixed. The containers had not yet run on a server, so their protection there was still untested.
-
-**What could honestly be recorded about the websites on that date** This is the first date from which scores carry a seal, so a later change to one would show. The scores can be recorded as results of automated tests by two engines. Version 1.0.0 was released that same day, and the software had not yet been run for any length of time.
-
-**What the project considers unusual** The ledger of scores was already in place: each entry is sealed with the one before it, and the seals are also noted in a database that the scanner cannot open. In a trial the scanner found the 20 faults planted in a demonstration site and reported nothing else.
-
-*Written on December 27, 2026, from the record of this audit. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
-
-No critical or high finding in the software that runs. Two medium, four low and three informational findings, all fixed; the two findings the first audit left open are fixed as well. The new container images were built and run in a local Docker VM (arm64), where the scanner found all 20 issues planted in the demo site and nothing else; they have not been on a server yet.
-
-- **Audited:** commit `d91fe13`; fixes in `e31d3c7`, committed December 21, 2026 at 21:29 UTC
-- **Scope:** The whole repository at version 1.0.1, with most attention on what the first audit did not try: what a hostile page can do to the scanner's time, memory and disk, what is left in stored snippets, the dependencies of the build, and the two findings the first audit left open.
-- **Method:** Red team: a read of the source, then an attempt at each lead on the auditor's own machine, with small hostile pages, a filled crawl list and a local copy of the built app. No request was sent to a running instance. Blue team: a fix for each finding. Findings 01 to 05 and 07 to 09 each have a test that fails on the old code and passes on the new; 06 is checked by pnpm audit.
+**The websites’ scores.** This is the first date from which scores are sealed in the ledger, so that a later change to an entry shows. The software had not yet run for any length of time.
 
 | # | Severity | Finding | Mitigation | Status |
 |---|---|---|---|---|
@@ -1161,43 +574,20 @@ No critical or high finding in the software that runs. Two medium, four low and 
 | 08 | Informational | **A page number without end broke a list.** Asking for page 1e300 of a list made the request fail with a server error (signed-in people only). | Page numbers have an upper bound; past the end, a list is empty. | Fixed |
 | 09 | Informational | **The audit log named the wrong role for an account made on the server.** a11yblick admin create makes a superadmin, and the audit log said admin. | It says superadmin. Entries already written are not changed. | Fixed |
 
-**What was attacked and held:**
-
-- The access gate: thirteen addresses that try to reach the API or a screen through the exception for the app's own assets (dot segments, encoded and doubled slashes, backslashes, the framework's error page) gave a visitor nothing.
-- A scan database replaced by a link to the accounts database, as a worker that broke out of its browser might leave: opening it fails, the change is rolled back, and the accounts database keeps its own tables.
-- Sign-in: the lock on an account, the limit for an address, the same answer for a wrong password and an unknown address.
-- Authorization on every API route, and the Origin and token checks on every change, read again.
-- SQL: every value is bound. No page or component writes unescaped HTML, and no command is built from text.
-- The egress proxy's address rules, and the connection to the address that was checked.
-- The scan ledger: append-only, hash-chained, and verified against checkpoints the worker cannot open.
-- Sitemaps and robots.txt: limits on size, time and number, and no pattern that a hostile file can make slow.
+Audited: commit `d91fe13`; fixes in `e31d3c7`, committed December 21, 2026 at 21:29 UTC. Scope, method, the attacks that did not succeed and the full assessment: [a11yblick.com/security](https://a11yblick.com/security/).
 
 </details>
 
 <details>
 <summary><strong>December 20, 2026: First red team and blue team audit</strong> (0 critical, 0 high, 2 medium, 7 low, 5 informational; 0 open)</summary>
 
-**Summary of this audit.** 14 findings: 13 fixed, 1 mitigated (01), 0 accepted, 0 still open.
+14 findings: 13 fixed, 1 mitigated (01), 0 accepted, 0 still open.
 
-**What was found** The first audit read the whole app before its first release. It found no way to read another person’s data. The two medium findings were both about sign-in: someone who only knew an address could keep its account locked, and a link to the real sign-in page could send a person on to a false one. Among the smaller findings, the switch for the public page was stored where the scanner could change it, and an administrator’s notices were marked as read by opening a page.
+**Found and done.** The first audit read the whole app before its release and found no way to read another person’s data. The two medium findings concerned sign-in. Thirteen of fourteen findings are fixed. One is reduced: an outsider can still cause an account to be locked for a time.
 
-**What was fixed** A sign-in can lead only to the app itself, which is tested with thirteen hostile addresses. The switch for the public page moved to the database the scanner cannot open. Attempts that are refused no longer fill the audit log, and the size of a request is limited. Two findings were left open here and closed by the second audit.
+**How the app stood.** Passwords were stored with Argon2id, every route checked session and role, and the scanner ran without keys in a container whose only way out refuses private addresses.
 
-**What was accepted, reduced or left open** One risk was accepted in part. An outsider can still cause an account to be locked, for up to an hour at a time, because without a lock passwords could be guessed without limit. An administrator can lift a lock.
-
-**How the app was protected on that date** The foundations were laid before release: passwords stored with Argon2id, links and sessions kept only as hashes, a session and role check on every route, and a scanner without secrets, shut in a container whose only way out refuses private addresses. No finding was critical or high. Thirteen of fourteen were fixed. The remaining one, that an outsider can cause an account to be locked for a time, was reduced and explained.
-
-**What could honestly be recorded about the websites on that date** Little should be recorded from this date. The software had not been released, its scores were trial runs, and they were not yet sealed in a ledger. They show that scanning had begun and what it reported, and no conclusion about a website should rest on them alone.
-
-**What the project considers unusual** The scanner was built from the start as if every website it opens were hostile. It runs without keys, cannot open the accounts database, and reaches the internet only through a proxy that refuses private addresses.
-
-*Written on December 27, 2026, from the record of this audit. “Unusual” is the project’s own judgment; it has made no survey of similar software.*
-
-No critical or high finding. Two medium and seven low findings; all nine are fixed or mitigated in this release. One residual risk is accepted and stated.
-
-- **Audited:** commit `1ff0ebb`; fixes in `efba658`, committed December 20, 2026 at 17:50 UTC
-- **Scope:** The whole repository at the audited commit: the web app's access gate and every API route, the new public summary, accounts and sessions, the worker and its egress proxy, SQL and CSV handling, the compose stack and proxy configurations, the static landing site and the build pipeline.
-- **Method:** Red team: an adversarial read of the source, each finding traced end to end through the code before it was reported. No request was sent to a running instance. Blue team: a fix for each finding, with a test that fails on the old code where a test can show it.
+**The websites’ scores.** Little should be recorded from this date. The scores were trial runs of unreleased software and were not yet sealed in the ledger.
 
 | # | Severity | Finding | Mitigation | Status |
 |---|---|---|---|---|
@@ -1216,19 +606,7 @@ No critical or high finding. Two medium and seven low findings; all nine are fix
 | 13 | Informational | **Images and build actions are pinned by tag, not by digest.** The base images and the GitHub Actions used in CI are named by version tag. A tag can be moved by its publisher. | Not changed in that release. Fixed on December 21, 2026 (second audit): the base images are named by digest and the GitHub Actions by commit, and Dependabot proposes the newer ones. | Fixed |
 | 14 | Informational | **The sign-in limit counts single addresses.** An attacker with a whole IPv6 network has as many addresses as they like; only the lock on the account then holds. | Not changed in that release. Fixed on December 21, 2026 (second audit): the limit counts an IPv6 address by its /64 network, the block one customer is given. | Fixed |
 
-**What was attacked and held:**
-
-- The access gate: every route needs a session except the few named ones; odd forms of an address (trailing slash, capitals, encoded characters, dot segments) are refused, not let through.
-- Authorization: every API route checks the session, the site or the admin role; a site someone was not given is indistinguishable from one that does not exist.
-- Cross-site requests: Origin and a per-session token on every change, compared in constant time.
-- Accounts: Argon2id; 256-bit tokens stored only as hashes; the same answer and the same time for a wrong password and an unknown address; sessions end on password change and on disabling.
-- SQL: every value is bound; sorting is by lookup, never by concatenation.
-- CSV downloads: formula prefixes are neutralized and file names are made safe.
-- The worker's way out: private, loopback, link-local and metadata addresses are refused on the resolved address, whatever form they are written in; the connection goes to the address that was checked, so DNS rebinding fails; ports 80 and 443 only.
-- The browser: no implicit proxy bypass, no WebRTC, no service workers; the sandbox is proven before any scan.
-- The worker's container: no secrets in its environment, no accounts volume, capabilities dropped, read-only root, an internal network only.
-- The public summary against an anonymous visitor: no finding, page address, count of issues or person leaks, in the data or in the page's own payload.
-- The landing site: a strict content security policy, no cookies, nothing loaded from anyone else.
+Audited: commit `1ff0ebb`; fixes in `efba658`, committed December 20, 2026 at 17:50 UTC. Scope, method, the attacks that did not succeed and the full assessment: [a11yblick.com/security](https://a11yblick.com/security/).
 
 </details>
 

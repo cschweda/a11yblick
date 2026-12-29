@@ -11,6 +11,11 @@ export const ACCOUNT: { part: "found" | "fixed" | "left" | "app" | "record" | "u
   { part: "record", title: "What could honestly be recorded about the websites on that date" },
   { part: "unusual", title: "What the project considers unusual" },
 ];
+/** What is shown of an audit before anything is opened: three short paragraphs, each under its lead. */
+export type Brief = [string, string, string];
+export const BRIEF = ["Found and done", "How the app stood", "The websites’ scores"] as const;
+/** Security faults found and corrected outside an audit, with what was done about each. */
+export interface Between<F> { id: string; date: string; title: string; version: string; fixed: string; fixedAt: string; brief: string[]; findings: F[] }
 /** Where each finding stands, counted, those not fixed by number. */
 export function standing(findings: { id: string; status: string }[]): string {
   const of = (status: string) => findings.filter((f) => f.status === status);

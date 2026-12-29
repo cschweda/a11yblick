@@ -5,8 +5,8 @@
 // Netlify runs exactly this (netlify.toml). The numbers on the pages are
 // read from rule-map/proof.json, which the accuracy gates write, and the
 // "What's new" page is CHANGELOG.md: nothing here is typed twice.
-import { ACCOUNT, standing } from "../../../security/account.ts";
-import type { Account } from "../../../security/account.ts";
+import { ACCOUNT, BRIEF, standing } from "../../../security/account.ts";
+import type { Account, Between } from "../../../security/account.ts";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -293,10 +293,13 @@ const news = latest(readFileSync(`${ROOT}CHANGELOG.md`, "utf8"), 3);
 
 interface Finding { id: string; severity: string; title: string; finding: string; mitigation: string; status: string; where: string }
 interface Assessment { purpose: { lead: string; points: { title: string; what: string; where: string }[]; limit: string }; summary: string; strengths: { title: string; what: string; where: string }[]; concerns: { concern: string; answer: string }[]; watch: { title: string; now: string; next: string }[] }
-interface Audit { id: string; date: string; number: number; title: string; audited: string; fixed: string | null; fixedAt?: string; account: Account; scope: string; method: string; result: string; findings: Finding[]; held: string[]; assessment?: Assessment }
+interface Audit { id: string; date: string; number: number; title: string; audited: string; fixed: string | null; fixedAt?: string; brief: string[]; account: Account; scope: string; method: string; result: string; findings: Finding[]; held: string[]; assessment?: Assessment }
 const audits = [...(JSON.parse(readFileSync(`${ROOT}security/audits.json`, "utf8")) as { audits: Audit[] }).audits].sort((a, b) => b.date.localeCompare(a.date) || b.number - a.number);
+const between = (JSON.parse(readFileSync(`${ROOT}security/audits.json`, "utf8")) as { between: Between<Finding>[] }).between;
 const countOf = (a: Audit, severity: string) => a.findings.filter((f) => f.severity === severity).length;
-const openOf = (a: Audit) => a.findings.filter((f) => f.status === "Open").length;
+const openOf = (a: { findings: Finding[] }) => a.findings.filter((f) => f.status === "Open").length;
+/** Of the audits and of what was found between them. */
+const openNow = [...audits, ...between].reduce((n, a) => n + openOf(a), 0);
 
 const WRAP = 'class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen"';
 const CAPTION = 'class="label" style="text-align:left;padding:0.75rem 0 0.25rem"';
@@ -305,7 +308,7 @@ const SEVERITIES = ["Critical", "High", "Medium", "Low", "Informational"] as con
 const recentAudits = `<section class="plain" id="audits" aria-labelledby="audits-h">
 <p class="label">Security</p>
 <h2 id="audits-h">Recent security audits</h2>
-<p class="lede" style="margin-top:1rem">The project has audited its own security ${audits.length} times since ${day(audits.at(-1)!.date)}. ${audits.reduce((n, a) => n + openOf(a), 0) === 0 ? "No finding is open." : `${plural(audits.reduce((n, a) => n + openOf(a), 0), "finding")} open.`} No outside firm has audited the software.</p>
+<p class="lede" style="margin-top:1rem">The project has audited its own security ${audits.length} times since ${day(audits.at(-1)!.date)}. ${openNow === 0 ? "No finding is open." : `${plural(openNow, "finding")} open.`} No outside firm has audited the software.</p>
 <div ${WRAP} style="margin-top:1.25rem">
 <table data-uncounted="numbered">
 <caption ${CAPTION}>The ${Math.min(5, audits.length)} newest audits, and the findings of each by severity</caption>
@@ -1175,10 +1178,13 @@ ${exceptions.map((e) => `<h3>${esc(e.title)}</h3>
 
 /** The files behind a finding or a strength, as links to the source it was fixed in. */
 const filesOf = (where: string, a: Audit) => where.split(",").map((w) => w.trim()).filter(Boolean).map((w) => (isFile(w) ? `<a href="${src(w, a.fixed ?? undefined)}"><code>${esc(w)}</code></a>` : `<code>${esc(w)}</code>`)).join(", ");
-/** The audit's own summary, first in its block. */
-const accountOf = (a: Audit) => `<h2 style="margin-top:0;font-size:1.5rem">Summary of the audit of ${day(a.date)}</h2>
+/** Three short paragraphs, first in an audit's block. */
+const briefOf = (a: Audit) => `<h2 style="margin-top:0;font-size:1.5rem">Summary of the audit of ${day(a.date)}</h2>
 <p><strong>${standing(a.findings)}</strong></p>
-<div class="twocol">
+${a.brief.map((text, n) => `<p><strong>${BRIEF[n]}.</strong> ${esc(text)}</p>`).join("\n")}`;
+const rowsOf = (findings: Finding[], commit?: string) => findings.map((f) => `<tr><td>${esc(f.id)}</td><td>${esc(f.severity)}</td><th scope="row"><strong>${esc(f.title)}.</strong> <span style="font-weight:400">${esc(f.finding)}</span><div class="small" style="font-weight:400;overflow-wrap:anywhere">${(f.where ?? "").split(",").map((w) => w.trim()).filter(Boolean).map((w) => (isFile(w) ? `<a href="${src(w, commit)}"><code>${esc(w)}</code></a>` : `<code>${esc(w)}</code>`)).join(", ")}</div></th><td>${esc(f.mitigation)}</td><td class="finding-status" data-status="${esc(f.status)}">${esc(f.status)}</td></tr>`).join("\n");
+/** The audit's own account, in its full record. */
+const accountOf = (a: Audit) => `<div class="twocol">
 ${ACCOUNT.map(({ part, title }) => `<div><h3>${title}</h3>\n<p>${esc(a.account[part])}</p></div>`).join("\n")}
 ${a.account.since ? `<div><h3>Since then</h3>\n<p>${esc(a.account.since)}</p></div>` : ""}
 </div>
@@ -1227,11 +1233,41 @@ const security = page(
 <p>In the first part of an audit (the “red team”), the code is examined as an attacker would examine it, and each weakness is recorded. In the second (the “blue team”), each finding is corrected, mitigated or accepted with a reason, and where practicable a test is added that fails on the earlier code. To report a vulnerability, see <a href="${src("SECURITY.md")}">SECURITY.md</a>.</p>
 </div>
 </div>
+<section aria-labelledby="between-h" style="padding:1rem 0 2rem">
+<h2 id="between-h">Security fixes between audits</h2>
+<p>Faults found outside a red team and blue team audit, for example by an automated review of new code, with what was done about each and where it stands.</p>
+${between.map((b) => `<h3 style="margin-top:1.5rem">${day(b.date)}: ${esc(b.title)}</h3>
+<p class="small">Version ${esc(b.version)}, <a href="${REPO}/commit/${esc(b.fixed)}">commit <code>${esc(b.fixed)}</code></a></p>
+<p><strong>${standing(b.findings)}</strong></p>
+${b.brief.map((text) => `<p>${esc(text)}</p>`).join("\n")}
+<div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+<table data-uncounted="numbered">
+<caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">Findings and mitigations, ${day(b.date)}, outside an audit</caption>
+<thead><tr><th scope="col">#</th><th scope="col">Severity</th><th scope="col">Finding</th><th scope="col">Mitigation</th><th scope="col">Status</th></tr></thead>
+<tbody>
+${rowsOf(b.findings, b.fixed)}
+</tbody>
+</table>
+</div>`).join("\n")}
+</section>
+<h2 style="margin-bottom:1rem">Red team and blue team audits</h2>
 ${audits
   .map(
     (a, i) => `<details class="audit"${i === 0 ? " open" : ""}>
 <summary><span class="label">${day(a.date)}</span><span class="audit-title">${esc(a.title)}</span><span class="audit-tally">${countOf(a, "Critical")} critical · ${countOf(a, "High")} high · ${countOf(a, "Medium")} medium · ${countOf(a, "Low")} low · ${countOf(a, "Informational")} informational · ${openOf(a)} open</span></summary>
 <div class="audit-body">
+${briefOf(a)}
+<div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+<table data-uncounted="numbered">
+<caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">Findings and mitigations, audit of ${day(a.date)}</caption>
+<thead><tr><th scope="col">#</th><th scope="col">Severity</th><th scope="col">Finding</th><th scope="col">Mitigation</th><th scope="col">Status</th></tr></thead>
+<tbody>
+${rowsOf(a.findings, a.fixed ?? undefined)}
+</tbody>
+</table>
+</div>
+<details style="margin-top:1.5rem">
+<summary style="cursor:pointer;font-weight:700;padding:0.75rem 0">Full record of this audit: scope, method, assessment and the attacks that did not succeed</summary>
 ${accountOf(a)}
 ${a.assessment ? purposeOf(a.assessment, a) : ""}
 <div class="flow2">
@@ -1243,19 +1279,11 @@ ${a.assessment ? purposeOf(a.assessment, a) : ""}
 </ul>
 </div>
 ${a.assessment ? assessed(a.assessment, a) : ""}
-<div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
-<table data-uncounted="numbered">
-<caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">Findings and mitigations, audit of ${day(a.date)}</caption>
-<thead><tr><th scope="col">#</th><th scope="col">Severity</th><th scope="col">Finding</th><th scope="col">Mitigation</th><th scope="col">Status</th></tr></thead>
-<tbody>
-${a.findings.map((f) => `<tr><td>${esc(f.id)}</td><td>${esc(f.severity)}</td><th scope="row"><strong>${esc(f.title)}.</strong> <span style="font-weight:400">${esc(f.finding)}</span><div class="small" style="font-weight:400;overflow-wrap:anywhere">${(f.where ?? "").split(",").map((w) => w.trim()).filter(Boolean).map((w) => (isFile(w) ? `<a href="${src(w, a.fixed ?? undefined)}"><code>${esc(w)}</code></a>` : `<code>${esc(w)}</code>`)).join(", ")}</div></th><td>${esc(f.mitigation)}</td><td class="finding-status" data-status="${esc(f.status)}">${esc(f.status)}</td></tr>`).join("\n")}
-</tbody>
-</table>
-</div>
 <h2 style="margin-top:2rem;font-size:1.5rem">Attacks that did not succeed</h2>
 <ul class="list flow2">
 ${a.held.map((line) => `<li>${esc(line)}</li>`).join("\n")}
 </ul>
+</details>
 </div>
 </details>`,
   )
@@ -1345,7 +1373,7 @@ ${proof.act.ibm ? `<li><strong>IBM’s engine, the cross-check:</strong> ${wrong
   {
     id: "security",
     q: "Has its security been tested, and by whom?",
-    a: `<p>It has been tested by the project itself, not by an outside firm. The ${audits.length} audits to date recorded ${plural(auditTally("Critical"), "critical finding")}, ${plural(auditTally("High"), "high")} and ${plural(auditTally("Medium"), "medium")}, as well as lesser ones. ${audits.reduce((n, a) => n + openOf(a), 0) === 0 ? "No finding is open" : `Findings still open: ${audits.reduce((n, a) => n + openOf(a), 0)}`}.</p>`,
+    a: `<p>It has been tested by the project itself, not by an outside firm. The ${audits.length} audits to date recorded ${plural(auditTally("Critical"), "critical finding")}, ${plural(auditTally("High"), "high")} and ${plural(auditTally("Medium"), "medium")}, as well as lesser ones. ${openNow === 0 ? "No finding is open" : `Findings still open: ${openNow}`}.</p>`,
     check: `<a href="/security/">Every finding</a> is published, with the action taken.`,
   },
   {

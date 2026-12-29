@@ -7,8 +7,8 @@
 // The same file feeds the app's Security page and a11yblick.com/security/, so
 // the three cannot disagree. Newest first; the newest is open, the others
 // are folded.
-import { ACCOUNT, standing } from "../security/account.ts";
-import type { Account } from "../security/account.ts";
+import { BRIEF, standing } from "../security/account.ts";
+import type { Account, Between, Brief } from "../security/account.ts";
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -49,6 +49,8 @@ export interface Audit {
   result: string;
   findings: Finding[];
   held: string[];
+  /** what every reader sees; the account and the assessment are in the full record */
+  brief: Brief;
   account: Account;
   assessment?: Assessment;
 }
@@ -60,6 +62,7 @@ const START = "<!-- audits:start (written by pnpm audits:sync from security/audi
 const END = "<!-- audits:end -->";
 
 export const loadAudits = (): Audit[] => [...(JSON.parse(readFileSync(AUDITS_FILE, "utf8")) as { audits: Audit[] }).audits].sort((a, b) => b.date.localeCompare(a.date) || b.number - a.number);
+export const loadBetween = (): Between<Finding>[] => (JSON.parse(readFileSync(AUDITS_FILE, "utf8")) as { between: Between<Finding>[] }).between;
 export const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 export const tally = (audit: Audit) => {
   const count = (severity: string) => audit.findings.filter((f) => f.severity === severity).length;
@@ -69,86 +72,42 @@ export const tally = (audit: Audit) => {
 
 const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\n/g, " ");
 
-/** A path as a link to the file; anything else as it is. */
-const sources = (where: string) => where.split(",").map((part) => part.trim()).filter(Boolean).map((file) => (/^[\w@.\-\[\]/]+$/.test(file) ? `[\`${file}\`](${file.replace(/\[/g, "%5B").replace(/\]/g, "%5D")})` : file)).join(", ");
-
-function purposeSection({ purpose: p }: Assessment): string {
-  return `**Purpose, evidence and limits of the score**
-
-${p.lead}
-
-${p.points.map((s) => `- **${s.title}.** ${s.what} (${sources(s.where)})`).join("\n")}
-
-${p.limit}
-
-**What this audit found**
-
-`;
-}
-
-function assessmentSection(a: Assessment): string {
-  return `**Overall security assessment, for managers and auditors**
-
-${a.summary}
-
-*What is especially strong or unusual*
-
-${a.strengths.map((s) => `- **${s.title}.** ${s.what} (${sources(s.where)})`).join("\n")}
-
-*Questions a careful reader asks*
-
-${a.concerns.map((c) => `- **${c.concern}** ${c.answer}`).join("\n")}
-
-*Safe today, and worth looking into*
-
-| What | How it stands | What would make it better |
-|---|---|---|
-${a.watch.map((w) => `| **${cell(w.title)}** | ${cell(w.now)} | ${cell(w.next)} |`).join("\n")}
-
-`;
-}
-
-/** The audit's own summary, first in its block. */
-const accountSection = (audit: Audit): string => `**Summary of this audit.** ${standing(audit.findings)}
-
-${ACCOUNT.map(({ part, title }) => `**${title}** ${audit.account[part]}`).join("\n\n")}${audit.account.since ? `\n\n**Since then:** ${audit.account.since}` : ""}
-
-*Written on ${day(audit.account.written)}${audit.account.written === audit.date ? "" : ", from the record of this audit"}. “Unusual” is the project’s own judgment; it has made no survey of similar software.*`;
+const table = (findings: Finding[]) => `| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+${findings.map((f) => `| ${f.id} | ${f.severity} | **${cell(f.title)}.** ${cell(f.finding)} | ${cell(f.mitigation)} | ${f.status} |`).join("\n")}`;
 
 /** When the fixes were committed, in UTC: the README and the public site have no reader's time zone. */
 export const committed = (audit: { fixedAt?: string }): string => (audit.fixedAt ? `, committed ${day(audit.fixedAt.slice(0, 10))} at ${audit.fixedAt.slice(11, 16)} UTC` : "");
 
-export function readmeSection(audits: Audit[]): string {
+export function readmeSection(audits: Audit[], between: Between<Finding>[]): string {
+  const fixes = between.map((b) => `**${day(b.date)}: ${b.title}** (version ${b.version}, commit \`${b.fixed}\`${committed(b)})
+
+${standing(b.findings)}
+
+${b.brief.join("\n\n")}
+
+${table(b.findings)}`);
   const blocks = audits.map((audit, i) => {
     const t = tally(audit);
-    const rows = audit.findings.map((f) => `| ${f.id} | ${f.severity} | **${cell(f.title)}.** ${cell(f.finding)} | ${cell(f.mitigation)} | ${f.status} |`).join("\n");
     return `<details${i === 0 ? " open" : ""}>
 <summary><strong>${day(audit.date)}: ${audit.title}</strong> (${t.critical} critical, ${t.high} high, ${t.medium} medium, ${t.low} low, ${t.informational} informational; ${t.open} open)</summary>
 
-${accountSection(audit)}
+${standing(audit.findings)}
 
-${audit.assessment ? purposeSection(audit.assessment) : ""}${audit.result}
+${BRIEF.map((lead, n) => `**${lead}.** ${audit.brief[n]}`).join("\n\n")}
 
-${audit.assessment ? assessmentSection(audit.assessment) : ""}- **Audited:** commit \`${audit.audited}\`${audit.fixed ? `; fixes in \`${audit.fixed}\`${committed(audit)}` : ""}
-- **Scope:** ${audit.scope}
-- **Method:** ${audit.method}
+${table(audit.findings)}
 
-| # | Severity | Finding | Mitigation | Status |
-|---|---|---|---|---|
-${rows}
-
-**What was attacked and held:**
-
-${audit.held.map((line) => `- ${line}`).join("\n")}
+Audited: commit \`${audit.audited}\`${audit.fixed ? `; fixes in \`${audit.fixed}\`${committed(audit)}` : ""}. Scope, method, the attacks that did not succeed and the full assessment: [a11yblick.com/security](https://a11yblick.com/security/).
 
 </details>`;
   });
-  return `${START}\n\n${blocks.join("\n\n")}\n\n${END}`;
+  return `${START}\n\n### Security fixes between audits\n\nFaults found outside a red team and blue team audit, for example by an automated review of new code.\n\n${fixes.join("\n\n")}\n\n### Red team and blue team audits\n\n${blocks.join("\n\n")}\n\n${END}`;
 }
 
 export function inStep(): boolean {
   const readme = readFileSync(README, "utf8");
-  return readme.includes(readmeSection(loadAudits()));
+  return readme.includes(readmeSection(loadAudits(), loadBetween()));
 }
 
 /** Files changed since the last audit's commit; null when git cannot say. */
@@ -185,7 +144,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const a = readme.indexOf(START);
     const b = readme.indexOf(END);
     if (a < 0 || b < 0) throw new Error("README.md has no audits section to write into.");
-    writeFileSync(README, readme.slice(0, a) + readmeSection(audits) + readme.slice(b + END.length));
+    writeFileSync(README, readme.slice(0, a) + readmeSection(audits, loadBetween()) + readme.slice(b + END.length));
     console.log(`README.md: ${audits.length} audit${audits.length === 1 ? "" : "s"} written.`);
   }
 }

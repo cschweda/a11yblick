@@ -1153,3 +1153,10 @@ ol.rep-urls { padding-left: 1.75rem; list-style: decimal; }
 .who-revoke:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .who-sure { background: var(--bg-2); border-left: 6px solid var(--fail); padding: 1rem 1.25rem; }
 .who-sure p { margin: 0 0 0.75rem; max-width: 44rem; }
+
+/* The Security page: what is long is folded, below the findings. */
+.audits-h { margin: 2.5rem 0 1rem; }
+.audit-body.between { padding: 0; margin-top: 1.5rem; }
+.fullrecord { margin-top: 2rem; border-top: 3px solid var(--rule); }
+.fullrecord > summary { padding: 1rem 0; cursor: pointer; font-weight: 700; }
+.fullrecord > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }

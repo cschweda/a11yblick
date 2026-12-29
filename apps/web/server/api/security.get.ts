@@ -15,5 +15,5 @@ export default heavyHandler(async (event) => {
   const mine = auth.visibleSites(accounts, session.user);
   const ids = mine ? live.filter((id) => mine.includes(id)) : live;
   const audits = [...record.audits].sort((a, b) => b.date.localeCompare(a.date) || b.number - a.number);
-  return { audits: audits.map((a) => ({ ...a, sites: a.fixedAt ? lib.scoresAt(db, ids, a.fixedAt) : [] })) };
+  return { between: record.between, audits: audits.map((a) => ({ ...a, sites: a.fixedAt ? lib.scoresAt(db, ids, a.fixedAt) : [] })) };
 });
