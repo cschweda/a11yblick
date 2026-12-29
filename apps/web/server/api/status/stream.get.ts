@@ -1,11 +1,11 @@
 import { core } from "../../utils/core";
 import config from "../../../../../a11yblick.config.ts";
 import { fail, sessionOf } from "../../utils/http";
-import { statusWithRebuild } from "../../utils/site-status";
+import { statusWithRebuild, waitingFor } from "../../utils/site-status";
 
 // Live scan status (design §6.4), as server-sent events: each visible
-// site's status, sent when it changes, looked at every two seconds. The
-// stream ends with the session.
+// site's status, and the order in which what waits will run, sent when they
+// change, looked at every two seconds. The stream ends with the session.
 /** streams open now, by account; one web process serves an instance */
 const open = new Map<number, number>();
 
@@ -17,6 +17,7 @@ export default defineEventHandler(async (event) => {
   open.set(userId, (open.get(userId) ?? 0) + 1);
   const stream = createEventStream(event);
   const last = new Map<number, string>();
+  let lastOrder = "";
   let closed = false;
 
   const look = async () => {
@@ -36,6 +37,12 @@ export default defineEventHandler(async (event) => {
       if (last.get(id) === key) continue;
       last.set(id, key);
       await stream.push({ event: "status", data: JSON.stringify(status) });
+    }
+    // The order in which what waits will run: a start or a request for one site moves the others.
+    const order = JSON.stringify(waitingFor({ lib, db }, visible));
+    if (order !== lastOrder) {
+      lastOrder = order;
+      await stream.push({ event: "order", data: order });
     }
     for (const id of [...last.keys()]) {
       if (!ids.includes(id)) {

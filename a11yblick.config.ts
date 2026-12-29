@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.81",
+  version: "1.0.82",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -1066,9 +1066,11 @@ export const elsewhere = {
   ] as readonly ContentService[],
   /** Items kept for one site, at most. */
   perSite: 2_000,
-  /** Each is tested again after so many days; sooner when the last try could not test it. */
+  /** Each is tested again after so many days; sooner when the last try could not test it. It is listed all the while: finding it matters more than testing it. */
   testAgainDays: 7,
   tryAgainDays: 1,
+  /** How many of them a site's card names; the rest are on the site's own list. */
+  onCard: 3,
   /** The pause between two tests: these are other people's servers. */
   pauseMs: 10_000,
 } as const;

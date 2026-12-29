@@ -2,11 +2,11 @@
 const help = useHelp();
 const mayDownload = useMayDownload();
 const me = useMe();
-import type { SiteStatus, SiteSummary } from "@a11yblick/db";
+import type { SiteStatus, SiteSummary, WaitingScan } from "@a11yblick/db";
 
 useHead({ title: "Sites · a11yblick" });
-const { data, refresh } = await usePageData<{ sites: (SiteSummary & { externalFiles: number | null; status: SiteStatus; pictured: number | null })[]; canAdd: boolean; workerHeartbeat: string | null }>("/api/sites");
-const { statuses } = useLive();
+const { data, refresh } = await usePageData<{ sites: (SiteSummary & { externalFiles: number | null; status: SiteStatus; pictured: number | null })[]; waiting: WaitingScan[]; canAdd: boolean; workerHeartbeat: string | null }>("/api/sites");
+const { statuses, order } = useLive();
 const names = useState<Record<number, string>>("site-names", () => ({}));
 names.value = Object.fromEntries(data.value.sites.map((s) => [s.id, s.name]));
 const statusOf = (site: { id: number; status: SiteStatus }) => statuses.value[site.id] ?? site.status;
@@ -63,7 +63,7 @@ async function add() {
       <UButton v-if="data.canAdd && !adding" size="lg" @click="adding = true">Add a site</UButton>
     </div>
 
-    <RunningNow v-if="data.sites.length" :sites="shown" :some="!readsAll(me?.user.role)" />
+    <RunningNow v-if="data.sites.length" :sites="shown" :order="order ?? data.waiting" :some="!readsAll(me?.user.role)" />
 
     <section v-if="adding" class="section" aria-labelledby="add-h" style="border-top: 2px solid var(--rule-strong)">
       <h2 id="add-h">Add a site</h2>
@@ -92,7 +92,7 @@ async function add() {
     <HumanReview v-if="data.sites.length" brief />
     <ScoreKey v-if="data.sites.length" style="margin-bottom: 1rem" />
     <div v-if="data.sites.length > 1" class="filters"><FilterSelect name="sort" label="Sort sites by" fallback="name" :options="[...SITE_SORTS]" /></div>
-    <ul v-if="data.sites.length" class="sitecards" aria-label="Sites, with each one's Automated WCAG 2.1 AA score, pages with failures, third-party content issues, checks waiting for a person and scan status">
+    <ul v-if="data.sites.length" class="sitecards" aria-label="Sites, with each one's Automated WCAG 2.1 AA score, pages with failures, third-party content, checks waiting for a person and scan status">
       <li v-for="site in ordered" :key="site.id" class="panel sitecard">
         <NuxtLink v-if="site.pictured" :to="`/sites/${site.id}`" class="sitecard-pic"><img class="homepic" :src="`/api/sites/${site.id}/picture?v=${site.pictured}`" :alt="`Open ${site.name}: a picture of its home page`" width="1280" height="800" loading="lazy" /><span class="small muted sitecard-taken">Picture taken <AppTime :at="new Date(site.pictured).toISOString()" /></span></NuxtLink>
         <div class="sitecard-name">
@@ -131,7 +131,7 @@ async function add() {
             <dd v-else class="small muted">Not known until a scan completes</dd>
           </div>
           <div>
-            <dt>Third-party content issues</dt>
+            <dt>Third-party content</dt>
             <ThirdPartyCell v-if="site.pagesIncluded" :found="site.failing.thirdParty" :site-id="site.id" :site="site.name" />
             <dd v-else class="small muted">Not known until a scan completes</dd>
           </div>

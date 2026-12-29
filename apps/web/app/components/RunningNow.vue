@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import type { SiteStatus } from "@a11yblick/db";
+import type { SiteStatus, WaitingScan } from "@a11yblick/db";
 
 // The bar at the top of the Sites screen: which scans and rebuilds run now,
 // and what waits. It is always there, so that nothing below it moves when a
 // scan starts. The layout's live region says what starts and ends, so this
 // has none of its own. A rebuild is one started from here: one that a push
 // to GitHub or Netlify itself starts is not known to this app.
-const props = defineProps<{ sites: { id: number; name: string; status: SiteStatus }[]; /** this person sees some of the sites only */ some?: boolean }>();
-const now = computed(() => activityOf(props.sites));
+const props = defineProps<{ sites: { id: number; name: string; status: SiteStatus }[]; /** what waits, the next one first */ order: WaitingScan[]; /** this person sees some of the sites only */ some?: boolean }>();
+const now = computed(() => activityOf(props.sites, props.order));
 const live = computed(() => now.value.scans.length + now.value.rebuilds.length > 0);
 const waiting = computed(() => [
-  { what: "Scans waiting", sites: now.value.scansWaiting },
+  { what: now.value.scansWaiting.length > 1 ? "Scans waiting, in the order they will run" : "Scans waiting", sites: now.value.scansWaiting },
   { what: "Scans paused", sites: now.value.paused },
   { what: "Rebuilds waiting", sites: now.value.rebuildsWaiting },
 ].filter((line) => line.sites.length));

@@ -92,7 +92,7 @@ const DAY = 86_400_000;
  * the tests say least about those. Never what is said not to be its own.
  */
 export function claimElsewhere(db: Db, now: Date = new Date()): { id: number; url: string } | null {
-  const before = (days: number) => new Date(now.getTime() - days * DAY).toISOString();
+  const before = (ms: number) => new Date(now.getTime() - ms).toISOString();
   const due = db
     .prepare(
       `select e.id, e.url from elsewhere e join sites s on s.id = e.site_id
@@ -100,7 +100,7 @@ export function claimElsewhere(db: Db, now: Date = new Date()): { id: number; ur
           and (e.asked_at is null or e.asked_at < ? or (e.problem is not null and e.asked_at < ?))
         order by e.ours is not 1, e.asked_at is not null, e.url like 'https://www.youtube.com/%' or e.url like 'https://vimeo.com/%', e.asked_at, e.id limit 1`,
     )
-    .get(before(config.elsewhere.testAgainDays), before(config.elsewhere.tryAgainDays)) as { id: number; url: string } | undefined;
+    .get(before(config.elsewhere.testAgainDays * DAY), before(config.elsewhere.tryAgainDays * DAY)) as { id: number; url: string } | undefined;
   if (!due) return null;
   db.prepare("update elsewhere set asked_at = ? where id = ?").run(now.toISOString(), due.id);
   return { ...due };
@@ -200,10 +200,38 @@ export function elsewhereList(db: Db, siteId: number): ElsewhereItem[] {
     .sort((a, b) => Number(a.ours === false) - Number(b.ours === false) || b.elements - a.elements || (a.url < b.url ? -1 : 1));
 }
 
-/** How many of them fail at their own address, but for what a person said is not the organization's. */
-export function elsewhereFailing(db: Db, siteId: number): number {
-  if (!db.prepare("select 1 from elsewhere where site_id = ? and ours is not 0 and failures <> '[]' limit 1").get(siteId)) return 0;
-  return elsewhereList(db, siteId).filter((c) => c.ours !== false && c.elements > 0).length;
+/**
+ * What a test at its own address said of one item. That it is there, and
+ * where, is what its author needs to know: one that could not be scanned is
+ * listed like the others, and is for a person to check.
+ */
+export type ElsewhereResult = "fails" | "no failure" | "not scanned";
+export const elsewhereResult = (c: { elements: number; testedAt: string | null }): ElsewhereResult => (c.elements > 0 ? "fails" : c.testedAt ? "no failure" : "not scanned");
+
+/** One item as a site's card names it. */
+export interface ElsewhereNamed { id: number; url: string; name: string; kind: string; service: string; result: ElsewhereResult; elements: number; how: "link" | "embed" | "both" }
+/** `first`: the first few of them, those that fail before those that could not be scanned. */
+export interface ElsewhereOnCard { items: number; failing: number; notScanned: number; first: ElsewhereNamed[] }
+
+/** Its own title, unless that is only the service's name, as a video's can be: then its kind and what tells it apart in its address. */
+export function elsewhereName(c: Pick<ElsewhereItem, "title" | "name" | "kind" | "url">): string {
+  if (c.title && c.title.toLowerCase() !== c.name.toLowerCase()) return c.title;
+  const at = new URL(c.url);
+  return `${c.kind} on ${c.name} (${at.searchParams.values().next().value ?? at.pathname.split("/").pop()})`;
+}
+
+/** For a site's card: the items its pages lead to, but for what a person said is not the organization's. */
+export function elsewhereShown(db: Db, siteId: number): ElsewhereOnCard {
+  const ORDER: ElsewhereResult[] = ["fails", "not scanned", "no failure"];
+  const own = elsewhereList(db, siteId).filter((c) => c.ours !== false).map((c) => ({ c, result: elsewhereResult(c) }));
+  own.sort((a, b) => ORDER.indexOf(a.result) - ORDER.indexOf(b.result));
+  const how = (c: ElsewhereItem) => { const [first, ...more] = new Set(c.pages.map((p) => p.how)); return more.length ? "both" : first!; };
+  return {
+    items: own.length,
+    failing: own.filter((o) => o.result === "fails").length,
+    notScanned: own.filter((o) => o.result === "not scanned").length,
+    first: own.slice(0, config.elsewhere.onCard).map(({ c, result }) => ({ id: c.id, url: c.url, name: elsewhereName(c), kind: c.kind, service: c.name, result, elements: c.elements, how: how(c) })),
+  };
 }
 
 /** For the public summary: how much of it there is, how much could be tested and how much fails. Counts, never which. */

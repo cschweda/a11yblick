@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SiteStatus } from "@a11yblick/db";
+import type { SiteStatus, WaitingScan } from "@a11yblick/db";
 import { activityOf } from "../app/utils/activity.ts";
 import { fmtClock } from "../app/utils/format.ts";
 
@@ -35,6 +35,14 @@ describe("what runs now, at the top of the Sites screen", () => {
     const now = activityOf([site(1, "A", { current: scan({}), beside: scan({ scanId: 2, type: "urls", startedAt: "2026-12-28T18:30:00Z" }) }), site(2, "B", { queued, queuedPages: { requestId: 10, requestedBy: [], pages: 3 } })]);
     expect(now.scans.map((s) => s.type)).toEqual(["full", "urls"]);
     expect(now.scansWaiting.map((s) => [s.name, s.type])).toEqual([["B", "full"], ["B", "urls"]]);
+  });
+
+  it("names the scans that wait in the order they will run", () => {
+    const sites = [site(1, "A", { queued }), site(2, "B", { queued, queuedPages: { requestId: 10, requestedBy: [], pages: 3 } }), site(3, "C", { queued })];
+    const order = [{ siteId: 2, type: "urls" }, { siteId: 3, type: "full" }, { siteId: 9, type: "full" }, { siteId: 1, type: "full" }, { siteId: 2, type: "full" }] as WaitingScan[];
+    expect(activityOf(sites, order).scansWaiting.map((s) => [s.name, s.type])).toEqual([["B", "urls"], ["C", "full"], ["A", "full"], ["B", "full"]]);
+    // One that began to wait a moment after the order was read is not lost.
+    expect(activityOf(sites, order.slice(0, 2)).scansWaiting.map((s) => s.name)).toEqual(["B", "C", "A", "B"]);
   });
 
   it("tells a rebuild that runs from one that waits", () => {

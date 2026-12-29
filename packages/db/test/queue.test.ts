@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import config from "../../../a11yblick.config.ts";
-import { activeScan, cancelRequest, cancelScan, enqueueDue, finishScan, markStalled, alerts, nextOccurrence, nextRequest, nextScheduled, openDb, queuedRequest, queuedRescan, activeRescan, frontierAdd, frontierClaim, frontierDone, storePage, requestScan, setSchedules, siteStatus, startScan, startNext, scansRunning, scansWaitingFor, resumeScan, takeWorkerPlace, takeUpScans, restingScans, holdScan, endCancelled, upsertSite } from "../src/index.ts";
+import { activeScan, cancelRequest, cancelScan, enqueueDue, finishScan, markStalled, alerts, nextOccurrence, nextRequest, nextScheduled, openDb, queuedRequest, queuedRescan, activeRescan, frontierAdd, frontierClaim, frontierDone, storePage, requestScan, setSchedules, siteStatus, startScan, startNext, scansRunning, scansWaitingFor, waitingInOrder, holdSite, resumeScan, takeWorkerPlace, takeUpScans, restingScans, holdScan, endCancelled, upsertSite } from "../src/index.ts";
 import type { Db } from "../src/index.ts";
 
 const VERSIONS = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never;
@@ -278,6 +278,60 @@ describe("two scans at once, and no more", () => {
     finishScan(db, rescan, "completed");
     expect(nextRequest(db, [{ siteId: old, pages: true }, { siteId: busy, pages: true }], later)).toMatchObject({ site_id: third });
     expect(nextRequest(db, [], later)).toMatchObject({ site_id: old, type: "incremental" });
+  });
+
+  it("says in which order those that wait will start, and that is the order they start in", () => {
+    const { db, sites } = many(6);
+    const [recent, never, paused, planned, listed, long] = sites as [number, number, number, number, number, number];
+    const ran = startScan(db, recent, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 0 });
+    finishScan(db, ran, "completed");
+    // Asked for in an order that is not the one they will run in.
+    full(db, recent);
+    requestScan(db, planned, { type: "incremental", trigger: "schedule", by: "schedule" });
+    full(db, never);
+    pages(db, listed);
+    requestScan(db, long, { type: "incremental", trigger: "schedule", by: "schedule" });
+    const later = new Date(Date.now() + config.crawl.waitedLongHours * 3_600_000 + 60_000);
+    db.prepare("update scan_requests set created_at = ? where site_id <> ?").run(later.toISOString(), long);
+    // One that was resumed goes on before anything new starts.
+    const held = startScan(db, paused, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 0 });
+    db.prepare("update scans set state = 'queued' where id = ?").run(held);
+    const told = waitingInOrder(db, later);
+    expect(told.map((w) => w.siteId)).toEqual([paused, long, listed, never, recent, planned]);
+
+    finishScan(db, held, "completed");
+    const done: number[] = [];
+    for (let next = startNext(db, { versions: VERSIONS, at: later }); next; next = startNext(db, { versions: VERSIONS, at: later })) {
+      done.push(next.request.site_id);
+      finishScan(db, next.scanId, "completed");
+    }
+    expect(done).toEqual(told.slice(1).map((w) => w.siteId));
+    expect(waitingInOrder(db, later)).toEqual([]);
+  });
+
+  it("puts last what cannot start yet: its site is being scanned or rebuilt", () => {
+    const { db, sites } = many(3);
+    const [busy, held, free] = sites as [number, number, number];
+    full(db, busy);
+    expect(start(db)).not.toBeNull();
+    full(db, busy);
+    full(db, held);
+    holdSite(db, held, new Date(Date.now() + 600_000));
+    full(db, free);
+    expect(waitingInOrder(db)[0]!.siteId).toBe(free);
+    expect(waitingInOrder(db)).toHaveLength(3);
+  });
+
+  it("a scan that gave its place up goes on after those who waited then, and before those who came later", () => {
+    const { db, sites } = many(3);
+    const [gave, before, after] = sites as [number, number, number];
+    const scan = startScan(db, gave, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 0 });
+    full(db, before);
+    full(db, after);
+    db.prepare("update scan_requests set created_at = '2026-12-29T10:00:00.000Z' where site_id = ?").run(before);
+    db.prepare("update scan_requests set created_at = '2026-12-29T12:00:00.000Z' where site_id = ?").run(after);
+    db.prepare("update scans set state = 'queued', waits_since = '2026-12-29T11:00:00.000Z' where id = ?").run(scan);
+    expect(waitingInOrder(db, new Date("2026-12-29T12:01:00.000Z")).map((w) => w.siteId)).toEqual([before, gave, after]);
   });
 
   it("the queue is in the file: closed without warning and opened again, all of it is there", () => {

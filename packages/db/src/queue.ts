@@ -162,19 +162,51 @@ export interface BusySite { siteId: number; pages: boolean }
  * since then.
  */
 export function nextRequest(db: Db, busy: BusySite[] = [], at: Date = new Date(), before = "9"): RequestRow | null {
+  const first = requestLine(db, busy, at, before).free[0];
+  return first ? (db.prepare("select * from scan_requests where id = ?").get(first.id) as unknown as RequestRow) : null;
+}
+
+type InLine = Pick<RequestRow, "id" | "site_id" | "type" | "trigger" | "created_at"> & { last_started: string | null; held: number };
+
+/** The requests that wait, in the order of `nextRequest`: those that may start now, and those that must wait for their own site. */
+function requestLine(db: Db, busy: BusySite[], at: Date, before: string): { free: InLine[]; kept: InLine[] } {
   // Without the lists of pages: each can be two megabytes, and this is asked every two seconds.
-  const rows = db
-    .prepare("select r.id, r.site_id, r.type, r.trigger, r.created_at, (select max(s.started_at) from scans s where s.site_id = r.site_id) as last_started from scan_requests r join sites on sites.id = r.site_id where r.state = 'queued' and (sites.held_until is null or sites.held_until <= ?) and r.created_at < ?")
-    .all(at.toISOString(), before) as unknown as (Pick<RequestRow, "id" | "site_id" | "type" | "trigger" | "created_at"> & { last_started: string | null })[];
+  const all = db
+    .prepare("select r.id, r.site_id, r.type, r.trigger, r.created_at, (select max(s.started_at) from scans s where s.site_id = r.site_id) as last_started, (sites.held_until is not null and sites.held_until > ?) as held from scan_requests r join sites on sites.id = r.site_id where r.state = 'queued' and r.created_at < ?")
+    .all(at.toISOString(), before) as unknown as InLine[];
+  const rows = all.filter((r) => !r.held);
   const active = [...(db.prepare(`select site_id as siteId, type = 'urls' as pages from scans where state in (${ACTIVE})`).all() as { siteId: number; pages: number }[]).map((s) => ({ siteId: s.siteId, pages: s.pages === 1 })), ...busy];
   const long = new Date(at.getTime() - config.crawl.waitedLongHours * 3_600_000).toISOString();
   const waitedLong = (r: { created_at: string }) => r.created_at <= long;
   // A long wait that only the site's own rescans prolong: no further one of them starts before it.
   const heldUp = new Set(rows.filter((r) => r.type !== "urls" && waitedLong(r) && !active.some((s) => s.siteId === r.site_id && !s.pages)).map((r) => r.site_id));
   const free = rows.filter((r) => (r.type === "urls" ? !heldUp.has(r.site_id) && !active.some((s) => s.siteId === r.site_id && s.pages) : !active.some((s) => s.siteId === r.site_id)));
+  const kept = all.filter((r) => !free.includes(r));
   const rank = (r: { created_at: string; type: ScanType }) => (waitedLong(r) ? 0 : r.type === "urls" ? 1 : 2);
-  free.sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? a.created_at.localeCompare(b.created_at) : PRIORITY[a.trigger] - PRIORITY[b.trigger] || (a.last_started ?? "").localeCompare(b.last_started ?? "")) || a.id - b.id);
-  return free[0] ? (db.prepare("select * from scan_requests where id = ?").get(free[0].id) as unknown as RequestRow) : null;
+  const order = (a: InLine, b: InLine) => rank(a) - rank(b) || (rank(a) === 0 ? a.created_at.localeCompare(b.created_at) : PRIORITY[a.trigger] - PRIORITY[b.trigger] || (a.last_started ?? "").localeCompare(b.last_started ?? "")) || a.id - b.id;
+  return { free: free.sort(order), kept: kept.sort(order) };
+}
+
+/** A scan that waits for a place. */
+export interface WaitingScan { siteId: number; type: ScanType }
+/**
+ * What waits, in the order it would start if nothing else were asked for,
+ * for people to read: scans that were resumed, then the requests by the rule
+ * of `nextRequest`, with a scan that gave its place up after those who waited
+ * at that moment. Last, what cannot start yet, because its own site is being
+ * scanned or rebuilt. The worker does not read this.
+ */
+export function waitingInOrder(db: Db, at: Date = new Date()): WaitingScan[] {
+  const resting = db.prepare("select site_id as siteId, type, waits_since as since from scans where state = 'queued' order by waits_since, id").all() as unknown as (WaitingScan & { since: string | null })[];
+  const { free, kept } = requestLine(db, [], at, "9");
+  const line: WaitingScan[] = resting.filter((s) => s.since === null).map(({ siteId, type }) => ({ siteId, type }));
+  let left = free;
+  for (const { siteId, type, since } of resting) {
+    if (since === null) continue;
+    line.push(...left.filter((r) => r.created_at < since).map((r) => ({ siteId: r.site_id, type: r.type })), { siteId, type });
+    left = left.filter((r) => r.created_at >= since);
+  }
+  return [...line, ...[...left, ...kept].map((r) => ({ siteId: r.site_id, type: r.type }))];
 }
 
 /**

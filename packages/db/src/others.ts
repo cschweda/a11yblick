@@ -2,7 +2,7 @@ import { loadRuleMap } from "@a11yblick/scan-core/light";
 import { docx } from "./docx.ts";
 import type { Block } from "./docx.ts";
 import { checkHelp, faultHelp } from "./help.ts";
-import { elsewhereList } from "./elsewhere.ts";
+import { elsewhereList, elsewhereName, elsewhereResult } from "./elsewhere.ts";
 import { contentKind, othersHost, supplierName } from "./embeds.ts";
 import type { ReportPicture } from "./images.ts";
 import type { Db } from "./open.ts";
@@ -144,7 +144,7 @@ export function exportOthers(db: Db, siteIds: readonly number[], root: string, n
       for (const q of noFailure) for (const p of q.pages) yield [site.name, site.base_url, p.url, p.title ?? "", q.kind, q.name ?? "", q.host, "no failure recorded by the automated tests", "", "", "", 0, "", "Only whoever made or supplies the content", "", "", "", "", ""];
       for (const c of elsewhereList(db, site.id)) {
         const tail = (said: string) => ["no: tested at its own address", said, c.url, c.testedAt ?? "", whose[String(c.ours) as "null"]];
-        const result = c.ours === false ? "listed only: not published for this organization" : c.testedAt ? "no failure recorded by the automated tests" : c.problem ? `could not be tested: ${c.problem}` : "not tested yet";
+        const result = c.ours === false ? "listed only: not published for this organization" : c.testedAt ? "no failure recorded by the automated tests" : c.problem ? `could not be scanned, needs a manual check (${c.problem})` : "not scanned yet, needs a manual check";
         for (const p of c.pages) {
           const head = [site.name, site.base_url, p.url, p.title ?? "", c.kind, c.name, c.host];
           if (c.ours !== false && c.failures.length) for (const f of c.failures) yield [...head, "fails", f.title, f.wrong, f.criteria.map((x) => `${x.id} ${x.title} (${x.level})`), f.elements, f.fix, "Only whoever made or supplies the content", ...tail([c.title ?? "", ...f.said].join(" | "))];
@@ -175,26 +175,29 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
   const site = db.prepare("select name, base_url from sites where id = ?").get(siteId) as { name: string; base_url: string } | undefined;
   const all = othersReport(db, siteId, root);
   const wanted = (s: { host: string }) => options.content === undefined && (options.host === undefined || s.host === options.host);
-  const apart = elsewhereList(db, siteId).filter((c) => c.ours !== false && c.testedAt && (options.content === undefined ? wanted(c) : c.id === options.content));
-  const failing = apart.filter((c) => c.elements > 0);
+  const apart = elsewhereList(db, siteId).filter((c) => c.ours !== false && (options.content === undefined ? wanted(c) : c.id === options.content));
+  const failing = apart.filter((c) => elsewhereResult(c) === "fails");
+  const byHand = apart.filter((c) => elsewhereResult(c) === "not scanned");
   const sources = all.sources.filter(wanted);
-  // Content that fails at its own address is not also listed as content without a failure.
-  const quiet = all.noFailure.filter(wanted).map((q) => ({ ...q, pages: q.pages.filter((p) => !failing.some((c) => c.host === q.host && c.pages.some((on) => on.id === p.id))) })).filter((q) => q.pages.length > 0);
+  // Content that fails at its own address, or could not be scanned there, is not also listed as content without a failure.
+  const quiet = all.noFailure.filter(wanted).map((q) => ({ ...q, pages: q.pages.filter((p) => ![...failing, ...byHand].some((c) => c.host === q.host && c.pages.some((on) => on.id === p.id))) })).filter((q) => q.pages.length > 0);
   if (!site || sources.length + quiet.length + apart.length === 0) return null;
   const fails = sources.length + failing.length > 0;
   const now = options.now ?? new Date();
   const day = (at: Date) => new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: options.timeZone }).format(at);
   const who = (s: { name: string | null; host: string }) => s.name ?? s.host;
   const pages = sources.flatMap((s) => s.pages.map((page) => ({ s, page }))).sort((a, b) => (a.page.url < b.page.url ? -1 : a.page.url > b.page.url ? 1 : 0));
+  const on = (c: (typeof apart)[number]) => [{ bold: `On this website, from ${n(c.pages.length, "page")}: ` }, ...c.pages.slice(0, 10).flatMap((p, i) => [...(i ? ["; "] : []), { link: p.url }]), ...(c.pages.length > 10 ? [`; and ${n(c.pages.length - 10, "more page")}`] : []), "."];
   const title = `Third-party content on ${site.name}: accessibility report`;
   const blocks: Block[] = [
     { h: 1, text: title },
     { p: [{ bold: "Website: " }, `${site.name}, `, { link: site.base_url }] },
     { p: [{ bold: "Report made: " }, day(now), ...(options.scannedAt ? [". ", { bold: "Last scan of the website: " }, day(new Date(options.scannedAt))] : []), "."] },
     { h: 2, text: "What this report is about" },
-    { p: ["Some pages of this website show or link to content that is at another address, such as a story map, a chart, a video or a form. ", fails ? "Automated tests found that the content listed below fails requirements of the Web Content Accessibility Guidelines (WCAG) 2.1, Level A and AA. Such failures can keep people with disabilities from using it." : "The automated tests recorded no failure in the content listed below."] },
+    { p: ["Some pages of this website show or link to content that is at another address, such as a story map, a chart, a video or a form. ", "This report lists that content, with its address and the pages that lead to it, and says of each item whether automated tests could be made and what they found. ", fails ? "Some of it fails requirements of the Web Content Accessibility Guidelines (WCAG) 2.1, Level A and AA. Such failures can keep people with disabilities from using it." : "The automated tests recorded no failure in what they could test."] },
     { p: [{ bold: `This content cannot be ${fails ? "fixed" : "changed"} on the website itself. ` }, `Its code comes from the other address. Only whoever made the content, or the company whose tool it was made with, can ${fails ? "fix" : "change"} it.`] },
   ];
+  blocks.push({ p: [{ bold: "Checking it is for its author. " }, "Whoever made the content, or placed it on the website, is asked to check it, whether or not the automated tests found a failure, with the accessibility checks and the guidance of the tool it was made with."] });
   if (fails)
     blocks.push(
       { h: 2, text: "What can be done" },
@@ -221,17 +224,40 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
     blocks.push({ h: 2, text: "What fails in content published at its own address" }, { p: ["This content was opened and tested at its own address, not on a page of this website. What the service itself puts around the content is included. These failures are not in the website’s score."] });
     failing.forEach((c, at) =>
       blocks.push(
-        { h: 3, text: `${at + 1}. ${c.title ?? c.url}` },
+        { h: 3, text: `${at + 1}. ${elsewhereName(c)}` },
         { p: [{ bold: "Address of the content: " }, { link: c.url }] },
         { p: [{ bold: "Type of content: " }, `${c.kind}, on ${c.name} (${c.host})`] },
         { p: [{ bold: "Tested: " }, `${day(new Date(c.testedAt!))}.`] },
-        { p: [{ bold: `On this website, from ${n(c.pages.length, "page")}: ` }, ...c.pages.slice(0, 10).flatMap((p, i) => [...(i ? ["; "] : []), { link: p.url }]), ...(c.pages.length > 10 ? [`; and ${n(c.pages.length - 10, "more page")}`] : []), "."] },
+        { p: on(c) },
         { p: [{ bold: "Issues: " }, `${n(c.failures.length, "kind")}, in ${n(c.elements, "element")}`] },
         failTable(c.failures),
       ),
     );
   }
-  const clean = apart.filter((c) => c.elements === 0);
+  if (byHand.length)
+    blocks.push(
+      { h: 2, text: "Content that needs a manual check" },
+      { p: ["The pages of this website link to or show the content below, and the automated tests have no result for it. Some services are too slow for an automated test, or do not allow one. ", { bold: "Nothing is known about whether it is accessible. " }, "Whoever made it, or placed the link, should check it by hand:"] },
+      {
+        list: [
+          ["Use it with the keyboard alone: everything can be reached and operated, and it can be seen where the keyboard is."],
+          ["Images, maps and charts have a description in text that says what they show."],
+          ["Text stands out clearly from its background, and nothing is told by color alone."],
+          ["Videos have correct captions, and what is only seen is also said."],
+          ["A person who uses a screen reader can follow it."],
+        ],
+      },
+    );
+  byHand.forEach((c, at) =>
+    blocks.push(
+      { h: 3, text: `${at + 1}. ${elsewhereName(c)}` },
+      { p: [{ bold: "Address of the content: " }, { link: c.url }] },
+      { p: [{ bold: "Type of content: " }, `${c.kind}, on ${c.name} (${c.host})`] },
+      { p: [{ bold: "Automated scan: " }, c.problem ? `could not be completed (${c.problem.replace(/\.$/, "")}).` : "not done yet."] },
+      { p: on(c) },
+    ),
+  );
+  const clean = apart.filter((c) => elsewhereResult(c) === "no failure");
   if (clean.length)
     blocks.push(
       { h: 2, text: "Content tested at its own address, with no failure recorded" },
