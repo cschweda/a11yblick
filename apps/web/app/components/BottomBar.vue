@@ -15,6 +15,7 @@ const { version, commit, committedAt, homepage, repository } = useRuntimeConfig(
       <li><a :href="`${homepage}whats-new/`">Changelog</a></li>
       <!-- Signed out, the same audits, and the same page, are on the project's own site. -->
       <li><NuxtLink v-if="me" to="/security">Security</NuxtLink><a v-else :href="`${homepage}security/`">Security</a></li>
+      <li v-if="me"><NuxtLink to="/verification">Score verification</NuxtLink></li>
       <li><NuxtLink v-if="me" to="/built">How this was built</NuxtLink><a v-else :href="`${homepage}built/`">How this was built</a></li>
       <li><a :href="repository">GitHub</a></li>
       <li><a :href="homepage">About a11yblick</a></li>

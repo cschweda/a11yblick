@@ -101,6 +101,8 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **Manual approvals**: every question a person judged a pass and every failure marked a false positive, with who, when and why. Images the scanner could not read are shown side by side, to pass together or fail one by one.
 - **A status page** and a status dot on every screen: operational, degraded or outage.
 - **A public summary**, off by default: the chosen sites' scores, how each is made (Alfa alone, axe-core alone, combined) and their history, and nothing else.
+- **Content on other services**: story maps, dashboards, videos and forms that a site links to or shows are tested at their own address and listed apart, in purple, with a report for their author. They are never in the score.
+- **Score verification**: a page that reports attempts to show that the scores are wrong. Real pages are broken on purpose and scanned, other checkers are run on pages that score 100, and what was missed is listed with the rest. Once a day every stored result is compared with the log its scan wrote.
 - **A Proof page**: pages broken on purpose beside their repaired twins, what each engine made of them, and real pages that a superadmin picks one by one, each with its figures and a picture of the page as it was scanned. Form contents, email addresses and phone numbers are covered in the picture, and nothing is outlined on it.
 - **One card for each site**, with the site's name in a bar across the top, so that on a page about several sites it is plain which figures belong to which.
 - **Swiss-inspired interface**, dark mode by default with a light mode toggle, fully keyboard accessible.

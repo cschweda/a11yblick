@@ -28,5 +28,6 @@ export default defineEventHandler(async () => {
   const live = lib.liveSiteIds(db);
   const servers = auth.ownFileServers(accounts);
   const key = JSON.stringify([settings, live, servers]);
-  return summary(key, () => lib.oneRead(db, () => lib.publicSummary(db, settings.allSites ? { ...settings, siteIds: live } : settings, (id) => lib.homePictureAt(shots, id), { isExternal: lib.externalTo(db, servers), namesFiles: (id) => !settings.filesUnnamed.includes(id), each: (id, make) => sites(db, id, key, make) })));
+  const record = auth.recordCheck(accounts);
+  return summary(`${key}${record?.at}`, () => lib.oneRead(db, () => lib.publicSummary(db, settings.allSites ? { ...settings, siteIds: live } : settings, (id) => lib.homePictureAt(shots, id), { isExternal: lib.externalTo(db, servers), namesFiles: (id) => !settings.filesUnnamed.includes(id), record, each: (id, make) => sites(db, id, key, make) })));
 });

@@ -1,0 +1,46 @@
+import { spawn } from "node:child_process";
+import { dirname, join } from "node:path";
+import config from "../../../../a11yblick.config.ts";
+import type { Core } from "./core";
+
+const { everyHours, retryMinutes, firstAfterSeconds, lookEverySeconds, timeoutMinutes } = config.recordCheck;
+
+/**
+ * Once a day the results that the scores are made of are compared with the
+ * ledger, and the ledger with its checkpoints (packages/db/src/record-main.ts).
+ * What differs raises an alert, once, until a comparison finds all well again.
+ */
+export function keepRecordChecked({ auth, accounts, files, raise, say }: Pick<Core, "auth" | "accounts" | "files"> & { raise: (alert: { kind: string; message: string }) => void; say: (event: Record<string, unknown>) => void }): () => void {
+  let stop: (() => void) | null = null;
+  let notBefore = Date.now() + firstAfterSeconds * 1000;
+  const look = () => {
+    const last = auth.recordCheck(accounts);
+    if (stop || Date.now() < notBefore || (last && Date.now() - Date.parse(last.at) < everyHours * 3_600_000)) return;
+    notBefore = Date.now() + retryMinutes * 60_000;
+    const child = spawn(process.execPath, [join(dirname(files.library), "record-main.ts")], {
+      env: { PATH: process.env.PATH ?? "", TZ: process.env.TZ ?? "", A11YBLICK_DB: files.db, A11YBLICK_ACCOUNTS_DB: files.accounts },
+      stdio: ["ignore", "inherit", "inherit"],
+      timeout: timeoutMinutes * 60_000,
+      killSignal: "SIGKILL",
+    });
+    stop = () => void child.kill("SIGKILL");
+    child.on("error", (error) => ((stop = null), say({ event: "record-not-checked", reason: error.message })));
+    child.on("close", () => {
+      stop = null;
+      const now = auth.recordCheck(accounts);
+      if (now && !now.ok && now.at !== last?.at && last?.ok !== false) raise({ kind: "record-differs", message: `${now.differing} of ${now.pages} stored page results are not what their scan recorded${now.ledgerOk ? "" : ", and the scan ledger does not verify"}. Somebody or something changed the database. Admin, Answers for auditors, says which; scores cannot be relied on until this is explained.` });
+    });
+  };
+  const timer = setInterval(() => {
+    try {
+      look();
+    } catch (error) {
+      say({ event: "record-not-checked", reason: error instanceof Error ? error.message : String(error) });
+    }
+  }, Math.min(lookEverySeconds, firstAfterSeconds) * 1000);
+  timer.unref();
+  return () => {
+    clearInterval(timer);
+    stop?.();
+  };
+}

@@ -5,7 +5,8 @@ import type { LedgerFilter } from "./ledger.ts";
 import { levelOf, loadRuleMap, lowTrustWhy, notTestable, ratio, scoredCriteria } from "@a11yblick/scan-core/light";
 import type { PopUp, RuleMap } from "@a11yblick/scan-core";
 import { counting } from "./count.ts";
-import { elsewhereFailing } from "./elsewhere.ts";
+import type { RecordCheck } from "./auth.ts";
+import { elsewhereCounts, elsewhereFailing } from "./elsewhere.ts";
 import { countEmbedded, embeddedIssues, othersHost, supplierName, thirdPartyFailures } from "./embeds.ts";
 import type { EmbeddedTests, ThirdParty } from "./embeds.ts";
 import type { Counting } from "./count.ts";
@@ -2010,6 +2011,8 @@ export interface PublicSummary {
     held: SiteScore["held"];
     /** of the failed and waiting tests, how many only content embedded from other addresses keeps from passing: never whose */
     embedded: { failed: number; waiting: number };
+    /** story maps, dashboards, videos and forms on other services that its pages lead to (§10.9): how many, how many were tested at their own address, how many of those fail. Never which. Not in the score */
+    elsewhere: { items: number; tested: number; failing: number };
     lastScanAt: string | null;
     /** when the way of scoring last changed, where the site had a score before: older ones are in no figure here */
     scoredSince: string | null;
@@ -2020,7 +2023,10 @@ export interface PublicSummary {
     trend: { at: string; score: number; provisional: boolean }[];
   }[];
   engines: { alfa: string; axe: string } | null;
+  /** the last comparison of all stored results with the ledger (§9.1): counts for the whole instance */
+  record: PublicRecord | null;
 }
+export type PublicRecord = Pick<RecordCheck, "at" | "ok" | "pages" | "same" | "before" | "differing">;
 
 // Anyone may open the summary, and on a large site the engines' figures take
 // half a second to add up. They change only when a scan ends or a page is set
@@ -2103,7 +2109,7 @@ function notCounted(db: Db, siteId: number, failures: KeptFigures["failures"]): 
 }
 
 /** `pictured`: when the picture of a site's home page was taken, or null when there is none. */
-export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: number) => number | null = () => null, options: { isExternal?: IsExternal | null; namesFiles?: (siteId: number) => boolean; each?: <T>(siteId: number, make: () => T) => T } = {}): PublicSummary {
+export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: number) => number | null = () => null, options: { isExternal?: IsExternal | null; namesFiles?: (siteId: number) => boolean; each?: <T>(siteId: number, make: () => T) => T; record?: RecordCheck | null } = {}): PublicSummary {
   /** Works a site out, or gives what was worked out before: the caller knows what has changed. */
   const each = options.each ?? ((_siteId, make) => make());
   const files = (siteId: number) => {
@@ -2148,6 +2154,7 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
       failed: score.failed,
       waiting: score.waiting,
       embedded: embedded(site.id),
+      elsewhere: elsewhereCounts(db, site.id),
       splits: { alfa: own(figures.alfa, apart.alfa), axe: own(figures.axe, apart.axe) },
       provisional: score.provisional,
       pages: score.pagesIncluded,
@@ -2188,8 +2195,11 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
     return { ...each(site.id, () => worked(site)), picture: taken === null ? null : `/api/public/picture/${site.id}?v=${taken}` };
   });
   const v = versions as { alfa?: string; axe?: string } | null;
-  return { owner: choice.owner, contact: { name: choice.contactName, email: choice.contactEmail }, sites: out, engines: v?.alfa && v.axe ? { alfa: v.alfa, axe: v.axe } : null };
+  return { owner: choice.owner, contact: { name: choice.contactName, email: choice.contactEmail }, sites: out, engines: v?.alfa && v.axe ? { alfa: v.alfa, axe: v.axe } : null, record: publicRecord(options.record ?? null) };
 }
+
+/** Of the last comparison with the ledger, what anyone may read. */
+export const publicRecord = (r: RecordCheck | null): PublicRecord | null => r && { at: r.at, ok: r.ok, pages: r.pages, same: r.same, before: r.before, differing: r.differing };
 
 // ----------------------------------------------------------- a site's record
 
@@ -2521,4 +2531,34 @@ export function scoresAt(db: Db, siteIds: number[], at: string): ScoreThen[] {
     )
     .all(at, JSON.stringify(siteIds))
     .map((row) => ({ ...row })) as unknown as ScoreThen[];
+}
+
+export interface PassCounts {
+  /** answers of "pass" that a person gave and that stand now */
+  total: number;
+  people: number;
+  /** contrast a11yblick measured itself: how many meet the limit, and how many do not */
+  measured: number;
+  measuredBelow: number;
+  /** keyboard focus: a clear change was measured, or only a faint one or none */
+  focusClear: number;
+  focusFaint: number;
+  /** nothing was measured: the person's own judgment */
+  judged: number;
+}
+
+/** What the passes people gave rest on, for the score verification (design §15.6). */
+export function passCounts(db: Db, siteIds: number[]): PassCounts {
+  return {
+    ...(db
+      .prepare(
+        `select count(*) as total, count(distinct reviewer) as people,
+                count(case when measured_meets = 1 then 1 end) as measured, count(case when measured_meets = 0 then 1 end) as measuredBelow,
+                count(case when measured_meets is null and focus_seen = 'clear' then 1 end) as focusClear,
+                count(case when measured_meets is null and focus_seen in ('faint', 'none') then 1 end) as focusFaint,
+                count(case when measured_meets is null and coalesce(focus_seen, '') not in ('clear', 'faint', 'none') then 1 end) as judged
+           from review_items where present = 1 and verdict = 'pass' and site_id in (select value from json_each(?))`,
+      )
+      .get(JSON.stringify(siteIds)) as unknown as PassCounts),
+  };
 }

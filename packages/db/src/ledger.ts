@@ -304,6 +304,69 @@ export function verifyLedger(db: Db, checkpoints: { seq: number; hash: string; a
   return out;
 }
 
+export interface LedgerComparison {
+  ok: boolean;
+  /** pages whose latest result, the one the score is made of, was compared */
+  pages: number;
+  same: number;
+  /** results from before the ledger's first entry: nothing to compare them with */
+  before: number;
+  differing: number;
+  /** the first of those that differ */
+  differ: { url: string; siteId: number; scanId: number; why: string; criteria: string[] }[];
+}
+
+/**
+ * Compare the results the scores are made of with what the ledger recorded
+ * when each page was scanned. A whole ledger alone shows nothing about the
+ * screens: whoever can write to the database can change a stored result and
+ * leave the ledger as it was. A person's decisions are not in this: they are
+ * kept beside the result, never in it. `breathe` lets other work go first.
+ */
+export async function compareWithLedger(db: Db, breathe: () => Promise<void> = () => new Promise((resolve) => setImmediate(resolve))): Promise<LedgerComparison> {
+  const out: LedgerComparison = { ok: true, pages: 0, same: 0, before: 0, differing: 0, differ: [] };
+  const first = db.prepare("select at from scan_ledger order by seq limit 1").get() as { at: string } | undefined;
+  const ids = (
+    db.prepare("select max(r.id) as id from page_results r join scans s on s.id = r.scan_id join pages p on p.id = r.page_id join sites t on t.id = p.site_id where s.state = 'completed' and t.deleting_at is null group by r.page_id").all() as { id: number }[]
+  ).map((r) => r.id);
+  const read = db.prepare("select r.scan_id, r.pairs, r.passed, r.failed, r.needs_review, r.created_at, p.url, p.site_id from page_results r join pages p on p.id = r.page_id where r.id = ?");
+  const recorded = db.prepare("select entry from scan_ledger where scan_id = ? and url = ? and kind = 'page' order by seq desc limit 1");
+  for (const [n, id] of ids.entries()) {
+    if (n % 100 === 99) await breathe();
+    const r = read.get(id) as { scan_id: number; pairs: string; passed: number; failed: number; needs_review: number; created_at: string; url: string; site_id: number } | undefined;
+    if (!r) continue;
+    out.pages++;
+    const entry = recorded.get(r.scan_id, r.url) as { entry: string } | undefined;
+    let why = "";
+    let criteria: string[] = [];
+    if (!entry) {
+      if (first && r.created_at < first.at) {
+        out.before++;
+        continue;
+      }
+      why = "no scan recorded this result";
+    } else {
+      const kept = (JSON.parse(entry.entry) as { result: { passed: number; failed: number; needsReview: number; criteria: Record<string, string> } | null }).result;
+      const pairs = JSON.parse(r.pairs) as Record<string, { outcome: string; asks?: number[] }>;
+      if (!kept) why = "the scan recorded no result for this page";
+      else {
+        criteria = [...new Set([...Object.keys(pairs), ...Object.keys(kept.criteria)])].filter((c) => {
+          const now = pairs[c] ? (CODE[pairs[c].outcome] ?? pairs[c].outcome) : undefined;
+          const then = kept.criteria[c];
+          // A question beside a pass is stored as the pass and the question.
+          return now !== then && !(now === "-" && then === undefined) && !(then === "?" && now === "P" && (pairs[c]!.asks?.length ?? 0) > 0);
+        });
+        if (criteria.length > 0) why = "a test has another outcome than the scan recorded";
+        else if (kept.passed !== r.passed || kept.failed !== r.failed || kept.needsReview !== r.needs_review) why = "the counts are not those the scan recorded";
+      }
+    }
+    if (!why) out.same++;
+    else if (++out.differing <= 20) out.differ.push({ url: r.url, siteId: r.site_id, scanId: r.scan_id, why, criteria });
+  }
+  out.ok = out.differing === 0;
+  return out;
+}
+
 /** Remove entries older than the retention limit. The database's own trigger refuses anything younger. */
 export function pruneLedger(db: Db, now: Date = new Date()): number {
   db.prepare("update ledger_policy set keep_years = ? where id = 1").run(LEDGER_YEARS);

@@ -783,7 +783,7 @@ select.sel, input.inp, textarea.inp { max-width: 100%; }
   .pub-name > .pub-facts { grid-area: 3 / 1 / 4 / 2; margin-top: 0.4rem; }
 }
 /* The explanations: two columns under each heading, each block with its own rule on top. */
-.pub .section { padding: 1.75rem 0; }
+.pub .section:not(.panel) { padding: 1.75rem 0; }
 .pub .pub-h { max-width: none; font-size: clamp(1.625rem, 3vw, 2.25rem); margin-bottom: 1rem; }
 .pub-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 2.5rem; }
 .pub-two > div { border-top: 3px solid var(--rule); padding-top: 0.75rem; min-width: 0; }

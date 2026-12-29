@@ -11,7 +11,7 @@ export { detectStatus, matchBlockMarker, loadBlockMarkers, LIMITS } from "./stat
 export type { PageFacts, BlockMarkers, BlockMarker, Limits } from "./status.ts";
 export { loadExceptions } from "./exceptions.ts";
 export type { W3cException, ExceptionList } from "./exceptions.ts";
-export { loadRuleMap, loadTrust, loadProof, loadTraps, scoredCriteria, notTestable, levelOf, RULE_MAP_DIR } from "./rule-map.ts";
+export { loadRuleMap, loadTrust, loadProof, loadTraps, loadVerification, scoredCriteria, notTestable, levelOf, RULE_MAP_DIR } from "./rule-map.ts";
 export type { RuleMap, TrustTable, TrustEntry, CheckInfo, RuleInfo, CriterionInfo } from "./rule-map.ts";
 export { buildRuleMap } from "./rule-map-build.ts";
 export { engines, alfaEngine, axeEngine, ruleKey } from "./engines/index.ts";

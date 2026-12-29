@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.78",
+  version: "1.0.79",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -1299,5 +1299,18 @@ export const rebuild = {
   longestMs: 3_600_000,
 } as const;
 
-const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, openScreen, scanning, crawl, accounts, retention, ci, modules, mail, voicecap, files, elsewhere, publicSummary, fileGrades, rebuild, settings } as const;
+/**
+ * What the scores are made of, compared with the ledger, and the ledger with
+ * its checkpoints (design §9.1): once a day, in a process of its own.
+ */
+export const recordCheck = {
+  everyHours: 24,
+  /** Tried again after this when it could not be made. */
+  retryMinutes: 60,
+  firstAfterSeconds: 90,
+  lookEverySeconds: 300,
+  timeoutMinutes: 15,
+} as const;
+
+const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, openScreen, scanning, crawl, accounts, retention, ci, modules, mail, voicecap, files, elsewhere, publicSummary, recordCheck, fileGrades, rebuild, settings } as const;
 export default config;
