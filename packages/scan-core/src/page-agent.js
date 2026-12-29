@@ -908,6 +908,140 @@
     return elements.map((el, i) => ({ ...at[i], right: found.get(el), cut }));
   }
 
+  // ------------------------------------------------------------------ colours
+
+  /**
+   * Two questions about colour that neither engine asks (design §5.18).
+   *
+   * `sided`: the first text whose colour the page sets with no background
+   * behind it, or that has a background the page sets and no colour of its
+   * own (W3C failure F24). Whether the page set a colour is found by asking
+   * the browser for its dark defaults: what the page set stays, what it did
+   * not changes. Only the certain cases: a background picture, a see-through
+   * background and a link in the browser's own blue are left alone.
+   *
+   * `links`: links in a sentence that differ from the words around them in
+   * colour, by less than 3 to 1, and in nothing else but the typeface.
+   *
+   * The page is left as it was.
+   */
+  function colours(most, contentSelector) {
+    const clear = (c) => c === "transparent" || /[,/] ?0\)$/.test(c);
+    const seen = (el) => {
+      const box = el.getBoundingClientRect();
+      return box.width > 1 && box.height > 1 && (!el.checkVisibility || el.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+    };
+    const texts = [];
+    const anchors = [];
+    const roots = [document];
+    walk(document, (el) => {
+      if (el.ownerDocument !== document) return;
+      if (el.shadowRoot) roots.push(el.shadowRoot);
+      if (/^(script|style|noscript|template|title|option)$/.test(el.localName) || el.closest("svg")) return;
+      if (el.localName === "a" && el.hasAttribute("href") && /^(link)?$/.test(el.getAttribute("role") || "") && seen(el)) anchors.push(el);
+      for (let n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && /[\p{L}\p{N}]/u.test(n.nodeValue)) return void (seen(el) && texts.push(el));
+    });
+
+    // ---- links, first: the page is still as it was
+    const pen = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    const rgb = new Map();
+    /** Red, green and blue, whatever way the colour is written; null when it is see-through. */
+    const rgbOf = (c) => {
+      if (!rgb.has(c)) {
+        pen.clearRect(0, 0, 1, 1);
+        pen.fillStyle = c;
+        pen.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data;
+        rgb.set(c, a === 255 ? [r, g, b] : null);
+      }
+      return rgb.get(c);
+    };
+    const light = (c) => {
+      const [r, g, b] = c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (one, other) => {
+      const [a, b] = [rgbOf(one), rgbOf(other)];
+      if (!a || !b) return null;
+      const [x, y] = [light(a), light(b)];
+      return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    };
+    const blockOf = (el) => {
+      let b = parentOf(el);
+      while (b && /^(inline|contents)/.test(getComputedStyle(b).display)) b = parentOf(b);
+      return b;
+    };
+    const beside = new Map();
+    for (const el of texts) {
+      if (el.closest("a, button")) continue;
+      const block = /^(inline|contents)/.test(getComputedStyle(el).display) ? blockOf(el) : el;
+      if (!block || beside.has(block)) continue;
+      for (let n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && /\p{L}{2}/u.test(n.nodeValue)) beside.set(block, el);
+    }
+    const EDGES = ["Top", "Right", "Bottom", "Left"];
+    const marked = (el, text) => {
+      const s = getComputedStyle(el);
+      if (s.textDecorationLine !== "none" && s.textDecorationLine !== text.textDecorationLine) return true;
+      if (EDGES.some((e) => s[`border${e}Style`] !== "none" && parseFloat(s[`border${e}Width`]) > 0 && !clear(s[`border${e}Color`]))) return true;
+      if ((s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== "none") return true;
+      if (!clear(s.backgroundColor) || s.backgroundImage !== "none") return true;
+      if (["fontWeight", "fontStyle", "fontSize", "textTransform", "fontVariant", "letterSpacing"].some((p) => s[p] !== text[p])) return true;
+      if (s.verticalAlign !== text.verticalAlign && !/^(baseline|middle|top|bottom|text-top|text-bottom)$/.test(s.verticalAlign)) return true; // raised or lowered, as a footnote is
+      return ["::before", "::after"].some((w) => !/^(none|normal|"\s*")$/.test(getComputedStyle(el, w).content));
+    };
+    const links = anchors.filter((a) => {
+      if (!/\S/.test(a.innerText || "") || a.querySelector("img, svg, picture, video, canvas")) return false;
+      const near = beside.get(blockOf(a));
+      if (!near || near.contains(a) && near.localName === "a") return false;
+      const text = getComputedStyle(near);
+      const own = getComputedStyle(a).color;
+      if (own === text.color) return false; // not told apart by colour either
+      const apart = ratio(own, text.color);
+      if (apart !== null && apart >= 3) return false;
+      for (let el = a; el && el !== near && !el.contains(near) && el !== blockOf(a); el = parentOf(el)) if (marked(el, text)) return false;
+      return ![...a.querySelectorAll("*")].some((el) => marked(el, text));
+    });
+    if (links.length > most) throw new Error("more links than can be asked about");
+
+    // ---- what the page sets, and what it leaves to the browser
+    const still = new CSSStyleSheet();
+    const sheets = roots.map((root) => [...root.adoptedStyleSheets]); // a copy: the list itself is live
+    let first = null;
+    try {
+      for (const root of roots) root.adoptedStyleSheets = [...root.adoptedStyleSheets, still];
+      const look = (scheme) => {
+        still.replaceSync(`*, *::before, *::after { transition: none !important; animation: none !important } :root:root:root { color-scheme: ${scheme} !important }`);
+        const grounds = new Map();
+        const groundOf = (el) => {
+          if (!grounds.has(el)) {
+            const s = getComputedStyle(el);
+            grounds.set(el, { color: s.backgroundColor, image: s.backgroundImage !== "none" });
+          }
+          return grounds.get(el);
+        };
+        return texts.map((el) => {
+          const s = getComputedStyle(el);
+          let ground = null;
+          for (let b = el; b && !ground; b = parentOf(b)) if (groundOf(b).image || !clear(groundOf(b).color)) ground = groundOf(b);
+          return { color: s.color, scheme: s.colorScheme, ground };
+        });
+      };
+      const day = look("light");
+      const night = look("dark");
+      const at = texts.findIndex((el, i) => {
+        if (/dark/.test(day[i].scheme) || !/dark/.test(night[i].scheme)) return false; // it sets a scheme of its own, so nothing can be told
+        const ground = day[i].ground;
+        if (day[i].color === night[i].color) return !ground && !night[i].ground;
+        if (day[i].color !== "rgb(0, 0, 0)" || night[i].color !== "rgb(255, 255, 255)") return false;
+        return Boolean(ground && !ground.image && night[i].ground && night[i].ground.color === ground.color && rgbOf(ground.color));
+      });
+      if (at >= 0) first = { el: texts[at], ground: Boolean(day[at].ground) };
+    } finally {
+      roots.forEach((root, i) => (root.adoptedStyleSheets = sheets[i]));
+    }
+    return { sided: first ? { ...describe([first.el], contentSelector)[0], ground: first.ground } : null, links: describe(links, contentSelector) };
+  }
+
   // --------------------------------------------------------------- screenshot
 
   const SHOT_ID = "a11yblick-shot";
@@ -1561,6 +1695,7 @@
     largeImages,
     bringImage,
     tooWide,
+    colours,
     prepareShot,
     shotStands: (closedNow) => shotStands(closedNow),
     popUp,

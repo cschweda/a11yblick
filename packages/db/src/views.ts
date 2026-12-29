@@ -1841,7 +1841,7 @@ type Kept = Omit<EngineDetailRow, "pageId" | "url" | "questions" | "issues">;
 function withUntested(kept: Kept[], pairs: Record<string, Pair>): Kept[] {
   const there = new Set(kept.map((c) => c.criterion));
   const none = { outcome: "notApplicable", failed: 0, cantTell: 0, passed: 0 };
-  const why: Told = { kind: "not-tested", check: null, count: 0, rules: [], explanation: "Neither Alfa nor axe-core found anything to test for this criterion on this page. The question comes from the third engine, IBM’s, or from a11yblick’s own check of images.", suggestion: "" };
+  const why: Told = { kind: "not-tested", check: null, count: 0, rules: [], explanation: "Neither Alfa nor axe-core found anything to test for this criterion on this page. The question comes from the third engine, IBM’s, or from one of a11yblick’s own checks.", suggestion: "" };
   return [...kept, ...Object.entries(pairs).filter(([id, pair]) => !there.has(id) && pair.outcome !== "notApplicable").map(([id, pair]): Kept => ({ criterion: id, title: map().criteria.find((c) => c.id === id)?.title ?? "", alfa: none, axe: none, reconciled: pair.outcome, differences: [why] }))];
 }
 

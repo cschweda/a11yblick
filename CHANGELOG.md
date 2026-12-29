@@ -6,6 +6,26 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.81] - 2026-12-29
+
+### Scoring
+
+- **Two faults of color that neither engine reports are now found.** The verification of the scores on December 29, 2026, had shown both gaps. Scores can go down, and none can go up. A site shows the effect after its next scan.
+  - **A page that sets only one of text color and background color fails 1.4.3.** People who set colors of their own in the browser may not be able to read such a page. The W3C lists it as a failure (F24). It is the second scored check of a11yblick’s own, and it is credited to neither engine. Only certain cases count.
+  - **A link that only its color, typeface or spacing tells from its sentence goes to Needs review,** under 1.4.1, when the two colors are close. Both engines accept any other typeface as a visible mark, although two typefaces can look alike, and neither tests a link that a style sheet has made into a box of its own. The page cannot score 100 until a person has answered.
+- Tried on 138 pages of 13 sites, with no finding on any.
+
+### Changed
+
+- **The table “The websites on that date” on the Security page says that it does not change,** and links to today’s scores. It could be read as the current state.
+- **Content on other services gets ten minutes to be tested, not two.** Nobody waits for the answer, and a long story map needs more than two minutes on a small server.
+
+### Added
+
+- **The formulas are explained.** “Formula 6” beside a score opens a list of every version of the rule that calculates the score: what each says, why it was changed, why the number is shown, and the same results under each. It is on the Technical page and on a11yblick.com. The heading “Scoring rule” on the Security page has a short explanation.
+- Two trap pages, one for each of these faults, on the Proof page.
+- Both faults are among those planted in real pages for the score verification.
+
 ## [1.0.80] - 2026-12-29
 
 ### Fixed

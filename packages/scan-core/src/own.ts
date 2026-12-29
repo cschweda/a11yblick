@@ -7,7 +7,8 @@ import type { Finding, NormalizedResult } from "./types.ts";
 
 // What a11yblick checks itself, beside the two engines.
 //
-// The one scored test that is a11yblick's own (design §5.11).
+// Two scored tests are a11yblick's own: this one (design §5.11), and
+// `colour-pair` (colours.ts, design §5.18).
 //
 // Both engines ask whether an image has a description, not whether it says
 // anything, so alt="Mock Trial Flyer.jpg" passes both. The W3C documents it
@@ -83,8 +84,20 @@ export const CLOSED_PART_CHECK = "closed-part";
 /** An element wider than a window 320 pixels wide (too-wide.ts, design §5.17). */
 export const TOO_WIDE_CHECK = "too-wide";
 
-/** The question for a person about one image, one closed part, or one element that is too wide. It cannot pass or fail anything. */
-export function askPerson(at: Resolution, map: RuleMap, check: typeof IMAGE_TEXT_CHECK | typeof IMAGE_UNREAD_CHECK | typeof CLOSED_PART_CHECK | typeof TOO_WIDE_CHECK): Finding | null {
+/** Text whose colour is set without a background, or the other way round (colours.ts, design §5.18). */
+export const COLOUR_PAIR_CHECK = "colour-pair";
+
+/** A link that differs from its sentence in colour and typeface only (colours.ts, design §5.18). */
+export const LINK_TYPEFACE_CHECK = "link-typeface";
+
+/** One failure for the page, at the first text concerned. The cause is the page's own style, so it is one issue whichever text comes first. */
+export function ownFailure(at: Resolution, map: RuleMap, check: typeof COLOUR_PAIR_CHECK): Finding | null {
+  const asked = askPerson(at, map, check);
+  return asked && { ...asked, outcome: "failed", label: "own-check", fingerprint: fingerprint(check, { t: "body", a: [], c: [] }, null) };
+}
+
+/** The question for a person about one image, one closed part, one element that is too wide, or one link. It cannot pass or fail anything. */
+export function askPerson(at: Resolution, map: RuleMap, check: typeof IMAGE_TEXT_CHECK | typeof IMAGE_UNREAD_CHECK | typeof CLOSED_PART_CHECK | typeof TOO_WIDE_CHECK | typeof COLOUR_PAIR_CHECK | typeof LINK_TYPEFACE_CHECK): Finding | null {
   const info = map.checks[check];
   if (!info || !at.path || !at.snippet) return null;
   const scored = new Set(scoredCriteria(map).map((c) => c.id));

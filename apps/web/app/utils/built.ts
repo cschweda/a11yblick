@@ -58,7 +58,7 @@ export function built(p: BuiltCounts, day: (iso: string) => string): BuiltSectio
           ["a11yblick", "One developer", "Finds the pages of a website, runs the engines on them, combines their results, refers open questions to a person, calculates the score, and keeps the history and the records."],
         ],
       },
-      after: ["One check that counts in the score is a11yblick’s own: an image fails when its description is only a file name. It follows [failure F30](https://www.w3.org/WAI/WCAG21/Techniques/failures/F30), published by the W3C."],
+      after: ["Two checks that count in the score are a11yblick’s own: an image fails when its description is only a file name, and a page fails when it sets only one of text color and background color. They follow failures [F30](https://www.w3.org/WAI/WCAG21/Techniques/failures/F30) and [F24](https://www.w3.org/WAI/WCAG21/Techniques/failures/F24), published by the W3C."],
     },
     {
       id: "siteimprove",

@@ -2055,6 +2055,24 @@
       ],
       "editorial": null,
       "rules": []
+    },
+    "colour-pair": {
+      "title": "Text color and background color are set together",
+      "act": [],
+      "criteria": [
+        "1.4.3"
+      ],
+      "editorial": null,
+      "rules": []
+    },
+    "link-typeface": {
+      "title": "Link in a sentence that only its color, typeface or spacing tells apart",
+      "act": [],
+      "criteria": [
+        "1.4.1"
+      ],
+      "editorial": null,
+      "rules": []
     }
   },
   "rules": {

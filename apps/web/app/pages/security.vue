@@ -98,13 +98,13 @@ const openSerious = computed(() => stillOpen.value.filter((f) => f.severity === 
           <h4>The websites on that date</h4>
           <template v-if="a.sites.length">
             <div class="twocol then">
-              <p>The scores that stood when this audit’s fixes were completed, from the score history of this installation. Only sites that are still monitored here and that you may see are listed. Scores made by different rules cannot be compared directly.</p>
+              <p><strong>This table is a record of that date and does not change.</strong> Today’s scores are on the <NuxtLink to="/">Sites page</NuxtLink>. These are the scores that stood when this audit’s fixes were completed, from the score history of this installation. Only sites that are still monitored here and that you may see are listed. Scores calculated by different <NuxtLink to="/technical#formulas">formulas</NuxtLink> cannot be compared directly.</p>
               <HumanReview brief />
             </div>
             <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
               <table class="t">
                 <caption class="sr-only">Scores of the websites at the audit of {{ day(a.date) }}</caption>
-                <thead><tr><th scope="col" class="count">No.</th><th scope="col">Site</th><th scope="col" class="num">Automated WCAG 2.1 AA score</th><th scope="col" class="num">Failed checks</th><th scope="col" class="num">Waiting for a person</th><th scope="col" class="num">Pages</th><th scope="col">Scoring rule</th><th scope="col">Score of</th></tr></thead>
+                <thead><tr><th scope="col" class="count">No.</th><th scope="col">Site</th><th scope="col" class="num">Automated WCAG 2.1 AA score</th><th scope="col" class="num">Failed checks</th><th scope="col" class="num">Waiting for a person</th><th scope="col" class="num">Pages</th><th scope="col"><FormulaHead /></th><th scope="col">Score of</th></tr></thead>
                 <tbody>
                   <tr v-for="(s, n) in a.sites" :key="s.id">
                     <td class="count num">{{ n + 1 }}</td>
@@ -113,7 +113,7 @@ const openSerious = computed(() => stillOpen.value.filter((f) => f.severity === 
                     <td class="num">{{ fmtInt(s.failed) }}</td>
                     <td class="num">{{ waited(s) === null ? "Not counted then" : fmtInt(waited(s)!) }}</td>
                     <td class="num">{{ fmtInt(s.pages) }}</td>
-                    <td>{{ s.formula ? `Formula ${s.formula}` : "Not recorded" }}</td>
+                    <td><FormulaLink v-if="s.formula" :formula="s.formula" /><template v-else>Not recorded</template></td>
                     <td><AppTime :at="s.at" /></td>
                   </tr>
                 </tbody>

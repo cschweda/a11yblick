@@ -26,6 +26,7 @@ import { FORMULA_VERSION, ratio, scorePage } from "./score.ts";
 import config, { scanning } from "../../../a11yblick.config.ts";
 import { checkBoxes, checkNumber, checkPageInfo, checkResolutions, checkPlaces, checkPopUp, checkShot, checkStabilized } from "./answers.ts";
 import { closedParts } from "./closed.ts";
+import { lookAtColours } from "./colours.ts";
 import { lookForTooWide } from "./too-wide.ts";
 import { maskMessage, maskText, shorten } from "./redact.ts";
 import { startRelay } from "./relay.ts";
@@ -686,6 +687,15 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
         await closed.close();
       }
     };
+    if (result.status === "scanned") {
+      await agent<void>(page, "clearShot").catch(() => {});
+      const own = await lookAtColours(page, result.findings, map, options.contentSelector ?? "");
+      if (own.length) {
+        result.findings = [...result.findings, ...own];
+        result.score = scorePage(result.findings, map);
+        labelSet([result], map);
+      }
+    }
     if (result.status === "scanned") {
       // It narrows the page, so it comes after all that reads it as it was (design §5.17).
       const from = performance.now();

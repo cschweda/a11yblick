@@ -11,6 +11,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import config from "../../../a11yblick.config.ts";
+import { CURRENT_FORMULA, FORMULAS, FORMULA_EXAMPLES, FORMULA_EXAMPLE_NOTE, FORMULA_WHY, formulaDay } from "../../web/app/utils/formulas.ts";
 import { BUILT_LEDE, BUILT_TITLE, built, builtPieces } from "../../web/app/utils/built.ts";
 import { numberRows } from "./tables.ts";
 
@@ -564,7 +565,7 @@ ${ENGINES}
 <div class="split" style="margin-top:3rem">
 <div><h3>One score, not two</h3></div>
 <div>
-<p>a11yblick combines the two engines’ results element by element and calculates one score. A failure reported by either engine is counted, subject to two published exceptions, and each issue states which engine found it. One additional test was written for a11yblick: an image whose description is only its file name fails 1.1.1, as the W3C’s technique F30 says it should. What each engine reports alone is shown beside the score, never in its place. The two engines test different sets of rules, so their figures are not comparable with each other.</p>
+<p>a11yblick combines the two engines’ results element by element and calculates one score. A failure reported by either engine is counted, subject to two published exceptions, and each issue states which engine found it. Two additional tests were written for a11yblick: an image whose description is only its file name fails 1.1.1, as the W3C’s technique F30 says it should, and a page that sets only one of text color and background color fails 1.4.3, as technique F24 says. What each engine reports alone is shown beside the score, never in its place. The two engines test different sets of rules, so their figures are not comparable with each other.</p>
 <p><strong>A third engine is used as a cross-check.</strong> IBM’s Equal Access Checker tests the same page after the results of Alfa and axe-core have been combined, and cannot make a check pass or fail. What it alone reports about Level A or AA is referred to a person. Until that person has decided, the check concerned is counted as not yet passed, which lowers the score, and not as failed.</p>
 <p><a href="/trust/#engines">Why the engines’ results can differ, and how they are combined</a></p>
 </div>
@@ -722,7 +723,7 @@ ${waiting.map((t) => card(t, `<p><strong>Score:</strong> ${figure(t.scores!.comb
 <p class="label">Independent verification</p>
 <h2 id="self-h">How to verify these results</h2>
 <ul class="list">
-<li><strong>The engines were developed by other organizations.</strong> Alfa ${esc(shown.engines.alfa)} is Siteimprove’s and axe-core ${esc(shown.engines.axe)} is Deque’s. Both are open source and used unmodified. Either can be run on the same page, and the results compared. One scored test was written for a11yblick, and it can only add a failure: an image whose only description is its file name, which the W3C lists as a failure (<a href="https://www.w3.org/WAI/WCAG21/Techniques/failures/F30">technique F30</a>).</li>
+<li><strong>The engines were developed by other organizations.</strong> Alfa ${esc(shown.engines.alfa)} is Siteimprove’s and axe-core ${esc(shown.engines.axe)} is Deque’s. Both are open source and used unmodified. Either can be run on the same page, and the results compared. Two scored tests were written for a11yblick, and they can only add failures: an image whose only description is its file name (<a href="https://www.w3.org/WAI/WCAG21/Techniques/failures/F30">technique F30</a>), and a page that sets only one of text color and background color (<a href="https://www.w3.org/WAI/WCAG21/Techniques/failures/F24">technique F24</a>). The W3C lists both as failures.</li>
 <li><strong>A third engine is used as a cross-check.</strong> IBM’s <a href="https://www.ibm.com/able/toolkit/tools/">Equal Access Checker</a> tests every page after the other two. It cannot make a test pass or fail. What it alone reports about Level A or AA is referred to a person. Until that person has decided, the check concerned is counted as not yet passed, and the page cannot score 100. IBM also offers it as a free browser extension.</li>
 <li><strong>An unrelated checker is available.</strong> <a href="https://wave.webaim.org/">WAVE</a>, from WebAIM, is free, has an engine of its own and has no part in a11yblick.</li>
 <li><strong>The figures are verified before each release.</strong> The test pages are scanned again. If a fault is missed, or a figure on this page differs from the new run, the release checks fail.</li>
@@ -741,7 +742,7 @@ const trust = page(
 <div style="padding:3rem 0 1rem">
 <p class="label">a11yblick · Automated WCAG 2.1 AA score</p>
 <h1 class="display">How the score is made,<br><span class="accent">and how to verify it.</span></h1>
-<p class="lede" style="margin-top:1.5rem">The figures on this page are written by the software’s own tests when they run; none is entered by hand. The method and the source code are public. The two engines that produce the score were developed by other organizations. One additional test was written for a11yblick, and it can only add a failure: an image whose only description is its file name.</p>
+<p class="lede" style="margin-top:1.5rem">The figures on this page are written by the software’s own tests when they run; none is entered by hand. The method and the source code are public. The two engines that produce the score were developed by other organizations. Two additional tests were written for a11yblick, and they can only add failures: an image whose only description is its file name, and a page that sets only one of text color and background color.</p>
 </div>
 
 <div class="counted"><p class="label" style="margin:0">The figures below were recorded on</p><p class="when">${day(proof.countedOn)}</p></div>
@@ -1075,6 +1076,21 @@ ${HUMAN_BRIEF}
 </div>
 </div>
 </section>
+<section class="plain" id="formulas">
+<h2 style="font-size:1.75rem">The formulas</h2>
+${FORMULA_WHY.map((w) => `<h3>${esc(w.title)}</h3>\n<p>${esc(w.text)}</p>`).join("\n")}
+<h3>Each formula, and the reason for it</h3>
+<div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen"><table data-uncounted="numbered">
+<thead><tr><th scope="col">Formula</th><th scope="col">Since</th><th scope="col">Rule</th><th scope="col">Reason</th></tr></thead>
+<tbody>${FORMULAS.map((f) => `<tr id="formula-${f.id}"><th scope="row" style="white-space:nowrap">Formula ${f.id}${f.id === CURRENT_FORMULA.id ? '<div class="small">In use</div>' : ""}</th><td>${formulaDay(f.since)}<div class="small muted">${esc(f.release)}</div></td><td>${esc(f.rule)}</td><td>${esc(f.why)}</td></tr>`).join("")}</tbody>
+</table></div>
+<h3 style="margin-top:2rem">The same results under each formula</h3>
+<div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen"><table data-uncounted="numbered">
+<thead><tr><th scope="col">Formula</th>${FORMULA_EXAMPLES.map((e) => `<th scope="col">${esc(e.name)}</th>`).join("")}</tr></thead>
+<tbody>${FORMULAS.map((f) => `<tr><th scope="row" style="white-space:nowrap">Formula ${f.id}</th>${FORMULA_EXAMPLES.map((e) => `<td>${f.score(e.tally).toFixed(1)}</td>`).join("")}</tr>`).join("")}</tbody>
+</table></div>
+<p class="small muted">${esc(FORMULA_EXAMPLE_NOTE)}</p>
+</section>
 <section class="plain">
 <h2 style="font-size:1.75rem">The engines</h2>
 <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen" style="margin-top:1.25rem">
@@ -1302,7 +1318,7 @@ const ASKED: { id: string; q: string; a: string; check: string }[] = [
   {
     id: "home-made",
     q: "Who wrote the tests that produce the score?",
-    a: `<p>Most of them were written by two other organizations. Alfa is published by Siteimprove, and axe-core by Deque. Both engines are used unmodified. The software written for a11yblick visits the pages, combines the two engines’ results, calculates the score and keeps the record. One scored test was also written for a11yblick. It can only add a failure: an image whose only description is its file name.</p>`,
+    a: `<p>Most of them were written by two other organizations. Alfa is published by Siteimprove, and axe-core by Deque. Both engines are used unmodified. The software written for a11yblick visits the pages, combines the two engines’ results, calculates the score and keeps the record. Two scored tests were also written for a11yblick. They can only add failures: an image whose only description is its file name, and a page that sets only one of text color and background color.</p>`,
     check: `Either engine can be run on a page that a11yblick has scored, and the results compared. <a href="${REPO}">The source code of a11yblick</a> is public.`,
   },
   {
