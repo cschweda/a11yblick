@@ -9,7 +9,8 @@ const change = (event: Event) => navigateTo({ query: { ...route.query, [props.na
 <template>
   <div>
     <label :for="`f-${name}`">{{ label }}</label>
-    <select :id="`f-${name}`" class="sel" :value="value" @change="change">
+    <!-- Drawn again only when what it holds changes: otherwise Vue writes every value anew each time the screen is, every two seconds during a scan. -->
+    <select :id="`f-${name}`" v-memo="[name, value, all, JSON.stringify(options)]" class="sel" :value="value" @change="change">
       <option v-if="all" value="">{{ all }}</option>
       <option v-for="o in options" :key="o.value" :value="o.value">{{ o.label }}</option>
     </select>

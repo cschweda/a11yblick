@@ -41,7 +41,7 @@ describe("queue rules (design §6.3)", () => {
     const rescan = start(db)!;
     expect(activeRescan(db, site)).toMatchObject({ id: rescan });
     expect(activeScan(db, site)).toMatchObject({ id: long });
-    expect(siteStatus(db, site).current).toMatchObject({ scanId: long });
+    expect(siteStatus(db, site)).toMatchObject({ current: { scanId: long }, beside: { scanId: rescan, type: "urls" } });
     // One rescan at a time: the next list waits for it.
     expect(requestScan(db, site, { type: "urls", urls: ["https://one.test/b"], trigger: "user", by: "ben" })).toMatchObject({ waitingFor: rescan });
     expect(start(db)).toBeNull();

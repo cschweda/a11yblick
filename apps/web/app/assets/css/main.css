@@ -933,6 +933,20 @@ table.t tr.break .muted { font-weight: 400; margin-left: 0.5rem; }
 .scan-live:not(.sitecard-scans) { padding: 0.9rem 1.25rem 1rem; }
 .scan-live .bar, .sitecard-scans.scan-live > .bar { height: 0.75rem; background: var(--bg); border: 1px solid var(--fg); }
 .scan-live .bar .c { background: var(--fg); }
+/* What runs now, at the top of the Sites screen. */
+.running { margin: 0 0 1.5rem; padding: 0.7rem 1.25rem; border: 1px solid var(--panel-rule); }
+.running:not(.scan-live) { background: var(--bg-2); }
+.running p { margin: 0; }
+.running-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem 2.5rem; }
+.running h3 { margin: 0 0 0.5rem; font-size: 0.8125rem; letter-spacing: 0.1em; text-transform: uppercase; }
+.running ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.9rem; }
+.running li { display: grid; gap: 0.35rem; }
+.running li > p:first-child a { font-weight: 700; margin-right: 0.5rem; }
+.running.scan-live .bar { height: 0.5rem; max-width: 27.5rem; }
+.running-build { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; }
+.running-build .rebuild-badge { font-size: 0.8125rem; border-width: 1px; }
+.running .running-wait { margin-top: 0.35rem; }
+.running .running-cols + .running-wait { margin-top: 0.9rem; }
 .sitecard-scans > * + * { margin-top: 0 !important; }
 .sitecard-scans > .bar { flex: 1 1 10rem; background: var(--rule); }
 @media (max-width: 74rem) {

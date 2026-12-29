@@ -55,6 +55,8 @@ const SCAN_STATES: Record<string, string> = {
   stalled: "stalled",
   idle: "not running",
 };
+/** A time so far, as minutes and seconds. */
+export const fmtClock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 export const scanStateWord = (state: string) => SCAN_STATES[state] ?? state;
 export const scanTypeWord = (type: string) => ({ full: "full", incremental: "incremental", urls: "page list" })[type] ?? type;
 /** The kind of a scan and what it reads, to stand by itself. */

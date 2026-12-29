@@ -17,7 +17,7 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { auth, createSite, fileList, keepFileFacts, keepGrade, keepReading, recordFiles, markIssue, parseReading, requestScan, getSpotCheck, requestPageCheck, requestSpotCheck, shotRoot, updateSite, noteSubject } from "@a11yblick/db";
+import { auth, createSite, fileList, keepFileFacts, keepGrade, keepReading, recordFiles, markIssue, parseReading, requestScan, getSpotCheck, requestPageCheck, requestSpotCheck, shotRoot, startScan, updateSite, noteSubject } from "@a11yblick/db";
 import { scanPage } from "@a11yblick/scan-core";
 import { rig } from "../apps/worker/test/helpers.ts";
 import { RESULTS_DIR } from "./lib/out.ts";
@@ -72,6 +72,18 @@ const single = requestPageCheck(r.db, { url: page.url, by: admin.email }, { priv
 for (let i = 0; i < 5 && getSpotCheck(r.db, single.id)!.state !== "done"; i++) await worker.drain();
 if (getSpotCheck(r.db, single.id)!.state !== "done") throw new Error("the page check did not finish");
 const fresh = createSite(r.db, { name: "A site just added", baseUrl: "https://new.example.org/" });
+// Two scans and a rebuild under way and one of each waiting, for the bar at the top of the Sites screen.
+const versions = JSON.parse((r.db.prepare("select versions from scans where id = ?").get(scan.id) as { versions: string }).versions) as Parameters<typeof startScan>[2]["versions"];
+const [library, parks, records] = ["Harbor County Library", "Harbor County Parks and Recreation", "Harbor County Records"].map((name, i) => createSite(r.db, { name, baseUrl: `https://busy-${i}.example.org/` }).id) as [number, number, number];
+const underWay = startScan(r.db, library, { type: "full", trigger: "user", versions, pagesFound: 304 });
+r.db.prepare("update scans set pages_done = 129 where id = ?").run(underWay);
+startScan(r.db, library, { type: "urls", trigger: "user", versions, pagesFound: 0, state: "discovering", urls: ["https://busy-0.example.org/a"] });
+requestScan(r.db, fresh.id, { type: "full", trigger: "user", by: admin.email });
+const now = new Date().toISOString();
+for (const [site, state] of [[parks, "building"], [records, "waiting"]] as const) {
+  auth.setRebuildHook(accounts, site, { hook: "https://api.netlify.com/build_hooks/0123456789abcdef01234567", project: "00000000-1111-4222-8333-444444444444" });
+  auth.keepRebuild(accounts, site, { state, by: admin.email, byName: "Self Scan", byRole: "superadmin", askedAt: now, ...(state === "building" ? { startedAt: now, posted: true } : {}), scan: "full", seen: state === "building", endedAt: null, why: null, site: null });
+}
 // The public summary is off until an admin turns it on; here it is on, so that it is scanned too.
 auth.setPublicSettings(accounts, { enabled: true, owner: "Harbor County", contactName: "Self Scan", contactEmail: "self-scan@example.org", siteIds: [r.siteId], proofPages: [{ siteId: r.siteId, url: page.url }] });
 // An image full of text, as a scan stores one, so that its screens have something to show.

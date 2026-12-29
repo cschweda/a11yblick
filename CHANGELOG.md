@@ -6,6 +6,19 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.74] - 2026-12-28
+
+### Added
+
+- **What runs now, at the top of the Sites screen:** which sites are being scanned, how far each scan is and how long it has left; which sites are being rebuilt, and for how long already; and what waits or is paused. It changes by itself while the screen is open. Rebuilds are those started from a11yblick. An editor sees the sites they were given.
+
+### Fixed
+
+- **A scan of chosen pages beside a full scan of the same site** was missing from the live status, which knew only the full scan.
+- **The lists in the filters** were written anew, with the same values, every two seconds while a scan ran.
+- **A wrong sentence in the eleventh security audit.** It said that the sign-in limit for each network address is lost at a restart. That limit is stored and survives one. The correction stands with the audit, whose own text is unchanged.
+- **The install guide** says what to do when another proxy stands in front of Nginx.
+
 ## [1.0.73] - 2026-12-28
 
 ### Added

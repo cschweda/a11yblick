@@ -11,6 +11,8 @@ const names = useState<Record<number, string>>("site-names", () => ({}));
 names.value = Object.fromEntries(data.value.sites.map((s) => [s.id, s.name]));
 const statusOf = (site: { id: number; status: SiteStatus }) => statuses.value[site.id] ?? site.status;
 
+const shown = computed(() => data.value.sites.map((s) => ({ id: s.id, name: s.name, status: statusOf(s) })));
+
 // The order is in the address, so it stays on a reload and can be bookmarked.
 const route = useRoute();
 const ordered = computed(() => sortSites(data.value.sites.map((s) => ({ ...s, scannedAt: statusOf(s).lastScan?.finishedAt ?? null })), siteSortOf(route.query.sort)));
@@ -60,6 +62,8 @@ async function add() {
       </div>
       <UButton v-if="data.canAdd && !adding" size="lg" @click="adding = true">Add a site</UButton>
     </div>
+
+    <RunningNow v-if="data.sites.length" :sites="shown" :some="!readsAll(me?.user.role)" />
 
     <section v-if="adding" class="section" aria-labelledby="add-h" style="border-top: 2px solid var(--rule-strong)">
       <h2 id="add-h">Add a site</h2>
