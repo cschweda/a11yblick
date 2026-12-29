@@ -291,6 +291,8 @@ export class Worker {
     for (const scanId of endCancelled(db, [...this.running.keys()])) this.log({ event: "scan-ended", scanId, end: "cancelled" });
     this.yieldTurns(at);
     await this.fill();
+    // Whether a check of one page waits is known a moment after startSpot() asked: until then it looks as if one ran.
+    if (this.spot) await Promise.race([this.spot, new Promise((resolve) => setImmediate(resolve))]);
     this.startElsewhere();
     return this.running.size;
   }
