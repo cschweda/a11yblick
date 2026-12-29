@@ -11,6 +11,7 @@ const busy = ref(0);
 const said = ref("");
 const error = ref("");
 const failing = computed(() => props.items.filter((c) => c.ours !== false && c.elements > 0));
+const byHand = computed(() => props.items.filter((c) => c.ours !== false && !c.testedAt && !c.elements).length);
 const open = computed(() => props.items.filter((c) => c.ours === null).length);
 const HOW = { link: "linked", embed: "shown on the page", both: "linked and shown on the page" } as const;
 const titled = (c: ElsewhereItem) => c.title ?? c.url;
@@ -33,7 +34,8 @@ async function tell(c: ElsewhereItem, say: "ours" | "not-ours" | "undecided" | "
 <template>
   <section class="section panel panel-third" aria-labelledby="else-h">
     <h2 id="else-h"><template v-if="failing.length">{{ plural(failing.length, "item") }} published on another service {{ failing.length === 1 ? "fails" : "fail" }} at {{ failing.length === 1 ? "its" : "their" }} own address</template><template v-else>Content published on another service</template></h2>
-    <p>This site links to these story maps, dashboards, videos and forms, or shows them on its pages. Each is opened and tested at its own address, between scans and about once a week. <strong>What fails there is not in this site’s score</strong>, because the score covers the site’s own pages and what is shown on them.</p>
+    <p>This site links to these story maps, dashboards, videos and forms, or shows them on its pages. They are listed so that whoever made them, or linked to them, can find and check them. Where that is possible, each is also tested at its own address, between scans and about once a week. <strong>What fails there is not in this site’s score</strong>, because the score covers the site’s own pages and what is shown on them.</p>
+    <p v-if="byHand"><strong>{{ plural(byHand, "item") }} {{ byHand === 1 ? "has" : "have" }} not been scanned and {{ byHand === 1 ? "needs" : "need" }} a manual check.</strong> Some services are too slow for an automated test, or do not allow one. Nothing is known then about whether the content is accessible. Its author can check it by hand: with the keyboard alone, with a screen reader, and for descriptions, captions and contrast.</p>
     <p>If this organization published the content, its author can correct what the tool allows. The rest is for the company that supplies the tool. What the service puts around the content, such as its own menus, is tested with it.</p>
     <p v-if="canEdit && open">For {{ plural(open, "item") }} nobody has said yet whether this organization published it. An item marked as not published by it is no longer tested, and is left out of the counts and the report.</p>
     <p class="small muted">Automated tests cover only part of WCAG. They cannot tell whether a video’s captions are correct. Some story maps load a map or a video only while it is in view, so a part of one can go untested.</p>
@@ -42,7 +44,7 @@ async function tell(c: ElsewhereItem, say: "ours" | "not-ours" | "undecided" | "
     <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
         <caption class="sr-only">Content published on another service</caption>
-        <thead><tr><th scope="col" class="count">No.</th><th scope="col">Content</th><th scope="col">Type</th><th scope="col">What fails at its own address</th><th scope="col">On this site</th><th scope="col">Published by this organization</th></tr></thead>
+        <thead><tr><th scope="col" class="count">No.</th><th scope="col">Content</th><th scope="col">Type</th><th scope="col">Result at its own address</th><th scope="col">On this site</th><th scope="col">Published by this organization</th></tr></thead>
         <tbody>
           <tr v-for="(c, nth) in items" :key="c.id">
             <td class="count num">{{ fmtInt(nth + 1) }}</td>
@@ -55,11 +57,11 @@ async function tell(c: ElsewhereItem, say: "ours" | "not-ours" | "undecided" | "
                   <div v-for="f in c.failures" :key="f.check" style="margin-top: 0.5rem"><strong>{{ f.title }}</strong> <span class="small muted">({{ f.criteria.map((x) => x.id).join(", ") }}; {{ plural(f.elements, "element") }})</span><div class="small">{{ f.fix }}</div></div>
                 </details>
                 <div v-else-if="c.testedAt">No failure recorded</div>
-                <div v-else-if="!c.problem">Not tested yet</div>
+                <div v-else><strong>{{ c.problem ? "Could not be scanned" : "Not scanned yet" }}: needs a manual check</strong></div>
                 <div v-if="c.waiting" class="small">{{ plural(c.waiting, "question") }} only a person can answer</div>
-                <div v-if="c.problem" class="small">{{ c.testedAt ? "The last try could not test it" : "It could not be tested" }}: {{ c.problem }}</div>
+                <div v-if="c.problem" class="small">{{ c.testedAt ? "The last try could not test it" : "Reason" }}: {{ c.problem }}</div>
                 <div v-if="c.testedAt" class="small muted">Tested {{ fmtDate(c.testedAt, zone, "date") }}</div>
-                <div v-if="mayDownload && c.testedAt" class="small"><a :href="`/api/sites/${siteId}/others.docx?content=${c.id}`" download>Report to e-mail (Word)<span class="sr-only">: {{ titled(c) }}</span></a></div>
+                <div v-if="mayDownload" class="small"><a :href="`/api/sites/${siteId}/others.docx?content=${c.id}`" download>Report to e-mail (Word)<span class="sr-only">: {{ titled(c) }}</span></a></div>
                 <UButton v-if="canEdit && (c.testedAt || c.problem)" size="xs" color="neutral" variant="outline" :loading="busy === c.id" @click="tell(c, 'test-again')">Test again<span class="sr-only">: {{ titled(c) }}</span></UButton>
               </template>
             </td>

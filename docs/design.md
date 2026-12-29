@@ -780,8 +780,8 @@ Decided December 29, 2026, after a story map with 13 failures, linked from the p
 - **Whose it is.** An editor or an admin says whether this organization published it, with their name and the date. What it did not publish is no longer tested and is in no count.
 - **Never in the score.** The score covers the site's own pages and what is shown on them. What fails at another address is counted by itself, and is on no public page and in no report shared by link.
 - **Its limit.** Some story maps load a part only while it is in view and remove it afterwards, so a part can go untested. The page says so.
-- **On a site’s card** (since 1.0.82, asked for by the owner on December 29, 2026): each item that fails is named, three at most, with a link to it, how the site leads to it and how many of its elements fail; then how many items have no result yet. Its number is never added to that of what fails on the site’s own pages, which is in the score. An item whose title is only the name of its service, as a video’s can be, is named by its kind and the number in its address.
-- **One that could not be tested** is tried again after `elsewhere.tryAgainHours` (6).
+- **Finding it comes before testing it** (decided December 29, 2026, by the owner; since 1.0.82). The list exists so that whoever made or linked to an item can find it and check it. Every item is therefore in the site's list, the list for all sites, the CSV and the Word report, whatever a test said. One with no result, because the service was too slow or refused, is said to need a manual check, and never that it passed or failed.
+- **On a site's card:** the number of items, and the first few by name (`elsewhere.onCard`), those that fail first, then those not scanned, each with a link, how the site leads to it and its result. That number is never added to what fails on the site's own pages, which is in the score. An item whose title is only the name of its service, as a video's can be, is named by its kind and the number in its address.
 
 ## 11. Interface
 

@@ -11,9 +11,10 @@ Any release that changes scores says so under **Scoring**, with the reason.
 ### Changed
 
 - **The scans that wait are named in the order they will run,** at the top of the Sites screen, where they stood in the order of the alphabet. The order is the scanner’s own. Among scans that people asked for, the site that has gone longest without one comes first, not the one asked for first.
-
-- **A site’s card names each item on another service that fails,** such as a story map or a video, with a link to it, how the site leads to it and how many of its elements fail. Until now it gave only their number, under a large 0 for the content shown on the site’s own pages. It also says how many items have not been tested yet.
-- **An item on another service that could not be tested is tried again after 6 hours,** not after a day.
+- **Content on other services is listed whether or not it could be tested,** such as a story map, a dashboard or a video that a site links to or shows. Its author has to be able to find it. Until now the Word report and the list for all sites left out what had no result, and a site’s card gave only the number of items that fail, under a large 0.
+  - A site’s card gives the number of items and names the first three, with a link to each, how the site leads to it and its result.
+  - An item with no result is said to need a manual check: on the card, in both lists, in the CSV and in the Word report, which also says what to check by hand.
+  - The public summary says how many were not scanned.
 
 ## [1.0.81] - 2026-12-29
 

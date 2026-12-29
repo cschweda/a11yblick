@@ -1066,9 +1066,11 @@ export const elsewhere = {
   ] as readonly ContentService[],
   /** Items kept for one site, at most. */
   perSite: 2_000,
-  /** Each is tested again after so many days, or after so many hours when the last try could not test it. */
+  /** Each is tested again after so many days; sooner when the last try could not test it. It is listed all the while: finding it matters more than testing it. */
   testAgainDays: 7,
-  tryAgainHours: 6,
+  tryAgainDays: 1,
+  /** How many of them a site's card names; the rest are on the site's own list. */
+  onCard: 3,
   /** The pause between two tests: these are other people's servers. */
   pauseMs: 10_000,
 } as const;

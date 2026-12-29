@@ -1,4 +1,4 @@
-import type { ElsewhereFailing } from "./elsewhere.ts";
+import type { ElsewhereOnCard } from "./elsewhere.ts";
 import { counting } from "./count.ts";
 import type { Db } from "./open.ts";
 import type { Pair } from "./store.ts";
@@ -105,8 +105,8 @@ export interface ThirdParty {
   elements: number;
   /** whose content it is: a known name, or the host */
   from: string[];
-  /** content on another service that fails at its own address (design §10.9): not in the score, and in none of these figures */
-  elsewhere: { failing: ElsewhereFailing[]; untested: number };
+  /** content published on another service (design §10.9): not in the score, and in none of these figures */
+  elsewhere: ElsewhereOnCard;
 }
 /** The open, scored failures in content embedded from other addresses, and the occurrences they are. */
 export function thirdPartyFailures(db: Db, siteId: number): Omit<ThirdParty, "elsewhere"> & { ids: number[] } {

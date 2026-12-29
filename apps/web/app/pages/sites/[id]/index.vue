@@ -222,7 +222,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
 
     <section class="panel" aria-labelledby="fix-h">
       <h2 id="fix-h">What is left to fix</h2>
-      <template v-if="o.failing.elements || o.failing.thirdParty.elements || o.failing.thirdParty.elsewhere.failing.length || o.failing.thirdParty.elsewhere.untested || o.failing.fixed.elements || o.failing.fixed.notReported">
+      <template v-if="o.failing.elements || o.failing.thirdParty.elements || o.failing.thirdParty.elsewhere.items || o.failing.fixed.elements || o.failing.fixed.notReported">
         <dl class="facts" style="margin-bottom: 1rem">
           <div>
             <dt>Pages with failures</dt>
@@ -240,7 +240,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
             <dd class="small muted">The same elements, sorted: one group is one problem, written one way in the page’s code. {{ plural(o.failing.problems, "kind") }} of problem in all. {{ o.failing.fixed.groups ? `${plural(o.failing.fixed.groups, "group")} finished.` : "No group is finished yet." }}</dd>
           </div>
           <div>
-            <dt>Third-party content issues</dt>
+            <dt>Third-party content</dt>
             <ThirdPartyCell :found="o.failing.thirdParty" :site-id="id" :site="data.site.name" />
           </div>
         </dl>

@@ -1,4 +1,4 @@
-import config from "../../../a11yblick.config.ts";
+import { inflateRawSync } from "node:zlib";
 import { loadRuleMap } from "@a11yblick/scan-core";
 import { describe, expect, it } from "vitest";
 import { claimElsewhere, contentAt, decideElsewhere, elsewhereList, exportOthers, finishScan, keepElsewhere, openDb, othersLetter, publicSummary, siteSummaries, startScan, storePage, testElsewhereAgain, upsertSite } from "../src/index.ts";
@@ -26,6 +26,19 @@ const tested = (failed: number, over: Record<string, unknown> = {}) => ({ page: 
   { check: "color-contrast", criteria: ["1.4.3"], scored: true, outcome: "needsReview", rules: [] },
   { check: "empty-heading", criteria: [], scored: false, outcome: "failed", rules: [] },
 ], ...over } }) as never;
+
+/** What a Word file says, and the addresses it links to. */
+function documentText(file: Buffer): string {
+  const end = file.length - 22;
+  let out = "";
+  for (let i = 0, at = file.readUInt32LE(end + 16); i < file.readUInt16LE(end + 10); i++) {
+    const name = file.toString("utf8", at + 46, at + 46 + file.readUInt16LE(at + 28));
+    const from = file.readUInt32LE(at + 42) + 30 + Buffer.byteLength(name);
+    if (/document\.xml/.test(name)) out += inflateRawSync(file.subarray(from, from + file.readUInt32LE(at + 20))).toString().replace(/<\/w:p>/g, "\n").replace(/<w:[^>]*>|<\/w:[^>]*>/g, "");
+    at += 46 + Buffer.byteLength(name);
+  }
+  return out;
+}
 
 describe("the address of content on another service", () => {
   it("knows one item of content however it is linked or embedded", () => {
@@ -88,9 +101,9 @@ describe("content published elsewhere", () => {
     expect(claimElsewhere(db, new Date("2027-01-01T00:00:00Z"))!.url).toBe(VIDEO);
     keepElsewhere(db, story!, tested(3));
     const cell = () => siteSummaries(db, null)[0]!.failing.thirdParty.elsewhere;
-    expect(cell()).toEqual({ failing: [{ id: story!.id, url: STORY, name: "Introduction to R3", kind: "Story map", service: "ArcGIS", elements: 3, how: "link" }], untested: 1 });
+    expect(cell()).toMatchObject({ items: 2, failing: 1, notScanned: 1, first: [{ id: story!.id, url: STORY, name: "Introduction to R3", kind: "Story map", service: "ArcGIS", result: "fails", elements: 3, how: "link" }, { result: "not scanned" }] });
     decideElsewhere(db, site, story!.id, false, "ada@example.org");
-    expect(cell()).toEqual({ failing: [], untested: 1 });
+    expect(cell()).toMatchObject({ items: 1, failing: 0, notScanned: 1 });
     expect(elsewhereList(db, site).find((c) => c.id === story!.id)).toMatchObject({ ours: false, decidedBy: "ada@example.org" });
     testElsewhereAgain(db, site, video!.id);
     expect(claimElsewhere(db, new Date("2027-01-01T01:00:00Z"))!.url).toBe(VIDEO);
@@ -103,18 +116,30 @@ describe("content published elsewhere", () => {
     scan({ "/a": { links: [VIDEO], embeds: [VIDEO] } });
     keepElsewhere(db, elsewhereList(db, site)[0]!, tested(4, { title: "YouTube" }));
     const id = new URL(VIDEO).searchParams.get("v");
-    expect(siteSummaries(db, null)[0]!.failing.thirdParty.elsewhere.failing).toMatchObject([{ name: `Video on YouTube (${id})`, how: "both" }]);
+    expect(siteSummaries(db, null)[0]!.failing.thirdParty.elsewhere.first).toMatchObject([{ name: `Video on YouTube (${id})`, how: "both" }]);
   });
 
-  it("is tried again after some hours when it could not be tested", () => {
-    const { db, scan } = rig();
-    scan({ "/a": { links: [STORY] } });
-    const at = new Date("2027-01-01T00:00:00Z");
-    const later = (hours: number) => new Date(at.getTime() + hours * 3_600_000);
-    const item = claimElsewhere(db, at)!;
-    keepElsewhere(db, item, { error: "timed out" }, at);
-    expect(claimElsewhere(db, later(config.elsewhere.tryAgainHours - 1))).toBeNull();
-    expect(claimElsewhere(db, later(config.elsewhere.tryAgainHours + 1))!.id).toBe(item.id);
+  it("is listed and named although it could not be scanned, after what fails, and said to need a manual check", () => {
+    const { db, site, scan } = rig();
+    const others = ["bbbbbbbbbbb", "ccccccccccc"].map((v) => `https://www.youtube.com/watch?v=${v}`);
+    scan({ "/a": { links: [STORY, VIDEO, ...others] } });
+    const item = (url: string) => elsewhereList(db, site).find((c) => c.url === url)!;
+    keepElsewhere(db, item(VIDEO), tested(2, { title: "A talk" }));
+    keepElsewhere(db, item(others[0]!), tested(0, { title: "Another talk" }));
+    keepElsewhere(db, item(STORY), { error: "timed out after 600 seconds" });
+    const card = siteSummaries(db, null)[0]!.failing.thirdParty.elsewhere;
+    expect(card).toMatchObject({ items: 4, failing: 1, notScanned: 2 });
+    expect(card.first.map((c) => c.result)).toEqual(["fails", "not scanned", "not scanned"]);
+    const csv = [...exportOthers(db, [site], "/nowhere").lines].join("");
+    expect(csv).toContain("could not be scanned, needs a manual check (timed out after 600 seconds)");
+    expect(csv).toContain("not scanned yet, needs a manual check");
+    const words = (content?: number) => documentText(othersLetter(db, site, "/nowhere", { timeZone: "America/Chicago", content })!.data);
+    for (const text of [words(), words(item(STORY).id)]) {
+      expect(text).toContain("Content that needs a manual check");
+      expect(text).toContain("could not be completed (timed out after 600 seconds)");
+      expect(text).toContain("https://one.test/a");
+    }
+    expect(words(item(STORY).id)).not.toContain("What can be done");
   });
 
   it("never moves the score, and only counts of it are public", () => {
