@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.80",
+  version: "1.0.81",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -305,6 +305,8 @@ export const instance = {
   notFiles: { text: "It scores web pages and websites. The files that pages link to are listed, and are never in the score. To check one file, use", name: "audit.icjia.app", url: "https://audit.icjia.app/" },
   /** Where the name and mark in the header lead: the project's home page. */
   homepage: "https://a11yblick.com/",
+  /** The installation whose version and status stand in the bar on a11yblick.com. `netlify.toml` passes them on, so that a visitor's browser asks nobody else (apps/web/test/bar.test.ts checks that both name the same one). */
+  homepageApp: "https://app.a11yblick.com/",
   /**
    * The help desk a11yblick.com names for questions, concerns, bugs and
    * access. Its address is left out on purpose: anyone could file a ticket.
@@ -429,7 +431,7 @@ export const scanning = {
    * changes with it. It is stamped on each scan (from 2 on), so a failure
    * that such a change takes away is not called fixed (design §8.3).
    */
-  revision: 2, // 2: frames are scrolled through as well
+  revision: 3, // 2: frames are scrolled through as well; 3: two checks of colour (design §5.18)
   /** The button a site's settings name, in a box in front of a page (design §5.15): how long to try to press it, and how long the page then gets to answer. */
   popUp: { pressMs: 5_000, settleMs: 500 },
   /** Every page is rendered at this size. Contrast, reflow and what is visible depend on it. */
@@ -483,6 +485,8 @@ export const scanning = {
    * about `maxAsked` elements of one page at most, the first ones in it.
    */
   reflow: { width: 320, stillMs: 250, looks: 8, maxAsked: 20 },
+  /** Links that differ from their sentence in colour and typeface only (design §5.18). On a page with more than these, the page as a whole is asked about. */
+  colours: { maxLinks: 200 },
   /**
    * A third engine, IBM's Equal Access Checker, beside the score and never in
    * it (design §5.14). `capMs`: the longest it may take on a page. It needs
@@ -1037,6 +1041,8 @@ const YOUTUBE = "https://www.youtube.com/watch?v=$1";
  * not opened.
  */
 export const elsewhere = {
+  /** The longest the test of one item may take. Nobody waits for it, and a long story map needs minutes on a small server. */
+  pageMs: 600_000,
   services: [
     { host: "storymaps.arcgis.com", path: "^/(?:stories|collections|briefings)/\\w+", name: "ArcGIS", kind: "Story map" },
     { host: "experience.arcgis.com", path: "^/experience/\\w+", name: "ArcGIS", kind: "Map" },

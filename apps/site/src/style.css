@@ -93,25 +93,6 @@ h1, h2, h3 { margin: 0; }
 .display .accent { color: var(--accent); }
 h2 { font-family: var(--display); font-weight: 400; font-size: clamp(1.75rem, 4vw, 3rem); line-height: 1; letter-spacing: -0.03em; margin-bottom: 1.25rem; max-width: 20ch; }
 h3 { font-size: 1.1875rem; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 0.5rem; }
-/* What this is, as a picture, at the top of every page: a heading, three
-   steps, what is scanned and what is not. Yes and no are said in a word and
-   a mark; the green and red (10.6:1 and 8.9:1 on the dark page, 6.6:1 and
-   6.4:1 on the light one) only help the eye. */
-:root { --yes: #6fd68a; --no: #ff8f85; }
-:root[data-theme="light"] { --yes: #17692d; --no: #b3261e; }
-.what { border: 1px solid var(--rule); padding: 0.7rem 1.1rem; margin: 1rem 0 2rem; display: grid; gap: 0.5rem; font-size: 0.9375rem; line-height: 1.4; }
-.what > * { margin: 0; min-width: 0; max-width: none; }
-.what .label { margin: 0 0 -0.35rem; }
-.what-h { font-family: var(--display); font-size: clamp(1.125rem, 1.7vw, 1.3125rem); line-height: 1.2; letter-spacing: -0.01em; }
-.what-engines, .what-scope { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 0.4rem 2rem; }
-.what-engines li, .what-scope li { margin: 0; max-width: none; }
-.what-engines strong { font-size: 1.0625rem; font-weight: 700; }
-.what-by { color: var(--muted); }
-.what-scope { border-top: 1px solid var(--rule); padding-top: 0.5rem; }
-.what-scope li { display: flex; align-items: baseline; gap: 0.5rem; }
-.what-mark { flex: none; width: 1em; font-weight: 800; text-align: center; }
-.what-scope li[data-kind="yes"] .what-mark { color: var(--yes); }
-.what-scope li[data-kind="no"] .what-mark { color: var(--no); }
 .lede { font-size: 1.25rem; line-height: 1.45; max-width: 52ch; }
 .muted { color: var(--muted); }
 .small { font-size: 0.9375rem; }
@@ -313,3 +294,21 @@ pre.snip { margin: 0 0 0.4rem; padding: 0.6rem 0.8rem; font-size: 0.8125rem; whi
 /* The comparison: seven columns, each wide enough to read; it scrolls in its own box. */
 table.compare { min-width: 70rem; }
 table.compare td:not(.count), table.compare th:not(.count) { min-width: 8.5rem; }
+
+/* The bar at the foot of the window, the same as the app’s (apps/web/app/assets/css/main.css). The room kept below what scrolls is so that it never covers what has the focus; in a low window, or an enlarged one, it stays at the end of the page. */
+.bottombar { margin-top: auto; padding: 0.4rem 0; border-top: 3px solid var(--fg); background: var(--bg); color: var(--fg); font-size: 0.875rem; }
+.bottombar ul { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.5rem; list-style: none; margin: 0; padding: 0; }
+.bottombar li { margin: 0; padding: 0.2rem 0; }
+@media (max-width: 40rem) { .bottombar { font-size: 0.8125rem; } .bottombar ul { column-gap: 0.9rem; } }
+.page:has(> .bottombar) { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+.page:has(> .bottombar) > * { min-width: 0; flex: none; }
+@media (min-height: 30rem) {
+  .bottombar { position: sticky; bottom: 0; z-index: 5; }
+  html:has(.bottombar) { scroll-padding-bottom: 6rem; }
+}
+@media print { .bottombar { display: none; } .page:has(> .bottombar) { display: block; min-height: 0; } }
+.statusdot { display: inline-flex; align-items: center; gap: 0.45rem; white-space: nowrap; font-weight: 650; }
+.statusdot .dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: #8a8a86; flex: none; }
+.statusdot[data-level="ok"] .dot { background: #2fae5f; }
+.statusdot[data-level="degraded"] .dot { background: #d99a1c; }
+.statusdot[data-level="down"] .dot { background: #e0402f; }

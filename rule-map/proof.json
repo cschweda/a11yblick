@@ -1,13 +1,13 @@
 {
-  "countedOn": "2026-12-28",
+  "countedOn": "2026-12-29",
   "engines": {
     "alfa": "0.121.0",
     "axe": "4.14.1",
     "ibm": "4.0.36"
   },
   "tests": {
-    "total": 1311,
-    "passed": 1311
+    "total": 1569,
+    "passed": 1569
   },
   "act": {
     "cases": 1213,
@@ -39,8 +39,8 @@
     "lowTrustRules": 3
   },
   "traps": {
-    "total": 39,
-    "held": 39
+    "total": 41,
+    "held": 41
   },
   "recorded": {
     "pages": 12,
@@ -48,8 +48,8 @@
     "identical": 12
   },
   "selfScan": {
-    "screens": 52,
+    "screens": 58,
     "failures": 0,
-    "toReview": 236
+    "toReview": 242
   }
 }

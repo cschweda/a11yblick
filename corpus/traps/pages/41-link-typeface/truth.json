@@ -1,0 +1,26 @@
+{
+  "id": "link-typeface",
+  "tests": "A link in a sentence without an underline, in a close color and a typeface of another name that looks the same. Both engines take the typeface for a visible mark and pass it. It must not fail, and it must not pass either: a person is asked.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "criteria": {
+        "1.4.1": "needsReview"
+      },
+      "findings": [
+        {
+          "check": "link-typeface",
+          "outcome": "needsReview",
+          "count": 1,
+          "label": "own-review"
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100
+    }
+  }
+}

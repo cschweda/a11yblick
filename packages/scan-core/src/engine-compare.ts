@@ -236,7 +236,7 @@ export function compareEngines(results: NormalizedResult[], findings: Finding[],
             check: finding.check,
             count: 1,
             rules: [],
-            explanation: "Neither engine failed these: a11yblick's own check did. The image's description is a file name, a failure the W3C documents (technique F30). The engines ask only whether there is a description.",
+            explanation: finding.check === "colour-pair" ? "Neither engine tests for this: a11yblick's own check does. The page sets one of text color and background color and not the other, a failure the W3C documents (technique F24)." : "Neither engine failed these: a11yblick's own check did. The image's description is a file name, a failure the W3C documents (technique F30). The engines ask only whether there is a description.",
             suggestion: "Nothing to reconcile: it is one failure in the score, and is charged to neither engine.",
           });
         continue;

@@ -34,6 +34,18 @@
       "title": "Wider than a narrow window (320 pixels)",
       "criteria": ["1.4.10"],
       "why": "WCAG 1.4.10 asks that a page can be read in a window 320 CSS pixels wide without scrolling sideways, but for parts that need two dimensions, such as data tables, maps and diagrams. No engine tests it. The page is narrowed to that width and each element that is still wider is put to a person, who can say whether it is such a part. It only ever goes to Needs review. Decided December 27, 2026."
+    },
+    {
+      "id": "colour-pair",
+      "title": "Text color and background color are set together",
+      "criteria": ["1.4.3"],
+      "why": "W3C failure technique F24: a page that sets the color of its text and no background, or a background and no color, can become unreadable for people who set colors of their own. No engine used here tests it. Only certain cases count: a background picture, a see-through background and a link in the browser's own blue are left alone. Decided December 29, 2026."
+    },
+    {
+      "id": "link-typeface",
+      "title": "Link in a sentence that only its color, typeface or spacing tells apart",
+      "criteria": ["1.4.1"],
+      "why": "W3C failure technique F73 concerns links that cannot be told from the words around them without seeing color. Both engines take any other typeface for a visible mark, although two typefaces can look alike, and pass over a link that a style sheet has made into a box of its own. Whether such a link can be told apart is a judgment, so it only ever goes to Needs review. Decided December 29, 2026."
     }
   ],
   "checks": [

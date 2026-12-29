@@ -255,10 +255,26 @@
       {
         "name": "links in text marked by color alone",
         "criterion": "1.4.1",
-        "failed": 4,
+        "failed": 5,
+        "asked": 1,
+        "repaired": 0,
+        "missed": 0
+      },
+      {
+        "name": "links in text marked by a close color and a similar typeface",
+        "criterion": "1.4.1",
+        "failed": 0,
+        "asked": 6,
+        "repaired": 0,
+        "missed": 0
+      },
+      {
+        "name": "the page without its white or near-white background color, the text colors kept",
+        "criterion": "1.4.3",
+        "failed": 6,
         "asked": 0,
         "repaired": 0,
-        "missed": 2
+        "missed": 0
       },
       {
         "name": "the focus outline removed everywhere",

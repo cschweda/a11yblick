@@ -5,6 +5,7 @@ const route = useRoute();
 const colorMode = useColorMode();
 const { announcement, start } = useLive();
 const help = useHelp();
+const { homepage } = useRuntimeConfig().public;
 // An editor or an auditor whose access ends within a week is told so on every page.
 const endsSoon = computed(() => Boolean(me.value?.user.accessUntil && Date.parse(me.value.user.accessUntil) - Date.now() < 7 * 86_400_000));
 const siteNames = useState<Record<number, string>>("site-names", () => ({}));
@@ -55,7 +56,7 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
           <li><NuxtLink to="/proof" :aria-current="here('/proof') ? 'page' : undefined">Proof</NuxtLink></li>
           <li v-if="!me"><NuxtLink to="/verification" :aria-current="here('/verification') ? 'page' : undefined">Score verification</NuxtLink></li>
           <li><NuxtLink to="/technical" :aria-current="here('/technical') ? 'page' : undefined">Technical details</NuxtLink></li>
-          <!-- Signed in, it is in the bar at the end: this row is full. -->
+          <!-- Signed in, it is at the end of the page: this row is full. -->
           <li v-if="!me"><NuxtLink to="/built" :aria-current="here('/built') ? 'page' : undefined">How this was built</NuxtLink></li>
           <li v-if="me"><NuxtLink to="/security" :aria-current="here('/security') ? 'page' : undefined">Security</NuxtLink></li>
         </ul>
@@ -87,8 +88,6 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
       </div>
     </header>
     <main id="main" tabindex="-1" style="outline: none">
-      <!-- The summary opens with its own question, and has the box in its text. -->
-      <WhatThisIs v-if="(!me && route.path !== '/summary') || route.path === '/trust' || route.path === '/proof' || route.path === '/verification' || route.path === '/technical' || route.path === '/built'" />
       <p v-if="me?.user.role === 'superadmin' && !me.held && !me.user.twoStep && route.path !== '/account'" class="notice-quiet" style="margin-top: 1.5rem">Your password alone signs you in, and a superadmin has the widest access there is here. <NuxtLink to="/account#two-step">Turn on two-step sign-in</NuxtLink>: it takes a free app on your phone and about two minutes.</p>
       <p v-if="me?.user.accessUntil && endsSoon" class="notice-quiet" style="margin-top: 1.5rem">Your access ends <AppTime :at="me.user.accessUntil" />. To have it renewed, {{ help ? `file a ticket with ${help}` : "ask the person who invited you" }}.</p>
       <slot />
@@ -96,8 +95,9 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
     <footer class="foot">
       <p>Automated checks find some accessibility problems, not all of them. The score counts what two rule engines can test on the pages that were scanned; it is not a statement about the whole site, and a person still has to check what a machine cannot.</p>
       <HelpDesk />
-      <BottomBar />
+      <p><template v-if="me"><NuxtLink to="/verification">Score verification</NuxtLink> · </template><NuxtLink v-if="me" to="/built">How this was built</NuxtLink><a v-else :href="`${homepage}built/`">How this was built</a> · <a :href="homepage">About a11yblick</a></p>
     </footer>
+    <BottomBar />
     <div class="sr-only" role="status" aria-live="polite">{{ announcement }}</div>
   </div>
 </template>

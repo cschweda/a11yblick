@@ -36,6 +36,14 @@ const HELP: Record<string, { wrong: string; fix: string }> = {
     wrong: "In a window 320 pixels wide, this is wider than the window. That is what a person sees who enlarges the page to 400% on an ordinary screen, or reads it on a small phone. They have to scroll sideways to read it, or the part past the edge is cut off. WCAG 1.4.10 allows that only for what needs its width to be understood, such as a data table, a map or a diagram. If the element shown is the whole page, the check did not finish, or the page runs from right to left, which the check cannot measure.",
     fix: "Open the page in a window 1,280 pixels wide and enlarge it to 400%. If it is a data table, a map or a diagram, and the text around it fits the window, pass it. If it is text, a heading, a menu or a form, it is a failure: let it wrap, give it a width of 100% at most, and let long words break (overflow-wrap: break-word). A wide table is easier to use in a box of its own that scrolls.",
   },
+  "colour-pair": {
+    wrong: "The page sets the color of this text and no background behind it, or a background and no color for the text. Some people set colors of their own in the browser, white text on black for example, because they cannot read others. Where a page replaces only one of the two, the text can become as dark, or as light, as what is behind it. The element shown is the first such text on the page; there can be more. If the element shown is the whole page, the check did not finish and a person is asked instead.",
+    fix: "Set both in the page's style sheet, on the body element: body { color: #000; background-color: #fff; }, with the colors the page already shows. It then looks the same as before, and one change usually corrects every page of the site.",
+  },
+  "link-typeface": {
+    wrong: "This link stands in a sentence and is not underlined. It differs from the words around it in color, and otherwise at most in its typeface or the space around it. The two colors are close (less than 3 to 1). Someone who does not see colors well may not notice that it is a link. If the element shown is the whole page, the check did not finish.",
+    fix: "Look at the link as if in black and white. If it can plainly be told from the words around it, for example by typewriter letters, pass it. If not, it is a failure: underline the links in the text.",
+  },
   "input-image-alt": {
     wrong: "An image used as a button has no text alternative, so the button has no name.",
     fix: "Add an alt attribute to the image button that says what the button does, such as \"Search\".",
@@ -761,6 +769,7 @@ const FAULTS: Record<string, string> = {
   "valid-lang": "Text names a language that does not exist",
   "video-caption": "Video has no captions",
   "image-alt-file-name": "Image described only by its file name",
+  "colour-pair": "Only one of text color and background color is set",
 };
 
 export const faultOf = (checkId: string, title: string): string => FAULTS[checkId] ?? checkHelp(checkId, title).title;

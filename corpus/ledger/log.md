@@ -210,3 +210,14 @@ Engines: Alfa 0.121.0, axe-core 4.14.1. Rule map 0.1.0.
 - recorded › ada-web-rule › needsReview: 56 → 57
 - recorded › ada-web-rule › score: 71.4 → 66.7
 
+## 2026-12-29
+
+**Reason:** 1.0.81 adds two checks of a11yblick's own that neither engine makes: one color of a text and background pair set without the other (fails WCAG 1.4.3, technique F24), and a link in a sentence told apart only by a close color and a typeface of another name (a question under 1.4.1). The two new trap pages, 40 and 41, and their corrected twins are pinned for the first time. No result pinned before changed.
+
+Engines: Alfa 0.121.0, axe-core 4.14.1. Rule map 0.1.0.
+
+- traps › 40-one-color/flawed: (absent) → {"status":"scanned","score":83.3,"criteria":{"1.3.1":"passed","1.4.3":"failed","1.4.4":"passed","2.4.2":"passed","3.1.1":"passed","4.1.2":"passed"},"issues":["alfa-sia-r87 68442587274c8666 ×1 unscored","colour-pair 92f9e2142f69a738 ×1 scored"],"needsReview":0}
+- traps › 40-one-color/twin: (absent) → {"status":"scanned","score":100,"criteria":{"1.3.1":"passed","1.4.3":"passed","1.4.4":"passed","2.4.2":"passed","3.1.1":"passed","4.1.2":"passed"},"issues":["alfa-sia-r87 68442587274c8666 ×1 unscored"],"needsReview":0}
+- traps › 41-link-typeface/flawed: (absent) → {"status":"scanned","score":90,"criteria":{"1.3.1":"passed","1.4.1":"needsReview","1.4.3":"passed","1.4.4":"passed","2.4.1":"passed","2.4.2":"passed","2.4.4":"passed","2.4.7":"passed","3.1.1":"passed","4.1.2":"passed"},"issues":[],"needsReview":2}
+- traps › 41-link-typeface/twin: (absent) → {"status":"scanned","score":100,"criteria":{"1.3.1":"passed","1.4.1":"passed","1.4.3":"passed","1.4.4":"passed","2.4.1":"passed","2.4.2":"passed","2.4.4":"passed","2.4.7":"passed","3.1.1":"passed","4.1.2":"passed"},"issues":[],"needsReview":1}
+

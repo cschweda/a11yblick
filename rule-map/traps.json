@@ -1,5 +1,5 @@
 {
- "countedOn": "2026-12-28",
+ "countedOn": "2026-12-29",
  "engines": {
   "alfa": "0.121.0",
   "axe": "4.14.1"
@@ -2470,43 +2470,148 @@
    },
    "fails": [],
    "found": []
+  },
+  {
+   "trap": "40-one-color",
+   "page": "flawed",
+   "title": "A page that sets only one of two colors",
+   "plain": "The page sets the color of its text and no background. Some people set colors of their own, such as a black background, because they cannot read others. On this page their background would meet the page’s dark text, and nothing could be read. The W3C lists it as a failure. Neither engine reports it; a11yblick’s own check does.",
+   "fix": "Set both colors in the page’s style sheet: the color of the text and the color behind it.",
+   "live": true,
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 83.3,
+     "passed": 5,
+     "failed": 1,
+     "waiting": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0,
+     "waiting": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 4,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 6,
+     "failed": 0
+    }
+   },
+   "fails": [
+    {
+     "id": "1.4.3",
+     "title": "Contrast (Minimum)",
+     "level": "AA"
+    }
+   ],
+   "found": [
+    {
+     "snippet": "<h1>How to apply</h1>",
+     "by": []
+    }
+   ]
+  },
+  {
+   "trap": "41-link-typeface",
+   "page": "flawed",
+   "title": "A link that looks like the words around it",
+   "plain": "The link is not underlined. Its color is close to that of the sentence, and its typeface has another name but looks the same. Both engines take the typeface for a mark that can be seen, and pass it. The scanner asks a person, and until someone has answered, the page cannot score 100.",
+   "fix": "Underline the links in the text.",
+   "live": true,
+   "status": "scanned",
+   "scores": {
+    "combined": {
+     "score": 90,
+     "passed": 9,
+     "failed": 0,
+     "waiting": 1
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 8,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 9,
+     "failed": 0
+    }
+   },
+   "repaired": {
+    "combined": {
+     "score": 100,
+     "passed": 10,
+     "failed": 0,
+     "waiting": 0
+    },
+    "alfa": {
+     "score": 100,
+     "passed": 8,
+     "failed": 0
+    },
+    "axe": {
+     "score": 100,
+     "passed": 9,
+     "failed": 0
+    }
+   },
+   "fails": [],
+   "found": []
   }
  ],
  "composite": {
-  "pages": 32,
+  "pages": 33,
   "broken": {
    "combined": {
     "score": 83.8,
-    "passed": 197,
-    "failed": 37,
+    "passed": 202,
+    "failed": 38,
     "waiting": 1
    },
    "alfa": {
-    "score": 79.8,
-    "passed": 142,
+    "score": 80.2,
+    "passed": 146,
     "failed": 36
    },
    "axe": {
-    "score": 84.3,
-    "passed": 188,
+    "score": 84.7,
+    "passed": 194,
     "failed": 35
    }
   },
   "repaired": {
    "combined": {
     "score": 100,
-    "passed": 239,
+    "passed": 245,
     "failed": 0,
     "waiting": 0
    },
    "alfa": {
     "score": 100,
-    "passed": 181,
+    "passed": 185,
     "failed": 0
    },
    "axe": {
     "score": 100,
-    "passed": 227,
+    "passed": 233,
     "failed": 0
    }
   }

@@ -31,7 +31,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
       <div class="pub-hero">
         <div class="pub-block">
           <p class="label"><span>{{ s.owner || "Website accessibility" }}</span><span>WCAG 2.1 A/AA</span></p>
-          <h1 class="display">Automated accessibility scores for our websites</h1>
+          <h1 class="display">Automated accessibility scores for your websites</h1>
           <p class="lede">The web pages of each site below are tested, at intervals, against WCAG 2.1, Levels A and AA. Each site receives one score out of 100. A higher score means that a larger share of the tests is confirmed as passed. A score reports automated tests, and does not show that a site is free of barriers. This page is updated as sites are checked.</p>
         </div>
         <div class="pub-outline">
@@ -48,8 +48,6 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
       </div>
 
       <p v-if="s.sites.length === 0" class="lede">No site has been published here yet.</p>
-
-      <WhatThisIs />
 
       <!-- Said once for every card below, so that no card has to repeat it. -->
       <div v-if="s.sites.length" class="pub-read">

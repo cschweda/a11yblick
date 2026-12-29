@@ -11,6 +11,8 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import config from "../../../a11yblick.config.ts";
+import { CURRENT_FORMULA, FORMULAS, FORMULA_EXAMPLES, FORMULA_EXAMPLE_NOTE, FORMULA_WHY, formulaDay } from "../../web/app/utils/formulas.ts";
+import { BAR_LABEL, STATUS_WORDS, barLinks } from "../../web/app/utils/bar.ts";
 import { BUILT_LEDE, BUILT_TITLE, built, builtPieces } from "../../web/app/utils/built.ts";
 import { numberRows } from "./tables.ts";
 
@@ -109,19 +111,18 @@ const NAV: [string, string][] = [
 
 const W = config.instance.what;
 const HELP = config.instance.homepageHelp;
-// The band at the top of every page. On the home page the heading is the page's own, so the band goes without it.
-const what = (withHeading: boolean) => `<aside class="what" aria-label="What a11yblick is">
-<p class="label">What this is</p>
-${withHeading ? `<p class="what-h">${esc(W.heading)}</p>` : ""}
-<ul class="what-engines">
-${W.engines.map((engine) => `<li><strong><a href="${engine.url}" rel="noopener noreferrer">${esc(engine.name)}</a></strong> <span class="what-by">by ${esc(engine.by)}</span><br>${esc(engine.text)}</li>`).join("\n")}
+
+// The bar at the foot of every window, the same as the app's (apps/web/app/utils/bar.ts). static/bar.js keeps the version and the status up to date.
+const newest = execFileSync("git", ["log", "-1", "--format=%H %cI"], { cwd: ROOT, encoding: "utf8" }).trim().split(" ") as [string, string];
+const newestAt = new Date(newest[1]).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago", timeZoneName: "short" });
+const BAR = `<nav class="bottombar" aria-label="${BAR_LABEL}" data-version="${esc(config.instance.version)}">
+<ul>
+<li>a11yblick <span id="bar-version">${esc(config.instance.version)}</span></li>
+<li id="bar-commit">Last commit <a href="${REPO}/commit/${newest[0]}"><time datetime="${esc(newest[1])}">${newestAt}</time></a></li>
+<li><a class="statusdot" id="bar-status" href="${config.instance.homepageApp}status"><span class="dot" aria-hidden="true"></span><span class="sr-only">Status: </span><span id="bar-word">${STATUS_WORDS.unknown}</span></a></li>
+${barLinks("/", REPO).map((l) => `<li><a href="${l.href}">${l.label}</a></li>`).join("\n")}
 </ul>
-<ul class="what-scope">
-<li data-kind="yes"><span class="what-mark" aria-hidden="true">✓</span><span>${esc(W.scans)}.</span></li>
-<li data-kind="no"><span class="what-mark" aria-hidden="true">✕</span><span>${esc(W.doesNot)}. ${esc(W.instead)} <a href="${NOT_FILES.url}" rel="noopener noreferrer">${esc(NOT_FILES.name)}</a>.</span></li>
-<li><span class="what-mark" aria-hidden="true">⊘</span><span><strong>${esc(W.noAi.title)}.</strong> ${esc(W.noAi.text)}</span></li>
-</ul>
-</aside>`;
+</nav>`;
 
 function page(path: string, title: string, description: string, body: string, under: string = path): string {
   // The name at the left is the way home, so the row leaves "Home" to the folded menu.
@@ -143,7 +144,7 @@ function page(path: string, title: string, description: string, body: string, un
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/archivo-black-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
-<script src="/theme.js"></script>${path === "/samples/" ? '<script src="/tour.js"></script>' : ""}
+<script src="/theme.js"></script><script src="/bar.js" defer></script>${path === "/samples/" ? '<script src="/tour.js"></script>' : ""}
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -154,14 +155,14 @@ function page(path: string, title: string, description: string, body: string, un
 <nav id="links" aria-label="Main"><ul>${nav}<li><a href="${REPO}">GitHub</a></li><li><button type="button" class="themeswitch" id="theme" hidden>Light mode</button></li></ul></nav>
 </header>
 <main id="main">
-${path === "/" ? "" : what(true)}
 ${body}
 </main>
 <footer>
 <p><strong>Questions, concerns, bugs, or access:</strong> file a ticket with ${esc(HELP)}. Please do not email the administrator.</p>
 <p>Automated tests detect some accessibility faults, not all of them. The score reports the results of automated tests on the pages that were scanned. It is not a determination that a site conforms to WCAG or complies with any law. A person must evaluate what automated tests cannot.</p>
-<p>a11yblick is open source under the MIT license. Alfa is by Siteimprove (MIT); axe-core is by Deque (MPL 2.0); the Equal Access Checker is by IBM (Apache 2.0). a11yblick is not affiliated with any of them. This site sets no cookies and loads nothing from anyone else.</p>
+<p>a11yblick is open source under the MIT license. Alfa is by Siteimprove (MIT); axe-core is by Deque (MPL 2.0); the Equal Access Checker is by IBM (Apache 2.0). a11yblick is not affiliated with any of them. This site sets no cookies and loads nothing from anyone else. The version and the status at the foot of the window are those of the project’s own installation, passed on by this site.</p>
 </footer>
+${BAR}
 </div>
 </body>
 </html>
@@ -488,7 +489,6 @@ const home = page(
 </div>
 </div>
 
-${what(false)}
 
 ${HUMAN}
 
@@ -564,7 +564,7 @@ ${ENGINES}
 <div class="split" style="margin-top:3rem">
 <div><h3>One score, not two</h3></div>
 <div>
-<p>a11yblick combines the two engines’ results element by element and calculates one score. A failure reported by either engine is counted, subject to two published exceptions, and each issue states which engine found it. One additional test was written for a11yblick: an image whose description is only its file name fails 1.1.1, as the W3C’s technique F30 says it should. What each engine reports alone is shown beside the score, never in its place. The two engines test different sets of rules, so their figures are not comparable with each other.</p>
+<p>a11yblick combines the two engines’ results element by element and calculates one score. A failure reported by either engine is counted, subject to two published exceptions, and each issue states which engine found it. Two additional tests were written for a11yblick: an image whose description is only its file name fails 1.1.1, as the W3C’s technique F30 says it should, and a page that sets only one of text color and background color fails 1.4.3, as technique F24 says. What each engine reports alone is shown beside the score, never in its place. The two engines test different sets of rules, so their figures are not comparable with each other.</p>
 <p><strong>A third engine is used as a cross-check.</strong> IBM’s Equal Access Checker tests the same page after the results of Alfa and axe-core have been combined, and cannot make a check pass or fail. What it alone reports about Level A or AA is referred to a person. Until that person has decided, the check concerned is counted as not yet passed, which lowers the score, and not as failed.</p>
 <p><a href="/trust/#engines">Why the engines’ results can differ, and how they are combined</a></p>
 </div>
@@ -722,7 +722,7 @@ ${waiting.map((t) => card(t, `<p><strong>Score:</strong> ${figure(t.scores!.comb
 <p class="label">Independent verification</p>
 <h2 id="self-h">How to verify these results</h2>
 <ul class="list">
-<li><strong>The engines were developed by other organizations.</strong> Alfa ${esc(shown.engines.alfa)} is Siteimprove’s and axe-core ${esc(shown.engines.axe)} is Deque’s. Both are open source and used unmodified. Either can be run on the same page, and the results compared. One scored test was written for a11yblick, and it can only add a failure: an image whose only description is its file name, which the W3C lists as a failure (<a href="https://www.w3.org/WAI/WCAG21/Techniques/failures/F30">technique F30</a>).</li>
+<li><strong>The engines were developed by other organizations.</strong> Alfa ${esc(shown.engines.alfa)} is Siteimprove’s and axe-core ${esc(shown.engines.axe)} is Deque’s. Both are open source and used unmodified. Either can be run on the same page, and the results compared. Two scored tests were written for a11yblick, and they can only add failures: an image whose only description is its file name (<a href="https://www.w3.org/WAI/WCAG21/Techniques/failures/F30">technique F30</a>), and a page that sets only one of text color and background color (<a href="https://www.w3.org/WAI/WCAG21/Techniques/failures/F24">technique F24</a>). The W3C lists both as failures.</li>
 <li><strong>A third engine is used as a cross-check.</strong> IBM’s <a href="https://www.ibm.com/able/toolkit/tools/">Equal Access Checker</a> tests every page after the other two. It cannot make a test pass or fail. What it alone reports about Level A or AA is referred to a person. Until that person has decided, the check concerned is counted as not yet passed, and the page cannot score 100. IBM also offers it as a free browser extension.</li>
 <li><strong>An unrelated checker is available.</strong> <a href="https://wave.webaim.org/">WAVE</a>, from WebAIM, is free, has an engine of its own and has no part in a11yblick.</li>
 <li><strong>The figures are verified before each release.</strong> The test pages are scanned again. If a fault is missed, or a figure on this page differs from the new run, the release checks fail.</li>
@@ -741,7 +741,7 @@ const trust = page(
 <div style="padding:3rem 0 1rem">
 <p class="label">a11yblick · Automated WCAG 2.1 AA score</p>
 <h1 class="display">How the score is made,<br><span class="accent">and how to verify it.</span></h1>
-<p class="lede" style="margin-top:1.5rem">The figures on this page are written by the software’s own tests when they run; none is entered by hand. The method and the source code are public. The two engines that produce the score were developed by other organizations. One additional test was written for a11yblick, and it can only add a failure: an image whose only description is its file name.</p>
+<p class="lede" style="margin-top:1.5rem">The figures on this page are written by the software’s own tests when they run; none is entered by hand. The method and the source code are public. The two engines that produce the score were developed by other organizations. Two additional tests were written for a11yblick, and they can only add failures: an image whose only description is its file name, and a page that sets only one of text color and background color.</p>
 </div>
 
 <div class="counted"><p class="label" style="margin:0">The figures below were recorded on</p><p class="when">${day(proof.countedOn)}</p></div>
@@ -1075,6 +1075,21 @@ ${HUMAN_BRIEF}
 </div>
 </div>
 </section>
+<section class="plain" id="formulas">
+<h2 style="font-size:1.75rem">The formulas</h2>
+${FORMULA_WHY.map((w) => `<h3>${esc(w.title)}</h3>\n<p>${esc(w.text)}</p>`).join("\n")}
+<h3>Each formula, and the reason for it</h3>
+<div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen"><table data-uncounted="numbered">
+<thead><tr><th scope="col">Formula</th><th scope="col">Since</th><th scope="col">Rule</th><th scope="col">Reason</th></tr></thead>
+<tbody>${FORMULAS.map((f) => `<tr id="formula-${f.id}"><th scope="row" style="white-space:nowrap">Formula ${f.id}${f.id === CURRENT_FORMULA.id ? '<div class="small">In use</div>' : ""}</th><td>${formulaDay(f.since)}<div class="small muted">${esc(f.release)}</div></td><td>${esc(f.rule)}</td><td>${esc(f.why)}</td></tr>`).join("")}</tbody>
+</table></div>
+<h3 style="margin-top:2rem">The same results under each formula</h3>
+<div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen"><table data-uncounted="numbered">
+<thead><tr><th scope="col">Formula</th>${FORMULA_EXAMPLES.map((e) => `<th scope="col">${esc(e.name)}</th>`).join("")}</tr></thead>
+<tbody>${FORMULAS.map((f) => `<tr><th scope="row" style="white-space:nowrap">Formula ${f.id}</th>${FORMULA_EXAMPLES.map((e) => `<td>${f.score(e.tally).toFixed(1)}</td>`).join("")}</tr>`).join("")}</tbody>
+</table></div>
+<p class="small muted">${esc(FORMULA_EXAMPLE_NOTE)}</p>
+</section>
 <section class="plain">
 <h2 style="font-size:1.75rem">The engines</h2>
 <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen" style="margin-top:1.25rem">
@@ -1302,7 +1317,7 @@ const ASKED: { id: string; q: string; a: string; check: string }[] = [
   {
     id: "home-made",
     q: "Who wrote the tests that produce the score?",
-    a: `<p>Most of them were written by two other organizations. Alfa is published by Siteimprove, and axe-core by Deque. Both engines are used unmodified. The software written for a11yblick visits the pages, combines the two engines’ results, calculates the score and keeps the record. One scored test was also written for a11yblick. It can only add a failure: an image whose only description is its file name.</p>`,
+    a: `<p>Most of them were written by two other organizations. Alfa is published by Siteimprove, and axe-core by Deque. Both engines are used unmodified. The software written for a11yblick visits the pages, combines the two engines’ results, calculates the score and keeps the record. Two scored tests were also written for a11yblick. They can only add failures: an image whose only description is its file name, and a page that sets only one of text color and background color.</p>`,
     check: `Either engine can be run on a page that a11yblick has scored, and the results compared. <a href="${REPO}">The source code of a11yblick</a> is public.`,
   },
   {

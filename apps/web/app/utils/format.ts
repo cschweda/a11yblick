@@ -151,7 +151,7 @@ const AGREEMENT: Record<string, string> = {
   "axe-failed-alfa-unsure": "axe-core failed it; Alfa could not tell",
   "needs-review": "An engine could not tell; none reported a failure",
   "low-trust-review": "Reported by a rule that is not trusted to decide alone",
-  "own-check": "a11yblick's own check; both engines passed the image",
+  "own-check": "a11yblick's own check; neither engine reports it",
   "own-review": "No engine can test this, so a person is asked",
   "ibm-only": "Only the third engine, IBM’s, reports it",
 };
@@ -163,7 +163,7 @@ const ANSWER: Record<string, string> = { failed: "Failed.", cantTell: "Could not
  * from before that, what the agreement label alone can say.
  */
 export function engineReasons(agreement: string, notes: { engine: string; rule: string; outcome: string; message: string }[], check = ""): { engine: string; answer: string; why: string }[] {
-  if (agreement === "own-review") return [{ engine: "Why a person is asked", answer: "", why: check === "too-wide" ? "None of the engines tests whether a page can be read in a narrow window. a11yblick narrows the page to 320 pixels, and this is wider. A data table, a map or a diagram may be; text, menus and forms may not. Which it is, is for a person to say." : check === "closed-part" ? "A script has closed this part of the page, so none of the engines can look inside it. Nothing in it was tested. Whether it can be used by everyone is for a person to find out." : "Neither engine reads the text in an image. a11yblick does, and either found a lot of it that is not on the page or could not read this image. Whether the page says what the image says is for a person to judge." }];
+  if (agreement === "own-review") return [{ engine: "Why a person is asked", answer: "", why: check === "link-typeface" ? "Neither engine fails this link. It may have another typeface than its sentence, which both accept as a mark, or space around it, so that they do not take it for part of the sentence. The W3C names underlining, bold and italics as marks, and neither of these. The color is too close to count, so whether the link can be told apart is for a person to say." : check === "colour-pair" ? "The check of the page’s colors did not finish, so nobody knows whether text color and background color are set together. A person has to look." : check === "too-wide" ? "None of the engines tests whether a page can be read in a narrow window. a11yblick narrows the page to 320 pixels, and this is wider. A data table, a map or a diagram may be; text, menus and forms may not. Which it is, is for a person to say." : check === "closed-part" ? "A script has closed this part of the page, so none of the engines can look inside it. Nothing in it was tested. Whether it can be used by everyone is for a person to find out." : "Neither engine reads the text in an image. a11yblick does, and either found a lot of it that is not on the page or could not read this image. Whether the page says what the image says is for a person to judge." }];
   if (agreement === "ibm-only") {
     const said = plainReason(notes.find((n) => n.engine === "ibm")?.message ?? "");
     return [
@@ -172,7 +172,7 @@ export function engineReasons(agreement: string, notes: { engine: string; rule: 
     ];
   }
   if (agreement === "own-check")
-    return [{ engine: "a11yblick", answer: ANSWER.failed!, why: "The description is a file name, which the W3C lists as a failure of 1.1.1 (technique F30). Both engines passed the image, because they ask only whether it has a description." }];
+    return [{ engine: "a11yblick", answer: ANSWER.failed!, why: check === "colour-pair" ? "The page sets one of text color and background color and not the other, which the W3C lists as a failure of 1.4.3 (technique F24). Neither engine tests for it." : "The description is a file name, which the W3C lists as a failure of 1.1.1 (technique F30). Both engines passed the image, because they ask only whether it has a description." }];
   const weight: Record<string, number> = { failed: 3, cantTell: 2, passed: 1 };
   const known: Record<string, [string, string]> = {
     "both-agree": ["failed", "failed"],

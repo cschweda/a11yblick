@@ -70,6 +70,5 @@ const listed = computed(() => new Intl.ListFormat("en-US").format(names.value));
       </section>
     </template>
     <HumanReview brief :to="null" />
-    <WhatThisIs />
   </div>
 </template>

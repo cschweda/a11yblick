@@ -95,7 +95,7 @@ const engineRows = computed(() => {
       { label: "Alfa and axe-core, on different elements", note: "Each found a failure the other did not.", engine: "", n: e.separately, share: share(e.separately) },
       { label: "Alfa only", note: "axe-core passed it, could not tell, or has no rule for it.", engine: "alfa", n: e.alfaOnly, share: share(e.alfaOnly) },
       { label: "axe-core only", note: "Alfa passed it, could not tell, or has no rule for it.", engine: "axe", n: e.axeOnly, share: share(e.axeOnly) },
-      { label: "a11yblick's own check", note: "An image described only by its file name. Both engines passed it.", engine: "own", n: e.own, share: share(e.own) },
+      { label: "a11yblick's own check", note: "An image described only by its file name, or a page that sets only one of text color and background color. Neither engine reports these.", engine: "own", n: e.own, share: share(e.own) },
     ].filter((row) => row.n > 0 || (row.engine !== "" && row.engine !== "own")),
   };
 });
@@ -316,7 +316,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
       </div>
       <section class="panel" aria-labelledby="engines-h">
           <h2 id="engines-h">Two engines, one score</h2>
-          <p class="muted">Every page is tested by Alfa and by axe-core, and their results are combined into the one score, with one check of a11yblick’s own for images described only by a file name. <template v-if="engineRows.failed">This is who found the {{ plural(engineRows.failed, "failed check") }} in it.</template><template v-else>No failed check is in it now.</template></p>
+          <p class="muted">Every page is tested by Alfa and by axe-core, and their results are combined into the one score, with two checks of a11yblick’s own: for images described only by a file name, and for pages that set only one of text color and background color. <template v-if="engineRows.failed">This is who found the {{ plural(engineRows.failed, "failed check") }} in it.</template><template v-else>No failed check is in it now.</template></p>
           <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
             <table class="t" data-uncounted="figures">
               <caption class="sr-only">Failed checks in the score, by which engine found the failure</caption>
@@ -357,7 +357,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
           <h2 id="made-h">What produced it</h2>
           <p v-if="o.versions" class="small">
             Engines: <span class="mono">{{ o.versions.engines }}</span><br />
-            Rule map: <span class="mono">{{ o.versions.ruleMap }}</span> · Formula: <span class="mono">{{ o.versions.formula }}</span><br />
+            Rule map: <span class="mono">{{ o.versions.ruleMap }}</span> · Formula: <span class="mono"><FormulaLink :formula="o.versions.formula" bare /></span><br />
             <span class="muted">as of <AppTime :at="o.versions.at" /></span>
           </p>
           <p v-else class="muted">No completed scan yet.</p>

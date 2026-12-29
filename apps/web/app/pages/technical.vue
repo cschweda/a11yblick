@@ -43,6 +43,35 @@ const me = useMe();
       </div>
     </section>
 
+    <section id="formulas" class="section grid12" aria-labelledby="t-formulas">
+      <div class="col-4"><h2 id="t-formulas">The formulas</h2><p class="small muted">Every version of the rule that calculates the score.</p></div>
+      <div class="col-8">
+        <template v-for="w in FORMULA_WHY" :key="w.title">
+          <h3 style="margin-top: 1.25rem">{{ w.title }}</h3>
+          <p>{{ w.text }}</p>
+        </template>
+        <h3 style="margin-top: 1.75rem">Each formula, and the reason for it</h3>
+        <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+          <table class="t" data-uncounted="numbered">
+            <caption class="sr-only">Every version of the formula, since when it was used, its rule and its reason</caption>
+            <thead><tr><th scope="col">Formula</th><th scope="col">Since</th><th scope="col">Rule</th><th scope="col">Reason</th></tr></thead>
+            <tbody>
+              <tr v-for="f in FORMULAS" :id="`formula-${f.id}`" :key="f.id"><th scope="row" style="white-space: nowrap">Formula {{ f.id }}<div v-if="f.id === CURRENT_FORMULA.id" class="small">In use</div></th><td>{{ formulaDay(f.since) }}<div class="small muted">{{ f.release }}</div></td><td>{{ f.rule }}</td><td>{{ f.why }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 style="margin-top: 1.75rem">The same results under each formula</h3>
+        <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
+          <table class="t" data-uncounted="numbered">
+            <caption class="sr-only">Three examples, and the score each formula gives them</caption>
+            <thead><tr><th scope="col">Formula</th><th v-for="e in FORMULA_EXAMPLES" :key="e.name" scope="col" class="r" style="text-transform: none; letter-spacing: normal">{{ e.name }}</th></tr></thead>
+            <tbody><tr v-for="f in FORMULAS" :key="f.id"><th scope="row" style="white-space: nowrap">Formula {{ f.id }}</th><td v-for="e in FORMULA_EXAMPLES" :key="e.name" class="r">{{ f.score(e.tally).toFixed(1) }}</td></tr></tbody>
+          </table>
+        </div>
+        <p class="small muted" style="margin-top: 0.75rem">{{ FORMULA_EXAMPLE_NOTE }}</p>
+      </div>
+    </section>
+
     <HumanReview brief />
 
     <section class="section grid12" aria-labelledby="t-engines">

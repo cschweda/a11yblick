@@ -31,7 +31,7 @@ const admin = computed(() => readsAll(me.value?.user.role));
         <div><dt>First scanned</dt><dd style="font-weight: 700"><AppTime :at="e.firstScanAt" /></dd></div>
         <div><dt>Completed scans</dt><dd class="figure">{{ fmtInt(e.scansCompleted) }}</dd></div>
       </dl>
-      <p style="margin-top: 1.25rem">The score is the automated checks that passed, as a share of those that passed, failed or wait for a person. A check with a question that no person has judged a pass waits, unless another result makes it fail. It is not a failure, and counts as not yet passed. Two independent engines, Alfa and axe-core, test every page. One more test is a11yblick’s own: an image whose description is only its file name fails 1.1.1, as the W3C’s technique F30 says it should. A machine can test only part of WCAG, so this is evidence of regular testing and of what it found, not a statement of conformance.</p>
+      <p style="margin-top: 1.25rem">The score is the automated checks that passed, as a share of those that passed, failed or wait for a person. A check with a question that no person has judged a pass waits, unless another result makes it fail. It is not a failure, and counts as not yet passed. Two independent engines, Alfa and axe-core, test every page. Two more tests are a11yblick’s own: an image whose description is only its file name fails 1.1.1, as the W3C’s technique F30 says it should, and a page that sets only one of text color and background color fails 1.4.3, as technique F24 says. A machine can test only part of WCAG, so this is evidence of regular testing and of what it found, not a statement of conformance.</p>
     </section>
 
     <section v-for="a in e.answers" :key="a.id" class="section panel" :aria-labelledby="`q-${a.id}`">

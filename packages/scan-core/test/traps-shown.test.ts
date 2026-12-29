@@ -17,14 +17,14 @@ describe("what the Proof page shows", () => {
     for (const t of data.traps) expect(existsSync(new URL(`apps/web/public/trap-pages/${t.trap}-${t.page}.png`, root)), t.trap).toBe(true);
   });
 
-  it("each engine alone catches every planted A or AA fault but the one only our own check sees, and passes every repaired copy", () => {
+  it("each engine alone catches every planted A or AA fault but the two only our own checks see, and passes every repaired copy", () => {
     const faulty = data.traps.filter((t) => t.fails.length > 0);
     expect(faulty.length).toBe(data.composite.pages);
     for (const t of faulty) {
       expect(t.scores!.combined.score, t.trap).toBeLessThan(100);
       for (const who of ["alfa", "axe"] as const) {
         const score = expect(t.scores![who].score, `${t.trap} ${who}`);
-        if (t.trap === "25-file-name-alt") score.toBe(100);
+        if (["25-file-name-alt", "40-one-color"].includes(t.trap)) score.toBe(100);
         else score.toBeLessThan(100);
       }
     }

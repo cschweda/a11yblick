@@ -160,6 +160,21 @@ export function checkTooWide(value: unknown, most: number): TooWide[] {
   });
 }
 
+/** What the page says of its colours (design §5.18). `ground`: a background is set and the text's colour is not; else the other way round. */
+export interface Colours {
+  sided: { at: Resolution; ground: boolean } | null;
+  links: Resolution[];
+}
+export function checkColours(value: unknown, most: number): Colours {
+  const v = record(value, "its colours");
+  if (!Array.isArray(v.links) || v.links.length > most) return bad("its links");
+  const placed = (list: unknown[]) => {
+    const at = checkResolutions(list, list.length);
+    return at.every((one) => one.path && one.snippet) ? at : bad("where one is");
+  };
+  return { sided: v.sided === null ? null : { at: placed([v.sided])[0]!, ground: record(v.sided, "a text").ground === true }, links: placed(v.links) };
+}
+
 export function checkShot(value: unknown, maxMarks: number): { ok: boolean; marks: ShotMark[]; hidden: number; width: number; height: number } {
   const v = record(value, "its picture");
   const marks = Array.isArray(v.marks) ? v.marks.slice(0, maxMarks) : [];

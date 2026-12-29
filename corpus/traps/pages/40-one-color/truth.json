@@ -1,0 +1,26 @@
+{
+  "id": "one-color",
+  "tests": "A page that sets the color of its text and no background. The W3C lists it as a failure of 1.4.3 (F24). Neither engine reports it; a11yblick's own check must fail it, once, and charge neither engine.",
+  "pages": {
+    "flawed": {
+      "status": "scanned",
+      "failedCriteria": [
+        "1.4.3"
+      ],
+      "findings": [
+        {
+          "check": "colour-pair",
+          "outcome": "failed",
+          "count": 1,
+          "label": "own-check",
+          "scored": true
+        }
+      ]
+    },
+    "twin": {
+      "status": "scanned",
+      "failedCriteria": [],
+      "score": 100
+    }
+  }
+}

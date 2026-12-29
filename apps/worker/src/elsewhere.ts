@@ -22,7 +22,7 @@ export async function testElsewhere(options: SpotOptions): Promise<string | null
     const refused = refusal(item.url, rulesFor(rules, robots));
     if (refused) throw new Error(refused);
     const usual = options.scan?.limits ?? LIMITS;
-    const pageOptions: ScanOptions = { ...options.scan, limits: { ...usual, pageMs: Math.min(usual.pageMs ?? Infinity, config.crawl.spotPageMs) }, ruleMap: options.map, trust: options.trust, scopeHosts: [new URL(item.url).hostname] };
+    const pageOptions: ScanOptions = { ...options.scan, limits: { ...usual, pageMs: config.elsewhere.pageMs }, ruleMap: options.map, trust: options.trust, scopeHosts: [new URL(item.url).hostname] };
     const page = await options.browsers.use((browser) => scanPage(browser, item.url, pageOptions));
     keepElsewhere(db, item, { page });
   } catch (error) {

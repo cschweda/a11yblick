@@ -22,7 +22,7 @@ const statuses = computed(() => Object.entries(scan.value.byStatus).filter(([, n
         <div><dt>Finished</dt><dd class="small"><AppTime :at="scan.finishedAt" /></dd></div>
       </dl>
       <p v-for="n in scan.notes" :key="n" class="notice-quiet small" style="margin-top: 1rem">{{ n }}</p>
-      <p class="small muted" style="margin-top: 1.25rem">Engines <span class="mono">{{ scan.engines }}</span> · rule map <span class="mono">{{ scan.ruleMap }}</span> · formula <span class="mono">{{ scan.formula }}</span></p>
+      <p class="small muted" style="margin-top: 1.25rem">Engines <span class="mono">{{ scan.engines }}</span> · rule map <span class="mono">{{ scan.ruleMap }}</span> · formula <span class="mono"><FormulaLink :formula="scan.formula" bare /></span></p>
     </section>
     <div class="filters">
       <FilterSelect name="status" label="Page status" all="All" :options="statuses.map(([s, n]) => ({ value: s, label: `${stateOf(s).word} (${fmtInt(n)})` }))" />
