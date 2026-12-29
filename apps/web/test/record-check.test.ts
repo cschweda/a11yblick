@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import config from "../../../a11yblick.config.ts";
-import { keepRecordChecked } from "../server/utils/record-check";
+import { keepRecordChecked } from "../server/utils/record-check.ts";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());

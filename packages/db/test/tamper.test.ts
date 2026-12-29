@@ -65,6 +65,14 @@ describe("what the screens show, compared with the ledger", () => {
     expect(await compareWithLedger(db)).toMatchObject({ ok: false, differing: 2 });
   });
 
+  it("tells the scans of two sites apart when the number of a deleted one is given again", async () => {
+    const { db, scan } = rig();
+    db.exec("delete from sites");
+    const site = upsertSite(db, { name: "Two", baseUrl: "https://two.test/" }).id;
+    expect(startScan(db, site, { type: "full", trigger: "user", versions: V, pagesFound: 1, state: "scanning" })).toBe(scan);
+    expect(await compareWithLedger(db)).toMatchObject({ ok: true, differing: 0 });
+  });
+
   it("does not let results move to a time before the ledger", async () => {
     const { db } = rig();
     const accounts = auth.openAuthDb(":memory:");

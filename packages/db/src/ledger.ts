@@ -332,14 +332,15 @@ type PageEntry = { result: { passed: number; failed: number; needsReview: number
 export async function compareWithLedger(db: Db, breathe: () => Promise<void> = () => new Promise((resolve) => setImmediate(resolve))): Promise<LedgerComparison> {
   const out: LedgerComparison = { ok: true, pages: 0, same: 0, before: 0, differing: 0, differ: [] };
   const first = db.prepare("select scan_id from scan_ledger where scan_id is not null order by seq limit 1").get() as { scan_id: number } | undefined;
-  const done = new Set<number>();
+  const done = new Set<string>();
+  // The number of a deleted site's scan can be given again, so a scan is known by its site too.
   // A scan's last entry is that of its end. One still running has none, and is asked about again: it may end meanwhile.
-  const lastOf = db.prepare("select kind, entry from scan_ledger where scan_id = ? order by seq desc limit 1");
-  const completed = (scanId: number): boolean => {
-    if (done.has(scanId)) return true;
-    const last = lastOf.get(scanId) as { kind: string; entry: string } | undefined;
+  const lastOf = db.prepare("select kind, entry from scan_ledger where scan_id = ? and +site_id = ? order by seq desc limit 1");
+  const completed = (scanId: number, siteId: number): boolean => {
+    if (done.has(`${scanId}/${siteId}`)) return true;
+    const last = lastOf.get(scanId, siteId) as { kind: string; entry: string } | undefined;
     if (last?.kind !== "scan" || (stored(last.entry) as { state?: string } | null)?.state !== "completed") return false;
-    done.add(scanId);
+    done.add(`${scanId}/${siteId}`);
     return true;
   };
   // The same row the score reads (scorePages): of the completed scans, the newest.
@@ -351,7 +352,7 @@ export async function compareWithLedger(db: Db, breathe: () => Promise<void> = (
   const asked = db.prepare("select 1 from review_items where id = ? and page_id = ?");
   const recorded = (siteId: number, url: string): { scan: number; entry: PageEntry["result"] | "unreadable" } | null => {
     for (const e of entries.iterate(url, siteId) as IterableIterator<{ scan_id: number; entry: string }>) {
-      if (!completed(e.scan_id)) continue;
+      if (!completed(e.scan_id, siteId)) continue;
       const read = stored(e.entry) as PageEntry | null;
       if (read === null || typeof read !== "object" || (read.result && typeof read.result.criteria !== "object")) return { scan: e.scan_id, entry: "unreadable" };
       if (read.result) return { scan: e.scan_id, entry: read.result };

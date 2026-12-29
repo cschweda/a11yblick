@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
+import type * as Library from "@a11yblick/db";
 import config from "../../../../a11yblick.config.ts";
-import type { Core } from "./core";
 
 const { everyHours, retryMinutes, firstAfterSeconds, lookEverySeconds, timeoutMinutes } = config.recordCheck;
 
@@ -11,7 +11,7 @@ const { everyHours, retryMinutes, firstAfterSeconds, lookEverySeconds, timeoutMi
  * What differs raises an alert, whoever asked for the comparison, once until
  * one finds all well again; and so does a comparison that could not be made.
  */
-export function keepRecordChecked({ auth, accounts, files, raise, say }: Pick<Core, "auth" | "accounts" | "files"> & { raise: (alert: { kind: string; message: string }) => void; say: (event: Record<string, unknown>) => void }): () => void {
+export function keepRecordChecked({ auth, accounts, files, raise, say }: { auth: typeof Library.auth; accounts: Library.Db; files: { library: string; db: string; accounts: string }; raise: (alert: { kind: string; message: string }) => void; say: (event: Record<string, unknown>) => void }): () => void {
   let stop: (() => void) | null = null;
   let failing = false;
   let notBefore = Date.now() + firstAfterSeconds * 1000;

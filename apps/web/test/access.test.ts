@@ -974,7 +974,10 @@ describe("roles", () => {
     expect(file.headers.get("content-type")).toMatch(/text\/csv/);
     expect((await file.text()).split("\r\n")[0]).toContain("Hash of the entry before");
     const verified = await call("/api/admin/ledger/verify", { as: who.admin, method: "POST", body: {} });
-    expect(await verified.json()).toMatchObject({ ok: true, brokenAt: null, compared: { ok: true, differing: 0 } });
+    // The ledger is whole. A test above stored a page after its scan had ended, which the scanner never does: that scan’s results are pointed out, and no other.
+    const found = (await verified.json()) as { ok: boolean; brokenAt: unknown; compared: { ok: boolean; differ: { why: string }[] } };
+    expect(found).toMatchObject({ ok: true, brokenAt: null, compared: { ok: false, differing: 2 } });
+    expect(new Set(found.compared.differ.map((d) => d.why))).toEqual(new Set(["no scan recorded this result"]));
     // What was found is on the public summary from then on, in counts.
     const record = ((await (await call("/api/public/summary")).json()) as { record?: Record<string, unknown> }).record;
     if (record) expect(Object.keys(record).sort()).toEqual(["at", "before", "differing", "late", "ok", "pages", "same"]);
