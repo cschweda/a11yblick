@@ -5,7 +5,7 @@ import { crc32, deflateRawSync } from "node:zlib";
 // codes: Word asks its reader about those on opening a file.
 
 export type Run = string | { bold: string } | { link: string; text?: string };
-export type Block = { h: 1 | 2 | 3; text: string } | { p: Run[] } | { list: Run[][] } | { /** a JPEG */ picture: Buffer; /** what it shows, for a person who cannot see it */ alt: string } | { table: { header: string[]; /** in twentieths of a point; all together 9360 */ widths: number[]; rows: Run[][][] } };
+export type Block = { h: 1 | 2 | 3; text: string; /** begins a page */ newPage?: boolean } | { p: Run[]; /** begins a page, and stays with what follows it */ newPage?: boolean } | { list: Run[][] } | { /** a JPEG */ picture: Buffer; /** what it shows, for a person who cannot see it */ alt: string } | { table: { header: string[]; /** in twentieths of a point; all together 9360 */ widths: number[]; rows: Run[][][] } };
 
 /** What XML 1.0 cannot hold is left out. */
 // eslint-disable-next-line no-control-regex
@@ -52,8 +52,8 @@ export function docx(title: string, blocks: Block[]): Buffer {
   const side = (name: string) => `<w:${name} w:val="single" w:sz="4" w:space="0" w:color="767676"/>`;
   const body = blocks
     .map((b) => {
-      if ("h" in b) return para([b.text], `<w:pStyle w:val="Heading${b.h}"/>`);
-      if ("p" in b) return para(b.p);
+      if ("h" in b) return para([b.text], `<w:pStyle w:val="Heading${b.h}"/>${b.newPage ? "<w:pageBreakBefore/>" : ""}`);
+      if ("p" in b) return para(b.p, b.newPage ? "<w:keepNext/><w:pageBreakBefore/>" : "");
       if ("list" in b) return b.list.map((item) => para(item, '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>')).join("");
       if ("picture" in b) {
         const size = jpegSize(b.picture);

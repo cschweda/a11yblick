@@ -6,8 +6,11 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.84] - 2026-12-29
+
 ### Changed
 
+- **The Word report on third-party content says where questions go.** It gives the address of this instance and, when the instance names a help desk, asks for a ticket there, for questions and for the author’s answer, and not to contact the web developer. Every table begins a new page.
 - **The question about content on other services is plainer.** The column asks “Did this organization publish it?”, and an item without an answer says “Not answered yet” in place of “Nobody has said”. The text above the list says what each answer does.
 
 ## [1.0.83] - 2026-12-29
