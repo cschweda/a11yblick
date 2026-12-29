@@ -29,7 +29,6 @@ const { what, notFiles } = useRuntimeConfig().public;
       </ul>
       <HelpDesk />
     </main>
-    <BackToTop />
     <BottomBar />
   </div>
 </template>

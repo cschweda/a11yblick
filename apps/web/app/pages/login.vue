@@ -4,7 +4,7 @@ useHead({ title: "Sign in · a11yblick" });
 const route = useRoute();
 const email = ref("");
 const password = ref("");
-// Asked for once the password was right, by an account with two-step sign-in.
+// Asked for once the password was right. Everyone has it; someone who has not set it up yet is led to their account page.
 const code = ref("");
 const asked = ref(false);
 const backup = ref(false);
@@ -74,7 +74,7 @@ function startAgain() {
           <div class="field">
             <label for="code">{{ backup ? "Backup code" : "Code from your authenticator app" }}</label>
             <input id="code" ref="codeBox" v-model="code" class="inp full" :inputmode="backup ? 'text' : 'numeric'" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" required maxlength="40" aria-describedby="code-hint" />
-            <p id="code-hint" class="hint">{{ backup ? "One of the codes you kept when you turned on two-step sign-in. Each works once." : "The 6 digits the app shows for a11yblick now. They change every 30 seconds." }}</p>
+            <p id="code-hint" class="hint">{{ backup ? "One of the codes you kept when you set up two-step sign-in. Each works once." : "The 6 digits the app shows for a11yblick now. They change every 30 seconds." }}</p>
           </div>
           <div><UButton type="submit" size="lg" :disabled="busy">Sign in</UButton></div>
           <div style="display: flex; flex-wrap: wrap; gap: 1.25rem">

@@ -19,8 +19,10 @@ it("the notice says a person is still needed, and every outside figure has its s
   for (const s of human.sources) expect(s.url).toMatch(/^https:\/\//);
 });
 
-it("stands on every page of the app that shows a site's or a page's score", () => {
-  const pages = ["summary", "index", "trust", "proof", "technical", "sites/[id]/index", "sites/[id]/record", "sites/[id]/report", "pages/[id]"];
+// Not on the Sites screen, by the owner's decision (December 29, 2026): each site's own screens have it, and the foot of every screen says the same in a sentence.
+it("stands on every page of the app that shows a site's or a page's score, but for the list of sites", () => {
+  const pages = ["summary", "trust", "proof", "technical", "sites/[id]/index", "sites/[id]/record", "sites/[id]/report", "pages/[id]"];
   for (const page of pages) expect(readFileSync(new URL(`../../../apps/web/app/pages/${page}.vue`, import.meta.url), "utf8"), page).toContain("<HumanReview");
   expect(readFileSync(new URL("../../../apps/web/app/components/CheckResult.vue", import.meta.url), "utf8")).toContain("<HumanReview");
+  expect(readFileSync(new URL("../../../apps/web/app/layouts/default.vue", import.meta.url), "utf8")).toContain("a person still has to check what a machine cannot");
 });

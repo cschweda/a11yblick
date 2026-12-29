@@ -90,7 +90,6 @@ async function add() {
       {{ data.canAdd ? "No sites yet. Add one to start scanning." : readsAll(me?.user.role) ? "No sites yet. An admin adds them." : "You have not been given access to any site yet. " + (help ? `To ask for it, file a ticket with ${help}.` : "Ask an admin.") }}
     </p>
 
-    <HumanReview v-if="data.sites.length" brief />
     <ScoreKey v-if="data.sites.length" style="margin-bottom: 1rem" />
     <div v-if="data.sites.length > 1" class="filters"><FilterSelect name="sort" label="Sort sites by" fallback="name" :options="[...SITE_SORTS]" /></div>
     <ul v-if="data.sites.length" class="sitecards" aria-label="Sites, with each one's Automated WCAG 2.1 AA score, pages with failures, third-party content, checks waiting for a person and scan status">

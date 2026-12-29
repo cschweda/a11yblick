@@ -88,7 +88,6 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
       </div>
     </header>
     <main id="main" tabindex="-1" style="outline: none">
-      <p v-if="me?.user.role === 'superadmin' && !me.held && !me.user.twoStep && route.path !== '/account'" class="notice-quiet" style="margin-top: 1.5rem">Your password alone signs you in, and a superadmin has the widest access there is here. <NuxtLink to="/account#two-step">Turn on two-step sign-in</NuxtLink>: it takes a free app on your phone and about two minutes.</p>
       <p v-if="me?.user.accessUntil && endsSoon" class="notice-quiet" style="margin-top: 1.5rem">Your access ends <AppTime :at="me.user.accessUntil" />. To have it renewed, {{ help ? `file a ticket with ${help}` : "ask the person who invited you" }}.</p>
       <slot />
     </main>
@@ -97,7 +96,6 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
       <HelpDesk />
       <p><template v-if="me"><NuxtLink to="/verification">Score verification</NuxtLink> · </template><NuxtLink v-if="me" to="/built">How this was built</NuxtLink><a v-else :href="`${homepage}built/`">How this was built</a> · <a :href="homepage">About a11yblick</a></p>
     </footer>
-    <BackToTop />
     <BottomBar />
     <div class="sr-only" role="status" aria-live="polite">{{ announcement }}</div>
   </div>

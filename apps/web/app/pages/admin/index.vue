@@ -1,8 +1,7 @@
 <script setup lang="ts">
-interface U { id: number; email: string; name: string; role: "superadmin" | "admin" | "editor" | "viewer"; disabled_at: string | null; locked_until: string | null; two_step: 0 | 1 | null; created_at: string; siteIds: number[]; sessions: number | null; access_until: string | null; last_sign_in: string | null; mine: boolean; ended: boolean; daysLeft: number | null }
-type Required = "admins" | "everyone" | "nobody";
+interface U { id: number; email: string; name: string; role: "superadmin" | "admin" | "editor" | "viewer"; disabled_at: string | null; locked_until: string | null; two_step: 0 | 1 | null; two_step_by: string | null; created_at: string; siteIds: number[]; sessions: number | null; access_until: string | null; last_sign_in: string | null; mine: boolean; ended: boolean; daysLeft: number | null }
 interface Inv { id: number; email: string; role: string; site_ids: number[]; created_at: string; expires_at: string; status: string; mine: boolean; access_days: number | null }
-const { data, refresh } = await usePageData<{ me: number; isSuper: boolean; access: { defaultDays: number; leastDays: number; mostDays: number }; twoStepRequired: Required; users: U[]; invitations: Inv[]; sites: { id: number; name: string }[] }>("/api/admin/users");
+const { data, refresh } = await usePageData<{ me: number; isSuper: boolean; access: { defaultDays: number; leastDays: number; mostDays: number; setupHours: number }; users: U[]; invitations: Inv[]; sites: { id: number; name: string }[] }>("/api/admin/users");
 const error = ref("");
 // Whoever has only the open session, and not the password, gives nobody access.
 const who = useTemplateRef<{ sure: <T>(work: () => Promise<T>) => Promise<T> }>("who");
@@ -57,25 +56,11 @@ async function again(inv: Inv) {
     inviteError.value = `No invitation was made: ${(e as Error).message}`;
   }
 }
+/** They never set it up, and their password alone no longer signs them in. */
+const setupOver = (u: U) => (u.two_step_by ?? "") <= new Date().toISOString();
 async function revoke(inv: Inv) {
   await api(`/api/admin/invitations/${inv.id}`, { method: "DELETE" }).catch((e) => (error.value = (e as Error).message));
   await refresh();
-}
-
-// Who must use two-step sign-in. Whoever must and has not set it up gets only their own account page until then.
-const required = ref<Required>(data.value.twoStepRequired);
-const REQUIRED_MEANS: Record<Required, string> = { admins: "Superadmins and admins", everyone: "Everyone", nobody: "No one: each person chooses" };
-const without = computed(() => data.value.users.filter((u) => !u.disabled_at && !u.two_step && (required.value === "everyone" || (required.value === "admins" && seesAll(u.role)))));
-async function require() {
-  error.value = "";
-  said.value = "";
-  try {
-    await sure(() => api("/api/admin/two-step", { method: "PUT", body: { required: required.value } }));
-    said.value = `Saved. Two-step sign-in is required of: ${REQUIRED_MEANS[required.value].toLowerCase()}.`;
-    await refresh();
-  } catch (e) {
-    error.value = (e as Error).message;
-  }
 }
 
 // Everyone, widest access first; among editors and auditors, whose access ends first.
@@ -181,7 +166,8 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
                   <AppTime v-if="u.last_sign_in" :at="u.last_sign_in" format="short" /><template v-else>Not recorded</template>
                   <template v-if="u.mine">
                     <div v-if="u.sessions">{{ plural(u.sessions, "open session") }}</div>
-                    <div>Two-step sign-in {{ u.two_step ? "on" : "off" }}</div>
+                    <div v-if="u.two_step">Two-step sign-in on</div>
+                    <div v-else><strong>Two-step sign-in not set up.</strong> <template v-if="setupOver(u)">The time for it is over: they need a link for a new password</template><template v-else>Only their account page opens. Time until <AppTime :at="u.two_step_by" format="short" /></template></div>
                     <div v-if="u.locked_until && u.locked_until > new Date().toISOString()">Sign-in locked until <AppTime :at="u.locked_until" format="short" /></div>
                   </template>
                 </td>
@@ -222,9 +208,9 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
                       <UButton v-if="u.sessions" type="button" color="neutral" variant="outline" @click="change(u, { signOut: true }, `${u.name} was signed out.`)">Sign them out</UButton>
                       <UButton v-if="data.isSuper && u.locked_until && u.locked_until > new Date().toISOString()" type="button" color="neutral" variant="outline" @click="change(u, { unlock: true }, `${u.name} can sign in again.`)">Lift the sign-in lock</UButton>
                       <UButton v-if="data.isSuper && u.id !== data.me && !u.disabled_at && !u.ended" type="button" color="neutral" variant="outline" @click="forgotten(u)">Make a link for a new password</UButton>
-                      <UButton v-if="data.isSuper && u.two_step && u.id !== data.me" type="button" color="neutral" variant="outline" @click="change(u, { twoStepOff: true }, `Two-step sign-in is off for ${u.name}, who was signed out. Their password alone signs them in until they set it up again.`)">Turn off two-step sign-in (lost phone)</UButton>
+                      <UButton v-if="data.isSuper && u.two_step && u.id !== data.me" type="button" color="neutral" variant="outline" @click="change(u, { twoStepOff: true }, `Two-step sign-in is off for ${u.name}, who was signed out. They must set it up again within ${data.access.setupHours} hours.`)">Take two-step sign-in off (lost phone)</UButton>
                     </div>
-                    <p v-if="data.isSuper && u.id !== data.me" class="hint">Forgotten password: the link lets {{ u.name }} choose a new one. It works once, for a day, and signs them out everywhere when it is used. It does not turn off two-step sign-in.</p>
+                    <p v-if="data.isSuper && u.id !== data.me" class="hint">Forgotten password: the link lets {{ u.name }} choose a new one. It works once, for a day, and signs them out everywhere when it is used. Two-step sign-in stays as it is. Someone who has not set it up gets {{ data.access.setupHours }} more hours for it.</p>
                     <p v-if="resetError" class="error" role="alert">{{ resetError }}</p>
                     <div v-if="reset" ref="resetBox" class="notice" role="status" tabindex="-1" style="max-width: none">
                       <p style="margin-bottom: 0.4rem"><template v-if="reset.emailed"><strong>Sent to {{ reset.email }} through the mail service.</strong> If it does not arrive, pass on this link, which is shown only now.</template><template v-else><strong v-if="reset.emailWhy">Not emailed: {{ reset.emailWhy }} </strong>Send this link to {{ reset.email }}. It is shown only now.</template> Make sure the request really came from them.</p>
@@ -237,20 +223,6 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
           </tbody>
         </table>
       </div>
-    </section>
-
-    <section v-if="data.isSuper" class="section panel grid12" aria-labelledby="t-h">
-      <div class="col-4">
-        <h2 id="t-h">Two-step sign-in</h2>
-        <p class="small muted">After the password, a code from a free app on the person’s phone. Someone who must use it and has not set it up can sign in, but only their own account page opens until they have.</p>
-      </div>
-      <form class="col-8 form" @submit.prevent="require">
-        <div class="field"><label for="t-who">Who must use it</label>
-          <select id="t-who" v-model="required" class="sel" aria-describedby="t-now"><option v-for="(means, who) in REQUIRED_MEANS" :key="who" :value="who">{{ means }}</option></select>
-          <p id="t-now" class="hint">{{ required === "nobody" ? "An account without it is protected by its password alone." : without.length ? `Not set up yet: ${without.map((u) => u.name).join(", ")}.` : "All of them have set it up." }}</p>
-        </div>
-        <div><UButton type="submit" :disabled="required === data.twoStepRequired">Save</UButton></div>
-      </form>
     </section>
 
     <section class="section panel grid12" aria-labelledby="i-h">

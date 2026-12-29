@@ -12,7 +12,7 @@ import type { Db } from "./open.ts";
 const STEP_SECONDS = 30;
 const DIGITS = 6;
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-const { stepsEitherSide, setupMinutes, backupCodes: BACKUP_CODES } = config.accounts.twoStep;
+const { stepsEitherSide, setupMinutes, setupHours, wrongCodesMost, wrongCodesDays, backupCodes: BACKUP_CODES } = config.accounts.twoStep;
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
@@ -54,21 +54,37 @@ export function twoStepAddress(secret: string, email: string, instance: string):
   return `otpauth://totp/${encodeURIComponent(instance)}:${encodeURIComponent(email)}?secret=${secret}&issuer=${encodeURIComponent(instance)}`;
 }
 
-/** Begin setting it up, or begin again. It counts only once `confirmTwoStep` has seen a code. */
-export function beginTwoStep(db: Db, userId: number, now: Date = new Date()): { secret: string } {
+const setupEnds = (now: Date) => new Date(now.getTime() - setupMinutes * 60_000).toISOString();
+
+/**
+ * Begin setting it up, or begin again. It counts only once `confirmTwoStep`
+ * has seen a code. For somebody who has it already this is a new phone, set
+ * up beside the old one, whose codes work until then: the caller has asked
+ * for one of them (`anotherPhone`).
+ */
+export function beginTwoStep(db: Db, userId: number, now: Date = new Date(), options: { anotherPhone?: boolean } = {}): { secret: string } {
   const secret = base32(randomBytes(20));
-  const made = db.prepare("insert into two_step (user_id, secret, created_at) values (?, ?, ?) on conflict(user_id) do update set secret = excluded.secret, created_at = excluded.created_at, last_step = 0 where confirmed_at is null").run(userId, secret, now.toISOString());
-  if (!made.changes) throw new Error("Two-step sign-in is already on.");
+  const made = options.anotherPhone
+    ? db.prepare("update two_step set next_secret = ?, next_created_at = ? where user_id = ? and confirmed_at is not null").run(secret, now.toISOString(), userId)
+    : db.prepare("insert into two_step (user_id, secret, created_at) values (?, ?, ?) on conflict(user_id) do update set secret = excluded.secret, created_at = excluded.created_at, last_step = 0 where confirmed_at is null").run(userId, secret, now.toISOString());
+  if (!made.changes) throw new Error(options.anotherPhone ? "Two-step sign-in is not on." : "Two-step sign-in is already on.");
   return { secret };
 }
 
-/** The first code from the app turns it on. Returns the backup codes, to be shown once; null when the code is not right, or the set-up was begun too long ago. */
+/**
+ * The first code from the app turns it on, or takes the place of the old
+ * phone. Returns the backup codes, to be shown once; null when the code is
+ * not right, or the set-up was begun too long ago.
+ */
 export function confirmTwoStep(db: Db, userId: number, code: string, now: Date = new Date()): string[] | null {
   return transaction(db, () => {
-    const row = db.prepare("select secret, last_step from two_step where user_id = ? and confirmed_at is null and created_at > ?").get(userId, new Date(now.getTime() - setupMinutes * 60_000).toISOString()) as { secret: string; last_step: number } | undefined;
-    const step = row ? stepMatching(row, code.replace(/\s+/g, ""), now) : null;
-    if (step === null) return null;
-    db.prepare("update two_step set confirmed_at = ?, last_step = ? where user_id = ?").run(now.toISOString(), step, userId);
+    const typed = code.replace(/\s+/g, "");
+    const first = db.prepare("select secret, last_step from two_step where user_id = ? and confirmed_at is null and created_at > ?").get(userId, setupEnds(now)) as { secret: string; last_step: number } | undefined;
+    const next = db.prepare("select next_secret as secret, 0 as last_step from two_step where user_id = ? and confirmed_at is not null and next_secret is not null and next_created_at > ?").get(userId, setupEnds(now)) as { secret: string; last_step: number } | undefined;
+    const row = first ?? next;
+    const step = row ? stepMatching(row, typed, now) : null;
+    if (!row || step === null) return null;
+    db.prepare("update two_step set secret = ?, confirmed_at = ?, last_step = ?, next_secret = null, next_created_at = null where user_id = ?").run(row.secret, now.toISOString(), step, userId);
     return newBackupCodes(db, userId);
   });
 }
@@ -108,44 +124,50 @@ export function twoStepState(db: Db, userId: number): { on: boolean; since: stri
   return { on: since !== null, since, codesLeft };
 }
 
-/** Turn it off, and forget the secret and the backup codes. False when it was not on. */
-export function endTwoStep(db: Db, userId: number): boolean {
+/** An account without it may be signed in to with its password alone from now on for `setupHours`, to set it up. */
+export function openSetup(db: Db, userId: number, now: Date = new Date()): void {
+  db.prepare("update users set two_step_by = ? where id = ?").run(new Date(now.getTime() + setupHours * 3_600_000).toISOString(), userId);
+}
+
+/** The time to set it up is over, and it is not on: the password alone opens nothing any more, not even the page to set it up. */
+export const setupOver = (user: { two_step: 0 | 1; two_step_by: string | null }, now: Date = new Date()): boolean => user.two_step !== 1 && (user.two_step_by ?? "") <= now.toISOString();
+
+/**
+ * Take it off somebody who has lost the phone and the backup codes, and
+ * forget the secret and the codes. False when it was not on. It has to be
+ * set up again, in the time a new account has for it.
+ */
+export function endTwoStep(db: Db, userId: number, now: Date = new Date()): boolean {
   return transaction(db, () => {
     const { on } = twoStepState(db, userId);
     db.prepare("delete from backup_codes where user_id = ?").run(userId);
     db.prepare("delete from two_step where user_id = ?").run(userId);
+    if (on) openSetup(db, userId, now);
     return on;
   });
 }
 
-/** Who must use two-step sign-in. */
-export const TWO_STEP_REQUIRED = ["admins", "everyone", "nobody"] as const;
-export type TwoStepRequired = (typeof TWO_STEP_REQUIRED)[number];
-const REQUIRED_KEY = "two-step-required";
-
-/** Superadmins and admins, unless a superadmin decided otherwise. What cannot be read is no decision. */
-export function twoStepRequired(db: Db): TwoStepRequired {
-  const kept = (db.prepare("select value from settings where key = ?").get(REQUIRED_KEY) as { value: string } | undefined)?.value;
-  return TWO_STEP_REQUIRED.find((who) => who === kept) ?? "admins";
-}
-
-/** Decide who must use it. False when it was so already. */
-export function setTwoStepRequired(db: Db, who: TwoStepRequired): boolean {
-  if (!TWO_STEP_REQUIRED.includes(who)) throw new Error("Say who must use two-step sign-in: admins, everyone or nobody.");
-  if (twoStepRequired(db) === who) return false;
-  db.prepare("insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value").run(REQUIRED_KEY, who);
-  return true;
-}
+/**
+ * Must this person set it up before anything else? Everyone must, whatever
+ * their role, and no setting changes that. They can sign in, or they could
+ * never set it up; until they have, only their own account page opens.
+ */
+export const mustSetUpTwoStep = (user: { two_step: 0 | 1 }): boolean => user.two_step !== 1;
 
 /**
- * Must this person set it up before anything else? Judged on every request,
- * by the role they have at that moment. They can sign in, or they could never
- * set it up; until they have, only their own account page opens.
+ * Note a wrong code that came after the right password. True when there have
+ * been too many: somebody who knows the password is guessing. The lock after
+ * a few wrong tries only slows that down.
  */
-export function mustSetUpTwoStep(db: Db, user: { role: string; two_step: 0 | 1 }): boolean {
-  if (user.two_step === 1) return false;
-  const who = twoStepRequired(db);
-  return who === "everyone" || (who === "admins" && (user.role === "superadmin" || user.role === "admin"));
+export function wrongCode(db: Db, userId: number, now: Date = new Date()): boolean {
+  db.prepare("delete from wrong_codes where at < ?").run(new Date(now.getTime() - wrongCodesDays * 86_400_000).toISOString());
+  db.prepare("insert into wrong_codes (user_id, at) values (?, ?)").run(userId, now.toISOString());
+  return (db.prepare("select count(*) as n from wrong_codes where user_id = ?").get(userId) as { n: number }).n >= wrongCodesMost;
+}
+
+/** A new password: what was guessed with the old one no longer counts. */
+export function forgetWrongCodes(db: Db, userId: number): void {
+  db.prepare("delete from wrong_codes where user_id = ?").run(userId);
 }
 
 /** What a restore must not take back (packages/cli/src/ops.ts): how each person signs in, as it was just before. */

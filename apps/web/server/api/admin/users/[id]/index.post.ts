@@ -26,8 +26,8 @@ export default defineEventHandler(async (event) => {
   // The two above take nothing away that signing in does not give back. The rest does.
   needsConfirmed(event);
   if (body.twoStepOff === true) {
-    // For somebody who has lost both the phone and the backup codes. One's own needs the password and a code (Your account).
-    if (userId === session.user.id) return fail(400, "Turn off your own under Your account.");
+    // For somebody who has lost both the phone and the backup codes. They must set it up again, within the time a new account has.
+    if (userId === session.user.id) return fail(400, "Your own stays on. For another phone, use Your account.");
     if (auth.endTwoStep(accounts, userId)) {
       const ended = auth.endAllSessions(accounts, userId);
       await record(event, "user.two-step-off", `user:${userId}`, { email: before.email, sessions: ended });

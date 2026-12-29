@@ -34,6 +34,9 @@ import {
   setupTokenValid,
   updateUser,
   verifyPassword,
+  beginTwoStep,
+  codeAt,
+  confirmTwoStep,
 } from "../src/auth.ts";
 
 const GOOD = "violet-harbor-lamp-93";
@@ -385,15 +388,17 @@ describe("an end to access", () => {
     const db = fresh();
     const ada = await admin(db);
     const nia = await join(db, ada.id, "viewer", 3);
+    const { secret } = beginTwoStep(db, nia.id, at);
+    confirmTwoStep(db, nia.id, codeAt(secret, at), at);
     const near = new Date(later(3).getTime() - 60_000);
-    const open = await login(db, { email: nia.email, password: GOOD, ip: "1.1.1.1" }, near, quick);
+    const open = await login(db, { email: nia.email, password: GOOD, code: codeAt(secret, near), ip: "1.1.1.1" }, near, quick);
     if (!open.ok) throw new Error(open.reason);
     expect(sessionFor(db, open.token, near)).not.toBeNull();
     expect(sessionFor(db, open.token, later(3))).toBeNull();
     expect(await login(db, { email: nia.email, password: GOOD, ip: "1.1.1.1" }, later(3), quick)).toEqual({ ok: false, reason: "ended" });
     expect(await login(db, { email: nia.email, password: "not-the-password-1", ip: "1.1.1.1" }, later(3), quick)).toEqual({ ok: false, reason: "invalid" });
     updateUser(db, nia.id, { accessDays: 10 }, later(3));
-    expect((await login(db, { email: nia.email, password: GOOD, ip: "1.1.1.1" }, later(12), quick)).ok).toBe(true);
+    expect((await login(db, { email: nia.email, password: GOOD, code: codeAt(secret, later(12)), ip: "1.1.1.1" }, later(12), quick)).ok).toBe(true);
   });
 
   it("goes when the person becomes an admin, and comes when an admin becomes an editor", async () => {

@@ -3,6 +3,8 @@ export interface Me {
   csrf: string;
   /** must set up two-step sign-in before anything else opens */
   held?: boolean;
+  /** until when that can be done with the password alone */
+  setUpBy?: string | null;
 }
 
 /** Who is signed in. Set on the server from the session; null on the sign-in pages. */

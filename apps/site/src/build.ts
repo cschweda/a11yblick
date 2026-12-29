@@ -121,6 +121,7 @@ const BAR = `<nav class="bottombar" aria-label="${BAR_LABEL}" data-version="${es
 <li id="bar-commit">Last commit <a href="${REPO}/commit/${newest[0]}"><time datetime="${esc(newest[1])}">${newestAt}</time></a></li>
 <li><a class="statusdot" id="bar-status" href="${config.instance.homepageApp}status"><span class="dot" aria-hidden="true"></span><span class="sr-only">Status: </span><span id="bar-word">${STATUS_WORDS.unknown}</span></a></li>
 ${barLinks("/", REPO).map((l) => `<li><a href="${l.href}">${l.label}</a></li>`).join("\n")}
+<li class="totop"><a href="#top"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 1h20v4H2zM12 7l10 10h-6.5v6h-7v-6H2z" /></svg><span><span class="sr-only">Back to </span>top</span></a></li>
 </ul>
 </nav>`;
 
@@ -347,7 +348,7 @@ const files = `<section class="plain" id="files" aria-labelledby="files-h">
 const roles = `<section class="plain" id="roles" aria-labelledby="roles-h">
 <p class="label">Accounts</p>
 <h2 id="roles-h">Four access levels</h2>
-<p class="lede" style="margin-top:1rem">Accounts are by invitation. Each has one of four levels, and the server checks the level at every request. Two-step sign-in is required of superadmins and admins unless a superadmin changes that setting. The access of an editor or an auditor ends by itself 30 days after the invitation is accepted, unless a superadmin chooses another period, from 3 to 365 days, or no end. Admins and superadmins have no end date.</p>
+<p class="lede" style="margin-top:1rem">Accounts are by invitation. Each has one of four levels, and the server checks the level at every request. Two-step sign-in is required of everyone, at every level, and no setting turns it off: until a person has set it up, only their own account page opens. The access of an editor or an auditor ends by itself 30 days after the invitation is accepted, unless a superadmin chooses another period, from 3 to 365 days, or no end. Admins and superadmins have no end date.</p>
 <div ${WRAP} style="margin-top:1.25rem">
 <table>
 <caption ${CAPTION}>What each access level can see and do</caption>
@@ -521,7 +522,7 @@ ${news.items.map((item) => `<li>${inline(item)}</li>`).join("\n")}
 <tr><th scope="row">Work lists</th><td>Findings grouped by success criterion, marked content or code, with the fix, and a CSV of every page and element.</td></tr>
 <tr><th scope="row">Evidence for auditors and counsel</th><td>A hash-chained ledger of page results, kept for seven years by default, which can be verified on demand; a printable record for each site.</td></tr>
 <tr><th scope="row">Linked files</th><td>A list of the PDF, Word, Excel and PowerPoint files that pages link to, each graded where a File Accessibility Audit instance is connected. Never in the score. <a href="#files">Files</a></td></tr>
-<tr><th scope="row">Accounts and oversight</th><td>Accounts by invitation, <a href="#roles">four access levels</a>, two-step sign-in, sign-in limits, and an audit log of changes.</td></tr>
+<tr><th scope="row">Accounts and oversight</th><td>Accounts by invitation, <a href="#roles">four access levels</a>, two-step sign-in for everyone, sign-in limits, and an audit log of changes.</td></tr>
 <tr><th scope="row">Security</th><td>The project’s own security audits, published with every finding and the action taken. No outside firm has audited it. <a href="#audits">Recent audits</a></td></tr>
 <tr><th scope="row">Custody of data</th><td>Findings are kept on the organization’s own server and are not sent to the developer or to the engines’ publishers.</td></tr>
 <tr><th scope="row">Price</th><td>No license fee; the source is under the MIT license. The organization provides the server and the staff time.</td></tr>
@@ -1178,7 +1179,7 @@ ${exceptions.map((e) => `<h3>${esc(e.title)}</h3>
 <ul class="list">
 <li><strong>Self-hosted.</strong> It runs on the organization’s own server, as containers. Findings are not sent to a11yblick’s developer or to the engines’ publishers.</li>
 <li><strong>The worker is treated as untrusted.</strong> It runs other people’s JavaScript, so it holds no keys, cannot open the accounts database, has a read-only file system and no capabilities, and reaches the internet only through a proxy. For every connection the proxy looks the name up itself, refuses it if any address it gives is not public, and connects to the address it checked, so a second lookup cannot answer differently. Refused are private networks (RFC 1918), loopback, link-local (which includes the cloud metadata address, 169.254.169.254), carrier-grade NAT and reserved ranges, their IPv6 counterparts, and every port but ${config.egressAllowedPorts.join(" and ")}. Only an exact host and port named by whoever runs the server is exempt.</li>
-<li><strong>The web app</strong> holds the accounts: passwords hashed with Argon2id, sessions as hashed tokens, a second step at sign-in (a code from an authenticator app, RFC 6238), required of superadmins and admins unless a superadmin sets it otherwise, roles by site, every change in an audit log.</li>
+<li><strong>The web app</strong> holds the accounts: passwords hashed with Argon2id, sessions as hashed tokens, a second step at sign-in (a code from an authenticator app, RFC 6238), required of everyone, roles by site, every change in an audit log.</li>
 <li><strong>Data</strong> is SQLite on the server’s disk, with forward-only migrations, backup and restore commands and a retention schedule.</li>
 <li><strong>Stack:</strong> TypeScript on Node 24; Nuxt 4; Playwright and Chromium; Alfa and axe-core.</li>
 <li><strong>Open source</strong>, MIT license: <a href="${REPO}">the source</a>, <a href="${src("docs/design.md")}">the design document</a>, <a href="/whats-new/">every change</a>, <a href="/security/">every security audit</a>.</li>

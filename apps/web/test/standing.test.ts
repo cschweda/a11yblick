@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { embeddedWords, moved, workedOut, everyPageRead, leftOut, noScoreWords, notWhole, whyBelowBoth } from "../app/utils/standing.ts";
+import { thirdPartyFigure, thirdPartyWords, embeddedWords, moved, workedOut, everyPageRead, leftOut, noScoreWords, notWhole, whyBelowBoth } from "../app/utils/standing.ts";
 
 // Every sentence of the public summary that depends on the data, held to it.
 const whole = { pagesIncluded: 5, pagesNotRead: 0, pagesSetAside: 0, wholeSite: true, pagesBeyond: 0, robotsLeftOut: 0, partsLeftOut: 0, onlyParts: 0 };
@@ -79,5 +79,17 @@ describe("how the figure is worked out", () => {
   });
   it("says which way it has gone", () => {
     expect([moved(null), moved(1.25)?.word, moved(-0.3)?.word, moved(0)?.word]).toEqual([null, "Up 1.3 points", "Down 0.3 points", "No change"]);
+  });
+});
+
+describe("third-party content on the public summary", () => {
+  const say = (failed: number, items = 0, confirmed = 0, tested = 0, failing = 0) => { const c = { embedded: { failed }, elsewhere: { items, confirmed, tested, failing } }; return [thirdPartyFigure(c), thirdPartyWords(c)]; };
+  it("gives the figures of the site's card in the app, and says which are in the score", () => {
+    expect(say(0, 8, 0, 1, 1)).toEqual(["8 items", "8 items on other services (not in the score): for their authors to check. Automated test: 1 fails, 7 not scanned."]);
+    expect(say(0, 1)).toEqual(["1 item", "1 item on other services (not in the score): for its author to check. Automated test: 1 not scanned."]);
+    expect(say(0, 5, 2, 3, 0)).toEqual(["5 items", "5 items on other services (not in the score): 2 confirmed by their authors, 3 for their authors to check."]);
+    expect(say(0, 3, 3)).toEqual(["3 items", "3 items on other services (not in the score): 3 confirmed by their authors."]);
+    expect(say(4, 2, 1, 1, 1)).toEqual(["2 items, 4 failed tests", "4 tests fail only in third-party content shown on these pages (in the score). 2 items on other services (not in the score): 1 confirmed by its author, 1 for its author to check. Automated test: 1 fails."]);
+    expect(say(0)).toEqual(["", ""]);
   });
 });

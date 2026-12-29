@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { auditLog, beginTwoStep, codeAt, confirmTwoStep, createUser, endTwoStep, getUser, LOGIN, login, mustSetUpTwoStep, newBackupCodes, openAuthDb, setTwoStepRequired, twoStepRequired, twoStepState, updateUser, useCode } from "../src/auth.ts";
+import config from "../../../a11yblick.config.ts";
+import { acceptInvitation, auditLog, beginTwoStep, codeAt, confirmTwoStep, createSession, createUser, endTwoStep, getUser, invite, LOGIN, login, mustSetUpTwoStep, newBackupCodes, notices, openAuthDb, resetLink, resetPassword, ROLES, sessionAlive, sessionFor, setPassword, setupOver, twoStepState, updateUser, useCode } from "../src/auth.ts";
+import { loadMigrations, openDb } from "../src/open.ts";
 
 // A code from an authenticator app after the password (design §10.2).
 const GOOD = "violet-harbor-lamp-93";
@@ -125,16 +127,30 @@ describe("signing in with it", () => {
     const { db } = await withTwoStep();
     for (let n = 0; n < LOGIN.perIp + 2; n++) expect(await login(db, from(GOOD), later(60 + n), quick)).toEqual({ ok: false, reason: "code-needed" });
   });
+  it("asks one network for the code of one account only so often: each time costs the server a whole check of the password", async () => {
+    const { db, secret } = await withTwoStep();
+    const mine = config.accounts.signIn.codeAsksMost;
+    for (let n = 0; n < mine; n++) expect(await login(db, from(GOOD), later(60 + n), quick)).toEqual({ ok: false, reason: "code-needed" });
+    expect(await login(db, from(GOOD), later(60 + mine), quick)).toMatchObject({ ok: false, reason: "rate-limited" });
+    // Its owner, somewhere else, is not kept out by it, and nobody is locked.
+    expect((await login(db, { ...from(GOOD, codeAt(secret, later(61 + mine))), ip: "198.51.100.7" }, later(61 + mine), quick)).ok).toBe(true);
+    // An address that only begins with the same digits is another one; a customer's many IPv6 networks are one.
+    expect(await login(db, { ...from(GOOD), ip: "192.0.2.10" }, later(61 + mine), quick)).toEqual({ ok: false, reason: "code-needed" });
+    for (let n = 0; n < mine; n++) await login(db, { ...from(GOOD), ip: `2001:db8:1:${n.toString(16)}::5` }, later(62 + mine), quick);
+    expect(await login(db, { ...from(GOOD), ip: "2001:db8:1:ffff::5" }, later(62 + mine), quick)).toMatchObject({ ok: false, reason: "rate-limited" });
+    const after = later(62 + mine + LOGIN.windowMinutes * 60);
+    expect(await login(db, from(GOOD), after, quick)).toEqual({ ok: false, reason: "code-needed" });
+  });
 });
 
-describe("new codes, and turning it off", () => {
+describe("new codes, and taking it off somebody", () => {
   it("new backup codes end the old ones", async () => {
     const { db, user, codes } = await withTwoStep();
     const fresh = newBackupCodes(db, user.id);
     expect(useCode(db, user.id, codes[0]!, later(60))).toBeNull();
     expect(useCode(db, user.id, fresh[0]!, later(60))).toBe("backup");
   });
-  it("off takes the secret and the codes away, and the password alone signs in", async () => {
+  it("takes the secret and the codes away, and the password alone signs in, to set it up again", async () => {
     const { db, user } = await withTwoStep();
     expect(endTwoStep(db, user.id)).toBe(true);
     expect(endTwoStep(db, user.id)).toBe(false);
@@ -165,33 +181,148 @@ describe("new codes, and turning it off", () => {
 });
 
 describe("who must use it", () => {
-  const person = async (db: ReturnType<typeof openAuthDb>, role: "superadmin" | "admin" | "editor" | "viewer") => (await createUser(db, { email: `${role}@example.org`, name: role, role, password: GOOD })).id;
-  it("is superadmins and admins, unless a superadmin decides otherwise", async () => {
+  it("is everyone, in every role, until they have set it up, and no setting changes that", async () => {
     const db = openAuthDb(":memory:");
-    const ids = { superadmin: await person(db, "superadmin"), admin: await person(db, "admin"), editor: await person(db, "editor"), viewer: await person(db, "viewer") };
-    const held = () => Object.entries(ids).filter(([, id]) => mustSetUpTwoStep(db, getUser(db, id)!)).map(([role]) => role);
-    expect(twoStepRequired(db)).toBe("admins");
-    expect(held()).toEqual(["superadmin", "admin"]);
-    expect(setTwoStepRequired(db, "everyone")).toBe(true);
-    expect(held()).toEqual(["superadmin", "admin", "editor", "viewer"]);
-    expect(setTwoStepRequired(db, "everyone")).toBe(false); // no change, nothing to record
-    setTwoStepRequired(db, "nobody");
-    expect(held()).toEqual([]);
-    expect(() => setTwoStepRequired(db, "some" as never)).toThrow();
+    for (const role of ROLES) {
+      const { id } = await createUser(db, { email: `${role}@example.org`, name: role, role, password: GOOD });
+      expect(mustSetUpTwoStep(getUser(db, id)!), role).toBe(true);
+      confirmTwoStep(db, id, codeAt(beginTwoStep(db, id).secret, new Date()));
+      expect(mustSetUpTwoStep(getUser(db, id)!), role).toBe(false);
+      endTwoStep(db, id);
+      expect(mustSetUpTwoStep(getUser(db, id)!), role).toBe(true);
+    }
+    // What an earlier version kept there is gone, and writing it again does nothing.
+    db.prepare("insert into settings (key, value) values ('two-step-required', 'nobody')").run();
+    expect(mustSetUpTwoStep(getUser(db, 1)!)).toBe(true);
   });
-  it("is asked of the role somebody has now, and of nobody who has it on", async () => {
+  it("an update takes the old setting away, and gives the accounts there are three days", async () => {
+    const all = loadMigrations(new URL("../migrations-auth/", import.meta.url).pathname);
+    const old = openDb(":memory:", { migrations: all.filter((m) => !/two_step_for_all/.test(m.name)) });
+    old.prepare("insert into settings (key, value) values ('two-step-required', 'nobody')").run();
+    old.prepare("insert into users (email, name, role, password_hash, password_changed_at, created_at) values ('a@example.org', 'A', 'viewer', 'x', '2026-01-01', '2026-01-01')").run();
+    old.exec(all.find((m) => /two_step_for_all/.test(m.name))!.sql);
+    expect(old.prepare("select count(*) as n from settings").get()).toEqual({ n: 0 });
+    const { by } = old.prepare("select two_step_by as by from users").get() as { by: string };
+    expect(by).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/); // compared as text with the times the app writes
+    expect(Math.abs(Date.parse(by) - Date.now() - 72 * 3_600_000)).toBeLessThan(60_000);
+  });
+});
+
+describe("the time there is to set it up", () => {
+  const { setupHours } = config.accounts.twoStep;
+  const hours = (n: number) => new Date(Date.now() + n * 3_600_000);
+  const person = async () => {
+    const db = openAuthDb(":memory:");
+    return { db, user: await createUser(db, { email: "ada@example.org", name: "Ada Quill", role: "viewer", password: GOOD }) };
+  };
+  it("ends: the password alone then opens nothing, not even the page to set it up", async () => {
+    const { db, user } = await person();
+    expect((await login(db, from(GOOD), hours(setupHours - 1), quick)).ok).toBe(true);
+    const late = hours(setupHours + 1);
+    expect(await login(db, from(GOOD), late, quick)).toEqual({ ok: false, reason: "setup-over" });
+    // Said only to whoever knows the password.
+    expect(await login(db, from("not the password"), late, quick)).toEqual({ ok: false, reason: "invalid" });
+    expect(auditLog(db).some((row) => row.action === "sign-in.failed" && row.detail.includes("the time to set up two-step sign-in is over"))).toBe(true);
+    // Nor does a session that was opened in time outlast it.
+    const open = createSession(db, user.id, {}, hours(setupHours - 1));
+    const session = sessionFor(db, open.token, hours(setupHours - 0.5))!;
+    expect(session.user.id).toBe(user.id);
+    expect(sessionAlive(db, session, late)).toBeNull();
+    expect(sessionFor(db, open.token, late)).toBeNull();
+  });
+  it("does not end for whoever has set it up", async () => {
+    const { db, user } = await person();
+    const { secret } = beginTwoStep(db, user.id);
+    confirmTwoStep(db, user.id, codeAt(secret, new Date()));
+    const year = hours(365 * 24);
+    expect(setupOver(getUser(db, user.id)!, year)).toBe(false);
+    expect((await login(db, from(GOOD, codeAt(secret, year)), year, quick)).ok).toBe(true);
+  });
+  it("begins again with a superadmin's link, and when it is taken off somebody who lost the phone", async () => {
+    const { db, user } = await person();
+    const boss = await createUser(db, { email: "boss@example.org", name: "Bo", role: "superadmin", password: GOOD });
+    const late = hours(setupHours + 24);
+    const NEXT = "copper willow sextant 64 plume";
+    await resetPassword(db, resetLink(db, { userId: user.id, by: boss.id }, late).token, NEXT, late);
+    expect((await login(db, from(NEXT), late, quick)).ok).toBe(true);
+    confirmTwoStep(db, user.id, codeAt(beginTwoStep(db, user.id, late).secret, late), late);
+    const year = hours(365 * 24);
+    endTwoStep(db, user.id, year);
+    expect((await login(db, from(NEXT), year, quick)).ok).toBe(true);
+    // Its owner changing the password gives no more time: that would need no more than the password.
+    const before = getUser(db, user.id)!.two_step_by;
+    await setPassword(db, user.id, GOOD);
+    expect(getUser(db, user.id)!.two_step_by).toBe(before);
+  });
+  it("begins on the day an invitation is accepted, not the day it was made", async () => {
+    const { db } = await person();
+    const boss = await createUser(db, { email: "boss@example.org", name: "Bo", role: "superadmin", password: GOOD });
+    const { token } = invite(db, { email: "cy@example.org", role: "viewer", createdBy: boss.id });
+    const day6 = hours(6 * 24);
+    const cy = await acceptInvitation(db, token, { name: "Cy Marsh", password: "copper willow sextant 64 plume" }, day6);
+    expect(Date.parse(cy.two_step_by!)).toBe(day6.getTime() + setupHours * 3_600_000);
+  });
+});
+
+describe("another phone", () => {
+  it("takes the place of the old one only when it has shown a code, and never leaves the account without", async () => {
+    const { db, user, secret, codes } = await withTwoStep();
+    const fresh = beginTwoStep(db, user.id, later(60), { anotherPhone: true }).secret;
+    expect(getUser(db, user.id)!.two_step).toBe(1);
+    // Until then the old one signs in, and the new one does not.
+    expect(await login(db, from(GOOD, codeAt(fresh, later(60))), later(60), quick)).toEqual({ ok: false, reason: "wrong-code" });
+    expect((await login(db, from(GOOD, codeAt(secret, later(61))), later(61), quick)).ok).toBe(true);
+    expect(confirmTwoStep(db, user.id, codeAt(secret, later(120)), later(120))).toBeNull(); // the old phone's code does not confirm the new one
+    const newCodes = confirmTwoStep(db, user.id, codeAt(fresh, later(120)), later(120))!;
+    expect(newCodes).toHaveLength(10);
+    expect(useCode(db, user.id, codeAt(secret, later(180)), later(180))).toBeNull();
+    expect(useCode(db, user.id, codes[0]!, later(180))).toBeNull();
+    expect(useCode(db, user.id, codeAt(fresh, later(120)), later(121))).toBeNull(); // used to confirm it
+    expect(useCode(db, user.id, codeAt(fresh, later(180)), later(180))).toBe("app");
+    expect(confirmTwoStep(db, user.id, codeAt(fresh, later(240)), later(240))).toBeNull(); // nothing is waiting any more
+  });
+  it("has to be finished within a quarter of an hour, and needs one to be there", async () => {
     const { db, user } = await withTwoStep();
-    expect(mustSetUpTwoStep(db, getUser(db, user.id)!)).toBe(false);
-    const id = await person(db, "editor");
-    expect(mustSetUpTwoStep(db, getUser(db, id)!)).toBe(false);
-    updateUser(db, id, { role: "admin" });
-    expect(mustSetUpTwoStep(db, getUser(db, id)!)).toBe(true);
-    endTwoStep(db, user.id);
-    expect(mustSetUpTwoStep(db, getUser(db, user.id)!)).toBe(true);
+    const fresh = beginTwoStep(db, user.id, later(0), { anotherPhone: true }).secret;
+    expect(confirmTwoStep(db, user.id, codeAt(fresh, later(16 * 60)), later(16 * 60))).toBeNull();
+    const other = await createUser(db, { email: "bo@example.org", name: "Bo Finch", role: "viewer", password: GOOD });
+    expect(() => beginTwoStep(db, other.id, NOW, { anotherPhone: true })).toThrow(/not on/);
   });
-  it("is superadmins and admins when what was kept cannot be read", () => {
-    const db = openAuthDb(":memory:");
-    db.prepare("insert into settings (key, value) values ('two-step-required', 'garbage')").run();
-    expect(twoStepRequired(db)).toBe("admins");
+});
+
+describe("somebody who knows the password and never stops guessing codes", () => {
+  const { wrongCodesMost, wrongCodesDays } = config.accounts.twoStep;
+  /** One wrong code, whatever locks there are. */
+  const guess = async (db: ReturnType<typeof openAuthDb>, at: Date) => {
+    db.prepare("delete from login_state").run();
+    db.prepare("delete from login_attempts").run();
+    return login(db, from(GOOD, "no-such-code"), at, quick);
+  };
+  it("is stopped for good: the password no longer works, and superadmins are told", async () => {
+    const { db, user, secret } = await withTwoStep();
+    const session = createSession(db, user.id, {}, later(60));
+    for (let n = 1; n < wrongCodesMost; n++) await guess(db, later(60 + n));
+    expect((await login(db, from(GOOD, codeAt(secret, later(600))), later(600), quick)).ok).toBe(true); // one short of it, the owner still signs in
+    expect(await guess(db, later(601))).toEqual({ ok: false, reason: "wrong-code" });
+    db.prepare("delete from login_state").run();
+    expect(await login(db, from(GOOD, codeAt(secret, later(700))), later(700), quick)).toEqual({ ok: false, reason: "invalid" });
+    expect(notices(db)[0]!.message).toMatch(/ada@example\.org no longer works: 100 wrong codes/);
+    expect(auditLog(db).some((row) => row.action === "account.password-ended")).toBe(true);
+    // The owner, who is signed in, stays so; and a link gives them a password that works.
+    expect(sessionFor(db, session.token, later(701))).not.toBeNull();
+    const boss = await createUser(db, { email: "boss@example.org", name: "Bo", role: "superadmin", password: GOOD });
+    const NEXT = "copper willow sextant 64 plume";
+    await resetPassword(db, resetLink(db, { userId: user.id, by: boss.id }).token, NEXT);
+    expect((await login(db, from(NEXT, codeAt(secret, later(800))), later(800), quick)).ok).toBe(true);
+    expect(db.prepare("select count(*) as n from wrong_codes").get()).toEqual({ n: 0 });
+  }, 60_000);
+  it("is not somebody who mistypes now and then, nor somebody without the password", async () => {
+    const { db, user } = await withTwoStep();
+    const { id } = user;
+    // Five a month, for three months: old ones are forgotten.
+    for (let month = 0; month < 3; month++) for (let n = 0; n < 5; n++) await guess(db, later((month * (wrongCodesDays + 1) * 24 + n) * 3600));
+    expect((db.prepare("select count(*) as n from wrong_codes where user_id = ?").get(id) as { n: number }).n).toBe(5);
+    await login(db, from("not the password", "no-such-code"), later(100 * 86_400), quick);
+    expect((db.prepare("select count(*) as n from wrong_codes where user_id = ?").get(id) as { n: number }).n).toBe(5);
   });
 });

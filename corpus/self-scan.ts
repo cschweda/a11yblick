@@ -124,9 +124,10 @@ const sharedLinks = (["images", "others"] as const).map((report) => `/shared/${a
 const noted = { id: r.siteId, name: "Demo", address: "https://demo.example/", createdAt: "2020-01-01T00:00:00.000Z" };
 for (const about of [["site", ""], ["page", String(page.id)], ["issue", String(issue.id)], ["supplier", "www.youtube.com"]] as const)
   for (const outcome of ["told", "cannot-fix"] as const) auth.addNote(accounts, { site: noted, by: admin, about: noteSubject(r.db, r.siteId, about[0], about[1], shotRoot(r.dbPath))!, outcome, person: "Dana, Example Charts", body: outcome === "told" ? "I wrote to them about it." : "From: dana@example.org\nDate: January 5\n\nWe looked at this and can't change it.\nhttps://example.org/a-very-long-address/that-does-not-break/anywhere/at-all/in-this-line" });
-// This one has no phone to set it up with.
-auth.setTwoStepRequired(accounts, "nobody");
+// Everyone must have a second step. Somebody who has just been let in has only their own page, to set it up.
+auth.confirmTwoStep(accounts, admin.id, auth.codeAt(auth.beginTwoStep(accounts, admin.id).secret, new Date()));
 const session = auth.createSession(accounts, admin.id);
+const newcomer = auth.createSession(accounts, (await auth.createUser(accounts, { email: "newcomer@example.org", name: "Newcomer", role: "editor", password: randomBytes(18).toString("base64url"), siteIds: [r.siteId] })).id);
 
 const port = await freePort();
 const origin = `http://localhost:${port}`;
@@ -155,16 +156,17 @@ try {
   // The screens that change when a site is set to show what is outside WCAG 2.1 A and AA (design §7.7).
   const beyond = r.db.prepare("select id from issues where scored = 0 order by id limit 1").get() as { id: number } | undefined;
   const alsoShown = [`${s}/issues?state=all&scored=all`, `${s}/review`, `${s}/settings`, ...(beyond ? [`${s}/issues/${beyond.id}`] : [])];
-  report.screens = signedIn.length + signedOut.length + alsoShown.length;
+  report.screens = signedIn.length + 1 + signedOut.length + alsoShown.length;
   browser = await chromium.launch();
   const cookies = [{ name: "a11yblick_session", value: session.token, url: origin }];
+  const newcomers = [{ name: "a11yblick_session", value: newcomer.token, url: origin }];
   for (const theme of THEMES) {
     // The theme is the user's own setting, and the signed-out screens follow the system's.
     auth.updateUser(accounts, admin.id, { theme });
     // A page in both lists (the public ones) is scanned once signed in and once as a visitor.
-    for (const [path, visitor, all] of [...signedIn.map((p) => [p, false, false] as const), ...signedOut.map((p) => [p, true, false] as const), ...alsoShown.map((p) => [p, false, true] as const)]) {
+    for (const [path, visitor, all, own = cookies] of [...signedIn.map((p) => [p, false, false] as const), ["/account", false, false, newcomers] as const, ...signedOut.map((p) => [p, true, false] as const), ...alsoShown.map((p) => [p, false, true] as const)]) {
       updateSite(r.db, r.siteId, { alsoShow: all ? ["aaa", "other"] : [] });
-      const result = await scanPage(browser, `${origin}${path}`, visitor ? (theme === "light" ? { cookies: [{ name: "a11yblick-theme", value: "light", url: origin }] } : {}) : { cookies });
+      const result = await scanPage(browser, `${origin}${path}`, visitor ? (theme === "light" ? { cookies: [{ name: "a11yblick-theme", value: "light", url: origin }] } : {}) : { cookies: own });
       report.scans++;
       if (result.status !== "scanned") report.failures.push({ theme, path, status: result.status, criterion: "", check: `not scanned: ${result.statusReason ?? ""}`, nodePath: null });
       for (const f of result.findings) {

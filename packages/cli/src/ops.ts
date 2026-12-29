@@ -119,7 +119,7 @@ export function twoStepOff(options: { accounts: string; email: string }): string
     if (!auth.endTwoStep(db, user.id)) return `Two-step sign-in was not on for ${user.email}. Nothing was changed.`;
     auth.endAllSessions(db, user.id);
     auth.audit(db, { actor: "command line", action: "user.two-step-off", target: `user:${user.id}`, detail: { email: user.email, by: "a11yblick admin two-step-off" } });
-    return `Two-step sign-in is off for ${user.email}, and every session of theirs has ended. Their password alone signs them in now: set it up again under Your account.`;
+    return `Two-step sign-in is off for ${user.email}, and every session of theirs has ended. It is required, so nothing but their own account page opens until they have set it up again there, within ${config.accounts.twoStep.setupHours} hours.`;
   } finally {
     db.close();
   }
@@ -486,8 +486,8 @@ export function doctor(options: { db: string; accounts?: string | undefined; bac
           if (!anyone) out.push({ ok: true, what: "no accounts yet: the web container prints a one-time setup link in its log when it starts", fix: `${compose} logs web | grep -A4 "no accounts yet"   (restart web for a new link if the hour has passed)` });
           else out.push(admins ? { ok: true, what: `${admins} admin account${admins === 1 ? "" : "s"}` } : { ok: false, what: "nobody can administer the instance: there is no enabled admin account", fix: `${compose} exec web a11yblick admin create --email <address> --name "<name>"` });
           if (admins && accounts.prepare("select 1 from sqlite_master where name = 'two_step'").get()) {
-            const without = (accounts.prepare("select count(*) as n from users where role = 'admin' and superadmin = 1 and disabled_at is null and id not in (select user_id from two_step where confirmed_at is not null)").get() as { n: number }).n;
-            out.push({ ok: true, what: without ? `${without} of ${admins} superadmin account${admins === 1 ? "" : "s"} without two-step sign-in: it is turned on under Your account` : "every superadmin account has two-step sign-in" });
+            const of = accounts.prepare("select count(*) as n, coalesce(sum(id not in (select user_id from two_step where confirmed_at is not null)), 0) as without from users where disabled_at is null").get() as { n: number; without: number };
+            out.push({ ok: true, what: of.without ? `${of.without} of ${of.n} account${of.n === 1 ? "" : "s"} still to set up two-step sign-in: nothing but their own account page opens until then` : `${of.n === 1 ? "the one account has" : `all ${of.n} accounts have`} two-step sign-in` });
           }
           if (accounts.prepare("select 1 from sqlite_master where name = 'notes'").get()) {
             const kept = auth.verifyNotes(accounts);

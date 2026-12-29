@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Two-step sign-in, on one's own account: setting it up, the backup codes, and turning it off.
+// Two-step sign-in, on one's own account: setting it up, the backup codes, and another phone. Nobody turns it off.
 const me = useMe();
 const asked = me.value?.held === true;
-const { data: state, refresh } = await useFetch<{ on: boolean; since: string | null; codesLeft: number; required: boolean }>("/api/auth/two-step");
+const { data: state, refresh } = await useFetch<{ on: boolean; since: string | null; codesLeft: number }>("/api/auth/two-step");
 const password = ref("");
 const code = ref("");
 const app = ref<{ key: string; picture: string } | null>(null);
@@ -34,13 +34,13 @@ async function show() {
   shown.value?.focus();
 }
 async function begin() {
-  const made = await ask<{ key: string; picture: string }>("begin", { password: password.value });
+  const made = await ask<{ key: string; picture: string }>("begin", { password: password.value, code: code.value });
   if (!made) return;
   app.value = made;
   await show();
 }
 async function gotCodes(what: "confirm" | "codes") {
-  const made = await ask<{ codes: string[] }>(what, { password: password.value, code: code.value });
+  const made = await ask<{ codes: string[]; csrf?: string }>(what, { password: password.value, code: code.value });
   if (!made) return;
   app.value = null;
   codes.value = made.codes;
@@ -48,17 +48,11 @@ async function gotCodes(what: "confirm" | "codes") {
   if (me.value) {
     me.value.user.twoStep = true;
     me.value.held = false;
+    // The session was replaced by a new one, with a token of its own.
+    if (made.csrf) me.value.csrf = made.csrf;
   }
   await refresh();
   await show();
-}
-async function off() {
-  if (!(await ask("off", { password: password.value, code: code.value }))) return;
-  password.value = "";
-  if (me.value) me.value.user.twoStep = false;
-  await refresh();
-  if (me.value) me.value.held = state.value?.required === true;
-  said.value = `Two-step sign-in is off. ${state.value?.required ? "You must use it here, so only this page opens until you have set it up again." : "Your password alone signs you in."} Delete a11yblick from your authenticator app: its codes no longer work.`;
 }
 async function copy() {
   await navigator.clipboard.writeText(codes.value.join("\n"));
@@ -70,7 +64,7 @@ async function copy() {
   <section id="two-step" class="section grid12" aria-labelledby="a-two">
     <div class="col-4">
       <h2 id="a-two">Two-step sign-in</h2>
-      <p class="small muted"><template v-if="state?.required">You must use it with your role here. </template>After your password, you type a code from an app on your phone. Someone who learns your password still cannot sign in.</p>
+      <p class="small muted">Everyone must use it. After your password, you type a code from an app on your phone. Someone who learns your password still cannot sign in.</p>
     </div>
     <div class="col-8 stack">
       <p v-if="said" class="notice-quiet" role="status">{{ said }}</p>
@@ -78,7 +72,7 @@ async function copy() {
 
       <div v-if="codes.length" ref="shown" class="notice" tabindex="-1" style="max-width: none">
         <h3>Keep these backup codes now</h3>
-        <p>Two-step sign-in is on. If you lose your phone, type one of these in place of the app’s code. Each works once. <strong>They are shown only now:</strong> put them in your password manager, or print them.</p>
+        <p>Two-step sign-in is on, with this phone. If you lose your phone, type one of these in place of the app’s code. Each works once. <strong>They are shown only now:</strong> put them in your password manager, or print them.</p>
         <pre class="snippet" tabindex="0" aria-label="Backup codes" style="user-select: all">{{ codes.join("\n") }}</pre>
         <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem">
           <UButton color="neutral" variant="outline" @click="copy">{{ copied ? "Copied" : "Copy the codes" }}</UButton>
@@ -100,10 +94,10 @@ async function copy() {
               <div class="field">
                 <label for="two-first">The 6-digit code the app shows now</label>
                 <input id="two-first" v-model="code" class="inp" inputmode="numeric" autocomplete="one-time-code" required maxlength="10" aria-describedby="two-first-hint" />
-                <p id="two-first-hint" class="hint">It changes every 30 seconds. Your other sessions are signed out when it is turned on.</p>
+                <p id="two-first-hint" class="hint">It changes every 30 seconds. {{ state?.on ? "Your old phone’s codes work until then, and stop after it." : "" }} Your other sessions are signed out.</p>
               </div>
               <div style="display: flex; flex-wrap: wrap; gap: 0.75rem">
-                <UButton type="submit" :disabled="busy">Turn it on</UButton>
+                <UButton type="submit" :disabled="busy">{{ state?.on ? "Use this phone from now on" : "Turn it on" }}</UButton>
                 <UButton type="button" color="neutral" variant="outline" @click="app = null">Cancel</UButton>
               </div>
             </form>
@@ -113,17 +107,17 @@ async function copy() {
 
       <form v-else-if="state?.on" class="form" @submit.prevent="gotCodes('codes')">
         <p><strong>On</strong> since <AppTime :at="state.since" />. {{ plural(state.codesLeft, "backup code") }} left.</p>
-        <p class="small muted">New phone? Turn it off here, then set it up again. To do either, type your password and a code.</p>
+        <p class="small muted">Both of these need your password and a code. With a new phone, set it up here: the old one works until the new one has shown a code. No old phone any more? Use a backup code.</p>
         <div class="field"><label for="two-pass">Current password</label><input id="two-pass" v-model="password" class="inp full" type="password" autocomplete="current-password" required /></div>
         <div class="field"><label for="two-code">Code from the app, or a backup code</label><input id="two-code" v-model="code" class="inp full" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" required maxlength="40" /></div>
         <div style="display: flex; flex-wrap: wrap; gap: 0.75rem">
           <UButton type="submit" :disabled="busy">Make new backup codes</UButton>
-          <UButton type="button" color="neutral" variant="outline" :disabled="busy" @click="off">Turn it off</UButton>
+          <UButton type="button" color="neutral" variant="outline" :disabled="busy" @click="begin">Set up another phone</UButton>
         </div>
       </form>
 
       <form v-else class="form" @submit.prevent="begin">
-        <p><strong>Off.</strong> You need a free authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator or the Passwords app on an iPhone. No text message is sent, and there is nothing to pay.</p>
+        <p><strong>Not set up yet.</strong> You need a free authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator or the Passwords app on an iPhone. No text message is sent, and there is nothing to pay.</p>
         <div class="field"><label for="two-pass">Current password</label><input id="two-pass" v-model="password" class="inp full" type="password" autocomplete="current-password" required /></div>
         <div><UButton type="submit" :disabled="busy">Set it up</UButton></div>
       </form>

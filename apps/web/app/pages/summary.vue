@@ -37,7 +37,6 @@ const filesSay = (site: Site) =>
   !site.files ? FILES_NOT_COUNTED
   : site.files.count ? `${site.files.complete ? "" : "At least "}${plural(site.files.count, "file")}${site.files.external !== null ? `, ${fmtInt(site.files.external)} of them on other organizations’ servers` : ""}. Not in the score.`
   : site.files.complete ? "None: no page visibly links to a PDF, Word, Excel or PowerPoint file." : "None found so far: not every page has been read for files.";
-const otherSays = (site: Site) => `${plural(site.elsewhere.items, "item")}, ${fmtInt(site.elsewhere.confirmed)} confirmed by the author${site.elsewhere.failing ? `; ${fmtInt(site.elsewhere.failing)} of the others ${site.elsewhere.failing === 1 ? "has" : "have"} failures there` : ""}. Not in the score.`;
 
 // What is folded can be opened all at once, opens for a link that leads into it, and is on paper whatever is open.
 const root = useTemplateRef<HTMLElement>("root");
@@ -115,6 +114,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
           <dl class="pub-facts">
             <div><dt>Web pages tested</dt><dd>{{ fmtInt(site.pages) }}</dd></div>
             <div><dt>Times checked</dt><dd>{{ fmtInt(site.scans) }}</dd></div>
+            <div v-if="thirdPartyFigure(site)"><dt>Third-party content</dt><dd class="tone-third">{{ thirdPartyFigure(site) }}</dd></div>
             <div><dt>Last checked</dt><dd><AppTime v-if="site.lastScanAt" :at="site.lastScanAt" /><span v-else>Not yet</span></dd></div>
           </dl>
         </div>
@@ -193,9 +193,10 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
           </PubFold>
           <PubFold v-if="site.trend.length" title="Every scan and its result" :of="site.name" :says="scoresSay(site)"><PublicScores :name="site.name" :scores="site.trend" :since="site.scoredSince" /></PubFold>
           <PubFold title="Files linked from these pages" :of="site.name" :says="filesSay(site)" :plain="!site.files?.count"><PublicFiles :site="site" :owner="s.owner" /></PubFold>
-          <PubFold v-if="site.elsewhere.items" title="Content on other services" :of="site.name" :says="otherSays(site)">
-            <p>These pages link to, or show, story maps, dashboards, videos or forms that are published on another service. The author of each has to confirm that it meets WCAG 2.1 A and AA. <strong>Confirmed so far: {{ fmtInt(site.elsewhere.confirmed) }}.</strong><template v-if="site.elsewhere.items > site.elsewhere.confirmed"> Of the others, {{ fmtInt(site.elsewhere.tested) }} could be tested at their own address, and {{ fmtInt(site.elsewhere.failing) }} of those {{ site.elsewhere.failing === 1 ? "has" : "have" }} failures of WCAG 2.1 A or AA there.</template></p>
-            <p class="small muted">None of this is in this site’s score, which covers the site’s own pages and what is shown on them. Only whoever made or supplies the content can correct it.</p>
+          <PubFold v-if="thirdPartyFigure(site)" third title="Third-party content" :of="site.name" :says="thirdPartyWords(site)">
+            <p v-if="site.embedded.failed"><strong>Shown on these pages.</strong> A map, a chart or a video from another address is part of the page that visitors meet, so its failures count in the score. {{ plural(site.embedded.failed, "test") }} of this site {{ site.embedded.failed === 1 ? "fails" : "fail" }} because of such content alone. Only whoever made or supplies that content can correct it.</p>
+            <p v-if="site.elsewhere.items"><strong>On other services.</strong> These pages link to, or show, story maps, dashboards, videos or forms that are published on another service. The author of each has to confirm that it meets WCAG 2.1 A and AA. <strong>Confirmed so far: {{ fmtInt(site.elsewhere.confirmed) }}.</strong><template v-if="site.elsewhere.items > site.elsewhere.confirmed"> Of the others, {{ fmtInt(site.elsewhere.tested) }} could be tested at their own address, and {{ fmtInt(site.elsewhere.failing) }} of those {{ site.elsewhere.failing === 1 ? "has" : "have" }} failures of WCAG 2.1 A or AA there.</template></p>
+            <p v-if="site.elsewhere.items" class="small muted">Content on other services is not in this site’s score, which covers the site’s own pages and what is shown on them. Only whoever made or supplies the content can correct it.</p>
           </PubFold>
         </div>
       </section>

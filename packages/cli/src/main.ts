@@ -41,8 +41,9 @@ Usage
                                      a link to choose a new password, when no
                                      superadmin can make one in the app
   a11yblick admin two-step-off --email <address>
-                                     turn off someone's two-step sign-in, when the
-                                     phone and the backup codes are both lost
+                                     take two-step sign-in off an account, when the
+                                     phone and the backup codes are both lost, for
+                                     its owner to set it up again
 
 Options
   --out <dir>               where results or recordings go

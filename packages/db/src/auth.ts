@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { loadMigrations, openDb, transaction } from "./open.ts";
 import type { Db } from "./open.ts";
-import { useCode } from "./two-step.ts";
+import { forgetWrongCodes, openSetup, setupOver, useCode, wrongCode } from "./two-step.ts";
 import { leaveRebuilds } from "./rebuilds.ts";
 export type { SignInState } from "./two-step.ts";
 
@@ -46,11 +46,13 @@ export interface User {
   /** when the access of an editor or an auditor ends; null: no end */
   access_until: string | null;
   locked_until: string | null;
-  /** 1: a code from an authenticator app is asked for after the password */
+  /** 1: a code from an authenticator app is asked for after the password; 0: it has to be set up before anything else opens */
   two_step: 0 | 1;
+  /** until when the password alone signs in, to set it up; of no meaning once it is on */
+  two_step_by: string | null;
 }
 
-const USER_COLUMNS = `id, email, name, ${ROLE_SQL}, theme, time_zone, created_at, disabled_at, access_until, (select locked_until from login_state where login_state.email = users.email) as locked_until, exists (select 1 from two_step where user_id = users.id and confirmed_at is not null) as two_step`;
+const USER_COLUMNS = `id, email, name, ${ROLE_SQL}, theme, time_zone, created_at, disabled_at, access_until, two_step_by, (select locked_until from login_state where login_state.email = users.email) as locked_until, exists (select 1 from two_step where user_id = users.id and confirmed_at is not null) as two_step`;
 const iso = (date: Date = new Date()) => date.toISOString();
 /** Has this account's time run out? Asked at every request, so nothing has to run at that moment. */
 export const accessEnded = (user: { access_until: string | null }, now: Date = new Date()): boolean => user.access_until !== null && user.access_until <= iso(now);
@@ -195,11 +197,12 @@ async function prepareUser(input: NewUser): Promise<{ email: string; name: strin
 }
 
 /** Write the account. No pause: callers put it in one transaction with whatever gave the right to make it. */
-function insertUser(db: Db, user: { email: string; name: string; role: Role; hash: string }, siteIds: number[], accessUntil: string | null = null): User {
+function insertUser(db: Db, user: { email: string; name: string; role: Role; hash: string }, siteIds: number[], accessUntil: string | null = null, now: Date = new Date()): User {
   if (db.prepare("select 1 from users where email = ?").get(user.email)) throw new Error("There is already an account with that email address.");
   const at = iso();
   const id = Number(db.prepare("insert into users (email, name, role, superadmin, password_hash, password_changed_at, created_at, access_until) values (?, ?, ?, ?, ?, ?, ?, ?)").run(user.email, user.name, ...stored(user.role), user.hash, at, at, accessUntil).lastInsertRowid);
   for (const siteId of siteIds) db.prepare("insert or ignore into site_access (user_id, site_id) values (?, ?)").run(id, siteId);
+  openSetup(db, id, now);
   return getUser(db, id)!;
 }
 
@@ -417,6 +420,7 @@ export async function setPassword(db: Db, userId: number, password: string, opti
   transaction(db, () => {
     if (options.keepSession && sessionAlive(db, options.keepSession)?.id !== userId) throw new Error("The password was not changed: this session has ended. Sign in again.");
     db.prepare("update users set password_hash = ?, password_changed_at = ? where id = ?").run(hash, iso(), userId);
+    forgetWrongCodes(db, userId);
     db.prepare("delete from login_state where email = ?").run(user.email);
     endAllSessions(db, userId, options.keepSession ? { except: options.keepSession.id } : {});
     endResets(db, userId, iso());
@@ -558,6 +562,7 @@ export function reconcileSites(db: Db, existing: number[]): number[] {
 export const LOGIN = {
   perIp: config.accounts.signIn.perAddress as number,
   perWideNetwork: config.accounts.signIn.perWideNetwork as number,
+  codeAsksMost: config.accounts.signIn.codeAsksMost as number,
   checksAtOnce: config.accounts.signIn.checksAtOnce as number,
   windowMinutes: config.accounts.signIn.windowMinutes as number,
   lockAfter: config.accounts.signIn.lockAfter as number,
@@ -573,7 +578,7 @@ export const SESSION = {
 
 export type LoginResult =
   | { ok: true; token: string; csrf: string; user: User; expiresAt: string }
-  | { ok: false; reason: "invalid" | "locked" | "rate-limited" | "busy" | "code-needed" | "wrong-code" | "ended"; retryAfterSeconds?: number };
+  | { ok: false; reason: "invalid" | "locked" | "rate-limited" | "busy" | "code-needed" | "wrong-code" | "ended" | "setup-over"; retryAfterSeconds?: number };
 
 // Verified when the email is unknown, so that a wrong address takes as long
 // as a wrong password.
@@ -640,7 +645,9 @@ export async function login(db: Db, input: { email: string; password: string; ip
     const fromIp = (db.prepare("select count(*) as n from login_attempts where ip = ? and ok = 0 and at >= ?").get(network, iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000))) as { n: number }).n;
     const wide = network.endsWith("::/64") ? `${network.split(":").slice(0, 3).join(":")}:` : null;
     const fromWide = wide ? (db.prepare("select count(*) as n from login_attempts where substr(ip, 1, ?) = ? and ip like '%::/64' and ok = 0 and at >= ?").get(wide.length, wide, iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000))) as { n: number }).n : 0;
-    if (fromIp >= LOGIN.perIp || fromWide >= LOGIN.perWideNetwork) {
+    // Right passwords without a code (ok = 2) are no failures. Without an end to them, whoever knows one could keep the server at checking it.
+    const asked = (db.prepare("select count(*) as n from login_attempts where (ip = ? or (substr(ip, 1, ?) = ? and ip like '%::/64')) and email = ? and ok = 2 and at >= ?").get(network, wide?.length ?? 0, wide, email, iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000))) as { n: number }).n;
+    if (fromIp >= LOGIN.perIp || fromWide >= LOGIN.perWideNetwork || asked >= LOGIN.codeAsksMost) {
       // Written once for an address in a window, not once for each request:
       // otherwise the limit would itself be a way to fill the log.
       const since = iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000));
@@ -674,10 +681,12 @@ export async function login(db: Db, input: { email: string; password: string; ip
   if (options.delay !== false && reserved.failures > 1) await sleep(Math.min((reserved.failures - 1) * LOGIN.delayStepMs, 5000));
   await startChecking();
   let good: boolean;
+  let nobodys: string;
   let rehash: string | null;
   try {
     dummyHash ??= hashPassword(randomBytes(24).toString("base64url"));
-    good = await verifyPassword(input.password, account?.password_hash ?? (await dummyHash));
+    nobodys = await dummyHash;
+    good = await verifyPassword(input.password, account?.password_hash ?? nobodys);
     rehash = good && account && !hashIsCurrent(account.password_hash) ? await hashPassword(input.password) : null;
   } finally {
     doneChecking();
@@ -691,15 +700,17 @@ export async function login(db: Db, input: { email: string; password: string; ip
     const known = good && account && current && !current.disabled_at && current.password_hash === account.password_hash;
     // Said only to whoever knows the password: to anybody else it is a wrong one.
     const ended = Boolean(known && accessEnded(current, now));
-    const right = known && !ended;
-    // The second step, for someone who has turned it on. Only a right password gets this far.
+    // Never set up, and the time for it is over: the password alone opens nothing any more.
+    const late = Boolean(known && !ended && setupOver(getUser(db, account.id)!, now));
+    const right = known && !ended && !late;
+    // The second step. Only a right password gets this far. Whoever has not set it up gets a session for that alone (01.gate.ts).
     const asksForCode = right && getUser(db, account.id)!.two_step === 1;
     if (asksForCode && !input.code?.trim()) {
       // Not a failure, and not yet a sign-in: the count is put back as it
       // was, and not cleared, or typing the password again between two
       // guesses at the code would take the limit on guesses away.
       db.prepare("update login_state set failures = failures - 1, locked_until = case when locked_until is ? then ? else locked_until end where email = ?").run(reserved.lockedUntil, reserved.lockedBefore, email);
-      db.prepare("update login_attempts set ok = 1 where id = ?").run(reserved.attempt);
+      db.prepare("update login_attempts set ok = 2 where id = ?").run(reserved.attempt);
       // Written down once in a window for each network (networkOf): every sign-in in two steps passes here, but so does
       // whoever has learned the password and has no code, and its owner should be able to see that.
       const since = iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000));
@@ -709,13 +720,21 @@ export async function login(db: Db, input: { email: string; password: string; ip
     }
     const used = asksForCode ? useCode(db, account.id, input.code!, now) : null;
     if (!right || (asksForCode && !used)) {
+      if (right && wrongCode(db, account.id, now)) {
+        // Somebody who knows this password has been guessing codes for days. It stops working for good, as a password
+        // nobody knows would: the owner gets a link for a new one. Who is signed in stays so.
+        db.prepare("update users set password_hash = ? where id = ?").run(nobodys, account.id);
+        forgetWrongCodes(db, account.id);
+        audit(db, { userId: account.id, actor: email, action: "account.password-ended", detail: { reason: "too many wrong codes after the right password" }, ip });
+        db.prepare("insert into notices (at, kind, message) values (?, 'lockout', ?)").run(at, `The password of ${email} no longer works: ${config.accounts.twoStep.wrongCodesMost} wrong codes were typed after it in ${config.accounts.twoStep.wrongCodesDays} days, so somebody else may know it. Make a link for a new password under Admin → People, once the request is known to come from its owner.`);
+      }
       if (reserved.lockedUntil) {
         audit(db, { userId: account?.id ?? null, actor: email || "unknown", action: "account.locked", detail: { failures: reserved.failures, minutes: reserved.lockMinutes }, ip });
         if (account) db.prepare("insert into notices (at, kind, message) values (?, 'lockout', ?)").run(at, `${email} was locked for ${reserved.lockMinutes} minutes after ${reserved.failures} failed sign-ins in a row.`);
       }
-      audit(db, { userId: account?.id ?? null, actor: email || "unknown", action: "sign-in.failed", ...(right ? { detail: { step: "the password was right, the code was not" } } : ended ? { detail: { step: "the password was right, and the access of this account has ended" } } : {}), ip });
+      audit(db, { userId: account?.id ?? null, actor: email || "unknown", action: "sign-in.failed", ...(right ? { detail: { step: "the password was right, the code was not" } } : ended ? { detail: { step: "the password was right, and the access of this account has ended" } } : late ? { detail: { step: "the password was right, and the time to set up two-step sign-in is over" } } : {}), ip });
       // The same answer whether the address or the password was wrong.
-      return { ok: false, reason: right ? "wrong-code" : ended ? "ended" : "invalid" };
+      return { ok: false, reason: right ? "wrong-code" : ended ? "ended" : late ? "setup-over" : "invalid" };
     }
     if (rehash) db.prepare("update users set password_hash = ? where id = ? and password_hash = ?").run(rehash, account.id, account.password_hash);
     db.prepare("delete from login_state where email = ?").run(email);
@@ -753,7 +772,7 @@ export function sessionAlive(db: Db, session: { id: number; csrf: string; user: 
   if (!row || row.user_id !== session.user.id || row.csrf !== session.csrf) return null;
   if (row.expires_at <= iso(now) || row.last_seen_at < iso(new Date(now.getTime() - SESSION.idleMinutes * 60_000))) return null;
   const user = getUser(db, row.user_id);
-  return user && !shut(user, now) ? user : null;
+  return user && !shut(user, now) && !setupOver(user, now) ? user : null;
 }
 
 /** The session this token names, if it is still good. Seeing it keeps it alive. */
@@ -767,7 +786,7 @@ export function sessionFor(db: Db, token: string | undefined | null, now: Date =
     return null;
   }
   const user = getUser(db, row.user_id);
-  if (!user || shut(user, now)) {
+  if (!user || shut(user, now) || setupOver(user, now)) {
     db.prepare("delete from sessions where id = ?").run(row.id);
     return null;
   }
@@ -912,6 +931,9 @@ export async function resetPassword(db: Db, token: string, password: string, now
     if (!user || user.id !== first.id) throw new Error(RESET_INVALID);
     endResets(db, user.id, iso(now));
     db.prepare("update users set password_hash = ?, password_changed_at = ? where id = ?").run(hash, iso(now), user.id);
+    forgetWrongCodes(db, user.id);
+    // Whoever has not set up two-step sign-in gets the time for it again: a superadmin has just vouched for them with the link.
+    if (user.two_step !== 1) openSetup(db, user.id, now);
     db.prepare("delete from login_state where email = ?").run(user.email);
     endAllSessions(db, user.id);
     audit(db, { userId: user.id, actor: user.email, action: "account.password-reset", target: `user:${user.id}` });
@@ -935,7 +957,7 @@ export async function acceptInvitation(db: Db, token: string, input: { name: str
     const invitation = invitationFor(db, token, now);
     if (!invitation || invitation.email !== prepared.email) throw new Error(INVITATION_INVALID);
     db.prepare("update invitations set accepted_at = ? where id = ?").run(iso(now), invitation.id);
-    const user = insertUser(db, { ...prepared, role: invitation.role }, JSON.parse(invitation.site_ids) as number[], accessEnd(invitation.access_days, now));
+    const user = insertUser(db, { ...prepared, role: invitation.role }, JSON.parse(invitation.site_ids) as number[], accessEnd(invitation.access_days, now), now);
     audit(db, { userId: user.id, actor: user.email, action: "invitation.accepted", target: `user:${user.id}` });
     return user;
   });
@@ -984,7 +1006,7 @@ export async function completeSetup(db: Db, token: string, input: { email: strin
   return transaction(db, () => {
     if (!setupTokenValid(db, token, now)) throw new Error(invalid);
     db.prepare("update setup_token set used_at = ? where id = 1").run(iso(now));
-    const user = insertUser(db, prepared, []);
+    const user = insertUser(db, prepared, [], null, now);
     audit(db, { userId: user.id, actor: user.email, action: "setup.completed", target: `user:${user.id}` });
     return user;
   });
@@ -1040,4 +1062,4 @@ export type { NewNote, Note, NoteAbout, NoteEntry, NoteOutcome, NotesCheck, Note
 export { ownFileServers, setOwnFileServers } from "./file-servers.ts";
 export { beginRebuild, buildEnded, buildsLeft, rebuildPlaces, cancelRebuild, rebuildsWaiting, forgetRebuilds, keepRebuild, rebuildHook, rebuildOf, rebuildProject, removeRebuildHook, rebuildsUnderWay, setRebuildHook } from "./rebuilds.ts";
 export type { BuildLeft, Rebuild } from "./rebuilds.ts";
-export { beginTwoStep, carrySignInState, codeAt, confirmTwoStep, endTwoStep, mustSetUpTwoStep, newBackupCodes, setTwoStepRequired, signInState, TWO_STEP_REQUIRED, twoStepAddress, twoStepRequired, twoStepState, useCode } from "./two-step.ts";
+export { beginTwoStep, carrySignInState, codeAt, confirmTwoStep, endTwoStep, mustSetUpTwoStep, newBackupCodes, setupOver, signInState, twoStepAddress, twoStepState, useCode } from "./two-step.ts";

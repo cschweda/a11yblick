@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // On a site's card of the public summary: every score its scans gave, newest
-// first, with the counts each is made of.
+// first, with the counts each is made of. The score stands beside its date: on a
+// phone the rest is reached by moving the table sideways.
 import type { PublicScore } from "@a11yblick/db";
 
 const props = defineProps<{ name: string; scores: PublicScore[]; /** when the way of scoring changed */ since: string | null }>();
@@ -13,18 +14,18 @@ const changed = (n: number | null) => (n === null ? "First" : n > 0 ? `+${n.toFi
   <div class="tablewrap pub-scores" tabindex="0" role="group" :aria-label="`Table: every score of ${name}`">
     <table class="t">
       <caption class="sr-only">{{ name }}: every score, newest first, and the tests it is made of</caption>
-      <thead><tr><th scope="col" class="count">No.</th><th scope="col">Date</th><th scope="col">Result of</th><th scope="col" class="r">Web pages</th><th scope="col" class="r">Passed</th><th scope="col" class="r">Failed</th><th scope="col" class="r">Waiting<span class="sr-only"> for a person</span></th><th scope="col" class="r">Score</th><th scope="col" class="r">Change</th></tr></thead>
+      <thead><tr><th scope="col" class="count">No.</th><th scope="col">Date</th><th scope="col" class="r">Score</th><th scope="col" class="r">Change</th><th scope="col">Result of</th><th scope="col" class="r">Web pages</th><th scope="col" class="r">Passed</th><th scope="col" class="r">Failed</th><th scope="col" class="r">Waiting<span class="sr-only"> for a person</span></th></tr></thead>
       <tbody>
         <tr v-for="(s, nth) in rows" :key="rows.length - nth">
           <td class="count num">{{ fmtInt(nth + 1) }}</td>
           <th scope="row"><AppTime :at="s.at" /></th>
+          <td class="r num"><strong :data-band="scoreBand(s.score)">{{ fmtScore(s.score) }}</strong><span v-if="s.provisional" class="small muted"> provisional</span></td>
+          <td class="r num">{{ changed(s.change) }}</td>
           <td>{{ BY[s.by] }}</td>
           <td class="r num">{{ fmtInt(s.pages) }}</td>
           <td class="r num">{{ fmtInt(s.passed) }}</td>
           <td class="r num">{{ fmtInt(s.failed) }}</td>
           <td class="r num">{{ s.waiting === null ? "Not kept" : fmtInt(s.waiting) }}</td>
-          <td class="r num"><strong :data-band="scoreBand(s.score)">{{ fmtScore(s.score) }}</strong><span v-if="s.provisional" class="small muted"> provisional</span></td>
-          <td class="r num">{{ changed(s.change) }}</td>
         </tr>
       </tbody>
     </table>
