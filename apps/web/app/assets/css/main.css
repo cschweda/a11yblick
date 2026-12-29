@@ -305,20 +305,6 @@ a:hover { color: var(--accent); }
 .standing p { margin: 0.35rem 0 0; }
 .standing[data-kind="provisional"] { border-left-color: var(--caution); padding: 0.75rem 0 0.75rem 1rem; }
 .helpdesk { max-width: none; margin: 1.5rem 0; font-size: 0.9375rem; }
-/* What this is, as a picture: a heading, the three engines, what is scanned and what is not. */
-.what { border: 1px solid var(--panel-rule); padding: 0.7rem 1.1rem; margin: 1rem 0 1.5rem; display: grid; gap: 0.5rem; font-size: 0.9375rem; line-height: 1.4; }
-.what > * { margin: 0; min-width: 0; max-width: none; }
-.what .label { margin: 0 0 -0.35rem; }
-.what-h { font-family: var(--font-display); font-size: clamp(1.125rem, 1.7vw, 1.3125rem); line-height: 1.2; letter-spacing: -0.01em; }
-.what-engines, .what-scope { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 0.4rem 2rem; }
-.what-engines li, .what-scope li { margin: 0; max-width: none; }
-.what-engines strong { font-size: 1.0625rem; font-weight: 700; }
-.what-by { color: var(--muted); }
-.what-scope { border-top: 1px solid var(--panel-rule); padding-top: 0.5rem; }
-.what-scope li { display: flex; align-items: baseline; gap: 0.5rem; }
-.what-mark { flex: none; width: 1em; font-weight: 800; text-align: center; }
-.what-scope li[data-kind="yes"] .what-mark { color: var(--pass); }
-.what-scope li[data-kind="no"] .what-mark { color: var(--fail); }
 .standing[data-kind="aside"] { border-left-color: var(--rule); padding: 0.75rem 0 0.75rem 1rem; }
 .standing[data-kind="aside"] .standing-h { color: inherit; }
 .standing-h { font-size: 0.8125rem; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 800; color: var(--caution); margin: 0 !important; }
@@ -632,7 +618,7 @@ footer.foot { margin-top: 5rem; padding: 1.25rem 0 3rem; border-top: 1px solid v
 @media print {
   :root, .dark { --bg: #ffffff; --bg-2: #f3f3f0; --fg: #000000; --muted: #3d3d3a; --rule: #9a9a94; --rule-strong: #000000; --accent: #000000; }
   html, body { background: #ffffff !important; color: #000000 !important; font-size: 10.5pt; }
-  .mast, .subnav, .foot, .skip, .noprint, .what { display: none !important; }
+  .mast, .subnav, .foot, .skip, .noprint { display: none !important; }
   .page { max-width: none; padding: 0; }
   .section { padding: 1.25rem 0; }
   .score, .scorebox .score { font-size: 4.5rem; }
@@ -815,7 +801,6 @@ select.sel, input.inp, textarea.inp { max-width: 100%; }
 .pub-two > div { border-top: 3px solid var(--rule); padding-top: 0.75rem; min-width: 0; }
 .pub-two h3 { margin: 0 0 0.4rem; font-size: 1.125rem; }
 .pub-two * + h3 { margin-top: 1.25rem; }
-.pub > .what { margin-top: 0; }
 .pub-two p, .pub-two li { max-width: none; }
 .pub-two p { margin: 0 0 0.6rem; }
 .pub-two > div > :last-child { margin-bottom: 0; }

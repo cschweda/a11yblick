@@ -88,8 +88,6 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
       </div>
     </header>
     <main id="main" tabindex="-1" style="outline: none">
-      <!-- The summary opens with its own question, and has the box in its text. -->
-      <WhatThisIs v-if="(!me && route.path !== '/summary') || route.path === '/trust' || route.path === '/proof' || route.path === '/verification' || route.path === '/technical' || route.path === '/built'" />
       <p v-if="me?.user.role === 'superadmin' && !me.held && !me.user.twoStep && route.path !== '/account'" class="notice-quiet" style="margin-top: 1.5rem">Your password alone signs you in, and a superadmin has the widest access there is here. <NuxtLink to="/account#two-step">Turn on two-step sign-in</NuxtLink>: it takes a free app on your phone and about two minutes.</p>
       <p v-if="me?.user.accessUntil && endsSoon" class="notice-quiet" style="margin-top: 1.5rem">Your access ends <AppTime :at="me.user.accessUntil" />. To have it renewed, {{ help ? `file a ticket with ${help}` : "ask the person who invited you" }}.</p>
       <slot />

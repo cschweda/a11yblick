@@ -111,19 +111,6 @@ const NAV: [string, string][] = [
 
 const W = config.instance.what;
 const HELP = config.instance.homepageHelp;
-// The band at the top of every page. On the home page the heading is the page's own, so the band goes without it.
-const what = (withHeading: boolean) => `<aside class="what" aria-label="What a11yblick is">
-<p class="label">What this is</p>
-${withHeading ? `<p class="what-h">${esc(W.heading)}</p>` : ""}
-<ul class="what-engines">
-${W.engines.map((engine) => `<li><strong><a href="${engine.url}" rel="noopener noreferrer">${esc(engine.name)}</a></strong> <span class="what-by">by ${esc(engine.by)}</span><br>${esc(engine.text)}</li>`).join("\n")}
-</ul>
-<ul class="what-scope">
-<li data-kind="yes"><span class="what-mark" aria-hidden="true">✓</span><span>${esc(W.scans)}.</span></li>
-<li data-kind="no"><span class="what-mark" aria-hidden="true">✕</span><span>${esc(W.doesNot)}. ${esc(W.instead)} <a href="${NOT_FILES.url}" rel="noopener noreferrer">${esc(NOT_FILES.name)}</a>.</span></li>
-<li><span class="what-mark" aria-hidden="true">⊘</span><span><strong>${esc(W.noAi.title)}.</strong> ${esc(W.noAi.text)}</span></li>
-</ul>
-</aside>`;
 
 // The bar at the foot of every window, the same as the app's (apps/web/app/utils/bar.ts). static/bar.js keeps the version and the status up to date.
 const newest = execFileSync("git", ["log", "-1", "--format=%H %cI"], { cwd: ROOT, encoding: "utf8" }).trim().split(" ") as [string, string];
@@ -168,7 +155,6 @@ function page(path: string, title: string, description: string, body: string, un
 <nav id="links" aria-label="Main"><ul>${nav}<li><a href="${REPO}">GitHub</a></li><li><button type="button" class="themeswitch" id="theme" hidden>Light mode</button></li></ul></nav>
 </header>
 <main id="main">
-${path === "/" ? "" : what(true)}
 ${body}
 </main>
 <footer>
@@ -503,7 +489,6 @@ const home = page(
 </div>
 </div>
 
-${what(false)}
 
 ${HUMAN}
 

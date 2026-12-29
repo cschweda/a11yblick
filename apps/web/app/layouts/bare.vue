@@ -2,8 +2,8 @@
 // The pages before the door: sign-in, an invitation, a new password, the first
 // setup. In the look of the public summary's opening: a block of the accent
 // that says what this is, and beside it, in the outlined box, the form. The
-// form comes first in the page, and so on a phone. The words are those of
-// WhatThisIs.vue (a11yblick.config.ts, `instance.what`).
+// form comes first in the page, and so on a phone. The words are set in
+// a11yblick.config.ts (`instance.what`).
 const { what, notFiles } = useRuntimeConfig().public;
 </script>
 

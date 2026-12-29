@@ -49,8 +49,6 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
 
       <p v-if="s.sites.length === 0" class="lede">No site has been published here yet.</p>
 
-      <WhatThisIs />
-
       <!-- Said once for every card below, so that no card has to repeat it. -->
       <div v-if="s.sites.length" class="pub-read">
         <p>One WCAG 2.1 A or AA requirement on one web page is one test. Each engine’s own score is the tests it passed, as a share of those it passed or failed: what it could not decide is left out. The combined score, which is the site’s score, also counts the tests that wait for a person, as not yet passed. A site can therefore score below 100 when both engines show 100. It is not an average of <span class="eng" data-engine="alfa">Alfa</span>’s and <span class="eng" data-engine="axe">axe-core</span>’s. It brings both engines’ results together, test by test, so it can be higher or lower than either one. <a href="#made-h">How the two are combined</a></p>

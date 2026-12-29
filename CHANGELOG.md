@@ -17,6 +17,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Changed
 
+- **The “What this is” card is gone** from the public pages, the shared reports and a11yblick.com. Its words are on the sign-in page, and the pages that explain the scanner say the same at length.
 - **The public summary is headed “Automated accessibility scores for your websites”,** not “our”: any organization can install a11yblick.
 - **The sign-in page has the look of the public summary:** a block of the accent color that says what a11yblick is, the form in the box beside it, and the three engines below. On a phone the form comes first. The pages for an invitation, a new password and the first setup have the same look.
 - **The table “The websites on that date” on the Security page says that it does not change,** and links to today’s scores. It could be read as the current state.
