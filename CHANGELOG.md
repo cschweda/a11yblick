@@ -6,6 +6,8 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.85] - 2026-12-29
+
 ### Added
 
 - **“Back to top” at the end of every long page.** It scrolls up slowly, stops when the reader scrolls or presses a key, and goes up at once for a person whose device asks for less motion.
