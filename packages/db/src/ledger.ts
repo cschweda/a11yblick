@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import config from "../../../a11yblick.config.ts";
 import type { PageResult } from "@a11yblick/scan-core";
 import type { Db } from "./open.ts";
+import { stored, storedPairs } from "./stored.ts";
 
 // The scan ledger (design §9.1): what every scan found on every page, written
 // once and never changed, so that a result can be shown to someone who was
@@ -316,52 +317,93 @@ export interface LedgerComparison {
   differ: { url: string; siteId: number; scanId: number; why: string; criteria: string[] }[];
 }
 
+type PageEntry = { result: { passed: number; failed: number; needsReview: number; criteria: Record<string, string> } | null };
+
 /**
  * Compare the results the scores are made of with what the ledger recorded
  * when each page was scanned. A whole ledger alone shows nothing about the
  * screens: whoever can write to the database can change a stored result and
- * leave the ledger as it was. A person's decisions are not in this: they are
- * kept beside the result, never in it. `breathe` lets other work go first.
+ * leave the ledger as it was. The ledger says which result should stand: the
+ * newest one of a scan that it records as completed. So a result that was
+ * removed, or whose scan was called off afterwards, is found too. What cannot
+ * be read differs. A person's decisions are not in this: they are kept beside
+ * the result, never in it. `breathe` lets other work go first.
  */
 export async function compareWithLedger(db: Db, breathe: () => Promise<void> = () => new Promise((resolve) => setImmediate(resolve))): Promise<LedgerComparison> {
   const out: LedgerComparison = { ok: true, pages: 0, same: 0, before: 0, differing: 0, differ: [] };
-  const first = db.prepare("select at from scan_ledger order by seq limit 1").get() as { at: string } | undefined;
-  const ids = (
-    db.prepare("select max(r.id) as id from page_results r join scans s on s.id = r.scan_id join pages p on p.id = r.page_id join sites t on t.id = p.site_id where s.state = 'completed' and t.deleting_at is null group by r.page_id").all() as { id: number }[]
-  ).map((r) => r.id);
-  const read = db.prepare("select r.scan_id, r.pairs, r.passed, r.failed, r.needs_review, r.created_at, p.url, p.site_id from page_results r join pages p on p.id = r.page_id where r.id = ?");
-  const recorded = db.prepare("select entry from scan_ledger where scan_id = ? and url = ? and kind = 'page' order by seq desc limit 1");
-  for (const [n, id] of ids.entries()) {
-    if (n % 100 === 99) await breathe();
-    const r = read.get(id) as { scan_id: number; pairs: string; passed: number; failed: number; needs_review: number; created_at: string; url: string; site_id: number } | undefined;
-    if (!r) continue;
-    out.pages++;
-    const entry = recorded.get(r.scan_id, r.url) as { entry: string } | undefined;
-    let why = "";
-    let criteria: string[] = [];
-    if (!entry) {
-      if (first && r.created_at < first.at) {
-        out.before++;
-        continue;
-      }
-      why = "no scan recorded this result";
-    } else {
-      const kept = (JSON.parse(entry.entry) as { result: { passed: number; failed: number; needsReview: number; criteria: Record<string, string> } | null }).result;
-      const pairs = JSON.parse(r.pairs) as Record<string, { outcome: string; asks?: number[] }>;
-      if (!kept) why = "the scan recorded no result for this page";
-      else {
-        criteria = [...new Set([...Object.keys(pairs), ...Object.keys(kept.criteria)])].filter((c) => {
-          const now = pairs[c] ? (CODE[pairs[c].outcome] ?? pairs[c].outcome) : undefined;
-          const then = kept.criteria[c];
-          // A question beside a pass is stored as the pass and the question.
-          return now !== then && !(now === "-" && then === undefined) && !(then === "?" && now === "P" && (pairs[c]!.asks?.length ?? 0) > 0);
-        });
-        if (criteria.length > 0) why = "a test has another outcome than the scan recorded";
-        else if (kept.passed !== r.passed || kept.failed !== r.failed || kept.needsReview !== r.needs_review) why = "the counts are not those the scan recorded";
-      }
+  const first = db.prepare("select scan_id from scan_ledger where scan_id is not null order by seq limit 1").get() as { scan_id: number } | undefined;
+  const done = new Set<number>();
+  // A scan's last entry is that of its end. One still running has none, and is asked about again: it may end meanwhile.
+  const lastOf = db.prepare("select kind, entry from scan_ledger where scan_id = ? order by seq desc limit 1");
+  const completed = (scanId: number): boolean => {
+    if (done.has(scanId)) return true;
+    const last = lastOf.get(scanId) as { kind: string; entry: string } | undefined;
+    if (last?.kind !== "scan" || (stored(last.entry) as { state?: string } | null)?.state !== "completed") return false;
+    done.add(scanId);
+    return true;
+  };
+  // The same row the score reads (scorePages): of the completed scans, the newest.
+  const shown = db.prepare(
+    "select r.scan_id, r.pairs, r.passed, r.failed, r.needs_review from page_results r join scans s on s.id = r.scan_id where r.page_id = ? and s.state = 'completed' order by r.scan_id desc limit 1",
+  );
+  // "+": by address, of which there are few entries, and not through all of the site's.
+  const entries = db.prepare("select scan_id, entry from scan_ledger where url = ? and +site_id = ? and kind = 'page' order by seq desc");
+  const asked = db.prepare("select 1 from review_items where id = ? and page_id = ?");
+  const recorded = (siteId: number, url: string): { scan: number; entry: PageEntry["result"] | "unreadable" } | null => {
+    for (const e of entries.iterate(url, siteId) as IterableIterator<{ scan_id: number; entry: string }>) {
+      if (!completed(e.scan_id)) continue;
+      const read = stored(e.entry) as PageEntry | null;
+      if (read === null || typeof read !== "object" || (read.result && typeof read.result.criteria !== "object")) return { scan: e.scan_id, entry: "unreadable" };
+      if (read.result) return { scan: e.scan_id, entry: read.result };
     }
-    if (!why) out.same++;
-    else if (++out.differing <= 20) out.differ.push({ url: r.url, siteId: r.site_id, scanId: r.scan_id, why, criteria });
+    return null;
+  };
+  const differs = (page: { url: string; siteId: number }, scanId: number, why: string, criteria: string[] = []) => {
+    if (++out.differing <= 20) out.differ.push({ ...page, scanId, why, criteria });
+  };
+  const pages = db.prepare("select p.id, p.url, p.site_id as siteId from pages p join sites t on t.id = p.site_id where t.deleting_at is null order by p.id").all() as { id: number; url: string; siteId: number }[];
+  for (const [n, { id, ...page }] of pages.entries()) {
+    if (n % 25 === 24) await breathe();
+    const r = shown.get(id) as { scan_id: number; pairs: string; passed: number; failed: number; needs_review: number } | undefined;
+    const kept = recorded(page.siteId, page.url);
+    if (!r && !kept) continue; // never read
+    out.pages++;
+    if (!kept) {
+      if (first && r!.scan_id < first.scan_id) out.before++;
+      else differs(page, r!.scan_id, "no scan recorded this result");
+      continue;
+    }
+    if (!r || r.scan_id !== kept.scan) {
+      differs(page, kept.scan, "the newest result that a scan recorded is not the one that is shown");
+      continue;
+    }
+    const pairs = storedPairs(r.pairs);
+    if (!pairs || kept.entry === "unreadable" || !kept.entry) {
+      differs(page, r.scan_id, "the result cannot be read");
+      continue;
+    }
+    const then = kept.entry;
+    // Whatever the score would leave out because it cannot read it is missing here, and so differs.
+    const criteria = [...new Set([...Object.keys(pairs), ...Object.keys(then.criteria)])].filter((c) => {
+      const now = pairs[c] ? CODE[pairs[c].outcome] : undefined;
+      if (now === then.criteria[c] || (now === "-" && then.criteria[c] === undefined)) return false;
+      // A question beside a pass is stored as the pass and the question, which has to be one about this page.
+      return !(then.criteria[c] === "?" && now === "P" && (pairs[c]!.asks ?? []).some((item) => asked.get(item, id)));
+    });
+    if (criteria.length > 0) differs(page, r.scan_id, "a test has another outcome than the scan recorded", criteria);
+    else if (then.passed !== r.passed || then.failed !== r.failed || then.needsReview !== r.needs_review) differs(page, r.scan_id, "the counts are not those the scan recorded");
+    else out.same++;
+  }
+  await breathe();
+  // Pages that a completed scan recorded and that are no longer in the database at all.
+  const gone = db
+    .prepare("select distinct l.site_id as siteId, l.url from scan_ledger l join sites t on t.id = l.site_id where l.kind = 'page' and t.deleting_at is null and not exists (select 1 from pages p where p.site_id = l.site_id and p.url = l.url)")
+    .all() as { siteId: number; url: string }[];
+  for (const page of gone) {
+    const kept = recorded(page.siteId, page.url);
+    if (!kept) continue;
+    out.pages++;
+    differs({ url: page.url, siteId: page.siteId }, kept.scan, "a page that a scan recorded is no longer in the database");
   }
   out.ok = out.differing === 0;
   return out;

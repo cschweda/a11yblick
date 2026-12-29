@@ -10,11 +10,15 @@ function rig() {
   const db = openDb(":memory:");
   const site = upsertSite(db, { name: "One", baseUrl: "https://one.test/" }).id;
   const f = (outcome: string, check: string, criterion: string) => ({ check, criteria: [criterion], scored: true, kind: null, foundBy: ["axe"], fingerprint: check, nodePath: `/${check}[1]`, snippet: null, outcome, label: outcome === "failed" ? "axe-only" : "needs-review", rules: [{ engine: "axe", ruleId: check, outcome, message: "x" }] });
-  const scan = startScan(db, site, { type: "full", trigger: "user", versions: V, pagesFound: 2, state: "scanning" });
+  const run = () => {
+    const scan = startScan(db, site, { type: "full", trigger: "user", versions: V, pagesFound: 2, state: "scanning" });
   for (const path of ["", "b"])
     storePage(db, site, scan, { url: `https://one.test/${path}`, status: "scanned", statusReason: null, httpStatus: 200, title: "T", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [], findings: [f("failed", "form-label", "4.1.2"), f("needsReview", "color-contrast", "1.4.3")], score: { criteria: [{ criterion: "4.1.2", outcome: "failed" }, { criterion: "1.4.3", outcome: "needsReview" }, { criterion: "1.1.1", outcome: "passed" }], passed: 1, failed: 1, needsReview: 1, notApplicable: 0 } } as never, { map: loadRuleMap(), versionsChanged: false });
-  finishScan(db, scan, "completed");
-  return { db, scan };
+    finishScan(db, scan, "completed");
+    return scan;
+  };
+  const scan = run();
+  return { db, scan, again: run };
 }
 
 describe("what the screens show, compared with the ledger", () => {
@@ -32,12 +36,46 @@ describe("what the screens show, compared with the ledger", () => {
     expect(check.differ[0]).toMatchObject({ url: "https://one.test/", criteria: ["4.1.2"] });
   });
 
-  it("finds a changed count, a question made a pass, and a result no scan wrote", async () => {
-    for (const change of ["update page_results set failed = 0 where id = 1", "update page_results set pairs = json_set(pairs, '$.\"1.4.3\".outcome', 'passed', '$.\"1.4.3\".asks', json('[]')) where id = 1", "update pages set url = 'https://one.test/made-up' where id = 1", "update page_results set pairs = '{}' where id = 1"]) {
-      const { db } = rig();
-      db.exec(change);
-      expect(await compareWithLedger(db), change).toMatchObject({ ok: false, differing: 1 });
-    }
+  it.each([
+    ["a changed count", "update page_results set failed = 0 where id = 1"],
+    ["a question made a pass", "update page_results set pairs = json_set(pairs, '$.\"1.4.3\".outcome', 'passed', '$.\"1.4.3\".asks', json('[]')) where id = 1"],
+    ["a question answered by one of another page", "update page_results set pairs = json_set(pairs, '$.\"1.4.3\".outcome', 'passed', '$.\"1.4.3\".asks', json('[2]')) where id = 1"],
+    ["no outcomes at all", "update page_results set pairs = '{}' where id = 1"],
+    ["a result that is not JSON", "update page_results set pairs = 'x' where id = 1"],
+    ["an outcome the score would drop, written as the ledger writes a failure", "update page_results set pairs = json_set(pairs, '$.\"4.1.2\".outcome', 'F') where id = 1"],
+    ["a result that was deleted", "delete from page_results where id = 1"],
+    ["a date from before the ledger", "update page_results set failed = 0, created_at = '2000-01-01T00:00:00Z' where id = 1"],
+  ])("finds %s", async (_what, change) => {
+    const { db } = rig();
+    db.exec(change);
+    expect(await compareWithLedger(db)).toMatchObject({ ok: false, differing: 1 });
+  });
+
+  it("finds a page under another address, and one that was removed", async () => {
+    const { db } = rig();
+    db.exec("update pages set url = 'https://one.test/made-up' where id = 1");
+    expect((await compareWithLedger(db)).differ.map((d) => d.why)).toEqual(["no scan recorded this result", "a page that a scan recorded is no longer in the database"]);
+  });
+
+  it("finds that the newest scan was called off afterwards, so that an older result shows", async () => {
+    const { db, again } = rig();
+    const newest = again();
+    expect(await compareWithLedger(db)).toMatchObject({ ok: true, same: 2 });
+    db.prepare("update scans set state = 'cancelled' where id = ?").run(newest);
+    expect(await compareWithLedger(db)).toMatchObject({ ok: false, differing: 2 });
+  });
+
+  it("does not let results move to a time before the ledger", async () => {
+    const { db } = rig();
+    const accounts = auth.openAuthDb(":memory:");
+    await checkRecord(db, accounts);
+    const held = (db.prepare("select name from pragma_table_info('pages') where name not in ('id', 'site_id', 'url')").all() as { name: string }[]).map((c) => c.name).join(", ");
+    const columns = (db.prepare("select name from pragma_table_info('scans') where name <> 'id'").all() as { name: string }[]).map((c) => c.name).join(", ");
+    db.exec(`insert into scans (id, ${columns}) select 0, ${columns} from scans where id = 1; insert into pages (site_id, url, ${held}) select site_id, 'https://one.test/moved', ${held} from pages where id = 1`);
+    const kept = (db.prepare("select name from pragma_table_info('page_results') where name not in ('id', 'page_id', 'scan_id')").all() as { name: string }[]).map((c) => c.name).join(", ");
+    db.exec(`insert into page_results (page_id, scan_id, ${kept}) select (select max(id) from pages), 0, ${kept} from page_results where id = 1`);
+    expect((await checkRecord(db, accounts)).check).toMatchObject({ ok: false, before: 0, differing: 1 });
+    expect((await checkRecord(db, accounts)).check.ok).toBe(false); // and not forgotten the next day
   });
 
   it("keeps what the daily check found where the worker cannot reach, and says it on the public summary in counts", async () => {

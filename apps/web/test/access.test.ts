@@ -977,7 +977,7 @@ describe("roles", () => {
     expect(await verified.json()).toMatchObject({ ok: true, brokenAt: null, compared: { ok: true, differing: 0 } });
     // What was found is on the public summary from then on, in counts.
     const record = ((await (await call("/api/public/summary")).json()) as { record?: Record<string, unknown> }).record;
-    if (record) expect(Object.keys(record).sort()).toEqual(["at", "before", "differing", "ok", "pages", "same"]);
+    if (record) expect(Object.keys(record).sort()).toEqual(["at", "before", "differing", "late", "ok", "pages", "same"]);
     expect(auth.auditLog(accounts, { limit: 20 }).map((row) => row.action)).toContain("ledger.verified");
     expect((await call(`/api/sites/${siteA}/settings`, { as: who.editor, method: "PUT", body: { robotsOverride: true, robotsReason: "ours" } })).status).toBe(403);
     expect((await call(`/api/sites/${siteA}/cancel`, { as: who.editor, method: "POST", body: { what: "running" } })).status).toBe(403);

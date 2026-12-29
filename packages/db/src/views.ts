@@ -2026,7 +2026,7 @@ export interface PublicSummary {
   /** the last comparison of all stored results with the ledger (§9.1): counts for the whole instance */
   record: PublicRecord | null;
 }
-export type PublicRecord = Pick<RecordCheck, "at" | "ok" | "pages" | "same" | "before" | "differing">;
+export type PublicRecord = Pick<RecordCheck, "at" | "ok" | "pages" | "same" | "before" | "differing"> & { /** the daily comparison has not been made for two days */ late: boolean };
 
 // Anyone may open the summary, and on a large site the engines' figures take
 // half a second to add up. They change only when a scan ends or a page is set
@@ -2199,7 +2199,7 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
 }
 
 /** Of the last comparison with the ledger, what anyone may read. */
-export const publicRecord = (r: RecordCheck | null): PublicRecord | null => r && { at: r.at, ok: r.ok, pages: r.pages, same: r.same, before: r.before, differing: r.differing };
+export const publicRecord = (r: RecordCheck | null): PublicRecord | null => r && { at: r.at, ok: r.ok, pages: r.pages, same: r.same, before: r.before, differing: r.differing, late: Date.now() - Date.parse(r.at) > 2 * config.recordCheck.everyHours * 3_600_000 };
 
 // ----------------------------------------------------------- a site's record
 

@@ -380,6 +380,10 @@ export interface RecordCheck {
   same: number;
   before: number;
   differing: number;
+  /** the fewest `before` so far: results from before the ledger can become fewer, never more */
+  leastBefore: number;
+  /** whether what differs has been raised as an alert */
+  alerted: boolean;
 }
 const RECORD_KEY = "record-check";
 export function recordCheck(db: Db): RecordCheck | null {

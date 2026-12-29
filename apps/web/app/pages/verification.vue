@@ -40,7 +40,7 @@ const p = computed(() => data.value.passes);
       <h2 id="rec-h">Whether a stored result was changed after its scan</h2>
       <RecordNote :record="data.record" />
       <p>When a page is scanned, its result is also written to a log. The app refuses to change an entry, and each entry carries a code calculated from its content and from the entry before it. Once a day, the results that the scores are made of are compared with that log, and the log is compared with codes kept in a separate database. A difference raises an alert to the administrators and is shown here and on the public summary.</p>
-      <p>This comparison was added on December 29, 2026, because the verification showed that it was missing: in a copy made for the test, a stored failure was changed to a pass, the score rose, and nothing reported it. <strong>Its limit:</strong> a person with full control of the server could rewrite the results, the log and the codes together. A copy of the newest code, kept by somebody else, would show that.</p>
+      <p>This comparison was added on December 29, 2026, because the verification showed that it was missing: in a copy made for the test, a stored failure was changed to a pass, the score rose, and nothing reported it. <strong>Its limits:</strong> it covers what the tests found. The answers that people give are kept apart, each with a name and a time, and are not compared. And a person with full control of the server could rewrite the results, the log and the codes together. A copy of the newest code, kept by somebody else, would show that.</p>
     </section>
 
     <p v-if="!r" class="notice">This copy of a11yblick has no verification results to show.</p>
