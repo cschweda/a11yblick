@@ -6,11 +6,6 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
-### Fixed
-
-- **A Netlify webhook that another site already has is refused**, unless both sites are built by the same project. Pasted twice, it would have made one site’s Rebuild button rebuild the other site.
-- A space stands between “External” and the server’s name in the list of files.
-
 ## [1.0.85] - 2026-12-29
 
 ### Added
@@ -19,6 +14,8 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Fixed
 
+- **A Netlify webhook that another site already has is refused**, unless both sites are built by the same project. Pasted twice, it would have made one site’s Rebuild button rebuild the other site.
+- A space stands between “External” and the server’s name in the list of files.
 - **The Third-party content page no longer seems to contradict itself.** Its heading said that content from other suppliers has no failure, above a list of items that fail at their own address. It now says which content it means, and how many of the listed items fail.
 
 ## [1.0.84] - 2026-12-29
