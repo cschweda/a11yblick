@@ -15,7 +15,7 @@ export default heavyHandler(async (event) => {
   if (key) {
     const one = lib.approval(db, siteId, key, filter);
     if (!one) return fail(404, "This approval no longer stands, or was given in another way since.");
-    return { ...head, one, list: null };
+    return { ...head, one, list: null, content: [] };
   }
-  return { ...head, one: null, list: lib.approvals(db, siteId, filter) };
+  return { ...head, one: null, list: lib.approvals(db, siteId, filter), content: lib.elsewhereOnRecord(db, siteId) };
 });

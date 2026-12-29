@@ -5,7 +5,7 @@ import { crc32, deflateRawSync } from "node:zlib";
 // codes: Word asks its reader about those on opening a file.
 
 export type Run = string | { bold: string } | { link: string; text?: string };
-export type Block = { h: 1 | 2 | 3; text: string } | { p: Run[] } | { list: Run[][] } | { table: { header: string[]; /** in twentieths of a point; all together 9360 */ widths: number[]; rows: Run[][][] } };
+export type Block = { h: 1 | 2 | 3; text: string } | { p: Run[] } | { list: Run[][] } | { /** a JPEG */ picture: Buffer; /** what it shows, for a person who cannot see it */ alt: string } | { table: { header: string[]; /** in twentieths of a point; all together 9360 */ widths: number[]; rows: Run[][][] } };
 
 /** What XML 1.0 cannot hold is left out. */
 // eslint-disable-next-line no-control-regex
@@ -21,8 +21,25 @@ const heading = (n: number, size: number, before: number) =>
 const STYLES = `${HEAD}<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial" w:eastAsia="Arial"/><w:sz w:val="22"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="140" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${heading(1, 36, 0)}${heading(2, 28, 360)}${heading(3, 24, 240)}<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="0B4F9E"/><w:u w:val="single"/></w:rPr></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`;
 const NUMBERING = `${HEAD}<w:numbering ${W}><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="500" w:hanging="280"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;
 
+/** The width and height a JPEG gives itself; null when it is not one. */
+export function jpegSize(file: Buffer): { width: number; height: number } | null {
+  if (file.length < 4 || file.readUInt16BE(0) !== 0xffd8) return null;
+  for (let at = 2; at + 9 <= file.length && file[at] === 0xff; at += 2 + file.readUInt16BE(at + 2)) {
+    const kind = file[at + 1]!;
+    if (kind >= 0xc0 && kind <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(kind)) {
+      const [height, width] = [file.readUInt16BE(at + 5), file.readUInt16BE(at + 7)];
+      return width && height ? { width, height } : null;
+    }
+  }
+  return null;
+}
+
+/** As wide as the text of the page: 6 inches, in the units of the format. */
+const PICTURE_WIDE = 6 * 914_400;
+
 export function docx(title: string, blocks: Block[]): Buffer {
   const links: string[] = [];
+  const pictures: Buffer[] = [];
   const run = (r: Run): string => {
     if (typeof r === "string") return `<w:r><w:t xml:space="preserve">${esc(r)}</w:t></w:r>`;
     if ("bold" in r) return `<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">${esc(r.bold)}</w:t></w:r>`;
@@ -38,6 +55,15 @@ export function docx(title: string, blocks: Block[]): Buffer {
       if ("h" in b) return para([b.text], `<w:pStyle w:val="Heading${b.h}"/>`);
       if ("p" in b) return para(b.p);
       if ("list" in b) return b.list.map((item) => para(item, '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>')).join("");
+      if ("picture" in b) {
+        const size = jpegSize(b.picture);
+        if (!size) return "";
+        const n = pictures.push(b.picture);
+        const [cx, cy] = [PICTURE_WIDE, Math.round((PICTURE_WIDE * size.height) / size.width)];
+        const id = `id="${n}" name="Picture ${n}" descr="${esc(b.alt)}"`;
+        const A = "http://schemas.openxmlformats.org/drawingml/2006";
+        return `<w:p><w:r><w:drawing><wp:inline xmlns:wp="${A}/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr ${id}/><a:graphic xmlns:a="${A}/main"><a:graphicData uri="${A}/picture"><pic:pic xmlns:pic="${A}/picture"><pic:nvPicPr><pic:cNvPr ${id}/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="picture${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:ln w="6350"><a:solidFill><a:srgbClr val="767676"/></a:solidFill></a:ln></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+      }
       const { header, widths, rows } = b.table;
       const cell = (n: number, inner: string, fill = "") => `<w:tc><w:tcPr><w:tcW w:w="${widths[n]}" w:type="dxa"/>${fill && `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>`}</w:tcPr>${inner}</w:tc>`;
       const close = '<w:spacing w:before="50" w:after="50"/>';
@@ -47,22 +73,23 @@ export function docx(title: string, blocks: Block[]): Buffer {
     .join("");
   const part = (name: string, type: string) => `<Override PartName="/${name}" ContentType="application/vnd.openxmlformats-${type}+xml"/>`;
   return zip([
-    ["[Content_Types].xml", `${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${part("word/document.xml", "officedocument.wordprocessingml.document.main")}${part("word/styles.xml", "officedocument.wordprocessingml.styles")}${part("word/numbering.xml", "officedocument.wordprocessingml.numbering")}${part("docProps/core.xml", "package.core-properties")}</Types>`],
+    ["[Content_Types].xml", `${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/>${part("word/document.xml", "officedocument.wordprocessingml.document.main")}${part("word/styles.xml", "officedocument.wordprocessingml.styles")}${part("word/numbering.xml", "officedocument.wordprocessingml.numbering")}${part("docProps/core.xml", "package.core-properties")}</Types>`],
     ["_rels/.rels", `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="doc" Type="${REL}/officeDocument" Target="word/document.xml"/><Relationship Id="core" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`],
     ["docProps/core.xml", `${HEAD}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${esc(title)}</dc:title><dc:language>en-US</dc:language></cp:coreProperties>`],
     ["word/document.xml", `${HEAD}<w:document ${W} xmlns:r="${REL}"><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`],
     ["word/styles.xml", STYLES],
     ["word/numbering.xml", NUMBERING],
-    ["word/_rels/document.xml.rels", `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="styles" Type="${REL}/styles" Target="styles.xml"/><Relationship Id="numbering" Type="${REL}/numbering" Target="numbering.xml"/>${links.map((l, n) => `<Relationship Id="link${n + 1}" Type="${REL}/hyperlink" Target="${esc(l)}" TargetMode="External"/>`).join("")}</Relationships>`],
+    ["word/_rels/document.xml.rels", `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="styles" Type="${REL}/styles" Target="styles.xml"/><Relationship Id="numbering" Type="${REL}/numbering" Target="numbering.xml"/>${links.map((l, n) => `<Relationship Id="link${n + 1}" Type="${REL}/hyperlink" Target="${esc(l)}" TargetMode="External"/>`).join("")}${pictures.map((_, n) => `<Relationship Id="picture${n + 1}" Type="${REL}/image" Target="media/picture${n + 1}.jpg"/>`).join("")}</Relationships>`],
+    ...pictures.map((p, n): [string, Buffer] => [`word/media/picture${n + 1}.jpg`, p]),
   ]);
 }
 
-function zip(files: [name: string, text: string][]): Buffer {
+function zip(files: [name: string, content: string | Buffer][]): Buffer {
   const out: Buffer[] = [];
   const list: Buffer[] = [];
   let at = 0;
-  for (const [name, text] of files) {
-    const raw = Buffer.from(text, "utf8");
+  for (const [name, content] of files) {
+    const raw = typeof content === "string" ? Buffer.from(content, "utf8") : content;
     const packed = deflateRawSync(raw);
     // Version 2.0, names in UTF-8, deflated, dated January 1, 1980.
     const facts = Buffer.alloc(26);

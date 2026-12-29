@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import type { SiteRecord } from "@a11yblick/db";
+import type { ElsewhereItem, SiteRecord } from "@a11yblick/db";
 import type { Progress, Scanning } from "../../../composables/scan";
 
 // A site's record: one page to print, save as a PDF or read aloud in a
 // meeting. Everything on it is the site as it stands when the page is opened.
 const id = Number(useRoute().params.id);
-const { data, reread } = await usePageData<SiteRecord & { where: Record<number, { id: number; url: string }[]>; canEdit: boolean; scanning: Scanning | null; progress: Progress }>(`/api/sites/${id}/record`);
+const { data, reread } = await usePageData<SiteRecord & { content: (ElsewhereItem & { called: string })[]; where: Record<number, { id: number; url: string }[]>; canEdit: boolean; scanning: Scanning | null; progress: Progress }>(`/api/sites/${id}/record`);
 // A page can be scanned again from the list below. The record is long, so
 // while a scan runs only that is asked, and the record is read when it ends.
 const rescanned = ref(false);
@@ -162,6 +162,8 @@ const statusLine = (by: Record<string, number>) => Object.entries(by).map(([stat
         </div>
       </div>
     </section>
+
+    <ContentRecord :site-id="id" :items="r.content" />
 
     <section class="section panel grid12" aria-labelledby="method-h">
       <div class="col-4"><h2 id="method-h">How this was measured</h2></div>

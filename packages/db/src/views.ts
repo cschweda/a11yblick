@@ -1,3 +1,4 @@
+import { aboutFile } from "./csv-about.ts";
 import { stored, storedComparison, storedCounts, storedMeasure, storedNotes, storedNumbers, storedPairs, storedPopUp, storedReopened, storedRecord, storedTexts, storedVersions } from "./stored.ts";
 import config from "../../../a11yblick.config.ts";
 import { LEDGER_HEADER, eachLedgerEntry, ledgerCsvRow } from "./ledger.ts";
@@ -2012,7 +2013,7 @@ export interface PublicSummary {
     /** of the failed and waiting tests, how many only content embedded from other addresses keeps from passing: never whose */
     embedded: { failed: number; waiting: number };
     /** story maps, dashboards, videos and forms on other services that its pages lead to (§10.9): how many, how many were tested at their own address, how many of those fail. Never which. Not in the score */
-    elsewhere: { items: number; tested: number; failing: number };
+    elsewhere: { items: number; confirmed: number; tested: number; failing: number };
     lastScanAt: string | null;
     /** when the way of scoring last changed, where the site had a score before: older ones are in no figure here */
     scoredSince: string | null;
@@ -2325,16 +2326,24 @@ const slug = (name: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "") || "site";
 
+/** The last column of every file: what the file is (`csv-about.ts`). */
+const ABOUT = "about this file";
+
 export function csv(db: Db, siteId: number, name: string, header: string[], rows: Iterable<unknown[]>, now: Date): Csv {
-  const site = db.prepare("select name from sites where id = ?").get(siteId) as { name: string } | undefined;
-  return csvFile(site?.name ?? "site", name, header, rows, now);
+  const site = db.prepare("select name, base_url as address from sites where id = ?").get(siteId) as { name: string; address: string } | undefined;
+  return csvFile(site?.name ?? "site", name, header, rows, now, { address: site?.address ?? null, lastScan: lastScanAt(db, siteId) });
 }
 
 /** The same for rows that are not in the scan database. */
-export function csvFile(whose: string, name: string, header: string[], rows: Iterable<unknown[]>, now: Date): Csv {
+export function csvFile(whose: string, name: string, header: string[], rows: Iterable<unknown[]>, now: Date, site: { address?: string | null; lastScan?: string | null } = {}): Csv {
   function* lines() {
-    yield BOM + header.map(field).join(",") + "\r\n";
-    for (const row of rows) yield row.map(field).join(",") + "\r\n";
+    yield BOM + [...header, ABOUT].map(field).join(",") + "\r\n";
+    let first = true;
+    for (const row of rows) {
+      yield [...row, first ? aboutFile(name, whose, { ...site, now, empty: false }) : ""].map(field).join(",") + "\r\n";
+      first = false;
+    }
+    if (first) yield [...header.map(() => ""), aboutFile(name, whose, { ...site, now, empty: true })].map(field).join(",") + "\r\n";
   }
   return { filename: `a11yblick-${slug(whose)}-${name}-${now.toISOString().slice(0, 10)}.csv`, lines: lines() };
 }
@@ -2447,11 +2456,10 @@ export function exportIssueReport(db: Db, issueId: number, now: Date = new Date(
 /** The same report for several sites in one file (`null`: every site). Open issues, scored or not. */
 export function exportReportAll(db: Db, siteIds: number[] | null, now: Date = new Date()): Csv {
   const ids = (db.prepare("select id from sites where deleting_at is null order by name collate nocase, id").all() as { id: number }[]).map((r) => r.id).filter((id) => siteIds === null || siteIds.includes(id));
-  function* lines() {
-    yield BOM + REPORT_HEADER.map(field).join(",") + "\r\n";
-    for (const id of ids) for (const row of reportRows(db, id, { state: "open", scored: "all" })) yield row.map(field).join(",") + "\r\n";
+  function* rows() {
+    for (const id of ids) yield* reportRows(db, id, { state: "open", scored: "all" });
   }
-  return { filename: `a11yblick-all-sites-report-${now.toISOString().slice(0, 10)}.csv`, lines: lines() };
+  return csvFile("all-sites", "report", REPORT_HEADER, rows(), now);
 }
 
 const WHY_UNCERTAIN: Record<string, string> = {

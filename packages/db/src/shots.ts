@@ -151,6 +151,26 @@ export function readProofPicture(db: Db, root: string, pageId: number): Buffer |
 
 export const hasProofPicture = (root: string, siteId: number, pageId: number): boolean => lstatSync(proofFile(root, siteId, pageId), { throwIfNoEntry: false })?.isFile() === true;
 
+// The top of an item published on another service (design §10.9), for the report to its author.
+const contentFile = (root: string, siteId: number, id: number) => join(root, String(siteId), `content-${id}.jpg`);
+
+/** Kept beside the pictures of the site that leads to it. */
+export function saveContentPicture(db: Db, root: string, id: number, jpeg: Buffer): void {
+  const item = db.prepare("select site_id from elsewhere where id = ?").get(id) as { site_id: number } | undefined;
+  if (item && jpeg.length <= config.elsewhere.picture.maxBytes) putPicture(contentFile(root, item.site_id, id), jpeg);
+}
+
+/** Read with the same care as a page's picture, and only for an item of this site. */
+export function readContentPicture(db: Db, root: string, siteId: number, id: number): Buffer | null {
+  return db.prepare("select 1 from elsewhere where id = ? and site_id = ?").get(id, siteId) ? readPicture(root, contentFile(root, siteId, id), config.elsewhere.picture.maxBytes, "ffd8ff") : null;
+}
+
+/** When it was taken; null when there is none. */
+export function contentPictureAt(root: string, siteId: number, id: number): string | null {
+  const stat = lstatSync(contentFile(root, siteId, id), { throwIfNoEntry: false });
+  return stat?.isFile() ? stat.mtime.toISOString() : null;
+}
+
 /** Whether this is the address a site begins at, with or without its last slash, on http or https. */
 export function isHome(url: string, baseUrl: string): boolean {
   const plain = (address: string) => {
@@ -243,6 +263,8 @@ export function tidyShots(db: Db, root: string): number {
     }
     for (const name of readdirSync(dir)) {
       if (name === "home.jpg") continue; // the site is there, so its picture is wanted
+      const content = /^content-(\d+)\.jpg$/.exec(name);
+      if (content && db.prepare("select 1 from elsewhere where id = ? and site_id = ?").get(Number(content[1]), Number(site.name))) continue;
       const proof = /^(\d+)-proof\.jpg$/.exec(name);
       if (proof && chosen.get(Number(proof[1]), Number(site.name))) continue;
       const m = /^(\d+)(?:\.jpg|-[0-9a-f]{16}-(?:before|after|[0-9a-f]{32}-image)\.png)$/.exec(name);

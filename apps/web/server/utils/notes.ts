@@ -10,7 +10,7 @@ export const noteSite = (site: SiteOnFile): Auth.NoteSite => ({ id: site.id, nam
 /** What "page:12" and the like stand for on this site. */
 export async function noteAbout(siteId: number, value: unknown) {
   const { db, lib, shots } = await core();
-  const [, kind, id] = /^([a-z]+):(.{0,253})$/.exec(typeof value === "string" ? value : "") ?? [];
+  const [, kind, id] = /^([a-z]+):(.{0,2000})$/.exec(typeof value === "string" ? value : "") ?? [];
   const known = oneOf(kind, KINDS);
   return (known && lib.noteSubject(db, siteId, known, id ?? "", shots)) || fail(404, "Not found.");
 }

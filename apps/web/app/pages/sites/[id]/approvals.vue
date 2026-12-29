@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // What people approved on a site, by whom and when, for an auditor or a
 // lawyer (design §10.8). One row is one decision, whatever it covers.
-import type { Approval, Approvals, ApprovedPlace } from "@a11yblick/db";
+import type { Approval, Approvals, ApprovedPlace, ElsewhereItem } from "@a11yblick/db";
 
 const route = useRoute();
 const id = Number(route.params.id);
-const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; at: string; pageSize: number; one: { act: Approval; total: number; places: ApprovedPlace[] } | null; list: Approvals | null }>(() => {
+const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; at: string; pageSize: number; one: { act: Approval; total: number; places: ApprovedPlace[] } | null; list: Approvals | null; content: (ElsewhereItem & { called: string })[] }>(() => {
   const query = new URLSearchParams(Object.entries(route.query).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : [])));
   return `/api/sites/${id}/approvals${query.size ? `?${query}` : ""}`;
 });
@@ -88,6 +88,7 @@ const covers = (a: Approval) => `${plural(a.elements, "element")} on ${plural(a.
         </div>
         <Pager :total="data.list.total" :page-size="data.pageSize" what="approvals" />
       </template>
+      <ContentRecord :site-id="id" :items="data.content" />
       <section v-if="data.list.endedTotal" class="section panel" aria-labelledby="ended-h">
         <h2 id="ended-h" style="font-size: 1.375rem">Ended by a later scan</h2>
         <p>An approval given to many at once holds only while the elements stay as they were. A completed scan found a difference in these, so the question is open again and waits in <NuxtLink :to="`/sites/${id}/review`">Needs review</NuxtLink>.<template v-if="data.list.endedTotal > data.list.ended.length"> The newest {{ fmtInt(data.list.ended.length) }} of {{ fmtInt(data.list.endedTotal) }} are listed.</template></p>

@@ -84,6 +84,13 @@ export interface ScanOptions {
   homePicture?: boolean;
   /** also take a picture of the whole page with no outlines; needs `screenshot` */
   cleanPicture?: boolean;
+  /**
+   * is given a picture of the top of the page, with what is private covered and
+   * nothing outlined, as soon as the page has opened and before it is tested: a
+   * page too slow to test still has one. For content that is in no score: the
+   * picture may leave the page a little different.
+   */
+  onTop?: { height: number; keep: (jpeg: Buffer) => void };
   /** internal, for probePage: stop before the engines */
   probeOnly?: boolean;
 }
@@ -508,6 +515,12 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
       if (top) result.homePicture = top;
     }
     if (verdict.status !== "scanned" || options.probeOnly) return result;
+    if (options.onTop) {
+      // Twice at most: a map that is still drawing itself has no first picture.
+      const top = await takeShot(page, [], options.onTop.height).catch(() => takeShot(page, [], options.onTop!.height)).catch(() => null);
+      await agent<void>(page, "clearShot").catch(() => {});
+      if (top) options.onTop.keep(top.jpeg);
+    }
 
     // Both engines on the same stabilized page, with mutations counted across
     // both. If the DOM moved, stabilize again and run both once more; if it

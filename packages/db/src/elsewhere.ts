@@ -92,15 +92,14 @@ const DAY = 86_400_000;
  * the tests say least about those. Never what is said not to be its own.
  */
 export function claimElsewhere(db: Db, now: Date = new Date()): { id: number; url: string } | null {
-  const before = (ms: number) => new Date(now.getTime() - ms).toISOString();
   const due = db
     .prepare(
       `select e.id, e.url from elsewhere e join sites s on s.id = e.site_id
-        where s.deleting_at is null and e.ours is not 0 and exists (select 1 from elsewhere_links l where l.content_id = e.id)
-          and (e.asked_at is null or e.asked_at < ? or (e.problem is not null and e.asked_at < ?))
+        where s.deleting_at is null and e.ours is not 0 and e.verified_at is null and exists (select 1 from elsewhere_links l where l.content_id = e.id)
+          and (e.asked_at is null or e.asked_at < ?)
         order by e.ours is not 1, e.asked_at is not null, e.url like 'https://www.youtube.com/%' or e.url like 'https://vimeo.com/%', e.asked_at, e.id limit 1`,
     )
-    .get(before(config.elsewhere.testAgainDays * DAY), before(config.elsewhere.tryAgainDays * DAY)) as { id: number; url: string } | undefined;
+    .get(new Date(now.getTime() - config.elsewhere.testAgainDays * DAY).toISOString()) as { id: number; url: string } | undefined;
   if (!due) return null;
   db.prepare("update elsewhere set asked_at = ? where id = ?").run(now.toISOString(), due.id);
   return { ...due };
@@ -144,6 +143,26 @@ export function decideElsewhere(db: Db, siteId: number, id: number, ours: boolea
   db.prepare("update elsewhere set ours = ?, decided_by = ?, decided_at = ? where id = ?").run(ours === null ? null : Number(ours), ours === null ? null : by, ours === null ? null : now.toISOString(), id);
 }
 
+/** The longest note a pass may carry: an e-mail message, pasted whole. */
+export const VERIFIED_MAX = 5_000;
+const ADDRESS = /^[^\s@<>"]{1,64}@[^\s@<>"]+\.[^\s@<>".]{2,}$/;
+
+/**
+ * A person passes the item because its author confirmed that it meets WCAG
+ * 2.1 A and AA. Both the author's address and what the author said are
+ * required. It is then settled: not tested, counted or flagged again, and kept
+ * on the site's record. It is somebody's word, no result of a test, and in no
+ * score. Null takes it back.
+ */
+export function verifyElsewhere(db: Db, siteId: number, id: number, word: { author: string; said: string } | null, by: string, now: Date = new Date()): void {
+  theOne(db, siteId, id);
+  const [author, said] = [word?.author.trim() ?? null, word?.said.trim() ?? null];
+  if (author !== null && (author.length > 200 || !ADDRESS.test(author))) throw new Error("Give the author’s e-mail address.");
+  if (said === "") throw new Error("Write the note: what the author confirmed.");
+  if (said !== null && said.length > VERIFIED_MAX) throw new Error(`This note is too long: ${said.length} characters, where ${VERIFIED_MAX} fit.`);
+  db.prepare("update elsewhere set verified_at = ?, verified_by = ?, verified_author = ?, verified_said = ? where id = ?").run(word ? now.toISOString() : null, word ? by : null, author, said, id);
+}
+
 /** Test it again before its week is over, as after its author changed it. */
 export function testElsewhereAgain(db: Db, siteId: number, id: number): void {
   theOne(db, siteId, id);
@@ -162,6 +181,8 @@ export interface ElsewhereItem {
   ours: boolean | null;
   decidedBy: string | null;
   decidedAt: string | null;
+  /** passed by a person on its author's word: when, by whom, the author's address and what the author confirmed; null until then */
+  verified: { at: string; by: string; author: string; said: string } | null;
   testedAt: string | null;
   /** why the last try could not test it; what is listed is then from the test before, if there was one */
   problem: string | null;
@@ -173,7 +194,7 @@ export interface ElsewhereItem {
   pages: { id: number; url: string; title: string | null; how: "link" | "embed" | "both" }[];
 }
 
-interface Row { id: number; url: string; ours: number | null; decided_by: string | null; decided_at: string | null; tested_at: string | null; title: string | null; failures: string | null; waiting: number | null; problem: string | null }
+interface Row { id: number; url: string; ours: number | null; decided_by: string | null; decided_at: string | null; verified_at: string | null; verified_by: string | null; verified_author: string | null; verified_said: string | null; tested_at: string | null; title: string | null; failures: string | null; waiting: number | null; problem: string | null }
 
 /** The content the site's pages lead to now: what fails first, what is not the organization's last. */
 export function elsewhereList(db: Db, siteId: number): ElsewhereItem[] {
@@ -195,7 +216,7 @@ export function elsewhereList(db: Db, siteId: number): ElsewhereItem[] {
         const { wrong, fix } = checkHelp(k.check, title);
         return { check: k.check, title: faultHelp(k.check, title).title, wrong, fix, elements: k.elements, said: k.said, criteria: k.criteria.flatMap((id) => { const c = named.get(id); return c && (c.level === "A" || c.level === "AA") ? [{ id, title: c.title, level: c.level, understanding: understandingUrl(c.title) }] : []; }) };
       });
-      return [{ id: r.id, url: r.url, host: at.host, name: at.name, kind: at.kind, title: r.title, ours: r.ours === null ? null : r.ours === 1, decidedBy: r.decided_by, decidedAt: r.decided_at, testedAt: r.tested_at, problem: r.problem, failures, elements: failures.reduce((n, f) => n + f.elements, 0), waiting: r.waiting ?? 0, pages: on }];
+      return [{ id: r.id, url: r.url, host: at.host, name: at.name, kind: at.kind, title: r.title, ours: r.ours === null ? null : r.ours === 1, decidedBy: r.decided_by, decidedAt: r.decided_at, verified: r.verified_at === null ? null : { at: r.verified_at, by: r.verified_by ?? "", author: r.verified_author ?? "", said: r.verified_said ?? "" }, testedAt: r.tested_at, problem: r.problem, failures, elements: failures.reduce((n, f) => n + f.elements, 0), waiting: r.waiting ?? 0, pages: on }];
     })
     .sort((a, b) => Number(a.ours === false) - Number(b.ours === false) || b.elements - a.elements || (a.url < b.url ? -1 : 1));
 }
@@ -210,8 +231,8 @@ export const elsewhereResult = (c: { elements: number; testedAt: string | null }
 
 /** One item as a site's card names it. */
 export interface ElsewhereNamed { id: number; url: string; name: string; kind: string; service: string; result: ElsewhereResult; elements: number; how: "link" | "embed" | "both" }
-/** `first`: the first few of them, those that fail before those that could not be scanned. */
-export interface ElsewhereOnCard { items: number; failing: number; notScanned: number; first: ElsewhereNamed[] }
+/** `waiting`: how many no author has confirmed yet; `failing`, `notScanned` and `first` are of those alone. `passed`: how many a person passed on their author's word. */
+export interface ElsewhereOnCard { waiting: number; passed: number; failing: number; notScanned: number; first: ElsewhereNamed[] }
 
 /** Its own title, unless that is only the service's name, as a video's can be: then its kind and what tells it apart in its address. */
 export function elsewhereName(c: Pick<ElsewhereItem, "title" | "name" | "kind" | "url">): string {
@@ -220,23 +241,28 @@ export function elsewhereName(c: Pick<ElsewhereItem, "title" | "name" | "kind" |
   return `${c.kind} on ${c.name} (${at.searchParams.values().next().value ?? at.pathname.split("/").pop()})`;
 }
 
+/** For a site's record: every item but what a person said is not the organization's, by name. */
+export const elsewhereOnRecord = (db: Db, siteId: number): (ElsewhereItem & { called: string })[] => elsewhereList(db, siteId).filter((c) => c.ours !== false).map((c) => ({ ...c, called: elsewhereName(c) }));
+
 /** For a site's card: the items its pages lead to, but for what a person said is not the organization's. */
 export function elsewhereShown(db: Db, siteId: number): ElsewhereOnCard {
   const ORDER: ElsewhereResult[] = ["fails", "not scanned", "no failure"];
-  const own = elsewhereList(db, siteId).filter((c) => c.ours !== false).map((c) => ({ c, result: elsewhereResult(c) }));
+  const all = elsewhereList(db, siteId).filter((c) => c.ours !== false);
+  const own = all.filter((c) => !c.verified).map((c) => ({ c, result: elsewhereResult(c) }));
   own.sort((a, b) => ORDER.indexOf(a.result) - ORDER.indexOf(b.result));
   const how = (c: ElsewhereItem) => { const [first, ...more] = new Set(c.pages.map((p) => p.how)); return more.length ? "both" : first!; };
   return {
-    items: own.length,
+    waiting: own.length,
+    passed: all.length - own.length,
     failing: own.filter((o) => o.result === "fails").length,
     notScanned: own.filter((o) => o.result === "not scanned").length,
     first: own.slice(0, config.elsewhere.onCard).map(({ c, result }) => ({ id: c.id, url: c.url, name: elsewhereName(c), kind: c.kind, service: c.name, result, elements: c.elements, how: how(c) })),
   };
 }
 
-/** For the public summary: how much of it there is, how much could be tested and how much fails. Counts, never which. */
-export function elsewhereCounts(db: Db, siteId: number): { items: number; tested: number; failing: number } {
+/** For the public summary: how much of it there is, how much its authors have confirmed, and how much of the rest could be tested and fails. Counts, never which. */
+export function elsewhereCounts(db: Db, siteId: number): { items: number; confirmed: number; tested: number; failing: number } {
   const own = elsewhereList(db, siteId).filter((c) => c.ours !== false);
-  const tested = own.filter((c) => c.testedAt !== null);
-  return { items: own.length, tested: tested.length, failing: tested.filter((c) => c.elements > 0).length };
+  const tested = own.filter((c) => c.testedAt !== null && !c.verified);
+  return { items: own.length, confirmed: own.filter((c) => c.verified).length, tested: tested.length, failing: tested.filter((c) => c.elements > 0).length };
 }

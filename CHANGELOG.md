@@ -6,6 +6,21 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.83] - 2026-12-29
+
+### Added
+
+- **Content on other services waits for its author to confirm it.** A person then passes the item by hand, with the author’s e-mail address and a note of what the author confirmed: both are required. A passed item is no longer tested, counted as waiting or flagged. It is on the site’s record and under Manual approvals. It is the author’s word, not a result of a test, and it changes no score.
+- **Each such item has notes of its own.** Every pass adds one, so a later confirmation is one more note, with its date. Notes are permanent: taking a pass back leaves them.
+- **The public summary says how many items their authors have confirmed.**
+- **The Word report on third-party content has a picture of each item on another service,** taken when the scanner opens it, so that an item too slow to test has one too. E-mail addresses, telephone numbers and form fields are covered in it. The site’s own list shows the same picture.
+- **The report tells the author how to check the content, and what to send back:** the supplier’s own guidance first, with links for ArcGIS, Tableau, Power BI, YouTube, Vimeo and Google Docs, then three free extensions for a web browser, then what only a person can check.
+
+### Changed
+
+- **Every CSV file says what it is.** Its last column, “about this file”, has in the first row what the file lists, which rows are still to be fixed or judged, who has to act, and what the score covers, so that a person or an AI assistant given only the file can work with it. A file with nothing in it says so. The other columns stay as they were, but for the list of third-party content, which says who confirmed an item.
+- **The automated test of such an item is short again:** 2 minutes at most, once a week, whether or not it succeeds. Its author has to verify the item in any case.
+
 ## [1.0.82] - 2026-12-29
 
 ### Changed

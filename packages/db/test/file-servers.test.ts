@@ -35,7 +35,7 @@ describe("external", () => {
     const [ours] = fileList(db, site, { whose: "own" }, external).rows;
     expect(ours).toMatchObject({ name: "ours.pdf", external: false });
     expect(fileDetail(db, site, ours!.id, external)!.file.external).toBe(false);
-    const [head, ...lines] = [...exportFiles(db, site, {}, new Date(), () => null, external).lines].map((l) => l.trim().split(",").at(-1));
+    const [head, ...lines] = [...exportFiles(db, site, {}, new Date(), () => null, external).lines].map((l) => l.trim().split(/,"This file was made|,about this file$|,$/)[0]!.split(",").at(-1));
     expect([head, ...lines.sort()]).toEqual(["local or external", "external", "local"]);
     // The page is in no score yet, so neither figure beside the score has it.
     expect([filesLinked(db, site), externalLinked(db, site, external)]).toEqual([null, 0]);
