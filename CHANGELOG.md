@@ -12,6 +12,10 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 - **Each site on the public summary has a public page of its own,** at `/summary/<short name>`, so that a website can link to its own result. It says where the site stands, shows how its score has changed in a large chart, lists every scan and its result, and explains how the testing is done. The figures are the summary’s own, so the two cannot differ, and nothing more is public than before. The page is read-only. It opens only while the public summary is on and the site is on it; any other name answers as one that does not exist. Site names on the summary lead to it. Changing a site’s short name breaks links to its page, and the settings now say so.
 
+### Changed
+
+- **On the Sites screen, the download of every open issue stands beside “Sort sites by”,** no longer at the top of the page.
+
 ### Security
 
 - **The new page was attacked on a local copy before its release.** Nothing that is not on the public summary was found on it, and nothing could be changed through it. Two small points were corrected; the Security page lists them.
