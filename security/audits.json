@@ -113,7 +113,8 @@
         "left": "One finding is reduced: someone who knows a password can still try codes, with a chance of about 3 in 10,000 before that password ends. Three are accepted, because they belong to codes from an app as such: the server has to keep the secret behind them in readable form, a false sign-in page can pass a code on while it is valid, and whoever types a right password learns that it is right.",
         "app": "On this date the strongest part was the single gate: 5,610 disguised spellings of addresses got nobody past it. Codes could not be used twice, not even by 25 sign-ins sent at the same moment. The weak part was a rule of the day before, which asked for the second step at the higher two levels and left the lower two with one lock. It was corrected on the same day it was questioned. The secrets behind the codes are as safe as the database file of the accounts, which the scanner cannot open and whoever controls the server can.",
         "record": "Nothing in this audit touches how the websites were tested, and no judgment by an editor’s account stands in the running instance’s record, because it had no such account. The formula, the engines and the stored results are the same before and after it, so scores from versions 1.0.81 to 1.0.88 can be compared. An auditor can add that, from version 1.0.88 on, every decision in the app was made in a session opened with a password and a code. For earlier decisions the audit log shows how the person had signed in, from the day the second step existed.",
-        "unusual": "The list of doors was not written by hand. The attack read the program’s own files and tried each screen and address it found, in fifteen states of being signed in, and the same method now runs as a test. A screen added next year is asked without anyone having to remember it."
+        "unusual": "The list of doors was not written by hand. The attack read the program’s own files and tried each screen and address it found, in fifteen states of being signed in, and the same method now runs as a test. A screen added next year is asked without anyone having to remember it.",
+        "since": "Correction of December 29, 2026: finding 09 says that passkeys are on the list of later work. They are not: the owner decided on the same day that they are not planned, because the people who sign in do not have them. A false sign-in page that passes on a code therefore remains a limit of this software. The emails to an account’s owner, added afterwards, are the subject of the addendum."
       },
       "findings": [
         {
@@ -205,6 +206,114 @@
           "mitigation": "Left as it is: the page has to ask. The audit log has an entry whenever a right password came without a code, once in 15 minutes for each network.",
           "status": "Accepted",
           "where": "packages/db/src/auth.ts"
+        },
+        {
+          "id": "11",
+          "severity": "Medium",
+          "title": "An authenticator app could be replaced without an email",
+          "finding": "The email was sent for a sign-in only. Somebody with a copied session, the password and a code could set up an app of their own from another network. That was no sign-in, so the owner was not told. It also made the network a known one, so that later sign-ins from there sent nothing either.",
+          "mitigation": "The owner is told when an app, a password or backup codes are set for the account. A network becomes known by a finished sign-in, or by making the account there, and in no other way.",
+          "status": "Fixed",
+          "where": "packages/db/src/two-step.ts, packages/db/src/auth.ts"
+        },
+        {
+          "id": "12",
+          "severity": "Medium",
+          "title": "After two-step sign-in was turned off for a person, somebody in the same office could set it up unseen",
+          "finding": "A superadmin turns it off for a person who has lost the phone. Somebody who knew that person’s password, and used the same network, could then sign in and set up an app of their own. No email was sent, because the network was a known one.",
+          "mitigation": "An email is sent whenever an app is set up for an account that has had one before, whatever the network.",
+          "status": "Fixed",
+          "where": "packages/db/src/two-step.ts"
+        },
+        {
+          "id": "13",
+          "severity": "Low",
+          "title": "An email that failed was not sent again",
+          "finding": "The email was tried once. If the mail service was down, busy or silent at that moment, the owner never heard of the sign-in, and the next one from the same network sent nothing. The audit log had it.",
+          "mitigation": "Each message is written to the accounts database in the same step as what it tells of. It is tried again for most of a day, also after a restart. The audit log says whether it went out.",
+          "status": "Fixed",
+          "where": "packages/db/src/owner-mail.ts, apps/web/server/utils/sign-in-mail.ts"
+        },
+        {
+          "id": "14",
+          "severity": "Low",
+          "title": "The owner was not told that somebody knew the password",
+          "finding": "The right password without a right code, from a network the account had not used, was written to the audit log, which only administrators read. The person whose password was known did not hear of it.",
+          "mitigation": "The owner is told, after 15 minutes, unless a sign-in from there was finished meanwhile. The same holds for a wrong code after the right password in an open session.",
+          "status": "Fixed",
+          "where": "packages/db/src/auth.ts, apps/web/server/utils/confirm.ts"
+        },
+        {
+          "id": "15",
+          "severity": "Low",
+          "title": "One account could send emails without limit",
+          "finding": "Thirty sign-ins from thirty networks of one IPv6 customer sent thirty emails. A person with an account could have used up what the mail service allows, and with it the alerts to superadmins.",
+          "mitigation": "At most 10 messages of one kind for one account in 24 hours, and 3 about a typed password. The last says that it is the last. The audit log has the rest.",
+          "status": "Fixed",
+          "where": "packages/db/src/owner-mail.ts, a11yblick.config.ts"
+        },
+        {
+          "id": "16",
+          "severity": "Low",
+          "title": "An intruder’s network stayed known after the password was changed",
+          "finding": "The email advises a new password. After that, a further sign-in from the intruder’s network sent no email for 90 days, because the network had been used before.",
+          "mitigation": "What was before the present password no longer makes a network known.",
+          "status": "Fixed",
+          "where": "packages/db/src/auth.ts"
+        },
+        {
+          "id": "17",
+          "severity": "Low",
+          "title": "The person invited was not told that the invitation had been used",
+          "finding": "Somebody who had got hold of an invitation link could make the account with it. The person invited was not told.",
+          "mitigation": "The invited address is told when the account is made, with the time and the network address.",
+          "status": "Fixed",
+          "where": "packages/db/src/auth.ts"
+        },
+        {
+          "id": "18",
+          "severity": "Low",
+          "title": "A time zone could stop every email",
+          "finding": "If the server’s time zone was given in a form that the program does not know, no email of this kind was sent. The sign-in went on.",
+          "mitigation": "The program then uses the time zone of the installation.",
+          "status": "Fixed",
+          "where": "apps/web/server/utils/sign-in-mail.ts"
+        },
+        {
+          "id": "19",
+          "severity": "Informational",
+          "title": "An unusual network address could carry words into the email",
+          "finding": "An IPv6 address may end in a name after a percent sign, and the email repeated it. The two proxies that a11yblick is installed with pass on only real addresses, so this was shown with the proxy left out.",
+          "mitigation": "Such an address is left out of the email.",
+          "status": "Fixed",
+          "where": "apps/web/server/utils/sign-in-mail.ts"
+        },
+        {
+          "id": "20",
+          "severity": "Low",
+          "title": "The first correction could itself lose or repeat a message",
+          "finding": "Found by the independent attacker in the corrected version, before any release: a new password could be saved while its message was not, and a mail service that accepted a message but answered late would have sent it up to seven times.",
+          "mitigation": "The change and its message are written in one step, or neither is. Each message has a key, by which the mail service, according to its documentation, sends it once. None older than a day is sent.",
+          "status": "Fixed",
+          "where": "packages/db/src/owner-mail.ts, apps/web/server/utils/mail.ts"
+        },
+        {
+          "id": "21",
+          "severity": "Informational",
+          "title": "Some uses of an account send no email",
+          "finding": "None is sent for a sign-in from a network that the owner uses too, and an office has one address for everyone in it; for what is read, or done to the websites’ records, with a copied session; or where the installation has no email set up.",
+          "mitigation": "Left as it is, and stated in the design document. The audit log has every sign-in and every change, with the network address.",
+          "status": "Accepted",
+          "where": "docs/design.md"
+        },
+        {
+          "id": "22",
+          "severity": "Informational",
+          "title": "The mail service learns when and from where a person signed in",
+          "finding": "The email passes through an outside service, which can read it: the person’s address, the network address and the time.",
+          "mitigation": "Left as it is: an email cannot be sent otherwise. The email has no link, password, code or result in it, and the installation guide says what it holds.",
+          "status": "Accepted",
+          "where": "docs/install.md"
         }
       ],
       "held": [
@@ -339,6 +448,32 @@
             "now": "Whoever controls the server can read the accounts database and reset any account, and one person does.",
             "next": "Name a second person, and agree how the use of that power is written down."
           }
+        ]
+      },
+      "addendum": {
+        "date": "2026-12-29",
+        "title": "the emails to an account’s owner",
+        "first": "11",
+        "version": "1.0.90",
+        "audited": "7e82b81",
+        "fixed": "93ae1e1c",
+        "fixedAt": "2026-12-30T00:21:13Z",
+        "brief": [
+          "The email about a sign-in from a new network was built after this audit, so it was attacked by itself on the same day. No attack used it to get into an account. It did not always reach the owner, however. The two medium findings are ways to set up an authenticator app without the owner being told; each needed the password, and one a copied session and a code as well. Of twelve findings ten are fixed and two are accepted as limits. Version 1.0.89, released the same evening, had findings 11 to 19; version 1.0.90 corrects them.",
+          "The email is a warning and not a lock. It tells the owner after the fact, and prevents nothing by itself. The counts in the summary above are those of the audit; the table includes the addendum. No scan, formula or score is touched by it."
+        ],
+        "scope": "The emails to an account’s owner: when one is owed, what it says, how it is sent and tried again, and whether sending it can harm the sign-in. Not covered: the mail service itself, and whether an email reaches the inbox or is taken for spam.",
+        "method": "Red team: attack programs, written with the code at hand, ran against a local copy with a stand-in for the mail service that could refuse, be busy or stay silent. Blue team: the faults were corrected, tests were added with the corrections, and the programs were run again. Then an AI agent that had not written the code attacked the corrected version separately. It found further points, among them findings 12, 16, 17 and 20, which were corrected and attacked once more. No message was sent through the real service, and the running instance was not attacked.",
+        "held": [
+          "The owner’s network address, written in front of the attacker’s or in six other headers, did not hide the new network.",
+          "The name of the browser, HTML and invented addresses did not get into the email.",
+          "The sign-in page answered alike whether an email was sent or not.",
+          "Six sign-ins sent at the same moment from one new network sent one email.",
+          "A mail service that did not answer held up no sign-in: 24 of 24 sent at once were through in 98 milliseconds.",
+          "A sign-in with 200,000 earlier ones in the audit log took about an eighth of a second.",
+          "After the advice in the email was followed, the intruder’s session was closed and the owner’s was not.",
+          "In 250 attempts on one account, the message to another person was still waiting its turn.",
+          "A reading of the code found no way to send a message to an address other than the account’s own."
         ]
       }
     },
