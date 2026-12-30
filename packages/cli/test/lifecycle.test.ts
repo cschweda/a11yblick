@@ -190,7 +190,10 @@ describe("issue lifecycle", { timeout: 120_000 }, () => {
     const after = siteScore(db, 1);
     expect(after.falsePositives).toBe(1);
     expect(after.failed).toBe(before.failed - 1);
-    expect(after.passed).toBe(before.passed + 1);
+    // No engine passed the check on that page, so the mark gives no pass: it is in no figure.
+    expect(after.passed).toBe(before.passed);
+    expect(after.needsReview).toBe(before.needsReview + 1);
+    expect(after.waiting).toBe(before.waiting);
     await scan();
     expect(altIssue().state).toBe("false-positive");
     expect(siteScore(db, 1)).toEqual(after);
