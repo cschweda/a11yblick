@@ -5,7 +5,7 @@ const me = useMe();
 import type { SiteStatus, SiteSummary, WaitingScan } from "@a11yblick/db";
 
 useHead({ title: "Sites · a11yblick" });
-const { data, refresh } = await usePageData<{ sites: (SiteSummary & { externalFiles: number | null; status: SiteStatus; pictured: number | null })[]; waiting: WaitingScan[]; canAdd: boolean; workerHeartbeat: string | null }>("/api/sites");
+const { data, refresh } = await usePageData<{ sites: (SiteSummary & { externalFiles: number | null; status: SiteStatus; pictured: number | null; ownPicture: boolean })[]; waiting: WaitingScan[]; canAdd: boolean; workerHeartbeat: string | null }>("/api/sites");
 const { statuses, order } = useLive();
 const names = useState<Record<number, string>>("site-names", () => ({}));
 names.value = Object.fromEntries(data.value.sites.map((s) => [s.id, s.name]));
@@ -98,7 +98,7 @@ async function add() {
     </div>
     <ul v-if="data.sites.length" class="sitecards" aria-label="Sites, with each one's Automated WCAG 2.1 AA score, pages with failures, third-party content, checks waiting for a person and scan status">
       <li v-for="site in ordered" :key="site.id" class="panel sitecard">
-        <NuxtLink v-if="site.pictured" :to="sitePath(site.id)" class="sitecard-pic"><img class="homepic" :src="`/api/sites/${site.id}/picture?v=${site.pictured}`" :alt="`Open ${site.name}: a picture of its home page`" width="1280" height="800" loading="lazy" /><span class="small muted sitecard-taken">Picture taken <AppTime :at="new Date(site.pictured).toISOString()" /></span></NuxtLink>
+        <NuxtLink v-if="site.pictured" :to="sitePath(site.id)" class="sitecard-pic"><img class="homepic" :src="`/api/sites/${site.id}/picture?v=${site.pictured}`" :alt="`Open ${site.name}: a picture of ${site.ownPicture ? 'it' : 'its home page'}`" width="1280" height="800" loading="lazy" /><span class="small muted sitecard-taken">{{ site.ownPicture ? "Picture supplied" : "Picture taken" }} <AppTime :at="new Date(site.pictured).toISOString()" /></span></NuxtLink>
         <div class="sitecard-name">
           <h2><NuxtLink :to="sitePath(site.id)">{{ site.name }}</NuxtLink></h2>
           <p class="small muted"><OpenPage :url="site.baseUrl" whole /></p>

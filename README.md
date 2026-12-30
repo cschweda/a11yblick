@@ -109,6 +109,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **A status page** and a status dot on every screen: operational, degraded or outage. `/health` says the same to an uptime monitor. A bar at the foot of every window shows the version that runs and the date of its last commit.
 - **Backups**: every night on the server, and once a week, encrypted, in a second place (optional).
 - **A public page for each site**, at `/summary/<short name>`, for an “Accessibility” link on the site itself: its score, a chart of how the score has changed, every scan and its result, and how the testing is done. It has the same figures as the public summary, is on only while that is, and can change nothing.
+- **A picture of your own for a site**: each scan takes a picture of the home page, and an admin can supply another in its place. It is said to be supplied, with the date. Pictures in results and on the Proof page always come from a scan.
 - **A public summary**, off by default: for each chosen site the score, how it is made (Alfa alone, axe-core alone, combined), what qualifies it, every scan and its result, a picture of the home page, the files its pages link to, and counts of the third-party content it links to or shows. It follows new results while it is open. It shows no finding and no page address, and names nobody who works with the app, except a contact that the instance may name.
 - **Third-party content, for a person to fix or pass**: story maps, dashboards, videos, documents and forms that a site links to or shows are listed in purple, each with the page it is on. What is shown on a page is tested where that is possible. What is only linked is not, because other organizations’ websites are not scanned. An item that fails, or was not tested, is fixed or passed by hand, always with a note that says why, such as an e-mail from its author, pasted. Until then the site’s score cannot reach 100.
 - **Score verification**: a page that reports attempts to show that the scores are wrong. Real pages are broken on purpose and scanned, other checkers are run on pages that score 100, and what was missed is listed with the rest. Once a day every stored result is compared with the log its scan wrote.
@@ -199,6 +200,21 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 ### Security fixes between audits
 
 Faults found outside a red team and blue team audit, for example by an automated review of new code.
+
+**December 30, 2026: The picture an admin can supply for a site** (version 1.0.93, commit `23b39c3c`, committed December 30, 2026 at 15:39 UTC)
+
+2 findings: 2 fixed, 0 mitigated, 0 accepted, 0 still open.
+
+Version 1.0.93 lets an admin supply a picture for a site, which anyone can see on the public summary. It is the first file that the app accepts from a person, so it was attacked on a local copy before its release. No attack stored anything but a picture, or changed another site.
+
+The attacks used web pages, drawings with program code and other files in place of a picture, 30,000 damaged pictures, requests without a sign-in, from another website and from people who are not admins, and 2,000 uploads over 50 connections. All 2,000 were answered, and the health check answered within 39 milliseconds meanwhile. Information that a camera or a program adds to a picture, such as a place or a name, is removed before it is stored.
+
+Two small points were found and corrected before the release. The app cannot judge what a picture shows: an admin has to leave out private information. The running instance was not attacked.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | Informational | **The public summary could describe the picture before the last change.** For up to five seconds after a picture was supplied or removed, the public summary could still say that it was, or was not, taken by a scan. The picture itself changed at once. No released version had this. | The kept copy of the public summary is made again whenever a picture is supplied, replaced or removed. A test checks it. | Fixed |
+| 02 | Low | **A deleted site’s picture could outlast it.** If the app stopped at the wrong moment while a site was being deleted, the picture supplied for it stayed. A new site that was later given the same number would have shown it, on the public summary as well. No released version had this. An automated review of the code found it. | At each start, the app removes supplied pictures of sites that no longer exist, as it already did for access and shared reports. A test checks it. | Fixed |
 
 **December 30, 2026: The public page of each site** (version 1.0.92, commit `4295ab8c`, committed December 30, 2026 at 14:18 UTC)
 

@@ -2003,6 +2003,8 @@ export interface PublicSummary {
     splits: Record<"alfa" | "axe", { score: number | null; passed: number; failed: number; notCounted: NotCounted }>;
     /** where the picture of its home page is, when there is one */
     picture: string | null;
+    /** when an admin supplied that picture; null when a scan took it */
+    pictureSuppliedAt: string | null;
     pages: number;
     /** the files its pages visibly link to: how many, how many of them are external, and, unless the site’s settings keep them back, the first of them by name and where the whole list is (`list` is null when they do). Never their grades, nor the pages that link to them */
     files: { count: number; complete: boolean; external: number | null; first: PublicFile[]; list: string | null } | null;
@@ -2146,7 +2148,7 @@ function notCounted(db: Db, siteId: number, failures: KeptFigures["failures"]): 
 }
 
 /** `pictured`: when the picture of a site's home page was taken, or null when there is none. */
-export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: number) => number | null = () => null, options: { isExternal?: IsExternal | null; namesFiles?: (siteId: number) => boolean; each?: <T>(siteId: number, make: () => T) => T; record?: RecordCheck | null } = {}): PublicSummary {
+export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: number) => number | null = () => null, options: { isExternal?: IsExternal | null; namesFiles?: (siteId: number) => boolean; /** when an admin supplied the picture, in place of the scan's */ suppliedAt?: (siteId: number) => number | null; each?: <T>(siteId: number, make: () => T) => T; record?: RecordCheck | null } = {}): PublicSummary {
   /** Works a site out, or gives what was worked out before: the caller knows what has changed. */
   const each = options.each ?? ((_siteId, make) => make());
   const files = (siteId: number) => {
@@ -2231,8 +2233,9 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
       versions = storedVersions(last.versions);
     }
     const taken = pictured(site.id);
+    const supplied = options.suppliedAt?.(site.id) ?? null;
     // Not kept with the rest: its settings can change it without a scan or a score.
-    return { ...each(site.id, () => worked(site)), slug: site.slug && isSlug(site.slug) ? site.slug : null, picture: taken === null ? null : `/api/public/picture/${site.id}?v=${taken}` };
+    return { ...each(site.id, () => worked(site)), slug: site.slug && isSlug(site.slug) ? site.slug : null, picture: taken === null ? null : `/api/public/picture/${site.id}?v=${taken}`, pictureSuppliedAt: supplied === null ? null : new Date(supplied).toISOString() };
   });
   const v = versions as { alfa?: string; axe?: string } | null;
   return { owner: choice.owner, contact: { name: choice.contactName, email: choice.contactEmail }, sites: out, engines: v?.alfa && v.axe ? { alfa: v.alfa, axe: v.axe } : null, record: publicRecord(options.record ?? null) };

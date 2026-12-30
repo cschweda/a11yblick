@@ -49,6 +49,8 @@ const { root, every, openAll, openTo } = usePubFolds();
 
       <p v-if="s.sites.length === 0" class="lede">No site has been published here yet.</p>
 
+      <AboutTool :owner="s.owner" />
+
       <!-- Said once for every card below, so that no card has to repeat it. -->
       <div v-if="s.sites.length" class="pub-read">
         <div class="pub-key"><ScoreKey /><UButton type="button" color="neutral" variant="outline" size="sm" @click="openAll">{{ every ? "Close all details" : "Open all details" }}</UButton></div>
@@ -141,6 +143,6 @@ const { root, every, openAll, openTo } = usePubFolds();
           <p style="margin: 0; max-width: 46ch">Results on pages with known faults are on <NuxtLink to="/proof">Proof</NuxtLink>. <NuxtLink to="/built">How this was built</NuxtLink> says who made which part. How this is measured is on <NuxtLink to="/trust">Can I trust this?</NuxtLink> and <NuxtLink to="/technical">Technical details</NuxtLink>. <template v-if="help">For access to the detailed findings, or with any question, concern or bug, please file a ticket with {{ help }}.</template><template v-else>For anything else, please contact <strong>{{ s.contact.name }}</strong><template v-if="s.contact.email"><span v-if="s.contact.name">, </span><a :href="`mailto:${s.contact.email}`">{{ s.contact.email }}</a></template>.</template></p>
         </div>
       </section>
-      <p class="small muted" style="padding-bottom: 2rem">Measured with a11yblick, open-source software that is not affiliated with Siteimprove or Deque. Alfa is by Siteimprove (MIT license); axe-core is by Deque (MPL 2.0 license).</p>
+      <p class="small muted" style="padding-bottom: 2rem">Alfa is by Siteimprove (MIT license); axe-core is by Deque (MPL 2.0 license).</p>
   </div>
 </template>

@@ -337,7 +337,7 @@ const files = `<section class="plain" id="files" aria-labelledby="files-h">
 <p>The score is about web pages only. Beside it, a11yblick keeps a list of the PDF, Word, Excel and PowerPoint files that a site’s pages visibly link to.</p>
 <ul class="list">
 <li><strong>The list</strong> gives each file’s name, the pages that link to it, and the date and size its server gives. A file that is no longer found is marked.</li>
-<li><strong>The grade</strong> comes from a separate open-source program, the File Accessibility Audit, where an instance of it is connected. Each file that can be graded gets a letter grade and a score out of 100, with a link to the full report. A file that cannot be graded shows the reason.</li>
+<li><strong>The grade</strong> comes from a separate open-source program by the same developer, the File Accessibility Audit, where an instance of it is connected. Each file that can be graded gets a letter grade and a score out of 100, with a link to the full report. A file that cannot be graded shows the reason.</li>
 <li><strong>Whose file it is.</strong> A file on the organization’s own servers is told apart from one on another organization’s server, which only that organization can correct.</li>
 </ul>
 <p>No grade and no number of files changes a site’s score. A file is known by the ending of its address, so a file without such an ending is not listed. To check one file, use <a href="${NOT_FILES.url}" rel="noopener noreferrer">${esc(NOT_FILES.name)}</a>.</p>

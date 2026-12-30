@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.92",
+  version: "1.0.93",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -315,6 +315,8 @@ export const instance = {
   homepageHelp: "ICJIA FreshService",
   /** The public source, for rows that open onto the code or test behind them. */
   repository: "https://github.com/cschweda/a11yblick",
+  /** For whose websites the software was first written: said on the public summary, and true of every installation. */
+  createdFor: "the Illinois Criminal Justice Information Authority (ICJIA)",
   /** The branch those links read. Set to "main" once this branch is merged. */
   sourceBranch: "main",
   /** Placeholder for `A11YBLICK_DOMAIN` in `deploy/.env.example`. */
@@ -351,6 +353,8 @@ export const instance = {
    * 2026, finding 5).
    */
   requestBodyKb: 256,
+  /** The picture an admin may supply for a site in place of the scan's: this size exactly, which the settings screen makes it. In base64 it has to fit in a request. */
+  ownPicture: { width: 1280, height: 800, maxBytes: 180 * 1024 },
   /**
    * Live status streams one account may hold open at once, over all its
    * tabs. Each one looks at the database every two seconds.

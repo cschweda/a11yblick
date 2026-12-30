@@ -53,6 +53,8 @@ const { root } = usePubFolds();
 
     <PublicSite :site="site" :owner="s.owner" whole />
 
+    <AboutTool :owner="s.owner" />
+
     <HumanReview />
 
     <section class="section panel" aria-labelledby="done-h">
@@ -77,6 +79,5 @@ const { root } = usePubFolds();
       <p v-if="help">For access to the detailed findings, or with a question about this page, please file a ticket with {{ help }}.</p>
       <p v-else-if="s.contact.name || s.contact.email">For the detailed findings, or with a question about this page, please contact <strong>{{ s.contact.name }}</strong><template v-if="s.contact.email"><span v-if="s.contact.name">, </span><a :href="`mailto:${s.contact.email}`">{{ s.contact.email }}</a></template>.</p>
     </section>
-    <p class="small muted" style="padding-bottom: 2rem">Measured with a11yblick, open-source software that is not affiliated with Siteimprove or Deque.</p>
   </div>
 </template>

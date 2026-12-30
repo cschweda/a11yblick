@@ -2,6 +2,39 @@
   "note": "Security audits of a11yblick, newest first. The README, the app's Security page and a11yblick.com/security/ are all written from this file (pnpm audits:sync). \"account\" is each audit in plain words: what was found, what was fixed, what was accepted or is still open, and what the whole app was worth on that day. It is written for that audit alone; \"since\" records a later change. Add an audit at the top; never edit an old one except to record a later fix. \"fixedAt\" is the time of the commit named in \"fixed\".",
   "between": [
     {
+      "id": "2026-12-30-picture",
+      "date": "2026-12-30",
+      "title": "The picture an admin can supply for a site",
+      "version": "1.0.93",
+      "fixed": "23b39c3c",
+      "fixedAt": "2026-12-30T15:39:34Z",
+      "brief": [
+        "Version 1.0.93 lets an admin supply a picture for a site, which anyone can see on the public summary. It is the first file that the app accepts from a person, so it was attacked on a local copy before its release. No attack stored anything but a picture, or changed another site.",
+        "The attacks used web pages, drawings with program code and other files in place of a picture, 30,000 damaged pictures, requests without a sign-in, from another website and from people who are not admins, and 2,000 uploads over 50 connections. All 2,000 were answered, and the health check answered within 39 milliseconds meanwhile. Information that a camera or a program adds to a picture, such as a place or a name, is removed before it is stored.",
+        "Two small points were found and corrected before the release. The app cannot judge what a picture shows: an admin has to leave out private information. The running instance was not attacked."
+      ],
+      "findings": [
+        {
+          "id": "01",
+          "severity": "Informational",
+          "title": "The public summary could describe the picture before the last change",
+          "finding": "For up to five seconds after a picture was supplied or removed, the public summary could still say that it was, or was not, taken by a scan. The picture itself changed at once. No released version had this.",
+          "mitigation": "The kept copy of the public summary is made again whenever a picture is supplied, replaced or removed. A test checks it.",
+          "status": "Fixed",
+          "where": "apps/web/server/utils/public-summary.ts"
+        },
+        {
+          "id": "02",
+          "severity": "Low",
+          "title": "A deleted site’s picture could outlast it",
+          "finding": "If the app stopped at the wrong moment while a site was being deleted, the picture supplied for it stayed. A new site that was later given the same number would have shown it, on the public summary as well. No released version had this. An automated review of the code found it.",
+          "mitigation": "At each start, the app removes supplied pictures of sites that no longer exist, as it already did for access and shared reports. A test checks it.",
+          "status": "Fixed",
+          "where": "packages/db/src/auth.ts"
+        }
+      ]
+    },
+    {
       "id": "2026-12-30",
       "date": "2026-12-30",
       "title": "The public page of each site",

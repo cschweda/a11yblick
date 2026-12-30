@@ -66,7 +66,8 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
         <p v-if="site.scoredSince && !since" class="small muted">The way of scoring changed on <AppTime :at="site.scoredSince" format="date" />. Earlier scores are not shown, because they cannot be compared with these.</p>
       </div>
       <div v-if="site.picture">
-        <img v-if="site.picture" class="homepic pub-pic" :src="site.picture" :alt="`The home page of ${site.name}`" width="1280" height="800" loading="lazy" />
+        <img v-if="site.picture" class="homepic pub-pic" :src="site.picture" :alt="site.pictureSuppliedAt ? `A picture of ${site.name}` : `The home page of ${site.name}`" width="1280" height="800" loading="lazy" />
+        <p v-if="site.pictureSuppliedAt" class="small muted">This picture was supplied by an administrator on <AppTime :at="site.pictureSuppliedAt" format="date" />. It was not taken by a scan.</p>
       </div>
     </div>
     <div class="pub-folds">
@@ -78,14 +79,14 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
           <tbody>
             <tr v-for="e in engines" :key="e.id">
               <th scope="row"><span class="eng" :data-engine="e.id">{{ e.name }}</span> alone <span class="small muted">by {{ e.maker }}</span></th>
-              <td class="r">{{ fmtInt(site.splits[e.id].passed) }}</td>
+              <td class="r">{{ fmtInt(site.splits[e.id].passed) }} <span class="small muted">of {{ fmtInt(site.splits[e.id].passed + site.splits[e.id].failed) }}</span></td>
               <td class="r">{{ fmtInt(site.splits[e.id].failed) }}</td>
               <td class="r muted small">left out</td>
               <td class="r figure">{{ fmtScore(site.splits[e.id].score) }}</td>
             </tr>
             <tr class="pub-combined">
               <th scope="row">Combined: the site’s score</th>
-              <td class="r">{{ fmtInt(site.passed) }}</td>
+              <td class="r">{{ fmtInt(site.passed) }} <span class="small muted">of {{ fmtInt(site.passed + site.failed + site.waiting) }}</span></td>
               <td class="r">{{ fmtInt(site.failed) }}</td>
               <td class="r">{{ fmtInt(site.waiting) }}</td>
               <td class="r figure" :data-band="scoreBand(site.score)">{{ fmtScore(site.score) }}</td>
@@ -94,6 +95,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
         </table>
       </div>
       <p><strong>How {{ fmtScore(site.score) }} is worked out:</strong> {{ workedOut(site) }}</p>
+      <p><strong>Why the engines have fewer tests:</strong> A test is one requirement of WCAG 2.1 on one web page. Each engine has rules for different requirements, and its line counts only the tests that it settled by itself. The combined line counts each test once. It also includes tests that an engine passed only in part, once a person had judged the rest a pass.</p>
       <p v-if="lower(site)"><strong>Why the score is lower than both engines’ own:</strong> {{ lower(site) }}</p>
       <template v-for="e in engines" :key="e.id">
         <div v-if="apart(site, e.id)" class="pub-apart">

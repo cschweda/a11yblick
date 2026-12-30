@@ -9,6 +9,7 @@ import { loadMigrations, openDb, transaction } from "./open.ts";
 import type { Db } from "./open.ts";
 import { forgetWrongCodes, openSetup, setupOver, useCode, wrongCode } from "./two-step.ts";
 import { leaveRebuilds } from "./rebuilds.ts";
+import { ownPicturesAt } from "./own-picture.ts";
 export type { SignInState } from "./two-step.ts";
 
 // Accounts and access (design §10.2, §10.3). Everything here works on the
@@ -541,6 +542,7 @@ export function forgetSite(db: Db, siteId: number): void {
   transaction(db, () => {
     db.prepare("delete from shared_reports where site_id = ?").run(siteId);
     db.prepare("delete from site_access where site_id = ?").run(siteId);
+    db.prepare("delete from own_pictures where site_id = ?").run(siteId);
     leaveRebuilds(db, siteId);
     // Nor on the public summary: a new site given this id would otherwise be public from its first scan.
     const shown = publicSettings(db);
@@ -560,6 +562,7 @@ export function reconcileSites(db: Db, existing: number[]): number[] {
   const known = new Set(existing);
   const named = new Set<number>((db.prepare("select distinct site_id from site_access").all() as { site_id: number }[]).map((r) => r.site_id));
   for (const r of db.prepare("select distinct site_id from shared_reports").all() as { site_id: number }[]) named.add(r.site_id);
+  for (const r of ownPicturesAt(db)) named.add(r.site_id);
   for (const id of publicSettings(db).siteIds) named.add(id);
   for (const id of publicSettings(db).filesUnnamed) named.add(id);
   for (const page of publicSettings(db).proofPages) named.add(page.siteId);
@@ -1100,6 +1103,7 @@ export type { NewNote, Note, NoteAbout, NoteEntry, NoteOutcome, NotesCheck, Note
 export { ownFileServers, setOwnFileServers } from "./file-servers.ts";
 export { beginRebuild, buildEnded, buildsLeft, rebuildPlaces, cancelRebuild, rebuildsWaiting, forgetRebuilds, keepRebuild, rebuildHook, rebuildOf, rebuildProject, removeRebuildHook, rebuildsUnderWay, setRebuildHook } from "./rebuilds.ts";
 export type { BuildLeft, Rebuild } from "./rebuilds.ts";
+export { ownPicture, ownPictureAt, ownPicturesAt, removeOwnPicture, setOwnPicture } from "./own-picture.ts";
 export { ownerMailDone, ownerMailDue, pruneOwnerMail, tellOwner } from "./owner-mail.ts";
 export type { OwnerMailDue, OwnerMailKind } from "./owner-mail.ts";
 export { beginTwoStep, carrySignInState, codeAt, confirmTwoStep, endTwoStep, mustSetUpTwoStep, newBackupCodes, setupOver, signInState, twoStepAddress, twoStepState, useCode } from "./two-step.ts";

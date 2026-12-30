@@ -6,6 +6,22 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.93] - 2026-12-30
+
+### Added
+
+- **An admin can supply a picture for a site,** under its settings, in place of the one each scan takes of its home page. It stands on the list of sites and on the public summary until it is removed, and is said there to be supplied, with the date. Pictures in results and on the Proof page always come from a scan.
+
+### Changed
+
+- **“How this was built” says how files are graded.** The grades for PDF, Word, Excel and PowerPoint files come from the File Accessibility Audit, a second program by the same developer. The page now names it, the open-source programs it uses and the file formats it grades, and repeats that no grade is in the score.
+- **The public summary, and each site’s page on it, say what a11yblick is:** an in-house website accessibility tester, for whom it was created, what it shares with Siteimprove’s product, and that its source code is open, with a link to it on GitHub.
+- **The public summary says how many tests each engine settled,** such as “85 of 85”, and why that is fewer than the combined number.
+
+### Security
+
+- **The upload of a picture was attacked on a local copy before its release.** The Security page lists what was tried and what was found.
+
 ## [1.0.92] - 2026-12-30
 
 ### Added
