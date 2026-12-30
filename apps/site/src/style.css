@@ -99,6 +99,19 @@ h3 { font-size: 1.1875rem; font-weight: 800; letter-spacing: -0.01em; margin-bot
 
 /* The opening: a solid block beside an outlined one, as on the sister sites. */
 .hero { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 2rem; padding: 1rem 0 3rem; }
+/* The totals of the project's own installation (static/figures.js), in the look of the app's sign-in page. */
+.figures { margin: 1rem 0 clamp(2.5rem, 5vw, 4rem); padding: 0; border: 0; }
+.figures[hidden] { display: none; }
+.figures h2 { margin: 0 0 0.75rem; font-family: var(--sans); font-weight: 800; font-size: clamp(2rem, 4.2vw, 3.5rem); line-height: 1; letter-spacing: -0.045em; }
+.figures-lede { margin: 0 0 clamp(1.75rem, 3vw, 2.75rem); }
+.figures ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(2rem, 4vw, 3.25rem) 2rem; }
+.figures li { margin: 0; border-top: 4px solid currentColor; padding-top: 0.9rem; }
+.figures .big { margin: 0 0 1.1rem; max-width: none; color: var(--fg); font-family: var(--sans); font-weight: 800; font-size: clamp(2.75rem, 5.8vw, 5rem); line-height: 1; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.figures .of { color: var(--muted); font-weight: 400; }
+.figures h3 { margin: 0 0 0.4rem; font-family: var(--sans); font-size: 1.1875rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.35; }
+.figures li p:last-child { margin: 0; color: var(--muted); font-size: 1rem; max-width: 44ch; }
+@media (max-width: 62rem) { .figures ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 40rem) { .figures ul { grid-template-columns: minmax(0, 1fr); } }
 .block { background: var(--block); color: var(--on-block); padding: clamp(1.5rem, 3vw, 2.5rem); display: flex; flex-direction: column; }
 .block .label { color: var(--on-block); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; margin-bottom: 2rem; }
 .block h1 { font-family: var(--display); font-weight: 400; font-size: clamp(2.25rem, 5.4vw, 4.5rem); line-height: 0.95; letter-spacing: -0.04em; margin-bottom: 2rem; }

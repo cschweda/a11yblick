@@ -15,6 +15,8 @@ const busy = ref(false);
 const errorBox = ref<HTMLElement | null>(null);
 
 async function submit() {
+  // The sixth digit sends the code; Enter pressed right after it must not send it again.
+  if (busy.value) return;
   busy.value = true;
   error.value = "";
   try {
@@ -76,8 +78,8 @@ function startAgain() {
           <div class="field">
             <label for="code">{{ backup ? "Backup code" : "Code from your authenticator app" }}</label>
             <input v-if="backup" id="code" ref="codeBox" key="backup" v-model="code" class="inp full" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="40" aria-describedby="code-hint" />
-            <CodeBoxes v-else id="code" ref="codeBox" key="app" v-model="code" describedby="code-hint" />
-            <p id="code-hint" class="hint">{{ backup ? "One of the codes you kept when you set up two-step sign-in. Each works once." : "The 6 digits the app shows for a11yblick now. They change every 30 seconds." }}</p>
+            <CodeBoxes v-else id="code" ref="codeBox" key="app" v-model="code" describedby="code-hint" :busy="busy" @full="submit" />
+            <p id="code-hint" class="hint">{{ backup ? "One of the codes you kept when you set up two-step sign-in. Each works once." : "The 6 digits the app shows for a11yblick now. They change every 30 seconds. The code is sent as soon as the sixth digit is typed." }}</p>
           </div>
           <div><UButton type="submit" size="lg" :disabled="busy">Sign in</UButton></div>
           <div style="display: flex; flex-wrap: wrap; gap: 1.25rem">
