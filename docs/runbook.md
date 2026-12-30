@@ -134,7 +134,9 @@ Everyone sets up two-step sign-in within 72 hours of getting an account. After t
 
 Somebody typed that person’s right password with a wrong code 100 times in 30 days. The password is known to somebody else. Nobody got in with it: the code was never right. Tell the person, by telephone or face to face, make a link for a new password as above, and tell them to change that password wherever else they use it.
 
-### Someone got “Your a11yblick account was signed in to from a new network”
+### Someone got an email about their own account
+
+There are six: the account was made with an invitation; it was signed in to from a new network; an authenticator app, a password or backup codes were set for it; or somebody typed its right password and gave no right code. In the last case nobody got in, and the password is known to somebody: it has to be changed, wherever else it is used too.
 
 Ask whether it was them: a phone, a home connection or a trip has a network address of its own. If it was not, they change their password at once under **Your account**, which signs out everyone else in that account. If they cannot, disable the account (**Admin → People**). Then read **Admin → Audit log** for what was done in their name since that sign-in. The message never has a link in it; one that has is a false one.
 

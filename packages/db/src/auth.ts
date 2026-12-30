@@ -1,4 +1,5 @@
 import config from "../../../a11yblick.config.ts";
+import { signedInAfterAll, tellOwner } from "./owner-mail.ts";
 import { argon2, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { isIP } from "node:net";
@@ -413,7 +414,7 @@ export function noticesSeen(db: Db): void {
  * over: a change begun before a link for a new password was used would
  * otherwise undo what the link did.
  */
-export async function setPassword(db: Db, userId: number, password: string, options: { keepSession?: Session } = {}): Promise<void> {
+export async function setPassword(db: Db, userId: number, password: string, options: { keepSession?: Session; /** where it is done from: the owner is told */ ip?: string } = {}): Promise<void> {
   const user = getUser(db, userId);
   if (!user) throw new Error("No such user.");
   const problems = passwordProblems(password, user);
@@ -426,6 +427,7 @@ export async function setPassword(db: Db, userId: number, password: string, opti
     db.prepare("delete from login_state where email = ?").run(user.email);
     endAllSessions(db, userId, options.keepSession ? { except: options.keepSession.id } : {});
     endResets(db, userId, iso());
+    if (options.ip !== undefined) tellOwner(db, userId, "password", options.ip);
   });
 }
 
@@ -614,10 +616,15 @@ export function networkOf(ip: string): string {
   return `${groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(":")}::/64`;
 }
 
-/** Whether this person has signed in, or set up two-step sign-in, from this network lately. An attempt that failed does not count. */
-function usedFrom(db: Db, userId: number, network: string, now: Date): boolean {
+/**
+ * Whether this person has signed in, or made their account, from this network
+ * lately. An attempt that failed does not count, nor does a phone set up there:
+ * a session copied from somewhere else can do that. What was before the present
+ * password does not count either: whoever used the old one is not known by it.
+ */
+export function usedFrom(db: Db, userId: number, network: string, now: Date): boolean {
   const since = iso(new Date(now.getTime() - config.accounts.signIn.networkKnownDays * 86_400_000));
-  const from = db.prepare("select distinct ip from audit_log where user_id = ? and action in ('sign-in', 'two-step.on', 'two-step.another-phone') and at >= ?").all(userId, since) as { ip: string | null }[];
+  const from = db.prepare("select distinct ip from audit_log where user_id = ? and action in ('sign-in', 'invitation.accepted', 'setup.completed') and at >= max(?, (select password_changed_at from users where id = ?))").all(userId, since, userId) as { ip: string | null }[];
   return from.some((row) => networkOf(row.ip ?? "") === network);
 }
 
@@ -735,10 +742,12 @@ export async function login(db: Db, input: { email: string; password: string; ip
       const since = iso(new Date(now.getTime() - LOGIN.windowMinutes * 60_000));
       const from = db.prepare("select distinct ip from audit_log where action = 'sign-in.code-asked' and user_id = ? and at >= ?").all(account.id, since) as { ip: string | null }[];
       if (!from.some((row) => networkOf(row.ip ?? "") === network)) audit(db, { userId: account.id, actor: email, action: "sign-in.code-asked", detail: { step: "the password was right, and no code was given yet" }, ip });
+      if (!usedFrom(db, account.id, network, now)) tellOwner(db, account.id, "password-typed", ip, now);
       return { ok: false, reason: "code-needed" };
     }
     const used = asksForCode ? useCode(db, account.id, input.code!, now) : null;
     if (!right || (asksForCode && !used)) {
+      if (known && !usedFrom(db, account.id, network, now)) tellOwner(db, account.id, "password-typed", ip, now);
       if (right && wrongCode(db, account.id, now)) {
         // Somebody who knows this password has been guessing codes for days. It stops working for good, as a password
         // nobody knows would: the owner gets a link for a new one. Who is signed in stays so.
@@ -759,6 +768,9 @@ export async function login(db: Db, input: { email: string; password: string; ip
     db.prepare("delete from login_state where email = ?").run(email);
     db.prepare("update login_attempts set ok = 1 where id = ?").run(reserved.attempt);
     const newNetwork = !usedFrom(db, account.id, network, now);
+    signedInAfterAll(db, account.id, network);
+    // In the same step as the session: there is none without its message.
+    if (newNetwork) tellOwner(db, account.id, "sign-in", ip, now);
     const session = createSession(db, account.id, { ip, userAgent: input.userAgent ?? null }, now);
     audit(db, { userId: account.id, actor: email, action: "sign-in", ...(used ? { detail: { with: used === "app" ? "password and a code from the app" : "password and a backup code" } } : {}), ip });
     return { ok: true, ...session, user: getUser(db, account.id)!, newNetwork };
@@ -942,7 +954,7 @@ export function resetFor(db: Db, token: string | undefined | null, now: Date = n
  * lifted. It signs nobody in, and leaves two-step sign-in as it is: whoever
  * holds the link alone does not get past the second step.
  */
-export async function resetPassword(db: Db, token: string, password: string, now: Date = new Date()): Promise<User> {
+export async function resetPassword(db: Db, token: string, password: string, now: Date = new Date(), ip: string | null = null): Promise<User> {
   const first = resetFor(db, token, now);
   if (!first) throw new Error(RESET_INVALID);
   const problems = passwordProblems(password, first);
@@ -959,7 +971,8 @@ export async function resetPassword(db: Db, token: string, password: string, now
     if (user.two_step !== 1) openSetup(db, user.id, now);
     db.prepare("delete from login_state where email = ?").run(user.email);
     endAllSessions(db, user.id);
-    audit(db, { userId: user.id, actor: user.email, action: "account.password-reset", target: `user:${user.id}` });
+    audit(db, { userId: user.id, actor: user.email, action: "account.password-reset", target: `user:${user.id}`, ip });
+    tellOwner(db, user.id, "password", ip, now);
     return user;
   });
 }
@@ -967,7 +980,7 @@ export async function resetPassword(db: Db, token: string, password: string, now
 const INVITATION_INVALID = "This invitation link is not valid. It may have expired or been used already. Ask for a new one.";
 
 /** Accept an invitation: the account is created and the link stops working. */
-export async function acceptInvitation(db: Db, token: string, input: { name: string; password: string }, now: Date = new Date()): Promise<User> {
+export async function acceptInvitation(db: Db, token: string, input: { name: string; password: string }, now: Date = new Date(), ip: string | null = null): Promise<User> {
   const first = invitationFor(db, token, now);
   if (!first) throw new Error(INVITATION_INVALID);
   // The slow part comes first and writes nothing. A refused password leaves
@@ -981,7 +994,9 @@ export async function acceptInvitation(db: Db, token: string, input: { name: str
     if (!invitation || invitation.email !== prepared.email) throw new Error(INVITATION_INVALID);
     db.prepare("update invitations set accepted_at = ? where id = ?").run(iso(now), invitation.id);
     const user = insertUser(db, { ...prepared, role: invitation.role, title: invitation.title }, JSON.parse(invitation.site_ids) as number[], accessEnd(invitation.access_days, now), now);
-    audit(db, { userId: user.id, actor: user.email, action: "invitation.accepted", target: `user:${user.id}` });
+    audit(db, { userId: user.id, actor: user.email, action: "invitation.accepted", target: `user:${user.id}`, ip });
+    // To the address that was invited: somebody else may have had the link.
+    tellOwner(db, user.id, "account", ip, now);
     return user;
   });
 }
@@ -1020,7 +1035,7 @@ export function setupTokenValid(db: Db, token: string | undefined | null, now: D
 }
 
 /** Create the first admin and destroy the token. */
-export async function completeSetup(db: Db, token: string, input: { email: string; name: string; password: string }, now: Date = new Date()): Promise<User> {
+export async function completeSetup(db: Db, token: string, input: { email: string; name: string; password: string }, now: Date = new Date(), ip: string | null = null): Promise<User> {
   const invalid = "This setup link is not valid. It works once, for 60 minutes. Restart the web container to get a new one.";
   if (!setupTokenValid(db, token, now)) throw new Error(invalid);
   const prepared = await prepareUser({ ...input, role: "superadmin" });
@@ -1030,7 +1045,7 @@ export async function completeSetup(db: Db, token: string, input: { email: strin
     if (!setupTokenValid(db, token, now)) throw new Error(invalid);
     db.prepare("update setup_token set used_at = ? where id = 1").run(iso(now));
     const user = insertUser(db, prepared, [], null, now);
-    audit(db, { userId: user.id, actor: user.email, action: "setup.completed", target: `user:${user.id}` });
+    audit(db, { userId: user.id, actor: user.email, action: "setup.completed", target: `user:${user.id}`, ip });
     return user;
   });
 }
@@ -1085,4 +1100,6 @@ export type { NewNote, Note, NoteAbout, NoteEntry, NoteOutcome, NotesCheck, Note
 export { ownFileServers, setOwnFileServers } from "./file-servers.ts";
 export { beginRebuild, buildEnded, buildsLeft, rebuildPlaces, cancelRebuild, rebuildsWaiting, forgetRebuilds, keepRebuild, rebuildHook, rebuildOf, rebuildProject, removeRebuildHook, rebuildsUnderWay, setRebuildHook } from "./rebuilds.ts";
 export type { BuildLeft, Rebuild } from "./rebuilds.ts";
+export { ownerMailDone, ownerMailDue, pruneOwnerMail, tellOwner } from "./owner-mail.ts";
+export type { OwnerMailDue, OwnerMailKind } from "./owner-mail.ts";
 export { beginTwoStep, carrySignInState, codeAt, confirmTwoStep, endTwoStep, mustSetUpTwoStep, newBackupCodes, setupOver, signInState, twoStepAddress, twoStepState, useCode } from "./two-step.ts";

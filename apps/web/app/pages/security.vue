@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ACCOUNT, BRIEF, standing } from "../../../../security/account";
+import { ACCOUNT, addendumTitle, BRIEF, fixedIn, standing } from "../../../../security/account";
 import type { ScoreThen } from "@a11yblick/db";
-import type { Account, Between } from "../../../../security/account";
+import type { Account, Addendum, Between } from "../../../../security/account";
 
 // Where each finding was, as the file in the public source.
 const source = useSource();
@@ -15,7 +15,7 @@ const isPath = (file: string) => /^[\w@.\-\[\]/]+(\.[a-z]+|\/(Caddyfile|Dockerfi
 useHead({ title: "Security · a11yblick" });
 interface Finding { id: string; severity: string; title: string; finding: string; mitigation: string; status: string; where: string }
 interface Assessment { purpose: { lead: string; points: { title: string; what: string; where: string }[]; limit: string }; summary: string; strengths: { title: string; what: string; where: string }[]; concerns: { concern: string; answer: string }[]; watch: { title: string; now: string; next: string }[] }
-interface Audit { id: string; date: string; number: number; title: string; audited: string; fixed: string | null; fixedAt?: string; scope: string; method: string; result: string; findings: Finding[]; held: string[]; brief: string[]; account: Account; sites: ScoreThen[]; assessment?: Assessment }
+interface Audit { id: string; date: string; number: number; title: string; audited: string; fixed: string | null; fixedAt?: string; scope: string; method: string; result: string; findings: Finding[]; held: string[]; brief: string[]; account: Account; addendum?: Addendum; sites: ScoreThen[]; assessment?: Assessment }
 const { data } = await usePageData<{ audits: Audit[]; between: Between<Finding>[] }>("/api/security");
 const count = (a: Audit, severity: string) => a.findings.filter((f) => f.severity === severity).length;
 const open = (a: Audit) => a.findings.filter((f) => f.status === "Open").length;
@@ -95,6 +95,10 @@ const openSerious = computed(() => stillOpen.value.filter((f) => f.severity === 
           <AuditStamp :audit="which(a)" :date="day(a.date)" :at="a.fixedAt" />
           <p><strong>{{ standing(a.findings) }}</strong></p>
           <p v-for="(text, n) in a.brief" :key="n"><strong>{{ BRIEF[n] }}.</strong> {{ text }}</p>
+          <template v-if="a.addendum">
+            <h4>{{ addendumTitle(a.addendum, a.findings) }}</h4>
+            <p v-for="text in a.addendum.brief" :key="text">{{ text }}</p>
+          </template>
           <h4>The websites on that date</h4>
           <template v-if="a.sites.length">
             <div class="twocol then">
@@ -136,7 +140,7 @@ const openSerious = computed(() => stillOpen.value.filter((f) => f.severity === 
                 <tr v-for="f in a.findings" :key="f.id">
                   <td class="mono">{{ f.id }}</td>
                   <td class="nowrap">{{ f.severity }}</td>
-                  <th scope="row" class="wide"><span style="font-weight: 700">{{ f.title }}.</span> <span style="font-weight: 400">{{ f.finding }}</span><div class="small mono" style="font-weight: 400; overflow-wrap: anywhere"><template v-for="(file, n) in files(f.where)" :key="file">{{ n ? ", " : "" }}<a v-if="isPath(file)" :href="source(file, a.fixed ?? undefined)" rel="noreferrer">{{ file }}</a><template v-else>{{ file }}</template></template></div></th>
+                  <th scope="row" class="wide"><span style="font-weight: 700">{{ f.title }}.</span> <span style="font-weight: 400">{{ f.finding }}</span><div class="small mono" style="font-weight: 400; overflow-wrap: anywhere"><template v-for="(file, n) in files(f.where)" :key="file">{{ n ? ", " : "" }}<a v-if="isPath(file)" :href="source(file, fixedIn(a, f.id))" rel="noreferrer">{{ file }}</a><template v-else>{{ file }}</template></template></div></th>
                   <td class="wide">{{ f.mitigation }}</td>
                   <td class="nowrap finding-status" :data-status="f.status">{{ f.status }}</td>
                 </tr>
@@ -183,6 +187,16 @@ const openSerious = computed(() => stillOpen.value.filter((f) => f.severity === 
           </template>
           <h4>Attacks that did not succeed</h4>
           <ul class="plainlist twocol tight"><li v-for="line in a.held" :key="line">{{ line }}</li></ul>
+          <template v-if="a.addendum">
+            <h4>{{ addendumTitle(a.addendum, a.findings) }}</h4>
+            <p>Audited: commit <a :href="commit(a.addendum.audited)" rel="noreferrer" class="mono">{{ a.addendum.audited }}</a>; fixes in <a :href="commit(a.addendum.fixed)" rel="noreferrer" class="mono">{{ a.addendum.fixed }}</a>, committed <AppTime :at="a.addendum.fixedAt" />, version {{ a.addendum.version }}.</p>
+            <div class="twocol">
+              <div><h5>Scope</h5><p>{{ a.addendum.scope }}</p></div>
+              <div><h5>Method</h5><p>{{ a.addendum.method }}</p></div>
+            </div>
+            <h5>Attacks that did not succeed</h5>
+            <ul class="plainlist twocol tight"><li v-for="line in a.addendum.held" :key="line">{{ line }}</li></ul>
+          </template>
         </details>
       </div>
     </details>

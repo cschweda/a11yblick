@@ -1,7 +1,7 @@
 import type { H3Event } from "h3";
 import config from "../../../../a11yblick.config.ts";
 import { core } from "./core";
-import { clearSessionCookie, fail, record, sessionOf, text } from "./http";
+import { clearSessionCookie, clientIp, fail, record, sessionOf, text } from "./http";
 
 const MAX_WRONG: number = config.accounts.passwordChange.maxWrong;
 const WINDOW_MS = config.accounts.passwordChange.windowMinutes * 60_000;
@@ -49,7 +49,14 @@ export async function confirmPerson(event: H3Event, given: { password: string; c
   // A code is looked at, and so used up, only after a right password.
   if (given.code !== undefined) {
     const code = given.code;
-    await confirmCode(event, () => auth.useCode(accounts, userId, code), "That code is not right, or was used already. Wait for the next one in your app, and type that.");
+    const ip = clientIp(event);
+    const look = () => {
+      const used = auth.useCode(accounts, userId, code);
+      // The right password and no right code, in a session that may have been copied: as at the sign-in page.
+      if (!used && !auth.usedFrom(accounts, userId, auth.networkOf(ip), new Date())) auth.tellOwner(accounts, userId, "password-typed", ip);
+      return used;
+    };
+    await confirmCode(event, look, "That code is not right, or was used already. Wait for the next one in your app, and type that.");
   }
 }
 

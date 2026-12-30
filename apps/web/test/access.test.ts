@@ -1934,6 +1934,18 @@ describe("a sign-in from a network the account has not used", () => {
       for (const m of mails()) expect(m.text).not.toMatch(/https?:|evil/);
       const noted = own.prepare("select ip, detail from audit_log where action = 'sign-in.new-network' order by id").all() as { ip: string; detail: string }[];
       expect(noted.map((n) => [n.ip, JSON.parse(n.detail)])).toEqual([["198.51.100.7", { emailed: true }], ["198.51.100.8", { emailed: true }]]);
+      // A session copied to another network: no sign-in, so what is done with it has to be told by itself.
+      const user = own.prepare("select id from users").get() as { id: number };
+      const { secret } = auth.beginTwoStep(own, user.id);
+      const codes = auth.confirmTwoStep(own, user.id, auth.codeAt(secret, new Date()))!;
+      const copied = auth.createSession(own, user.id, { ip: "198.51.100.7" });
+      const post = (path: string, body: unknown) => fetch(`http://localhost:${at}${path}`, { method: "POST", headers: { "content-type": "application/json", origin: `http://localhost:${at}`, "x-a11yblick": "1", "x-csrf-token": copied.csrf, cookie: `__Host-a11yblick_session=${copied.token}`, "x-forwarded-for": "203.0.113.66" }, body: JSON.stringify(body) }).then((r) => r.status);
+      expect(await post("/api/auth/two-step", { do: "codes", password, code: codes[0] })).toBe(200);
+      const [spare] = auth.newBackupCodes(own, user.id);
+      expect(await post("/api/auth/account", { currentPassword: password, code: spare, newPassword: "another lantern 77 gravel meadow" })).toBe(200);
+      const all = () => readFileSync(box, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as { subject: string; text: string }).filter((m) => m.text.includes("203.0.113.66")).map((m) => m.subject);
+      for (let i = 0; i < 50 && all().length < 2; i++) await new Promise((done) => setTimeout(done, 100));
+      expect(all()).toEqual(["New backup codes were made for your a11yblick account", "The password of your a11yblick account was changed"]);
     } finally {
       const gone = new Promise((done) => second.once("exit", done));
       if (second.exitCode === null && second.signalCode === null) {

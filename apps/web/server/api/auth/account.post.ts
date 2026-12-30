@@ -1,6 +1,7 @@
 import { codeIfOn, confirmPerson } from "../../utils/confirm";
 import { core } from "../../utils/core";
-import { attempt, oneOf, record, sessionOf, text } from "../../utils/http";
+import { attempt, clientIp, oneOf, record, sessionOf, text } from "../../utils/http";
+import { tellOwners } from "../../utils/sign-in-mail";
 
 // Changes to one's own account: name, theme, time zone, password.
 export default defineEventHandler(async (event) => {
@@ -21,8 +22,9 @@ export default defineEventHandler(async (event) => {
     const userId = session.user.id;
     await confirmPerson(event, { password: text(body.currentPassword, 1000), code: await codeIfOn(event, body.code) });
     // Every other session of this account ends; this one stays.
-    await attempt(() => auth.setPassword(accounts, userId, text(body.newPassword, 1000), { keepSession: session }));
+    await attempt(() => auth.setPassword(accounts, userId, text(body.newPassword, 1000), { keepSession: session, ip: clientIp(event) }));
     await record(event, "account.password-changed", `user:${userId}`);
+    tellOwners();
   }
   return { ok: true };
 });

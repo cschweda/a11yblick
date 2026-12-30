@@ -1,7 +1,9 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import config from "../../../a11yblick.config.ts";
+import { networkOf, usedFrom } from "./auth.ts";
 import { transaction } from "./open.ts";
 import type { Db } from "./open.ts";
+import { tellOwner } from "./owner-mail.ts";
 
 // Two-step sign-in (design §10.2): a code from an authenticator app, asked
 // for after the password. It is the open standard every such app follows
@@ -76,7 +78,7 @@ export function beginTwoStep(db: Db, userId: number, now: Date = new Date(), opt
  * phone. Returns the backup codes, to be shown once; null when the code is
  * not right, or the set-up was begun too long ago.
  */
-export function confirmTwoStep(db: Db, userId: number, code: string, now: Date = new Date()): string[] | null {
+export function confirmTwoStep(db: Db, userId: number, code: string, now: Date = new Date(), /** where it is done from: the owner is told */ ip?: string): string[] | null {
   return transaction(db, () => {
     const typed = code.replace(/\s+/g, "");
     const first = db.prepare("select secret, last_step from two_step where user_id = ? and confirmed_at is null and created_at > ?").get(userId, setupEnds(now)) as { secret: string; last_step: number } | undefined;
@@ -85,17 +87,21 @@ export function confirmTwoStep(db: Db, userId: number, code: string, now: Date =
     const step = row ? stepMatching(row, typed, now) : null;
     if (!row || step === null) return null;
     db.prepare("update two_step set secret = ?, confirmed_at = ?, last_step = ?, next_secret = null, next_created_at = null where user_id = ?").run(row.secret, now.toISOString(), step, userId);
+    // The very first phone, where the account was made or signed in to, is no news to its owner. Any other is.
+    const second = !first || db.prepare("select 1 from audit_log where user_id = ? and action = 'two-step.on' limit 1").get(userId) !== undefined;
+    if (ip !== undefined && (second || !usedFrom(db, userId, networkOf(ip), now))) tellOwner(db, userId, "phone", ip, now);
     return newBackupCodes(db, userId);
   });
 }
 
 /** A new set of backup codes; the old ones stop working. Only their hashes are kept. */
-export function newBackupCodes(db: Db, userId: number): string[] {
+export function newBackupCodes(db: Db, userId: number, /** where it is asked from: the owner is told */ ip?: string): string[] {
   // 80 bits each: past guessing, even for someone who holds the hashes.
   const codes = Array.from({ length: BACKUP_CODES }, () => base32(randomBytes(10)).toLowerCase());
   transaction(db, () => {
     db.prepare("delete from backup_codes where user_id = ?").run(userId);
     for (const code of codes) db.prepare("insert into backup_codes (user_id, code_hash) values (?, ?)").run(userId, sha256(code));
+    if (ip !== undefined) tellOwner(db, userId, "codes", ip);
   });
   return codes.map((code) => code.match(/.{4}/g)!.join("-"));
 }

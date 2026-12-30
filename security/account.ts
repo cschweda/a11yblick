@@ -14,6 +14,15 @@ export const ACCOUNT: { part: "found" | "fixed" | "left" | "app" | "record" | "u
 /** What is shown of an audit before anything is opened: three short paragraphs, each under its lead. */
 export type Brief = [string, string, string];
 export const BRIEF = ["Found and done", "How the app stood", "The websites’ scores"] as const;
+/**
+ * Something audited later and added to an audit. Its findings stand in that audit's list, from number `first` on;
+ * what the audit itself said is left as it was written.
+ */
+export interface Addendum { date: string; title: string; first: string; version: string; audited: string; fixed: string; fixedAt: string; brief: string[]; scope: string; method: string; held: string[] }
+/** Its heading, with the numbers of its findings. */
+export const addendumTitle = (a: Addendum, findings: { id: string }[]): string => `Addendum: ${a.title} (findings ${a.first} to ${findings.at(-1)!.id})`;
+/** The commit that holds the fix of this finding: the addendum's own for one that it added. */
+export const fixedIn = (audit: { fixed: string | null; addendum?: Addendum }, id: string): string | undefined => (audit.addendum && Number(id) >= Number(audit.addendum.first) ? audit.addendum.fixed : (audit.fixed ?? undefined));
 /** Security faults found and corrected outside an audit, with what was done about each. */
 export interface Between<F> { id: string; date: string; title: string; version: string; fixed: string; fixedAt: string; brief: string[]; findings: F[] }
 /** Where each finding stands, counted, those not fixed by number. */

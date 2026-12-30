@@ -3,7 +3,8 @@ import { AlertMailer, ChangeWatch, SilenceWatch } from "../utils/alert-mail";
 import { keepBackups } from "../utils/backups";
 import { opened } from "../utils/core";
 import { mailConfigured, sendMail } from "../utils/mail";
-import { appAddress } from "../utils/help";
+import { appAddress, helpDesk } from "../utils/help";
+import { OwnerMailer, setOwnerMailer, tellOwners } from "../utils/sign-in-mail";
 import { keepRecordChecked } from "../utils/record-check";
 import { stampPage } from "../utils/nonce";
 import { start } from "../utils/start";
@@ -82,6 +83,7 @@ export default defineNitroPlugin(async (nitro) => {
     if (jobs.size) doJobs();
     try {
       auth.pruneSessions(accounts);
+      auth.pruneOwnerMail(accounts);
       // The ledger's newest hash, noted where the worker cannot reach (design §9.1).
       auth.ledgerCheckpoint(accounts, lib.ledgerHead(scanDb()));
       lib.purgeDeletedSites(db);
@@ -131,6 +133,10 @@ export default defineNitroPlugin(async (nitro) => {
   };
   const watchAlerts = setInterval(() => void lookOut().catch((error: unknown) => say({ event: "alerts-not-looked-at", reason: error instanceof Error ? error.message : String(error) })), config.mail.alerts.lookEverySeconds * 1000);
   watchAlerts.unref();
+  // What the owners of accounts are to be told: what waited, and what failed before.
+  setOwnerMailer(new OwnerMailer({ due: () => auth.ownerMailDue(accounts), done: (id, sent) => auth.ownerMailDone(accounts, id, sent), send: (mail) => sendMail(mail), help: helpDesk }));
+  const watchOwners = setInterval(tellOwners, config.accounts.ownerMail.lookEverySeconds * 1000);
+  watchOwners.unref();
   // What a screen reader said on these pages, when the instance has a Voicecap address.
   const listen = async () => {
     try {
@@ -156,6 +162,7 @@ export default defineNitroPlugin(async (nitro) => {
     clearTimeout(firstReading);
     clearInterval(tidy);
     clearInterval(watchAlerts);
+    clearInterval(watchOwners);
     endBackups();
     endRecord();
   });

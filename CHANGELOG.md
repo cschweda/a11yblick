@@ -6,6 +6,18 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.90] - 2026-12-29
+
+### Security
+
+- **The email to an account’s owner was attacked and corrected,** the day it was built. The findings are an addendum to the thirteenth security audit.
+- **The owner is also told when an authenticator app, a password or backup codes were set for the account.** With a copied session, the password and a code, somebody could set up a phone of their own without a sign-in, and so without an email; and could sign in from the same place later, also without one. The address of an invitation is told when the account is made.
+- **An email that the mail service does not take is tried again,** for most of a day. It was sent once, and lost if the service was down at that moment. It is written down in the same step as what it tells of, so a restart loses none, and it has a key by which the service sends it only once.
+- **The owner is told when somebody gave the right password from a new network and no right code.** It was in the audit log only. The message waits 15 minutes, and is not sent when the sign-in was finished.
+- **A changed password makes every network new again,** so an intruder’s is not a known one afterwards.
+- **There is a most for a day:** 10 messages of one kind for one account. The last says so.
+- A server time zone that the program does not know no longer stops the emails, nor the CSV files.
+
 ## [1.0.89] - 2026-12-29
 
 ### Added

@@ -21,6 +21,9 @@ describe("email through Resend", () => {
     let seen: { url: string; init: RequestInit } | null = null;
     const out = await sendMail(mail, { env, fetch: (async (url: string, init: RequestInit) => ((seen = { url, init }), new Response(JSON.stringify({ id: "1" }), { status: 200 }))) as unknown as typeof fetch });
     expect(out).toEqual({ sent: true, why: null });
+    expect(seen!.init.headers).not.toHaveProperty("idempotency-key");
+    await sendMail({ ...mail, key: "owner-mail/1" }, { env, fetch: (async (url: string, init: RequestInit) => ((seen = { url, init }), new Response("{}"))) as unknown as typeof fetch });
+    expect(seen!.init.headers).toHaveProperty("idempotency-key", "owner-mail/1");
     expect(seen!.url).toBe("https://api.resend.com/emails");
     expect((seen!.init.headers as Record<string, string>).authorization).toBe("Bearer re_test_key_not_real");
     const body = JSON.parse(seen!.init.body as string) as Record<string, unknown>;
