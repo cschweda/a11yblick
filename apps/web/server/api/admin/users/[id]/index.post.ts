@@ -36,6 +36,7 @@ export default defineEventHandler(async (event) => {
   }
   const change: Parameters<typeof auth.updateUser>[2] = {};
   if (typeof body.name === "string") change.name = text(body.name, 120);
+  if (typeof body.title === "string") change.title = text(body.title, 200);
   const role = oneOf(body.role, ["superadmin", "admin", "editor", "viewer"] as const);
   if (role && !auth.mayManage(session.user.role, role)) return fail(403, "Only a superadmin can make someone an admin or a superadmin.");
   if (role) change.role = role;
@@ -52,6 +53,6 @@ export default defineEventHandler(async (event) => {
     change.siteIds = body.siteIds.filter((id): id is number => Number.isInteger(id) && real.has(id as number));
   }
   const after = await attempt(() => auth.updateUser(accounts, userId, change));
-  await record(event, "user.changed", `user:${userId}`, { email: before.email, ...(role && role !== before.role ? { role: `${before.role} → ${role}` } : {}), ...(change.disabled !== undefined ? { disabled: change.disabled } : {}), ...(change.siteIds ? { sites: change.siteIds } : {}), ...(after.access_until !== before.access_until ? { accessUntil: after.access_until ?? "no end" } : {}) });
+  await record(event, "user.changed", `user:${userId}`, { email: before.email, ...(role && role !== before.role ? { role: `${before.role} → ${role}` } : {}), ...(after.title !== before.title ? { title: after.title ?? "none" } : {}), ...(change.disabled !== undefined ? { disabled: change.disabled } : {}), ...(change.siteIds ? { sites: change.siteIds } : {}), ...(after.access_until !== before.access_until ? { accessUntil: after.access_until ?? "no end" } : {}) });
   return { ok: true, user: after };
 });

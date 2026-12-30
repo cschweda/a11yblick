@@ -9,7 +9,6 @@ const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: 
   const query = new URLSearchParams(Object.entries(route.query).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : [])));
   return `/api/sites/${id}/approvals${query.size ? `?${query}` : ""}`;
 });
-const mayDownload = useMayDownload();
 const start = computed(() => (Math.max(1, Number(route.query.page ?? 1) || 1) - 1) * data.value.pageSize);
 const csv = computed(() => `/api/sites/${id}/export/manual-approvals.csv${typeof route.query.by === "string" ? `?by=${encodeURIComponent(route.query.by)}` : ""}`);
 const decision = (a: Approval) => (a.kind === "pass" ? "Judged a pass" : "Marked a false positive");
@@ -27,7 +26,7 @@ const covers = (a: Approval) => `${plural(a.elements, "element")} on ${plural(a.
 
 <template>
   <div>
-    <SiteHead :site="data.site" title="Manual approvals" />
+    <SiteHead :site="data.site" title="Manual approvals" :files="[{ to: csv, label: 'Download every element approved' }]" />
     <template v-if="data.one">
       <p class="noprint"><NuxtLink :to="{ query: {} }">All manual approvals</NuxtLink></p>
       <section class="section panel" aria-labelledby="act-h">
@@ -65,7 +64,6 @@ const covers = (a: Approval) => `${plural(a.elements, "element")} on ${plural(a.
           <p style="margin-top: 0">An approval is a person’s decision that something the engines questioned or reported is not a failure. It is either a question in Needs review judged a pass, or a reported failure marked as a false positive. Each row is one decision, with the account that made it and the date and time set by the server.</p>
           <p style="margin-top: 0">The list shows the approvals that stand on <AppTime :at="data.at" />. One that a person took back is not listed; administrators find it in the audit log. Pages set aside and results judged a failure are listed under <NuxtLink :to="`${sitePath(id)}/evidence`">For auditors</NuxtLink>.</p>
         </div>
-        <p v-if="mayDownload && data.list.total" class="noprint" style="margin-bottom: 0"><UButton :to="csv" external download color="neutral" variant="outline">Download every element approved (CSV)</UButton></p>
       </section>
       <div v-if="data.list.people.length > 1" class="filters"><FilterSelect name="by" label="Approved by" all="Anyone" :options="data.list.people.map((p) => ({ value: p, label: p }))" /></div>
       <template v-if="data.list.total">

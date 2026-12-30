@@ -195,7 +195,7 @@ const YOUTUBE: Block[] = [
  * made or chose the content, who may know nothing of this app. For the whole
  * site, or one supplier's content. Null when there is no such content.
  */
-export function othersLetter(db: Db, siteId: number, root: string, options: { host?: string; /** one item published elsewhere, and nothing else */ content?: number; scannedAt?: string | null; timeZone: string; now?: Date; /** where this instance is opened */ app?: string; /** the help desk the instance names */ help?: string | null }): { filename: string; data: Buffer } | null {
+export function othersLetter(db: Db, siteId: number, root: string, options: { host?: string; /** one item published elsewhere, and nothing else */ content?: number; scannedAt?: string | null; timeZone: string; now?: Date; /** where this instance is opened */ app?: string; /** the help desk the instance names */ help?: string | null; helpNote?: string }): { filename: string; data: Buffer } | null {
   const site = db.prepare("select name, base_url from sites where id = ?").get(siteId) as { name: string; base_url: string } | undefined;
   const all = othersReport(db, siteId, root);
   const wanted = (s: { host: string }) => options.content === undefined && (options.host === undefined || s.host === options.host);
@@ -231,7 +231,7 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
     { p: [{ bold: "Website: " }, `${site.name}, `, { link: site.base_url }] },
     { p: [{ bold: "Report made: " }, day(now), ...(options.scannedAt ? [". ", { bold: "Last scan of the website: " }, day(new Date(options.scannedAt))] : []), "."] },
     ...(options.app ? [{ p: [{ bold: "Made with: " }, "a11yblick, ", { link: options.app }, ". Signing in needs an account."] }] : []),
-    ...(options.help ? [{ h: 2 as const, text: "Questions about this report" }, { p: [`If you have questions about any content in this report, please file a ticket with ${options.help}. `, { bold: "Please do not contact the web developer directly." }] }] : []),
+    ...(options.help ? [{ h: 2 as const, text: "Questions about this report" }, { p: [`If you have questions about any content in this report, please file a ticket with ${options.help}. `, { bold: options.helpNote ?? config.notices.help }] }] : []),
     { h: 2, text: "What this report is about" },
     { p: ["Some pages of this website show or link to content that is at another address, such as a story map, a chart, a video or a form. ", "This report lists that content, with its address and the pages that lead to it, and says of each item whether automated tests could be made and what they found. ", fails ? "Some of it fails requirements of the Web Content Accessibility Guidelines (WCAG) 2.1, Level A and AA. Such failures can keep people with disabilities from using it." : "The automated tests recorded no failure in what they could test."] },
     { p: [{ bold: `This content cannot be ${fails ? "fixed" : "changed"} on the website itself. ` }, `Its code comes from the other address. Only whoever made the content, or the company whose tool it was made with, can ${fails ? "fix" : "change"} it.`] },

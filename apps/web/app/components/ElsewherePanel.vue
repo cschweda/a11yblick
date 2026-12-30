@@ -73,7 +73,7 @@ async function tell(c: ElsewhereItem, say: "ours" | "not-ours" | "undecided" | "
                 <div v-if="c.waiting" class="small">{{ plural(c.waiting, "question") }} only a person can answer</div>
                 <div v-if="c.problem" class="small">{{ c.testedAt ? "The last try could not test it" : "Reason" }}: {{ c.problem }}</div>
                 <div v-if="c.testedAt" class="small muted">Tested {{ fmtDate(c.testedAt, zone, "date") }}</div>
-                <div v-if="mayDownload" class="small"><a :href="`/api/sites/${siteId}/others.docx?content=${c.id}`" download>Report to e-mail (Word)<span class="sr-only">: {{ titled(c) }}</span></a></div>
+                <div v-if="mayDownload" style="margin: 0.35rem 0"><DownloadButton small :to="`/api/sites/${siteId}/others.docx?content=${c.id}`" label="Report to e-mail" kind="Word" :about="titled(c)" /></div>
                 <UButton v-if="canEdit && !c.verified && (c.testedAt || c.problem)" size="xs" color="neutral" variant="outline" :loading="busy === c.id" @click="tell(c, 'test-again')">Test again<span class="sr-only">: {{ titled(c) }}</span></UButton>
               </template>
             </td>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-interface U { id: number; email: string; name: string; role: "superadmin" | "admin" | "editor" | "viewer"; disabled_at: string | null; locked_until: string | null; two_step: 0 | 1 | null; two_step_by: string | null; created_at: string; siteIds: number[]; sessions: number | null; access_until: string | null; last_sign_in: string | null; mine: boolean; ended: boolean; daysLeft: number | null }
-interface Inv { id: number; email: string; role: string; site_ids: number[]; created_at: string; expires_at: string; status: string; mine: boolean; access_days: number | null }
+interface U { id: number; email: string; name: string; title: string | null; role: "superadmin" | "admin" | "editor" | "viewer"; disabled_at: string | null; locked_until: string | null; two_step: 0 | 1 | null; two_step_by: string | null; created_at: string; siteIds: number[]; sessions: number | null; access_until: string | null; last_sign_in: string | null; mine: boolean; ended: boolean; daysLeft: number | null }
+interface Inv { id: number; email: string; role: string; site_ids: number[]; created_at: string; expires_at: string; status: string; mine: boolean; access_days: number | null; title: string | null }
 const { data, refresh } = await usePageData<{ me: number; isSuper: boolean; access: { defaultDays: number; leastDays: number; mostDays: number; setupHours: number }; users: U[]; invitations: Inv[]; sites: { id: number; name: string }[] }>("/api/admin/users");
 const error = ref("");
 // Whoever has only the open session, and not the password, gives nobody access.
@@ -15,7 +15,7 @@ const ROLE_MEANS: Record<U["role"], string> = {
   admin: "Admin: every site, adding sites, their settings, full scans, rebuilds, false positives, and the admin screens. Invites and removes editors and auditors. Not other admins, passwords, the public summary, settings of the whole app, webhooks, or deleting a site.",
   superadmin: "Superadmin: everything.",
 };
-const invite = reactive({ email: "", role: "viewer", siteIds: [] as number[], accessDays: data.value.access.defaultDays as number | null });
+const invite = reactive({ email: "", title: "", role: "viewer", siteIds: [] as number[], accessDays: data.value.access.defaultDays as number | null });
 const link = ref<{ link: string; email: string; expiresAt: string; emailed: boolean; emailWhy: string | null } | null>(null);
 // A refusal of an invitation is said beside the button that asked, not at the top of the screen.
 const inviteError = ref("");
@@ -28,6 +28,7 @@ async function sendInvite() {
   try {
     link.value = await sure(() => api("/api/admin/invitations", { method: "POST", body: { ...invite } }));
     invite.email = "";
+    invite.title = "";
     invite.accessDays = data.value.access.defaultDays;
     await refresh();
   } catch (e) {
@@ -48,7 +49,7 @@ async function again(inv: Inv) {
   link.value = null;
   copied.value = false;
   try {
-    link.value = await sure(() => api("/api/admin/invitations", { method: "POST", body: { email: inv.email, role: inv.role, siteIds: inv.site_ids, ...(inv.access_days || data.value.isSuper ? { accessDays: inv.access_days } : {}) } }));
+    link.value = await sure(() => api("/api/admin/invitations", { method: "POST", body: { email: inv.email, title: inv.title ?? "", role: inv.role, siteIds: inv.site_ids, ...(inv.access_days || data.value.isSuper ? { accessDays: inv.access_days } : {}) } }));
     await refresh();
     await nextTick();
     notice.value?.focus();
@@ -87,7 +88,7 @@ async function takeAway(u: U) {
 const giveBack = (u: U) => change(u, { disabled: false, ...(u.ended ? { accessDays: data.value.access.defaultDays } : {}) }, u.ended ? `${u.name} has access again, for ${plural(data.value.access.defaultDays, "day")} from today.` : `${u.name} can sign in again.`);
 
 const editing = ref<number | null>(null);
-const edit = reactive({ name: "", role: "viewer" as U["role"], siteIds: [] as number[], accessDays: "keep" as "keep" | number | null });
+const edit = reactive({ name: "", title: "", role: "viewer" as U["role"], siteIds: [] as number[], accessDays: "keep" as "keep" | number | null });
 // The lengths offered; a superadmin's own number is one of them once typed.
 const temporary = (role: string) => role === "editor" || role === "viewer";
 const roles = computed(() => (["viewer", "editor", "admin", "superadmin"] as const).filter((r) => data.value.isSuper || temporary(r)));
@@ -113,7 +114,7 @@ function open(u: U) {
   reset.value = null;
   resetError.value = "";
   editing.value = u.id;
-  Object.assign(edit, { name: u.name, role: u.role, siteIds: [...u.siteIds], accessDays: "keep" });
+  Object.assign(edit, { name: u.name, title: u.title ?? "", role: u.role, siteIds: [...u.siteIds], accessDays: "keep" });
 }
 async function change(u: U, body: Record<string, unknown>, done: string) {
   error.value = "";
@@ -151,7 +152,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
             <template v-for="(u, nth) in people" :key="u.id">
               <tr :data-shut="!getsIn(u)">
                 <td class="count num">{{ fmtInt(nth + 1) }}</td>
-                <th scope="row"><span class="who-name">{{ u.name }}</span><template v-if="u.id === data.me"> (you)</template><div class="small muted" style="font-weight: 400">{{ u.email }}</div></th>
+                <th scope="row"><span class="who-name">{{ u.name }}</span><template v-if="u.id === data.me"> (you)</template><div v-if="u.title" class="small" style="font-weight: 400">{{ u.title }}</div><div class="small muted" style="font-weight: 400">{{ u.email }}</div></th>
                 <td><span class="who-level" :data-role="u.role">{{ roleWord(u.role) }}</span></td>
                 <td class="small">{{ readsAll(u.role) ? "All sites" : u.siteIds.map(siteName).join(", ") || "None yet" }}</td>
                 <td>
@@ -192,8 +193,9 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
               </tr>
               <tr v-if="editing === u.id">
                 <td colspan="7" style="background: var(--bg-2); padding: 1.25rem">
-                  <form class="form" @submit.prevent="change(u, { name: edit.name, role: edit.role, siteIds: edit.siteIds, ...(temporary(edit.role) && edit.accessDays !== 'keep' ? { accessDays: edit.accessDays } : {}) }, `${u.name} was changed.`)">
+                  <form class="form" @submit.prevent="change(u, { name: edit.name, title: edit.title, role: edit.role, siteIds: edit.siteIds, ...(temporary(edit.role) && edit.accessDays !== 'keep' ? { accessDays: edit.accessDays } : {}) }, `${u.name} was changed.`)">
                     <div class="field"><label :for="`n-${u.id}`">Name</label><input :id="`n-${u.id}`" v-model="edit.name" class="inp full" required /></div>
+                    <div class="field"><label :for="`t-${u.id}`">Title (optional)</label><input :id="`t-${u.id}`" v-model="edit.title" class="inp full" maxlength="80" :aria-describedby="`th-${u.id}`" /><p :id="`th-${u.id}`" class="hint">Shown to them in place of the name of their level. It changes nothing they can do.</p></div>
                     <div class="field"><label :for="`r-${u.id}`">Role</label>
                       <select :id="`r-${u.id}`" v-model="edit.role" class="sel"><option v-for="r in roles" :key="r" :value="r">{{ roleWord(r) }}</option></select></div>
                     <p class="hint" style="max-width: 34rem">{{ ROLE_MEANS[edit.role] }}</p>
@@ -233,6 +235,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
       <div class="col-8">
         <form class="form" @submit.prevent="sendInvite">
           <div class="field"><label for="i-email">Email address</label><input id="i-email" v-model="invite.email" class="inp full" type="email" required autocapitalize="none" /></div>
+          <div class="field"><label for="i-title">Title (optional)</label><input id="i-title" v-model="invite.title" class="inp full" maxlength="80" aria-describedby="i-title-h" /><p id="i-title-h" class="hint">For example, Chief Information Officer. Shown to them in place of the name of their level. It changes nothing they can do.</p></div>
           <div class="field"><label for="i-role">Role</label><select id="i-role" v-model="invite.role" class="sel"><option v-for="r in roles" :key="r" :value="r">{{ roleWord(r) }}</option></select></div>
           <p class="hint" style="max-width: 34rem">{{ ROLE_MEANS[invite.role as U["role"]] }}</p>
           <div v-if="temporary(invite.role)" class="field"><label for="i-days">Access lasts</label>
@@ -260,7 +263,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
           <tbody>
             <tr v-for="(inv, nth) in data.invitations" :key="inv.id">
               <td class="count num">{{ fmtInt(nth + 1) }}</td>
-              <th scope="row">{{ inv.email }}</th><td>{{ roleWord(inv.role) }}</td><td>{{ inv.access_days ? plural(inv.access_days, "day") : "No end date" }}</td><td>{{ inv.status }}</td>
+              <th scope="row">{{ inv.email }}<div v-if="inv.title" class="small muted" style="font-weight: 400">{{ inv.title }}</div></th><td>{{ roleWord(inv.role) }}</td><td>{{ inv.access_days ? plural(inv.access_days, "day") : "No end date" }}</td><td>{{ inv.status }}</td>
               <td><AppTime :at="inv.created_at" format="date" /></td><td><AppTime :at="inv.expires_at" format="date" /></td>
               <td><template v-if="inv.status === 'waiting' && inv.mine"><button type="button" class="linkbutton" @click="again(inv)">Send again<span class="sr-only"> to {{ inv.email }}</span></button> · <button type="button" class="linkbutton" @click="revoke(inv)">Revoke<span class="sr-only"> the invitation for {{ inv.email }}</span></button></template></td>
             </tr>

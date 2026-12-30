@@ -12,7 +12,7 @@ const statuses = computed(() => Object.entries(scan.value.byStatus).filter(([, n
 
 <template>
   <div>
-    <SiteHead :site="data.site" :title="`Scan of ${fmtDate(scan.startedAt, tz)}`" />
+    <SiteHead :site="data.site" :title="`Scan of ${fmtDate(scan.startedAt, tz)}`" :files="[{ to: `/api/sites/${data.site.id}/export/scan.csv?scan=${scan.id}${route.query.status ? `&status=${route.query.status}` : ''}`, label: 'Download the pages of this scan' }]" />
     <section class="section panel">
       <dl class="facts">
         <div><dt>State</dt><dd style="font-weight: 600"><StateWord :value="scan.state" /></dd><dd v-if="scan.pauseReason" class="small">{{ scan.pauseReason }}</dd></div>

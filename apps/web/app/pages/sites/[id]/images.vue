@@ -5,14 +5,13 @@ const id = useSiteId();
 const route = useRoute();
 const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; count: ImagePages; pdfNote: string; total: number; rows: ImageRow[]; pageSize: number }>(`/api/sites/${id}/images`, () => ({ page: route.query.page }));
 const start = useListStart(() => data.value.pageSize);
-const mayDownload = useMayDownload();
 const mayShare = useMayShare();
 const history = computed(() => [...data.value.count.history].reverse().slice(0, 12));
 </script>
 
 <template>
   <div>
-    <SiteHead :site="data.site" title="Images of text" />
+    <SiteHead :site="data.site" title="Images of text" :files="[{ to: `/api/sites/${data.site.id}/export/images-to-fix.csv`, label: 'Download this list' }]" />
     <section class="section panel" aria-labelledby="img-h">
       <h2 id="img-h"><template v-if="!data.count.looked">No scan has looked for these yet</template><template v-else-if="data.count.pages === 0">No pages found with this problem</template><template v-else>{{ fmtInt(data.count.pages) }} of {{ plural(data.count.of, "page") }} {{ data.count.pages === 1 ? "has" : "have" }} an image that a screen reader may not be able to read</template></h2>
       <p v-if="!data.count.looked">The next full scan will.</p>
@@ -29,7 +28,7 @@ const history = computed(() => [...data.value.count.history].reverse().slice(0, 
     <SharePanel v-if="mayShare && data.total" :site-id="id" report="images" title="Send these to the people who can fix them">
       <p>Makes a web page about this site’s images that anyone with its link can read, with no account. It explains why a picture of text shuts people out and how to fix one, then shows each image: a picture of it, the address of every page it is on, what is wrong and what to do.</p>
     </SharePanel>
-    <p v-if="mayDownload && data.total" style="margin: 0 0 0.75rem"><UButton :to="`/api/sites/${id}/export/images-to-fix.csv`" external download color="neutral" variant="outline">Download this list (CSV)</UButton></p>
+    <NeedsLevel v-if="!mayShare" class="noprint" can="Sending a link to this report" level="Editor" style="margin-top: 1.75rem" />
     <Pager above v-if="data.total" :total="data.total" :page-size="data.pageSize" what="images" />
     <div v-if="data.total" class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">

@@ -1,5 +1,5 @@
 export interface Me {
-  user: { id: number; email: string; name: string; role: "superadmin" | "admin" | "editor" | "viewer"; theme: "dark" | "light" | "system"; timeZone?: string | null; twoStep?: boolean; accessUntil?: string | null };
+  user: { id: number; email: string; name: string; title?: string | null; role: "superadmin" | "admin" | "editor" | "viewer"; theme: "dark" | "light" | "system"; timeZone?: string | null; twoStep?: boolean; accessUntil?: string | null };
   csrf: string;
   /** must set up two-step sign-in before anything else opens */
   held?: boolean;
@@ -11,6 +11,8 @@ export interface Me {
 export const useMe = () => useState<Me | null>("me", () => null);
 /** The name of this instance's help desk, if it names one: the only contact that is then shown. */
 export const useHelp = () => useState<string | null>("help", () => null);
+/** What is said after "file a ticket with ...": the installation's own words, or the usual ones. */
+export const useHelpNote = () => useState<string>("help-note", () => "");
 /** The instance's time zone: every time in the app is shown in it, the same on the server and in the browser. */
 /** the zone the instance runs in: schedules are in it */
 export const useInstanceTimeZone = () => useState<string>("instance-tz", () => "UTC");

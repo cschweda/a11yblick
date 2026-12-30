@@ -370,8 +370,8 @@ const KIND_WORD: Record<FileKind, string> = { pdf: "PDF", word: "Word", excel: "
 const ANSWER_WORD = { file: "the file is there", missing: "not found", page: "opens a web page, not a file", unknown: "no clear answer" } as const;
 
 /** One row for each page that links to each file, so that every link is in it. */
-export function exportFiles(db: Db, siteId: number, filter: FileFilter = {}, now: Date = new Date(), own: (report: string) => string | null = (report) => report, isExternal: IsExternal | null = null): Csv {
-  const { all } = fileList(db, siteId, filter, isExternal);
+export function exportFiles(db: Db, siteId: number, filter: FileFilter = {}, now: Date = new Date(), own: (report: string) => string | null = (report) => report, isExternal: IsExternal | null = null, /** one file alone, by its number */ only?: number): Csv {
+  const all = only === undefined ? fileList(db, siteId, filter, isExternal).all : allFiles(db, siteId, isExternal).filter((f) => f.id === only);
   // Read a file at a time, as the download goes out: all the links of a large site at once would fill the memory.
   const linking = db.prepare(`select p.url, l.shown from ${LINKS} where l.file_id = ? order by p.url`);
   function* rows() {

@@ -26,7 +26,7 @@ const csv = (name: string) => {
 
 <template>
   <div>
-    <SiteHead :site="data.site" title="Issues" />
+    <SiteHead :site="data.site" title="Issues" :files="[{ to: csv('report'), label: 'Download the full report' }, { to: csv('issues'), label: 'One row per issue' }]" />
     <div class="filters">
       <FilterSelect name="group" label="Show" fallback="criterion" :options="[{ value: 'criterion', label: 'Grouped by success criterion' }, { value: 'none', label: 'One sortable table' }]" />
       <FilterSelect name="state" label="State" fallback="open" :options="[{ value: 'open', label: 'Open' }, { value: 'fixed', label: 'Fixed' }, { value: 'not-reported', label: 'No longer reported' }, { value: 'acknowledged', label: 'Acknowledged' }, { value: 'false-positive', label: 'False positive' }, { value: 'page-gone', label: 'Page gone' }, { value: 'all', label: 'All' }]" />
@@ -40,12 +40,12 @@ const csv = (name: string) => {
     </div>
     <div style="display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; justify-content: space-between; align-items: center; padding-bottom: 0.75rem" class="small">
       <span class="muted" role="status">{{ plural(data.total, "issue") }} match.</span>
-      <span v-if="mayDownload" style="display: flex; flex-wrap: wrap; gap: 0.5rem"><UButton :to="csv('report')" external download color="neutral" variant="outline">Download the full CSV</UButton><UButton :to="csv('issues')" external download color="neutral" variant="outline">One row per issue (CSV)</UButton></span>
     </div>
     <p v-if="!route.query.owner || route.query.owner === 'own'" style="max-width: 70ch; margin: 0 0 0.75rem">This list has only what can be fixed in the site’s own content and code. What fails inside a map, a chart, a video or a form from another address is listed under <NuxtLink :to="`${sitePath(id)}/others`">Third-party content</NuxtLink>.</p>
     <p class="small muted" style="max-width: 70ch; margin: 0 0 0.75rem">Each issue below is a group: elements with the same problem, written the same way in the page’s code. One problem can therefore be listed more than once, and one group can be on many pages. The pages and elements say how much there is to fix. Under them is what a scan has already found fixed.</p>
     <p v-if="mayDownload" class="small muted" style="max-width: 70ch; margin: 0 0 0.75rem">The full CSV has a row for every element: its page, its HTML, the success criterion, what is wrong, what the engines said and how to fix it. Each row makes sense by itself, so the file can be given to a developer or an AI assistant as it is. Both files follow the filters above.</p>
 
+    <NeedsLevel v-if="!data.canEdit" class="noprint" can="Scanning the pages of an issue again" level="Editor" style="margin-bottom: 0.75rem" />
     <p v-if="data.canEdit" class="small muted" style="max-width: 70ch; margin: 0 0 0.75rem">Fixed something? <strong>Scan again</strong> beside an issue reads the pages it is on now, without waiting for the schedule. What is fixed is marked fixed, and the score moves with it and is kept in the site’s record. Ask for several and they run as one scan.</p>
     <ScanNote :scanning="scanning" :done="rescanned" what="This list" />
 

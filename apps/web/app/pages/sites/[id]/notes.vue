@@ -5,7 +5,6 @@ import type { auth, NotedMatter } from "@a11yblick/db";
 
 const id = useSiteId();
 const { data, refresh } = await usePageData<{ site: { id: number; name: string; address: string }; at: string; canEdit: boolean; total: number; notShown: number; check: auth.NotesCheck; last: auth.Note | null; matters: NotedMatter[] }>(`/api/sites/${id}/notes/report`);
-const mayDownload = useMayDownload();
 const me = useMe();
 const link = (m: NotedMatter) => (m.id === null ? null : m.kind === "page" ? `/pages/${m.id}` : m.kind === "issue" ? `/issues/${m.id}` : m.kind === "supplier" ? `${sitePath(id)}/others` : null);
 const told = (m: NotedMatter) => m.notes.find((n) => n.outcome === "told");
@@ -14,15 +13,14 @@ const answers = (m: NotedMatter) => m.notes.filter((n) => n.outcome !== "told" &
 
 <template>
   <div>
-    <SiteHead :site="data.site" title="Notes" />
+    <SiteHead :site="data.site" title="Notes" :files="[{ to: `/api/sites/${data.site.id}/export/notes.csv`, label: 'Download these notes' }]" />
     <section class="section panel" aria-labelledby="notes-h">
       <h2 id="notes-h">{{ data.total ? `${plural(data.total, "note")} on ${plural(data.matters.length, "matter")}` : "No notes yet" }}</h2>
       <p>This is the record of accessibility problems raised with the people able to correct them, and of their answers. For each matter it gives what was found, then every note in the order it was written down.</p>
       <p>The date and time on a note are set by the server when the note is added. A message pasted into a note may carry an earlier date of its own. The words are those entered by the person named beside the note; this software does not check them.</p>
       <p v-if="data.total === 0">A note can be added here about the site as a whole, and on the screen of any page, issue, entry in Needs review or third-party supplier.</p>
       <p v-if="data.notShown"><strong>{{ plural(data.notShown, "more note") }}</strong> {{ data.notShown === 1 ? "carries" : "carry" }} the number or the address of this site and {{ data.notShown === 1 ? "is" : "are" }} not shown here, because {{ data.notShown === 1 ? "it was" : "they were" }} written before this site was added or under another entry for it. An administrator can download every note.</p>
-      <p v-if="mayDownload && data.total" class="noprint"><UButton :to="`/api/sites/${id}/export/notes.csv`" external download color="neutral" variant="outline">Download these notes (CSV)</UButton></p>
-      <p v-if="me && readsAll(me.user.role)" class="small muted noprint"><a href="/api/admin/notes.csv" download>Download every note of every site (CSV)</a>, those of deleted sites included.</p>
+      <p v-if="me && readsAll(me.user.role)" class="noprint"><DownloadButton to="/api/admin/notes.csv" label="Download every note of every site" /> <span class="small muted">Those of deleted sites included.</span></p>
     </section>
 
     <article v-for="m in data.matters" :key="`${m.kind}:${m.id}`" class="section panel matter" :aria-labelledby="`m-${m.notes[0]!.seq}`">
@@ -46,6 +44,7 @@ const answers = (m: NotedMatter) => m.notes.filter((n) => n.outcome !== "told" &
     </article>
 
     <NotesPanel v-if="data.canEdit" :site-id="id" about="site:" what="the site as a whole" add-only="Add a note about the site as a whole" @added="refresh" />
+    <NeedsLevel v-else class="noprint" can="Adding a note" level="Editor" style="margin-top: 1.75rem" />
 
     <section v-if="data.total" class="section panel" aria-labelledby="kept-h">
       <h2 id="kept-h" style="font-size: 1.375rem">How these notes are kept</h2>

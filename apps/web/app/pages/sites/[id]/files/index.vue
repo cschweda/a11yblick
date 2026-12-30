@@ -4,7 +4,6 @@ import type { FileList } from "@a11yblick/db";
 
 const id = useSiteId();
 const route = useRoute();
-const mayDownload = useMayDownload();
 const { data, reread } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; pageSize: number; grader: string | null; everyMs: number; owner: string } & Omit<FileList, "all">>(`/api/sites/${id}/files`, () => ({ ...route.query }));
 const start = useListStart(() => data.value.pageSize);
 const sort = computed(() => data.value.sort);
@@ -35,7 +34,7 @@ const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
 
 <template>
   <div>
-    <SiteHead :site="data.site" title="Files" />
+    <SiteHead :site="data.site" title="Files" :files="[{ to: csv, label: 'Download this list' }]" />
     <section class="section panel" aria-labelledby="files-h">
       <h2 id="files-h">{{ filesHeading(data) }}</h2>
       <p>These are the PDF, Word, Excel and PowerPoint files that the site’s pages visibly link to, as each page was last scanned. A link under a tab, or in a section or menu that a visitor can open, counts as visible. When a link is taken off a page, the next scan of that page takes it off this list. A file that no page links to is not listed, even if it is still on a server.</p>
@@ -76,7 +75,6 @@ const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
         <FilterSelect name="answer" label="Link" all="Any" :options="[{ value: 'broken', label: 'File not found' }, { value: 'unknown', label: 'No clear answer from the server' }]" />
         <FilterSelect v-if="data.grader || graded" name="grade" label="Grade" all="Any" :options="[...GRADES.map((g) => ({ value: g, label: g })), { value: 'none', label: 'None' }]" />
         <FilterSearch label="Name or address contains" />
-        <a v-if="mayDownload" :href="csv" style="margin-left: auto">Download CSV</a>
       </div>
       <p class="small muted" role="status" style="padding-bottom: 0.75rem">{{ plural(data.total, "file") }} {{ data.total === 1 ? "matches" : "match" }}.</p>
       <Pager above :total="data.total" :page-size="data.pageSize" what="files" />

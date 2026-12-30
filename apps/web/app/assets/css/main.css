@@ -59,6 +59,8 @@
   --caution: #764700;
   /* Content from another supplier, which the site cannot fix: neither a failure of its own nor a question. */
   --third: #5b21b6;
+  /* what this person's access level does not allow; always with a lock, never color alone */
+  --locked: #00565e;
 
   --accent-over: color-mix(in srgb, var(--accent) 85%, black);
   --ui-primary: var(--accent);
@@ -103,6 +105,7 @@
   --fail: #ff8f85;
   --caution: #f0b548;
   --third: #c4a5ff;
+  --locked: #45d0d6;
 
   --accent-over: color-mix(in srgb, var(--accent) 85%, white);
   --ui-primary: var(--accent);
@@ -459,6 +462,24 @@ table.t .url { overflow-wrap: anywhere; min-width: 14rem; }
 .queue-note p { margin: 0; }
 .queue-full { border: 1px solid var(--caution); border-left-width: 6px; padding: 0.75rem 1rem; max-width: 68ch; display: grid; gap: 0.25rem; }
 .notice-quiet { border-left: 3px solid var(--rule); padding: 0.25rem 0 0.25rem 1rem; max-width: 68ch; }
+.needslevel { display: flex; gap: 0.75rem; align-items: flex-start; border-left: 6px solid var(--locked); padding: 0.75rem 1rem; max-width: 68ch; background: color-mix(in srgb, var(--locked) 12%, var(--bg)); }
+.needslevel p { margin: 0; }
+.needslevel strong { color: var(--locked); }
+.lock { flex: none; display: inline-block; width: 1.25rem; height: 1.25rem; background: var(--locked); mask: var(--lock) center / contain no-repeat; forced-color-adjust: none; }
+:root { --lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill-rule='evenodd' d='M5 8V6a5 5 0 0 1 10 0v2h2v11H3V8zm2.5 0h5V6a2.5 2.5 0 0 0-5 0z'/%3E%3C/svg%3E"); }
+/* Fields that can be read here and not changed. */
+.locked :is(.inp, .sel):disabled { border: 1px solid var(--locked); border-left-width: 6px; color: var(--fg); -webkit-text-fill-color: var(--fg); opacity: 1; cursor: not-allowed; }
+.locked .check:has(input:disabled) { border-left: 6px solid var(--locked); padding-left: 0.6rem; cursor: not-allowed; }
+.locked .field:has(:disabled) > label::after { content: ""; display: inline-block; width: 0.85em; height: 0.85em; margin-left: 0.4rem; vertical-align: -0.05em; background: var(--locked); mask: var(--lock) center / contain no-repeat; }
+.download { display: inline-flex; align-items: center; gap: 0.6rem; box-sizing: border-box; min-height: 2.75rem; max-width: 100%; padding: 0.4rem 0.45rem 0.4rem 0.8rem; background: var(--fg); color: var(--bg); border: 2px solid var(--fg); font-size: 0.9375rem; font-weight: 700; line-height: 1.2; text-decoration: none; }
+.download svg { flex: none; width: 1.15rem; height: 1.15rem; fill: currentColor; }
+.download-kind { flex: none; padding: 0.3rem 0.5rem; background: var(--bg); color: var(--fg); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; }
+.download:hover { background: var(--bg); color: var(--fg); }
+.download:hover .download-kind { background: var(--fg); color: var(--bg); }
+.download:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.download[data-small] { min-height: 2rem; padding: 0.2rem 0.3rem 0.2rem 0.55rem; font-size: 0.8125rem; gap: 0.45rem; }
+.download[data-small] .download-kind { padding: 0.15rem 0.35rem; }
+.filters .download { margin-left: auto; }
 .error { border-left: 3px solid var(--fail); padding: 0.25rem 0 0.25rem 1rem; font-weight: 550; }
 
 /* Notes: the words exactly as they were pasted, line breaks and all. */

@@ -268,6 +268,8 @@ export function whyNotRead(status: string | null | undefined, reason: string | n
 }
 
 /** A role, as it is called on screen. */
+/** What an account opens, in words, for somebody who is shown by their title. */
+export const accessWord = (role: string): string => (role === "viewer" ? "every site, to read and to download (CSV and Word reports)" : roleWord(role));
 export const roleWord = (role: string): string => ({ superadmin: "Superadmin", admin: "Admin", editor: "Editor", viewer: "Auditor" })[role] ?? role;
 /** Sees every site: an admin or a superadmin. */
 /** Reads every site: an admin, and an auditor, who can change nothing. */

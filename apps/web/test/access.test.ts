@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -1014,7 +1014,7 @@ describe("roles", () => {
     for (const path of ["/api/admin/questions/score", "/api/admin/questions/nothing?site=1", "/api/admin/questions/score?site=999999", "/api/admin/questions/score/export?site=999999"]) expect((await call(path, { as: who.admin })).status, path).toBe(404);
     const asked = await call(`/api/admin/questions/scans/export?site=${siteA}`, { as: who.admin });
     expect(asked.headers.get("content-type")).toMatch(/text\/csv/);
-    expect((await asked.text()).split("\r\n")[0]).toContain("started (UTC)");
+    expect((await asked.text()).split("\r\n")[5]).toContain("started (UTC)");
     expect(await (await call("/api/admin/audit", { as: who.admin })).text()).toContain("question-scans");
     // The numbers beside the entries go on from list to list, newest first.
     const newest = (await (await call("/api/admin/audit", { as: who.admin })).json()) as { total: number; start: number; rows: { id: number }[] };
@@ -1031,7 +1031,7 @@ describe("roles", () => {
     expect(await (await call("/", { as: who.admin, headers: { accept: "text/html" } })).text()).toMatch(/<a[^>]*href="\/account"[^>]*>Your account<\/a>/);
     const file = await call("/api/admin/ledger/export", { as: who.admin });
     expect(file.headers.get("content-type")).toMatch(/text\/csv/);
-    expect((await file.text()).split("\r\n")[0]).toContain("Hash of the entry before");
+    expect((await file.text()).split("\r\n")[5]).toContain("Hash of the entry before");
     const verified = await call("/api/admin/ledger/verify", { as: who.admin, method: "POST", body: {} });
     // The ledger is whole. A test above stored a page after its scan had ended, which the scanner never does: that scan’s results are pointed out, and no other.
     const found = (await verified.json()) as { ok: boolean; brokenAt: unknown; compared: { ok: boolean; differ: { why: string }[] } };
@@ -1303,7 +1303,7 @@ describe("roles", () => {
       expect(html).toContain("Recent checks");
       expect(html).toContain(url(6));
       expect(html.includes('id="url"')).toBe(form);
-      expect(html.includes("Checking a page needs the editor role on this site.")).toBe(!form);
+      expect(html.includes("Checking a page needs Editor access to this site.")).toBe(!form);
       // Not the site's overview, which takes seconds to work out for a large site.
       expect(html).not.toContain("fixFirst");
     }
@@ -1905,5 +1905,75 @@ describe("a forgotten password", () => {
     const log = JSON.stringify(auth.auditLog(accounts, { limit: 100 }));
     expect(log).toContain("user.password-link");
     expect(log).not.toContain(token);
+  });
+});
+
+describe("a sign-in from a network the account has not used", () => {
+  it("is emailed to its owner once, without a link, and written in the audit log", async () => {
+    const other = mkdtempSync(join(tmpdir(), "a11yblick-mail-"));
+    const box = join(other, "mail");
+    writeFileSync(box, "");
+    const password = "violet-harbor-lamp-93";
+    const own = auth.openAuthDb(join(other, "accounts.db"));
+    await auth.createUser(own, { email: "ada@example.org", name: "Ada Quill", role: "superadmin", password });
+    const at = Number(new URL(origin).port) + 2;
+    const second = spawn(process.execPath, ["--import", new URL("../../../corpus/lib/mail-kept.mjs", import.meta.url).href, join(web, ".output/server/index.mjs")], {
+      cwd: web,
+      env: { PATH: process.env.PATH ?? "", A11YBLICK_APP_DIR: web, A11YBLICK_DB: join(other, "a11yblick.db"), A11YBLICK_ACCOUNTS_DB: join(other, "accounts.db"), A11YBLICK_BACKUPS: join(other, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(at), A11YBLICK_RESEND_KEY: "not-a-key", A11YBLICK_MAIL_FROM: "a11yblick <noreply@example.org>", A11YBLICK_HELP_NAME: "Example Desk", TEST_MAIL: box },
+      stdio: "ignore",
+    });
+    const mails = () => readFileSync(box, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as { to: string[]; subject: string; text: string }).filter((m) => m.subject.includes("new network"));
+    const signIn = async (ip: string, word = password) => (await fetch(`http://localhost:${at}/api/auth/login`, { method: "POST", headers: { "content-type": "application/json", origin: `http://localhost:${at}`, "x-a11yblick": "1", "x-forwarded-for": ip, "user-agent": "evil words" }, body: JSON.stringify({ email: "ada@example.org", password: word }) })).status;
+    try {
+      let up = false;
+      for (let i = 0; i < 200 && !up; i++) if (!(up = await fetch(`http://localhost:${at}/health`).then((r) => r.ok, () => false))) await new Promise((done) => setTimeout(done, 100));
+      expect(await signIn("198.51.100.9", "not the password")).toBe(401);
+      for (const ip of ["198.51.100.7", "198.51.100.7", "198.51.100.8"]) expect(await signIn(ip)).toBe(200);
+      for (let i = 0; i < 50 && mails().length < 2; i++) await new Promise((done) => setTimeout(done, 100));
+      expect(mails().map((m) => [m.to, m.text.match(/198\.51\.100\.\d+/)?.[0]])).toEqual([[["ada@example.org"], "198.51.100.7"], [["ada@example.org"], "198.51.100.8"]]);
+      for (const m of mails()) expect(m.text).not.toMatch(/https?:|evil/);
+      const noted = own.prepare("select ip, detail from audit_log where action = 'sign-in.new-network' order by id").all() as { ip: string; detail: string }[];
+      expect(noted.map((n) => [n.ip, JSON.parse(n.detail)])).toEqual([["198.51.100.7", { emailed: true }], ["198.51.100.8", { emailed: true }]]);
+    } finally {
+      const gone = new Promise((done) => second.once("exit", done));
+      if (second.exitCode === null && second.signalCode === null) {
+        second.kill();
+        await gone;
+      }
+      own.close();
+      rmSync(other, { recursive: true, force: true });
+    }
+  }, 40_000);
+});
+
+describe("a person's title", () => {
+  const holds = async (role: "viewer") => {
+    const email = `titled-${Math.random().toString(36).slice(2)}@example.org`;
+    const user = await auth.createUser(accounts, { email, name: "Jane Doe", role, password: PASSWORD.viewer });
+    auth.updateUser(accounts, user.id, { title: "Superadmin" });
+    return signIn(email, PASSWORD.viewer);
+  };
+  it("is shown on the invitation and the account in place of the level, and opens nothing", async () => {
+    const chief = accounts.prepare("select id from users where role = 'admin' and superadmin = 1 limit 1").get() as { id: number };
+    const { token } = auth.invite(accounts, { email: "jane.title@example.org", role: "viewer", createdBy: chief.id, title: "Chief Information Officer" });
+    expect(await (await fetch(`${origin}/api/auth/invitation?token=${token}`)).json()).toMatchObject({ role: "viewer", title: "Chief Information Officer" });
+    const page = await (await fetch(`${origin}/invite/${token}`)).text();
+    expect(page).toContain("Chief Information Officer");
+    expect(page).toContain("every site, to read and to download");
+    expect(page).not.toMatch(/<strong>Auditor/);
+        // The level is what counts, whatever the title says; and a refusal says where to ask.
+    const reader = await holds("viewer");
+    const refused = await call(`/api/sites/${siteA}/scan`, { as: reader, method: "POST", body: { type: "full" } });
+    expect(refused.status).toBe(403);
+    expect(await refused.text()).toContain("file a ticket with Example Desk. Please do not contact the web developer directly.");
+    expect((await call("/api/admin/users", { as: reader })).status).toBe(403);
+  });
+  it("and every screen that withholds something from an auditor says where to ask for it", async () => {
+    const reader = await holds("viewer");
+    for (const path of ["/", `/sites/${siteA}`, ...["check", "notes", "others", "pages", "issues", "images", "settings", "review"].map((name) => `/sites/${siteA}/${name}`)]) {
+      const html = (await (await call(path, { as: reader })).text()).replace(/<!--.*?-->/g, "");
+      expect(html, path).toContain("file a ticket with Example Desk and ask for");
+      expect(html, path).toContain("Please do not contact the web developer directly.");
+    }
   });
 });

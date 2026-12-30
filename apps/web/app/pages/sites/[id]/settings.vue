@@ -156,7 +156,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
     </section>
     <NeedsLevel v-if="off" can="You can read these settings. Changing them" level="Admin" style="margin-top: 1.75rem" />
 
-    <form ref="settingsForm" @submit.prevent="save">
+    <form ref="settingsForm" :class="{ locked: off }" @submit.prevent="save">
       <section class="section panel grid12" aria-labelledby="s-site">
         <div class="col-4"><h2 id="s-site">The site</h2></div>
         <div class="col-8 form">

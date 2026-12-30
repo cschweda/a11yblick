@@ -104,7 +104,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
 
 <template>
   <div>
-    <SiteHead :site="data.site" />
+    <SiteHead :site="data.site" :files="[{ to: `/api/sites/${data.site.id}/export/report.csv`, label: 'Download every open issue' }, { to: `/api/sites/${data.site.id}/export/pages.csv`, label: 'Download every page and its score' }]" />
 
     <div class="panels panels-lead">
       <section class="panel scorebox" aria-labelledby="score-h">
@@ -291,7 +291,8 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
             <p class="small" style="margin-top: 0.4rem"><NuxtLink :to="`${sitePath(id)}/criteria`" class="num">{{ fmtInt(o.levels[level].passed) }} passed</NuxtLink> · <NuxtLink :to="`${sitePath(id)}/issues?owner=all&level=${level}`" class="num">{{ fmtInt(o.levels[level].failed) }} failed</NuxtLink> · <NuxtLink :to="`${sitePath(id)}/review`" class="num">{{ fmtInt(o.levels[level].waiting) }} waiting for a person</NuxtLink></p>
           </div>
           <p><NuxtLink :to="`${sitePath(id)}/criteria`">Every success criterion</NuxtLink> · <NuxtLink :to="`${sitePath(id)}/issues`">Issues by success criterion</NuxtLink></p>
-          <p v-if="mayDownload" class="small"><a :href="`/api/sites/${id}/export/report.csv`">Download the full report (CSV)</a>: every open issue in the site’s own content and code, on every page, with its success criterion and how to fix it.<template v-if="o.failing.thirdParty.elements"> <a :href="`/api/sites/${id}/export/third-party-content.csv`">Third-party content (CSV)</a> is a file of its own.</template></p>
+          <p v-if="mayDownload" class="actions"><DownloadButton :to="`/api/sites/${id}/export/report.csv`" label="Download the full report" /> <DownloadButton v-if="o.failing.thirdParty.elements" :to="`/api/sites/${id}/export/third-party-content.csv`" label="Third-party content" /></p>
+          <p v-if="mayDownload" class="small">The full report has every open issue in the site’s own content and code, on every page, with its success criterion and how to fix it.<template v-if="o.failing.thirdParty.elements"> Third-party content is a file of its own.</template></p>
         </section>
         <section class="panel" aria-labelledby="moved-h">
           <h2 id="moved-h">Recently fixed</h2>

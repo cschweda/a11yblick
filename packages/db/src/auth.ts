@@ -37,6 +37,8 @@ export interface User {
   id: number;
   email: string;
   name: string;
+  /** what they are called at work, for the screen only; null: none given */
+  title: string | null;
   role: Role;
   theme: "dark" | "light" | "system";
   /** the time zone this person reads times in; null: the instance's own */
@@ -52,7 +54,7 @@ export interface User {
   two_step_by: string | null;
 }
 
-const USER_COLUMNS = `id, email, name, ${ROLE_SQL}, theme, time_zone, created_at, disabled_at, access_until, two_step_by, (select locked_until from login_state where login_state.email = users.email) as locked_until, exists (select 1 from two_step where user_id = users.id and confirmed_at is not null) as two_step`;
+const USER_COLUMNS = `id, email, name, title, ${ROLE_SQL}, theme, time_zone, created_at, disabled_at, access_until, two_step_by, (select locked_until from login_state where login_state.email = users.email) as locked_until, exists (select 1 from two_step where user_id = users.id and confirmed_at is not null) as two_step`;
 const iso = (date: Date = new Date()) => date.toISOString();
 /** Has this account's time run out? Asked at every request, so nothing has to run at that moment. */
 export const accessEnded = (user: { access_until: string | null }, now: Date = new Date()): boolean => user.access_until !== null && user.access_until <= iso(now);
@@ -197,10 +199,10 @@ async function prepareUser(input: NewUser): Promise<{ email: string; name: strin
 }
 
 /** Write the account. No pause: callers put it in one transaction with whatever gave the right to make it. */
-function insertUser(db: Db, user: { email: string; name: string; role: Role; hash: string }, siteIds: number[], accessUntil: string | null = null, now: Date = new Date()): User {
+function insertUser(db: Db, user: { email: string; name: string; role: Role; hash: string; title?: string | null }, siteIds: number[], accessUntil: string | null = null, now: Date = new Date()): User {
   if (db.prepare("select 1 from users where email = ?").get(user.email)) throw new Error("There is already an account with that email address.");
   const at = iso();
-  const id = Number(db.prepare("insert into users (email, name, role, superadmin, password_hash, password_changed_at, created_at, access_until) values (?, ?, ?, ?, ?, ?, ?, ?)").run(user.email, user.name, ...stored(user.role), user.hash, at, at, accessUntil).lastInsertRowid);
+  const id = Number(db.prepare("insert into users (email, name, role, superadmin, password_hash, password_changed_at, created_at, access_until, title) values (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(user.email, user.name, ...stored(user.role), user.hash, at, at, accessUntil, user.title ?? null).lastInsertRowid);
   for (const siteId of siteIds) db.prepare("insert or ignore into site_access (user_id, site_id) values (?, ?)").run(id, siteId);
   openSetup(db, id, now);
   return getUser(db, id)!;
@@ -436,7 +438,15 @@ function isTimeZone(name: string): boolean {
   }
 }
 
-export function updateUser(db: Db, userId: number, change: { name?: string; role?: Role; theme?: User["theme"]; timeZone?: string | null; disabled?: boolean; siteIds?: number[]; /** days of access from now; null: no end */ accessDays?: number | null }, now: Date = new Date()): User {
+const TITLE_MOST = 80;
+/** One line of words, or none. */
+function titleOf(title: string | null | undefined): string | null {
+  const words = (title ?? "").replace(/[\s\p{Cc}]+/gu, " ").trim();
+  if (words.length > TITLE_MOST) throw new Error(`A title is ${TITLE_MOST} characters at most.`);
+  return words || null;
+}
+
+export function updateUser(db: Db, userId: number, change: { name?: string; /** empty or null: none */ title?: string | null; role?: Role; theme?: User["theme"]; timeZone?: string | null; disabled?: boolean; siteIds?: number[]; /** days of access from now; null: no end */ accessDays?: number | null }, now: Date = new Date()): User {
   return transaction(db, () => {
     const before = getUser(db, userId);
     if (!before) throw new Error("No such user.");
@@ -447,6 +457,7 @@ export function updateUser(db: Db, userId: number, change: { name?: string; role
       if (!change.name.trim()) throw new Error("A name is needed.");
       db.prepare("update users set name = ? where id = ?").run(change.name.trim(), userId);
     }
+    if (change.title !== undefined) db.prepare("update users set title = ? where id = ?").run(titleOf(change.title), userId);
     if (change.role !== undefined) {
       if (!ROLES.includes(change.role)) throw new Error("That is not a role.");
       db.prepare("update users set role = ?, superadmin = ? where id = ?").run(...stored(change.role), userId);
@@ -577,7 +588,8 @@ export const SESSION = {
 };
 
 export type LoginResult =
-  | { ok: true; token: string; csrf: string; user: User; expiresAt: string }
+  /** `newNetwork`: the account has not been signed in to from this network lately. */
+  | { ok: true; token: string; csrf: string; user: User; expiresAt: string; newNetwork: boolean }
   | { ok: false; reason: "invalid" | "locked" | "rate-limited" | "busy" | "code-needed" | "wrong-code" | "ended" | "setup-over"; retryAfterSeconds?: number };
 
 // Verified when the email is unknown, so that a wrong address takes as long
@@ -600,6 +612,13 @@ export function networkOf(ip: string): string {
   const right = tail ? tail.split(":") : [];
   const groups = tail === undefined ? left : [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
   return `${groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(":")}::/64`;
+}
+
+/** Whether this person has signed in, or set up two-step sign-in, from this network lately. An attempt that failed does not count. */
+function usedFrom(db: Db, userId: number, network: string, now: Date): boolean {
+  const since = iso(new Date(now.getTime() - config.accounts.signIn.networkKnownDays * 86_400_000));
+  const from = db.prepare("select distinct ip from audit_log where user_id = ? and action in ('sign-in', 'two-step.on', 'two-step.another-phone') and at >= ?").all(userId, since) as { ip: string | null }[];
+  return from.some((row) => networkOf(row.ip ?? "") === network);
 }
 
 /** Passwords being checked now, or waiting to be: each takes memory and a processor for as long as it lasts. */
@@ -739,9 +758,10 @@ export async function login(db: Db, input: { email: string; password: string; ip
     if (rehash) db.prepare("update users set password_hash = ? where id = ? and password_hash = ?").run(rehash, account.id, account.password_hash);
     db.prepare("delete from login_state where email = ?").run(email);
     db.prepare("update login_attempts set ok = 1 where id = ?").run(reserved.attempt);
+    const newNetwork = !usedFrom(db, account.id, network, now);
     const session = createSession(db, account.id, { ip, userAgent: input.userAgent ?? null }, now);
     audit(db, { userId: account.id, actor: email, action: "sign-in", ...(used ? { detail: { with: used === "app" ? "password and a code from the app" : "password and a backup code" } } : {}), ip });
-    return { ok: true, ...session, user: getUser(db, account.id)! };
+    return { ok: true, ...session, user: getUser(db, account.id)!, newNetwork };
   });
 }
 
@@ -832,14 +852,17 @@ export interface InvitationRow {
   revoked_at: string | null;
   /** days of access, from the day it is accepted; null: no end */
   access_days: number | null;
+  /** the title the account gets */
+  title: string | null;
 }
 
 /** Make an invitation. The token is returned once, to be put in a link and copied; it is not stored. */
-export function invite(db: Db, input: { email: string; role: Role; siteIds?: number[]; createdBy: number; /** null: no end; left out: the usual time */ accessDays?: number | null }, now: Date = new Date()): { token: string; invitation: InvitationRow } {
+export function invite(db: Db, input: { email: string; role: Role; siteIds?: number[]; createdBy: number; /** null: no end; left out: the usual time */ accessDays?: number | null; title?: string | null }, now: Date = new Date()): { token: string; invitation: InvitationRow } {
   const email = normalEmail(input.email);
   if (!ROLES.includes(input.role)) throw new Error("That is not a role.");
   if (db.prepare("select 1 from users where email = ?").get(email)) throw new Error("There is already an account with that email address.");
   const days = accessDays(input.role, input.accessDays);
+  const title = titleOf(input.title);
   const token = newToken();
   return transaction(db, () => {
     const by = getUser(db, input.createdBy);
@@ -849,18 +872,18 @@ export function invite(db: Db, input: { email: string; role: Role; siteIds?: num
     if (waiting.some((w) => !mayManage(by.role, w.role))) throw new Error("A superadmin has already invited this address as an admin or a superadmin.");
     db.prepare("update invitations set revoked_at = ? where email = ? and accepted_at is null and revoked_at is null").run(iso(now), email);
     const id = Number(
-      db.prepare("insert into invitations (token_hash, email, role, superadmin, site_ids, created_by, created_at, expires_at, access_days) values (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(sha256(token), email, ...stored(input.role), JSON.stringify(input.siteIds ?? []), input.createdBy, iso(now), iso(new Date(now.getTime() + INVITATION_DAYS * 86_400_000)), days).lastInsertRowid,
+      db.prepare("insert into invitations (token_hash, email, role, superadmin, site_ids, created_by, created_at, expires_at, access_days, title) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(sha256(token), email, ...stored(input.role), JSON.stringify(input.siteIds ?? []), input.createdBy, iso(now), iso(new Date(now.getTime() + INVITATION_DAYS * 86_400_000)), days, title).lastInsertRowid,
     );
-    return { token, invitation: db.prepare(`select id, email, ${ROLE_SQL}, site_ids, created_at, expires_at, accepted_at, revoked_at, access_days from invitations where id = ?`).get(id) as unknown as InvitationRow };
+    return { token, invitation: db.prepare(`select id, email, ${ROLE_SQL}, site_ids, created_at, expires_at, accepted_at, revoked_at, access_days, title from invitations where id = ?`).get(id) as unknown as InvitationRow };
   });
 }
 
 export function listInvitations(db: Db): InvitationRow[] {
-  return db.prepare(`select id, email, ${ROLE_SQL}, site_ids, created_at, expires_at, accepted_at, revoked_at, access_days from invitations order by id desc limit 200`).all() as unknown as InvitationRow[];
+  return db.prepare(`select id, email, ${ROLE_SQL}, site_ids, created_at, expires_at, accepted_at, revoked_at, access_days, title from invitations order by id desc limit 200`).all() as unknown as InvitationRow[];
 }
 
 export function getInvitation(db: Db, id: number): InvitationRow | null {
-  return (db.prepare(`select id, email, ${ROLE_SQL}, site_ids, created_at, expires_at, accepted_at, revoked_at, access_days from invitations where id = ?`).get(id) as InvitationRow | undefined) ?? null;
+  return (db.prepare(`select id, email, ${ROLE_SQL}, site_ids, created_at, expires_at, accepted_at, revoked_at, access_days, title from invitations where id = ?`).get(id) as InvitationRow | undefined) ?? null;
 }
 
 export function revokeInvitation(db: Db, id: number): boolean {
@@ -870,7 +893,7 @@ export function revokeInvitation(db: Db, id: number): boolean {
 /** The invitation a token names, if it can still be used. */
 export function invitationFor(db: Db, token: string | undefined | null, now: Date = new Date()): InvitationRow | null {
   if (!token || token.length > 200) return null;
-  const row = db.prepare(`select id, email, ${ROLE_SQL}, site_ids, created_at, expires_at, accepted_at, revoked_at, access_days, created_by from invitations where token_hash = ?`).get(sha256(token)) as (InvitationRow & { created_by: number | null }) | undefined;
+  const row = db.prepare(`select id, email, ${ROLE_SQL}, site_ids, created_at, expires_at, accepted_at, revoked_at, access_days, title, created_by from invitations where token_hash = ?`).get(sha256(token)) as (InvitationRow & { created_by: number | null }) | undefined;
   if (!row || row.accepted_at || row.revoked_at || row.expires_at <= iso(now)) return null;
   // Good only while the person who made it can sign in and may still invite somebody with this role.
   const inviter = row.created_by === null ? null : getUser(db, row.created_by);
@@ -957,7 +980,7 @@ export async function acceptInvitation(db: Db, token: string, input: { name: str
     const invitation = invitationFor(db, token, now);
     if (!invitation || invitation.email !== prepared.email) throw new Error(INVITATION_INVALID);
     db.prepare("update invitations set accepted_at = ? where id = ?").run(iso(now), invitation.id);
-    const user = insertUser(db, { ...prepared, role: invitation.role }, JSON.parse(invitation.site_ids) as number[], accessEnd(invitation.access_days, now), now);
+    const user = insertUser(db, { ...prepared, role: invitation.role, title: invitation.title }, JSON.parse(invitation.site_ids) as number[], accessEnd(invitation.access_days, now), now);
     audit(db, { userId: user.id, actor: user.email, action: "invitation.accepted", target: `user:${user.id}` });
     return user;
   });

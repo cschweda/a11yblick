@@ -9,7 +9,7 @@ const { data } = await usePageData<{ site: { id: number; name: string; baseUrl: 
 
 <template>
   <div>
-    <SiteHead :site="data.site" title="File" />
+    <SiteHead :site="data.site" title="File" :files="[{ to: `/api/sites/${data.site.id}/export/files.csv?file=${data.file.id}`, label: 'Download the pages that link to it' }]" />
     <section class="section panel" aria-labelledby="file-h">
       <h2 id="file-h" style="overflow-wrap: anywhere">{{ data.file.name }}</h2>
       <p class="mono" style="overflow-wrap: anywhere"><a v-if="webAddress(data.file.url)" :href="data.file.url" rel="noopener noreferrer">{{ data.file.url }}</a><template v-else>{{ data.file.url }}</template></p>

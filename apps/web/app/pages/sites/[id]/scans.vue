@@ -13,7 +13,7 @@ const problems = (row: ScanListRow) => Object.entries(row.byStatus).filter(([s, 
 
 <template>
   <div>
-    <SiteHead :site="data.site" title="Scans" />
+    <SiteHead :site="data.site" title="Scans" :files="[{ to: `/api/sites/${data.site.id}/export/scans.csv`, label: 'Download this list' }]" />
     <section class="section panel"><ScanStatus :status="status" detailed /></section>
     <Pager above :total="data.total" :page-size="data.pageSize" what="scans" />
     <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">

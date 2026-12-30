@@ -159,7 +159,7 @@ function page(path: string, title: string, description: string, body: string, un
 ${body}
 </main>
 <footer>
-<p><strong>Questions, concerns, bugs, or access:</strong> file a ticket with ${esc(HELP)}. Please do not email the administrator.</p>
+<p><strong>Questions, concerns, bugs, or access:</strong> file a ticket with ${esc(HELP)}. ${esc(config.notices.help)}</p>
 <p>Automated tests detect some accessibility faults, not all of them. The score reports the results of automated tests on the pages that were scanned. It is not a determination that a site conforms to WCAG or complies with any law. A person must evaluate what automated tests cannot.</p>
 <p>a11yblick is open source under the MIT license. Alfa is by Siteimprove (MIT); axe-core is by Deque (MPL 2.0); the Equal Access Checker is by IBM (Apache 2.0). a11yblick is not affiliated with any of them. This site sets no cookies and loads nothing from anyone else. The version and the status at the foot of the window are those of the project’s own installation, passed on by this site.</p>
 </footer>

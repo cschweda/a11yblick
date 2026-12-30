@@ -156,7 +156,7 @@ const titleOf = (url: string) => {
 
 <template>
   <div>
-    <SiteHead :site="data.site" :title="titleOf(page.url)" />
+    <SiteHead :site="data.site" :title="titleOf(page.url)" :files="[{ to: `/api/sites/${data.site.id}/export/page.csv?page=${page.id}`, label: 'Download this page’s open issues' }]" />
     <section class="section panel" aria-labelledby="res-h">
       <p class="mono" style="overflow-wrap: anywhere"><OpenPage :url="page.url" whole /></p>
       <h2 id="res-h" class="label" style="font-size: 0.8125rem; margin-top: 1.5rem">This page, against WCAG 2.1 A and AA</h2>
@@ -229,6 +229,7 @@ const titleOf = (url: string) => {
         <p v-if="said" role="status" class="small">{{ said }}</p>
         <p v-if="error" role="alert" class="error">{{ error }}</p>
       </template>
+      <NeedsLevel v-if="!data.canEdit" can="Scanning this page again" level="Editor" style="margin-top: 0.75rem" />
       <p class="small muted" style="margin-top: 0.75rem"><template v-if="data.canEdit && !setAside">A new scan opens the page as it is now and updates its result, its issues and the site’s score. <NuxtLink :to="{ path: `${sitePath(data.site.id)}/check`, query: { url: page.url } }">Or check it without changing the record</NuxtLink>. </template><template v-else>An editor or an admin can have this page scanned again. </template>WAVE is a free checker by WebAIM with an engine of its own. Opening it tells WebAIM this address, and it can only see a page that is public. Compare its “Errors” and “Contrast Errors” with what fails here.</p>
     </section>
 

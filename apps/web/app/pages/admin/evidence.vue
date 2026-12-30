@@ -79,7 +79,8 @@ const kindWord = (kind: string) => ({ page: "Page result", scan: "Scan ended", r
           <div><dt><span class="eng" data-engine="axe">axe-core alone</span></dt><dd class="figure"><NuxtLink :to="{ path: `${sitePath(e.site.site.id)}/engines`, query: { engine: 'axe', outcome: 'failed' } }">{{ fmtScore(e.site.engines.axe.score) }}</NuxtLink></dd></div>
           <div><dt>Ledger entries</dt><dd class="figure"><a href="#ev-ledger">{{ fmtInt(e.site.ledger.entries) }}</a></dd><dd class="small muted">{{ fmtInt(e.site.ledger.pages) }} page results<template v-if="e.site.ledger.first">, since <AppTime :at="e.site.ledger.first" format="date" /></template></dd></div>
         </dl>
-        <p style="margin-top: 1.25rem"><NuxtLink :to="`${sitePath(e.site.site.id)}/evidence`">Print-friendly version</NuxtLink> · <NuxtLink :to="`${sitePath(e.site.site.id)}/record`">The site’s record, to print</NuxtLink> · <a :href="`/api/sites/${e.site.site.id}/export/report.csv`">Every open finding (CSV)</a> · <a :href="`/api/admin/ledger/export?site=${e.site.site.id}`">Every ledger entry for this site (CSV)</a></p>
+        <p style="margin-top: 1.25rem"><NuxtLink :to="`${sitePath(e.site.site.id)}/evidence`">Print-friendly version</NuxtLink> · <NuxtLink :to="`${sitePath(e.site.site.id)}/record`">The site’s record, to print</NuxtLink></p>
+        <p class="actions"><DownloadButton :to="`/api/sites/${e.site.site.id}/export/report.csv`" label="Every open finding" /> <DownloadButton :to="`/api/admin/ledger/export?site=${e.site.site.id}`" label="Every ledger entry for this site" /></p>
 
         <h3 style="margin-top: 2.5rem">Questions about this site</h3>
         <p class="small muted">Open one for its answer, read from the database at that moment. Each downloads whole, for a spreadsheet; times in the file are UTC.</p>
@@ -160,7 +161,7 @@ const kindWord = (kind: string) => ({ page: "Page result", scan: "Scan ended", r
         <div><label for="lf">From</label><input id="lf" v-model="filter.from" class="inp" type="date" style="display: block" /></div>
         <div><label for="lt">To</label><input id="lt" v-model="filter.to" class="inp" type="date" style="display: block" /></div>
         <UButton type="submit">Search</UButton>
-        <a :href="csv">Download these entries (CSV)</a>
+        <DownloadButton :to="csv" label="Download these entries" />
       </form>
       <p class="small muted" style="margin-top: 0.75rem" role="status">{{ plural(ledger.total, "entry", "entries") }}<template v-if="e.site"> for {{ e.site.site.name }}</template><template v-if="ledger.total > ledger.rows.length">; the newest {{ ledger.rows.length }} are shown, and the download has them all</template>.</p>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Ledger entries table">

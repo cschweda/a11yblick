@@ -5,7 +5,6 @@ import type { Progress, Scanning } from "../../../composables/scan";
 const id = useSiteId();
 const route = useRoute();
 const { data, refresh, reread } = await usePageData<{ site: { id: number; name: string; baseUrl: string }; canEdit: boolean; isAdmin: boolean; scanning: Scanning | null; progress: Progress; alsoShow: string[]; grouped: boolean; total: number; items: number; standard: "aa" | "other" | "all"; elsewhere: number; enough: MeasuredEnough | null; unread: UnreadImages | null; symbols: SymbolsOnly | null; cross: CrossGroups | null; seen: FocusSeenAll | null; questions: ReviewQuestion[]; rows: (ReviewRow & Partial<ReviewGroup> & { notesOn: number; shot: { at: string; width: number; height: number } | null })[]; pageSize: number; start: number }>(`/api/sites/${id}/review`, () => ({ ...route.query }));
-const mayDownload = useMayDownload();
 const me = useMe();
 const csv = computed(() => {
   const query = new URLSearchParams(Object.entries(route.query).flatMap(([k, v]) => (typeof v === "string" && k !== "page" && k !== "skip" ? [[k, v]] : [])));
@@ -278,7 +277,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
 
 <template>
   <div>
-    <SiteHead :site="data.site" title="Needs review" />
+    <SiteHead :site="data.site" title="Needs review" :files="[{ to: csv, label: 'Download this list' }]" />
     <p class="lede" style="padding-top: 1.75rem">What the automated tests leave to a person: an engine could not tell, or a failure was reported only by a rule or engine that is not trusted to decide alone. Your verdicts are recorded under your name. They never turn a failed check into a passed one. While a question about WCAG 2.1 A or AA waits here, or was judged a failure, its check is not counted as failed. It counts as not yet passed, so the site’s score rises as the questions are settled as passed. When every question about a check that an engine passed is judged a pass, the check is counted as passed.</p>
     <NeedsLevel v-if="!data.canEdit" class="noprint" can="Passing or failing what is listed here" level="Editor" />
     <p v-if="data.grouped" class="muted" style="max-width: 60rem">An element that is the same on several pages is listed once, and one verdict covers every page it is on. It is the same only if its place, its HTML and what was measured of it are.</p>
@@ -479,7 +478,6 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
       <p v-if="data.cross.passed.items" class="small muted">Passed this way so far: {{ plural(data.cross.passed.elements, "element") }}, {{ plural(data.cross.passed.items, "item") }}. <UButton v-if="data.isAdmin" size="xs" type="button" color="neutral" variant="outline" :disabled="bulk" @click="judgeCross('unreviewed')">Take them all back<span class="sr-only">: what only the third engine asks about</span></UButton></p>
     </section>
     <p v-if="oneQuestion || route.query.alike" id="only">Showing only {{ oneQuestion ? `“${oneQuestion}”` : "one group of elements built the same way" }}. <NuxtLink :to="{ query: { standard: route.query.standard } }">Show every question</NuxtLink></p>
-    <p v-if="mayDownload && data.total" style="margin: 0 0 0.75rem"><UButton :to="csv" external download color="neutral" variant="outline">Download this list (CSV)</UButton></p>
     <p class="small muted" style="padding-bottom: 0.75rem"><span role="status"><template v-if="data.total === 0">Nothing here.</template><template v-else-if="data.grouped">{{ plural(data.total, "element") }} to look at, standing for {{ plural(data.items, "item") }}.</template><template v-else>{{ plural(data.total, "item") }}.</template> {{ said }}</span>
       <template v-if="data.elsewhere"> Not listed: {{ plural(data.elsewhere, "item") }} outside WCAG 2.1 A and AA. <NuxtLink :to="{ query: { ...route.query, standard: 'other', page: undefined, skip: undefined } }">Show those instead</NuxtLink></template>
     </p>

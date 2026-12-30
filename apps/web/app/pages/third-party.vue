@@ -24,7 +24,7 @@ const unread = computed(() => data.value.sites.filter((s) => !s.scanned));
     <section class="section panel panel-third" aria-labelledby="tp-h">
       <h2 id="tp-h"><template v-if="failing.length">{{ plural(elements, "element") }} {{ elements === 1 ? "fails" : "fail" }} in third-party content, on {{ plural(sitesWith, "site") }}</template><template v-else>The automated tests record no failure in third-party content</template></h2>
       <ThirdPartyWhose many />
-      <p v-if="mayDownload"><UButton to="/api/export/third-party-content.csv" external download color="neutral" variant="outline">Download this list (CSV)</UButton></p>
+      <p v-if="mayDownload"><DownloadButton to="/api/export/third-party-content.csv" label="Download this list" /></p>
       <p>A report on one site, to e-mail to the author or the head of the unit, is on that site’s own list: open it from the table below.</p>
       <p v-if="unread.length" class="small muted">Not known yet for {{ unread.map((s) => s.name).join(", ") }}: no scan has completed.</p>
     </section>

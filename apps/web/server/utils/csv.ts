@@ -1,6 +1,8 @@
 import type { H3Event } from "h3";
 import type { Csv } from "@a11yblick/db";
 import config from "../../../../a11yblick.config.ts";
+import { withTop } from "./csv-top";
+import { csvNote, helpDesk, helpNote } from "./help";
 import { take } from "./heavy";
 import { fail, sessionOf } from "./http";
 import { lineStream } from "./lines";
@@ -13,8 +15,10 @@ const downloads = places(config.instance.downloadsPerAccount, 0);
  * as they are sent, so each part waits its turn like any other heavy work,
  * and one account has only so many downloads open.
  */
-export async function sendCsv(event: H3Event, file: Csv): Promise<ReadableStream<Uint8Array>> {
-  const leave = await downloads(sessionOf(event).user.id).catch((error: unknown) => {
+export async function sendCsv(event: H3Event, table: Csv): Promise<ReadableStream<Uint8Array>> {
+  const { user } = sessionOf(event);
+  const file = withTop(table, { now: new Date(), timeZone: user.time_zone ?? process.env.TZ ?? config.instance.timeZone, help: helpDesk(), helpNote: helpNote(), note: csvNote() });
+  const leave = await downloads(user.id).catch((error: unknown) => {
     if (error instanceof TooMany) return fail(429, "Too many downloads are running for your account. Wait for one to finish.");
     throw error;
   });

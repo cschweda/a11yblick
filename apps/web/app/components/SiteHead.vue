@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SiteLink } from "~/utils/site-nav";
-const props = defineProps<{ site: { id: number; name: string; baseUrl: string }; title?: string; /** the screen has a print button of its own */ ownPrint?: boolean }>();
+const props = defineProps<{ site: { id: number; name: string; baseUrl: string }; title?: string; /** the screen has a print button of its own */ ownPrint?: boolean; /** the files this screen offers: they stand first */ files?: { to: string; label: string; kind?: "CSV" | "Word" }[] }>();
 const route = useRoute();
 const names = useState<Record<number, string>>("site-names", () => ({}));
 names.value = { ...names.value, [props.site.id]: props.site.name };
@@ -33,6 +33,7 @@ useHead({ title: `${props.title ? `${props.title} Â· ` : ""}${props.site.name} Â
       <p class="label"><NuxtLink to="/" class="plain">Sites</NuxtLink> / {{ title ? "" : "Site" }}<NuxtLink v-if="title" :to="base" class="plain">{{ site.name }}</NuxtLink></p>
       <h1>{{ title ?? site.name }}</h1>
       <p class="sitehead-url"><span class="sr-only">The website: </span><OpenPage :url="site.baseUrl" whole /></p>
+      <p v-if="files?.length" class="actions noprint" style="margin: 1.25rem 0 0; max-width: none"><DownloadButton v-for="f in files" :key="f.to" :to="f.to" :label="f.label" :kind="f.kind" /></p>
       <PrintReport v-if="!ownPrint" :site="site.name" :title="title ?? 'Overview'" style="margin-top: 1rem" />
     </div>
     <nav ref="bar" class="subnav" :aria-label="`${site.name}`" @keydown.esc="escape" @focusin="close($event.target as Node)">

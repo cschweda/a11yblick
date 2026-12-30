@@ -60,10 +60,12 @@ async function add() {
       <div>
         <p class="label">{{ plural(data.sites.length, "site") }}</p>
         <h1>Sites</h1>
+        <p v-if="data.sites.length && mayDownload" class="noprint" style="margin: 1rem 0 0"><DownloadButton to="/api/export/report.csv" label="Download every open issue on every site" /></p>
       </div>
       <UButton v-if="data.canAdd && !adding" size="lg" @click="adding = true">Add a site</UButton>
     </div>
 
+    <NeedsLevel v-if="!data.canAdd" can="Adding a site" level="Admin" style="margin-bottom: 1.25rem" />
     <RunningNow v-if="data.sites.length" :sites="shown" :order="order ?? data.waiting" :some="!readsAll(me?.user.role)" />
 
     <section v-if="adding" class="section" aria-labelledby="add-h" style="border-top: 2px solid var(--rule-strong)">
@@ -161,7 +163,6 @@ async function add() {
         <ScanStatus :status="statusOf(site)" class="sitecard-scans" />
       </li>
     </ul>
-    <p v-if="data.sites.length && mayDownload" class="small" style="padding-top: 1rem"><a href="/api/export/report.csv">Download the report for every site (CSV)</a>: each open issue on each page, with its success criterion, what is wrong, how to fix it and who can.</p>
     <p v-if="data.sites.length" class="small"><NuxtLink to="/third-party">Third-party content on every site</NuxtLink>: maps, charts, videos and forms from other addresses, which the sites cannot fix themselves.</p>
   </div>
 </template>

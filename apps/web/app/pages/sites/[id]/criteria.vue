@@ -1,5 +1,4 @@
 <script setup lang="ts">
-const mayDownload = useMayDownload();
 import type { CriterionRow } from "@a11yblick/db";
 
 const id = useSiteId();
@@ -19,7 +18,7 @@ const set = (key: string, event: Event) => navigateTo({ query: { ...route.query,
 
 <template>
   <div>
-    <SiteHead :site="data.site" title="Success criteria" />
+    <SiteHead :site="data.site" title="Success criteria" :files="[{ to: `/api/sites/${data.site.id}/export/success-criteria.csv`, label: 'Download this list' }]" />
     <p class="lede" style="padding-top: 1.75rem">
       Every WCAG 2.1 level A and AA success criterion, and where this site stands on it.
     </p>
@@ -44,7 +43,6 @@ const set = (key: string, event: Event) => navigateTo({ query: { ...route.query,
           <option value="AA">AA</option>
         </select>
       </div>
-      <a v-if="mayDownload" :href="`/api/sites/${id}/export/success-criteria.csv`" style="margin-left: auto">Download CSV</a>
     </div>
     <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
