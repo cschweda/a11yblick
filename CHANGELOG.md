@@ -16,6 +16,13 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 - **On the Sites screen, the download of every open issue stands beside “Sort sites by”,** no longer at the top of the page.
 - **Site cards are shorter.** The two numbers of third-party content, and whether each is in the score, are always in sight. The sources, the test results and the items open under “Details”.
+- **Third-party content has one simple rule.** The list says where the content is on the site, what it is, and what is left to do. What is shown on a page is tested where that is possible. What is only linked is not, because other organizations’ websites are not scanned. What fails, or was not tested, a person fixes or passes by hand. The question whether the organization published an item is gone, and so is the separate field for the author’s address.
+- **Every pass of third-party content needs a note** that says why: an e-mail, pasted, or a reason in one’s own words. It is kept for good, with the name and the date. This includes questions under Needs review about something inside third-party content, which are no longer passed many at once.
+- **A video no longer counts what fails on YouTube’s own page.** One was listed with 336 failing elements. Of those, 333 were one fault that YouTube repeats on its page. Videos, and documents in an online viewer, are listed for a person to check.
+
+### Scoring
+
+- **A site shows 99.9 at most until its third-party content is fixed or passed.** That is content the site links to or shows that fails the automated test, was not tested, or has a question only a person can answer. A site that stood at 100 with such content now shows 99.9, and its history has an entry that says that the rule was added and the site did not change. Lower scores stay as they are. The calculation is the same, so the formula keeps its number.
 
 ### Security
 

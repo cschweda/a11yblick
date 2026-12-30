@@ -137,24 +137,25 @@ export function exportOthers(db: Db, siteIds: readonly number[], root: string, n
   function* rows() {
     for (const site of sites) {
       const { sources, noFailure } = othersReport(db, site.id, root);
-      const whose = { true: "yes", false: "no", null: "not decided" };
       for (const s of sources)
         for (const p of s.pages)
           for (const f of p.failures)
             yield [site.name, site.base_url, p.url, p.title ?? "", "", s.kind, s.name ?? "", s.host, "fails", f.title, f.wrong, f.criteria.map((c) => `${c.id} ${c.title} (${c.level})`), f.elements, f.fix, "Only whoever made or supplies the content", "yes", f.said.join(" | "), "", "", "", "", "", "", ""];
       for (const q of noFailure) for (const p of q.pages) yield [site.name, site.base_url, p.url, p.title ?? "", "", q.kind, q.name ?? "", q.host, "no failure recorded by the automated tests", "", "", "", 0, "", "Only whoever made or supplies the content", "", "", "", "", "", "", "", "", ""];
       for (const c of elsewhereList(db, site.id)) {
-        const tail = (said: string) => ["no: tested at its own address", said, c.testedAt ?? "", whose[String(c.ours) as "null"], c.ours === false ? "" : c.verified ? "yes" : "not yet: its author has to verify it", c.verified?.author ?? "", c.verified?.said ?? "", c.verified?.by ?? "", c.verified?.at ?? ""];
-        const result = c.ours === false ? "listed only: not published for this organization" : c.testedAt ? "no failure recorded by the automated tests" : c.problem ? `could not be scanned, needs a manual check (${c.problem})` : "not scanned yet, needs a manual check";
+        const passed = c.verified ? "yes" : c.needsPerson ? "not yet: somebody has to fix it or pass it by hand, with a note" : "not needed";
+        const tail = (said: string) => ["no: but it keeps the score from 100 until it is passed", said, c.testedAt ?? "", passed, c.verified?.said ?? "", c.verified?.by ?? "", c.verified?.at ?? ""];
+        const person = `needs a person to check it${c.kind === "Video" ? ", above all its captions" : ""}`;
+        const result = c.testedAt ? (c.waiting ? `no failure recorded by the automated tests, and ${n(c.waiting, "question")} only a person can answer` : "no failure recorded by the automated tests") : c.testable ? (c.problem ? `could not be tested, ${person} (${c.problem})` : `not tested yet, ${person}`) : c.inside ? `not tested: other websites are not scanned, and this is inside a page of ${c.name}. It ${person}` : `not tested: it is only linked, and other websites are not scanned. It ${person}`;
         for (const p of c.pages) {
           const head = [site.name, site.base_url, p.url, p.title ?? "", c.url, c.kind, c.name, c.host];
-          if (c.ours !== false && c.failures.length) for (const f of c.failures) yield [...head, "fails", f.title, f.wrong, f.criteria.map((x) => `${x.id} ${x.title} (${x.level})`), f.elements, f.fix, "Only whoever made or supplies the content", ...tail([c.title ?? "", ...f.said].join(" | "))];
+          if (c.failures.length) for (const f of c.failures) yield [...head, "fails", f.title, f.wrong, f.criteria.map((x) => `${x.id} ${x.title} (${x.level})`), f.elements, f.fix, "Only whoever made or supplies the content", ...tail([c.title ?? "", ...f.said].join(" | "))];
           else yield [...head, result, "", "", "", 0, "", "Only whoever made or supplies the content", ...tail(c.title ?? "")];
         }
       }
     }
   }
-  return csvFile(name ?? "all-sites", "third-party-content", ["site", "site address", "page URL", "page title", "address of content published elsewhere", "type of content", "supplier", "content loaded from", "result", "issue", "what's wrong", "WCAG success criteria", "elements", "what has to change", "who can fix it", "counts toward the score", "what the engines said", "content tested on", "published for this organization", "confirmed by its author", "author", "what the author confirmed", "passed by", "passed on"], rows(), now);
+  return csvFile(name ?? "all-sites", "third-party-content", ["site", "site address", "page URL", "page title", "address of content published elsewhere", "type of content", "supplier", "content loaded from", "result", "issue", "what's wrong", "WCAG success criteria", "elements", "what has to change", "who can fix it", "counts toward the score", "what the engines said", "content tested on", "passed by hand", "why it was passed", "passed by", "passed on"], rows(), now);
 }
 
 const n = (count: number, one: string, many = `${one}s`) => `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
@@ -199,8 +200,8 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
   const site = db.prepare("select name, base_url from sites where id = ?").get(siteId) as { name: string; base_url: string } | undefined;
   const all = othersReport(db, siteId, root);
   const wanted = (s: { host: string }) => options.content === undefined && (options.host === undefined || s.host === options.host);
-  const known = elsewhereList(db, siteId).filter((c) => c.ours !== false && (options.content === undefined ? wanted(c) : c.id === options.content));
-  // What its author has confirmed is settled, and is only listed.
+  const known = elsewhereList(db, siteId).filter((c) => (options.content === undefined ? wanted(c) : c.id === options.content));
+  // What a person has passed is settled, and is only listed.
   const settled = known.filter((c) => c.verified);
   const apart = known.filter((c) => !c.verified);
   const failing = apart.filter((c) => elsewhereResult(c) === "fails");
@@ -239,7 +240,7 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
   const services = new Set([...apart.map((c) => c.name), ...[...sources, ...quiet].flatMap((q) => q.name ?? [])]);
   const guides = [...new Map(Object.entries(config.elsewhere.checking.guides).filter(([name]) => [...services].some((has) => has.startsWith(name))).flatMap(([, list]) => list.map((g) => [g.url, g]))).values()];
   blocks.push(
-    { p: [{ bold: "Its author has to verify it. " }, `Whoever made the content, or placed it on the website, is asked to verify that it meets WCAG 2.1, Level A and AA, whether or not the automated tests found a failure, and to say so ${options.help ? `in a ticket with ${options.help}` : "to the person who sent this report"}. Until then the item stays on this list.`] },
+    { p: [{ bold: "Somebody has to check it. " }, `Content that fails, or that the automated tests could not judge, has to be corrected, or checked by a person who then says that it meets WCAG 2.1, Level A and AA. Whoever made the content, or placed it on the website, is asked to do so and to answer ${options.help ? `in a ticket with ${options.help}` : "the person who sent this report"}. The answer is recorded with the item. Until then the website’s score cannot reach 100.`] },
     { h: 2, text: HOW },
     { p: ["These are in the order of what is most use. None of them alone shows that content is accessible."] },
     {
@@ -282,7 +283,7 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
     );
   });
   if (failing.length) {
-    blocks.push({ h: 2, text: "What fails in content published at its own address" }, { p: ["This content was opened and tested at its own address, not on a page of this website. What the service itself puts around the content is included. These failures are not in the website’s score."] });
+    blocks.push({ h: 2, text: "What fails in content published at its own address" }, { p: ["This content was opened and tested at its own address, not on a page of this website. What the service itself puts around the content is included. These failures are not counted in the website’s score, but it cannot reach 100 while they are there and nobody has passed the item."] });
     failing.forEach((c, at) =>
       blocks.push(
         { h: 3, text: `${at + 1}. ${elsewhereName(c)}` },
@@ -299,7 +300,7 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
   if (byHand.length)
     blocks.push(
       { h: 2, text: "Content that needs a manual check" },
-      { p: ["The pages of this website link to or show the content below, and the automated tests have no result for it. Some services are too slow for an automated test, or do not allow one. ", { bold: "Nothing is known about whether it is accessible." }, ` See “${HOW}” above.`] },
+      { p: ["The pages of this website link to or show the content below, and the automated tests have no result for it. Other organizations’ websites are not scanned, so what a page only links to is not tested, nor is a video or a document that is inside a page of its supplier. Some other content is too slow for an automated test, or does not allow one. ", { bold: "Nothing is known about whether it is accessible." }, ` See “${HOW}” above.`] },
     );
   byHand.forEach((c, at) =>
     blocks.push(
@@ -307,7 +308,7 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
       { p: on(c) },
       { p: [{ bold: "Address of the content: " }, { link: c.url }] },
       { p: [{ bold: "Type of content: " }, `${c.kind}, on ${c.name} (${c.host})`] },
-      { p: [{ bold: "Automated scan: " }, c.problem ? `could not be completed (${c.problem.replace(/\.$/, "")}).` : "not done yet."] },
+      { p: [{ bold: "Automated scan: " }, !c.testable ? (c.kind === "Video" ? "not made. A person has to check the video, above all its captions." : `not made. A person has to check the ${c.kind.toLowerCase()}.`) : c.problem ? `could not be completed (${c.problem.replace(/\.$/, "")}).` : "not done yet."] },
       ...picture(c, elsewhereName(c)),
     ),
   );
@@ -327,8 +328,8 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
     );
   if (settled.length)
     blocks.push(
-      { h: 2, text: "Content its author has confirmed", newPage: true },
-      { p: ["The author of each item below confirmed that it meets WCAG 2.1, Level A and AA. That is the author’s word, not a result of the automated tests. Nothing is asked about these."] },
+      { h: 2, text: "Content a person has passed", newPage: true },
+      { p: ["A person passed each item below, and wrote down why. That is a person’s decision, not a result of the automated tests. Nothing is asked about these."] },
       { table: { header: ["Content", "Type of content", "Recorded on"], widths: [5160, 2100, 2100], rows: settled.map((c) => [[`${elsewhereName(c)}: `, { link: c.url }], [`${c.kind}, on ${c.name}`], [day(new Date(c.verified!.at))]]) } },
     );
   if (quiet.length)

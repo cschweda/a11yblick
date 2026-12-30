@@ -1096,6 +1096,12 @@ export interface ContentService {
   hash?: boolean;
   /** the one address an item with several is known by; $1 is what the path's group matched */
   as?: string;
+  /**
+   * the address opens a page of the supplier's own website with the content inside it, as a video's does: a test
+   * would report on that website and say nothing of the content. It is opened for its title and picture only, like
+   * what a page only links to, has no automated result, and is for a person to check. The owner's decision of December 30, 2026.
+   */
+  inside?: boolean;
 }
 const YOUTUBE = "https://www.youtube.com/watch?v=$1";
 /**
@@ -1122,14 +1128,15 @@ export const elsewhere = {
     { host: "public.data.illinois.gov", path: "^/(?:t/[^/]+/)?views/[^/]+/[^/]+", name: "Tableau", kind: "Data dashboard" },
     { host: "app.powerbi.com", path: "^/view$", needs: ["r"], name: "Power BI", kind: "Data dashboard" },
     { host: "app.powerbigov.us", path: "^/view$", needs: ["r"], name: "Power BI", kind: "Data dashboard" },
-    { host: "youtube.com", path: "^/watch$", needs: ["v"], as: "https://www.youtube.com/watch", name: "YouTube", kind: "Video" },
-    { host: "youtube.com", path: "^/(?:embed|shorts|live)/(?!videoseries)([\\w-]{11})(?:/|$)", as: YOUTUBE, name: "YouTube", kind: "Video" },
-    { host: "youtube-nocookie.com", path: "^/embed/(?!videoseries)([\\w-]{11})(?:/|$)", as: YOUTUBE, name: "YouTube", kind: "Video" },
-    { host: "youtu.be", path: "^/([\\w-]{11})(?:/|$)", as: YOUTUBE, name: "YouTube", kind: "Video" },
-    { host: "vimeo.com", path: "^/(?:video/)?(\\d+)(?:/|$)", as: "https://vimeo.com/$1", name: "Vimeo", kind: "Video" },
+    { host: "youtube.com", path: "^/watch$", needs: ["v"], as: "https://www.youtube.com/watch", name: "YouTube", kind: "Video", inside: true },
+    { host: "youtube.com", path: "^/(?:embed|shorts|live)/(?!videoseries)([\\w-]{11})(?:/|$)", as: YOUTUBE, name: "YouTube", kind: "Video", inside: true },
+    { host: "youtube-nocookie.com", path: "^/embed/(?!videoseries)([\\w-]{11})(?:/|$)", as: YOUTUBE, name: "YouTube", kind: "Video", inside: true },
+    { host: "youtu.be", path: "^/([\\w-]{11})(?:/|$)", as: YOUTUBE, name: "YouTube", kind: "Video", inside: true },
+    { host: "vimeo.com", path: "^/(?:video/)?(\\d+)(?:/|$)", as: "https://vimeo.com/$1", name: "Vimeo", kind: "Video", inside: true },
     { host: "constantcontactpages.com", path: "^/\\w+/.+", name: "Constant Contact", kind: "Email sign-up form" },
-    { host: "docs.google.com", path: "^/(?:document|forms|presentation|spreadsheets)/d/.+", name: "Google Docs", kind: "Document or form" },
-    { host: "issuu.com", path: "^/[^/]+/docs/[^/]+", name: "Issuu", kind: "Publication" },
+    { host: "docs.google.com", path: "^/forms/d/.+", name: "Google Docs", kind: "Form" },
+    { host: "docs.google.com", path: "^/(?:document|presentation|spreadsheets)/d/.+", name: "Google Docs", kind: "Document", inside: true },
+    { host: "issuu.com", path: "^/[^/]+/docs/[^/]+", name: "Issuu", kind: "Publication", inside: true },
   ] as readonly ContentService[],
   /** Items kept for one site, at most. */
   perSite: 2_000,

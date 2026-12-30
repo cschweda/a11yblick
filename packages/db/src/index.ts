@@ -70,7 +70,7 @@ export type { IsExternal } from "./file-servers.ts";
 export type { Rebuild } from "./rebuilds.ts";
 export { dueFiles, exportFiles, externalLinked, fileDetail, fileKind, fileList, fileName, filesLinked, gradeDue, keepFileFacts, keepGrade, publicFiles, recordFiles } from "./files.ts";
 export type { FileFilter, FileGrade, FileKind, GradeAnswer, FileList, PublicFile, FileRow } from "./files.ts";
-export { claimElsewhere, contentAt, decideElsewhere, elsewhereList, elsewhereName, elsewhereOnRecord, elsewhereResult, keepElsewhere, recordElsewhere, testElsewhereAgain, verifyElsewhere, VERIFIED_MAX } from "./elsewhere.ts";
+export { claimElsewhere, contentAt, elsewhereList, elsewhereName, elsewhereOnRecord, elsewhereResult, keepElsewhere, recordElsewhere, testElsewhereAgain, verifyElsewhere, VERIFIED_MAX } from "./elsewhere.ts";
 export type { ElsewhereItem, ElsewhereResult } from "./elsewhere.ts";
 export { exportOthers, othersLetter, othersReport } from "./others.ts";
 export type { EmbeddedTests } from "./embeds.ts";

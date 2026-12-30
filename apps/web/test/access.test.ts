@@ -776,7 +776,7 @@ describe("roles", () => {
       expect(missing.status).toBe(404);
       expect(((await hidden.json()) as { message: string }).message).toBe(((await missing.json()) as { message: string }).message);
       for (const path of ["settings", "issues", "pages", "scanning", "record", "scans", "review", "approvals", "images", "files", "files/1", "export/files.csv", "criteria", "export/manual-approvals.csv", "export/issues.csv", "export/images-to-fix.csv", "others", "others.docx", "export/third-party-content.csv"]) expect((await call(`/api/sites/${siteB}/${path}`, { as: person })).status).toBe(404);
-      expect((await call(`/api/sites/${siteB}/elsewhere`, { as: person, method: "POST", body: { id: 1, say: "ours" } })).status).toBe(404);
+      expect((await call(`/api/sites/${siteB}/elsewhere`, { as: person, method: "POST", body: { id: 1, say: "test-again" } })).status).toBe(404);
       expect((await call(`/api/sites/${siteB}/scan`, { as: person, method: "POST", body: { type: "full" } })).status).toBe(404);
       for (const all of ["review-measured", "review-symbols", "review-focus", "review-cross", "review-images"]) expect((await call(`/api/sites/${siteB}/${all}`, { as: person, method: "POST", body: { verdict: "pass" } })).status).toBe(404);
     }
@@ -784,9 +784,9 @@ describe("roles", () => {
 
   it("whose content on another service is, an editor may say and an auditor may not", async () => {
     const tell = (as: Parameters<typeof call>[1] extends { as?: infer W } | undefined ? W : never, body: unknown) => call(`/api/sites/${siteA}/elsewhere`, { as, method: "POST", body });
-    expect((await tell(who.viewer, { id: 1, say: "ours" })).status).toBe(403);
+    expect((await tell(who.viewer, { id: 1, say: "test-again" })).status).toBe(403);
     expect((await tell(who.editor, { id: 1, say: "delete" })).status).toBe(400);
-    expect((await tell(who.editor, { id: 987654, say: "ours" })).status).toBe(400);
+    expect((await tell(who.editor, { id: 987654, say: "test-again" })).status).toBe(400);
     const list = (await (await call(`/api/sites/${siteA}/others`, { as: who.viewer })).json()) as { canEdit: boolean; elsewhere: unknown[] };
     expect(list).toMatchObject({ canEdit: false, elsewhere: [] });
   });
@@ -1470,21 +1470,22 @@ describe("content on another service, passed by hand", () => {
     finishScan(db, scan, "completed");
     const page = (db.prepare("select id from pages where site_id = ? and url = ?").get(siteA, url) as { id: number }).id;
     recordElsewhere(db, siteA, page, ["https://storymaps.arcgis.com/stories/8607e513363e49f5b02a6e7d8a82432a"]);
-    const read = async (as: Who) => ((await (await call(`/api/sites/${siteA}/others`, { as })).json()) as { elsewhere: { id: number; url: string; verified: { author: string; by: string } | null }[] }).elsewhere[0]!;
+    const read = async (as: Who) => ((await (await call(`/api/sites/${siteA}/others`, { as })).json()) as { elsewhere: { id: number; url: string; verified: { said: string; by: string } | null }[] }).elsewhere[0]!;
     const { id, url: content } = await read(who.viewer);
-    const word = { id, say: "verified", author: "maker@example.org", said: "It meets WCAG 2.1 A and AA." };
+    const word = { id, say: "verified", said: "Its author wrote that it meets WCAG 2.1 A and AA." };
     expect((await tell(who.viewer, word)).status).toBe(403);
-    expect((await tell(who.editor, { ...word, author: "" })).status).toBe(400);
+    expect((await tell(who.editor, { id, say: "verified" })).status).toBe(400);
     expect((await tell(who.editor, { ...word, said: " " })).status).toBe(400);
     expect((await read(who.viewer)).verified).toBeNull();
     expect((await tell(who.editor, word)).status).toBe(200);
     expect((await tell(who.editor, { ...word, said: "Checked again after the spring update." })).status).toBe(200);
-    expect((await read(who.viewer)).verified).toMatchObject({ author: "maker@example.org" });
+    expect((await read(who.viewer)).verified).toMatchObject({ said: "Checked again after the spring update." });
     for (const path of ["record", "approvals"]) expect(await (await call(`/api/sites/${siteA}/${path}`, { as: who.viewer })).text(), path).toContain("Checked again after the spring update.");
     expect((await tell(who.editor, { id, say: "not-verified" })).status).toBe(200);
     expect((await read(who.viewer)).verified).toBeNull();
     const notes = ((await (await call(`/api/sites/${siteA}/notes?about=${encodeURIComponent(`supplier:${content}`)}`, { as: who.viewer })).json()) as { notes: { person: string; body: string }[] }).notes;
-    expect(notes.map((n) => n.person)).toEqual(["maker@example.org", "maker@example.org"]);
+    expect(notes[0]!.body).toContain("Its author wrote that it meets");
+    expect(notes).toHaveLength(2);
     expect(notes[1]!.body).toContain("Checked again after the spring update.");
     expect((await call(`/api/sites/${siteA}/content-picture?content=${id}`, { as: who.viewer })).status).toBe(404);
     expect((await call(`/api/sites/${siteA}/content-picture?content=${id}`)).status).toBe(401);

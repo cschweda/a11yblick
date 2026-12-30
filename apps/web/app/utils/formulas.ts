@@ -109,6 +109,6 @@ export const FORMULA_WHY: { title: string; text: string }[] = [
   },
   {
     title: "What else can change a score",
-    text: "The testing engines, the list that assigns each test to a WCAG criterion, and the scanner itself have versions of their own. They decide what is found, and the formula decides how it is counted. Releases since formula 6 have also added cases in which a score is 99.9 at most, such as addresses left out because of the limits of a scan. The calculation did not change, so they have no formula number. The changelog lists them under “Scoring”.",
+    text: "The testing engines, the list that assigns each test to a WCAG criterion, and the scanner itself have versions of their own. They decide what is found, and the formula decides how it is counted. Releases since formula 6 have also added cases in which a score is 99.9 at most, such as addresses left out because of the limits of a scan, or third-party content that still needs a person. The calculation did not change, so they have no formula number. The changelog lists them under “Scoring”.",
   },
 ];

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import config from "../../../a11yblick.config.ts";
+import { NOT_FRAMED } from "./embeds.ts";
 import type { Db } from "./open.ts";
 import { sameAsShown, shownKey } from "./shown.ts";
 import { judged } from "./store.ts";
@@ -44,7 +45,7 @@ export function builtOf(html: string | null): string {
 export const keyOf = (r: Pick<Row, "node_path" | "snippet">) => createHash("sha256").update(JSON.stringify([r.node_path?.replace(/\[\d+\]/g, "") ?? null, builtOf(r.snippet)])).digest("hex").slice(0, 16);
 
 const rowsOf = (db: Db, siteId: number): Row[] =>
-  db.prepare("select id, page_id, node_path, snippet, verdict, agreement, focus_seen, basis, alike_less, json_extract(case when json_valid(focus) then focus end, '$.hidden') as hidden from review_items where site_id = ? and present = 1 and check_id = ? order by id").all(siteId, CHECK) as unknown as Row[];
+  db.prepare(`select id, page_id, node_path, snippet, verdict, agreement, focus_seen, basis, alike_less, json_extract(case when json_valid(focus) then focus end, '$.hidden') as hidden from review_items r where site_id = ? and present = 1 and check_id = ? and ${NOT_FRAMED} order by id`).all(siteId, CHECK) as unknown as Row[];
 /** Not judged, and no engine reported a failure. */
 const open = (r: Row) => r.verdict === "unreviewed" && r.agreement === "needs-review";
 const clear = (r: Row) => r.focus_seen === "clear" && !r.hidden;

@@ -2,12 +2,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inflateRawSync } from "node:zlib";
-import { loadRuleMap } from "@a11yblick/scan-core";
+import { FORMULA_VERSION, loadRuleMap } from "@a11yblick/scan-core";
 import { describe, expect, it } from "vitest";
-import { readContentPicture, saveContentPicture, tidyShots, verifyElsewhere, claimElsewhere, contentAt, decideElsewhere, elsewhereList, exportOthers, finishScan, keepElsewhere, openDb, othersLetter, publicSummary, siteSummaries, startScan, storePage, testElsewhereAgain, upsertSite } from "../src/index.ts";
+import { readContentPicture, saveContentPicture, tidyShots, verifyElsewhere, claimElsewhere, contentAt, elsewhereList, exportOthers, finishScan, issueList, keepElsewhere, openDb, othersLetter, publicSummary, recordFormula, siteScore, siteSummaries, startScan, storePage, testElsewhereAgain, upsertSite } from "../src/index.ts";
 
-// Content published for a site on another service, such as a story map: tested
-// at its own address, listed apart, never in the score (design §10.9).
+// Third-party content that a site links to or shows, such as a story map (design
+// §10.9): tested when it is shown on a page, listed apart, and for a person to
+// fix or pass with a note before the site can show 100.
 const VERSIONS = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never;
 const STORY = "https://storymaps.arcgis.com/stories/8607e513363e49f5b02a6e7d8a82432a";
 const VIDEO = "https://www.youtube.com/watch?v=abcdefghijk";
@@ -16,11 +17,12 @@ const OLD = new Date("2027-01-20T00:00:00Z");
 function rig() {
   const db = openDb(":memory:");
   const site = upsertSite(db, { name: "One", baseUrl: "https://one.test/" }).id;
-  const scan = (pages: Record<string, { links?: string[]; hiddenLinks?: string[]; embeds?: string[]; status?: string }>) => {
+  const scan = (pages: Record<string, { links?: string[]; hiddenLinks?: string[]; embeds?: string[]; status?: string }>, end: "completed" | null = "completed") => {
     const scanId = startScan(db, site, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 1, state: "scanning" });
     for (const [path, { status, ...page }] of Object.entries(pages))
-      storePage(db, site, scanId, { url: `https://one.test${path}`, status: status ?? "scanned", statusReason: null, httpStatus: 200, title: `Page ${path}`, timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [], findings: [], links: [], ...page, score: { criteria: [{ criterion: "4.1.2", outcome: "passed" }], passed: 1, failed: 0, needsReview: 0, notApplicable: 0 } } as never, { map: loadRuleMap(), versionsChanged: false });
-    finishScan(db, scanId, "completed");
+      storePage(db, site, scanId, { url: `https://one.test${path}`, status: status ?? "scanned", statusReason: null, httpStatus: 200, title: `Page ${path}`, timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [], findings: [], links: [], score: { criteria: [{ criterion: "4.1.2", outcome: "passed" }], passed: 1, failed: 0, needsReview: 0, notApplicable: 0 }, ...page } as never, { map: loadRuleMap(), versionsChanged: false });
+    if (end) finishScan(db, scanId, end);
+    return scanId;
   };
   return { db, site, scan };
 }
@@ -65,7 +67,7 @@ describe("content published elsewhere", () => {
   it("is listed once, with every page that links to it or shows it, and goes when no page does", () => {
     const { db, site, scan } = rig();
     scan({ "/a": { links: [STORY, "https://example.org/"] }, "/b": { embeds: [`${STORY}?cover=false`] }, "/c": { links: [VIDEO], hiddenLinks: [VIDEO] } });
-    expect(elsewhereList(db, site).map((c) => [c.url, c.ours, c.testedAt, c.pages.map((p) => [p.url, p.how])])).toEqual([[STORY, null, null, [["https://one.test/a", "link"], ["https://one.test/b", "embed"]]]]);
+    expect(elsewhereList(db, site).map((c) => [c.url, c.testable, c.testedAt, c.pages.map((p) => [p.url, p.how])])).toEqual([[STORY, true, null, [["https://one.test/a", "link"], ["https://one.test/b", "embed"]]]]);
     // A page that could not be read takes nothing away.
     scan({ "/a": { status: "failed" }, "/b": {} });
     expect(elsewhereList(db, site)[0]!.pages.map((p) => p.url)).toEqual(["https://one.test/a"]);
@@ -76,7 +78,7 @@ describe("content published elsewhere", () => {
 
   it("is tested at its own address, again after a week, and what fails is kept with its date", () => {
     const { db, site, scan } = rig();
-    scan({ "/a": { links: [STORY] } });
+    scan({ "/a": { embeds: [STORY] } });
     const at = new Date("2027-01-01T00:00:00Z");
     const item = claimElsewhere(db, at)!;
     expect(item.url).toBe(STORY);
@@ -89,7 +91,7 @@ describe("content published elsewhere", () => {
 
   it("does not forget what failed when a later test could not be made, and says so", () => {
     const { db, site, scan } = rig();
-    scan({ "/a": { links: [STORY] } });
+    scan({ "/a": { embeds: [STORY] } });
     const item = claimElsewhere(db, new Date("2027-01-01T00:00:00Z"))!;
     keepElsewhere(db, item, tested(2), new Date("2027-01-01T00:00:00Z"));
     keepElsewhere(db, item, tested(0, { status: "blocked", statusReason: "a challenge page" }), OLD);
@@ -98,22 +100,88 @@ describe("content published elsewhere", () => {
     expect(elsewhereList(db, site)[0]).toMatchObject({ elements: 2, problem: "robots.txt" });
   });
 
-  it("is not tested any more, nor counted, once a person says it is not the organization's; what is comes first", () => {
+  it("tests only what a page shows: what is only linked is opened for its title and picture, and needs a person", () => {
     const { db, site, scan } = rig();
-    scan({ "/a": { links: [STORY, VIDEO] } });
-    const [story, video] = [STORY, VIDEO].map((url) => elsewhereList(db, site).find((c) => c.url === url)!);
-    decideElsewhere(db, site, video!.id, true, "ada@example.org");
-    expect(claimElsewhere(db, new Date("2027-01-01T00:00:00Z"))!.url).toBe(VIDEO);
-    keepElsewhere(db, story!, tested(3));
+    scan({ "/a": { links: [STORY] } });
+    const linked = claimElsewhere(db, new Date("2027-01-01T00:00:00Z"))!;
+    expect(linked).toMatchObject({ url: STORY, test: false });
+    keepElsewhere(db, linked, tested(3));
     const cell = () => siteSummaries(db, null)[0]!.failing.thirdParty.elsewhere;
-    expect(cell()).toMatchObject({ waiting: 2, failing: 1, notScanned: 1, first: [{ id: story!.id, url: STORY, name: "Introduction to R3", kind: "Story map", service: "ArcGIS", result: "fails", elements: 3, how: "link" }, { result: "not scanned" }] });
-    decideElsewhere(db, site, story!.id, false, "ada@example.org");
-    expect(cell()).toMatchObject({ waiting: 1, failing: 0, notScanned: 1 });
-    expect(elsewhereList(db, site).find((c) => c.id === story!.id)).toMatchObject({ ours: false, decidedBy: "ada@example.org" });
-    testElsewhereAgain(db, site, video!.id);
-    expect(claimElsewhere(db, new Date("2027-01-01T01:00:00Z"))!.url).toBe(VIDEO);
-    expect(claimElsewhere(db, OLD)!.url).toBe(VIDEO);
-    expect(() => decideElsewhere(db, site + 1, story!.id, true, "x")).toThrow("There is no such content");
+    expect(cell()).toMatchObject({ waiting: 1, failing: 0, notScanned: 1, clear: 0, first: [{ url: STORY, name: "Introduction to R3", kind: "Story map", service: "ArcGIS", result: "not scanned", elements: 0, how: "link" }] });
+    // Shown on a page from now on: nothing kept from before is taken for a result.
+    scan({ "/a": { links: [STORY] }, "/b": { embeds: [STORY] } });
+    expect(elsewhereList(db, site)[0]).toMatchObject({ testable: true, testedAt: null, needsPerson: true });
+    testElsewhereAgain(db, site, linked.id);
+    const shown = claimElsewhere(db, new Date("2027-01-01T01:00:00Z"))!;
+    expect(shown.test).toBe(true);
+    keepElsewhere(db, shown, tested(3));
+    expect(cell()).toMatchObject({ waiting: 1, failing: 1, notScanned: 0, first: [{ result: "fails", elements: 3, how: "both" }] });
+    expect(() => testElsewhereAgain(db, site + 1, linked.id)).toThrow("There is no such content");
+  });
+
+  it("leaves nothing to do for what is shown on a page when the test found nothing and asked nothing", () => {
+    const { db, site, scan } = rig();
+    scan({ "/a": { embeds: [STORY] } });
+    const item = claimElsewhere(db, OLD)!;
+    keepElsewhere(db, item, tested(0));
+    expect(elsewhereList(db, site)[0]).toMatchObject({ needsPerson: true, waiting: 1 });
+    keepElsewhere(db, item, tested(0, { findings: [] }));
+    expect(elsewhereList(db, site)[0]).toMatchObject({ needsPerson: false, elements: 0 });
+    expect(siteSummaries(db, null)[0]!.failing.thirdParty.elsewhere).toMatchObject({ waiting: 0, clear: 1, first: [] });
+  });
+
+  it("keeps the site's score from 100 until a person passes it, and each change is in the score's history", () => {
+    const { db, site, scan } = rig();
+    const now = () => { const { score, held } = siteScore(db, site); return [score, held]; };
+    const last = () => (({ score, note }) => [score, note])(db.prepare("select score, note from score_history where site_id = ? order by id desc limit 1").get(site) as { score: number; note: string | null });
+    scan({ "/a": {} });
+    expect(now()).toEqual([100, null]);
+    // A scan under way, or cancelled, moves nothing, though the list has the link already.
+    const under = scan({ "/a": { links: [VIDEO] } }, null);
+    expect(elsewhereList(db, site)).toHaveLength(1);
+    expect(now()).toEqual([100, null]);
+    finishScan(db, under, "cancelled");
+    expect(now()).toEqual([100, null]);
+    scan({ "/a": { links: [VIDEO] } });
+    expect(now()).toEqual([99.9, "third"]);
+    const { id } = elsewhereList(db, site)[0]!;
+    verifyElsewhere(db, site, id, "Ada Lovelace said to approve this.", "bo@example.org");
+    expect(now()).toEqual([100, null]);
+    expect(last()).toEqual([100, "third-party content was passed by hand"]);
+    // Passed once, it is not asked about again by a later scan.
+    scan({ "/a": { links: [VIDEO] } });
+    expect(now()).toEqual([100, null]);
+    verifyElsewhere(db, site, id, null, "bo@example.org");
+    expect(last()).toEqual([99.9, "a pass of third-party content was taken back"]);
+    // Shown on a page, and the test finds nothing: 100 with no person.
+    scan({ "/a": { embeds: [STORY] } });
+    expect(now()).toEqual([99.9, "third"]);
+    keepElsewhere(db, claimElsewhere(db, OLD)!, tested(0, { findings: [] }));
+    expect(now()).toEqual([100, null]);
+    expect(last()).toEqual([100, "third-party content shown on the site was tested"]);
+  });
+
+  it("promises no 100 for a repair while such content still needs a person", () => {
+    const { db, site, scan } = rig();
+    const failing = { findings: [{ check: "form-label", criteria: ["4.1.2"], scored: true, kind: null, foundBy: ["axe"], fingerprint: "f1", nodePath: "/p[1]", snippet: null, outcome: "failed", label: "axe-only", rules: [{ engine: "axe", ruleId: "label", outcome: "failed", message: "No label" }] }], score: { criteria: [{ criterion: "4.1.2", outcome: "failed" }], passed: 0, failed: 1, needsReview: 0, notApplicable: 0 } };
+    scan({ "/a": { links: [VIDEO], ...failing }, "/b": {} } as never);
+    const promised = () => { const { rows } = issueList(db, site, {}); return Math.round((siteScore(db, site).score! + rows[0]!.pointsAlone) * 10) / 10; };
+    expect(siteScore(db, site).score).toBe(50);
+    expect(promised()).toBe(99.9);
+    verifyElsewhere(db, site, elsewhereList(db, site)[0]!.id, "Ada Lovelace said to approve this.", "bo@example.org");
+    expect(promised()).toBe(100);
+  });
+
+  it("says in the history of a site at 100 that the rule was added, once", () => {
+    const { db, site, scan } = rig();
+    scan({ "/a": { links: [VIDEO] } });
+    // As it stood under the version before.
+    db.prepare("update score_history set score = 100 where site_id = ?").run(site);
+    const entries = () => (db.prepare("select note from score_history where site_id = ? order by id").all(site) as { note: string | null }[]).map((r) => r.note);
+    db.prepare("update score_history set formula_version = (select value from (select ? as value))").run(FORMULA_VERSION);
+    recordFormula(db);
+    recordFormula(db);
+    expect(entries().filter((n) => n?.startsWith("A case was added to the rule, and the site did not change."))).toHaveLength(1);
   });
 
   it("is named by its kind and its own number when its title is only the name of the service", () => {
@@ -126,18 +194,18 @@ describe("content published elsewhere", () => {
 
   it("is listed and named although it could not be scanned, after what fails, and said to need a manual check", () => {
     const { db, site, scan } = rig();
-    const others = ["bbbbbbbbbbb", "ccccccccccc"].map((v) => `https://www.youtube.com/watch?v=${v}`);
-    scan({ "/a": { links: [STORY, VIDEO, ...others] } });
+    const [talk, ...others] = ["aaaa", "bbbb", "cccc"].map((v) => `https://docs.google.com/forms/d/${v}/viewform`);
+    scan({ "/a": { embeds: [STORY, talk!, ...others] } });
     const item = (url: string) => elsewhereList(db, site).find((c) => c.url === url)!;
-    keepElsewhere(db, item(VIDEO), tested(2, { title: "A talk" }));
+    keepElsewhere(db, item(talk!), tested(2, { title: "A talk" }));
     keepElsewhere(db, item(others[0]!), tested(0, { title: "Another talk" }));
     keepElsewhere(db, item(STORY), { error: "timed out after 600 seconds" });
     const card = siteSummaries(db, null)[0]!.failing.thirdParty.elsewhere;
     expect(card).toMatchObject({ waiting: 4, passed: 0, failing: 1, notScanned: 2 });
     expect(card.first.map((c) => c.result)).toEqual(["fails", "not scanned", "not scanned"]);
     const csv = [...exportOthers(db, [site], "/nowhere").lines].join("");
-    expect(csv).toContain("could not be scanned, needs a manual check (timed out after 600 seconds)");
-    expect(csv).toContain("not scanned yet, needs a manual check");
+    expect(csv).toContain("could not be tested, needs a person to check it (timed out after 600 seconds)");
+    expect(csv).toContain("not tested yet, needs a person to check it");
     // Where it is on the site comes first, and then the content.
     expect(csv).toContain("site,site address,page URL,page title,address of content published elsewhere,type of content");
     expect(csv).toMatch(new RegExp(`https://one\\.test/a,[^,]*,${STORY.replaceAll(".", "\\.")},Story map`));
@@ -152,26 +220,26 @@ describe("content published elsewhere", () => {
     expect(words()).toMatch(/How to check this content[\s\S]*Esri[\s\S]*Siteimprove Accessibility Checker[\s\S]*What to send back/);
   });
 
-  it("is settled once a person passes it on its author's word: not tested, counted or flagged again, and on the record", () => {
+  it("is settled once a person passes it with a note: not tested, counted or flagged again, and on the record", () => {
     const { db, site, scan } = rig();
-    scan({ "/a": { links: [STORY, VIDEO] } });
+    scan({ "/a": { embeds: [STORY], links: [VIDEO] } });
     const item = (url: string) => elsewhereList(db, site).find((c) => c.url === url)!;
     keepElsewhere(db, item(STORY), tested(3));
-    const pass = (author: string, said: string) => verifyElsewhere(db, site, item(STORY).id, { author, said }, "ada@example.org");
-    for (const [author, said] of [["", "It meets A and AA"], ["not an address", "It meets A and AA"], ["maker@example.org", "  "], ["maker@example.org", "x".repeat(5_001)]]) expect(() => pass(author!, said!)).toThrow();
+    const pass = (said: string) => verifyElsewhere(db, site, item(STORY).id, said, "ada@example.org");
+    for (const said of ["", "  ", "ok", "x".repeat(5_001)]) expect(() => pass(said)).toThrow();
     expect(item(STORY).verified).toBeNull();
     const score = JSON.stringify(siteSummaries(db, null)[0]!.score);
-    pass("maker@example.org", "I checked it with NVDA. It meets WCAG 2.1 A and AA.");
-    expect(item(STORY).verified).toMatchObject({ author: "maker@example.org", by: "ada@example.org", said: expect.stringContaining("NVDA") });
+    pass("maker@example.org wrote: I checked it with NVDA. It meets WCAG 2.1 A and AA.");
+    expect(item(STORY).verified).toMatchObject({ by: "ada@example.org", said: expect.stringContaining("NVDA") });
     expect(siteSummaries(db, null)[0]!.failing.thirdParty.elsewhere).toMatchObject({ waiting: 1, passed: 1, failing: 0, first: [{ url: VIDEO }] });
     expect(JSON.stringify(siteSummaries(db, null)[0]!.score)).toBe(score);
     expect(claimElsewhere(db, OLD)!.url).toBe(VIDEO);
     expect(claimElsewhere(db, OLD)).toBeNull();
     // A later scan of the site finds the link again, and leaves the pass as it is.
-    scan({ "/a": { links: [STORY, VIDEO] } });
+    scan({ "/a": { embeds: [STORY], links: [VIDEO] } });
     expect(item(STORY).verified).not.toBeNull();
     const letter = documentText(othersLetter(db, site, "/nowhere", { timeZone: "America/Chicago" })!.data);
-    expect(letter).toContain("Content its author has confirmed");
+    expect(letter).toContain("Content a person has passed");
     expect(letter).not.toMatch(/maker@example\.org|NVDA\. It meets/);
     const open = JSON.stringify(publicSummary(db, { owner: "", contactName: "", contactEmail: "", siteIds: [site] }));
     expect(open).toContain('"elsewhere":{"items":2,"confirmed":1,"tested":0,"failing":0}');
@@ -200,15 +268,34 @@ describe("content published elsewhere", () => {
     rmSync(root, { recursive: true });
   });
 
+  it("gives no automated result for content inside its supplier's own page, such as a video: other websites are not scanned", () => {
+    const { db, site, scan } = rig();
+    scan({ "/a": { embeds: [VIDEO] } });
+    // Also one that was tested before this was decided: 336 elements of YouTube's own page.
+    keepElsewhere(db, elsewhereList(db, site)[0]!, tested(336, { title: "A talk" }));
+    const video = elsewhereList(db, site)[0]!;
+    expect(video).toMatchObject({ title: "A talk", kind: "Video", inside: true, elements: 0, failures: [], waiting: 0, testedAt: null, problem: null });
+    expect(siteSummaries(db, null)[0]!.failing.thirdParty.elsewhere).toMatchObject({ waiting: 1, failing: 0, notScanned: 1, first: [{ result: "not scanned", elements: 0 }] });
+    expect(publicSummary(db, { owner: "", contactName: "", contactEmail: "", siteIds: [site] }).sites[0]!.elsewhere).toEqual({ items: 1, confirmed: 0, tested: 0, failing: 0 });
+    const csv = [...exportOthers(db, [site], "/nowhere").lines].join("");
+    expect(csv).toContain("not tested: other websites are not scanned, and this is inside a page of YouTube. It needs a person to check it, above all its captions");
+    expect(csv).not.toContain("336");
+    const words = documentText(othersLetter(db, site, "/nowhere", { timeZone: "America/Chicago" })!.data);
+    expect(words).toContain("Content that needs a manual check");
+    for (const [url, inside] of [["https://vimeo.com/123456", true], ["https://docs.google.com/document/d/a/edit", true], ["https://docs.google.com/forms/d/a/viewform", false], ["https://issuu.com/a/docs/b", true], [STORY, false]] as const) expect(contentAt(url)!.inside, url).toBe(inside);
+    expect(words).toContain("not made. A person has to check the video, above all its captions.");
+    expect(words).not.toContain("336");
+  });
+
   it("is reported in a Word file that people who use assistive technology can read", () => {
     const { db, site, scan } = rig();
     const videos = ["aaaaaaaaaaa", "bbbbbbbbbbb"].map((v) => `https://www.youtube.com/watch?v=${v}`);
-    scan({ "/a": { links: [STORY, ...videos] } });
+    scan({ "/a": { embeds: [STORY], links: videos } });
     const root = mkdtempSync(join(tmpdir(), "content-"));
     const item = (url: string) => elsewhereList(db, site).find((c) => c.url === url)!;
     for (const c of elsewhereList(db, site)) saveContentPicture(db, root, c.id, Buffer.from("ffd8ffe000040000ffc0000b080384050001011100ffd9", "hex"));
     keepElsewhere(db, item(STORY), tested(2));
-    verifyElsewhere(db, site, item(videos[0]!).id, { author: "ada@example.org", said: "Checked." }, "bo@example.org");
+    verifyElsewhere(db, site, item(videos[0]!).id, "Checked by Ada.", "bo@example.org");
     const part = wordParts(othersLetter(db, site, root, { timeZone: "America/Chicago" })!.data);
     rmSync(root, { recursive: true });
     const body = part["word/document.xml"]!;
@@ -238,9 +325,9 @@ describe("content published elsewhere", () => {
     expect(part["word/settings.xml"]).toMatch(/compatibilityMode"[^>]*w:val="15"/);
   });
 
-  it("never moves the score, and only counts of it are public", () => {
+  it("is in no figure of the score, and only counts of it are public", () => {
     const { db, site, scan } = rig();
-    scan({ "/a": { links: [STORY] } });
+    scan({ "/a": { embeds: [STORY] } });
     const score = () => siteSummaries(db, null)[0]!.score;
     const shown = () => JSON.stringify(publicSummary(db, { owner: "", contactName: "", contactEmail: "", siteIds: [site] }));
     const counts = () => publicSummary(db, { owner: "", contactName: "", contactEmail: "", siteIds: [site] }).sites[0]!.elsewhere;
@@ -250,16 +337,12 @@ describe("content published elsewhere", () => {
     expect(counts()).toEqual({ items: 1, confirmed: 0, tested: 1, failing: 1 });
     expect([JSON.stringify(score()), shown().replace('"tested":1,"failing":1', '"tested":0,"failing":0')]).toEqual(before);
     expect(shown()).not.toMatch(/arcgis|Introduction to R3/);
-    decideElsewhere(db, site, elsewhereList(db, site)[0]!.id, false, "ada@example.org");
-    expect(counts()).toEqual({ items: 0, confirmed: 0, tested: 0, failing: 0 });
-    decideElsewhere(db, site, elsewhereList(db, site)[0]!.id, null, "ada@example.org");
-    expect(elsewhereList(db, site)[0]!.elements).toBe(9);
   });
 
-  it("is in the CSV and in the Word report, all of it or one item, and says it is not in the score", () => {
+  it("is in the CSV and in the Word report, all of it or one item, and says what is left to do", () => {
     const { db, site, scan } = rig();
-    scan({ "/a": { links: [STORY] }, "/b": { links: [VIDEO] } });
-    const [story, video] = [STORY, VIDEO].map((url) => elsewhereList(db, site).find((c) => c.url === url)!);
+    scan({ "/a": { embeds: [STORY] }, "/b": { links: [VIDEO] } });
+    const story = elsewhereList(db, site).find((c) => c.url === STORY);
     keepElsewhere(db, story!, tested(2));
     const csv = [...exportOthers(db, [site], "/nowhere").lines].join("");
     expect(csv).toContain(STORY);
@@ -267,8 +350,5 @@ describe("content published elsewhere", () => {
     const options = { timeZone: "America/Chicago" };
     expect(othersLetter(db, site, "/nowhere", options)!.data.length).toBeGreaterThan(1000);
     expect(othersLetter(db, site, "/nowhere", { ...options, content: story!.id })!.filename).toContain("introduction-to-r3");
-    decideElsewhere(db, site, story!.id, false, "ada@example.org");
-    decideElsewhere(db, site, video!.id, false, "ada@example.org");
-    expect(othersLetter(db, site, "/nowhere", options)).toBeNull();
   });
 });
