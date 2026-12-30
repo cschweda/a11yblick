@@ -10,9 +10,9 @@ async function save(remove = false) {
   error.value = "";
   said.value = "";
   try {
-    await api(`/api/sites/${props.siteId}/password`, { method: "PUT", body: remove ? { remove } : { password: password.value } });
+    await api(`/api/sites/${props.siteId}/password`, { method: "PUT", body: remove ? { remove } : { password: password.value, origin: props.origin } });
     password.value = "";
-    said.value = remove ? "The password was removed." : "Saved. a11yblick signed in to the site with it, so the site can be scanned.";
+    said.value = remove ? "The password was removed. The site’s files stay unnamed on the public summary until you tick that box again, and its picture is shown there after the next scan." : "Saved. a11yblick signed in to the site with it, so the site can be scanned.";
     emit("changed");
   } catch (e) {
     error.value = (e as Error).message;
@@ -33,7 +33,7 @@ async function save(remove = false) {
       <div class="field">
         <label for="site-password">The site’s password</label>
         <input id="site-password" v-model="password" type="text" name="site-shared-password" class="inp full mono masked" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" required data-1p-ignore data-lpignore="true" data-bwignore="true" :placeholder="on ? '•'.repeat(12) : undefined" aria-describedby="site-password-h" />
-        <p id="site-password-h" class="hint">{{ on ? "✓ A password is saved: the dots stand for it. Type a new one to replace it." : "No password is saved." }} It is tried before it is saved, sent only to <span class="mono" style="overflow-wrap: anywhere">{{ origin }}</span>, and never shown again.</p>
+        <p id="site-password-h" class="hint">{{ on ? "✓ A password is saved: the dots stand for it. Type a new one to replace it." : "No password is saved." }} It is tried before it is saved, sent only to <strong class="mono" style="overflow-wrap: anywhere">{{ origin }}</strong>, and never shown again. Check that address before you enter it.</p>
       </div>
       <p class="hint">While a password is saved, the public summary does not show a scan’s picture of this site’s home page or name its files, and none of its pages is on the Proof page. If the site is on the summary, its name, address and score still are.</p>
       <p v-if="error" class="error" role="alert">{{ error }}</p>

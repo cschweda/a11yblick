@@ -6,6 +6,8 @@ import type { Db } from "./open.ts";
 // never sent to a browser.
 
 const KEY = "site-password:";
+// When a password was removed: a picture a scan took before that is not made public.
+const ENDED = "site-password-ended:";
 export const SITE_PASSWORD_LONGEST = 200;
 
 export interface SitePassword { password: string; /** where it is sent, and nowhere else */ origin: string }
@@ -25,7 +27,21 @@ export function setSitePassword(accounts: Db, siteId: number, input: SitePasswor
   accounts.prepare("insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value").run(KEY + siteId, JSON.stringify({ password: input.password, origin: new URL(input.origin).origin }));
 }
 
-export const removeSitePassword = (accounts: Db, siteId: number): void => void accounts.prepare("delete from settings where key = ?").run(KEY + siteId);
+/** All that is kept of it: for a site that is deleted. */
+export const removeSitePassword = (accounts: Db, siteId: number): void => void accounts.prepare("delete from settings where key in (?, ?)").run(KEY + siteId, ENDED + siteId);
+
+/** Remove the password of a site that stays, and remember when. `endSitePassword` in auth.ts keeps back what was behind it. */
+export function dropSitePassword(accounts: Db, siteId: number, now: Date): void {
+  accounts.prepare("delete from settings where key = ?").run(KEY + siteId);
+  accounts.prepare("insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value").run(ENDED + siteId, String(now.getTime()));
+}
+
+/** May the picture a scan took of a site's home page at this time (in milliseconds) be public? Not while the site has a password, nor when it was taken while it had one. */
+export function scanPictureIsPublic(accounts: Db, siteId: number, takenAt: number): boolean {
+  if (accounts.prepare("select 1 from settings where key = ?").get(KEY + siteId)) return false;
+  const ended = accounts.prepare("select value from settings where key = ?").get(ENDED + siteId) as { value: string } | undefined;
+  return !ended || takenAt > Number(ended.value);
+}
 
 /** The sites that have one. Nothing of what is behind it is public (`publicSettings`). */
 export const sitesWithPassword = (accounts: Db): number[] =>

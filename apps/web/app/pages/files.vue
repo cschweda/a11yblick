@@ -1,17 +1,20 @@
 <script setup lang="ts">
 // The files of every site, for whoever sees to files: how many, their grades,
 // and what was replaced. Each figure opens the files behind it (design §17.2).
-interface Row { id: number; name: string; files: number; external: number | null; grades: Record<string, number>; ungraded: number; better: number; worse: number; broken: number; pagesRead: number; pagesInAll: number; full: boolean }
+interface Row { id: number; name: string; files: number; external: number | null; archived: number | null; grades: Record<string, number>; ungraded: number; better: number; worse: number; broken: number; pagesRead: number; pagesInAll: number; full: boolean }
 const { data } = await usePageData<{ grader: string | null; sites: Row[] }>("/api/files");
 useHead({ title: "Files · a11yblick" });
 const GRADES = ["A", "B", "C", "D", "F"] as const;
-const COLUMNS: { key: string; label: string; query: Record<string, string>; n: (r: Row) => number; what: string }[] = [
+type Column = { key: string; label: string; query: Record<string, string>; n: (r: Row) => number; what: string };
+const named = computed(() => data.value.sites.some((r) => r.archived !== null));
+const COLUMNS = computed<Column[]>(() => [
+  ...(named.value ? [{ key: "archived", label: "Archived", query: { archive: "yes" }, n: (r: Row) => r.archived ?? 0, what: "archived files" }] : []),
   ...GRADES.map((g) => ({ key: g, label: g, query: { grade: g }, n: (r: Row) => r.grades[g] ?? 0, what: `files with grade ${g}` })),
   { key: "none", label: "No grade", query: { grade: "none" }, n: (r) => r.ungraded, what: "files without a grade" },
   { key: "better", label: "Replaced, better", query: { moved: "better" }, n: (r) => r.better, what: "files replaced by one with a higher score" },
   { key: "worse", label: "Replaced, worse", query: { moved: "worse" }, n: (r) => r.worse, what: "files replaced by one with a lower score" },
   { key: "broken", label: "Not found", query: { answer: "broken" }, n: (r) => r.broken, what: "files not found" },
-];
+]);
 const total = (n: (r: Row) => number) => data.value.sites.reduce((sum, r) => sum + n(r), 0);
 const partly = computed(() => data.value.sites.filter((r) => r.full || r.pagesRead < r.pagesInAll));
 </script>
@@ -24,6 +27,7 @@ const partly = computed(() => data.value.sites.filter((r) => r.full || r.pagesRe
       <p>These are the PDF, Word, Excel and PowerPoint files that the sites’ pages visibly link to. <strong>Every number opens the files behind it</strong>, and each file’s grade opens its full report. A file that two sites link to is counted for each.</p>
       <p>Files are not in any site’s score.<template v-if="data.grader"> The grades come from {{ data.grader }}, which runs automated tests on documents. A grade does not show that a file is free of barriers.</template><template v-else> Grading is switched off on this instance.</template></p>
       <p><strong>Replaced</strong> means that the file at the same address is now another one, as its size or date shows, and that the new one has been graded. A new version put up under another name is a new file, and is not counted as replaced.</p>
+      <p v-if="named"><strong>Archived</strong> files are on a server that an admin has named as this organization’s archive. They are in the other columns too. The mark says where a file is, not whether it is accessible.</p>
       <p v-if="partly.length" class="small">Not complete for {{ partly.map((r) => r.name).join(", ") }}: not every link there has been read.</p>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">

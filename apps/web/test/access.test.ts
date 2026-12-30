@@ -680,10 +680,10 @@ describe("roles", () => {
     try {
       const before = await files();
       expect(before).toMatchObject({ external: 1, list: `/api/public/files/${filed}` });
-      expect(before.first).toContainEqual({ name: "mileage-ours.pdf", url: "https://v3.cms.example.net/mileage-ours.pdf", external: false });
+      expect(before.first).toContainEqual({ name: "mileage-ours.pdf", url: "https://v3.cms.example.net/mileage-ours.pdf", external: false, archived: null });
       const list = (await (await call(before.list!)).json()) as { files: Record<string, unknown>[] };
       expect(list.files).toHaveLength(before.count);
-      for (const f of list.files) expect(Object.keys(f).sort()).toEqual(["external", "name", "url"]);
+      for (const f of list.files) expect(Object.keys(f).sort()).toEqual(["archived", "external", "name", "url"]);
       expect(await (await call("/summary")).text()).toContain('href="https://elsewhere.test/mileage-theirs.pdf"');
       expect((await call(`/api/public/files/${siteB}`)).status).toBe(404);
 
@@ -707,6 +707,29 @@ describe("roles", () => {
       deleteSite(db, filed);
     }
   });
+  it("lets a superadmin alone name the archive servers, and marks the files there, on the public list too", async () => {
+    const put = (as: Who, body: unknown) => call("/api/admin/file-servers", { as, method: "PUT", body });
+    for (const as of [who.viewer, who.editor]) expect((await put(as, { archives: ["archive.example.net"] })).status).toBe(403);
+    for (const body of [{ archives: ["net"] }, { archives: "archive.example.net" }, { archives: [], servers: [] }]) expect((await put(who.admin, body)).status).toBe(400);
+    const site = createSite(db, { name: "Archiving Site", baseUrl: "https://archiving.example.org/" }).id;
+    const page = Number(db.prepare("insert into pages (site_id, url, first_seen, last_seen) values (?, 'https://archiving.example.org/', '2026-12-30', '2026-12-30')").run(site).lastInsertRowid);
+    recordFiles(db, site, page, ["https://archive.example.net/files/old.pdf", "https://archiving.example.org/new.pdf"]);
+    try {
+      expect(await (await put(who.admin, { archives: ["https://archive.example.net/files/"] })).json()).toEqual({ ok: true, servers: ["archive.example.net"] });
+      expect(JSON.stringify(auth.auditLog(accounts, { limit: 5 }))).toContain("files.archive-servers");
+      const list = (await (await call(`/api/sites/${site}/files?archive=yes`, { as: who.admin })).json()) as { archived: number; rows: { name: string }[] };
+      expect([list.archived, list.rows.map((f) => f.name)]).toEqual([1, ["old.pdf"]]);
+      const html = await (await call(`/sites/${site}/files`, { as: who.admin })).text();
+      expect(html.match(/>Archived<\/span><span class="sr-only">: /g)).toHaveLength(1);
+      const csv = await (await call(`/api/sites/${site}/export/files.csv?archive=no`, { as: who.admin })).text();
+      expect(csv).toContain("new.pdf");
+      expect(csv).not.toContain("old.pdf");
+      expect(await (await call("/files", { as: who.admin })).text()).toContain("Archived");
+    } finally {
+      await put(who.admin, { archives: [] });
+      deleteSite(db, site);
+    }
+  });
   it("a site's password: an admin's to enter, tried before it is kept, shown to nobody, and what is behind it is not public", async () => {
     const closed = createSite(db, { name: "Closed Site", baseUrl: "https://closed.invalid/" }).id;
     const put = (as: Who | undefined, body: unknown) => call(`/api/sites/${closed}/password`, { method: "PUT", body, ...(as ? { as } : {}) });
@@ -715,7 +738,10 @@ describe("roles", () => {
       expect([(await put(undefined, { password: secret })).status, (await put(who.viewer, { password: secret })).status, (await put(who.editor, { password: secret })).status]).toEqual([401, 403, 403]);
       for (const password of ["", 7, null, "x".repeat(201)]) expect((await put(who.admin, { password })).status).toBe(400);
       // The site cannot be reached: nothing is kept, and the answer does not repeat it.
-      const untried = await put(who.admin, { password: secret });
+      const address = "https://closed.invalid";
+      // Nothing is sent unless it goes to the address the admin was shown.
+      for (const origin of [undefined, "https://other.example", "http://closed.invalid"]) expect((await put(who.admin, { password: secret, origin })).status).toBe(409);
+      const untried = await put(who.admin, { password: secret, origin: address });
       expect(untried.status).toBe(400);
       expect(await untried.text()).not.toContain(secret);
       expect(auth.sitePassword(accounts, closed)).toBeNull();
@@ -736,8 +762,25 @@ describe("roles", () => {
       expect((await call(`/api/public/files/${closed}`)).status).toBe(404);
       expect(await (await call(`/api/sites/${closed}/settings`, { as: who.viewer })).json()).toMatchObject({ passworded: true, fileNames: false });
       for (const path of [`/api/sites/${closed}`, `/api/sites/${closed}/settings`, `/sites/${closed}/settings`, "/api/admin/audit", "/api/admin/system"]) expect(await (await call(path, { as: who.admin })).text(), path).not.toContain(secret);
+      // The site's address was changed after the password was entered: it is not sent to the new one.
+      auth.setSitePassword(accounts, closed, { password: secret, origin: "https://before.invalid" });
+      expect((await put(who.admin, { password: secret, origin: address })).status).toBe(409);
+      // While a scan reads it from the inside, the password stays.
+      const scan = startScan(db, closed, { type: "full", trigger: "user", versions: { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never, pagesFound: 1, state: "scanning" });
+      expect((await put(who.admin, { remove: true })).status).toBe(409);
+      expect(auth.sitePassword(accounts, closed)).not.toBeNull();
+      finishScan(db, scan, "cancelled");
+      auth.setPublicSettings(accounts, {});
       expect(await (await put(who.admin, { remove: true })).json()).toEqual({ ok: true, on: false });
       expect(JSON.stringify(auth.auditLog(accounts, { limit: 5 }))).toContain("site.password-removed");
+      // Taking the password away publishes nothing that was read behind it.
+      expect((await call(`/api/public/files/${closed}`)).status).toBe(404);
+      expect((await call(`/api/public/picture/${closed}`)).status).toBe(404);
+      await call(`/api/sites/${closed}/settings`, { as: who.admin, method: "PUT", body: { fileNames: true } });
+      expect((await call(`/api/public/files/${closed}`)).status).toBe(200);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      saveHomePicture(join(dir, "screenshots"), closed, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+      expect((await call(`/api/public/picture/${closed}`)).status).toBe(200);
       auth.setSitePassword(accounts, closed, { password: secret, origin: "https://closed.invalid" });
       auth.forgetSite(accounts, closed);
       expect(auth.sitePassword(accounts, closed)).toBeNull();

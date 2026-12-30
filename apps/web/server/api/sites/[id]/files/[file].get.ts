@@ -8,7 +8,7 @@ import { fail, num, siteOf } from "../../../../utils/http";
 export default heavyHandler(async (event) => {
   const { site, siteId, canEdit } = await siteOf(event);
   const { db, lib, accounts, auth } = await core();
-  const found = lib.fileDetail(db, siteId, num(getRouterParam(event, "file")) || 0, lib.externalTo(db, auth.ownFileServers(accounts)));
+  const found = lib.fileDetail(db, siteId, num(getRouterParam(event, "file")) || 0, lib.externalTo(db, auth.ownFileServers(accounts)), lib.archivedOn(auth.archiveServers(accounts)));
   if (!found) return fail(404, "No page of this site links to that file any more.");
   return { site: { id: site.id, name: site.name, baseUrl: site.base_url }, owner: auth.publicSettings(accounts).owner, pages: found.pages, history: found.history.map((g) => ({ ...g, reportUrl: ownFileReport(g.reportUrl) })), mayCheck: canEdit, askAgainDays: config.files.askAgainDays, file: withOwnReport(found.file) };
 });

@@ -10,7 +10,7 @@ import type { Db } from "./open.ts";
 import { forgetWrongCodes, openSetup, setupOver, useCode, wrongCode } from "./two-step.ts";
 import { leaveRebuilds } from "./rebuilds.ts";
 import { ownPicturesAt } from "./own-picture.ts";
-import { removeSitePassword, sitesWithPassword } from "./site-password.ts";
+import { dropSitePassword, removeSitePassword, sitesWithPassword } from "./site-password.ts";
 export type { SignInState } from "./two-step.ts";
 
 // Accounts and access (design §10.2, §10.3). Everything here works on the
@@ -561,6 +561,15 @@ export function forgetSite(db: Db, siteId: number): void {
   });
 }
 
+/** Remove a site's password. What the scans read behind it does not become public by that: its files stay unnamed until an admin says otherwise, its pages leave the Proof page for good, and its picture waits for a new scan. */
+export function endSitePassword(db: Db, siteId: number, now: Date = new Date()): void {
+  transaction(db, () => {
+    const { filesUnnamed, proofPages } = publicSettings(db);
+    setPublicSettings(db, { filesUnnamed, proofPages });
+    dropSitePassword(db, siteId, now);
+  });
+}
+
 /** At start-up: withdraw access to every site that no longer exists. Returns the ids forgotten. */
 export function reconcileSites(db: Db, existing: number[]): number[] {
   const known = new Set(existing);
@@ -1105,8 +1114,8 @@ export function endSharedReport(db: Db, siteId: number, id: number, now: Date = 
 
 export { addNote, allNotes, carryNoteEntries, carryNotes, noteEntries, exportNotes, NOTE_MAX, NOTE_OUTCOME_WORDS, NOTE_OUTCOMES, noteCounts, notesNotShown, notesOn, siteNotes, verifyNotes } from "./notes.ts";
 export type { NewNote, Note, NoteAbout, NoteEntry, NoteOutcome, NotesCheck, NoteSite } from "./notes.ts";
-export { ownFileServers, setOwnFileServers } from "./file-servers.ts";
-export { removeSitePassword, setSitePassword, sitePassword, sitesWithPassword, SITE_PASSWORD_LONGEST } from "./site-password.ts";
+export { archiveServers, ownFileServers, setArchiveServers, setOwnFileServers } from "./file-servers.ts";
+export { removeSitePassword, scanPictureIsPublic, setSitePassword, sitePassword, sitesWithPassword, SITE_PASSWORD_LONGEST } from "./site-password.ts";
 export type { SitePassword } from "./site-password.ts";
 export { beginRebuild, buildEnded, buildsLeft, rebuildPlaces, cancelRebuild, rebuildsWaiting, forgetRebuilds, keepRebuild, rebuildHook, rebuildOf, rebuildProject, removeRebuildHook, rebuildsUnderWay, setRebuildHook } from "./rebuilds.ts";
 export type { BuildLeft, Rebuild } from "./rebuilds.ts";

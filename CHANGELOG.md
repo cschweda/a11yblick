@@ -15,6 +15,8 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 This is not for sites where each person has a sign-in of their own.
 
+- **“Archived”:** a green chip on every file that is on the organization’s archive server. A superadmin names the archive servers under Admin → System. Each site’s files can be filtered to the archived ones or to the others, their number is on the site’s list and in the table of all sites, and the CSV has a column for it. The chip is on the public summary’s list of files as well. It says where a file is, not whether it is accessible.
+
 ## [1.0.95] - 2026-12-30
 
 ### Added

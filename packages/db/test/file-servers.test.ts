@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { openAuthDb, ownFileServers, setOwnFileServers } from "../src/auth.ts";
-import { externalLinked, externalTo, exportFiles, fileDetail, fileList, filesLinked, openDb, recordFiles, upsertSite } from "../src/index.ts";
+import { archiveServers, openAuthDb, ownFileServers, setArchiveServers, setOwnFileServers } from "../src/auth.ts";
+import { archivedOn, externalLinked, externalTo, exportFiles, fileDetail, fileList, filesLinked, openDb, recordFiles, upsertSite } from "../src/index.ts";
 import { serverName } from "../src/file-servers.ts";
 
 // Whose server a file is on: a site's own address, one an admin has named, or another organization's.
@@ -39,6 +39,36 @@ describe("external", () => {
     expect([head, ...lines.sort()]).toEqual(["local or external", "external", "local"]);
     // The page is in no score yet, so neither figure beside the score has it.
     expect([filesLinked(db, site), externalLinked(db, site, external)]).toEqual([null, 0]);
+  });
+});
+
+describe("archived", () => {
+  it("is a file on a server named as the archive or one under it, whoever's it is, and is said of none until one is named", () => {
+    expect(archivedOn([])).toBeNull();
+    const archived = archivedOn(["archive.example.net"])!;
+    for (const yes of ["https://archive.example.net/files/a.pdf", "https://old.archive.example.net/a.pdf", "https://ARCHIVE.example.net./a.pdf"]) expect(archived(yes), yes).toBe(true);
+    for (const no of ["https://example.net/archive/a.pdf", "https://myarchive.example.net/a.pdf", "https://archive.example.net.evil.test/a.pdf", "https://evil.test/archive.example.net/a.pdf", "https://archive.example.net@evil.test/a.pdf"]) expect(archived(no), no).toBe(false);
+  });
+  it("is in the list, its filter, its figure, the detail and the download", () => {
+    const { db, site } = rig();
+    const page = (db.prepare("insert into pages (site_id, url, first_seen, last_seen) values (?, 'https://one.example.org/', '2026-12-30T00:00:00Z', '2026-12-30T00:00:00Z') returning id").get(site) as { id: number }).id;
+    recordFiles(db, site, page, ["https://archive.example.net/old.pdf", "https://cms.example/new.pdf", "https://cms.example/newer.pdf"]);
+    expect(fileList(db, site, { archive: "yes" })).toMatchObject({ archived: null, total: 3 });
+    const archived = archivedOn(["archive.example.net"])!;
+    expect(fileList(db, site, {}, null, archived)).toMatchObject({ files: 3, archived: 1, total: 3 });
+    const { rows } = fileList(db, site, { archive: "yes" }, null, archived);
+    expect(rows.map((f) => [f.name, f.archived, f.external])).toEqual([["old.pdf", true, null]]);
+    expect(fileList(db, site, { archive: "no" }, null, archived).rows.map((f) => f.name).sort()).toEqual(["new.pdf", "newer.pdf"]);
+    expect(fileDetail(db, site, rows[0]!.id, null, archived)!.file.archived).toBe(true);
+    const lines = [...exportFiles(db, site, { archive: "yes" }, new Date(), () => null, null, undefined, archived).lines];
+    expect(lines[0]).toContain("on the archive server,local or external");
+    expect(lines[1]).toMatch(/,yes,/);
+  });
+  it("has a list of servers of its own", () => {
+    const accounts = openAuthDb(":memory:");
+    expect(setArchiveServers(accounts, ["https://archive.example.net/files/"])).toEqual({ before: [], after: ["archive.example.net"] });
+    expect([archiveServers(accounts), ownFileServers(accounts)]).toEqual([["archive.example.net"], []]);
+    expect(() => setArchiveServers(accounts, ["net"])).toThrow("is not the name of a server");
   });
 });
 

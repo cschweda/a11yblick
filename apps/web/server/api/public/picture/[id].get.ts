@@ -12,5 +12,8 @@ export default defineEventHandler(async (event) => {
   const all = await core();
   const id = idParam(event);
   if (!onSummary(all, id)) return fail(404, "Not found.");
-  return sendHomePicture(event, all.auth.ownPicture(all.accounts, id) ?? (all.auth.sitePassword(all.accounts, id) ? null : all.lib.readHomePicture(all.shots, id)));
+  const own = all.auth.ownPicture(all.accounts, id);
+  if (own) return sendHomePicture(event, own);
+  const taken = all.lib.homePictureAt(all.shots, id);
+  return sendHomePicture(event, taken !== null && all.auth.scanPictureIsPublic(all.accounts, id, taken) ? all.lib.readHomePicture(all.shots, id) : null);
 });

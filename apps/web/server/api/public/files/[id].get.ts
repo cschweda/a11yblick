@@ -16,5 +16,6 @@ export default defineEventHandler(async (event) => {
   if (!onSummary(all, id) || all.auth.publicSettings(all.accounts).filesUnnamed.includes(id)) return fail(404, "Not found.");
   const { db, lib, accounts, auth } = all;
   const servers = auth.ownFileServers(accounts);
-  return lib.oneRead(db, () => lists(db, id, JSON.stringify(servers), () => ({ files: lib.publicFiles(db, id, lib.externalTo(db, servers), config.publicSummary.filesMost).files })));
+  const archives = auth.archiveServers(accounts);
+  return lib.oneRead(db, () => lists(db, id, JSON.stringify([servers, archives]), () => ({ files: lib.publicFiles(db, id, lib.externalTo(db, servers), config.publicSummary.filesMost, lib.archivedOn(archives)).files })));
 });

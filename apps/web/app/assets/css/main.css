@@ -846,6 +846,10 @@ summary.pub-line::before { align-self: center; justify-self: center; }
 .filewhere-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .filewhere-word { border-bottom: 1px dotted currentColor; }
 .filewhere-word[data-open="true"] { border-bottom-style: solid; }
+.filewhere-archived { padding: 0 0.5rem; background: var(--st-ok); color: #fff; font-size: 0.8125rem; font-weight: 700; }
+.dark .filewhere-archived { color: #0a0a0a; }
+.filewhere-archived .filewhere-word { border-bottom: 0; }
+.filewhere + .filewhere { margin-left: 0.5rem; }
 .pub-files-all { max-height: 26rem; overflow-y: auto; border: 1px solid var(--panel-rule); margin-bottom: 0.75rem; }
 .pub-change { font-family: var(--font-display); font-size: 1.375rem; letter-spacing: -0.02em; line-height: 1.1; }
 .pub .score { font-size: 4rem; overflow-wrap: normal; white-space: nowrap; }
