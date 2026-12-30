@@ -15,7 +15,7 @@ const q = computed(() => props.questions);
     <p v-if="falsePositive" class="small" style="margin: 0.2rem 0 0">A reviewer marked the failure a false positive.</p>
     <p v-if="q?.waiting" class="small tone-caution" style="margin: 0.2rem 0 0"><strong>{{ plural(q.waiting, "question") }} not answered yet</strong></p>
     <p v-if="q?.fail" class="small tone-bad" style="margin: 0.2rem 0 0"><strong>A person judged {{ plural(q.fail, "element") }} a failure</strong></p>
-    <p v-if="value === 'needsReview' && q && !q.waiting && !q.fail" class="small" style="margin: 0.2rem 0 0">No engine could pass or fail it</p>
+    <p v-if="value === 'needsReview' && q && !q.waiting && !q.fail" class="small" style="margin: 0.2rem 0 0">{{ falsePositive ? "No engine passed it" : "No engine could pass or fail it" }}</p>
     <p v-if="q?.pass" class="small" style="margin: 0.2rem 0 0">A person judged {{ plural(q.pass, "element") }} a pass</p>
   </div>
 </template>

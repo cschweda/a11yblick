@@ -167,7 +167,7 @@ async function mark(state: "false-positive" | "acknowledged" | "open") {
         <fieldset class="form">
           <legend class="sr-only">Decision</legend>
           <label class="check"><input v-model="decision" type="radio" value="acknowledged" /> <span><strong>Acknowledge it.</strong> It is real and known. Nothing about the score changes.</span></label>
-          <label class="check"><input v-model="decision" type="radio" value="false-positive" /> <span><strong>Mark it a false positive.</strong> The engines are wrong. It leaves the score, and is counted beside it as a reviewer's decision.</span></label>
+          <label class="check"><input v-model="decision" type="radio" value="false-positive" /> <span><strong>Mark it a false positive.</strong> The engines are wrong. It leaves the score, and is counted beside it as a reviewer's decision. A check that no engine passed does not become a pass by this.</span></label>
           <div v-if="decision" class="field">
             <label for="reason">Reason</label>
             <textarea id="reason" v-model="reason" class="inp" maxlength="1000" required aria-describedby="reason-hint" />

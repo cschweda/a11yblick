@@ -6,6 +6,20 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.100] - 2026-12-30
+
+### Scoring
+
+- **Marking a failure as a false positive no longer gives a pass that no engine gave.** When every failure of a check was marked in this way, the check counted as passed, even where no engine had passed it anywhere on the page. It is now in no figure, like a check that only a person could settle. Where an engine did pass it elsewhere on the page, it still counts as passed. The formula is the same. The rule applies to results of scans from this version on; an earlier result does not say whether an engine had passed the check.
+
+### Changed
+
+- The screen that makes a link to a third-party report now says that the report also lists the pages whose third-party content showed no failure.
+
+### Security
+
+- An AI model from another vendor read the code of version 1.0.95. It ran no tests and tried no attacks. What it pointed at was checked by running the code: one point was a real fault (above), one was unclear wording, and one was already documented. The Security page has the record.
+
 ## [1.0.99] - 2026-12-30
 
 ### Changed

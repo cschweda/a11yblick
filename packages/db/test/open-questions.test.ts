@@ -14,12 +14,12 @@ function rig() {
   const site = upsertSite(db, { name: "One", baseUrl: URL_ }).id;
   const start = () => startScan(db, site, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 1, state: "scanning" });
   /** 1.1.1, 1.4.3 and 2.4.7 each passed on some element; `asked` are open questions; `failed` fails */
-  const store = (id: number, asked: Asked[], failed: string[] = []) => {
+  const store = (id: number, asked: Asked[], failed: string[] = [], noPass = false) => {
     const q = (a: Asked, i: number) => ({ message: "Said", check: a.by ? "ibm-x" : `check-${a.criterion}`, title: "A check", criteria: [a.criterion], scored: true, kind: null, rules: [], foundBy: [], fingerprint: `q-${a.by ?? ""}-${a.criterion}-${i}`, nodePath: `/p[${i + 1}]`, snippet: "<p>", outcome: "needsReview", label: a.by ? "ibm-only" : "needs-review" });
     const mine = asked.filter((a) => !a.by);
     const criteria = ["1.1.1", "1.4.3", "2.4.7"].map((criterion) => {
       const open = mine.filter((a) => a.criterion === criterion).length;
-      return { criterion, outcome: failed.includes(criterion) ? "failed" : open ? "needsReview" : "passed", passed: 1, failed: failed.includes(criterion) ? 1 : 0, needsReview: open };
+      return { criterion, outcome: failed.includes(criterion) ? "failed" : open ? "needsReview" : "passed", passed: noPass && failed.includes(criterion) ? 0 : 1, failed: failed.includes(criterion) ? 1 : 0, needsReview: open };
     });
     // Only the third engine tested this one: the scan's score has it, the comparison of the two engines does not.
     for (const a of asked) if (!criteria.some((c) => c.criterion === a.criterion)) criteria.push({ criterion: a.criterion, outcome: "needsReview", passed: 0, failed: 0, needsReview: 1 });
@@ -32,9 +32,9 @@ function rig() {
       score: { criteria, passed: n("passed"), failed: n("failed"), needsReview: n("needsReview"), notApplicable: 0 },
     } as never, { map: loadRuleMap(), versionsChanged: false });
   };
-  const scan = (asked: Asked[], failed: string[] = []) => {
+  const scan = (asked: Asked[], failed: string[] = [], noPass = false) => {
     const id = start();
-    store(id, asked, failed);
+    store(id, asked, failed, noPass);
     finishScan(db, id, "completed");
   };
   return { db, site, start, store, scan, items: () => reviewList(db, site, { verdict: "all" }).rows };
@@ -117,6 +117,27 @@ describe("a check with an open question", () => {
     expect(siteScore(db, site)).toMatchObject({ passed: 2, failed: 0, needsReview: 1, score: 66.7 });
   });
 
+  it("is in no figure once its failure was marked a false positive, when no engine passed it: a mark gives no pass", () => {
+    const { db, site, scan } = rig();
+    scan([], ["1.4.3"], true);
+    expect(siteScore(db, site)).toMatchObject({ passed: 2, failed: 1, waiting: 0, score: 66.7 });
+    markIssue(db, issueList(db, site).rows[0]!.id, "false-positive", "It is decoration.", "ada@example.org");
+    expect(siteScore(db, site)).toMatchObject({ passed: 2, failed: 0, waiting: 0, needsReview: 1, falsePositives: 1, score: 100 });
+    expect(criteriaTable(db, site).find((c) => c.id === "1.4.3")).toMatchObject({ status: "settled by a person" });
+    expect(engineDetail(db, site, { engine: "score", outcome: "settled" })).toMatchObject({ total: 1, standing: { falsePositive: 1, judgedPass: 0 } });
+    expect(engineDetail(db, site, { engine: "score", outcome: "passed" }).total).toBe(2);
+    // With a question open about it as well, it waits.
+    const other = rig();
+    other.scan([{ criterion: "1.4.3" }], ["1.4.3"], true);
+    markIssue(other.db, issueList(other.db, other.site).rows[0]!.id, "false-positive", "It is decoration.", "ada@example.org");
+    expect(siteScore(other.db, other.site)).toMatchObject({ passed: 2, failed: 0, waiting: 1, score: 66.7 });
+  });
+  it("counts as passed after that mark where an engine passed it elsewhere on the page", () => {
+    const { db, site, scan } = rig();
+    scan([], ["1.4.3"]);
+    markIssue(db, issueList(db, site).rows[0]!.id, "false-positive", "It is decoration.", "ada@example.org");
+    expect(siteScore(db, site)).toMatchObject({ passed: 3, failed: 0, waiting: 0, needsReview: 0, score: 100 });
+  });
   it("is not promised as a pass by what fixing its failure gains", () => {
     const { db, site, scan } = rig();
     scan([{ criterion: "1.4.3" }], ["1.4.3", "1.1.1"]);

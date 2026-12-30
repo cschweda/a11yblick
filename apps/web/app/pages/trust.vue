@@ -101,7 +101,7 @@ const single = computed(() => c.value.engines.alfaOnly + c.value.engines.axeOnly
         <div>
           <dt>taken out by a reviewer</dt>
           <dd class="tile-n"><NuxtLink :to="behind">{{ fmtInt(c.falsePositives) }}</NuxtLink></dd>
-          <dd class="tile-t">Reported issues that an identified reviewer marked as incorrect (“false positive”), each with a written reason. A test counts as passed when every failure behind it has been marked in this way and no question about it is open. A person can also set aside a page that could not be read, or exclude part of a site. Both are counted beside the score.</dd>
+          <dd class="tile-t">Reported issues that an identified reviewer marked as incorrect (“false positive”), each with a written reason. When every failure behind a test has been marked in this way, the test counts as passed only if an engine passed it elsewhere on the page and no question about it is open. A test that no engine passed is in no figure. A person can also set aside a page that could not be read, or exclude part of a site. Both are counted beside the score.</dd>
         </div>
       </dl>
       <p v-if="c.lastScanAt" class="small muted">Last completed scan: <AppTime :at="c.lastScanAt" />. These figures cover the sites you have access to and are counted again every ten seconds while this page is open.</p>

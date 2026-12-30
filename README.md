@@ -203,6 +203,21 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 
 Faults found outside a red team and blue team audit, for example by an automated review of new code.
 
+**December 30, 2026: The code read by an AI model from a different vendor, run by the project** (version 1.0.100, commit `030560e8`, committed December 30, 2026 at 21:45 UTC)
+
+2 findings: 2 fixed, 0 mitigated, 0 accepted, 0 still open.
+
+The project had the code of version 1.0.95 read by OpenAI’s GPT-6.3 Astra, at medium effort, in Codex. It worked on a separate copy, without network access and without access to the project’s other files, its keys or the running installation.
+
+This was a reading of the code and not an attack. The model’s report says that it left out the search for weaknesses that could be exploited, ran no tests, and classified nothing as a confirmed or suspected fault. It is therefore not evidence that no such weakness exists, and it does not take the place of a penetration test by an outside firm, which has not been made.
+
+The report made three observations. The project checked each by running or reading the code. One was a fault in the scoring rule and was corrected. One was unclear wording and was corrected. The third, that backups leave out the pictures of pages, was already in the documentation.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | Medium | **A mark by a reviewer could count as a pass that no engine gave.** An admin can mark a reported failure as a false positive, with a written reason. When every failure of a check was marked in this way, the check counted as passed, even where no engine had passed it anywhere on the page. The Trust page said so, but it contradicted the rule that a person’s decision never gives a pass. Released versions had this. No failure had been marked as a false positive on the project’s own installation, so no score there was affected. | Such a check is now in no figure, neither passed nor failed. It counts as passed only where an engine passed it elsewhere on the page. This applies to results of scans from version 1.0.100 on. Tests check both cases. | Fixed |
+| 02 | Low | **The screen for sharing a report did not say all that the report lists.** A report about third-party content can be shared by a link. It also lists, by address and title, the pages whose third-party content showed no failure. The screen that makes the link said that the report shows what is still to fix, and nothing else about the site. | The screen now says that these pages are listed. The report itself always showed them, and the person who makes the link can open it before sending it. | Fixed |
+
 **December 30, 2026: Scanning a site that opens with one shared password** (version 1.0.96, commit `6db1979d`, committed December 30, 2026 at 18:27 UTC)
 
 4 findings: 2 fixed, 0 mitigated, 2 accepted (03, 04), 0 still open.

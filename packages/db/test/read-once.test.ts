@@ -31,7 +31,7 @@ function on(db: Db, site: number, host: string) {
     const failed = CRITERIA.filter((_, i) => (n + i) % 4 === 0);
     const asked = CRITERIA.filter((_, i) => (n * 3 + i) % 5 === 0);
     const finding = (c: string, outcome: string, label: string) => ({ message: "Said", check: `check-${c}`, title: "A check", criteria: [c], scored: true, kind: n % 2 ? "likely content" : null, rules: [], foundBy: ["axe"], fingerprint: `${outcome}-${c}-${n % 3}`, nodePath: `/p[${n}]`, snippet: "<p>", outcome, label });
-    const criteria = CRITERIA.map((criterion) => ({ criterion, outcome: failed.includes(criterion) ? "failed" : asked.includes(criterion) && n % 2 ? "needsReview" : "passed" }));
+    const criteria = CRITERIA.map((criterion) => ({ criterion, outcome: failed.includes(criterion) ? "failed" : asked.includes(criterion) && n % 2 ? "needsReview" : "passed", passed: failed.includes(criterion) ? 1 : 0 }));
     const count = (outcome: string) => criteria.filter((c) => c.outcome === outcome).length;
     const one = (outcome: string) => ({ outcome, failed: 0, cantTell: 0, passed: 1 });
     storePage(db, site, scan, {

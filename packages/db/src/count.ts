@@ -13,7 +13,8 @@ export interface Counting {
   /**
    * Whether it waits for a person, and so counts in the score as not yet
    * passed (§7.2): it did not fail, and a question about it is open. A check
-   * no engine could pass, whose every question a person judged a pass, is
+   * no engine passed, whose every question a person judged a pass and whose
+   * every failure was marked a false positive, is
    * settled: it does not wait, and is in no figure.
    */
   waits(pageId: number, criterion: string, pair: Pair): boolean;
@@ -22,7 +23,9 @@ export interface Counting {
 /**
  * What each check of a site counts as (design §7.1), in one place for the
  * score and every screen. A failure whose every issue a reviewer marked a
- * false positive is no failure. A check that did not fail and has a question
+ * false positive is no failure: the check is what the tests are left with,
+ * passed where one passed it elsewhere on the page, and otherwise settled, in
+ * no figure (since 1.0.100; it counted as passed until then). A check that did not fail and has a question
  * no person has judged a pass is not failed, and not passed yet. A
  * verdict never makes a check failed, nor passed where no test passed it.
  */
@@ -41,7 +44,7 @@ export function counting(db: Db, siteId: number): Counting {
     if (pair.outcome === "notApplicable") return "other";
     if (pair.outcome === "needsReview") return "needsReview";
     if (pair.outcome === "failed" && !(pair.issues.length > 0 && pair.issues.every((id) => falsePositive.has(id)))) return "failed";
-    return open(pageId, criterion, pair) ? "needsReview" : "passed";
+    return open(pageId, criterion, pair) || (pair.outcome === "failed" && pair.noPass) ? "needsReview" : "passed";
   };
   return { open, of, waits: (pageId, criterion, pair) => of(pageId, criterion, pair) === "needsReview" && open(pageId, criterion, pair) };
 }
