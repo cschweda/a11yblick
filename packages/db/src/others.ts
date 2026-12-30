@@ -141,20 +141,20 @@ export function exportOthers(db: Db, siteIds: readonly number[], root: string, n
       for (const s of sources)
         for (const p of s.pages)
           for (const f of p.failures)
-            yield [site.name, site.base_url, p.url, p.title ?? "", s.kind, s.name ?? "", s.host, "fails", f.title, f.wrong, f.criteria.map((c) => `${c.id} ${c.title} (${c.level})`), f.elements, f.fix, "Only whoever made or supplies the content", "yes", f.said.join(" | "), "", "", "", "", "", "", "", ""];
-      for (const q of noFailure) for (const p of q.pages) yield [site.name, site.base_url, p.url, p.title ?? "", q.kind, q.name ?? "", q.host, "no failure recorded by the automated tests", "", "", "", 0, "", "Only whoever made or supplies the content", "", "", "", "", "", "", "", "", "", ""];
+            yield [site.name, site.base_url, p.url, p.title ?? "", "", s.kind, s.name ?? "", s.host, "fails", f.title, f.wrong, f.criteria.map((c) => `${c.id} ${c.title} (${c.level})`), f.elements, f.fix, "Only whoever made or supplies the content", "yes", f.said.join(" | "), "", "", "", "", "", "", ""];
+      for (const q of noFailure) for (const p of q.pages) yield [site.name, site.base_url, p.url, p.title ?? "", "", q.kind, q.name ?? "", q.host, "no failure recorded by the automated tests", "", "", "", 0, "", "Only whoever made or supplies the content", "", "", "", "", "", "", "", "", ""];
       for (const c of elsewhereList(db, site.id)) {
-        const tail = (said: string) => ["no: tested at its own address", said, c.url, c.testedAt ?? "", whose[String(c.ours) as "null"], c.ours === false ? "" : c.verified ? "yes" : "not yet: its author has to verify it", c.verified?.author ?? "", c.verified?.said ?? "", c.verified?.by ?? "", c.verified?.at ?? ""];
+        const tail = (said: string) => ["no: tested at its own address", said, c.testedAt ?? "", whose[String(c.ours) as "null"], c.ours === false ? "" : c.verified ? "yes" : "not yet: its author has to verify it", c.verified?.author ?? "", c.verified?.said ?? "", c.verified?.by ?? "", c.verified?.at ?? ""];
         const result = c.ours === false ? "listed only: not published for this organization" : c.testedAt ? "no failure recorded by the automated tests" : c.problem ? `could not be scanned, needs a manual check (${c.problem})` : "not scanned yet, needs a manual check";
         for (const p of c.pages) {
-          const head = [site.name, site.base_url, p.url, p.title ?? "", c.kind, c.name, c.host];
+          const head = [site.name, site.base_url, p.url, p.title ?? "", c.url, c.kind, c.name, c.host];
           if (c.ours !== false && c.failures.length) for (const f of c.failures) yield [...head, "fails", f.title, f.wrong, f.criteria.map((x) => `${x.id} ${x.title} (${x.level})`), f.elements, f.fix, "Only whoever made or supplies the content", ...tail([c.title ?? "", ...f.said].join(" | "))];
           else yield [...head, result, "", "", "", 0, "", "Only whoever made or supplies the content", ...tail(c.title ?? "")];
         }
       }
     }
   }
-  return csvFile(name ?? "all-sites", "third-party-content", ["site", "site address", "page URL", "page title", "type of content", "supplier", "content loaded from", "result", "issue", "what's wrong", "WCAG success criteria", "elements", "what has to change", "who can fix it", "counts toward the score", "what the engines said", "address of content published elsewhere", "content tested on", "published for this organization", "confirmed by its author", "author", "what the author confirmed", "passed by", "passed on"], rows(), now);
+  return csvFile(name ?? "all-sites", "third-party-content", ["site", "site address", "page URL", "page title", "address of content published elsewhere", "type of content", "supplier", "content loaded from", "result", "issue", "what's wrong", "WCAG success criteria", "elements", "what has to change", "who can fix it", "counts toward the score", "what the engines said", "content tested on", "published for this organization", "confirmed by its author", "author", "what the author confirmed", "passed by", "passed on"], rows(), now);
 }
 
 const n = (count: number, one: string, many = `${one}s`) => `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
@@ -214,7 +214,7 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
   const day = (at: Date) => new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: options.timeZone }).format(at);
   const who = (s: { name: string | null; host: string }) => s.name ?? s.host;
   const pages = sources.flatMap((s) => s.pages.map((page) => ({ s, page }))).sort((a, b) => (a.page.url < b.page.url ? -1 : a.page.url > b.page.url ? 1 : 0));
-  const on = (c: (typeof apart)[number]) => [{ bold: `On this website, from ${n(c.pages.length, "page")}: ` }, ...c.pages.slice(0, 10).flatMap((p, i) => [...(i ? ["; "] : []), { link: p.url }]), ...(c.pages.length > 10 ? [`; and ${n(c.pages.length - 10, "more page")}`] : []), "."];
+  const on = (c: (typeof apart)[number]) => [{ bold: `On this website, from ${n(c.pages.length, "page")}: ` }, ...c.pages.slice(0, 10).flatMap((p, i) => [...(i ? ["; "] : []), ...(p.title ? [`${p.title}: `] : []), { link: p.url }]), ...(c.pages.length > 10 ? [`; and ${n(c.pages.length - 10, "more page")}`] : []), "."];
   let pictured = 0;
   /** The top of an item as it looked when it was opened, or a word on why there is none. */
   const picture = (c: (typeof apart)[number], name: string): Block[] => {
@@ -286,10 +286,10 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
     failing.forEach((c, at) =>
       blocks.push(
         { h: 3, text: `${at + 1}. ${elsewhereName(c)}` },
+        { p: on(c) },
         { p: [{ bold: "Address of the content: " }, { link: c.url }] },
         { p: [{ bold: "Type of content: " }, `${c.kind}, on ${c.name} (${c.host})`] },
         { p: [{ bold: "Tested: " }, `${day(new Date(c.testedAt!))}.`] },
-        { p: on(c) },
         ...picture(c, elsewhereName(c)),
         { p: [{ bold: `Issues in ${at + 1}. ${elsewhereName(c)}: ` }, `${n(c.failures.length, "kind")}, in ${n(c.elements, "element")}`], newPage: true },
         failTable(c.failures),
@@ -304,10 +304,10 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
   byHand.forEach((c, at) =>
     blocks.push(
       { h: 3, text: `${at + 1}. ${elsewhereName(c)}` },
+      { p: on(c) },
       { p: [{ bold: "Address of the content: " }, { link: c.url }] },
       { p: [{ bold: "Type of content: " }, `${c.kind}, on ${c.name} (${c.host})`] },
       { p: [{ bold: "Automated scan: " }, c.problem ? `could not be completed (${c.problem.replace(/\.$/, "")}).` : "not done yet."] },
-      { p: on(c) },
       ...picture(c, elsewhereName(c)),
     ),
   );
@@ -318,10 +318,10 @@ export function othersLetter(db: Db, siteId: number, root: string, options: { ho
       { p: ["This does not show that the content is accessible, because automated tests cover only part of WCAG. Whether a video has correct captions, for example, is for a person to check."] },
       ...clean.flatMap((c, at): Block[] => [
         { h: 3, text: `${at + 1}. ${elsewhereName(c)}` },
+        { p: on(c) },
         { p: [{ bold: "Address of the content: " }, { link: c.url }] },
         { p: [{ bold: "Type of content: " }, `${c.kind}, on ${c.name} (${c.host})`] },
         { p: [{ bold: "Tested: " }, `${day(new Date(c.testedAt!))}.`] },
-        { p: on(c) },
         ...picture(c, elsewhereName(c)),
       ]),
     );

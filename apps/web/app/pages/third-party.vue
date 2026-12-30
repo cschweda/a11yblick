@@ -2,7 +2,7 @@
 // Content from other suppliers on every site: what fails in it, listed apart
 // from what the sites themselves can fix (design §10.6).
 interface Embed { host: string; name: string | null; kind: string }
-interface On { id: number; url: string; title: string | null }
+interface On { id: number; url: string; title: string | null; how?: "link" | "embed" | "both" }
 interface Apart extends Embed { id: number; url: string; title: string | null; elements: number; result: "fails" | "no failure" | "not scanned"; tried: boolean; verified: boolean; issues: { title: string; elements: number; criteria: string[] }[]; pages: On[] }
 interface Data { sites: { id: number; name: string; scanned: boolean; elsewhere: Apart[]; fails: (Embed & { elements: number; pages: (On & { issues: { title: string; elements: number; criteria: string[] }[] })[] })[]; noFailure: (Embed & { pages: On[] })[] }[] }
 const { data } = await usePageData<Data>("/api/third-party");
@@ -55,10 +55,11 @@ const unread = computed(() => data.value.sites.filter((s) => !s.scanned));
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <caption class="sr-only">Content published on another service, by site</caption>
-          <thead><tr><th scope="col" class="count">No.</th><th scope="col">Content</th><th scope="col">Site</th><th scope="col">Type of content</th><th scope="col">Who supplies it</th><th scope="col">Automated test</th><th scope="col">Confirmed by its author</th><th scope="col" class="r">Elements that fail</th><th scope="col" class="r">Pages that lead to it</th></tr></thead>
+          <thead><tr><th scope="col" class="count">No.</th><th scope="col">Page on the site</th><th scope="col">Content on the other service</th><th scope="col">Site</th><th scope="col">Type of content</th><th scope="col">Who supplies it</th><th scope="col">Automated test</th><th scope="col">Confirmed by its author</th><th scope="col" class="r">Elements that fail</th></tr></thead>
           <tbody>
             <tr v-for="(r, nth) in apart" :key="`${r.site.id} ${r.c.id}`">
               <td class="count num">{{ fmtInt(nth + 1) }}</td>
+              <td><OnPages :pages="r.c.pages" :of="r.c.title ?? r.c.url" /></td>
               <th scope="row" class="rep-urls" style="font-weight: 400"><div v-if="r.c.title">{{ r.c.title }}</div><a :href="webAddress(r.c.url) ?? undefined" rel="noopener noreferrer">{{ r.c.url }}</a></th>
               <td><NuxtLink :to="`${sitePath(r.site.id)}/others`">{{ r.site.name }}<span class="sr-only">: its third-party content in full</span></NuxtLink></td>
               <td class="tone-third">{{ r.c.kind }}</td>
@@ -66,7 +67,6 @@ const unread = computed(() => data.value.sites.filter((s) => !s.scanned));
               <td class="wide"><strong v-if="r.c.result === 'not scanned'">{{ r.c.tried ? "Could not be scanned" : "Not scanned yet" }}</strong><template v-else-if="r.c.result === 'no failure'">No failure recorded</template><div v-for="i in r.c.issues" :key="i.title">{{ i.title }} <span class="small muted">({{ i.criteria.join(", ") }}; {{ plural(i.elements, "element") }})</span></div></td>
               <td>{{ r.c.verified ? "Yes: passed by hand" : "Not yet" }}</td>
               <td class="r num" :class="r.c.elements ? 'tone-third' : ''">{{ r.c.result === "not scanned" ? "–" : fmtInt(r.c.elements) }}</td>
-              <td class="r num">{{ fmtInt(r.c.pages.length) }}</td>
             </tr>
           </tbody>
         </table>
@@ -78,13 +78,13 @@ const unread = computed(() => data.value.sites.filter((s) => !s.scanned));
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <caption class="sr-only">Third-party content with no failure recorded, by site</caption>
-          <thead><tr><th scope="col" class="count">No.</th><th scope="col">Who supplies it</th><th scope="col">Site</th><th scope="col">Pages</th></tr></thead>
+          <thead><tr><th scope="col" class="count">No.</th><th scope="col">Page on the site</th><th scope="col">Who supplies it</th><th scope="col">Site</th></tr></thead>
           <tbody>
             <tr v-for="(r, nth) in quiet" :key="`${r.site.id} ${r.from.host}`">
               <td class="count num">{{ fmtInt(nth + 1) }}</td>
+              <td><OnPages :pages="r.from.pages" :of="`content from ${r.from.name ?? r.from.host}`" /></td>
               <th scope="row">{{ r.from.name ?? r.from.host }}<div v-if="r.from.name" class="small mono" style="font-weight: 400">{{ r.from.host }}</div></th>
               <td><NuxtLink :to="`${sitePath(r.site.id)}/others`">{{ r.site.name }}</NuxtLink></td>
-              <td class="rep-urls"><div v-for="p in r.from.pages.slice(0, 5)" :key="p.id"><a :href="webAddress(p.url) ?? undefined" rel="noopener noreferrer">{{ p.url }}</a></div><div v-if="r.from.pages.length > 5" class="small muted">and {{ plural(r.from.pages.length - 5, "more page") }}, in the CSV and on the site’s own list</div></td>
             </tr>
           </tbody>
         </table>

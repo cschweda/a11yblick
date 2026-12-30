@@ -6,6 +6,17 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.91] - 2026-12-30
+
+### Changed
+
+- **Lists of third-party content begin with the page on the site where the content is.** That page was behind a count in a later column, so that it was hard to tell where a video was. The page now comes first, with its title and address in sight, and then the address on the other service: in the site’s list, the list for all sites, the CSV file and the Word report. In the CSV, the column “address of content published elsewhere” has moved to stand right after the page.
+
+### Fixed
+
+- **The two counts of third-party content on a site’s card can no longer be taken for each other.** One is how many elements fail in content shown on the site’s pages, which is in the score. The other is how many items on other services wait for their authors, which is not. Each now has its own label and says whether it is in the score. The link under the list gives the whole number of items, not how many are left: that remainder could equal the other count, and once did.
+- **The results of the automated test on those items add up.** Items with no failure found were left out, so 62 items were given as 26 that fail and 35 not scanned. The third figure is now there, on the site’s card and on the public summary.
+
 ## [1.0.90] - 2026-12-29
 
 ### Security

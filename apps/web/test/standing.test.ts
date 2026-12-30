@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { thirdPartyFigure, thirdPartyWords, embeddedWords, moved, workedOut, everyPageRead, leftOut, noScoreWords, notWhole, whyBelowBoth } from "../app/utils/standing.ts";
+import { thirdPartyFigure, thirdPartyWords, automated, embeddedWords, moved, workedOut, everyPageRead, leftOut, noScoreWords, notWhole, whyBelowBoth } from "../app/utils/standing.ts";
 
 // Every sentence of the public summary that depends on the data, held to it.
 const whole = { pagesIncluded: 5, pagesNotRead: 0, pagesSetAside: 0, wholeSite: true, pagesBeyond: 0, robotsLeftOut: 0, partsLeftOut: 0, onlyParts: 0 };
@@ -87,9 +87,13 @@ describe("third-party content on the public summary", () => {
   it("gives the figures of the site's card in the app, and says which are in the score", () => {
     expect(say(0, 8, 0, 1, 1)).toEqual(["8 items", "8 items on other services (not in the score): for their authors to check. Automated test: 1 fails, 7 not scanned."]);
     expect(say(0, 1)).toEqual(["1 item", "1 item on other services (not in the score): for its author to check. Automated test: 1 not scanned."]);
-    expect(say(0, 5, 2, 3, 0)).toEqual(["5 items", "5 items on other services (not in the score): 2 confirmed by their authors, 3 for their authors to check."]);
+    expect(say(0, 5, 2, 3, 0)).toEqual(["5 items", "5 items on other services (not in the score): 2 confirmed by their authors, 3 for their authors to check. Automated test: 3 with no failure found."]);
     expect(say(0, 3, 3)).toEqual(["3 items", "3 items on other services (not in the score): 3 confirmed by their authors."]);
     expect(say(4, 2, 1, 1, 1)).toEqual(["2 items, 4 failed tests", "4 tests fail only in third-party content shown on these pages (in the score). 2 items on other services (not in the score): 1 confirmed by its author, 1 for its author to check. Automated test: 1 fails."]);
     expect(say(0)).toEqual(["", ""]);
+  });
+  it("gives results of the automated test that add up to the items that wait", () => {
+    expect(say(3, 62, 0, 27, 26)[1]).toContain("Automated test: 26 fail, 35 not scanned, 1 with no failure found.");
+    expect(automated({ failing: 0, notScanned: 0, noFailure: 0 })).toBe("");
   });
 });

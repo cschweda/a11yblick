@@ -138,11 +138,15 @@ describe("content published elsewhere", () => {
     const csv = [...exportOthers(db, [site], "/nowhere").lines].join("");
     expect(csv).toContain("could not be scanned, needs a manual check (timed out after 600 seconds)");
     expect(csv).toContain("not scanned yet, needs a manual check");
+    // Where it is on the site comes first, and then the content.
+    expect(csv).toContain("site,site address,page URL,page title,address of content published elsewhere,type of content");
+    expect(csv).toMatch(new RegExp(`https://one\\.test/a,[^,]*,${STORY.replaceAll(".", "\\.")},Story map`));
     const words = (content?: number) => documentText(othersLetter(db, site, "/nowhere", { timeZone: "America/Chicago", content })!.data);
     for (const text of [words(), words(item(STORY).id)]) {
       expect(text).toContain("Content that needs a manual check");
       expect(text).toContain("could not be completed (timed out after 600 seconds)");
       expect(text).toContain("https://one.test/a");
+      expect(text.indexOf("On this website, from 1 page")).toBeLessThan(text.indexOf("Address of the content"));
     }
     expect(words(item(STORY).id)).not.toContain("What can be done");
     expect(words()).toMatch(/How to check this content[\s\S]*Esri[\s\S]*Siteimprove Accessibility Checker[\s\S]*What to send back/);
