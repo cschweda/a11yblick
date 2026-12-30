@@ -202,6 +202,21 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 
 Faults found outside a red team and blue team audit, for example by an automated review of new code.
 
+**December 30, 2026: Scanning a site that opens with one shared password** (version 1.0.96, commit `d29faa99`, committed December 30, 2026 at 18:18 UTC)
+
+2 findings: 0 fixed, 0 mitigated, 2 accepted (01, 02), 0 still open.
+
+Version 1.0.96 can scan a site that asks every visitor for the same password. The app then holds a password for another website, so the feature was attacked on a local copy before its release. No attack obtained the password, or had it or the visitor’s cookie sent to another address.
+
+The scanner opens pages that the app’s makers did not write, so it is never given the password. The app signs in, and the scanner receives only the cookie that any visitor has after entering the password. The tests tried a redirect after sign-in, a picture from another server, a script that reads cookies, altered addresses, a changed site address in the scan database, private network addresses, a wrong password, and a scanner that asked for a sign-in without pause.
+
+Two limits are accepted and listed here. The tests used a stand-in for the password page, not Netlify’s own. The running instance was not attacked.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | Low | **A scanner that was taken over could read the visitor’s cookie.** The scanner has to hold the cookie while it scans. Someone who had taken over the scanner could use it to read that site, as any visitor who knows the password can. | The scanner is not given the password. It keeps the cookie in memory for 30 minutes at most, forgets it when the site’s scan ends, and the app’s copy is deleted as the scanner reads it. Changing the site’s password on Netlify is the remedy. | Accepted |
+| 02 | Low | **The saved password is not encrypted in the accounts database.** The app has to send the password as it was typed, so it is kept that way in the accounts database and in the server’s backups of that database. Someone who could read those files could read the password. | The scanner cannot open that database. The password is never sent to a browser or written in the audit log. Copies kept off the server are encrypted. The password should not be one that is used anywhere else. | Accepted |
+
 **December 30, 2026: The picture an admin can supply for a site** (version 1.0.93, commit `23b39c3c`, committed December 30, 2026 at 15:39 UTC)
 
 2 findings: 2 fixed, 0 mitigated, 0 accepted, 0 still open.
