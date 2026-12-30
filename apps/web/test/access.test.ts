@@ -283,7 +283,7 @@ describe("the public summary", () => {
     expect(open.status).toBe(200);
     const body = (await open.json()) as { sites: Record<string, unknown>[]; contact: unknown };
     expect(body.sites.map((s) => s.name)).toEqual(["Site A"]);
-    expect(Object.keys(body.sites[0]!).sort()).toEqual(["address", "change", "elsewhere", "embedded", "failed", "files", "first", "held", "lastScanAt", "name", "noScore", "onlyParts", "pages", "pagesBeyond", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "robotsLeftOut", "scans", "score", "scoredSince", "slug", "splits", "trend", "waiting", "wholeSite"]);
+    expect(Object.keys(body.sites[0]!).sort()).toEqual(["address", "change", "elsewhere", "embedded", "failed", "files", "first", "held", "lastScanAt", "name", "noScore", "onlyParts", "pages", "pagesBeyond", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "pictureSuppliedAt", "provisional", "robotsLeftOut", "scans", "score", "scoredSince", "slug", "splits", "trend", "waiting", "wholeSite"]);
     // This instance names a help desk: the person saved as the contact is given nowhere, and the desk is.
     expect(body.contact).toEqual({ name: "", email: "" });
     const shownToAll = await (await call("/summary")).text();
@@ -383,6 +383,33 @@ describe("the public summary", () => {
     expect((await call(`/api/public/picture/${siteA}`, { method: "POST", body: {} })).status).toBe(401);
     for (const id of [siteA, siteB]) expect((await call(`/api/sites/${id}/picture`)).status).toBe(401);
     expect((await call("/api/pages/1/shot")).status).toBe(401);
+  });
+
+  it("shows a picture an admin supplied in place of the scan's, says so, and goes back when it is removed", async () => {
+    const { width, height } = config.instance.ownPicture;
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, height >> 8, height & 255, width >> 8, width & 255, 1, 1, 0x11, 0, 0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0, 7, 7]), Buffer.from([0xff, 0xd9])]);
+    const put = (as: Who | undefined, body: unknown, site = siteA) => call(`/api/sites/${site}/picture`, { as, method: "PUT", body });
+    const good = { jpeg: jpeg.toString("base64") };
+    // Nobody but an admin, though an editor or auditor may see the site.
+    expect((await put(undefined, good)).status).toBe(401);
+    for (const as of [who.viewer, who.editor]) for (const body of [good, { remove: true }]) expect((await put(as, body)).status).toBe(403);
+    const shown = async () => Buffer.from(await (await call(`/api/public/picture/${siteA}`)).arrayBuffer());
+    const before = await shown();
+    for (const body of [{}, { jpeg: 7 }, { jpeg: Buffer.from("<svg onload='alert(1)'/>").toString("base64") }, []]) expect((await put(who.admin, body)).status).toBe(400);
+    expect((await shown()).equals(before)).toBe(true);
+    const said = async () => ((await (await call("/api/public/summary")).json()) as { sites: { pictureSuppliedAt: string | null }[] }).sites[0]!.pictureSuppliedAt;
+    expect(await said()).toBeNull();
+    expect((await put(who.admin, good)).status).toBe(200);
+    expect((await shown()).equals(jpeg)).toBe(true);
+    expect(await said()).toMatch(/^\d{4}-/);
+    // A scan's new picture does not take its place, and a site that is not on the summary shows neither.
+    saveHomePicture(join(dir, "screenshots"), siteA, before);
+    expect((await shown()).equals(jpeg)).toBe(true);
+    expect((await put(who.admin, good, siteB)).status).toBe(200);
+    expect((await call(`/api/public/picture/${siteB}`)).status).toBe(404);
+    for (const id of [siteA, siteB]) expect((await put(who.admin, { remove: true }, id)).status).toBe(200);
+    expect((await shown()).equals(before)).toBe(true);
+    expect(await said()).toBeNull();
   });
 
   it("drops a deleted site at once, not when the kept copy runs out", async () => {

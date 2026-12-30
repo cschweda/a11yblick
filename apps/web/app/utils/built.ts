@@ -34,7 +34,7 @@ export interface BuiltSection {
 }
 
 export const BUILT_TITLE = "How this was built";
-export const BUILT_LEDE = "a11yblick was written by one developer, around testing engines that Siteimprove, Deque and IBM develop and publish. It does one thing: it tests web pages against WCAG 2.1 A and AA, and keeps a record of the results.";
+export const BUILT_LEDE = "a11yblick was written by one developer, around testing engines that Siteimprove, Deque and IBM develop and publish. It tests web pages against WCAG 2.1 A and AA, and keeps a record of the results. The files that those pages link to are graded by a second program, written by the same developer, and are never in the score.";
 
 const int = (n: number) => n.toLocaleString("en-US");
 const engine = (name: string, e: BuiltEngine) => `**${name}** gave the published answer on ${int(e.correct)} of the ${int(e.cases)} cases its rules cover. It could not tell on ${int(e.couldNotTell)}, missed a failure on ${int(e.missed)}, and reported a failure that is not one on ${int(e.falsePositives)}.`;
@@ -55,20 +55,36 @@ export function built(p: BuiltCounts, day: (iso: string) => string): BuiltSectio
           ["[Tesseract](https://github.com/tesseract-ocr/tesseract)", "The Tesseract project", "Reads the words in large images, by comparing letter shapes."],
           ["[Chromium](https://www.chromium.org/)", "Google and the Chromium project", "The browser that opens each page."],
           ["[WCAG 2.1](https://www.w3.org/TR/WCAG21/), and test cases for it", "The W3C", "The standard itself, and pages with known answers for checking the engines."],
-          ["a11yblick", "One developer", "Finds the pages of a website, runs the engines on them, combines their results, refers open questions to a person, calculates the score, and keeps the history and the records."],
+          ["[File Accessibility Audit](https://github.com/ICJIA/file-accessibility-audit)", "The same developer as a11yblick", "Grades PDF, Word, Excel and PowerPoint files, where an installation of it is connected. Its grades are shown beside the score, and are never in it."],
+          ["a11yblick", "One developer", "Finds the pages of a website, runs the engines on them, combines their results, refers open questions to a person, calculates the score, lists the files that pages link to, and keeps the history and the records."],
         ],
       },
       after: ["Two checks that count in the score are a11yblick’s own: an image fails when its description is only a file name, and a page fails when it sets only one of text color and background color. They follow failures [F30](https://www.w3.org/WAI/WCAG21/Techniques/failures/F30) and [F24](https://www.w3.org/WAI/WCAG21/Techniques/failures/F24), published by the W3C."],
+    },
+    {
+      id: "files",
+      title: "How files are graded",
+      paragraphs: [
+        "Web pages and files are tested by two separate programs. a11yblick tests the pages. It also lists the PDF, Word, Excel and PowerPoint files that the pages visibly link to, and can send the address of each file to the [File Accessibility Audit](https://github.com/ICJIA/file-accessibility-audit). That program opens the file, tests it, and returns a letter grade and a score out of 100, with a report.",
+        "The File Accessibility Audit is open source under the MIT license. Its rules for grading are its own. It reads PDF files with two open-source programs, [QPDF](https://github.com/qpdf/qpdf) and [PDF.js](https://github.com/mozilla/pdf.js), and can also run [veraPDF](https://verapdf.org/), which tests a PDF against the PDF/UA standard. It reads the contents of Word, Excel and PowerPoint files directly.",
+      ],
+      list: [
+        "**Never in the score.** No grade, and no number of files, changes the score of a website.",
+        "**Only where it is connected.** An installation of a11yblick without a File Accessibility Audit lists the files and does not grade them.",
+        "**Not every file gets a grade.** The formats that are graded are .pdf, .docx, .xlsx and .pptx. A file in an older format, such as .doc, or one that cannot be opened, is listed with the reason it has no grade.",
+        "**An automated grade is not a full review.** Some requirements for files can only be judged by a person.",
+      ],
+      after: ["One file can be tested without a11yblick at [audit.icjia.app](https://audit.icjia.app/)."],
     },
     {
       id: "siteimprove",
       title: "What it shares with Siteimprove, and what it does not",
       paragraphs: [
         `Siteimprove says of Alfa: “It powers the Siteimprove Accessibility product” ([source](https://alfa.siteimprove.com/code-checker/faq)). a11yblick runs Alfa as Siteimprove publishes it, version ${p.engines.alfa}, with all of its rules. A failure that it reports for WCAG 2.1 A or AA counts, with [two published exceptions](/trust). Alfa’s own result is shown beside the combined score.`,
-        "a11yblick is not a copy of Siteimprove’s product, and is not affiliated with Siteimprove. The two have not been tested side by side. Their results can differ, because Siteimprove’s product may use another version of Alfa, other settings, or checks beyond it.",
+        "a11yblick is not a copy of Siteimprove’s product, and is not affiliated with Siteimprove. No systematic comparison of the two has been made. Their results can differ, because Siteimprove’s product may use another version of Alfa, other settings, or checks beyond it.",
         "a11yblick does not include:",
       ],
-      list: ["Its own tests of PDF, Word and other files. It lists the files that pages link to, and can have a separate program, the File Accessibility Audit, grade them. No grade is in the score.", "Scans of pages that need a sign-in.", "Tests of search-engine optimization.", "Tests of content quality, such as spelling and readability, or of performance. Both are planned, and neither is built yet.", "A support contract."],
+      list: ["Tests of files within the program itself. PDF, Word, Excel and PowerPoint files are graded by [a separate program](#files), where one is connected.", "Scans of pages that need a sign-in.", "Tests of search-engine optimization.", "Tests of content quality, such as spelling and readability, or of performance. Both are planned, and neither is built yet.", "A support contract."],
     },
     {
       id: "check",
@@ -99,7 +115,7 @@ export function built(p: BuiltCounts, day: (iso: string) => string): BuiltSectio
       id: "ai",
       title: "The use of AI",
       paragraphs: [
-        "The software was written by one developer with the help of an AI coding assistant. No AI is used to test pages or decide results. Every check is a fixed, published rule.",
+        "The software was written by one developer with the help of an AI coding assistant. No AI is used to test pages, grade files or decide results. Every check is a fixed, published rule.",
         "The figures above are measured on the finished software. They do not depend on how it was written.",
       ],
     },

@@ -541,6 +541,7 @@ export function forgetSite(db: Db, siteId: number): void {
   transaction(db, () => {
     db.prepare("delete from shared_reports where site_id = ?").run(siteId);
     db.prepare("delete from site_access where site_id = ?").run(siteId);
+    db.prepare("delete from own_pictures where site_id = ?").run(siteId);
     leaveRebuilds(db, siteId);
     // Nor on the public summary: a new site given this id would otherwise be public from its first scan.
     const shown = publicSettings(db);
@@ -1100,6 +1101,7 @@ export type { NewNote, Note, NoteAbout, NoteEntry, NoteOutcome, NotesCheck, Note
 export { ownFileServers, setOwnFileServers } from "./file-servers.ts";
 export { beginRebuild, buildEnded, buildsLeft, rebuildPlaces, cancelRebuild, rebuildsWaiting, forgetRebuilds, keepRebuild, rebuildHook, rebuildOf, rebuildProject, removeRebuildHook, rebuildsUnderWay, setRebuildHook } from "./rebuilds.ts";
 export type { BuildLeft, Rebuild } from "./rebuilds.ts";
+export { ownPicture, ownPictureAt, ownPicturesAt, removeOwnPicture, setOwnPicture } from "./own-picture.ts";
 export { ownerMailDone, ownerMailDue, pruneOwnerMail, tellOwner } from "./owner-mail.ts";
 export type { OwnerMailDue, OwnerMailKind } from "./owner-mail.ts";
 export { beginTwoStep, carrySignInState, codeAt, confirmTwoStep, endTwoStep, mustSetUpTwoStep, newBackupCodes, setupOver, signInState, twoStepAddress, twoStepState, useCode } from "./two-step.ts";

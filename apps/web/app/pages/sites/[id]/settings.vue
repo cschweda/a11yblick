@@ -7,7 +7,7 @@ interface Settings {
 }
 const id = useSiteId();
 const route = useRoute();
-const { data, refresh } = await usePageData<{ canEdit: boolean; isAdmin: boolean; isSuper: boolean; fileNames: boolean; neverScanned: boolean; rebuildProject: string | null; rebuildHooked: boolean; settings: Settings; timeZone: string }>(`/api/sites/${id}/settings`);
+const { data, refresh } = await usePageData<{ canEdit: boolean; isAdmin: boolean; isSuper: boolean; fileNames: boolean; ownPictureAt: number | null; neverScanned: boolean; rebuildProject: string | null; rebuildHooked: boolean; settings: Settings; timeZone: string }>(`/api/sites/${id}/settings`);
 const s = data.value.settings;
 const site = computed(() => ({ id, name: data.value.settings.name, baseUrl: data.value.settings.baseUrl }));
 const off = !data.value.isAdmin;
@@ -274,6 +274,8 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
         </div>
       </section>
     </form>
+
+    <OwnPicture v-if="data.isAdmin" :site-id="id" :supplied-at="data.ownPictureAt" @changed="refresh()" />
 
     <section v-if="data.isSuper" class="section panel grid12" aria-labelledby="s-rebuild">
       <div class="col-4">

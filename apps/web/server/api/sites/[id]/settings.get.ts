@@ -14,6 +14,8 @@ export default defineEventHandler(async (event) => {
     rebuildProject: isSuper ? auth.rebuildProject(accounts, siteId) : null,
     rebuildHooked: isSuper && auth.rebuildHook(accounts, siteId) !== null,
     // Whether the public summary may name its files.
+    // When an admin supplied a picture in place of the scan's, and whether there is any picture.
+    ownPictureAt: auth.ownPictureAt(accounts, siteId),
     fileNames: !auth.publicSettings(accounts).filesUnnamed.includes(siteId),
     // Until its first scan is asked for, the screen puts that first.
     neverScanned: !db.prepare("select 1 from scans where site_id = ? union all select 1 from scan_requests where site_id = ? limit 1").get(siteId, siteId),
