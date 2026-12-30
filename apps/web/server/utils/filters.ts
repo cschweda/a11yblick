@@ -80,6 +80,7 @@ export function fileFilter(event: H3Event): FileFilter & { limit: number; offset
   const dir = oneOf(q.dir, ["asc", "desc"] as const);
   const whose = oneOf(q.whose, ["own", "external"] as const);
   const grade = oneOf(q.grade, ["A", "B", "C", "D", "F", "none"] as const);
+  const moved = oneOf(q.moved, ["better", "worse"] as const);
   const [search, sort] = [text(q.q, 200), text(q.sort, 20)];
-  return { ...(q.show === "hidden" ? { hidden: true } : {}), ...(kind ? { kind } : {}), ...(answer ? { answer } : {}), ...(grade ? { grade } : {}), ...(whose ? { whose } : {}), ...(search ? { q: search } : {}), ...(sort ? { sort } : {}), ...(dir ? { dir } : {}), limit: 50, offset: (pageNum(q.page) - 1) * 50 };
+  return { ...(q.show === "hidden" ? { hidden: true } : {}), ...(kind ? { kind } : {}), ...(answer ? { answer } : {}), ...(grade ? { grade } : {}), ...(whose ? { whose } : {}), ...(moved ? { moved } : {}), ...(search ? { q: search } : {}), ...(sort ? { sort } : {}), ...(dir ? { dir } : {}), limit: 50, offset: (pageNum(q.page) - 1) * 50 };
 }
