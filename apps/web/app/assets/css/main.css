@@ -449,6 +449,9 @@ table.t .url { overflow-wrap: anywhere; min-width: 14rem; }
 .apart li { margin: 0; }
 .onpages { display: grid; gap: 0.6rem; overflow-wrap: anywhere; min-width: 14rem; }
 .kindof { font-weight: 700; }
+.cellmore > summary { cursor: pointer; width: fit-content; padding: 0.2rem 0; text-decoration: underline; text-underline-offset: 0.2em; }
+.cellmore p { margin: 0.4rem 0 0; }
+.cellmore .apart { margin-top: 0.5rem; }
 .kindof.second { margin-top: 0.9rem; border-top: 1px solid var(--panel-rule); padding-top: 0.75rem; }
 .standing[data-kind="embedded"] { border-left-color: var(--third); }
 .standing[data-kind="embedded"] > strong { color: var(--third); }

@@ -15,6 +15,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 ### Changed
 
 - **On the Sites screen, the download of every open issue stands beside “Sort sites by”,** no longer at the top of the page.
+- **Site cards are shorter.** The two numbers of third-party content, and whether each is in the score, are always in sight. The sources, the test results and the items open under “Details”.
 
 ### Security
 
