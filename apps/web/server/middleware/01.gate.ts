@@ -33,7 +33,7 @@ const OPEN_API = [/^\/api\/auth\/(login|setup|invitation|reset)$/];
 // The public pages: the summary and each site's own page of it, the status, and those that say how it is measured.
 // The Security page is not among them.
 const PUBLIC_PAGE = /^\/(summary(\/[a-z0-9-]{1,40})?|trust|proof|verification|technical|built|status)\/?$/;
-const PUBLIC_API = /^\/api\/public\/(summary(\/[a-z0-9-]{1,40})?|trust|proof|verification|status|files\/\d+|picture\/(proof\/)?\d+)$/;
+const PUBLIC_API = /^\/api\/public\/(figures|summary(\/[a-z0-9-]{1,40})?|trust|proof|verification|status|files\/\d+|picture\/(proof\/)?\d+)$/;
 const SHARED_PAGE = /^\/shared\/[\w-]{43}\/?$/;
 const SHARED_API = /^\/api\/shared\/[\w-]{43}(\/picture\/\d+)?$/;
 // What somebody has who has not set up two-step sign-in yet: their own account, and the status dot in the header.

@@ -776,6 +776,18 @@ select.sel, input.inp, textarea.inp { max-width: 100%; }
 .door-engines .tile-n { order: 0; justify-self: start; font-size: clamp(1.5rem, 2.4vw, 2.125rem); text-decoration-thickness: 2px; text-underline-offset: 0.18em; }
 .door-engines .label { margin: 0.4rem 0 0; }
 @media (max-width: 48rem) { .door-engines { grid-template-columns: minmax(0, 1fr); } }
+/* The figures under it: a thick rule, a very large number, its name and what it means (DoorFigures.vue). */
+.door-figures { margin: clamp(2.5rem, 5vw, 4.5rem) 0 2.5rem; }
+.door-figures h2 { margin: 0 0 0.75rem; font-family: var(--font-sans); font-weight: 800; font-size: clamp(2rem, 4.2vw, 3.5rem); line-height: 1; letter-spacing: -0.045em; }
+.door-figures-lede { margin: 0 0 clamp(1.75rem, 3vw, 2.75rem); max-width: 62ch; font-size: 1.0625rem; }
+.door-figures ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(2rem, 4vw, 3.25rem) 2rem; }
+.door-figures li { border-top: 4px solid currentColor; padding-top: 0.9rem; }
+.door-figures .big { margin: 0 0 1.1rem; max-width: none; font-family: var(--font-sans); font-weight: 800; font-size: clamp(2.75rem, 5.4vw, 4.75rem); line-height: 1; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.door-figures .of { color: var(--muted); font-weight: 400; }
+.door-figures h3 { margin: 0 0 0.4rem; font-family: var(--font-sans); font-size: 1.1875rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.35; }
+.door-figures li p:last-child { margin: 0; color: var(--muted); max-width: 44ch; line-height: 1.6; }
+@media (max-width: 62rem) { .door-figures ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 40rem) { .door-figures ul { grid-template-columns: minmax(0, 1fr); } }
 /* A site's card, kept low so that several fit on a screen: its name, its
    figures in the bar; score, change and home page side by side under it; and
    a line each for the tests behind the score, the files and other services. */

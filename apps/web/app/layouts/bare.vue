@@ -5,6 +5,8 @@
 // form comes first in the page, and so on a phone. The words are set in
 // a11yblick.config.ts (`instance.what`).
 const { what, notFiles } = useRuntimeConfig().public;
+// The figures are for whoever comes to the door, not for someone in the middle of an invitation or a new password.
+const signIn = useRoute().path.replace(/\/$/, "") === "/login";
 </script>
 
 <template>
@@ -27,6 +29,7 @@ const { what, notFiles } = useRuntimeConfig().public;
       <ul class="door-engines" aria-label="The engines">
         <li v-for="engine in what.engines" :key="engine.name"><a class="tile-n" :href="engine.url" rel="noopener noreferrer">{{ engine.name }}</a><span class="label">by {{ engine.by }}</span><span>{{ engine.text }}</span></li>
       </ul>
+      <DoorFigures v-if="signIn" />
       <HelpDesk />
     </main>
     <BottomBar />

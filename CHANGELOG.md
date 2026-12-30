@@ -6,6 +6,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.97] - 2026-12-30
+
+### Added
+
+- **a11yblick in numbers,** on the sign-in page: how many web pages have been tested, how many checks were made, how many scans were completed, how many websites are monitored and how many documents they link to, with what the tests of the software measured. They are totals for the whole instance: no site is named, and no score or grade is shown. The figures are there only while the public pages are on.
+
 ## [1.0.96] - 2026-12-30
 
 ### Added
