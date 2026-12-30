@@ -7,7 +7,8 @@ import { pictureMark } from "./shots.ts";
 import { pictureStands } from "./unread-pass.ts";
 import { stored, storedPairs, storedPopUp, storedTexts } from "./stored.ts";
 import { FORMULA_VERSION, levelOf, maskText, ratio, scoredCriteria, shorten } from "@a11yblick/scan-core/light";
-import { isAA, leftByPage } from "./standard.ts";
+import { forgetAsItWas, keepAsItWas, putBackAsItWas } from "./as-it-was.ts";
+import { isAA, isScoredCriterion, leftByPage } from "./standard.ts";
 import { imageCount } from "./images.ts";
 import { forgetElsewhere, keepLeadsTo, recordElsewhere, thirdPartyOpen } from "./elsewhere.ts";
 import { forgetFiles, recordFiles } from "./files.ts";
@@ -15,6 +16,7 @@ import { ledgerPage, ledgerReview, ledgerScan } from "./ledger.ts";
 import type { LedgerScore } from "./ledger.ts";
 import type { CriterionOutcome, CrossFinding, Finding, PageResult, PageStatus, RuleMap, Versions } from "@a11yblick/scan-core";
 import config from "../../../a11yblick.config.ts";
+import { shownKey } from "./shown.ts";
 import { transaction } from "./open.ts";
 import type { Db } from "./open.ts";
 
@@ -194,7 +196,7 @@ function endScan(db: Db, scanId: number, state: "completed" | "failed" | "cancel
   // What it found and did not read, before the score says that every page was read.
   if (state === "completed")
     db.prepare(`update scans set
-        beyond = coalesce(beyond, 0) + (select count(*) from frontier f where f.scan_id = scans.id and f.state = 'skipped' and (f.reason like 'beyond the %' or f.reason like 'crawl budget%')),
+        beyond = coalesce(beyond, 0) + (select count(*) from frontier f where f.scan_id = scans.id and (f.state = 'pending' or f.state = 'skipped' and (f.reason like 'beyond the %' or f.reason like 'crawl budget%' or (f.reason like 'read by scan % while this one ran' and not exists (select 1 from scans o where o.state = 'completed' and f.reason = 'read by scan ' || o.id || ' while this one ran'))))),
         robots_out = (select count(*) from frontier f where f.scan_id = scans.id and f.state = 'skipped' and f.reason = 'disallowed by robots.txt')
       where id = ? and type <> 'urls'`).run(scanId);
   // A completed scan settles the score; that moment goes into its history, and the same score into the ledger.
@@ -210,15 +212,27 @@ function endScan(db: Db, scanId: number, state: "completed" | "failed" | "cancel
       settled = scored.score;
     }
   }
-  // One that did not complete speaks against nothing.
+  // One that did not complete speaks against nothing, and leaves nothing behind.
+  if (state === "completed") forgetAsItWas(db, scanId);
+  else leftNothing(db, scanId);
   if (siteId !== undefined) db.prepare("update review_items set reopen_scan = null where site_id = ? and reopen_scan = ?").run(siteId, scanId);
   ledgerScan(db, scanId, settled ? ledgerScore(settled) : null, now());
+}
+
+/**
+ * A scan that was cancelled or failed. What it wrote to the questions is taken
+ * back, and an address that another scan left to it is that scan's to read again.
+ */
+export function leftNothing(db: Db, scanId: number): void {
+  putBackAsItWas(db, scanId);
+  db.prepare("update frontier set state = 'pending', reason = null where state = 'skipped' and reason = ? and scan_id in (select id from scans where state in ('discovering', 'scanning', 'stalled', 'paused', 'queued'))").run(`read by scan ${scanId} while this one ran`);
 }
 
 /** The passes given to many at once, or for a part no engine can enter, that this scan spoke against are open again, and each says who had given it. */
 function reopenPasses(db: Db, siteId: number, scanId: number): void {
   const reopen = db.prepare("update review_items set reopened = json_object('by', reviewer, 'at', reviewed_at, 'scan', ?, 'on', ?), verdict = 'unreviewed', reviewer = null, note = null, reviewed_at = null, basis = null, alike_less = null, passed_snippet = null, passed_evidence = null where id = ?");
-  const against = db.prepare("select id from review_items where site_id = ? and reopen_scan = ? and verdict = 'pass' and (basis is not null or passed_evidence is not null)").all(siteId, scanId) as { id: number }[];
+  // Said on the item, or, where a later scan has written to it since, on what is kept of it from before that one.
+  const against = db.prepare("select id from review_items where site_id = ?1 and verdict = 'pass' and (basis is not null or passed_evidence is not null) and (reopen_scan = ?2 or id in (select item_id from review_before where json_extract(was, '$.reopen_scan') = ?2))").all(siteId, scanId) as { id: number }[];
   const at = now();
   for (const id of new Set([...against.map((r) => r.id), ...alikeFallen(db, siteId)])) reopen.run(scanId, at, id);
 }
@@ -434,6 +448,7 @@ export function storePage(db: Db, siteId: number, scanId: number, page: PageResu
         touched.add(row.issue_id);
         stored.pageGone++;
       }
+      keepAsItWas(db, scanId, pageId);
       db.prepare("update review_items set present = 0 where page_id = ?").run(pageId);
       forgetFiles(db, pageId);
       forgetElsewhere(db, pageId);
@@ -454,6 +469,9 @@ export function storePage(db: Db, siteId: number, scanId: number, page: PageResu
     for (const issueId of touched) refreshIssue(db, issueId, scanId);
     // What this scan found on this page, for good (design §9.1).
     ledgerPage(db, siteId, scanId, page, at);
+    // Still being read when its scan, paused, was cancelled: the scan has ended, and this is taken back with the rest.
+    const { state } = db.prepare("select state from scans where id = ?").get(scanId) as { state: string };
+    if (state === "cancelled" || state === "failed") putBackAsItWas(db, scanId);
     return stored;
   });
 }
@@ -613,8 +631,8 @@ export interface Pair {
   outcome: CriterionOutcome;
   /** issues that fail this criterion on this page */
   issues: number[];
-  /** it failed, and no test passed it anywhere on the page: with the failure marked a false positive nothing is left to count. Not said in a result from before 1.0.100 */
-  noPass?: true;
+  /** it failed, and a test passed it elsewhere on the page: that is what is left when the failure is marked a false positive. Where this is not said, as in a result from before 1.0.101, nothing is */
+  alsoPassed?: true;
   /** the questions put to a person about it (review items); none in a result from before formula 5 */
   asks?: number[];
 }
@@ -625,7 +643,7 @@ function storeResult(db: Db, scanId: number, pageId: number, page: PageResult, i
   for (const row of score.criteria) {
     if (row.outcome === "notApplicable") continue;
     // Kept as what the tests alone say: a question beside a pass is in `asks`, and is counted with its verdict (count.ts).
-    pairs[row.criterion] = { outcome: row.outcome === "needsReview" && row.passed > 0 ? "passed" : row.outcome, issues: row.outcome === "failed" ? [...(issueIdsByCriterion.get(row.criterion) ?? [])].sort((a, b) => a - b) : [], ...(row.outcome === "failed" && !row.passed ? { noPass: true as const } : {}) };
+    pairs[row.criterion] = { outcome: row.outcome === "needsReview" && row.passed > 0 ? "passed" : row.outcome, issues: row.outcome === "failed" ? [...(issueIdsByCriterion.get(row.criterion) ?? [])].sort((a, b) => a - b) : [], ...(row.outcome === "failed" && row.passed > 0 ? { alsoPassed: true as const } : {}) };
   }
   db.prepare(
     "insert into page_results (page_id, scan_id, pairs, passed, failed, needs_review, not_applicable, comparison, images_unread, cross_check, pop_up, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
@@ -645,9 +663,33 @@ function crossOf(page: PageResult): string | null {
   return json({ version, criteria, failures, alone: alone.length, unplaced });
 }
 
+/**
+ * Questions about no one element have nothing to tell them apart by, and
+ * become one, with everything that was said. What was said is its evidence:
+ * when something is added, a pass given before falls.
+ */
+function onceEach(review: Finding[]): Finding[] {
+  const out: Finding[] = [];
+  const whole = new Map<string, Finding>();
+  for (const f of review) {
+    const first = f.nodePath === null ? whole.get(f.fingerprint!) : undefined;
+    if (first) {
+      first.rules = [...first.rules, ...f.rules];
+      if (reportedFailure(f.label)) first.label = f.label;
+      continue;
+    }
+    const one = f.nodePath === null ? { ...f } : f;
+    if (f.nodePath === null) whole.set(f.fingerprint!, one);
+    out.push(one);
+  }
+  for (const f of whole.values()) f.evidence ??= shownKey(f.rules.map((r) => json([r.engine, r.ruleId, r.outcome, r.message])).sort());
+  return out;
+}
+
 function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number, page: PageResult): void {
   const present = new Set<number>();
-  const review: Finding[] = [...page.findings.filter((f) => f.outcome === "needsReview" && f.fingerprint), ...(page.crossCheck?.alone ?? [])];
+  keepAsItWas(db, scanId, pageId);
+  const review = onceEach([...page.findings.filter((f) => f.outcome === "needsReview" && f.fingerprint), ...(page.crossCheck?.alone ?? [])]);
   // The third engine's rules are not in the rule map: their names are kept as they come up.
   const named = db.prepare("insert into checks (id, name, criteria, owner, act) values (?, ?, ?, 'code', '[]') on conflict(id) do update set name = excluded.name, criteria = excluded.criteria");
   for (const f of page.crossCheck?.alone ?? []) named.run(f.check, f.title, json(f.criteria));
@@ -722,7 +764,11 @@ function storeReviewItems(db: Db, siteId: number, scanId: number, pageId: number
   const kept = db.prepare("select pairs from page_results where scan_id = ? and page_id = ?").get(scanId, pageId) as { pairs: string };
   const pairs = storedPairs(kept.pairs) ?? {};
   for (const pair of Object.values(pairs)) pair.asks = [];
-  for (const item of db.prepare("select id, criteria from review_items where page_id = ? and present = 1 order by id").all(pageId) as { id: number; criteria: string }[]) for (const criterion of new Set(storedTexts(stored(item.criteria)))) pairs[criterion]?.asks!.push(item.id);
+  for (const item of db.prepare("select id, criteria from review_items where page_id = ? and present = 1 order by id").all(pageId) as { id: number; criteria: string }[]) for (const criterion of new Set(storedTexts(stored(item.criteria)))) {
+    // A question that stands from an earlier scan, about a check this one had no answer for: the check waits too.
+    if (!pairs[criterion] && !present.has(item.id) && isScoredCriterion(criterion)) pairs[criterion] = { outcome: "needsReview", issues: [], asks: [] };
+    pairs[criterion]?.asks!.push(item.id);
+  }
   db.prepare("update page_results set pairs = ? where scan_id = ? and page_id = ?").run(json(pairs), scanId, pageId);
 }
 
@@ -907,22 +953,23 @@ function scoreOf(db: Db, siteId: number, pages: ScorePage[]): Scored {
   const read = new Set<number>();
   for (const page of pages) {
     if (page.latest_status === null) continue; // seen only by a scan that has not completed
-    if (!page.pairs || PAGE_GONE.has(page.latest_status as PageStatus)) {
+    const outcomes = page.outcomes === undefined ? storedPairs(page.pairs) : page.outcomes;
+    // A result that cannot be read whole says nothing: the page counts as not read.
+    if (!outcomes || PAGE_GONE.has(page.latest_status as PageStatus)) {
       // A page of the site that no completed scan has managed to read. One
       // an admin set aside is not waited for; it is counted as set aside,
       // and the score says so.
       const waitedFor = !PAGE_GONE.has(page.latest_status as PageStatus);
       if (waitedFor && page.set_aside_at) out.pagesSetAside++;
       else if (waitedFor) out.pagesNotRead++;
-      out.pagesExcluded.push({ url: page.url, status: waitedFor && page.set_aside_at ? SET_ASIDE : page.latest_status });
+      out.pagesExcluded.push({ url: page.url, status: waitedFor && page.set_aside_at ? SET_ASIDE : page.pairs && waitedFor ? "failed" : page.latest_status });
       continue;
     }
     out.pagesIncluded++;
     included.add(page.id);
     if (storedPopUp(page.pop_up)?.behind) out.pagesCovered++;
-    const outcomes = page.outcomes === undefined ? storedPairs(page.pairs) : page.outcomes;
-    if (outcomes) read.add(page.id);
-    for (const [criterion, pair] of Object.entries(outcomes ?? {})) {
+    read.add(page.id);
+    for (const [criterion, pair] of Object.entries(outcomes)) {
       const outcome = counts.of(page.id, criterion, pair);
       if (outcome === "other") continue;
       out[outcome]++;

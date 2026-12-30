@@ -158,7 +158,13 @@ export function keepElsewhere(db: Db, item: { id: number; url: string; test?: bo
     }
   }
   const failures = [...checks.values()].sort((a, b) => b.elements - a.elements);
-  const waiting = page.findings.filter((f) => f.outcome === "needsReview" && f.scored).length;
+  const waiting = [...page.findings, ...(page.crossCheck?.alone ?? [])].filter((f) => f.outcome === "needsReview" && f.scored).length;
+  // Nothing found by a test of which a part did not finish is no clean result: it needs a person, as one that could not be made.
+  const unfinished = page.crossCheck === null || (page.imageText?.unread ?? 0) > 0 || (page.popUp?.behind ?? 0) > 0;
+  if (unfinished && failures.length === 0 && waiting === 0) {
+    db.prepare("update elsewhere set tested_at = null, failures = null, waiting = null, problem = ? where id = ? and url = ?").run("A part of the test did not finish, so its result is not known.", item.id, item.url);
+    return;
+  }
   const siteId = (db.prepare("select site_id as id from elsewhere where id = ?").get(item.id) as { id: number } | undefined)?.id;
   if (siteId === undefined) return;
   judged(db, siteId, "third-party content shown on the site was tested", () => db.prepare("update elsewhere set tested_at = ?, title = ?, failures = ?, waiting = ?, problem = null where id = ? and url = ?").run(now.toISOString(), title, JSON.stringify(failures), waiting, item.id, item.url));

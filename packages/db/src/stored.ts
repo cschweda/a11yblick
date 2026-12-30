@@ -33,14 +33,15 @@ export const storedNumber = (value: unknown): number => (typeof value === "numbe
 
 const OUTCOMES = new Set(["passed", "failed", "needsReview", "notApplicable"]);
 
-/** A page's outcome for each success criterion; null when it has none that can be read, as when it was never read. */
+/** A page's outcome for each success criterion; null when it has none, or one of them cannot be read: to leave that one out could hide a failure. */
 export function storedPairs(text: string | null | undefined): Record<string, Pair> | null {
   const v = stored(text);
   if (!isRecord(v)) return null;
   const out: Record<string, Pair> = {};
   for (const [criterion, pair] of Object.entries(v)) {
-    if (!/^\d\.\d{1,2}\.\d{1,2}$/.test(criterion) || !isRecord(pair) || !OUTCOMES.has(pair.outcome as string)) continue;
-    out[criterion] = { outcome: pair.outcome as Pair["outcome"], issues: Array.isArray(pair.issues) ? pair.issues.filter((id) => Number.isInteger(id)) : [], ...(pair.noPass === true ? { noPass: true as const } : {}), ...(Array.isArray(pair.asks) ? { asks: pair.asks.filter((id) => Number.isInteger(id)) } : {}) };
+    if (!/^\d\.\d{1,2}\.\d{1,2}$/.test(criterion)) continue;
+    if (!isRecord(pair) || !OUTCOMES.has(pair.outcome as string) || (Array.isArray(pair.asks) && !pair.asks.every((id) => Number.isInteger(id)))) return null;
+    out[criterion] = { outcome: pair.outcome as Pair["outcome"], issues: Array.isArray(pair.issues) ? pair.issues.filter((id) => Number.isInteger(id)) : [], ...(pair.alsoPassed === true ? { alsoPassed: true as const } : {}), ...(Array.isArray(pair.asks) ? { asks: pair.asks.filter((id) => Number.isInteger(id)) } : {}) };
   }
   return out;
 }

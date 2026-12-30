@@ -1011,11 +1011,14 @@ describe("roles", () => {
     try {
       found("aa");
       const first = await seen();
-      const pass = async (shown?: string) => (await call(`/api/review/${first.id}`, { as: who.admin, method: "POST", body: { verdict: "pass", ...(shown ? { shown } : {}) } })).status;
+      // As the screen sends it: the list is of groups, and the pass is for the group.
+      const pass = async (shown?: string, everywhere = true) => (await call(`/api/review/${first.id}`, { as: who.admin, method: "POST", body: { verdict: "pass", everywhere, ...(shown ? { shown } : {}) } })).status;
       expect(await pass()).toBe(400);
       found("bb");
       expect(await pass(first.shown)).toBe(400);
-      expect(await pass((await seen()).shown)).toBe(200);
+      const now = (await seen()).shown;
+      expect(await pass(now, false)).toBe(400);
+      expect(await pass(now)).toBe(200);
     } finally {
       deleteSite(db, site);
     }

@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { chromium } from "playwright";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CROSS_CHECK_VERSION, crossCheck, crossRules, readCrossCheck } from "../src/cross-check.ts";
+import { CROSS_CHECK_VERSION, crossCheck, crossRules, notYetAsked, readCrossCheck } from "../src/cross-check.ts";
 import { agent, installAgent } from "../src/render.ts";
 import { loadRuleMap } from "../src/rule-map.ts";
 import type { Finding } from "../src/types.ts";
@@ -37,6 +37,19 @@ describe("the cross-check by a third engine", () => {
     expect(got.criteria["1.1.1"]).toBe("failed");
     expect(got.criteria["3.1.1"]).toBe("passed");
     expect(Object.keys(got.criteria).every((id) => map.criteria.find((c) => c.id === id)?.level !== "AAA")).toBe(true);
+  });
+
+  it("asks a person once about a failure whose element cannot be found again", () => {
+    const failed = ["/a[1]", "/a[2]"].map((path) => ({ rule: "img_alt_valid", path, message: "The image has no alternative" }));
+    const got = notYetAsked(failed, [{ path: null }, { path: null }], [], map);
+    expect(got.unplaced).toBe(2);
+    expect(got.alone).toHaveLength(1);
+    expect(got.alone[0]).toMatchObject({ check: "ibm-img_alt_valid", nodePath: null, snippet: null, outcome: "needsReview", label: "ibm-only", criteria: ["1.1.1"], scored: true });
+    expect(got.alone[0]!.fingerprint).toBeTruthy();
+    // One fewer, or another one, is another question to whoever passed it; the same ones are not.
+    const evidence = (list: typeof failed) => notYetAsked(list, list.map(() => ({ path: null })), [], map).alone[0]!.evidence;
+    expect(evidence([...failed].reverse())).toBe(got.alone[0]!.evidence);
+    expect(evidence(failed.slice(0, 1))).not.toBe(got.alone[0]!.evidence);
   });
 
   it("asks a person about a failure only it reports, with the element", async () => {

@@ -388,6 +388,8 @@ export async function compareWithLedger(db: Db, breathe: () => Promise<void> = (
     const criteria = [...new Set([...Object.keys(pairs), ...Object.keys(then.criteria)])].filter((c) => {
       const now = pairs[c] ? CODE[pairs[c].outcome] : undefined;
       if (now === then.criteria[c] || (now === "-" && then.criteria[c] === undefined)) return false;
+      // A question that stands from an earlier scan, about a check this scan had no answer for.
+      if (now === "?" && then.criteria[c] === undefined && (pairs[c]!.asks ?? []).some((item) => asked.get(item, id))) return false;
       // A question beside a pass is stored as the pass and the question, which has to be one about this page.
       return !(then.criteria[c] === "?" && now === "P" && (pairs[c]!.asks ?? []).some((item) => asked.get(item, id)));
     });

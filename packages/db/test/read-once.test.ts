@@ -192,12 +192,12 @@ describe("a site read once for a whole screen", () => {
         "engines": {
           "alfaOnly": 0,
           "axeOnly": 3,
-          "both": 10,
-          "failed": 13,
+          "both": 9,
+          "failed": 12,
           "own": 0,
           "separately": 0,
         },
-        "failed": 13,
+        "failed": 12,
         "failures": {
           "alfa": {
             "counted": 8,
@@ -208,47 +208,40 @@ describe("a site read once for a whole screen", () => {
             "waiting": 0,
           },
         },
-        "falsePositives": 3,
+        "falsePositives": 2,
         "gains": [
-          [
-            6,
-            {
-              "alone": 1.9,
-              "pairsAlone": 1,
-            },
-          ],
           [
             13,
             {
-              "alone": 1.9,
+              "alone": 2,
               "pairsAlone": 1,
             },
           ],
           [
             8,
             {
-              "alone": 1.9,
+              "alone": 2,
               "pairsAlone": 1,
             },
           ],
           [
             14,
             {
-              "alone": 1.9,
+              "alone": 2,
               "pairsAlone": 1,
             },
           ],
           [
             4,
             {
-              "alone": 1.9,
+              "alone": 2,
               "pairsAlone": 1,
             },
           ],
           [
             9,
             {
-              "alone": 1.9,
+              "alone": 2,
               "pairsAlone": 1,
             },
           ],
@@ -262,21 +255,21 @@ describe("a site read once for a whole screen", () => {
           [
             5,
             {
-              "alone": 1.9,
+              "alone": 2,
               "pairsAlone": 1,
             },
           ],
           [
             10,
             {
-              "alone": 1.9,
+              "alone": 2,
               "pairsAlone": 1,
             },
           ],
           [
             2,
             {
-              "alone": 3.7,
+              "alone": 3.9,
               "pairsAlone": 2,
             },
           ],
@@ -287,16 +280,23 @@ describe("a site read once for a whole screen", () => {
               "pairsAlone": 0,
             },
           ],
+          [
+            6,
+            {
+              "alone": 2,
+              "pairsAlone": 1,
+            },
+          ],
         ],
         "held": null,
         "levels": {
           "A": {
             "failed": 9,
-            "passed": 20,
+            "passed": 19,
             "waiting": 2,
           },
           "AA": {
-            "failed": 4,
+            "failed": 3,
             "passed": 17,
             "waiting": 2,
           },
@@ -304,32 +304,32 @@ describe("a site read once for a whole screen", () => {
         "needsReview": 7,
         "own": {
           "alfa": {
-            "checks": 32,
+            "checks": 28,
             "couldNotTell": 3,
             "failed": 10,
-            "passed": 22,
-            "score": 68.8,
+            "passed": 18,
+            "score": 64.3,
           },
           "axe": {
-            "checks": 46,
+            "checks": 41,
             "couldNotTell": 4,
-            "failed": 12,
-            "passed": 34,
-            "score": 73.9,
+            "failed": 11,
+            "passed": 30,
+            "score": 73.2,
           },
         },
         "pagesCovered": 1,
-        "pagesIncluded": 13,
-        "pagesNotRead": 1,
+        "pagesIncluded": 11,
+        "pagesNotRead": 3,
         "pagesSetAside": 1,
-        "passed": 37,
-        "score": 68.5,
+        "passed": 36,
+        "score": 69.2,
         "third": {
           "checks": 8,
           "couldNotTell": 0,
           "failed": 4,
           "notRun": 1,
-          "of": 12,
+          "of": 11,
           "onlyIt": 0,
           "onlyScore": 0,
           "pages": 4,

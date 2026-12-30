@@ -92,7 +92,7 @@ export function scoreSet(pages: PageResult[], map: RuleMap): SetScore {
     passed += page.score.passed;
     failed += page.score.failed;
     needsReview += page.score.needsReview;
-    unfinished ||= page.score.criteria.some((row) => row.needsReview > 0);
+    unfinished ||= page.score.criteria.some((row) => row.needsReview > 0) || page.crossCheck === null || (page.imageText?.unread ?? 0) > 0 || (page.popUp?.behind ?? 0) > 0;
   }
   return {
     score: ratio(passed, failed, needsReview, unfinished),

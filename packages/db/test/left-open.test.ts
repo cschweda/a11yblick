@@ -74,7 +74,8 @@ describe("no 100 while a check did not finish", () => {
     setVerdict(db, reviewList(db, site).rows[0]!.id, "fail", "ada@example.org");
     scan([], { imageText: { asked: [], unread: 1 } });
     expect(reviewList(db, site, { verdict: "all" }).rows).toHaveLength(1);
-    expect(siteScore(db, site)).toMatchObject({ score: 99.9, held: "review" });
+    // The question stands from the scan before, so its check waits, though this scan has no answer about it.
+    expect(siteScore(db, site)).toMatchObject({ score: 50, waiting: 1, held: "review" });
   });
 });
 

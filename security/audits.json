@@ -2,6 +2,93 @@
   "note": "Security audits of a11yblick, newest first. The README, the app's Security page and a11yblick.com/security/ are all written from this file (pnpm audits:sync). \"account\" is each audit in plain words: what was found, what was fixed, what was accepted or is still open, and what the whole app was worth on that day. It is written for that audit alone; \"since\" records a later change. Add an audit at the top; never edit an old one except to record a later fix. \"fixedAt\" is the time of the commit named in \"fixed\".",
   "between": [
     {
+      "id": "2026-12-30-score-attempts",
+      "date": "2026-12-30",
+      "title": "Attempts by an AI model from a different vendor to make a score too high",
+      "version": "1.0.101",
+      "fixed": "f3fb73a5",
+      "fixedAt": "2026-12-30T22:44:27Z",
+      "brief": [
+        "The project had OpenAI’s GPT-6.3 Astra, at high effort in Codex, write tests that try to make a score of version 1.0.100 too high. It worked on a separate copy without network access. It wrote 62 tests, and 30 of them succeeded.",
+        "The project ran each test again and read the code behind it. 28 of the 30 were corrected. The other two alter the stored results by hand and are accepted, because the scan ledger shows that change. The tests are now part of the software’s own tests.",
+        "The faults needed unusual situations, such as a cancelled scan followed by a pass on what it had measured. The records of the project’s own installation were searched for them. None was found to have raised a score there. For one fault, the pass for a group, the records do not say what a person had been shown, so this cannot be ruled out. This was not a penetration test."
+      ],
+      "findings": [
+        {
+          "id": "01",
+          "severity": "Medium",
+          "title": "What a cancelled scan had seen could support a later pass",
+          "finding": "A scan writes to the questions under Needs review while it runs. A cancelled or failed scan did not take that back. A later pass on measured contrast, or a later scan of which a part did not finish, could then count a check as passed on the word of a scan that does not count. Released versions had this.",
+          "mitigation": "What a scan writes over is kept until the scan ends, and is put back if the scan did not complete. A decision made meanwhile on something only that scan had seen is asked again. Tests check scans that overlap and end in either order.",
+          "status": "Fixed",
+          "where": "packages/db/src/as-it-was.ts"
+        },
+        {
+          "id": "02",
+          "severity": "Medium",
+          "title": "A pass for a group could cover a page that was not shown",
+          "finding": "Elements that are the same on several pages can be passed together. If a scan added a page to the group, or exchanged one, after the list was opened, the pass covered that page too. Released versions had this.",
+          "mitigation": "The pass is accepted only for exactly the items that were shown. Otherwise the app asks to load the list again.",
+          "status": "Fixed",
+          "where": "packages/db/src/views.ts"
+        },
+        {
+          "id": "03",
+          "severity": "Medium",
+          "title": "Third-party content could count as clean although a question or an unfinished test remained",
+          "finding": "The test of content shown inside a page did not count what only the third engine reported, nor a check that did not finish or content that was covered. The item then no longer kept the site’s score under 100. Released versions had this.",
+          "mitigation": "What only the third engine reports is a question for a person. A test of which a part did not finish is no result, unless it found a failure or a question. In each case a person must decide.",
+          "status": "Fixed",
+          "where": "packages/db/src/elsewhere.ts"
+        },
+        {
+          "id": "04",
+          "severity": "Medium",
+          "title": "Some questions reached nobody",
+          "finding": "A failure that only the third engine reported was counted but not asked about when its element could not be found again. A second question about no particular element was joined to the first, and an earlier pass covered it. Released versions had this.",
+          "mitigation": "The first is put to a person, once for each rule on a page. The second opens the earlier pass again and shows everything that was said.",
+          "status": "Fixed",
+          "where": "packages/scan-core/src/cross-check.ts, packages/db/src/store.ts"
+        },
+        {
+          "id": "05",
+          "severity": "Medium",
+          "title": "A page could be left out when two scans of a site overlapped",
+          "finding": "A full scan leaves a page to a later scan that has read it. When that later scan was paused and then cancelled, neither result counted, and the score did not say that the page was missing. Released versions had this.",
+          "mitigation": "The page is given back to the full scan. If the full scan ends without it, the score stays under 100 and says that something was left out.",
+          "status": "Fixed",
+          "where": "packages/db/src/store.ts, packages/db/src/frontier.ts"
+        },
+        {
+          "id": "06",
+          "severity": "Low",
+          "title": "The command-line score of several pages could be 100 with an unfinished check",
+          "finding": "The score that the command-line program gives for several pages together did not take into account a check that did not finish on one of them. The scores of monitored sites did. Released versions had this.",
+          "mitigation": "The figure for several pages stays under 100 in this case, as the figure for one page did.",
+          "status": "Fixed",
+          "where": "packages/scan-core/src/score.ts"
+        },
+        {
+          "id": "07",
+          "severity": "Low",
+          "title": "A damaged stored result could hide a failure",
+          "finding": "When a part of a page’s stored result could not be read, that part was left out of the score, and a failure with it. The comparison with the scan ledger showed the difference, but the score did not. Released versions had this. No stored result of the project’s own installation is damaged.",
+          "mitigation": "A page whose result cannot be read whole counts as a page that was not read. Other damaged details keep the score under 100.",
+          "status": "Fixed",
+          "where": "packages/db/src/stored.ts, packages/db/src/standard.ts"
+        },
+        {
+          "id": "08",
+          "severity": "Low",
+          "title": "A stored result altered by hand can still be counted",
+          "finding": "Someone who can write to the scan database can change a result to another that can be read, for example by emptying the list of questions about a check. The score then follows the altered result.",
+          "mitigation": "The scan ledger holds what each scan recorded, and the app compares the two and shows the difference. A test checks this for such a list. Whoever controls the server is beyond what the software can prevent.",
+          "status": "Accepted",
+          "where": "packages/db/src/ledger.ts"
+        }
+      ]
+    },
+    {
       "id": "2026-12-30-other-model",
       "date": "2026-12-30",
       "title": "The code read by an AI model from a different vendor, run by the project",
@@ -19,7 +106,7 @@
           "severity": "Medium",
           "title": "A mark by a reviewer could count as a pass that no engine gave",
           "finding": "An admin can mark a reported failure as a false positive, with a written reason. When every failure of a check was marked in this way, the check counted as passed, even where no engine had passed it anywhere on the page. The Trust page said so, but it contradicted the rule that a person’s decision never gives a pass. Released versions had this. No failure had been marked as a false positive on the project’s own installation, so no score there was affected.",
-          "mitigation": "Such a check is now in no figure, neither passed nor failed. It counts as passed only where an engine passed it elsewhere on the page. This applies to results of scans from version 1.0.100 on. Tests check both cases.",
+          "mitigation": "Such a check is now in no figure, neither passed nor failed. It counts as passed only where an engine passed it elsewhere on the page. Since version 1.0.101 this holds for older results too. Tests check both cases.",
           "status": "Fixed",
           "where": "packages/db/src/count.ts"
         },
