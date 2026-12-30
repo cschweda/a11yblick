@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import config from "../../../a11yblick.config.ts";
-import { forgetSite, openAuthDb, ownPicture, ownPictureAt, removeOwnPicture, setOwnPicture } from "../src/auth.ts";
+import { forgetSite, openAuthDb, ownPicture, ownPictureAt, reconcileSites, removeOwnPicture, setOwnPicture } from "../src/auth.ts";
 import { plainJpeg } from "../src/own-picture.ts";
 
 const { width, height, maxBytes } = config.instance.ownPicture;
@@ -34,6 +34,14 @@ describe("the picture an admin supplies for a site (design §5.6)", () => {
     setOwnPicture(db, 1, b64(jpeg()), "ada@example.org");
     forgetSite(db, 1);
     expect(ownPicture(db, 1)).toBeNull();
+  });
+
+  it("goes at the next start, when the app stopped between deleting the site and forgetting it", () => {
+    const db = openAuthDb(":memory:");
+    for (const site of [1, 2]) setOwnPicture(db, site, b64(jpeg()), "ada@example.org");
+    expect(reconcileSites(db, [2])).toEqual([1]);
+    expect(ownPicture(db, 1)).toBeNull();
+    expect(ownPicture(db, 2)).not.toBeNull();
   });
 
   it("leaves out where it was taken, comments, and what follows the end", () => {

@@ -9,6 +9,7 @@ import { loadMigrations, openDb, transaction } from "./open.ts";
 import type { Db } from "./open.ts";
 import { forgetWrongCodes, openSetup, setupOver, useCode, wrongCode } from "./two-step.ts";
 import { leaveRebuilds } from "./rebuilds.ts";
+import { ownPicturesAt } from "./own-picture.ts";
 export type { SignInState } from "./two-step.ts";
 
 // Accounts and access (design §10.2, §10.3). Everything here works on the
@@ -561,6 +562,7 @@ export function reconcileSites(db: Db, existing: number[]): number[] {
   const known = new Set(existing);
   const named = new Set<number>((db.prepare("select distinct site_id from site_access").all() as { site_id: number }[]).map((r) => r.site_id));
   for (const r of db.prepare("select distinct site_id from shared_reports").all() as { site_id: number }[]) named.add(r.site_id);
+  for (const r of ownPicturesAt(db)) named.add(r.site_id);
   for (const id of publicSettings(db).siteIds) named.add(id);
   for (const id of publicSettings(db).filesUnnamed) named.add(id);
   for (const page of publicSettings(db).proofPages) named.add(page.siteId);
