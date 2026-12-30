@@ -327,8 +327,8 @@ describe("the public summary", () => {
     const figures = await call("/api/public/figures");
     expect(figures.status).toBe(200);
     const totals = (await figures.json()) as Record<string, unknown>;
-    expect(Object.keys(totals).sort()).toEqual(["at", "checks", "files", "pages", "requirements", "scans", "since", "sites", "tests", "traps"]);
-    for (const key of ["checks", "files", "pages", "scans", "sites"]) expect(typeof totals[key], key).toBe("number");
+    expect(Object.keys(totals).sort()).toEqual(["at", "checks", "files", "pages", "since", "tests", "traps"]);
+    for (const key of ["checks", "files", "pages"]) expect(typeof totals[key], key).toBe("number");
     expect((await call("/api/public/figures", { method: "POST", body: {} })).status).not.toBe(200);
     // Status says up or down and nothing else.
     const status = await call("/api/public/status");

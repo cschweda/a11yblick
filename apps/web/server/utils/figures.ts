@@ -1,5 +1,4 @@
 import type { LedgerTotals } from "@a11yblick/db";
-import coverage from "../../../../rule-map/coverage.json";
 import { core } from "./core";
 
 // The figures on the sign-in page. What was counted is remembered, so each
@@ -11,10 +10,7 @@ export interface Figures {
   since: string | null;
   pages: number;
   checks: number;
-  scans: number;
-  sites: number;
   files: number;
-  requirements: { all: number; tested: number };
   traps: { held: number; total: number } | null;
   tests: { passed: number; total: number } | null;
 }
@@ -32,16 +28,14 @@ async function count(): Promise<Figures> {
     if (step.done) break;
     await new Promise((resolve) => setImmediate(resolve));
   }
-  const { since, pages, checks, scans } = counted;
+  const { since, pages, checks } = counted;
   const proof = lib.loadProof() as { traps?: Figures["traps"]; tests?: Figures["tests"] } | null;
   last = {
     at: new Date().toISOString(),
     since,
     pages,
     checks,
-    scans,
-    ...lib.presentTotals(db),
-    requirements: { all: coverage.criteria, tested: coverage.tested },
+    files: lib.filesInAll(db),
     traps: proof?.traps ? { held: proof.traps.held, total: proof.traps.total } : null,
     tests: proof?.tests ? { passed: proof.tests.passed, total: proof.tests.total } : null,
   };

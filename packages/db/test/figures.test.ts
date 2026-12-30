@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { createSite, ledgerTotals, openDb, presentTotals, recordFiles } from "../src/index.ts";
+import { createSite, filesInAll, ledgerTotals, openDb, recordFiles } from "../src/index.ts";
 import type { Db } from "../src/index.ts";
 
 const add = (db: Db, seq: number, kind: string, entry: unknown) =>
@@ -7,13 +7,13 @@ const add = (db: Db, seq: number, kind: string, entry: unknown) =>
 
 it("counts what the ledger holds, a part at a time, and afterwards only what is new", () => {
   const db = openDb(":memory:");
-  expect(ledgerTotals(db, null)).toEqual({ totals: { seq: 0, since: null, pages: 0, checks: 0, scans: 0 }, done: true });
+  expect(ledgerTotals(db, null)).toEqual({ totals: { seq: 0, since: null, pages: 0, checks: 0 }, done: true });
   add(db, 1, "page", { status: "scanned", result: { passed: 7, failed: 2, needsReview: 1, notApplicable: 9 } });
   add(db, 2, "page", { status: "failed", result: null });
   add(db, 3, "scan", { state: "completed", score: { passed: 7 } });
   add(db, 4, "scan", { state: "cancelled" });
   add(db, 5, "review", { status: "scanned" });
-  const all = { seq: 5, since: "2026-12-20T00:00:01.000Z", pages: 1, checks: 10, scans: 1 };
+  const all = { seq: 5, since: "2026-12-20T00:00:01.000Z", pages: 1, checks: 10 };
   expect(ledgerTotals(db, null)).toEqual({ totals: all, done: true });
   let step = ledgerTotals(db, null, 2);
   expect(step.done).toBe(false);
@@ -25,12 +25,12 @@ it("counts what the ledger holds, a part at a time, and afterwards only what is 
   expect(ledgerTotals(db, { ...all, seq: 99 }).totals.pages).toBe(2);
 });
 
-it("counts the sites there are, and a file two of them link to once", () => {
+it("counts a file that two sites link to once, and none that only a hidden link leads to", () => {
   const db = openDb(":memory:");
   for (const name of ["one", "two"]) {
     const site = createSite(db, { name, baseUrl: `https://${name}.example.org/` }).id;
     const page = Number(db.prepare("insert into pages (site_id, url, first_seen, last_seen) values (?, ?, '2026-12-30', '2026-12-30')").run(site, `https://${name}.example.org/`).lastInsertRowid);
     recordFiles(db, site, page, ["https://files.example.org/a.pdf", `https://files.example.org/${name}.pdf`], ["https://files.example.org/hidden.pdf"]);
   }
-  expect(presentTotals(db)).toEqual({ sites: 2, files: 3 });
+  expect(filesInAll(db)).toBe(3);
 });
