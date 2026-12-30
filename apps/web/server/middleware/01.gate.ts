@@ -30,10 +30,10 @@ import { endAfter, places, TooMany } from "../utils/turns";
 
 const OPEN_PAGES = [/^\/login\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/, /^\/reset\/[^/]+\/?$/];
 const OPEN_API = [/^\/api\/auth\/(login|setup|invitation|reset)$/];
-// The public pages: the summary, the status, and those that say how it is measured.
+// The public pages: the summary and each site's own page of it, the status, and those that say how it is measured.
 // The Security page is not among them.
-const PUBLIC_PAGE = /^\/(summary|trust|proof|verification|technical|built|status)\/?$/;
-const PUBLIC_API = /^\/api\/public\/(summary|trust|proof|verification|status|files\/\d+|picture\/(proof\/)?\d+)$/;
+const PUBLIC_PAGE = /^\/(summary(\/[a-z0-9-]{1,40})?|trust|proof|verification|technical|built|status)\/?$/;
+const PUBLIC_API = /^\/api\/public\/(summary(\/[a-z0-9-]{1,40})?|trust|proof|verification|status|files\/\d+|picture\/(proof\/)?\d+)$/;
 const SHARED_PAGE = /^\/shared\/[\w-]{43}\/?$/;
 const SHARED_API = /^\/api\/shared\/[\w-]{43}(\/picture\/\d+)?$/;
 // What somebody has who has not set up two-step sign-in yet: their own account, and the status dot in the header.
@@ -163,7 +163,7 @@ export default defineEventHandler(async (event) => {
     if (SHARED_API.test(path) && method === "GET" && auth.setupState(accounts) !== "pending") return path.includes("/picture/") ? undefined : shared(event, sharedAnswers, path);
     return fail(401, "Sign in to continue.");
   }
-  if (PUBLIC_PAGE.test(path) && summaryOn()) return;
+  if (PUBLIC_PAGE.test(path) && ["GET", "HEAD"].includes(method) && summaryOn()) return;
   if (SHARED_PAGE.test(path) && auth.setupState(accounts) !== "pending") return shared(event, sharedPages, path.replace(/\/$/, ""));
   // The front door: with the summary on, a visitor sees it, with a link to sign in.
   if (path === "/" && summaryOn()) return sendRedirect(event, "/summary", 302);

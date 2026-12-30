@@ -27,6 +27,7 @@ import { judged, PAGE_GONE, reportedFailure, ruleChanged, ruleStep, SET_ASIDE, s
 import type { EngineNote, Pair, SiteScore } from "./store.ts";
 import { BEYOND } from "./sites.ts";
 import type { Beyond } from "./sites.ts";
+import { isSlug } from "./site-names.ts";
 
 // What the web app's screens read (design §11.2). Everything here is a
 // read; nothing here can move a score. The one number, the Automated WCAG
@@ -1977,6 +1978,8 @@ export interface PublicSummary {
   contact: { name: string; email: string };
   sites: {
     name: string;
+    /** its short name, where its own public page is: /summary/<slug>. Null when it has none */
+    slug: string | null;
     address: string;
     score: number | null;
     /** the tests behind the score: one success criterion on one page is one */
@@ -2026,6 +2029,14 @@ export interface PublicSummary {
   engines: { alfa: string; axe: string } | null;
   /** the last comparison of all stored results with the ledger (§9.1): counts for the whole instance */
   record: PublicRecord | null;
+}
+/** What a site's own public page has (/summary/<slug>): the summary's own figures of that one site, and nothing more. */
+export type PublicSitePage = Omit<PublicSummary, "sites"> & { site: PublicSummary["sites"][number] };
+/** That page's data, from the summary: null for a site that is not on it, or that does not exist, which are not told apart. */
+export function publicSitePage(summary: PublicSummary, slug: string): PublicSitePage | null {
+  const { sites, ...rest } = summary;
+  const site = isSlug(slug) ? sites.find((s) => s.slug === slug) : undefined;
+  return site ? { ...rest, site } : null;
 }
 /** One score in a site's history: when, what gave it, and the counts it is made of. */
 export interface PublicScore {
@@ -2135,7 +2146,7 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
     return { ...linked, external, first, list: named ? `/api/public/files/${siteId}` : null };
   };
   const chosen = new Set(choice.siteIds);
-  const sites = (db.prepare("select id, name, base_url from sites where deleting_at is null order by name collate nocase, id").all() as { id: number; name: string; base_url: string }[]).filter((site) => chosen.has(site.id));
+  const sites = (db.prepare("select id, name, slug, base_url from sites where deleting_at is null order by name collate nocase, id").all() as { id: number; name: string; slug: string | null; base_url: string }[]).filter((site) => chosen.has(site.id));
   let versions: { alfa?: string; axe?: string } | null = null;
   let newest = "";
   const embedded = (id: number) => (({ failed, waiting }) => ({ failed, waiting }))(embeddedTests(db, id));
@@ -2208,7 +2219,8 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
       versions = storedVersions(last.versions);
     }
     const taken = pictured(site.id);
-    return { ...each(site.id, () => worked(site)), picture: taken === null ? null : `/api/public/picture/${site.id}?v=${taken}` };
+    // Not kept with the rest: its settings can change it without a scan or a score.
+    return { ...each(site.id, () => worked(site)), slug: site.slug && isSlug(site.slug) ? site.slug : null, picture: taken === null ? null : `/api/public/picture/${site.id}?v=${taken}` };
   });
   const v = versions as { alfa?: string; axe?: string } | null;
   return { owner: choice.owner, contact: { name: choice.contactName, email: choice.contactEmail }, sites: out, engines: v?.alfa && v.axe ? { alfa: v.alfa, axe: v.axe } : null, record: publicRecord(options.record ?? null) };

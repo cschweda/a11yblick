@@ -28,6 +28,7 @@ import {
   pageDetail,
   pageList,
   pointsGained,
+  publicSitePage,
   publicSummary,
   requestScan,
   requestSpotCheck,
@@ -784,6 +785,18 @@ describe("why a failure one engine reports is not in the score", () => {
 describe("the public summary", () => {
   const choice = () => ({ owner: "Harbor County", contactName: "Ada Admin", contactEmail: "ada@example.org", siteIds: [r.siteId] });
 
+  it("gives one site's own page its figures out of the summary, and says nothing of one that is not on it", () => {
+    const { sites, ...rest } = publicSummary(r.db, choice());
+    const slug = sites[0]!.slug!;
+    expect(publicSitePage({ ...rest, sites }, slug)).toEqual({ ...rest, site: sites[0] });
+    for (const name of ["", "nobody", String(r.siteId), slug.toUpperCase(), `${slug}/`, "__proto__"]) expect(publicSitePage({ ...rest, sites }, name), name).toBeNull();
+    expect(publicSitePage(publicSummary(r.db, { ...choice(), siteIds: [] }), slug)).toBeNull();
+    // A name that is no short name, whoever wrote it, never becomes a link.
+    r.db.prepare("update sites set slug = ? where id = ?").run("../admin", r.siteId);
+    expect(publicSummary(r.db, choice()).sites[0]!.slug).toBeNull();
+    r.db.prepare("update sites set slug = ? where id = ?").run(slug, r.siteId);
+  });
+
   it("holds only the chosen sites", () => {
     expect(publicSummary(r.db, { ...choice(), siteIds: [] }).sites).toEqual([]);
     expect(publicSummary(r.db, { ...choice(), siteIds: [r.siteId + 999] }).sites).toEqual([]);
@@ -812,7 +825,7 @@ describe("the public summary", () => {
   it("carries scores and dates and nothing that names a finding, a page or a person", () => {
     const summary = publicSummary(r.db, choice());
     expect(Object.keys(summary).sort()).toEqual(["contact", "engines", "owner", "record", "sites"]);
-    expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "elsewhere", "embedded", "failed", "files", "first", "held", "lastScanAt", "name", "noScore", "onlyParts", "pages", "pagesBeyond", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "robotsLeftOut", "scans", "score", "scoredSince", "splits", "trend", "waiting", "wholeSite"]);
+    expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "elsewhere", "embedded", "failed", "files", "first", "held", "lastScanAt", "name", "noScore", "onlyParts", "pages", "pagesBeyond", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "robotsLeftOut", "scans", "score", "scoredSince", "slug", "splits", "trend", "waiting", "wholeSite"]);
     // How the score is made: each engine's own figure, as the overview shows it, and nothing more about either.
     const { score, engines } = siteEvidence(r.db, r.siteId)!;
     expect(summary.sites[0]).toMatchObject({ passed: score.passed, failed: score.failed });

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const help = useHelp();
 import type { PublicSummary } from "@a11yblick/db";
-import config from "../../../../a11yblick.config.ts";
+import config from "../../../../../a11yblick.config.ts";
 
 // The public summary (design §10.5): what anyone may see without signing in.
 // Scores and how they have moved, in plain words. No finding is shown here
@@ -15,64 +15,15 @@ onBeforeUnmount(() => stop?.());
 const s = computed(() => data.value);
 useHead({ title: `${s.value.owner ? `${s.value.owner}: ` : ""}website accessibility scores`, meta: [{ name: "robots", content: "noindex" }] });
 
-const engines = [{ id: "alfa", name: "Alfa", maker: "Siteimprove" }, { id: "axe", name: "axe-core", maker: "Deque" }] as const;
 const pages = computed(() => s.value.sites.reduce((n, site) => n + site.pages, 0));
 const latest = computed(() => s.value.sites.map((site) => site.lastScanAt).filter((at): at is string => !!at).sort().at(-1) ?? null);
-type Site = PublicSummary["sites"][number];
-const lower = (site: Site) => whyBelowBoth(site, engines.map((e) => site.splits[e.id]));
-const apart = (site: Site, id: "alfa" | "axe") => Object.values(site.splits[id].notCounted).reduce((n, m) => n + m, 0);
-const REFERRED = "A report is referred when the rule behind it gave a wrong result on the W3C’s own test pages and the other engine did not confirm it.";
 const tz = useTimeZone();
 // The way of scoring changed on one day for most sites: said once, above the cards, when it is the same for all.
 const since = computed(() => {
   const days = new Set(s.value.sites.map((site) => (site.scoredSince ? fmtDate(site.scoredSince, tz.value, "date") : "")));
   return days.size === 1 && s.value.sites.length > 1 ? (s.value.sites[0]!.scoredSince ?? null) : null;
 });
-const worked = (site: Site) => `${fmtInt(site.passed)} of ${plural(site.passed + site.failed + site.waiting, "test")} confirmed as passed, ${fmtInt(site.failed)} failed, ${fmtInt(site.waiting)} waiting for a person`;
-const scoresSay = (site: Site) => {
-  const all = site.trend.map((p) => p.score);
-  return `${plural(all.length, "score")}, newest ${fmtDate(site.trend.at(-1)!.at, tz.value, "date")}${all.length > 1 ? `; lowest ${Math.min(...all).toFixed(1)}, highest ${Math.max(...all).toFixed(1)}` : ""}`;
-};
-const filesSay = (site: Site) =>
-  !site.files ? FILES_NOT_COUNTED
-  : site.files.count ? `${site.files.complete ? "" : "At least "}${plural(site.files.count, "file")}${site.files.external !== null ? `, ${fmtInt(site.files.external)} of them on other organizations’ servers` : ""}. Not in the score.`
-  : site.files.complete ? "None: no page visibly links to a PDF, Word, Excel or PowerPoint file." : "None found so far: not every page has been read for files.";
-
-// What is folded can be opened all at once, opens for a link that leads into it, and is on paper whatever is open.
-const root = useTemplateRef<HTMLElement>("root");
-const folds = () => [...(root.value?.querySelectorAll<HTMLDetailsElement>("details.pub-fold") ?? [])];
-const every = ref(false);
-const openAll = () => {
-  every.value = !every.value;
-  for (const fold of folds()) fold.open = every.value;
-};
-const openTo = () => {
-  const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
-  const fold = target?.closest<HTMLDetailsElement>("details.pub-fold");
-  if (!fold || fold.open) return;
-  fold.open = true;
-  target!.scrollIntoView();
-};
-let forPaper: HTMLDetailsElement[] = [];
-const beforePrint = () => {
-  forPaper = folds().filter((fold) => !fold.open);
-  for (const fold of forPaper) fold.open = true;
-};
-const afterPrint = () => {
-  for (const fold of forPaper.splice(0)) fold.open = false;
-};
-onMounted(() => {
-  openTo();
-  window.addEventListener("hashchange", openTo);
-  window.addEventListener("beforeprint", beforePrint);
-  window.addEventListener("afterprint", afterPrint);
-});
-onBeforeUnmount(() => {
-  window.removeEventListener("hashchange", openTo);
-  window.removeEventListener("beforeprint", beforePrint);
-  window.removeEventListener("afterprint", afterPrint);
-});
-const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, tz.value, "date") === fmtDate(b, tz.value, "date");
+const { root, every, openAll, openTo } = usePubFolds();
 </script>
 
 <template>
@@ -107,99 +58,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
           <p v-if="since">The way of scoring changed on <AppTime :at="since" format="date" />. Earlier scores are not shown, because they cannot be compared with these.</p>
         </PubFold>
       </div>
-      <section v-for="site in s.sites" :key="site.address" class="pub-site panel" :aria-label="site.name">
-        <div class="pub-name">
-          <h2>{{ site.name }}</h2>
-          <p class="mono muted">{{ site.address }}</p>
-          <dl class="pub-facts">
-            <div><dt>Web pages tested</dt><dd>{{ fmtInt(site.pages) }}</dd></div>
-            <div><dt>Times checked</dt><dd>{{ fmtInt(site.scans) }}</dd></div>
-            <div v-if="thirdPartyFigure(site)"><dt>Third-party content</dt><dd class="tone-third">{{ thirdPartyFigure(site) }}</dd></div>
-            <div><dt>Last checked</dt><dd><AppTime v-if="site.lastScanAt" :at="site.lastScanAt" /><span v-else>Not yet</span></dd></div>
-          </dl>
-        </div>
-        <div class="pub-grid">
-          <div>
-            <p class="label">Automated WCAG 2.1 AA score</p>
-            <p class="score" :data-band="scoreBand(site.score)">{{ fmtScore(site.score) }}</p>
-            <p v-if="site.score !== null" class="muted" style="margin: 0.5rem 0 0">out of 100<span v-if="site.score === 100">: no counted test failed, and no reported Level A or AA question is unresolved</span></p>
-            <ScoreStanding :held="site.held" :waiting="site.waiting" unit="test" :score="site.score" :provisional="site.provisional" :pages-not-read="site.pagesNotRead" :pages-set-aside="site.pagesSetAside" :parts-left-out="site.partsLeftOut" :only-parts="site.onlyParts" :whole-site="site.wholeSite" :pages-beyond="site.pagesBeyond" :robots-left-out="site.robotsLeftOut" :pages-included="site.pages" noun="web page" />
-            <EmbeddedNote v-if="site.score !== null" :embedded="site.embedded" :failed="site.failed" unit="test" />
-            <p v-if="site.score === null" class="muted">{{ noScoreWords(site.noScore, { pagesIncluded: site.pages, pagesNotRead: site.pagesNotRead }, "web page", "test") }}</p>
-          </div>
-          <div>
-            <p class="label">Change over time</p>
-            <template v-if="site.first && moved(site.change)">
-              <p class="pub-change"><span v-if="moved(site.change)!.mark" aria-hidden="true">{{ moved(site.change)!.mark }}&nbsp;</span>{{ moved(site.change)!.word }}</p>
-              <p class="muted">from {{ site.first.score.toFixed(1) }} on <AppTime :at="site.first.at" :format="sameDay(site.first.at, site.trend.at(-1)?.at) ? 'full' : 'date'" /> to {{ fmtScore(site.score) }} now.</p>
-              <TrendLine :points="site.trend" table-elsewhere :height="56" figures :label="`${site.name}: score`" />
-            </template>
-            <template v-else-if="site.trend.length === 1">
-              <p class="pub-change">One score so far</p>
-              <p class="muted">Its change over time will appear here once it has another.</p>
-            </template>
-            <template v-else-if="site.trend.length === 0">
-              <p class="pub-change">No score yet</p>
-              <p class="muted">Its change over time will appear here once it has two scores.</p>
-            </template>
-            <template v-else>
-              <p class="pub-change">Not known now</p>
-              <p class="muted">The site has no score at the moment, so there is nothing to compare its earlier scores with.</p>
-            </template>
-            <p v-if="site.scoredSince && !since" class="small muted">The way of scoring changed on <AppTime :at="site.scoredSince" format="date" />. Earlier scores are not shown, because they cannot be compared with these.</p>
-          </div>
-          <div v-if="site.picture">
-            <img v-if="site.picture" class="homepic pub-pic" :src="site.picture" :alt="`The home page of ${site.name}`" width="1280" height="800" loading="lazy" />
-          </div>
-        </div>
-        <div class="pub-folds">
-          <PubFold v-if="site.score !== null" title="How the score is made" :of="site.name" :says="worked(site)" class="pub-made">
-          <div class="tablewrap" tabindex="0" role="group" :aria-label="`Table: how the score of ${site.name} is made`">
-            <table class="t" data-uncounted="figures">
-              <caption class="sr-only">{{ site.name }}: what each engine reports alone, and the combined score</caption>
-              <thead><tr><th scope="col">Tested by</th><th scope="col" class="r">Passed</th><th scope="col" class="r">Failed</th><th scope="col" class="r">Waiting<span class="sr-only"> for a person</span></th><th scope="col" class="r">Score</th></tr></thead>
-              <tbody>
-                <tr v-for="e in engines" :key="e.id">
-                  <th scope="row"><span class="eng" :data-engine="e.id">{{ e.name }}</span> alone <span class="small muted">by {{ e.maker }}</span></th>
-                  <td class="r">{{ fmtInt(site.splits[e.id].passed) }}</td>
-                  <td class="r">{{ fmtInt(site.splits[e.id].failed) }}</td>
-                  <td class="r muted small">left out</td>
-                  <td class="r figure">{{ fmtScore(site.splits[e.id].score) }}</td>
-                </tr>
-                <tr class="pub-combined">
-                  <th scope="row">Combined: the site’s score</th>
-                  <td class="r">{{ fmtInt(site.passed) }}</td>
-                  <td class="r">{{ fmtInt(site.failed) }}</td>
-                  <td class="r">{{ fmtInt(site.waiting) }}</td>
-                  <td class="r figure" :data-band="scoreBand(site.score)">{{ fmtScore(site.score) }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p><strong>How {{ fmtScore(site.score) }} is worked out:</strong> {{ workedOut(site) }}</p>
-          <p v-if="lower(site)"><strong>Why the score is lower than both engines’ own:</strong> {{ lower(site) }}</p>
-          <template v-for="e in engines" :key="e.id">
-            <div v-if="apart(site, e.id)" class="pub-apart">
-              <p><strong>Why <template v-if="apart(site, e.id) < site.splits[e.id].failed">{{ fmtInt(apart(site, e.id)) }} of </template>the {{ plural(site.splits[e.id].failed, "test") }} that {{ e.name }} failed {{ apart(site, e.id) === 1 ? "is" : "are" }} not counted as failed:</strong></p>
-              <ul>
-                <li v-if="site.splits[e.id].notCounted.exception">{{ fmtInt(site.splits[e.id].notCounted.exception) }}: {{ e.name }} reported a kind of case that the W3C’s own rule passes. Every such kind is on a <NuxtLink to="/technical#exceptions">published list</NuxtLink>.</li>
-                <li v-if="site.splits[e.id].notCounted.person">{{ fmtInt(site.splits[e.id].notCounted.person) }}: referred to a person, who judged {{ site.splits[e.id].notCounted.person === 1 ? "it" : "each" }} a pass. {{ REFERRED }}</li>
-                <li v-if="site.splits[e.id].notCounted.waiting">{{ fmtInt(site.splits[e.id].notCounted.waiting) }}: referred to a person, and waiting. {{ REFERRED }}</li>
-                <li v-if="site.splits[e.id].notCounted.marked">{{ fmtInt(site.splits[e.id].notCounted.marked) }}: a person marked what was reported as incorrect, with a written reason.</li>
-                <li v-if="site.splits[e.id].notCounted.other">{{ fmtInt(site.splits[e.id].notCounted.other) }}: for several reasons together, or for one not listed here. The detailed findings give them.</li>
-              </ul>
-            </div>
-          </template>
-          </PubFold>
-          <PubFold v-if="site.trend.length" title="Every scan and its result" :of="site.name" :says="scoresSay(site)"><PublicScores :name="site.name" :scores="site.trend" :since="site.scoredSince" /></PubFold>
-          <PubFold title="Files linked from these pages" :of="site.name" :says="filesSay(site)" :plain="!site.files?.count"><PublicFiles :site="site" :owner="s.owner" /></PubFold>
-          <PubFold v-if="thirdPartyFigure(site)" third title="Third-party content" :of="site.name" :says="thirdPartyWords(site)">
-            <p v-if="site.embedded.failed"><strong>Shown on these pages.</strong> A map, a chart or a video from another address is part of the page that visitors meet, so its failures count in the score. {{ plural(site.embedded.failed, "test") }} of this site {{ site.embedded.failed === 1 ? "fails" : "fail" }} because of such content alone. Only whoever made or supplies that content can correct it.</p>
-            <p v-if="site.elsewhere.items"><strong>On other services.</strong> These pages link to, or show, story maps, dashboards, videos or forms that are published on another service. The author of each has to confirm that it meets WCAG 2.1 A and AA. <strong>Confirmed so far: {{ fmtInt(site.elsewhere.confirmed) }}.</strong><template v-if="site.elsewhere.items > site.elsewhere.confirmed"> Of the others, {{ fmtInt(site.elsewhere.tested) }} could be tested at their own address, and {{ fmtInt(site.elsewhere.failing) }} of those {{ site.elsewhere.failing === 1 ? "has" : "have" }} failures of WCAG 2.1 A or AA there.</template></p>
-            <p v-if="site.elsewhere.items" class="small muted">Content on other services is not in this site’s score, which covers the site’s own pages and what is shown on them. Only whoever made or supplies the content can correct it.</p>
-          </PubFold>
-        </div>
-      </section>
+      <PublicSite v-for="site in s.sites" :key="site.address" :site="site" :owner="s.owner" :since="since" />
 
       <HumanReview v-if="s.sites.length" />
 

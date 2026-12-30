@@ -117,7 +117,7 @@ beforeAll(async () => {
     env: { PATH: process.env.PATH ?? "", A11YBLICK_APP_DIR: web, A11YBLICK_DB: join(dir, "a11yblick.db"), A11YBLICK_ACCOUNTS_DB: join(dir, "accounts.db"), A11YBLICK_BACKUPS: join(dir, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(port), A11YBLICK_URL: origin, A11YBLICK_HELP_NAME: "Example Desk" },
     stdio: ["ignore", "pipe", "pipe"],
   });
-  server.stdout!.on("data", (chunk: Buffer) => log.push(chunk.toString()));
+  for (const stream of [server.stdout!, server.stderr!]) stream.on("data", (chunk: Buffer) => log.push(chunk.toString()));
   for (let i = 0; i < 150; i++) {
     if (await fetch(`${origin}/health`).then((r) => r.ok, () => false)) break;
     await new Promise((done) => setTimeout(done, 100));
@@ -267,6 +267,8 @@ describe("compression", () => {
 
 describe("the public summary", () => {
   it("does not exist until an admin turns it on", async () => {
+    expect((await call("/api/public/summary/a")).status).toBe(401);
+    expect((await call("/summary/a")).headers.get("location")).toMatch(/^\/login/);
     expect((await call("/api/public/summary")).status).toBe(401);
     const page = await call("/summary");
     expect(page.status).toBe(302);
@@ -281,7 +283,7 @@ describe("the public summary", () => {
     expect(open.status).toBe(200);
     const body = (await open.json()) as { sites: Record<string, unknown>[]; contact: unknown };
     expect(body.sites.map((s) => s.name)).toEqual(["Site A"]);
-    expect(Object.keys(body.sites[0]!).sort()).toEqual(["address", "change", "elsewhere", "embedded", "failed", "files", "first", "held", "lastScanAt", "name", "noScore", "onlyParts", "pages", "pagesBeyond", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "robotsLeftOut", "scans", "score", "scoredSince", "splits", "trend", "waiting", "wholeSite"]);
+    expect(Object.keys(body.sites[0]!).sort()).toEqual(["address", "change", "elsewhere", "embedded", "failed", "files", "first", "held", "lastScanAt", "name", "noScore", "onlyParts", "pages", "pagesBeyond", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "robotsLeftOut", "scans", "score", "scoredSince", "slug", "splits", "trend", "waiting", "wholeSite"]);
     // This instance names a help desk: the person saved as the contact is given nowhere, and the desk is.
     expect(body.contact).toEqual({ name: "", email: "" });
     const shownToAll = await (await call("/summary")).text();
@@ -341,6 +343,35 @@ describe("the public summary", () => {
     for (const path of ["/api/sites", `/api/sites/${siteA}`, `/api/sites/${siteA}/record`, `/api/sites/${siteA}/evidence`, `/api/sites/${siteA}/scanning`, `/api/sites/${siteA}/export/report.csv`, "/api/export/report.csv", "/api/trust", "/api/admin/public"]) expect((await call(path)).status, path).toBe(401);
   });
 
+  it("gives each chosen site a page of its own, with the summary's figures and nothing more, and can change nothing", async () => {
+    const all = (await (await call("/api/public/summary")).json()) as { sites: Record<string, unknown>[] } & Record<string, unknown>;
+    const { sites, ...rest } = all;
+    const own = await call("/api/public/summary/a");
+    expect(own.status).toBe(200);
+    expect(await own.json()).toEqual({ ...rest, site: sites[0] });
+    const page = await call("/summary/a");
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain("Site A: website accessibility");
+    expect(html).toContain('content="noindex"');
+    expect(html).not.toMatch(/Ada Admin|ada@example\.org|Site B/);
+    expect(await (await call("/summary")).text()).toContain('href="/summary/a"');
+    // One that is not on the summary answers as one that does not exist, word for word.
+    const [hidden, nobody] = await Promise.all(["b", "nobody"].map(async (n) => { const res = await call(`/api/public/summary/${n}`); return [res.status, (await res.text()).replaceAll(`/${n}"`, "")]; }));
+    expect(hidden).toEqual(nobody);
+    expect(hidden![0]).toBe(404);
+    for (const n of ["b", "nobody"]) expect((await call(`/summary/${n}`)).status, n).toBe(404);
+    // Anyone can make up a name: it must not fill the server's log.
+    const lines = log.length;
+    for (let i = 0; i < 5; i++) expect(await (await call(`/summary/made-up-${i}`)).text()).toContain("404");
+    await new Promise((done) => setTimeout(done, 100));
+    expect(log.slice(lines).join("")).toBe("");
+    // What is not a short name opens nothing, and nothing under a site's page does.
+    for (const path of ["/api/public/summary/A", `/api/public/summary/${"a".repeat(41)}`, "/api/public/summary/a/issues", "/api/public/summary/..%2fsites", "/api/public/summary/a%00"]) expect([400, 401, 404], path).toContain((await call(path)).status);
+    for (const method of ["POST", "PUT", "DELETE", "PATCH"]) for (const path of ["/api/public/summary/a", "/summary/a"]) expect((await call(path, { method, body: {} })).status, `${method} ${path}`).not.toBe(200);
+    expect(await (await call("/api/public/summary/a")).json()).toEqual({ ...rest, site: sites[0] });
+  });
+
   it("gives the picture of a chosen site's home page, and of no other site", async () => {
     const jpeg = Buffer.from("ffd8ffe000104a464946", "hex");
     for (const id of [siteA, siteB]) saveHomePicture(join(dir, "screenshots"), id, jpeg);
@@ -367,8 +398,11 @@ describe("the public summary", () => {
     // Taking a site off is seen at once, not when a kept copy runs out.
     expect((await call("/api/admin/public", { as: who.admin, method: "PUT", body: { sites: [] } })).status).toBe(200);
     expect(((await (await call("/api/public/summary")).json()) as { sites: unknown[] }).sites).toEqual([]);
+    expect((await call("/api/public/summary/a")).status).toBe(404);
     expect((await call("/api/admin/public", { as: who.admin, method: "PUT", body: { enabled: false } })).status).toBe(200);
     expect((await call("/api/public/summary")).status).toBe(401);
+    expect((await call("/api/public/summary/a")).status).toBe(401);
+    expect((await call("/summary/a")).headers.get("location")).toMatch(/^\/login/);
     expect((await call(`/api/public/picture/${siteA}`)).status).toBe(401);
     expect((await call("/")).headers.get("location")).toMatch(/^\/login/);
   });
@@ -1772,7 +1806,7 @@ describe("two-step sign-in that is required", () => {
   const PASS = "copper willow sextant 64 plume";
   // Every screen and every address of the API there is, read from the files, so that a new one is asked as well.
   const files = (at: string, base = at): string[] => readdirSync(at, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(at, e.name), base) : [join(at, e.name).slice(base.length)]));
-  const real = (path: string) => path.replace(/^\/(invite|reset)\/\[token\]/, "/$1/nope").replace("[token]", "A".repeat(43)).replace("[kind]", "issues").replace("export/[name]", "export/issues.csv").replace(/\[(id|file|page|link)\]/g, "1");
+  const real = (path: string) => path.replace(/^\/(invite|reset)\/\[token\]/, "/$1/nope").replace("[token]", "A".repeat(43)).replace("[kind]", "issues").replace("export/[name]", "export/issues.csv").replace(/\[(id|file|page|link)\]/g, "1").replace("[site]", "a");
   const screens = [...files(join(web, "app/pages")).map((f) => f.replace(/\.vue$/, "").replace(/\/index$/, "") || "/"), "/sites/[id]/issues/[id]", "/sites/[id]/pages/[id]", "/sites/[id]/scans/[id]"];
   const api = [...new Set(files(join(web, "server/api")).map((f) => `/api${f.replace(/\.ts$/, "").replace(/\.(get|post|put|delete|patch)$/, "").replace(/\/index$/, "")}`))];
   /** What opens for this one: the pattern of each address that does not refuse. Signing out is left out, or it would be the last thing asked. */
@@ -1814,7 +1848,7 @@ describe("two-step sign-in that is required", () => {
     const visitor = ["/login", "/setup", "/invite/[token]", "/reset/[token]", "/api/auth/login", "/api/auth/setup", "/api/auth/invitation", "/api/auth/reset", ...SHARED].sort();
     // Too many of these would be sign-ins from one network: the limit itself answers 429, which is not in.
     expect(await opens()).toEqual(visitor);
-    const publicPages = ["/summary", "/trust", "/proof", "/verification", "/technical", "/built", "/status", ...api.filter((p) => p.startsWith("/api/public/"))];
+    const publicPages = ["/summary", "/summary/[site]", "/trust", "/proof", "/verification", "/technical", "/built", "/status", ...api.filter((p) => p.startsWith("/api/public/"))];
     auth.setPublicSettings(accounts, { enabled: true, owner: "Harbor County", siteIds: [] });
     try {
       expect(await opens()).toEqual([...visitor, ...publicPages].sort());

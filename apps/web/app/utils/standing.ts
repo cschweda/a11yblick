@@ -115,3 +115,31 @@ export function thirdPartyWords({ embedded, elsewhere: { items, confirmed, teste
     items ? `${plural(items, "item")} on other services (not in the score): ${whose}.${auto ? ` Automated test: ${auto}.` : ""}` : "",
   ].filter(Boolean).join(" ");
 }
+
+/** What a site's own public page says of it in words (/summary/<name>). */
+export interface InWords extends Figures, Pick<Coverage, "pagesIncluded"> {
+  name: string;
+  scans: number;
+  embedded: { failed: number; waiting: number };
+  first: { score: number; at: string } | null;
+  change: number | null;
+  files: { count: number; complete: boolean } | null;
+}
+/** The state of a site in sentences that can be quoted by themselves, each from its figures. `day` writes a date. */
+export function inWords(site: InWords, day: (at: string) => string): { heading: string; text: string }[] {
+  const { name, score, failed, waiting } = site;
+  if (score === null) return [];
+  const out = [{ heading: "What was tested", text: `The present score of ${name} covers ${plural(site.pagesIncluded, "web page")}. The site has been checked ${site.scans === 1 ? "once" : `${fmtInt(site.scans)} times`}.` }];
+  out.push({ heading: "What was found", text: `The automated WCAG 2.1 AA score is ${fmtScore(score)} out of 100. ${workedOut(site)}` });
+  const embedded = embeddedWords(site.embedded, failed, "test");
+  out.push({
+    heading: "What is left",
+    text: failed || waiting
+      ? [failed ? `${plural(failed, "failed test")} ${failed === 1 ? "has" : "have"} to be corrected.` : "No counted test failed.", embedded.fails, waiting ? `${plural(waiting, "test")} ${waiting === 1 ? "has" : "have"} a question that a person must judge.` : ""].filter(Boolean).join(" ")
+      : `${score === 100 ? "No counted test failed, and no reported Level A or AA question is unresolved." : "No counted test failed, and none waits for a person. The score is below 100 for the reason given beside it."} What automated tests cannot evaluate remains for a person to review.`,
+  });
+  const way = moved(site.change);
+  if (site.first && way) out.push({ heading: "How it has changed", text: `The first score by the present way of scoring was ${fmtScore(site.first.score)}, on ${day(site.first.at)}. The score is now ${fmtScore(score)}. ${site.change === 0 ? "The two are the same." : `That is ${way.word.toLowerCase()}.`}` });
+  if (site.files?.count) out.push({ heading: "What the score does not cover", text: `The web pages of this site link to ${site.files.complete ? "" : "at least "}${plural(site.files.count, "file")}, such as PDF and Word documents. Files are not web pages, and are not in the score.` });
+  return out;
+}
