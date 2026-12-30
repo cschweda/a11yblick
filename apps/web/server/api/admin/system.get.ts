@@ -32,6 +32,7 @@ export default defineEventHandler(async (event) => {
     criteriaDisagreements: report.criteriaDisagreements ?? [],
     files: { scanData: size(process.env.A11YBLICK_DB), accounts: size(process.env.A11YBLICK_ACCOUNTS_DB) },
     ownFileServers: auth.ownFileServers(accounts),
+    archiveServers: auth.archiveServers(accounts),
     timeZone: process.env.TZ ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
     node: process.version,
     emailed: mailConfigured(),

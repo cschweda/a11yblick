@@ -89,6 +89,8 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **A download at the top of every screen of results**, the same solid button everywhere: issues, pages, success criteria, files, questions for a person, approvals, scans and notes as CSV, one page, one issue or one scan alone, and the third-party report as a Word document. Everyone who may read a site may take its reports, an auditor too. A list is downloaded as it is filtered on the screen. Each CSV says at its top what made it, the date and time, and where to ask, and in its last column what it lists, which rows still need work and who has to act, so that a person or an AI assistant given only the file can work with it.
 - **Honest about what was not read.** A site whose pages were not all read shows a score marked **Provisional**, with the count of pages it does not cover and the reason each was not read; it is never passed off as the site's score. An interrupted scan picks up where it stopped.
 - **Scan now.** Every site shows its last scan, its last full scan and its next one, and a button to scan at once, so a fix can be checked the same day.
+- **A site behind one shared password** (optional), such as Netlify’s: an admin enters the password in the site’s settings, and the site is scanned like any other. The password is never shown again and never reaches the scanner. The public summary names none of that site’s files and shows no picture that a scan took of it.
+- **Archived files marked**: a file on a server named as the organization’s archive has a green “Archived” chip, wherever files are listed. It says where the file is, not whether it is accessible.
 - **Rebuild, then scan** (optional): for a site built on Netlify, an admin has it rebuilt and then scanned with one button. The state of its newest build stands beside the button. The address that starts a build is a secret: it is never shown again, and never reaches the scanner.
 - **Scan again, beside every finding.** Each issue, and each page, has a button that reads just those pages again. What is fixed is marked fixed, the score moves with it, up or down, and the scan and its score are kept in the site's history and ledger. Several asked for together run as one scan.
 - **Says exactly where.** Every issue is listed with the address of the pages it is on, each a link to that page's findings.
@@ -124,7 +126,7 @@ Automated testing finds a portion of accessibility barriers, not all of them. A 
 
 ## After v1
 
-In rough order: AI-ready fix packs for developers and task lists for content editors · scanning pages behind a login · a one-command installer · a settings screen for the help desk's name and the disclaimers · page groups · a Best practices module · a public single-page checker on a11yblick.com · keyboard, reflow, and text-spacing checks · Documents, Links, SEO, Readability, and Spelling modules.
+In rough order: AI-ready fix packs for developers and task lists for content editors · scanning pages behind a personal login · a one-command installer · a settings screen for the help desk's name and the disclaimers · page groups · a Best practices module · a public single-page checker on a11yblick.com · keyboard, reflow, and text-spacing checks · Documents, Links, SEO, Readability, and Spelling modules.
 
 **Modules are never scored.** They report findings and counts under "Other checks (not scored)." There is no blended "overall" index.
 
@@ -200,6 +202,23 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 ### Security fixes between audits
 
 Faults found outside a red team and blue team audit, for example by an automated review of new code.
+
+**December 30, 2026: Scanning a site that opens with one shared password** (version 1.0.96, commit `6db1979d`, committed December 30, 2026 at 18:27 UTC)
+
+4 findings: 2 fixed, 0 mitigated, 2 accepted (03, 04), 0 still open.
+
+Version 1.0.96 can scan a site that asks every visitor for the same password. The app then holds a password for another website, so the feature was attacked on a local copy before its release. No attack obtained the password, or had it or the visitor’s cookie sent to another address.
+
+The scanner opens pages that the app’s makers did not write, so it is never given the password. The app signs in, and the scanner receives only the cookie that any visitor has after entering the password. The tests tried a redirect after sign-in, a picture from another server, a script that reads cookies, altered addresses, a changed site address in the scan database, private network addresses, a wrong password, and a scanner that asked for a sign-in without pause.
+
+An automated code review then found two weaknesses, corrected before the release. Two limits are accepted and listed here. The tests used a stand-in for the password page, not Netlify’s own. The running instance was not attacked.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | Medium | **Removing the password would have made public what was read behind it.** While a password is saved, the public summary shows no scan’s picture of the site and names none of its files. Removing the password lifted that at once, for information that scans had read behind it. No released version had this. | After removal, the files stay unnamed until an admin allows it, the site’s pages leave the Proof page, and the picture waits for a new scan. The password cannot be removed while a scanner works on the site, and a scanner keeps no picture once it is removed. Tests check this. | Fixed |
+| 02 | Medium | **A changed site address could have received a password as it was entered.** The site’s address is in the scan database, which the scanner can write to. Someone who had taken over the scanner could have changed it, and an admin who then entered the password would have sent it to the wrong address. No released version had this. | The password is sent only if the address is the one the admin’s screen showed, and, when a password is already saved, the one it was entered for. The screen asks the admin to check the address. The audit log records it. | Fixed |
+| 03 | Low | **A scanner that was taken over could read the visitor’s cookie.** The scanner has to hold the cookie while it scans. Someone who had taken over the scanner could use it to read that site, as any visitor who knows the password can. | The scanner is not given the password. It keeps the cookie in memory for 30 minutes at most, forgets it when the site’s scan ends, and the app’s copy is deleted as the scanner reads it. Changing the site’s password on Netlify is the remedy. | Accepted |
+| 04 | Low | **The saved password is not encrypted in the accounts database.** The app has to send the password as it was typed, so it is kept that way in the accounts database and in the server’s backups of that database. Someone who could read those files could read the password. | The scanner cannot open that database. The password is never sent to a browser or written in the audit log. Copies kept off the server are encrypted. The password should not be one that is used anywhere else. | Accepted |
 
 **December 30, 2026: The picture an admin can supply for a site** (version 1.0.93, commit `23b39c3c`, committed December 30, 2026 at 15:39 UTC)
 

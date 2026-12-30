@@ -7,8 +7,9 @@ interface Settings {
 }
 const id = useSiteId();
 const route = useRoute();
-const { data, refresh } = await usePageData<{ canEdit: boolean; isAdmin: boolean; isSuper: boolean; fileNames: boolean; ownPictureAt: number | null; neverScanned: boolean; rebuildProject: string | null; rebuildHooked: boolean; settings: Settings; timeZone: string }>(`/api/sites/${id}/settings`);
+const { data, refresh } = await usePageData<{ canEdit: boolean; isAdmin: boolean; isSuper: boolean; fileNames: boolean; passworded: boolean; ownPictureAt: number | null; neverScanned: boolean; rebuildProject: string | null; rebuildHooked: boolean; settings: Settings; timeZone: string }>(`/api/sites/${id}/settings`);
 const s = data.value.settings;
+const { origin } = new URL(s.baseUrl);
 const site = computed(() => ({ id, name: data.value.settings.name, baseUrl: data.value.settings.baseUrl }));
 const off = !data.value.isAdmin;
 
@@ -126,6 +127,11 @@ async function saveHook(remove = false) {
   }
 }
 
+async function passwordChanged() {
+  await refresh();
+  form.fileNames = data.value.fileNames;
+}
+
 const confirm = ref("");
 const deleteError = ref("");
 // It cannot be undone, so the password is asked for again.
@@ -181,8 +187,8 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
           <p class="small muted">Anyone can open the public summary without signing in.</p>
         </div>
         <div class="col-8 form">
-          <label class="check"><input v-model="form.fileNames" type="checkbox" :disabled="off" aria-describedby="names-h" /> Show detailed file information on public summary</label>
-          <p id="names-h" class="hint">On: the public summary gives the name of each file this site links to, with a link that opens it. Off: it gives only how many files there are, and how many are local and how many external. <strong>Turn this off for an intranet,</strong> or for any site whose files are not for the public. People who are signed in see every file either way.</p>
+          <label class="check"><input v-model="form.fileNames" type="checkbox" :disabled="off || data.passworded" aria-describedby="names-h" /> Show detailed file information on public summary</label>
+          <p id="names-h" class="hint">On: the public summary gives the name of each file this site links to, with a link that opens it. Off: it gives only how many files there are, and how many are local and how many external. <strong>Turn this off for an intranet,</strong> or for any site whose files are not for the public. People who are signed in see every file either way.<template v-if="data.passworded"> <strong>It is off while a site password is saved.</strong></template></p>
         </div>
       </section>
 
@@ -275,6 +281,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
       </section>
     </form>
 
+    <SitePassword v-if="data.isAdmin" :site-id="id" :origin="origin" :on="data.passworded" @changed="passwordChanged()" />
     <OwnPicture v-if="data.isAdmin" :site-id="id" :supplied-at="data.ownPictureAt" @changed="refresh()" />
 
     <section v-if="data.isSuper" class="section panel grid12" aria-labelledby="s-rebuild">

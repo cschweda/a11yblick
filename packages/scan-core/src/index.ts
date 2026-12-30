@@ -20,6 +20,6 @@ export { render, installAgent, agent, USER_AGENT, VIEWPORT, TIME_ZONE, SCAN_CORE
 export { crossCheck, crossOutcome, crossRules, CROSS_CHECK_VERSION } from "./cross-check.ts";
 export { compareEngines, lowTrustWhy } from "./engine-compare.ts";
 export type { EngineComparison, EngineView as EngineCriterionView, Difference, DifferenceKind } from "./engine-compare.ts";
-export { normalizeUrl, slashTwin, inScope, parseSitemap, readSitemap, readSiteFile, askFile, ProxyAway } from "./sitemap.ts";
+export { normalizeUrl, slashTwin, inScope, parseSitemap, readSitemap, readSiteFile, askFile, passHeader, ProxyAway } from "./sitemap.ts";
 export { isPrivateAddress } from "@a11yblick/net-policy";
-export type { SitemapEntry, SitemapResult, ReadSitemapOptions, SitemapTransport, SitemapAnswer, SiteFile } from "./sitemap.ts";
+export type { SitemapEntry, SitemapResult, ReadSitemapOptions, SitemapTransport, SitemapAnswer, SiteFile, SitePass } from "./sitemap.ts";

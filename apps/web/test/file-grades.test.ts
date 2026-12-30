@@ -54,7 +54,7 @@ describe("keeping grades coming", () => {
       const kept: number[] = [];
       const said: unknown[] = [];
       let busy = true;
-      const lib = { gradeDue: () => due[0] ?? null, keepGrade: (_: unknown, { id }: { id: number }) => (kept.push(id), due.shift()) };
+      const lib = { passNeeded: () => false, gradeDue: () => due[0] ?? null, keepGrade: (_: unknown, { id }: { id: number }) => (kept.push(id), due.shift()) };
       const end = keepGrades({ db: () => ({}) as never, lib: lib as never, say: (e) => said.push(e), ask: async () => (busy ? { is: "wait", ms: 120_000 } : { is: "refused", why: "x" }) });
       await vi.advanceTimersByTimeAsync(31_000);
       expect(kept).toEqual([]);
@@ -72,12 +72,25 @@ describe("keeping grades coming", () => {
     }
   });
 
+  it("does not send the address of a file behind a site’s password, but one on another server it does", async () => {
+    vi.useFakeTimers();
+    const due = [{ id: 1, siteId: 7, url: "https://closed.test/a.pdf" }, { id: 2, siteId: 7, url: "https://files.test/b.pdf" }];
+    const kept: unknown[] = [];
+    const sent: string[] = [];
+    const lib = { passNeeded: () => true, getSite: () => ({ base_url: "https://closed.test/docs/" }), gradeDue: () => due[0] ?? null, keepGrade: (_: unknown, { id }: { id: number }, got: { is: string }) => (kept.push([id, got.is]), due.shift()) };
+    const end = keepGrades({ db: () => ({}) as never, lib: lib as never, say: () => {}, ask: async (address) => (sent.push(address), { is: "later", why: "x" }) });
+    await vi.advanceTimersByTimeAsync(600_000);
+    end();
+    vi.useRealTimers();
+    expect(sent).toEqual(["https://files.test/b.pdf"]);
+    expect(kept).toEqual([[1, "refused"], [2, "later"]]);
+  });
   it("does not let one file that brings the File Auditor down hold up the rest", async () => {
     vi.useFakeTimers();
     try {
       const due = [1, 2];
       const kept: unknown[] = [];
-      const lib = { gradeDue: () => (due[0] ? { id: due[0], url: `https://files.test/${due[0]}.pdf` } : null), keepGrade: (_: unknown, { id }: { id: number }, got: { is: string }) => (kept.push([id, got.is]), due.shift()) };
+      const lib = { passNeeded: () => false, gradeDue: () => (due[0] ? { id: due[0], url: `https://files.test/${due[0]}.pdf` } : null), keepGrade: (_: unknown, { id }: { id: number }, got: { is: string }) => (kept.push([id, got.is]), due.shift()) };
       const end = keepGrades({ db: () => ({}) as never, lib: lib as never, say: () => undefined, ask: async (url) => (url.includes("/1.") ? { is: "wait", ms: 60_000 } : { is: "refused", why: "x" }) });
       await vi.advanceTimersByTimeAsync(300_000);
       expect(kept).toEqual([[1, "later"], [2, "refused"]]);

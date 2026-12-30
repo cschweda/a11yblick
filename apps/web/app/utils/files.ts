@@ -36,6 +36,9 @@ export function filesNote(files: { count: number; complete: boolean }, external:
   return files.count === 0 ? "No page visibly links to a file." : others ? `${others}Not in the score.` : "Not in the score";
 }
 
+/** What "Archived" means: where the file is, and no more. */
+export const fileArchived = (owner = ""): string => `This file is on the archive server of this organization${owner ? ` (${owner})` : ""}. The mark says where the file is, not whether it is accessible.`;
+
 /** The server an address is on. */
 export const serverOf = (url: string): string => URL.parse(url)?.host ?? "";
 

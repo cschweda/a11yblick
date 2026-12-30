@@ -22,7 +22,7 @@ import { crossGroupIds } from "./cross-pass.ts";
 import { sameAsShown, shownKey } from "./shown.ts";
 import { filesLinked, publicFiles } from "./files.ts";
 import type { PublicFile } from "./files.ts";
-import type { IsExternal } from "./file-servers.ts";
+import type { IsArchived, IsExternal } from "./file-servers.ts";
 import { judged, PAGE_GONE, reportedFailure, ruleChanged, ruleStep, SET_ASIDE, siteScore, thirdPartyWaits } from "./store.ts";
 import type { EngineNote, Pair, SiteScore } from "./store.ts";
 import { BEYOND } from "./sites.ts";
@@ -2148,7 +2148,7 @@ function notCounted(db: Db, siteId: number, failures: KeptFigures["failures"]): 
 }
 
 /** `pictured`: when the picture of a site's home page was taken, or null when there is none. */
-export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: number) => number | null = () => null, options: { isExternal?: IsExternal | null; namesFiles?: (siteId: number) => boolean; /** when an admin supplied the picture, in place of the scan's */ suppliedAt?: (siteId: number) => number | null; each?: <T>(siteId: number, make: () => T) => T; record?: RecordCheck | null } = {}): PublicSummary {
+export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: number) => number | null = () => null, options: { isExternal?: IsExternal | null; isArchived?: IsArchived | null; namesFiles?: (siteId: number) => boolean; /** when an admin supplied the picture, in place of the scan's */ suppliedAt?: (siteId: number) => number | null; each?: <T>(siteId: number, make: () => T) => T; record?: RecordCheck | null } = {}): PublicSummary {
   /** Works a site out, or gives what was worked out before: the caller knows what has changed. */
   const each = options.each ?? ((_siteId, make) => make());
   const files = (siteId: number) => {
@@ -2156,7 +2156,7 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
     if (!linked) return null;
     // Names only where the caller says that they may be public: an intranet's are not.
     const named = options.namesFiles?.(siteId) === true;
-    const { files: first, external } = publicFiles(db, siteId, options.isExternal ?? null, named ? config.publicSummary.filesOnCard : 0);
+    const { files: first, external } = publicFiles(db, siteId, options.isExternal ?? null, named ? config.publicSummary.filesOnCard : 0, options.isArchived ?? null);
     return { ...linked, external, first, list: named ? `/api/public/files/${siteId}` : null };
   };
   const chosen = new Set(choice.siteIds);

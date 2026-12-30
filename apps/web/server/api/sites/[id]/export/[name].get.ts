@@ -40,7 +40,7 @@ export default heavyHandler(async (event) => {
               : name === "third-party-content"
                 ? lib.exportOthers(db, [siteId], shots, site.name)
               : name === "files"
-                ? lib.exportFiles(db, siteId, fileFilter(event), new Date(), (address) => ownFileReport(address), lib.externalTo(db, auth.ownFileServers(accounts)), one === undefined ? undefined : Number(one))
+                ? lib.exportFiles(db, siteId, fileFilter(event), new Date(), (address) => ownFileReport(address), lib.externalTo(db, auth.ownFileServers(accounts)), one === undefined ? undefined : Number(one), lib.archivedOn(auth.archiveServers(accounts)))
               : name === "manual-approvals"
                 ? lib.exportApprovals(db, siteId, approvalFilter(event))
               : name === "screen-reader"

@@ -79,7 +79,7 @@ export interface Discovery {
   notes: string[];
 }
 
-export interface DiscoverOptions extends Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup" | "signal"> {
+export interface DiscoverOptions extends Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup" | "signal" | "pass"> {
   /** asked between requests: true when the scan was cancelled or the worker is stopping */
   stop?: () => boolean;
   /** waits before robots.txt is asked for again; tests make them short */

@@ -36,7 +36,7 @@ watch(() => JSON.stringify(files.value), () => {
         <p class="small muted"><template v-if="files.external !== null">“Local” is a file on this organization’s own servers. “External” is a file on another organization’s server, which only that organization can correct. </template>Files are not in the score.<template v-if="!files.list"> The names of this site’s files are not published.</template></p>
         <div v-if="files.list" :id="listId" :class="{ 'pub-files-all': open }" v-bind="open ? { tabindex: 0, role: 'group', 'aria-label': `All files: ${site.name}` } : {}">
           <ol>
-            <li v-for="f in shown" :key="f.url"><a v-if="webAddress(f.url)" :href="f.url" rel="noopener noreferrer"><bdi>{{ f.name }}</bdi></a><bdi v-else>{{ f.name }}</bdi><FileWhere v-if="f.external !== null" class="small" :external="f.external" :owner="owner" :about="f.name" /></li>
+            <li v-for="f in shown" :key="f.url"><a v-if="webAddress(f.url)" :href="f.url" rel="noopener noreferrer"><bdi>{{ f.name }}</bdi></a><bdi v-else>{{ f.name }}</bdi><FileWhere v-if="f.external !== null" class="small" :external="f.external" :owner="owner" :about="f.name" /><FileWhere v-if="f.archived" class="small" archived :external="false" :owner="owner" :about="f.name" /></li>
           </ol>
         </div>
         <p v-if="open && shown.length < files.count" class="small">The first {{ fmtInt(config.publicSummary.filesMost) }} by name are listed.</p>

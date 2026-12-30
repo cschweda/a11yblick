@@ -4,7 +4,7 @@ export { upsertSite, syncChecks, startScan, finishScan, setScanState, versionsCh
 export type { SiteInput, SiteRow, ScanRow, StartScan, StoredPage, StoreOptions, SiteScore, Pair, EngineNote } from "./store.ts";
 export { storeModuleRun } from "./modules.ts";
 export type { ModuleRunInput } from "./modules.ts";
-export { requestScan, cancelRequest, cancelScan, nextRequest, startRequest, startNext, scansRunning, holdSite, restingScans, isSuspect, takeUpScans, holdScan, yieldScan, endCancelled, releaseSite, scansWaiting, sitesBetweenScans, waitingInOrder, scansWaitingFor, SCANS_AT_ONCE, queuedRequest, queuedRescan, activeScan, activeRescan, alert, alerts, alertsAfter, newestAlert, markStalled, ACTIVE_STATES } from "./queue.ts";
+export { requestScan, cancelRequest, cancelScan, nextRequest, startRequest, startNext, scansRunning, holdSite, restingScans, isSuspect, takeUpScans, holdScan, scannerAtWork, yieldScan, endCancelled, releaseSite, scansWaiting, sitesBetweenScans, waitingInOrder, scansWaitingFor, SCANS_AT_ONCE, queuedRequest, queuedRescan, activeScan, activeRescan, alert, alerts, alertsAfter, newestAlert, markStalled, ACTIVE_STATES } from "./queue.ts";
 export type { WaitingScan, ScanType, Trigger, RequestInput, RequestRow, Requested, AlertRow, BusySite, RestingScan } from "./queue.ts";
 export { takeWorkerPlace } from "./worker-place.ts";
 export type { WorkerPlace } from "./worker-place.ts";
@@ -54,6 +54,8 @@ export { copyNow, fetchOffsite, listOffsite, noteOffsiteFailure, OFFSITE_SETTING
 export type { OffsiteCopy, OffsitePlace, OffsiteReport, OffsiteSent } from "./offsite.ts";
 export { contentPictureAt, readContentPicture, saveContentPicture, homePictureAt, isHome, readFocus, readUnread, readHomePicture, saveHomePicture, hasProofPicture, readProofPicture, saveProofPicture, readShot, saveFocus, saveUnread, saveShot, shotOf, shotRoot, tidyShots } from "./shots.ts";
 export type { ShotInfo } from "./shots.ts";
+export { givePass, leavePass, passesWanted, passNeeded, syncPasses, takePass, wantPass } from "./site-pass.ts";
+export type { PassAnswer, PassCookie } from "./site-pass.ts";
 export { checkRecord } from "./record.ts";
 export { compareWithLedger, ledgerEntries, ledgerHead, ledgerHeadFor, verifyLedger, pruneLedger, ledgerCsvRow, ledgerEntryOf, entryHash, LEDGER_HEADER, LEDGER_YEARS, GENESIS } from "./ledger.ts";
 export type { LedgerComparison, LedgerRow, LedgerFilter, LedgerCheck, LedgerKind, LedgerScore } from "./ledger.ts";
@@ -65,8 +67,8 @@ export { scoresAt } from "./views.ts";
 export type { ScoreThen } from "./views.ts";
 export { exportImages, imagePages, imageReport, imageRows, PDF_NOTE } from "./images.ts";
 export { oneRead } from "./one-read.ts";
-export { externalTo } from "./file-servers.ts";
-export type { IsExternal } from "./file-servers.ts";
+export { archivedOn, externalTo } from "./file-servers.ts";
+export type { IsArchived, IsExternal } from "./file-servers.ts";
 export type { Rebuild } from "./rebuilds.ts";
 export { dueFiles, exportFiles, externalLinked, fileDetail, fileKind, fileList, fileName, filesLinked, gradeDue, keepFileFacts, keepGrade, checkFileAgain, fileMoved, publicFiles, recordFiles } from "./files.ts";
 export type { EarlierGrade, FileFilter, FileGrade, FileKind, GradeAnswer, FileList, PublicFile, FileRow } from "./files.ts";

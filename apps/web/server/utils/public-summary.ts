@@ -31,7 +31,14 @@ export async function publicAnswer(): Promise<PublicSummary> {
   if (!settings.enabled) return fail(404, "Not found.");
   const live = lib.liveSiteIds(db);
   const servers = auth.ownFileServers(accounts);
-  const key = JSON.stringify([settings, live, servers, auth.ownPicturesAt(accounts)]);
+  // The scan’s picture of a site behind a password is not public; one an admin supplied is.
+  const taken = (id: number) => {
+    const at = lib.homePictureAt(shots, id);
+    return at !== null && auth.scanPictureIsPublic(accounts, id, at) ? at : null;
+  };
+  const closed = auth.sitesWithPassword(accounts);
+  const archives = auth.archiveServers(accounts);
+  const key = JSON.stringify([settings, live, servers, archives, closed, auth.ownPicturesAt(accounts)]);
   const record = auth.recordCheck(accounts);
-  return summary(`${key}${record?.at}`, () => lib.oneRead(db, () => lib.publicSummary(db, settings.allSites ? { ...settings, siteIds: live } : settings, (id) => auth.ownPictureAt(accounts, id) ?? lib.homePictureAt(shots, id), { suppliedAt: (id) => auth.ownPictureAt(accounts, id), isExternal: lib.externalTo(db, servers), namesFiles: (id) => !settings.filesUnnamed.includes(id), record, each: (id, make) => sites(db, id, key, make) })));
+  return summary(`${key}${record?.at}`, () => lib.oneRead(db, () => lib.publicSummary(db, settings.allSites ? { ...settings, siteIds: live } : settings, (id) => auth.ownPictureAt(accounts, id) ?? taken(id), { suppliedAt: (id) => auth.ownPictureAt(accounts, id), isExternal: lib.externalTo(db, servers), isArchived: lib.archivedOn(archives), namesFiles: (id) => !settings.filesUnnamed.includes(id), record, each: (id, make) => sites(db, id, key, make) })));
 }

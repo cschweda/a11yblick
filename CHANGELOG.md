@@ -6,6 +6,17 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.96] - 2026-12-30
+
+### Added
+
+- **A site that opens with one shared password,** such as Netlify’s “Password protection”, can be scanned. An admin enters the password in the site’s settings, under “Site password”. It is tried before it is saved, sent only to that site, and never shown again. The scanner never has it: the app signs in and gives the scanner what a visitor gets after entering the password. If the password stops working, the scan is paused and says so; the password page is never scored.
+- While a password is saved, the public summary shows no picture that a scan took of the site and names none of its files, and none of its pages is on the Proof page. Files on the site’s own address are listed but not graded, because the File Auditor cannot open them.
+
+This is not for sites where each person has a sign-in of their own.
+
+- **“Archived”:** a green chip on every file that is on the organization’s archive server. A superadmin names the archive servers under Admin → System. Each site’s files can be filtered to the archived ones or to the others, their number is on the site’s list and in the table of all sites, and the CSV has a column for it. The chip is on the public summary’s list of files as well. It says where a file is, not whether it is accessible.
+
 ## [1.0.95] - 2026-12-30
 
 ### Added

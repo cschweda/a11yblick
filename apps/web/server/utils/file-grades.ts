@@ -119,12 +119,13 @@ export function keepGrades(options: { db: () => Library.Db; lib: Lib; say: (even
     timer = setTimeout(() => void look(), ms);
     timer.unref();
   };
+  const behindPassword = (file: { siteId: number; url: string }) => lib.passNeeded(db(), file.siteId) && URL.parse(file.url)?.origin === URL.parse(lib.getSite(db(), file.siteId)?.base_url ?? "")?.origin;
   const look = async () => {
     try {
       const file = lib.gradeDue(db(), new Date(), lastSite);
       if (!file) return next(fileGrades.idleMs);
       lastSite = file.siteId;
-      const got: Asked = mayAsk(file.url) ? await ask(file.url, { signal: end.signal }) : { is: "refused", why: "Its address is not one that is sent to the File Auditor." };
+      const got: Asked = behindPassword(file) ? { is: "refused", why: "It is behind the site’s password, so the File Auditor cannot open it." } : mayAsk(file.url) ? await ask(file.url, { signal: end.signal }) : { is: "refused", why: "Its address is not one that is sent to the File Auditor." };
       if (end.signal.aborted) return;
       if (got.is === "wait") {
         // Said once, until it answers again.

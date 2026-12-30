@@ -13,7 +13,7 @@ import type { SitemapAnswer, SitemapTransport } from "@a11yblick/scan-core";
 
 const HEADERS = { "user-agent": USER_AGENT, accept: "application/xml,text/xml,text/plain,*/*", "accept-encoding": "gzip, identity" };
 // The size of a file is its own, not that of a packed copy.
-const headersFor = (method: "GET" | "HEAD") => (method === "HEAD" ? { ...HEADERS, "accept-encoding": "identity" } : HEADERS);
+const headersFor = (method: "GET" | "HEAD", cookie?: string) => ({ ...HEADERS, ...(method === "HEAD" ? { "accept-encoding": "identity" } : {}), ...(cookie ? { cookie } : {}) });
 /** The proxy itself could not be reached: told from an error of the site by where it happened, never by its words. */
 const away = (reject: (error: Error) => void) => (error: Error) => reject((error as NodeJS.ErrnoException).code === "ECONNREFUSED" ? new ProxyAway(error.message) : error);
 
@@ -65,7 +65,7 @@ function secureTunnel(target: URL, way: Way, signal: AbortSignal): Promise<TLSSo
 }
 
 /** One request inside the tunnel. */
-async function ask(target: URL, way: Way, signal: AbortSignal, method: "GET" | "HEAD"): Promise<SitemapAnswer> {
+async function ask(target: URL, way: Way, signal: AbortSignal, method: "GET" | "HEAD", cookie?: string): Promise<SitemapAnswer> {
   const secure = await secureTunnel(target, way, signal);
   return new Promise((resolve, reject) => {
     // The request must use the tunnel and nothing else. Node ignores a
@@ -77,7 +77,7 @@ async function ask(target: URL, way: Way, signal: AbortSignal, method: "GET" | "
     const agent = new HttpsAgent({ keepAlive: false });
     agent.createConnection = () => secure;
     const request = httpsRequest(
-      { host: target.hostname, port: Number(target.port || 443), method, path: `${target.pathname}${target.search}`, headers: { ...headersFor(method), host: target.host }, signal, agent },
+      { host: target.hostname, port: Number(target.port || 443), method, path: `${target.pathname}${target.search}`, headers: { ...headersFor(method, cookie), host: target.host }, signal, agent },
       (inner) => resolve(answer(inner)),
     );
     request.on("error", reject);
@@ -92,12 +92,12 @@ async function ask(target: URL, way: Way, signal: AbortSignal, method: "GET" | "
 export function proxyTransport(proxyUrl: string, trust?: { ca: string }): SitemapTransport {
   const proxy = new URL(proxyUrl);
   const way: Way = { proxyHost: proxy.hostname, proxyPort: Number(proxy.port || 3128), ...(trust ? { ca: trust.ca } : {}) };
-  return async (url, signal, method = "GET") => {
+  return async (url, signal, method = "GET", cookie) => {
     const target = new URL(url);
     if (target.protocol === "http:") {
       // Plain HTTP: the proxy is sent the whole address.
       return new Promise<SitemapAnswer>((resolve, reject) => {
-        const request = httpRequest({ host: way.proxyHost, port: way.proxyPort, method, path: target.toString(), headers: { ...headersFor(method), host: target.host }, signal }, (response) => {
+        const request = httpRequest({ host: way.proxyHost, port: way.proxyPort, method, path: target.toString(), headers: { ...headersFor(method, cookie), host: target.host }, signal }, (response) => {
           if (response.headers["x-a11yblick-egress"] === "blocked") {
             response.destroy();
             reject(new Error("refused by the egress proxy"));
@@ -111,7 +111,7 @@ export function proxyTransport(proxyUrl: string, trust?: { ca: string }): Sitema
     // a file twice changes nothing on the site.
     for (let left = crawlConfig.cutConnectionTries; ; left--) {
       try {
-        return await ask(target, way, signal, method);
+        return await ask(target, way, signal, method, cookie);
       } catch (error) {
         if (left <= 1 || signal.aborted || (error as NodeJS.ErrnoException).code !== "ECONNRESET") throw error;
       }

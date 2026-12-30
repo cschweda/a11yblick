@@ -3,7 +3,7 @@ interface Sys {
   worker: { heartbeatAt: string; startedAt: string; info: Record<string, unknown> } | null;
   alerts: { id: number; site_id: number | null; kind: string; message: string; created_at: string }[];
   unmapped: unknown[]; autoNamed: unknown[]; conflicts: unknown[]; criteriaDisagreements: unknown[];
-  files: { scanData: number | null; accounts: number | null }; timeZone: string; node: string; emailed: boolean; ownFileServers: string[];
+  files: { scanData: number | null; accounts: number | null }; timeZone: string; node: string; emailed: boolean; ownFileServers: string[]; archiveServers: string[];
 }
 const { data, refresh } = await usePageData<Sys>("/api/admin/system");
 // The servers that hold the organization's own files: one on a line.
@@ -22,6 +22,22 @@ async function saveServers() {
     await refresh();
   } catch (e) {
     error.value = (e as Error).message;
+  }
+}
+// The servers that hold its archive, the same way.
+const archives = ref(data.value.archiveServers.join("\n"));
+const archiveSaid = ref("");
+const archiveError = ref("");
+async function saveArchives() {
+  archiveSaid.value = "";
+  archiveError.value = "";
+  try {
+    const kept = await api<{ servers: string[] }>("/api/admin/file-servers", { method: "PUT", body: { archives: archives.value.split(/[\n,]+/) } });
+    archives.value = kept.servers.join("\n");
+    archiveSaid.value = kept.servers.length ? "Saved. Files on these servers are now marked archived." : "Saved. No file is marked archived.";
+    await refresh();
+  } catch (e) {
+    archiveError.value = (e as Error).message;
   }
 }
 const alive = computed(() => !!data.value.worker && Date.now() - new Date(data.value.worker.heartbeatAt).getTime() < 90_000);
@@ -53,6 +69,22 @@ const line = (x: unknown) => (typeof x === "string" ? x : JSON.stringify(x));
         </div>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <p role="status">{{ said }}</p>
+        <div v-if="isSuper"><UButton type="submit">Save</UButton></div>
+        <NeedsLevel v-else can="Changing this" level="Superadmin" />
+      </form>
+    </section>
+    <section class="section panel grid12" aria-labelledby="as-h">
+      <div class="col-4">
+        <h2 id="as-h">Archive servers</h2>
+        <p class="small muted">Name the servers that hold this organization’s archive, and every file on them is marked “Archived”. The mark says where a file is, not whether it is accessible. The mark is also on the public summary’s list of files. It changes nothing about scans, grades or scores.</p>
+      </div>
+      <form class="col-8 form" :class="{ locked: !isSuper }" @submit.prevent="saveArchives">
+        <div class="field"><label for="as-list">Archive servers, one on each line</label>
+          <textarea id="as-list" v-model="archives" :disabled="!isSuper" rows="3" class="inp mono" spellcheck="false" autocapitalize="off" aria-describedby="as-hint" />
+          <p id="as-hint" class="hint">For example archive.example.org. A name also covers every server under it. While the list is empty, no file is marked.</p>
+        </div>
+        <p v-if="archiveError" class="error" role="alert">{{ archiveError }}</p>
+        <p role="status">{{ archiveSaid }}</p>
         <div v-if="isSuper"><UButton type="submit">Save</UButton></div>
         <NeedsLevel v-else can="Changing this" level="Superadmin" />
       </form>

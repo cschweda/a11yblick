@@ -301,6 +301,8 @@ export function takeUpScans(db: Db): { id: number; pages: number; ended: string 
 
 /** A worker has taken this scan, or let go of it in good order. */
 export const holdScan = (db: Db, scanId: number, atWork: boolean): void => void db.prepare("update scans set at_work = ?, waits_since = case when ? then null else waits_since end where id = ?").run(Number(atWork), Number(atWork), scanId);
+/** Does a scanner still hold a scan of this site? One that was just cancelled is held until its last page is let go. */
+export const scannerAtWork = (db: Db, siteId: number): boolean => db.prepare("select 1 from scans where site_id = ? and at_work = 1 limit 1").get(siteId) !== undefined;
 /** It has had its turn: it goes on after those who wait now. */
 export const yieldScan = (db: Db, scanId: number, at: Date = new Date()): void => void db.prepare("update scans set state = 'queued', waits_since = ?, current_url = null where id = ? and state in ('discovering', 'scanning', 'stalled')").run(at.toISOString(), scanId);
 
