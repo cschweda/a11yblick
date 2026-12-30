@@ -9,6 +9,7 @@ import { keepRecordChecked } from "../utils/record-check";
 import { stampPage } from "../utils/nonce";
 import { start } from "../utils/start";
 import { fileAuditHome, keepGrades } from "../utils/file-grades";
+import { keepPasses } from "../utils/site-password";
 import { followRebuilds } from "../utils/rebuild";
 import { watchMemory } from "../utils/memory";
 import { fetchReadings, readElsewhere, voicecapOn } from "../utils/voicecap";
@@ -48,6 +49,7 @@ export default defineNitroPlugin(async (nitro) => {
       const forgotten = auth.reconcileSites(accounts, lib.siteIds(scanDb()));
       if (forgotten.length) say({ event: "access-withdrawn", reason: "sites no longer exist", siteIds: forgotten });
     }],
+    ["sites behind a password", () => lib.syncPasses(scanDb(), auth.sitesWithPassword(accounts))],
     ["sites without a short name", () => lib.nameSites(scanDb())],
     ["scores under a new rule", () => lib.recordFormula(scanDb())],
     ["what group passes rest on", () => lib.rememberAlike(scanDb())],
@@ -155,7 +157,10 @@ export default defineNitroPlugin(async (nitro) => {
   const endGrades = fileAuditHome() ? keepGrades({ db: scanDb, lib, say }) : undefined;
   // Sites being rebuilt before their scan, those from before a restart too.
   const rebuilds = followRebuilds({ accounts, db: scanDb, lib, auth, say });
+  // Sites behind one password: the scanner asks, and is given a visitor’s cookie.
+  const endPasses = keepPasses({ accounts, db: scanDb, lib, say });
   nitro.hooks.hook("close", () => {
+    endPasses();
     endGrades?.();
     rebuilds.end();
     clearInterval(watchReadings);

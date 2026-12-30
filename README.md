@@ -89,6 +89,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **A download at the top of every screen of results**, the same solid button everywhere: issues, pages, success criteria, files, questions for a person, approvals, scans and notes as CSV, one page, one issue or one scan alone, and the third-party report as a Word document. Everyone who may read a site may take its reports, an auditor too. A list is downloaded as it is filtered on the screen. Each CSV says at its top what made it, the date and time, and where to ask, and in its last column what it lists, which rows still need work and who has to act, so that a person or an AI assistant given only the file can work with it.
 - **Honest about what was not read.** A site whose pages were not all read shows a score marked **Provisional**, with the count of pages it does not cover and the reason each was not read; it is never passed off as the site's score. An interrupted scan picks up where it stopped.
 - **Scan now.** Every site shows its last scan, its last full scan and its next one, and a button to scan at once, so a fix can be checked the same day.
+- **A site behind one shared password** (optional), such as Netlify’s: an admin enters the password in the site’s settings, and the site is scanned like any other. The password is never shown again and never reaches the scanner. The public summary names none of that site’s files and shows no picture that a scan took of it.
 - **Rebuild, then scan** (optional): for a site built on Netlify, an admin has it rebuilt and then scanned with one button. The state of its newest build stands beside the button. The address that starts a build is a secret: it is never shown again, and never reaches the scanner.
 - **Scan again, beside every finding.** Each issue, and each page, has a button that reads just those pages again. What is fixed is marked fixed, the score moves with it, up or down, and the scan and its score are kept in the site's history and ledger. Several asked for together run as one scan.
 - **Says exactly where.** Every issue is listed with the address of the pages it is on, each a link to that page's findings.
@@ -124,7 +125,7 @@ Automated testing finds a portion of accessibility barriers, not all of them. A 
 
 ## After v1
 
-In rough order: AI-ready fix packs for developers and task lists for content editors · scanning pages behind a login · a one-command installer · a settings screen for the help desk's name and the disclaimers · page groups · a Best practices module · a public single-page checker on a11yblick.com · keyboard, reflow, and text-spacing checks · Documents, Links, SEO, Readability, and Spelling modules.
+In rough order: AI-ready fix packs for developers and task lists for content editors · scanning pages behind a personal login · a one-command installer · a settings screen for the help desk's name and the disclaimers · page groups · a Best practices module · a public single-page checker on a11yblick.com · keyboard, reflow, and text-spacing checks · Documents, Links, SEO, Readability, and Spelling modules.
 
 **Modules are never scored.** They report findings and counts under "Other checks (not scored)." There is no blended "overall" index.
 

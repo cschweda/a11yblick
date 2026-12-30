@@ -93,9 +93,10 @@ export interface RenderOptions {
   refusePaths?: string[];
   /**
    * Cookies to hold before the page loads. For scanning a page behind a
-   * sign-in that the operator owns: the app's own screens (the self-scan).
+   * sign-in that the operator owns: the app's own screens (the self-scan),
+   * and a site behind one password (design §17.4).
    */
-  cookies?: { name: string; value: string; url: string }[];
+  cookies?: { name: string; value: string; url: string; httpOnly?: boolean; secure?: boolean }[];
   /** the page's own way out (relay.ts), in place of the browser's */
   proxy?: string;
 }

@@ -7,6 +7,7 @@ import type { RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
 import { Browsers } from "./browsers.ts";
 import type { BrowserSettings } from "./browsers.ts";
 import type { DiscoverOptions } from "./crawl.ts";
+import { Passes, PassRefused, PassStopped } from "./passes.ts";
 import { Slots, runScan } from "./run-scan.ts";
 import { testElsewhere } from "./elsewhere.ts";
 import { runSpotCheck } from "./spot-check.ts";
@@ -46,6 +47,7 @@ export interface WorkerOptions {
   log?: (event: Record<string, unknown>) => void;
   /** for tests */
   browsers?: Browsers;
+  passTimes?: ConstructorParameters<typeof Passes>[1];
 }
 
 interface HeldScan extends BusySite {
@@ -63,6 +65,7 @@ export class Worker {
   private readonly running = new Map<number, Promise<ScanEnd>>();
   private readonly sites = new Map<number, HeldScan>();
   private readonly pace = new Map<number, SitePace>();
+  private readonly passes: Passes;
   private stopping = false;
   private first = true;
   private spot: Promise<unknown> | null = null;
@@ -78,6 +81,7 @@ export class Worker {
 
   constructor(options: WorkerOptions) {
     this.options = options;
+    this.passes = new Passes(options.db, options.passTimes);
     const concurrency = Math.max(1, options.concurrency ?? 1);
     this.slots = new Slots(concurrency);
     this.browsers = options.browsers ?? new Browsers(options.browser, options.recycleEvery ?? config.scanning.recycleBrowserEvery);
@@ -111,6 +115,7 @@ export class Worker {
         map: this.map,
         trust: this.trust,
         stopping: () => this.stopping || site.yields,
+        pass: (of, stop) => this.passes.get(of, stop),
         log: (event) => this.log(event),
         ...(this.options.modules ? { modules: this.options.modules } : {}),
         ...(this.options.net ? { net: this.options.net } : {}),
@@ -139,7 +144,10 @@ export class Worker {
     void run.finally(() => {
       this.running.delete(scanId);
       this.sites.delete(scanId);
-      if (![...this.sites.values()].some((s) => s.siteId === siteId)) this.pace.delete(siteId);
+      if (![...this.sites.values()].some((s) => s.siteId === siteId)) {
+        this.pace.delete(siteId);
+        this.passes.forget(siteId);
+      }
     });
   }
 
@@ -147,7 +155,7 @@ export class Worker {
   private startSpot(): void {
     if (this.spot) return;
     const { db } = this.options;
-    this.spot = runSpotCheck({ db, browsers: this.browsers, map: this.map, trust: this.trust, log: (event) => this.log(event), scan: { ...this.options.scan, ...(this.options.browser.proxy ? { proxy: this.options.browser.proxy } : {}) }, ...(this.options.net ? { net: this.options.net } : {}) })
+    this.spot = runSpotCheck({ db, pass: (of) => this.passes.get(of, () => this.stopping), browsers: this.browsers, map: this.map, trust: this.trust, log: (event) => this.log(event), scan: { ...this.options.scan, ...(this.options.browser.proxy ? { proxy: this.options.browser.proxy } : {}) }, ...(this.options.net ? { net: this.options.net } : {}) })
       .then((check) => void (this.again ||= check !== null))
       .catch((error: unknown) => void this.log({ event: "spot-check-failed", reason: error instanceof Error ? error.message : String(error) }))
       .finally(() => (this.spot = null));
@@ -165,7 +173,19 @@ export class Worker {
         // Nothing was learned about the file when it is the scanner's own proxy
         // that is away or full. Its 502 is about the file's server, and is noted:
         // a file that stayed first in line would hold up all the others.
-        const facts = await askFile(file.url, net ?? {}).catch((error: unknown) => {
+        // On a site behind a password, its own files are asked about as a visitor inside would.
+        let pass = null;
+        if (new URL(file.url).origin === new URL(file.baseUrl).origin) {
+          try {
+            pass = await this.passes.get({ id: file.siteId, base_url: file.baseUrl }, () => this.stopping);
+          } catch (error) {
+            if (error instanceof PassStopped) return;
+            if (!(error instanceof PassRefused)) throw error;
+            keepFileFacts(db, file.id, { answer: "unknown", httpStatus: null, size: null, modifiedAt: null, problem: error.message });
+            continue;
+          }
+        }
+        const facts = await askFile(file.url, { ...net, ...(pass ? { pass } : {}) }).catch((error: unknown) => {
           if (error instanceof ProxyAway) return null;
           throw error;
         });
@@ -282,6 +302,7 @@ export class Worker {
       pruneLedger(db, at);
       if (this.options.shots) tidyShots(db, this.options.shots);
     }
+    this.passes.tidy();
     this.startSpot();
     this.startFiles(at);
 

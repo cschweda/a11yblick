@@ -4,8 +4,9 @@ import type { Db, FrontierRow, SiteRow } from "@a11yblick/db";
 import { runModules } from "@a11yblick/module-api";
 import type { Module } from "@a11yblick/module-api";
 import { LIMITS, SCANNER_CONNECTION, failedResult, labelSet, probePage, scanPage } from "@a11yblick/scan-core";
-import type { PageResult, RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
+import type { PageResult, RuleMap, ScanOptions, SitePass, TrustTable } from "@a11yblick/scan-core";
 import type { Browsers } from "./browsers.ts";
+import { PassRefused, PassStopped } from "./passes.ts";
 import { SAME_PAGE, SAME_PAGE_HTTP, discover, offerLinks, outOfScope, refusal, rulesFor } from "./crawl.ts";
 import type { CrawlRules, DiscoverOptions, Scope } from "./crawl.ts";
 
@@ -72,6 +73,8 @@ export interface RunOptions {
   shots?: string;
   /** page-by-page detail is kept for this many of a site's most recent scans (design §9) */
   keepScans?: number;
+  /** what opens a site that stands behind one password (design §17.4); null for any other */
+  pass?: (site: { id: number; base_url: string }, stop: () => boolean) => Promise<SitePass | null>;
   /** set when the worker is shutting down: stop taking pages */
   stopping?: () => boolean;
   log?: (event: Record<string, unknown>) => void;
@@ -87,6 +90,9 @@ interface ScanRecord {
   status_counts: string;
   pages_done: number;
 }
+
+/** The cookies of a pass, as the browser takes them: for the site's own address, and out of the reach of the page's scripts. */
+export const cookiesOf = (pass: SitePass) => pass.cookies.map((c) => ({ ...c, url: `${pass.origin}/`, httpOnly: true, secure: pass.origin.startsWith("https:") }));
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export const hostsOf = (baseUrl: string) => {
@@ -108,7 +114,25 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
     if (scan.state !== "discovering") setScanState(db, scanId, "discovering");
     const released = frontierReleaseAll(db, scanId, true);
     if (released) log({ event: "resumed", scanId, pagesRetried: released });
-    const { robots, notes } = await discover(db, scan, site, { ...options.net, stop: () => Boolean(options.stopping?.()) || read().cancel_requested === 1 });
+    // A site behind one password is opened first, robots.txt and all. One that cannot be is not scanned: its password page is no page of the site.
+    const over = () => Boolean(options.stopping?.()) || read().cancel_requested === 1;
+    const shut = (why: string): ScanEnd => {
+      const said = `The site could not be opened with its password, so the scan is paused. ${why}`;
+      setScanState(db, scanId, "paused", { pauseReason: said });
+      alert(db, { siteId: site.id, scanId, kind: "paused-password", message: said });
+      return "paused";
+    };
+    let pass: SitePass | null = null;
+    try {
+      pass = (await options.pass?.(site, over)) ?? null;
+    } catch (error) {
+      if (error instanceof PassRefused) return shut(error.message);
+      if (!(error instanceof PassStopped)) throw error;
+      if (options.stopping?.()) return "interrupted";
+      finishScan(db, scanId, "cancelled");
+      return "cancelled";
+    }
+    const { robots, notes } = await discover(db, scan, site, { ...options.net, ...(pass ? { pass } : {}), stop: () => Boolean(options.stopping?.()) || read().cancel_requested === 1 });
     const rules = rulesFor(site, robots);
     for (const note of notes) log({ event: "discovery", scanId, note });
     setScanState(db, scanId, "scanning");
@@ -117,7 +141,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
     const contentSelector = site.content_selector ?? undefined;
     const delayMs = Math.min(Math.max(site.crawl_delay_ms, robots.crawlDelayMs ?? 0), 30_000);
     const staleBefore = new Date(Date.now() - site.stale_days * 86_400_000).toISOString();
-    const pageOptions: ScanOptions = { ...options.scan, ruleMap: options.map, trust: options.trust, scopeHosts: hostsOf(site.base_url), ...(contentSelector ? { contentSelector } : {}), ...(site.press_first ? { pressFirst: site.press_first } : {}), ...(options.shots ? { screenshot: true } : {}) };
+    const pageOptions: ScanOptions = { ...options.scan, ruleMap: options.map, trust: options.trust, scopeHosts: hostsOf(site.base_url), ...(contentSelector ? { contentSelector } : {}), ...(site.press_first ? { pressFirst: site.press_first } : {}), ...(options.shots ? { screenshot: true } : {}), ...(pass ? { cookies: cookiesOf(pass) } : {}) };
 
     let end: ScanEnd | null = null;
     const lanes = Math.max(1, Math.min(site.concurrency ?? options.slots.size, options.slots.size));
@@ -316,6 +340,20 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
         if (options.stopping?.()) {
           end = "interrupted";
           return;
+        }
+        // The cookie is renewed as it ages; without one, the pages left would be read as the password page.
+        if (options.pass) {
+          try {
+            const now = await options.pass(site, () => over() || end !== null);
+            if (now) pageOptions.cookies = cookiesOf(now);
+            else delete pageOptions.cookies;
+          } catch (error) {
+            if (end || error instanceof PassStopped) continue;
+            if (!(error instanceof PassRefused)) throw error;
+            end = shut(error.message);
+            return;
+          }
+          if (end) return;
         }
         const blocked = blockedNow();
         const why = blocked ?? slowNow();

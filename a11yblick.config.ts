@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.95",
+  version: "1.0.96",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -1431,6 +1431,25 @@ export const rebuild = {
 } as const;
 
 /**
+ * A site that stands behind one password, such as Netlify's (design §17.4):
+ * the web app signs in, and the scanner is given the visitor's cookie.
+ */
+export const sitePassword = {
+  /** A cookie is used for this long, then the web app signs in again. */
+  renewMinutes: 30,
+  /** How long the scanner waits for the web app, which may be starting. */
+  waitMs: 180_000,
+  /** How often each looks for the other's word. */
+  lookMs: 1_000,
+  /** One request to the site; how often a sign-in that got no clear answer is tried, and the time between two for one site. */
+  timeoutMs: 15_000,
+  tries: 3,
+  againMs: 5_000,
+  /** Cookies kept from one sign-in. */
+  cookiesMost: 10,
+} as const;
+
+/**
  * What the scores are made of, compared with the ledger, and the ledger with
  * its checkpoints (design §9.1): once a day, in a process of its own.
  */
@@ -1443,5 +1462,5 @@ export const recordCheck = {
   timeoutMinutes: 15,
 } as const;
 
-const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, openScreen, scanning, crawl, accounts, retention, ci, modules, mail, voicecap, notices, files, elsewhere, publicSummary, recordCheck, fileGrades, rebuild, settings } as const;
+const config = { ports, egressAllowedPorts, egressConnections, containers, paths, instance, scoring, scoreColours, openScreen, scanning, crawl, accounts, retention, ci, modules, mail, voicecap, notices, files, elsewhere, publicSummary, recordCheck, fileGrades, rebuild, sitePassword, settings } as const;
 export default config;

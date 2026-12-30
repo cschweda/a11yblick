@@ -2,11 +2,11 @@ import { crawl as crawlConfig } from "../../../a11yblick.config.ts";
 import { claimSpotCheck, engineNotes, finishSpotCheck } from "@a11yblick/db";
 import type { Db, EngineNote, SiteRow, SpotCheck } from "@a11yblick/db";
 import { LIMITS, labelSet, scanPage } from "@a11yblick/scan-core";
-import type { PageResult, PopUp, RuleMap, ScanOptions, TrustTable } from "@a11yblick/scan-core";
+import type { PageResult, PopUp, RuleMap, ScanOptions, SitePass, TrustTable } from "@a11yblick/scan-core";
 import type { Browsers } from "./browsers.ts";
 import { readRobots, refusal, rulesFor } from "./crawl.ts";
 import type { DiscoverOptions } from "./crawl.ts";
-import { hostsOf } from "./run-scan.ts";
+import { cookiesOf, hostsOf } from "./run-scan.ts";
 
 // A spot check (design §6.2): one address, scanned now, ahead of the queue.
 // "Did my fix work?" Nothing it finds is written to the site: not to its
@@ -101,6 +101,8 @@ export interface SpotOptions {
   scan?: Partial<ScanOptions>;
   /** how robots.txt is fetched: through the egress proxy, as in a scan */
   net?: DiscoverOptions;
+  /** what opens a site that stands behind one password (design §17.4) */
+  pass?: (site: { id: number; base_url: string }) => Promise<SitePass | null>;
   log: (event: Record<string, unknown>) => void;
 }
 
@@ -120,13 +122,14 @@ export async function runSpotCheck(options: SpotOptions): Promise<SpotCheck | nu
     if (!site) throw new Error("the site no longer exists");
     // The same gate as a scan (§6.1): the site's scope and its robots.txt
     // decide what may be fetched, whoever asks and however.
-    const robots = await readRobots(site, { ...options.net, signal: AbortSignal.timeout(crawlConfig.robotsBudgetSpotMs) }, []);
+    const pass = check.siteId === null ? null : ((await options.pass?.({ id: check.siteId, base_url: site.base_url })) ?? null);
+    const robots = await readRobots(site, { ...options.net, ...(pass ? { pass } : {}), signal: AbortSignal.timeout(crawlConfig.robotsBudgetSpotMs) }, []);
     const refused = refusal(check.url, rulesFor(site, robots));
     if (refused) throw new Error(`not checked: ${refused}`);
     const contentSelector = site.content_selector ?? undefined;
     const usual = options.scan?.limits ?? LIMITS;
     const limits = { ...usual, pageMs: Math.min(usual.pageMs ?? Infinity, crawlConfig.spotPageMs) };
-    const pageOptions: ScanOptions = { ...options.scan, limits, ruleMap: options.map, trust: options.trust, scopeHosts: hostsOf(site.base_url), ...(contentSelector ? { contentSelector } : {}), ...(site.press_first ? { pressFirst: site.press_first } : {}) };
+    const pageOptions: ScanOptions = { ...options.scan, limits, ruleMap: options.map, trust: options.trust, scopeHosts: hostsOf(site.base_url), ...(contentSelector ? { contentSelector } : {}), ...(site.press_first ? { pressFirst: site.press_first } : {}), ...(pass ? { cookies: cookiesOf(pass) } : {}) };
     const page = await options.browsers.use((browser) => scanPage(browser, check.url, pageOptions));
     labelSet([page], options.map);
     finishSpotCheck(db, check, { result: summarize(db, check.siteId, page) });

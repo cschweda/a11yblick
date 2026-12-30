@@ -10,6 +10,7 @@ import type { Db } from "./open.ts";
 import { forgetWrongCodes, openSetup, setupOver, useCode, wrongCode } from "./two-step.ts";
 import { leaveRebuilds } from "./rebuilds.ts";
 import { ownPicturesAt } from "./own-picture.ts";
+import { removeSitePassword, sitesWithPassword } from "./site-password.ts";
 export type { SignInState } from "./two-step.ts";
 
 // Accounts and access (design §10.2, §10.3). Everything here works on the
@@ -287,6 +288,8 @@ export function publicSettings(db: Db): PublicSettings {
   } catch {
     saved = {};
   }
+  // What a site keeps behind a password is not made public here: no file is named, and no page is on Proof (design §17.4).
+  const closed = sitesWithPassword(db);
   return {
     enabled: saved.enabled === true,
     owner: typeof saved.owner === "string" ? saved.owner : "",
@@ -294,8 +297,8 @@ export function publicSettings(db: Db): PublicSettings {
     contactEmail: typeof saved.contactEmail === "string" ? saved.contactEmail : "",
     allSites: saved.allSites === true,
     siteIds: Array.isArray(saved.siteIds) ? saved.siteIds.filter((id): id is number => Number.isInteger(id)) : [],
-    filesUnnamed: Array.isArray(saved.filesUnnamed) ? saved.filesUnnamed.filter((id): id is number => Number.isInteger(id)) : [],
-    proofPages: Array.isArray(saved.proofPages) ? saved.proofPages.filter((p) => Number.isInteger(p?.siteId) && typeof p?.url === "string") : [],
+    filesUnnamed: Array.isArray(saved.filesUnnamed) ? saved.filesUnnamed.filter((id): id is number => Number.isInteger(id) && !closed.includes(id)).concat(closed) : closed,
+    proofPages: Array.isArray(saved.proofPages) ? saved.proofPages.filter((p) => Number.isInteger(p?.siteId) && typeof p?.url === "string" && !closed.includes(p.siteId)) : [],
   };
 }
 
@@ -544,6 +547,7 @@ export function forgetSite(db: Db, siteId: number): void {
     db.prepare("delete from site_access where site_id = ?").run(siteId);
     db.prepare("delete from own_pictures where site_id = ?").run(siteId);
     leaveRebuilds(db, siteId);
+    removeSitePassword(db, siteId);
     // Nor on the public summary: a new site given this id would otherwise be public from its first scan.
     const shown = publicSettings(db);
     if (shown.siteIds.includes(siteId)) setPublicSettings(db, { siteIds: shown.siteIds.filter((id) => id !== siteId) });
@@ -563,6 +567,7 @@ export function reconcileSites(db: Db, existing: number[]): number[] {
   const named = new Set<number>((db.prepare("select distinct site_id from site_access").all() as { site_id: number }[]).map((r) => r.site_id));
   for (const r of db.prepare("select distinct site_id from shared_reports").all() as { site_id: number }[]) named.add(r.site_id);
   for (const r of ownPicturesAt(db)) named.add(r.site_id);
+  for (const id of sitesWithPassword(db)) named.add(id);
   for (const id of publicSettings(db).siteIds) named.add(id);
   for (const id of publicSettings(db).filesUnnamed) named.add(id);
   for (const page of publicSettings(db).proofPages) named.add(page.siteId);
@@ -1101,6 +1106,8 @@ export function endSharedReport(db: Db, siteId: number, id: number, now: Date = 
 export { addNote, allNotes, carryNoteEntries, carryNotes, noteEntries, exportNotes, NOTE_MAX, NOTE_OUTCOME_WORDS, NOTE_OUTCOMES, noteCounts, notesNotShown, notesOn, siteNotes, verifyNotes } from "./notes.ts";
 export type { NewNote, Note, NoteAbout, NoteEntry, NoteOutcome, NotesCheck, NoteSite } from "./notes.ts";
 export { ownFileServers, setOwnFileServers } from "./file-servers.ts";
+export { removeSitePassword, setSitePassword, sitePassword, sitesWithPassword, SITE_PASSWORD_LONGEST } from "./site-password.ts";
+export type { SitePassword } from "./site-password.ts";
 export { beginRebuild, buildEnded, buildsLeft, rebuildPlaces, cancelRebuild, rebuildsWaiting, forgetRebuilds, keepRebuild, rebuildHook, rebuildOf, rebuildProject, removeRebuildHook, rebuildsUnderWay, setRebuildHook } from "./rebuilds.ts";
 export type { BuildLeft, Rebuild } from "./rebuilds.ts";
 export { ownPicture, ownPictureAt, ownPicturesAt, removeOwnPicture, setOwnPicture } from "./own-picture.ts";

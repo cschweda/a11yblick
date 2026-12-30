@@ -87,17 +87,17 @@ export function forgetFiles(db: Db, pageId: number): void {
 // ------------------------------------------------- asking about each file
 
 /** Files whose server is to be asked: new ones first, then those asked longest ago. */
-export function dueFiles(db: Db, atMost: number, now: Date = new Date()): { id: number; url: string }[] {
+export function dueFiles(db: Db, atMost: number, now: Date = new Date()): { id: number; url: string; siteId: number; baseUrl: string }[] {
   const before = (days: number) => new Date(now.getTime() - days * DAY).toISOString();
   return db
     .prepare(
       // A site's first, then another's: one with many files does not keep the others waiting.
-      `select f.id, f.url from files f join sites s on s.id = f.site_id
+      `select f.id, f.url, f.site_id as siteId, s.base_url as baseUrl from files f join sites s on s.id = f.site_id
         where s.deleting_at is null and (f.checked_at is null or f.checked_at < ? or (f.answer = 'unknown' and f.checked_at < ?))
           and exists (select 1 from file_links l where l.file_id = f.id)
         order by f.checked_at is not null, row_number() over (partition by f.site_id, f.checked_at is not null order by f.checked_at, f.id), f.id limit ?`,
     )
-    .all(before(config.files.askAgainDays), before(config.files.unclearAgainDays), atMost) as { id: number; url: string }[];
+    .all(before(config.files.askAgainDays), before(config.files.unclearAgainDays), atMost) as { id: number; url: string; siteId: number; baseUrl: string }[];
 }
 
 /** What is learned about a file. No clear answer teaches nothing: what was known of its size and date stays. */

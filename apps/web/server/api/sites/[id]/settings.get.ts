@@ -17,6 +17,8 @@ export default defineEventHandler(async (event) => {
     // When an admin supplied a picture in place of the scan's, and whether there is any picture.
     ownPictureAt: auth.ownPictureAt(accounts, siteId),
     fileNames: !auth.publicSettings(accounts).filesUnnamed.includes(siteId),
+    // Whether a password is kept for a site that stands behind one; never the password.
+    passworded: auth.sitePassword(accounts, siteId) !== null,
     // Until its first scan is asked for, the screen puts that first.
     neverScanned: !db.prepare("select 1 from scans where site_id = ? union all select 1 from scan_requests where site_id = ? limit 1").get(siteId, siteId),
     settings: {

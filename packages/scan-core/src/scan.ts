@@ -56,8 +56,8 @@ const PLAYWRIGHT_VERSION = (
 ).version;
 
 export interface ScanOptions {
-  /** cookies to hold before the page loads: for the app's own screens, behind its sign-in */
-  cookies?: { name: string; value: string; url: string }[];
+  /** cookies to hold before the page loads: for the app's own screens, behind its sign-in, and for a site behind one password */
+  cookies?: { name: string; value: string; url: string; httpOnly?: boolean; secure?: boolean }[];
   /** replay a recorded page instead of the network */
   har?: string;
   /** record the page load while scanning it */

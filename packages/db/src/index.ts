@@ -54,6 +54,8 @@ export { copyNow, fetchOffsite, listOffsite, noteOffsiteFailure, OFFSITE_SETTING
 export type { OffsiteCopy, OffsitePlace, OffsiteReport, OffsiteSent } from "./offsite.ts";
 export { contentPictureAt, readContentPicture, saveContentPicture, homePictureAt, isHome, readFocus, readUnread, readHomePicture, saveHomePicture, hasProofPicture, readProofPicture, saveProofPicture, readShot, saveFocus, saveUnread, saveShot, shotOf, shotRoot, tidyShots } from "./shots.ts";
 export type { ShotInfo } from "./shots.ts";
+export { givePass, leavePass, passesWanted, passNeeded, syncPasses, takePass, wantPass } from "./site-pass.ts";
+export type { PassAnswer, PassCookie } from "./site-pass.ts";
 export { checkRecord } from "./record.ts";
 export { compareWithLedger, ledgerEntries, ledgerHead, ledgerHeadFor, verifyLedger, pruneLedger, ledgerCsvRow, ledgerEntryOf, entryHash, LEDGER_HEADER, LEDGER_YEARS, GENESIS } from "./ledger.ts";
 export type { LedgerComparison, LedgerRow, LedgerFilter, LedgerCheck, LedgerKind, LedgerScore } from "./ledger.ts";

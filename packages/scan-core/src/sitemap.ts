@@ -231,6 +231,8 @@ export interface ReadSitemapOptions {
    * what may be reached; the reader still keeps to the site's own host.
    */
   transport?: SitemapTransport;
+  /** for a site behind one password (design §17.4): cookies sent to that site's own address, and to no other */
+  pass?: SitePass;
   /** for tests: how a host name is resolved */
   lookup?: (host: string) => Promise<string[]>;
   /** give up when this fires: the caller's budget of time, or its cancellation */
@@ -273,7 +275,15 @@ export interface SitemapAnswer {
   cancel(): void;
 }
 
-export type SitemapTransport = (url: string, signal: AbortSignal, method?: "GET" | "HEAD") => Promise<SitemapAnswer>;
+/** What opens a site that stands behind one password: the cookies a visitor has once inside, and the origin they are for. */
+export interface SitePass {
+  origin: string;
+  cookies: { name: string; value: string }[];
+}
+/** The Cookie header for `url`; undefined for any address but the site's own. */
+export const passHeader = (pass: SitePass | undefined, url: string): string | undefined => (pass?.cookies.length && new URL(url).origin === pass.origin ? pass.cookies.map((c) => `${c.name}=${c.value}`).join("; ") : undefined);
+
+export type SitemapTransport = (url: string, signal: AbortSignal, method?: "GET" | "HEAD", cookie?: string) => Promise<SitemapAnswer>;
 type Transport = SitemapTransport;
 
 /**
@@ -298,10 +308,10 @@ function pinnedTransport(allowPrivateHosts: boolean, resolve: Resolve): Transpor
       (error: Error) => callback(error, "", 4),
     );
   };
-  return (url, signal, method = "GET") =>
+  return (url, signal, method = "GET", cookie) =>
     new Promise<SitemapAnswer>((resolvePromise, reject) => {
       const send = url.startsWith("https:") ? httpsRequest : httpRequest;
-      const request = send(url, { method, lookup, signal, headers: { "user-agent": USER_AGENT, accept: "application/xml,text/xml,text/plain,*/*", "accept-encoding": method === "HEAD" ? "identity" : "gzip, identity" } }, (response) => {
+      const request = send(url, { method, lookup, signal, headers: { "user-agent": USER_AGENT, accept: "application/xml,text/xml,text/plain,*/*", "accept-encoding": method === "HEAD" ? "identity" : "gzip, identity", ...(cookie ? { cookie } : {}) } }, (response) => {
         const location = response.headers.location ?? null;
         resolvePromise({
           status: response.statusCode ?? 0,
@@ -321,8 +331,8 @@ function pinnedTransport(allowPrivateHosts: boolean, resolve: Resolve): Transpor
 
 /** A transport over an injected fetch, for tests. */
 function fetchTransport(doFetch: typeof fetch): Transport {
-  return async (url, signal, method = "GET") => {
-    const response = await doFetch(url, { method, headers: { "user-agent": USER_AGENT }, redirect: "manual", signal });
+  return async (url, signal, method = "GET", cookie) => {
+    const response = await doFetch(url, { method, headers: { "user-agent": USER_AGENT, ...(cookie ? { cookie } : {}) }, redirect: "manual", signal });
     const reader = response.body?.getReader();
     return {
       status: response.status,
@@ -354,6 +364,7 @@ interface FetchGuard {
   /** true when the transport vets addresses itself, at connect time */
   pinned: boolean;
   signal?: AbortSignal;
+  pass?: SitePass;
 }
 
 /** Throws unless `url` may be fetched as a sitemap file. */
@@ -382,7 +393,7 @@ async function follow(url: string, g: FetchGuard, timeoutMs: number, method: "GE
   let current = url;
   for (let hop = 0; ; hop++) {
     await guard(current, g);
-    const answer = await g.transport(current, signal, method);
+    const answer = await g.transport(current, signal, method, passHeader(g.pass, current));
     if (answer.status < 300 || answer.status >= 400) return answer;
     answer.cancel();
     if (!answer.location) throw new Error(`HTTP ${answer.status} with no Location`);
@@ -427,9 +438,10 @@ async function fetchText(url: string, g: FetchGuard): Promise<string> {
  * file that cannot be read is reported and skipped; it does not stop the
  * others.
  */
-function guardFor(hosts: string[] | null, options: Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup" | "signal">): FetchGuard {
+function guardFor(hosts: string[] | null, options: Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup" | "signal" | "pass">): FetchGuard {
   return {
     ...(options.signal ? { signal: options.signal } : {}),
+    ...(options.pass ? { pass: options.pass } : {}),
     hosts: hosts && new Set(hosts.map(bareHost)),
     allowPrivateHosts: (options.allowPrivateHosts ?? false) || options.transport !== undefined,
     transport: options.transport ?? (options.fetch ? fetchTransport(options.fetch) : pinnedTransport(options.allowPrivateHosts ?? false, options.lookup ?? systemResolve)),
@@ -454,7 +466,7 @@ function passes(error: unknown, status: number | null): boolean {
  * same rules as a sitemap file: that host only, no private addresses unless
  * the site is declared local, redirects checked hop by hop, size capped.
  */
-export async function readSiteFile(url: string, options: Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup" | "signal"> = {}): Promise<SiteFile> {
+export async function readSiteFile(url: string, options: Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup" | "signal" | "pass"> = {}): Promise<SiteFile> {
   try {
     return { ok: true, text: await fetchText(url, guardFor([new URL(url).hostname], options)) };
   } catch (error) {
@@ -484,7 +496,7 @@ export interface FileFacts {
  * than the site's, so any public address may be asked; the rest of the rules
  * for a site's own files hold.
  */
-export async function askFile(url: string, options: Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup" | "signal"> = {}): Promise<FileFacts> {
+export async function askFile(url: string, options: Pick<ReadSitemapOptions, "allowPrivateHosts" | "transport" | "fetch" | "lookup" | "signal" | "pass"> = {}): Promise<FileFacts> {
   const g = guardFor(null, options);
   const none = { httpStatus: null, size: null, modifiedAt: null };
   const good = (a: SitemapAnswer) => a.status >= 200 && a.status < 300;

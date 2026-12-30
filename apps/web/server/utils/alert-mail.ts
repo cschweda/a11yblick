@@ -40,6 +40,7 @@ const WORDS = new Map([
   ["scan-failed", "a scan failed"],
   ["stalled", "a scan has stalled"],
   ["paused-blocked", "a scan is paused: the site is blocking it"],
+  ["paused-password", "a scan is paused: the site could not be opened with its password"],
   ["paused-slow", "a scan is paused: the site’s pages take too long"],
   ["unmapped-rules", "an engine used a rule the map does not know"],
   ["database-changed", "the scan database was changed by something other than a11yblick, or cannot be read"],

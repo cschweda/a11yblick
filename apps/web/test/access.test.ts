@@ -707,6 +707,45 @@ describe("roles", () => {
       deleteSite(db, filed);
     }
   });
+  it("a site's password: an admin's to enter, tried before it is kept, shown to nobody, and what is behind it is not public", async () => {
+    const closed = createSite(db, { name: "Closed Site", baseUrl: "https://closed.invalid/" }).id;
+    const put = (as: Who | undefined, body: unknown) => call(`/api/sites/${closed}/password`, { method: "PUT", body, ...(as ? { as } : {}) });
+    const secret = "rosebud-4711";
+    try {
+      expect([(await put(undefined, { password: secret })).status, (await put(who.viewer, { password: secret })).status, (await put(who.editor, { password: secret })).status]).toEqual([401, 403, 403]);
+      for (const password of ["", 7, null, "x".repeat(201)]) expect((await put(who.admin, { password })).status).toBe(400);
+      // The site cannot be reached: nothing is kept, and the answer does not repeat it.
+      const untried = await put(who.admin, { password: secret });
+      expect(untried.status).toBe(400);
+      expect(await untried.text()).not.toContain(secret);
+      expect(auth.sitePassword(accounts, closed)).toBeNull();
+
+      const page = Number(db.prepare("insert into pages (site_id, url, first_seen, last_seen) values (?, 'https://closed.invalid/', '2026-12-30', '2026-12-30')").run(closed).lastInsertRowid);
+      recordFiles(db, closed, page, ["https://closed.invalid/secret-plan.pdf"]);
+      expect((await call("/api/admin/public", { as: who.admin, method: "PUT", body: { enabled: true, sites: [closed] } })).status).toBe(200);
+      expect((await call(`/api/public/files/${closed}`)).status).toBe(200);
+      saveHomePicture(join(dir, "screenshots"), closed, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+      expect((await call(`/api/public/picture/${closed}`)).status).toBe(200);
+
+      auth.setSitePassword(accounts, closed, { password: secret, origin: "https://closed.invalid" });
+      expect((await call(`/api/public/files/${closed}`)).status).toBe(404);
+      expect((await call(`/api/public/picture/${closed}`)).status).toBe(404);
+      for (const path of ["/api/public/summary", "/summary"]) expect(await (await call(path)).text()).not.toContain("secret-plan");
+      // Not even when an admin ticks the box again.
+      await call(`/api/sites/${closed}/settings`, { as: who.admin, method: "PUT", body: { fileNames: true } });
+      expect((await call(`/api/public/files/${closed}`)).status).toBe(404);
+      expect(await (await call(`/api/sites/${closed}/settings`, { as: who.viewer })).json()).toMatchObject({ passworded: true, fileNames: false });
+      for (const path of [`/api/sites/${closed}`, `/api/sites/${closed}/settings`, `/sites/${closed}/settings`, "/api/admin/audit", "/api/admin/system"]) expect(await (await call(path, { as: who.admin })).text(), path).not.toContain(secret);
+      expect(await (await put(who.admin, { remove: true })).json()).toEqual({ ok: true, on: false });
+      expect(JSON.stringify(auth.auditLog(accounts, { limit: 5 }))).toContain("site.password-removed");
+      auth.setSitePassword(accounts, closed, { password: secret, origin: "https://closed.invalid" });
+      auth.forgetSite(accounts, closed);
+      expect(auth.sitePassword(accounts, closed)).toBeNull();
+    } finally {
+      await call("/api/admin/public", { as: who.admin, method: "PUT", body: { enabled: true, sites: [siteA] } });
+      deleteSite(db, closed);
+    }
+  });
   it("lets an admin enter a site's webhook, shows it to nobody, and gives the button to admins only", async () => {
     const secret = "fedcba9876543210fedcba98";
     const put = (as: Who, body: unknown) => call(`/api/sites/${siteA}/rebuild-hook`, { as, method: "PUT", body });
