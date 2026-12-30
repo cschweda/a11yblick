@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { HAND_OVER, begin, handedOver } from "./hand-over.ts";
@@ -150,6 +151,7 @@ export function notYetAsked(failed: Read["failed"], places: readonly Place[], fi
   for (const f of findings) if (f.outcome !== "passed") for (const c of f.criteria) seen.add(`${f.nodePath ?? ""}\n${c}`);
   const alone: CrossFinding[] = [];
   const once = new Set<string>();
+  const lost = new Map<string, Read["failed"]>();
   let unplaced = 0;
   const ask = (f: Read["failed"][number], own: string[], at: { path: string; snippet: SnippetNode; landmark: string | null; inContent: boolean | null } | null): CrossFinding => {
     const check = `ibm-${f.rule}`;
@@ -180,8 +182,9 @@ export function notYetAsked(failed: Read["failed"], places: readonly Place[], fi
     if (!at.path || !at.snippet) {
       unplaced++;
       // Its element could not be found again, so nothing can say that the score or Needs review has it: a person is asked, once for the rule.
-      if (once.has(`${f.rule}\n`)) return;
-      once.add(`${f.rule}\n`);
+      const same = lost.get(f.rule);
+      if (same) return void same.push(f);
+      lost.set(f.rule, [f]);
       alone.push(ask(f, own, null));
       return;
     }
@@ -189,6 +192,8 @@ export function notYetAsked(failed: Read["failed"], places: readonly Place[], fi
     once.add(`${f.rule}\n${at.path}`);
     alone.push(ask(f, own, { path: at.path, snippet: at.snippet, landmark: at.landmark ?? null, inContent: at.inContent ?? null }));
   });
+  // All that the question is about, so that a pass falls when one more, or another, is reported (`passed_evidence`).
+  for (const f of alone) if (f.nodePath === null) f.evidence = createHash("sha256").update(JSON.stringify(lost.get(f.check.slice(4))!.map((l) => [l.path, l.message]).sort())).digest("hex").slice(0, 16);
   return { alone, unplaced };
 }
 

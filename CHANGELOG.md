@@ -20,6 +20,7 @@ An AI model from another vendor wrote 62 tests that try to make a score too high
 - **A page left to another scan is read after all when that scan is cancelled**, or the score says that something was left out.
 - **A question that stands from an earlier scan counts as waiting** though the newest scan had no answer for its check.
 - **A page whose stored result cannot be read whole counts as not read.**
+- **A failure marked as a false positive in an older result** no longer gives a pass either. An older result does not say whether an engine had passed the check, so the check is in no figure until the next scan.
 - **The command-line score of several pages stays under 100** when a check on one of them did not finish.
 
 The formula is the same.
@@ -32,7 +33,7 @@ The formula is the same.
 
 ### Scoring
 
-- **Marking a failure as a false positive no longer gives a pass that no engine gave.** When every failure of a check was marked in this way, the check counted as passed, even where no engine had passed it anywhere on the page. It is now in no figure, like a check that only a person could settle. Where an engine did pass it elsewhere on the page, it still counts as passed. The formula is the same. The rule applies to results of scans from this version on; an earlier result does not say whether an engine had passed the check.
+- **Marking a failure as a false positive no longer gives a pass that no engine gave.** When every failure of a check was marked in this way, the check counted as passed, even where no engine had passed it anywhere on the page. It is now in no figure, like a check that only a person could settle. Where an engine did pass it elsewhere on the page, it still counts as passed. The formula is the same. The rule applies to results of scans from this version on; an earlier result does not say whether an engine had passed the check (corrected in 1.0.101).
 
 ### Changed
 

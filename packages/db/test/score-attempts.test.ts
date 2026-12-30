@@ -6,7 +6,7 @@ import {
 import type { CrossCheck, Finding, NormalizedResult, Outcome, PageResult, PageStatus, Versions } from "@a11yblick/scan-core";
 import { askPerson } from "../../scan-core/src/own.ts";
 import {
-  cancelScan, claimElsewhere, crossFigures, elsewhereList, finishScan, frontierAdd, frontierClaim,
+  cancelScan, claimElsewhere, compareWithLedger, crossFigures, elsewhereList, finishScan, frontierAdd, frontierClaim,
   frontierDone, issueList, keepElsewhere, markIssue, measuredEnough, openDb, pageList, passMeasured,
   reviewGroups, reviewList, setPageAside, setScanState, setVerdict, siteOverview, siteScore, startScan, storePage,
   syncChecks, upsertSite, withdrawMeasured,
@@ -15,7 +15,7 @@ import type { StartScan } from "../src/index.ts";
 
 // Attempts to make a score too high. OpenAI's GPT-6.3 Astra wrote them for the
 // project on December 30, 2026, against version 1.0.100, and 30 of the 62
-// succeeded. What is expected here is what is right, since 1.0.101. Three
+// succeeded. What is expected here is what is right, since 1.0.101. Two
 // still succeed: they change the database by hand, to something that can be
 // read and is wrong, and the ledger is what tells of that (design §9.1). The
 // failure without an element is put right in the scanner, which now asks
@@ -493,14 +493,14 @@ attempt("Failure loses all its issue references", ({ db, scan, snap, issues }) =
   return [snap(), issues()];
 }, ["50 [1/1/0]", 1]);
 
-attempt("Missing noPass flag on a dismissed failure", ({ db, site, scan, mark, snap }) => {
+attempt("No word on whether an engine passed a dismissed failure", ({ db, site, scan, mark, snap }) => {
   scan({ "": page([imageFail, answer("button-name", "failed", "/button[1]", "button")]) });
   const id = Number(db.prepare("select id from issues where check_id='image-alt'").get()!.id);
   mark(id, "false-positive");
   const intact = snap();
-  db.exec(`update page_results set pairs=json_remove(pairs, '$."1.1.1".noPass')`);
+  db.exec(`update page_results set pairs=json_remove(pairs, '$."1.1.1".alsoPassed')`);
   return [intact, snap(), issueList(db, site).total];
-}, ["50 [1/1/0]", "66.7 [2/1/0]", 1]);
+}, ["50 [1/1/0]", "50 [1/1/0]", 1]);
 
 for (const [what, change, after] of [
   ["missing question list", `json_remove(pairs, '$."1.1.1".asks')`, "50 [1/0/1] review"],
@@ -625,3 +625,41 @@ attempt("A page stored after its paused scan was cancelled leaves nothing behind
   put(id, contrast(true)); // it was being read when the scan was paused
   return [items().map((r) => r.measured?.meets), snap(), db.prepare("select count(*) as n from review_before").get()!.n];
 }, [[false], "50 [1/0/1] review", 0]);
+
+it("the ledger tells of a list of questions that was emptied by hand", async () => {
+  const { db, site, scan } = fixture();
+  scan({ "": asked() });
+  expect(await compareWithLedger(db)).toMatchObject({ ok: true, same: 1 });
+  db.exec(`update page_results set pairs=json_set(pairs, '$."1.1.1".asks', json('[]')), left_open='[]'`);
+  expect(siteScore(db, site).score).toBe(100);
+  expect(await compareWithLedger(db)).toMatchObject({ ok: false, differing: 1, differ: [{ criteria: ["1.1.1"] }] });
+});
+
+it("a question that stands from an earlier scan is no difference to the ledger", async () => {
+  const { db, scan } = fixture();
+  scan({ "": ibmQuestion() });
+  scan({ "": page([], { crossCheck: null }) });
+  expect(await compareWithLedger(db)).toMatchObject({ ok: true, same: 1 });
+});
+
+attempt("A pass on what an earlier scan had measured falls with that scan, though a later one has written since", ({ db, start, put, scan, bulk, items, snap }) => {
+  scan({ "": contrast(false) });
+  const [a, b] = [start("full"), start("urls")];
+  put(a, contrast(true));
+  const accepted = bulk();
+  put(b, contrast(true));
+  finishScan(db, a, "cancelled");
+  finishScan(db, b, "cancelled");
+  return [accepted, items()[0]!.verdict, snap()];
+}, [1, "unreviewed", "50 [1/0/1] review"]);
+
+attempt("A second unplaced failure of the same rule opens an earlier pass again", ({ scan, items, decide, snap }) => {
+  const lost = (evidence: string) => page([imagePass], { crossCheck: { ...ibm, unplaced: 1, alone: [{ ...ibm.alone[0]!, nodePath: null, snippet: null, evidence }] } });
+  scan({ "": lost("one") });
+  decide(items()[0]!.id, "pass");
+  const passed = snap();
+  scan({ "": lost("one") });
+  const same = snap();
+  scan({ "": lost("two") });
+  return [passed, same, snap()];
+}, ["100 [2/0/0]", "100 [2/0/0]", "50 [1/0/1] review"]);

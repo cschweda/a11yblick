@@ -631,8 +631,8 @@ export interface Pair {
   outcome: CriterionOutcome;
   /** issues that fail this criterion on this page */
   issues: number[];
-  /** it failed, and no test passed it anywhere on the page: with the failure marked a false positive nothing is left to count. Not said in a result from before 1.0.100 */
-  noPass?: true;
+  /** it failed, and a test passed it elsewhere on the page: that is what is left when the failure is marked a false positive. Where this is not said, as in a result from before 1.0.101, nothing is */
+  alsoPassed?: true;
   /** the questions put to a person about it (review items); none in a result from before formula 5 */
   asks?: number[];
 }
@@ -643,7 +643,7 @@ function storeResult(db: Db, scanId: number, pageId: number, page: PageResult, i
   for (const row of score.criteria) {
     if (row.outcome === "notApplicable") continue;
     // Kept as what the tests alone say: a question beside a pass is in `asks`, and is counted with its verdict (count.ts).
-    pairs[row.criterion] = { outcome: row.outcome === "needsReview" && row.passed > 0 ? "passed" : row.outcome, issues: row.outcome === "failed" ? [...(issueIdsByCriterion.get(row.criterion) ?? [])].sort((a, b) => a - b) : [], ...(row.outcome === "failed" && !row.passed ? { noPass: true as const } : {}) };
+    pairs[row.criterion] = { outcome: row.outcome === "needsReview" && row.passed > 0 ? "passed" : row.outcome, issues: row.outcome === "failed" ? [...(issueIdsByCriterion.get(row.criterion) ?? [])].sort((a, b) => a - b) : [], ...(row.outcome === "failed" && row.passed > 0 ? { alsoPassed: true as const } : {}) };
   }
   db.prepare(
     "insert into page_results (page_id, scan_id, pairs, passed, failed, needs_review, not_applicable, comparison, images_unread, cross_check, pop_up, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
@@ -682,7 +682,7 @@ function onceEach(review: Finding[]): Finding[] {
     if (f.nodePath === null) whole.set(f.fingerprint!, one);
     out.push(one);
   }
-  for (const f of whole.values()) f.evidence ??= shownKey(engineNotes(f).map((n) => json([n.engine, n.rule, n.outcome, n.message])).sort());
+  for (const f of whole.values()) f.evidence ??= shownKey(f.rules.map((r) => json([r.engine, r.ruleId, r.outcome, r.message])).sort());
   return out;
 }
 

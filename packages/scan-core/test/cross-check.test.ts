@@ -46,6 +46,10 @@ describe("the cross-check by a third engine", () => {
     expect(got.alone).toHaveLength(1);
     expect(got.alone[0]).toMatchObject({ check: "ibm-img_alt_valid", nodePath: null, snippet: null, outcome: "needsReview", label: "ibm-only", criteria: ["1.1.1"], scored: true });
     expect(got.alone[0]!.fingerprint).toBeTruthy();
+    // One fewer, or another one, is another question to whoever passed it; the same ones are not.
+    const evidence = (list: typeof failed) => notYetAsked(list, list.map(() => ({ path: null })), [], map).alone[0]!.evidence;
+    expect(evidence([...failed].reverse())).toBe(got.alone[0]!.evidence);
+    expect(evidence(failed.slice(0, 1))).not.toBe(got.alone[0]!.evidence);
   });
 
   it("asks a person about a failure only it reports, with the element", async () => {

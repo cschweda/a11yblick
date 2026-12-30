@@ -26,20 +26,21 @@ export function forgetAsItWas(db: Db, scanId: number): void {
 
 /** The scan was cancelled or failed: every question it wrote to is as it was before. */
 export function putBackAsItWas(db: Db, scanId: number): void {
-  const rows = db.prepare("select b.id, b.item_id, b.was, (select n.id from review_before n where n.item_id = b.item_id and n.id > b.id order by n.id limit 1) as next from review_before b where b.scan_id = ? order by b.id").all(scanId) as { id: number; item_id: number; was: string; next: number | null }[];
+  const rows = db.prepare(`select b.id, b.item_id, b.was, n.id as next, n.was as then_was from review_before b
+    left join review_before n on n.id = (select min(l.id) from review_before l where l.item_id = b.item_id and l.id > b.id) where b.scan_id = ? order by b.id`).all(scanId) as { id: number; item_id: number; was: string; next: number | null; then_was: string | null }[];
   // A pass or a fail given meanwhile, by what only this scan had seen, is asked again; it says who had given it.
+  // What it had seen is on the item, or, where a later scan has written since, in what that one keeps.
+  const saw = (c: string) => `iif(?4 is null, ${c}, json_extract(?4, '$.${c}'))`;
   const again = db.prepare(`update review_items set reopened = case when verdict = 'pass' then json_object('by', reviewer, 'at', reviewed_at, 'scan', ?1, 'on', strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) else reopened end, verdict = 'unreviewed', reviewer = null, note = null, reviewed_at = null, basis = null, alike_less = null, passed_snippet = null, passed_evidence = null
-    where id = ?2 and verdict <> 'unreviewed' and reviewed_at is not json_extract(?3, '$.reviewed_at') and (${JUDGED_BY.map((c) => `${c} is not json_extract(?3, '$.${c}')`).join(" or ")})`);
+    where id = ?2 and verdict <> 'unreviewed' and reviewed_at is not json_extract(?3, '$.reviewed_at') and (${JUDGED_BY.map((c) => `${saw(c)} is not json_extract(?3, '$.${c}')`).join(" or ")})`);
   const value = (c: string) => (c === "last_seen_scan" ? `coalesce((select id from scans where id = json_extract(?1, '$.${c}')), ${c})` : c === "note_id" ? `(select id from engine_notes where id = json_extract(?1, '$.${c}'))` : `json_extract(?1, '$.${c}')`);
   const back = db.prepare(`update review_items set ${WRITTEN.map((c) => `${c} = ${value(c)}`).join(", ")} where id = ?2`);
   const handOn = db.prepare("update review_before set was = ? where id = ?");
   for (const row of rows) {
+    again.run(scanId, row.item_id, row.was, row.then_was);
     // A later scan has written to it since. If that one does not complete either, this is what it puts back.
     if (row.next !== null) handOn.run(row.was, row.next);
-    else {
-      again.run(scanId, row.item_id, row.was);
-      back.run(row.was, row.item_id);
-    }
+    else back.run(row.was, row.item_id);
   }
   db.prepare("delete from review_before where scan_id = ?").run(scanId);
   // What only this scan has seen was never asked by a result that counts.

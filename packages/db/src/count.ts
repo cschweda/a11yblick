@@ -44,7 +44,7 @@ export function counting(db: Db, siteId: number): Counting {
     if (pair.outcome === "notApplicable") return "other";
     if (pair.outcome === "needsReview") return "needsReview";
     if (pair.outcome === "failed" && !(pair.issues.length > 0 && pair.issues.every((id) => falsePositive.has(id)))) return "failed";
-    return open(pageId, criterion, pair) || (pair.outcome === "failed" && pair.noPass) ? "needsReview" : "passed";
+    return open(pageId, criterion, pair) || (pair.outcome === "failed" && !pair.alsoPassed) ? "needsReview" : "passed";
   };
   return { open, of, waits: (pageId, criterion, pair) => of(pageId, criterion, pair) === "needsReview" && open(pageId, criterion, pair) };
 }
