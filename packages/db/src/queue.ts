@@ -1,7 +1,7 @@
 import config from "../../../a11yblick.config.ts";
 import type { Db } from "./open.ts";
 import { transaction } from "./open.ts";
-import { finishScan, startScan } from "./store.ts";
+import { finishScan, leftNothing, startScan } from "./store.ts";
 import { frontierReleaseAll } from "./frontier.ts";
 import type { StartScan } from "./store.ts";
 
@@ -146,7 +146,7 @@ export function cancelScan(db: Db, scanId: number): boolean {
   return transaction(db, () => {
     const scan = db.prepare("select state from scans where id = ?").get(scanId) as { state: string } | undefined;
     if (!scan || !(ACTIVE_STATES as readonly string[]).includes(scan.state)) return false;
-    if (scan.state === "paused" || scan.state === "queued") db.prepare("update scans set state = 'cancelled', cancel_requested = 1, finished_at = ?, current_url = null where id = ?").run(now(), scanId);
+    if (scan.state === "paused" || scan.state === "queued") db.prepare("update scans set state = 'cancelled', cancel_requested = 1, finished_at = ?, current_url = null where id = ?").run(now(), scanId), leftNothing(db, scanId);
     else db.prepare("update scans set cancel_requested = 1 where id = ?").run(scanId);
     return true;
   });

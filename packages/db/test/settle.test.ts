@@ -191,21 +191,21 @@ describe("settling a score", () => {
     expect(settled("review", 2)).toMatchObject({ passed: 5, failed: 1, needsReview: 0 });
   });
 
-  it("keeps a page whose stored results cannot be read in the score's pages, and out of the image count", () => {
+  it("counts a page whose stored results cannot be read as not read, and leaves it out of the image count", () => {
     for (const bad of ["not json", "[]", "7"]) {
       const { db, site, scan, issue, item, settled } = rig();
       scan({ "/file": { image: "file" }, "/text": { image: "text" }, "/fails": { fails: ["1.4.3"] }, "/asks": { asks: ["2.4.7"] } });
       expect(imagePages(db, site).pages).toBe(2);
       db.prepare("update page_results set pairs = ? where page_id = (select id from pages where url like '%/file')").run(bad);
       markIssue(db, issue("check-1.4.3"), "false-positive", "It is decoration.");
-      expect(settled("review", 2)).toMatchObject({ pagesIncluded: 4 });
+      expect(settled("review", 2)).toMatchObject({ pagesIncluded: 3, pagesNotRead: 1 });
       expect(imagePages(db, site).pages).toBe(1);
       setVerdict(db, item("check-2.4.7"), "pass", "ada@example.org");
-      expect(settled("review", 3)).toMatchObject({ failed: 0, waiting: 1, held: "review" }); // the image question is still open
+      expect(settled("review", 3)).toMatchObject({ failed: 0, waiting: 1, held: "unread", provisional: true }); // the image question is still open
       setVerdict(db, item("image-of-text"), "pass", "ada@example.org");
       settled("review", 4);
       scan({ "/file": { status: "failed" }, "/text": { image: "text" } });
-      expect(settled("scan", 5)).toMatchObject({ pagesIncluded: 4 });
+      expect(settled("scan", 5)).toMatchObject({ pagesIncluded: 3, pagesNotRead: 1 });
       expect(imagePages(db, site).pages).toBe(0);
     }
   });

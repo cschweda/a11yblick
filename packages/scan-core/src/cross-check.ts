@@ -9,7 +9,7 @@ import { maskMessage, renderSnippet, shorten } from "./redact.ts";
 import { agent } from "./render.ts";
 import { levelOf, scoredCriteria } from "./rule-map.ts";
 import type { RuleMap } from "./rule-map.ts";
-import type { CrossCheck, CrossFinding, Finding, Outcome } from "./types.ts";
+import type { CrossCheck, CrossFinding, Finding, Outcome, SnippetNode } from "./types.ts";
 
 // A third engine, IBM's Equal Access Checker, run on the same page after the
 // score is settled (design §5.14). It is a second opinion, not a vote: it
@@ -140,6 +140,58 @@ const ourPath = (path: string) => path.replace(/\/(i?frame|object)(\[\d+\])(?=\/
 
 const NEVER = Symbol("too long");
 
+type Place = { path: string | null; snippet?: SnippetNode | null | undefined; landmark?: string | null; inContent?: boolean | null };
+/** What the third engine alone fails, as questions for a person. `places`: where the scanner found each element again, in the same order. */
+export function notYetAsked(failed: Read["failed"], places: readonly Place[], findings: readonly Finding[], map: RuleMap): Pick<CrossCheck, "alone" | "unplaced"> {
+  const rules = crossRules();
+  const scored = new Set(scoredCriteria(map).map((c) => c.id));
+  // Failures the score does not have and nobody is asked about yet.
+  const seen = new Set<string>();
+  for (const f of findings) if (f.outcome !== "passed") for (const c of f.criteria) seen.add(`${f.nodePath ?? ""}\n${c}`);
+  const alone: CrossFinding[] = [];
+  const once = new Set<string>();
+  let unplaced = 0;
+  const ask = (f: Read["failed"][number], own: string[], at: { path: string; snippet: SnippetNode; landmark: string | null; inContent: boolean | null } | null): CrossFinding => {
+    const check = `ibm-${f.rule}`;
+    return {
+      check,
+      nodePath: at?.path ?? null,
+      outcome: "needsReview",
+      label: "ibm-only",
+      foundBy: [],
+      engines: { alfa: "none", axe: "none" },
+      rules: [],
+      criteria: own,
+      level: levelOf(map, own),
+      scored: true,
+      snippet: at ? renderSnippet(at.snippet) : null,
+      landmark: at?.landmark ?? null,
+      inContent: at?.inContent ?? null,
+      fingerprint: fingerprint(check, at?.snippet ?? null, at?.landmark ?? null),
+      kind: null,
+      title: rules.get(f.rule)!.title,
+      message: f.message,
+    };
+  };
+  failed.forEach((f, i) => {
+    const at = places[i]!;
+    const own = rules.get(f.rule)!.criteria.filter((c) => scored.has(c));
+    if (!own.length) return;
+    if (!at.path || !at.snippet) {
+      unplaced++;
+      // Its element could not be found again, so nothing can say that the score or Needs review has it: a person is asked, once for the rule.
+      if (once.has(`${f.rule}\n`)) return;
+      once.add(`${f.rule}\n`);
+      alone.push(ask(f, own, null));
+      return;
+    }
+    if (own.some((c) => seen.has(`${at.path}\n${c}`) || seen.has(`\n${c}`)) || once.has(`${f.rule}\n${at.path}`)) return;
+    once.add(`${f.rule}\n${at.path}`);
+    alone.push(ask(f, own, { path: at.path, snippet: at.snippet, landmark: at.landmark ?? null, inContent: at.inContent ?? null }));
+  });
+  return { alone, unplaced };
+}
+
 /** Throws when it cannot be done; the caller goes on without it. */
 export async function crossCheck(page: Page, findings: Finding[], map: RuleMap, capMs: number = scanning.crossCheck.capMs): Promise<CrossCheck> {
   let timer: NodeJS.Timeout | undefined;
@@ -169,40 +221,7 @@ export async function crossCheck(page: Page, findings: Finding[], map: RuleMap, 
   for (const rule of read.passed) mark(rule, "passed");
   for (const rule of read.unsure) mark(rule, "unsure");
 
-  // Failures the score does not have and nobody is asked about yet.
-  const seen = new Set<string>();
-  for (const f of findings) if (f.outcome !== "passed") for (const c of f.criteria) seen.add(`${f.nodePath ?? ""}\n${c}`);
   const places = read.failed.length ? checkResolutions(await agent(page, "resolve", read.failed.map((f) => ({ ref: { kind: "alfa", path: ourPath(f.path) }, detail: true })), ""), read.failed.length) : [];
-  const alone: CrossFinding[] = [];
-  const once = new Set<string>();
-  let unplaced = 0;
-  read.failed.forEach((f, i) => {
-    const at = places[i]!;
-    const own = rules.get(f.rule)!.criteria.filter((c) => scored.has(c));
-    if (!own.length) return;
-    if (!at.path || !at.snippet) return void unplaced++;
-    if (own.some((c) => seen.has(`${at.path}\n${c}`) || seen.has(`\n${c}`)) || once.has(`${f.rule}\n${at.path}`)) return;
-    once.add(`${f.rule}\n${at.path}`);
-    const check = `ibm-${f.rule}`;
-    alone.push({
-      check,
-      nodePath: at.path,
-      outcome: "needsReview",
-      label: "ibm-only",
-      foundBy: [],
-      engines: { alfa: "none", axe: "none" },
-      rules: [],
-      criteria: own,
-      level: levelOf(map, own),
-      scored: true,
-      snippet: renderSnippet(at.snippet),
-      landmark: at.landmark ?? null,
-      inContent: at.inContent ?? null,
-      fingerprint: fingerprint(check, at.snippet, at.landmark ?? null),
-      kind: null,
-      title: rules.get(f.rule)!.title,
-      message: f.message,
-    });
-  });
+  const { alone, unplaced } = notYetAsked(read.failed, places, findings, map);
   return { version: CROSS_CHECK_VERSION, criteria, answers: read.answers, failures: read.failed.length, alone, unplaced };
 }

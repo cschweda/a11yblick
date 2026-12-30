@@ -6,6 +6,28 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.101] - 2026-12-30
+
+### Scoring
+
+An AI model from another vendor wrote 62 tests that try to make a score too high. 30 succeeded, each in an unusual situation. These are corrected:
+
+- **A cancelled or failed scan leaves the questions under Needs review as it found them.** Before, what it had seen stayed, and a later pass or scan could build on it.
+- **A pass for a group covers exactly the pages that were shown.** If a page has joined the group since, the app asks to load the list again.
+- **Third-party content shown on a page needs a person** when only the third engine reports a failure in it, or when a part of its test did not finish.
+- **A failure that only the third engine reports, on an element that could not be found again, is put to a person.**
+- **A second question about no particular element opens an earlier pass again.**
+- **A page left to another scan is read after all when that scan is cancelled**, or the score says that something was left out.
+- **A question that stands from an earlier scan counts as waiting** though the newest scan had no answer for its check.
+- **A page whose stored result cannot be read whole counts as not read.**
+- **The command-line score of several pages stays under 100** when a check on one of them did not finish.
+
+The formula is the same.
+
+### Security
+
+- The Security page has a record of these tests. The tests are now part of the app's own (`packages/db/test/score-attempts.test.ts`).
+
 ## [1.0.100] - 2026-12-30
 
 ### Scoring

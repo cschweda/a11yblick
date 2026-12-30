@@ -1482,6 +1482,8 @@ function reviewWhere(db: Db, siteId: number, filter: ReviewFilter, named = Boole
 /** What a verdict on one item rests on, and whether it was judged. A scan or another person can change it while someone looks at the list. */
 const SEEN = ["verdict", "reviewer", "agreement", "snippet", "measured", "focus_seen", "image_text", "picture", "evidence", "too_wide"] as const;
 const seenOf = (r: Record<(typeof SEEN)[number], string | null>): string => shownKey(SEEN.map((column) => JSON.stringify(r[column])));
+/** The items that are the same as this one, itself among them: a group as it stands now. */
+const groupSeen = (db: Db, id: number, own: string): string => shownKey([own, ...(db.prepare(`select r.id from review_items g join review_items r on ${sameAs} where g.id = ? order by r.id`).all(id) as { id: number }[]).map((r) => String(r.id))]);
 
 const REVIEW_ORDER = "r.check_id, p.url, r.id";
 
@@ -1560,7 +1562,7 @@ export function reviewGroups(db: Db, siteId: number, filter: ReviewFilter = {}):
   if (groups.length === 0) return { ...counted, rows: [] };
   const rows = new Map(reviewRows(db, `r.id in (${groups.map(() => "?").join(", ")})`, groups.map((g) => g.id)).map((r) => [r.id, r]));
   const pages = db.prepare(`select distinct p.id, p.url from review_items g join review_items r on ${sameAs} join pages p on p.id = r.page_id where g.id = ? order by p.url limit ?`);
-  return { ...counted, rows: groups.map((g) => ({ ...rows.get(g.id)!, items: g.items, pagesTotal: g.pages, pages: pages.all(g.id, config.crawl.reviewPagesShown) as { id: number; url: string }[] })) };
+  return { ...counted, rows: groups.map((g) => ({ ...rows.get(g.id)!, shown: groupSeen(db, g.id, rows.get(g.id)!.shown), items: g.items, pagesTotal: g.pages, pages: pages.all(g.id, config.crawl.reviewPagesShown) as { id: number; url: string }[] })) };
 }
 
 /**
@@ -1621,7 +1623,11 @@ export function setVerdict(db: Db, itemId: number, verdict: "unreviewed" | "pass
   const others = () => options.ownOnly && db.prepare(`select 1 from review_items where ${which.replace("?", "?1")} and verdict <> 'unreviewed' and reviewer is not ?2 limit 1`).get(itemId, reviewer);
   const done = judged(db, item.site_id, verdict === "unreviewed" ? `a verdict in Needs review was taken back` : `a result in Needs review was judged a ${verdict}`, () => {
     if (others()) throw new Error("Another person gave this verdict. Only they or an admin can change it.");
-    if (options.shown !== undefined) sameAsShown(seenOf(db.prepare(`select ${SEEN.join(", ")} from review_items where id = ?`).get(itemId) as Parameters<typeof seenOf>[0]), options.shown);
+    if (options.shown !== undefined) {
+      const own = seenOf(db.prepare(`select ${SEEN.join(", ")} from review_items where id = ?`).get(itemId) as Parameters<typeof seenOf>[0]);
+      // For a whole group: also that no page has joined it, or taken another's place, since it was shown.
+      sameAsShown(options.everywhere ? groupSeen(db, itemId, own) : own, options.shown);
+    }
     return verdict === "unreviewed"
       ? db.prepare(`update review_items set verdict = 'unreviewed', reviewer = null, note = null, reviewed_at = null, basis = null, passed_evidence = null where ${which}`).run(itemId)
       : // A pass covers what was there: when a scan finds something else in a closed part, it falls (§5.16).
