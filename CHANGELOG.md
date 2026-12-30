@@ -6,6 +6,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.94] - 2026-12-30
+
+### Changed
+
+- **“Download every open issue on every site” is off while a scan is running, paused or waiting,** and says why. The file then always has the finished results of every site, never some from before a scan and some from the middle of one. The server refuses it as well, so a screen left open cannot get round this. Each site’s own downloads are unchanged.
+
 ## [1.0.93] - 2026-12-30
 
 ### Added

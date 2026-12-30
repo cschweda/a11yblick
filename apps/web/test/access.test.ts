@@ -1225,6 +1225,33 @@ describe("roles", () => {
     expect(JSON.stringify(backup)).not.toContain(dir);
   });
 
+  it("the file of every site’s issues is refused while a scan of one of them is unfinished, and the button says why", async () => {
+    const unfinished = db.prepare("select id, state from scans where state not in ('completed', 'failed', 'cancelled')").all() as { id: number; state: string }[];
+    const requests = db.prepare("select id from scan_requests where state = 'queued'").all() as { id: number }[];
+    const setScan = db.prepare("update scans set state = ? where id = ?");
+    const setRequest = db.prepare("update scan_requests set state = ? where id = ?");
+    for (const { id } of unfinished) setScan.run("cancelled", id);
+    for (const { id } of requests) setRequest.run("cancelled", id);
+    const file = async (as: Who) => (await call("/api/export/report.csv", { as })).status;
+    const button = async () => /<button[^>]*aria-disabled="true"[^>]*>(?:(?!<\/button>).)*Download every open issue on every site/s.test(await (await call("/", { as: who.viewer })).text());
+    try {
+      expect([await file(who.viewer), await file(who.editor), await button()]).toEqual([200, 200, false]);
+      for (const state of ["scanning", "paused", "queued"]) {
+        const scan = db.prepare("insert into scans (site_id, type, trigger, state, started_at, versions, engine_versions, rule_map_version, formula_version) values (?, 'full', 'user', ?, ?, '{}', '', '', '')").run(siteB, state, new Date().toISOString()).lastInsertRowid;
+        const refused = await call("/api/export/report.csv", { as: who.viewer });
+        expect([refused.status, await refused.text()], state).toEqual([409, expect.stringContaining("no scan is running or waiting")]);
+        expect(await button(), state).toBe(true);
+        // An editor's file does not have that site, and a site's own file is not held back.
+        expect(await file(who.editor), state).toBe(200);
+        expect((await call(`/api/sites/${siteB}/export/report.csv`, { as: who.viewer })).status, state).toBe(200);
+        db.prepare("delete from scans where id = ?").run(scan);
+      }
+    } finally {
+      for (const { id, state } of unfinished) setScan.run(state, id);
+      for (const { id } of requests) setRequest.run("queued", id);
+    }
+  });
+
   it("four roles: an auditor downloads what they read, and an admin does everything but people, the public summary, and deleting a site", async () => {
     expect((await call(`/api/sites/${siteA}/issues`, { as: who.viewer })).status).toBe(200);
     for (const file of ["report", "issues", "pages", "success-criteria", "needs-review"]) {
@@ -1237,8 +1264,6 @@ describe("roles", () => {
     const onPaper = (await report.json()) as { preparedBy: object; criteria: unknown[]; pages: unknown[] };
     expect(Object.keys(onPaper.preparedBy).sort()).toEqual(["email", "name"]);
     expect(Array.isArray(onPaper.criteria) && Array.isArray(onPaper.pages)).toBe(true);
-    expect((await call("/api/export/report.csv", { as: who.viewer })).status).toBe(200);
-    expect((await call("/api/export/report.csv", { as: who.editor })).status).toBe(200);
     // Third-party content on every site: those this account may see, and nobody signed out.
     const seen = (await (await call("/api/third-party", { as: who.editor })).json()) as { sites: { id: number }[] };
     expect(seen.sites.map((s) => s.id)).toEqual([siteA]);

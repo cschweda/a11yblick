@@ -85,6 +85,16 @@ export const scansWaitingFor = (db: Db, by: string): number => (db.prepare("sele
 /** Scans that wait for a place, over all sites: requests, and scans resumed after a pause. */
 export const scansWaiting = (db: Db): number => (db.prepare("select (select count(*) from scan_requests where state = 'queued') + (select count(*) from scans where state = 'queued') as n").get() as { n: number }).n;
 
+/**
+ * Sites with a scan that runs, is paused or waits: `sites`, or every site when
+ * null. A file over all sites is not given out while there is one, as it would
+ * mix results from before a scan with results from after it.
+ */
+export function sitesBetweenScans(db: Db, sites: readonly number[] | null): number {
+  const rows = db.prepare(`select site_id as id from scans where state in (${ACTIVE}) union select site_id from scan_requests where state = 'queued'`).all() as { id: number }[];
+  return rows.filter((r) => sites === null || sites.includes(r.id)).length;
+}
+
 /** Ask for a scan. Never drops one that waits. Throws when the person has as many waiting as one may have. */
 export function requestScan(db: Db, siteId: number, input: RequestInput): Requested {
   return transaction(db, () => {

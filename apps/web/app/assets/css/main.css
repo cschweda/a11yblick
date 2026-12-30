@@ -485,7 +485,11 @@ table.t .url { overflow-wrap: anywhere; min-width: 14rem; }
 .download:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .download[data-small] { min-height: 2rem; padding: 0.2rem 0.3rem 0.2rem 0.55rem; font-size: 0.8125rem; gap: 0.45rem; }
 .download[data-small] .download-kind { padding: 0.15rem 0.35rem; }
-.filters .download { margin-left: auto; }
+.filters > .download, .filters > .download-off { margin-left: auto; }
+.download-off { max-width: 26rem; }
+.download-off p { margin: 0.4rem 0 0; }
+.download[aria-disabled], .download[aria-disabled]:hover { background: transparent; color: var(--muted); border: 2px dashed var(--muted); cursor: not-allowed; }
+.download[aria-disabled] .download-kind, .download[aria-disabled]:hover .download-kind { background: transparent; color: var(--muted); border: 1px solid var(--muted); }
 .error { border-left: 3px solid var(--fail); padding: 0.25rem 0 0.25rem 1rem; font-weight: 550; }
 
 /* Notes: the words exactly as they were pasted, line breaks and all. */
