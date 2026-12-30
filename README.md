@@ -201,6 +201,20 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 
 Faults found outside a red team and blue team audit, for example by an automated review of new code.
 
+**December 30, 2026: The picture an admin can supply for a site** (version 1.0.93, commit `23b39c3c`, committed December 30, 2026 at 15:39 UTC)
+
+1 findings: 1 fixed, 0 mitigated, 0 accepted, 0 still open.
+
+Version 1.0.93 lets an admin supply a picture for a site, which anyone can see on the public summary. It is the first file that the app accepts from a person, so it was attacked on a local copy before its release. No attack stored anything but a picture, or changed another site.
+
+The attacks used web pages, drawings with program code and other files in place of a picture, 30,000 damaged pictures, requests without a sign-in, from another website and from people who are not admins, and 2,000 uploads over 50 connections. All 2,000 were answered, and the health check answered within 39 milliseconds meanwhile. Information that a camera or a program adds to a picture, such as a place or a name, is removed before it is stored.
+
+One small point was found and corrected before the release. The app cannot judge what a picture shows: an admin has to leave out private information. The running instance was not attacked.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | Informational | **The public summary could describe the picture before the last change.** For up to five seconds after a picture was supplied or removed, the public summary could still say that it was, or was not, taken by a scan. The picture itself changed at once. No released version had this. | The kept copy of the public summary is made again whenever a picture is supplied, replaced or removed. A test checks it. | Fixed |
+
 **December 30, 2026: The public page of each site** (version 1.0.92, commit `4295ab8c`, committed December 30, 2026 at 14:18 UTC)
 
 2 findings: 2 fixed, 0 mitigated, 0 accepted, 0 still open.
