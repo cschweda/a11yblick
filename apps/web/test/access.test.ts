@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { cancelRequest, recordElsewhere, recordFiles, auth, createSite, deleteSite, finishScan, openDb, requestScan, saveHomePicture, saveProofPicture, startScan, storePage } from "@a11yblick/db";
+import { cancelRequest, recordElsewhere, recordFiles, auth, createSite, deleteSite, finishScan, holdScan, openDb, requestScan, saveHomePicture, saveProofPicture, startScan, storePage } from "@a11yblick/db";
 import { loadRuleMap } from "@a11yblick/scan-core";
 import config from "../../../a11yblick.config.ts";
 import type { Db } from "@a11yblick/db";
@@ -769,8 +769,11 @@ describe("roles", () => {
       const scan = startScan(db, closed, { type: "full", trigger: "user", versions: { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: "1" } as never, pagesFound: 1, state: "scanning" });
       expect((await put(who.admin, { remove: true })).status).toBe(409);
       expect(auth.sitePassword(accounts, closed)).not.toBeNull();
+      // Cancelled, but the scanner is still on its last page.
+      holdScan(db, scan, true);
       finishScan(db, scan, "cancelled");
-      auth.setPublicSettings(accounts, {});
+      expect((await put(who.admin, { remove: true })).status).toBe(409);
+      holdScan(db, scan, false);
       expect(await (await put(who.admin, { remove: true })).json()).toEqual({ ok: true, on: false });
       expect(JSON.stringify(auth.auditLog(accounts, { limit: 5 }))).toContain("site.password-removed");
       // Taking the password away publishes nothing that was read behind it.

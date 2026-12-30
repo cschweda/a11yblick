@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
   if (body.remove === true) {
     if (!auth.sitePassword(accounts, siteId)) return { ok: true, on: false };
     // A scan under way still reads the site from the inside: what it finds must not pass for public.
-    if (lib.siteStatus(db, siteId).current) return fail(409, "A scan of this site is running. Remove the password when it has finished, or cancel the scan first.");
+    if (lib.siteStatus(db, siteId).current || lib.scannerAtWork(db, siteId)) return fail(409, "A scan of this site is running, or has not quite ended. Remove the password when it has finished. If you have just cancelled it, try again in a minute.");
     auth.endSitePassword(accounts, siteId);
     await record(event, "site.password-removed", `site:${siteId}`);
   } else {

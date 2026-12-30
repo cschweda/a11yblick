@@ -19,7 +19,7 @@
           "severity": "Medium",
           "title": "Removing the password would have made public what was read behind it",
           "finding": "While a password is saved, the public summary shows no scan’s picture of the site and names none of its files. Removing the password lifted that at once, for information that scans had read behind it. No released version had this.",
-          "mitigation": "After removal, the files stay unnamed until an admin allows it, the site’s pages leave the Proof page, and the picture waits for a new scan. The password cannot be removed while a scan of the site runs. A test checks each.",
+          "mitigation": "After removal, the files stay unnamed until an admin allows it, the site’s pages leave the Proof page, and the picture waits for a new scan. The password cannot be removed while a scanner works on the site, and a scanner keeps no picture once it is removed. Tests check this.",
           "status": "Fixed",
           "where": "packages/db/src/auth.ts"
         },

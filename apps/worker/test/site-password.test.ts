@@ -1,7 +1,9 @@
 import { createServer } from "node:http";
 import type { IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import * as lib from "@a11yblick/db";
 import { passHeader } from "@a11yblick/scan-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -14,6 +16,8 @@ import type { Rig } from "./helpers.ts";
 const COOKIE = "nf_visitor=inside.a-b_c==";
 let password = "open sesame & more";
 let failing = 0;
+/** what happens as the home page is asked for from the inside */
+let atHome = () => {};
 const posts: string[] = [];
 const paths: string[] = [];
 const strangers: IncomingMessage[] = [];
@@ -37,6 +41,7 @@ const site = createServer((request, response) => {
   if (!(request.headers.cookie ?? "").includes(COOKIE)) return void response.writeHead(401, { "content-type": "text/html" }).end("<!doctype html><html lang=en><title>Password Protection</title><form method=post><input type=password name=password aria-label=Password><button>Submit</button></form>");
   paths.push(`${request.method} ${path}`);
   const page = (title: string, more = "") => response.writeHead(200, { "content-type": "text/html" }).end(`<!doctype html><html lang="en"><title>${title}</title><main><h1>${title}</h1>${more}<p id="seen"></p><script>document.getElementById("seen").textContent = "scripts see: [" + document.cookie + "]"; document.title += document.cookie ? " LEAK" : "";</script></main></html>`);
+  if (path === "/") atHome();
   if (path === "/") return void page("Home", `<p><a href="/two">Two</a> <a href="/plan.pdf">Plan</a> <img alt="" src="http://localhost:${(stranger.address() as AddressInfo).port}/x.gif"></p>`);
   if (path === "/two" || path === "/listed") return void page(path.slice(1));
   if (path === "/robots.txt") return void response.writeHead(200, { "content-type": "text/plain" }).end(`Sitemap: http://${request.headers.host}/sitemap.xml`);
@@ -128,6 +133,26 @@ describe("a site behind one password", () => {
     await r.worker({ passTimes: times }).drain();
     expect(last()).toMatchObject({ state: "paused", pause_reason: expect.stringContaining("No password is saved for this site’s address") });
     expect(posts).toHaveLength(before);
+  });
+
+  it("keeps no picture that it took from the inside once the password is removed, even in the middle of a page", { timeout: 90_000 }, async () => {
+    const shots = mkdtempSync(join(tmpdir(), "a11yblick-pass-"));
+    const pictured = async () => {
+      lib.syncPasses(r.db, [id]);
+      lib.requestScan(r.db, id, { type: "full", trigger: "user", by: "test" });
+      await r.worker({ passTimes: times, shots }).drain();
+      return lib.homePictureAt(shots, id) !== null;
+    };
+    try {
+      atHome = () => lib.syncPasses(r.db, []);
+      expect(await pictured()).toBe(false);
+      atHome = () => {};
+      r.db.exec("update scans set state = 'cancelled' where state not in ('completed', 'cancelled', 'failed')");
+      expect(await pictured()).toBe(true);
+    } finally {
+      atHome = () => {};
+      rmSync(shots, { recursive: true, force: true });
+    }
   });
 
   it("without an answer from the web app the scan is paused, not run on the password page", { timeout: 60_000 }, async () => {

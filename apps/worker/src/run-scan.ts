@@ -1,5 +1,5 @@
 import config from "../../../a11yblick.config.ts";
-import { alert, finishScan, recordElsewhere, recordFiles, transaction, pruneSite, hasProofPicture, homePictureAt, isHome, saveFocus, saveUnread, saveHomePicture, saveProofPicture, saveShot, frontierClaim, frontierDone, frontierRelease, frontierReleaseAll, frontierSkip, notePage, setScanState, storeModuleRun, storePage, syncChecks, syncPagesFound, versionsChanged } from "@a11yblick/db";
+import { alert, finishScan, passNeeded, recordElsewhere, recordFiles, transaction, pruneSite, hasProofPicture, homePictureAt, isHome, saveFocus, saveUnread, saveHomePicture, saveProofPicture, saveShot, frontierClaim, frontierDone, frontierRelease, frontierReleaseAll, frontierSkip, notePage, setScanState, storeModuleRun, storePage, syncChecks, syncPagesFound, versionsChanged } from "@a11yblick/db";
 import type { Db, FrontierRow, SiteRow } from "@a11yblick/db";
 import { runModules } from "@a11yblick/module-api";
 import type { Module } from "@a11yblick/module-api";
@@ -132,6 +132,9 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
       finishScan(db, scanId, "cancelled");
       return "cancelled";
     }
+    // Read from behind a password, at any time in this scan: once that password is removed, no picture is kept of it.
+    let inside = pass !== null;
+    const leftBehind = () => inside && !passNeeded(db, site.id);
     const { robots, notes } = await discover(db, scan, site, { ...options.net, ...(pass ? { pass } : {}), stop: () => Boolean(options.stopping?.()) || read().cancel_requested === 1 });
     const rules = rulesFor(site, robots);
     for (const note of notes) log({ event: "discovery", scanId, note });
@@ -165,7 +168,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
 
     // A picture that cannot be kept (a full disk) is no reason to lose anything else.
     const keepHome = (jpeg: Buffer | undefined) => {
-      if (!options.shots || !jpeg) return;
+      if (!options.shots || !jpeg || leftBehind()) return;
       try {
         saveHomePicture(options.shots, site.id, jpeg);
       } catch (error) {
@@ -258,7 +261,7 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
           saveShot(db, options.shots, site.id, stored.pageId, scanId, page.screenshot);
           saveFocus(options.shots, site.id, stored.pageId, page.focus ?? []);
           saveUnread(options.shots, site.id, stored.pageId, [...(page.imageText?.pictures ?? []), ...(page.tooWide?.pictures ?? [])]);
-          if (page.cleanPicture) saveProofPicture(options.shots, site.id, stored.pageId, page.cleanPicture);
+          if (page.cleanPicture && !leftBehind()) saveProofPicture(options.shots, site.id, stored.pageId, page.cleanPicture);
         } catch (error) {
           options.log?.({ event: "screenshot-not-kept", scanId, url: row.url, error: error instanceof Error ? error.message : String(error) });
         }
@@ -345,8 +348,10 @@ export async function runScan(options: RunOptions, scanId: number): Promise<Scan
         if (options.pass) {
           try {
             const now = await options.pass(site, () => over() || end !== null);
-            if (now) pageOptions.cookies = cookiesOf(now);
-            else delete pageOptions.cookies;
+            if (now) {
+              inside = true;
+              pageOptions.cookies = cookiesOf(now);
+            } else delete pageOptions.cookies;
           } catch (error) {
             if (end || error instanceof PassStopped) continue;
             if (!(error instanceof PassRefused)) throw error;
