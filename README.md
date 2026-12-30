@@ -203,7 +203,7 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 
 Faults found outside a red team and blue team audit, for example by an automated review of new code.
 
-**December 30, 2026: Scanning a site that opens with one shared password** (version 1.0.96, commit `d29faa99`, committed December 30, 2026 at 18:18 UTC)
+**December 30, 2026: Scanning a site that opens with one shared password** (version 1.0.96, commit `6db1979d`, committed December 30, 2026 at 18:27 UTC)
 
 4 findings: 2 fixed, 0 mitigated, 2 accepted (03, 04), 0 still open.
 

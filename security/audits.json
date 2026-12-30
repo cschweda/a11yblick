@@ -6,8 +6,8 @@
       "date": "2026-12-30",
       "title": "Scanning a site that opens with one shared password",
       "version": "1.0.96",
-      "fixed": "d29faa99",
-      "fixedAt": "2026-12-30T18:18:29Z",
+      "fixed": "6db1979d",
+      "fixedAt": "2026-12-30T18:27:39Z",
       "brief": [
         "Version 1.0.96 can scan a site that asks every visitor for the same password. The app then holds a password for another website, so the feature was attacked on a local copy before its release. No attack obtained the password, or had it or the visitor’s cookie sent to another address.",
         "The scanner opens pages that the app’s makers did not write, so it is never given the password. The app signs in, and the scanner receives only the cookie that any visitor has after entering the password. The tests tried a redirect after sign-in, a picture from another server, a script that reads cookies, altered addresses, a changed site address in the scan database, private network addresses, a wrong password, and a scanner that asked for a sign-in without pause.",
