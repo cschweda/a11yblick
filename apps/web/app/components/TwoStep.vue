@@ -93,7 +93,7 @@ async function copy() {
             <form class="form" @submit.prevent="gotCodes('confirm')">
               <div class="field">
                 <label for="two-first">The 6-digit code the app shows now</label>
-                <input id="two-first" v-model="code" class="inp" inputmode="numeric" autocomplete="one-time-code" required maxlength="10" aria-describedby="two-first-hint" />
+                <CodeBoxes id="two-first" v-model="code" describedby="two-first-hint" />
                 <p id="two-first-hint" class="hint">It changes every 30 seconds. {{ state?.on ? "Your old phone’s codes work until then, and stop after it." : "" }} Your other sessions are signed out.</p>
               </div>
               <div style="display: flex; flex-wrap: wrap; gap: 0.75rem">
