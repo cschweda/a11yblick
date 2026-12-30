@@ -200,6 +200,21 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 
 Faults found outside a red team and blue team audit, for example by an automated review of new code.
 
+**December 30, 2026: The public page of each site** (version 1.0.92, commit `4295ab8c`, committed December 30, 2026 at 14:18 UTC)
+
+2 findings: 2 fixed, 0 mitigated, 0 accepted, 0 still open.
+
+Version 1.0.92 gives each site on the public summary a public page of its own, so that a website can link to its result. The page was attacked on a local copy before its release. No attack found anything on it that is not on the public summary, and none changed anything.
+
+The attacks used 21 altered addresses, six kinds of request other than an ordinary one, a site name made of program code, a short name made of program code, and 2,000 requests over 100 connections. A site that is not on the summary answered as one that does not exist. All 2,000 requests were answered, and the health check answered within 59 milliseconds meanwhile.
+
+Two small points were found and corrected before the release. Neither had exposed or changed any information. The running instance was not attacked.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | Low | **Made-up addresses wrote error traces to the server’s log.** Each request for a page of a site that does not exist wrote several lines to the server’s log. Anyone can make up such addresses, so the log could have been filled, and useful entries made hard to find. No released version had the new pages. | An address that does not exist is answered with “not found” and writes no error trace. Faults of the server itself are still written. | Fixed |
+| 02 | Informational | **Public pages answered requests that were not for reading.** The public pages also answered requests of the kinds meant for sending or deleting information. They ignored what was sent, changed nothing and returned the ordinary page. This was so in released versions up to 1.0.91. | The public pages answer requests to read, and no others. A test sends the other kinds. | Fixed |
+
 **December 29, 2026: Checking stored results against the scan ledger** (version 1.0.79, commit `fd1d21c1`, committed December 29, 2026 at 15:28 UTC)
 
 8 findings: 7 fixed, 1 mitigated (01), 0 accepted, 0 still open.
