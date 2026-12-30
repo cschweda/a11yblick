@@ -74,6 +74,7 @@ onMounted(() => {
 onBeforeUnmount(() => stopRebuild?.());
 
 const total = computed(() => o.value.score.passed + o.value.score.failed + o.value.score.waiting);
+const history = computed(() => o.value.trend.map((p) => ({ at: p.at, score: p.score, tools: p.versionChange })));
 const markers = computed(() => o.value.trend.map((p, i) => (p.versionChange ? i : -1)).filter((i) => i >= 0));
 // The newest of each kind: a person's decisions, however many, never push a change of the rule out of the list.
 const changes = computed(() => {
@@ -122,9 +123,8 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
           <div style="margin-top: 1.75rem; max-width: 40rem">
             <h3 class="label">The score over time</h3>
             <TrendLine :points="o.trend" :markers="markers" :height="84" figures />
-            <p class="small muted" style="margin-top: 0.4rem">
-              One dot for each time the score was settled, oldest to newest.<template v-if="markers.length"> A dashed line marks a change of engine, rule map or formula: a step there is the tools moving, not the site.</template>
-            </p>
+            <ScoreLines :points="history" open />
+            <p class="small muted" style="margin-top: 0.4rem">One dot for each time the score was settled, oldest to newest.</p>
           </div>
       </section>
       <div class="panelstack">

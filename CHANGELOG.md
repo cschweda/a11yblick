@@ -6,6 +6,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.99] - 2026-12-30
+
+### Changed
+
+- **The dotted lines on a score’s chart are numbered and explained.** Each marks the first score after the way of testing or scoring was changed. Below the chart stand the date, the score before and after, what was changed and why, with a link to the formula where it was one. This is on every site’s overview, on the public summary and on each site’s public page, which had no lines until now. No score changes.
+
 ## [1.0.98] - 2026-12-30
 
 ### Added

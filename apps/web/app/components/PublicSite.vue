@@ -49,7 +49,8 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
         <template v-if="site.first && moved(site.change)">
           <p class="pub-change"><span v-if="moved(site.change)!.mark" aria-hidden="true">{{ moved(site.change)!.mark }}&nbsp;</span>{{ moved(site.change)!.word }}</p>
           <p class="muted">from {{ site.first.score.toFixed(1) }} on <AppTime :at="site.first.at" :format="sameDay(site.first.at, site.trend.at(-1)?.at) ? 'full' : 'date'" /> to {{ fmtScore(site.score) }} now.</p>
-          <TrendLine :points="site.trend" table-elsewhere :height="whole ? 180 : 56" figures :label="`${site.name}: score`" />
+          <TrendLine :points="site.trend" table-elsewhere :markers="site.trend.flatMap((p, i) => (p.tools ? [i] : []))" :height="whole ? 180 : 56" figures :label="`${site.name}: score`" />
+          <ScoreLines :points="site.trend" :name="site.name" :open="whole" />
         </template>
         <template v-else-if="site.trend.length === 1">
           <p class="pub-change">One score so far</p>
@@ -63,7 +64,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
           <p class="pub-change">Not known now</p>
           <p class="muted">The site has no score at the moment, so there is nothing to compare its earlier scores with.</p>
         </template>
-        <p v-if="site.scoredSince && !since" class="small muted">The way of scoring changed on <AppTime :at="site.scoredSince" format="date" />. Earlier scores are not shown, because they cannot be compared with these.</p>
+        <p v-if="site.scoredSince && !since" class="small muted">The way of scoring changed on <AppTime :at="site.scoredSince" format="date" /> (<NuxtLink to="/technical#formulas">what changed, and why</NuxtLink>). Earlier scores are not shown, because they cannot be compared with these.</p>
       </div>
       <div v-if="site.picture">
         <img v-if="site.picture" class="homepic pub-pic" :src="site.picture" :alt="site.pictureSuppliedAt ? `A picture of ${site.name}` : `The home page of ${site.name}`" width="1280" height="800" loading="lazy" />

@@ -23,6 +23,8 @@ export interface Formula {
   since: string;
   release: string;
   rule: string;
+  /** what this version changed, for someone who sees only its line on a chart */
+  what: string;
   why: string;
   score: (t: Tally) => number;
 }
@@ -38,6 +40,7 @@ export const FORMULAS: Formula[] = [
     since: "2026-12-18",
     release: "Before the first release",
     rule: "The checks passed, divided by the checks passed and failed, out of 100. A check counted as passed when something on the page passed it and nothing failed it.",
+    what: "The score is the checks passed, divided by the checks passed and failed.",
     why: "The first version.",
     score: early,
   },
@@ -46,6 +49,7 @@ export const FORMULAS: Formula[] = [
     since: "2026-12-20",
     release: "Version 0.1.0",
     rule: "As formula 1. If any check failed, the score is 99.9 at most.",
+    what: "If any check failed, the score is 99.9 at most.",
     why: "One failure in 2,000 checks is 99.95, which was rounded to 100.0. A site with a failure could therefore show 100.",
     score: (t) => atMost(early(t), t.failed > 0),
   },
@@ -54,6 +58,7 @@ export const FORMULAS: Formula[] = [
     since: "2026-12-25",
     release: "Version 1.0.31",
     rule: "As formula 2. The score is also 99.9 at most while a question waits for a person, a person has judged one a failure, or a page could not be read.",
+    what: "100 is given only when nothing is left to do: no question waits for a person, none was judged a failure, and every page could be read.",
     why: "A site could show 100 while work was left. Since this version, 100 means that nothing is left to do.",
     score: (t) => atMost(early(t), t.failed + open(t) > 0),
   },
@@ -62,6 +67,7 @@ export const FORMULAS: Formula[] = [
     since: "2026-12-25",
     release: "Version 1.0.34",
     rule: "As formula 3. The score is also 99.9 at most while a page opened with a box in front of it that switched the rest of the page off.",
+    what: "The score is 99.9 at most while a page opened with a box in front of it that switched the rest of the page off.",
     why: "The engines pass over some or all of what is behind such a box, so the page was not fully tested.",
     score: (t) => atMost(early(t), t.failed + open(t) > 0),
   },
@@ -70,6 +76,7 @@ export const FORMULAS: Formula[] = [
     since: "2026-12-25",
     release: "Version 1.0.35",
     rule: "As formula 4. A check with an open question no longer counts as passed, even if something on the page passed it. It was left out of the calculation until a person had judged every question about it a pass.",
+    what: "A check with an open question no longer counted as passed. It was left out of the calculation until a person had judged it.",
     why: "A result that nobody has confirmed was being counted as a pass.",
     score: (t) => atMost(tenth(t.passed, t.passed + t.failed), t.failed + open(t) > 0),
   },
@@ -78,6 +85,7 @@ export const FORMULAS: Formula[] = [
     since: "2026-12-27",
     release: "Version 1.0.45",
     rule: "The checks passed, divided by the checks passed, failed and waiting for a person, out of 100. A check waits while a question about it is open. It is not a failure, and counts as not yet passed. The score is 99.9 at most while anything is left to do.",
+    what: "A check that waits for a person is in the calculation, as not yet passed. Each one lowers the score until a person has decided.",
     why: "A site with one open question and a site with thousands both showed 99.9. The score said that something was left, and not how much.",
     score: (t) => atMost(tenth(t.passed, t.passed + t.failed + open(t)), t.failed + open(t) > 0),
   },
