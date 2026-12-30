@@ -346,6 +346,17 @@ export interface ScorePoint {
  * decisions are limited apart from each other: however many decisions there
  * are, they never push the scans out of view.
  */
+/** Which versions of the engines, the rule map and the formula two scores differ in, as they were stamped; null when in none. */
+interface Stamped { engine_versions: string | null; rule_map_version: string | null; formula_version: string | null }
+function toolsChanged(before: Stamped | undefined, row: Stamped): string | null {
+  if (!before) return null;
+  const changes: string[] = [];
+  if (before.engine_versions !== row.engine_versions) changes.push(`engines: ${before.engine_versions ?? "?"} → ${row.engine_versions ?? "?"}`);
+  if (before.rule_map_version !== row.rule_map_version) changes.push(`rule map: ${before.rule_map_version ?? "?"} → ${row.rule_map_version ?? "?"}`);
+  if (before.formula_version !== row.formula_version) changes.push(`score formula: ${before.formula_version ?? "?"} → ${row.formula_version ?? "?"}`);
+  return changes.length ? changes.join("; ") : null;
+}
+
 export function scoreHistory(db: Db, siteId: number, limit = 200): ScorePoint[] {
   const newest = (cause: string) => `select id from (select id from score_history where site_id = ? and cause = '${cause}' order by id desc limit ?)`;
   const rows = db.prepare(`select * from score_history where id in (${newest("scan")}) or id in (${newest("review")}) order by id`).all(siteId, limit, siteId, limit) as unknown as {
@@ -363,14 +374,7 @@ export function scoreHistory(db: Db, siteId: number, limit = 200): ScorePoint[] 
     formula_version: string | null;
   }[];
   return rows.map((row, i) => {
-    const before = rows[i - 1];
-    const changes: string[] = [];
-    if (before) {
-      if (before.engine_versions !== row.engine_versions) changes.push(`engines: ${before.engine_versions ?? "?"} → ${row.engine_versions ?? "?"}`);
-      if (before.rule_map_version !== row.rule_map_version) changes.push(`rule map: ${before.rule_map_version ?? "?"} → ${row.rule_map_version ?? "?"}`);
-      if (before.formula_version !== row.formula_version) changes.push(`score formula: ${before.formula_version ?? "?"} → ${row.formula_version ?? "?"}`);
-    }
-    return { at: row.at, score: row.score, cause: row.cause, note: row.note, byRule: row.cause === "review" && ruleChanged(row.note), scanId: row.scan_id, pagesIncluded: row.pages_included, provisional: row.provisional === 1, pagesNotRead: row.pages_not_read, waiting: row.waiting, versionChange: changes.length ? changes.join("; ") : null };
+    return { at: row.at, score: row.score, cause: row.cause, note: row.note, byRule: row.cause === "review" && ruleChanged(row.note), scanId: row.scan_id, pagesIncluded: row.pages_included, provisional: row.provisional === 1, pagesNotRead: row.pages_not_read, waiting: row.waiting, versionChange: toolsChanged(rows[i - 1], row) };
   });
 }
 
@@ -2064,6 +2068,8 @@ export interface PublicScore {
   failed: number;
   /** null where it was not kept with the score */
   waiting: number | null;
+  /** the versions of the engines, the rule map and the formula, where they are not those of the score before in this list; null when they are */
+  tools: string | null;
 }
 export type PublicRecord = Pick<RecordCheck, "at" | "ok" | "pages" | "same" | "before" | "differing"> & { /** the daily comparison has not been made for two days */ late: boolean };
 
@@ -2173,15 +2179,16 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
     // The newest scores that scans gave, and the first: it is what the change is counted from. Where the way of
     // scoring changed the figure, that is the figure it became: the change shown is the site's own.
     const step = ruleStep(db, site.id);
-    type Row = Omit<PublicScore, "by" | "provisional"> & { id: number; provisional: number; cause: string; type: string | null };
-    const kept = "h.id, h.at, h.score, h.provisional, h.cause, h.pages_included as pages, h.passed, h.failed, h.waiting, s.type from score_history h left join scans s on s.id = h.scan_id";
-    const point = ({ id, type, cause, provisional, ...p }: Row): PublicScore => ({ ...p, provisional: provisional === 1, by: cause !== "scan" ? (id === step ? "rule" : "decision") : type === "full" || type === "incremental" ? type : "urls" });
+    type Row = Omit<PublicScore, "by" | "provisional" | "tools"> & Stamped & { id: number; provisional: number; cause: string; type: string | null };
+    const kept = "h.id, h.at, h.score, h.provisional, h.cause, h.pages_included as pages, h.passed, h.failed, h.waiting, h.engine_versions, h.rule_map_version, h.formula_version, s.type from score_history h left join scans s on s.id = h.scan_id";
+    const point = ({ id, type, cause, provisional, engine_versions, rule_map_version, formula_version, ...p }: Row, before?: Row): PublicScore => ({ ...p, tools: toolsChanged(before, { engine_versions, rule_map_version, formula_version }), provisional: provisional === 1, by: cause !== "scan" ? (id === step ? "rule" : "decision") : type === "full" || type === "incremental" ? type : "urls" });
     const given = (order: "asc" | "desc", n: number) => db.prepare(`select ${kept} where h.site_id = ? and h.id >= ? and (h.cause = 'scan' or h.id = ?) and h.score is not null order by h.id ${order} limit ?`).all(site.id, step, step, n) as unknown as Row[];
     const recent = given("desc", 199).reverse();
-    const trend = [...given("asc", 1).filter((p) => p.id !== recent[0]?.id), ...recent].map(point);
+    const listed = [...given("asc", 1).filter((p) => p.id !== recent[0]?.id), ...recent];
+    const trend = listed.map((p, i) => point(p, listed[i - 1]));
     // A person's decision moves the score between scans: the line ends at the score as it is, or it would contradict it.
     const settled = db.prepare(`select ${kept} where h.site_id = ? order by h.id desc limit 1`).get(site.id) as unknown as (Omit<Row, "score"> & { score: number | null }) | undefined;
-    if (settled && settled.score !== null && settled.score !== trend.at(-1)?.score) trend.push(point({ ...settled, score: settled.score }));
+    if (settled && settled.score !== null && settled.score !== trend.at(-1)?.score) trend.push(point({ ...settled, score: settled.score }, listed.at(-1)));
     // Setting an unread page aside, or putting it back, changes how the present score stands and not the figure.
     if (trend.length > 0) trend.at(-1)!.provisional = score.provisional;
     const changedAt = step ? (db.prepare("select at from score_history where id = ?").get(step) as { at: string }).at : null;

@@ -2,9 +2,10 @@
 // The score over time: a thin line with one dot for each time the score was
 // settled, and the dates at its ends. Pointing at the line names the nearest
 // dot's date and score in the row below it; every one of them is also in the
-// table under the larger charts, so nothing needs a mouse. Vertical dashes
+// table under the larger charts, so nothing needs a mouse. Numbered vertical dashes
 // mark the points where the engines, the rule map or the formula changed, so
-// a step there is read as the tools moving, not the site (design §7.6).
+// a step there is read as the tools moving, not the site (design §7.6);
+// ScoreLines.vue, which stands below, says what each was.
 interface Point { at: string; score: number | null }
 const props = defineProps<{ points: Point[]; markers?: number[]; height?: number; label?: string; figures?: boolean; /** the table of all the scores stands somewhere else */ tableElsewhere?: boolean }>();
 const tz = useTimeZone();
@@ -21,6 +22,7 @@ const range = computed(() => {
   return { min: Math.max(0, min - pad), max: Math.min(100, max + pad) };
 });
 const x = (i: number) => (props.points.length <= 1 ? W : (i / (props.points.length - 1)) * W);
+const labels = computed(() => lineLabels((props.markers ?? []).map((m) => (x(m) / W) * 100)));
 const y = (score: number) => {
   const { min, max } = range.value;
   return max === min ? H.value / 2 : H.value - 5 - ((score - min) / (max - min)) * (H.value - 10);
@@ -51,6 +53,7 @@ function point(event: PointerEvent) {
 
 <template>
   <div>
+    <div v-if="labels.length" class="trend-lines num" aria-hidden="true"><span v-for="l in labels" :key="l.text" :style="{ left: `${l.left}%` }">{{ l.text }}</span></div>
     <div class="trend-plot" @pointermove="point" @pointerdown="point" @pointerleave="pointed = null">
       <svg class="trend" :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="none" role="img" :aria-label="summary" :style="{ height: `${H}px` }">
         <line class="axis" x1="0" :y1="H - 0.5" :x2="W" :y2="H - 0.5" />

@@ -545,6 +545,15 @@ pre.snippet {
 .trend .dot-at { stroke: var(--fg); stroke-width: 10; }
 .trend .hair { stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .trend-plot { padding: 4px; margin: 0 -4px; touch-action: pan-y; }
+.trend-lines { position: relative; height: 1.15rem; font-size: 0.75rem; font-weight: 700; line-height: 1.15rem; color: var(--fg); }
+.trend-lines span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.scorelines { margin: 0.75rem 0; }
+.scorelines summary { cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; font-weight: 700; }
+.scorelines > p { margin: 0.6rem 0; }
+.scorelines ol { list-style: decimal; margin: 0.6rem 0; padding-left: 1.5rem; }
+.scorelines li { margin: 0 0 0.75rem; }
+.scorelines li::marker { font-weight: 700; }
+.scorelines li p { margin: 0 0 0.25rem; }
 .trend-dates { max-width: none; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; margin: 0.25rem 0 0; font-size: 0.8125rem; line-height: 1.5; color: var(--muted); }
 .trend-dates.is-at { justify-content: flex-start; }
 .trend-dates strong { color: var(--fg); }

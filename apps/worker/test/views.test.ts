@@ -831,7 +831,7 @@ describe("the public summary", () => {
     expect(summary.sites[0]).toMatchObject({ passed: score.passed, failed: score.failed });
     expect(Object.keys(summary.sites[0]!.splits).sort()).toEqual(["alfa", "axe"]);
     for (const engine of ["alfa", "axe"] as const) expect(summary.sites[0]!.splits[engine]).toEqual({ score: engines[engine].score, passed: engines[engine].passed, failed: engines[engine].failed, notCounted: { exception: expect.any(Number), waiting: expect.any(Number), person: expect.any(Number), marked: expect.any(Number), other: 0 } });
-    for (const point of summary.sites[0]!.trend) expect(Object.keys(point).sort()).toEqual(["at", "by", "failed", "pages", "passed", "provisional", "score", "waiting"]);
+    for (const point of summary.sites[0]!.trend) expect(Object.keys(point).sort()).toEqual(["at", "by", "failed", "pages", "passed", "provisional", "score", "tools", "waiting"]);
     const text = JSON.stringify(summary);
     const paths = (r.db.prepare("select url from pages where site_id = ?").all(r.siteId) as { url: string }[]).map((p) => new URL(p.url).pathname).filter((path) => path.length > 1);
     expect(paths.length).toBeGreaterThan(0);

@@ -553,7 +553,7 @@ Criteria that no automated check covers are listed as **not testable automatical
 
 ### 7.6 Versioning
 
-Each scan records the formula version, rule-map version, and engine versions. A change to any of them puts a marker on the trend chart with a short explanation.
+Each scan records the formula version, rule-map version, and engine versions. A change to any of them puts a marker on the trend chart with a short explanation: since December 30, 2026 (asked for by the owner) a numbered dotted line on the chart of a site’s overview and on the public summary, and below the chart what each line was: the date, the score before and after, what was changed and why, with a link to the formula where it was one (`milestones.ts`, `ScoreLines.vue`). The public pages have for this the versions two scores differ in (`tools` in `PublicScore`), and nothing else. The small charts on the Sites screen have no lines.
 
 **Decided December 20, 2026: no score for part of a site.** A site has a score only when every one of its pages is covered by a result. A page that could not be read (the scanner was restarted, the server did not answer, a firewall blocked it, the page would not hold still) and has no earlier scanned result to stand for it leaves the site **Not scored**, with the count ("Not scored: 32 of 35 pages could not be read"), rather than with a figure for the pages that happened to be read. A 100 over three pages of thirty-five says more than was measured. Pages that are gone, lead elsewhere or are not HTML are not pages of the site and do not count. A page that failed this time but has an earlier scanned result keeps that result, as before, and is marked as scored from it. The setting is `scoring.requireEveryPage` in `a11yblick.config.ts`.
 
