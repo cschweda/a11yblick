@@ -13,6 +13,13 @@ const statusOf = (site: { id: number; status: SiteStatus }) => statuses.value[si
 
 const shown = computed(() => data.value.sites.map((s) => ({ id: s.id, name: s.name, status: statusOf(s) })));
 
+// The file over every site is given out only when no scan is unfinished; the
+// server says the same (server/api/export).
+const unfinished = computed(() => {
+  const now = activityOf(shown.value);
+  return now.scans.length + now.paused.length + now.scansWaiting.length > 0;
+});
+
 // The order is in the address, so it stays on a reload and can be bookmarked.
 const route = useRoute();
 const ordered = computed(() => sortSites(data.value.sites.map((s) => ({ ...s, scannedAt: statusOf(s).lastScan?.finishedAt ?? null })), siteSortOf(route.query.sort)));
@@ -94,7 +101,7 @@ async function add() {
     <ScoreKey v-if="data.sites.length" style="margin-bottom: 1rem" />
     <div v-if="data.sites.length > 1 || (data.sites.length && mayDownload)" class="filters">
       <FilterSelect v-if="data.sites.length > 1" name="sort" label="Sort sites by" fallback="name" :options="[...SITE_SORTS]" />
-      <DownloadButton v-if="mayDownload" to="/api/export/report.csv" label="Download every open issue on every site" />
+      <DownloadButton v-if="mayDownload" to="/api/export/report.csv" label="Download every open issue on every site" :off="unfinished ? 'Available when no scan is running or waiting, so that it has the finished results of every site.' : undefined" />
     </div>
     <ul v-if="data.sites.length" class="sitecards" aria-label="Sites, with each one's Automated WCAG 2.1 AA score, pages with failures, third-party content, checks waiting for a person and scan status">
       <li v-for="site in ordered" :key="site.id" class="panel sitecard">
