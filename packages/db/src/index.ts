@@ -82,3 +82,5 @@ export { markProofPages, onProof, proofPages } from "./proof-pages.ts";
 export type { ProofPage } from "./proof-pages.ts";
 export { notedMatters, noteSubject, reviewNoteId } from "./noted.ts";
 export type { NotedMatter } from "./noted.ts";
+export { filesInAll, ledgerTotals } from "./figures.ts";
+export type { LedgerTotals } from "./figures.ts";

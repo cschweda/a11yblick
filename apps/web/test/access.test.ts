@@ -323,6 +323,13 @@ describe("the public summary", () => {
     const about = await call("/api/public/trust");
     expect(about.status).toBe(200);
     expect(Object.keys((await about.json()) as object).sort()).toEqual(["exceptions", "proof", "version"]);
+    // The sign-in page's figures are totals: nothing in them tells one site from another.
+    const figures = await call("/api/public/figures");
+    expect(figures.status).toBe(200);
+    const totals = (await figures.json()) as Record<string, unknown>;
+    expect(Object.keys(totals).sort()).toEqual(["at", "checks", "files", "pages", "since", "tests", "traps"]);
+    for (const key of ["checks", "files", "pages"]) expect(typeof totals[key], key).toBe("number");
+    expect((await call("/api/public/figures", { method: "POST", body: {} })).status).not.toBe(200);
     // Status says up or down and nothing else.
     const status = await call("/api/public/status");
     expect(status.status).toBe(200);
@@ -551,7 +558,7 @@ describe("a scan database that was tampered with", () => {
 });
 
 describe("signed out", () => {
-  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/review/1/picture", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/public/status", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/status/stream", "/api/sites/1", "/api/sites/1/images", "/api/sites/1/others", "/api/sites/1/files", "/api/sites/1/files/1", "/api/sites/1/export/files.csv", "/api/sites/1/shared", "/api/sites/1/notes?about=site:", "/api/sites/1/notes/report", "/api/sites/1/export/notes.csv", "/api/admin/notes.csv", "/api/sites/1/export/images-to-fix.csv", "/api/sites/1/export/screen-reader.csv", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/issues/1/pages", "/api/issues/1/report.csv", "/api/pages/1", "/api/scans/1", "/api/checks/1", "/api/review/1/focus?view=after"];
+  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/review/1/picture", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/public/figures", "/api/public/status", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/status/stream", "/api/sites/1", "/api/sites/1/images", "/api/sites/1/others", "/api/sites/1/files", "/api/sites/1/files/1", "/api/sites/1/export/files.csv", "/api/sites/1/shared", "/api/sites/1/notes?about=site:", "/api/sites/1/notes/report", "/api/sites/1/export/notes.csv", "/api/admin/notes.csv", "/api/sites/1/export/images-to-fix.csv", "/api/sites/1/export/screen-reader.csv", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/issues/1/pages", "/api/issues/1/report.csv", "/api/pages/1", "/api/scans/1", "/api/checks/1", "/api/review/1/focus?view=after"];
   it.each(closed)("%s answers 401", async (path) => {
     expect((await call(path)).status).toBe(401);
   });

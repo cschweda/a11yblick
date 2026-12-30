@@ -8,7 +8,7 @@ const password = ref("");
 const code = ref("");
 const asked = ref(false);
 const backup = ref(false);
-const codeBox = ref<HTMLInputElement | null>(null);
+const codeBox = ref<{ focus(): void } | null>(null);
 const help = useHelp();
 const error = ref("");
 const busy = ref(false);
@@ -29,6 +29,8 @@ async function submit() {
     error.value = (e as Error).message;
     code.value = "";
     busy.value = false;
+    // A wrong code is said aloud by the alert, and the next one can be typed at once.
+    if (asked.value) return focusCode();
     await nextTick();
     errorBox.value?.focus();
   }
@@ -73,7 +75,8 @@ function startAgain() {
         <template v-else>
           <div class="field">
             <label for="code">{{ backup ? "Backup code" : "Code from your authenticator app" }}</label>
-            <input id="code" ref="codeBox" v-model="code" class="inp full" :inputmode="backup ? 'text' : 'numeric'" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" required maxlength="40" aria-describedby="code-hint" />
+            <input v-if="backup" id="code" ref="codeBox" key="backup" v-model="code" class="inp full" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="40" aria-describedby="code-hint" />
+            <CodeBoxes v-else id="code" ref="codeBox" key="app" v-model="code" describedby="code-hint" />
             <p id="code-hint" class="hint">{{ backup ? "One of the codes you kept when you set up two-step sign-in. Each works once." : "The 6 digits the app shows for a11yblick now. They change every 30 seconds." }}</p>
           </div>
           <div><UButton type="submit" size="lg" :disabled="busy">Sign in</UButton></div>

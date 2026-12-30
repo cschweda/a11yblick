@@ -6,6 +6,16 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.97] - 2026-12-30
+
+### Added
+
+- **a11yblick in numbers,** on the sign-in page: how many web pages have been tested, how many checks were made and how many documents the pages link to, with what the tests of the software measured. They are totals for the whole instance: no site is named, and no score or grade is shown. The figures are there only while the public pages are on.
+
+### Changed
+
+- **The code from the authenticator app is typed into six large boxes,** when signing in and when setting up two-step sign-in. The first box is ready to type in as soon as they appear, and again after a wrong code. A code can still be pasted, with or without a space in it.
+
 ## [1.0.96] - 2026-12-30
 
 ### Added
