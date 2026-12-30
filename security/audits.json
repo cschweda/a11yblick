@@ -11,7 +11,7 @@
       "brief": [
         "Version 1.0.96 can scan a site that asks every visitor for the same password. The app then holds a password for another website, so the feature was attacked on a local copy before its release. No attack obtained the password, or had it or the visitor’s cookie sent to another address.",
         "The scanner opens pages that the app’s makers did not write, so it is never given the password. The app signs in, and the scanner receives only the cookie that any visitor has after entering the password. The tests tried a redirect after sign-in, a picture from another server, a script that reads cookies, altered addresses, a changed site address in the scan database, private network addresses, a wrong password, and a scanner that asked for a sign-in without pause.",
-        "An automated review of the code then found two weaknesses, which were corrected before the release. Two limits are accepted and listed here. The tests used a stand-in for the password page, not Netlify’s own. The running instance was not attacked."
+        "An automated code review then found two weaknesses, corrected before the release. Two limits are accepted and listed here. The tests used a stand-in for the password page, not Netlify’s own. The running instance was not attacked."
       ],
       "findings": [
         {
