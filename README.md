@@ -203,7 +203,7 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 
 Faults found outside a red team and blue team audit, for example by an automated review of new code.
 
-**December 30, 2026: Attempts by an AI model from a different vendor to make a score too high** (version 1.0.101, commit `0741e34a`, committed December 30, 2026 at 22:44 UTC)
+**December 30, 2026: Attempts by an AI model from a different vendor to make a score too high** (version 1.0.101, commit `f3fb73a5`, committed December 30, 2026 at 22:44 UTC)
 
 8 findings: 7 fixed, 0 mitigated, 1 accepted (08), 0 still open.
 

@@ -6,7 +6,7 @@
       "date": "2026-12-30",
       "title": "Attempts by an AI model from a different vendor to make a score too high",
       "version": "1.0.101",
-      "fixed": "0741e34a",
+      "fixed": "f3fb73a5",
       "fixedAt": "2026-12-30T22:44:27Z",
       "brief": [
         "The project had OpenAI’s GPT-6.3 Astra, at high effort in Codex, write tests that try to make a score of version 1.0.100 too high. It worked on a separate copy without network access. It wrote 62 tests, and 30 of them succeeded.",
