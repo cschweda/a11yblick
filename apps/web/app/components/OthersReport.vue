@@ -52,8 +52,8 @@ const from = (id: number) => (props.pictures ? `${props.pictures}/${id}` : undef
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <caption class="sr-only">Other content from elsewhere</caption>
-          <thead><tr><th scope="col" class="count">No.</th><th scope="col">From</th><th scope="col">Pages</th></tr></thead>
-          <tbody><tr v-for="(q, nth) in noFailure" :key="q.host"><td class="count num">{{ fmtInt(nth + 1) }}</td><th scope="row">{{ nameOf(q) }}<div v-if="q.name" class="small mono" style="font-weight: 400">{{ q.host }}</div><slot name="quiet" :host="q.host" :who="nameOf(q)" /></th><td class="rep-urls"><div v-for="p in q.pages.slice(0, 10)" :key="p.id"><a :href="webAddress(p.url) ?? undefined" rel="noopener noreferrer">{{ p.url }}</a></div><div v-if="q.pages.length > 10" class="small muted">and {{ plural(q.pages.length - 10, "more page") }}</div></td></tr></tbody>
+          <thead><tr><th scope="col" class="count">No.</th><th scope="col">Page on this site</th><th scope="col">Content from</th></tr></thead>
+          <tbody><tr v-for="(q, nth) in noFailure" :key="q.host"><td class="count num">{{ fmtInt(nth + 1) }}</td><td><OnPages :pages="q.pages" :of="`content from ${nameOf(q)}`" /></td><th scope="row">{{ nameOf(q) }}<div v-if="q.name" class="small mono" style="font-weight: 400">{{ q.host }}</div><slot name="quiet" :host="q.host" :who="nameOf(q)" /></th></tr></tbody>
         </table>
       </div>
     </section>

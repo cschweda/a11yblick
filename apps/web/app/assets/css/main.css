@@ -447,6 +447,9 @@ table.t .url { overflow-wrap: anywhere; min-width: 14rem; }
 /* Items on other services, by name, in a site's card. */
 .apart { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.35rem; overflow-wrap: anywhere; }
 .apart li { margin: 0; }
+.onpages { display: grid; gap: 0.6rem; overflow-wrap: anywhere; min-width: 14rem; }
+.kindof { font-weight: 700; }
+.kindof.second { margin-top: 0.9rem; border-top: 1px solid var(--panel-rule); padding-top: 0.75rem; }
 .standing[data-kind="embedded"] { border-left-color: var(--third); }
 .standing[data-kind="embedded"] > strong { color: var(--third); }
 .state[data-tone] { font-weight: 600; }

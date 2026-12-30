@@ -17,7 +17,6 @@ const unverified = computed(() => props.items.filter((c) => c.ours !== false && 
 const listed = computed(() => props.items.filter((c) => c.ours !== false).length);
 const byHand = computed(() => props.items.filter((c) => c.ours !== false && !c.verified && !c.testedAt && !c.elements).length);
 const open = computed(() => props.items.filter((c) => c.ours === null).length);
-const HOW = { link: "linked", embed: "shown on the page", both: "linked and shown on the page" } as const;
 const titled = (c: ElsewhereItem) => c.title ?? c.url;
 
 async function tell(c: ElsewhereItem, say: "ours" | "not-ours" | "undecided" | "verified" | "not-verified" | "test-again") {
@@ -44,7 +43,7 @@ async function tell(c: ElsewhereItem, say: "ours" | "not-ours" | "undecided" | "
 <template>
   <section class="section panel panel-third" aria-labelledby="else-h">
     <h2 id="else-h"><template v-if="unverified">{{ plural(unverified, "item") }} published on another service, for {{ unverified === 1 ? "its author" : "their authors" }} to check</template><template v-else-if="listed">Every item published on another service is confirmed by its author</template><template v-else>Content published on another service</template></h2>
-    <p>This site links to these story maps, dashboards, videos and forms, or shows them on its pages. They are listed so that whoever made them, or linked to them, can find them. Each is also opened at its own address about once a week, between scans, for a picture and a short automated test. <strong>What fails there is not in this site’s score</strong>, because the score covers the site’s own pages and what is shown on them.</p>
+    <p>This site links to these story maps, dashboards, videos and forms, or shows them on its pages. They are listed so that whoever made them, or linked to them, can find them: first the page on this site, then the content on the other service. Each is also opened at its own address about once a week, between scans, for a picture and a short automated test. <strong>What fails there is not in this site’s score</strong>, because the score covers the site’s own pages and what is shown on them.</p>
     <p><strong>The author of each item has to confirm that it meets WCAG 2.1 A and AA.</strong> The report to e-mail names the item, shows a picture of it, and says what to check it with and what to send back.<template v-if="canEdit"> When the author has answered, pass the item by hand, with the author’s e-mail address and what the author confirmed.</template> A passed item is no longer tested or counted as waiting, and stays on this site’s record. It is the author’s word, not a result of a test, and it changes no score.</p>
     <p>Content like this is often changed. Each new answer is added as a note, with its date and the name of whoever wrote it down. The notes before it stay.</p>
     <p v-if="byHand">{{ plural(byHand, "item") }} could not be scanned, or {{ byHand === 1 ? "has" : "have" }} not been yet. Some services are too slow for an automated test, or do not allow one. Nothing is known then about whether the content is accessible.</p>
@@ -56,10 +55,11 @@ async function tell(c: ElsewhereItem, say: "ours" | "not-ours" | "undecided" | "
     <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
       <table class="t">
         <caption class="sr-only">Content published on another service</caption>
-        <thead><tr><th scope="col" class="count">No.</th><th scope="col">Content</th><th scope="col">Type</th><th scope="col">Automated test</th><th scope="col">Confirmed by its author</th><th scope="col">On this site</th><th scope="col">Did this organization publish it?</th></tr></thead>
+        <thead><tr><th scope="col" class="count">No.</th><th scope="col">Page on this site</th><th scope="col">Content on the other service</th><th scope="col">Type</th><th scope="col">Automated test</th><th scope="col">Confirmed by its author</th><th scope="col">Did this organization publish it?</th></tr></thead>
         <tbody>
           <tr v-for="(c, nth) in items" :key="c.id">
             <td class="count num">{{ fmtInt(nth + 1) }}</td>
+            <td><OnPages :pages="c.pages" :of="titled(c)" /></td>
             <th scope="row" class="rep-urls" style="font-weight: 400"><div v-if="c.title">{{ c.title }}</div><a :href="webAddress(c.url) ?? undefined" rel="noopener noreferrer">{{ c.url }}</a><img v-if="c.pictureAt" class="contentpic" :src="`/api/sites/${siteId}/content-picture?content=${c.id}&at=${encodeURIComponent(c.pictureAt)}`" :alt="`The top of ${titled(c)}, as it looked on ${fmtDate(c.pictureAt, zone, 'date')}`" loading="lazy" width="240" /></th>
             <td><span class="tone-third">{{ c.kind }}</span><div class="small">{{ c.name }}</div></td>
             <td class="wide">
@@ -92,7 +92,6 @@ async function tell(c: ElsewhereItem, say: "ours" | "not-ours" | "undecided" | "
                 <NotesFold :key="noted[c.id] ?? 0" :site-id="siteId" :about="`supplier:${c.url}`" :what="titled(c)" />
               </template>
             </td>
-            <td class="rep-urls"><details><summary>{{ plural(c.pages.length, "page") }}<span class="sr-only"> that lead to {{ titled(c) }}</span></summary><div v-for="p in c.pages.slice(0, 20)" :key="p.id" class="small"><a :href="webAddress(p.url) ?? undefined" rel="noopener noreferrer">{{ p.url }}</a> ({{ HOW[p.how] }})</div><div v-if="c.pages.length > 20" class="small muted">and {{ plural(c.pages.length - 20, "more page") }}, in the CSV</div></details></td>
             <td>
               <div>{{ c.ours === null ? "Not answered yet" : c.ours ? "Yes" : "No" }}</div>
               <div v-if="c.decidedAt" class="small muted">{{ c.decidedBy }}, {{ fmtDate(c.decidedAt, zone, "date") }}</div>
