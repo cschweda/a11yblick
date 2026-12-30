@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.89",
+  version: "1.0.90",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -777,6 +777,24 @@ export const accounts = {
     /** Signed out this long after signing in, whatever happens. */
     absoluteDays: 14,
   },
+  /**
+   * Emails to an account's own owner: a sign-in from a new network, another
+   * phone, a new password, new backup codes, or the right password typed from
+   * a new network without a right code. Only where email is set up.
+   */
+  ownerMail: {
+    /** One that the mail service did not take is tried again after so many minutes, each time; then it is given up. */
+    waitMinutes: [1, 5, 15, 60, 240, 720],
+    /** Of one kind, for one account, in a day. The last says that it is the last; the audit log has the rest. */
+    aDay: 10,
+    /** The same for a password typed without a right code: one for each network, and no more than this. */
+    typedADay: 3,
+    /** Such a message waits this long: a sign-in that is finished meanwhile needs none. */
+    typedAfterMinutes: 15,
+    /** The web app looks this often for messages that wait. A new one is sent at once. */
+    lookEverySeconds: 60,
+    keepDays: 30,
+  },
   signIn: {
     /** Failed sign-ins from one address in the window before it must wait. */
     perAddress: 20,
@@ -1273,7 +1291,7 @@ export const settings: readonly Setting[] = [
   {
     name: "A11YBLICK_RESEND_KEY",
     example: "",
-    about: ["Optional. A Resend API key (resend.com): invitations, and alerts to the", "superadmins, are then emailed as well as shown, and each person hears of a sign-in to their account from a new network. Empty: no email is sent. Only the web container reads it."],
+    about: ["Optional. A Resend API key (resend.com): invitations, and alerts to the", "superadmins, are then emailed as well as shown, and each person hears of a sign-in to their account from a new network, or a change to its password or phone. Empty: no email is sent. Only the web container reads it."],
   },
   {
     name: "A11YBLICK_MAIL_FROM",

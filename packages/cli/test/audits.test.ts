@@ -91,6 +91,22 @@ describe("the security audits", () => {
     expect(new Set(all).size).toBe(all.length);
   });
 
+  it("say of an addendum what it covered, which findings are its own and which version has the fixes", () => {
+    const readme = readmeSection(audits, between);
+    const added = audits.filter((a) => a.addendum);
+    expect(added.length).toBeGreaterThan(0);
+    for (const { id, findings, addendum: x } of added) {
+      expect(findings.some((f) => f.id === x!.first), id).toBe(true);
+      for (const commit of [x!.audited, x!.fixed]) expect(commit, id).toMatch(/^[0-9a-f]{7,40}$/);
+      expect(x!.version, id).toMatch(/^\d+\.\d+\.\d+$/);
+      expect(x!.brief.join(" ").split(/\s+/).length, id).toBeLessThanOrEqual(170);
+      expect(x!.held.length, id).toBeGreaterThan(0);
+      for (const text of x!.brief) expect(readme).toContain(text);
+      for (const f of findings.slice(findings.findIndex((y) => y.id === x!.first))) for (const file of f.where.split(", ")) expect(existsSync(new URL(`../../../${file}`, import.meta.url)), file).toBe(true);
+      expect(JSON.stringify(x)).not.toMatch(/\bcompliant\b|siteimprove|commercial-grade|enterprise|unhackable|100% secure/i);
+    }
+  });
+
   it("list apart what was found between audits, with what was done and where it stands", () => {
     const readme = readmeSection(audits, between);
     for (const b of between) {

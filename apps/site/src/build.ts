@@ -5,8 +5,8 @@
 // Netlify runs exactly this (netlify.toml). The numbers on the pages are
 // read from rule-map/proof.json, which the accuracy gates write, and the
 // "What's new" page is CHANGELOG.md: nothing here is typed twice.
-import { ACCOUNT, BRIEF, standing } from "../../../security/account.ts";
-import type { Account, Between } from "../../../security/account.ts";
+import { ACCOUNT, addendumTitle, BRIEF, fixedIn, standing } from "../../../security/account.ts";
+import type { Account, Addendum, Between } from "../../../security/account.ts";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -295,7 +295,7 @@ const news = latest(readFileSync(`${ROOT}CHANGELOG.md`, "utf8"), 3);
 
 interface Finding { id: string; severity: string; title: string; finding: string; mitigation: string; status: string; where: string }
 interface Assessment { purpose: { lead: string; points: { title: string; what: string; where: string }[]; limit: string }; summary: string; strengths: { title: string; what: string; where: string }[]; concerns: { concern: string; answer: string }[]; watch: { title: string; now: string; next: string }[] }
-interface Audit { id: string; date: string; number: number; title: string; audited: string; fixed: string | null; fixedAt?: string; brief: string[]; account: Account; scope: string; method: string; result: string; findings: Finding[]; held: string[]; assessment?: Assessment }
+interface Audit { id: string; date: string; number: number; title: string; audited: string; fixed: string | null; fixedAt?: string; brief: string[]; account: Account; addendum?: Addendum; scope: string; method: string; result: string; findings: Finding[]; held: string[]; assessment?: Assessment }
 const audits = [...(JSON.parse(readFileSync(`${ROOT}security/audits.json`, "utf8")) as { audits: Audit[] }).audits].sort((a, b) => b.date.localeCompare(a.date) || b.number - a.number);
 const between = (JSON.parse(readFileSync(`${ROOT}security/audits.json`, "utf8")) as { between: Between<Finding>[] }).between;
 const countOf = (a: Audit, severity: string) => a.findings.filter((f) => f.severity === severity).length;
@@ -1197,8 +1197,9 @@ const filesOf = (where: string, a: Audit) => where.split(",").map((w) => w.trim(
 /** Three short paragraphs, first in an audit's block. */
 const briefOf = (a: Audit) => `<h2 style="margin-top:0;font-size:1.5rem">Summary of the audit of ${day(a.date)}</h2>
 <p><strong>${standing(a.findings)}</strong></p>
-${a.brief.map((text, n) => `<p><strong>${BRIEF[n]}.</strong> ${esc(text)}</p>`).join("\n")}`;
-const rowsOf = (findings: Finding[], commit?: string) => findings.map((f) => `<tr><td>${esc(f.id)}</td><td>${esc(f.severity)}</td><th scope="row"><strong>${esc(f.title)}.</strong> <span style="font-weight:400">${esc(f.finding)}</span><div class="small" style="font-weight:400;overflow-wrap:anywhere">${(f.where ?? "").split(",").map((w) => w.trim()).filter(Boolean).map((w) => (isFile(w) ? `<a href="${src(w, commit)}"><code>${esc(w)}</code></a>` : `<code>${esc(w)}</code>`)).join(", ")}</div></th><td>${esc(f.mitigation)}</td><td class="finding-status" data-status="${esc(f.status)}">${esc(f.status)}</td></tr>`).join("\n");
+${a.brief.map((text, n) => `<p><strong>${BRIEF[n]}.</strong> ${esc(text)}</p>`).join("\n")}
+${a.addendum ? `<h3>${esc(addendumTitle(a.addendum, a.findings))}</h3>\n${a.addendum.brief.map((text) => `<p>${esc(text)}</p>`).join("\n")}` : ""}`;
+const rowsOf = (findings: Finding[], commit: (id: string) => string | undefined) => findings.map((f) => `<tr><td>${esc(f.id)}</td><td>${esc(f.severity)}</td><th scope="row"><strong>${esc(f.title)}.</strong> <span style="font-weight:400">${esc(f.finding)}</span><div class="small" style="font-weight:400;overflow-wrap:anywhere">${(f.where ?? "").split(",").map((w) => w.trim()).filter(Boolean).map((w) => (isFile(w) ? `<a href="${src(w, commit(f.id))}"><code>${esc(w)}</code></a>` : `<code>${esc(w)}</code>`)).join(", ")}</div></th><td>${esc(f.mitigation)}</td><td class="finding-status" data-status="${esc(f.status)}">${esc(f.status)}</td></tr>`).join("\n");
 /** The audit's own account, in its full record. */
 const accountOf = (a: Audit) => `<div class="twocol">
 ${ACCOUNT.map(({ part, title }) => `<div><h3>${title}</h3>\n<p>${esc(a.account[part])}</p></div>`).join("\n")}
@@ -1261,7 +1262,7 @@ ${b.brief.map((text) => `<p>${esc(text)}</p>`).join("\n")}
 <caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">Findings and mitigations, ${day(b.date)}, outside an audit</caption>
 <thead><tr><th scope="col">#</th><th scope="col">Severity</th><th scope="col">Finding</th><th scope="col">Mitigation</th><th scope="col">Status</th></tr></thead>
 <tbody>
-${rowsOf(b.findings, b.fixed)}
+${rowsOf(b.findings, () => b.fixed)}
 </tbody>
 </table>
 </div>`).join("\n")}
@@ -1278,7 +1279,7 @@ ${briefOf(a)}
 <caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">Findings and mitigations, audit of ${day(a.date)}</caption>
 <thead><tr><th scope="col">#</th><th scope="col">Severity</th><th scope="col">Finding</th><th scope="col">Mitigation</th><th scope="col">Status</th></tr></thead>
 <tbody>
-${rowsOf(a.findings, a.fixed ?? undefined)}
+${rowsOf(a.findings, (id) => fixedIn(a, id))}
 </tbody>
 </table>
 </div>
@@ -1299,6 +1300,16 @@ ${a.assessment ? assessed(a.assessment, a) : ""}
 <ul class="list flow2">
 ${a.held.map((line) => `<li>${esc(line)}</li>`).join("\n")}
 </ul>
+${a.addendum ? `<h2 style="margin-top:2rem;font-size:1.5rem">${esc(addendumTitle(a.addendum, a.findings))}</h2>
+<ul class="list">
+<li><strong>Audited:</strong> commit <a href="${REPO}/commit/${esc(a.addendum.audited)}"><code>${esc(a.addendum.audited)}</code></a>; fixes in <a href="${REPO}/commit/${esc(a.addendum.fixed)}"><code>${esc(a.addendum.fixed)}</code></a>, committed ${day(a.addendum.fixedAt.slice(0, 10))} at ${a.addendum.fixedAt.slice(11, 16)} UTC, version ${esc(a.addendum.version)}</li>
+<li><strong>Scope:</strong> ${esc(a.addendum.scope)}</li>
+<li><strong>Method:</strong> ${esc(a.addendum.method)}</li>
+</ul>
+<h3>Attacks that did not succeed</h3>
+<ul class="list flow2">
+${a.addendum.held.map((line) => `<li>${esc(line)}</li>`).join("\n")}
+</ul>` : ""}
 </details>
 </div>
 </details>`,

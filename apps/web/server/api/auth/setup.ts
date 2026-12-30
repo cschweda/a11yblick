@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
   }
   if (event.method !== "POST") return fail(405, "Not allowed.");
   const body = ((await readBody(event)) ?? {}) as Record<string, unknown>;
-  const user = await attempt(() => auth.completeSetup(accounts, text(body.token, 200), { email: text(body.email, 254), name: text(body.name, 120), password: text(body.password, 1000) }));
+  const user = await attempt(() => auth.completeSetup(accounts, text(body.token, 200), { email: text(body.email, 254), name: text(body.name, 120), password: text(body.password, 1000) }, new Date(), clientIp(event)));
   const session = auth.createSession(accounts, user.id, { ip: clientIp(event), userAgent: getRequestHeader(event, "user-agent") ?? null });
   setSessionCookie(event, session.token, session.expiresAt);
   return { ok: true };

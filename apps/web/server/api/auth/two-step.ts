@@ -2,6 +2,7 @@ import { renderSVG } from "uqr";
 import { confirmCode, confirmPerson } from "../../utils/confirm";
 import { core } from "../../utils/core";
 import { attempt, clientIp, fail, record, sessionOf, setSessionCookie, text } from "../../utils/http";
+import { tellOwners } from "../../utils/sign-in-mail";
 
 // One's own two-step sign-in (design §10.2). GET says how it stands. POST:
 //   begin   the password; answers with the QR code for the app, once. For
@@ -32,20 +33,22 @@ export default defineEventHandler(async (event) => {
   if (body.do === "confirm") {
     const before = auth.twoStepState(accounts, id).on;
     // Counted as every other code is: somebody else in this session must not guess it and be given the backup codes.
-    const codes = await confirmCode(event, () => auth.confirmTwoStep(accounts, id, code), "That code is not right. Type the one your app shows now. If it is refused again, check that your phone sets its time by itself, or begin again.");
+    const codes = await confirmCode(event, () => auth.confirmTwoStep(accounts, id, code, new Date(), clientIp(event)), "That code is not right. Type the one your app shows now. If it is refused again, check that your phone sets its time by itself, or begin again.");
     // Every session there was ends, this one too, and a new one takes its place: a cookie that was
     // copied while the password alone had been given must not become good for everything now.
     const ended = auth.endAllSessions(accounts, id);
     const fresh = auth.createSession(accounts, id, { ip: clientIp(event), userAgent: getRequestHeader(event, "user-agent") ?? null });
     setSessionCookie(event, fresh.token, fresh.expiresAt);
     await record(event, before ? "two-step.another-phone" : "two-step.on", `user:${id}`, { otherSessionsEnded: ended - 1 });
+    tellOwners();
     return { codes, csrf: fresh.csrf };
   }
   if (body.do === "codes") {
     if (!auth.twoStepState(accounts, id).on) return fail(400, "Two-step sign-in is not on.");
     await confirmPerson(event, { password, code });
-    const codes = auth.newBackupCodes(accounts, id);
+    const codes = auth.newBackupCodes(accounts, id, clientIp(event));
     await record(event, "two-step.new-backup-codes", `user:${id}`);
+    tellOwners();
     return { codes };
   }
   return fail(400, "Say what to do.");

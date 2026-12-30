@@ -13,6 +13,8 @@ export interface Mail {
   /** a link given a line of its own, and made a link in the HTML part */
   link?: string;
   replyTo?: string;
+  /** the same whenever this message is tried again: the service sends it once (it remembers a key for 24 hours) */
+  key?: string;
 }
 
 export interface Sent {
@@ -35,7 +37,7 @@ export async function sendMail(mail: Mail, options: { env?: NodeJS.ProcessEnv; f
   try {
     const response = await (options.fetch ?? fetch)(config.mail.apiUrl, {
       method: "POST",
-      headers: { authorization: `Bearer ${env.A11YBLICK_RESEND_KEY!.trim()}`, "content-type": "application/json" },
+      headers: { authorization: `Bearer ${env.A11YBLICK_RESEND_KEY!.trim()}`, "content-type": "application/json", ...(mail.key ? { "idempotency-key": mail.key } : {}) },
       body: JSON.stringify({ from: env.A11YBLICK_MAIL_FROM!.trim(), to: [mail.to], subject: mail.subject, text, html, ...(mail.replyTo ? { reply_to: mail.replyTo } : {}) }),
       signal: AbortSignal.timeout(config.mail.timeoutMs),
     });

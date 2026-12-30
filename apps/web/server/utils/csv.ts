@@ -6,6 +6,7 @@ import { csvNote, helpDesk, helpNote } from "./help";
 import { take } from "./heavy";
 import { fail, sessionOf } from "./http";
 import { lineStream } from "./lines";
+import { zoneOf } from "./sign-in-mail";
 import { places, TooMany } from "./turns";
 
 const downloads = places(config.instance.downloadsPerAccount, 0);
@@ -17,7 +18,7 @@ const downloads = places(config.instance.downloadsPerAccount, 0);
  */
 export async function sendCsv(event: H3Event, table: Csv): Promise<ReadableStream<Uint8Array>> {
   const { user } = sessionOf(event);
-  const file = withTop(table, { now: new Date(), timeZone: user.time_zone ?? process.env.TZ ?? config.instance.timeZone, help: helpDesk(), helpNote: helpNote(), note: csvNote() });
+  const file = withTop(table, { now: new Date(), timeZone: zoneOf(user.time_zone), help: helpDesk(), helpNote: helpNote(), note: csvNote() });
   const leave = await downloads(user.id).catch((error: unknown) => {
     if (error instanceof TooMany) return fail(429, "Too many downloads are running for your account. Wait for one to finish.");
     throw error;

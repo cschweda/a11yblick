@@ -7,7 +7,7 @@
 // The same file feeds the app's Security page and a11yblick.com/security/, so
 // the three cannot disagree. Newest first; the newest is open, the others
 // are folded.
-import { BRIEF, standing } from "../security/account.ts";
+import { type Addendum, addendumTitle, BRIEF, standing } from "../security/account.ts";
 import type { Account, Between, Brief } from "../security/account.ts";
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -53,6 +53,7 @@ export interface Audit {
   brief: Brief;
   account: Account;
   assessment?: Assessment;
+  addendum?: Addendum;
 }
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -95,10 +96,10 @@ ${table(b.findings)}`);
 ${standing(audit.findings)}
 
 ${BRIEF.map((lead, n) => `**${lead}.** ${audit.brief[n]}`).join("\n\n")}
-
+${audit.addendum ? `\n**${addendumTitle(audit.addendum, audit.findings)}.** ${audit.addendum.brief.join("\n\n")}\n` : ""}
 ${table(audit.findings)}
 
-Audited: commit \`${audit.audited}\`${audit.fixed ? `; fixes in \`${audit.fixed}\`${committed(audit)}` : ""}. Scope, method, the attacks that did not succeed and the full assessment: [a11yblick.com/security](https://a11yblick.com/security/).
+Audited: commit \`${audit.audited}\`${audit.fixed ? `; fixes in \`${audit.fixed}\`${committed(audit)}` : ""}${audit.addendum ? `; for the addendum, commit \`${audit.addendum.audited}\`, fixes in \`${audit.addendum.fixed}\`${committed(audit.addendum)}, version ${audit.addendum.version}` : ""}. Scope, method, the attacks that did not succeed and the full assessment: [a11yblick.com/security](https://a11yblick.com/security/).
 
 </details>`;
   });
