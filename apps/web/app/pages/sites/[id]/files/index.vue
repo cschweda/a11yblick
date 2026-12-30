@@ -10,6 +10,7 @@ const sort = computed(() => data.value.sort);
 const dir = computed(() => data.value.dir);
 const graded = computed(() => Object.values(data.value.grades).reduce((n, m) => n + m, 0));
 const GRADES = ["A", "B", "C", "D", "F"];
+const MOVED = [{ value: "better", label: "Replaced, now better" }, { value: "worse", label: "Replaced, now worse" }] as const;
 const csv = computed(() => {
   const query = new URLSearchParams(Object.entries(route.query).filter((e): e is [string, string] => typeof e[1] === "string" && e[0] !== "page"));
   return `/api/sites/${id}/export/files.csv${query.size ? `?${query}` : ""}`;
@@ -49,6 +50,7 @@ const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
       </dl>
       <dl v-if="data.files && (data.grader || graded)" class="facts" style="margin: 1rem 0 1.25rem">
         <div v-for="g in GRADES" :key="g"><dt>Grade {{ g }}</dt><dd><NuxtLink v-if="data.grades[g]" :to="{ query: { grade: g } }">{{ fmtInt(data.grades[g]!) }}<span class="sr-only"> files with grade {{ g }}</span></NuxtLink><template v-else>0</template></dd></div>
+        <div v-for="m in MOVED" :key="m.value"><dt>{{ m.label }}</dt><dd><NuxtLink v-if="data[m.value]" :to="{ query: { moved: m.value } }">{{ fmtInt(data[m.value]) }}<span class="sr-only"> files {{ m.label.toLowerCase() }}</span></NuxtLink><template v-else>0</template></dd></div>
         <div><dt>No grade</dt><dd><NuxtLink v-if="data.ungraded" :to="{ query: { grade: 'none' } }">{{ fmtInt(data.ungraded) }}<span class="sr-only"> files without a grade</span></NuxtLink><template v-else>0</template></dd></div>
       </dl>
       <div v-if="moving" class="actions" style="align-items: center; margin: 0 0 1.25rem">
@@ -64,6 +66,7 @@ const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
       <details>
         <summary>What the date means, and what this list can miss</summary>
         <p>The date is the one the file’s server gives as its last change. For a file added through a content system, that is usually the day it was uploaded. It is not always the day the document was written or posted: moving a file to another server can give it a new date. Some servers give no date.</p>
+        <p>A file counts as replaced when its server gives another size or date for the same address, and the new file has been graded. Its score is compared with the last different one. A new version put up under another name is a new file here.</p>
         <p>A file is known by the ending of its address, such as .pdf. A file whose address has no such ending, or that a page offers only after a visitor presses a button or searches, can be missing from the list.</p>
       </details>
     </section>
@@ -74,6 +77,7 @@ const unread = computed(() => data.value.pagesInAll - data.value.pagesRead);
         <FilterSelect v-if="data.external !== null" name="whose" label="Server" all="Any" :options="[{ value: 'own', label: 'Local' }, { value: 'external', label: 'External' }]" />
         <FilterSelect name="answer" label="Link" all="Any" :options="[{ value: 'broken', label: 'File not found' }, { value: 'unknown', label: 'No clear answer from the server' }]" />
         <FilterSelect v-if="data.grader || graded" name="grade" label="Grade" all="Any" :options="[...GRADES.map((g) => ({ value: g, label: g })), { value: 'none', label: 'None' }]" />
+        <FilterSelect v-if="data.grader || graded" name="moved" label="Replaced" all="Any" :options="[...MOVED]" />
         <FilterSearch label="Name or address contains" />
       </div>
       <p class="small muted" role="status" style="padding-bottom: 0.75rem">{{ plural(data.total, "file") }} {{ data.total === 1 ? "matches" : "match" }}.</p>

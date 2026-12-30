@@ -1,7 +1,7 @@
 import { FORMULA_VERSION, loadRuleMap } from "@a11yblick/scan-core";
 import { describe, expect, it } from "vitest";
 import config from "../../../a11yblick.config.ts";
-import { dueFiles, exportFiles, fileDetail, fileKind, fileList, filesLinked, finishScan, gradeDue, keepFileFacts, keepGrade, openDb, recordFiles, startScan, storePage, upsertSite } from "../src/index.ts";
+import { checkFileAgain, dueFiles, exportFiles, fileDetail, fileKind, fileList, filesLinked, finishScan, gradeDue, keepFileFacts, keepGrade, openDb, recordFiles, startScan, storePage, upsertSite } from "../src/index.ts";
 
 // The files a site's pages link to (design §17.2): which page links to which, as the pages were last read.
 const VERSIONS = { scanCore: "t", alfa: "1", axe: "1", chromium: "1", playwright: "1", ruleMap: "1", trust: "1", formula: FORMULA_VERSION } as never;
@@ -234,6 +234,54 @@ describe("the grade of a file", () => {
     expect(row().grade).toMatchObject({ grade: "F" });
     expect(gradeDue(db, later(400))).toBeNull();
     expect(gradeDue(db, later(402))).not.toBeNull();
+  });
+
+  it("remembers the grade before, and calls a file replaced only when it is another file", () => {
+    const { db, site, id, row } = one();
+    keepGrade(db, asked(db, id), graded(49, "F"), NOW);
+    expect(row().before).toBeNull();
+    expect(fileList(db, site)).toMatchObject({ better: 0, worse: 0 });
+    // The same file, and the same grade: nothing new.
+    keepGrade(db, asked(db, id), graded(49, "F"), later(1));
+    expect(fileDetail(db, site, id)!.history).toHaveLength(1);
+    // The same file with another score: the tests changed, not the file.
+    keepGrade(db, asked(db, id), graded(55, "F"), later(2));
+    expect(row().before).toMatchObject({ grade: "F", score: 49, replaced: false });
+    expect(fileList(db, site)).toMatchObject({ better: 0, worse: 0 });
+    // Another file: not said to be better before it is graded.
+    keepFileFacts(db, id, { ...there, size: 11 }, later(7));
+    expect(fileList(db, site)).toMatchObject({ better: 0, worse: 0 });
+    keepGrade(db, asked(db, id), graded(96, "A"), later(7));
+    expect(row()).toMatchObject({ grade: { grade: "A", score: 96 }, before: { grade: "F", score: 55, replaced: true } });
+    expect(fileList(db, site, { moved: "better" })).toMatchObject({ total: 1, better: 1, worse: 0 });
+    expect(fileList(db, site, { moved: "worse" }).total).toBe(0);
+    expect(fileDetail(db, site, id)!.history.map((g) => [g.grade, g.score, g.replaced])).toEqual([["A", 96, true], ["F", 55, false], ["F", 49, null]]);
+    expect([...exportFiles(db, site).lines][1]).toContain("yes");
+    // And a worse one.
+    keepFileFacts(db, id, { ...there, size: 12 }, later(14));
+    keepGrade(db, asked(db, id), graded(60, "D"), later(14));
+    expect(fileList(db, site)).toMatchObject({ better: 0, worse: 1 });
+  });
+
+  it("does not say whether a file is another when its server gives neither size nor date", () => {
+    const { db, site, id, row } = one({ ...there, size: null, modifiedAt: null });
+    keepGrade(db, asked(db, id), graded(49, "F"), NOW);
+    keepGrade(db, asked(db, id), graded(96, "A"), later(91));
+    expect(row().before).toMatchObject({ score: 49, replaced: null });
+    expect(fileList(db, site)).toMatchObject({ better: 0, worse: 0 });
+  });
+
+  it("a file is checked again at once when asked: its server first, then its grade; not another site’s, nor one no page shows", () => {
+    const { db, site, read, id } = one();
+    keepGrade(db, asked(db, id), graded(49, "F"), NOW);
+    expect([dueFiles(db, 5, NOW).length, gradeDue(db, NOW)]).toEqual([0, null]);
+    expect(checkFileAgain(db, site + 1, id)).toBe(false);
+    expect(checkFileAgain(db, site, id)).toBe(true);
+    expect([dueFiles(db, 5, NOW).map((f) => f.id), gradeDue(db, NOW)]).toEqual([[id], null]);
+    keepFileFacts(db, id, there, NOW);
+    expect(gradeDue(db, NOW)).toMatchObject({ id });
+    recordFiles(db, site, read("", [PDF]), []);
+    expect(checkFileAgain(db, site, id)).toBe(false);
   });
 
   it("puts the worst first, those without one last, and counts each", () => {

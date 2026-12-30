@@ -48,14 +48,15 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
       <nav v-if="!me?.held" aria-label="Main">
         <ul>
           <li v-if="me"><NuxtLink to="/" :aria-current="here('/') ? 'page' : undefined">Sites</NuxtLink></li>
-          <li v-else><NuxtLink to="/summary" :aria-current="here('/summary') ? 'page' : undefined">Scores</NuxtLink></li>
+          <li v-if="me"><NuxtLink to="/files" :aria-current="here('/files') ? 'page' : undefined">Files</NuxtLink></li>
+          <li v-if="!me"><NuxtLink to="/summary" :aria-current="here('/summary') ? 'page' : undefined">Scores</NuxtLink></li>
           <li v-if="me && (me.user.role === 'editor' || seesAll(me.user.role))"><NuxtLink to="/check" :aria-current="here('/check') ? 'page' : undefined">Check one page</NuxtLink></li>
           <li v-if="me?.user.role === 'viewer'"><NuxtLink to="/admin/evidence" :aria-current="here('/admin') ? 'page' : undefined">Answers for auditors</NuxtLink></li>
           <li v-if="seesAll(me?.user.role)"><NuxtLink :to="me?.user.role === 'superadmin' ? '/admin' : '/admin/audit'" :aria-current="here('/admin') ? 'page' : undefined">Admin</NuxtLink></li>
           <li><NuxtLink to="/trust" :aria-current="here('/trust') ? 'page' : undefined">Can I trust this?</NuxtLink></li>
           <li><NuxtLink to="/proof" :aria-current="here('/proof') ? 'page' : undefined">Proof</NuxtLink></li>
           <li v-if="!me"><NuxtLink to="/verification" :aria-current="here('/verification') ? 'page' : undefined">Score verification</NuxtLink></li>
-          <li><NuxtLink to="/technical" :aria-current="here('/technical') ? 'page' : undefined">Technical details</NuxtLink></li>
+          <li v-if="!me"><NuxtLink to="/technical" :aria-current="here('/technical') ? 'page' : undefined">Technical details</NuxtLink></li>
           <!-- Signed in, it is at the end of the page: this row is full. -->
           <li v-if="!me"><NuxtLink to="/built" :aria-current="here('/built') ? 'page' : undefined">How this was built</NuxtLink></li>
           <li v-if="me"><NuxtLink to="/security" :aria-current="here('/security') ? 'page' : undefined">Security</NuxtLink></li>
@@ -94,7 +95,7 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
     <footer class="foot">
       <p>Automated checks find some accessibility problems, not all of them. The score counts what two rule engines can test on the pages that were scanned; it is not a statement about the whole site, and a person still has to check what a machine cannot.</p>
       <HelpDesk />
-      <p><template v-if="me"><NuxtLink to="/verification">Score verification</NuxtLink> · </template><NuxtLink v-if="me" to="/built">How this was built</NuxtLink><a v-else :href="`${homepage}built/`">How this was built</a> · <a :href="homepage">About a11yblick</a></p>
+      <p><template v-if="me"><NuxtLink to="/verification">Score verification</NuxtLink> · <NuxtLink to="/technical">Technical details</NuxtLink> · </template><NuxtLink v-if="me" to="/built">How this was built</NuxtLink><a v-else :href="`${homepage}built/`">How this was built</a> · <a :href="homepage">About a11yblick</a></p>
     </footer>
     <BottomBar />
     <div class="sr-only" role="status" aria-live="polite">{{ announcement }}</div>

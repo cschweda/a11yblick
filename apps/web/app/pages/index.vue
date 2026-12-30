@@ -165,6 +165,7 @@ async function add() {
             <template v-if="site.files">
               <dd class="figure"><NuxtLink :to="`${sitePath(site.id)}/files`" class="plain">{{ fmtInt(site.files.count) }}<span class="sr-only"> files linked from the pages of {{ site.name }}</span></NuxtLink></dd>
               <dd class="small muted">{{ filesNote(site.files, site.externalFiles) }}</dd>
+              <dd v-if="site.files.count" class="small"><NuxtLink :to="`${sitePath(site.id)}/files`">Each file and its grade<span class="sr-only">, {{ site.name }}</span></NuxtLink></dd>
             </template>
             <dd v-else class="small muted">{{ FILES_NOT_COUNTED }}</dd>
           </div>

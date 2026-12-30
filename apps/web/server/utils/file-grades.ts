@@ -25,7 +25,7 @@ export function ownFileReport(address: string | null, env: Env = process.env): s
 }
 
 /** A row as it is shown: its report only where it is the File Auditor's own. */
-export const withOwnReport = <T extends { grade: Library.FileGrade | null }>(file: T): T => (file.grade ? { ...file, grade: { ...file.grade, reportUrl: ownFileReport(file.grade.reportUrl) } } : file);
+export const withOwnReport = <T extends { grade: Library.FileGrade | null; before: Library.EarlierGrade | null }>(file: T): T => (file.grade ? { ...file, before: file.before && { ...file.before, reportUrl: ownFileReport(file.before.reportUrl) }, grade: { ...file.grade, reportUrl: ownFileReport(file.grade.reportUrl) } } : file);
 
 /**
  * May this address be sent, with the token that lets the File Auditor open

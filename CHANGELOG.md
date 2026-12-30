@@ -6,6 +6,20 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.95] - 2026-12-30
+
+### Added
+
+- **Files, in the main menu:** one table with the files of every site a person may see: how many each site links to, how many have each grade, how many have none or are not found, and how many were replaced by a better or a worse one. Every number opens the files behind it. Each site’s card leads to its files and their grades as well.
+- **Every grade a file has had is kept,** from now on, with the date and its report. A file’s list entry shows the grade before, and its own page the whole history. A file is called replaced only when its server gives another size or date for the same address. When the same file has another score, the list says that it was graded again. A new version under another name is a new file. The CSV has the earlier grade too.
+- **“Check this file again now,”** on a file’s own page, for one that has just been replaced. Otherwise each file is looked at every seven days. An auditor does not have the button. Each use is in the audit log.
+
+None of this is in a score, and no grade is on a public page.
+
+### Changed
+
+- “Technical details” is at the foot of each screen for people who are signed in, to make room for “Files” in the menu. For visitors it stays in the menu.
+
 ## [1.0.94] - 2026-12-30
 
 ### Changed

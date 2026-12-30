@@ -1,4 +1,4 @@
-import type { FileKind, FileRow } from "@a11yblick/db";
+import type { EarlierGrade, FileKind, FileRow } from "@a11yblick/db";
 import { fmtInt, plural } from "./format.ts";
 
 export const FILE_KIND: Record<FileKind, string> = { pdf: "PDF", word: "Word", excel: "Excel", powerpoint: "PowerPoint" };
@@ -9,6 +9,9 @@ export function fmtSize(bytes: number | null): string {
   if (bytes < 1_000_000) return `${Math.max(1, Math.round(bytes / 1000))} KB`;
   return `${(bytes / 1_000_000).toFixed(1)} MB`;
 }
+
+/** The grade before this one, and whether it was of another file. */
+export const gradeBefore = (was: Pick<EarlierGrade, "grade" | "score" | "replaced">): string => `Before: ${was.grade}, ${was.score} of 100. ${was.replaced === null ? "Its server does not say whether the file is another one." : was.replaced ? "The file has been replaced since." : "The file is the same: it was graded again."}`;
 
 /** What is wrong with the link to a file, in words; empty when the file is there or has not been asked about. */
 export function fileTrouble(file: Pick<FileRow, "answer" | "httpStatus">): string {

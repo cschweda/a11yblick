@@ -1225,6 +1225,24 @@ describe("roles", () => {
     expect(JSON.stringify(backup)).not.toContain(dir);
   });
 
+  it("the files of every site: each person’s sites alone, nothing signed out, and only who may change a site has a file checked again", async () => {
+    const names = async (as: Who) => ((await (await call("/api/files", { as })).json()) as { sites: { id: number }[] }).sites.map((s) => s.id).sort();
+    expect(await names(who.editor)).toEqual([siteA]);
+    expect(await names(who.viewer)).toEqual(expect.arrayContaining([siteA, siteB]));
+    expect((await call("/api/files")).status).toBe(401);
+    const page = db.prepare("select id from pages where site_id = ? limit 1").get(siteB) as { id: number };
+    const file = Number(db.prepare("insert into files (site_id, url, kind, first_seen_at, last_seen_at, checked_at, answer) values (?, 'https://files.test/again.pdf', 'pdf', '2026-12-01', '2026-12-01', '2026-12-01', 'file')").run(siteB).lastInsertRowid);
+    db.prepare("insert into file_links (file_id, page_id, shown) values (?, ?, 1)").run(file, page.id);
+    const again = async (as: Who | undefined, site = siteB) => (await call(`/api/sites/${site}/files/${file}`, { method: "POST", body: {}, ...(as ? { as } : {}) })).status;
+    const checked = () => (db.prepare("select checked_at from files where id = ?").get(file) as { checked_at: string | null }).checked_at;
+    expect([await again(undefined), await again(who.viewer), await again(who.editor), await again(who.admin, siteA)]).toEqual([401, 403, 404, 404]);
+    expect(checked()).not.toBeNull();
+    expect(await again(who.admin)).toBe(200);
+    expect(checked()).toBeNull();
+    for (const as of [who.viewer, who.admin]) expect(await (await call("/files", { as })).text()).toContain("Every number opens the files behind it");
+    db.prepare("delete from files where id = ?").run(file);
+  });
+
   it("the file of every site’s issues is refused while a scan of one of them is unfinished, and the button says why", async () => {
     const unfinished = db.prepare("select id, state from scans where state not in ('completed', 'failed', 'cancelled')").all() as { id: number; state: string }[];
     const requests = db.prepare("select id from scan_requests where state = 'queued'").all() as { id: number }[];
