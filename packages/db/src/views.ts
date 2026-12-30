@@ -8,7 +8,7 @@ import type { PopUp, RuleMap } from "@a11yblick/scan-core";
 import { counting } from "./count.ts";
 import type { RecordCheck } from "./auth.ts";
 import { elsewhereCounts, elsewhereShown } from "./elsewhere.ts";
-import { countEmbedded, embeddedIssues, othersHost, supplierName, thirdPartyFailures } from "./embeds.ts";
+import { NOT_FRAMED, countEmbedded, frameOf, embeddedIssues, othersHost, supplierName, thirdPartyFailures } from "./embeds.ts";
 import type { EmbeddedTests, ThirdParty } from "./embeds.ts";
 import type { Counting } from "./count.ts";
 import { checkHelp, faultHelp, faultOf, registerAct } from "./help.ts";
@@ -23,10 +23,11 @@ import { sameAsShown, shownKey } from "./shown.ts";
 import { filesLinked, publicFiles } from "./files.ts";
 import type { PublicFile } from "./files.ts";
 import type { IsExternal } from "./file-servers.ts";
-import { judged, PAGE_GONE, reportedFailure, ruleChanged, ruleStep, SET_ASIDE, siteScore } from "./store.ts";
+import { judged, PAGE_GONE, reportedFailure, ruleChanged, ruleStep, SET_ASIDE, siteScore, thirdPartyWaits } from "./store.ts";
 import type { EngineNote, Pair, SiteScore } from "./store.ts";
 import { BEYOND } from "./sites.ts";
 import type { Beyond } from "./sites.ts";
+import { isSlug } from "./site-names.ts";
 
 // What the web app's screens read (design §11.2). Everything here is a
 // read; nothing here can move a score. The one number, the Automated WCAG
@@ -173,7 +174,7 @@ function gainsOf(db: Db, siteId: number): Gains {
       const { pagesNotRead, pagesSetAside, pagesCovered } = scoreShown(db, siteId);
       const included = new Set(latestPages(db, siteId).flatMap((page) => (page.included ? [page.pageId] : [])));
       // The same list the score itself is held by: a check that did not finish among them.
-      open = pagesNotRead + pagesSetAside + pagesCovered > 0 || (db.prepare(leftByPage()).all(siteId) as { page_id: number }[]).some((r) => included.has(r.page_id));
+      open = pagesNotRead + pagesSetAside + pagesCovered > 0 || (db.prepare(leftByPage()).all(siteId) as { page_id: number }[]).some((r) => included.has(r.page_id)) || thirdPartyWaits(db, siteId);
     }
     return open;
   };
@@ -1427,6 +1428,8 @@ export interface ReviewRow {
   reopened: { by: string; at: string; scan: number; on: string } | null;
   /** what each engine said about it; empty for results from before it was kept */
   notes: EngineNote[];
+  /** inside content from another address: whose, by known name or host. A pass of it needs a note (§10.9) */
+  thirdParty: string | null;
 }
 
 export interface ReviewFilter {
@@ -1479,14 +1482,21 @@ const seenOf = (r: Record<(typeof SEEN)[number], string | null>): string => show
 const REVIEW_ORDER = "r.check_id, p.url, r.id";
 
 function reviewRows(db: Db, where: string, args: (string | number)[], tail = ""): ReviewRow[] {
+  const others = new Map<number, (host: string) => boolean>();
+  const whose = (siteId: number, notes: string | null): string | null => {
+    const host = frameOf(notes);
+    if (!host) return null;
+    if (!others.has(siteId)) others.set(siteId, othersHost(db, siteId));
+    return others.get(siteId)!(host) ? (supplierName(host) ?? host) : null;
+  };
   return (
     db
       .prepare(
-        `select r.id, r.page_id, p.url, r.check_id, c.name, r.node_path, r.snippet, r.agreement, r.criteria, r.measured, r.focus, r.image_text, r.place, r.picture, r.focus_seen, r.evidence, r.too_wide, r.last_seen_scan, r.verdict, r.reviewer, r.note, r.reviewed_at, r.basis, r.reopened, n.body as notes
+        `select r.id, r.site_id, r.page_id, p.url, r.check_id, c.name, r.node_path, r.snippet, r.agreement, r.criteria, r.measured, r.focus, r.image_text, r.place, r.picture, r.focus_seen, r.evidence, r.too_wide, r.last_seen_scan, r.verdict, r.reviewer, r.note, r.reviewed_at, r.basis, r.reopened, n.body as notes
          from review_items r join pages p on p.id = r.page_id left join engine_notes n on n.id = r.note_id left join checks c on c.id = r.check_id where ${where} order by ${REVIEW_ORDER} ${tail}`,
       )
-      .all(...args) as { id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; measured: string | null; focus: string | null; image_text: string | null; place: string | null; picture: string | null; focus_seen: string | null; evidence: string | null; too_wide: string | null; last_seen_scan: number; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null; basis: ReviewRow["basis"]; reopened: string | null; notes: string | null }[]
-  ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), help: (({ wrong, fix }) => ({ wrong, fix }))(checkHelp(r.check_id, titleOf(r.check_id, r.name))), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: storedTexts(stored(r.criteria)), measured: storedMeasure(r.measured), focus: storedNumbers<NonNullable<ReviewRow["focus"]>>(r.focus, "pixels", "strong", "width", "height"), imageText: storedNumbers<NonNullable<ReviewRow["imageText"]>>(r.image_text, "words", "missing"), tooWide: storedNumbers<NonNullable<ReviewRow["tooWide"]>>(r.too_wide, "right"), place: storedNumbers<NonNullable<ReviewRow["place"]>>(r.place, "x", "y", "w", "h"), picture: storedNumbers<NonNullable<ReviewRow["picture"]>>(r.picture, "width", "height"), lastSeenScan: r.last_seen_scan, shown: seenOf(r), verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at, basis: r.basis, reopened: storedReopened(r.reopened), notes: storedNotes(r.notes) }));
+      .all(...args) as { id: number; site_id: number; page_id: number; url: string; check_id: string; name: string | null; node_path: string | null; snippet: string | null; agreement: string; criteria: string; measured: string | null; focus: string | null; image_text: string | null; place: string | null; picture: string | null; focus_seen: string | null; evidence: string | null; too_wide: string | null; last_seen_scan: number; verdict: ReviewRow["verdict"]; reviewer: string | null; note: string | null; reviewed_at: string | null; basis: ReviewRow["basis"]; reopened: string | null; notes: string | null }[]
+  ).map((r) => ({ id: r.id, pageId: r.page_id, url: r.url, check: r.check_id, title: titleOf(r.check_id, r.name), help: (({ wrong, fix }) => ({ wrong, fix }))(checkHelp(r.check_id, titleOf(r.check_id, r.name))), nodePath: r.node_path, snippet: r.snippet, agreement: r.agreement, criteria: storedTexts(stored(r.criteria)), measured: storedMeasure(r.measured), focus: storedNumbers<NonNullable<ReviewRow["focus"]>>(r.focus, "pixels", "strong", "width", "height"), imageText: storedNumbers<NonNullable<ReviewRow["imageText"]>>(r.image_text, "words", "missing"), tooWide: storedNumbers<NonNullable<ReviewRow["tooWide"]>>(r.too_wide, "right"), place: storedNumbers<NonNullable<ReviewRow["place"]>>(r.place, "x", "y", "w", "h"), picture: storedNumbers<NonNullable<ReviewRow["picture"]>>(r.picture, "width", "height"), lastSeenScan: r.last_seen_scan, shown: seenOf(r), verdict: r.verdict, reviewer: r.reviewer, note: r.note, reviewedAt: r.reviewed_at, basis: r.basis, reopened: storedReopened(r.reopened), notes: storedNotes(r.notes), thirdParty: whose(r.site_id, r.notes) }));
 }
 
 export function reviewList(db: Db, siteId: number, filter: ReviewFilter = {}): { total: number; rows: ReviewRow[] } {
@@ -1591,12 +1601,15 @@ export { reportedFailure } from "./store.ts";
  * failed (§7.4, §8.3); 100 waits until every one is judged a pass (§7.2).
  */
 export function setVerdict(db: Db, itemId: number, verdict: "unreviewed" | "pass" | "fail", reviewer: string, note: string | null = null, options: { everywhere?: boolean; shown?: string | undefined; ownOnly?: boolean } = {}): { siteId: number; items: number } {
-  const item = db.prepare("select site_id, verdict, agreement, measured_meets from review_items where id = ?").get(itemId) as { site_id: number; verdict: string; agreement: string; measured_meets: number | null } | undefined;
+  const item = db.prepare("select r.site_id, r.verdict, r.agreement, r.measured_meets, n.body as notes from review_items r left join engine_notes n on n.id = r.note_id where r.id = ?").get(itemId) as { site_id: number; verdict: string; agreement: string; measured_meets: number | null; notes: string | null } | undefined;
   if (!item) throw new Error("no such item");
   // An engine reported a failure, and this says that it is wrong: a false positive, which always carries its reason (§8.3).
   if (verdict === "pass" && reportedFailure(item.agreement) && !note?.trim()) throw new Error("A reason is required: an engine reported this as a failure.");
   // The same for a contrast measured below what WCAG asks: a pass says the measurement does not settle it, and why.
   if (verdict === "pass" && item.measured_meets === 0 && !note?.trim()) throw new Error("A reason is required: its contrast measured below what WCAG asks for.");
+  // Somebody else's content is passed with a note of why, or what its author answered (§10.9).
+  const frame = frameOf(item.notes);
+  if (verdict === "pass" && frame && othersHost(db, item.site_id)(frame) && !note?.trim()) throw new Error("A note is required: this is inside third-party content. Say why it passes, or paste the e-mail that says so.");
   // One judgment for the same element on every page never writes over another person's.
   if (options.everywhere && verdict !== "unreviewed" && item.verdict !== "unreviewed") throw new Error("Someone has judged this already. Load the page again to see their verdict.");
   const which = options.everywhere ? `id in (select r.id from review_items g join review_items r on ${sameAs} where g.id = ?)` : "id = ?";
@@ -1621,9 +1634,9 @@ const PLAIN = "json_extract(case when json_valid(r.measured) then r.measured end
 /** An engine behind the score called it a failure: `reportedFailure`, in SQL. */
 const REPORTED = "(r.agreement = 'low-trust-review' or r.agreement like '%-failed-%')";
 /** The engines could not tell, and none called it a failure. */
-const ENOUGH = `${CONTRAST} and r.agreement = 'needs-review' and r.measured_meets = 1 and ${PLAIN}`;
+const ENOUGH = `${CONTRAST} and ${NOT_FRAMED} and r.agreement = 'needs-review' and r.measured_meets = 1 and ${PLAIN}`;
 /** An engine called it a failure, and it measures well enough. */
-const REPORTED_ENOUGH = `${CONTRAST} and ${REPORTED} and r.measured_meets = 1 and ${PLAIN}`;
+const REPORTED_ENOUGH = `${CONTRAST} and ${NOT_FRAMED} and ${REPORTED} and r.measured_meets = 1 and ${PLAIN}`;
 
 interface HowMany {
   elements: number;
@@ -1977,6 +1990,8 @@ export interface PublicSummary {
   contact: { name: string; email: string };
   sites: {
     name: string;
+    /** its short name, where its own public page is: /summary/<slug>. Null when it has none */
+    slug: string | null;
     address: string;
     score: number | null;
     /** the tests behind the score: one success criterion on one page is one */
@@ -2026,6 +2041,14 @@ export interface PublicSummary {
   engines: { alfa: string; axe: string } | null;
   /** the last comparison of all stored results with the ledger (§9.1): counts for the whole instance */
   record: PublicRecord | null;
+}
+/** What a site's own public page has (/summary/<slug>): the summary's own figures of that one site, and nothing more. */
+export type PublicSitePage = Omit<PublicSummary, "sites"> & { site: PublicSummary["sites"][number] };
+/** That page's data, from the summary: null for a site that is not on it, or that does not exist, which are not told apart. */
+export function publicSitePage(summary: PublicSummary, slug: string): PublicSitePage | null {
+  const { sites, ...rest } = summary;
+  const site = isSlug(slug) ? sites.find((s) => s.slug === slug) : undefined;
+  return site ? { ...rest, site } : null;
 }
 /** One score in a site's history: when, what gave it, and the counts it is made of. */
 export interface PublicScore {
@@ -2135,7 +2158,7 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
     return { ...linked, external, first, list: named ? `/api/public/files/${siteId}` : null };
   };
   const chosen = new Set(choice.siteIds);
-  const sites = (db.prepare("select id, name, base_url from sites where deleting_at is null order by name collate nocase, id").all() as { id: number; name: string; base_url: string }[]).filter((site) => chosen.has(site.id));
+  const sites = (db.prepare("select id, name, slug, base_url from sites where deleting_at is null order by name collate nocase, id").all() as { id: number; name: string; slug: string | null; base_url: string }[]).filter((site) => chosen.has(site.id));
   let versions: { alfa?: string; axe?: string } | null = null;
   let newest = "";
   const embedded = (id: number) => (({ failed, waiting }) => ({ failed, waiting }))(embeddedTests(db, id));
@@ -2208,7 +2231,8 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
       versions = storedVersions(last.versions);
     }
     const taken = pictured(site.id);
-    return { ...each(site.id, () => worked(site)), picture: taken === null ? null : `/api/public/picture/${site.id}?v=${taken}` };
+    // Not kept with the rest: its settings can change it without a scan or a score.
+    return { ...each(site.id, () => worked(site)), slug: site.slug && isSlug(site.slug) ? site.slug : null, picture: taken === null ? null : `/api/public/picture/${site.id}?v=${taken}` };
   });
   const v = versions as { alfa?: string; axe?: string } | null;
   return { owner: choice.owner, contact: { name: choice.contactName, email: choice.contactEmail }, sites: out, engines: v?.alfa && v.axe ? { alfa: v.alfa, axe: v.axe } : null, record: publicRecord(options.record ?? null) };

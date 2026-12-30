@@ -17,7 +17,7 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { auth, claimElsewhere, createSite, decideElsewhere, elsewhereList, keepElsewhere, recordElsewhere, fileList, keepFileFacts, keepGrade, keepReading, recordFiles, markIssue, parseReading, requestScan, getSpotCheck, requestPageCheck, requestSpotCheck, shotRoot, startScan, updateSite, noteSubject, siteNames } from "@a11yblick/db";
+import { auth, claimElsewhere, createSite, elsewhereList, verifyElsewhere, keepElsewhere, recordElsewhere, fileList, keepFileFacts, keepGrade, keepReading, recordFiles, markIssue, parseReading, requestScan, getSpotCheck, requestPageCheck, requestSpotCheck, shotRoot, startScan, updateSite, noteSubject, siteNames } from "@a11yblick/db";
 import { scanPage } from "@a11yblick/scan-core";
 import { rig } from "../apps/worker/test/helpers.ts";
 import { RESULTS_DIR } from "./lib/out.ts";
@@ -101,13 +101,13 @@ auth.setRebuildHook(accounts, r.siteId, { hook: "https://api.netlify.com/build_h
 auth.keepRebuild(accounts, r.siteId, { state: "failed", by: admin.email, byName: "Self Scan", byRole: "superadmin", askedAt: "2026-12-28T18:00:00Z", seen: true, endedAt: "2026-12-28T18:04:00Z", why: "The build failed on Netlify.", site: "unchanged" });
 recordFiles(r.db, r.siteId, page.id, ["https://files.example.org/uploads/annual-report-with-a-very-long-name-that-must-wrap_3033aa649b.pdf", "https://files.example.org/uploads/form.docx", "https://files.example.org/uploads/budget.xlsx", "https://files.example.org/uploads/closed.pdf", "https://budget.example.gov/documents/zz-state-budget-book.pdf", ...Array.from({ length: 12 }, (_, i) => `https://files.example.org/uploads/minutes-${i + 1}.pdf`)], ["https://files.example.org/uploads/closed.pdf"]);
 const files = fileList(r.db, r.siteId, { sort: "name" }).rows;
-// Content on other services, one that fails, one that could not be tested and one that is somebody else's (design §10.9).
-recordElsewhere(r.db, r.siteId, page.id, ["https://storymaps.arcgis.com/stories/8607e513363e49f5b02a6e7d8a82432a", "https://www.youtube.com/watch?v=abcdefghijk", "https://vimeo.com/123456"]);
+// Content on other services, one shown that fails, one only linked and one passed by hand (design §10.9).
+recordElsewhere(r.db, r.siteId, page.id, ["https://www.youtube.com/watch?v=abcdefghijk", "https://vimeo.com/123456"], [], ["https://storymaps.arcgis.com/stories/8607e513363e49f5b02a6e7d8a82432a"]);
 const story = claimElsewhere(r.db)!;
 const failed = (check: string, criterion: string) => ({ check, criteria: [criterion], scored: true, outcome: "failed", rules: [{ engine: "axe", ruleId: check, outcome: "failed", message: "Fix the name of this element" }] });
 keepElsewhere(r.db, story, { page: { status: "scanned", statusReason: null, title: "Our grants, on a map", findings: [failed("button-name", "4.1.2"), failed("aria-required-attr", "4.1.2"), { check: "color-contrast", criteria: ["1.4.3"], scored: true, outcome: "needsReview", rules: [] }] } as never });
 keepElsewhere(r.db, claimElsewhere(r.db)!, { error: "robots.txt does not allow it" });
-decideElsewhere(r.db, r.siteId, elsewhereList(r.db, r.siteId).find((c) => c.url.includes("youtube"))!.id, false, "ada@example.org");
+verifyElsewhere(r.db, r.siteId, elsewhereList(r.db, r.siteId).find((c) => c.url.includes("youtube"))!.id, "Its author wrote: I checked the captions, go ahead.", "ada@example.org");
 keepFileFacts(r.db, files[0]!.id, { answer: "file", httpStatus: 200, size: 1_331_893, modifiedAt: "2026-11-14T21:15:51.000Z", problem: null });
 keepFileFacts(r.db, files[2]!.id, { answer: "missing", httpStatus: 404, size: null, modifiedAt: null, problem: null });
 keepGrade(r.db, files.find((f) => f.name.startsWith("annual"))!, { is: "graded", grade: "F", score: 49, reportUrl: "https://files.example.org/report/ab12", expiresAt: "2030-01-01T00:00:00.000Z" });
@@ -152,7 +152,7 @@ try {
   // Under its short name, as every link in the app leads there: an address with a number only leads on to it.
   const s = `/sites/${siteNames(r.db, null)[r.siteId]}`;
   const signedIn = ["/", s, `${s}/criteria`, `${s}/issues`, `${s}/issues?state=all&scored=all`, `${s}/pages`, `${s}/scans`, `${s}/review`, `${s}/review?verdict=all`, `${s}/approvals`, `${s}/images`, `${s}/others`, `${s}/files`, `${s}/files?show=hidden`, `${s}/files/${files[0]!.id}`, `${s}/notes`, `${s}/settings`, `/sites/${fresh.id}/settings?new=1`, `${s}/check`, `${s}/issues/${issue.id}`, `${s}/issues/${other.id}`, `${s}/pages/${page.id}`, `${s}/scans/${scan.id}`, "/admin", "/admin/audit", "/admin/system", "/technical", "/security", "/status", "/admin/evidence", `/admin/evidence?site=${r.siteId}`, `/admin/evidence?site=${r.siteId}&ask=criteria`, `/admin/evidence?site=${r.siteId}&ask=open`, "/trust", "/verification", `${s}/issues?group=none`, `${s}/record`, `${s}/evidence`, "/admin/public", "/account", "/third-party", "/check", `/check?id=${single.id}`];
-  const signedOut = ["/login", "/invite/not-a-real-invitation", "/summary", "/trust", "/proof", "/verification", "/technical", "/built", "/status", ...sharedLinks];
+  const signedOut = ["/login", "/invite/not-a-real-invitation", "/summary", `/summary/${siteNames(r.db, null)[r.siteId]}`, "/trust", "/proof", "/verification", "/technical", "/built", "/status", ...sharedLinks];
   // The screens that change when a site is set to show what is outside WCAG 2.1 A and AA (design §7.7).
   const beyond = r.db.prepare("select id from issues where scored = 0 order by id limit 1").get() as { id: number } | undefined;
   const alsoShown = [`${s}/issues?state=all&scored=all`, `${s}/review`, `${s}/settings`, ...(beyond ? [`${s}/issues/${beyond.id}`] : [])];

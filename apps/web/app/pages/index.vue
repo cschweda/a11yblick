@@ -60,7 +60,6 @@ async function add() {
       <div>
         <p class="label">{{ plural(data.sites.length, "site") }}</p>
         <h1>Sites</h1>
-        <p v-if="data.sites.length && mayDownload" class="noprint" style="margin: 1rem 0 0"><DownloadButton to="/api/export/report.csv" label="Download every open issue on every site" /></p>
       </div>
       <UButton v-if="data.canAdd && !adding" size="lg" @click="adding = true">Add a site</UButton>
     </div>
@@ -93,7 +92,10 @@ async function add() {
     </p>
 
     <ScoreKey v-if="data.sites.length" style="margin-bottom: 1rem" />
-    <div v-if="data.sites.length > 1" class="filters"><FilterSelect name="sort" label="Sort sites by" fallback="name" :options="[...SITE_SORTS]" /></div>
+    <div v-if="data.sites.length > 1 || (data.sites.length && mayDownload)" class="filters">
+      <FilterSelect v-if="data.sites.length > 1" name="sort" label="Sort sites by" fallback="name" :options="[...SITE_SORTS]" />
+      <DownloadButton v-if="mayDownload" to="/api/export/report.csv" label="Download every open issue on every site" />
+    </div>
     <ul v-if="data.sites.length" class="sitecards" aria-label="Sites, with each one's Automated WCAG 2.1 AA score, pages with failures, third-party content, checks waiting for a person and scan status">
       <li v-for="site in ordered" :key="site.id" class="panel sitecard">
         <NuxtLink v-if="site.pictured" :to="sitePath(site.id)" class="sitecard-pic"><img class="homepic" :src="`/api/sites/${site.id}/picture?v=${site.pictured}`" :alt="`Open ${site.name}: a picture of its home page`" width="1280" height="800" loading="lazy" /><span class="small muted sitecard-taken">Picture taken <AppTime :at="new Date(site.pictured).toISOString()" /></span></NuxtLink>

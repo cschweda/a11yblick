@@ -17,6 +17,8 @@ const busy = ref(0);
 const reported = (r: ReviewRow) => r.agreement === "low-trust-review" || r.agreement.includes("-failed-");
 // The same for a contrast measured below what WCAG asks.
 const short = (r: ReviewRow) => r.measured?.meets === false;
+// Inside third-party content a pass always carries a note (design §10.9).
+const third = (r: ReviewRow) => r.thirdParty !== null;
 // A judged item stays in its place until the list is asked for again. If it
 // went at once, the next one would move up under the pointer, and a second
 // click would judge that one unseen (December 26, 2026: eight in four seconds).
@@ -563,14 +565,14 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
                 <template v-if="r.verdict === 'unreviewed'">
                   <form v-if="noting === r.id" class="form" @submit.prevent="judge(r, 'pass', reason)">
                     <div class="field">
-                      <label :for="`why-${r.id}`">{{ reported(r) ? "Why the engine is wrong" : "Why it passes, though it measured too low" }}</label>
+                      <label :for="`why-${r.id}`">{{ reported(r) ? "Why the engine is wrong" : third(r) ? `Why this passes: it is content from ${r.thirdParty}` : "Why it passes, though it measured too low" }}</label>
                       <textarea :id="`why-${r.id}`" v-model="reason" class="inp" maxlength="1000" required :aria-describedby="`whyhint-${r.id}`" />
-                      <p :id="`whyhint-${r.id}`" class="hint">Kept with your name, the date and the time.</p>
+                      <p :id="`whyhint-${r.id}`" class="hint"><template v-if="third(r)">Paste the e-mail that says it may pass, or give your own reason. </template>Kept with your name, the date and the time.</p>
                     </div>
                     <div style="display: flex; flex-wrap: wrap; gap: 0.4rem"><UButton type="submit" size="xs" :disabled="busy === r.id || !reason.trim()">Record{{ onAll(r) }}</UButton><UButton size="xs" color="neutral" variant="ghost" @click="noting = 0">Cancel</UButton></div>
                   </form>
                   <UButton v-else-if="reported(r)" size="xs" color="neutral" variant="outline" :disabled="busy === r.id" @click="askReason(r)">False positive{{ onAll(r) }}<span class="sr-only">: {{ about(r) }}</span></UButton>
-                  <UButton v-else size="xs" color="neutral" variant="outline" :disabled="busy === r.id" @click="short(r) ? askReason(r) : judge(r, 'pass')">{{ busy === r.id ? "Recording…" : short(r) ? "Pass with a reason" : "Pass" }}{{ onAll(r) }}<span class="sr-only">: {{ about(r) }}</span></UButton>
+                  <UButton v-else size="xs" color="neutral" variant="outline" :disabled="busy === r.id" @click="short(r) || third(r) ? askReason(r) : judge(r, 'pass')">{{ busy === r.id ? "Recording…" : third(r) ? "Pass with a note" : short(r) ? "Pass with a reason" : "Pass" }}{{ onAll(r) }}<span class="sr-only">: {{ about(r) }}</span></UButton>
                   <UButton size="xs" color="neutral" variant="outline" :disabled="busy === r.id" @click="judge(r, 'fail')">Fail{{ onAll(r) }}<span class="sr-only">: {{ about(r) }}</span></UButton>
                 </template>
                 <UButton v-else-if="data.isAdmin || r.reviewer === me?.user.email" size="xs" color="neutral" variant="ghost" :disabled="busy === r.id" @click="judge(r, 'unreviewed')">Withdraw{{ onAll(r) }}<span class="sr-only"> the verdict: {{ about(r) }}</span></UButton>

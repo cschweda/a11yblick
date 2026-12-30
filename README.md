@@ -70,7 +70,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **Always clear which site is on the screen**: each site has a short name, and it is in the address of every one of its screens (`/sites/parks/settings`). An admin can change it.
 - **Live scan status**: the Sites screen opens with what is being scanned or rebuilt and what waits, in the order it will run. Progress, pages per hour, estimated finish, and a queue that is kept in the database. At most two scans run at once, and at most two rebuilds; any others wait their turn, survive a restart, and end only by starting or by being cancelled. A site that is slow on purpose, or that brings the scanner down, cannot hold up the others for good: its scan is paused, ended, or gives way. A rescan of a few pages goes ahead of longer scans that wait.
 - **One honest score**, pooled across pages by WCAG success criterion, with a published formula: the checks passed, as a share of those passed, failed and waiting for a person. Shown with how many pages it covers, what automation can't test, and any items a reviewer removed as false positives.
-- **100 means finished.** A page or a site shows 100 only when no test failed, every page was read, and nothing about WCAG 2.1 A or AA is waiting for a person, the third engine's reports included. A check that waits for a person counts as not yet passed, so the score shows how much is left and rises as questions are settled. It is never reported as a failure. A page not read, or one that opened with a box in front that kept the rest from being fully tested, holds the score at 99.9 at most. The reason stands beside the score.
+- **100 means finished.** A page or a site shows 100 only when no test failed, every page was read, and nothing about WCAG 2.1 A or AA is waiting for a person, the third engine's reports included. A check that waits for a person counts as not yet passed, so the score shows how much is left and rises as questions are settled. It is never reported as a failure. A page not read, or one that opened with a box in front that kept the rest from being fully tested, holds the score at 99.9 at most, and so does third-party content that nobody has fixed or passed yet. The reason stands beside the score.
 - **Never a false "fixed."** An issue is fixed only when its pages were successfully rescanned and it's gone. If a11yblick's own tests changed in between, or a box in front of the page covered or uncovered it, that may be the reason, so it is called "no longer reported", not fixed. Pages that time out, are blocked by a firewall, or weren't scanned prove nothing — and firewall challenge pages are never scored.
 - **Pages that open with a welcome box**: while such a box is open the rest of the page is switched off and cannot be fully tested. a11yblick says so beside the score, and a site's settings can name the button to press first, so that the page itself is tested ([design §5.15](docs/design.md)).
 - **Success-criterion view** of every WCAG 2.1 A/AA criterion: failing, passing, needs review, not applicable, or not testable automatically.
@@ -108,8 +108,9 @@ The app in its default dark mode, with the demonstration site that ships with it
 - **Manual approvals**: every question a person judged a pass and every failure marked a false positive, with who, when and why. Images the scanner could not read are shown side by side, to pass together or fail one by one.
 - **A status page** and a status dot on every screen: operational, degraded or outage. `/health` says the same to an uptime monitor. A bar at the foot of every window shows the version that runs and the date of its last commit.
 - **Backups**: every night on the server, and once a week, encrypted, in a second place (optional).
-- **A public summary**, off by default: for each chosen site the score, how it is made (Alfa alone, axe-core alone, combined), what qualifies it, every scan and its result, a picture of the home page, the files its pages link to, and counts of its content on other services. It follows new results while it is open. It shows no finding and no page address, and names nobody who works with the app, except a contact that the instance may name.
-- **Content on other services**: story maps, dashboards, videos and forms that a site links to or shows are listed apart, in purple, with a report for their author, whether or not they could be tested at their own address. Many cannot be tested reliably by a program, so each waits until its author has confirmed it. A person then records the author’s e-mail address and words, and a later confirmation is one more note. They are never in the score.
+- **A public page for each site**, at `/summary/<short name>`, for an “Accessibility” link on the site itself: its score, a chart of how the score has changed, every scan and its result, and how the testing is done. It has the same figures as the public summary, is on only while that is, and can change nothing.
+- **A public summary**, off by default: for each chosen site the score, how it is made (Alfa alone, axe-core alone, combined), what qualifies it, every scan and its result, a picture of the home page, the files its pages link to, and counts of the third-party content it links to or shows. It follows new results while it is open. It shows no finding and no page address, and names nobody who works with the app, except a contact that the instance may name.
+- **Third-party content, for a person to fix or pass**: story maps, dashboards, videos, documents and forms that a site links to or shows are listed in purple, each with the page it is on. What is shown on a page is tested where that is possible. What is only linked is not, because other organizations’ websites are not scanned. An item that fails, or was not tested, is fixed or passed by hand, always with a note that says why, such as an e-mail from its author, pasted. Until then the site’s score cannot reach 100.
 - **Score verification**: a page that reports attempts to show that the scores are wrong. Real pages are broken on purpose and scanned, other checkers are run on pages that score 100, and what was missed is listed with the rest. Once a day every stored result is compared with the log its scan wrote.
 - **Every formula, explained**: beside each score stands the version of the rule that calculated it, and one page lists every version, what it said and why it was changed.
 - **A Proof page**: pages broken on purpose beside their repaired twins, what each engine made of them, and real pages that a superadmin picks one by one, each with its figures and a picture of the page as it was scanned. Form contents, email addresses and phone numbers are covered in the picture, and nothing is outlined on it.
@@ -118,7 +119,7 @@ The app in its default dark mode, with the demonstration site that ships with it
 
 ### A note on scores
 
-Automated testing finds a portion of accessibility barriers, not all of them. A score of 100 means that every page was read, none was left partly untested behind an open box, no automated test failed, and no question the tests reported is unresolved; until then the most a site can show is 99.9. Review by a person, including with a screen reader such as NVDA or JAWS, is still necessary at any score. It does not mean a site conforms to WCAG, and a11yblick never claims it does.
+Automated testing finds a portion of accessibility barriers, not all of them. A score of 100 means that every page was read, none was left partly untested behind an open box, no automated test failed, no question the tests reported is unresolved, and no third-party content that the site links to or shows still needs a person; until then the most a site can show is 99.9. Review by a person, including with a screen reader such as NVDA or JAWS, is still necessary at any score. It does not mean a site conforms to WCAG, and a11yblick never claims it does.
 
 ## After v1
 
@@ -198,6 +199,21 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 ### Security fixes between audits
 
 Faults found outside a red team and blue team audit, for example by an automated review of new code.
+
+**December 30, 2026: The public page of each site** (version 1.0.92, commit `4295ab8c`, committed December 30, 2026 at 14:18 UTC)
+
+2 findings: 2 fixed, 0 mitigated, 0 accepted, 0 still open.
+
+Version 1.0.92 gives each site on the public summary a public page of its own, so that a website can link to its result. The page was attacked on a local copy before its release. No attack found anything on it that is not on the public summary, and none changed anything.
+
+The attacks used 21 altered addresses, six kinds of request other than an ordinary one, a site name made of program code, a short name made of program code, and 2,000 requests over 100 connections. A site that is not on the summary answered as one that does not exist. All 2,000 requests were answered, and the health check answered within 59 milliseconds meanwhile.
+
+Two small points were found and corrected before the release. Neither had exposed or changed any information. The running instance was not attacked.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | Low | **Made-up addresses wrote error traces to the server’s log.** Each request for a page of a site that does not exist wrote several lines to the server’s log. Anyone can make up such addresses, so the log could have been filled, and useful entries made hard to find. No released version had the new pages. | An address that does not exist is answered with “not found” and writes no error trace. Faults of the server itself are still written. | Fixed |
+| 02 | Informational | **Public pages answered requests that were not for reading.** The public pages also answered requests of the kinds meant for sending or deleting information. They ignored what was sent, changed nothing and returned the ordinary page. This was so in released versions up to 1.0.91. | The public pages answer requests to read, and no others. A test sends the other kinds. | Fixed |
 
 **December 29, 2026: Checking stored results against the scan ledger** (version 1.0.79, commit `fd1d21c1`, committed December 29, 2026 at 15:28 UTC)
 

@@ -96,22 +96,55 @@ export function workedOut(site: Figures): string {
 export const moved = (change: number | null): { mark: string; word: string } | null =>
   change === null ? null : change > 0 ? { mark: "▲", word: `Up ${change.toFixed(1)} points` } : change < 0 ? { mark: "▼", word: `Down ${Math.abs(change).toFixed(1)} points` } : { mark: "", word: "No change" };
 
-/** Third-party content on the public summary: what fails in content shown on the site's pages, in the score, and the items on other services, not in it. */
+/** Third-party content on the public summary: what fails in content shown on the site's pages, counted in the score, and the items a person fixes or passes, which are not counted. */
 export interface ThirdParty { embedded: { failed: number }; elsewhere: { items: number; confirmed: number; tested: number; failing: number } }
 /** At the top of a site's card: how much of each there is. Empty when there is none. */
 export const thirdPartyFigure = ({ embedded, elsewhere }: ThirdParty): string => [elsewhere.items ? plural(elsewhere.items, "item") : "", embedded.failed ? plural(embedded.failed, "failed test") : ""].filter(Boolean).join(", ");
-/** What the automated test found in the items on other services that wait: every one of them is in one of the three, so that the figures add up. */
+/** What the automated test found in the items that are given: every one of them is in one of the three, so that the figures add up. */
 export const automated = ({ failing, notScanned, noFailure }: { failing: number; notScanned: number; noFailure: number }): string =>
-  [failing ? `${fmtInt(failing)} ${failing === 1 ? "fails" : "fail"}` : "", notScanned ? `${fmtInt(notScanned)} not scanned` : "", noFailure ? `${fmtInt(noFailure)} with no failure found` : ""].filter(Boolean).join(", ");
+  [failing ? `${fmtInt(failing)} ${failing === 1 ? "fails" : "fail"}` : "", notScanned ? `${fmtInt(notScanned)} not tested` : "", noFailure ? `${fmtInt(noFailure)} with no failure found` : ""].filter(Boolean).join(", ");
 /** The same in a sentence or two, with the figures of the site's card in the app (ThirdPartyCell.vue). */
 export function thirdPartyWords({ embedded, elsewhere: { items, confirmed, tested, failing } }: ThirdParty): string {
   const open = items - confirmed;
-  const notScanned = open - tested;
-  const author = (n: number) => (n === 1 ? "its author" : "their authors");
-  const whose = [confirmed ? `${fmtInt(confirmed)} confirmed by ${author(confirmed)}` : "", open ? `${confirmed ? `${fmtInt(open)} ` : ""}for ${author(open)} to check` : ""].filter(Boolean).join(", ");
-  const auto = automated({ failing, notScanned, noFailure: tested - failing });
+  const auto = automated({ failing, notScanned: open - tested, noFailure: tested - failing });
   return [
     embedded.failed ? `${plural(embedded.failed, "test")} ${embedded.failed === 1 ? "fails" : "fail"} only in third-party content shown on these pages (in the score).` : "",
-    items ? `${plural(items, "item")} on other services (not in the score): ${whose}.${auto ? ` Automated test: ${auto}.` : ""}` : "",
+    items ? `${plural(items, "item")} from third parties, linked or shown.${confirmed ? ` Passed by a person: ${fmtInt(confirmed)}.` : ""}${auto ? ` ${confirmed ? "Of the others" : "Automated test"}: ${auto}.` : ""}` : "",
   ].filter(Boolean).join(" ");
+}
+
+/** What a site's own public page says of it in words (/summary/<name>). */
+export interface InWords extends Figures, Pick<Coverage, "pagesIncluded"> {
+  name: string;
+  scans: number;
+  embedded: { failed: number; waiting: number };
+  first: { score: number; at: string } | null;
+  change: number | null;
+  files: { count: number; complete: boolean } | null;
+}
+/** The state of a site in sentences that can be quoted by themselves, each from its figures. `day` writes a date. */
+export function inWords(site: InWords, day: (at: string) => string): { heading: string; text: string }[] {
+  const { name, score, failed, waiting } = site;
+  if (score === null) return [];
+  const out = [{ heading: "What was tested", text: `The present score of ${name} covers ${plural(site.pagesIncluded, "web page")}. The site has been checked ${site.scans === 1 ? "once" : `${fmtInt(site.scans)} times`}.` }];
+  out.push({ heading: "What was found", text: `The automated WCAG 2.1 AA score is ${fmtScore(score)} out of 100. ${workedOut(site)}` });
+  const embedded = embeddedWords(site.embedded, failed, "test");
+  out.push({
+    heading: "What is left",
+    text: failed || waiting
+      ? [failed ? `${plural(failed, "failed test")} ${failed === 1 ? "has" : "have"} to be corrected.` : "No counted test failed.", embedded.fails, waiting ? `${plural(waiting, "test")} ${waiting === 1 ? "has" : "have"} a question that a person must judge.` : ""].filter(Boolean).join(" ")
+      : `${score === 100 ? "No counted test failed, and no reported Level A or AA question is unresolved." : "No counted test failed, and none waits for a person. The score is below 100 for the reason given beside it."} What automated tests cannot evaluate remains for a person to review.`,
+  });
+  const way = moved(site.change);
+  if (site.first && way) out.push({ heading: "How it has changed", text: `The first score by the present way of scoring was ${fmtScore(site.first.score)}, on ${day(site.first.at)}. The score is now ${fmtScore(score)}. ${site.change === 0 ? "The two are the same." : `That is ${way.word.toLowerCase()}.`}` });
+  if (site.files?.count) out.push({ heading: "What the score does not cover", text: `The web pages of this site link to ${site.files.complete ? "" : "at least "}${plural(site.files.count, "file")}, such as PDF and Word documents. Files are not web pages, and are not in the score.` });
+  return out;
+}
+
+/** What the test of an item of third-party content came to, in a few words. Only what is shown on a page is tested. */
+export function thirdResult(c: { kind: string; testable: boolean; linkOnly: boolean; testedAt: string | null; tried: boolean; elements: number; waiting: number }): string {
+  if (!c.testable) return c.linkOnly ? "Linked, so not tested" : `Not tested: a program cannot judge the ${c.kind.toLowerCase()}`;
+  if (c.elements) return "Fails the automated test";
+  if (c.testedAt === null) return c.tried ? "Could not be tested" : "Not tested yet";
+  return c.waiting ? `No failure found, and ${plural(c.waiting, "question")} only a person can answer` : "No failure found";
 }

@@ -1,4 +1,5 @@
 import config from "../../../a11yblick.config.ts";
+import { NOT_FRAMED } from "./embeds.ts";
 import { builtOf, countOf, keyOf } from "./focus-pass.ts";
 import type { HowMany } from "./focus-pass.ts";
 import type { Db } from "./open.ts";
@@ -23,7 +24,7 @@ interface Row {
 /** The same question about an element built the same way in the same kind of place. */
 const groupOf = (r: Row) => shownKey([r.check_id, keyOf(r)]);
 const waiting = (db: Db, siteId: number): Row[] =>
-  db.prepare("select id, page_id, check_id, node_path, snippet from review_items where site_id = ? and present = 1 and agreement = 'ibm-only' and verdict = 'unreviewed' and check_id in (select value from json_each(?)) order by id").all(siteId, JSON.stringify(CHECKS)) as unknown as Row[];
+  db.prepare(`select id, page_id, check_id, node_path, snippet from review_items r where site_id = ? and present = 1 and agreement = 'ibm-only' and verdict = 'unreviewed' and check_id in (select value from json_each(?)) and ${NOT_FRAMED} order by id`).all(siteId, JSON.stringify(CHECKS)) as unknown as Row[];
 const shownOf = (rows: Row[]) => shownKey(rows.map((r) => `${r.id} ${r.snippet ?? ""}`));
 
 export interface CrossGroup extends HowMany {

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { loadRuleMap } from "@a11yblick/scan-core";
 import { afterAll, describe, expect, it } from "vitest";
 import { inflateRawSync } from "node:zlib";
-import { auth, embeddedTests, exportOthers, exportReport, othersLetter, finishScan, issueList, markIssue, notedMatters, noteSubject, openDb, othersReport, publicSummary, saveShot, siteOverview, siteSummaries, startScan, storePage, upsertSite } from "../src/index.ts";
+import { auth, embeddedTests, exportOthers, exportReport, othersLetter, finishScan, issueList, markIssue, measuredEnough, notedMatters, noteSubject, openDb, othersReport, passMeasured, publicSummary, reviewList, saveShot, setVerdict, siteOverview, siteSummaries, startScan, storePage, upsertSite } from "../src/index.ts";
 
 // What other companies' content on a site's pages fails (design §10.6): a
 // chart, a map or a video in a frame that only its provider can change.
@@ -92,7 +92,7 @@ describe("what is left to fix, the site's own and other companies'", () => {
     const { failing } = siteOverview(db, site);
     expect(failing).toMatchObject({ pages: 3, elements: 5, content: expect.any(Number) });
     expect(failing.content + failing.code + failing.other).toBe(5);
-    expect(failing.thirdParty).toEqual({ pages: 2, elements: 3, from: ["charts.example", "YouTube"], elsewhere: { waiting: 0, passed: 0, failing: 0, notScanned: 0, first: [] } });
+    expect(failing.thirdParty).toEqual({ pages: 2, elements: 3, from: ["charts.example", "YouTube"], elsewhere: { waiting: 0, passed: 0, clear: 0, failing: 0, notScanned: 0, first: [] } });
     expect(siteSummaries(db, null)[0]!.failing).toEqual(failing);
     // The score is not touched: the page with only somebody else's failure still fails.
     expect(siteOverview(db, site).score.failed).toBe(4);
@@ -300,6 +300,30 @@ describe("telling failures inside embedded content from the site's own", () => {
     expect(embeddedTests(db, site)).toEqual(before);
     scan({ "/both": [embed], "/embed": [own] });
     expect(embeddedTests(db, site)).toMatchObject({ failed: 1, withOwn: 0 });
+  });
+
+  it("needs a note to pass a question inside somebody else's content, one at a time, and none for the site's own", () => {
+    const { db, site, scan } = rig();
+    const asked = (check: string, frame?: string): Found => ({ check, outcome: "needsReview", criteria: ["2.4.7"], ...(frame ? { frame } : {}) });
+    scan({ "/a": [asked("focus-visible", "www.youtube.com"), asked("focus-visible"), asked("empty-heading", "forms.one.test")] });
+    const rows = reviewList(db, site, {}).rows;
+    const of = (path: (r: (typeof rows)[number]) => boolean) => rows.find(path)!;
+    const [theirs, own, framed] = [of((r) => r.thirdParty !== null), of((r) => r.nodePath !== null), of((r) => r.check === "empty-heading")];
+    expect([theirs.thirdParty, own.thirdParty, framed.thirdParty]).toEqual(["YouTube", null, null]);
+    for (const note of [null, "  "]) expect(() => setVerdict(db, theirs.id, "pass", "ada@example.org", note)).toThrow("A note is required");
+    expect(setVerdict(db, theirs.id, "pass", "ada@example.org", "The supplier wrote that this is right.").items).toBe(1);
+    expect(setVerdict(db, own.id, "pass", "ada@example.org").items).toBe(1);
+    expect(setVerdict(db, framed.id, "pass", "ada@example.org").items).toBe(1);
+  });
+
+  it("is in no pass for many at once", () => {
+    const { db, site, scan } = rig();
+    const contrast = (frame?: string): Found => ({ check: "color-contrast", outcome: "needsReview", criteria: ["1.4.3"], ...(frame ? { frame } : {}) });
+    scan({ "/a": [contrast("www.youtube.com"), contrast()] });
+    db.prepare("update review_items set measured = '{\"ratio\":7,\"required\":4.5,\"uniform\":true,\"meets\":true}', measured_meets = 1").run();
+    expect(measuredEnough(db, site).waiting.items).toBe(1);
+    expect(passMeasured(db, site, "ada@example.org")).toBe(1);
+    expect(reviewList(db, site, { verdict: "unreviewed" }).rows.map((r) => r.thirdParty)).toEqual(["YouTube"]);
   });
 
   it("keeps what waited in embedded content known until a scan that no longer finds it is completed", () => {

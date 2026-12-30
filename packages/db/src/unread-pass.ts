@@ -1,3 +1,4 @@
+import { NOT_FRAMED } from "./embeds.ts";
 import type { Db } from "./open.ts";
 import { sameAsShown, shownKey } from "./shown.ts";
 import { hasUnread } from "./shots.ts";
@@ -47,7 +48,7 @@ export function unreadImages(db: Db, siteId: number, root: string): UnreadImages
     .prepare(
       `select r.id, r.page_id, p.url, r.node_path, r.snippet, r.picture, r.last_seen_scan
          from review_items r join pages p on p.id = r.page_id
-        where r.site_id = ? and r.present = 1 and r.check_id = ? and r.agreement = 'own-review' and r.verdict = 'unreviewed'
+        where r.site_id = ? and r.present = 1 and r.check_id = ? and r.agreement = 'own-review' and r.verdict = 'unreviewed' and ${NOT_FRAMED}
         order by p.url, r.id`,
     )
     .all(siteId, CHECK) as { id: number; page_id: number; url: string; node_path: string | null; snippet: string | null; picture: string | null; last_seen_scan: number }[];

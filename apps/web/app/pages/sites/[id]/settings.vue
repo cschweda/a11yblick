@@ -165,6 +165,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
             <label for="slug">Short name, in the address of its screens</label>
             <input id="slug" v-model="form.slug" class="inp mono" required maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="slug-hint" :disabled="off" />
             <p id="slug-hint" class="hint">The screens of this site are at <span class="mono" style="overflow-wrap: anywhere">{{ `${sitePath(id)}/…` }}</span>. Small letters, digits and dashes. After a change, a bookmark with the old short name no longer works; one with the site’s number, <span class="mono">/sites/{{ id }}</span>, always does.</p>
+            <p class="hint">While the site is on the public summary, its own public page is at <span class="mono" style="overflow-wrap: anywhere">/summary/{{ form.slug }}</span>. If a website links to that page, change the link there too when you change this name.</p>
           </div>
           <div class="field">
             <span class="legend">Address</span>

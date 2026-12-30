@@ -2,6 +2,39 @@
   "note": "Security audits of a11yblick, newest first. The README, the app's Security page and a11yblick.com/security/ are all written from this file (pnpm audits:sync). \"account\" is each audit in plain words: what was found, what was fixed, what was accepted or is still open, and what the whole app was worth on that day. It is written for that audit alone; \"since\" records a later change. Add an audit at the top; never edit an old one except to record a later fix. \"fixedAt\" is the time of the commit named in \"fixed\".",
   "between": [
     {
+      "id": "2026-12-30",
+      "date": "2026-12-30",
+      "title": "The public page of each site",
+      "version": "1.0.92",
+      "fixed": "4295ab8c",
+      "fixedAt": "2026-12-30T14:18:52Z",
+      "brief": [
+        "Version 1.0.92 gives each site on the public summary a public page of its own, so that a website can link to its result. The page was attacked on a local copy before its release. No attack found anything on it that is not on the public summary, and none changed anything.",
+        "The attacks used 21 altered addresses, six kinds of request other than an ordinary one, a site name made of program code, a short name made of program code, and 2,000 requests over 100 connections. A site that is not on the summary answered as one that does not exist. All 2,000 requests were answered, and the health check answered within 59 milliseconds meanwhile.",
+        "Two small points were found and corrected before the release. Neither had exposed or changed any information. The running instance was not attacked."
+      ],
+      "findings": [
+        {
+          "id": "01",
+          "severity": "Low",
+          "title": "Made-up addresses wrote error traces to the server’s log",
+          "finding": "Each request for a page of a site that does not exist wrote several lines to the server’s log. Anyone can make up such addresses, so the log could have been filled, and useful entries made hard to find. No released version had the new pages.",
+          "mitigation": "An address that does not exist is answered with “not found” and writes no error trace. Faults of the server itself are still written.",
+          "status": "Fixed",
+          "where": "apps/web/app/composables/api.ts"
+        },
+        {
+          "id": "02",
+          "severity": "Informational",
+          "title": "Public pages answered requests that were not for reading",
+          "finding": "The public pages also answered requests of the kinds meant for sending or deleting information. They ignored what was sent, changed nothing and returned the ordinary page. This was so in released versions up to 1.0.91.",
+          "mitigation": "The public pages answer requests to read, and no others. A test sends the other kinds.",
+          "status": "Fixed",
+          "where": "apps/web/server/middleware/01.gate.ts"
+        }
+      ]
+    },
+    {
       "id": "2026-12-29",
       "date": "2026-12-29",
       "title": "Checking stored results against the scan ledger",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { thirdPartyFigure, thirdPartyWords, automated, embeddedWords, moved, workedOut, everyPageRead, leftOut, noScoreWords, notWhole, whyBelowBoth } from "../app/utils/standing.ts";
+import { inWords, thirdResult, thirdPartyFigure, thirdPartyWords, automated, embeddedWords, moved, workedOut, everyPageRead, leftOut, noScoreWords, notWhole, whyBelowBoth } from "../app/utils/standing.ts";
 
 // Every sentence of the public summary that depends on the data, held to it.
 const whole = { pagesIncluded: 5, pagesNotRead: 0, pagesSetAside: 0, wholeSite: true, pagesBeyond: 0, robotsLeftOut: 0, partsLeftOut: 0, onlyParts: 0 };
@@ -14,6 +14,19 @@ describe("“Every web page in scope was read”", () => {
     expect(notWhole({ ...whole, wholeSite: false, pagesIncluded: 1 }, "web page")).toBe("This score covers 1 web page. No scan of the whole site has come to its end yet, so the site may have other web pages, and nothing is assumed about them.");
     expect(notWhole({ ...whole, pagesBeyond: 3 }, "web page")).toBe("This score covers 5 web pages. The last scan of the whole site left out at least 3 addresses or lists of addresses, which were past the limits set on a scan or did not open. Nothing is assumed about the web pages there.");
     expect(notWhole({ ...whole, pagesBeyond: 1 })).toContain("at least 1 address or list of addresses, which was past the limits");
+  });
+});
+
+describe("the test of an item of third-party content", () => {
+  it("is said in a few words, and nothing is claimed of what was not tested", () => {
+    const say = (over: object) => thirdResult({ kind: "Video", testable: true, linkOnly: false, testedAt: "2026-12-30", tried: false, elements: 0, waiting: 0, ...over });
+    expect(say({ elements: 3, waiting: 2 })).toBe("Fails the automated test");
+    expect(say({})).toBe("No failure found");
+    expect(say({ waiting: 1 })).toBe("No failure found, and 1 question only a person can answer");
+    expect(say({ testable: false, linkOnly: true, testedAt: null })).toBe("Linked, so not tested");
+    expect(say({ testable: false, testedAt: null })).toBe("Not tested: a program cannot judge the video");
+    expect(say({ testedAt: null, tried: true })).toBe("Could not be tested");
+    expect(say({ testedAt: null })).toBe("Not tested yet");
   });
 });
 
@@ -85,15 +98,40 @@ describe("how the figure is worked out", () => {
 describe("third-party content on the public summary", () => {
   const say = (failed: number, items = 0, confirmed = 0, tested = 0, failing = 0) => { const c = { embedded: { failed }, elsewhere: { items, confirmed, tested, failing } }; return [thirdPartyFigure(c), thirdPartyWords(c)]; };
   it("gives the figures of the site's card in the app, and says which are in the score", () => {
-    expect(say(0, 8, 0, 1, 1)).toEqual(["8 items", "8 items on other services (not in the score): for their authors to check. Automated test: 1 fails, 7 not scanned."]);
-    expect(say(0, 1)).toEqual(["1 item", "1 item on other services (not in the score): for its author to check. Automated test: 1 not scanned."]);
-    expect(say(0, 5, 2, 3, 0)).toEqual(["5 items", "5 items on other services (not in the score): 2 confirmed by their authors, 3 for their authors to check. Automated test: 3 with no failure found."]);
-    expect(say(0, 3, 3)).toEqual(["3 items", "3 items on other services (not in the score): 3 confirmed by their authors."]);
-    expect(say(4, 2, 1, 1, 1)).toEqual(["2 items, 4 failed tests", "4 tests fail only in third-party content shown on these pages (in the score). 2 items on other services (not in the score): 1 confirmed by its author, 1 for its author to check. Automated test: 1 fails."]);
+    expect(say(0, 8, 0, 1, 1)).toEqual(["8 items", "8 items from third parties, linked or shown. Automated test: 1 fails, 7 not tested."]);
+    expect(say(0, 5, 2, 3, 0)).toEqual(["5 items", "5 items from third parties, linked or shown. Passed by a person: 2. Of the others: 3 with no failure found."]);
+    expect(say(0, 3, 3)).toEqual(["3 items", "3 items from third parties, linked or shown. Passed by a person: 3."]);
+    expect(say(4, 2, 1, 1, 1)).toEqual(["2 items, 4 failed tests", "4 tests fail only in third-party content shown on these pages (in the score). 2 items from third parties, linked or shown. Passed by a person: 1. Of the others: 1 fails."]);
     expect(say(0)).toEqual(["", ""]);
   });
   it("gives results of the automated test that add up to the items that wait", () => {
-    expect(say(3, 62, 0, 27, 26)[1]).toContain("Automated test: 26 fail, 35 not scanned, 1 with no failure found.");
+    expect(say(3, 62, 0, 27, 26)[1]).toContain("Automated test: 26 fail, 35 not tested, 1 with no failure found.");
     expect(automated({ failing: 0, notScanned: 0, noFailure: 0 })).toBe("");
+  });
+});
+
+describe("a site's own public page, in words", () => {
+  const site = { name: "Harbor", score: 90, passed: 9, failed: 1, waiting: 0, pagesIncluded: 2, scans: 3, embedded: { failed: 0, waiting: 0 }, first: { score: 80, at: "2026-12-01" }, change: 10, files: { count: 4, complete: true } };
+  const say = (over: Partial<Parameters<typeof inWords>[0]> = {}) => Object.fromEntries(inWords({ ...site, ...over }, (at) => at).map((w) => [w.heading, w.text]));
+  it("gives each figure in a sentence that stands by itself", () => {
+    expect(say()).toEqual({
+      "What was tested": "The present score of Harbor covers 2 web pages. The site has been checked 3 times.",
+      "What was found": "The automated WCAG 2.1 AA score is 90.0 out of 100. 9 of 10 tests are confirmed as passed, 1 failed, and 0 wait for a person.",
+      "What is left": "1 failed test has to be corrected.",
+      "How it has changed": "The first score by the present way of scoring was 80.0, on 2026-12-01. The score is now 90.0. That is up 10.0 points.",
+      "What the score does not cover": "The web pages of this site link to 4 files, such as PDF and Word documents. Files are not web pages, and are not in the score.",
+    });
+  });
+  it("never says that nothing is left when something is", () => {
+    expect(say({ score: 100, failed: 0, passed: 10 })["What is left"]).toBe("No counted test failed, and no reported Level A or AA question is unresolved. What automated tests cannot evaluate remains for a person to review.");
+    expect(say({ score: 99.9, failed: 0, passed: 10 })["What is left"]).toMatch(/^No counted test failed, and none waits for a person\. The score is below 100 for the reason given beside it\./);
+    expect(say({ score: 90, failed: 0, waiting: 1 })["What is left"]).toBe("No counted test failed. 1 test has a question that a person must judge.");
+    expect(say({ failed: 2, passed: 8, embedded: { failed: 2, waiting: 0 } })["What is left"]).toContain("All 2 failed tests failed only inside");
+  });
+  it("says nothing of a change that is not known, of files that were not counted, or of a site without a score", () => {
+    expect(Object.keys(say({ first: null, change: null, files: null }))).toEqual(["What was tested", "What was found", "What is left"]);
+    expect(say({ files: { count: 4, complete: false } })["What the score does not cover"]).toContain("link to at least 4 files");
+    expect(say({ first: { score: 90, at: "x" }, change: 0 })["How it has changed"]).toContain("The two are the same.");
+    expect(inWords({ ...site, score: null }, (at) => at)).toEqual([]);
   });
 });

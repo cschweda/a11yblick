@@ -90,7 +90,7 @@ export interface ScanOptions {
    * page too slow to test still has one. For content that is in no score: the
    * picture may leave the page a little different.
    */
-  onTop?: { height: number; keep: (jpeg: Buffer) => void };
+  onTop?: { height: number; keep: (jpeg: Buffer) => void; /** nothing but the picture and the title is wanted: no engine runs */ only?: boolean };
   /** internal, for probePage: stop before the engines */
   probeOnly?: boolean;
 }
@@ -520,6 +520,7 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
       const top = await takeShot(page, [], options.onTop.height).catch(() => takeShot(page, [], options.onTop!.height)).catch(() => null);
       await agent<void>(page, "clearShot").catch(() => {});
       if (top) options.onTop.keep(top.jpeg);
+      if (options.onTop.only) return result;
     }
 
     // Both engines on the same stabilized page, with mutations counted across

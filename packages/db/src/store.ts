@@ -9,7 +9,7 @@ import { stored, storedPairs, storedPopUp, storedTexts } from "./stored.ts";
 import { FORMULA_VERSION, levelOf, maskText, ratio, scoredCriteria, shorten } from "@a11yblick/scan-core/light";
 import { isAA, leftByPage } from "./standard.ts";
 import { imageCount } from "./images.ts";
-import { forgetElsewhere, recordElsewhere } from "./elsewhere.ts";
+import { forgetElsewhere, keepLeadsTo, recordElsewhere, thirdPartyOpen } from "./elsewhere.ts";
 import { forgetFiles, recordFiles } from "./files.ts";
 import { ledgerPage, ledgerReview, ledgerScan } from "./ledger.ts";
 import type { LedgerScore } from "./ledger.ts";
@@ -328,7 +328,15 @@ function ruleStepNow(db: Db, siteId: number, scored?: Scored): void {
 /** After an update that changed how the score is worked out: the entry above, for every site, so that no score changes silently. */
 export function recordFormula(db: Db): void {
   // A scan under way is no reason to wait: the figure is that of the last completed one.
-  for (const { id } of db.prepare("select id from sites where deleting_at is null").all() as { id: number }[]) transaction(db, () => ruleStepNow(db, id));
+  for (const { id } of db.prepare("select id from sites where deleting_at is null").all() as { id: number }[])
+    transaction(db, () => {
+      ruleStepNow(db, id);
+      // A case in which a score is 99.9 at most was added in 1.0.92. The calculation is the same, so its version is too.
+      const last = db.prepare("select score from score_history where site_id = ? order by id desc limit 1").get(id) as { score: number | null } | undefined;
+      if (last?.score !== 100) return;
+      const now = scoreOf(db, id, scorePages(db, id));
+      if (now.score.held === "third") writeScore(db, id, { cause: "review", note: "A case was added to the rule, and the site did not change. Third-party content that the site links to or shows now keeps the score at 99.9 at most until the automated test finds nothing in it or a person passes it, with a note." }, now);
+    });
 }
 
 /** Move a scan between the states it passes through while it runs (§6.4). */
@@ -437,6 +445,7 @@ export function storePage(db: Db, siteId: number, scanId: number, page: PageResu
       if (page.links) {
         recordFiles(db, siteId, pageId, page.links, page.hiddenLinks, at);
         recordElsewhere(db, siteId, pageId, page.links, page.hiddenLinks, page.embeds);
+        keepLeadsTo(db, scanId, pageId);
       }
     }
     // failed, blocked, unstable: the attempt is recorded and nothing else
@@ -817,7 +826,7 @@ export interface SiteScore {
    * (§7.2): pages not read, pages set aside unread, or results that wait for
    * a person or that a person confirmed as failures.
    */
-  held: "unread" | "part" | "limits" | "aside" | "covered" | "review" | "tests" | null;
+  held: "unread" | "part" | "limits" | "aside" | "covered" | "review" | "tests" | "third" | null;
   /** a scan has looked for every page of the site and come to its end; until one has, the figure is of the pages somebody chose */
   wholeSite: boolean;
   /** addresses the last such scan found and did not read, because they are past its limits */
@@ -850,6 +859,7 @@ interface ScorePage {
   latest_status: string | null;
   pairs: string | null;
   pop_up: string | null;
+  third_party: string | null;
   /** `pairs`, when it has been read already */
   outcomes?: Record<string, Pair> | null;
 }
@@ -870,7 +880,8 @@ function scorePages(db: Db, siteId: number): ScorePage[] {
       `select p.id, p.url, p.set_aside_at,
         (select a.status from page_attempts a join scans s on s.id = a.scan_id where a.page_id = p.id and s.state = 'completed' order by a.scan_id desc limit 1) as latest_status,
         (select r.pairs from page_results r join scans s on s.id = r.scan_id where r.page_id = p.id and s.state = 'completed' order by r.scan_id desc limit 1) as pairs,
-        (select r.pop_up from page_results r join scans s on s.id = r.scan_id where r.page_id = p.id and s.state = 'completed' order by r.scan_id desc limit 1) as pop_up
+        (select r.pop_up from page_results r join scans s on s.id = r.scan_id where r.page_id = p.id and s.state = 'completed' order by r.scan_id desc limit 1) as pop_up,
+        (select r.third_party from page_results r join scans s on s.id = r.scan_id where r.page_id = p.id and s.state = 'completed' order by r.scan_id desc limit 1) as third_party
        from pages p where p.site_id = ? order by p.url`,
     )
     .all(siteId) as unknown as ScorePage[];
@@ -881,6 +892,10 @@ function lookedFor(db: Db, siteId: number): Pick<SiteScore, "wholeSite" | "pages
   const last = db.prepare("select beyond, robots_out from scans where site_id = ? and state = 'completed' and type <> 'urls' order by id desc limit 1").get(siteId) as { beyond: number | null; robots_out: number | null } | undefined;
   return { wholeSite: last !== undefined, pagesBeyond: last?.beyond ?? 0, robotsLeftOut: last?.robots_out ?? 0 };
 }
+
+/** Whether third-party content that the counted pages led to still needs a person (§7.2): a repair on the site does not change that. */
+export const thirdPartyWaits = (db: Db, siteId: number): boolean =>
+  thirdPartyOpen(db, siteId, scorePages(db, siteId).filter((p) => p.latest_status !== null && p.pairs && !PAGE_GONE.has(p.latest_status as PageStatus)).map((p) => p.third_party));
 
 /** The score of these pages, with the verdicts and false positives as they are now. */
 function scoreOf(db: Db, siteId: number, pages: ScorePage[]): Scored {
@@ -930,7 +945,7 @@ function scoreOf(db: Db, siteId: number, pages: ScorePage[]): Scored {
         const pages = (db.prepare(leftByPage()).all(siteId) as { page_id: number; review: number; tests: number }[]).filter((r) => included.has(r.page_id));
         return pages.some((r) => r.review) ? "review" : pages.length ? "tests" : null;
       };
-      out.held = out.pagesNotRead > 0 ? "unread" : !out.wholeSite ? "part" : out.pagesBeyond > 0 ? "limits" : out.pagesSetAside > 0 ? "aside" : out.pagesCovered > 0 ? "covered" : left();
+      out.held = out.pagesNotRead > 0 ? "unread" : !out.wholeSite ? "part" : out.pagesBeyond > 0 ? "limits" : out.pagesSetAside > 0 ? "aside" : out.pagesCovered > 0 ? "covered" : (left() ?? (thirdPartyOpen(db, siteId, pages.filter((p) => included.has(p.id)).map((p) => p.third_party)) ? "third" : null));
     }
     out.score = ratio(out.passed, out.failed, out.waiting, out.held !== null);
     if (!partial && out.pagesSetAside > 0) out.why = `${out.pagesSetAside} ${out.pagesSetAside === 1 ? "page was" : "pages were"} set aside by an admin and ${out.pagesSetAside === 1 ? "is" : "are"} not in this figure.`;

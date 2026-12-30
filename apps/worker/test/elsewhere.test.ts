@@ -51,7 +51,7 @@ describe("content on another service", () => {
     expect(elsewhereList(r.db, r.siteId)).toEqual([]);
     expect(await testElsewhere(options())).toBeNull();
     const page = (r.db.prepare("select id from pages where site_id = ? order by id limit 1").get(r.siteId) as { id: number }).id;
-    recordElsewhere(r.db, r.siteId, page, [STORY]);
+    recordElsewhere(r.db, r.siteId, page, [], [], [STORY]);
     const issues = () => (r.db.prepare("select count(*) as n from issues").get() as { n: number }).n;
     const before = issues();
     expect(await testElsewhere(options())).toBe(STORY);
@@ -61,6 +61,19 @@ describe("content on another service", () => {
     expect(contentPictureAt(root, r.siteId, id)).not.toBeNull();
     expect(jpegSize(readContentPicture(r.db, root, r.siteId, id)!)).toMatchObject({ width: 1280 });
     expect(issues()).toBe(before);
+  });
+
+  it("is opened for its title and picture alone when it is a video, or only linked", { timeout: 60_000 }, async () => {
+    const page = (r.db.prepare("select id from pages where site_id = ? order by id limit 1").get(r.siteId) as { id: number }).id;
+    const video = "https://www.youtube.com/watch?v=abcdefghijk";
+    recordElsewhere(r.db, r.siteId, page, [video]);
+    expect(await testElsewhere(options())).toBe(video);
+    const kept = elsewhereList(r.db, r.siteId)[0]!;
+    expect(kept).toMatchObject({ url: video, title: "A story", elements: 0, testedAt: null });
+    expect(contentPictureAt(root, r.siteId, kept.id)).not.toBeNull();
+    // Nothing was tested: the page answered has a field without a name.
+    expect((r.db.prepare("select failures from elsewhere where id = ?").get(kept.id) as { failures: string | null }).failures).toBeNull();
+    recordElsewhere(r.db, r.siteId, page, [], [], [STORY]);
   });
 
   it("is not opened where the service's robots.txt says no", { timeout: 60_000 }, async () => {

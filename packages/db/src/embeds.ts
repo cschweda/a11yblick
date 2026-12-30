@@ -34,6 +34,9 @@ export const supplierName = (host: string): string | null => known(host)?.[1] ??
 /** What this supplier usually supplies: a scan keeps where content is from, not what it is. */
 export const contentKind = (host: string): string => known(host)?.[2] ?? "Embedded content";
 
+/** In SQL, of a row of review_items called `r`: not inside any frame. A pass for many covers no other: inside third-party content each needs its note. */
+export const NOT_FRAMED = `not exists (select 1 from engine_notes f where f.id = r.note_id and f.body like '%"frame"%')`;
+
 /** The host of the frame a result is inside, or null when it is in the page itself. */
 export const frameOf = (notes: string | null | undefined): string | null => storedNotes(notes).find((n) => n.frame)?.frame ?? null;
 

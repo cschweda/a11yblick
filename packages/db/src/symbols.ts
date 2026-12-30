@@ -1,5 +1,6 @@
 import { sameAsShown, shownKey } from "./shown.ts";
 import type { Db } from "./open.ts";
+import { NOT_FRAMED } from "./embeds.ts";
 import { judged } from "./store.ts";
 
 // Links and buttons that show a symbol and no words (design §5.9).
@@ -49,7 +50,7 @@ export interface SymbolsOnly {
 
 type Row = { id: number; node_path: string | null; snippet: string | null };
 const waiting = (db: Db, siteId: number): Row[] =>
-  (db.prepare("select id, node_path, snippet from review_items where site_id = ? and present = 1 and check_id = ? and agreement = 'needs-review' and verdict = 'unreviewed' order by id").all(siteId, CHECK) as unknown as Row[]).filter((r) => isSymbolOnly(r.snippet));
+  (db.prepare(`select id, node_path, snippet from review_items r where site_id = ? and present = 1 and check_id = ? and agreement = 'needs-review' and verdict = 'unreviewed' and ${NOT_FRAMED} order by id`).all(siteId, CHECK) as unknown as Row[]).filter((r) => isSymbolOnly(r.snippet));
 /** The same element on several pages is one, as in the list. */
 const keyOf = (r: Row) => JSON.stringify([r.node_path, r.snippet]);
 const countOf = (rows: Row[]): HowMany => ({ elements: new Set(rows.map(keyOf)).size, items: rows.length });

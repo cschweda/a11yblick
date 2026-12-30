@@ -449,6 +449,9 @@ table.t .url { overflow-wrap: anywhere; min-width: 14rem; }
 .apart li { margin: 0; }
 .onpages { display: grid; gap: 0.6rem; overflow-wrap: anywhere; min-width: 14rem; }
 .kindof { font-weight: 700; }
+.cellmore > summary { cursor: pointer; width: fit-content; padding: 0.2rem 0; text-decoration: underline; text-underline-offset: 0.2em; }
+.cellmore p { margin: 0.4rem 0 0; }
+.cellmore .apart { margin-top: 0.5rem; }
 .kindof.second { margin-top: 0.9rem; border-top: 1px solid var(--panel-rule); padding-top: 0.75rem; }
 .standing[data-kind="embedded"] { border-left-color: var(--third); }
 .standing[data-kind="embedded"] > strong { color: var(--third); }
@@ -817,6 +820,19 @@ summary.pub-line::before { align-self: center; justify-self: center; }
 .pub-grid .label { margin: 0 0 0.35rem; }
 .pub-grid p { margin-top: 0; margin-bottom: 0.4rem; }
 .pub-files { min-width: 0; }
+/* A site's own public page: the chart is what a reader comes for, so it has a row to itself. */
+.pub-back { margin: 1rem 0 0; }
+.pub-where { margin: 0.75rem 0 0; overflow-wrap: anywhere; font-size: 0.875rem; }
+.pub-one .pub-block .display { font-size: clamp(2rem, 4.5vw, 3.5rem); overflow-wrap: break-word; }
+.pub-one .pub-outline .tile-n { font-size: clamp(1.75rem, 2.8vw, 2.5rem); }
+.pub-whole .pub-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); padding-top: 1rem; }
+.pub-whole .pub-grid > div:nth-child(2) { grid-column: 1 / -1; order: 3; }
+.pub-words { margin: 0; display: grid; gap: 0; }
+.pub-words > div { display: grid; grid-template-columns: minmax(10rem, 15rem) minmax(0, 1fr); gap: 0.15rem 1.5rem; border-top: 1px solid var(--panel-rule); padding: 0.7rem 0; }
+.pub-words dt { font-weight: 700; }
+.pub-words dd { margin: 0; max-width: 80ch; }
+@media (max-width: 62rem) { .pub-whole .pub-grid { grid-template-columns: minmax(0, 1fr); } .pub-whole .pub-grid > div:nth-child(2) { order: 0; } }
+@media (max-width: 40rem) { .pub-words > div { grid-template-columns: minmax(0, 1fr); } }
 .pub-whose { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
 .pub-files ol { columns: 20rem 2; column-gap: 2rem; margin: 0.6rem 0 0.75rem; padding-left: 3.25rem; list-style: decimal; font-size: 0.9375rem; }
 .pub-files li { break-inside: avoid; margin: 0; padding: 0.2rem 0; overflow-wrap: anywhere; }

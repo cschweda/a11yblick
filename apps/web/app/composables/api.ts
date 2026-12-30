@@ -59,7 +59,9 @@ export async function usePageData<T>(url: string | (() => string), query?: () =>
   if (result.error.value) {
     const status = result.error.value.statusCode ?? 500;
     if (status === 401 && import.meta.client) window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
-    throw createError({ statusCode: status, statusMessage: messageOf(result.error.value), fatal: true });
+    // In the browser only a fatal error replaces the page. On the server any does, and a fatal one is also written
+    // to its log at length: that is for faults, not for an address that anyone may make up.
+    throw createError({ statusCode: status, statusMessage: messageOf(result.error.value), fatal: import.meta.client || status >= 500 });
   }
   const data = result.data as Ref<T>;
   // `refresh` empties the page when it fails. This keeps what is there, and

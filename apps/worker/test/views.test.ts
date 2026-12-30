@@ -28,6 +28,7 @@ import {
   pageDetail,
   pageList,
   pointsGained,
+  publicSitePage,
   publicSummary,
   requestScan,
   requestSpotCheck,
@@ -89,7 +90,7 @@ describe("the overview and the one score", () => {
     expect(site!.openIssues.content + site!.openIssues.code + site!.openIssues.other).toBe(issueList(r.db, r.siteId).total);
     // What is affected, not how many groups it was sorted into: pages and elements, each once.
     const rows = r.db.prepare("select o.page_id, i.check_id, i.owner from occurrences o join issues i on i.id = o.issue_id where i.site_id = ? and i.scored = 1 and i.state = 'open' and o.state = 'open'").all(r.siteId) as { page_id: number; check_id: string; owner: string }[];
-    expect(site!.failing).toEqual({ pages: new Set(rows.map((o) => o.page_id)).size, elements: rows.length, groups: issueList(r.db, r.siteId).total, problems: new Set(rows.map((o) => o.check_id)).size, content: rows.filter((o) => o.owner === "likely content").length, code: rows.filter((o) => o.owner === "likely code").length, other: rows.filter((o) => !["likely content", "likely code"].includes(o.owner)).length, thirdParty: { pages: 0, elements: 0, from: [], elsewhere: { waiting: 0, passed: 0, failing: 0, notScanned: 0, first: [] } }, fixed: { pages: 0, elements: 0, groups: 0, notReported: 0 } });
+    expect(site!.failing).toEqual({ pages: new Set(rows.map((o) => o.page_id)).size, elements: rows.length, groups: issueList(r.db, r.siteId).total, problems: new Set(rows.map((o) => o.check_id)).size, content: rows.filter((o) => o.owner === "likely content").length, code: rows.filter((o) => o.owner === "likely code").length, other: rows.filter((o) => !["likely content", "likely code"].includes(o.owner)).length, thirdParty: { pages: 0, elements: 0, from: [], elsewhere: { waiting: 0, passed: 0, clear: 0, failing: 0, notScanned: 0, first: [] } }, fixed: { pages: 0, elements: 0, groups: 0, notReported: 0 } });
     expect(siteOverview(r.db, r.siteId).failing).toEqual(site!.failing);
     expect(site!.failing.pages).toBe(14); // the footer's defect alone is on every page
     expect(site!.failing.elements).toBeGreaterThan(issueList(r.db, r.siteId).total);
@@ -784,6 +785,18 @@ describe("why a failure one engine reports is not in the score", () => {
 describe("the public summary", () => {
   const choice = () => ({ owner: "Harbor County", contactName: "Ada Admin", contactEmail: "ada@example.org", siteIds: [r.siteId] });
 
+  it("gives one site's own page its figures out of the summary, and says nothing of one that is not on it", () => {
+    const { sites, ...rest } = publicSummary(r.db, choice());
+    const slug = sites[0]!.slug!;
+    expect(publicSitePage({ ...rest, sites }, slug)).toEqual({ ...rest, site: sites[0] });
+    for (const name of ["", "nobody", String(r.siteId), slug.toUpperCase(), `${slug}/`, "__proto__"]) expect(publicSitePage({ ...rest, sites }, name), name).toBeNull();
+    expect(publicSitePage(publicSummary(r.db, { ...choice(), siteIds: [] }), slug)).toBeNull();
+    // A name that is no short name, whoever wrote it, never becomes a link.
+    r.db.prepare("update sites set slug = ? where id = ?").run("../admin", r.siteId);
+    expect(publicSummary(r.db, choice()).sites[0]!.slug).toBeNull();
+    r.db.prepare("update sites set slug = ? where id = ?").run(slug, r.siteId);
+  });
+
   it("holds only the chosen sites", () => {
     expect(publicSummary(r.db, { ...choice(), siteIds: [] }).sites).toEqual([]);
     expect(publicSummary(r.db, { ...choice(), siteIds: [r.siteId + 999] }).sites).toEqual([]);
@@ -812,7 +825,7 @@ describe("the public summary", () => {
   it("carries scores and dates and nothing that names a finding, a page or a person", () => {
     const summary = publicSummary(r.db, choice());
     expect(Object.keys(summary).sort()).toEqual(["contact", "engines", "owner", "record", "sites"]);
-    expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "elsewhere", "embedded", "failed", "files", "first", "held", "lastScanAt", "name", "noScore", "onlyParts", "pages", "pagesBeyond", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "robotsLeftOut", "scans", "score", "scoredSince", "splits", "trend", "waiting", "wholeSite"]);
+    expect(Object.keys(summary.sites[0]!).sort()).toEqual(["address", "change", "elsewhere", "embedded", "failed", "files", "first", "held", "lastScanAt", "name", "noScore", "onlyParts", "pages", "pagesBeyond", "pagesNotRead", "pagesSetAside", "partsLeftOut", "passed", "picture", "provisional", "robotsLeftOut", "scans", "score", "scoredSince", "slug", "splits", "trend", "waiting", "wholeSite"]);
     // How the score is made: each engine's own figure, as the overview shows it, and nothing more about either.
     const { score, engines } = siteEvidence(r.db, r.siteId)!;
     expect(summary.sites[0]).toMatchObject({ passed: score.passed, failed: score.failed });
