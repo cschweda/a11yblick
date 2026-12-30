@@ -22,5 +22,7 @@ describe("the bar at the foot of the window", () => {
   });
   it("asks the installation the config file names, by way of the site itself", () => {
     expect(read("netlify.toml")).toContain(`from = "/running"\n  to = "${config.instance.homepageApp}health"\n  status = 200`);
+    expect(read("netlify.toml")).toContain(`from = "/figures"\n  to = "${config.instance.homepageApp}api/public/figures"\n  status = 200`);
+    expect(read("apps/site/static/figures.js")).toContain(`setInterval(again, ${BAR_EVERY_MS})`);
   });
 });

@@ -6,6 +6,16 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.98] - 2026-12-30
+
+### Added
+
+- **a11yblick in numbers, on a11yblick.com:** the home page shows the totals of the project’s own installation, with the date and time they were counted. They are brought up to date once a minute while the page is open, without a new build of the site. If the installation does not answer, the last totals stay, with their time.
+
+### Changed
+
+- **The code from the authenticator app is sent as soon as its sixth digit is typed or pasted,** when signing in and when setting up two-step sign-in; no key or button has to be pressed. After a wrong code the message says so, and six empty boxes are ready for the next one. The text below the boxes says beforehand that the code is sent by itself.
+
 ## [1.0.97] - 2026-12-30
 
 ### Added

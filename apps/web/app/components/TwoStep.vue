@@ -12,6 +12,7 @@ const error = ref("");
 const busy = ref(false);
 const copied = ref(false);
 const shown = ref<HTMLElement | null>(null);
+const boxes = ref<{ focus(): void } | null>(null);
 
 async function ask<T>(what: string, body: Record<string, unknown>): Promise<T | null> {
   busy.value = true;
@@ -40,8 +41,15 @@ async function begin() {
   await show();
 }
 async function gotCodes(what: "confirm" | "codes") {
+  // The sixth digit sends the code; Enter pressed right after it must not send it again.
+  if (busy.value) return;
   const made = await ask<{ codes: string[]; csrf?: string }>(what, { password: password.value, code: code.value });
-  if (!made) return;
+  if (!made) {
+    // A wrong code: the message is said aloud, and the empty boxes are ready for the next one.
+    await nextTick();
+    if (what === "confirm") boxes.value?.focus();
+    return;
+  }
   app.value = null;
   codes.value = made.codes;
   copied.value = false;
@@ -93,8 +101,8 @@ async function copy() {
             <form class="form" @submit.prevent="gotCodes('confirm')">
               <div class="field">
                 <label for="two-first">The 6-digit code the app shows now</label>
-                <CodeBoxes id="two-first" v-model="code" describedby="two-first-hint" />
-                <p id="two-first-hint" class="hint">It changes every 30 seconds. {{ state?.on ? "Your old phone’s codes work until then, and stop after it." : "" }} Your other sessions are signed out.</p>
+                <CodeBoxes id="two-first" ref="boxes" v-model="code" describedby="two-first-hint" :busy="busy" @full="gotCodes('confirm')" />
+                <p id="two-first-hint" class="hint">It changes every 30 seconds, and is sent as soon as the sixth digit is typed. {{ state?.on ? "Your old phone’s codes work until then, and stop after it." : "" }} Your other sessions are signed out.</p>
               </div>
               <div style="display: flex; flex-wrap: wrap; gap: 0.75rem">
                 <UButton type="submit" :disabled="busy">{{ state?.on ? "Use this phone from now on" : "Turn it on" }}</UButton>

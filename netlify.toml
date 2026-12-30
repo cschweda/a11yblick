@@ -49,6 +49,14 @@
   status = 200
   force = true
 
+# Its totals (checks made, pages tested, documents found), for the numbers on
+# the home page (apps/site/static/figures.js): live, without a new build.
+[[redirects]]
+  from = "/figures"
+  to = "https://app.a11yblick.com/api/public/figures"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/changelog"
   to = "/whats-new/"

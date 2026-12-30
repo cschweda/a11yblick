@@ -145,7 +145,7 @@ function page(path: string, title: string, description: string, body: string, un
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/archivo-black-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
-<script src="/theme.js"></script><script src="/bar.js" defer></script>${path === "/samples/" ? '<script src="/tour.js"></script>' : ""}
+<script src="/theme.js"></script><script src="/bar.js" defer></script>${path === "/" ? '<script src="/figures.js" defer></script>' : ""}${path === "/samples/" ? '<script src="/tour.js"></script>' : ""}
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -161,7 +161,7 @@ ${body}
 <footer>
 <p><strong>Questions, concerns, bugs, or access:</strong> file a ticket with ${esc(HELP)}. ${esc(config.notices.help)}</p>
 <p>Automated tests detect some accessibility faults, not all of them. The score reports the results of automated tests on the pages that were scanned. It is not a determination that a site conforms to WCAG or complies with any law. A person must evaluate what automated tests cannot.</p>
-<p>a11yblick is open source under the MIT license. Alfa is by Siteimprove (MIT); axe-core is by Deque (MPL 2.0); the Equal Access Checker is by IBM (Apache 2.0). a11yblick is not affiliated with any of them. This site sets no cookies and loads nothing from anyone else. The version and the status at the foot of the window are those of the project’s own installation, passed on by this site.</p>
+<p>a11yblick is open source under the MIT license. Alfa is by Siteimprove (MIT); axe-core is by Deque (MPL 2.0); the Equal Access Checker is by IBM (Apache 2.0). a11yblick is not affiliated with any of them. This site sets no cookies and loads nothing from anyone else. The version and the status at the foot of the window, and the totals on the home page, are those of the project’s own installation, passed on by this site.</p>
 </footer>
 ${BAR}
 </div>
@@ -457,6 +457,35 @@ const compared = `<section class="plain" id="compared" aria-labelledby="compared
 </div>
 </section>`;
 
+// The totals of the project's own installation, as they are while this is built, with the time they were counted;
+// static/figures.js keeps them up to date. Without an answer the site is built all the same, and the section waits for the script.
+interface Totals { at: string; since: string; checks: number; pages: number; files: number }
+async function totals(): Promise<Totals | null> {
+  try {
+    const now = (await (await fetch(`${config.instance.homepageApp}api/public/figures`, { signal: AbortSignal.timeout(8000) })).json()) as Totals;
+    const whole = [now.checks, now.pages, now.files].every((n) => Number.isSafeInteger(n) && n >= 0);
+    return whole && !Number.isNaN(Date.parse(now.at)) && !Number.isNaN(Date.parse(now.since)) ? now : null;
+  } catch {
+    return null;
+  }
+}
+const now = await totals();
+if (!now) console.log("The installation gave no totals: the home page shows them once its script gets an answer.");
+const when = (iso: string | undefined, how: Intl.DateTimeFormatOptions) => (iso ? new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: config.instance.timeZone, ...how }) : "");
+const time = (id: string, iso: string | undefined, how: Intl.DateTimeFormatOptions = {}) => `<time id="${id}"${iso ? ` datetime="${esc(new Date(iso).toISOString())}"` : ""}>${when(iso, how)}</time>`;
+const figures = `<section class="figures" id="figures" aria-labelledby="figures-h" data-zone="${esc(config.instance.timeZone)}"${now ? "" : " hidden"}>
+<h2 id="figures-h">a11yblick in numbers</h2>
+<p class="figures-lede">Totals of the project’s own installation, which monitors live websites. <strong>Last updated ${time("figures-at", now?.at, { hour: "numeric", minute: "2-digit", timeZoneName: "short" })}.</strong> While this page is open they are brought up to date once a minute.</p>
+<ul>
+<li><p class="big" id="figures-checks">${now ? int(now.checks) : ""}</p><h3>Accessibility checks made</h3><p>Each check asks whether one web page meets one requirement of WCAG 2.1 A or AA. It ends as passed, failed, or referred to a person.</p></li>
+<li><p class="big" id="figures-pages">${now ? int(now.pages) : ""}</p><h3>Web pages tested</h3><p>One website can have thousands of pages, and each page is tested on its own. Counted since ${time("figures-since", now?.since)}. A page that is tested again counts again.</p></li>
+<li><p class="big" id="figures-files">${now ? int(now.files) : ""}</p><h3>Documents found</h3><p>PDF, Word, Excel and PowerPoint files that the web pages link to. They are listed, and are never in a website’s score.</p></li>
+<li><p class="big"><span class="sr-only">${proof.traps.held} of ${proof.traps.total}</span><span aria-hidden="true">${proof.traps.held}<span class="of">/</span>${proof.traps.total}</span></p><h3>Trap pages judged correctly</h3><p>Test pages built with a known condition, such as a planted fault. The expected result of each is written down, and the scanner must produce it. <a href="/proof/">See the proof</a></p></li>
+<li><p class="big">${int(proof.tests.passed)}</p><h3>Tests of the software itself</h3><p>${proof.tests.passed === proof.tests.total ? "All of them passed" : `${int(proof.tests.passed)} of ${int(proof.tests.total)} passed`} when they were last counted, on ${day(proof.countedOn.slice(0, 10))}. They are run before each release. <a href="/technical/">How it is tested</a></p></li>
+<li><p class="big">100%</p><h3>Open source</h3><p>All of a11yblick’s code is on <a href="${REPO}">GitHub</a>. Anyone can read it, or run it on a server of their own.</p></li>
+</ul>
+</section>`;
+
 const home = page(
   "/",
   "a11yblick: an accessibility scanner for websites, free and open source",
@@ -490,6 +519,7 @@ const home = page(
 </div>
 </div>
 
+${figures}
 
 ${HUMAN}
 
