@@ -466,7 +466,7 @@
         "method": "Red team: attack programs, written with the code at hand, ran against a local copy with a stand-in for the mail service that could refuse, be busy or stay silent. Blue team: the faults were corrected, tests were added with the corrections, and the programs were run again. Then an AI agent that had not written the code attacked the corrected version separately. It found further points, among them findings 12, 16, 17 and 20, which were corrected and attacked once more. No message was sent through the real service, and the running instance was not attacked.",
         "held": [
           "The owner’s network address, written in front of the attacker’s or in six other headers, did not hide the new network.",
-          "The name of the browser, HTML and invented addresses did not get into the email.",
+          "The name of the browser and HTML in it did not get into the email. An address did in one unusual form: finding 19.",
           "The sign-in page answered alike whether an email was sent or not.",
           "Six sign-ins sent at the same moment from one new network sent one email.",
           "A mail service that did not answer held up no sign-in: 24 of 24 sent at once were through in 98 milliseconds.",
