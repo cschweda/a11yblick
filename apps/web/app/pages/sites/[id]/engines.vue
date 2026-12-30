@@ -8,7 +8,7 @@ const route = useRoute();
 const { data } = await usePageData<{ score: number | null; waiting: number; held: "unread" | "part" | "limits" | "aside" | "covered" | "review" | "tests" | "third" | null; site: { id: number; name: string; baseUrl: string }; engine: "alfa" | "axe" | "score"; outcome: "failed" | "passed" | "cantTell" | "settled"; criterion: string | null; total: number; rows: EngineDetailRow[]; countedAs: Record<string, number>; standing: Standing; figures: EngineFigures; pageSize: number }>(`/api/sites/${id}/engines`, () => ({ ...route.query }));
 const start = useListStart(() => data.value.pageSize);
 const NAME = { alfa: "Alfa", axe: "axe-core", score: "the score" } as const;
-const COUNTS = { failed: "failed", passed: "passed", cantTell: "not failed, and not yet passed", settled: "neither passed nor failed, because no engine could tell and a person judged every question a pass" } as const;
+const COUNTS = { failed: "failed", passed: "passed", cantTell: "not failed, and not yet passed", settled: "neither passed nor failed, because no engine passed it, and a person judged every question a pass or marked the failure a false positive" } as const;
 const WORD = { failed: "reported as failed", passed: "reported as passed", cantTell: "could not decide", settled: "could not decide" } as const;
 type View = EngineDetailRow["alfa"];
 const view = (v: View) => {
@@ -58,7 +58,7 @@ const link = (engine: string, outcome: string) => ({ path: `${sitePath(id)}/engi
         <li v-if="data.standing.waiting"><strong>{{ plural(data.standing.waiting, "check") }}</strong> {{ data.standing.waiting === 1 ? "has" : "have" }} a question no person has answered yet.</li>
         <li v-if="data.standing.judgedPass"><strong>{{ plural(data.standing.judgedPass, "check") }}</strong> had questions, and a person judged every one a pass.</li>
         <li v-if="data.standing.judgedFail"><strong>{{ plural(data.standing.judgedFail, "check") }}</strong> {{ data.standing.judgedFail === 1 ? "has" : "have" }} something a person judged a failure.</li>
-        <li v-if="data.standing.falsePositive"><strong>{{ plural(data.standing.falsePositive, "check") }}</strong> {{ data.standing.falsePositive === 1 ? "counts" : "count" }} as passed because a reviewer marked the failure a false positive.</li>
+        <li v-if="data.standing.falsePositive"><strong>{{ plural(data.standing.falsePositive, "check") }}</strong> had {{ data.standing.falsePositive === 1 ? "its" : "their" }} failure marked a false positive by a reviewer. Such a check counts as passed only where an engine passed it elsewhere on the page. Otherwise it is in no figure.</li>
       </ul>
       <Pager above :total="data.total" :page-size="data.pageSize" what="checks" />
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">

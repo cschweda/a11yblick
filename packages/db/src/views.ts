@@ -617,7 +617,7 @@ export interface CriterionRow {
   pagesPassing: number;
   /** a question about it is not answered, or a person judged it a failure */
   pagesWaiting: number;
-  /** no engine could pass it, and a person judged every question a pass: in no figure */
+  /** no engine passed it, and a person judged every question a pass or marked the failure a false positive: in no figure */
   pagesSettled: number;
   issues: number;
   understanding: string;
@@ -1940,7 +1940,7 @@ export function engineDetail(db: Db, siteId: number, filter: { engine: "alfa" | 
       const said = (pair?.asks ?? byCheck.get(`${page.id}:${entry.criterion}`) ?? []).map((id) => verdicts.get(id) ?? "unreviewed"); // dropped by a scan under way: only an unanswered one ever is
       if (said.includes("unreviewed")) standing.waiting++;
       else if (said.includes("fail")) standing.judgedFail++;
-      else if (pair?.outcome === "failed" && counted === "passed") standing.falsePositive++;
+      else if (pair?.outcome === "failed" && counted !== "failed") standing.falsePositive++;
       else if (said.includes("pass")) standing.judgedPass++;
       all.push({ pageId: page.id, url: page.url, criterion: entry.criterion, title: entry.title, alfa: entry.alfa, axe: entry.axe, reconciled: counted, differences: told(entry.differences) });
     }

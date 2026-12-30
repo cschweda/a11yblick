@@ -49,7 +49,7 @@ async function copy() {
   <section class="section panel noprint" aria-labelledby="share-h">
     <h2 id="share-h">{{ title }}</h2>
     <slot />
-    <p class="small muted">It shows what is still to fix, so it gets shorter as pages are fixed and scanned again. It says nothing else about the site, and not who made it. Anyone who is given the link can open it and pass it on.</p>
+    <p class="small muted">It shows what is still to fix, so it gets shorter as pages are fixed and scanned again.<template v-if="report === 'others'"> It also lists, by address and title, the pages whose third-party content showed no failure.</template> It says nothing else about the site, and not who made it. Anyone who is given the link can open it and pass it on.</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p><UButton :disabled="busy" @click="make">{{ links.length ? "Create another link" : "Create a link to send" }}</UButton></p>
     <div v-if="made" ref="box" class="notice" tabindex="-1" role="group" aria-label="The new link">

@@ -514,7 +514,7 @@ The unit is a **(page, WCAG 2.1 A/AA success criterion)** pair, using only pages
 |---|---|
 | **Failed** | At least one merged finding for a check mapped to this criterion failed, and that finding isn't marked false positive |
 | **Waiting** (Needs review) | Nothing failed, and a question about the criterion on the page is not judged a pass by a person. Not failed, and in the score as not yet passed (formula version 6) |
-| **Settled, not counted** | Nothing failed, no engine could pass it, and a person judged every question about it a pass. In no figure |
+| **Settled, not counted** | No engine passed it, no failure of it counts (there was none, or a reviewer marked each a false positive), and a person judged every question about it a pass. In no figure. Until 1.0.100 a check whose failures were all marked false positives counted as passed even where no engine had passed it: a review of the code by another vendor’s model pointed at it, and no score had been affected |
 | **Passed** | At least one check mapped to this criterion was applicable, none failed, and no question about it is open |
 | **Not applicable** | No mapped check applied to the page |
 

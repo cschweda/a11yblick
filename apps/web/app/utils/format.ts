@@ -289,7 +289,7 @@ export function notAverage(score: { passed: number; failed: number; waiting: num
 /** Checks in no figure (design §7.1): what a person settled where no engine could. Said wherever the score's checks are counted. */
 export const settledWords = (score: { needsReview: number; waiting: number }): string => {
   const n = score.needsReview - score.waiting;
-  return n > 0 ? `${plural(n, "more check is", "more checks are")} in no figure: no engine could pass or fail ${n === 1 ? "it" : "them"}, and no question about ${n === 1 ? "it" : "them"} is open.` : "";
+  return n > 0 ? `${plural(n, "more check is", "more checks are")} in no figure: no engine passed ${n === 1 ? "it" : "them"}, no failure of ${n === 1 ? "it" : "them"} counts, and no question about ${n === 1 ? "it" : "them"} is open.` : "";
 };
 
 /** A chart of scores in words, for someone who cannot see its line: where it began, where it is, and how far it went between. */

@@ -354,7 +354,7 @@ const titleOf = (url: string) => {
 
     <section v-if="unsure.length" class="section panel" aria-labelledby="crit-h">
       <h2 id="crit-h">Not yet passed <span class="num">({{ fmtInt(unsure.length) }})</span></h2>
-      <p class="muted">None of these is counted as failed. While a question about one is not answered, or a person judged it a failure, it counts as not yet passed. One that no engine could pass or fail, with every question about it judged a pass, is in no figure. How to settle each is under Needs review, above.</p>
+      <p class="muted">None of these is counted as failed. While a question about one is not answered, or a person judged it a failure, it counts as not yet passed. One that no engine passed is in no figure once every question about it is judged a pass and any failure is marked a false positive. How to settle each is under Needs review, above.</p>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <thead><tr><th scope="col" class="count">No.</th><th scope="col">Criterion</th><th scope="col">Level</th><th scope="col">Outcome</th></tr></thead>
