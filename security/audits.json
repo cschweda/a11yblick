@@ -371,6 +371,409 @@
   ],
   "audits": [
     {
+      "id": "2026-12-31",
+      "date": "2026-12-31",
+      "number": 14,
+      "title": "Fourteenth red team and blue team audit: everything since the thirteenth",
+      "audited": "6eb6d54e",
+      "fixed": "7449861a",
+      "fixedAt": "2026-12-31T19:01:01Z",
+      "scope": "All that changed between the thirteenth audit and version 1.0.108: 58 commits in 292 files. That includes third-party content, the public page of each site, supplied pictures, sites behind one password, the link for a forgotten password, the emails, the paste box for pages, the check on pull requests and the restore of accounts. Older code was read where the new code rests on it.",
+      "method": "Red team: four AI agents, which had not seen the maintainer’s or each other’s conclusions, each attacked one part of a local copy: the scores, the sign-in, the public pages and reports, and the scanner with its queue. They were told to prove a fault by running it. Blue team: the project checked each finding against the code, corrected it, and wrote tests for it; the tests of the page comparison and of frames were first run on the old code, where they failed as expected. The running instance was not attacked. Its status and its database were read, without changing them. This is not a test by an outside firm.",
+      "result": "No critical findings; four high, seven medium, ten low and seven informational. Twenty-two are fixed, three are mitigated and three are accepted. None is open. All were in released versions. Not covered: the server and its containers, a flood of requests from many networks, and how Word and Excel show the downloaded files.",
+      "brief": [
+        "Three of the four high findings could make a score better than the website was: an edit that was not noticed, a failure called fixed because embedded content had not loaded, and new third-party content that was not counted. The fourth allowed a monitored website to stop the web app by its number of links. All four are fixed.",
+        "No attack got past the sign-in, read a file it should not, or reached a private network address. Three lesser findings are reduced and three accepted; each is explained below. None is open. The reviewers were AI agents used by the project, and not an outside firm.",
+        "The formula is the same. A score from version 1.0.108 or earlier can have been too high in the cases above until the next scan of the whole site. Such scans read every page, whatever the comparison says. After this version, each site’s next scan of what changed does so once as well."
+      ],
+      "account": {
+        "written": "2026-12-31",
+        "found": "The faults of this round sit in the shortcuts. A scan of what changed saves time by not testing a page that is the same, and three findings are different ways in which “the same” was said too easily. Another took silence for success: embedded content that did not load has no faults to report. The remaining high finding was a list without an end. The checks of the sign-in, the queue and the ledger were attacked as hard and gave only low findings.",
+        "fixed": "“The same” now has a narrow meaning, written down with its three exceptions, and four further conditions make a page be read regardless. Content that could not be read keeps its old failures. Lists have an end and say when they reach it. A password on a site closes the reports that had been shared from it. A restore no longer forgives what happened to an account after the backup was made.",
+        "left": "Three findings are reduced and not removed: the daily comparison does not cover what merely holds a score below 100, a flood of requests from many networks has to be stopped in front of the app, and whoever reads a mailbox can still ask for a link, though the link does not replace the phone. Three were accepted because the alternative would cost more than it gives: one shared log for all admins, totals over all sites, and a token beside the browser in the check on pull requests.",
+        "app": "The parts that keep strangers out stood firm on this day; the part that decides whether to test a page again did not. That matters more in this app than in most, because its product is a number that people rely on. The weekly scan of the whole site was the safeguard: it never uses the shortcut, so a missed edit had days and not months in front of it. The rule that uncertain results hold a score below 100 limited the harm where it was applied, and two of the high findings were places where it had not been applied.",
+        "record": "An auditor can record that scores of versions up to 1.0.108 rest, for pages that a scan of what changed had judged the same, on the last full reading of that page, and that a change of a hexadecimal value alone may have been missed in between. The date of each site’s last scan as a whole is on its public page. Whether an edit was in fact missed on a monitored website cannot be told from the stored data. Two of the faults can be ruled out for the running instance: no site was near the limit on links, and no page’s newest result came from a cancelled scan.",
+        "unusual": "The project had told its owner that a scan of what changed finds every edited page. This audit showed that the statement was too strong, and it is withdrawn here in public together with the fault. The reviewers were asked to disbelieve such statements, and this one did not stand."
+      },
+      "findings": [
+        {
+          "id": "01",
+          "severity": "High",
+          "title": "An edit of only a value that looks like a hexadecimal number was not noticed",
+          "finding": "A scan of what changed compares each page with its last reading. Before comparing, it left out every value that looked like a hexadecimal number, because some pages change such values at each visit. An edit of nothing but a color code, such an identifier or a number in a file name was therefore judged “unchanged”, and the old result stood until the next scan of the whole site. Released versions had this, from before the thirteenth audit.",
+          "mitigation": "Only three kinds of value that are known to change at each visit are left out, by name. Every other value counts. Four live pages were each read twice, and compared as the same.",
+          "status": "Fixed",
+          "where": "packages/scan-core/src/scan.ts"
+        },
+        {
+          "id": "02",
+          "severity": "High",
+          "title": "A failure inside embedded content was called fixed when the content did not load",
+          "finding": "When a frame from another address answered with an error, or not at all, the page around it was still read. The failures found in that frame before were then missing from the result, and were recorded as fixed. The score rose. Released versions had this, from before the thirteenth audit.",
+          "mitigation": "What was found in a frame stays open until a scan has read the frame. The page shows 99.9 at most until then, and the scan ledger names the frame’s host.",
+          "status": "Fixed",
+          "where": "packages/scan-core/src/render.ts, packages/db/src/store.ts"
+        },
+        {
+          "id": "03",
+          "severity": "High",
+          "title": "New third-party content on an unchanged page did not hold the score",
+          "finding": "A page can lead to a new map or video while its main content is the same. A scan of what changed listed the new item but did not store it with the page’s result, so the site could show 100 with an item that nobody had passed.",
+          "mitigation": "A page that leads to other third-party content than before is read in full, whatever the comparison says.",
+          "status": "Fixed",
+          "where": "apps/worker/src/run-scan.ts, packages/db/src/elsewhere.ts"
+        },
+        {
+          "id": "04",
+          "severity": "High",
+          "title": "A monitored website could use up the web app’s memory",
+          "finding": "The number of places kept for third-party links had no limit. A website with thousands of such links on each of many pages made the lists so large that the web app could run out of memory. One request for the public summary, from anyone, was then enough. The website has to be one that an administrator added. The most that any website of the running instance had was 62 items.",
+          "mitigation": "At most 50,000 places are kept for a site. At that limit, the list of all sites was worked out in less than a tenth of a second, in a process allowed half the memory of the web app.",
+          "status": "Fixed",
+          "where": "packages/db/src/elsewhere.ts, a11yblick.config.ts"
+        },
+        {
+          "id": "05",
+          "severity": "Medium",
+          "title": "A list of third-party content was cut without a word",
+          "finding": "No more than 2,000 items are kept for a site. Those beyond were dropped, and nothing said so. A site could have shown 100 once the 2,000 were passed.",
+          "mitigation": "The list says that it is not complete, and the site shows 99.9 at most.",
+          "status": "Fixed",
+          "where": "packages/db/src/elsewhere.ts"
+        },
+        {
+          "id": "06",
+          "severity": "Medium",
+          "title": "The public “What is left” named only a part",
+          "finding": "When a site had a failed test, its public page named the failed tests as what was left, and did not mention open third-party content or pages that could not be read. The score itself was right.",
+          "mitigation": "Everything that is left is named, each kind in a sentence of its own.",
+          "status": "Fixed",
+          "where": "apps/web/app/utils/standing.ts"
+        },
+        {
+          "id": "07",
+          "severity": "Medium",
+          "title": "The daily comparison with the log does not cover everything that lowers a score",
+          "finding": "Each day the stored results are compared with the scan ledger. The sentence about it said that they were “exactly” what the scan had recorded. The comparison covers the outcome of each test and the counts. It does not cover what only keeps a score below 100, such as third-party content or a test that did not finish.",
+          "mitigation": "The sentence now says what is compared and what is not. The comparison itself is the same.",
+          "status": "Mitigated",
+          "where": "apps/web/app/components/RecordNote.vue"
+        },
+        {
+          "id": "08",
+          "severity": "Medium",
+          "title": "A cancelled scan could hide an edit from the next one",
+          "finding": "A scan that was cancelled leaves the results of the pages it had read, and they do not count. The next scan of what changed compared a page with that reading, found it the same, and left the old result in place. The project found this while correcting finding 03. On the running instance no page was in this state.",
+          "mitigation": "A page whose newest result is from a scan that did not end is read again.",
+          "status": "Fixed",
+          "where": "apps/worker/src/run-scan.ts"
+        },
+        {
+          "id": "09",
+          "severity": "Medium",
+          "title": "A long pasted list of pages stopped the web app",
+          "finding": "On a website whose pages are told apart by what follows the “#”, a list pasted by an editor kept the web app busy for 43 seconds, during which it answered nobody.",
+          "mitigation": "Each address is looked up once. A list of the largest size takes less than three seconds.",
+          "status": "Fixed",
+          "where": "packages/db/src/views.ts"
+        },
+        {
+          "id": "10",
+          "severity": "Medium",
+          "title": "An address full of slashes held up the storing of results",
+          "finding": "The time for reading an address grew with the square of the number of slashes in it. A monitored page with many such links held up the database for about ten seconds.",
+          "mitigation": "The time grows evenly with the length. Two thousand such addresses take less than one second.",
+          "status": "Fixed",
+          "where": "packages/db/src/elsewhere.ts"
+        },
+        {
+          "id": "11",
+          "severity": "Medium",
+          "title": "A report shared by link stayed open after its site was closed",
+          "finding": "A site can be put behind a password. A link to one of its reports that had been shared before went on showing page addresses, titles and pictures to whoever held it, until its time was up.",
+          "mitigation": "Setting a password ends the links of that site, and none can be made while it stands. A link from before this version ends when the password is removed, if not earlier. An automated review of the correction had pointed to that case. The audit log says how many ended.",
+          "status": "Fixed",
+          "where": "packages/db/src/auth.ts, apps/web/server/api/sites/[id]/password.put.ts"
+        },
+        {
+          "id": "12",
+          "severity": "Low",
+          "title": "After a cancelled scan, card and score disagreed",
+          "finding": "A cancelled scan left its list of third-party items in place, while the score rightly went by the scan before it. The two could name different numbers.",
+          "mitigation": "The list is put back with everything else that a cancelled scan had touched.",
+          "status": "Fixed",
+          "where": "packages/db/src/as-it-was.ts, packages/db/src/elsewhere.ts"
+        },
+        {
+          "id": "13",
+          "severity": "Low",
+          "title": "A question could be lost while the score still waited for it",
+          "finding": "When two scans of one site overlapped and the second was cancelled, a question could be deleted by the first. The score still counted it, and no list showed it.",
+          "mitigation": "A question that another scan still holds is not deleted.",
+          "status": "Fixed",
+          "where": "packages/db/src/store.ts"
+        },
+        {
+          "id": "14",
+          "severity": "Low",
+          "title": "The email about new findings counted wrongly in two cases",
+          "finding": "It left out a new failure of an issue that somebody had acknowledged. It counted third-party content that was tested and needs nobody.",
+          "mitigation": "Both are counted as the screens count them.",
+          "status": "Fixed",
+          "where": "packages/db/src/news.ts"
+        },
+        {
+          "id": "15",
+          "severity": "Low",
+          "title": "Some sentences about third-party content were incomplete",
+          "finding": "They said that an item holds the score when it fails or was not tested. An item with an open question holds it as well.",
+          "mitigation": "The sentences name all three reasons.",
+          "status": "Fixed",
+          "where": "apps/web/app/components/WhyNot100.vue, apps/web/app/components/ElsewherePanel.vue"
+        },
+        {
+          "id": "16",
+          "severity": "Low",
+          "title": "A pasted address could queue another page",
+          "finding": "On a website of the kind in finding 09, an address with a “#” was shortened, and the home page was queued in its place.",
+          "mitigation": "The page that was written is queued, and an address that is not known is said back.",
+          "status": "Fixed",
+          "where": "packages/db/src/views.ts"
+        },
+        {
+          "id": "17",
+          "severity": "Low",
+          "title": "Public pages had no limit on requests at the same time",
+          "finding": "One network could ask for many public pages at once and keep the server busy.",
+          "mitigation": "Two are worked out at a time for each network, and 60 wait. A flood out of many networks is not stopped by this, and has to be stopped in front of the server.",
+          "status": "Mitigated",
+          "where": "apps/web/server/middleware/01.gate.ts"
+        },
+        {
+          "id": "18",
+          "severity": "Low",
+          "title": "A restore forgot that a password had been ended",
+          "finding": "A password ends when somebody types it with 20 wrong codes. A restore of an older copy of the accounts brought that password back, with the count of wrong codes at its old value.",
+          "mitigation": "The end of a password and the wrong codes since the backup are carried over, and the restore names the people concerned.",
+          "status": "Fixed",
+          "where": "packages/db/src/two-step.ts, packages/cli/src/ops.ts"
+        },
+        {
+          "id": "19",
+          "severity": "Low",
+          "title": "A restore undid a phone connected since the backup",
+          "finding": "The person was then asked to set up two-step sign-in anew, with the password alone.",
+          "mitigation": "The phone and its backup codes are carried over.",
+          "status": "Fixed",
+          "where": "packages/db/src/two-step.ts"
+        },
+        {
+          "id": "20",
+          "severity": "Low",
+          "title": "Whoever reads a mailbox could clear a lock",
+          "finding": "A link for a new password, asked for on the sign-in page, ended the lock that wrong codes had caused. Somebody who reads a person’s mailbox and guesses at the codes could so go on without a pause.",
+          "mitigation": "Such a link no longer ends that lock and gives back no guesses. The code from the phone was needed before and after. That a mailbox can be used to ask for a link remains, and is stated in the documents.",
+          "status": "Mitigated",
+          "where": "packages/db/src/auth.ts"
+        },
+        {
+          "id": "21",
+          "severity": "Low",
+          "title": "One large network could take all places for password requests",
+          "finding": "Requests were counted for each small IPv6 network. One customer of a network provider often has thousands of them.",
+          "mitigation": "The large network that they belong to has a share of its own.",
+          "status": "Fixed",
+          "where": "apps/web/server/utils/forgotten.ts"
+        },
+        {
+          "id": "22",
+          "severity": "Informational",
+          "title": "Links in invitations and shared reports took their address from the request",
+          "finding": "A forged address was refused by an earlier check, so no way to misuse it was found.",
+          "mitigation": "They begin with the address set for the app, as the emails for a forgotten password did.",
+          "status": "Fixed",
+          "where": "apps/web/server/utils/help.ts"
+        },
+        {
+          "id": "23",
+          "severity": "Informational",
+          "title": "A supplied picture kept its first header",
+          "finding": "That header can hold a second, small picture that nobody sees on the screen.",
+          "mitigation": "The app writes a plain header of its own.",
+          "status": "Fixed",
+          "where": "packages/db/src/own-picture.ts"
+        },
+        {
+          "id": "24",
+          "severity": "Informational",
+          "title": "Two special network addresses were not on the scanner’s list",
+          "finding": "One belongs to a cloud provider that the project does not use, the other to an old way of joining networks.",
+          "mitigation": "Both are refused.",
+          "status": "Fixed",
+          "where": "packages/net-policy/src/index.ts"
+        },
+        {
+          "id": "25",
+          "severity": "Informational",
+          "title": "The rules named one public detail less than is public",
+          "finding": "The public list of files marks those on an archive server, as the owner had decided. The project’s list of what is public did not name it.",
+          "mitigation": "The list names it.",
+          "status": "Fixed",
+          "where": "AGENTS.md"
+        },
+        {
+          "id": "26",
+          "severity": "Informational",
+          "title": "An admin can read when superadmins signed in",
+          "finding": "The audit log shows every sign-in to every admin.",
+          "mitigation": "The log is one record for all who administer the app. It holds no password, code or link.",
+          "status": "Accepted",
+          "where": "packages/db/src/auth.ts"
+        },
+        {
+          "id": "27",
+          "severity": "Informational",
+          "title": "The totals on the sign-in page include every site",
+          "finding": "Somebody who watches them could learn that some site was scanned and about how many pages it has, also of a site that is not on the public summary.",
+          "mitigation": "The totals name no site. The documents now say this.",
+          "status": "Accepted",
+          "where": "apps/web/server/api/public/figures.get.ts"
+        },
+        {
+          "id": "28",
+          "severity": "Informational",
+          "title": "The check on pull requests opens pages beside a token",
+          "finding": "A page that breaks out of the browser could read the token with which the check writes its comment on GitHub.",
+          "mitigation": "The documents tell how to give that token no more than this right. The browser is kept up to date.",
+          "status": "Accepted",
+          "where": "docs/ci.md, ci/action.yml"
+        }
+      ],
+      "held": [
+        "No screen or address of the app opened without a sign-in, or beyond the level of the person who asked, except those that are public by decision.",
+        "Forged host names, forged network headers and cookies copied or altered were refused.",
+        "The answer to a request for a new password was the same with and without an account, and asking did not sign out or lock anyone.",
+        "The scanner reached no private address through redirects, frames, names that change their address, or links on a page.",
+        "A supplied picture could be nothing but a JPEG of the right size; web pages, SVG files and damaged files were refused.",
+        "The queue kept its limits when many requests came at once, and lost no waiting scan.",
+        "Text from a monitored page did not run as code on any screen, in the reports, or as a formula in the CSV files.",
+        "The password of a site was found in no log, no answer, no database that the scanner can open, and not in the scanner itself.",
+        "An altered entry of the scan ledger was found by its check.",
+        "In whole scans that ran to their end, no way was found to a score of 100 with a failure or a question open, other than those listed above."
+      ],
+      "assessment": {
+        "purpose": {
+          "lead": "a11yblick reports how a website stands under WCAG 2.1 Levels A and AA, and keeps the reasons. Most readers will see one number. Whoever doubts it, a lawyer above all, will ask how it could be wrong in the website’s favor. This audit asked that question of every change made in two days of fast work, and answered it with cases and not with assurances.",
+          "points": [
+            {
+              "title": "Doubt lowers the number",
+              "what": "What was not read, not loaded or not decided keeps a site from 100. After this audit that includes frames that gave no answer.",
+              "where": "packages/db/src/store.ts"
+            },
+            {
+              "title": "A correction has to be seen",
+              "what": "A failure is called fixed only when a scan has read the place where it was.",
+              "where": "packages/scan-core/src/render.ts"
+            },
+            {
+              "title": "What others supply is named as theirs",
+              "what": "Maps, videos and forms from other organizations are listed apart, with the page they are on, and need a person’s note to be passed.",
+              "where": "packages/db/src/elsewhere.ts"
+            },
+            {
+              "title": "The public page explains itself",
+              "what": "It says what is left to do, in sentences, beside the score and the date of the last whole scan.",
+              "where": "apps/web/app/components/PublicSite.vue"
+            },
+            {
+              "title": "The past stays as it was written",
+              "what": "Each result is chained to the one before it, and a change made later shows.",
+              "where": "packages/db/src/ledger.ts"
+            },
+            {
+              "title": "Faults are published with their consequence",
+              "what": "Each of the audits says what a score of its date can be taken to show.",
+              "where": "security/audits.json"
+            }
+          ],
+          "limit": "What a score does not show. Automated tests find only a part of the barriers that WCAG 2.1 describes. A score of 100 means that these tests, and the people who answered their questions, left nothing open. It does not mean that everyone can use the website."
+        },
+        "summary": "This was the most productive audit so far for the accuracy of scores, and that is not a compliment to the versions before it. Twenty releases in two days had added functions faster than the older parts beneath them were questioned. The faults were ordinary ones: a comparison that forgave too much, an absence read as a success, a list without a limit. Each could be reproduced, each now has a test, and none needed a change of the formula. The boundaries of the app, its sign-in, its scanner without keys, its queue and its ledger, were attacked by the same methods and held. A reader who has to rely on a figure should use one from a scan of the whole site, which was the sound part before this audit and still is.",
+        "strengths": [
+          {
+            "title": "Whole scans take no shortcut",
+            "what": "They test every page they can read, so that a fault in the comparison of pages lasts until the next one at most.",
+            "where": "apps/worker/src/run-scan.ts"
+          },
+          {
+            "title": "The scanner still holds nothing worth stealing",
+            "what": "It runs the code of strangers, and has no password, no key and no way to the accounts.",
+            "where": "docs/design.md"
+          },
+          {
+            "title": "One place counts",
+            "what": "Every screen, file and public page takes its numbers from the same code. A correction there is a correction everywhere.",
+            "where": "packages/db/src/count.ts"
+          },
+          {
+            "title": "A forgotten password does not weaken the second step",
+            "what": "The link gives a new password and nothing more; the phone is asked for as before.",
+            "where": "packages/db/src/auth.ts"
+          },
+          {
+            "title": "A pass of third-party content leaves a trace",
+            "what": "It needs a note, which is kept for good with the name and the time.",
+            "where": "packages/db/src/notes.ts"
+          },
+          {
+            "title": "Tests that failed first",
+            "what": "The tests for the comparison of pages were run on the faulty code before the corrected one, to show that they can find the fault.",
+            "where": "packages/scan-core/test/same-again.test.ts"
+          }
+        ],
+        "concerns": [
+          {
+            "concern": "Were the published scores wrong?",
+            "answer": "They can have been too high between two scans of the whole site, in the cases of findings 01 to 03. The stored data does not show whether that happened. The next scan of each site reads every page, and any difference will be in its score history with its date."
+          },
+          {
+            "concern": "Why were these faults not found by the thirteen audits before?",
+            "answer": "Two of them were there and were missed. Earlier rounds attacked the counting of results; this one attacked the decision not to make a new result. What an audit does not ask, it does not find."
+          },
+          {
+            "concern": "Can a website under test harm the app?",
+            "answer": "It could stop the web app by its number of links, and no longer can. No monitored website had come near that number. A hostile page still runs in a browser, which is kept apart from the accounts."
+          },
+          {
+            "concern": "Is an audit by AI agents worth anything?",
+            "answer": "It is worth what it can show. Each finding was checked against the code by the project, and the corrections can be read and run by anyone. It does not replace a test by an outside firm, which has not taken place."
+          }
+        ],
+        "watch": [
+          {
+            "title": "What else a scan may leave out",
+            "now": "The comparison covers the main content of a page. A change to a shared header or footer alone waits for the scan of the whole site.",
+            "next": "Measure how often that happens, and compare the whole page if the time allows."
+          },
+          {
+            "title": "The daily comparison",
+            "now": "It covers the outcome of each test and the counts, and says so.",
+            "next": "Extend the ledger’s entries to what holds a score below 100, without changing how old entries are checked."
+          },
+          {
+            "title": "Speed of change",
+            "now": "Many releases in a few days went out with checks of each function by itself, and one audit at the end.",
+            "next": "Audit a function before its release, and let the present version run without new ones."
+          },
+          {
+            "title": "One maintainer, and no outside test",
+            "now": "One person maintains the app and its server. No firm from outside has tested it, and none is planned. Both are limits that a reader has to weigh.",
+            "next": "Keep the records, the documents and the backups in a state from which others could go on."
+          }
+        ]
+      }
+    },
+    {
       "id": "2026-12-29",
       "date": "2026-12-29",
       "number": 13,
