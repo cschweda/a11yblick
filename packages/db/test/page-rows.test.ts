@@ -24,8 +24,8 @@ function rig() {
     store(id, findings, status);
     finishScan(db, id, "completed");
   };
-  const row = () => {
-    const { failedCriteria, waitingCriteria, openIssues, needsReview, pageScore, lastScanned } = pageList(db, site).rows[0]!;
+  const row = (status?: string) => {
+    const { failedCriteria, waitingCriteria, openIssues, needsReview, pageScore, lastScanned } = pageList(db, site, status ? { status } : {}).rows[0]!;
     return { failedCriteria, waitingCriteria, openIssues, needsReview, pageScore, lastScanned };
   };
   return { db, site, start, store, scan, row };
@@ -76,21 +76,30 @@ describe("a page's row in the list", () => {
     const { scan, row } = rig();
     scan([broken("a"), asked("c")]);
     scan([], "gone");
-    expect(row()).toMatchObject({ openIssues: 0, needsReview: 0 });
+    expect(row("gone")).toMatchObject({ openIssues: 0, needsReview: 0 });
   });
 });
 
 describe("an address that scans leave out", () => {
-  it("is counted and not listed, is found by its status, and shows no figures of an old scan", () => {
+  it.each(["skipped", "gone", "not-html", "redirected-out"])("(%s) is counted and not listed, is found by its status, and shows no figures of an old scan", (status) => {
     const { db, site, start, store } = rig();
     const first = start();
     store(first, [broken("a")]);
     finishScan(db, first, "completed");
     expect(pageList(db, site)).toMatchObject({ total: 1, leftOut: 0 });
     const second = start();
-    store(second, [], "skipped");
+    store(second, [], status);
     finishScan(db, second, "completed");
     expect(pageList(db, site)).toMatchObject({ total: 0, leftOut: 1, rows: [] });
-    expect(pageList(db, site, { status: "skipped" }).rows[0]).toMatchObject({ status: "skipped", included: false, pageScore: null, failedCriteria: 0, waitingCriteria: 0, openIssues: 0, needsReview: 0 });
+    expect(pageList(db, site, { status: "left-out" }).total).toBe(1);
+    expect(pageList(db, site, { status }).rows[0]).toMatchObject({ status, included: false, pageScore: null, failedCriteria: 0, waitingCriteria: 0, openIssues: 0, needsReview: 0 });
+  });
+
+  it("is not a page a scan failed to read: that one stays in the list", () => {
+    const { db, site, scan } = rig();
+    scan([broken("a")]);
+    scan([], "failed");
+    expect(pageList(db, site)).toMatchObject({ total: 1, leftOut: 0 });
+    expect(pageList(db, site, { status: "left-out" }).total).toBe(0);
   });
 });

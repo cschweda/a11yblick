@@ -1198,15 +1198,18 @@ function onePageRow(db: Db, siteId: number, pageId: number): PageRow | null {
 }
 
 /**
- * The site's pages. An address that scans leave out (another spelling of a
- * page, or outside what the settings scan) is no page to work on: it is
- * counted in `leftOut`, and listed only when its status is asked for.
+ * The site's pages: those in the score, those a scan could not read, those
+ * not scanned yet and those set aside. An address that scans leave out
+ * (another spelling of a page, or outside what the settings scan), or that
+ * leads to no web page of the site any more, is no page to work on: it is
+ * counted in `leftOut`, and listed only when "left-out" or its status is asked for.
  */
 export function pageList(db: Db, siteId: number, filter: PageFilter = {}): { total: number; rows: PageRow[]; all: PageRow[]; leftOut: number } {
   const counts = counting(db, siteId);
   const openHere = openOn(db, siteId);
   const unfinished = db.prepare(leftByPage()).all(siteId) as { page_id: number; covered: number; tests: number }[];
   const left = new Set(unfinished.map((r) => r.page_id));
+  const out = (row: PageRow) => PAGE_GONE.has(row.status as never) && row.setAside === null;
   let rows = latestPages(db, siteId).map((page) => {
     const open = openHere(page);
     return pageRow(page, counts, open.issues, open.review, left.has(page.pageId));
@@ -1223,6 +1226,7 @@ export function pageList(db: Db, siteId: number, filter: PageFilter = {}): { tot
     const covered = new Set(unfinished.filter((r) => r.covered).map((r) => r.page_id));
     rows = rows.filter((row) => row.included && covered.has(row.id));
   } else if (filter.status === SET_ASIDE) rows = rows.filter((row) => row.setAside !== null);
+  else if (filter.status === "left-out") rows = rows.filter(out);
   else if (filter.status) rows = rows.filter((row) => (filter.status === "not-scanned" ? row.status === null : row.status === filter.status));
   if (filter.q?.trim()) {
     const q = filter.q.trim().toLowerCase();
@@ -1230,7 +1234,7 @@ export function pageList(db: Db, siteId: number, filter: PageFilter = {}): { tot
   }
   let leftOut = 0;
   if (!filter.status) {
-    const kept = rows.filter((row) => row.status !== "skipped" || row.setAside !== null);
+    const kept = rows.filter((row) => !out(row));
     leftOut = rows.length - kept.length;
     rows = kept;
   }

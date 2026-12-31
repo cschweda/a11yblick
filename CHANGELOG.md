@@ -14,7 +14,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Fixed
 
-- **The list of pages holds pages only.** Addresses that scans leave out, most of them a second spelling of a page (with and without its last slash), filled the list and showed the results of an old scan. They were in no score. They are now left out of a site's Pages screen, its spreadsheet, its record and its evidence, counted in a sentence, and listed under the status "Skipped", with no figures.
+- **The list of pages holds pages only.** Addresses that scans leave out, because the settings do or because they are a second spelling of a page (with and without its last slash), and addresses that lead to no web page any more filled the list and showed the results of an old scan. They were in no score. They are now left out of a site's Pages screen, its spreadsheet, its record and its evidence, counted in a sentence, and listed under the status "Addresses left out", with no figures. A page that a scan could not read is still listed.
 
 ## [1.0.103] - 2026-12-31
 

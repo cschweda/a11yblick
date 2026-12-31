@@ -151,7 +151,7 @@ const asked: Record<string, Asked> = {
     ask(db, siteId) {
       const list = pageList(db, siteId, { sort: "url" });
       const all = list.all.filter((p) => !p.setAside);
-      const besides = list.leftOut ? ` ${n(list.leftOut, "further address", "further addresses")} that scans leave out, such as a second spelling of a page, ${list.leftOut === 1 ? "is" : "are"} not counted here.` : "";
+      const besides = list.leftOut ? ` ${n(list.leftOut, "further address", "further addresses")} that scans leave out, such as a second spelling of a page, or that lead to no web page of the site any more, ${list.leftOut === 1 ? "is" : "are"} not counted here.` : "";
       const rows = all.filter((p) => p.status !== "scanned");
       return {
         answer: (rows.length ? `${n(rows.length, "page")} of ${all.length.toLocaleString("en-US")} ${rows.length === 1 ? "was" : "were"} not read at the last try. Nothing is concluded from such a try: problems already known on the page stay open.` : `All ${n(all.length, "page")} on record were read at the last try.`) + besides,
