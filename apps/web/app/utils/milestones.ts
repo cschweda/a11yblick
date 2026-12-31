@@ -60,13 +60,25 @@ export function milestones(change: string): Milestone[] {
   });
 }
 
-/** The places of the lines on a chart, with numbers that stand too close together joined ("2–3"). */
-export function lineLabels(at: number[], closest = 3.4): { left: number; text: string }[] {
+/** What each numbered line is called, in order: one name for each score that says its tools changed. */
+export const lineNames = (tools: (string | null)[]): string[] => tools.flatMap((t) => (t ? [[...new Set(milestones(t).map((m) => m.title))].join("; ")] : []));
+
+/** The line nearest to the pointer, counted from 0, if one is within reach. Places in pixels. */
+export function lineAt(lines: number[], pointer: number, reach: number): number | null {
+  let nearest: number | null = null;
+  lines.forEach((place, i) => {
+    if (Math.abs(place - pointer) <= reach && (nearest === null || Math.abs(place - pointer) < Math.abs(lines[nearest]! - pointer))) nearest = i;
+  });
+  return nearest;
+}
+
+/** The places of the lines on a chart, with numbers that stand too close together joined ("2–3"), and which lines each stands for, counted from 0. */
+export function lineLabels(at: number[], closest = 3.4): { left: number; text: string; from: number; to: number }[] {
   const groups: { from: number; to: number; first: number; last: number }[] = [];
   at.forEach((left, i) => {
     const near = groups.at(-1);
     if (near && left - near.last < closest) Object.assign(near, { to: i + 1, last: left });
     else groups.push({ from: i + 1, to: i + 1, first: left, last: left });
   });
-  return groups.map((g) => ({ left: (g.first + g.last) / 2, text: g.from === g.to ? String(g.from) : `${g.from}–${g.to}` }));
+  return groups.map((g) => ({ left: (g.first + g.last) / 2, text: g.from === g.to ? String(g.from) : `${g.from}–${g.to}`, from: g.from - 1, to: g.to - 1 }));
 }

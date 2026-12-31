@@ -542,22 +542,31 @@ pre.snippet {
 .trend polyline { fill: none; stroke: var(--data); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .trend .axis { stroke: var(--rule); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .trend .marker { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
+.trend .marker.is-at { stroke: var(--data); stroke-width: 3; stroke-dasharray: none; }
 .trend .dot { stroke: var(--data); stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .trend .dot-at { stroke: var(--fg); stroke-width: 10; }
 .trend .hair { stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .trend-plot { padding: 4px; margin: 0 -4px; touch-action: pan-y; }
 .trend-lines { position: relative; height: 1.15rem; font-size: 0.75rem; font-weight: 700; line-height: 1.15rem; color: var(--fg); }
 .trend-lines span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.trend-lines span.is-at { padding: 0 0.35rem; background: var(--data); color: var(--bg); }
 .scorelines { margin: 0.75rem 0; }
 .scorelines summary { cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; font-weight: 700; }
 .scorelines > p { margin: 0.6rem 0; }
 .scorelines ol { list-style: decimal; margin: 0.6rem 0; padding-left: 1.5rem; }
 .scorelines li { margin: 0 0 0.75rem; }
 .scorelines li::marker { font-weight: 700; }
+/* The bar and the ground reach under the number, so that nothing moves when they come and go. */
+.scorelines li.is-at { position: relative; isolation: isolate; }
+.scorelines li.is-at::before { content: ""; position: absolute; z-index: -1; inset: -0.3rem -0.5rem -0.3rem -2rem; border-left: 5px solid var(--data); background: color-mix(in srgb, var(--data) 18%, transparent); }
+.scorelines li.is-at .muted { color: var(--fg); }
 .scorelines li p { margin: 0 0 0.25rem; }
 .trend-dates { max-width: none; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; margin: 0.25rem 0 0; font-size: 0.8125rem; line-height: 1.5; color: var(--muted); }
 .trend-dates.is-at { justify-content: flex-start; }
 .trend-dates strong { color: var(--fg); }
+/* Laid over what stands below, so that a card does not grow under the pointer. */
+.trend-dates:has(.trend-line-name) { position: relative; }
+.trend-dates .trend-line-name { position: absolute; z-index: 2; top: 100%; left: 0; right: 0; padding: 0.15rem 0 0.3rem; background: var(--panel); color: var(--fg); font-weight: 700; }
 .trend-all { margin: 0.5rem 0 0.75rem; }
 .trend-all summary { cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
 .trend-table { max-height: 18rem; overflow: auto; margin-top: 0.5rem; }

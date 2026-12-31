@@ -75,6 +75,7 @@ onBeforeUnmount(() => stopRebuild?.());
 
 const total = computed(() => o.value.score.passed + o.value.score.failed + o.value.score.waiting);
 const history = computed(() => o.value.trend.map((p) => ({ at: p.at, score: p.score, tools: p.versionChange })));
+const atLine = ref<number | null>(null);
 const markers = computed(() => o.value.trend.map((p, i) => (p.versionChange ? i : -1)).filter((i) => i >= 0));
 // The newest of each kind: a person's decisions, however many, never push a change of the rule out of the list.
 const changes = computed(() => {
@@ -122,8 +123,8 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
           <p v-if="o.score.score !== null && o.engineFigures.alfa.score !== o.engineFigures.axe.score" class="differ"><strong>The engines differ.</strong> axe-core alone: {{ fmtScore(o.engineFigures.axe.score) }}. Alfa alone: {{ fmtScore(o.engineFigures.alfa.score) }}. <NuxtLink :to="{ path: `${sitePath(id)}/engines`, query: { engine: o.engineFigures.alfa.failed >= o.engineFigures.axe.failed ? 'alfa' : 'axe', outcome: 'failed' } }">See each check, what the other engine said, and what the score counts it as</NuxtLink>.</p>
           <div style="margin-top: 1.75rem; max-width: 40rem">
             <h3 class="label">The score over time</h3>
-            <TrendLine :points="o.trend" :markers="markers" :height="84" figures />
-            <ScoreLines :points="history" open />
+            <TrendLine :points="o.trend" :markers="markers" :height="84" figures :line-names="lineNames(history.map((p) => p.tools))" @line="atLine = $event" />
+            <ScoreLines :points="history" open :at="atLine" />
             <p class="small muted" style="margin-top: 0.4rem">One dot for each time the score was settled, oldest to newest.</p>
           </div>
       </section>
@@ -181,7 +182,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
           <NeedsLevel v-if="!data.canEdit" can="Scanning this site" level="Editor" />
           <template v-else>
             <div class="actions">
-              <UButton v-if="data.isAdmin" :disabled="!!busy" @click="scan('full')">Scan now (full)</UButton>
+              <UButton :disabled="!!busy" @click="scan('full')">Scan now (full)</UButton>
               <UButton color="neutral" variant="outline" :disabled="!!busy" @click="scan('incremental')">Only what changed (incremental)</UButton>
               <span v-if="data.rebuildOn" class="rebuild-ask">
                 <label for="after-rebuild" class="sr-only">Rebuild the site and scan it</label>
@@ -207,7 +208,7 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
             <QueueNote :rebuilds="data.rebuildOn" :after="[busy, status.queued, status.current?.scanId, rebuild?.state]" />
             <RebuildRunning v-if="data.rebuildOn && (rebuilding || rebuildWaits) && rebuild" :rebuild="rebuild" :waiting="rebuildWaits" />
             <p v-else-if="data.rebuildOn && rebuild?.state === 'done'" class="small muted" style="margin: 0.75rem 0 0">Last rebuilt from here <AppTime :at="rebuild.endedAt ?? rebuild.askedAt" format="short" />, and {{ rebuild.scan === "full" ? "a full scan" : "an incremental scan" }} was requested.</p>
-            <NeedsLevel v-if="!data.isAdmin" can="Starting a full scan" level="Admin" />
+            <NeedsLevel v-if="!data.isAdmin" can="Rebuilding a site, or cancelling a scan that runs," level="Admin" />
             <p class="hint" style="margin-top: 1rem">A full scan reads every page. An incremental scan reads new pages, pages whose content changed, pages the last scan could not read, and pages whose last result is older than the limit in Settings. It does not notice a change made only outside a page’s main content, such as in a shared header or footer: use a full scan after one. Either way, the score moves only when the scan completes.</p>
             <p v-if="data.rebuildOn && rebuild?.state === 'failed'" class="sr-only" role="status">The last rebuild was not followed by a scan. The details are below.</p>
             <RebuildFailed v-if="data.rebuildOn && rebuild?.state === 'failed'" :site="data.site" :rebuild="rebuild" />

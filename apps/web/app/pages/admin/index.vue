@@ -11,8 +11,8 @@ const siteName = (id: number) => data.value.sites.find((s) => s.id === id)?.name
 
 const ROLE_MEANS: Record<U["role"], string> = {
   viewer: "Auditor: reads every site: scores, issues, files and their grades, settings, evidence and the ledger. Prints and downloads reports. Changes and starts nothing.",
-  editor: "Editor: on the sites they are given, also scans what changed or single pages, passes or fails items under Needs review, writes notes, and downloads and shares reports. No full scans, no rebuilds, no settings, no false positives on issues.",
-  admin: "Admin: every site, adding sites, their settings, full scans, rebuilds, false positives, and the admin screens. Invites and removes editors and auditors. Not other admins, passwords, the public summary, settings of the whole app, webhooks, or deleting a site.",
+  editor: "Editor: on the sites they are given, also starts scans of every kind, passes or fails items under Needs review, writes notes, and downloads and shares reports. No rebuilds, no settings, no false positives on issues.",
+  admin: "Admin: every site, adding sites, their settings, scans, rebuilds, false positives, and the admin screens. Invites and removes editors and auditors. Not other admins, passwords, the public summary, settings of the whole app, webhooks, or deleting a site.",
   superadmin: "Superadmin: everything.",
 };
 const invite = reactive({ email: "", title: "", role: "viewer", siteIds: [] as number[], accessDays: data.value.access.defaultDays as number | null });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import config from "../../../a11yblick.config.ts";
 import { FORMULAS } from "../app/utils/formulas.ts";
-import { lineLabels, milestones, SCANNER } from "../app/utils/milestones.ts";
+import { lineAt, lineLabels, lineNames, milestones, SCANNER } from "../app/utils/milestones.ts";
 
 describe("what a dotted line on a score chart means", () => {
   it("names each formula that came into use, also when one was passed over", () => {
@@ -25,7 +25,16 @@ describe("what a dotted line on a score chart means", () => {
     if (config.scanning.revision > 1) expect(Object.keys(SCANNER).map(Number)).toContain(config.scanning.revision);
   });
   it("joins numbers that would stand on each other", () => {
-    expect(lineLabels([10, 20, 21, 22, 60])).toEqual([{ left: 10, text: "1" }, { left: 21, text: "2–4" }, { left: 60, text: "5" }]);
+    expect(lineLabels([10, 20, 21, 22, 60])).toEqual([{ left: 10, text: "1", from: 0, to: 0 }, { left: 21, text: "2–4", from: 1, to: 3 }, { left: 60, text: "5", from: 4, to: 4 }]);
     expect(lineLabels([])).toEqual([]);
+  });
+  it("finds the line the pointer is on, and none where it is on none", () => {
+    expect(lineAt([10, 100, 108], 97, 7)).toBe(1);
+    expect(lineAt([10, 100, 108], 105, 7)).toBe(2);
+    expect(lineAt([10, 100, 108], 50, 7)).toBeNull();
+    expect(lineAt([], 5, 7)).toBeNull();
+  });
+  it("names the lines in the order in which they are numbered", () => {
+    expect(lineNames([null, "score formula: 5 → 6", null, "score formula: 3 → 5"])).toEqual(["Formula 6 came into use", "Formula 4 came into use; Formula 5 came into use"]);
   });
 });

@@ -394,8 +394,8 @@ const roles = `<section class="plain" id="roles" aria-labelledby="roles-h">
 <thead><tr><th scope="col">Level</th><th scope="col">Sees</th><th scope="col">Can do</th><th scope="col">Cannot do</th></tr></thead>
 <tbody>
 <tr><th scope="row">Superadmin</th><td>Everything</td><td>Everything, including people and their access, the public summary, settings of the whole app, and deleting a site</td><td>Change or delete an entry in the scan ledger, or a note: the app offers no way to do it</td></tr>
-<tr><th scope="row">Admin</th><td>Every site, and the admin screens</td><td>Add sites, change their settings, start full scans, rebuild a site, mark a finding as a false positive, and invite, change and remove editors and auditors</td><td>Invite, change or remove an admin or a superadmin, reset a password, change the public summary or settings of the whole app, or delete a site</td></tr>
-<tr><th scope="row">Editor</th><td>The sites they are given</td><td>Scan what changed or single pages, decide what waits for a person, write notes, and download and share reports</td><td>Start full scans or rebuilds, change settings, or mark a finding as a false positive</td></tr>
+<tr><th scope="row">Admin</th><td>Every site, and the admin screens</td><td>Add sites, change their settings, start scans, rebuild a site, mark a finding as a false positive, and invite, change and remove editors and auditors</td><td>Invite, change or remove an admin or a superadmin, reset a password, change the public summary or settings of the whole app, or delete a site</td></tr>
+<tr><th scope="row">Editor</th><td>The sites they are given</td><td>Start scans of every kind, decide what waits for a person, write notes, and download and share reports</td><td>Rebuild a site, change settings, or mark a finding as a false positive</td></tr>
 <tr><th scope="row">Auditor</th><td>Every site: scores, issues, files, settings, evidence and the ledger</td><td>Read, print and download reports</td><td>Change or start anything</td></tr>
 </tbody>
 </table>

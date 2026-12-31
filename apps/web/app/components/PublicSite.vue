@@ -7,6 +7,7 @@ import type { PublicSummary } from "@a11yblick/db";
 type Site = PublicSummary["sites"][number];
 defineProps<{ site: Site; owner: string; /** the day the way of scoring changed, when the page says it once for every site */ since?: string | null; /** the site's own page: its name stands above, the chart is large and nothing is folded */ whole?: boolean }>();
 const tz = useTimeZone();
+const atLine = ref<number | null>(null);
 const engines = [{ id: "alfa", name: "Alfa", maker: "Siteimprove" }, { id: "axe", name: "axe-core", maker: "Deque" }] as const;
 const lower = (site: Site) => whyBelowBoth(site, engines.map((e) => site.splits[e.id]));
 const apart = (site: Site, id: "alfa" | "axe") => Object.values(site.splits[id].notCounted).reduce((n, m) => n + m, 0);
@@ -49,8 +50,8 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
         <template v-if="site.first && moved(site.change)">
           <p class="pub-change"><span v-if="moved(site.change)!.mark" aria-hidden="true">{{ moved(site.change)!.mark }}&nbsp;</span>{{ moved(site.change)!.word }}</p>
           <p class="muted">from {{ site.first.score.toFixed(1) }} on <AppTime :at="site.first.at" :format="sameDay(site.first.at, site.trend.at(-1)?.at) ? 'full' : 'date'" /> to {{ fmtScore(site.score) }} now.</p>
-          <TrendLine :points="site.trend" table-elsewhere :markers="site.trend.flatMap((p, i) => (p.tools ? [i] : []))" :height="whole ? 180 : 56" figures :label="`${site.name}: score`" />
-          <ScoreLines :points="site.trend" :name="site.name" :open="whole" />
+          <TrendLine :points="site.trend" table-elsewhere :markers="site.trend.flatMap((p, i) => (p.tools ? [i] : []))" :height="whole ? 180 : 56" figures :label="`${site.name}: score`" :line-names="lineNames(site.trend.map((p) => p.tools))" @line="atLine = $event" />
+          <ScoreLines :points="site.trend" :name="site.name" :open="whole" :at="atLine" />
         </template>
         <template v-else-if="site.trend.length === 1">
           <p class="pub-change">One score so far</p>
