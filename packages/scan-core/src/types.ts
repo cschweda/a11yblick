@@ -369,6 +369,8 @@ export interface PageResult {
    * there was none.
    */
   popUp?: PopUp;
+  /** hosts of the frames a visitor sees whose content did not come: what was found in them before still stands (set only when there are any) */
+  framesUnread?: string[];
   /** a third engine beside the score; null when it could not be run here, absent when it was not asked */
   crossCheck?: CrossCheck | null;
   /** elements seen with and without keyboard focus, when pictures are kept (design §5.10) */

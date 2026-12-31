@@ -22,7 +22,8 @@ export function sitePassword(accounts: Db, siteId: number): SitePassword | null 
   }
 }
 
-export function setSitePassword(accounts: Db, siteId: number, input: SitePassword): void {
+/** In the database only: `setSitePassword` in auth.ts also ends the links to what is now behind it. */
+export function keepSitePassword(accounts: Db, siteId: number, input: SitePassword): void {
   if (!input.password || input.password.length > SITE_PASSWORD_LONGEST) throw new Error(`Enter the site’s password, ${SITE_PASSWORD_LONGEST} characters at most.`);
   accounts.prepare("insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value").run(KEY + siteId, JSON.stringify({ password: input.password, origin: new URL(input.origin).origin }));
 }

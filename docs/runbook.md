@@ -120,7 +120,7 @@ Five wrong passwords in a row lock that account for 15 minutes, and longer each 
 
 ### Someone lost the phone they sign in with
 
-They sign in with their password and one of their backup codes, then choose **Your account → Set up another phone** with a second backup code. The old phone works until the new one has shown a code. Without backup codes, a superadmin turns it off for them: **Admin → People → Change → Take two-step sign-in off (lost phone)**. They then sign in with the password and set it up again; nothing else opens until they have. If that is the only superadmin:
+They sign in with their password and one of their backup codes, then open **Your account** (their email address, at the top of the page) and choose **Set up another phone** with a second backup code. The old phone works until the new one has shown a code. Without backup codes, a superadmin turns it off for them: **Admin → People → Change → Take two-step sign-in off (lost phone)**. They then sign in with the password and set it up again; nothing else opens until they have. If that is the only superadmin:
 
 ```bash
 dc exec web a11yblick admin two-step-off --email <their address>
@@ -135,6 +135,10 @@ Everyone sets up two-step sign-in within 72 hours of getting an account. After t
 ### “The password of … no longer works: 20 wrong codes”
 
 Somebody typed that person’s right password with a wrong code 20 times in 30 days. The password is known to somebody else. Nobody got in with it: the code was never right. Tell the person, by telephone or face to face, make a link for a new password as above, and tell them to change that password wherever else they use it.
+
+### After a restore: “ENDED PASSWORDS”
+
+The restore names people whose password had been ended since the backup, because somebody typed it with 20 wrong codes. It stays ended: make each a link for a new password as above. A phone connected since the backup, and wrong codes counted since, are carried over by themselves.
 
 ### Someone got an email about their own account
 

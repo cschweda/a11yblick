@@ -104,6 +104,8 @@ export function ledgerPage(db: Db, siteId: number, scanId: number, page: PageRes
             engines: Object.fromEntries(page.engineComparison.map((c) => [c.criterion, [CODE[c.alfa.outcome] ?? c.alfa.outcome, c.alfa.failed, CODE[c.axe.outcome] ?? c.axe.outcome, c.axe.failed]])),
             // every failure that counts toward the score: the check, its criteria, who found it, on how many elements
             failures: failures(page),
+            // Frames that gave no content: a criterion can be failed here by what an earlier scan found in one.
+            ...(page.framesUnread?.length ? { framesUnread: page.framesUnread } : {}),
           }
         : null,
     },

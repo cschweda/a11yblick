@@ -37,7 +37,7 @@ export function contentAt(address: string): ContentAddress | null {
     if (!under(host, s.host)) continue;
     const found = new RegExp(s.path).exec(given.pathname);
     if (!found) continue;
-    const url = new URL(s.as ? s.as.replace("$1", found[1]!) : `https://${host}${given.pathname.replace(/\/+$/, "") || "/"}`);
+    const url = new URL(s.as ? s.as.replace("$1", found[1]!) : `https://${host}${noSlashes(given.pathname) || "/"}`);
     let whole = true;
     for (const name of s.needs ?? []) {
       const value = given.searchParams.get(name);
@@ -51,8 +51,15 @@ export function contentAt(address: string): ContentAddress | null {
   return null;
 }
 
-/** What a page, as it was just read, links to and shows in frames: it replaces what was noted for it before. */
-export function recordElsewhere(db: Db, siteId: number, pageId: number, links: string[], hidden: string[] = [], embeds: string[] = []): void {
+/** Without the slashes at its end. By hand: a regular expression takes a time that grows with the square of their number. */
+const noSlashes = (path: string): string => {
+  let end = path.length;
+  while (end > 0 && path[end - 1] === "/") end--;
+  return path.slice(0, end);
+};
+
+/** The third-party content these addresses lead to, each with how. */
+function contentIn(db: Db, siteId: number, links: string[], hidden: string[], embeds: string[]): Map<string, "link" | "embed" | "both"> {
   const others = othersHost(db, siteId);
   const found = new Map<string, "link" | "embed" | "both">();
   const note = (address: string, how: "link" | "embed") => {
@@ -62,13 +69,39 @@ export function recordElsewhere(db: Db, siteId: number, pageId: number, links: s
   const unseen = new Set(hidden);
   for (const link of links) if (!unseen.has(link)) note(link, "link");
   for (const src of embeds) note(src, "embed");
+  return found;
+}
+
+/** Whether a page now leads to other third-party content, or in another way, than its last result says (design §6.2). */
+export function elsewhereChanged(db: Db, siteId: number, pageId: number, links: string[], hidden: string[] = [], embeds: string[] = []): boolean {
+  const found = contentIn(db, siteId, links, hidden, embeds);
+  const kept = db.prepare("select r.third_party from page_results r join scans s on s.id = r.scan_id where r.page_id = ? and s.state = 'completed' order by r.scan_id desc limit 1").get(pageId) as { third_party: string | null } | undefined;
+  const then = ((kept?.third_party ? stored(kept.third_party) : []) as [number, number][] | null) ?? [];
+  // Past the limits, what is left out cannot be compared: such a page is read again each time.
+  if (then.length !== found.size) return true;
+  const url = db.prepare("select url from elsewhere where id = ?");
+  return then.some(([id, shown]) => {
+    const how = found.get((url.get(id) as { url: string } | undefined)?.url ?? "");
+    return how === undefined || (how !== "link") !== (shown === 1);
+  });
+}
+
+/** What a page, as it was just read, links to and shows in frames: it replaces what was noted for it before. How many of them did not fit is returned. */
+export function recordElsewhere(db: Db, siteId: number, pageId: number, links: string[], hidden: string[] = [], embeds: string[] = []): number {
+  const found = contentIn(db, siteId, links, hidden, embeds);
   forgetElsewhere(db, pageId);
-  if (found.size === 0) return;
+  if (found.size === 0) return 0;
   const known = db.prepare("select id from elsewhere where site_id = ? and url = ?");
   const add = db.prepare("insert into elsewhere (site_id, url, found_at) values (?, ?, ?) returning id");
   const link = db.prepare("insert into elsewhere_links (content_id, page_id, how) values (?, ?, ?)");
+  let places = config.elsewhere.linksPerSite - (db.prepare("select count(*) as n from elsewhere_links l join elsewhere e on e.id = l.content_id where e.site_id = ?").get(siteId) as { n: number }).n;
+  let missed = 0;
   let left = config.elsewhere.perSite - (db.prepare("select count(*) as n from elsewhere where site_id = ?").get(siteId) as { n: number }).n;
   for (const [url, how] of found) {
+    if (places <= 0) {
+      missed++;
+      continue;
+    }
     let row = known.get(siteId, url) as { id: number } | undefined;
     if (!row && left <= 0) {
       // What no page leads to any more, and nobody has passed, makes room.
@@ -78,13 +111,53 @@ export function recordElsewhere(db: Db, siteId: number, pageId: number, links: s
       row = add.get(siteId, url, new Date().toISOString()) as { id: number };
       left--;
     }
-    if (row) link.run(row.id, pageId, how);
+    if (row) {
+      link.run(row.id, pageId, how);
+      places--;
+    } else missed++;
+  }
+  return missed;
+}
+
+/** In a page's result, in the place of the number of an item: the page led to more than there was room for. */
+const NOT_LISTED = 0;
+
+/** What the page led to in this scan, kept with its result: the score reads it from there. */
+export function keepLeadsTo(db: Db, scanId: number, pageId: number, missed = 0): void {
+  const items = (db.prepare("select content_id, how from elsewhere_links where page_id = ? order by content_id").all(pageId) as { content_id: number; how: string }[]).map((l) => [l.content_id, l.how === "link" ? 0 : 1]);
+  if (missed > 0) items.push([NOT_LISTED, 0]);
+  if (items.length) db.prepare("update page_results set third_party = ? where scan_id = ? and page_id = ?").run(JSON.stringify(items), scanId, pageId);
+}
+
+/** The scan was cancelled or failed: each page it read leads again to what its last result that counts says (§7.3). */
+export function putBackLeadsTo(db: Db, scanId: number): void {
+  const read = db.prepare("select page_id from page_attempts where scan_id = ?").all(scanId) as { page_id: number }[];
+  const last = db.prepare("select r.third_party from page_results r join scans s on s.id = r.scan_id where r.page_id = ? and s.state = 'completed' order by r.scan_id desc limit 1");
+  const now = db.prepare("select content_id, how from elsewhere_links where page_id = ?");
+  const add = db.prepare("insert into elsewhere_links (content_id, page_id, how) select id, ?, ? from elsewhere where id = ?");
+  for (const { page_id } of read) {
+    const kept = (last.get(page_id) as { third_party: string | null } | undefined)?.third_party;
+    const how = new Map((now.all(page_id) as { content_id: number; how: string }[]).map((l) => [l.content_id, l.how]));
+    forgetElsewhere(db, page_id);
+    // A result keeps whether an item was shown. That it was linked as well is taken from the scan that is taken back.
+    for (const [id, shown] of ((kept ? stored(kept) : null) as [number, number][] | null) ?? []) add.run(page_id, shown ? (how.get(id) === "both" ? "both" : "embed") : "link", id);
   }
 }
 
-/** What the page led to in this scan, kept with its result: the score reads it from there. */
-export function keepLeadsTo(db: Db, scanId: number, pageId: number): void {
-  db.prepare("update page_results set third_party = (select json_group_array(json_array(content_id, how <> 'link')) from elsewhere_links where page_id = ?1) where scan_id = ?2 and page_id = ?1 and exists (select 1 from elsewhere_links where page_id = ?1)").run(pageId, scanId);
+/** Whether the site leads to more third-party content than is kept: the list is then not all of it. */
+export function elsewhereCut(db: Db, siteId: number): boolean {
+  return (db.prepare(`select exists (select 1 from pages p join page_results r on r.id = (select r2.id from page_results r2 join scans s on s.id = r2.scan_id where r2.page_id = p.id and s.state = 'completed' order by r2.scan_id desc limit 1), json_each(case when json_valid(r.third_party) then r.third_party else '[]' end) j where p.site_id = ? and json_extract(j.value, '$[0]') = ${NOT_LISTED}) as n`).get(siteId) as { n: number }).n === 1;
+}
+
+/** Of these items, those a person has to fix or pass, by site. */
+export function needPerson(db: Db, ids: readonly number[]): Map<number, number> {
+  const out = new Map<number, number>();
+  const one = db.prepare("select e.site_id, e.url, e.verified_at, e.tested_at, e.failures, e.waiting, exists (select 1 from elsewhere_links l where l.content_id = e.id and l.how <> 'link') as shown from elsewhere e where e.id = ?");
+  for (const id of ids) {
+    const row = one.get(id) as (Settled & { site_id: number; shown: number }) | undefined;
+    if (row && isOpen(row, row.shown === 1)) out.set(row.site_id, (out.get(row.site_id) ?? 0) + 1);
+  }
+  return out;
 }
 
 type Settled = Pick<Row, "url" | "verified_at" | "tested_at" | "failures" | "waiting">;
@@ -97,6 +170,8 @@ export function thirdPartyOpen(db: Db, siteId: number, kept: Iterable<string | n
   const shown = new Map<number, boolean>();
   for (const one of kept) for (const [id, on] of ((one && stored(one)) as [number, number][] | null) ?? []) shown.set(id, (shown.get(id) ?? false) || on === 1);
   if (shown.size === 0) return false;
+  // What was not listed, nobody has fixed or passed.
+  if (shown.has(NOT_LISTED)) return true;
   const rows = db.prepare("select id, url, verified_at, tested_at, failures, waiting from elsewhere where site_id = ?").all(siteId) as unknown as (Settled & { id: number })[];
   return rows.some((r) => shown.has(r.id) && isOpen(r, shown.get(r.id)!));
 }
@@ -160,7 +235,7 @@ export function keepElsewhere(db: Db, item: { id: number; url: string; test?: bo
   const failures = [...checks.values()].sort((a, b) => b.elements - a.elements);
   const waiting = [...page.findings, ...(page.crossCheck?.alone ?? [])].filter((f) => f.outcome === "needsReview" && f.scored).length;
   // Nothing found by a test of which a part did not finish is no clean result: it needs a person, as one that could not be made.
-  const unfinished = page.crossCheck === null || (page.imageText?.unread ?? 0) > 0 || (page.popUp?.behind ?? 0) > 0;
+  const unfinished = page.crossCheck === null || (page.imageText?.unread ?? 0) > 0 || (page.popUp?.behind ?? 0) > 0 || !!page.framesUnread;
   if (unfinished && failures.length === 0 && waiting === 0) {
     db.prepare("update elsewhere set tested_at = null, failures = null, waiting = null, problem = ? where id = ? and url = ?").run("A part of the test did not finish, so its result is not known.", item.id, item.url);
     return;
@@ -235,7 +310,12 @@ export function elsewhereList(db: Db, siteId: number): ElsewhereItem[] {
   const included = new Set(latestPages(db, siteId).filter((p) => p.included).map((p) => p.pageId));
   const links = db.prepare("select l.content_id, l.how, p.id, p.url, p.title from elsewhere_links l join pages p on p.id = l.page_id where p.site_id = ? order by p.url").all(siteId) as { content_id: number; how: "link" | "embed" | "both"; id: number; url: string; title: string | null }[];
   const pages = new Map<number, ElsewhereItem["pages"]>();
-  for (const { content_id, ...page } of links) if (included.has(page.id)) pages.set(content_id, [...(pages.get(content_id) ?? []), { ...page }]);
+  for (const { content_id, ...page } of links) {
+    if (!included.has(page.id)) continue;
+    const on = pages.get(content_id);
+    if (on) on.push(page);
+    else pages.set(content_id, [page]);
+  }
   const map = loadRuleMap();
   const named = new Map(map.criteria.map((c) => [c.id, c]));
   return rows

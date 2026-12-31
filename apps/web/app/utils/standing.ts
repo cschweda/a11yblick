@@ -118,6 +118,10 @@ export interface InWords extends Figures, Pick<Coverage, "pagesIncluded"> {
   name: string;
   scans: number;
   embedded: { failed: number; waiting: number };
+  /** third-party content that pages link to or show */
+  elsewhere: ThirdParty["elsewhere"];
+  pagesNotRead: number;
+  pagesBeyond: number;
   first: { score: number; at: string } | null;
   change: number | null;
   files: { count: number; complete: boolean } | null;
@@ -129,10 +133,17 @@ export function inWords(site: InWords, day: (at: string) => string): { heading: 
   const out = [{ heading: "What was tested", text: `The present score of ${name} covers ${plural(site.pagesIncluded, "web page")}. The site has been checked ${site.scans === 1 ? "once" : `${fmtInt(site.scans)} times`}.` }];
   out.push({ heading: "What was found", text: `The automated WCAG 2.1 AA score is ${fmtScore(score)} out of 100. ${workedOut(site)}` });
   const embedded = embeddedWords(site.embedded, failed, "test");
+  const { items, confirmed, tested, failing } = site.elsewhere;
+  const others = items - confirmed - (tested - failing);
+  const rest = [
+    others ? `${plural(others, "item")} of third-party content ${others === 1 ? "fails the automated test or was not tested, and has" : "fail the automated test or were not tested, and have"} to be corrected, or passed by a person.` : "",
+    site.pagesNotRead ? `${plural(site.pagesNotRead, "page")} could not be read.` : "",
+    site.pagesBeyond ? `At least ${plural(site.pagesBeyond, "address", "addresses")} or lists of addresses ${site.pagesBeyond === 1 ? "was" : "were"} left out of the last scan of the whole site, because of its limits.` : "",
+  ];
   out.push({
     heading: "What is left",
-    text: failed || waiting
-      ? [failed ? `${plural(failed, "failed test")} ${failed === 1 ? "has" : "have"} to be corrected.` : "No counted test failed.", embedded.fails, waiting ? `${plural(waiting, "test")} ${waiting === 1 ? "has" : "have"} a question that a person must judge.` : ""].filter(Boolean).join(" ")
+    text: failed || waiting || rest.some(Boolean)
+      ? [failed ? `${plural(failed, "failed test")} ${failed === 1 ? "has" : "have"} to be corrected.` : "No counted test failed.", embedded.fails, waiting ? `${plural(waiting, "test")} ${waiting === 1 ? "has" : "have"} a question that a person must judge.` : "", ...rest].filter(Boolean).join(" ")
       : `${score === 100 ? "No counted test failed, and no reported Level A or AA question is unresolved." : "No counted test failed, and none waits for a person. The score is below 100 for the reason given beside it."} What automated tests cannot evaluate remains for a person to review.`,
   });
   const way = moved(site.change);

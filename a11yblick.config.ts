@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.108",
+  version: "1.0.109",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -379,7 +379,12 @@ export const instance = {
   downloadsPerAccount: 3,
   /** Screens being put together at once for one account, or for one link to a shared report; the next ones wait, and `waiting` is how many may. */
   screensPerAccount: { atOnce: 2, waiting: 20 },
-  /** A shared report that has not been read to its end after this long is cut off, so that a few slow readers cannot keep everyone else out. */
+  /**
+   * The same for the public pages, for one network. Each is put together anew for every visitor, on the one process
+   * that answers everyone, so a flood of them from one place waits for itself.
+   */
+  publicPagesPerNetwork: { atOnce: 2, waiting: 60 },
+  /** A shared report or a public page that has not been read to its end after this long is cut off, so that a few slow readers cannot keep everyone else out. */
   sharedReportSeconds: 120,
 } as const;
 
@@ -890,6 +895,8 @@ export const accounts = {
     waitingMost: 50,
     /** The same for one network, so that nobody can take all the turns. */
     waitingFromOne: 5,
+    /** and for a wider IPv6 network, a /48, which one customer may hold */
+    waitingFromWide: 15,
     /** How long the count of requests for an account is kept and shown. */
     keptDays: 90,
   },
@@ -1169,6 +1176,8 @@ export const elsewhere = {
   ] as readonly ContentService[],
   /** Items kept for one site, at most. */
   perSite: 2_000,
+  /** and how many times a site's pages may lead to any of them. Past either, what is left out is not listed, and the site's score stays below 100 */
+  linksPerSite: 50_000,
   /** Each is opened again after so many days, whether or not it could be tested. */
   testAgainDays: 7,
   /** How many of them a site's card names; the rest are on the site's own list. */

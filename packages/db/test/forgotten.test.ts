@@ -84,8 +84,11 @@ describe("a link for a new password, asked for on the sign-in page", () => {
     await login(db, { email: "bo@example.org", password: OLD, code: "000000", ip: "203.0.113.9" }, NOW, { delay: false });
     const before = wrong();
     expect(before).toBeGreaterThan(0);
+    db.prepare("insert into login_state (email, failures, locked_until, last_failure_at) values ('bo@example.org', 9, ?, ?) on conflict (email) do update set locked_until = excluded.locked_until").run(later(15).toISOString(), NOW.toISOString());
     await resetPassword(db, ask(db)!.token, NEW, NOW);
     expect(wrong()).toBe(before);
+    // Nor is the lock ended: whoever reads the mailbox would otherwise guess on at once.
+    expect(db.prepare("select locked_until from login_state where email = 'bo@example.org'").get()).toMatchObject({ locked_until: later(15).toISOString() });
     // At the limit the password ends, and from then on no link that was asked for works, neither an earlier one nor a new one.
     const earlier = ask(db)!.token;
     let ended = false;

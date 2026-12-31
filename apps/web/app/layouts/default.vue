@@ -76,7 +76,8 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
       </div>
       <div v-if="me" class="who">
         <StatusDot />
-        <NuxtLink to="/account">Your account</NuxtLink>
+        <!-- Who is signed in, for whoever has more than one account; it opens Your account. -->
+        <NuxtLink to="/account" class="who-am" title="Your account"><span class="sr-only">Your account: </span>{{ me.user.email }}</NuxtLink>
         <span>
           <label for="theme" class="sr-only">Theme</label>
           <select id="theme" class="sel" style="min-height: 1.75rem; padding: 0.1rem 0.4rem" :value="me.user.theme" @change="setTheme">

@@ -208,6 +208,40 @@ describe("backup and restore", () => {
     expect(codesLeft(accountsHere)).toBe(0);
   });
 
+  it("takes back no phone connected since the backup, and no end of a password whose codes were guessed", async () => {
+    const folder = join(dir, "since");
+    const accountsHere = join(folder, "accounts.db");
+    mkdirSync(folder);
+    const now = new Date();
+    const early = new Date(now.getTime() - 300_000);
+    const open = auth.openAuthDb(accountsHere);
+    const make = async (email: string) => (await auth.createUser(open, { email, name: email, role: "admin", password: "lantern pebble harbor 77 quilt" })).id;
+    const [bo, cy] = [await make("bo@example.org"), await make("cy@example.org")];
+    const from = await backup({ db: dbFile, to: folder, accounts: accountsHere });
+    const { secret } = auth.beginTwoStep(open, bo, early);
+    auth.confirmTwoStep(open, bo, auth.codeAt(secret, early), early);
+    open.prepare("insert into wrong_codes (user_id, at) values (?, ?)").run(bo, early.toISOString());
+    open.prepare("update users set password_hash = 'nobody knows it', password_ended_at = ? where id = ?").run(early.toISOString(), cy);
+    const left = auth.signInState(open).find((p) => p.id === bo)!.codes.length;
+    open.close();
+    const said = (await restore({ db: join(folder, "scans.db"), from, accounts: accountsHere })).join("\n");
+    expect(said).toMatch(/ENDED PASSWORDS: cy@example\.org/);
+    expect(said).not.toMatch(/OLD PASSWORDS|OLD TWO-STEP/);
+    const back = auth.openAuthDb(accountsHere);
+    try {
+      const state = auth.signInState(back);
+      expect(state.find((p) => p.id === bo)).toMatchObject({ secret, wrong: [early.toISOString()] });
+      expect(state.find((p) => p.id === bo)!.codes).toHaveLength(left);
+      expect(state.find((p) => p.id === cy)).toMatchObject({ password_hash: "nobody knows it", ended: early.toISOString() });
+      // The code of this moment is not taken, as it may have been used; the next one is.
+      expect(auth.useCode(back, bo, auth.codeAt(secret, now), now)).toBeNull();
+      const next = new Date(now.getTime() + 90_000);
+      expect(auth.useCode(back, bo, auth.codeAt(secret, next), next)).toBe("app");
+    } finally {
+      back.close();
+    }
+  });
+
   it("makes the folder and every copy readable by this account of the server alone", async () => {
     const folder = join(dir, "new-backups");
     const was = process.umask(0o022);

@@ -397,6 +397,8 @@ describe("the public summary", () => {
     const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, height >> 8, height & 255, width >> 8, width & 255, 1, 1, 0x11, 0, 0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0, 7, 7]), Buffer.from([0xff, 0xd9])]);
     const put = (as: Who | undefined, body: unknown, site = siteA) => call(`/api/sites/${site}/picture`, { as, method: "PUT", body });
     const good = { jpeg: jpeg.toString("base64") };
+    // As it is kept: with a plain header of the app's own.
+    const kept = Buffer.concat([jpeg.subarray(0, 2), Buffer.from("ffe000104a46494600010100000100010000", "hex"), jpeg.subarray(2)]);
     // Nobody but an admin, though an editor or auditor may see the site.
     expect((await put(undefined, good)).status).toBe(401);
     for (const as of [who.viewer, who.editor]) for (const body of [good, { remove: true }]) expect((await put(as, body)).status).toBe(403);
@@ -407,11 +409,11 @@ describe("the public summary", () => {
     const said = async () => ((await (await call("/api/public/summary")).json()) as { sites: { pictureSuppliedAt: string | null }[] }).sites[0]!.pictureSuppliedAt;
     expect(await said()).toBeNull();
     expect((await put(who.admin, good)).status).toBe(200);
-    expect((await shown()).equals(jpeg)).toBe(true);
+    expect((await shown()).equals(kept)).toBe(true);
     expect(await said()).toMatch(/^\d{4}-/);
     // A scan's new picture does not take its place, and a site that is not on the summary shows neither.
     saveHomePicture(join(dir, "screenshots"), siteA, before);
-    expect((await shown()).equals(jpeg)).toBe(true);
+    expect((await shown()).equals(kept)).toBe(true);
     expect((await put(who.admin, good, siteB)).status).toBe(200);
     expect((await call(`/api/public/picture/${siteB}`)).status).toBe(404);
     for (const id of [siteA, siteB]) expect((await put(who.admin, { remove: true }, id)).status).toBe(200);
@@ -1203,7 +1205,7 @@ describe("roles", () => {
     expect((await call(`/api/sites/${siteA}/picture`, { as: who.viewer })).status).toBe(200);
     expect((await call(`/api/sites/${siteB}/picture`, { as: who.editor })).status).toBe(404);
     // The bar's two links are told apart: the account link never carries a name such as "admin".
-    expect(await (await call("/", { as: who.admin, headers: { accept: "text/html" } })).text()).toMatch(/<a[^>]*href="\/account"[^>]*>Your account<\/a>/);
+    expect(await (await call("/", { as: who.admin, headers: { accept: "text/html" } })).text()).toMatch(/<a[^>]*href="\/account"[^>]*><span class="sr-only">Your account: <\/span>admin@example\.org<\/a>/);
     const file = await call("/api/admin/ledger/export", { as: who.admin });
     expect(file.headers.get("content-type")).toMatch(/text\/csv/);
     expect((await file.text()).split("\r\n")[5]).toContain("Hash of the entry before");
@@ -1709,6 +1711,20 @@ describe("a report shared by link", () => {
     expect(body.others).toBeNull();
     const other = tokenOf(((await (await make(siteA, "others", who.admin)).json()) as { link: string }).link);
     expect(await (await call(`/api/shared/${other}`)).json()).toMatchObject({ report: "others", images: null });
+  });
+
+  it("closes when its site is put behind a password, and none is made while it stands there", async () => {
+    const token = tokenOf(((await (await make(siteA, "others", who.admin)).json()) as { link: string }).link);
+    expect((await call(`/api/shared/${token}`)).status).toBe(200);
+    accounts.prepare("insert into settings (key, value) values (?, ?)").run(`site-password:${siteA}`, JSON.stringify({ password: "not a real one", origin: "https://closed.invalid" }));
+    try {
+      for (const path of [`/api/shared/${token}`, `/api/shared/${token}/picture/1`]) expect((await call(path)).status, path).toBe(404);
+      const refused = await make(siteA, "others", who.admin);
+      expect(refused.status).toBe(400);
+      expect(await refused.text()).toContain("behind a password");
+    } finally {
+      accounts.prepare("delete from settings where key = ?").run(`site-password:${siteA}`);
+    }
   });
 
   it("opens nothing else, and only pictures of pages in the report", async () => {

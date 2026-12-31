@@ -3,7 +3,7 @@ import { Refused, isPrivateAddress, vet } from "../src/index.ts";
 
 describe("isPrivateAddress", () => {
   it("refuses everything that is not a public website", () => {
-    for (const a of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.0.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "224.0.0.1", "255.255.255.255", "not-an-ip", ""]) expect(isPrivateAddress(a), a).toBe(true);
+    for (const a of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.0.1", "169.254.169.254", "168.63.129.16", "192.88.99.1", "100.64.0.1", "0.0.0.0", "224.0.0.1", "255.255.255.255", "not-an-ip", ""]) expect(isPrivateAddress(a), a).toBe(true);
     for (const a of ["::1", "::", "fe80::1", "fc00::1", "fd12:3456::1", "::ffff:10.0.0.1", "64:ff9b:1::a00:5", "64:ff9b::7f00:1", "2002:7f00:1::", "::7f00:1", "fec0::1", "::ffff:7f00:1", "2001::1", "2001:db8::1", "3fff::1", "ff02::1", "100::1"]) expect(isPrivateAddress(a), a).toBe(true);
   });
   it("accepts public addresses", () => {

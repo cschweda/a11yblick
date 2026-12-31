@@ -28,8 +28,8 @@ export default defineEventHandler(async (event) => {
     if (got.is === "open") return fail(400, "This site opens without a password at the moment. Nothing was saved.");
     if (got.is === "refused") return fail(400, "The site did not accept this password. Nothing was saved.");
     if (got.is === "later") return fail(400, `${got.why} Nothing was saved.`);
-    await attempt(() => auth.setSitePassword(accounts, siteId, kept));
-    await record(event, "site.password-set", `site:${siteId}`, { sentTo: kept.origin });
+    const linksEnded = await attempt(() => auth.setSitePassword(accounts, siteId, kept));
+    await record(event, "site.password-set", `site:${siteId}`, { sentTo: kept.origin, ...(linksEnded ? { linksEnded } : {}) });
   }
   lib.syncPasses(db, auth.sitesWithPassword(accounts));
   lib.markProofPages(db, auth.publicSettings(accounts).proofPages);

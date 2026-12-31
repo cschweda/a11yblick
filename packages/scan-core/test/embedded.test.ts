@@ -11,8 +11,13 @@ let browser: Browser;
 let port = 0;
 beforeAll(async () => {
   server = createServer((request, response) => {
-    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    response.setHeader("content-type", "text/html; charset=utf-8");
     // The site's own page, in a frame that lets nothing in, and in it somebody else's chart.
+    if (request.url === "/down") return void response.writeHead(500).end("<!doctype html><html lang=en><title>Down</title><p>Down</p>");
+    if (request.url === "/gone") return void response.writeHead(404).end("<!doctype html><html lang=en><title>Gone</title><p>Gone</p>");
+    if (request.url === "/reset") return void request.socket.destroy();
+    const holds = /^\/holds-(\w+?)(-unseen)?$/.exec(request.url!);
+    if (holds) return void response.end(`<!doctype html><html lang="en"><head><title>Holds</title></head><body><main><h1>Holds</h1><iframe title="Chart" ${holds[2] ? "hidden" : ""} width="300" height="200" src="http://localhost:${port}/${holds[1]}"></iframe></main></body></html>`);
     if (request.url === "/nested") response.end(`<!doctype html><html lang="en"><head><title>Nested</title></head><body><main><h1>Nested</h1><iframe title="Wrap" sandbox="allow-scripts allow-same-origin" width="400" height="300" src="/wrap"></iframe></main></body></html>`);
     else if (request.url === "/wrap") response.end(`<!doctype html><html lang="en"><head><title>Wrap</title></head><body><main><h2>Wrap</h2><iframe title="Chart" width="300" height="200" src="http://localhost:${port}/chart"></iframe></main></body></html>`);
     else if (request.url!.startsWith("/chart")) response.end('<!doctype html><html lang="en"><head><title>Chart</title></head><body><main><h1>Chart</h1><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="40" height="40"></main></body></html>');
@@ -63,4 +68,14 @@ describe("a failure inside someone else's frame", () => {
     expect(result.screenshot!.frames[0]).toMatchObject({ host: `localhost:${port}`, w: 304, h: 204 });
     expect(JSON.stringify(result.screenshot!.frames)).not.toContain("secret-token");
   });
+
+  it("says which frames gave no answer, so that what they held is not taken for fixed", async () => {
+    const unread = async (path: string) => (await scanPage(browser, `http://127.0.0.1:${port}/${path}`)).framesUnread;
+    expect(await unread("holds-down")).toEqual([`localhost:${port}`]);
+    expect(await unread("holds-reset")).toEqual([`localhost:${port}`]);
+    // One that answers is read, one whose content is gone is empty for every visitor, and one nobody can see holds nothing for them.
+    expect(await unread("holds-chart")).toBeUndefined();
+    expect(await unread("holds-gone")).toBeUndefined();
+    expect(await unread("holds-down-unseen")).toBeUndefined();
+  }, 60_000);
 });

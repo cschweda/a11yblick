@@ -5,6 +5,7 @@ import { alikeFallen, focusStands } from "./focus-pass.ts";
 import { symbolStands } from "./symbols.ts";
 import { pictureMark } from "./shots.ts";
 import { pictureStands } from "./unread-pass.ts";
+import { frameOf } from "./embeds.ts";
 import { stored, storedPairs, storedPopUp, storedTexts } from "./stored.ts";
 import { FORMULA_VERSION, levelOf, maskText, ratio, scoredCriteria, shorten } from "@a11yblick/scan-core/light";
 import { forgetAsItWas, keepAsItWas, putBackAsItWas } from "./as-it-was.ts";
@@ -205,7 +206,8 @@ function endScan(db: Db, scanId: number, state: "completed" | "failed" | "cancel
     const scan = db.prepare("select site_id from scans where id = ?").get(scanId) as { site_id: number } | undefined;
     if (scan) {
       relabelOwners(db, scan.site_id);
-      db.prepare("delete from review_items where site_id = ? and present = 0 and verdict = 'unreviewed' and reopened is null and page_id in (select page_id from page_results where scan_id = ?)").run(scan.site_id, scanId);
+      // Gone from its page for good. Not one that another scan, still under way, no longer found: that one may be cancelled.
+      db.prepare("delete from review_items where site_id = ? and present = 0 and verdict = 'unreviewed' and reopened is null and id not in (select item_id from review_before where scan_id <> ?) and page_id in (select page_id from page_results where scan_id = ?)").run(scan.site_id, scanId, scanId);
       reopenPasses(db, scan.site_id, scanId);
       const scored = scoreOf(db, scan.site_id, scorePages(db, scan.site_id));
       writeScore(db, scan.site_id, { cause: "scan", scanId }, scored);
@@ -453,14 +455,15 @@ export function storePage(db: Db, siteId: number, scanId: number, page: PageResu
       forgetFiles(db, pageId);
       forgetElsewhere(db, pageId);
     } else if (page.status === "scanned") {
-      const issueIdsByCriterion = storeFindings(db, siteId, scanId, pageId, page, options, stored, touched);
+      const carried = new Set<string>();
+      const issueIdsByCriterion = storeFindings(db, siteId, scanId, pageId, page, options, stored, touched, carried);
+      page = stillFailing(page, carried);
       stored.resultId = storeResult(db, scanId, pageId, page, issueIdsByCriterion, at);
       storeReviewItems(db, siteId, scanId, pageId, page);
       db.prepare("update pages set title = ? where id = ?").run(shorten(maskText(page.title?.trim() ?? ""), 300) || null, pageId);
       if (page.links) {
         recordFiles(db, siteId, pageId, page.links, page.hiddenLinks, at);
-        recordElsewhere(db, siteId, pageId, page.links, page.hiddenLinks, page.embeds);
-        keepLeadsTo(db, scanId, pageId);
+        keepLeadsTo(db, scanId, pageId, recordElsewhere(db, siteId, pageId, page.links, page.hiddenLinks, page.embeds));
       }
     }
     // failed, blocked, unstable: the attempt is recorded and nothing else
@@ -476,7 +479,7 @@ export function storePage(db: Db, siteId: number, scanId: number, page: PageResu
   });
 }
 
-function storeFindings(db: Db, siteId: number, scanId: number, pageId: number, page: PageResult, options: StoreOptions, stored: StoredPage, touched: Set<number>): Map<string, Set<number>> {
+function storeFindings(db: Db, siteId: number, scanId: number, pageId: number, page: PageResult, options: StoreOptions, stored: StoredPage, touched: Set<number>, carried: Set<string>): Map<string, Set<number>> {
   const failing = page.findings.filter((f) => f.outcome === "failed" && f.fingerprint);
   const byFingerprint = new Map<string, Finding[]>();
   for (const finding of failing) byFingerprint.set(finding.fingerprint!, [...(byFingerprint.get(finding.fingerprint!) ?? []), finding]);
@@ -563,7 +566,7 @@ function storeFindings(db: Db, siteId: number, scanId: number, pageId: number, p
   // The page was scanned successfully and these are not on it any more: fixed,
   // if the tests are the ones that last found them. If they changed in between,
   // that may be why, and nobody can say it was fixed. (The formula only adds up: it takes no finding away.)
-  const open = db.prepare("select o.id, o.issue_id, o.node_path, o.snippet, i.check_id, i.state, seen.engine_versions is not gone.engine_versions or seen.rule_map_version is not gone.rule_map_version or coalesce((select case when json_valid(r.pop_up) then json_extract(r.pop_up, '$.behind') end from page_results r where r.scan_id = o.last_seen_scan and r.page_id = o.page_id), 0) > 0 or (select case when json_valid(r.pop_up) then json_extract(r.pop_up, '$.pressed') end from page_results r where r.scan_id = o.last_seen_scan and r.page_id = o.page_id) is not ? as by_update from occurrences o join issues i on i.id = o.issue_id join scans seen on seen.id = o.last_seen_scan join scans gone on gone.id = ? where o.page_id = ? and o.state = 'open'").all(page.popUp?.pressed ?? null, scanId, pageId) as { id: number; issue_id: number; node_path: string | null; snippet: string | null; check_id: string; state: string; by_update: number }[];
+  const open = db.prepare("select o.id, o.issue_id, o.node_path, o.snippet, o.criteria, (select n.body from engine_notes n where n.id = o.note_id) as notes, i.check_id, i.state, seen.engine_versions is not gone.engine_versions or seen.rule_map_version is not gone.rule_map_version or coalesce((select case when json_valid(r.pop_up) then json_extract(r.pop_up, '$.behind') end from page_results r where r.scan_id = o.last_seen_scan and r.page_id = o.page_id), 0) > 0 or (select case when json_valid(r.pop_up) then json_extract(r.pop_up, '$.pressed') end from page_results r where r.scan_id = o.last_seen_scan and r.page_id = o.page_id) is not ? as by_update from occurrences o join issues i on i.id = o.issue_id join scans seen on seen.id = o.last_seen_scan join scans gone on gone.id = ? where o.page_id = ? and o.state = 'open'").all(page.popUp?.pressed ?? null, scanId, pageId) as { id: number; issue_id: number; node_path: string | null; snippet: string | null; criteria: string; notes: string | null; check_id: string; state: string; by_update: number }[];
   // Still on the page as it was, and passed by the W3C's rule where an engine fails it: it was never
   // a failure, so nobody fixed it. It is taken back, not counted as a fix; the ledger keeps what earlier scans said.
   // "As it was" is its HTML too: a broken list that was emptied is another list, and that is a fix.
@@ -573,6 +576,15 @@ function storeFindings(db: Db, siteId: number, scanId: number, pageId: number, p
   const excepted = new Set(page.findings.filter((f) => f.exception && f.nodePath).map((f) => `${f.check}\u0000${f.nodePath}\u0000${f.snippet}`));
   for (const row of open) {
     if (seen.has(row.id)) continue;
+    // It is inside a frame, and a frame of the page gave no content this time: nobody knows that it is gone.
+    // Any frame, because one can hold another, and only the innermost is known by name.
+    if (page.framesUnread?.length && frameOf(row.notes)) {
+      for (const criterion of criteriaIn(row.criteria)) {
+        carried.add(criterion);
+        issueIdsByCriterion.set(criterion, (issueIdsByCriterion.get(criterion) ?? new Set()).add(row.issue_id));
+      }
+      continue;
+    }
     if (excepted.has(`${row.check_id}\u0000${row.node_path}\u0000${row.snippet}`)) {
       db.prepare("delete from occurrences where id = ?").run(row.id);
       const left = db.prepare("select count(*) as n from occurrences where issue_id = ?").get(row.issue_id) as { n: number };
@@ -589,6 +601,17 @@ function storeFindings(db: Db, siteId: number, scanId: number, pageId: number, p
     else stored.fixed++;
   }
   return issueIdsByCriterion;
+}
+
+const criteriaIn = (kept: string): string[] => storedTexts(stored(kept));
+
+/** The page's result with these criteria failed, for failures that stand because their frame could not be read. */
+function stillFailing(page: PageResult, carried: ReadonlySet<string>): PageResult {
+  if (carried.size === 0 || !page.score) return page;
+  const criteria = page.score.criteria.map((c) => (carried.has(c.criterion) && c.outcome !== "failed" ? { ...c, outcome: "failed" as const, failed: 1 } : c));
+  const count = (outcome: string) => criteria.filter((c) => c.outcome === outcome).length;
+  const [passed, failed, needsReview] = [count("passed"), count("failed"), count("needsReview")];
+  return { ...page, score: { ...page.score, criteria, passed, failed, needsReview, notApplicable: count("notApplicable"), score: ratio(passed, failed, needsReview, true) } };
 }
 
 /** Whether an engine behind the score reported the item as a failure, and did not only ask. */
@@ -648,9 +671,9 @@ function storeResult(db: Db, scanId: number, pageId: number, page: PageResult, i
     pairs[row.criterion] = { outcome: row.outcome === "needsReview" && row.passed > 0 ? "passed" : row.outcome, issues: row.outcome === "failed" ? [...(issueIdsByCriterion.get(row.criterion) ?? [])].sort((a, b) => a - b) : [], ...(row.outcome === "failed" && row.passed > 0 ? { alsoPassed: true as const } : {}) };
   }
   db.prepare(
-    "insert into page_results (page_id, scan_id, pairs, passed, failed, needs_review, not_applicable, comparison, images_unread, cross_check, pop_up, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
-      "on conflict(scan_id, page_id) do update set pairs = excluded.pairs, passed = excluded.passed, failed = excluded.failed, needs_review = excluded.needs_review, not_applicable = excluded.not_applicable, comparison = excluded.comparison, images_unread = excluded.images_unread, cross_check = excluded.cross_check, pop_up = excluded.pop_up",
-  ).run(pageId, scanId, json(pairs), score.passed, score.failed, score.needsReview, score.notApplicable, json(page.engineComparison), page.imageText?.unread ?? null, crossOf(page), page.popUp ? json(page.popUp) : null, at);
+    "insert into page_results (page_id, scan_id, pairs, passed, failed, needs_review, not_applicable, comparison, images_unread, cross_check, pop_up, frames_unread, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+      "on conflict(scan_id, page_id) do update set pairs = excluded.pairs, passed = excluded.passed, failed = excluded.failed, needs_review = excluded.needs_review, not_applicable = excluded.not_applicable, comparison = excluded.comparison, images_unread = excluded.images_unread, cross_check = excluded.cross_check, pop_up = excluded.pop_up, frames_unread = excluded.frames_unread",
+  ).run(pageId, scanId, json(pairs), score.passed, score.failed, score.needsReview, score.notApplicable, json(page.engineComparison), page.imageText?.unread ?? null, crossOf(page), page.popUp ? json(page.popUp) : null, page.framesUnread?.length ?? null, at);
   const id = (db.prepare("select id from page_results where scan_id = ? and page_id = ?").get(scanId, pageId) as { id: number }).id;
   // A page that was read is a page of the site again, whoever set it aside.
   db.prepare("update pages set latest_scanned_result_id = ?, content_hash = coalesce(?, content_hash), set_aside_at = null, set_aside_by = null, set_aside_reason = null where id = ?").run(id, page.contentHash ?? null, pageId);

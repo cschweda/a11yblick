@@ -1,3 +1,4 @@
+import { putBackLeadsTo } from "./elsewhere.ts";
 import type { Db } from "./open.ts";
 
 // A scan writes what it finds to the questions in Needs review page by page,
@@ -26,6 +27,7 @@ export function forgetAsItWas(db: Db, scanId: number): void {
 
 /** The scan was cancelled or failed: every question it wrote to is as it was before. */
 export function putBackAsItWas(db: Db, scanId: number): void {
+  putBackLeadsTo(db, scanId);
   const rows = db.prepare(`select b.id, b.item_id, b.was, n.id as next, n.was as then_was from review_before b
     left join review_before n on n.id = (select min(l.id) from review_before l where l.item_id = b.item_id and l.id > b.id) where b.scan_id = ? order by b.id`).all(scanId) as { id: number; item_id: number; was: string; next: number | null; then_was: string | null }[];
   // A pass or a fail given meanwhile, by what only this scan had seen, is asked again; it says who had given it.

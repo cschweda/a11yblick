@@ -8,11 +8,69 @@
 
 **Every score is checked again by a third engine.** [IBM’s accessibility checker](https://www.ibm.com/able/toolkit/tools/) tests each page after the other two. It never makes a test pass or fail. What only it reports holds a page below 100 until a person settles it. How often it agrees, and where it does not, is shown beside the score, and what only it reports goes to a person. IBM also gives it away as a browser extension, so anyone can run it on the same page.
 
+<!-- comparison:start (written by pnpm comparison:sync from comparison/comparison.ts; do not edit by hand) -->
+## How it compares with Siteimprove
+
+Siteimprove is an established commercial platform, and its open-source engine, Alfa, is one of the two engines behind a11yblick’s score. Siteimprove covers more ground: content, search, analytics, documents and expert help. a11yblick does one job, WCAG 2.1 A and AA testing of web pages. It is free, every line of it is public, and it runs on the organization’s own server.
+
+**a11yblick is in active development, and is changed and improved often. “Planned” means that a function is on the project’s list and does not exist yet; no date is promised. All of a11yblick is free and open source, and what is added will be too.**
+
+| Function | a11yblick | Siteimprove |
+|---|---|---|
+| **Price** | Free. No license fee, no paid version, and no limit on users or pages set by a price. The organization provides the server and staff time | No price is published; a demo is requested ([source](https://www.siteimprove.com/pricing/)) |
+| **Source code** | All of it public, under the MIT license | The engine, Alfa, is public. The product: not stated ([source](https://alfa.siteimprove.com/code-checker/faq)) |
+| **Can run on the organization’s own server** | Yes, and only there; there is no hosted version | Not stated |
+| **Testing engine** | Siteimprove’s own Alfa and Deque’s axe-core on every page, with IBM’s Equal Access as a cross-check | Alfa ([source](https://alfa.siteimprove.com/code-checker/faq)) |
+| **What the accessibility score counts** | WCAG 2.1 Levels A and AA, and nothing else | Levels A, AA and AAA, WAI-ARIA authoring practices and best practices. A separate Site Target Score can be set to one version and level ([source](https://help.siteimprove.com/support/solutions/articles/80000448555)) |
+| **What a score of 100 means** | Nothing is left to do: no failure, no unread page, and no question or third-party item waiting for a person | Not stated |
+| **Proof that a past result was not altered** | Every page result is written to a hash-chained ledger that can be verified and downloaded | Not stated |
+| **Command line** | Included: test a page or a whole site from a terminal | Results in the terminal, from tests that a developer writes with its Accessibility Code Checker: free ([source](https://help.siteimprove.com/support/solutions/articles/80001166886-feb-6th-2025-accessibility-code-checker)) |
+| **Check in a build pipeline, before a change goes live** | Included, with its full report: a pull request’s preview is compared with the live site, and what is new is listed with its fix | The pass-or-fail gate is free. The page report, sharing it, code examples and the dashboard are paid features ([source](https://help.siteimprove.com/support/solutions/articles/80001166886-feb-6th-2025-accessibility-code-checker)) |
+| **Repeated scans** | Scheduled; finds the pages of a site from its sitemap or links | Yes: monitors sites as they change ([source](https://www.siteimprove.com/platform/accessibility/)) |
+| **PDF files** | Listed, with the page each is on. Graded by a separate free program where one is connected. Never in the score | Yes, PDFs and other documents, with an AI agent that repairs PDFs ([source](https://www.siteimprove.com/platform/accessibility/)) |
+| **Pages that need a sign-in** | Sites behind one shared password: yes. Pages behind a personal sign-in: planned | Yes: internal and authenticated pages ([source](https://www.siteimprove.com/platform/accessibility/)) |
+| **Content quality, such as spelling or broken links** | Planned | Yes ([source](https://www.siteimprove.com/platform/)) |
+| **Page speed** | Planned | Yes, in its website report ([source](https://www.siteimprove.com/digital-insights-report/)) |
+| **Search engine optimization** | Planned | Yes ([source](https://www.siteimprove.com/platform/)) |
+| **Visitor statistics** | Planned | Yes ([source](https://www.siteimprove.com/platform/)) |
+| **Connection for AI coding assistants (an MCP server)** | Planned, to read results only | Yes ([source](https://www.siteimprove.com/platform/accessibility/)) |
+| **Use of AI** | None, by design: no AI tests a page, decides a result or writes a fix. Each fault has a written explanation of how to correct it | AI agents, and AI-written fixes as a paid feature of the Code Checker ([source](https://www.siteimprove.com/platform/accessibility/)) |
+| **Access levels** | Four: superadmin, admin, editor, auditor. Two-step sign-in is required of everyone | Not stated |
+| **Testing or training by the maker’s own experts** | No. It is software, and no staff or support contract comes with it | Yes: consulting, education and manual testing ([source](https://www.siteimprove.com/platform/accessibility/)) |
+
+Siteimprove’s pages were read on December 31, 2026. “Not stated” means that the maker’s pages that were read do not say; it does not mean that the product lacks the function. The products were not tested side by side, and nothing here ranks them.
+
+<details>
+<summary>Axe Monitor, Silktide, Pope Tech and Pa11y Dashboard</summary>
+
+Read on December 28, 2026, on the makers’ own pages.
+
+| Function | a11yblick | Axe Monitor | Silktide | Pope Tech | Pa11y Dashboard |
+|---|---|---|---|---|---|
+| **Price** | Free. No license fee, no paid version, and no limit on users or pages set by a price. The organization provides the server and staff time | Not stated | By quote | Free for 25 pages; paid plans from $25 a month, billed annually | No license fee. The organization provides the server and staff time |
+| **Source code** | All of it public, under the MIT license | The engine is public; the product: not stated | Not stated | Not stated | Public, GPL 3.0 license |
+| **Can run on the organization’s own server** | Yes, and only there; there is no hosted version | Not stated | Not stated | Not stated | Yes |
+| **Testing engine** | Siteimprove’s own Alfa and Deque’s axe-core on every page, with IBM’s Equal Access as a cross-check | axe-core | Its own catalog of checks | WAVE | HTML_CodeSniffer by default; the Pa11y tool it uses also supports axe-core |
+| **Repeated scans** | Scheduled; finds the pages of a site from its sitemap or links | Site-wide scanning, with progress over time | Yes, on a schedule | Weekly, monthly or quarterly | On a schedule, for the addresses entered |
+| **PDF files** | Listed, with the page each is on. Graded by a separate free program where one is connected. Never in the score | Yes | Yes | Optional add-on | Not stated |
+| **Pages that need a sign-in** | Sites behind one shared password: yes. Pages behind a personal sign-in: planned | Not stated | Not stated | Yes, from the Business Plus plan | Not stated |
+| **Content quality, such as spelling or broken links** | Planned | Not stated | Yes | Broken links: “Coming Soon” | Not stated |
+| **Page speed** | Planned | Not stated | Yes | Not stated | Not stated |
+| **Access levels** | Four: superadmin, admin, editor, auditor. Two-step sign-in is required of everyone | Not stated | Role-based permissions | Yes: for example view only, scan and review, admin | A read-only setting for the whole dashboard |
+| **Testing or training by the maker’s own experts** | No. It is software, and no staff or support contract comes with it | Yes, as services | Training | Training and consultation, by plan | Not stated |
+
+Sources: Deque ([Axe Monitor](https://www.deque.com/axe/monitor/), [Axe-core](https://www.deque.com/axe/axe-core/)); Silktide ([Governance](https://silktide.com/governance/), [Pricing](https://silktide.com/pricing/)); Pope Tech ([Features](https://www.pope.tech/websites/features), [Pricing](https://www.pope.tech/websites/pricing)); Pa11y ([Pa11y Dashboard](https://github.com/pa11y/pa11y-dashboard), [Pa11y Webservice](https://github.com/pa11y/pa11y-webservice), [Pa11y](https://github.com/pa11y/pa11y)).
+
+</details>
+
+a11yblick is not affiliated with any of these companies or projects. The product names are the trademarks of their owners. The same table, with every source: [a11yblick.com/compare](https://a11yblick.com/compare/).
+<!-- comparison:end -->
+
 **It finds the documents on a site, and grades them.** A content system's media library also holds old files and copies that no page uses. a11yblick lists the files that visitors can reach: those its pages visibly link to, each with its page, its size and the date its server gives. Connected to a [File Accessibility Audit](https://audit.icjia.app/) site, which is free and open source too, it shows a grade from A to F for each file, worst first, and a click on the grade opens the full report on that file. Files are never in the website's score.
 
 **No AI is used to test pages or decide results.** Every check is a fixed, published rule: deterministic, rule-based testing by two open-source engines. The program that reads text in images compares letter shapes and has no neural network. No page, finding or address is sent to an AI service or used to train one. Findings are kept in your instance's own private database, behind a sign-in.
 
-**Everything you expect from a commercial accessibility monitor — free, open source, on your own server.**
+**A website accessibility monitor: free, open source, on your own server.**
 
 **Project site:** https://a11yblick.com · **Source:** https://github.com/cschweda/a11yblick
 
@@ -44,16 +102,20 @@ The app in its default dark mode, with the demonstration site that ships with it
 | **The record**, for auditors, counsel and managers. The score and each engine's own figure, each as passed checks over checks settled, so nobody mistakes the score for an average. | **The audit report.** A top sheet to sign, then every test, every page and every figure. Made to print, staple and hand over. |
 | ![All sites, each in its own panel with a picture of its home page, its score in green, amber or red, its trend, the pages with failures, the checks waiting for a person and the pages in the score](.github/assets/screens/sites.png) | ![The status page: all systems operational, each part with its state, the nightly backup and the disk included, and the scans running now](.github/assets/screens/status.png) |
 | **Sites.** Every site you monitor, on one screen. | **Status.** Operational, degraded or outage, for the web app, the database and the scanner, with the scans behind each figure. A dot in the top bar shows it on every screen. |
-| ![Admin, People: accounts with their roles, and the form that invites someone by email](.github/assets/screens/people.png) | ![The Security page: each red team and blue team audit with its findings and what was done](.github/assets/screens/security.png) |
-| **People.** Four roles: Superadmin, Admin, Editor, and Auditor (reads every site and its reports, changes and starts nothing). No public sign-up; people are invited, by email where the instance has it set up. | **Security.** Every red team and blue team audit, each finding and its fix, with the file it was in. |
-| ![The "Can I trust this?" page: counts read from the running instance](.github/assets/screens/trust.png) | ![The public summary: its heading, how many websites and pages are tested, the date of the most recent check, and below them a card for each site, open without signing in when a superadmin turns it on](.github/assets/screens/summary.png) |
-| **Can I trust this?** Live counts from the instance, the two engines explained, and what the test suite measured. | **The public summary** (off until a superadmin turns it on). Scores, how each is made and their change over time, for people without an account. No finding, page address or issue count is on it. |
-| ![Manual approvals: one row for each decision of a person, with what was approved, the reason, who decided, when, and what it covers](.github/assets/screens/approvals.png) | ![The sign-in page: a box that names Alfa, axe-core and IBM's checker, the fields to sign in, and where to file a ticket](.github/assets/screens/login.png) |
-| **Manual approvals.** What a person approved, who, when and why, for an auditor or a lawyer to read. | **Signing in.** A password, and a code from an authenticator app. Both are required of everyone. |
+| ![The Security page: each red team and blue team audit with its findings and what was done](.github/assets/screens/security.png) | ![The "Can I trust this?" page: counts read from the running instance](.github/assets/screens/trust.png) |
+| **Security.** Every red team and blue team audit, each finding and its fix, with the file it was in. | **Can I trust this?** Live counts from the instance, the two engines explained, and what the test suite measured. |
+| ![The public summary: its heading, how many websites and pages are tested, the date of the most recent check, and below them a card for each site, open without signing in when a superadmin turns it on](.github/assets/screens/summary.png) | ![Manual approvals: one row for each decision of a person, with what was approved, the reason, who decided, when, and what it covers](.github/assets/screens/approvals.png) |
+| **The public summary** (off until a superadmin turns it on). Scores, how each is made and their change over time, for people without an account. No finding, page address or issue count is on it. | **Manual approvals.** What a person approved, who, when and why, for an auditor or a lawyer to read. |
 | ![The Files page of a site: how many PDF, Word, Excel and PowerPoint files its pages link to, how many have each grade from A to F, and the filters above the list of files](.github/assets/screens/files.png) | ![Needs review: the questions that the engines leave open, each to be judged by a person](.github/assets/screens/review.png) |
 | **Files.** The documents the pages link to, each with its grade, its date and the page it is on. A click on a grade opens the full report on that file. Not in the website's score. | **Needs review.** What no engine can decide goes to a person, whose name, date and verdict are kept. Until then it counts as not yet passed. |
 | ![A site's settings as an auditor sees them: a teal notice with a lock says that they are locked at this access level and where to ask, and the fields can be read but not changed](.github/assets/screens/locked.png) | ![Score verification: how the attempts to show that the scores are wrong were made, and what they found](.github/assets/screens/verification.png) |
 | **Locked settings.** What an access level does not allow can be read, is marked in teal with a lock, and says where to ask. | **Score verification.** Attempts to show that the scores are wrong, with what they found and what was missed. |
+| ![Third-party content: a list with the page of the site each item is on, the item, whether it was tested, and where a person passes it by hand with a note](.github/assets/screens/others.png) | ![A site's own public page: its name, how many pages were tested, how many times and when last, and below it what was tested, what was found and what is left](.github/assets/screens/site-page.png) |
+| **Third-party content.** Maps, dashboards, videos and forms from other suppliers, each with the page it is on. A person fixes it or passes it with a note. | **A public page for each site**, for an “Accessibility” link on the site itself. It can be read without an account and changes nothing. |
+| ![The sign-in page: a box that names Alfa, axe-core and IBM's checker, the fields to sign in, and where to file a ticket](.github/assets/screens/login.png) | ![Connect your phone: three numbered steps, the authenticator apps that can be used, and the sentence that without it there is no access for anyone](.github/assets/screens/connect.png) |
+| **Signing in.** A password, and a code from an authenticator app. Both are required of everyone. | **Two-step sign-in, without exception.** Until a phone is connected, a new account opens this page and no other. |
+| ![Admin, People: accounts with their roles, the access each has left, and the form that invites someone by email](.github/assets/screens/people.png) | |
+| **People.** Four roles: Superadmin, Admin, Editor, and Auditor (reads every site and its reports, changes and starts nothing). No public sign-up; people are invited, by email where the instance has it set up. | |
 | ![The landing site at a11yblick.com](.github/assets/screens/landing.png) | ![The sample reports on a11yblick.com, with a guided tour](.github/assets/screens/samples.png) |
 | **[a11yblick.com](https://a11yblick.com)**, the public site (`apps/site`, on Netlify). | **[Sample reports](https://a11yblick.com/samples/)** from a real scan of an invented site, with a guided tour. Every row opens. |
 
@@ -328,6 +390,52 @@ Before release, the corrected comparison was run on the live record without chan
 ### Red team and blue team audits
 
 <details open>
+<summary><strong>December 31, 2026: Fourteenth red team and blue team audit: everything since the thirteenth</strong> (0 critical, 4 high, 7 medium, 10 low, 7 informational; 0 open)</summary>
+
+28 findings: 22 fixed, 3 mitigated (07, 17, 20), 3 accepted (26, 27, 28), 0 still open.
+
+**Found and done.** Three of the four high findings could make a score better than the website was: an edit that was not noticed, a failure called fixed because embedded content had not loaded, and new third-party content that was not counted. The fourth allowed a monitored website to stop the web app by its number of links. All four are fixed.
+
+**How the app stood.** No attack got past the sign-in, read a file it should not, or reached a private network address. Three lesser findings are reduced and three accepted; each is explained below. None is open. The reviewers were AI agents used by the project, and not an outside firm.
+
+**The websites’ scores.** The formula is the same. A score from version 1.0.108 or earlier can have been too high in the cases above until the next scan of the whole site. Such scans read every page, whatever the comparison says. After this version, each site’s next scan of what changed does so once as well.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | High | **An edit of only a value that looks like a hexadecimal number was not noticed.** A scan of what changed compares each page with its last reading. Before comparing, it left out every value that looked like a hexadecimal number, because some pages change such values at each visit. An edit of nothing but a color code, such an identifier or a number in a file name was therefore judged “unchanged”, and the old result stood until the next scan of the whole site. Released versions had this, from before the thirteenth audit. | Only three kinds of value that are known to change at each visit are left out, by name. Every other value counts. Four live pages were each read twice, and compared as the same. | Fixed |
+| 02 | High | **A failure inside embedded content was called fixed when the content did not load.** When a frame from another address answered with an error, or not at all, the page around it was still read. The failures found in that frame before were then missing from the result, and were recorded as fixed. The score rose. Released versions had this, from before the thirteenth audit. | What was found in a frame stays open until a scan has read the frame. The page shows 99.9 at most until then, and the scan ledger names the frame’s host. | Fixed |
+| 03 | High | **New third-party content on an unchanged page did not hold the score.** A page can lead to a new map or video while its main content is the same. A scan of what changed listed the new item but did not store it with the page’s result, so the site could show 100 with an item that nobody had passed. | A page that leads to other third-party content than before is read in full, whatever the comparison says. | Fixed |
+| 04 | High | **A monitored website could use up the web app’s memory.** The number of places kept for third-party links had no limit. A website with thousands of such links on each of many pages made the lists so large that the web app could run out of memory. One request for the public summary, from anyone, was then enough. The website has to be one that an administrator added. The most that any website of the running instance had was 62 items. | At most 50,000 places are kept for a site. At that limit, the list of all sites was worked out in less than a tenth of a second, in a process allowed half the memory of the web app. | Fixed |
+| 05 | Medium | **A list of third-party content was cut without a word.** No more than 2,000 items are kept for a site. Those beyond were dropped, and nothing said so. A site could have shown 100 once the 2,000 were passed. | The list says that it is not complete, and the site shows 99.9 at most. | Fixed |
+| 06 | Medium | **The public “What is left” named only a part.** When a site had a failed test, its public page named the failed tests as what was left, and did not mention open third-party content or pages that could not be read. The score itself was right. | Everything that is left is named, each kind in a sentence of its own. | Fixed |
+| 07 | Medium | **The daily comparison with the log does not cover everything that lowers a score.** Each day the stored results are compared with the scan ledger. The sentence about it said that they were “exactly” what the scan had recorded. The comparison covers the outcome of each test and the counts. It does not cover what only keeps a score below 100, such as third-party content or a test that did not finish. | The sentence now says what is compared and what is not. The comparison itself is the same. | Mitigated |
+| 08 | Medium | **A cancelled scan could hide an edit from the next one.** A scan that was cancelled leaves the results of the pages it had read, and they do not count. The next scan of what changed compared a page with that reading, found it the same, and left the old result in place. The project found this while correcting finding 03. On the running instance no page was in this state. | A page whose newest result is from a scan that did not end is read again. | Fixed |
+| 09 | Medium | **A long pasted list of pages stopped the web app.** On a website whose pages are told apart by what follows the “#”, a list pasted by an editor kept the web app busy for 43 seconds, during which it answered nobody. | Each address is looked up once. A list of the largest size takes less than three seconds. | Fixed |
+| 10 | Medium | **An address full of slashes held up the storing of results.** The time for reading an address grew with the square of the number of slashes in it. A monitored page with many such links held up the database for about ten seconds. | The time grows evenly with the length. Two thousand such addresses take less than one second. | Fixed |
+| 11 | Medium | **A report shared by link stayed open after its site was closed.** A site can be put behind a password. A link to one of its reports that had been shared before went on showing page addresses, titles and pictures to whoever held it, until its time was up. | Setting a password ends the links of that site, and none can be made while it stands. A link from before this version ends when the password is removed, if not earlier. An automated review of the correction had pointed to that case. The audit log says how many ended. | Fixed |
+| 12 | Low | **After a cancelled scan, card and score disagreed.** A cancelled scan left its list of third-party items in place, while the score rightly went by the scan before it. The two could name different numbers. | The list is put back with everything else that a cancelled scan had touched. | Fixed |
+| 13 | Low | **A question could be lost while the score still waited for it.** When two scans of one site overlapped and the second was cancelled, a question could be deleted by the first. The score still counted it, and no list showed it. | A question that another scan still holds is not deleted. | Fixed |
+| 14 | Low | **The email about new findings counted wrongly in two cases.** It left out a new failure of an issue that somebody had acknowledged. It counted third-party content that was tested and needs nobody. | Both are counted as the screens count them. | Fixed |
+| 15 | Low | **Some sentences about third-party content were incomplete.** They said that an item holds the score when it fails or was not tested. An item with an open question holds it as well. | The sentences name all three reasons. | Fixed |
+| 16 | Low | **A pasted address could queue another page.** On a website of the kind in finding 09, an address with a “#” was shortened, and the home page was queued in its place. | The page that was written is queued, and an address that is not known is said back. | Fixed |
+| 17 | Low | **Public pages had no limit on requests at the same time.** One network could ask for many public pages at once and keep the server busy. | Two are worked out at a time for each network, and 60 wait. A flood out of many networks is not stopped by this, and has to be stopped in front of the server. | Mitigated |
+| 18 | Low | **A restore forgot that a password had been ended.** A password ends when somebody types it with 20 wrong codes. A restore of an older copy of the accounts brought that password back, with the count of wrong codes at its old value. | The end of a password and the wrong codes since the backup are carried over, and the restore names the people concerned. | Fixed |
+| 19 | Low | **A restore undid a phone connected since the backup.** The person was then asked to set up two-step sign-in anew, with the password alone. | The phone and its backup codes are carried over. | Fixed |
+| 20 | Low | **Whoever reads a mailbox could clear a lock.** A link for a new password, asked for on the sign-in page, ended the lock that wrong codes had caused. Somebody who reads a person’s mailbox and guesses at the codes could so go on without a pause. | Such a link no longer ends that lock and gives back no guesses. The code from the phone was needed before and after. That a mailbox can be used to ask for a link remains, and is stated in the documents. | Mitigated |
+| 21 | Low | **One large network could take all places for password requests.** Requests were counted for each small IPv6 network. One customer of a network provider often has thousands of them. | The large network that they belong to has a share of its own. | Fixed |
+| 22 | Informational | **Links in invitations and shared reports took their address from the request.** A forged address was refused by an earlier check, so no way to misuse it was found. | They begin with the address set for the app, as the emails for a forgotten password did. | Fixed |
+| 23 | Informational | **A supplied picture kept its first header.** That header can hold a second, small picture that nobody sees on the screen. | The app writes a plain header of its own. | Fixed |
+| 24 | Informational | **Two special network addresses were not on the scanner’s list.** One belongs to a cloud provider that the project does not use, the other to an old way of joining networks. | Both are refused. | Fixed |
+| 25 | Informational | **The rules named one public detail less than is public.** The public list of files marks those on an archive server, as the owner had decided. The project’s list of what is public did not name it. | The list names it. | Fixed |
+| 26 | Informational | **An admin can read when superadmins signed in.** The audit log shows every sign-in to every admin. | The log is one record for all who administer the app. It holds no password, code or link. | Accepted |
+| 27 | Informational | **The totals on the sign-in page include every site.** Somebody who watches them could learn that some site was scanned and about how many pages it has, also of a site that is not on the public summary. | The totals name no site. The documents now say this. | Accepted |
+| 28 | Informational | **The check on pull requests opens pages beside a token.** A page that breaks out of the browser could read the token with which the check writes its comment on GitHub. | The documents tell how to give that token no more than this right. The browser is kept up to date. | Accepted |
+
+Audited: commit `6eb6d54e`; fixes in `7449861a`, committed December 31, 2026 at 19:01 UTC. Scope, method, the attacks that did not succeed and the full assessment: [a11yblick.com/security](https://a11yblick.com/security/).
+
+</details>
+
+<details>
 <summary><strong>December 29, 2026: Thirteenth red team and blue team audit: sign-in</strong> (0 critical, 1 high, 4 medium, 11 low, 6 informational; 0 open)</summary>
 
 22 findings: 16 fixed, 1 mitigated (04), 5 accepted (08, 09, 10, 21, 22), 0 still open.

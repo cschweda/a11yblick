@@ -1045,15 +1045,20 @@ export function issueRescanPages(db: Db, issueId: number): { siteId: number; url
  * The site's pages that a pasted list names (design §6.3): whole addresses, or
  * the part after the site's name, in any order and with anything between them.
  * An address counts with and without its last slash, and without what follows
- * a #, because that is how people copy them. What is no page of this site is
+ * a # unless that says which page it is, because that is how people copy them. What is no page of this site is
  * said back, never scanned: a scan would add it to the site's pages.
  */
 export function pagesNamed(db: Db, siteId: number, pasted: string): { urls: string[]; setAside: string[]; unknown: string[] } {
-  const site = db.prepare("select base_url from sites where id = ?").get(siteId) as { base_url: string } | undefined;
+  const site = db.prepare("select base_url, hash_routing from sites where id = ?").get(siteId) as { base_url: string; hash_routing: number } | undefined;
   if (!site) return { urls: [], setAside: [], unknown: [] };
-  const plain = (url: string) => url.replace(/#.*$/s, "").replace(/\/(?=$|\?)/, "");
+  // On a site whose pages are told apart by what follows the #, that part is the page.
+  const plain = (url: string) => url.replace(site.hash_routing ? /#(?!\/).*$/s : /#.*$/s, "").replace(/\/(?=$|[?#])/g, "");
   const known = new Map<string, { url: string; set_aside_at: string | null; latest_status: string | null }[]>();
-  for (const page of db.prepare("select url, set_aside_at, latest_status from pages where site_id = ? order by url").all(siteId) as { url: string; set_aside_at: string | null; latest_status: string | null }[]) known.set(plain(page.url), [...(known.get(plain(page.url)) ?? []), page]);
+  for (const page of db.prepare("select url, set_aside_at, latest_status from pages where site_id = ? order by url").all(siteId) as { url: string; set_aside_at: string | null; latest_status: string | null }[]) {
+    const same = known.get(plain(page.url));
+    if (same) same.push(page);
+    else known.set(plain(page.url), [page]);
+  }
   const find = (word: string) => {
     // On a site that is a folder of another, a path may be written from the site's own start.
     for (const written of word.startsWith("/") ? [word, `${site.base_url.replace(/\/$/, "")}${word}`] : [word]) {
@@ -1069,7 +1074,7 @@ export function pagesNamed(db: Db, siteId: number, pasted: string): { urls: stri
   };
   const found = { urls: new Set<string>(), setAside: new Set<string>(), unknown: new Set<string>() };
   const take = (page: { url: string; set_aside_at: string | null }) => (page.set_aside_at ? found.setAside : found.urls).add(page.url);
-  for (const word of pasted.split(/\s+/).filter(Boolean)) {
+  for (const word of new Set(pasted.split(/\s+/).filter(Boolean))) {
     const whole = find(word);
     if (whole) take(whole);
     // An address may hold a comma; if it is none as it stands, what is between the commas and quotes is looked at.
@@ -1277,7 +1282,7 @@ export interface PageDetail {
   /** a box that stood in front of the page when it was last read (§5.15) */
   popUp: PopUp | null;
   /** tests that did not finish when the page was last read: images not read, and the third engine */
-  unfinished: { images: number; crossCheck: boolean };
+  unfinished: { images: number; crossCheck: boolean; /** frames that gave no content */ frames: number };
   history: { scanId: number; at: string; scanType: string; scanState: string; status: string; reason: string | null; httpStatus: number | null }[];
 }
 
@@ -1287,7 +1292,7 @@ export function pageDetail(db: Db, pageId: number): PageDetail | null {
   const m = map();
   const row = onePageRow(db, page.site_id, pageId);
   if (!row) return null;
-  const latest = db.prepare("select r.pairs, r.comparison, r.not_applicable, r.pop_up, r.images_unread, case when json_valid(r.cross_check) then json_extract(r.cross_check, '$.ran') end as crossed from page_results r join scans s on s.id = r.scan_id where r.page_id = ? and s.state = 'completed' order by r.scan_id desc limit 1").get(pageId) as { pairs: string; comparison: string; not_applicable: number; pop_up: string | null; images_unread: number | null; crossed: number | null } | undefined;
+  const latest = db.prepare("select r.pairs, r.comparison, r.not_applicable, r.pop_up, r.images_unread, r.frames_unread, case when json_valid(r.cross_check) then json_extract(r.cross_check, '$.ran') end as crossed from page_results r join scans s on s.id = r.scan_id where r.page_id = ? and s.state = 'completed' order by r.scan_id desc limit 1").get(pageId) as { pairs: string; comparison: string; not_applicable: number; pop_up: string | null; images_unread: number | null; frames_unread: number | null; crossed: number | null } | undefined;
   const counts = counting(db, page.site_id);
   const pairs = storedPairs(latest?.pairs) ?? {};
   const criteria = Object.entries(pairs)
@@ -1310,7 +1315,7 @@ export function pageDetail(db: Db, pageId: number): PageDetail | null {
       .prepare("select a.scan_id, a.created_at, s.type, s.state, a.status, a.reason, a.http_status from page_attempts a join scans s on s.id = a.scan_id where a.page_id = ? order by a.scan_id desc limit 50")
       .all(pageId) as { scan_id: number; created_at: string; type: string; state: string; status: string; reason: string | null; http_status: number | null }[]
   ).map((r) => ({ scanId: r.scan_id, at: r.created_at, scanType: r.type, scanState: r.state, status: r.status, reason: r.reason, httpStatus: r.http_status }));
-  return { id: page.id, siteId: page.site_id, url: page.url, row, criteria, notApplicable: latest?.not_applicable ?? 0, findings, review: reviewList(db, page.site_id, { pageId, verdict: "all", standard: "aa", limit: 500 }).rows, reviewOther: reviewList(db, page.site_id, { pageId, verdict: "all", standard: "other", limit: 500 }).rows, comparison: withUntested(storedComparison<Kept>(latest?.comparison), pairs).map((c) => { const now = pairs[c.criterion] ? counts.of(page.id, c.criterion, pairs[c.criterion]!) : "other"; return { ...c, reconciled: now === "other" ? c.reconciled : now, differences: told(c.differences), questions: questionsOf(db, page.id, c.criterion, pairs[c.criterion]) }; }), popUp: storedPopUp(latest?.pop_up), unfinished: { images: latest?.images_unread ?? 0, crossCheck: latest?.crossed === 0 }, history };
+  return { id: page.id, siteId: page.site_id, url: page.url, row, criteria, notApplicable: latest?.not_applicable ?? 0, findings, review: reviewList(db, page.site_id, { pageId, verdict: "all", standard: "aa", limit: 500 }).rows, reviewOther: reviewList(db, page.site_id, { pageId, verdict: "all", standard: "other", limit: 500 }).rows, comparison: withUntested(storedComparison<Kept>(latest?.comparison), pairs).map((c) => { const now = pairs[c.criterion] ? counts.of(page.id, c.criterion, pairs[c.criterion]!) : "other"; return { ...c, reconciled: now === "other" ? c.reconciled : now, differences: told(c.differences), questions: questionsOf(db, page.id, c.criterion, pairs[c.criterion]) }; }), popUp: storedPopUp(latest?.pop_up), unfinished: { images: latest?.images_unread ?? 0, crossCheck: latest?.crossed === 0, frames: latest?.frames_unread ?? 0 }, history };
 }
 
 // -------------------------------------------------------------------- scans

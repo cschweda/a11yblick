@@ -11,7 +11,7 @@
   # Build only when something the site is made from has changed: its own
   # folder, the changelog, the measured numbers, the security audits, the config file or the
   # screenshots. Any other commit is skipped (exit 0 means "skip").
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ../../CHANGELOG.md ../../rule-map/coverage.json ../../apps/web/app/utils ../../rule-map/proof.json ../../a11yblick.config.ts ../../.github/assets ../../security/audits.json ../../netlify.toml ../../rule-map/traps.json ../../apps/web/public/trap-pages ../../corpus/traps/pages"
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ../../CHANGELOG.md ../../rule-map/coverage.json ../../apps/web/app/utils ../../rule-map/proof.json ../../a11yblick.config.ts ../../.github/assets ../../security ../../comparison ../../netlify.toml ../../rule-map/traps.json ../../apps/web/public/trap-pages ../../corpus/traps/pages"
   # (apps/site holds the sample reports too: src/samples.json, written by scripts/site-samples.ts.)
 
 [build.environment]

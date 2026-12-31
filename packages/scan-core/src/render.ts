@@ -1,6 +1,6 @@
 import { HAND_OVER, begin, handedOver, start, startOn } from "./hand-over.ts";
 import { readFileSync } from "node:fs";
-import type { Browser, BrowserContext, CDPSession, Page, Request, Response } from "playwright";
+import type { Browser, BrowserContext, CDPSession, Frame, Page, Request, Response } from "playwright";
 import { instance, scanning } from "../../../a11yblick.config.ts";
 import { LIMITS } from "./status.ts";
 import type { Limits, PageFacts } from "./status.ts";
@@ -31,6 +31,8 @@ export const TIMER_HORIZON_MS: number = scanning.timerHorizonMs;
  */
 export const NETWORK_CAP_MS: number = scanning.networkCapMs;
 /** Requests that stay open by design never hold a scan up. */
+/** Answers below 500 that may be another one next time: refused, too slow, too many. */
+const PASSING = new Set([401, 403, 408, 425, 429]);
 const LONG_LIVED = new Set(["websocket", "eventsource", "media", "ping"]);
 
 export const AGENT_SOURCE = readFileSync(new URL("./page-agent.js", import.meta.url), "utf8");
@@ -113,6 +115,8 @@ export interface Network {
   approximate: number;
   /** requests refused because the page is confined to named hosts */
   refused: string[];
+  /** hosts of the frames a visitor sees whose document did not come, or came as an error that may pass */
+  framesUnread(): Promise<string[]>;
 }
 
 export interface Rendered {
@@ -172,6 +176,7 @@ export async function render(browser: Browser, url: string, options: RenderOptio
     unmatched: [],
     approximate: 0,
     refused: [],
+    framesUnread: async () => [],
   };
   let unanswered = new Set<string>();
   if (options.har) {
@@ -225,6 +230,38 @@ export async function render(browser: Browser, url: string, options: RenderOptio
     // puts its random visitor number, different on every load.
     if (options.har && !/^(data|blob|about):/.test(request.url()) && !unanswered.has(request.url())) network.unmatched.push(`${request.method()} ${request.url().split(/[?#]/)[0]}`);
   });
+  // A frame whose document did not come holds nothing of what is usually in it, and
+  // that is no sign that anything in it was fixed (design §5.2). Content that is gone (404), or
+  // that the browser will not show in a frame, is missing for every visitor, and is not among these.
+  const frames = new Map<Frame, string | null>();
+  const hostOf = (address: string) => URL.parse(address)?.host || null;
+  page.on("response", (response) => {
+    const request = response.request();
+    if (!request.isNavigationRequest() || request.serviceWorker()) return;
+    const frame = request.frame();
+    if (frame === page.mainFrame() || (response.status() >= 300 && response.status() < 400)) return;
+    frames.set(frame, PASSING.has(response.status()) || response.status() >= 500 ? hostOf(response.url()) : null);
+  });
+  page.on("requestfailed", (request) => {
+    if (!request.isNavigationRequest() || request.serviceWorker()) return;
+    const frame = request.frame();
+    const why = request.failure()?.errorText ?? "";
+    // Aborted: the page took the frame away, or sent it elsewhere, itself.
+    if (frame === page.mainFrame() || /ERR_ABORTED|ERR_BLOCKED_BY/.test(why)) return;
+    frames.set(frame, hostOf(request.url()));
+  });
+  network.framesUnread = async () => {
+    const out = new Set<string>();
+    for (const [frame, host] of frames) {
+      if (host === null || frame.isDetached()) continue;
+      const box = await frame
+        .frameElement()
+        .then((element) => element.boundingBox())
+        .catch(() => null);
+      if (box && box.width > 1 && box.height > 1) out.add(host);
+    }
+    return [...out].sort();
+  };
   // The page's timers are under our control either way, so stabilization can
   // fire the ones that are due soon. On replay the date is fixed as well; live,
   // time passes as usual.

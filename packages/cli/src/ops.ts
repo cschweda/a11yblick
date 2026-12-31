@@ -378,7 +378,8 @@ async function restoreFiles(options: RestoreOptions): Promise<string[]> {
       const older = auth.carrySignInState(steps, restored);
       const remake = "Make each of them a link for a new password: a11yblick admin reset-password --email <address>.";
       if (older.passwords.length) done.push(`OLD PASSWORDS: ${older.passwords.join(", ")}. Each was changed after the backup was taken, and the one from before works again. ${remake}`);
-      if (older.phones.length) done.push(`OLD TWO-STEP SIGN-IN: ${older.phones.join(", ")}. It was turned off or set up anew after the backup was taken, and the phone from before works again. If a phone was lost, turn it off: a11yblick admin two-step-off --email <address>.`);
+      if (older.ended.length) done.push(`ENDED PASSWORDS: ${older.ended.join(", ")}. Each was ended after the backup was taken, because codes were guessed after it. It stays ended. ${remake}`);
+      if (older.phones.length) done.push(`OLD TWO-STEP SIGN-IN: ${older.phones.join(", ")}. It was turned off after the backup was taken, and the phone from before works again. If a phone was lost, turn it off: a11yblick admin two-step-off --email <address>.`);
       if (!steps) done.push(`The accounts that were replaced could not be read, so it is not known whose password was changed since the backup, nor which backup codes were used. No backup code works any more: each person makes new ones under Your account. Where a password was changed because someone else knew it, change it again. ${remake}`);
       restored.prepare("update invitations set revoked_at = ? where accepted_at is null and revoked_at is null").run(new Date().toISOString());
       // A backup from before 1.0.39 has no such links.
@@ -393,7 +394,7 @@ async function restoreFiles(options: RestoreOptions): Promise<string[]> {
       restored.close();
     }
     done.push(`restored ${options.accounts} from ${accountsFrom}${asideAccounts ? ` (what was there is kept as ${asideAccounts})` : ""}`);
-    done.push("Everyone is signed out and open invitations are withdrawn. Accounts are as they were when the backup was taken: anyone disabled, removed, demoted or taken off a site since then has that undone, and so have a password changed and two-step sign-in turned on or off since. Check Admin → People before letting people back in.");
+    done.push("Everyone is signed out and open invitations are withdrawn. Accounts are as they were when the backup was taken: anyone disabled, removed, demoted or taken off a site since then has that undone, and so have a password changed and two-step sign-in turned off since. A phone connected since stays connected. Check Admin → People before letting people back in.");
   } else if (options.accounts) done.push(`accounts were left as they are: no accounts copy was taken with this backup`);
   return done;
 }
