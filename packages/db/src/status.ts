@@ -47,7 +47,7 @@ function notReadSoFar(db: Db, scanId: number): ScanProgress["notRead"] {
 export interface SiteStatus {
   siteId: number;
   /** the last scan that completed */
-  lastScan: { scanId: number; type: string; finishedAt: string; pages: number; byStatus: Record<string, number> } | null;
+  lastScan: { scanId: number; type: string; finishedAt: string; pages: number; byStatus: Record<string, number>; /** addresses the site’s robots.txt kept this scan out of */ robotsOut: number } | null;
   /** the last scan of every page that completed, when the last scan was another kind */
   lastFull: SiteStatus["lastScan"];
   /** the last scan that ended any other way, if it is more recent */
@@ -65,6 +65,7 @@ export interface SiteStatus {
 }
 
 interface ScanStatusRow {
+  robots_out: number;
   id: number;
   type: string;
   trigger: string;
@@ -91,7 +92,7 @@ function rate(row: ScanStatusRow, until: Date): number | null {
 }
 
 const ended = (scan: ScanStatusRow | undefined): SiteStatus["lastScan"] =>
-  scan?.finished_at ? { scanId: scan.id, type: scan.type, finishedAt: scan.finished_at, pages: scan.pages_done, byStatus: storedCounts(scan.status_counts) } : null;
+  scan?.finished_at ? { scanId: scan.id, type: scan.type, finishedAt: scan.finished_at, pages: scan.pages_done, byStatus: storedCounts(scan.status_counts), robotsOut: scan.robots_out } : null;
 
 export function siteStatus(db: Db, siteId: number, at: Date = new Date()): SiteStatus {
   const active = ACTIVE_STATES.map((s) => `'${s}'`).join(", ");

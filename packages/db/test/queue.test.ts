@@ -585,6 +585,15 @@ describe("site status (design §6.4)", () => {
     expect(siteStatus(db, site)).toMatchObject({ lastScan: { scanId: nightly, type: "incremental" }, lastFull: { scanId: full, type: "full", pages: 2528 } });
   });
 
+  it("says when robots.txt kept a scan from every page it found", () => {
+    const { db, site } = fresh();
+    const id = startScan(db, site, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 0 });
+    // Counted from the scan's own list of addresses when it ends.
+    db.prepare("insert into frontier (scan_id, url, state, reason, depth, source) values (?, 'https://one.test/', 'skipped', 'disallowed by robots.txt', 0, 'base')").run(id);
+    finishScan(db, id, "completed");
+    expect(siteStatus(db, site)).toMatchObject({ lastScan: { scanId: id, pages: 0, robotsOut: 1 } });
+  });
+
   it("says when the site was last scanned, when it is next, and how the scan in progress is going", () => {
     const { db, site } = fresh();
     expect(siteStatus(db, site)).toMatchObject({ lastScan: null, nextScheduled: null, current: null, queued: null });
