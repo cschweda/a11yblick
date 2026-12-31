@@ -6,8 +6,8 @@
       "date": "2026-12-31",
       "title": "The link for a forgotten password, asked for on the sign-in page",
       "version": "1.0.108",
-      "fixed": "4e0b493e",
-      "fixedAt": "2026-12-31T18:08:40Z",
+      "fixed": "33f8755f",
+      "fixedAt": "2026-12-31T18:12:47Z",
       "brief": [
         "Version 1.0.108 lets a person who has forgotten a password ask for a link on the sign-in page. It can be used without signing in, so it was attacked on a local copy before its release. No attack obtained a link, opened an account or showed whether an address has one.",
         "The link is sent only to the address of the account. Signing in still needs a code from the person’s authenticator app, and an account without one gets no link. A request that claimed to come from another website still produced a link to the right one. Known and unknown addresses got the same answer in the same time, 0.21 milliseconds. Of 5,000 requests sent together, three produced an email, which is the limit for an account in a day.",

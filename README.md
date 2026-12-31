@@ -203,7 +203,7 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 
 Faults found outside a red team and blue team audit, for example by an automated review of new code.
 
-**December 31, 2026: The link for a forgotten password, asked for on the sign-in page** (version 1.0.108, commit `4e0b493e`, committed December 31, 2026 at 18:08 UTC)
+**December 31, 2026: The link for a forgotten password, asked for on the sign-in page** (version 1.0.108, commit `33f8755f`, committed December 31, 2026 at 18:12 UTC)
 
 3 findings: 1 fixed, 1 mitigated (02), 1 accepted (03), 0 still open.
 
