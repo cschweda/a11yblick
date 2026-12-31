@@ -39,7 +39,7 @@ export type { CrossFigures } from "./cross-check.ts";
 export { reports as voicecapReports } from "./voicecap-fetch.ts";
 export type { Report as VoicecapReport } from "./voicecap-fetch.ts";
 export { exportReadings, keepReading, pageKey, pageReading, parseReading, readingsKept, siteReadings } from "./voicecap.ts";
-export type { PageReading, Reading, ReadPage, SiteReadings } from "./voicecap.ts";
+export type { PageReading, Reading, ReadPage, Sample, SiteReadings } from "./voicecap.ts";
 export { getSite, siteIds, liveSiteIds, createSite, updateSite, deleteSite, purgeDeletedSites } from "./sites.ts";
 export type { SiteSettings } from "./sites.ts";
 export { nameSites, siteNames, slugFrom } from "./site-names.ts";
