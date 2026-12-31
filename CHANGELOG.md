@@ -12,6 +12,10 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 - **Scan several pages again, from a pasted list.** A site's Pages screen has a box, for editors and admins, that takes up to 500 page addresses and scans them again as one scan. An address may be whole or only the part after the site's name, with or without its last slash. Only pages the site already has are scanned: any other line is said back and stays in the box.
 
+### Fixed
+
+- **The list of pages holds pages only.** Addresses that scans leave out, most of them a second spelling of a page (with and without its last slash), filled the list and showed the results of an old scan. They were in no score. They are now left out of a site's Pages screen, its spreadsheet, its record and its evidence, counted in a sentence, and listed under the status "Skipped", with no figures.
+
 ## [1.0.103] - 2026-12-31
 
 ### Added

@@ -1133,7 +1133,9 @@ function pageRow(page: Latest, counts: Counting, issues: number, review: number,
   let passed = 0;
   let failed = 0;
   let waiting = 0;
-  for (const [criterion, pair] of Object.entries(page.pairs ?? {})) {
+  // A page that is in no score, such as a second spelling of another, has no figures: what an old scan found on it is not how it stands.
+  const pairs = page.included ? page.pairs : null;
+  for (const [criterion, pair] of Object.entries(pairs ?? {})) {
     const outcome = counts.of(page.pageId, criterion, pair);
     if (outcome === "passed") passed++;
     else if (outcome === "failed") failed++;
@@ -1144,7 +1146,7 @@ function pageRow(page: Latest, counts: Counting, issues: number, review: number,
     url: page.url,
     status: page.status,
     lastScanned: page.scannedAt,
-    pageScore: page.pairs ? ratio(passed, failed, waiting, left) : null,
+    pageScore: pairs ? ratio(passed, failed, waiting, left) : null,
     passedCriteria: passed,
     failedCriteria: failed,
     waitingCriteria: waiting,
@@ -1195,7 +1197,12 @@ function onePageRow(db: Db, siteId: number, pageId: number): PageRow | null {
   return pageRow(page, counting(db, siteId), open.issues, open.review, db.prepare(`${leftByPage()} and page_id = ?`).get(siteId, pageId) !== undefined);
 }
 
-export function pageList(db: Db, siteId: number, filter: PageFilter = {}): { total: number; rows: PageRow[]; all: PageRow[] } {
+/**
+ * The site's pages. An address that scans leave out (another spelling of a
+ * page, or outside what the settings scan) is no page to work on: it is
+ * counted in `leftOut`, and listed only when its status is asked for.
+ */
+export function pageList(db: Db, siteId: number, filter: PageFilter = {}): { total: number; rows: PageRow[]; all: PageRow[]; leftOut: number } {
   const counts = counting(db, siteId);
   const openHere = openOn(db, siteId);
   const unfinished = db.prepare(leftByPage()).all(siteId) as { page_id: number; covered: number; tests: number }[];
@@ -1221,12 +1228,18 @@ export function pageList(db: Db, siteId: number, filter: PageFilter = {}): { tot
     const q = filter.q.trim().toLowerCase();
     rows = rows.filter((row) => row.url.toLowerCase().includes(q));
   }
+  let leftOut = 0;
+  if (!filter.status) {
+    const kept = rows.filter((row) => row.status !== "skipped" || row.setAside !== null);
+    leftOut = rows.length - kept.length;
+    rows = kept;
+  }
   const sort = (Object.hasOwn(PAGE_SORTS, filter.sort ?? "") ? PAGE_SORTS[filter.sort ?? ""] : undefined) ?? PAGE_SORTS.failed!;
   const descending = (filter.dir ?? (filter.sort === "url" || filter.sort === "status" || filter.sort === "score" ? "asc" : "desc")) === "desc";
   rows.sort((a, b) => (descending ? -sort(a, b) : sort(a, b)) || a.url.localeCompare(b.url));
   const limit = Math.min(Math.max(filter.limit ?? 50, 1), 500);
   const offset = Math.max(filter.offset ?? 0, 0);
-  return { total: rows.length, rows: rows.slice(offset, offset + limit), all: rows };
+  return { total: rows.length, rows: rows.slice(offset, offset + limit), all: rows, leftOut };
 }
 
 export interface PageFinding extends OccurrenceRow {

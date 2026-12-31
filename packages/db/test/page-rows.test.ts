@@ -79,3 +79,18 @@ describe("a page's row in the list", () => {
     expect(row()).toMatchObject({ openIssues: 0, needsReview: 0 });
   });
 });
+
+describe("an address that scans leave out", () => {
+  it("is counted and not listed, is found by its status, and shows no figures of an old scan", () => {
+    const { db, site, start, store } = rig();
+    const first = start();
+    store(first, [broken("a")]);
+    finishScan(db, first, "completed");
+    expect(pageList(db, site)).toMatchObject({ total: 1, leftOut: 0 });
+    const second = start();
+    store(second, [], "skipped");
+    finishScan(db, second, "completed");
+    expect(pageList(db, site)).toMatchObject({ total: 0, leftOut: 1, rows: [] });
+    expect(pageList(db, site, { status: "skipped" }).rows[0]).toMatchObject({ status: "skipped", included: false, pageScore: null, failedCriteria: 0, waitingCriteria: 0, openIssues: 0, needsReview: 0 });
+  });
+});
