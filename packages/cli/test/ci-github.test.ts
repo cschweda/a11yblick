@@ -1,5 +1,7 @@
+import { spawn } from "node:child_process";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 // @ts-expect-error plain JavaScript: the action runs it without a build
 import { github } from "../../../ci/github.mjs";
@@ -39,5 +41,21 @@ describe("the action's requests to GitHub", () => {
     const { seen, env } = await start(0, 403);
     await expect(github("/x", {}, env, 1)).rejects.toThrow("GitHub answered 403 for /x");
     expect(seen).toHaveLength(1);
+  });
+});
+
+describe("a preview that Netlify did not make", () => {
+  it("is not waited for, and never taken for a pass", { timeout: 20_000 }, async () => {
+    const status = { creator: { login: "netlify[bot]" }, context: "deploy/netlify", state: "success", description: "Deploy Preview canceled.", target_url: "https://app.netlify.com/projects/x/deploys/1" };
+    server = createServer((_, response) => void response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify([status])));
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const env = { PATH: process.env.PATH, GITHUB_API_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, GITHUB_REPOSITORY: "a/b", GITHUB_SHA: "c", CI_TOKEN: "t", CI_LIVE: "https://example.org", CI_COMMENT: "false" };
+    const said = await new Promise<string>((done) => {
+      const run = spawn(process.execPath, [fileURLToPath(new URL("../../../ci/run.mjs", import.meta.url))], { env });
+      let out = "";
+      run.stdout.on("data", (chunk) => (out += String(chunk)));
+      run.once("close", () => done(out));
+    });
+    expect(said).toContain("Accessibility was not checked: Netlify made no preview of this commit");
   });
 });
