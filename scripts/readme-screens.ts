@@ -17,7 +17,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
-import { auth, dueFiles, issueGroups, keepFileFacts, keepGrade, markIssue, openDb, pageList, recordFiles, requestScan, updateSite, upsertSite } from "@a11yblick/db";
+import { auth, dueFiles, issueGroups, keepFileFacts, keepGrade, markIssue, openDb, pageList, recordElsewhere, recordFiles, requestScan, updateSite, upsertSite, verifyElsewhere } from "@a11yblick/db";
 import { planted, startDemoSite } from "../apps/demo-site/src/site.ts";
 import { Worker } from "../apps/worker/src/index.ts";
 import { shotRoot } from "../packages/db/src/index.ts";
@@ -91,16 +91,27 @@ try {
     if (score !== null) keepGrade(db, { id: file.id, url: file.url, ...facts }, { is: "graded", score, grade: score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : score >= 60 ? "D" : "F", reportUrl: `https://documents.example.org/report/${file.id}`, expiresAt: "2027-12-01T00:00:00.000Z" });
   }
 
-  // The app, as it is served.
+  // Third-party content the pages lead to. All of it is invented, and noted as looked at already, so that the scanner opens none of it.
+  const things: [url: string, title: string, on: number[]][] = [
+    ["https://storymaps.arcgis.com/stories/00000000000000000000000000000001", "A century of the county library", [0, 3]],
+    ["https://www.youtube.com/watch?v=HarborDemo1", "How to renew a library card", [1]],
+    ["https://public.tableau.com/views/HarborCountyVisits/Dashboard1", "Library visits by branch", [2]],
+  ];
+  pageList(db, first).rows.toSorted((a, b) => a.id - b.id).forEach((p, i) => recordElsewhere(db, first, p.id, things.filter(([, , on]) => on.includes(i)).map(([url]) => url)));
+  for (const [url, title] of things) db.prepare("update elsewhere set asked_at = ?, title = ? where site_id = ? and url = ?").run(new Date().toISOString(), title, first, url);
+  const video = db.prepare("select id from elsewhere where site_id = ? and url like 'https://www.youtube.com/%'").get(first) as { id: number };
+  verifyElsewhere(db, first, video.id, "The library's media unit wrote on December 18: the video has captions that a person corrected.", admin.email);
+
+  // The app, as it is served. Its email is written to a file in the same folder and is never sent.
   const web = join(root, "apps/web");
   const probe = createServer().listen(0, "localhost");
   await new Promise((r) => probe.once("listening", r));
   const port = (probe.address() as AddressInfo).port;
   await new Promise((r) => probe.close(r));
   const origin = `http://localhost:${port}`;
-  const server = spawn(process.execPath, [join(web, ".output/server/index.mjs")], {
+  const server = spawn(process.execPath, ["--import", new URL("../corpus/lib/mail-kept.mjs", import.meta.url).href, join(web, ".output/server/index.mjs")], {
     cwd: web,
-    env: { PATH: process.env.PATH, A11YBLICK_INSECURE_COOKIE: "1", A11YBLICK_APP_DIR: web, A11YBLICK_DB: dbPath, A11YBLICK_ACCOUNTS_DB: join(dir, "accounts.db"), A11YBLICK_BACKUPS: join(dir, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(port), A11YBLICK_URL: origin, A11YBLICK_HELP_NAME: "Harbor County Service Desk", A11YBLICK_FILE_AUDIT_URL: "https://documents.example.org" },
+    env: { PATH: process.env.PATH, A11YBLICK_INSECURE_COOKIE: "1", A11YBLICK_APP_DIR: web, A11YBLICK_DB: dbPath, A11YBLICK_ACCOUNTS_DB: join(dir, "accounts.db"), A11YBLICK_BACKUPS: join(dir, "backups"), NITRO_HOST: "localhost", NITRO_PORT: String(port), A11YBLICK_URL: origin, A11YBLICK_HELP_NAME: "Harbor County Service Desk", A11YBLICK_FILE_AUDIT_URL: "https://documents.example.org", A11YBLICK_RESEND_KEY: "not-a-key", A11YBLICK_MAIL_FROM: "a11yblick <noreply@example.org>", TEST_MAIL: join(dir, "mail") },
     stdio: "ignore",
   });
   closing.push(() => server.kill());
@@ -159,9 +170,19 @@ try {
   await shoot(signedIn, "security", `${origin}/security`);
   await shoot(signedIn, "trust", `${origin}/trust`);
   await shoot(await open(auth.createSession(accounts, reader.id).token), "locked", `${s}/settings`);
+  await shoot(signedIn, "others", `${s}/others`);
+  const newcomer = await auth.createUser(accounts, { email: "noor@example.org", name: "Noor Hale", role: "viewer", password });
+  await shoot(await open(auth.createSession(accounts, newcomer.id).token), "connect", `${origin}/account`);
   await shoot(visitor, "verification", `${origin}/verification`);
   await shoot(visitor, "login", `${origin}/login`);
   await shoot(visitor, "summary", `${origin}/summary`);
+  const ownPage = await visitor.locator('a[href^="/summary/"]').first().getAttribute("href");
+  await shoot(visitor, "site-page", `${origin}${ownPage}`);
+  // The public site asks an installation for its state and totals: this one, never the real one.
+  await visitor.route((url) => url.pathname.startsWith("/api/public/") && url.origin !== origin, async (route) => {
+    const answer = await fetch(`${origin}${new URL(route.request().url()).pathname}`);
+    await route.fulfill({ status: answer.status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: await answer.text() });
+  });
   await shoot(visitor, "landing", `${siteOrigin}/`);
   await shoot(visitor, "samples", `${siteOrigin}/samples/`);
 } finally {
