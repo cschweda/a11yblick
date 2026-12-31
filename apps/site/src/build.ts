@@ -1323,7 +1323,7 @@ const security = page(
 ${between.map((b) => `<h3 style="margin-top:1.5rem">${day(b.date)}: ${esc(b.title)}</h3>
 <p class="small">Version ${esc(b.version)}, <a href="${REPO}/commit/${esc(b.fixed)}">commit <code>${esc(b.fixed)}</code></a></p>
 <p><strong>${standing(b.findings)}</strong></p>
-${b.brief.map((text) => `<p>${esc(text)}</p>`).join("\n")}
+${[...b.brief, ...(b.added ? [b.added] : [])].map((text) => `<p>${esc(text)}</p>`).join("\n")}
 <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
 <table data-uncounted="numbered">
 <caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">Findings and mitigations, ${day(b.date)}, outside an audit</caption>

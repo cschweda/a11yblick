@@ -64,6 +64,7 @@ const openSerious = computed(() => stillOpen.value.filter((f) => f.severity === 
         <p class="stamp small muted">Version {{ b.version }}, commit <a :href="commit(b.fixed)" rel="noreferrer" class="mono">{{ b.fixed }}</a>, <AppTime :at="b.fixedAt" /></p>
         <p><strong>{{ standing(b.findings) }}</strong></p>
         <p v-for="text in b.brief" :key="text">{{ text }}</p>
+        <p v-if="b.added">{{ b.added }}</p>
           <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
             <table class="t" data-uncounted="numbered">
               <caption class="sr-only">Findings of {{ day(b.date) }}, outside an audit, and what was done about each</caption>

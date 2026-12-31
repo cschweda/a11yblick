@@ -98,9 +98,9 @@
       "brief": [
         "The project had the code of version 1.0.95 read by OpenAI’s GPT-6.3 Astra, at medium effort, in Codex. It worked on a separate copy, without network access and without access to the project’s other files, its keys or the running installation.",
         "This was a reading of the code and not an attack. The model’s report says that it left out the search for weaknesses that could be exploited, ran no tests, and classified nothing as a confirmed or suspected fault. It is therefore not evidence that no such weakness exists, and it does not take the place of a penetration test by an outside firm, which has not been made.",
-        "The report made three observations. The project checked each by running or reading the code. One was a fault in the scoring rule and was corrected. One was unclear wording and was corrected. The third, that backups leave out the pictures of pages, was already in the documentation.",
-        "Added December 31, 2026: on December 30 the project also asked for a review by the same model of sign-in and of what each level of access may do. The vendor’s safety filter declined the request, in two wordings, so that review was not made. Sign-in was tested by the project itself: its thirteenth audit is about that."
+        "The report made three observations. The project checked each by running or reading the code. One was a fault in the scoring rule and was corrected. One was unclear wording and was corrected. The third, that backups leave out the pictures of pages, was already in the documentation."
       ],
+      "added": "Added December 31, 2026: on December 30 the project also asked for a review by the same model of sign-in and of what each level of access may do. The vendor’s safety filter declined the request, in two wordings, so that review was not made. Sign-in was tested by the project itself: its thirteenth audit is about that.",
       "findings": [
         {
           "id": "01",

@@ -112,6 +112,11 @@ describe("the security audits", () => {
     for (const b of between) {
       expect(b.fixed, b.id).toMatch(/^[0-9a-f]{7,40}$/);
       expect(b.brief.join(" ").split(/\s+/).length, b.id).toBeLessThanOrEqual(170);
+      if (b.added !== undefined) {
+        expect(b.added, b.id).toMatch(/^Added [A-Z][a-z]+ \d{1,2}, \d{4}: /);
+        expect(b.added.split(/\s+/).length, b.id).toBeLessThanOrEqual(80);
+        expect(readme).toContain(b.added);
+      }
       expect(new Set(b.findings.map((f) => f.id)).size).toBe(b.findings.length);
       for (const f of b.findings) {
         expect(["Critical", "High", "Medium", "Low", "Informational"], f.id).toContain(f.severity);
