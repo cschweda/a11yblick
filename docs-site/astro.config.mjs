@@ -34,7 +34,7 @@ export default defineConfig({
         { label: "Understand a score", items: ["scores/how-it-is-made", "scores/what-100-means", "scores/which-level", "scores/what-is-not-tested", "scores/when-it-changes"] },
         { label: "Use it", items: ["use/for-editors", "use/scans", "use/third-party", "use/files", "use/reports"] },
         { label: "Accounts", items: ["accounts/levels", "accounts/signing-in"] },
-        { label: "Look something up", items: ["reference/questions", "reference/evidence", "reference/security", "reference/words"] },
+        { label: "Look something up", items: ["lookup/questions", "lookup/evidence", "lookup/security", "lookup/words"] },
         { label: "How it works inside", badge: TECH, items: ["develop/architecture", "develop/engines", "develop/formula", "develop/public-api"] },
         { label: "Test from a terminal or a pipeline", badge: TECH, items: ["develop/command-line", "develop/pull-requests"] },
         { label: "Run your own", badge: TECH, items: ["run/install", "run/updating", "run/backups", "run/firewalls", "run/upkeep", "run/monitoring", "run/troubleshooting", "run/without-the-maintainer"] },
