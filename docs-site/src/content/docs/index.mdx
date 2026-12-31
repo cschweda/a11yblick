@@ -1,0 +1,34 @@
+---
+title: a11yblick, explained
+description: How to use, understand, check and run a11yblick, the free and open-source accessibility scanner for websites.
+template: splash
+hero:
+  tagline: a11yblick tests every page of a website against WCAG 2.1 Levels A and AA, and says in plain words what fails and how to fix it.
+---
+
+import Doors from "../../components/Doors.astro";
+import HumanNote from "../../components/HumanNote.astro";
+
+## Find the pages for your work
+
+These pages use no technical terms without explaining them.
+
+<Doors doors={[
+  { href: "/start/for-managers/", title: "Managers", text: "What the number means, what to ask, and what it cannot tell you." },
+  { href: "/start/for-auditors/", title: "Auditors and lawyers", text: "What is recorded, how a result can be checked, and the limits, stated plainly." },
+  { href: "/use/for-editors/", title: "Content editors", text: "Find what is yours to fix, fix it, and confirm that the fix worked." },
+  { href: "/reference/questions/", title: "Anyone with a question", text: "Short answers to what people ask most." },
+]} />
+
+## The technical part
+
+For web developers and server administrators.
+
+<Doors doors={[
+  { href: "/develop/architecture/", title: "How it works inside", text: "The parts, the two engines, the formula, and how untrusted pages are contained." },
+  { href: "/develop/command-line/", title: "Test from a terminal", text: "Scan one page or a whole site, with JSON results." },
+  { href: "/develop/pull-requests/", title: "Check a pull request", text: "List only the failures that a change adds, before it goes live." },
+  { href: "/run/install/", title: "Run your own", text: "Docker Compose on one Linux server. Free, under the MIT license." },
+]} />
+
+<HumanNote />

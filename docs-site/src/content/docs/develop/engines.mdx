@@ -1,0 +1,48 @@
+---
+title: The engines, and how they are merged
+description: Alfa and axe-core run on every page; how disagreement is resolved, and how accuracy is measured.
+---
+
+import { config, coverage, proof, human, int, CURRENT_FORMULA } from "../../../facts.ts";
+
+## Three engines, two of them scored
+
+| Engine | Version | Part |
+|---|---|---|
+| Alfa (Siteimprove) | {proof.engines.alfa} | Scored |
+| axe-core (Deque) | {proof.engines.axe} | Scored |
+| Equal Access (IBM) | {proof.engines.ibm} | Cross-check. It never makes a check pass or fail. What only it reports goes to Needs review |
+
+The versions are those of the measurement of {proof.countedOn}.
+
+## The merge rule
+
+Findings are matched when they concern the same element and the same check. The policy is a **union**: a failure from either scored engine counts.
+
+| Alfa | axe-core | Result |
+|---|---|---|
+| Fail | Fail | Fail: both agree |
+| Fail | Pass, or no rule | Fail: Alfa only |
+| Pass, or no rule | Fail | Fail: axe-core only |
+| Fail | Cannot tell | Fail: axe-core unsure |
+| Cannot tell | Fail | Fail: Alfa unsure |
+| Cannot tell | Anything but fail | Needs review |
+| Pass | Cannot tell | Needs review |
+| Pass | Pass | Pass |
+
+Two exceptions keep the union accurate:
+
+- **Low-trust rules.** A rule that fails W3C test cases which should pass is marked low-trust. Alone, it can only ask a question.
+- **W3C exceptions.** Where an engine fails an element that the W3C's own rule for the same check passes, the W3C's rule decides. The list is in `rule-map/exceptions.json`, with a reason for each.
+
+## Two checks of its own
+
+They can only add failures: an image whose only description is its file name, and a page that sets only one of text color and background color.
+
+## How accuracy is measured
+
+- **{int(proof.act.run)} W3C ACT test cases**, run before each release. [The results](/start/for-auditors/#how-accurate-the-tests-are) are published with every miss.
+- **{proof.traps.total} trap pages**, each built with a known condition. {proof.traps.held} give the expected result.
+- **{proof.recorded.pages} recorded real pages**, scanned {proof.recorded.runsEach} times each. {proof.recorded.identical} give identical results every time.
+
+A change in scoring output fails the build until the results are accepted with a written reason.

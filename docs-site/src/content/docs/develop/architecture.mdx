@@ -1,0 +1,52 @@
+---
+title: Architecture
+description: The parts of a11yblick, what runs where, and how untrusted pages are contained.
+---
+
+## The parts
+
+```
+ Browser ──HTTPS──▶ Caddy or Nginx ──▶ web (Nuxt 4)
+                                        │  accounts.db (web only)
+                                        ▼
+                              SQLite, WAL (shared volume)
+                                        ▲
+                                        │
+                              worker (no keys)
+                               └─ Chromium, sandboxed
+                                        │ all traffic
+                                        ▼
+                              egress-proxy ──▶ internet
+```
+
+| Part | What it does |
+|---|---|
+| `apps/web` | Nuxt 4 and Nuxt UI: the screens, the API, accounts, and the only holder of secrets |
+| `apps/worker` | Scheduler, crawler and scan runner |
+| `apps/egress-proxy` | The worker's only way out. It resolves DNS itself, connects only to the address it checked, and refuses non-public ones |
+| `packages/scan-core` | Page stabilization, both engines, merging, fingerprints and the score |
+| `packages/db` | SQLite through `node:sqlite`, migrations, issue life cycle, queue and ledger |
+| `packages/cli` | [The command line](/develop/command-line/) |
+
+It is a pnpm workspace in TypeScript on Node 24, and runs as Docker Compose services on one server. No outside database or queue is needed.
+
+## How a page is scanned
+
+1. Chromium opens the page through the egress proxy.
+2. The scanner waits until the page stops changing. A page that never does is `unstable` and is not scored.
+3. Firewall challenges, error pages and sign-in pages are recognized and set aside.
+4. Alfa and axe-core run on the rendered DOM.
+5. Their results are mapped to WCAG criteria and [merged](/develop/engines/).
+6. IBM's checker runs as a cross-check, after the score is settled.
+7. Snippets are redacted, and the result is stored with the version of every part.
+
+## Containing untrusted pages
+
+Every scanned page runs its own JavaScript on the server. So:
+
+- **No keys in the worker.** Secrets are only in the web container.
+- **Chromium's sandbox is on.** The worker proves it before taking a scan, and refuses to start otherwise. Its container drops every capability and has a read-only file system.
+- **An internal-only network.** The worker has no route out but the proxy, which defeats DNS rebinding by pinning the address it vetted.
+- **Accounts are out of reach**, in a second database on a volume that only the web container mounts.
+
+[The design document](https://github.com/cschweda/a11yblick/blob/main/docs/design.md) has every decision and its reason.

@@ -1,0 +1,31 @@
+---
+title: What 100 means, and why 99.9
+description: When a site shows 100, and everything that holds a score at 99.9.
+---
+
+import HumanNote from "../../../components/HumanNote.astro";
+
+**100 means that nothing is left to do** in a11yblick. If anything at all is open, the score is 99.9 at most.
+
+## What holds a score below 100
+
+- **A failure**, even one among many thousands of checks
+- **A question** that no person has settled, or that a person judged to be a failure
+- **A page that could not be read**, for example because it did not load or a firewall blocked it
+- **A test that did not finish** on a page
+- **A pop-up or cookie box** in front of a page that made the rest of it unavailable
+- **Pages beyond the scan's limits**, so that part of the site was not visited
+- **No completed scan of the whole site** yet
+- **Third-party content** that nobody has fixed or passed with a note
+
+The site's overview names what is open and links to it.
+
+## Why both engines can show 100 and the site 99.9
+
+Each engine's own figure covers only what that engine tested and decided by itself. The site's score also counts what waits for a person, and what neither engine could read.
+
+## What 100 does not mean
+
+It does not mean that the site is free of barriers. It means that the automated tests found no counted failure on the pages that were read, and that each question they raised was settled.
+
+<HumanNote />

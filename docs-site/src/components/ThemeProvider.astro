@@ -1,0 +1,8 @@
+{/* Dark for everyone; light is the reader's own choice, as in the app and on a11yblick.com. */}
+<script is:inline>
+  (() => {
+    let kept = null;
+    try { kept = localStorage.getItem("starlight-theme"); } catch {}
+    document.documentElement.dataset.theme = kept === "light" ? "light" : "dark";
+  })();
+</script>

@@ -50,7 +50,7 @@ export default defineNuxtConfig({
     experimental: { asyncContext: false },
   },
   // Read by pages: the address of the project's own site, linked in the bar at the end of every screen, the version a printed sheet names, and the commit it was built from.
-  runtimeConfig: { public: { version: config.instance.version, commit: newestCommit("%H"), committedAt: newestCommit("%cI"), what: config.instance.what, notFiles: config.instance.notFiles, homepage: config.instance.homepage, repository: config.instance.repository, sourceBranch: config.instance.sourceBranch } },
+  runtimeConfig: { public: { version: config.instance.version, commit: newestCommit("%H"), committedAt: newestCommit("%cI"), what: config.instance.what, notFiles: config.instance.notFiles, homepage: config.instance.homepage, homepageDocs: config.instance.homepageDocs, repository: config.instance.repository, sourceBranch: config.instance.sourceBranch } },
   typescript: { strict: true },
   // One issue, one page and one scan stand under their site too (/sites/library/issues/12), so that every address says
   // which site it is about. The addresses without it lead there (app/middleware/site.global.ts).

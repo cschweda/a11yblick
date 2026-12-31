@@ -1,0 +1,14 @@
+---
+import EditLink from "virtual:starlight/components/EditLink";
+import Pagination from "virtual:starlight/components/Pagination";
+import config from "../../../a11yblick.config.ts";
+const { homepage, homepageApp, homepageHelp, repository, version } = config.instance;
+---
+
+<footer class="docs-foot">
+  <EditLink />
+  <Pagination />
+  <p><strong>Questions, concerns, bugs, or access:</strong> file a ticket with {homepageHelp}. {config.notices.help}</p>
+  <p>Automated tests detect some accessibility faults, not all of them. A score is not a determination that a site conforms to WCAG or complies with any law. A person must evaluate what automated tests cannot.</p>
+  <p>a11yblick {version} is free and open source, under the MIT license. It is changed and improved often. <a href={`${homepage}whats-new/`}>What’s new</a> · <a href={`${homepageApp}status`}>Status</a> · <a href={`${homepage}security/`}>Security audits</a> · <a href={repository}>Source code</a>. This site sets no cookies, and its search runs in the reader’s own browser.</p>
+</footer>

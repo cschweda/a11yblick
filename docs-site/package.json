@@ -1,0 +1,23 @@
+{
+  "name": "a11yblick-docs",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "docs.a11yblick.com: the documentation of a11yblick. Outside the pnpm workspace on purpose, so that none of its packages reaches the app.",
+  "scripts": {
+    "pages": "node scripts/pages.ts",
+    "dev": "npm run pages && astro dev",
+    "build": "npm run pages && astro build && node scripts/after.ts"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "7.4.0",
+    "@astrojs/starlight": "0.43.4",
+    "astro": "7.5.7",
+    "sharp": "0.35.6"
+  },
+  "overrides": {
+    "css-what": "8.1.0",
+    "css-select": "7.0.0",
+    "domutils": "4.1.2"
+  }
+}

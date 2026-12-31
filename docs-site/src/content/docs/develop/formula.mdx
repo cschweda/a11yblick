@@ -1,0 +1,40 @@
+---
+title: The formula
+description: The exact scoring rule, every earlier version, and the same results under each.
+---
+
+import { CURRENT_FORMULA, FORMULAS, FORMULA_EXAMPLES, FORMULA_EXAMPLE_NOTE, FORMULA_WHY, formulaDay } from "../../../facts.ts";
+
+## The current rule
+
+The unit is a pair: one page and one WCAG 2.1 A or AA success criterion.
+
+```
+score = passed / (passed + failed + waiting) × 100
+```
+
+It is rounded to one decimal place. It is capped at 99.9 while [anything is open](/scores/what-100-means/).
+
+- **Passed**: at least one check applied, none failed, and no question is open.
+- **Failed**: at least one merged finding failed, and is not marked a false positive.
+- **Waiting**: nothing failed, and a question is not yet judged a pass.
+- **In no figure**: nothing applied; or no engine passed the pair and a person settled every question about it.
+
+A site's score pools the pairs of all its pages, so a page with few criteria cannot move it much. It is not an average of page scores, nor of the two engines.
+
+## Every version
+
+{FORMULAS.map((f) => <><h3 id={`formula-${f.id}`}>Formula {f.id}, {formulaDay(f.since)}</h3><p>{f.rule}</p><p><strong>Why:</strong> {f.why}</p></>)}
+
+## The same results under each
+
+<table>
+  <thead><tr><th scope="col">Results</th>{FORMULAS.map((f) => <th scope="col">Formula {f.id}</th>)}</tr></thead>
+  <tbody>{FORMULA_EXAMPLES.map((e) => <tr><td>{e.name}</td>{FORMULAS.map((f) => <td>{f.score(e.tally).toFixed(1)}</td>)}</tr>)}</tbody>
+</table>
+
+{FORMULA_EXAMPLE_NOTE}
+
+## Why versions exist
+
+{FORMULA_WHY.map((w) => <><h3>{w.title}</h3><p>{w.text}</p></>)}

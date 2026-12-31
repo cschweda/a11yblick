@@ -1,0 +1,57 @@
+---
+title: For auditors and lawyers
+description: What a11yblick records, how a result can be checked, what a person can change, and what it does not establish.
+---
+
+import { config, coverage, proof, human, int, CURRENT_FORMULA } from "../../../facts.ts";
+import HumanNote from "../../../components/HumanNote.astro";
+
+## What a result establishes
+
+A result states what named versions of published tests reported about a named page at a recorded time. It states nothing else.
+
+A score is **not** a determination that a site conforms to WCAG, and **not** an opinion on whether it complies with any law. An organization that scans its own websites is not an independent assessor.
+
+<HumanNote />
+
+## What is recorded
+
+For each page of each scan, a11yblick records the address, the date and time, the versions of the tests, the outcome for each WCAG 2.1 A and AA requirement, and which checks failed. Entries go into a **ledger** in which each entry carries a fingerprint of the entry before it. A later change to an entry breaks that chain and is reported.
+
+The ledger is tamper-evident, not tamper-proof: a person who controls the server could write the whole record anew. [What is kept as evidence](/reference/evidence/) explains the safeguards and this limit.
+
+## What a person can change
+
+| Decision by a person | Effect on the score | What is kept |
+|---|---|---|
+| Answers a question the tests raised: this passes | The check no longer waits. It counts as passed only if a test passed it. | Who, when, what was decided, and the reason given |
+| Answers it: this is a failure | The check stays not passed, and the site cannot show 100. | The same |
+| Marks a reported failure as a false positive (admins and superadmins) | It no longer counts as a failure. | Who, when and why |
+| Passes content from another supplier | It no longer holds the score below 100. | Who, when, and a required note |
+
+None of these decisions is hidden. The **Manual approvals** page of each site lists what was approved, by whom, when and why.
+
+## How to check a result yourself
+
+1. Open the page that was tested. Public websites are open to anyone.
+2. Run the same engines. Both are free: [Alfa](https://github.com/Siteimprove/alfa) and [axe-core](https://github.com/dequelabs/axe-core).
+3. Compare what they report with the record. A page may have changed since; the record gives the date and time.
+
+## How accurate the tests are
+
+The W3C publishes test pages with an expected result for each. a11yblick runs its engines on {int(proof.act.run)} of them. Counted on {proof.countedOn}:
+
+| Engine | Test pages it has a rule for | Correct | Could not tell | Fault missed | False alarm |
+|---|---:|---:|---:|---:|---:|
+| Alfa | {int(proof.act.alfa.cases)} | {int(proof.act.alfa.correct)} | {proof.act.alfa.couldNotTell} | {proof.act.alfa.missed} | {proof.act.alfa.falsePositives} |
+| axe-core | {int(proof.act.axe.cases)} | {int(proof.act.axe.correct)} | {proof.act.axe.couldNotTell} | {proof.act.axe.missed} | {proof.act.axe.falsePositives} |
+
+## What has not been shown
+
+- The software has been tested for security by its own project, with the help of AI models, and not by an outside firm.
+- It is maintained by one person.
+- [The project's own list](https://a11yblick.com/questions/#open) names what has not yet been demonstrated.
+
+## What to ask for
+
+Ask for an account at the [Auditor level](/accounts/levels/). It opens every site, report, setting and record, and can change nothing. Reports can be printed, and lists can be downloaded as spreadsheets that carry the date and time.

@@ -14,7 +14,8 @@ export interface BarLink {
   href: string;
 }
 /** What stands after the version, the last commit and the status. */
-export const barLinks = (homepage: string, repository: string, security = `${homepage}security/`): BarLink[] => [
+export const barLinks = (homepage: string, docs: string, repository: string, security = `${homepage}security/`): BarLink[] => [
+  { label: "Documentation", href: docs },
   { label: "Changelog", href: `${homepage}whats-new/` },
   { label: "Security", href: security },
   { label: "GitHub", href: repository },

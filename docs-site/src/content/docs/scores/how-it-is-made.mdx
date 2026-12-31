@@ -1,0 +1,53 @@
+---
+title: How a score is made
+description: The score in plain words, with a worked example.
+---
+
+import { config, coverage, proof, human, int, CURRENT_FORMULA } from "../../../facts.ts";
+import HumanNote from "../../../components/HumanNote.astro";
+
+export const passed = 940, failed = 20, waiting = 40;
+export const score = (passed / (passed + failed + waiting)) * 100;
+
+## In one sentence
+
+The score is the share of the checks on a site that are **confirmed as passed**.
+
+## What one check is
+
+WCAG 2.1 has separate requirements, called success criteria. One of them says that pictures need a text description. Another says that text needs enough contrast with its background.
+
+One page tested against one of these requirements is **one check**. A page that the tests cover with 15 requirements therefore gives 15 checks.
+
+## Each check ends in one of three ways
+
+| Result | Meaning | Effect |
+|---|---|---|
+| **Passed** | A test applied, nothing failed, and no question is open | Raises the score |
+| **Failed** | At least one engine found a fault, and it counts | Lowers the score |
+| **Waiting** | A test could not decide, and a person has to | Lowers the score until it is settled |
+
+A check that applies to nothing on the page, such as a video requirement on a page with no video, is not counted.
+
+## A worked example
+
+A site has {int(passed + failed + waiting)} checks: {passed} passed, {failed} failed and {waiting} wait for a person.
+
+> {passed} ÷ ({passed} + {failed} + {waiting}) = {score.toFixed(1)}
+
+The score is **{score.toFixed(1)}**. When the {waiting} questions are settled, and the {failed} failures repaired and scanned again, it can reach 100.
+
+## Why a waiting check lowers the score
+
+If open questions were left out, a site with 1 open question and a site with 2,000 would show the same score. The score would then hide how much work is left.
+
+## What is never in the score
+
+- Files, such as PDFs
+- The content of third-party pages that a site only links to
+- Advice that WCAG 2.1 A and AA do not require
+- WCAG's strictest level, AAA, and requirements that exist only in WCAG 2.2
+
+<HumanNote />
+
+**Next:** [What 100 means, and why 99.9](/scores/what-100-means/). Developers can read [the exact formula](/develop/formula/).

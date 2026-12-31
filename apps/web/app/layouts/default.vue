@@ -5,7 +5,7 @@ const route = useRoute();
 const colorMode = useColorMode();
 const { announcement, start } = useLive();
 const help = useHelp();
-const { homepage } = useRuntimeConfig().public;
+const { homepage, homepageDocs } = useRuntimeConfig().public;
 // An editor or an auditor whose access ends within a week is told so on every page.
 const endsSoon = computed(() => Boolean(me.value?.user.accessUntil && Date.parse(me.value.user.accessUntil) - Date.now() < 7 * 86_400_000));
 const siteNames = useState<Record<number, string>>("site-names", () => ({}));
@@ -60,6 +60,7 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
           <!-- Signed in, it is at the end of the page: this row is full. -->
           <li v-if="!me"><NuxtLink to="/built" :aria-current="here('/built') ? 'page' : undefined">How this was built</NuxtLink></li>
           <li v-if="me"><NuxtLink to="/security" :aria-current="here('/security') ? 'page' : undefined">Security</NuxtLink></li>
+          <li><a :href="homepageDocs">Documentation</a></li>
         </ul>
       </nav>
       <div v-if="!me" class="who">
@@ -96,7 +97,7 @@ const here = (prefix: string) => (prefix === "/" ? route.path === "/" || route.p
     <footer class="foot">
       <p>Automated checks find some accessibility problems, not all of them. The score counts what two rule engines can test on the pages that were scanned; it is not a statement about the whole site, and a person still has to check what a machine cannot.</p>
       <HelpDesk />
-      <p><template v-if="me"><NuxtLink to="/verification">Score verification</NuxtLink> · <NuxtLink to="/technical">Technical details</NuxtLink> · </template><NuxtLink v-if="me" to="/built">How this was built</NuxtLink><a v-else :href="`${homepage}built/`">How this was built</a> · <a :href="homepage">About a11yblick</a></p>
+      <p><template v-if="me"><NuxtLink to="/verification">Score verification</NuxtLink> · <NuxtLink to="/technical">Technical details</NuxtLink> · </template><NuxtLink v-if="me" to="/built">How this was built</NuxtLink><a v-else :href="`${homepage}built/`">How this was built</a> · <a :href="homepageDocs">Documentation</a> · <a :href="homepage">About a11yblick</a></p>
     </footer>
     <BottomBar />
     <div class="sr-only" role="status" aria-live="polite">{{ announcement }}</div>

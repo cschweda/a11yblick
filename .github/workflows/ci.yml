@@ -68,6 +68,25 @@ jobs:
           overwrite: true
           retention-days: 7
 
+  # docs.a11yblick.com, built the way Netlify builds it: with its own packages
+  # and none of the workspace's. A link within it that leads nowhere fails it.
+  docs:
+    name: Documentation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: docs-site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: docs-site/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
   # The one check that counts. It runs whatever became of the parts, and a
   # part that failed, was stopped or left nothing fails it.
   gates:

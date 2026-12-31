@@ -4,6 +4,7 @@ node_modules
 **/node_modules
 corpus
 docs
+docs-site
 reference
 recordings
 scan-output

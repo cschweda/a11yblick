@@ -1,0 +1,69 @@
+---
+title: A tour of the screens
+description: What each main screen of a11yblick shows, with pictures.
+---
+
+import Shot from "../../../components/Shot.astro";
+import HumanNote from "../../../components/HumanNote.astro";
+import sites from "../../../../../.github/assets/screens/sites.png";
+import overview from "../../../../../.github/assets/screens/overview.png";
+import issue from "../../../../../.github/assets/screens/issue.png";
+import review from "../../../../../.github/assets/screens/review.png";
+import others from "../../../../../.github/assets/screens/others.png";
+import files from "../../../../../.github/assets/screens/files.png";
+import approvals from "../../../../../.github/assets/screens/approvals.png";
+import report from "../../../../../.github/assets/screens/report.png";
+
+The pictures show invented websites, scanned for demonstration. Select a picture to see it larger.
+
+<HumanNote />
+
+## Sites
+
+The first screen after signing in. Each website has a card with its score, its history and what is left to do.
+
+<Shot src={sites} alt="The Sites screen: a card for each website, with a picture of its home page, its score and its trend" caption="One card for each website." />
+
+## One site
+
+The score, the checks behind it, when the site was last scanned and when it will be scanned next. **Scan now** starts a scan at once.
+
+<Shot src={overview} alt="A site's overview: the score set large, the number of pages read, and what waits for a person" caption="A site's overview." />
+
+## One issue
+
+What is wrong, why it matters, how to fix it, and every page it is on. **Scan its pages again** confirms a repair.
+
+<Shot src={issue} alt="One issue: what is wrong, how to fix it, and the addresses of its pages" caption="An issue, with its explanation and its pages." />
+
+## Needs review
+
+Questions that software can raise and cannot answer, such as whether text over a photograph can be read. A person decides.
+
+<Shot src={review} alt="Needs review: a list of questions, each with a way to record a decision" caption="Questions that wait for a person." />
+
+## Third-party content
+
+Maps, dashboards, videos and forms from other suppliers, each with the page of the site it is on.
+
+<Shot src={others} alt="Third-party content: a list of items with the page each is on and whether it was tested" caption="Content from other suppliers, listed apart." />
+
+## Files
+
+The PDF, Word, Excel and PowerPoint files that the pages link to, with a grade for each where grading is connected.
+
+<Shot src={files} alt="Files: how many files have each grade from A to F, above the list of files" caption="Files and their grades. They are not in the score." />
+
+## Manual approvals
+
+Each decision that a person made, with the reason, the name and the date.
+
+<Shot src={approvals} alt="Manual approvals: one row for each decision, with the reason, who decided and when" caption="Decisions made by people." />
+
+## The audit report
+
+A report to print or to save as a PDF, with a top sheet to sign.
+
+<Shot src={report} alt="The audit report: a top sheet with the site, the standard, the scan and the score" caption="The printed report." />
+
+More examples that open and can be explored are at [Sample reports](https://a11yblick.com/samples/).

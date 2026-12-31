@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.109",
+  version: "1.0.110",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -305,6 +305,8 @@ export const instance = {
   notFiles: { text: "It scores web pages and websites. The files that pages link to are listed, and are never in the score. To check one file, use", name: "audit.icjia.app", url: "https://audit.icjia.app/" },
   /** Where the name and mark in the header lead: the project's home page. */
   homepage: "https://a11yblick.com/",
+    /** The documentation (docs-site), linked from the app and from the project's site. */
+    homepageDocs: "https://docs.a11yblick.com/",
   /** The installation whose version and status stand in the bar on a11yblick.com. `netlify.toml` passes them on, so that a visitor's browser asks nobody else (apps/web/test/bar.test.ts checks that both name the same one). */
   homepageApp: "https://app.a11yblick.com/",
   /**

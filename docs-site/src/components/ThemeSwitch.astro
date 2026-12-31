@@ -1,0 +1,13 @@
+<button type="button" class="docs-theme" data-theme-switch>Light</button>
+<script>
+  // One button that names what it changes to, as on a11yblick.com.
+  const buttons = document.querySelectorAll<HTMLButtonElement>("[data-theme-switch]");
+  const root = document.documentElement;
+  const say = () => buttons.forEach((b) => (b.textContent = root.dataset.theme === "light" ? "Dark" : "Light"));
+  buttons.forEach((b) => b.addEventListener("click", () => {
+    root.dataset.theme = root.dataset.theme === "light" ? "dark" : "light";
+    try { localStorage.setItem("starlight-theme", root.dataset.theme); } catch {}
+    say();
+  }));
+  say();
+</script>

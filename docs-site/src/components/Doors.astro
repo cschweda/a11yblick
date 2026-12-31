@@ -1,0 +1,7 @@
+---
+interface Props { doors: { href: string; title: string; text: string }[] }
+---
+
+<ul class="doors not-content">
+  {Astro.props.doors.map((d) => <li><a href={d.href}><strong>{d.title}</strong><span>{d.text}</span></a></li>)}
+</ul>
