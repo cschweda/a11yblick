@@ -1041,6 +1041,48 @@ export function issueRescanPages(db: Db, issueId: number): { siteId: number; url
   return { siteId: issue.site_id, urls: rows.map((row) => row.url) };
 }
 
+/**
+ * The site's pages that a pasted list names (design §6.3): whole addresses, or
+ * the part after the site's name, in any order and with anything between them.
+ * An address counts with and without its last slash, and without what follows
+ * a #, because that is how people copy them. What is no page of this site is
+ * said back, never scanned: a scan would add it to the site's pages.
+ */
+export function pagesNamed(db: Db, siteId: number, pasted: string): { urls: string[]; setAside: string[]; unknown: string[] } {
+  const site = db.prepare("select base_url from sites where id = ?").get(siteId) as { base_url: string } | undefined;
+  if (!site) return { urls: [], setAside: [], unknown: [] };
+  const plain = (url: string) => url.replace(/#.*$/s, "").replace(/\/(?=$|\?)/, "");
+  const known = new Map<string, { url: string; set_aside_at: string | null; latest_status: string | null }[]>();
+  for (const page of db.prepare("select url, set_aside_at, latest_status from pages where site_id = ? order by url").all(siteId) as { url: string; set_aside_at: string | null; latest_status: string | null }[]) known.set(plain(page.url), [...(known.get(plain(page.url)) ?? []), page]);
+  const find = (word: string) => {
+    // On a site that is a folder of another, a path may be written from the site's own start.
+    for (const written of word.startsWith("/") ? [word, `${site.base_url.replace(/\/$/, "")}${word}`] : [word]) {
+      if (!URL.canParse(written, site.base_url)) continue;
+      const url = new URL(written, site.base_url).href;
+      const same = known.get(plain(url)) ?? [];
+      // Stored with and without the slash: the one written, if a scan has read it, else the one that was read.
+      const read = same.filter((p) => p.latest_status === "scanned");
+      const page = read.find((p) => p.url === url) ?? read[0] ?? same.find((p) => p.url === url) ?? same[0];
+      if (page) return page;
+    }
+    return null;
+  };
+  const found = { urls: new Set<string>(), setAside: new Set<string>(), unknown: new Set<string>() };
+  const take = (page: { url: string; set_aside_at: string | null }) => (page.set_aside_at ? found.setAside : found.urls).add(page.url);
+  for (const word of pasted.split(/\s+/).filter(Boolean)) {
+    const whole = find(word);
+    if (whole) take(whole);
+    // An address may hold a comma; if it is none as it stands, what is between the commas and quotes is looked at.
+    else
+      for (const part of word.split(/[,;"'<>]+/).filter(Boolean)) {
+        const page = find(part);
+        if (page) take(page);
+        else found.unknown.add(part);
+      }
+  }
+  return { urls: [...found.urls], setAside: [...found.setAside], unknown: [...found.unknown] };
+}
+
 // -------------------------------------------------------------------- pages
 
 export interface PageRow {

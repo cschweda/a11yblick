@@ -25,6 +25,7 @@ const STATUSES = ["scanned", "unstable", "failed", "blocked", "gone", "redirecte
 <template>
   <div>
     <SiteHead :site="data.site" title="Pages" :files="[{ to: csv, label: 'Download this list' }]" />
+    <RescanMany v-if="data.canEdit" :site-id="data.site.id" @asked="asked" />
     <div class="filters">
       <FilterSelect name="status" label="Status" all="Any" :options="[{ value: 'unread', label: 'Could not be read (in no score)' }, { value: 'covered', label: 'Not fully tested: a box was in front' }, { value: 'unfinished', label: 'A test did not finish' }, { value: 'set-aside', label: 'Set aside by an admin' }, ...STATUSES.map((s) => ({ value: s, label: stateOf(s).word }))]" />
       <FilterSearch label="Address contains" />

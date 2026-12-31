@@ -6,6 +6,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.104] - 2026-12-31
+
+### Added
+
+- **Scan several pages again, from a pasted list.** A site's Pages screen has a box, for editors and admins, that takes up to 500 page addresses and scans them again as one scan. An address may be whole or only the part after the site's name, with or without its last slash. Only pages the site already has are scanned: any other line is said back and stays in the box.
+
 ## [1.0.103] - 2026-12-31
 
 ### Added
