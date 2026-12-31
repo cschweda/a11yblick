@@ -116,7 +116,7 @@ With Caddy: `dc logs caddy | tail -50`. Renewal needs port 80 open from the inte
 
 ### Someone is locked out
 
-Five wrong passwords in a row lock that account for 15 minutes, and longer each time after. It ends by itself. For a forgotten password, a superadmin makes a link with which the person chooses a new one (**Admin → People → Change → Make a link for a new password**). It works once, for a day. If no superadmin can sign in: `dc exec web a11yblick admin reset-password --email …` prints such a link.
+Five wrong passwords in a row lock that account for 15 minutes, and longer each time after. It ends by itself. For a forgotten password, where email is set up, “Forgot your password?” on the sign-in page sends a link to the account’s own address (three a day; not to an account whose phone was never connected; Admin → People shows how often it was asked for). Otherwise a superadmin makes a link with which the person chooses a new one (**Admin → People → Change → Make a link for a new password**). It works once, for a day. If no superadmin can sign in: `dc exec web a11yblick admin reset-password --email …` prints such a link.
 
 ### Someone lost the phone they sign in with
 
@@ -132,9 +132,9 @@ Make sure first that the request really comes from that person: until they have 
 
 Everyone sets up two-step sign-in within 72 hours of getting an account. After that the password alone signs nobody in. A superadmin makes a link for a new password (**Admin → People → Change → Make a link for a new password**); from its use there are 72 hours again. If no superadmin can sign in: `dc exec web a11yblick admin reset-password --email …`.
 
-### “The password of … no longer works: 100 wrong codes”
+### “The password of … no longer works: 20 wrong codes”
 
-Somebody typed that person’s right password with a wrong code 100 times in 30 days. The password is known to somebody else. Nobody got in with it: the code was never right. Tell the person, by telephone or face to face, make a link for a new password as above, and tell them to change that password wherever else they use it.
+Somebody typed that person’s right password with a wrong code 20 times in 30 days. The password is known to somebody else. Nobody got in with it: the code was never right. Tell the person, by telephone or face to face, make a link for a new password as above, and tell them to change that password wherever else they use it.
 
 ### Someone got an email about their own account
 

@@ -11,6 +11,8 @@ export interface Me {
 export const useMe = () => useState<Me | null>("me", () => null);
 /** The name of this instance's help desk, if it names one: the only contact that is then shown. */
 export const useHelp = () => useState<string | null>("help", () => null);
+/** Whether this instance sends email: a link for a new password can then be asked for on the sign-in page. */
+export const useMailSetUp = () => useState<boolean>("mail-set-up", () => false);
 /** What is said after "file a ticket with ...": the installation's own words, or the usual ones. */
 export const useHelpNote = () => useState<string>("help-note", () => "");
 /** The instance's time zone: every time in the app is shown in it, the same on the server and in the browser. */

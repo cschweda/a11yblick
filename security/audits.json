@@ -2,6 +2,48 @@
   "note": "Security audits of a11yblick, newest first. The README, the app's Security page and a11yblick.com/security/ are all written from this file (pnpm audits:sync). \"account\" is each audit in plain words: what was found, what was fixed, what was accepted or is still open, and what the whole app was worth on that day. It is written for that audit alone; \"since\" records a later change. Add an audit at the top; never edit an old one except to record a later fix. \"fixedAt\" is the time of the commit named in \"fixed\".",
   "between": [
     {
+      "id": "2026-12-31-forgotten",
+      "date": "2026-12-31",
+      "title": "The link for a forgotten password, asked for on the sign-in page",
+      "version": "1.0.108",
+      "fixed": "33f8755f",
+      "fixedAt": "2026-12-31T18:12:47Z",
+      "brief": [
+        "Version 1.0.108 lets a person who has forgotten a password ask for a link on the sign-in page. It can be used without signing in, so it was attacked on a local copy before its release. No attack obtained a link, opened an account or showed whether an address has one.",
+        "The link is sent only to the address of the account. Signing in still needs a code from the person’s authenticator app, and an account without one gets no link. A request that claimed to come from another website still produced a link to the right one. Known and unknown addresses got the same answer in the same time, 0.21 milliseconds. Of 5,000 requests sent together, three produced an email, which is the limit for an account in a day.",
+        "Two weaknesses of the design were corrected before the release, and one limit was accepted. The running instance was not attacked."
+      ],
+      "findings": [
+        {
+          "id": "01",
+          "severity": "Medium",
+          "title": "A new link would have given new guesses at the code",
+          "finding": "After a set number of wrong codes a password stops working. A link made by a superadmin starts that count again. If a link that was asked for had done the same, somebody who could read a person’s email could have gone on guessing codes. The first correction was incomplete: the count also starts again when the limit is reached. An automated review of the code found that. No released version had either.",
+          "mitigation": "A link that was asked for leaves the count as it is. Once wrong codes have ended a password, no such link is made or works until a superadmin has made a link for that person. A test reaches the limit and checks both.",
+          "status": "Fixed",
+          "where": "packages/db/src/auth.ts"
+        },
+        {
+          "id": "02",
+          "severity": "Low",
+          "title": "One network could have used up every place in the queue",
+          "finding": "Requests wait a moment before they are worked on, and there are 50 places. One sender could have held them all, so that nobody else’s request was worked on. No released version had this.",
+          "mitigation": "One network has no more than five places at a time. Somebody who controls many networks could still fill the queue for as long as they go on; a superadmin can make a link meanwhile.",
+          "status": "Mitigated",
+          "where": "apps/web/server/utils/forgotten.ts"
+        },
+        {
+          "id": "03",
+          "severity": "Informational",
+          "title": "Anybody can cause three emails a day to a person who has an account",
+          "finding": "Whoever knows the address of an account can ask for links for it. The person then receives up to three emails in a day, and cannot ask for a further link on that day.",
+          "mitigation": "The three links that were sent work, for an hour each. The present password goes on working, and a superadmin can make another link. The email says to do nothing if somebody else asked. The person sees on their account page how often a new password was asked for, and whoever manages the account sees it as well.",
+          "status": "Accepted",
+          "where": "packages/db/src/auth.ts"
+        }
+      ]
+    },
+    {
       "id": "2026-12-30-score-attempts",
       "date": "2026-12-30",
       "title": "Attempts by an AI model from a different vendor to make a score too high",

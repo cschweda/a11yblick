@@ -7,6 +7,7 @@
 // "What's new" page is CHANGELOG.md: nothing here is typed twice.
 import { ACCOUNT, addendumTitle, BRIEF, fixedIn, standing } from "../../../security/account.ts";
 import type { Account, Addendum, Between } from "../../../security/account.ts";
+import { TWO_STEP_RULE } from "../../../security/two-step.ts";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -1317,6 +1318,12 @@ const security = page(
 <p>In the first part of an audit (the “red team”), the code is examined as an attacker would examine it, and each weakness is recorded. In the second (the “blue team”), each finding is corrected, mitigated or accepted with a reason, and where practicable a test is added that fails on the earlier code. To report a vulnerability, see <a href="${src("SECURITY.md")}">SECURITY.md</a>.</p>
 </div>
 </div>
+<section aria-labelledby="two-step-rule" style="padding:1rem 0 2rem">
+<h2 id="two-step-rule">${esc(TWO_STEP_RULE.title)}</h2>
+<p class="lede" style="margin-top:1rem">${esc(TWO_STEP_RULE.lead)}</p>
+${TWO_STEP_RULE.points.map((p) => `<p>${esc(p)}</p>`).join("\n")}
+<p>${esc(TWO_STEP_RULE.limit)}</p>
+</section>
 <section aria-labelledby="between-h" style="padding:1rem 0 2rem">
 <h2 id="between-h">Security fixes between audits</h2>
 <p>Faults found outside a red team and blue team audit, for example by an automated review of new code, with what was done about each and where it stands.</p>

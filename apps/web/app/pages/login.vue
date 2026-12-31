@@ -10,6 +10,7 @@ const asked = ref(false);
 const backup = ref(false);
 const codeBox = ref<{ focus(): void } | null>(null);
 const help = useHelp();
+const mail = useMailSetUp();
 const error = ref("");
 const busy = ref(false);
 const errorBox = ref<HTMLElement | null>(null);
@@ -73,6 +74,7 @@ function startAgain() {
           <input id="password" v-model="password" class="inp full" type="password" autocomplete="current-password" required />
         </div>
         <div><UButton type="submit" size="lg" :disabled="busy">Sign in</UButton></div>
+        <p v-if="mail"><a href="/forgot">Forgot your password?</a></p>
         </template>
         <template v-else>
           <div class="field">
@@ -88,7 +90,7 @@ function startAgain() {
           </div>
           <p class="hint">Lost your phone and the backup codes? {{ help ? `File a ticket with ${help}.` : "Ask a superadmin to turn off two-step sign-in for you." }}</p>
         </template>
-        <p v-if="!asked" class="hint">Accounts are made by invitation. {{ help ? `To ask for access, or for a new password, file a ticket with ${help}.` : "If you have forgotten your password, ask a superadmin for a link to choose a new one." }}</p>
+        <p v-if="!asked" class="hint">Accounts are made by invitation. {{ help ? `To ask for access${mail ? "" : ", or for a new password"}, file a ticket with ${help}.` : mail ? "" : "If you have forgotten your password, ask a superadmin for a link to choose a new one." }}</p>
       </form>
     </div>
   </div>

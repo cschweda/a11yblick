@@ -1,4 +1,5 @@
 import { helpDesk, helpNote } from "../../server/utils/help";
+import { mailConfigured } from "../../server/utils/mail";
 
 // The signed-in user and the instance's time zone come with the page.
 export default defineNuxtPlugin(() => {
@@ -10,6 +11,7 @@ export default defineNuxtPlugin(() => {
   useSiteNames().value = (event?.context.siteNames as Record<number, string> | undefined) ?? {};
   useHelp().value = helpDesk();
   useHelpNote().value = helpNote();
+  useMailSetUp().value = mailConfigured();
   // The instance's own zone is the one schedules run in; a person may read times in another.
   const own = process.env.TZ || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   useInstanceTimeZone().value = own;

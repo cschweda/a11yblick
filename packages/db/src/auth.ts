@@ -438,7 +438,7 @@ export async function setPassword(db: Db, userId: number, password: string, opti
   const hash = await hashPassword(password);
   transaction(db, () => {
     if (options.keepSession && sessionAlive(db, options.keepSession)?.id !== userId) throw new Error("The password was not changed: this session has ended. Sign in again.");
-    db.prepare("update users set password_hash = ?, password_changed_at = ? where id = ?").run(hash, iso(), userId);
+    db.prepare("update users set password_hash = ?, password_changed_at = ?, password_ended_at = null where id = ?").run(hash, iso(), userId);
     forgetWrongCodes(db, userId);
     db.prepare("delete from login_state where email = ?").run(user.email);
     endAllSessions(db, userId, options.keepSession ? { except: options.keepSession.id } : {});
@@ -780,7 +780,7 @@ export async function login(db: Db, input: { email: string; password: string; ip
       if (right && wrongCode(db, account.id, now)) {
         // Somebody who knows this password has been guessing codes for days. It stops working for good, as a password
         // nobody knows would: the owner gets a link for a new one. Who is signed in stays so.
-        db.prepare("update users set password_hash = ? where id = ?").run(nobodys, account.id);
+        db.prepare("update users set password_hash = ?, password_ended_at = ? where id = ?").run(nobodys, at, account.id);
         forgetWrongCodes(db, account.id);
         audit(db, { userId: account.id, actor: email, action: "account.password-ended", detail: { reason: "too many wrong codes after the right password" }, ip });
         db.prepare("insert into notices (at, kind, message) values (?, 'lockout', ?)").run(at, `The password of ${email} no longer works: ${config.accounts.twoStep.wrongCodesMost} wrong codes were typed after it in ${config.accounts.twoStep.wrongCodesDays} days, so somebody else may know it. Make a link for a new password under Admin → People, once the request is known to come from its owner.`);
@@ -980,10 +980,53 @@ export function resetLink(db: Db, input: { userId: number; by: number | null }, 
   return { token, expiresAt };
 }
 
+/** Did too many wrong codes end this password? Then only a link that a superadmin, or the server, made gives a new one. */
+const passwordEnded = (db: Db, userId: number): boolean => Boolean(db.prepare("select 1 from users where id = ? and password_ended_at is not null").get(userId));
+
+/**
+ * Somebody on the sign-in page asks for such a link. Null: none is made,
+ * because there is no such account, it is shut, it has had its links for the
+ * day, or it has no second step: the link alone would then open it.
+ * An earlier link stays good, or anybody could end the one its owner has.
+ */
+export function askReset(db: Db, input: { email: string }, now: Date = new Date()): { userId: number; email: string; token: string; expiresAt: string; timeZone: string | null; /** the last one of the day */ last: boolean; /** where it is counted */ ask: number } | null {
+  const { linkMinutes, aDay, keptDays } = config.accounts.forgotten;
+  return transaction(db, () => {
+    const found = db.prepare("select id from users where email = ?").get(input.email.trim().toLowerCase()) as { id: number } | undefined;
+    const user = found && getUser(db, found.id);
+    if (!user) return null;
+    // Counted before anything is refused: the owner sees every time that was worked on, not only those that sent an email.
+    const dayAgo = iso(new Date(now.getTime() - 86_400_000));
+    db.prepare("delete from password_asks where last_at < ?").run(iso(new Date(now.getTime() - keptDays * 86_400_000)));
+    let ask = (db.prepare("select id from password_asks where user_id = ? and first_at > ? order by id desc limit 1").get(user.id, dayAgo) as { id: number } | undefined)?.id;
+    if (ask) db.prepare("update password_asks set times = times + 1, last_at = ? where id = ?").run(iso(now), ask);
+    else ask = Number(db.prepare("insert into password_asks (user_id, first_at, last_at) values (?, ?, ?)").run(user.id, iso(now), iso(now)).lastInsertRowid);
+    if (shut(user, now) || user.two_step !== 1 || passwordEnded(db, user.id)) return null;
+    const lately = db.prepare("select count(*) as n from password_resets where user_id = ? and asked = 1 and created_at > ?").get(user.id, dayAgo) as { n: number };
+    if (lately.n >= aDay) return null;
+    const token = newToken();
+    const expiresAt = iso(new Date(now.getTime() + linkMinutes * 60_000));
+    db.prepare("insert into password_resets (token_hash, user_id, created_by, created_at, expires_at, asked) values (?, ?, null, ?, ?, 1)").run(sha256(token), user.id, iso(now), expiresAt);
+    return { userId: user.id, email: user.email, token, expiresAt, timeZone: user.time_zone, last: lately.n + 1 >= aDay, ask };
+  });
+}
+
+/** The email with the link went out. */
+export function askEmailed(db: Db, ask: number): void {
+  db.prepare("update password_asks set emails = emails + 1 where id = ?").run(ask);
+}
+
+export interface PasswordAsk { id: number; first_at: string; last_at: string; times: number; emails: number }
+
+/** When a new password was asked for on the sign-in page for this account, newest first. */
+export function passwordAsks(db: Db, userId: number, now: Date = new Date()): PasswordAsk[] {
+  return db.prepare("select id, first_at, last_at, times, emails from password_asks where user_id = ? and last_at >= ? order by id desc").all(userId, iso(new Date(now.getTime() - config.accounts.forgotten.keptDays * 86_400_000))) as unknown as PasswordAsk[];
+}
+
 /** Whose password this link may change, if it still works. */
 export function resetFor(db: Db, token: string | undefined | null, now: Date = new Date()): User | null {
   if (!token || token.length > 200) return null;
-  const row = db.prepare("select user_id, created_by from password_resets where token_hash = ? and ended_at is null and expires_at > ?").get(sha256(token), iso(now)) as { user_id: number; created_by: number | null } | undefined;
+  const row = db.prepare("select user_id, created_by, asked from password_resets where token_hash = ? and ended_at is null and expires_at > ?").get(sha256(token), iso(now)) as { user_id: number; created_by: number | null; asked: number } | undefined;
   if (!row) return null;
   // Good only while the person who made it is still a superadmin who can sign in, as an invitation is.
   if (row.created_by !== null) {
@@ -991,6 +1034,8 @@ export function resetFor(db: Db, token: string | undefined | null, now: Date = n
     if (!maker || shut(maker, now) || maker.role !== "superadmin") return null;
   }
   const user = getUser(db, row.user_id);
+  // One that was asked for proves the mailbox and no more. Without a second step, that would be all there is.
+  if (row.asked && (user?.two_step !== 1 || passwordEnded(db, row.user_id))) return null;
   return user && !shut(user, now) ? user : null;
 }
 
@@ -1009,9 +1054,14 @@ export async function resetPassword(db: Db, token: string, password: string, now
   return transaction(db, () => {
     const user = resetFor(db, token, now);
     if (!user || user.id !== first.id) throw new Error(RESET_INVALID);
+    const asked = (db.prepare("select asked from password_resets where token_hash = ?").get(sha256(token)) as { asked: number }).asked === 1;
     endResets(db, user.id, iso(now));
     db.prepare("update users set password_hash = ?, password_changed_at = ? where id = ?").run(hash, iso(now), user.id);
-    forgetWrongCodes(db, user.id);
+    // Whoever reads the mailbox could otherwise go on guessing codes, with a new link each time the guesses run out.
+    if (!asked) {
+      forgetWrongCodes(db, user.id);
+      db.prepare("update users set password_ended_at = null where id = ?").run(user.id);
+    }
     // Whoever has not set up two-step sign-in gets the time for it again: a superadmin has just vouched for them with the link.
     if (user.two_step !== 1) openSetup(db, user.id, now);
     db.prepare("delete from login_state where email = ?").run(user.email);

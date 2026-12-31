@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
       const mine = auth.mayManage(session.user.role, u.role);
       const daysLeft = u.access_until === null ? null : Math.max(0, Math.ceil((Date.parse(u.access_until) - Date.parse(now)) / 86_400_000));
       // How an account somebody may not manage signs in is not theirs to know.
-      return { ...u, ...(mine ? {} : { two_step: null, two_step_by: null, locked_until: null, sessions: null }), mine, ended: auth.accessEnded(u), daysLeft };
+      return { ...u, ...(mine ? {} : { two_step: null, two_step_by: null, locked_until: null, sessions: null }), asked: mine ? (auth.passwordAsks(accounts, u.id)[0] ?? null) : null, mine, ended: auth.accessEnded(u), daysLeft };
     }),
     invitations: auth.listInvitations(accounts).map((i) => ({ ...i, site_ids: JSON.parse(i.site_ids) as number[], mine: auth.mayManage(session.user.role, i.role), status: i.accepted_at ? "accepted" : i.revoked_at ? "revoked" : i.expires_at <= now ? "expired" : "waiting" })),
     sites,

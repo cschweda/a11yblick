@@ -6,6 +6,18 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.108] - 2026-12-31
+
+### Added
+
+- **“Forgot your password?” on the sign-in page.** Where email is set up, a person can ask for a link to choose a new password. It is sent to the address of the account and to no other, works once, for an hour, and signing in still needs the code from the phone. The answer on the screen is the same whether or not the address has an account. Asking changes nothing: the present password works until the link is used. No link is sent to an account whose phone was never connected, or whose access has ended, and no more than three a day to any.
+- **Password requests are counted for the owner of the account.** Your account shows when a new password was asked for on the sign-in page, how many times, and how many emails were sent, for 90 days. Admin → People shows the newest count beside each person, to those who may manage that account. No network address is kept with a request, and nothing is kept for an address that has no account.
+- **The Security page states the rule on two-step sign-in:** it is required of everybody at every level, without exception. The rule itself is not new.
+
+### Changed
+
+- **Wrong codes end a password sooner:** after 20 wrong codes in 30 days, each typed after the right password, where it was 100. That password then no longer signs in, and a superadmin makes a link for a new one. The 30 days stay: a shorter time would begin the count again sooner and allow more guesses.
+
 ## [1.0.107] - 2026-12-31
 
 ### Changed

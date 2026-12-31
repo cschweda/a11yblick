@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.107",
+  version: "1.0.108",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -860,8 +860,10 @@ export const accounts = {
      * Wrong codes after the right password, within `wrongCodesDays`, after
      * which that password stops working and a new one has to be chosen with a
      * link. The lock on failed sign-ins only slows a guesser who never stops.
+     * To be stricter, lower the number, not the days: with fewer days the
+     * count begins again sooner, and a guesser has more tries.
      */
-    wrongCodesMost: 100,
+    wrongCodesMost: 20,
     wrongCodesDays: 30,
     /** Backup codes given when it is turned on, each good for one sign-in. */
     backupCodes: 10,
@@ -879,6 +881,18 @@ export const accounts = {
   confirmedMinutes: 10,
   /** A link to choose a new password works for this long, and once. */
   passwordResetHours: 24,
+  /** The same link, asked for on the sign-in page and sent to the account's own address. Only where email is set up. */
+  forgotten: {
+    linkMinutes: 60,
+    /** For one account in 24 hours. None ends another: somebody else's asking must not end the link its owner has. */
+    aDay: 3,
+    /** Requests that wait for their turn, a second or two each. More are dropped, with the same answer. */
+    waitingMost: 50,
+    /** The same for one network, so that nobody can take all the turns. */
+    waitingFromOne: 5,
+    /** How long the count of requests for an account is kept and shown. */
+    keptDays: 90,
+  },
   /** An invitation link works for this long. */
   invitationDays: 7,
   /**
