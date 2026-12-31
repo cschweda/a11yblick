@@ -1074,19 +1074,26 @@ describe("roles", () => {
       expect((await call(`/api/sites/${siteA}/settings`, { as, method: "PUT", body: { name: "Renamed" } })).status).toBe(403);
     }
     expect((await call(`/api/sites/${siteA}/check`, { as: who.viewer, method: "POST", body: { url: "https://a.example.org/" } })).status).toBe(403);
-    // A full scan, now or on a schedule, is an admin's; so is the first scan, which reads every page whatever it is called.
+    // An editor starts any scan, the first and a full one too; a schedule and a rebuild are an admin's; an auditor starts nothing.
     const scanAs = async (as: Who, type: string) => (await call(`/api/sites/${siteA}/scan`, { as, method: "POST", body: { type } })).status;
     const plan = async (as: Who, schedules: unknown) => (await call(`/api/sites/${siteA}/settings`, { as, method: "PUT", body: { schedules } })).status;
     const kept = db.prepare("select schedules from sites where id = ?").get(siteA) as { schedules: string };
-    for (const as of [who.viewer, who.editor]) expect(await scanAs(as, "full")).toBe(403);
-    expect(await scanAs(who.viewer, "incremental")).toBe(403);
+    const asked = () => db.prepare("select count(*) as n from scan_requests").get();
+    const before = asked();
+    const ofPage = Number(db.prepare("insert into pages (site_id, url, first_seen, last_seen) values (?, 'https://a.example.org/again/', '2026-01-01', '2026-01-01')").run(siteA).lastInsertRowid);
+    for (const type of ["full", "incremental", "urls"]) expect(await scanAs(who.viewer, type), type).toBe(403);
+    for (const [path, body] of [[`sites/${siteA}/rescan`, { pages: "https://a.example.org/again/" }], [`pages/${ofPage}/rescan`, {}], [`sites/${siteA}/resume`, {}], [`sites/${siteA}/cancel`, { what: "queued" }]] as const) expect((await call(`/api/${path}`, { as: who.viewer, method: "POST", body })).status, path).toBe(403);
+    for (const as of [who.viewer, who.editor]) expect((await call(`/api/sites/${siteA}/rebuild`, { as, method: "POST", body: {} })).status).toBe(403);
+    db.prepare("delete from pages where id = ?").run(ofPage);
+    expect(asked()).toEqual(before);
+    expect(await (await call(`/sites/${siteA}`, { as: who.editor })).text()).toContain("Scan now (full)");
+    expect(await (await call(`/sites/${siteA}`, { as: who.viewer })).text()).not.toContain("Scan now (full)");
     // No setting is an editor's, whatever it is.
     for (const as of [who.viewer, who.editor]) expect(await plan(as, { incremental: { every: "day", hour: 2 } })).toBe(403);
     expect(await plan(who.admin, { full: { every: "week", hour: 3, weekday: 6 } })).toBe(200);
     db.prepare("update sites set schedules = ? where id = ?").run(kept.schedules, siteA);
-    const whole = db.prepare("select count(*) as n from scans where site_id = ? and type = 'full' and state = 'completed'").get(siteA) as { n: number };
-    expect(await scanAs(who.editor, "incremental")).toBe(whole.n ? 200 : 403);
-    expect(await scanAs(who.admin, "full")).toBe(200);
+    expect(await scanAs(who.editor, "incremental")).toBe(200);
+    expect(await scanAs(who.editor, "full")).toBe(200);
     // A scan that waits has no scan of its own yet: Status counts it and names it, to those who may see the site.
     const queue = (await (await call("/api/status", { as: who.editor })).json()) as { queue: { queued: number }; waiting: { siteId: number }[] };
     expect(queue.queue.queued).toBe(1);
@@ -1094,6 +1101,30 @@ describe("roles", () => {
     expect((await call(`/api/sites/${siteA}/settings`, { as: who.admin, method: "PUT", body: { name: "Site A, renamed" } })).status).toBe(200);
     expect(db.prepare("select name from sites where id = ?").get(siteA)).toEqual({ name: "Site A, renamed" });
     expect((await call(`/api/sites/${siteA}/scan`, { as: who.editor, method: "POST", body: { type: "urls", urls: ["https://a.example.org/"] } })).status).toBe(200);
+  });
+
+  it("an auditor can change nothing and start nothing, at any address the app has", async () => {
+    // Read from the source, so that an address added later is tried too. Only what concerns the person's own sign-in is left out.
+    const api = join(web, "server/api");
+    const routes = (readdirSync(api, { recursive: true }) as string[]).filter((f) => /\.(post|put|patch|delete)\.ts$/.test(f) && !f.startsWith("auth/")).sort();
+    expect(routes.length).toBeGreaterThan(30);
+    // Nothing outside these folders answers to more than reading: a file that names no method answers to all.
+    expect((readdirSync(api, { recursive: true }) as string[]).filter((f) => f.endsWith(".ts") && !/\.(get|post|put|patch|delete)\.ts$/.test(f)).sort()).toEqual(["auth/invitation.ts", "auth/reset.ts", "auth/setup.ts", "auth/two-step.ts"]);
+    const scan = Number(db.prepare("insert into scans (site_id, type, trigger, state, versions, engine_versions, rule_map_version, formula_version, started_at, finished_at) values (?, 'full', 'user', 'cancelled', '{}', 'alfa 1 / axe 1', '1', '1', '2026-12-01', '2026-12-01')").run(siteA).lastInsertRowid);
+    const page = Number(db.prepare("insert into pages (site_id, url, first_seen, last_seen) values (?, 'https://a.example.org/locked/', '2026-01-01', '2026-01-01')").run(siteA).lastInsertRowid);
+    const issue = Number(db.prepare("insert into issues (site_id, fingerprint, check_id, criteria, scored, state, first_seen_scan, last_seen_scan) values (?, 'locked-1', 'image-alt', '[\"1.1.1\"]', 1, 'open', ?, ?)").run(siteA, scan, scan).lastInsertRowid);
+    const item = Number(db.prepare("insert into review_items (site_id, page_id, fingerprint, check_id, node_path, snippet, agreement, criteria, first_seen_scan, last_seen_scan) values (?, ?, 'locked-2', 'image-alt', '/html[1]', '<img>', 'axe-only', '[\"1.1.1\"]', ?, ?)").run(siteA, page, scan, scan).lastInsertRowid);
+    const standing = () => JSON.stringify([db.prepare("select * from sites order by id").all(), ...["scan_requests", "spot_checks", "issues", "review_items", "pages", "elsewhere"].map((t) => db.prepare(`select * from ${t} order by id`).all()), ...["users", "invitations", "notes"].map((t) => accounts.prepare(`select count(*) as n from ${t}`).get())]);
+    const before = standing();
+    for (const route of routes) {
+      const [, path, method] = /^(.*?)(?:\/index)?\.(\w+)\.ts$/.exec(route)!;
+      const id = path!.startsWith("pages/") ? page : path!.startsWith("issues/") ? issue : path!.startsWith("review/") ? item : siteA;
+      const answer = await call(`/api/${path!.replace("[id]", String(id)).replace(/\[\w+\]/, "1")}`, { as: who.viewer, method: method!.toUpperCase(), body: {} });
+      // Comparing the ledger with its own hashes again is reading: it is what an auditor is there to do, and it changes nothing.
+      expect(answer.status, route).toBe(route === "admin/ledger/verify.post.ts" ? 200 : 403);
+    }
+    expect(standing()).toBe(before);
+    for (const [table, id] of [["review_items", item], ["issues", issue], ["pages", page], ["scans", scan]] as const) db.prepare(`delete from ${table} where id = ?`).run(id);
   });
 
   it("a pasted list scans again only pages the site has, for those who may change it", async () => {
