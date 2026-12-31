@@ -75,6 +75,7 @@ onBeforeUnmount(() => stopRebuild?.());
 
 const total = computed(() => o.value.score.passed + o.value.score.failed + o.value.score.waiting);
 const history = computed(() => o.value.trend.map((p) => ({ at: p.at, score: p.score, tools: p.versionChange })));
+const atLine = ref<number | null>(null);
 const markers = computed(() => o.value.trend.map((p, i) => (p.versionChange ? i : -1)).filter((i) => i >= 0));
 // The newest of each kind: a person's decisions, however many, never push a change of the rule out of the list.
 const changes = computed(() => {
@@ -122,8 +123,8 @@ const reviewRows = computed(() => Object.entries(o.value.reviewByLabel).filter((
           <p v-if="o.score.score !== null && o.engineFigures.alfa.score !== o.engineFigures.axe.score" class="differ"><strong>The engines differ.</strong> axe-core alone: {{ fmtScore(o.engineFigures.axe.score) }}. Alfa alone: {{ fmtScore(o.engineFigures.alfa.score) }}. <NuxtLink :to="{ path: `${sitePath(id)}/engines`, query: { engine: o.engineFigures.alfa.failed >= o.engineFigures.axe.failed ? 'alfa' : 'axe', outcome: 'failed' } }">See each check, what the other engine said, and what the score counts it as</NuxtLink>.</p>
           <div style="margin-top: 1.75rem; max-width: 40rem">
             <h3 class="label">The score over time</h3>
-            <TrendLine :points="o.trend" :markers="markers" :height="84" figures />
-            <ScoreLines :points="history" open />
+            <TrendLine :points="o.trend" :markers="markers" :height="84" figures :line-names="lineNames(history.map((p) => p.tools))" @line="atLine = $event" />
+            <ScoreLines :points="history" open :at="atLine" />
             <p class="small muted" style="margin-top: 0.4rem">One dot for each time the score was settled, oldest to newest.</p>
           </div>
       </section>

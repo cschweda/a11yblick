@@ -8,6 +8,10 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [1.0.111] - 2026-12-31
 
+### Added
+
+- **Pointing at a numbered dotted line on a score graph marks its explanation in the list below,** while the pointer is on it, and names the change directly under the graph, also where the list is folded. On a touch screen, tap the line. On the overview of a site, the public summary and each site’s own summary page.
+
 ### Changed
 
 - **Editors can start a full scan** of the sites they are given, as they already could a scan of what changed or of chosen pages, so that they see how the content they published does. Rebuilding a site, setting its schedule and cancelling a scan that runs still need the admin level. Auditors can start neither a scan nor a rebuild, as before.
