@@ -24,7 +24,8 @@ export const addendumTitle = (a: Addendum, findings: { id: string }[]): string =
 /** The commit that holds the fix of this finding: the addendum's own for one that it added. */
 export const fixedIn = (audit: { fixed: string | null; addendum?: Addendum }, id: string): string | undefined => (audit.addendum && Number(id) >= Number(audit.addendum.first) ? audit.addendum.fixed : (audit.fixed ?? undefined));
 /** Security faults found and corrected outside an audit, with what was done about each. */
-export interface Between<F> { id: string; date: string; title: string; version: string; fixed: string; fixedAt: string; brief: string[]; findings: F[] }
+/** `added`: something said later, with its date. The brief stays as it was written. */
+export interface Between<F> { id: string; date: string; title: string; version: string; fixed: string; fixedAt: string; brief: string[]; added?: string; findings: F[] }
 /** Where each finding stands, counted, those not fixed by number. */
 export function standing(findings: { id: string; status: string }[]): string {
   const of = (status: string) => findings.filter((f) => f.status === status);

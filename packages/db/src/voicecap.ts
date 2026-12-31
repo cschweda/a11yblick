@@ -22,7 +22,11 @@ export interface ReadPage {
   firstLines: string[];
   /** what Voicecap flagged in what was said */
   problems: number;
+  /** what a person who reviewed what was said decided, as Voicecap records it; null when nobody has */
+  review: Review | null;
 }
+
+export type Review = "reviewed" | "issue" | "fixed";
 
 /** How the pages were chosen, when the report read a sample of a large site. */
 export interface Sample {
@@ -68,6 +72,14 @@ export function pageKey(address: string, base?: string): string | null {
   let end = url.pathname.length;
   while (end > 0 && url.pathname[end - 1] === "/") end--;
   return `${url.host}${url.pathname.slice(0, end)}${url.search}`;
+}
+
+/** The report's own words for a decision. One about words that have changed since is none about these. */
+function reviewOf(chips: unknown): Review | null {
+  if (!Array.isArray(chips) || chips.includes("Changed since review")) return null;
+  if (chips.includes("Issue found")) return "issue";
+  if (chips.includes("Fixed")) return "fixed";
+  return chips.some((c) => typeof c === "string" && (c === "Reviewed, no issues" || /^Checked by .+: not an issue$/.test(c))) ? "reviewed" : null;
 }
 
 /** The kinds of page a sample may have before the rest are left out. */
@@ -129,6 +141,7 @@ export function parseReading(report: unknown): Reading | null {
       lines: { read: count(spoken.read), headings: count(spoken.headings), tab: count(spoken.tab) },
       firstLines: (Array.isArray(p.firstLines) ? p.firstLines : []).slice(0, 5).map((line) => text(line)).filter((line) => line !== null),
       problems: Array.isArray(p.flags) ? p.flags.length : 0,
+      review: reviewOf(p.review),
     });
   }
   return { address: site.href, screenReader: text(r.screenReader, 40) ?? "A screen reader", madeAt: text(record(r.generated).at, 40) ?? "", copyNote: text(r.readCopyNote), sample: sampleOf(r), unsampled: r.sample === null || r.sample === undefined, pages: [...pages.values()] };
@@ -141,8 +154,8 @@ export function keepReading(db: Db, reading: Reading, from: { url: string; share
     db.prepare("delete from voicecap_pages where address = ?").run(reading.address);
     db.prepare("delete from voicecap_reports where address = ?").run(reading.address);
     db.prepare("insert into voicecap_reports (address, report_url, shared, made_at, screen_reader, copy_note, sample, fetched_at) values (?, ?, ?, ?, ?, ?, ?, ?)").run(reading.address, from.url, from.shared, reading.madeAt, reading.screenReader, reading.copyNote, reading.sample ? JSON.stringify(reading.sample) : reading.unsampled ? "{}" : null, now.toISOString());
-    const add = db.prepare("insert into voicecap_pages (address, page_key, read_on, complete, result, lines, first_lines, problems) values (?, ?, ?, ?, ?, ?, ?, ?)");
-    for (const p of reading.pages) add.run(reading.address, p.key, p.readOn, p.complete ? 1 : 0, p.result, JSON.stringify(p.lines), JSON.stringify(p.firstLines), p.problems);
+    const add = db.prepare("insert into voicecap_pages (address, page_key, read_on, complete, result, lines, first_lines, problems, review) values (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    for (const p of reading.pages) add.run(reading.address, p.key, p.readOn, p.complete ? 1 : 0, p.result, JSON.stringify(p.lines), JSON.stringify(p.firstLines), p.problems, p.review);
     db.exec("commit");
   } catch (error) {
     db.exec("rollback");
@@ -168,6 +181,7 @@ interface Row {
   lines: string;
   first_lines: string;
   problems: number;
+  review: string | null;
   screen_reader: string;
   copy_note: string | null;
   report_url: string;
@@ -188,6 +202,7 @@ function newest(db: Db): (url: string) => PageReading | null {
       lines: { read: count(lines.read), headings: count(lines.headings), tab: count(lines.tab) },
       firstLines: storedTexts(stored(row.first_lines)),
       problems: row.problems,
+      review: row.review === "reviewed" || row.review === "issue" || row.review === "fixed" ? row.review : null,
       screenReader: row.screen_reader,
       copyNote: row.copy_note,
       reportUrl: row.report_url,
@@ -219,6 +234,9 @@ export interface SiteReadings {
   notRead: { id: number; url: string }[];
   notReadCount: number;
   problemPages: number;
+  /** of the pages read to the end, how many a person has reviewed what was said on, and on how many of those an issue stands */
+  reviewed: number;
+  reviewIssues: number;
   first: string | null;
   last: string | null;
   copyNote: string | null;
@@ -247,6 +265,8 @@ export function siteReadings(db: Db, siteId: number): SiteReadings | null {
     notRead: without.slice(0, 20).map(({ id, url }) => ({ id, url })),
     notReadCount: without.length,
     problemPages: read.filter((r) => r.problems > 0).length,
+    reviewed: read.filter((r) => r.complete && r.review !== null).length,
+    reviewIssues: read.filter((r) => r.complete && r.review === "issue").length,
     first: days[0] ?? null,
     last: days.at(-1) ?? null,
     copyNote: read.find((r) => r.copyNote)?.copyNote ?? null,
@@ -256,9 +276,11 @@ export function siteReadings(db: Db, siteId: number): SiteReadings | null {
   };
 }
 
+const REVIEWED: Record<Review, string> = { reviewed: "yes, no issues", issue: "yes, issue found", fixed: "yes, issue fixed" };
+
 /** Every page of the site, and whether a screen reader has read it. `link` says which report addresses may be given: the worker can write to where they are kept. */
 export function exportReadings(db: Db, siteId: number, now: Date = new Date(), link: (address: string) => string | null = (address) => address): Csv {
   const not = siteReadings(db, siteId)?.sample ? "no, not in the sample" : "no";
-  const rows = pagesOf(db, siteId).map(({ url, reading: r }) => (r ? [url, r.complete ? "yes" : "not to the end", r.readOn ?? "", r.screenReader, r.problems, r.lines.read, r.lines.headings, r.lines.tab, r.firstLines.join(" / "), r.copyNote ?? r.result ?? "", link(r.reportUrl) ?? ""] : [url, not, "", "", "", "", "", "", "", "", ""]));
-  return csv(db, siteId, "screen-reader", ["page URL", "read by a screen reader", "read on", "screen reader", "problems Voicecap flagged", "lines spoken reading through", "lines spoken by heading", "lines spoken by Tab key", "first lines spoken", "note", "Voicecap report"], rows, now);
+  const rows = pagesOf(db, siteId).map(({ url, reading: r }) => (r ? [url, r.complete ? "yes" : "not to the end", r.readOn ?? "", r.screenReader, r.problems, r.lines.read, r.lines.headings, r.lines.tab, r.firstLines.join(" / "), r.copyNote ?? r.result ?? "", link(r.reportUrl) ?? "", r.review ? REVIEWED[r.review] : "no"] : [url, not, "", "", "", "", "", "", "", "", "", ""]));
+  return csv(db, siteId, "screen-reader", ["page URL", "read by a screen reader", "read on", "screen reader", "problems Voicecap flagged", "lines spoken reading through", "lines spoken by heading", "lines spoken by Tab key", "first lines spoken", "note", "Voicecap report", "reviewed by a person"], rows, now);
 }

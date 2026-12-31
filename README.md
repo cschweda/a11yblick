@@ -234,6 +234,8 @@ This was a reading of the code and not an attack. The model’s report says that
 
 The report made three observations. The project checked each by running or reading the code. One was a fault in the scoring rule and was corrected. One was unclear wording and was corrected. The third, that backups leave out the pictures of pages, was already in the documentation.
 
+Added December 31, 2026: on December 30 the project also asked for a review by the same model of sign-in and of what each level of access may do. The vendor’s safety filter declined the request, in two wordings, so that review was not made. Sign-in was tested by the project itself: its thirteenth audit is about that.
+
 | # | Severity | Finding | Mitigation | Status |
 |---|---|---|---|---|
 | 01 | Medium | **A mark by a reviewer could count as a pass that no engine gave.** An admin can mark a reported failure as a false positive, with a written reason. When every failure of a check was marked in this way, the check counted as passed, even where no engine had passed it anywhere on the page. The Trust page said so, but it contradicted the rule that a person’s decision never gives a pass. Released versions had this. No failure had been marked as a false positive on the project’s own installation, so no score there was affected. | Such a check is now in no figure, neither passed nor failed. It counts as passed only where an engine passed it elsewhere on the page. Since version 1.0.101 this holds for older results too. Tests check both cases. | Fixed |

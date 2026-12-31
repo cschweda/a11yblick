@@ -100,6 +100,20 @@ describe("what NVDA said, from Voicecap", () => {
     expect(siteReadings(db, siteId)!.wholeList).toBeNull();
   });
 
+  it("counts a person's review as Voicecap words it, and not one of words that have changed since", () => {
+    const { db, siteId, home } = world();
+    const decided = (...review: unknown[]) => parseReading(report([page("/", { review })]))!.pages[0]!.review;
+    expect([decided("Reviewed, no issues"), decided("Heard live by Pat Lee", "Checked by Pat Lee, 6 October 2026: not an issue"), decided("Issue found"), decided("Fixed")]).toEqual(["reviewed", "reviewed", "issue", "fixed"]);
+    expect([decided(), decided("Heard live by Pat Lee"), decided("Reviewed, no issues", "Changed since review"), decided({}, 7), parseReading(report([page("/", { review: "Fixed" })]))!.pages[0]!.review]).toEqual([null, null, null, null, null]);
+    // Of the pages read to the end only.
+    keepReading(db, parseReading(report([page("/", { review: ["Issue found"] }), page("/about/", { review: ["Reviewed, no issues"], readStopped: "It stopped." })]))!, where);
+    expect(siteReadings(db, siteId)).toMatchObject({ pages: 1, reviewed: 1, reviewIssues: 1 });
+    expect(pageReading(db, home)!.review).toBe("issue");
+    expect([...exportReadings(db, siteId).lines].join("")).toContain("yes, issue found");
+    db.exec("update voicecap_pages set review = 'anything'");
+    expect(siteReadings(db, siteId)!.reviewed).toBe(0);
+  });
+
   it("lists every page of the site with whether NVDA has read it", () => {
     const { db, siteId } = world();
     keepReading(db, parseReading(report([page("/")]))!, where);

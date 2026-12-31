@@ -85,7 +85,7 @@ export function readmeSection(audits: Audit[], between: Between<Finding>[]): str
 
 ${standing(b.findings)}
 
-${b.brief.join("\n\n")}
+${[...b.brief, ...(b.added ? [b.added] : [])].join("\n\n")}
 
 ${table(b.findings)}`);
   const blocks = audits.map((audit, i) => {

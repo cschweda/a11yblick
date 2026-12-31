@@ -125,7 +125,42 @@ ${barLinks("/", REPO).map((l) => `<li><a href="${l.href}">${l.label}</a></li>`).
 </ul>
 </nav>`;
 
+// Search engines cut a title at about 60 characters and a description at about 160 (test/head.test.ts).
+const HOME_TITLE = "a11yblick: open-source website accessibility scanner";
+const HOME_DESCRIPTION = "Tests whole websites against WCAG 2.1 A and AA with Siteimprove’s Alfa and Deque’s axe-core, and reports one score. Free, open source, self-hosted.";
+
+/** What each page is, for search engines and AI tools (schema.org). The project is the author: no person is named. */
+function about(path: string, title: string, description: string): string {
+  const project = { "@type": "Organization", "@id": `${SITE}/#project`, name: "The a11yblick project", url: `${SITE}/`, sameAs: [REPO] };
+  const graph: object[] = [
+    project,
+    { "@type": "WebSite", "@id": `${SITE}/#site`, name: "a11yblick", url: `${SITE}/`, inLanguage: "en", publisher: { "@id": project["@id"] } },
+    { "@type": "WebPage", "@id": `${SITE}${path}`, url: `${SITE}${path}`, name: title, description, inLanguage: "en", isPartOf: { "@id": `${SITE}/#site` }, author: { "@id": project["@id"] }, dateModified: newest[1] },
+  ];
+  if (path === "/")
+    graph.push({
+      "@type": "SoftwareApplication",
+      name: "a11yblick",
+      description,
+      url: `${SITE}/`,
+      image: `${SITE}/og-image.png`,
+      applicationCategory: "DeveloperApplication",
+      operatingSystem: "Linux (Docker)",
+      softwareVersion: config.instance.version,
+      releaseNotes: `${SITE}/whats-new/`,
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      author: { "@id": project["@id"] },
+    });
+  // "<" is escaped so that no text can end the element early.
+  return `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c")}</script>`;
+}
+
+/** Each page's address, title and description, for llms.txt. */
+const described = new Map<string, [string, string]>();
+
 function page(path: string, title: string, description: string, body: string, under: string = path): string {
+  described.set(path, [title, description]);
   // The name at the left is the way home, so the row leaves "Home" to the folded menu.
   const nav = NAV.map(([href, label]) => `<li${href === "/" ? ' class="home"' : ""}><a href="${href}"${href === under ? (under === path ? ' aria-current="page"' : ' aria-current="true"') : ""}>${label}</a></li>`).join("");
   return `<!doctype html>
@@ -135,6 +170,7 @@ function page(path: string, title: string, description: string, body: string, un
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
+<meta name="author" content="The a11yblick project">
 <link rel="canonical" href="${SITE}${path}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
@@ -142,6 +178,7 @@ function page(path: string, title: string, description: string, body: string, un
 <meta property="og:url" content="${SITE}${path}">
 <meta property="og:image" content="${SITE}/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
+${about(path, title, description)}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/archivo-black-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
@@ -488,8 +525,8 @@ const figures = `<section class="figures" id="figures" aria-labelledby="figures-
 
 const home = page(
   "/",
-  "a11yblick: an accessibility scanner for websites, free and open source",
-  `${PITCH} ${NOT_FILES.text} ${NOT_FILES.name}. Free, open source, self-hosted.`,
+  HOME_TITLE,
+  HOME_DESCRIPTION,
   `
 <div class="hero">
 <div class="block">
@@ -1286,7 +1323,7 @@ const security = page(
 ${between.map((b) => `<h3 style="margin-top:1.5rem">${day(b.date)}: ${esc(b.title)}</h3>
 <p class="small">Version ${esc(b.version)}, <a href="${REPO}/commit/${esc(b.fixed)}">commit <code>${esc(b.fixed)}</code></a></p>
 <p><strong>${standing(b.findings)}</strong></p>
-${b.brief.map((text) => `<p>${esc(text)}</p>`).join("\n")}
+${[...b.brief, ...(b.added ? [b.added] : [])].map((text) => `<p>${esc(text)}</p>`).join("\n")}
 <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
 <table data-uncounted="numbered">
 <caption class="label" style="text-align:left;padding:0.75rem 0 0.25rem">Findings and mitigations, ${day(b.date)}, outside an audit</caption>
@@ -1587,7 +1624,7 @@ ${i.occurrences.map((o) => `<tr><th scope="row" style="font-weight:400;overflow-
     `samples/${p.slug}/index.html`,
     page(
       `/samples/${p.slug}/`,
-      `${p.url} · Sample reports · a11yblick`,
+      `${new URL(p.url).pathname}${new URL(p.url).search} · Sample page · a11yblick`,
       `One page of the sample scan: every success criterion tested on it, and every finding.`,
       `${back}
 <p class="label">A page</p>
@@ -1661,5 +1698,26 @@ for (const [file, html] of pages) {
   writeFileSync(`${OUT}${file}`, numberRows(html));
 }
 writeFileSync(`${OUT}robots.txt`, `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
-writeFileSync(`${OUT}sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${NAV.map(([path]) => `  <url><loc>${SITE}${path}</loc></url>`).join("\n")}\n</urlset>\n`);
+// For AI tools (llmstxt.org): what this is, and where each thing is said.
+writeFileSync(
+  `${OUT}llms.txt`,
+  `# a11yblick
+
+> ${PITCH} Free, open source, self-hosted.
+
+- The score is an automated WCAG 2.1 AA score. A score of 100 reports the results of automated tests only: it does not show that a site is accessible or that it meets a law.
+- ${W.human.heading}
+- ${NOT_FILES.text} [${NOT_FILES.name}](${NOT_FILES.url}).
+
+## Pages
+
+${NAV.map(([path, label]) => `- [${label}](${SITE}${path}): ${described.get(path)![1]}`).join("\n")}
+
+## Source
+
+- [Source code](${REPO}): the software, its tests and its documents.
+- [Installation](${REPO}/blob/main/docs/install.md): how to install it with Docker.
+`,
+);
+writeFileSync(`${OUT}sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${NAV.map(([path]) => `  <url><loc>${SITE}${path}</loc><lastmod>${newest[1]}</lastmod></url>`).join("\n")}\n</urlset>\n`);
 console.log(`a11yblick.com: ${pages.length} pages and ${readdirSync(OUT).length} top-level files in apps/site/dist`);
