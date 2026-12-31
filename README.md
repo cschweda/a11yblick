@@ -203,6 +203,22 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 
 Faults found outside a red team and blue team audit, for example by an automated review of new code.
 
+**December 31, 2026: The link for a forgotten password, asked for on the sign-in page** (version 1.0.108, commit `4e0b493e`, committed December 31, 2026 at 18:08 UTC)
+
+3 findings: 1 fixed, 1 mitigated (02), 1 accepted (03), 0 still open.
+
+Version 1.0.108 lets a person who has forgotten a password ask for a link on the sign-in page. It can be used without signing in, so it was attacked on a local copy before its release. No attack obtained a link, opened an account or showed whether an address has one.
+
+The link is sent only to the address of the account. Signing in still needs a code from the person’s authenticator app, and an account without one gets no link. A request that claimed to come from another website still produced a link to the right one. Known and unknown addresses got the same answer in the same time, 0.21 milliseconds. Of 5,000 requests sent together, three produced an email, which is the limit for an account in a day.
+
+Two weaknesses of the design were corrected before the release, and one limit was accepted. The running instance was not attacked.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | Low | **A new link would have given new guesses at the code.** After a set number of wrong codes a password stops working. A link made by a superadmin starts that count again. If a link that was asked for had done the same, somebody who could read a person’s email could have gone on guessing codes. No released version had this. | A link that was asked for leaves the count as it is. A test checks it. | Fixed |
+| 02 | Low | **One network could have used up every place in the queue.** Requests wait a moment before they are worked on, and there are 50 places. One sender could have held them all, so that nobody else’s request was worked on. No released version had this. | One network has no more than five places at a time. Somebody who controls many networks could still fill the queue for as long as they go on; a superadmin can make a link meanwhile. | Mitigated |
+| 03 | Informational | **Anybody can cause three emails a day to a person who has an account.** Whoever knows the address of an account can ask for links for it. The person then receives up to three emails in a day, and cannot ask for a further link on that day. | The three links that were sent work, for an hour each. The present password goes on working, and a superadmin can make another link. The email says to do nothing if somebody else asked. | Accepted |
+
 **December 30, 2026: Attempts by an AI model from a different vendor to make a score too high** (version 1.0.101, commit `f3fb73a5`, committed December 30, 2026 at 22:44 UTC)
 
 8 findings: 7 fixed, 0 mitigated, 1 accepted (08), 0 still open.
