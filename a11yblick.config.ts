@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.105",
+  version: "1.0.106",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -1030,6 +1030,15 @@ export const mail = {
      * web app's own alerts are not limited by it.
      */
     atMostADay: 12,
+  },
+  /** What scans found that is new, emailed to every superadmin when email is set up. */
+  news: {
+    /** Scans that run or wait are let finish first, for one message about them all, but it is held no longer than this after the first of them ended. */
+    waitMinutes: 180,
+    /** Messages a day to each superadmin. What is found after the last is in the first of the next day. */
+    atMostADay: 12,
+    /** Sites named in one message; the rest are counted. */
+    sites: 30,
   },
 } as const;
 

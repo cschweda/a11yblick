@@ -84,3 +84,5 @@ export { notedMatters, noteSubject, reviewNoteId } from "./noted.ts";
 export type { NotedMatter } from "./noted.ts";
 export { filesInAll, ledgerTotals } from "./figures.ts";
 export type { LedgerTotals } from "./figures.ts";
+export { firstEndedAfter, newsBetween, scansGoOn } from "./news.ts";
+export type { SiteNews } from "./news.ts";

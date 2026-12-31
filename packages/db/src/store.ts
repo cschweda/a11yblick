@@ -535,16 +535,17 @@ function storeFindings(db: Db, siteId: number, scanId: number, pageId: number, p
         matched.push([finding, moved]);
       } else {
         const result = db
-          .prepare("insert into occurrences (issue_id, page_id, node_path, snippet, found_by, agreement, criteria, note_id, state, first_seen_scan, last_seen_scan) values (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)")
-          .run(issue.id, pageId, finding.nodePath, finding.snippet, json(finding.foundBy), finding.label, json(finding.criteria), noteId(db, finding), scanId, scanId);
+          .prepare("insert into occurrences (issue_id, page_id, node_path, snippet, found_by, agreement, criteria, note_id, state, first_seen_scan, last_seen_scan, opened_scan) values (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)")
+          .run(issue.id, pageId, finding.nodePath, finding.snippet, json(finding.foundBy), finding.label, json(finding.criteria), noteId(db, finding), scanId, scanId, scanId);
         seen.add(Number(result.lastInsertRowid));
         stored.opened++;
       }
     }
     for (const [finding, occurrence] of matched) {
-      if (occurrence.state === "fixed" && !occurrence.by_update) stored.regressed++;
+      const back = occurrence.state === "fixed" && !occurrence.by_update;
+      if (back) stored.regressed++;
       else stored.stillOpen++;
-      db.prepare("update occurrences set node_path = ?, snippet = ?, found_by = ?, agreement = ?, criteria = ?, note_id = ?, state = 'open', last_seen_scan = ?, fixed_scan = null, by_update = 0 where id = ?").run(
+      db.prepare("update occurrences set node_path = ?, snippet = ?, found_by = ?, agreement = ?, criteria = ?, note_id = ?, state = 'open', last_seen_scan = ?, fixed_scan = null, by_update = 0, opened_scan = coalesce(?, opened_scan) where id = ?").run(
         finding.nodePath,
         finding.snippet,
         json(finding.foundBy),
@@ -552,6 +553,7 @@ function storeFindings(db: Db, siteId: number, scanId: number, pageId: number, p
         json(finding.criteria),
         noteId(db, finding),
         scanId,
+        back ? scanId : null,
         occurrence.id,
       );
       seen.add(occurrence.id);

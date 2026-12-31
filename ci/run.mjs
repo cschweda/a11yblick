@@ -22,6 +22,8 @@ async function previewOf(sha) {
     // Newest first: the first Netlify status is the present one.
     const latest = (await github(`/commits/${sha}/statuses?per_page=100`)).find((s) => s.creator?.login === "netlify[bot]" && /netlify/i.test(s.context));
     if (latest?.state === "success" && /^https:\/\/[\w.-]+\.netlify\.app\/?$/.test(latest.target_url ?? "")) return latest.target_url;
+    // Netlify calls a preview it did not make a success too, and says so in the text alone.
+    if (latest?.state === "success" && /\bcancell?ed\b/i.test(latest.description ?? "")) throw new Error("Netlify made no preview of this commit: nothing that it builds the site from had changed, or a newer commit took its place");
     if (latest?.state === "failure" || latest?.state === "error") throw new Error("Netlify could not build the preview of this commit");
     if (Date.now() > until) throw new Error(`no preview of this commit after ${env.CI_WAIT_MINUTES} minutes`);
     await sleep(10_000);

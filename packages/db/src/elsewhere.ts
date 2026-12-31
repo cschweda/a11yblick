@@ -65,7 +65,7 @@ export function recordElsewhere(db: Db, siteId: number, pageId: number, links: s
   forgetElsewhere(db, pageId);
   if (found.size === 0) return;
   const known = db.prepare("select id from elsewhere where site_id = ? and url = ?");
-  const add = db.prepare("insert into elsewhere (site_id, url) values (?, ?) returning id");
+  const add = db.prepare("insert into elsewhere (site_id, url, found_at) values (?, ?, ?) returning id");
   const link = db.prepare("insert into elsewhere_links (content_id, page_id, how) values (?, ?, ?)");
   let left = config.elsewhere.perSite - (db.prepare("select count(*) as n from elsewhere where site_id = ?").get(siteId) as { n: number }).n;
   for (const [url, how] of found) {
@@ -75,7 +75,7 @@ export function recordElsewhere(db: Db, siteId: number, pageId: number, links: s
       left += Number(db.prepare("delete from elsewhere where site_id = ? and verified_at is null and not exists (select 1 from elsewhere_links l where l.content_id = elsewhere.id)").run(siteId).changes);
     }
     if (!row && left > 0) {
-      row = add.get(siteId, url) as { id: number };
+      row = add.get(siteId, url, new Date().toISOString()) as { id: number };
       left--;
     }
     if (row) link.run(row.id, pageId, how);
