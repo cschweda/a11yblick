@@ -227,7 +227,7 @@ export const instance = {
    * (Status, Can I trust this?), and every package.json carries the same
    * number; a test fails when one differs. Raise it with each deploy.
    */
-  version: "1.0.103",
+  version: "1.0.104",
   /**
    * What a11yblick is, in two sentences, said the same way wherever someone
    * may meet it without knowing: every page of a11yblick.com, the app's
@@ -747,6 +747,8 @@ export const crawl = {
   waitedLongHours: 6,
   /** A rescan of at most this many pages goes ahead of a long scan's pages; a longer list takes turns with it. */
   rescanFirstPages: 25,
+  /** Pages one pasted list may name, on a site's Pages screen, and the characters it may have. */
+  rescanPaste: { pages: 500, characters: 200_000 },
   /** Lists of pages asked for while one waits become one, up to this size; past it the answer is to ask for a full scan. */
   rescanList: { pages: 10_000, kilobytes: 2048 },
   /** Pages listed at most when such a list is opened in place; the rest are on the issue's own screen. */

@@ -1041,6 +1041,48 @@ export function issueRescanPages(db: Db, issueId: number): { siteId: number; url
   return { siteId: issue.site_id, urls: rows.map((row) => row.url) };
 }
 
+/**
+ * The site's pages that a pasted list names (design §6.3): whole addresses, or
+ * the part after the site's name, in any order and with anything between them.
+ * An address counts with and without its last slash, and without what follows
+ * a #, because that is how people copy them. What is no page of this site is
+ * said back, never scanned: a scan would add it to the site's pages.
+ */
+export function pagesNamed(db: Db, siteId: number, pasted: string): { urls: string[]; setAside: string[]; unknown: string[] } {
+  const site = db.prepare("select base_url from sites where id = ?").get(siteId) as { base_url: string } | undefined;
+  if (!site) return { urls: [], setAside: [], unknown: [] };
+  const plain = (url: string) => url.replace(/#.*$/s, "").replace(/\/(?=$|\?)/, "");
+  const known = new Map<string, { url: string; set_aside_at: string | null; latest_status: string | null }[]>();
+  for (const page of db.prepare("select url, set_aside_at, latest_status from pages where site_id = ? order by url").all(siteId) as { url: string; set_aside_at: string | null; latest_status: string | null }[]) known.set(plain(page.url), [...(known.get(plain(page.url)) ?? []), page]);
+  const find = (word: string) => {
+    // On a site that is a folder of another, a path may be written from the site's own start.
+    for (const written of word.startsWith("/") ? [word, `${site.base_url.replace(/\/$/, "")}${word}`] : [word]) {
+      if (!URL.canParse(written, site.base_url)) continue;
+      const url = new URL(written, site.base_url).href;
+      const same = known.get(plain(url)) ?? [];
+      // Stored with and without the slash: the one written, if a scan has read it, else the one that was read.
+      const read = same.filter((p) => p.latest_status === "scanned");
+      const page = read.find((p) => p.url === url) ?? read[0] ?? same.find((p) => p.url === url) ?? same[0];
+      if (page) return page;
+    }
+    return null;
+  };
+  const found = { urls: new Set<string>(), setAside: new Set<string>(), unknown: new Set<string>() };
+  const take = (page: { url: string; set_aside_at: string | null }) => (page.set_aside_at ? found.setAside : found.urls).add(page.url);
+  for (const word of pasted.split(/\s+/).filter(Boolean)) {
+    const whole = find(word);
+    if (whole) take(whole);
+    // An address may hold a comma; if it is none as it stands, what is between the commas and quotes is looked at.
+    else
+      for (const part of word.split(/[,;"'<>]+/).filter(Boolean)) {
+        const page = find(part);
+        if (page) take(page);
+        else found.unknown.add(part);
+      }
+  }
+  return { urls: [...found.urls], setAside: [...found.setAside], unknown: [...found.unknown] };
+}
+
 // -------------------------------------------------------------------- pages
 
 export interface PageRow {
@@ -1091,7 +1133,9 @@ function pageRow(page: Latest, counts: Counting, issues: number, review: number,
   let passed = 0;
   let failed = 0;
   let waiting = 0;
-  for (const [criterion, pair] of Object.entries(page.pairs ?? {})) {
+  // A page that is in no score, such as a second spelling of another, has no figures: what an old scan found on it is not how it stands.
+  const pairs = page.included ? page.pairs : null;
+  for (const [criterion, pair] of Object.entries(pairs ?? {})) {
     const outcome = counts.of(page.pageId, criterion, pair);
     if (outcome === "passed") passed++;
     else if (outcome === "failed") failed++;
@@ -1102,7 +1146,7 @@ function pageRow(page: Latest, counts: Counting, issues: number, review: number,
     url: page.url,
     status: page.status,
     lastScanned: page.scannedAt,
-    pageScore: page.pairs ? ratio(passed, failed, waiting, left) : null,
+    pageScore: pairs ? ratio(passed, failed, waiting, left) : null,
     passedCriteria: passed,
     failedCriteria: failed,
     waitingCriteria: waiting,
@@ -1153,11 +1197,19 @@ function onePageRow(db: Db, siteId: number, pageId: number): PageRow | null {
   return pageRow(page, counting(db, siteId), open.issues, open.review, db.prepare(`${leftByPage()} and page_id = ?`).get(siteId, pageId) !== undefined);
 }
 
-export function pageList(db: Db, siteId: number, filter: PageFilter = {}): { total: number; rows: PageRow[]; all: PageRow[] } {
+/**
+ * The site's pages: those in the score, those a scan could not read, those
+ * not scanned yet and those set aside. An address that scans leave out
+ * (another spelling of a page, or outside what the settings scan), or that
+ * leads to no web page of the site any more, is no page to work on: it is
+ * counted in `leftOut`, and listed only when "left-out" or its status is asked for.
+ */
+export function pageList(db: Db, siteId: number, filter: PageFilter = {}): { total: number; rows: PageRow[]; all: PageRow[]; leftOut: number } {
   const counts = counting(db, siteId);
   const openHere = openOn(db, siteId);
   const unfinished = db.prepare(leftByPage()).all(siteId) as { page_id: number; covered: number; tests: number }[];
   const left = new Set(unfinished.map((r) => r.page_id));
+  const out = (row: PageRow) => PAGE_GONE.has(row.status as never) && row.setAside === null;
   let rows = latestPages(db, siteId).map((page) => {
     const open = openHere(page);
     return pageRow(page, counts, open.issues, open.review, left.has(page.pageId));
@@ -1174,17 +1226,24 @@ export function pageList(db: Db, siteId: number, filter: PageFilter = {}): { tot
     const covered = new Set(unfinished.filter((r) => r.covered).map((r) => r.page_id));
     rows = rows.filter((row) => row.included && covered.has(row.id));
   } else if (filter.status === SET_ASIDE) rows = rows.filter((row) => row.setAside !== null);
+  else if (filter.status === "left-out") rows = rows.filter(out);
   else if (filter.status) rows = rows.filter((row) => (filter.status === "not-scanned" ? row.status === null : row.status === filter.status));
   if (filter.q?.trim()) {
     const q = filter.q.trim().toLowerCase();
     rows = rows.filter((row) => row.url.toLowerCase().includes(q));
+  }
+  let leftOut = 0;
+  if (!filter.status) {
+    const kept = rows.filter((row) => !out(row));
+    leftOut = rows.length - kept.length;
+    rows = kept;
   }
   const sort = (Object.hasOwn(PAGE_SORTS, filter.sort ?? "") ? PAGE_SORTS[filter.sort ?? ""] : undefined) ?? PAGE_SORTS.failed!;
   const descending = (filter.dir ?? (filter.sort === "url" || filter.sort === "status" || filter.sort === "score" ? "asc" : "desc")) === "desc";
   rows.sort((a, b) => (descending ? -sort(a, b) : sort(a, b)) || a.url.localeCompare(b.url));
   const limit = Math.min(Math.max(filter.limit ?? 50, 1), 500);
   const offset = Math.max(filter.offset ?? 0, 0);
-  return { total: rows.length, rows: rows.slice(offset, offset + limit), all: rows };
+  return { total: rows.length, rows: rows.slice(offset, offset + limit), all: rows, leftOut };
 }
 
 export interface PageFinding extends OccurrenceRow {

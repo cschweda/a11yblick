@@ -1094,6 +1094,25 @@ describe("roles", () => {
     expect((await call(`/api/sites/${siteA}/scan`, { as: who.editor, method: "POST", body: { type: "urls", urls: ["https://a.example.org/"] } })).status).toBe(200);
   });
 
+  it("a pasted list scans again only pages the site has, for those who may change it", async () => {
+    const again = (as: Who, site: number, pages: unknown) => call(`/api/sites/${site}/rescan`, { as, method: "POST", body: { pages } });
+    const own = "https://a.example.org/pasted/";
+    const page = db.prepare("insert into pages (site_id, url, first_seen, last_seen) values (?, ?, '2026-01-01', '2026-01-01')").run(siteA, own).lastInsertRowid;
+    expect((await again(who.viewer, siteA, own)).status).toBe(403);
+    expect((await again(who.editor, siteB, own)).status).toBe(404);
+    for (const nothing of ["", " \n", undefined, [own], { a: 1 }]) expect((await again(who.editor, siteA, nothing)).status).toBe(400);
+    expect((await again(who.editor, siteA, "a".repeat(200_001))).status).toBe(400);
+    const waiting = () => db.prepare("select count(*) as n from scan_requests where site_id = ? and state = 'queued' and type = 'urls'").get(siteA);
+    const before = waiting();
+    expect(await (await again(who.editor, siteA, "https://elsewhere.example/ /no-such-page")).json()).toMatchObject({ pages: 0, unknown: ["https://elsewhere.example/", "/no-such-page"] });
+    expect(waiting()).toEqual(before);
+    expect(await (await again(who.editor, siteA, `${own}\n/no-such-page`)).json()).toMatchObject({ pages: 1, unknown: ["/no-such-page"] });
+    const { urls } = db.prepare("select urls from scan_requests where site_id = ? and state = 'queued' and type = 'urls'").get(siteA) as { urls: string };
+    expect(JSON.parse(urls)).toContain(own);
+    expect(urls).not.toContain("no-such-page");
+    db.prepare("delete from pages where id = ?").run(page);
+  });
+
   it("a screen's data and the small question agree on how the site's scans stand, and the record leaves the pages out", async () => {
     const get = async (path: string) => (await (await call(`/api/sites/${siteA}/${path}`, { as: who.viewer })).json()) as { scanning: unknown; progress: Record<string, number> };
     const standing = await get("scanning");
