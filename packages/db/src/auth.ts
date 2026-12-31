@@ -587,6 +587,8 @@ export function endSitePassword(db: Db, siteId: number, now: Date = new Date()):
   transaction(db, () => {
     const { filesUnnamed, proofPages } = publicSettings(db);
     setPublicSettings(db, { filesUnnamed, proofPages });
+    // A link made before links ended with the password being set (1.0.109) would open again.
+    db.prepare("update shared_reports set ended_at = ? where site_id = ? and ended_at is null").run(iso(now), siteId);
     dropSitePassword(db, siteId, now);
   });
 }

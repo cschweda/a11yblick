@@ -182,10 +182,12 @@ describe("a link to a report of a site that stands behind a password", () => {
     expect(auth.sharedReportFor(db, made.token)).toBeNull();
     expect(auth.sharedReportFor(db, other.token)).not.toBeNull();
   });
-  it("made before this version, for a site that has a password already, opens nothing", () => {
+  it("made before this version, for a site that has a password already, opens nothing, also when the password is removed", () => {
     const db = auth.openAuthDb(":memory:");
     const made = auth.shareReport(db, { siteId: 1, report: "others", by: "ada@example.org" });
     db.prepare("insert into settings (key, value) values ('site-password:1', ?)").run(JSON.stringify(password));
+    expect(auth.sharedReportFor(db, made.token)).toBeNull();
+    auth.endSitePassword(db, 1);
     expect(auth.sharedReportFor(db, made.token)).toBeNull();
   });
 });
