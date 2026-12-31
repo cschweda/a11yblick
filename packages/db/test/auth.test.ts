@@ -15,6 +15,7 @@ import {
   forgetSite,
   hashPassword,
   invitationFor,
+  linkEnd,
   invite,
   login,
   networkOf,
@@ -362,6 +363,11 @@ describe("invitations", () => {
     // A second invitation to the same address replaces the first.
     const again = invite(db, { email: "late@example.org", role: "viewer", createdBy: ada.id }, at);
     expect(invitationFor(db, late.token, at)).toBeNull();
+    // Whoever holds a link that has ended is told why; for a made-up one there is nothing to tell.
+    expect(linkEnd(db, "invitation", token, at)?.why).toBe("used");
+    expect(linkEnd(db, "invitation", late.token, at)?.why).toBe("ended");
+    expect(linkEnd(db, "invitation", again.token, new Date(at.getTime() + 8 * 86_400_000))?.why).toBe("expired");
+    expect(linkEnd(db, "invitation", "made-up", at)).toBeNull();
     expect(invitationFor(db, again.token, at)).not.toBeNull();
     expect(() => invite(db, { email: "ada@example.org", role: "viewer", createdBy: ada.id })).toThrow(/already an account/);
   });

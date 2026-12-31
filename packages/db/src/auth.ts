@@ -943,6 +943,22 @@ export function invitationFor(db: Db, token: string | undefined | null, now: Dat
   return invitation;
 }
 
+/**
+ * Why a link no longer works, for whoever holds it: an invitation, or a link
+ * for a new password. Null: no such link was ever made, or its record is gone.
+ * It says nothing of the account, and only the link itself gets the answer.
+ */
+export function linkEnd(db: Db, kind: "invitation" | "reset", token: string | undefined | null, now: Date = new Date()): { why: "used" | "expired" | "ended"; until: string } | null {
+  if (!token || token.length > 200) return null;
+  const row = (
+    kind === "invitation"
+      ? db.prepare("select expires_at, accepted_at is not null as used, revoked_at as ended_at from invitations where token_hash = ?").get(sha256(token))
+      : db.prepare("select expires_at, 0 as used, ended_at from password_resets where token_hash = ?").get(sha256(token))
+  ) as { expires_at: string; used: number; ended_at: string | null } | undefined;
+  if (!row) return null;
+  return { why: row.used ? "used" : !row.ended_at && row.expires_at <= iso(now) ? "expired" : "ended", until: row.expires_at };
+}
+
 // ---------------------------------------------------------- forgotten password
 
 export const RESET_HOURS: number = config.accounts.passwordResetHours;

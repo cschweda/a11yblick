@@ -168,7 +168,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
                   <template v-if="u.mine">
                     <div v-if="u.sessions">{{ plural(u.sessions, "open session") }}</div>
                     <div v-if="u.two_step">Two-step sign-in on</div>
-                    <div v-else><strong>Two-step sign-in not set up.</strong> <template v-if="setupOver(u)">The time for it is over: they need a link for a new password</template><template v-else>Only their account page opens. Time until <AppTime :at="u.two_step_by" format="short" /></template></div>
+                    <div v-else><strong>Phone not connected yet.</strong> <template v-if="setupOver(u)">The time for it is over: they need a link for a new password</template><template v-else>They sign in and connect it on their account page; nothing else opens before. Time until <AppTime :at="u.two_step_by" format="short" /></template></div>
                     <div v-if="u.locked_until && u.locked_until > new Date().toISOString()">Sign-in locked until <AppTime :at="u.locked_until" format="short" /></div>
                   </template>
                 </td>

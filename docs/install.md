@@ -102,7 +102,7 @@ docker compose -f "$(grep ^A11YBLICK_COMPOSE= .env | cut -d= -f2)" logs web | gr
 
 Everyone else comes by invitation: **Admin → People → Invite someone** makes a link for you to send. With email set up (section 8) it is sent for you as well.
 
-The app then asks you to set up two-step sign-in, and opens nothing else until you have: a free authenticator app on your phone, and about two minutes. Everyone who is given an account does the same, whatever their role; no setting turns it off. There are 72 hours for it: after that the password alone no longer signs in, and a superadmin makes a link for a new one (on the server, `a11yblick admin reset-password`). Keep the backup codes it gives you in a password manager.
+The app then asks you to connect your phone for two-step sign-in (your password again, a QR code to scan, then the 6 digits the app shows), and opens nothing else until you have: a free authenticator app on your phone, and about two minutes. Everyone who is given an account does the same, whatever their role; no setting turns it off. There are 72 hours for it: after that the password alone no longer signs in, and a superadmin makes a link for a new one (on the server, `a11yblick admin reset-password`). Keep the backup codes it gives you in a password manager.
 
 If nobody can sign in any more:
 

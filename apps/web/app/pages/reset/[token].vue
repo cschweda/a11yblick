@@ -2,8 +2,7 @@
 definePageMeta({ layout: "bare" });
 useHead({ title: "Choose a new password · a11yblick" });
 const token = String(useRoute().params.token ?? "");
-const { data: reset } = await useFetch<{ valid: boolean; email?: string }>("/api/auth/reset", { query: { token } });
-const help = useHelp();
+const { data: reset, refresh } = await useFetch<{ valid: boolean; why?: "used" | "expired" | "ended"; until?: string; email?: string }>("/api/auth/reset", { query: { token } });
 const password = ref("");
 const error = ref("");
 const busy = ref(false);
@@ -18,6 +17,7 @@ async function submit() {
     done.value = true;
   } catch (e) {
     error.value = (e as Error).message;
+    await refresh();
   }
   busy.value = false;
   await nextTick();
@@ -29,7 +29,7 @@ async function submit() {
   <div class="grid12">
     <div class="col-7">
       <p class="label">Forgotten password</p>
-      <h1>{{ done ? "Your password is changed" : reset?.valid ? "Choose a new password" : "This link cannot be used" }}</h1>
+      <h1>{{ done ? "Your password is changed" : reset?.valid ? "Choose a new password" : reset?.why === "expired" ? "This link has expired" : "This link no longer works" }}</h1>
     </div>
     <div class="col-5">
       <div v-if="done" ref="box" class="stack" tabindex="-1" role="status">
@@ -43,10 +43,7 @@ async function submit() {
         <PasswordFields id="password" v-model="password" label="New password" />
         <div><UButton type="submit" size="lg" :disabled="busy">Change the password</UButton></div>
       </form>
-      <div v-else class="stack">
-        <p class="lede">It may have been used already, be more than a day old, or have been replaced by a newer one. {{ help ? `For a new link, file a ticket with ${help}.` : "Ask a superadmin for a new link." }}</p>
-        <p><a href="/login">Sign in</a></p>
-      </div>
+      <LinkEnded v-else kind="reset" :why="reset?.why" :until="reset?.until" />
     </div>
   </div>
 </template>
