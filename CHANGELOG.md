@@ -6,6 +6,13 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.103] - 2026-12-31
+
+### Added
+
+- **Whether a person has reviewed what the screen reader said.** Voicecap records a person's review of each page's transcript. "Read by a screen reader" now says on how many pages that was done and whether an issue stands, the page's own screen says what was decided, and the CSV has a column for it. The reviewer is not named. A review of words that have changed since is not counted. It is never in the score.
+- **a11yblick.com describes itself to search engines and AI tools.** Each page carries structured data (schema.org) with its author, the project, and the date it was last changed, the site has an `llms.txt`, and its sitemap gives the date of the last change. The home page’s title and description are short enough to be shown whole in search results.
+
 ## [1.0.102] - 2026-12-31
 
 ### Changed

@@ -322,8 +322,9 @@ const titleOf = (url: string) => {
           <li v-for="(line, i) in data.reading.firstLines" :key="i">“{{ line }}”</li>
         </ul>
       </template>
+      <p v-if="data.reading.review"><strong>A person has reviewed what was said here</strong>, as recorded in Voicecap: {{ data.reading.review === "issue" ? "an issue was found." : data.reading.review === "fixed" ? "an issue was found, and is recorded as fixed." : "no issues." }}</p>
       <p v-if="webAddress(data.reading.reportUrl)"><a :href="webAddress(data.reading.reportUrl)!" target="_blank" rel="noopener noreferrer">Everything it said, in the Voicecap report<span class="sr-only"> (opens in a new tab)</span></a></p>
-      <p class="small muted">A program, Voicecap, had {{ data.reading.screenReader }} read the page and kept every word. That is not a person having listened to it, and it is not in the score. The page may have changed since that day.<template v-if="data.reading.copyNote"> {{ data.reading.copyNote }}</template></p>
+      <p class="small muted">A program, Voicecap, had {{ data.reading.screenReader }} read the page and kept every word. {{ data.reading.review ? "It is not in the score." : "That is not a person having listened to it, and it is not in the score." }} The page may have changed since that day.<template v-if="data.reading.copyNote"> {{ data.reading.copyNote }}</template></p>
     </section>
 
     <section class="section panel" aria-labelledby="cmp-h">
