@@ -251,7 +251,11 @@ export function tidyShots(db: Db, root: string): number {
   if (!existsSync(root)) return 0;
   let removed = 0;
   const sites = new Set((db.prepare("select id from sites").all() as { id: number }[]).map((r) => String(r.id)));
-  const keep = db.prepare("select 1 from pages where id = ? and site_id = ? and shot is not null and coalesce(latest_status, '') != 'gone'");
+  const there = "select 1 from pages where id = ? and site_id = ? and coalesce(latest_status, '') != 'gone'";
+  const keep = db.prepare(`${there} and shot is not null`);
+  // The small pictures of a page's elements do not depend on there being one of
+  // the whole page: a very long page has none.
+  const keepPart = db.prepare(there);
   const chosen = db.prepare(`select 1 from pages where id = ? and site_id = ? and proof_picture = 1 and coalesce(latest_status, '') not in (${[...PAGE_GONE].map((s) => `'${s}'`).join(", ")})`);
   for (const site of readdirSync(root, { withFileTypes: true })) {
     if (!site.isDirectory()) continue;
@@ -267,8 +271,8 @@ export function tidyShots(db: Db, root: string): number {
       if (content && db.prepare("select 1 from elsewhere where id = ? and site_id = ?").get(Number(content[1]), Number(site.name))) continue;
       const proof = /^(\d+)-proof\.jpg$/.exec(name);
       if (proof && chosen.get(Number(proof[1]), Number(site.name))) continue;
-      const m = /^(\d+)(?:\.jpg|-[0-9a-f]{16}-(?:before|after|[0-9a-f]{32}-image)\.png)$/.exec(name);
-      if (m && keep.get(Number(m[1]), Number(site.name))) continue;
+      const m = /^(\d+)(\.jpg|-[0-9a-f]{16}-(?:before|after|[0-9a-f]{32}-image)\.png)$/.exec(name);
+      if (m && (m[2] === ".jpg" ? keep : keepPart).get(Number(m[1]), Number(site.name))) continue;
       rmSync(join(dir, name), { force: true });
       removed++;
     }

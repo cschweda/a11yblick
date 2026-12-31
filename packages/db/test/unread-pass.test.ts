@@ -107,7 +107,11 @@ describe("images the scanner could not read", () => {
     expect(tidyShots(db, root)).toBe(0);
     scan([{ at: "a" }]);
     expect(files()).toHaveLength(1);
+    // A page too long for a picture of the whole of it keeps the pictures of its images.
     db.prepare("update pages set shot = null where id = ?").run(page);
+    expect(tidyShots(db, root)).toBe(0);
+    expect(readUnread(db, root, unreadImages(db, site, root).images[0]!.id)?.equals(png)).toBe(true);
+    db.prepare("update pages set latest_status = 'gone' where id = ?").run(page);
     expect(tidyShots(db, root)).toBe(1);
   });
 });

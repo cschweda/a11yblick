@@ -64,6 +64,7 @@ const problems = computed(() => Object.entries(current.value?.byStatus ?? {}).fi
       <template v-if="status.lastScan">{{ current ? "Last completed scan, before this one:" : "Last scanned" }} <NuxtLink :to="`/scans/${status.lastScan.scanId}`"><AppTime :at="status.lastScan.finishedAt" /></NuxtLink> ({{ scanTypeWord(status.lastScan.type) }}, {{ scanReach(status.lastScan.byStatus, status.lastScan.pages) }}).</template>
       <template v-else>Not scanned yet.</template>
     </p>
+    <p v-if="!current && status.lastScan && status.lastScan.pages === 0 && status.lastScan.robotsOut > 0" class="small" style="margin: 0"><strong>That scan read no page, because the site’s robots.txt asks automated visitors to stay away.</strong> If the site is your organization’s own, an admin can allow scans of it: Settings, “How it is read”, robots.txt.</p>
     <!-- A nightly incremental scan often follows a full one within minutes, and stood here alone. -->
     <p v-if="status.lastFull" class="small muted" style="margin: 0">
       Last full scan <NuxtLink :to="`/scans/${status.lastFull.scanId}`"><AppTime :at="status.lastFull.finishedAt" /></NuxtLink> ({{ scanReach(status.lastFull.byStatus, status.lastFull.pages) }}).

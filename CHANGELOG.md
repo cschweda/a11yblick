@@ -6,6 +6,13 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.105] - 2026-12-31
+
+### Fixed
+
+- **The picture of an image that the scanner could not read is kept on very long pages too.** A page too long for a picture of the whole of it lost the small pictures of its images, and of its elements with the keyboard's focus, when files were tidied after a scan. Needs review then showed an empty frame. The next scan of such a page takes them again.
+- **A site whose robots.txt keeps scans out says so.** A scan that found no page it was allowed to read ended without a reason on the site's screen. It now names robots.txt and says where an admin can allow scans.
+
 ## [1.0.104] - 2026-12-31
 
 ### Added
