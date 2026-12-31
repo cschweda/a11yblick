@@ -77,8 +77,25 @@ describe("a link for a new password, asked for on the sign-in page", () => {
     expect(before).toBeGreaterThan(0);
     await resetPassword(db, ask(db)!.token, NEW, NOW);
     expect(wrong()).toBe(before);
+    // At the limit the password ends, and from then on no link that was asked for works, neither an earlier one nor a new one.
+    const earlier = ask(db)!.token;
+    let ended = false;
+    for (let day = 0; day < 10 && !ended; day++) {
+      for (let n = 0; n < config.accounts.twoStep.wrongCodesMost && !ended; n++) {
+        db.prepare("delete from login_state").run();
+        db.prepare("delete from login_attempts").run();
+        await login(db, { email: "bo@example.org", password: NEW, code: "000000", ip: "203.0.113.9" }, NOW, { delay: false });
+        ended = (db.prepare("select password_ended_at as at from users where id = ?").get(bo.id) as { at: string | null }).at !== null;
+      }
+    }
+    expect(ended).toBe(true);
+    expect(wrong()).toBe(0);
+    expect(resetFor(db, earlier, NOW)).toBeNull();
+    await expect(resetPassword(db, earlier, OLD, NOW)).rejects.toThrow(/not valid/);
+    expect(ask(db, "bo@example.org", later(3 * 24 * 60))).toBeNull();
     // A superadmin's link does: a person vouched for them.
     await resetPassword(db, resetLink(db, { userId: bo.id, by: ada.id }, NOW).token, OLD, NOW);
     expect(wrong()).toBe(0);
+    expect(ask(db, "bo@example.org", later(3 * 24 * 60))).not.toBeNull();
   });
 });

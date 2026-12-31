@@ -37,7 +37,7 @@ async function submit() {
     <div class="col-5">
       <div v-if="done" ref="box" class="stack" tabindex="-1" role="status">
         <p class="lede">If that address has an account, a link to choose a new password is on its way to it. It can take some minutes.</p>
-        <p>Nothing has come? Look in the junk folder. No link is sent to an account whose phone was never connected or whose access has ended, and no more than three are sent in a day. {{ help ? `In these cases, file a ticket with ${help}. ${note}` : "In these cases, ask a superadmin." }}</p>
+        <p>Nothing has come? Look in the junk folder. No link is sent to an account whose phone was never connected or whose access has ended, or whose password was ended after many wrong codes, and no more than three are sent in a day. {{ help ? `In these cases, file a ticket with ${help}. ${note}` : "In these cases, ask a superadmin." }}</p>
         <p><a href="/login">Back to sign in</a></p>
       </div>
       <form v-else-if="mail" class="form" novalidate @submit.prevent="submit">

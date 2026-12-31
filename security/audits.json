@@ -16,10 +16,10 @@
       "findings": [
         {
           "id": "01",
-          "severity": "Low",
+          "severity": "Medium",
           "title": "A new link would have given new guesses at the code",
-          "finding": "After a set number of wrong codes a password stops working. A link made by a superadmin starts that count again. If a link that was asked for had done the same, somebody who could read a person’s email could have gone on guessing codes. No released version had this.",
-          "mitigation": "A link that was asked for leaves the count as it is. A test checks it.",
+          "finding": "After a set number of wrong codes a password stops working. A link made by a superadmin starts that count again. If a link that was asked for had done the same, somebody who could read a person’s email could have gone on guessing codes. The first correction was incomplete: the count also starts again when the limit is reached. An automated review of the code found that. No released version had either.",
+          "mitigation": "A link that was asked for leaves the count as it is. Once wrong codes have ended a password, no such link is made or works until a superadmin has made a link for that person. A test reaches the limit and checks both.",
           "status": "Fixed",
           "where": "packages/db/src/auth.ts"
         },
