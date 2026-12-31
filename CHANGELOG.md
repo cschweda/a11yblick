@@ -6,6 +6,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.106] - 2026-12-31
+
+### Added
+
+- **An email when a scan finds something new.** Where email is set up, every superadmin is told which sites have new failures of WCAG 2.1 A or AA (and on how many pages), new items for a person to review, and new third-party content. A failure that comes back after it was fixed counts as new. Scans that run or wait are let finish first, so that a night's scans make one message, for three hours at most; nothing is sent when nothing is new, and no more than 12 messages a day. A message holds numbers and the names of sites only: the addresses of pages are in the app. No score changes.
+
 ## [1.0.105] - 2026-12-31
 
 ### Fixed

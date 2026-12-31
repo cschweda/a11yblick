@@ -1,5 +1,6 @@
 import config from "../../../../a11yblick.config.ts";
 import { AlertMailer, ChangeWatch, SilenceWatch } from "../utils/alert-mail";
+import { NewsMailer } from "../utils/news-mail";
 import { keepBackups } from "../utils/backups";
 import { opened } from "../utils/core";
 import { mailConfigured, sendMail } from "../utils/mail";
@@ -119,6 +120,18 @@ export default defineNitroPlugin(async (nitro) => {
     link: `${base}/admin/system`,
     failed: (why) => say({ event: "alert-not-emailed", reason: why }),
   });
+  // What the scans found that is new, once those that run or wait have finished.
+  const news = new NewsMailer({
+    between: (after, upTo) => lib.newsBetween(scanDb(), after, upTo),
+    firstEndedAfter: (after) => lib.firstEndedAfter(scanDb(), after),
+    scansGoOn: () => lib.scansGoOn(scanDb()),
+    through: () => auth.newsMailedThrough(accounts),
+    setThrough: (at) => auth.setNewsMailedThrough(accounts, at),
+    recipients: () => auth.listUsers(accounts).filter((u) => u.role === "superadmin" && !u.disabled_at).map((u) => u.email),
+    send: (mail) => sendMail(mail),
+    link: `${base}/`,
+    failed: (why) => say({ event: "news-not-emailed", reason: why }),
+  });
   const changes = new ChangeWatch();
   const lookOut = async () => {
     let heard: string | null = null;
@@ -131,7 +144,9 @@ export default defineNitroPlugin(async (nitro) => {
     }
     const quiet = silence.look(heard);
     if (quiet) raise(quiet);
-    if (mailConfigured()) await mailer.look();
+    if (!mailConfigured()) return;
+    await mailer.look();
+    await news.look();
   };
   const watchAlerts = setInterval(() => void lookOut().catch((error: unknown) => say({ event: "alerts-not-looked-at", reason: error instanceof Error ? error.message : String(error) })), config.mail.alerts.lookEverySeconds * 1000);
   watchAlerts.unref();

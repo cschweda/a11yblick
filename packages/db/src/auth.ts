@@ -345,6 +345,18 @@ export function setAlertsMailedThrough(db: Db, id: number): void {
   db.prepare("insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value").run(MAILED_KEY, String(id));
 }
 
+const NEWS_KEY = "news-mailed-through";
+
+/** Up to when what scans found was emailed; null: never looked at. Here, so that the worker cannot move it. */
+export function newsMailedThrough(db: Db): string | null {
+  const row = db.prepare("select value from settings where key = ?").get(NEWS_KEY) as { value: string } | undefined;
+  return row && !Number.isNaN(Date.parse(row.value)) ? row.value : null;
+}
+
+export function setNewsMailedThrough(db: Db, at: string): void {
+  db.prepare("insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value").run(NEWS_KEY, at);
+}
+
 const QUEUED_KEY = "alerts-to-mail";
 
 /** Kinds of the web app's own alerts still to be emailed, oldest first. Here, so that the worker cannot remove one. */
