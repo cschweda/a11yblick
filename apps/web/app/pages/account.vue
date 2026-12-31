@@ -52,7 +52,7 @@ async function everywhere() {
       <p v-if="me?.user.title" style="margin: 0.75rem 0 0">Access: {{ accessWord(me.user.role) }}.</p>
       <p v-if="me?.user.accessUntil" style="margin: 0.75rem 0 0">Your access ends <AppTime :at="me.user.accessUntil" />.</p>
     </div>
-    <p v-if="me?.held" class="notice-quiet"><strong>Everyone must use two-step sign-in here.</strong> Until you have set it up, only this page opens. It takes a free app on your phone and about two minutes.<template v-if="me.setUpBy"> Finish by <AppTime :at="me.setUpBy" />: after that you need a new link to get in.</template></p>
+    <p v-if="me?.held" class="notice-quiet"><strong>One step is left: connect your phone, below.</strong> Until then, only this page opens. It takes a free app on your phone and about two minutes.<template v-if="me.setUpBy"> Finish by <AppTime :at="me.setUpBy" />: after that you need a new link to get in.</template></p>
     <TwoStep v-if="first" />
     <p v-if="said" class="notice-quiet" role="status">{{ said }}</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>

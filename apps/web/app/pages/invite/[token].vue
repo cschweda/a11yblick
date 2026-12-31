@@ -33,10 +33,12 @@ async function submit() {
     <div class="col-5">
       <form v-if="invitation?.valid" class="form" novalidate @submit.prevent="submit">
         <p>You have been invited as <strong>{{ invitation.email }}</strong>, <template v-if="invitation.title">as <strong>{{ invitation.title }}</strong>. Access: {{ accessWord(invitation.role ?? "") }}.</template><template v-else>with the role <strong>{{ roleWord(invitation.role ?? "") }}</strong>.</template><template v-if="invitation.accessDays"> Your access lasts {{ plural(invitation.accessDays, "day") }} from today.</template></p>
+        <p>Have your phone at hand. After this you connect it to the account, with a free authenticator app such as Google Authenticator: signing in always needs a code from it.</p>
         <p v-if="error" ref="errorBox" class="error" role="alert" tabindex="-1">{{ error }}</p>
         <div class="field">
           <label for="name">Your name</label>
-          <input id="name" v-model="form.name" class="inp full" autocomplete="name" required maxlength="120" />
+          <input id="name" v-model="form.name" class="inp full" autocomplete="name" required maxlength="120" aria-describedby="name-hint" />
+          <p id="name-hint" class="hint">Your first and last name, not your email address. It stands beside what you record, and notes keep it for good.</p>
         </div>
         <PasswordFields id="password" v-model="form.password" />
         <div><UButton type="submit" size="lg" :disabled="busy">Create the account</UButton></div>

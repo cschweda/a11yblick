@@ -205,7 +205,7 @@ describe("before anyone has an account", () => {
     expect((await call("/api/sites", { as: who.admin, method: "POST", body: { name: "No", baseUrl: "https://no.example.org/" } })).status).toBe(403);
     const page = await call("/account", { as: who.admin });
     expect(page.status).toBe(200);
-    expect(await page.text()).toMatch(/Everyone must use two-step sign-in/);
+    expect(await page.text()).toMatch(/One step is left: connect your phone/);
     expect((await call("/api/auth/me", { as: who.admin })).status).toBe(200);
     expect((await call("/api/auth/two-step", { as: who.admin })).status).toBe(200);
     // Set up, everything opens, in a session that takes the place of this one.

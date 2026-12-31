@@ -80,7 +80,7 @@ async function copy() {
 
       <div v-if="codes.length" ref="shown" class="notice" tabindex="-1" style="max-width: none">
         <h3>Keep these backup codes now</h3>
-        <p>Two-step sign-in is on, with this phone. If you lose your phone, type one of these in place of the app’s code. Each works once. <strong>They are shown only now:</strong> put them in your password manager, or print them.</p>
+        <p>Your phone is connected. From now on, signing in asks for your password and then for a code from the app. If you lose your phone, type one of these in place of the app’s code. Each works once. <strong>They are shown only now:</strong> put them in your password manager, or print them.</p>
         <pre class="snippet" tabindex="0" aria-label="Backup codes" style="user-select: all">{{ codes.join("\n") }}</pre>
         <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem">
           <UButton color="neutral" variant="outline" @click="copy">{{ copied ? "Copied" : "Copy the codes" }}</UButton>
@@ -90,7 +90,7 @@ async function copy() {
       </div>
 
       <div v-else-if="app" ref="shown" class="stack" tabindex="-1">
-        <ol class="stack" style="padding-left: 1.25rem">
+        <ol class="stack" style="list-style: decimal; padding-left: 1.25rem">
           <li>
             <p>Open your authenticator app, choose to add an account, and scan this QR code. In Google Authenticator: the plus sign, then “Scan a QR code”.</p>
             <img :src="app.picture" width="220" height="220" alt="QR code for your authenticator app. The key below does the same." style="background: #fff" />
@@ -105,7 +105,7 @@ async function copy() {
                 <p id="two-first-hint" class="hint">It changes every 30 seconds, and is sent as soon as the sixth digit is typed. {{ state?.on ? "Your old phone’s codes work until then, and stop after it." : "" }} Your other sessions are signed out.</p>
               </div>
               <div style="display: flex; flex-wrap: wrap; gap: 0.75rem">
-                <UButton type="submit" :disabled="busy">{{ state?.on ? "Use this phone from now on" : "Turn it on" }}</UButton>
+                <UButton type="submit" :disabled="busy">{{ state?.on ? "Use this phone from now on" : "Connect this phone" }}</UButton>
                 <UButton type="button" color="neutral" variant="outline" @click="app = null">Cancel</UButton>
               </div>
             </form>
@@ -125,9 +125,16 @@ async function copy() {
       </form>
 
       <form v-else class="form" @submit.prevent="begin">
-        <p><strong>Not set up yet.</strong> You need a free authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator or the Passwords app on an iPhone. No text message is sent, and there is nothing to pay.</p>
-        <div class="field"><label for="two-pass">Current password</label><input id="two-pass" v-model="password" class="inp full" type="password" autocomplete="current-password" required /></div>
-        <div><UButton type="submit" :disabled="busy">Set it up</UButton></div>
+        <h3>Connect your phone to this account</h3>
+        <p>Two-step sign-in is required and is always on. Your phone must be connected to each account once, so that its app can show the codes for it. <strong>There is no code to type yet:</strong> the QR code and the box for the code come after your password.</p>
+        <ol style="list-style: decimal; padding-left: 1.25rem">
+          <li>Type the password of this account below, once more, and press “Show the QR code”.</li>
+          <li>Scan the QR code with a free authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator or the Passwords app on an iPhone. If the app already has a11yblick for another account, add this one as well.</li>
+          <li>Type the 6 digits that the app then shows.</li>
+        </ol>
+        <p class="small muted">No text message is sent, and there is nothing to pay.</p>
+        <div class="field"><label for="two-pass">Password of {{ me?.user.email }}</label><input id="two-pass" v-model="password" class="inp full" type="password" autocomplete="current-password" required /></div>
+        <div><UButton type="submit" :disabled="busy">Show the QR code</UButton></div>
       </form>
     </div>
   </section>
