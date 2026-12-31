@@ -24,11 +24,26 @@ export interface ReadPage {
   problems: number;
 }
 
+/** How the pages were chosen, when the report read a sample of a large site. */
+export interface Sample {
+  /** pages in the site's sitemap when they were chosen */
+  sitePages: number;
+  /** the groups of page in it, by address: how many there are, and how many were read */
+  kinds: { name: string; pages: number; read: number }[];
+  /** pages picked at random */
+  random: number;
+  /** the report says it followed W3C's method, WCAG-EM */
+  wcagEm: boolean;
+}
+
 export interface Reading {
   address: string;
   screenReader: string;
   madeAt: string;
   copyNote: string | null;
+  sample: Sample | null;
+  /** the report declares no sample: Voicecap leaves the field out, or null */
+  unsampled: boolean;
   pages: ReadPage[];
 }
 
@@ -53,6 +68,42 @@ export function pageKey(address: string, base?: string): string | null {
   let end = url.pathname.length;
   while (end > 0 && url.pathname[end - 1] === "/") end--;
   return `${url.host}${url.pathname.slice(0, end)}${url.search}`;
+}
+
+/** The kinds of page a sample may have before the rest are left out. */
+const KINDS_MAX = 100;
+
+/** What to call a group of pages: its name in the report, or where its pages are. */
+function kindName(name: unknown, pattern: unknown): string | null {
+  const named = text(name, 80);
+  const under = text(pattern, 120)?.replace(/\*$/, "") ?? null;
+  if (named && named !== "one-off") return named;
+  return under === null ? named : under === "/" ? "Pages at the top level of the site" : `Pages under ${under}`;
+}
+
+function sampleOf(report: Json): Sample | null {
+  const s = record(report.sample);
+  if (!Array.isArray(s.types)) return null;
+  const kinds = s.types.slice(0, KINDS_MAX).flatMap((item) => {
+    const t = record(item);
+    const name = kindName(t.name, t.pattern);
+    return name && count(t.onSite) ? [{ name, pages: count(t.onSite), read: Math.min(count(t.sampled), count(t.onSite)) }] : [];
+  });
+  if (!kinds.length || !count(s.sitePages)) return null;
+  const random = (report.pages as unknown[]).slice(0, config.voicecap.maxPages).filter((p) => /^random\b/.test(String(record(p).chosen ?? ""))).length;
+  return { sitePages: count(s.sitePages), kinds, random, wcagEm: Array.isArray(s.said) && s.said.some((line) => typeof line === "string" && line.includes("WCAG-EM")) };
+}
+
+/** As it was kept: the worker can write to where it is, so it is read field by field. */
+function storedSample(value: string | null): Sample | null {
+  if (value === null) return null;
+  const s = storedRecord(value);
+  const kinds = (Array.isArray(s.kinds) ? s.kinds : []).slice(0, KINDS_MAX).flatMap((item) => {
+    const k = record(item);
+    const name = text(k.name, 140);
+    return name && count(k.pages) ? [{ name, pages: count(k.pages), read: count(k.read) }] : [];
+  });
+  return kinds.length && count(s.sitePages) ? { sitePages: count(s.sitePages), kinds, random: count(s.random), wcagEm: s.wcagEm === true } : null;
 }
 
 /** A Voicecap report as we keep it, or null when it is not one we know how to read. */
@@ -80,7 +131,7 @@ export function parseReading(report: unknown): Reading | null {
       problems: Array.isArray(p.flags) ? p.flags.length : 0,
     });
   }
-  return { address: site.href, screenReader: text(r.screenReader, 40) ?? "A screen reader", madeAt: text(record(r.generated).at, 40) ?? "", copyNote: text(r.readCopyNote), pages: [...pages.values()] };
+  return { address: site.href, screenReader: text(r.screenReader, 40) ?? "A screen reader", madeAt: text(record(r.generated).at, 40) ?? "", copyNote: text(r.readCopyNote), sample: sampleOf(r), unsampled: r.sample === null || r.sample === undefined, pages: [...pages.values()] };
 }
 
 /** Keep a report in place of the last one for the same address. */
@@ -89,7 +140,7 @@ export function keepReading(db: Db, reading: Reading, from: { url: string; share
   try {
     db.prepare("delete from voicecap_pages where address = ?").run(reading.address);
     db.prepare("delete from voicecap_reports where address = ?").run(reading.address);
-    db.prepare("insert into voicecap_reports (address, report_url, shared, made_at, screen_reader, copy_note, fetched_at) values (?, ?, ?, ?, ?, ?, ?)").run(reading.address, from.url, from.shared, reading.madeAt, reading.screenReader, reading.copyNote, now.toISOString());
+    db.prepare("insert into voicecap_reports (address, report_url, shared, made_at, screen_reader, copy_note, sample, fetched_at) values (?, ?, ?, ?, ?, ?, ?, ?)").run(reading.address, from.url, from.shared, reading.madeAt, reading.screenReader, reading.copyNote, reading.sample ? JSON.stringify(reading.sample) : reading.unsampled ? "{}" : null, now.toISOString());
     const add = db.prepare("insert into voicecap_pages (address, page_key, read_on, complete, result, lines, first_lines, problems) values (?, ?, ?, ?, ?, ?, ?, ?)");
     for (const p of reading.pages) add.run(reading.address, p.key, p.readOn, p.complete ? 1 : 0, p.result, JSON.stringify(p.lines), JSON.stringify(p.firstLines), p.problems);
     db.exec("commit");
@@ -171,6 +222,10 @@ export interface SiteReadings {
   first: string | null;
   last: string | null;
   copyNote: string | null;
+  /** how its pages were chosen, when one report has them all and read a sample */
+  sample: Sample | null;
+  /** pages on the list Voicecap was given, when the report declares no sample and NVDA read every one to the end */
+  wholeList: number | null;
   reports: string[];
 }
 
@@ -181,6 +236,8 @@ export function siteReadings(db: Db, siteId: number): SiteReadings | null {
   const read = all.map((p) => p.reading).filter((r) => r !== null);
   if (!read.length) return null;
   const without = all.filter((p) => p.reading === null);
+  const reports = [...new Set(read.map((r) => r.reportUrl))];
+  const from = reports.length === 1 ? (db.prepare("select sample, (select count(*) from voicecap_pages p where p.address = r.address) as listed, (select count(*) from voicecap_pages p where p.address = r.address and p.complete = 1) as finished from voicecap_reports r where report_url = ? limit 1").get(reports[0]!) as { sample: string | null; listed: number; finished: number } | undefined) : undefined;
   const days = read.map((r) => r.readOn).filter((d) => d !== null).sort();
   return {
     screenReader: read[0]!.screenReader,
@@ -193,12 +250,15 @@ export function siteReadings(db: Db, siteId: number): SiteReadings | null {
     first: days[0] ?? null,
     last: days.at(-1) ?? null,
     copyNote: read.find((r) => r.copyNote)?.copyNote ?? null,
-    reports: [...new Set(read.map((r) => r.reportUrl))],
+    sample: storedSample(from?.sample ?? null),
+    wholeList: from?.sample === "{}" && from.listed === from.finished ? from.listed : null,
+    reports,
   };
 }
 
 /** Every page of the site, and whether a screen reader has read it. `link` says which report addresses may be given: the worker can write to where they are kept. */
 export function exportReadings(db: Db, siteId: number, now: Date = new Date(), link: (address: string) => string | null = (address) => address): Csv {
-  const rows = pagesOf(db, siteId).map(({ url, reading: r }) => (r ? [url, r.complete ? "yes" : "not to the end", r.readOn ?? "", r.screenReader, r.problems, r.lines.read, r.lines.headings, r.lines.tab, r.firstLines.join(" / "), r.copyNote ?? r.result ?? "", link(r.reportUrl) ?? ""] : [url, "no", "", "", "", "", "", "", "", "", ""]));
+  const not = siteReadings(db, siteId)?.sample ? "no, not in the sample" : "no";
+  const rows = pagesOf(db, siteId).map(({ url, reading: r }) => (r ? [url, r.complete ? "yes" : "not to the end", r.readOn ?? "", r.screenReader, r.problems, r.lines.read, r.lines.headings, r.lines.tab, r.firstLines.join(" / "), r.copyNote ?? r.result ?? "", link(r.reportUrl) ?? ""] : [url, not, "", "", "", "", "", "", "", "", ""]));
   return csv(db, siteId, "screen-reader", ["page URL", "read by a screen reader", "read on", "screen reader", "problems Voicecap flagged", "lines spoken reading through", "lines spoken by heading", "lines spoken by Tab key", "first lines spoken", "note", "Voicecap report"], rows, now);
 }

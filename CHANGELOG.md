@@ -6,6 +6,12 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.102] - 2026-12-31
+
+### Changed
+
+- **What a screen reader read is described as the sample it is.** For a large site, Voicecap has NVDA read a sample of the pages. The box "Read by a screen reader" now says how the sample was chosen, as Voicecap's report records it, lists each group of pages with how many were read, and says what a sample cannot show. The CSV marks the other pages "no, not in the sample". For a smaller site, where NVDA read every page on the list that Voicecap was given, the box says that this is not a sample.
+
 ## [1.0.101] - 2026-12-30
 
 ### Scoring

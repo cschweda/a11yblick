@@ -66,6 +66,40 @@ describe("what NVDA said, from Voicecap", () => {
     expect(pageReading(db, about)).toBeNull();
   });
 
+  it("says how a sample was chosen, only as far as the report does", () => {
+    const { db, siteId } = world();
+    const types = [{ name: "Publication", pattern: "/about/*", onSite: 1113, sampled: 21 }, { name: "one-off", pattern: "/apps/*", onSite: 5, sampled: 5 }, { name: null, pattern: "/*", onSite: 6, sampled: 9 }, { name: "Empty", pattern: "/x/*", onSite: 0, sampled: 0 }, "nonsense"];
+    const chosen = [page("/", { chosen: "one-off page: every one is in" }), page("/about/", { chosen: "random (seed 1)" })];
+    keepReading(db, parseReading(report(chosen, { sample: { sitePages: 2466, types, said: ["Chosen by WCAG-EM."] } }))!, where);
+    expect(siteReadings(db, siteId)!.sample).toEqual({ sitePages: 2466, random: 1, wcagEm: true, kinds: [{ name: "Publication", pages: 1113, read: 21 }, { name: "Pages under /apps/", pages: 5, read: 5 }, { name: "Pages at the top level of the site", pages: 6, read: 6 }] });
+    expect([...exportReadings(db, siteId).lines].join("")).toContain("no, not in the sample");
+    expect(siteReadings(db, siteId)!.wholeList).toBeNull();
+    // Damaged where it is kept: no sample is claimed.
+    for (const bad of ["{", "[]", '{"sitePages":5,"kinds":"x"}']) {
+      db.prepare("update voicecap_reports set sample = ?").run(bad);
+      expect(siteReadings(db, siteId)!.sample).toBeNull();
+    }
+    keepReading(db, parseReading(report([page("/")]))!, where);
+    expect(siteReadings(db, siteId)!.sample).toBeNull();
+    for (const none of [{ sample: null }, { sample: { types: [] } }, { sample: { types, sitePages: 0 } }]) expect(parseReading(report([page("/")], none))!.sample).toBeNull();
+  });
+
+  it("says that the whole list was read only when the report declares no sample and every page was read to the end", () => {
+    const { db, siteId } = world();
+    const whole = (pages: object[], more: object) => {
+      keepReading(db, parseReading(report(pages, more))!, where);
+      return siteReadings(db, siteId)!.wholeList;
+    };
+    expect(whole([page("/"), page("/about/")], { sample: null })).toBe(2);
+    expect(whole([page("/"), page("/about/", { readStopped: "It stopped." })], { sample: null })).toBeNull();
+    // A report without a sample leaves the field out.
+    expect(whole([page("/")], {})).toBe(1);
+    // One that cannot be read says nothing either way, nor does one kept before this was.
+    expect(whole([page("/")], { sample: { types: "x" } })).toBeNull();
+    db.exec("update voicecap_reports set sample = null");
+    expect(siteReadings(db, siteId)!.wholeList).toBeNull();
+  });
+
   it("lists every page of the site with whether NVDA has read it", () => {
     const { db, siteId } = world();
     keepReading(db, parseReading(report([page("/")]))!, where);
