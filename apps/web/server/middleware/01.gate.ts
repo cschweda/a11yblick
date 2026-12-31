@@ -144,7 +144,7 @@ export default defineEventHandler(async (event) => {
   const held = !!session && auth.mustSetUpTwoStep(session.user);
   event.context.held = held;
   if (held && !SHARED_PAGE.test(path) && !SHARED_API.test(path)) {
-    if (api && !OWN_API.test(path)) return fail(403, "Set up two-step sign-in first, under Your account.");
+    if (api && !OWN_API.test(path)) return fail(403, "Set up two-step sign-in first, under Your account (your email address, at the top of the page).");
     if (!api && !OWN_PAGE.test(path)) return sendRedirect(event, "/account", 302);
   }
 

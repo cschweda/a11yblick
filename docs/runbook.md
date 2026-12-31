@@ -120,7 +120,7 @@ Five wrong passwords in a row lock that account for 15 minutes, and longer each 
 
 ### Someone lost the phone they sign in with
 
-They sign in with their password and one of their backup codes, then choose **Your account → Set up another phone** with a second backup code. The old phone works until the new one has shown a code. Without backup codes, a superadmin turns it off for them: **Admin → People → Change → Take two-step sign-in off (lost phone)**. They then sign in with the password and set it up again; nothing else opens until they have. If that is the only superadmin:
+They sign in with their password and one of their backup codes, then open **Your account** (their email address, at the top of the page) and choose **Set up another phone** with a second backup code. The old phone works until the new one has shown a code. Without backup codes, a superadmin turns it off for them: **Admin → People → Change → Take two-step sign-in off (lost phone)**. They then sign in with the password and set it up again; nothing else opens until they have. If that is the only superadmin:
 
 ```bash
 dc exec web a11yblick admin two-step-off --email <their address>

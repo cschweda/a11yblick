@@ -1205,7 +1205,7 @@ describe("roles", () => {
     expect((await call(`/api/sites/${siteA}/picture`, { as: who.viewer })).status).toBe(200);
     expect((await call(`/api/sites/${siteB}/picture`, { as: who.editor })).status).toBe(404);
     // The bar's two links are told apart: the account link never carries a name such as "admin".
-    expect(await (await call("/", { as: who.admin, headers: { accept: "text/html" } })).text()).toMatch(/<a[^>]*href="\/account"[^>]*>Your account<\/a>/);
+    expect(await (await call("/", { as: who.admin, headers: { accept: "text/html" } })).text()).toMatch(/<a[^>]*href="\/account"[^>]*><span class="sr-only">Your account: <\/span>admin@example\.org<\/a>/);
     const file = await call("/api/admin/ledger/export", { as: who.admin });
     expect(file.headers.get("content-type")).toMatch(/text\/csv/);
     expect((await file.text()).split("\r\n")[5]).toContain("Hash of the entry before");

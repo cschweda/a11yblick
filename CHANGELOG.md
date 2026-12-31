@@ -12,6 +12,10 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 - **A comparison with Siteimprove near the top of the README and on the home page of a11yblick.com,** function by function, with what each does that the other does not, the source of every statement about Siteimprove, and “Planned” where a11yblick does not have a function yet. [How it compares](https://a11yblick.com/compare/) has the same table and four other products.
 
+### Changed
+
+- **The bar at the top shows the email address of the account that is signed in,** in place of the words “Your account”. It opens the same page.
+
 ### Fixed
 
 The corrections of the fourteenth security audit. All of the faults were in released versions. The audit is described in the README and on the Security page.

@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
   const user = auth.getUser(accounts, userId);
   if (!user) return fail(404, "Not found.");
   // A stolen session must not change its own password without knowing it.
-  if (userId === session.user.id) return fail(400, "Change your own password under Your account.");
+  if (userId === session.user.id) return fail(400, "Change your own password under Your account (your email address, at the top of the page).");
   needsConfirmed(event);
   const { token, expiresAt } = await attempt(() => auth.resetLink(accounts, { userId, by: session.user.id }));
   const origin = linkBase(getRequestHeader(event, "origin"));
