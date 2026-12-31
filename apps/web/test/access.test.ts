@@ -2030,7 +2030,7 @@ describe("two-step sign-in that is required", () => {
   }, 120_000);
 
   it("lets a visitor in to the sign-in pages and to a report somebody shared, of every address there is", async () => {
-    const visitor = ["/login", "/setup", "/invite/[token]", "/reset/[token]", "/api/auth/login", "/api/auth/setup", "/api/auth/invitation", "/api/auth/reset", ...SHARED].sort();
+    const visitor = ["/login", "/setup", "/invite/[token]", "/reset/[token]", "/forgot", "/api/auth/forgot", "/api/auth/login", "/api/auth/setup", "/api/auth/invitation", "/api/auth/reset", ...SHARED].sort();
     // Too many of these would be sign-ins from one network: the limit itself answers 429, which is not in.
     expect(await opens()).toEqual(visitor);
     const publicPages = ["/summary", "/summary/[site]", "/trust", "/proof", "/verification", "/technical", "/built", "/status", ...api.filter((p) => p.startsWith("/api/public/"))];

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ACCOUNT, addendumTitle, BRIEF, fixedIn, standing } from "../../../../security/account";
+import { TWO_STEP_RULE } from "../../../../security/two-step";
 import type { ScoreThen } from "@a11yblick/db";
 import type { Account, Addendum, Between } from "../../../../security/account";
 
@@ -56,6 +57,16 @@ const openSerious = computed(() => stillOpen.value.filter((f) => f.severity === 
       </div>
     </section>
 
+    <section class="section grid12" aria-labelledby="two-step-rule">
+      <div class="col-4">
+        <h2 id="two-step-rule">{{ TWO_STEP_RULE.title }}</h2>
+      </div>
+      <div class="col-8">
+        <p class="lede">{{ TWO_STEP_RULE.lead }}</p>
+        <p v-for="p in TWO_STEP_RULE.points" :key="p">{{ p }}</p>
+        <p class="small muted">{{ TWO_STEP_RULE.limit }}</p>
+      </div>
+    </section>
     <section v-if="data.between.length" class="section" aria-labelledby="between-h">
       <h2 id="between-h">Security fixes between audits</h2>
       <p class="lede">Faults found outside a red team and blue team audit, for example by an automated review of new code, with what was done about each and where it stands.</p>

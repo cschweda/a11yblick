@@ -116,7 +116,7 @@ With Caddy: `dc logs caddy | tail -50`. Renewal needs port 80 open from the inte
 
 ### Someone is locked out
 
-Five wrong passwords in a row lock that account for 15 minutes, and longer each time after. It ends by itself. For a forgotten password, a superadmin makes a link with which the person chooses a new one (**Admin → People → Change → Make a link for a new password**). It works once, for a day. If no superadmin can sign in: `dc exec web a11yblick admin reset-password --email …` prints such a link.
+Five wrong passwords in a row lock that account for 15 minutes, and longer each time after. It ends by itself. For a forgotten password, where email is set up, “Forgot your password?” on the sign-in page sends a link to the account’s own address (three a day; not to an account whose phone was never connected). Otherwise a superadmin makes a link with which the person chooses a new one (**Admin → People → Change → Make a link for a new password**). It works once, for a day. If no superadmin can sign in: `dc exec web a11yblick admin reset-password --email …` prints such a link.
 
 ### Someone lost the phone they sign in with
 

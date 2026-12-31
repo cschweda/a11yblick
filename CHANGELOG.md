@@ -6,6 +6,13 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.108] - 2026-12-31
+
+### Added
+
+- **“Forgot your password?” on the sign-in page.** Where email is set up, a person can ask for a link to choose a new password. It is sent to the address of the account and to no other, works once, for an hour, and signing in still needs the code from the phone. The answer on the screen is the same whether or not the address has an account. Asking changes nothing: the present password works until the link is used. No link is sent to an account whose phone was never connected, or whose access has ended, and no more than three a day to any.
+- **The Security page states the rule on two-step sign-in:** it is required of everybody at every level, without exception. The rule itself is not new.
+
 ## [1.0.107] - 2026-12-31
 
 ### Changed

@@ -980,10 +980,31 @@ export function resetLink(db: Db, input: { userId: number; by: number | null }, 
   return { token, expiresAt };
 }
 
+/**
+ * Somebody on the sign-in page asks for such a link. Null: none is made,
+ * because there is no such account, it is shut, it has had its links for the
+ * day, or it has no second step: the link alone would then open it.
+ * An earlier link stays good, or anybody could end the one its owner has.
+ */
+export function askReset(db: Db, input: { email: string; ip: string | null }, now: Date = new Date()): { userId: number; email: string; token: string; expiresAt: string; timeZone: string | null; ip: string | null } | null {
+  const { linkMinutes, aDay } = config.accounts.forgotten;
+  return transaction(db, () => {
+    const found = db.prepare("select id from users where email = ?").get(input.email.trim().toLowerCase()) as { id: number } | undefined;
+    const user = found && getUser(db, found.id);
+    if (!user || shut(user, now) || user.two_step !== 1) return null;
+    const lately = db.prepare("select count(*) as n from password_resets where user_id = ? and asked = 1 and created_at > ?").get(user.id, iso(new Date(now.getTime() - 86_400_000))) as { n: number };
+    if (lately.n >= aDay) return null;
+    const token = newToken();
+    const expiresAt = iso(new Date(now.getTime() + linkMinutes * 60_000));
+    db.prepare("insert into password_resets (token_hash, user_id, created_by, created_at, expires_at, asked) values (?, ?, null, ?, ?, 1)").run(sha256(token), user.id, iso(now), expiresAt);
+    return { userId: user.id, email: user.email, token, expiresAt, timeZone: user.time_zone, ip: input.ip };
+  });
+}
+
 /** Whose password this link may change, if it still works. */
 export function resetFor(db: Db, token: string | undefined | null, now: Date = new Date()): User | null {
   if (!token || token.length > 200) return null;
-  const row = db.prepare("select user_id, created_by from password_resets where token_hash = ? and ended_at is null and expires_at > ?").get(sha256(token), iso(now)) as { user_id: number; created_by: number | null } | undefined;
+  const row = db.prepare("select user_id, created_by, asked from password_resets where token_hash = ? and ended_at is null and expires_at > ?").get(sha256(token), iso(now)) as { user_id: number; created_by: number | null; asked: number } | undefined;
   if (!row) return null;
   // Good only while the person who made it is still a superadmin who can sign in, as an invitation is.
   if (row.created_by !== null) {
@@ -991,6 +1012,8 @@ export function resetFor(db: Db, token: string | undefined | null, now: Date = n
     if (!maker || shut(maker, now) || maker.role !== "superadmin") return null;
   }
   const user = getUser(db, row.user_id);
+  // One that was asked for proves the mailbox and no more. Without a second step, that would be all there is.
+  if (row.asked && user?.two_step !== 1) return null;
   return user && !shut(user, now) ? user : null;
 }
 
@@ -1009,9 +1032,11 @@ export async function resetPassword(db: Db, token: string, password: string, now
   return transaction(db, () => {
     const user = resetFor(db, token, now);
     if (!user || user.id !== first.id) throw new Error(RESET_INVALID);
+    const asked = (db.prepare("select asked from password_resets where token_hash = ?").get(sha256(token)) as { asked: number }).asked === 1;
     endResets(db, user.id, iso(now));
     db.prepare("update users set password_hash = ?, password_changed_at = ? where id = ?").run(hash, iso(now), user.id);
-    forgetWrongCodes(db, user.id);
+    // Whoever reads the mailbox could otherwise go on guessing codes, with a new link each time the guesses run out.
+    if (!asked) forgetWrongCodes(db, user.id);
     // Whoever has not set up two-step sign-in gets the time for it again: a superadmin has just vouched for them with the link.
     if (user.two_step !== 1) openSetup(db, user.id, now);
     db.prepare("delete from login_state where email = ?").run(user.email);
