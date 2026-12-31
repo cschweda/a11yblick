@@ -11,6 +11,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 ### Changed
 
 - **The page on which a new person connects their phone says what to do.** It said “Not set up yet” and asked for a password, and nothing told that the QR code and the box for the 6-digit code come after it. It now says that there is no access without it, at any level and without exception, that the phone is connected once for each account, which apps can be used, with links to their makers’ pages, and lists the three steps; the button is “Show the QR code”. Until the phone is connected, that is the only thing on the page. The invitation, its email and Admin → People say it in the same words, and the invitation asks for a first and last name, not an email address. How signing in works has not changed.
+- **A link that has expired says so, and what to do.** The email with an invitation, or with a link for a new password, names the day and time until which the link works, and where to ask for a new one. Opened after that, the link leads to a page that says when it expired, that it was used, or that a newer one took its place, and sends the person to the help desk that the instance names.
 
 ## [1.0.106] - 2026-12-31
 

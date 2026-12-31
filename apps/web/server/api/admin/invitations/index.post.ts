@@ -1,8 +1,9 @@
 import { core } from "../../../utils/core";
 import { needsConfirmed } from "../../../utils/confirm";
 import { adminOf, attempt, fail, oneOf, record, text } from "../../../utils/http";
-import { helpDesk } from "../../../utils/help";
+import { helpDesk, helpNote, linkUntil } from "../../../utils/help";
 import { mailConfigured, sendMail } from "../../../utils/mail";
+import { zoneOf } from "../../../utils/sign-in-mail";
 
 /** With a title, the level is said by what it opens. */
 const GETS = { viewer: "You can read every site and download its reports, as CSV and Word files.", editor: "You can read and work on the sites you are given.", admin: "You have the access of an admin.", superadmin: "You have the access of a superadmin." };
@@ -33,9 +34,10 @@ export default defineEventHandler(async (event) => {
         subject: "Your invitation to a11yblick",
         lines: [
           `${help ? "You have been invited" : `${session.user.name} has invited you`} to a11yblick, the accessibility monitor at ${origin.replace(/^https?:\/\//, "")}, ${invitation.title ? `as ${invitation.title}. ${GETS[role]}` : `as ${said}.`}`,
-          "Open this link to choose a password. It works once, and for seven days.",
+          `Open this link to choose a password. It works once, until ${linkUntil(invitation.expires_at, zoneOf(null))}.`,
           "Have your phone at hand: the next page connects it to your account, with a free app such as Google Authenticator or Microsoft Authenticator. Without that there is no access, at any level and without exception.",
           ...(invitation.access_days === null ? [] : [`Your access lasts ${invitation.access_days} days from the day you accept.`]),
+          `After that, or if the link does not work, ${help ? `file a ticket with ${help} and ask for a new invitation. ${helpNote()}` : `ask ${session.user.name} for a new invitation.`}`,
           help ? `If you were not expecting this, ignore it. For any question, file a ticket with ${help}.` : `If you were not expecting this, ignore it, or write to ${session.user.email}.`,
         ],
         link,

@@ -1,8 +1,9 @@
 import { core } from "../../../../utils/core";
 import { needsConfirmed } from "../../../../utils/confirm";
 import { attempt, fail, idParam, record, superOf } from "../../../../utils/http";
-import { helpDesk } from "../../../../utils/help";
+import { helpDesk, helpNote, linkUntil } from "../../../../utils/help";
 import { mailConfigured, sendMail } from "../../../../utils/mail";
+import { zoneOf } from "../../../../utils/sign-in-mail";
 
 // A link with which this person chooses a new password. Shown once, to be
 // passed on; sent to them as well when the instance has email set up.
@@ -26,7 +27,8 @@ export default defineEventHandler(async (event) => {
         subject: "Choose a new password for a11yblick",
         lines: [
           `${help ? "Here is" : `${session.user.name} has made`} a link for you to choose a new password for a11yblick, the accessibility monitor at ${origin.replace(/^https?:\/\//, "")}.`,
-          `It works once, for ${auth.RESET_HOURS} hours. Your present password works until you use it.`,
+          `It works once, until ${linkUntil(expiresAt, zoneOf(user.time_zone ?? null))}. Your present password works until you use it.`,
+          `After that, or if the link does not work, ${help ? `file a ticket with ${help} and ask for a new link. ${helpNote()}` : `ask ${session.user.name} for a new one.`}`,
           help ? `If you did not ask for this, do not use it, and file a ticket with ${help}.` : `If you did not ask for this, do not use it, and write to ${session.user.email}.`,
         ],
         link,

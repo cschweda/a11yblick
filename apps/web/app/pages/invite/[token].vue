@@ -2,8 +2,7 @@
 definePageMeta({ layout: "bare" });
 useHead({ title: "Accept an invitation · a11yblick" });
 const token = String(useRoute().params.token ?? "");
-const { data: invitation } = await useFetch<{ valid: boolean; email?: string; role?: string; title?: string | null; accessDays?: number | null }>("/api/auth/invitation", { query: { token } });
-const help = useHelp();
+const { data: invitation, refresh } = await useFetch<{ valid: boolean; why?: "used" | "expired" | "ended"; until?: string; email?: string; role?: string; title?: string | null; accessDays?: number | null }>("/api/auth/invitation", { query: { token } });
 const form = reactive({ name: "", password: "" });
 const error = ref("");
 const busy = ref(false);
@@ -17,6 +16,8 @@ async function submit() {
     window.location.assign("/");
   } catch (e) {
     error.value = (e as Error).message;
+    // It may have stopped working while the form was open: the page then says so, and what to do.
+    await refresh();
     busy.value = false;
     await nextTick();
     errorBox.value?.focus();
@@ -28,11 +29,12 @@ async function submit() {
   <div class="grid12">
     <div class="col-7">
       <p class="label">Invitation</p>
-      <h1>{{ invitation?.valid ? "Create your account" : "This invitation cannot be used" }}</h1>
+      <h1>{{ invitation?.valid ? "Create your account" : invitation?.why === "used" ? "You have an account already" : invitation?.why === "expired" ? "This invitation has expired" : "This invitation no longer works" }}</h1>
     </div>
     <div class="col-5">
       <form v-if="invitation?.valid" class="form" novalidate @submit.prevent="submit">
         <p>You have been invited as <strong>{{ invitation.email }}</strong>, <template v-if="invitation.title">as <strong>{{ invitation.title }}</strong>. Access: {{ accessWord(invitation.role ?? "") }}.</template><template v-else>with the role <strong>{{ roleWord(invitation.role ?? "") }}</strong>.</template><template v-if="invitation.accessDays"> Your access lasts {{ plural(invitation.accessDays, "day") }} from today.</template></p>
+        <p v-if="invitation.until">This link works once, until <AppTime :at="invitation.until" />.</p>
         <p><strong>Have your phone at hand.</strong> The next page connects it to the account, with a free app such as Google Authenticator or Microsoft Authenticator. Without that there is no access, at any level and without exception.</p>
         <p v-if="error" ref="errorBox" class="error" role="alert" tabindex="-1">{{ error }}</p>
         <div class="field">
@@ -43,10 +45,7 @@ async function submit() {
         <PasswordFields id="password" v-model="form.password" />
         <div><UButton type="submit" size="lg" :disabled="busy">Create the account</UButton></div>
       </form>
-      <div v-else class="stack">
-        <p class="lede">It may have been used already, revoked, or be more than seven days old. {{ help ? `For a new link, file a ticket with ${help}.` : "Ask the person who invited you for a new link." }}</p>
-        <p><a href="/login">Sign in</a></p>
-      </div>
+      <LinkEnded v-else kind="invitation" :why="invitation?.why" :until="invitation?.until" />
     </div>
   </div>
 </template>

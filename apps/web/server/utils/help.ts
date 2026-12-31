@@ -18,6 +18,11 @@ export const helpNote = (env: NodeJS.ProcessEnv = process.env): string => words(
 /** The disclaimer at the top of every CSV file. */
 export const csvNote = (env: NodeJS.ProcessEnv = process.env): string => words(env.A11YBLICK_CSV_NOTE, config.notices.csv);
 
+/** The moment a link stops working, as an email says it: with the day of the week and the time zone. */
+export function linkUntil(at: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone }).format(new Date(at));
+}
+
 /** Where people open this instance, without a slash at the end. */
 export function appAddress(env: NodeJS.ProcessEnv = process.env): string {
   return (env.A11YBLICK_URL ?? (env.A11YBLICK_DOMAIN ? `https://${env.A11YBLICK_DOMAIN}` : `http://localhost:${env.NITRO_PORT ?? env.PORT ?? config.ports.web.dev}`)).replace(/\/$/, "");

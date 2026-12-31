@@ -2165,6 +2165,17 @@ describe("a sign-in from a network the account has not used", () => {
       const all = () => readFileSync(box, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as { subject: string; text: string }).filter((m) => m.text.includes("203.0.113.66")).map((m) => m.subject);
       for (let i = 0; i < 50 && all().length < 2; i++) await new Promise((done) => setTimeout(done, 100));
       expect(all()).toEqual(["New backup codes were made for your a11yblick account", "The password of your a11yblick account was changed"]);
+      // An invitation, and a link for a new password, say until when they work and where to go after that.
+      const [last] = auth.newBackupCodes(own, user.id);
+      expect(await post("/api/auth/confirm", { password: "another lantern 77 gravel meadow", code: last })).toBe(200);
+      expect(await post("/api/admin/invitations", { email: "nia@example.org", role: "viewer" })).toBe(200);
+      const nia = await auth.createUser(own, { email: "uma@example.org", name: "Uma", role: "viewer", password });
+      expect(await post(`/api/admin/users/${nia.id}/reset`, {})).toBe(200);
+      const sent = (to: string) => readFileSync(box, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as { to: string[]; text: string }).find((m) => m.to.includes(to))!.text;
+      for (const to of ["nia@example.org", "uma@example.org"]) {
+        expect(sent(to)).toMatch(/It works once, until [A-Z][a-z]+day, [A-Z][a-z]+ \d+, \d{4} at \d+:\d\d [AP]M [A-Z]/);
+        expect(sent(to)).toMatch(/After that, or if the link does not work, (file a ticket with .+ and ask for a new|ask Ada Quill for a new)/);
+      }
     } finally {
       const gone = new Promise((done) => second.once("exit", done));
       if (second.exitCode === null && second.signalCode === null) {
@@ -2192,6 +2203,14 @@ describe("a person's title", () => {
     expect(page).toContain("Chief Information Officer");
     expect(page).toContain("every site, to read and to download");
     expect(page).not.toMatch(/<strong>Auditor/);
+    // The same link, once it has expired: when, and where to ask, but not whose it was.
+    accounts.prepare("update invitations set expires_at = '2026-12-01T10:00:00.000Z' where email = 'jane.title@example.org'").run();
+    expect(await (await fetch(`${origin}/api/auth/invitation?token=${token}`)).json()).toEqual({ valid: false, why: "expired", until: "2026-12-01T10:00:00.000Z" });
+    const over = await (await fetch(`${origin}/invite/${token}`)).text();
+    expect(over).toContain("This invitation has expired");
+    expect(over.replace(/<[^>]+>/g, "")).toContain("file a ticket with Example Desk and ask for a new invitation");
+    expect(over).toContain("Please do not contact the web developer directly.");
+    expect(over).not.toContain("jane.title@example.org");
         // The level is what counts, whatever the title says; and a refusal says where to ask.
     const reader = await holds("viewer");
     const refused = await call(`/api/sites/${siteA}/scan`, { as: reader, method: "POST", body: { type: "full" } });

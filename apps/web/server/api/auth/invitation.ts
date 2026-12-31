@@ -6,8 +6,9 @@ import { tellOwners } from "../../utils/sign-in-mail";
 export default defineEventHandler(async (event) => {
   const { accounts, auth } = await core();
   if (event.method === "GET") {
-    const invitation = auth.invitationFor(accounts, text(getQuery(event).token, 200));
-    return invitation ? { valid: true, email: invitation.email, role: invitation.role, title: invitation.title, accessDays: invitation.access_days } : { valid: false };
+    const token = text(getQuery(event).token, 200);
+    const invitation = auth.invitationFor(accounts, token);
+    return invitation ? { valid: true, email: invitation.email, role: invitation.role, title: invitation.title, accessDays: invitation.access_days, until: invitation.expires_at } : { valid: false, ...auth.linkEnd(accounts, "invitation", token) };
   }
   if (event.method !== "POST") return fail(405, "Not allowed.");
   const body = ((await readBody(event)) ?? {}) as Record<string, unknown>;
