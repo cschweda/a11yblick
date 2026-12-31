@@ -53,15 +53,19 @@ export class Forgotten {
 
   take(email: string, ip: string): void {
     const network = this.options.network?.(ip) ?? ip;
-    const mine = this.from.get(network) ?? 0;
-    if (this.waiting >= config.accounts.forgotten.waitingMost || mine >= config.accounts.forgotten.waitingFromOne) return;
+    const { waitingMost, waitingFromOne, waitingFromWide } = config.accounts.forgotten;
+    // One customer may hold a whole IPv6 /48, which is 65,536 of the networks counted first.
+    const shares: [string, number][] = [[network, waitingFromOne], ...(network.endsWith("::/64") ? [[`${network.split(":").slice(0, 3).join(":")}::/48`, waitingFromWide] as [string, number]] : [])];
+    if (this.waiting >= waitingMost || shares.some(([key, most]) => (this.from.get(key) ?? 0) >= most)) return;
     this.waiting++;
-    this.from.set(network, mine + 1);
+    for (const [key] of shares) this.from.set(key, (this.from.get(key) ?? 0) + 1);
     const over = () => {
       this.waiting--;
-      const left = this.from.get(network)! - 1;
-      if (left) this.from.set(network, left);
-      else this.from.delete(network);
+      for (const [key] of shares) {
+        const left = this.from.get(key)! - 1;
+        if (left) this.from.set(key, left);
+        else this.from.delete(key);
+      }
     };
     setTimeout(() => void this.work(email).finally(over), this.options.wait?.() ?? 500 + Math.random() * 1500).unref();
   }

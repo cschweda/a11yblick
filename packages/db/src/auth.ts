@@ -10,7 +10,8 @@ import type { Db } from "./open.ts";
 import { forgetWrongCodes, openSetup, setupOver, useCode, wrongCode } from "./two-step.ts";
 import { leaveRebuilds } from "./rebuilds.ts";
 import { ownPicturesAt } from "./own-picture.ts";
-import { dropSitePassword, removeSitePassword, sitesWithPassword } from "./site-password.ts";
+import { dropSitePassword, keepSitePassword, removeSitePassword, sitePassword, sitesWithPassword } from "./site-password.ts";
+import type { SitePassword } from "./site-password.ts";
 export type { SignInState } from "./two-step.ts";
 
 // Accounts and access (design §10.2, §10.3). Everything here works on the
@@ -573,6 +574,14 @@ export function forgetSite(db: Db, siteId: number): void {
   });
 }
 
+/** Keep a site's password. Links to its reports end with it: removed later, it would otherwise bring back links to what was read behind it. Returns how many ended. */
+export function setSitePassword(db: Db, siteId: number, input: SitePassword, now: Date = new Date()): number {
+  return transaction(db, () => {
+    keepSitePassword(db, siteId, input);
+    return Number(db.prepare("update shared_reports set ended_at = ? where site_id = ? and ended_at is null").run(iso(now), siteId).changes);
+  });
+}
+
 /** Remove a site's password. What the scans read behind it does not become public by that: its files stay unnamed until an admin says otherwise, its pages leave the Proof page for good, and its picture waits for a new scan. */
 export function endSitePassword(db: Db, siteId: number, now: Date = new Date()): void {
   transaction(db, () => {
@@ -1064,7 +1073,9 @@ export async function resetPassword(db: Db, token: string, password: string, now
     }
     // Whoever has not set up two-step sign-in gets the time for it again: a superadmin has just vouched for them with the link.
     if (user.two_step !== 1) openSetup(db, user.id, now);
-    db.prepare("delete from login_state where email = ?").run(user.email);
+    // A lock ends with it, as whoever forgot a password may have tried many. Not when codes were guessed after a right
+    // password and the link was only asked for: whoever reads the mailbox could end each lock and guess on.
+    if (!asked || !db.prepare("select 1 from wrong_codes where user_id = ?").get(user.id)) db.prepare("delete from login_state where email = ?").run(user.email);
     endAllSessions(db, user.id);
     audit(db, { userId: user.id, actor: user.email, action: "account.password-reset", target: `user:${user.id}`, ip });
     tellOwner(db, user.id, "password", ip, now);
@@ -1166,6 +1177,7 @@ const SHARED = "select id, site_id as siteId, report, created_by as \"by\", crea
 /** Make a link to a report. The token is returned once, to be put in the link; only its hash is kept. */
 export function shareReport(db: Db, input: { siteId: number; report: SharedReportKind; by: string }, now: Date = new Date()): { token: string; shared: SharedReport } {
   if (!SHARED_REPORTS.includes(input.report)) throw new Error("There is no such report.");
+  if (sitePassword(db, input.siteId)) throw new Error("This site stands behind a password, so its reports cannot be shared by a link: anyone who has the link could read what the password keeps back. Download the report and send that instead.");
   const token = newToken();
   const id = Number(
     db.prepare("insert into shared_reports (token_hash, site_id, report, created_by, created_at, expires_at) values (?, ?, ?, ?, ?, ?)").run(sha256(token), input.siteId, input.report, input.by, iso(now), iso(new Date(now.getTime() + SHARED_REPORT_DAYS * 86_400_000))).lastInsertRowid,
@@ -1182,7 +1194,8 @@ export function sharedReports(db: Db, siteId: number, now: Date = new Date()): S
 export function sharedReportFor(db: Db, token: string | undefined | null, now: Date = new Date()): Omit<SharedReport, "by" | "createdAt"> | null {
   if (!token) return null;
   const row = db.prepare("select id, site_id as siteId, report, expires_at as expiresAt from shared_reports where token_hash = ? and ended_at is null and expires_at > ?").get(sha256(token), iso(now)) as Omit<SharedReport, "by" | "createdAt"> | undefined;
-  return row ? { ...row } : null;
+  // What stands behind a site's password is not shown to whoever has a link (design §17.4).
+  return row && !sitePassword(db, row.siteId) ? { ...row } : null;
 }
 
 /** Turn a site's link off. False when it is not that site's, or no longer works. */
@@ -1193,7 +1206,7 @@ export function endSharedReport(db: Db, siteId: number, id: number, now: Date = 
 export { addNote, allNotes, carryNoteEntries, carryNotes, noteEntries, exportNotes, NOTE_MAX, NOTE_OUTCOME_WORDS, NOTE_OUTCOMES, noteCounts, notesNotShown, notesOn, siteNotes, verifyNotes } from "./notes.ts";
 export type { NewNote, Note, NoteAbout, NoteEntry, NoteOutcome, NotesCheck, NoteSite } from "./notes.ts";
 export { archiveServers, ownFileServers, setArchiveServers, setOwnFileServers } from "./file-servers.ts";
-export { removeSitePassword, scanPictureIsPublic, setSitePassword, sitePassword, sitesWithPassword, SITE_PASSWORD_LONGEST } from "./site-password.ts";
+export { removeSitePassword, scanPictureIsPublic, sitePassword, sitesWithPassword, SITE_PASSWORD_LONGEST } from "./site-password.ts";
 export type { SitePassword } from "./site-password.ts";
 export { beginRebuild, buildEnded, buildsLeft, rebuildPlaces, cancelRebuild, rebuildsWaiting, forgetRebuilds, keepRebuild, rebuildHook, rebuildOf, rebuildProject, removeRebuildHook, rebuildsUnderWay, setRebuildHook } from "./rebuilds.ts";
 export type { BuildLeft, Rebuild } from "./rebuilds.ts";

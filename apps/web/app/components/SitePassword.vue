@@ -35,7 +35,7 @@ async function save(remove = false) {
         <input id="site-password" v-model="password" type="text" name="site-shared-password" class="inp full mono masked" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" required data-1p-ignore data-lpignore="true" data-bwignore="true" :placeholder="on ? '•'.repeat(12) : undefined" aria-describedby="site-password-h" />
         <p id="site-password-h" class="hint">{{ on ? "✓ A password is saved: the dots stand for it. Type a new one to replace it." : "No password is saved." }} It is tried before it is saved, sent only to <strong class="mono" style="overflow-wrap: anywhere">{{ origin }}</strong>, and never shown again. Check that address before you enter it.</p>
       </div>
-      <p class="hint">While a password is saved, the public summary does not show a scan’s picture of this site’s home page or name its files, and none of its pages is on the Proof page. If the site is on the summary, its name, address and score still are.</p>
+      <p class="hint">While a password is saved, the public summary does not show a scan’s picture of this site’s home page or name its files, none of its pages is on the Proof page, and its reports cannot be shared by a link. Links that were made before stop working for good. If the site is on the summary, its name, address and score still are.</p>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <p v-if="said" class="notice-quiet" role="status">{{ said }}</p>
       <div style="display: flex; flex-wrap: wrap; gap: 0.75rem">

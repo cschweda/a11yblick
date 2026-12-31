@@ -6,6 +6,34 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.109] - 2026-12-31
+
+### Added
+
+- **A comparison with Siteimprove near the top of the README and on the home page of a11yblick.com,** function by function, with what each does that the other does not, the source of every statement about Siteimprove, and “Planned” where a11yblick does not have a function yet. [How it compares](https://a11yblick.com/compare/) has the same table and four other products.
+
+### Fixed
+
+The corrections of the fourteenth security audit. All of the faults were in released versions. The audit is described in the README and on the Security page.
+
+- **An edit that changed nothing but a value such as a color code, a hexadecimal identifier or a number in a file name was not noticed by an incremental scan,** and waited for the next full scan. The next incremental scan of each site reads every page once, because the comparison is a new one.
+- **A page whose latest scan was cancelled is read again.** An edit read only by the cancelled scan was taken as already known.
+- **A failure inside embedded content was called fixed when that content had only failed to load.** It now stays open until a scan has read the content.
+- **New third-party content on a page that is otherwise unchanged keeps the site from 100,** as it does on a changed page.
+- **A list of third-party content that is cut at its limit says so,** and the site cannot show 100.
+- **After a cancelled scan the site's card and its score agree on third-party content.** A question for a person is not lost when two scans overlap.
+- **“What is left” on a site's public page names everything that is left,** third-party content and pages that were not read included, and not only the failed tests.
+- **The email about new findings** counts new failures of an issue that somebody had acknowledged, and leaves out third-party content that was tested and needs nobody.
+- **A site with a very large number of third-party links can no longer use up the web app's memory,** and an address full of slashes, or a very long pasted list of pages, no longer holds it up. On a site whose pages are told apart by what follows the “#”, a pasted address queues the page that was written.
+- **A report shared by link closes when its site is put behind a password,** and none can be made for such a site.
+- **A restore of the accounts keeps an ended password ended,** keeps the wrong codes counted since the backup, and keeps a phone connected since.
+- **A link for a new password that was asked for on the sign-in page does not end a lock** when wrong codes had been typed. Requests from one large IPv6 network share one allowance.
+- **Links in emails and shared reports always begin with the address set for the app.** Public pages are worked out two at a time for one network. A supplied picture is stored with a plain header of the app's own, and two more special network addresses are refused to the scanner.
+
+### Scoring
+
+- The formula is the same. A site can show 99.9 where it showed 100 before, for third-party content that had been missed, a frame that did not load, or a list that was cut. It can show a lower score where a failure in embedded content had wrongly been taken as fixed.
+
 ## [1.0.108] - 2026-12-31
 
 ### Added

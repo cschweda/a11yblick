@@ -111,7 +111,7 @@ describe("third-party content on the public summary", () => {
 });
 
 describe("a site's own public page, in words", () => {
-  const site = { name: "Harbor", score: 90, passed: 9, failed: 1, waiting: 0, pagesIncluded: 2, scans: 3, embedded: { failed: 0, waiting: 0 }, first: { score: 80, at: "2026-12-01" }, change: 10, files: { count: 4, complete: true } };
+  const site = { name: "Harbor", score: 90, passed: 9, failed: 1, waiting: 0, pagesIncluded: 2, scans: 3, embedded: { failed: 0, waiting: 0 }, elsewhere: { items: 0, confirmed: 0, tested: 0, failing: 0 }, pagesNotRead: 0, pagesBeyond: 0, first: { score: 80, at: "2026-12-01" }, change: 10, files: { count: 4, complete: true } };
   const say = (over: Partial<Parameters<typeof inWords>[0]> = {}) => Object.fromEntries(inWords({ ...site, ...over }, (at) => at).map((w) => [w.heading, w.text]));
   it("gives each figure in a sentence that stands by itself", () => {
     expect(say()).toEqual({
@@ -121,6 +121,10 @@ describe("a site's own public page, in words", () => {
       "How it has changed": "The first score by the present way of scoring was 80.0, on 2026-12-01. The score is now 90.0. That is up 10.0 points.",
       "What the score does not cover": "The web pages of this site link to 4 files, such as PDF and Word documents. Files are not web pages, and are not in the score.",
     });
+  });
+  it("names everything that is left, also beside a test that failed", () => {
+    expect(say({ elsewhere: { items: 5, confirmed: 1, tested: 2, failing: 1 }, pagesNotRead: 1, pagesBeyond: 2 })["What is left"]).toBe("1 failed test has to be corrected. 3 items of third-party content fail the automated test or were not tested, and have to be corrected, or passed by a person. 1 page could not be read. At least 2 addresses or lists of addresses were left out of the last scan of the whole site, because of its limits.");
+    expect(say({ elsewhere: { items: 2, confirmed: 1, tested: 1, failing: 0 } })["What is left"]).toBe("1 failed test has to be corrected.");
   });
   it("never says that nothing is left when something is", () => {
     expect(say({ score: 100, failed: 0, passed: 10 })["What is left"]).toBe("No counted test failed, and no reported Level A or AA question is unresolved. What automated tests cannot evaluate remains for a person to review.");

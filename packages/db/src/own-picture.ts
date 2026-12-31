@@ -8,6 +8,11 @@ import type { Db } from "./open.ts";
 const { width: WIDTH, height: HEIGHT, maxBytes: MAX_BYTES } = config.instance.ownPicture;
 const WRONG = `Send a JPEG of ${WIDTH} by ${HEIGHT} pixels.`;
 
+/** The parts a JPEG is drawn from, besides its frame and its codes: tables, the restart interval, and the picture itself. */
+const PICTURE = new Set([0xda, 0xdb, 0xdc, 0xdd]);
+/** The plain JFIF header, without a small picture: the one that was sent could hold anything. */
+const HEADER = Buffer.from("ffe000104a46494600010100000100010000", "hex");
+
 /**
  * The picture and nothing else: what a camera or a program adds (place, time,
  * names), comments, and anything after the end are left out, because it can be
@@ -15,7 +20,7 @@ const WRONG = `Send a JPEG of ${WIDTH} by ${HEIGHT} pixels.`;
  */
 export function plainJpeg(bytes: Buffer): Buffer | null {
   if (bytes.length < 4 || bytes.readUInt16BE(0) !== 0xffd8) return null;
-  const kept: Buffer[] = [bytes.subarray(0, 2)];
+  const kept: Buffer[] = [bytes.subarray(0, 2), HEADER];
   let sized = false;
   let scanned = false;
   for (let at = 2; at + 2 <= bytes.length; ) {
@@ -36,7 +41,7 @@ export function plainJpeg(bytes: Buffer): Buffer | null {
       // The picture's own data, up to the next marker that is not part of it.
       while (next + 1 < bytes.length && !(bytes[next] === 0xff && bytes[next + 1] !== 0 && !(bytes[next + 1]! >= 0xd0 && bytes[next + 1]! <= 0xd7))) next++;
     }
-    if (!((marker >= 0xe1 && marker <= 0xef) || marker === 0xfe)) kept.push(bytes.subarray(at, next));
+    if (PICTURE.has(marker) || (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc8)) kept.push(bytes.subarray(at, next));
     at = next;
   }
   return null;

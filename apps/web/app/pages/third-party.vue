@@ -52,7 +52,7 @@ const unread = computed(() => data.value.sites.filter((s) => !s.scanned));
     </section>
     <section v-if="apart.length" class="panel panel-third" aria-labelledby="tpe-h">
       <h2 id="tpe-h">Third-party content that the sites link to or show</h2>
-      <p>Content that is shown on a page is tested where that is possible. Content that is only linked is not tested, because other organizations’ websites are not scanned. <strong>An item that fails, or was not tested, has to be fixed or passed by hand, with a note that says why. Until then its site’s score cannot reach 100.</strong> {{ open ? `${plural(open, "item")} ${open === 1 ? "waits" : "wait"} for that.` : "None waits for that." }}</p>
+      <p>Content that is shown on a page is tested where that is possible. Content that is only linked is not tested, because other organizations’ websites are not scanned. <strong>An item that fails, was not tested, or leaves a question only a person can answer has to be fixed or passed by hand, with a note that says why. Until then its site’s score cannot reach 100.</strong> {{ open ? `${plural(open, "item")} ${open === 1 ? "waits" : "wait"} for that.` : "None waits for that." }}</p>
       <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">
         <table class="t">
           <caption class="sr-only">Third-party content that the sites link to or show, by site</caption>

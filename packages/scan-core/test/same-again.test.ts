@@ -23,6 +23,20 @@ const pages: Record<string, string> = {
   "/empty": doc("", `<h2 class="">Part</h2>`),
   "/none": doc("", `<h2>Part</h2>`),
   "/named": doc("", `<h2 class="a">Part</h2>`),
+  // An edit that touches nothing but a value that looks like a made-up token, or is one.
+  "/dark": doc("", `<p style="color:#595959">Words</p>`),
+  "/pale": doc("", `<p style="color:#999999">Words</p>`),
+  "/image-1": doc("", `<img src="/files/20240101.png" alt="Report 20240101">`),
+  "/image-2": doc("", `<img src="/files/20250102.png" alt="Report 20240101">`),
+  "/image-3": doc("", `<img src="/files/20240101.png" alt="Report 20250102">`),
+  "/link-1": doc("", `<a href="https://maps.example/8607e513363e49f5b02a6e7d8a82432a">Map</a>`),
+  "/link-2": doc("", `<a href="https://maps.example/1607e513363e49f5b02a6e7d8a82432b">Map</a>`),
+  "/words-1": doc("", `<p>Call 5551234567</p>`),
+  "/words-2": doc("", `<p>Call 5557654321</p>`),
+  "/token-1": doc("", `<p data-v-7ba5bd90="" nonce="a1b2c3d4">Words</p><a href="/cdn-cgi/l/email-protection#a1b2c3" data-cfemail="a1b2c3d4e5">mail</a>`),
+  "/token-2": doc("", `<p data-v-7ba5bd90="" nonce="0f1e2d3c">Words</p><a href="/cdn-cgi/l/email-protection#0f1e2d" data-cfemail="0f1e2d3c4b">mail</a>`),
+  // A component's token is made from its source, its styles included: another token is another component.
+  "/token-3": doc("", `<p data-v-1c2d3e4f="" nonce="0f1e2d3c">Words</p><a href="/cdn-cgi/l/email-protection#0f1e2d" data-cfemail="0f1e2d3c4b">mail</a>`),
 };
 
 beforeAll(async () => {
@@ -54,5 +68,15 @@ describe("the same page", () => {
   it("is not a changed page when an element has an empty class instead of none", async () => {
     expect(await hash("/empty")).toBe(await hash("/none"));
     expect(await hash("/named")).not.toBe(await hash("/none"));
+  }, 60_000);
+
+  // Found by the audit of December 31, 2026: every run of six or more hexadecimal digits was left out of the
+  // comparison, so an edit of a color alone left the page "unchanged" and its old result standing.
+  it.each([["/dark", "/pale"], ["/image-1", "/image-2"], ["/image-1", "/image-3"], ["/link-1", "/link-2"], ["/words-1", "/words-2"], ["/token-2", "/token-3"]])("is a changed page when only a value changed: %s and %s", async (one, other) => {
+    expect(await hash(one)).not.toBe(await hash(other));
+  }, 60_000);
+
+  it("is not a changed page when only a token made anew for every visit did", async () => {
+    expect(await hash("/token-1")).toBe(await hash("/token-2"));
   }, 60_000);
 });

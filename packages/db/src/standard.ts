@@ -38,7 +38,7 @@ export const leftByPage = (): string => `
     select p.id as page_id,
       case when r.left_open is null then exists (select 1 from review_items where page_id = p.id and ${isLeftToDo()})
         else exists (select 1 from json_each(case when json_valid(r.left_open) then r.left_open else '[0]' end) j left join review_items i on i.id = j.value and i.page_id = p.id where i.id is null or i.verdict <> 'pass') end as review,
-      coalesce(r.images_unread, 0) > 0 or coalesce(case when json_valid(r.cross_check) then json_extract(r.cross_check, '$.ran') end, 1) = 0
+      coalesce(r.images_unread, 0) > 0 or coalesce(r.frames_unread, 0) > 0 or coalesce(case when json_valid(r.cross_check) then json_extract(r.cross_check, '$.ran') end, 1) = 0
         -- What cannot be read is not known to have finished.
         or json_valid(r.cross_check) = 0 or json_valid(r.pop_up) = 0 or json_valid(r.third_party) = 0 as tests,
       coalesce(case when json_valid(r.pop_up) then json_extract(r.pop_up, '$.behind') end, 0) > 0 as covered

@@ -178,11 +178,13 @@ try {
   await shoot(visitor, "summary", `${origin}/summary`);
   const ownPage = await visitor.locator('a[href^="/summary/"]').first().getAttribute("href");
   await shoot(visitor, "site-page", `${origin}${ownPage}`);
-  // The public site asks an installation for its state and totals: this one, never the real one.
-  await visitor.route((url) => url.pathname.startsWith("/api/public/") && url.origin !== origin, async (route) => {
-    const answer = await fetch(`${origin}${new URL(route.request().url()).pathname}`);
-    await route.fulfill({ status: answer.status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: await answer.text() });
-  });
+  // The public site asks an installation for its state and totals (netlify.toml): here this one, never the real one.
+  for (const [from, to] of [["/running", "/health"], ["/figures", "/api/public/figures"]] as const) {
+    await visitor.route(`${siteOrigin}${from}`, async (route) => {
+      const answer = await fetch(`${origin}${to}`);
+      await route.fulfill({ status: answer.status, contentType: "application/json", body: await answer.text() });
+    });
+  }
   await shoot(visitor, "landing", `${siteOrigin}/`);
   await shoot(visitor, "samples", `${siteOrigin}/samples/`);
 } finally {

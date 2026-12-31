@@ -3,7 +3,7 @@
 // it is, what it is, what the test said, and what is left to do about it.
 import type { ElsewhereItem } from "@a11yblick/db";
 
-const props = defineProps<{ siteId: number; items: (ElsewhereItem & { pictureAt: string | null })[]; canEdit: boolean }>();
+const props = defineProps<{ siteId: number; items: (ElsewhereItem & { pictureAt: string | null })[]; /** the site leads to more than is kept */ cut: boolean; canEdit: boolean }>();
 const emit = defineEmits<{ changed: [] }>();
 const mayDownload = useMayDownload();
 const zone = useTimeZone();
@@ -42,7 +42,8 @@ async function tell(c: ElsewhereItem, say: "verified" | "not-verified" | "test-a
   <section class="section panel panel-third" aria-labelledby="else-h">
     <h2 id="else-h"><template v-if="open">{{ plural(open, "item") }} of third-party content {{ open === 1 ? "needs" : "need" }} a person</template><template v-else>No third-party content needs a person</template></h2>
     <p>This site links to these maps, dashboards, videos, documents and forms, or shows them on its pages. Content that is shown on a page is tested where that is possible. Content that is only linked is not tested, because other organizations’ websites are not scanned.</p>
-    <p><strong>An item that fails, or was not tested, has to be fixed or passed by hand. Until then this site’s score cannot reach 100.</strong> A pass needs a note that says why, such as an e-mail from the author, pasted. The note is kept for good, with your name and the date.</p>
+    <p><strong>An item that fails, was not tested, or leaves a question only a person can answer has to be fixed or passed by hand. Until then this site’s score cannot reach 100.</strong> A pass needs a note that says why, such as an e-mail from the author, pasted. The note is kept for good, with your name and the date.</p>
+    <p v-if="cut" class="standing" data-kind="held"><strong>This list is not complete.</strong> The site links to more third-party content than this app keeps for one site. What is not listed cannot be passed here, so the site’s score stays below 100 while there is more.</p>
     <p role="status" class="small">{{ said }}</p>
     <p v-if="error" role="alert" class="tone-bad">{{ error }}</p>
     <div class="tablewrap" tabindex="0" role="group" aria-label="Table: scrolls sideways on a narrow screen">

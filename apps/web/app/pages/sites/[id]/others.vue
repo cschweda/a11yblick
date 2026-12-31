@@ -3,7 +3,7 @@
 import type { ElsewhereItem, OthersReport } from "@a11yblick/db";
 
 const id = useSiteId();
-const { data, refresh } = await usePageData<{ site: { id: number; name: string; baseUrl: string } ; elsewhere: (ElsewhereItem & { pictureAt: string | null })[]; canEdit: boolean } & OthersReport>(`/api/sites/${id}/others`);
+const { data, refresh } = await usePageData<{ site: { id: number; name: string; baseUrl: string } ; elsewhere: (ElsewhereItem & { pictureAt: string | null })[]; elsewhereCut: boolean; canEdit: boolean } & OthersReport>(`/api/sites/${id}/others`);
 const mayShare = useMayShare();
 const mayDownload = useMayDownload();
 // Without any, there is no Word report to make.
@@ -14,7 +14,7 @@ const untitled = computed(() => new Set([...data.value.sources, ...data.value.no
 <template>
   <div>
     <SiteHead :site="data.site" title="Third-party content" :files="[...(some ? [{ to: `/api/sites/${id}/others.docx`, label: 'Download the report', kind: 'Word' as const }] : []), { to: `/api/sites/${data.site.id}/export/third-party-content.csv`, label: 'Download the list' }]" />
-    <ElsewherePanel v-if="data.elsewhere.length" :site-id="id" :items="data.elsewhere" :can-edit="data.canEdit" @changed="refresh()" />
+    <ElsewherePanel v-if="data.elsewhere.length" :site-id="id" :items="data.elsewhere" :cut="data.elsewhereCut" :can-edit="data.canEdit" @changed="refresh()" />
     <section class="section panel panel-third" aria-labelledby="oth-h">
       <h2 id="oth-h"><template v-if="data.pages">{{ plural(data.pages, "page") }} cannot reach 100 because of content from other suppliers</template><template v-else>The automated tests record no failure in content shown inside this site’s pages</template></h2>
       <ThirdPartyWhose v-if="data.pages" />

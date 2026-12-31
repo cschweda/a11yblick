@@ -8,6 +8,64 @@
 
 **Every score is checked again by a third engine.** [IBM’s accessibility checker](https://www.ibm.com/able/toolkit/tools/) tests each page after the other two. It never makes a test pass or fail. What only it reports holds a page below 100 until a person settles it. How often it agrees, and where it does not, is shown beside the score, and what only it reports goes to a person. IBM also gives it away as a browser extension, so anyone can run it on the same page.
 
+<!-- comparison:start (written by pnpm comparison:sync from comparison/comparison.ts; do not edit by hand) -->
+## How it compares with Siteimprove
+
+Siteimprove is an established commercial platform, and its open-source engine, Alfa, is one of the two engines behind a11yblick’s score. Siteimprove covers more ground: content, search, analytics, documents and expert help. a11yblick does one job, WCAG 2.1 A and AA testing of web pages. It is free, every line of it is public, and it runs on the organization’s own server.
+
+**a11yblick is in active development, and is changed and improved often. “Planned” means that a function is on the project’s list and does not exist yet; no date is promised. All of a11yblick is free and open source, and what is added will be too.**
+
+| Function | a11yblick | Siteimprove |
+|---|---|---|
+| **Price** | Free. No license fee, no paid version, and no limit on users or pages set by a price. The organization provides the server and staff time | No price is published; a demo is requested ([source](https://www.siteimprove.com/pricing/)) |
+| **Source code** | All of it public, under the MIT license | The engine, Alfa, is public. The product: not stated ([source](https://alfa.siteimprove.com/code-checker/faq)) |
+| **Can run on the organization’s own server** | Yes, and only there; there is no hosted version | Not stated |
+| **Testing engine** | Siteimprove’s own Alfa and Deque’s axe-core on every page, with IBM’s Equal Access as a cross-check | Alfa ([source](https://alfa.siteimprove.com/code-checker/faq)) |
+| **What the accessibility score counts** | WCAG 2.1 Levels A and AA, and nothing else | Levels A, AA and AAA, WAI-ARIA authoring practices and best practices. A separate Site Target Score can be set to one version and level ([source](https://help.siteimprove.com/support/solutions/articles/80000448555)) |
+| **What a score of 100 means** | Nothing is left to do: no failure, no unread page, and no question or third-party item waiting for a person | Not stated |
+| **Proof that a past result was not altered** | Every page result is written to a hash-chained ledger that can be verified and downloaded | Not stated |
+| **Command line** | Included: test a page or a whole site from a terminal | Results in the terminal, from tests that a developer writes with its Accessibility Code Checker: free ([source](https://help.siteimprove.com/support/solutions/articles/80001166886-feb-6th-2025-accessibility-code-checker)) |
+| **Check in a build pipeline, before a change goes live** | Included, with its full report: a pull request’s preview is compared with the live site, and what is new is listed with its fix | The pass-or-fail gate is free. The page report, sharing it, code examples and the dashboard are paid features ([source](https://help.siteimprove.com/support/solutions/articles/80001166886-feb-6th-2025-accessibility-code-checker)) |
+| **Repeated scans** | Scheduled; finds the pages of a site from its sitemap or links | Yes: monitors sites as they change ([source](https://www.siteimprove.com/platform/accessibility/)) |
+| **PDF files** | Listed, with the page each is on. Graded by a separate free program where one is connected. Never in the score | Yes, PDFs and other documents, with an AI agent that repairs PDFs ([source](https://www.siteimprove.com/platform/accessibility/)) |
+| **Pages that need a sign-in** | Sites behind one shared password: yes. Pages behind a personal sign-in: planned | Yes: internal and authenticated pages ([source](https://www.siteimprove.com/platform/accessibility/)) |
+| **Content quality, such as spelling or broken links** | Planned | Yes ([source](https://www.siteimprove.com/platform/)) |
+| **Page speed** | Planned | Yes, in its website report ([source](https://www.siteimprove.com/digital-insights-report/)) |
+| **Search engine optimization** | Planned | Yes ([source](https://www.siteimprove.com/platform/)) |
+| **Visitor statistics** | Planned | Yes ([source](https://www.siteimprove.com/platform/)) |
+| **Connection for AI coding assistants (an MCP server)** | Planned, to read results only | Yes ([source](https://www.siteimprove.com/platform/accessibility/)) |
+| **Use of AI** | None, by design: no AI tests a page, decides a result or writes a fix. Each fault has a written explanation of how to correct it | AI agents, and AI-written fixes as a paid feature of the Code Checker ([source](https://www.siteimprove.com/platform/accessibility/)) |
+| **Access levels** | Four: superadmin, admin, editor, auditor. Two-step sign-in is required of everyone | Not stated |
+| **Testing or training by the maker’s own experts** | No. It is software, and no staff or support contract comes with it | Yes: consulting, education and manual testing ([source](https://www.siteimprove.com/platform/accessibility/)) |
+
+Siteimprove’s pages were read on December 31, 2026. “Not stated” means that the maker’s pages that were read do not say; it does not mean that the product lacks the function. The products were not tested side by side, and nothing here ranks them.
+
+<details>
+<summary>Axe Monitor, Silktide, Pope Tech and Pa11y Dashboard</summary>
+
+Read on December 28, 2026, on the makers’ own pages.
+
+| Function | a11yblick | Axe Monitor | Silktide | Pope Tech | Pa11y Dashboard |
+|---|---|---|---|---|---|
+| **Price** | Free. No license fee, no paid version, and no limit on users or pages set by a price. The organization provides the server and staff time | Not stated | By quote | Free for 25 pages; paid plans from $25 a month, billed annually | No license fee. The organization provides the server and staff time |
+| **Source code** | All of it public, under the MIT license | The engine is public; the product: not stated | Not stated | Not stated | Public, GPL 3.0 license |
+| **Can run on the organization’s own server** | Yes, and only there; there is no hosted version | Not stated | Not stated | Not stated | Yes |
+| **Testing engine** | Siteimprove’s own Alfa and Deque’s axe-core on every page, with IBM’s Equal Access as a cross-check | axe-core | Its own catalog of checks | WAVE | HTML_CodeSniffer by default; the Pa11y tool it uses also supports axe-core |
+| **Repeated scans** | Scheduled; finds the pages of a site from its sitemap or links | Site-wide scanning, with progress over time | Yes, on a schedule | Weekly, monthly or quarterly | On a schedule, for the addresses entered |
+| **PDF files** | Listed, with the page each is on. Graded by a separate free program where one is connected. Never in the score | Yes | Yes | Optional add-on | Not stated |
+| **Pages that need a sign-in** | Sites behind one shared password: yes. Pages behind a personal sign-in: planned | Not stated | Not stated | Yes, from the Business Plus plan | Not stated |
+| **Content quality, such as spelling or broken links** | Planned | Not stated | Yes | Broken links: “Coming Soon” | Not stated |
+| **Page speed** | Planned | Not stated | Yes | Not stated | Not stated |
+| **Access levels** | Four: superadmin, admin, editor, auditor. Two-step sign-in is required of everyone | Not stated | Role-based permissions | Yes: for example view only, scan and review, admin | A read-only setting for the whole dashboard |
+| **Testing or training by the maker’s own experts** | No. It is software, and no staff or support contract comes with it | Yes, as services | Training | Training and consultation, by plan | Not stated |
+
+Sources: Deque ([Axe Monitor](https://www.deque.com/axe/monitor/), [Axe-core](https://www.deque.com/axe/axe-core/)); Silktide ([Governance](https://silktide.com/governance/), [Pricing](https://silktide.com/pricing/)); Pope Tech ([Features](https://www.pope.tech/websites/features), [Pricing](https://www.pope.tech/websites/pricing)); Pa11y ([Pa11y Dashboard](https://github.com/pa11y/pa11y-dashboard), [Pa11y Webservice](https://github.com/pa11y/pa11y-webservice), [Pa11y](https://github.com/pa11y/pa11y)).
+
+</details>
+
+a11yblick is not affiliated with any of these companies or projects. The product names are the trademarks of their owners. The same table, with every source: [a11yblick.com/compare](https://a11yblick.com/compare/).
+<!-- comparison:end -->
+
 **It finds the documents on a site, and grades them.** A content system's media library also holds old files and copies that no page uses. a11yblick lists the files that visitors can reach: those its pages visibly link to, each with its page, its size and the date its server gives. Connected to a [File Accessibility Audit](https://audit.icjia.app/) site, which is free and open source too, it shows a grade from A to F for each file, worst first, and a click on the grade opens the full report on that file. Files are never in the website's score.
 
 **No AI is used to test pages or decide results.** Every check is a fixed, published rule: deterministic, rule-based testing by two open-source engines. The program that reads text in images compares letter shapes and has no neural network. No page, finding or address is sent to an AI service or used to train one. Findings are kept in your instance's own private database, behind a sign-in.

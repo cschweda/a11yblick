@@ -27,3 +27,10 @@ export function linkUntil(at: string, timeZone: string): string {
 export function appAddress(env: NodeJS.ProcessEnv = process.env): string {
   return (env.A11YBLICK_URL ?? (env.A11YBLICK_DOMAIN ? `https://${env.A11YBLICK_DOMAIN}` : `http://localhost:${env.NITRO_PORT ?? env.PORT ?? config.ports.web.dev}`)).replace(/\/$/, "");
 }
+
+/**
+ * Where a link that is sent or shown leads: this instance's own address where
+ * its settings give one, whatever the request says of itself. Without one (a
+ * copy run by hand), the address the app was opened at.
+ */
+export const linkBase = (origin: string | undefined, env: NodeJS.ProcessEnv = process.env): string => (env.A11YBLICK_URL || env.A11YBLICK_DOMAIN || !origin ? appAddress(env) : origin);

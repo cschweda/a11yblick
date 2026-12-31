@@ -1,7 +1,7 @@
 import { core } from "../../../utils/core";
 import { needsConfirmed } from "../../../utils/confirm";
 import { adminOf, attempt, fail, oneOf, record, text } from "../../../utils/http";
-import { helpDesk, helpNote, linkUntil } from "../../../utils/help";
+import { helpDesk, helpNote, linkBase, linkUntil } from "../../../utils/help";
 import { mailConfigured, sendMail } from "../../../utils/mail";
 import { zoneOf } from "../../../utils/sign-in-mail";
 
@@ -23,7 +23,7 @@ export default defineEventHandler(async (event) => {
   const real = new Set(lib.liveSiteIds(db));
   const siteIds = Array.isArray(body.siteIds) ? body.siteIds.filter((id): id is number => Number.isInteger(id) && real.has(id as number)) : [];
   const { token, invitation } = await attempt(() => auth.invite(accounts, { email: text(body.email, 254), role, siteIds, createdBy: session.user.id, accessDays: days, title: text(body.title, 200) }));
-  const origin = getRequestHeader(event, "origin") ?? "";
+  const origin = linkBase(getRequestHeader(event, "origin"));
   const link = `${origin}/invite/${token}`;
   const said = { viewer: "an auditor", editor: "an editor", admin: "an admin", superadmin: "a superadmin" }[role];
   // With a help desk, no person is named in the email, and a reply goes to nobody.

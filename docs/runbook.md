@@ -136,6 +136,10 @@ Everyone sets up two-step sign-in within 72 hours of getting an account. After t
 
 Somebody typed that person’s right password with a wrong code 20 times in 30 days. The password is known to somebody else. Nobody got in with it: the code was never right. Tell the person, by telephone or face to face, make a link for a new password as above, and tell them to change that password wherever else they use it.
 
+### After a restore: “ENDED PASSWORDS”
+
+The restore names people whose password had been ended since the backup, because somebody typed it with 20 wrong codes. It stays ended: make each a link for a new password as above. A phone connected since the backup, and wrong codes counted since, are carried over by themselves.
+
 ### Someone got an email about their own account
 
 There are six: the account was made with an invitation; it was signed in to from a new network; an authenticator app, a password or backup codes were set for it; or somebody typed its right password and gave no right code. In the last case nobody got in, and the password is known to somebody: it has to be changed, wherever else it is used too.

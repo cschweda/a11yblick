@@ -116,6 +116,28 @@ describe("a full scan of the demo site", { timeout: 180_000 }, () => {
     expect(fixed.n).toBe(1);
   });
 
+  it("a page that is the same but whose newest result is from a cancelled scan is read again", async () => {
+    // As a scan that read the page after an edit, and was then cancelled, leaves it: its result does not count.
+    const page = r.db.prepare("select id, latest_scanned_result_id as result from pages where site_id = ? and url like '%/news/2026-winter-hours/'").get(r.siteId) as { id: number; result: number };
+    const cut = Number(r.db.prepare("insert into scans (site_id, type, trigger, state, versions, engine_versions, rule_map_version, formula_version, started_at) select site_id, type, trigger, 'cancelled', versions, engine_versions, rule_map_version, formula_version, started_at from scans order by id desc limit 1").run().lastInsertRowid);
+    const at = Number(r.db.prepare("insert into page_results (page_id, scan_id, pairs, passed, failed, needs_review, not_applicable, comparison, created_at) select page_id, ?, pairs, passed, failed, needs_review, not_applicable, comparison, created_at from page_results where id = ?").run(cut, page.result).lastInsertRowid);
+    r.db.prepare("update pages set latest_scanned_result_id = ? where id = ?").run(at, page.id);
+    requestScan(r.db, r.siteId, { type: "incremental", trigger: "user", by: "test" });
+    await r.worker().drain();
+    expect(paths(r, lastScan(r).id, "done")).toEqual(["/news/2026-winter-hours/"]);
+  });
+
+  it("a page that is the same but leads to other third-party content than before is read again", async () => {
+    // As if its last result had led to a map: what the page leads to is not the same any more.
+    const page = r.db.prepare("select id, latest_scanned_result_id as result from pages where site_id = ? and url like '%/news/2026-winter-hours/'").get(r.siteId) as { id: number; result: number };
+    r.db.prepare("insert into elsewhere (id, site_id, url) values (77, ?, 'https://storymaps.arcgis.com/stories/gone')").run(r.siteId);
+    r.db.prepare("update page_results set third_party = '[[77,1]]' where id = ?").run(page.result);
+    requestScan(r.db, r.siteId, { type: "incremental", trigger: "user", by: "test" });
+    await r.worker().drain();
+    expect(paths(r, lastScan(r).id, "done")).toEqual(["/news/2026-winter-hours/"]);
+    expect(siteScore(r.db, r.siteId).held).toBeNull();
+  });
+
   it("scanning an issue's pages again, after a fix, marks it fixed, moves the score and keeps the new score in the history", async () => {
     const issue = r.db.prepare("select id from issues where site_id = ? and check_id = 'image-alt' and state = 'open'").get(r.siteId) as { id: number };
     // The home page's was fixed above: only the page it is still open on is read again.

@@ -185,13 +185,20 @@ export interface SignInState {
   secret: string | null;
   /** the backup codes that would still work, as hashes */
   codes: string[];
+  /** the password was ended because of guessed codes, and when */
+  ended: string | null;
+  /** when wrong codes were typed after the right password */
+  wrong: string[];
 }
 
 export function signInState(db: Db): SignInState[] {
   const steps = db.prepare("select 1 from sqlite_master where name = 'two_step'").get() !== undefined;
-  const people = db.prepare(steps ? "select u.id, u.email, u.password_hash, t.secret from users u left join two_step t on t.user_id = u.id and t.confirmed_at is not null" : "select id, email, password_hash, null as secret from users").all() as unknown as Omit<SignInState, "codes">[];
+  const people = db.prepare(steps ? "select u.id, u.email, u.password_hash, t.secret from users u left join two_step t on t.user_id = u.id and t.confirmed_at is not null" : "select id, email, password_hash, null as secret from users").all() as unknown as Omit<SignInState, "codes" | "ended" | "wrong">[];
+  // Neither is there in the accounts of an older version.
+  const ends = db.prepare("select 1 from pragma_table_info('users') where name = 'password_ended_at'").get() ? db.prepare("select password_ended_at as at from users where id = ?") : null;
+  const wrong = db.prepare("select 1 from sqlite_master where name = 'wrong_codes'").get() ? db.prepare("select at from wrong_codes where user_id = ? order by at") : null;
   const left = steps ? db.prepare("select code_hash from backup_codes where user_id = ? and used_at is null") : null;
-  return people.map((p) => ({ ...p, codes: ((left?.all(p.id) ?? []) as { code_hash: string }[]).map((c) => c.code_hash) }));
+  return people.map((p) => ({ ...p, codes: ((left?.all(p.id) ?? []) as { code_hash: string }[]).map((c) => c.code_hash), ended: (ends?.get(p.id) as { at: string | null } | undefined)?.at ?? null, wrong: ((wrong?.all(p.id) ?? []) as { at: string }[]).map((w) => w.at) }));
 }
 
 /**
@@ -199,17 +206,32 @@ export function signInState(db: Db): SignInState[] {
  * so none that was used, replaced or withdrawn since comes back; and no code
  * of the app from before this moment is taken. `before` is null when the
  * accounts that were replaced could not be read: then no backup code works.
- * Returns whose password, and whose app or phone, is the older one again.
+ * A phone connected since is connected still, a password ended because of
+ * guessed codes stays ended, and the guesses are counted on. Returns whose
+ * password, and whose app or phone, is the older one again, and whose password
+ * was ended.
  */
-export function carrySignInState(before: SignInState[] | null, db: Db, now: Date = new Date()): { passwords: string[]; phones: string[] } {
+export function carrySignInState(before: SignInState[] | null, db: Db, now: Date = new Date()): { passwords: string[]; phones: string[]; ended: string[] } {
   const was = new Map(before?.map((p) => [p.id, p]));
-  const out = { passwords: [] as string[], phones: [] as string[] };
+  const out = { passwords: [] as string[], phones: [] as string[], ended: [] as string[] };
+  const has = (what: string) => db.prepare("select 1 from sqlite_master where name = ?").get(what) !== undefined;
+  const [steps, wrong] = [has("two_step"), has("wrong_codes")];
+  const ends = db.prepare("select 1 from pragma_table_info('users') where name = 'password_ended_at'").get() !== undefined;
   const restored = signInState(db);
   transaction(db, () => {
     for (const is of restored) {
       const then = was.get(is.id)?.email === is.email ? was.get(is.id) : undefined;
-      if (then && then.password_hash !== is.password_hash) out.passwords.push(is.email);
-      if (then && is.secret !== null && then.secret !== is.secret) out.phones.push(is.email);
+      if (then?.ended && !is.ended) {
+        // The password that somebody else knew does not come back: the one nobody knows is put in its place again.
+        db.prepare(`update users set password_hash = ?${ends ? ", password_ended_at = ?" : ""} where id = ?`).run(then.password_hash, ...(ends ? [then.ended] : []), is.id);
+        out.ended.push(is.email);
+      } else if (then && then.password_hash !== is.password_hash) out.passwords.push(is.email);
+      if (then && wrong) for (const at of then.wrong) if (!is.wrong.includes(at)) db.prepare("insert into wrong_codes (user_id, at) values (?, ?)").run(is.id, at);
+      if (then && then.secret !== null && then.secret !== is.secret && steps) {
+        db.prepare("insert into two_step (user_id, secret, created_at, confirmed_at) values (?, ?, ?, ?) on conflict (user_id) do update set secret = excluded.secret, created_at = excluded.created_at, confirmed_at = excluded.confirmed_at").run(is.id, then.secret, now.toISOString(), now.toISOString());
+        for (const code of then.codes) if (!is.codes.includes(code)) db.prepare("insert into backup_codes (user_id, code_hash) values (?, ?)").run(is.id, code);
+        is.secret = then.secret;
+      } else if (then && is.secret !== null && then.secret === null) out.phones.push(is.email);
       for (const code of is.codes) if (!then?.codes.includes(code)) db.prepare("update backup_codes set used_at = ? where user_id = ? and code_hash = ?").run(now.toISOString(), is.id, code);
       if (is.secret !== null) db.prepare("update two_step set last_step = max(last_step, ?) where user_id = ?").run(stepOf(now) + stepsEitherSide, is.id);
     }

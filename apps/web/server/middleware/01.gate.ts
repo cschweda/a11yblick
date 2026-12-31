@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { H3Event } from "h3";
 import config from "../../../../a11yblick.config.ts";
 import { core, opened } from "../utils/core";
-import { COOKIE, fail, sameText } from "../utils/http";
+import { clientIp, COOKIE, fail, sameText } from "../utils/http";
 import { endAfter, places, TooMany } from "../utils/turns";
 
 // Every request passes here first (design §10.2).
@@ -45,6 +45,8 @@ const screens = places(atOnce, waiting);
 const sharedPages = places(atOnce, waiting);
 const sharedAnswers = places(atOnce, waiting);
 
+const publicPages = places(config.instance.publicPagesPerNetwork.atOnce, config.instance.publicPagesPerNetwork.waiting);
+
 const BUSY = "Too many people are opening this report at once. Try again in a moment.";
 
 /** Wait for a place, and give it back when the answer has gone out, or the visitor has. Past the limit: what to answer. */
@@ -67,8 +69,8 @@ const BODY_LIMIT: number = config.instance.requestBodyKb * 1024;
 const ASSETS = [/^\/_nuxt\//, /^\/favicon\.svg$/, /^\/robots\.txt$/, /^\/__nuxt_error/];
 
 /** The same for a link anyone may hold: one who never finishes reading is cut off, and keeps nobody out. */
-async function shared(event: H3Event, enter: ReturnType<typeof places>, key: string): Promise<string | undefined> {
-  const refused = await place(event, enter, key, BUSY);
+async function shared(event: H3Event, enter: ReturnType<typeof places>, key: string, busy = BUSY): Promise<string | undefined> {
+  const refused = await place(event, enter, key, busy);
   if (refused === undefined) endAfter(event.node.res, config.instance.sharedReportSeconds * 1000);
   return refused;
 }
@@ -163,7 +165,7 @@ export default defineEventHandler(async (event) => {
     if (SHARED_API.test(path) && method === "GET" && auth.setupState(accounts) !== "pending") return path.includes("/picture/") ? undefined : shared(event, sharedAnswers, path);
     return fail(401, "Sign in to continue.");
   }
-  if (PUBLIC_PAGE.test(path) && ["GET", "HEAD"].includes(method) && summaryOn()) return;
+  if (PUBLIC_PAGE.test(path) && ["GET", "HEAD"].includes(method) && summaryOn()) return shared(event, publicPages, auth.networkOf(clientIp(event)), "Too many pages are being opened at once from your network. Try again in a moment.");
   if (SHARED_PAGE.test(path) && auth.setupState(accounts) !== "pending") return shared(event, sharedPages, path.replace(/\/$/, ""));
   // The front door: with the summary on, a visitor sees it, with a link to sign in.
   if (path === "/" && summaryOn()) return sendRedirect(event, "/summary", 302);

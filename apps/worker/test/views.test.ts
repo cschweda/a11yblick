@@ -401,9 +401,9 @@ describe("tables", () => {
     const result = r.db.prepare("select id, images_unread from page_results where page_id = ? order by scan_id desc limit 1").get(page.id) as { id: number; images_unread: number | null };
     r.db.prepare("update page_results set images_unread = 2 where id = ?").run(result.id);
     expect(pageList(r.db, r.siteId, { status: "unfinished" }).all.map((p) => p.id)).toEqual([page.id]);
-    expect(pageDetail(r.db, page.id)!.unfinished).toEqual({ images: 2, crossCheck: false });
+    expect(pageDetail(r.db, page.id)!.unfinished).toEqual({ images: 2, crossCheck: false, frames: 0 });
     r.db.prepare("update page_results set images_unread = ? where id = ?").run(result.images_unread, result.id);
-    expect(pageDetail(r.db, page.id)!.unfinished).toEqual({ images: 0, crossCheck: false });
+    expect(pageDetail(r.db, page.id)!.unfinished).toEqual({ images: 0, crossCheck: false, frames: 0 });
   });
 
   it("a review verdict is recorded and counted, and never moves the score", () => {

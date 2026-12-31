@@ -7,6 +7,7 @@
 // "What's new" page is CHANGELOG.md: nothing here is typed twice.
 import { ACCOUNT, addendumTitle, BRIEF, fixedIn, standing } from "../../../security/account.ts";
 import type { Account, Addendum, Between } from "../../../security/account.ts";
+import { DISCLAIMER, FLUX, HOW, LEAD, NS, OTHER_PRODUCTS, OTHERS, READ, ROWS, SOURCES } from "../../../comparison/comparison.ts";
 import { TWO_STEP_RULE } from "../../../security/two-step.ts";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -405,49 +406,31 @@ const planned = `<section class="plain" id="planned" aria-labelledby="planned-h"
 <div class="split">
 <div><p class="label">In progress</p><h2 id="planned-h" style="font-size:1.75rem">Planned, and not built yet</h2></div>
 <div>
-<p>a11yblick is still being developed. Two further audits are planned for every monitored site. <strong>Neither exists today,</strong> and no date is set for either.</p>
+<p>a11yblick is still being developed, and is changed often. These functions are planned. <strong>None exists today,</strong> and no date is set.</p>
 <ul class="list">
 <li><strong>Content quality audit (planned).</strong> The reading level of the text, likely misspellings, links that lead nowhere, and pages that have not changed for a long time, each with the pages concerned.</li>
 <li><strong>Performance audit (planned).</strong> How fast pages load, as measured by Google’s open-source Lighthouse and shown under Lighthouse’s name.</li>
+<li><strong>Search engine optimization (planned).</strong> What Lighthouse and the pages themselves say of titles, descriptions and links.</li>
+<li><strong>Visitor statistics (planned).</strong> Which pages are read most, so that they can be corrected first. a11yblick will put no tracker on a website.</li>
+<li><strong>Pages behind a personal sign-in (planned).</strong> A site behind one shared password can be scanned today.</li>
+<li><strong>A connection for AI coding assistants (planned).</strong> An MCP server that reads results and can change none.</li>
 </ul>
-<p>Neither will change the accessibility score, which remains about WCAG 2.1 A and AA only.</p>
+<p>None of them will change the accessibility score, which remains about WCAG 2.1 A and AA only.</p>
 </div>
 </div>
 </section>`;
 
-// How it compares. Every statement about another product is from its maker's
-// own pages, read on COMPARED and linked under the table. What they do not
-// say is "Not stated", never "No".
-const COMPARED = "2026-12-28";
-const NS = "Not stated";
-const PRODUCTS = [
-  { name: "a11yblick", by: "One developer, open source" },
-  { name: "Siteimprove", by: "" },
-  { name: "Axe Monitor", by: "By Deque" },
-  { name: "Silktide", by: "" },
-  { name: "Pope Tech", by: "" },
-  { name: "Pa11y Dashboard", by: "The Pa11y project, open source" },
-];
-const COMPARISON: [string, string, string, string, string, string, string][] = [
-  ["Testing engine", "Alfa and axe-core on every page, with IBM’s Equal Access as a cross-check", "Alfa", "axe-core", "Its own catalog of checks", "WAVE", "HTML_CodeSniffer by default; the Pa11y tool it uses also supports axe-core"],
-  ["Repeated scans", "Scheduled; finds the pages of a site from its sitemap or links", "Yes: monitors sites as they change", "Site-wide scanning, with progress over time", "Yes, on a schedule", "Weekly, monthly or quarterly", "On a schedule, for the addresses entered"],
-  ["PDF files", "Listed. Graded by a separate program where one is connected. Never in the score", "Yes", "Yes", "Yes", "Optional add-on", NS],
-  ["Pages that need a sign-in", "No", "Yes", NS, NS, "Yes, from the Business Plus plan", NS],
-  ["Content quality, such as spelling or broken links", "Planned, not built", "Yes", NS, "Yes", "Broken links: “Coming Soon”", NS],
-  ["Page speed", "Planned, not built", "Yes, in its website report", NS, "Yes", NS, NS],
-  ["Access levels", "Four: superadmin, admin, editor, auditor", NS, NS, "Role-based permissions", "Yes: for example view only, scan and review, admin", "A read-only setting for the whole dashboard"],
-  ["Testing or training by the maker’s own experts", "No", "Yes", "Yes, as services", "Training", "Training and consultation, by plan", NS],
-  ["Can run on the organization’s own server", "Yes; there is no hosted version", NS, NS, NS, NS, "Yes"],
-  ["Source code", "Public, MIT license", "The engine is public; the product: not stated", "The engine is public; the product: not stated", NS, NS, "Public, GPL 3.0 license"],
-  ["Price", "No license fee. The organization provides the server and staff time", NS, NS, "By quote", "Free for 25 pages; paid plans from $25 a month, billed annually", "No license fee. The organization provides the server and staff time"],
-];
-const SOURCES: [string, [string, string][]][] = [
-  ["Siteimprove", [["Accessibility", "https://www.siteimprove.com/platform/accessibility/"], ["Platform", "https://www.siteimprove.com/platform/"], ["Website report", "https://www.siteimprove.com/digital-insights-report/"], ["About Alfa", "https://alfa.siteimprove.com/code-checker/faq"]]],
-  ["Deque", [["Axe Monitor", "https://www.deque.com/axe/monitor/"], ["Axe-core", "https://www.deque.com/axe/axe-core/"]]],
-  ["Silktide", [["Governance", "https://silktide.com/governance/"], ["Pricing", "https://silktide.com/pricing/"]]],
-  ["Pope Tech", [["Features", "https://www.pope.tech/websites/features"], ["Pricing", "https://www.pope.tech/websites/pricing"]]],
-  ["Pa11y", [["Pa11y Dashboard", "https://github.com/pa11y/pa11y-dashboard"], ["Pa11y Webservice", "https://github.com/pa11y/pa11y-webservice"], ["Pa11y", "https://github.com/pa11y/pa11y"]]],
-];
+// How it compares: comparison/comparison.ts, which the README's table is written from too.
+const said = (text: string) => `<td${text === NS ? ' class="muted"' : ""}>${esc(text)}</td>`;
+const beside = `<div ${WRAP} style="margin-top:1.25rem">
+<table class="compare">
+<caption ${CAPTION}>a11yblick and Siteimprove, function by function, ${day(READ.siteimprove)}</caption>
+<thead><tr><th scope="col">Function</th><th scope="col">a11yblick</th><th scope="col">Siteimprove</th></tr></thead>
+<tbody>
+${ROWS.map((r) => `<tr><th scope="row">${esc(r.what)}</th>${said(r.a11yblick)}${said(r.siteimprove)}</tr>`).join("\n")}
+</tbody>
+</table>
+</div>`;
 const compare = page(
   "/compare/",
   "How a11yblick compares with similar products · a11yblick",
@@ -456,17 +439,23 @@ const compare = page(
 <div style="padding:3rem 0 1rem">
 <p class="label">Similar products</p>
 <h1 class="display">How it compares</h1>
-<p class="lede" style="margin-top:1.5rem">a11yblick is narrower than a commercial platform such as Siteimprove or Silktide. It tests web pages against WCAG 2.1 A and AA, keeps the evidence, and runs on the organization’s own server without a license fee. It does not scan pages that need a sign-in, and has no support contract.</p>
+<p class="lede" style="margin-top:1.5rem">${esc(LEAD)}</p>
+<p style="margin-top:1rem"><strong>${esc(FLUX)}</strong></p>
 </div>
 <section class="plain" aria-labelledby="cmp-h">
-<h2 id="cmp-h" style="font-size:1.75rem">What each maker says its product does</h2>
-<p>Read on ${day(COMPARED)}, on the makers’ own pages listed below the table. “Not stated” means that those pages do not say; it does not mean that the product lacks the function. The products were not tested side by side, and the table ranks none of them. It is a selection: other products exist.</p>
+<h2 id="cmp-h" style="font-size:1.75rem">a11yblick and Siteimprove</h2>
+<p>What Siteimprove’s own pages say of its product, read on ${day(READ.siteimprove)} and listed below. ${esc(HOW)}</p>
+${beside}
+</section>
+<section class="plain" aria-labelledby="oth-h">
+<h2 id="oth-h" style="font-size:1.75rem">Other products</h2>
+<p>What each maker’s own pages say, read on ${day(READ.others)}. It is a selection: other products exist.</p>
 <div ${WRAP} style="margin-top:1.25rem">
 <table class="compare">
-<caption ${CAPTION}>a11yblick and five similar products, ${day(COMPARED)}</caption>
-<thead><tr><th scope="col">Function</th>${PRODUCTS.map((p) => `<th scope="col">${esc(p.name)}${p.by ? `<br><span class="muted" style="font-weight:400">${esc(p.by)}</span>` : ""}</th>`).join("")}</tr></thead>
+<caption ${CAPTION}>a11yblick and four other products, ${day(READ.others)}</caption>
+<thead><tr><th scope="col">Function</th><th scope="col">a11yblick</th>${OTHER_PRODUCTS.map((p) => `<th scope="col">${esc(p.name)}${p.by ? `<br><span class="muted" style="font-weight:400">${esc(p.by)}</span>` : ""}</th>`).join("")}</tr></thead>
 <tbody>
-${COMPARISON.map(([what, ...cells]) => `<tr><th scope="row">${esc(what)}</th>${cells.map((c) => `<td${c === NS ? ' class="muted"' : ""}>${esc(c)}</td>`).join("")}</tr>`).join("\n")}
+${ROWS.filter((r) => OTHERS[r.key]).map((r) => `<tr><th scope="row">${esc(r.what)}</th>${said(r.a11yblick)}${OTHERS[r.key]!.map(said).join("")}</tr>`).join("\n")}
 </tbody>
 </table>
 </div>
@@ -480,19 +469,19 @@ ${SOURCES.map(([who, links]) => `<li><strong>${esc(who)}:</strong> ${links.map((
 </ul>
 <p>Products and prices change. Before a decision, ask each maker. To report an error in this table, <a href="${REPO}/issues">open an issue</a>.</p>
 <p>Scores from different products are not comparable, because each calculates its score differently. <a href="/built/#check">How to compare results on one page</a></p>
-<p>a11yblick is not affiliated with any of these companies or projects. The product names are the trademarks of their owners.</p>
+<p>${esc(DISCLAIMER)}</p>
 </div>
 </div>
 </section>`,
 );
 const compared = `<section class="plain" id="compared" aria-labelledby="compared-h">
-<div class="split">
-<div><p class="label">Similar products</p><h2 id="compared-h" style="font-size:1.75rem">How it compares</h2></div>
-<div>
-<p>A table sets a11yblick beside Siteimprove, Axe Monitor, Silktide, Pope Tech and Pa11y Dashboard, function by function. Each statement about another product is from its maker’s own pages, which are linked. It also shows what a11yblick does not do.</p>
-<p><a href="/compare/"><strong>See the comparison table</strong></a></p>
-</div>
-</div>
+<p class="label">Similar products</p>
+<h2 id="compared-h">How it compares with Siteimprove</h2>
+<p>${esc(LEAD)}</p>
+<p><strong>${esc(FLUX)}</strong></p>
+${beside}
+<p class="small muted" style="margin-top:1rem">Siteimprove’s pages were read on ${day(READ.siteimprove)}. ${esc(HOW)} ${esc(DISCLAIMER)}</p>
+<p><a href="/compare/"><strong>Sources, and Axe Monitor, Silktide, Pope Tech and Pa11y Dashboard</strong></a></p>
 </section>`;
 
 // The totals of the project's own installation, as they are while this is built, with the time they were counted;
@@ -597,7 +586,7 @@ ${news.items.map((item) => `<li>${inline(item)}</li>`).join("\n")}
 </tbody>
 </table>
 </div>
-<p style="margin-top:1rem">a11yblick does not include search-engine or marketing tools, or a support contract. Audits of content quality and of performance are <a href="#planned">planned, and not built yet</a>. No automated tool tests all of WCAG. Questions that the engines raise and cannot settle are listed for a person to review.</p>
+<p style="margin-top:1rem">a11yblick comes without a support contract. Audits of content quality and of performance, and other functions, are <a href="#planned">planned, and not built yet</a>. No automated tool tests all of WCAG. Questions that the engines raise and cannot settle are listed for a person to review.</p>
 </section>
 
 ${planned}

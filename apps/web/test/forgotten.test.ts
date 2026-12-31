@@ -52,4 +52,16 @@ describe("requests on the sign-in page", () => {
     await pause(40);
     expect(looked).toBe(config.accounts.forgotten.waitingMost + 1);
   });
+
+  it("from one wide IPv6 network take no more than its share, however many smaller ones it holds", async () => {
+    let looked = 0;
+    const { forgotten } = make(() => (looked++, null));
+    // As `networkOf` writes them: each a /64 of the same /48.
+    for (let i = 0; i < 500; i++) forgotten.take("bo@example.org", `2001:db8:1:${i.toString(16)}::/64`);
+    await pause(60);
+    expect(looked).toBe(config.accounts.forgotten.waitingFromWide);
+    forgotten.take("bo@example.org", "2001:db8:2:0::/64");
+    await pause(40);
+    expect(looked).toBe(config.accounts.forgotten.waitingFromWide + 1);
+  });
 });

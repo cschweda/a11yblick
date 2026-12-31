@@ -498,11 +498,13 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
       result.links = [...new Set(info.links)].sort();
       result.embeds = [...new Set(info.frames.flatMap((src) => URL.parse(src, page.url())?.href ?? []))].filter((src) => /^https?:/.test(src)).sort();
       result.hiddenLinks = [...new Set(info.hiddenLinks)].sort();
-      // Hash-like tokens a framework generates on every build or request
-      // (data-v-7ba5bd90, a nonce) are not a change to the page.
+      // What is made anew for every visit is not a change to the page: a nonce, and
+      // an email address as Cloudflare hides it. Nothing else is left out: a value that
+      // looks like a token can be a color, a date in a file's name or the number of a map,
+      // and a page taken for unchanged keeps a result that is no longer true of it.
       result.contentHash = createHash("sha256")
         // An empty class says what no class says; scripts that take a class off leave one or the other.
-        .update(info.content.replace(/ class=""/g, "").replace(/\b(?=[0-9a-f]*\d)[0-9a-f]{6,}\b/gi, "").replace(/\s+/g, " "))
+        .update(info.content.replace(/ class=""/g, "").replace(/ (?:nonce|data-cfemail)="[^"]*"/g, "").replace(/(\/cdn-cgi\/l\/email-protection#)[0-9a-f]+/g, "$1").replace(/\s+/g, " "))
         .digest("hex")
         .slice(0, 32);
     }
@@ -573,6 +575,8 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
     }
 
     // Asked last, on the page the engines read: a box may have opened late.
+    const unread = await network.framesUnread();
+    if (unread.length) result.framesUnread = unread;
     const front = checkPopUp(await agent(page, "popUp"));
     if (front.behind || pressed) result.popUp = { behind: front.behind, buttons: front.behind ? front.buttons.map((name) => shorten(maskText(name), 80)) : [], pressed };
 
@@ -761,7 +765,7 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
       result.engineComparison = result.engineComparison.map((c) => ({ ...c, reconciled: counted.get(c.criterion) ?? c.reconciled }));
     }
     // Images nobody read, a third engine that did not finish, or a part of the page behind a box, are work left to do: no 100 (design §7.2).
-    if (result.score && (result.crossCheck === null || (result.imageText?.unread ?? 0) > 0 || (result.popUp?.behind ?? 0) > 0)) result.score = { ...result.score, score: ratio(result.score.passed, result.score.failed, result.score.needsReview, true) };
+    if (result.score && (result.crossCheck === null || (result.imageText?.unread ?? 0) > 0 || (result.popUp?.behind ?? 0) > 0 || result.framesUnread)) result.score = { ...result.score, score: ratio(result.score.passed, result.score.failed, result.score.needsReview, true) };
     return result;
   } catch (error) {
     result.status = "failed";
