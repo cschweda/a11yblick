@@ -34,7 +34,7 @@ export default defineEventHandler(async (event) => {
         lines: [
           `${help ? "You have been invited" : `${session.user.name} has invited you`} to a11yblick, the accessibility monitor at ${origin.replace(/^https?:\/\//, "")}, ${invitation.title ? `as ${invitation.title}. ${GETS[role]}` : `as ${said}.`}`,
           "Open this link to choose a password. It works once, and for seven days.",
-          "Have your phone at hand: the next page connects it to your account, with a free authenticator app such as Google Authenticator. Signing in always needs a code from it.",
+          "Have your phone at hand: the next page connects it to your account, with a free app such as Google Authenticator or Microsoft Authenticator. Without that there is no access, at any level and without exception.",
           ...(invitation.access_days === null ? [] : [`Your access lasts ${invitation.access_days} days from the day you accept.`]),
           help ? `If you were not expecting this, ignore it. For any question, file a ticket with ${help}.` : `If you were not expecting this, ignore it, or write to ${session.user.email}.`,
         ],

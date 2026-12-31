@@ -10,7 +10,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Changed
 
-- **The page on which a new person connects their phone says what to do.** It said “Not set up yet” and asked for a password, and nothing told that the QR code and the box for the 6-digit code come after it. It now says that two-step sign-in is always on, that the phone is connected once for each account, and lists the three steps; the button is “Show the QR code”. The invitation, its email and Admin → People say it in the same words, and the invitation asks for a first and last name, not an email address. How signing in works has not changed.
+- **The page on which a new person connects their phone says what to do.** It said “Not set up yet” and asked for a password, and nothing told that the QR code and the box for the 6-digit code come after it. It now says that there is no access without it, at any level and without exception, that the phone is connected once for each account, which apps can be used, with links to their makers’ pages, and lists the three steps; the button is “Show the QR code”. Until the phone is connected, that is the only thing on the page. The invitation, its email and Admin → People say it in the same words, and the invitation asks for a first and last name, not an email address. How signing in works has not changed.
 
 ## [1.0.106] - 2026-12-31
 

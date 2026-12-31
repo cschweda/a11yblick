@@ -1,6 +1,13 @@
 <script setup lang="ts">
 // Two-step sign-in, on one's own account: setting it up, the backup codes, and another phone. Nobody turns it off.
 const me = useMe();
+// Any app that follows the open standard (TOTP) will do. These are the common ones, with their makers' own pages.
+const APPS = [
+  { name: "Google Authenticator", link: "https://support.google.com/accounts/answer/1066447", what: "for iPhone and Android. Tap the plus sign, then “Scan a QR code”." },
+  { name: "Microsoft Authenticator", link: "https://support.microsoft.com/en-us/authenticator/download-microsoft-authenticator", what: "for iPhone and Android. Add an account, choose “Other account”, then scan. You may have it already for work email." },
+  { name: "Passwords", link: "https://support.apple.com/guide/iphone/automatically-fill-in-verification-codes-ipha6173c19f/ios", what: "Apple’s own app, already on newer iPhones. Point the camera at the QR code." },
+  { name: "Bitwarden Authenticator", link: "https://bitwarden.com/products/authenticator/", what: "for iPhone and Android, free and open source. No Bitwarden account is needed." },
+];
 const asked = me.value?.held === true;
 const { data: state, refresh } = await useFetch<{ on: boolean; since: string | null; codesLeft: number }>("/api/auth/two-step");
 const password = ref("");
@@ -73,6 +80,13 @@ async function copy() {
     <div class="col-4">
       <h2 id="a-two">Two-step sign-in</h2>
       <p class="small muted">Everyone must use it. After your password, you type a code from an app on your phone. Someone who learns your password still cannot sign in.</p>
+      <div v-if="!state?.on" class="small" style="margin-top: 1.5rem">
+        <h3 id="a-apps" style="margin-bottom: 0.5rem">Apps you can use</h3>
+        <p>Any one of these, on your phone. If you have one already, use that one. Each link opens its maker’s page in a new tab.</p>
+        <ul aria-labelledby="a-apps" class="stack" style="list-style: disc; padding-left: 1.25rem; margin-top: 0.75rem">
+          <li v-for="a in APPS" :key="a.name"><a :href="a.link" target="_blank" rel="noopener noreferrer">{{ a.name }}<span class="sr-only"> (opens in a new tab)</span></a>: {{ a.what }}</li>
+        </ul>
+      </div>
     </div>
     <div class="col-8 stack">
       <p v-if="said" class="notice-quiet" role="status">{{ said }}</p>
@@ -125,12 +139,11 @@ async function copy() {
       </form>
 
       <form v-else class="form" @submit.prevent="begin">
-        <h3>Connect your phone to this account</h3>
-        <p>Two-step sign-in is required and is always on. Your phone must be connected to each account once, so that its app can show the codes for it. <strong>There is no code to type yet:</strong> the QR code and the box for the code come after your password.</p>
+        <p><strong>Without it there is no access to a11yblick: not for anyone, at any level, and without exception.</strong> Your phone must be connected to each account once, so that its app can show the codes for it. <strong>There is no code to type yet:</strong> the QR code and the box for the code come after your password.</p>
         <ol style="list-style: decimal; padding-left: 1.25rem">
           <li>Type the password of this account below, once more, and press “Show the QR code”.</li>
-          <li>Scan the QR code with a free authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator or the Passwords app on an iPhone. If the app already has a11yblick for another account, add this one as well.</li>
-          <li>Type the 6 digits that the app then shows.</li>
+          <li>Scan the QR code with an authenticator app on your phone. If the app already has a11yblick for another account, add this one as well.</li>
+          <li>Type the 6 digits that the app then shows. When they are right, a11yblick opens.</li>
         </ol>
         <p class="small muted">No text message is sent, and there is nothing to pay.</p>
         <div class="field"><label for="two-pass">Password of {{ me?.user.email }}</label><input id="two-pass" v-model="password" class="inp full" type="password" autocomplete="current-password" required /></div>

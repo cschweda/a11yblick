@@ -33,7 +33,7 @@ async function submit() {
     <div class="col-5">
       <form v-if="invitation?.valid" class="form" novalidate @submit.prevent="submit">
         <p>You have been invited as <strong>{{ invitation.email }}</strong>, <template v-if="invitation.title">as <strong>{{ invitation.title }}</strong>. Access: {{ accessWord(invitation.role ?? "") }}.</template><template v-else>with the role <strong>{{ roleWord(invitation.role ?? "") }}</strong>.</template><template v-if="invitation.accessDays"> Your access lasts {{ plural(invitation.accessDays, "day") }} from today.</template></p>
-        <p>Have your phone at hand. After this you connect it to the account, with a free authenticator app such as Google Authenticator: signing in always needs a code from it.</p>
+        <p><strong>Have your phone at hand.</strong> The next page connects it to the account, with a free app such as Google Authenticator or Microsoft Authenticator. Without that there is no access, at any level and without exception.</p>
         <p v-if="error" ref="errorBox" class="error" role="alert" tabindex="-1">{{ error }}</p>
         <div class="field">
           <label for="name">Your name</label>
