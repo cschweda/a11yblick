@@ -12,7 +12,7 @@ import { zoneOf } from "./sign-in-mail.ts";
 type Asked = NonNullable<ReturnType<typeof Auth.askReset>>;
 
 /** The email with the link. It names nobody, and says nothing that whoever asked could have written. */
-export function forgottenMail(asked: Pick<Asked, "email" | "token" | "expiresAt" | "timeZone">, base: string, env: NodeJS.ProcessEnv = process.env): Mail {
+export function forgottenMail(asked: Pick<Asked, "email" | "token" | "expiresAt" | "timeZone" | "last">, base: string, env: NodeJS.ProcessEnv = process.env): Mail {
   const help = helpDesk(env);
   const ticket = help ? `file a ticket with ${help}. ${helpNote(env)}` : "ask a superadmin.";
   return {
@@ -22,6 +22,7 @@ export function forgottenMail(asked: Pick<Asked, "email" | "token" | "expiresAt"
       `Somebody asked for a new password for your account at ${base.replace(/^https?:\/\//, "")}, the accessibility monitor. If it was you, open this link and choose one.`,
       `It works once, until ${linkUntil(asked.expiresAt, zoneOf(asked.timeZone, env))}. After that, ask for another on the sign-in page. Signing in still needs the code from your phone.`,
       "If it was not you, do nothing: your password stays as it is, and whoever asked was sent nothing and told nothing.",
+      ...(asked.last ? ["This is the last such email for this account today: no more are sent until a day has passed. Your account page shows how often a new password was asked for."] : []),
       `If this happens again and again, or you have lost your phone, ${ticket}`,
     ],
     link: `${base}/reset/${asked.token}`,
@@ -29,12 +30,12 @@ export function forgottenMail(asked: Pick<Asked, "email" | "token" | "expiresAt"
 }
 
 export interface ForgottenOptions {
-  ask: (email: string, ip: string) => Asked | null;
+  ask: (email: string) => Asked | null;
   /** what became of the message, for the audit log */
   done: (asked: Asked, sent: Sent) => void;
   send: (mail: Mail) => Promise<Sent>;
   base: string;
-  /** the network an address belongs to: one person may hold a great many IPv6 addresses */
+  /** the network an address belongs to, held only while the request waits and never written down: one person may hold a great many IPv6 addresses */
   network?: (ip: string) => string;
   /** milliseconds before the work is begun */
   wait?: () => number;
@@ -62,12 +63,12 @@ export class Forgotten {
       if (left) this.from.set(network, left);
       else this.from.delete(network);
     };
-    setTimeout(() => void this.work(email, ip).finally(over), this.options.wait?.() ?? 500 + Math.random() * 1500).unref();
+    setTimeout(() => void this.work(email).finally(over), this.options.wait?.() ?? 500 + Math.random() * 1500).unref();
   }
 
-  private async work(email: string, ip: string): Promise<void> {
+  private async work(email: string): Promise<void> {
     try {
-      const asked = this.options.ask(email, ip);
+      const asked = this.options.ask(email);
       if (asked) this.options.done(asked, await this.options.send(forgottenMail(asked, this.options.base)));
     } catch (error) {
       console.log(JSON.stringify({ at: new Date().toISOString(), event: "forgotten-password-failed", why: error instanceof Error ? error.message : "unknown" }));

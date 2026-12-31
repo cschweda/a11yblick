@@ -306,7 +306,7 @@ describe("somebody who knows the password and never stops guessing codes", () =>
     expect(await guess(db, later(601))).toEqual({ ok: false, reason: "wrong-code" });
     db.prepare("delete from login_state").run();
     expect(await login(db, from(GOOD, codeAt(secret, later(700))), later(700), quick)).toEqual({ ok: false, reason: "invalid" });
-    expect(notices(db)[0]!.message).toMatch(/ada@example\.org no longer works: 100 wrong codes/);
+    expect(notices(db)[0]!.message).toMatch(/ada@example\.org no longer works: 20 wrong codes/);
     expect(auditLog(db).some((row) => row.action === "account.password-ended")).toBe(true);
     // The owner, who is signed in, stays so; and a link gives them a password that works.
     expect(sessionFor(db, session.token, later(701))).not.toBeNull();

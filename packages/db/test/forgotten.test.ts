@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import config from "../../../a11yblick.config.ts";
-import { askReset, beginTwoStep, codeAt, confirmTwoStep, createSession, createUser, endTwoStep, linkEnd, login, openAuthDb, resetFor, resetLink, resetPassword, sessionFor, updateUser } from "../src/auth.ts";
+import { askEmailed, askReset, beginTwoStep, codeAt, confirmTwoStep, createSession, createUser, endTwoStep, linkEnd, login, openAuthDb, passwordAsks, resetFor, resetLink, resetPassword, sessionFor, updateUser } from "../src/auth.ts";
 
 const NOW = new Date("2026-12-31T18:00:00Z");
 const OLD = "violet-harbor-lamp-93";
@@ -14,7 +14,7 @@ async function setUp() {
   confirmTwoStep(db, bo.id, codeAt(secret, NOW), NOW);
   return { db, ada, bo, secret };
 }
-const ask = (db: Awaited<ReturnType<typeof setUp>>["db"], email = "bo@example.org", now = NOW) => askReset(db, { email, ip: "203.0.113.5" }, now);
+const ask = (db: Awaited<ReturnType<typeof setUp>>["db"], email = "bo@example.org", now = NOW) => askReset(db, { email }, now);
 
 describe("a link for a new password, asked for on the sign-in page", () => {
   it("goes to the account's own address, whatever was typed around it, and changes nothing by itself", async () => {
@@ -23,6 +23,15 @@ describe("a link for a new password, asked for on the sign-in page", () => {
     expect(ask(db, "  BO@Example.org ")).toMatchObject({ userId: bo.id, email: "bo@example.org" });
     expect(sessionFor(db, session.token, NOW)?.user.id).toBe(bo.id);
     expect(await login(db, { email: "bo@example.org", password: OLD, ip: "203.0.113.9" }, NOW, { delay: false })).toMatchObject({ reason: "code-needed" });
+  });
+
+  it("asked for again and again by somebody else, leaves an owner who does nothing signed in and able to sign in", async () => {
+    const { db, bo, secret } = await setUp();
+    const session = createSession(db, bo.id, {}, NOW);
+    for (let i = 0; i < 200; i++) ask(db, "bo@example.org", later(i / 10));
+    const at = later(30);
+    expect(sessionFor(db, session.token, at)?.user.id).toBe(bo.id);
+    expect(await login(db, { email: "bo@example.org", password: OLD, code: codeAt(secret, at), ip: "203.0.113.9" }, at, { delay: false })).toMatchObject({ ok: true });
   });
 
   it("is made for nobody else: no account, two addresses in one, no second step, a shut account", async () => {
@@ -97,5 +106,26 @@ describe("a link for a new password, asked for on the sign-in page", () => {
     await resetPassword(db, resetLink(db, { userId: bo.id, by: ada.id }, NOW).token, OLD, NOW);
     expect(wrong()).toBe(0);
     expect(ask(db, "bo@example.org", later(3 * 24 * 60))).not.toBeNull();
+  });
+
+  it("is counted for the owner, each time, also when no email is sent, and never for an address without an account", async () => {
+    const { db, ada, bo } = await setUp();
+    for (let i = 0; i < 7; i++) {
+      const link = ask(db, "bo@example.org", later(i));
+      expect(link?.last ?? null).toBe(i < 2 ? false : i === 2 ? true : null);
+      if (link) askEmailed(db, link.ask);
+    }
+    ask(db, "nobody@example.org");
+    expect(passwordAsks(db, bo.id, later(10))).toMatchObject([{ first_at: later(0).toISOString(), last_at: later(6).toISOString(), times: 7, emails: 3 }]);
+    expect(passwordAsks(db, ada.id, later(10))).toEqual([]);
+    expect((db.prepare("select count(*) as n from password_asks").get() as { n: number }).n).toBe(1);
+    // An account that gets no link is counted too; the next day is a row of its own, newest first.
+    ask(db, "ada@example.org");
+    expect(passwordAsks(db, ada.id, later(10))).toMatchObject([{ times: 1, emails: 0 }]);
+    ask(db, "bo@example.org", later(25 * 60));
+    expect(passwordAsks(db, bo.id, later(25 * 60)).map((a) => a.times)).toEqual([1, 7]);
+    // Gone after its time.
+    ask(db, "bo@example.org", later((config.accounts.forgotten.keptDays + 3) * 24 * 60));
+    expect((db.prepare("select count(*) as n from password_asks").get() as { n: number }).n).toBe(1);
   });
 });

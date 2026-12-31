@@ -14,8 +14,12 @@ export default defineEventHandler(async (event) => {
   const { accounts, auth } = await core();
   // The link is made from the instance's own address, never from what the request says of itself.
   forgotten ??= new Forgotten({
-    ask: (email, ip) => auth.askReset(accounts, { email, ip }),
-    done: (asked, sent) => auth.audit(accounts, { userId: asked.userId, actor: "anonymous", action: "account.password-link-asked", target: `user:${asked.userId}`, detail: { emailed: sent.sent }, ip: asked.ip }),
+    ask: (email) => auth.askReset(accounts, { email }),
+    // No network address is written down with it: whoever asked is not signed in, and the address would name nobody.
+    done: (asked, sent) => {
+      if (sent.sent) auth.askEmailed(accounts, asked.ask);
+      auth.audit(accounts, { userId: asked.userId, actor: "anonymous", action: "account.password-link-asked", target: `user:${asked.userId}`, detail: { emailed: sent.sent } });
+    },
     send: sendMail,
     base: appAddress(),
     network: auth.networkOf,

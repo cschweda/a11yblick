@@ -1,5 +1,5 @@
 <script setup lang="ts">
-interface U { id: number; email: string; name: string; title: string | null; role: "superadmin" | "admin" | "editor" | "viewer"; disabled_at: string | null; locked_until: string | null; two_step: 0 | 1 | null; two_step_by: string | null; created_at: string; siteIds: number[]; sessions: number | null; access_until: string | null; last_sign_in: string | null; mine: boolean; ended: boolean; daysLeft: number | null }
+interface U { id: number; email: string; name: string; title: string | null; role: "superadmin" | "admin" | "editor" | "viewer"; disabled_at: string | null; locked_until: string | null; two_step: 0 | 1 | null; two_step_by: string | null; created_at: string; siteIds: number[]; sessions: number | null; access_until: string | null; last_sign_in: string | null; asked: { last_at: string; times: number; emails: number } | null; mine: boolean; ended: boolean; daysLeft: number | null }
 interface Inv { id: number; email: string; role: string; site_ids: number[]; created_at: string; expires_at: string; status: string; mine: boolean; access_days: number | null; title: string | null }
 const { data, refresh } = await usePageData<{ me: number; isSuper: boolean; access: { defaultDays: number; leastDays: number; mostDays: number; setupHours: number }; users: U[]; invitations: Inv[]; sites: { id: number; name: string }[] }>("/api/admin/users");
 const error = ref("");
@@ -169,6 +169,7 @@ async function change(u: U, body: Record<string, unknown>, done: string) {
                     <div v-if="u.sessions">{{ plural(u.sessions, "open session") }}</div>
                     <div v-if="u.two_step">Two-step sign-in on</div>
                     <div v-else><strong>Phone not connected yet.</strong> <template v-if="setupOver(u)">The time for it is over: they need a link for a new password</template><template v-else>They sign in and connect it on their account page; nothing else opens before. Time until <AppTime :at="u.two_step_by" format="short" /></template></div>
+                    <div v-if="u.asked">New password asked for on the sign-in page {{ plural(u.asked.times, "time") }}, last on <AppTime :at="u.asked.last_at" format="short" /></div>
                     <div v-if="u.locked_until && u.locked_until > new Date().toISOString()">Sign-in locked until <AppTime :at="u.locked_until" format="short" /></div>
                   </template>
                 </td>

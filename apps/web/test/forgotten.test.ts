@@ -3,7 +3,7 @@ import config from "../../../a11yblick.config.ts";
 import { Forgotten, forgottenMail } from "../server/utils/forgotten.ts";
 import type { Mail } from "../server/utils/mail.ts";
 
-const asked = { userId: 2, email: "bo@example.org", token: "t".repeat(43), expiresAt: "2026-12-31T19:00:00.000Z", timeZone: "America/Chicago", ip: "203.0.113.5" };
+const asked = { userId: 2, email: "bo@example.org", token: "t".repeat(43), expiresAt: "2026-12-31T19:00:00.000Z", timeZone: "America/Chicago", last: false, ask: 1 };
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 describe("the email with a link that was asked for", () => {
@@ -13,12 +13,13 @@ describe("the email with a link that was asked for", () => {
     const text = mail.lines.join(" ");
     expect(text).toContain("until Thursday, December 31, 2026 at 1:00 PM CST");
     expect(text).toContain("file a ticket with Example Desk. Please do not contact the web developer directly.");
-    expect(text).not.toMatch(/203\.0\.113|@/);
+    expect(text).not.toMatch(/@|last such email/);
+    expect(forgottenMail({ ...asked, last: true }, "https://monitor.example.org", {}).lines.join(" ")).toContain("no more are sent until a day has passed");
   });
 });
 
 describe("requests on the sign-in page", () => {
-  const make = (ask: (email: string, ip: string) => typeof asked | null, hold: Promise<void> = Promise.resolve()) => {
+  const make = (ask: (email: string) => typeof asked | null, hold: Promise<void> = Promise.resolve()) => {
     const mails: Mail[] = [];
     const done: boolean[] = [];
     const forgotten = new Forgotten({ ask, done: (_, sent) => done.push(sent.sent), send: async (mail) => (mails.push(mail), await hold, { sent: true, why: null }), base: "https://monitor.example.org", wait: () => 5, network: (ip) => ip });

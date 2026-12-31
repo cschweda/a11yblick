@@ -558,7 +558,7 @@ describe("a scan database that was tampered with", () => {
 });
 
 describe("signed out", () => {
-  const closed = ["/api/sites", "/api/auth/me", "/api/admin/users", "/api/review/1/picture", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/public/figures", "/api/public/status", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/status/stream", "/api/sites/1", "/api/sites/1/images", "/api/sites/1/others", "/api/sites/1/files", "/api/sites/1/files/1", "/api/sites/1/export/files.csv", "/api/sites/1/shared", "/api/sites/1/notes?about=site:", "/api/sites/1/notes/report", "/api/sites/1/export/notes.csv", "/api/admin/notes.csv", "/api/sites/1/export/images-to-fix.csv", "/api/sites/1/export/screen-reader.csv", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/issues/1/pages", "/api/issues/1/report.csv", "/api/pages/1", "/api/scans/1", "/api/checks/1", "/api/review/1/focus?view=after"];
+  const closed = ["/api/sites", "/api/auth/me", "/api/auth/password-requests", "/api/admin/users", "/api/review/1/picture", "/api/admin/audit", "/api/admin/system", "/api/security", "/api/trust", "/api/public/trust", "/api/public/figures", "/api/public/status", "/api/admin/evidence", "/api/admin/ledger", "/api/admin/ledger/export", "/api/status/stream", "/api/sites/1", "/api/sites/1/images", "/api/sites/1/others", "/api/sites/1/files", "/api/sites/1/files/1", "/api/sites/1/export/files.csv", "/api/sites/1/shared", "/api/sites/1/notes?about=site:", "/api/sites/1/notes/report", "/api/sites/1/export/notes.csv", "/api/admin/notes.csv", "/api/sites/1/export/images-to-fix.csv", "/api/sites/1/export/screen-reader.csv", "/api/sites/1/export/issues.csv", "/api/issues/1", "/api/issues/1/pages", "/api/issues/1/report.csv", "/api/pages/1", "/api/scans/1", "/api/checks/1", "/api/review/1/focus?view=after"];
   it.each(closed)("%s answers 401", async (path) => {
     expect((await call(path)).status).toBe(401);
   });
@@ -2176,6 +2176,20 @@ describe("a sign-in from a network the account has not used", () => {
         expect(sent(to)).toMatch(/It works once, until [A-Z][a-z]+day, [A-Z][a-z]+ \d+, \d{4} at \d+:\d\d [AP]M [A-Z]/);
         expect(sent(to)).toMatch(/After that, or if the link does not work, (file a ticket with .+ and ask for a new|ask Ada Quill for a new)/);
       }
+      // "Forgot your password?": the same answer for an account and for none; a link to the account's own address only.
+      const forgot = async (email: string) => {
+        const answer = await fetch(`http://localhost:${at}/api/auth/forgot`, { method: "POST", headers: { "content-type": "application/json", origin: `http://localhost:${at}`, "x-a11yblick": "1" }, body: JSON.stringify({ email }) });
+        return [answer.status, await answer.text()];
+      };
+      expect(await forgot("ada@example.org")).toEqual(await forgot("nobody@example.org"));
+      const links = () => readFileSync(box, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as { to: string[]; subject: string }).filter((m) => m.subject === "Choose a new password for a11yblick" && !m.to.includes("uma@example.org"));
+      for (let i = 0; i < 60 && links().length < 1; i++) await new Promise((done) => setTimeout(done, 100));
+      await new Promise((done) => setTimeout(done, 300));
+      expect(links().map((m) => m.to)).toEqual([["ada@example.org"]]);
+      // The owner sees that it was asked for, in the session they had all along; no network address is kept with it.
+      const seen = await fetch(`http://localhost:${at}/api/auth/password-requests`, { headers: { cookie: `__Host-a11yblick_session=${copied.token}` } });
+      expect(await seen.json()).toMatchObject({ possible: true, asks: [{ times: 1, emails: 1 }] });
+      expect((own.prepare("select ip, detail from audit_log where action = 'account.password-link-asked'").all() as object[]).map((row) => ({ ...row }))).toEqual([{ ip: null, detail: JSON.stringify({ emailed: true }) }]);
     } finally {
       const gone = new Promise((done) => second.once("exit", done));
       if (second.exitCode === null && second.signalCode === null) {

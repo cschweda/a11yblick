@@ -989,19 +989,38 @@ const passwordEnded = (db: Db, userId: number): boolean => Boolean(db.prepare("s
  * day, or it has no second step: the link alone would then open it.
  * An earlier link stays good, or anybody could end the one its owner has.
  */
-export function askReset(db: Db, input: { email: string; ip: string | null }, now: Date = new Date()): { userId: number; email: string; token: string; expiresAt: string; timeZone: string | null; ip: string | null } | null {
-  const { linkMinutes, aDay } = config.accounts.forgotten;
+export function askReset(db: Db, input: { email: string }, now: Date = new Date()): { userId: number; email: string; token: string; expiresAt: string; timeZone: string | null; /** the last one of the day */ last: boolean; /** where it is counted */ ask: number } | null {
+  const { linkMinutes, aDay, keptDays } = config.accounts.forgotten;
   return transaction(db, () => {
     const found = db.prepare("select id from users where email = ?").get(input.email.trim().toLowerCase()) as { id: number } | undefined;
     const user = found && getUser(db, found.id);
-    if (!user || shut(user, now) || user.two_step !== 1 || passwordEnded(db, user.id)) return null;
-    const lately = db.prepare("select count(*) as n from password_resets where user_id = ? and asked = 1 and created_at > ?").get(user.id, iso(new Date(now.getTime() - 86_400_000))) as { n: number };
+    if (!user) return null;
+    // Counted before anything is refused: the owner sees every time that was worked on, not only those that sent an email.
+    const dayAgo = iso(new Date(now.getTime() - 86_400_000));
+    db.prepare("delete from password_asks where last_at < ?").run(iso(new Date(now.getTime() - keptDays * 86_400_000)));
+    let ask = (db.prepare("select id from password_asks where user_id = ? and first_at > ? order by id desc limit 1").get(user.id, dayAgo) as { id: number } | undefined)?.id;
+    if (ask) db.prepare("update password_asks set times = times + 1, last_at = ? where id = ?").run(iso(now), ask);
+    else ask = Number(db.prepare("insert into password_asks (user_id, first_at, last_at) values (?, ?, ?)").run(user.id, iso(now), iso(now)).lastInsertRowid);
+    if (shut(user, now) || user.two_step !== 1 || passwordEnded(db, user.id)) return null;
+    const lately = db.prepare("select count(*) as n from password_resets where user_id = ? and asked = 1 and created_at > ?").get(user.id, dayAgo) as { n: number };
     if (lately.n >= aDay) return null;
     const token = newToken();
     const expiresAt = iso(new Date(now.getTime() + linkMinutes * 60_000));
     db.prepare("insert into password_resets (token_hash, user_id, created_by, created_at, expires_at, asked) values (?, ?, null, ?, ?, 1)").run(sha256(token), user.id, iso(now), expiresAt);
-    return { userId: user.id, email: user.email, token, expiresAt, timeZone: user.time_zone, ip: input.ip };
+    return { userId: user.id, email: user.email, token, expiresAt, timeZone: user.time_zone, last: lately.n + 1 >= aDay, ask };
   });
+}
+
+/** The email with the link went out. */
+export function askEmailed(db: Db, ask: number): void {
+  db.prepare("update password_asks set emails = emails + 1 where id = ?").run(ask);
+}
+
+export interface PasswordAsk { id: number; first_at: string; last_at: string; times: number; emails: number }
+
+/** When a new password was asked for on the sign-in page for this account, newest first. */
+export function passwordAsks(db: Db, userId: number, now: Date = new Date()): PasswordAsk[] {
+  return db.prepare("select id, first_at, last_at, times, emails from password_asks where user_id = ? and last_at >= ? order by id desc").all(userId, iso(new Date(now.getTime() - config.accounts.forgotten.keptDays * 86_400_000))) as unknown as PasswordAsk[];
 }
 
 /** Whose password this link may change, if it still works. */

@@ -37,7 +37,7 @@
           "severity": "Informational",
           "title": "Anybody can cause three emails a day to a person who has an account",
           "finding": "Whoever knows the address of an account can ask for links for it. The person then receives up to three emails in a day, and cannot ask for a further link on that day.",
-          "mitigation": "The three links that were sent work, for an hour each. The present password goes on working, and a superadmin can make another link. The email says to do nothing if somebody else asked.",
+          "mitigation": "The three links that were sent work, for an hour each. The present password goes on working, and a superadmin can make another link. The email says to do nothing if somebody else asked. The person sees on their account page how often a new password was asked for, and whoever manages the account sees it as well.",
           "status": "Accepted",
           "where": "packages/db/src/auth.ts"
         }

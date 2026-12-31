@@ -860,8 +860,10 @@ export const accounts = {
      * Wrong codes after the right password, within `wrongCodesDays`, after
      * which that password stops working and a new one has to be chosen with a
      * link. The lock on failed sign-ins only slows a guesser who never stops.
+     * To be stricter, lower the number, not the days: with fewer days the
+     * count begins again sooner, and a guesser has more tries.
      */
-    wrongCodesMost: 100,
+    wrongCodesMost: 20,
     wrongCodesDays: 30,
     /** Backup codes given when it is turned on, each good for one sign-in. */
     backupCodes: 10,
@@ -888,6 +890,8 @@ export const accounts = {
     waitingMost: 50,
     /** The same for one network, so that nobody can take all the turns. */
     waitingFromOne: 5,
+    /** How long the count of requests for an account is kept and shown. */
+    keptDays: 90,
   },
   /** An invitation link works for this long. */
   invitationDays: 7,
