@@ -4,7 +4,7 @@ const me = useMe();
 // Any app that follows the open standard (TOTP) will do. These are the common ones, with their makers' own pages.
 const APPS = [
   { name: "Google Authenticator", link: "https://support.google.com/accounts/answer/1066447", what: "for iPhone and Android. Tap the plus sign, then “Scan a QR code”." },
-  { name: "Microsoft Authenticator", link: "https://support.microsoft.com/en-us/authenticator/download-microsoft-authenticator", what: "for iPhone and Android. Add an account, choose “Other account”, then scan. You may have it already for work email." },
+  { name: "Microsoft Authenticator", link: "https://support.microsoft.com/en-us/authenticator/download-microsoft-authenticator", what: "for iPhone and Android. Choose to add an account, then scan the QR code. You may have it already for work." },
   { name: "Passwords", link: "https://support.apple.com/guide/iphone/automatically-fill-in-verification-codes-ipha6173c19f/ios", what: "Apple’s own app, already on newer iPhones. Point the camera at the QR code." },
   { name: "Bitwarden Authenticator", link: "https://bitwarden.com/products/authenticator/", what: "for iPhone and Android, free and open source. No Bitwarden account is needed." },
 ];
