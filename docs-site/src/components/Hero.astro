@@ -1,0 +1,20 @@
+---
+import config from "../../../a11yblick.config.ts";
+const { data } = Astro.locals.starlightRoute.entry;
+---
+
+<div class="docs-hero">
+  <div class="block">
+    <p class="label">Documentation · version {config.instance.version}</p>
+    <h1 id="_top" data-page-title>{data.title}</h1>
+    <p class="tag">{data.hero?.tagline}</p>
+  </div>
+  <nav class="first" aria-label="Start here">
+    <p class="label">New to this?</p>
+    <ul>
+      <li><a href="/start/what-it-is/"><strong>What a11yblick is</strong><span>Two minutes, no technical words</span></a></li>
+      <li><a href="/scores/how-it-is-made/"><strong>How a score is made</strong><span>With a worked example</span></a></li>
+      <li><a href="/scores/what-is-not-tested/"><strong>What no machine can test</strong><span>Read this before relying on a score</span></a></li>
+    </ul>
+  </nav>
+</div>

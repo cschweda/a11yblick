@@ -28,6 +28,16 @@ updates:
           - "playwright"
           - "@playwright/*"
 
+  # docs.a11yblick.com has its own packages, outside the workspace.
+  - package-ecosystem: npm
+    directory: /docs-site
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      docs:
+        patterns: ["*"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -1,0 +1,34 @@
+---
+title: What is kept as evidence
+description: The scan ledger, its limits, how long records are kept, and how to check them.
+---
+
+import { config, coverage, proof, human, int, CURRENT_FORMULA } from "../../../facts.ts";
+
+## The scan ledger
+
+Each time a page is scanned, a11yblick writes one entry: the address, the time, the result for each requirement, what each engine reported, and the versions of the tests. The end of each scan, and each decision by a person that moves a score, is an entry too.
+
+## How a change would be noticed
+
+Each entry carries a **fingerprint** (a SHA-256 hash) worked out from its own contents and from the fingerprint of the entry before it. If an old entry is changed, its fingerprint no longer matches, and neither does any that follows.
+
+- The database refuses to change an entry, or to delete one younger than {config.retention.ledgerYears} years.
+- The newest fingerprint is copied every thirty seconds to a second database, which the scanner cannot open.
+- Once a day, the results that the scores are made from are compared with the ledger.
+- An admin can check the whole chain at any time.
+
+## The limit of this
+
+The ledger is **tamper-evident, not tamper-proof**. Someone who controls the server could rewrite the ledger and its copies together. A fingerprint that is printed or kept elsewhere guards against that: everything before it can then be checked against it.
+
+## How long things are kept
+
+| Record | Kept |
+|---|---|
+| Ledger entries | {config.retention.ledgerYears} years at least |
+| Page-by-page detail with elements and pictures | A site's newest {config.retention.keepScans} scans |
+| Notes | For good. They outlive the site they are about |
+| Nightly backups | The newest {config.retention.nightly.kept} |
+
+These are the defaults. Someone who runs their own copy can change them.

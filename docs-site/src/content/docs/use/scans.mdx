@@ -1,0 +1,37 @@
+---
+title: Scans
+description: The kinds of scan, when they run, and which one to use.
+---
+
+import { config, coverage, proof, human, int, CURRENT_FORMULA } from "../../../facts.ts";
+
+A **scan** is one visit by a11yblick to a site's pages.
+
+## Which scan to use
+
+| Scan | What it reads | When to use it |
+|---|---|---|
+| **Full** | Every page within the site's limits | Regularly, such as once a week, and after a redesign |
+| **Incremental** | New pages, pages that changed, and pages that have not been read for a while | Every night |
+| **Chosen pages** | The pages you name | After repairing certain pages |
+| **Check one page** | One public address, at once | To look at a page before or after a repair. It changes no site's score |
+
+Editors can start an incremental scan and scan chosen pages. Only admins and superadmins can start a full scan.
+
+## When scans run
+
+Each site has its own schedule in its settings. At most two scans run at the same time. Others wait in a queue, which is kept if the server restarts.
+
+## When a scan is stricter than the last one
+
+After a11yblick itself is updated, the next incremental scan reads every page once with the new version. It takes longer, and the score may move although the site did not change.
+
+## What a scan does on a website
+
+- It opens pages as a visitor would. It does not submit forms.
+- It obeys the site's `robots.txt`, and names itself. [The scanner's page](https://a11yblick.com/scanner/) says what a site's administrator will see.
+- It keeps no text that a form holds, and covers e-mail addresses and telephone numbers in what it stores. The small picture of the top of a site's home page is shown as any visitor sees it.
+
+## Pages that cannot be read
+
+A page that did not load, was blocked, or kept changing is listed with the reason. It is not scored, and nothing on it is reported as fixed. [Sites behind a firewall](/run/firewalls/) says what to ask an administrator for.

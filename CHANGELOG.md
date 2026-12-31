@@ -6,6 +6,16 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.110] - 2026-12-31
+
+### Added
+
+- **Documentation, at [docs.a11yblick.com](https://docs.a11yblick.com/).** The first half is in plain language for managers, auditors, lawyers and content editors: what a score means, what holds it below 100, what no automated test covers, and what is kept as evidence. The second half is technical: how it works inside, the formula, the command line, the check of a pull request, and how to install and look after a copy. It has a search that runs in the reader’s own browser, and sets no cookies. The app links to it at the top and in the bar at the foot of every page, and so does a11yblick.com.
+
+### Changed
+
+- **The comparison with Siteimprove says more about levels and files.** The score counts WCAG 2.1 Levels A and AA. Level AAA is built in, optional, and never in the score. Files are graded by ICJIA’s own File Accessibility Audit, without AI, and repaired by their author or a remediator.
+
 ## [1.0.109] - 2026-12-31
 
 ### Added

@@ -1,0 +1,41 @@
+---
+title: What no machine can test
+description: Which WCAG 2.1 requirements the automated tests cover, and which need a person.
+---
+
+import { config, coverage, proof, human, int, CURRENT_FORMULA } from "../../../facts.ts";
+import HumanNote from "../../../components/HumanNote.astro";
+
+Of the {coverage.criteria} WCAG 2.1 Level A and AA requirements that a11yblick keeps track of, automated tests cover **{coverage.tested}**, and most of those only in part. The other {coverage.criteria - coverage.tested} need a person.
+
+<HumanNote />
+
+## What the tests address
+
+{human.tested}
+
+## What they do not address
+
+{human.untested}
+
+{human.judgment}
+
+## The requirements with no automated test
+
+<ul>
+  {coverage.untested.map((c) => <li>{c.id} {c.title} (Level {c.level})</li>)}
+</ul>
+
+## Review by a person
+
+{human.reader.text}
+
+{human.reader.voicecap} [{human.reader.name}]({human.reader.url})
+
+A useful first test needs no special software: put the mouse aside and use the page with the Tab, Enter and arrow keys. Can every link and button be reached? Is it always visible where you are?
+
+## What others have measured
+
+<ul>
+  {human.sources.map((s) => <li>{s.text} <a href={s.url}>{s.name}</a></li>)}
+</ul>

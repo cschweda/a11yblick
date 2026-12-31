@@ -1,0 +1,51 @@
+---
+title: For managers
+description: What a score means, what to ask about it, and what it cannot tell you.
+---
+
+import { config, coverage, proof, human, int, CURRENT_FORMULA } from "../../../facts.ts";
+import HumanNote from "../../../components/HumanNote.astro";
+
+## The short version
+
+- Each website has **one score, from 0 to 100**. It is the share of automated accessibility checks that are confirmed as passed.
+- **100 means that nothing is left to do** in a11yblick: no failure, no page that could not be read, and no question that waits for a person.
+- **99.9 usually means that something is still open**, even if it is small. The site's page says what.
+- A score is **not** a finding that a site is accessible, or that it complies with a law.
+
+<HumanNote />
+
+## How to read a score
+
+| What you see | What it means |
+|---|---|
+| 100 | The automated tests found no counted failure on the pages that were read, and every question they raised was settled. |
+| 99.9 | Close to finished. At least one thing is still open: a failure, a question for a person, a page that could not be read, or content from another supplier. |
+| A score that fell | A page changed, a new page was added, or the tests themselves became stricter. The history says which. |
+| A dash | There is no score yet, and the page says why. |
+
+A score of 95 does not mean "almost no problems". On a large site it can represent a fault on many pages. Always read the number of failures beside the score.
+
+## Questions worth asking
+
+1. **What fails, and on how many pages?** One fault in a shared menu can appear on every page and be corrected once.
+2. **What waits for a person?** Software raises these questions and cannot answer them.
+3. **What belongs to another supplier?** Maps, videos and dashboards are listed apart, because only their author or supplier can change them.
+4. **Has a person tested the site** with a keyboard and a screen reader? No score replaces that.
+
+## Pages are not sites
+
+A report may speak of thousands of pages and a few sites. Both are correct: one site holds many pages. The score is worked out from the pages.
+
+## Files are separate
+
+PDF, Word, Excel and PowerPoint files are [listed and graded apart](/use/files/). Their grades never change a website's score.
+
+## What you can look at
+
+- **The public summary**, if your organization has turned it on. It shows each chosen site's score and history, and needs no account.
+- **Your own account.** Someone who wants to see everything and change nothing is given the [Auditor level](/accounts/levels/). It includes every report and download.
+
+## How it compares with other products
+
+[The comparison table](https://a11yblick.com/compare/) sets a11yblick beside Siteimprove and others, line by line, with what each has and what a11yblick does not have yet.

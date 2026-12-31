@@ -3,12 +3,12 @@
 // running, when its code was last changed, whether it is working, and where
 // its changes, its security audits and its source are (utils/bar.ts).
 const me = useMe();
-const { version, commit, committedAt, homepage, repository } = useRuntimeConfig().public;
+const { version, commit, committedAt, homepage, homepageDocs, repository } = useRuntimeConfig().public;
 const { running } = useStatus();
 // The app was updated while this page was open: the commit it names is no longer the one that runs.
 const updated = computed(() => Boolean(running.value) && running.value !== version);
 // Signed out, the same audits are on the project's own site.
-const links = computed(() => barLinks(homepage, repository, me.value ? "/security" : undefined));
+const links = computed(() => barLinks(homepage, homepageDocs, repository, me.value ? "/security" : undefined));
 const reload = () => window.location.reload();
 </script>
 

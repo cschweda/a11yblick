@@ -1,0 +1,57 @@
+---
+title: Common questions
+description: Short, plain answers to what people ask most about a11yblick.
+---
+
+import { config, coverage, proof, human, int, CURRENT_FORMULA } from "../../../facts.ts";
+import HumanNote from "../../../components/HumanNote.astro";
+
+## Is a site with a score of 100 accessible?
+
+The score does not say so. It says that the automated tests found no counted failure and that every question they raised was settled. [A person must evaluate the rest](/scores/what-is-not-tested/).
+
+## Does a score show that a site complies with the law?
+
+No. a11yblick makes no legal determination.
+
+## Why does another tool give a different score?
+
+WCAG does not define a score, so each tool has its own method. Scores from two tools cannot be compared directly. The faults that each finds on the same page can.
+
+## Why is the score 99.9 when nothing failed?
+
+Something is still open, such as a question for a person or a video from another supplier. [What holds a score below 100](/scores/what-100-means/) lists every reason.
+
+## Is artificial intelligence used to decide results?
+
+No. Fixed, published rules decide them. AI tools helped to write the software and to test its security, under the direction of its developer.
+
+## Can someone hide a bad result?
+
+A person can mark a failure as a false positive or settle a question. Each such decision is recorded with a name, date and reason, and can be read by every auditor.
+
+## Does it repair websites?
+
+No. It says what is wrong and how to fix it. A person makes the repair.
+
+## Does it count PDFs?
+
+It [lists and grades files](/use/files/) apart. They are never in a website's score.
+
+## What about Level AAA?
+
+It is built in and optional. The goal, and the score, is [Levels A and AA](/scores/which-level/).
+
+## What does it cost?
+
+Nothing. It is open source, under the MIT license. An organization that runs its own copy provides a server and someone to look after it.
+
+## Is it finished?
+
+No. It is in use and is improved often. Functions that it does not have yet are marked "Planned" in [the comparison](https://a11yblick.com/compare/).
+
+## Who do I ask?
+
+File a ticket with {config.instance.homepageHelp}. {config.notices.help}
+
+<HumanNote />

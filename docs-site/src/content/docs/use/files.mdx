@@ -1,0 +1,49 @@
+---
+title: Files
+description: How PDF, Word, Excel and PowerPoint files are listed and graded, and why they are not in the score.
+---
+
+## What is listed
+
+a11yblick lists the PDF, Word, Excel and PowerPoint files that the pages of a site **visibly link to**: files a visitor can reach. For each it gives the pages with the link, the size and date reported by its server, and whether the file is still there.
+
+A file that is on the server but linked from no page that was read is not listed.
+
+## Grades
+
+Each file has a letter grade from A to F and a score out of 100. The grades come from ICJIA's own file audit tool, the **File Accessibility Audit**, at [audit.icjia.app](https://audit.icjia.app). It is a separate program, free and [open source](https://github.com/ICJIA/file-accessibility-audit). Select a grade to read the full report on that file.
+
+An organization that runs its own a11yblick connects its own copy of that tool. Without one, files are listed and not graded.
+
+A file is graded again when its size or date changes.
+
+:::caution[A grade is not a finding that a file is accessible]
+Software can see whether a PDF has headings and descriptions. A person has to judge whether they are right.
+:::
+
+## Who repairs a file
+
+The file's author, or a remediator: a person who corrects documents. a11yblick and the File Accessibility Audit report what is wrong. **Neither changes a file, and neither uses AI to repair one.**
+
+## Privacy, and no AI
+
+- No AI is used to grade a file or to test a web page. Fixed rules do both.
+- The File Accessibility Audit does not send a file to any other service.
+- It does not keep the file. A working copy exists only while the check runs. The report is kept, so that the grade can be opened.
+- Only files that a public page visibly links to are sent for grading.
+
+## Local, external and archived
+
+| Label | Meaning |
+|---|---|
+| **Local** | On a server that belongs to the organization, which can correct the file |
+| **External** | On another organization's server. Only that organization can correct it |
+| **Archived** | On a server that the organization has named as its archive. It says where the file is, and not that any rule about archived content applies |
+
+## Not in the score
+
+A website's score is about its web pages. No grade, and no number of files, changes it.
+
+## Replaced files
+
+When the size or date of a file changes, a11yblick grades it again and keeps the earlier grade. The list shows which files were replaced, and what grade each had before.

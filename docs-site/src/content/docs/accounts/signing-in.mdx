@@ -1,0 +1,35 @@
+---
+title: Signing in
+description: Accepting an invitation, setting up two-step sign-in, and what to do when it does not work.
+---
+
+import { config, coverage, proof, human, int, CURRENT_FORMULA } from "../../../facts.ts";
+
+## The first time
+
+1. Open the link in your invitation. It works once, for {config.accounts.invitationDays} days.
+2. Choose a password of at least {config.accounts.password.minLength} characters.
+3. Connect an authenticator app on your phone by scanning the square code on the screen. Google Authenticator and Microsoft Authenticator both work, and both are free.
+4. Type the six digits that the app shows.
+5. Save the {config.accounts.twoStep.backupCodes} backup codes somewhere other than your phone. Each works once, if the phone is lost.
+
+:::note[Two-step sign-in is required of everyone]
+There are no exceptions, at any level, the developer included. Until it is set up, an account opens its own page and nothing else.
+:::
+
+## After that
+
+Type your e-mail address and password, then the six digits from the app. No text message is sent, and nothing is charged.
+
+## When it does not work
+
+| What happens | What to do |
+|---|---|
+| The invitation has expired or was used | Ask for a new one with a ticket to {config.instance.homepageHelp} |
+| You forgot your password | Use **Forgot your password?** on the sign-in page. The link that is sent works for {config.accounts.forgotten.linkMinutes} minutes |
+| You lost your phone | Sign in with a backup code, then connect the new phone |
+| You lost the phone and the codes | File a ticket with {config.instance.homepageHelp} |
+| Too many wrong attempts | Wait. The lock lasts {config.accounts.signIn.lockMinutes} minutes at first, and never more than {config.accounts.signIn.lockMaxMinutes} |
+| The code is always refused | Check that the phone sets its clock by itself |
+
+If someone else asks for a new password for your address, nothing changes on your account. You can ignore the message and sign in as before.

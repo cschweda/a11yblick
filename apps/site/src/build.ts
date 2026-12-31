@@ -122,7 +122,7 @@ const BAR = `<nav class="bottombar" aria-label="${BAR_LABEL}" data-version="${es
 <li>a11yblick <span id="bar-version">${esc(config.instance.version)}</span></li>
 <li id="bar-commit">Last commit <a href="${REPO}/commit/${newest[0]}"><time datetime="${esc(newest[1])}">${newestAt}</time></a></li>
 <li><a class="statusdot" id="bar-status" href="${config.instance.homepageApp}status"><span class="dot" aria-hidden="true"></span><span class="sr-only">Status: </span><span id="bar-word">${STATUS_WORDS.unknown}</span></a></li>
-${barLinks("/", REPO).map((l) => `<li><a href="${l.href}">${l.label}</a></li>`).join("\n")}
+${barLinks("/", config.instance.homepageDocs, REPO).map((l) => `<li><a href="${l.href}">${l.label}</a></li>`).join("\n")}
 <li class="totop"><a href="#top"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 1h20v4H2zM12 7l10 10h-6.5v6h-7v-6H2z" /></svg><span><span class="sr-only">Back to </span>top</span></a></li>
 </ul>
 </nav>`;
@@ -192,7 +192,7 @@ ${about(path, title, description)}
 <header class="mast">
 <a class="brand" href="/"><svg class="brandmark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="1" y="1" width="6" height="22" fill="currentColor"/><rect x="10" y="10" width="13" height="13" class="brandmark-accent"/></svg>a11yblick</a>
 <button type="button" id="menu" class="menubutton" aria-expanded="false" aria-controls="links"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 5h18v3H3zm0 6h18v3H3zm0 6h18v3H3z" fill="currentColor"/></svg>Menu</button>
-<nav id="links" aria-label="Main"><ul>${nav}<li><a href="${REPO}">GitHub</a></li><li><button type="button" class="themeswitch" id="theme" hidden>Light mode</button></li></ul></nav>
+<nav id="links" aria-label="Main"><ul>${nav}<li><a href="${config.instance.homepageDocs}">Documentation</a></li><li><button type="button" class="themeswitch" id="theme" hidden>Light mode</button></li></ul></nav>
 </header>
 <main id="main">
 ${body}

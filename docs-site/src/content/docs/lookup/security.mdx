@@ -1,0 +1,35 @@
+---
+title: Security in brief
+description: How accounts and results are protected, how the software is tested, and its known limits.
+---
+
+import { config, coverage, proof, human, int, CURRENT_FORMULA } from "../../../facts.ts";
+
+## Accounts
+
+- Two-step sign-in is required of everyone, without exception.
+- Passwords, sign-in sessions and invitations are stored only as hashes: values from which the original cannot be read back.
+- Accounts are in a database of their own, which the scanner cannot open.
+- After {config.accounts.session.idleMinutes / 60} hours without use, or {config.accounts.session.absoluteDays} days in all, a person has to sign in again.
+
+## The scanner
+
+Scanning means running other people's web pages, which could be hostile. The scanner therefore holds no passwords or keys. It runs without special rights, and reaches the internet only through a gate that refuses private addresses.
+
+## What is public
+
+Nothing about a monitored site is, until a superadmin turns on the public summary and chooses the sites. The page, the element and the code of a failure are never on it. If a superadmin chooses a page as an example for the Proof page, that page's address, figures and picture are public too.
+
+## Security audits
+
+After major changes the project attacks its own software and publishes what it found, what it fixed and what is still open. Every audit is on [the security page](https://a11yblick.com/security/).
+
+## Known limits
+
+- The audits are the project's own. They include a review with an AI model from a different vendor. No outside firm has tested the software.
+- One person maintains it.
+- Whoever controls the server controls the data on it.
+
+## Report a security problem
+
+[SECURITY.md](https://github.com/cschweda/a11yblick/blob/main/SECURITY.md) says how. Please do not open a public issue for it.

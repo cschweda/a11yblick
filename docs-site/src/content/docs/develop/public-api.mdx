@@ -1,0 +1,30 @@
+---
+title: Public endpoints
+description: The addresses that answer without an account, and what each returns.
+---
+
+import { config, coverage, proof, human, int, CURRENT_FORMULA } from "../../../facts.ts";
+
+These answer `GET` requests with JSON and need no account. All others need a session.
+
+| Address | What it returns | Open |
+|---|---|---|
+| `/health` | Whether each part works, for an uptime monitor | Always |
+| `/api/public/status` | The same, and whether a scan is running | When the public pages are on |
+| `/api/public/figures` | Totals of pages read, checks made and files listed | When the public pages are on |
+| `/api/public/summary` | Each chosen site's score, how it is made, and its history | When the public pages are on |
+| `/api/public/summary/<short name>` | The same, for one site | When the public pages are on |
+
+An example:
+
+```bash
+curl -s https://app.a11yblick.com/health
+```
+
+None of them returns a finding or the address of a failing page. The fields may change between versions, and there is no promise of compatibility yet.
+
+To watch an instance, see [Watch it from outside](/run/monitoring/).
+
+:::note[Planned]
+A read-only connection for AI coding assistants (an MCP server) is planned. It does not exist yet.
+:::

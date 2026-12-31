@@ -1,0 +1,42 @@
+---
+title: Access levels
+description: The four access levels, what each can do, and which to choose.
+---
+
+import { config, coverage, proof, human, int, CURRENT_FORMULA } from "../../../facts.ts";
+
+Accounts are by invitation. There is no public sign-up. The server checks the level at every request, so hiding a button is never the only protection.
+
+## Which level to choose
+
+| Person | Level |
+|---|---|
+| Someone who wants to see everything and change nothing, such as an auditor, lawyer or executive | **Auditor** |
+| Someone who repairs pages and settles questions on certain sites | **Editor** |
+| Someone who looks after the sites and their settings | **Admin** |
+| Whoever is responsible for the installation | **Superadmin** |
+
+## What each can do
+
+| Can it? | Auditor | Editor | Admin | Superadmin |
+|---|---|---|---|---|
+| Sees | Every site | The sites they are given | Every site | Everything |
+| Downloads reports | Yes | Yes | Yes | Yes |
+| Starts scans | No | Changed or chosen pages | All kinds | All kinds |
+| Settles questions and adds notes | No | Yes | Yes | Yes |
+| Marks a false positive | No | No | Yes | Yes |
+| Changes a site's settings | No | No | Yes | Yes |
+| Adds a site | No | No | Yes | Yes |
+| Deletes a site | No | No | No | Yes |
+| Invites people | No | No | Editors and auditors | Everyone |
+| Turns the public summary on or off | No | No | No | Yes |
+
+No level can change or delete an entry in the scan ledger, or a note. The app has no function for it.
+
+## Access that ends by itself
+
+The access of an editor or auditor ends {config.accounts.access.defaultDays} days after the invitation is accepted, unless a superadmin chooses another period, from {config.accounts.access.leastDays} to {config.accounts.access.mostDays} days, or no end. Admins and superadmins have no end date.
+
+## When something is locked
+
+A setting that your level does not allow can be read, and is marked in teal with a lock. To ask for the change, file a ticket with {config.instance.homepageHelp}.

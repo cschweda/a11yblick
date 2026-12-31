@@ -1583,7 +1583,7 @@ describe("roles", () => {
   it("every screen ends with a bar: the version, the last commit, the status, the changelog, security and the source", async () => {
     const bar = /<nav class="bottombar"[\s\S]*?<\/nav>/;
     const inside = bar.exec(await (await call("/", { as: who.admin })).text())![0];
-    for (const part of [`a11yblick ${config.instance.version}`, "Last commit", '<time datetime="', 'href="/status"', 'href="/security"', `href="${config.instance.homepage}whats-new/"`, `href="${config.instance.repository}"`]) expect(inside, part).toContain(part);
+    for (const part of [`a11yblick ${config.instance.version}`, "Last commit", `href="${config.instance.homepageDocs}"`, '<time datetime="', 'href="/status"', 'href="/security"', `href="${config.instance.homepage}whats-new/"`, `href="${config.instance.repository}"`]) expect(inside, part).toContain(part);
   });
 
   it("writes what was done to the audit log, with who did it", async () => {

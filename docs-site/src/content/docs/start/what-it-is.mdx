@@ -1,0 +1,44 @@
+---
+title: What a11yblick is
+description: A plain explanation of a11yblick, with no technical background needed.
+---
+
+import { config, coverage, proof, human, int, CURRENT_FORMULA } from "../../../facts.ts";
+import HumanNote from "../../../components/HumanNote.astro";
+
+a11yblick is a program that visits the pages of a website, one by one, and tests each of them for barriers that can keep people with disabilities from using it. It then reports what it found.
+
+## What kind of barriers
+
+Some examples:
+
+- A picture with no description. A person who is blind hears only that there is a picture, or nothing.
+- Pale gray text on white. A person with low vision may be unable to read it.
+- A form field with no label. A person who uses a screen reader does not know what to type.
+
+The tests follow a published standard, the **Web Content Accessibility Guidelines** (WCAG), version 2.1, Levels A and AA. The [W3C](https://www.w3.org/TR/WCAG21/), the organization that publishes the standards of the web, wrote it.
+
+## A website has many pages
+
+A **website** (or site) is the whole thing, such as a11yblick.com. A **page** is one address within it. One site can have thousands of pages. a11yblick tests the pages, and gives each site one score that covers all of them.
+
+## What it does, in four steps
+
+1. **It visits.** a11yblick opens each page in a real browser, as a visitor would.
+2. **It tests.** Two separate testing programs, called engines, examine the page. One is Alfa, published by Siteimprove. The other is axe-core, published by Deque. A third, by IBM, is used as a cross-check.
+3. **It reports.** Each failure is listed with its page, what is wrong, and how to fix it.
+4. **It comes back.** Scans repeat on a schedule, so a new problem is found and a repair is confirmed.
+
+## What it does not do
+
+- It does not change a website. A person makes each repair.
+- It does not use artificial intelligence to decide a result. Each scored result comes from a fixed, published rule.
+- It does not determine whether a site complies with any law.
+
+<HumanNote />
+
+## Who made it, and what it costs
+
+a11yblick was created for {config.instance.createdFor}. It is free, and all of its source code is [public](https://github.com/cschweda/a11yblick). It is changed and improved often. Any organization may run its own copy.
+
+**Next:** [For managers](/start/for-managers/), [For auditors and lawyers](/start/for-auditors/), or [A tour of the screens](/start/tour/).

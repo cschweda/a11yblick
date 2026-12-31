@@ -1,0 +1,35 @@
+---
+title: When a score changes
+description: Why a score rises or falls, and what the dotted lines on a chart mean.
+---
+
+import { FORMULAS, CURRENT_FORMULA, formulaDay } from "../../../facts.ts";
+import HumanNote from "../../../components/HumanNote.astro";
+
+## The usual reasons
+
+- **A page was repaired**, and a later scan confirmed it.
+- **A page was changed or added**, and something on it fails.
+- **A person settled a question**, or passed third-party content with a note.
+- **The tests were updated.** A newer version can find faults that an older one missed. The website did not change, but its score did.
+
+The score's history names the reason beside each entry.
+
+## When an issue counts as fixed
+
+Only when a later completed scan has read the same page and no longer finds the problem. If a page did not load or was blocked, its issues stay open. If the tests themselves changed in the meantime, the issue is called **no longer reported** and not fixed.
+
+## The dotted lines on a chart
+
+A dotted line marks a day on which **the rule for calculating the score changed**. Scores on either side of it were worked out by different rules, so a step at that line may say nothing about the website.
+
+Each version of the rule has a number. The current one is formula {CURRENT_FORMULA.id}, in use since {formulaDay(CURRENT_FORMULA.since)}.
+
+<table>
+  <thead><tr><th scope="col">Formula</th><th scope="col">Since</th><th scope="col">What changed</th></tr></thead>
+  <tbody>{FORMULAS.map((f) => <tr><td>{f.id}</td><td>{formulaDay(f.since)}</td><td>{f.what}</td></tr>)}</tbody>
+</table>
+
+The reasons for each change, and the same results under every formula, are on the [technical page](/develop/formula/).
+
+<HumanNote />
