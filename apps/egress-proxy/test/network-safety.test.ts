@@ -89,14 +89,14 @@ beforeAll(async () => {
       if (host === "localhost") return ["127.0.0.1"];
       // A rebinding name: a public address the first time it is asked, this
       // machine every time after.
-      if (host === "rebind.test") return lookups[host] === 1 ? ["192.88.99.1"] : ["127.0.0.1"];
+      if (host === "rebind.test") return lookups[host] === 1 ? ["8.8.8.8"] : ["127.0.0.1"];
       return [];
     },
     connect: ((options: { host: string; port: number }) => {
       dialed.push(`${options.host}:${options.port}`);
       // The rebinding name's "public" address is not really dialed: nothing
       // leaves this machine. It is answered by a closed local port.
-      return connect(options.host === "192.88.99.1" ? { host: "127.0.0.1", port: 1 } : options);
+      return connect(options.host === "8.8.8.8" ? { host: "127.0.0.1", port: 1 } : options);
     }) as typeof connect,
   });
   // Exactly how the worker launches Chromium: everything through the proxy,
@@ -175,13 +175,13 @@ describe("network safety", { timeout: 60_000 }, () => {
     // Asked once. The address that was checked is the address that was
     // dialed; the private address it would have given next was never used.
     expect(lookups["rebind.test"]).toBe(1);
-    expect(dialed).toContain(`192.88.99.1:${secretPort}`);
+    expect(dialed).toContain(`8.8.8.8:${secretPort}`);
     expect(dialed.filter((d) => d.startsWith("127.0.0.1") && d.endsWith(`:${secretPort}`))).toEqual([]);
     expect(secretHits.filter((h) => h.includes("rebound"))).toEqual([]);
   });
 
   it("nothing was ever connected to a private address except the listed test site", () => {
-    expect(dialed.every((d) => d === `127.0.0.1:${sitePort}` || d.startsWith("192.88.99.1:"))).toBe(true);
+    expect(dialed.every((d) => d === `127.0.0.1:${sitePort}` || d.startsWith("8.8.8.8:"))).toBe(true);
     expect(secretHits).toEqual([]);
   });
 
