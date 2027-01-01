@@ -178,6 +178,14 @@ describe("what is drawn round the letters, or over their edge", () => {
       expect(measured!.ratio, String(y)).toBeLessThanOrEqual(11.55);
     }
   }, 60_000);
+  // Linux smooths letters in red, green and blue apart: the edge of a label in front can cover the red of a pixel only.
+  const red = (width: number) => `<div style="position:relative;width:300px"><p id="it">${words}</p><div style="position:absolute;top:0;bottom:0;left:0;width:20px;background:#fff"></div><div style="position:absolute;top:0;bottom:0;left:20px;width:${width}px;background:#f00;mix-blend-mode:lighten"></div></div>`;
+  it("leaves out an edge that covers one of red, green and blue", async () => {
+    expect(await measure(red(1))).toMatchObject({ text: "#000000", background: "#ffffff", ratio: 21, meets: true, uniform: true });
+  });
+  it("counts a layer that changes one of red, green and blue further in than an edge", async () => {
+    expect(await measure(red(40))).toMatchObject({ text: "#ff0000", meets: false });
+  });
   it("never says that a text which fades out within a short way measured well enough", async () => {
     for (const way of [8, 16, 30, 60, 120]) {
       const measured = await of(`<div style="position:relative;width:200px"><p id="t" style="margin:0">Some words here to read</p><div style="position:absolute;inset:0;background:linear-gradient(90deg,#fff0 60px,#fff ${60 + way}px)"></div></div>`);
