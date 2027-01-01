@@ -369,7 +369,7 @@ function prepare(el: HTMLElement): void {
   const inside = [el, ...el.querySelectorAll("*")] as HTMLElement[];
   const around: HTMLElement[] = [];
   for (let up = el.parentElement; up; up = up.parentElement) if (getComputedStyle(up).textDecorationLine !== "none") around.push(up);
-  (el as unknown as { __was?: unknown }).__was = [...inside, ...around].map((n) => [n, n.getAttribute("style")]);
+  (el as unknown as { __was?: unknown }).__was = [...inside, ...around].map((n) => [n, n.getAttribute("style"), n.style.cssText]);
   for (const n of inside) {
     n.style.setProperty("transition", "none", "important");
     // The handle in the corner of a text field is not behind its words.
@@ -389,16 +389,18 @@ function putBack(el: HTMLElement): void {
   const plated = el as unknown as { __plate?: SVGRectElement };
   plated.__plate?.remove();
   delete plated.__plate;
-  const kept = (el as unknown as { __was?: [HTMLElement, string | null][] }).__was ?? [];
-  // The colours first, with no transition to them, and then the rest.
-  for (const [n, style] of kept) {
-    n.setAttribute("style", `${style ?? ""};transition:none!important`);
-  }
+  const kept = (el as unknown as { __was?: [HTMLElement, string | null, string][] }).__was ?? [];
+  // The colours first, with no transition to them, and then the rest. By way of
+  // `cssText`: a page's Content-Security-Policy can forbid `setAttribute` here,
+  // and its text would stay hidden.
+  for (const [n, , css] of kept) n.style.cssText = `${css};transition:none!important`;
   void el.offsetWidth;
   getComputedStyle(el).color;
-  for (const [n, style] of kept) {
+  for (const [n, style, css] of kept) {
+    n.style.cssText = css;
     if (style === null) n.removeAttribute("style");
-    else n.setAttribute("style", style);
+    // Written another way than the browser writes it, or refused by that policy.
+    else if (n.getAttribute("style") !== style) n.setAttribute("style", style);
   }
   delete (el as unknown as { __was?: unknown }).__was;
 }
