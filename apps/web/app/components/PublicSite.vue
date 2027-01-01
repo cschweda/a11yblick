@@ -28,7 +28,7 @@ const sameDay = (a: string, b: string | null | undefined) => !!b && fmtDate(a, t
   <section class="pub-site panel" :class="{ 'pub-whole': whole }" :aria-label="whole ? 'The score and what it is made of' : site.name">
     <div v-if="!whole" class="pub-name">
       <h2><NuxtLink v-if="site.slug" :to="`/summary/${site.slug}`">{{ site.name }}</NuxtLink><template v-else>{{ site.name }}</template></h2>
-      <p class="mono muted">{{ site.address }}</p>
+      <div class="pub-at"><p class="mono muted">{{ site.address }}</p><SiteTags :tags="site.tags" :site="site.name" path="/summary" /></div>
       <dl class="pub-facts">
         <div><dt>Web pages tested</dt><dd>{{ fmtInt(site.pages) }}</dd></div>
         <div><dt>Times checked</dt><dd>{{ fmtInt(site.scans) }}</dd></div>

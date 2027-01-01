@@ -6,6 +6,10 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+### Added
+
+- **Sites can be tagged, and listed by tag.** In a site’s settings, an admin gives it one or more of eight tags: Website, Web app, Documentation, Project, Data, Program, Internal and Archive. The tags stand on the site’s card on the Sites screen and on the public summary. A click on one lists only the sites that have it, with a notice of how many there are in all and how many are not shown. The choice is in the address, so it can be bookmarked or sent. Nothing is tagged until an admin does it. No scan and no score depends on a tag.
+
 ### Security
 
 - Five packages that only the build uses (node-forge, glob, minimatch, tar, @isaacs/nonrecursive-glob-match) are raised to versions without published advisories: 20 advisories, 6 of them high. None of these packages is in the app that runs, whose own packages had no known advisory.

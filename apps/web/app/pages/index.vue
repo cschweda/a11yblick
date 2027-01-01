@@ -22,7 +22,7 @@ const unfinished = computed(() => {
 
 // The order is in the address, so it stays on a reload and can be bookmarked.
 const route = useRoute();
-const ordered = computed(() => sortSites(data.value.sites.map((s) => ({ ...s, scannedAt: statusOf(s).lastScan?.finishedAt ?? null })), siteSortOf(route.query.sort)));
+const ordered = computed(() => sortSites(withTag(data.value.sites, tagOf(route.query.tag)).map((s) => ({ ...s, scannedAt: statusOf(s).lastScan?.finishedAt ?? null })), siteSortOf(route.query.sort)));
 
 // A scan ending changes scores: fetch the list again when any site goes quiet.
 const running = computed(() => data.value.sites.filter((s) => statusOf(s).current).length);
@@ -103,12 +103,14 @@ async function add() {
       <FilterSelect v-if="data.sites.length > 1" name="sort" label="Sort sites by" fallback="name" :options="[...SITE_SORTS]" />
       <DownloadButton v-if="mayDownload" to="/api/export/report.csv" label="Download every open issue on every site" :off="unfinished ? 'Available when no scan is running or waiting, so that it has the finished results of every site.' : undefined" />
     </div>
-    <ul v-if="data.sites.length" class="sitecards" aria-label="Sites, with each one's Automated WCAG 2.1 AA score, pages with failures, third-party content, checks waiting for a person and scan status">
+    <TagFilter :sites="data.sites" one="site" many="sites" />
+    <ul v-if="ordered.length" class="sitecards" aria-label="Sites, with each one's Automated WCAG 2.1 AA score, pages with failures, third-party content, checks waiting for a person and scan status">
       <li v-for="site in ordered" :key="site.id" class="panel sitecard">
         <NuxtLink v-if="site.pictured" :to="sitePath(site.id)" class="sitecard-pic"><img class="homepic" :src="`/api/sites/${site.id}/picture?v=${site.pictured}`" :alt="`Open ${site.name}: a picture of ${site.ownPicture ? 'it' : 'its home page'}`" width="1280" height="800" loading="lazy" /><span class="small muted sitecard-taken">{{ site.ownPicture ? "Picture supplied" : "Picture taken" }} <AppTime :at="new Date(site.pictured).toISOString()" /></span></NuxtLink>
         <div class="sitecard-name">
           <h2><NuxtLink :to="sitePath(site.id)">{{ site.name }}</NuxtLink></h2>
           <p class="small muted"><OpenPage :url="site.baseUrl" whole /></p>
+          <SiteTags :tags="site.tags" :site="site.name" path="/" />
         </div>
         <dl class="sitecard-figures">
           <div>

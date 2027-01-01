@@ -25,7 +25,7 @@ import type { PublicFile } from "./files.ts";
 import type { IsArchived, IsExternal } from "./file-servers.ts";
 import { judged, PAGE_GONE, reportedFailure, ruleChanged, ruleStep, SET_ASIDE, siteScore, thirdPartyWaits } from "./store.ts";
 import type { EngineNote, Pair, SiteScore } from "./store.ts";
-import { BEYOND } from "./sites.ts";
+import { BEYOND, tagsOf } from "./sites.ts";
 import type { Beyond } from "./sites.ts";
 import { isSlug } from "./site-names.ts";
 
@@ -200,6 +200,8 @@ export interface SiteSummary {
   id: number;
   name: string;
   baseUrl: string;
+  /** what kind of thing it is, from `siteTags` in the config file */
+  tags: string[];
   score: number | null;
   /** the score covers only the pages that were read (§7.3) */
   provisional: boolean;
@@ -313,13 +315,13 @@ const coveredScore = (db: Db, siteId: number): CoveredScore => ({ ...scoreShown(
 export const embeddedTests = (db: Db, siteId: number): EmbeddedTests => countEmbedded(db, siteId, () => latestPages(db, siteId).filter((p) => p.included));
 
 export function siteSummaries(db: Db, visible: number[] | null): SiteSummary[] {
-  const rows = db.prepare("select id, name, base_url from sites where deleting_at is null order by name collate nocase").all() as { id: number; name: string; base_url: string }[];
+  const rows = db.prepare("select id, name, base_url, tags from sites where deleting_at is null order by name collate nocase").all() as { id: number; name: string; base_url: string; tags: string }[];
   return rows
     .filter((row) => visible === null || visible.includes(row.id))
     .map((row) => {
       const score = siteScore(db, row.id);
       const trend = (db.prepare("select at, score from (select id, at, score from score_history where site_id = ? and id >= ? order by id desc limit 20) order by id").all(row.id, ruleStep(db, row.id)) as { at: string; score: number | null }[]).map((r) => ({ at: r.at, score: r.score }));
-      return { id: row.id, name: row.name, baseUrl: row.base_url, score: score.score, provisional: score.provisional, pagesNotRead: score.pagesNotRead, pagesSetAside: score.pagesSetAside, why: score.why, held: score.held, waiting: score.waiting, pagesCovered: score.pagesCovered, pagesIncluded: score.pagesIncluded, files: filesLinked(db, row.id), openIssues: openByOwner(db, row.id), failing: failing(db, row.id), trend };
+      return { id: row.id, name: row.name, baseUrl: row.base_url, tags: tagsOf(row.tags), score: score.score, provisional: score.provisional, pagesNotRead: score.pagesNotRead, pagesSetAside: score.pagesSetAside, why: score.why, held: score.held, waiting: score.waiting, pagesCovered: score.pagesCovered, pagesIncluded: score.pagesIncluded, files: filesLinked(db, row.id), openIssues: openByOwner(db, row.id), failing: failing(db, row.id), trend };
     });
 }
 
@@ -2068,6 +2070,8 @@ export interface PublicSummary {
   contact: { name: string; email: string };
   sites: {
     name: string;
+    /** what kind of thing it is, from `siteTags` in the config file (decided January 1, 2027) */
+    tags: string[];
     /** its short name, where its own public page is: /summary/<slug>. Null when it has none */
     slug: string | null;
     address: string;
@@ -2240,7 +2244,7 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
     return { ...linked, external, first, list: named ? `/api/public/files/${siteId}` : null };
   };
   const chosen = new Set(choice.siteIds);
-  const sites = (db.prepare("select id, name, slug, base_url from sites where deleting_at is null order by name collate nocase, id").all() as { id: number; name: string; slug: string | null; base_url: string }[]).filter((site) => chosen.has(site.id));
+  const sites = (db.prepare("select id, name, slug, base_url, tags from sites where deleting_at is null order by name collate nocase, id").all() as { id: number; name: string; slug: string | null; base_url: string; tags: string }[]).filter((site) => chosen.has(site.id));
   let versions: { alfa?: string; axe?: string } | null = null;
   let newest = "";
   const embedded = (id: number) => (({ failed, waiting }) => ({ failed, waiting }))(embeddedTests(db, id));
@@ -2316,7 +2320,7 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
     const taken = pictured(site.id);
     const supplied = options.suppliedAt?.(site.id) ?? null;
     // Not kept with the rest: its settings can change it without a scan or a score.
-    return { ...each(site.id, () => worked(site)), slug: site.slug && isSlug(site.slug) ? site.slug : null, picture: taken === null ? null : `/api/public/picture/${site.id}?v=${taken}`, pictureSuppliedAt: supplied === null ? null : new Date(supplied).toISOString() };
+    return { ...each(site.id, () => worked(site)), tags: tagsOf(site.tags), slug: site.slug && isSlug(site.slug) ? site.slug : null, picture: taken === null ? null : `/api/public/picture/${site.id}?v=${taken}`, pictureSuppliedAt: supplied === null ? null : new Date(supplied).toISOString() };
   });
   const v = versions as { alfa?: string; axe?: string } | null;
   return { owner: choice.owner, contact: { name: choice.contactName, email: choice.contactEmail }, sites: out, engines: v?.alfa && v.axe ? { alfa: v.alfa, axe: v.axe } : null, record: publicRecord(options.record ?? null) };

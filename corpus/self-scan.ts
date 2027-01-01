@@ -84,6 +84,8 @@ for (const [site, state] of [[parks, "building"], [records, "waiting"]] as const
   auth.setRebuildHook(accounts, site, { hook: "https://api.netlify.com/build_hooks/0123456789abcdef01234567", project: "00000000-1111-4222-8333-444444444444" });
   auth.keepRebuild(accounts, site, { state, by: admin.email, byName: "Self Scan", byRole: "superadmin", askedAt: now, ...(state === "building" ? { startedAt: now, posted: true } : {}), scan: "full", seen: state === "building", endedAt: null, why: null, site: null });
 }
+updateSite(r.db, r.siteId, { tags: ["website", "program"] });
+updateSite(r.db, library, { tags: ["web-app"] });
 // The public summary is off until an admin turns it on; here it is on, so that it is scanned too.
 auth.setPublicSettings(accounts, { enabled: true, owner: "Harbor County", contactName: "Self Scan", contactEmail: "self-scan@example.org", siteIds: [r.siteId], proofPages: [{ siteId: r.siteId, url: page.url }] });
 // An image full of text, as a scan stores one, so that its screens have something to show.
@@ -151,8 +153,8 @@ try {
   }
   // Under its short name, as every link in the app leads there: an address with a number only leads on to it.
   const s = `/sites/${siteNames(r.db, null)[r.siteId]}`;
-  const signedIn = ["/", "/files", s, `${s}/criteria`, `${s}/issues`, `${s}/issues?state=all&scored=all`, `${s}/pages`, `${s}/scans`, `${s}/review`, `${s}/review?verdict=all`, `${s}/approvals`, `${s}/images`, `${s}/others`, `${s}/files`, `${s}/files?show=hidden`, `${s}/files/${files[0]!.id}`, `${s}/notes`, `${s}/settings`, `/sites/${fresh.id}/settings?new=1`, `${s}/check`, `${s}/issues/${issue.id}`, `${s}/issues/${other.id}`, `${s}/pages/${page.id}`, `${s}/scans/${scan.id}`, "/admin", "/admin/audit", "/admin/system", "/technical", "/security", "/status", "/admin/evidence", `/admin/evidence?site=${r.siteId}`, `/admin/evidence?site=${r.siteId}&ask=criteria`, `/admin/evidence?site=${r.siteId}&ask=open`, "/trust", "/verification", `${s}/issues?group=none`, `${s}/record`, `${s}/evidence`, "/admin/public", "/account", "/third-party", "/check", `/check?id=${single.id}`];
-  const signedOut = ["/login", "/invite/not-a-real-invitation", "/summary", `/summary/${siteNames(r.db, null)[r.siteId]}`, "/trust", "/proof", "/verification", "/technical", "/built", "/status", ...sharedLinks];
+  const signedIn = ["/", "/?tag=website", "/files", s, `${s}/criteria`, `${s}/issues`, `${s}/issues?state=all&scored=all`, `${s}/pages`, `${s}/scans`, `${s}/review`, `${s}/review?verdict=all`, `${s}/approvals`, `${s}/images`, `${s}/others`, `${s}/files`, `${s}/files?show=hidden`, `${s}/files/${files[0]!.id}`, `${s}/notes`, `${s}/settings`, `/sites/${fresh.id}/settings?new=1`, `${s}/check`, `${s}/issues/${issue.id}`, `${s}/issues/${other.id}`, `${s}/pages/${page.id}`, `${s}/scans/${scan.id}`, "/admin", "/admin/audit", "/admin/system", "/technical", "/security", "/status", "/admin/evidence", `/admin/evidence?site=${r.siteId}`, `/admin/evidence?site=${r.siteId}&ask=criteria`, `/admin/evidence?site=${r.siteId}&ask=open`, "/trust", "/verification", `${s}/issues?group=none`, `${s}/record`, `${s}/evidence`, "/admin/public", "/account", "/third-party", "/check", `/check?id=${single.id}`];
+  const signedOut = ["/login", "/invite/not-a-real-invitation", "/summary", "/summary?tag=website", `/summary/${siteNames(r.db, null)[r.siteId]}`, "/trust", "/proof", "/verification", "/technical", "/built", "/status", ...sharedLinks];
   // The screens that change when a site is set to show what is outside WCAG 2.1 A and AA (design §7.7).
   const beyond = r.db.prepare("select id from issues where scored = 0 order by id limit 1").get() as { id: number } | undefined;
   const alsoShown = [`${s}/issues?state=all&scored=all`, `${s}/review`, `${s}/settings`, ...(beyond ? [`${s}/issues/${beyond.id}`] : [])];

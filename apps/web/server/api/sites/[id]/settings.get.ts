@@ -36,6 +36,7 @@ export default defineEventHandler(async (event) => {
       hashRouting: site.hash_routing === 1,
       staleDays: site.stale_days,
       alsoShow: texts(site.also_show),
+      tags: lib.tagsOf(site.tags),
       robotsOverride: site.robots_override === 1,
       robotsReason: site.robots_reason ?? "",
       schedules: lib.storedRecord(site.schedules),

@@ -358,6 +358,20 @@ export const instance = {
   /** The picture an admin may supply for a site in place of the scan's: this size exactly, which the settings screen makes it. In base64 it has to fit in a request. */
   ownPicture: { width: 1280, height: 800, maxBytes: 180 * 1024 },
   /**
+   * What kind of thing a site is (design §11.2). An admin gives a site any number of these; the Sites screen and the public
+   * summary can list the sites of one. A new one is a line here. A name once used is not changed: sites keep it. None may be "none".
+   */
+  siteTags: [
+    { id: "website", label: "Website", what: "a full website of the organization" },
+    { id: "web-app", label: "Web app", what: "a tool people use to do one thing" },
+    { id: "documentation", label: "Documentation", what: "a guide or manual" },
+    { id: "project", label: "Project", what: "a small, one-off or test project" },
+    { id: "data", label: "Data", what: "charts, maps, dashboards or statistics" },
+    { id: "program", label: "Program", what: "a site for one program, grant or partner" },
+    { id: "internal", label: "Internal", what: "for staff only" },
+    { id: "archive", label: "Archive", what: "kept for reference, and no longer updated" },
+  ],
+  /**
    * Live status streams one account may hold open at once, over all its
    * tabs. Each one looks at the database every two seconds.
    */
